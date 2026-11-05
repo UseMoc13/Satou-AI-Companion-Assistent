@@ -1,0 +1,47 @@
+"""Thin Ollama HTTP client; no third-party Python dependency."""
+import json
+from urllib.request import Request, urlopen
+from urllib.error import HTTPError, URLError
+
+class ProviderError(RuntimeError):
+    pass
+
+class Ollama:
+    def __init__(self, base_url: str, timeout: int = 120):
+        if not (base_url.startswith("http://127.0.0.1:") or base_url.startswith("http://localhost:")):
+            raise ValueError("For this starter, Ollama must run on localhost")
+        self.base_url = base_url
+        self.timeout = timeout
+
+    def _post(self, endpoint: str, payload: dict) -> dict:
+        request = Request(self.base_url + endpoint,
+                          data=json.dumps(payload).encode("utf-8"),
+                          headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urlopen(request, timeout=self.timeout) as response:
+                return json.load(response)
+        except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+            raise ProviderError(f"Ollama tidak bisa diakses: {exc}") from exc
+
+    def chat(self, model: str, messages: list[dict], num_ctx: int = 4096) -> str:
+        result = self._post("/api/chat", {"model": model, "messages": messages,
+                                          "stream": False, "think": False,
+                                          "options": {"num_ctx": num_ctx}, "keep_alive": "2m"})
+        answer = result.get("message", {}).get("content", "")
+        if not answer:
+            raise ProviderError("Ollama mengembalikan respons kosong. Cek model dan log Ollama.")
+        return answer
+
+    def embed(self, model: str, text: str) -> list[float]:
+        result = self._post("/api/embed", {"model": model, "input": text, "keep_alive": "30s"})
+        vectors = result.get("embeddings", [])
+        if not vectors:
+            raise ProviderError("Model embedding tidak mengembalikan vector")
+        return vectors[0]
+
+    def models(self) -> list[str]:
+        try:
+            with urlopen(self.base_url + "/api/tags", timeout=5) as response:
+                return [x["name"] for x in json.load(response).get("models", [])]
+        except (URLError, TimeoutError, ValueError) as exc:
+            raise ProviderError(f"Ollama tidak aktif: {exc}") from exc

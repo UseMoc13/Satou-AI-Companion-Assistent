@@ -1,0 +1,41 @@
+"""Settings loaded once, paths relative to project root, not current shell directory."""
+from dataclasses import dataclass
+from pathlib import Path
+import os
+
+ROOT = Path(__file__).resolve().parents[1]
+try:
+    from dotenv import load_dotenv
+    load_dotenv(ROOT / ".env")
+except ImportError:
+    pass
+
+def _flag(key: str, default: bool = False) -> bool:
+    return os.environ.get(key, str(default)).lower() in {"true", "1", "yes", "on"}
+
+def _path(key: str, default: str) -> Path:
+    p = Path(os.environ.get(key, default)).expanduser()
+    return (p if p.is_absolute() else ROOT / p).resolve()
+
+@dataclass(frozen=True)
+class Settings:
+    name: str = os.getenv("SATOU_NAME", "Satou")
+    language: str = os.getenv("SATOU_LANGUAGE", "id")
+    ollama_url: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    fast_model: str = os.getenv("SATOU_MODEL_FAST", "qwen3.5:0.8b")
+    chat_model: str = os.getenv("SATOU_MODEL_CHAT", "qwen3.5:2b")
+    vision_model: str = os.getenv("SATOU_MODEL_VISION", "qwen3.5:2b")
+    embed_model: str = os.getenv("SATOU_MODEL_EMBED", "embeddinggemma")
+    num_ctx: int = int(os.getenv("SATOU_NUM_CTX", "4096"))
+    timeout: int = int(os.getenv("SATOU_TIMEOUT", "120"))
+    enable_cloud: bool = _flag("SATOU_ENABLE_CLOUD")
+    gemini_key: str = os.getenv("GEMINI_API_KEY", "")
+    gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+    stt_model: str = os.getenv("SATOU_STT_MODEL", "base")
+    stt_device: str = os.getenv("SATOU_STT_DEVICE", "cpu")
+    stt_compute: str = os.getenv("SATOU_STT_COMPUTE", "int8")
+    tts_voice: str = os.getenv("SATOU_TTS_VOICE", "id-ID-GadisNeural")
+    workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
+    data_dir: Path = _path("SATOU_DATA_DIR", "./data")
+    memory_embeddings: bool = _flag("SATOU_MEMORY_EMBEDDINGS")
+    conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")

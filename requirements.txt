@@ -1,0 +1,2 @@
+# Runtime core is standard-library only; optional dependencies below.
+python-dotenv>=1.0,<2
