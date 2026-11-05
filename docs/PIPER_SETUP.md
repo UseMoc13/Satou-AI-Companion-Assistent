@@ -100,8 +100,8 @@ Selanjutnya setiap respons Piper menggunakan model yang sama.
 
 Waktu `Piper synthesis` menunjukkan durasi membuat audio.
 Waktu `Audio playback` menunjukkan durasi memutar audio, **bukan**
-beban sintesis. Audio diputar setelah file WAV selesai dibuat;
-streaming per kalimat belum diaktifkan.
+beban sintesis. Pada mode full-WAV audio diputar setelah seluruh WAV selesai dibuat;
+Voice v3 mengaktifkan pipelined TTS per kalimat secara default.\nMatikan dengan `SATOU_TTS_CHUNKED=false` jika ingin tetap menggunakan\nfull-WAV mode. Rincian ada di [Voice v3](VOICE_V3.md).
 
 ## 6. Catatan performa dan keamanan
 
