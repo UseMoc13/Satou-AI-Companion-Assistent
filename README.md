@@ -19,6 +19,20 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## Piper TTS (offline Indonesian voice)
+
+Piper now runs through the maintained **Python API**: an ONNX voice model is
+loaded only once (CPU), reused between responses, and reports separate
+**synthesis** and **playback** timings. Windows SAPI remains the default
+fallback when the model isn't configured; Edge-TTS is optional.
+
+Install using `pip install -r requirements-piper.txt`, download both
+`id_ID-news_tts-medium.onnx` and `.onnx.json`, then configure
+`SATOU_PIPER_MODEL` in `.env`. Verify standalone with
+`python -m scripts.test_piper --play` before using voice chat.
+
+**[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
+
 ## Voice Engine v2 — branch develop
 
 Voice start warms Ollama Qwen3.5 2B and the STT model before enabling
