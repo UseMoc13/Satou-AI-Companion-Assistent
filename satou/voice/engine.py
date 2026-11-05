@@ -69,7 +69,10 @@ class VoiceEngine:
             raise RuntimeError("Install requirements-voice.txt terlebih dahulu") from exc
         self._chunks = []
         self._frames = 0
+        selected = getattr(self.settings, "mic_device", "")
+        device = int(selected) if selected.isdecimal() else (selected or None)
         stream = sd.InputStream(
+            device=device,
             samplerate=SAMPLE_RATE,
             channels=1,
             dtype="int16",
@@ -111,6 +114,19 @@ class VoiceEngine:
 
     def _transcribe(self, audio: bytes) -> str:
         from faster_whisper import WhisperModel
+        from satou.voice.audio_quality import prepare_pcm, confidence_score
+
+        audio, quality = prepare_pcm(
+            audio, enabled=getattr(self.settings, "stt_normalize", True)
+        )
+        if getattr(self.settings, "profile", False):
+            print(f"[Mic] RMS={quality['rms']:.3f}, peak={quality['peak']:.3f}, "
+                  f"gain={quality['gain']:.2f}x")
+        if quality["rms"] < 0.003:
+            print("[Satou] Input mikrofon terlalu pelan. Periksa perangkat/volume mic.")
+            return ""
+        if quality["peak"] > 0.995:
+            print("[Satou] Input mikrofon mungkin clipping. Turunkan mic boost.")
 
         if self._model is None:
             model_start = time.perf_counter()
@@ -136,6 +152,14 @@ class VoiceEngine:
                 condition_on_previous_text=False,
                 initial_prompt=self.settings.stt_prompt or None,
             )
+            segments = list(segments)
+            score = confidence_score(segments)
+            if getattr(self.settings, "profile", False) and score is not None:
+                print(f"[Profile] Whisper confidence (avg logprob): {score:.2f}")
+            threshold = getattr(self.settings, "stt_min_logprob", -1.2)
+            if score is not None and score < threshold:
+                print("[Satou] Ucapan kurang jelas; coba ulangi perlahan.")
+                return ""
             return join_segments(segments)
 
     def _speak(self, text: str, cancel: threading.Event) -> None:
