@@ -1,4 +1,4 @@
-"""Satou Voice Engine v2: one keyboard listener, one recorder, one active turn.
+"""Satou Voice Engine v3: one keyboard listener, one recorder, one active turn.
 
 Windows desktop mode. Microphone and cloud TTS are opt-in via --voice.
 No automatic PC action execution occurs from transcribed speech.
@@ -278,7 +278,7 @@ class VoiceEngine:
                 self._pressed.discard(name)
 
         self.warmup()
-        print("Satou Voice v2 | F9: rekam / kirim | ESC: batal / stop | Ctrl+C: keluar")
+        print("Satou Voice v3 | F9: rekam / kirim | ESC: batal / stop | Ctrl+C: keluar")
         print("Catatan: ESC menghentikan playback, tetapi tidak membatalkan request Ollama yang sudah dikirim.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.start()
