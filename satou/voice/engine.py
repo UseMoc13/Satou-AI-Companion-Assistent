@@ -113,11 +113,14 @@ class VoiceEngine:
         from faster_whisper import WhisperModel
 
         if self._model is None:
+            model_start = time.perf_counter()
             self._model = WhisperModel(
                 self.settings.stt_model,
                 device=self.settings.stt_device,
                 compute_type=self.settings.stt_compute,
             )
+            if self.settings.profile:
+                print(f"[Profile] Whisper load: {time.perf_counter()-model_start:.2f}s")
         with tempfile.TemporaryDirectory(prefix="satou-stt-") as folder:
             path = Path(folder) / "input.wav"
             with wave.open(str(path), "wb") as writer:
@@ -208,6 +211,35 @@ class VoiceEngine:
             print("[Satou] Siap. F9 untuk bicara.")
         return True
 
+    def warmup(self) -> None:
+        """Pay initial load cost at startup rather than after the first recording."""
+        if not self.settings.warmup_voice:
+            return
+        print("[Satou] Menyiapkan model AI dan STT (cold start)...")
+        start = time.perf_counter()
+        try:
+            stats = self.assistant.local.preload(
+                self.settings.chat_model, keep_alive=self.settings.keep_alive
+            )
+            if self.settings.profile:
+                print(f"[Profile] Ollama preload: {time.perf_counter()-start:.2f}s; "
+                      f"load_duration={stats.get('load_duration', 0)/1e9:.2f}s")
+        except Exception as exc:
+            print(f"[Satou] Preload Ollama dilewati: {exc}")
+        try:
+            from faster_whisper import WhisperModel
+            start = time.perf_counter()
+            self._model = WhisperModel(
+                self.settings.stt_model,
+                device=self.settings.stt_device,
+                compute_type=self.settings.stt_compute,
+            )
+            if self.settings.profile:
+                print(f"[Profile] Whisper preload: {time.perf_counter()-start:.2f}s")
+        except Exception as exc:
+            print(f"[Satou] Preload Whisper dilewati: {exc}")
+        print("[Satou] Persiapan selesai. Siap menerima input F9.")
+
     def run(self) -> None:
         try:
             from pynput import keyboard
@@ -232,6 +264,7 @@ class VoiceEngine:
             if name:
                 self._pressed.discard(name)
 
+        self.warmup()
         print("Satou Voice v2 | F9: rekam / kirim | ESC: batal / stop | Ctrl+C: keluar")
         print("Catatan: ESC menghentikan playback, tetapi tidak membatalkan request Ollama yang sudah dikirim.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
