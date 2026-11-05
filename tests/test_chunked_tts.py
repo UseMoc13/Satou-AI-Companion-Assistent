@@ -1,5 +1,4 @@
 """Offline Piper v3 chunk pipeline tests (no audio model, mic or pygame)."""
-import tempfile
 import threading
 import unittest
 import wave
@@ -71,7 +70,7 @@ class PiperChunkTests(unittest.TestCase):
 
         result = stream_piper(
             "Halo semuanya. Bagaimana kabarmu hari ini? Aku senang bertemu lagi.",
-            config(), threading.Event(), fired.append if False else lambda: fired.append(True),
+            config(), threading.Event(), lambda: fired.append(True),
             engine=engine, player=player,
         )
         self.assertEqual(result["chunks"], len(played))
@@ -104,6 +103,18 @@ class PiperChunkTests(unittest.TestCase):
                 engine=FakePiper(fail_at=1),
                 player=lambda *args: 0.01,
             )
+
+    def test_playback_exception_does_not_deadlock(self):
+        cancel = threading.Event()
+        with self.assertRaisesRegex(OSError, "Audio device"):
+            stream_piper(
+                "Kalimat pertama lebih panjang daripada biasa. "
+                "Kalimat kedua disintesis berikutnya.",
+                config(), cancel,
+                engine=FakePiper(),
+                player=lambda *_: (_ for _ in ()).throw(OSError("Audio device error")),
+            )
+        self.assertTrue(cancel.is_set())
 
     def test_invalid_split_limits(self):
         with self.assertRaises(ValueError):
