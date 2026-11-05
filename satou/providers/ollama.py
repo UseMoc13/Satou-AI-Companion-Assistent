@@ -23,10 +23,16 @@ class Ollama:
         except (HTTPError, URLError, TimeoutError, ValueError) as exc:
             raise ProviderError(f"Ollama tidak bisa diakses: {exc}") from exc
 
-    def chat(self, model: str, messages: list[dict], num_ctx: int = 4096, max_tokens: int = 128) -> str:
+    def preload(self, model: str, keep_alive: str = "30m") -> dict:
+        """Load a model without generating tokens; returns Ollama load stats."""
+        return self._post("/api/generate", {
+            "model": model, "stream": False, "keep_alive": keep_alive,
+        })
+
+    def chat(self, model: str, messages: list[dict], num_ctx: int = 4096, max_tokens: int = 128, keep_alive: str = "30m") -> str:
         result = self._post("/api/chat", {"model": model, "messages": messages,
                                           "stream": False, "think": False,
-                                          "options": {"num_ctx": num_ctx, "num_predict": max_tokens}, "keep_alive": "5m"})
+                                          "options": {"num_ctx": num_ctx, "num_predict": max_tokens}, "keep_alive": keep_alive})
         self.last_stats = {key: result.get(key, 0) for key in ("total_duration", "load_duration", "prompt_eval_duration", "eval_duration", "prompt_eval_count", "eval_count")}
         answer = result.get("message", {}).get("content", "")
         if not answer:
