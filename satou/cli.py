@@ -1,22 +1,24 @@
 """Single entry point; tools only execute on explicit slash commands."""
 import argparse
-from pathlib import Path
 from satou.core.assistant import Assistant
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
 
+
 def handle_command(command: str, ai: Assistant) -> bool:
     s = ai.settings
-    if command in {'/quit','/exit'}:
+    if command in {'/quit', '/exit'}:
         return False
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
-        print('         /voice (rekam 5 detik dan respons bersuara), /exit')
+        print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
+        print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
     elif command == '/reset':
-        ai.history.clear();print('Konteks sesi direset (memori permanen tetap ada).')
+        ai.history.clear()
+        print('Konteks sesi direset (memori permanen tetap ada).')
     elif command == '/models':
         print('Model Ollama:', ', '.join(ai.local.models()) or '(tidak ada)')
     elif command.startswith('/remember '):
@@ -36,8 +38,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         from satou.voice.basic import listen, speak
         utterance = listen(s)
         if not utterance:
-            print('Tidak ada suara terdeteksi.');return True
-        print('Kamu:',utterance)
+            print('Tidak ada suara terdeteksi.')
+            return True
+        print('Kamu:', utterance)
         response, backend = ai.reply(utterance)
         print(f'{s.name} [{backend}]: {response}')
         speak(response, s)
@@ -45,39 +48,49 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Command tidak dikenal, ketik /help')
     return True
 
+
 def main():
-    parser = argparse.ArgumentParser(description='Satou AI Assistant & Companion v0.1')
+    parser = argparse.ArgumentParser(description='Satou AI Assistant & Companion v0.2')
     parser.add_argument('--doctor', action='store_true', help='Check runtime and model installation')
+    parser.add_argument('--voice', action='store_true', help='F9/ESC desktop voice engine (optional deps)')
     args = parser.parse_args()
     s = Settings()
     s.workspace.mkdir(parents=True, exist_ok=True)
     ai = Assistant(s)
     if args.doctor:
         print('Satou doctor')
-        print('Workspace:',s.workspace)
-        print('Database:',ai.memory.path)
+        print('Workspace:', s.workspace)
+        print('Database:', ai.memory.path)
         try:
             installed = ai.local.models()
             print('Ollama OK. Installed:', ', '.join(installed))
-            for model in [s.fast_model,s.chat_model,s.vision_model]:
+            for model in [s.fast_model, s.chat_model, s.vision_model]:
                 print(model, 'OK' if model in installed else 'BELUM DI-PULL')
         except ProviderError as exc:
             print(str(exc))
         return
-    print(f'{s.name} v0.1 — /help untuk perintah, /exit untuk keluar')
+    if args.voice:
+        from satou.voice.engine import VoiceEngine
+        VoiceEngine(ai).run()
+        return
+    print(f'{s.name} v0.2 — /help untuk perintah, /exit untuk keluar')
     while True:
         try:
             text = input('\nKamu > ').strip()
-            if not text: continue
+            if not text:
+                continue
             if text.startswith('/'):
-                if not handle_command(text, ai): break
+                if not handle_command(text, ai):
+                    break
             else:
                 answer, backend = ai.reply(text)
                 print(f'\n{s.name} [{backend}] > {answer}')
         except (EOFError, KeyboardInterrupt):
-            print('\nSampai jumpa!');break
+            print('\nSampai jumpa!')
+            break
         except (ValueError, RuntimeError, OSError, ProviderError) as exc:
-            print('Error:',exc)
+            print('Error:', exc)
+
 
 if __name__ == '__main__':
     main()
