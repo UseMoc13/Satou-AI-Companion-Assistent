@@ -21,6 +21,12 @@ Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, 
 
 ## Voice Engine v2 — branch develop
 
+Voice start warms Ollama Qwen3.5 2B and the STT model before enabling
+F9, shifting first-turn loading delay to startup. Ollama stays resident
+for 30 minutes by default, which uses GPU/RAM even when idle.
+Configure `SATOU_VOICE_WARMUP=false` and
+`SATOU_OLLAMA_KEEP_ALIVE=5m` to reduce idle resource usage.
+
 ```powershell
 pip install -r requirements-voice.txt
 python main.py --voice
