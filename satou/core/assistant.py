@@ -28,7 +28,7 @@ class Assistant:
             answer = self.cloud.chat(msgs)
         else:
             model = self.settings.fast_model if backend == 'fast' else self.settings.chat_model
-            answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx, max_tokens=self.settings.max_tokens)
+            answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx, max_tokens=self.settings.max_tokens, keep_alive=self.settings.keep_alive)
             if self.settings.profile:
                 stats = self.local.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
