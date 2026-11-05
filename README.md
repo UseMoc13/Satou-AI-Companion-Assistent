@@ -59,6 +59,7 @@ python main.py --voice
   playback promptly but cannot forcibly interrupt an ONNX inference
   already underway or an Ollama request already sent.
 
+**[Voice v3.3 transcript/persona corrections](docs/VOICE_V33.md)** ·
 **[Voice accuracy, microphone and emoji handling](docs/VOICE_QUALITY.md)** ·\n**[Voice v3 setup and validation](docs/VOICE_V3.md)** ·
 **[Piper setup](docs/PIPER_SETUP.md)** ·
 **[Performance troubleshooting](docs/VOICE_PERFORMANCE.md)**
@@ -117,6 +118,7 @@ satou/
   voice/engine.py        # F9/ESC engine with a single listener\n  voice/tts.py           # TTS backend selection and timing\n  voice/piper_backend.py # cached CPU Piper model\n  voice/chunked.py       # pipelined speech chunk generator/playback
   voice/text_cleaner.py  # emoji-free TTS text
   voice/audio_quality.py # mic volume and Whisper confidence monitoring
+  voice/transcript_correction.py # opt-in, exact phrase STT corrections
 scripts/migrate_legacy_memory.py
 tests/
 ```
