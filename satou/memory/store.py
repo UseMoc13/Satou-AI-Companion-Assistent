@@ -1,10 +1,18 @@
-"""Separate v2 SQLite schema; never touches original source databases."""
+"""Separate v2 SQLite schema; never touches original source databases.
+
+Every connection is transaction-managed AND explicitly closed. sqlite3.Connection
+as a context manager commits/rolls back but does not close the handle, which
+causes WinError 32 on Windows when temporary SQLite files are deleted.
+"""
 import sqlite3
+from contextlib import contextmanager
 from pathlib import Path
 from datetime import datetime, timezone
 
+
 def timestamp() -> str:
     return datetime.now(timezone.utc).isoformat()
+
 
 class MemoryStore:
     def __init__(self, path: Path):
@@ -14,8 +22,15 @@ class MemoryStore:
             db.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, content TEXT NOT NULL UNIQUE, category TEXT NOT NULL DEFAULT 'manual', created_at TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS interactions (id INTEGER PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL)")
 
+    @contextmanager
     def connect(self):
-        return sqlite3.connect(self.path)
+        """Create one short-lived connection, commit or roll back, then close."""
+        db = sqlite3.connect(self.path)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     def remember(self, content: str, category: str = 'manual') -> bool:
         content = content.strip()
@@ -35,7 +50,7 @@ class MemoryStore:
 
     def search(self, query: str, limit: int = 5) -> list[str]:
         # Deterministic lexical baseline. Semantic embeddings are reserved for next migration step.
-        terms = {w.strip('.,!?()[]{}:;\"\'').lower() for w in query.split() if len(w) > 3}
+        terms = {w.strip('.,!?()[]{}:;"\'').lower() for w in query.split() if len(w) > 3}
         ranked = []
         for _, content in self.all_memories():
             normalized = content.lower()
