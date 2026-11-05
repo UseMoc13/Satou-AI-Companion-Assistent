@@ -1,0 +1,90 @@
+# Satou Voice & Performance Troubleshooting (Windows)
+
+## Update branch
+
+```powershell
+git switch develop
+git pull origin develop
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements-voice.txt
+python -m unittest discover -s tests -v
+```
+
+New tests are offline; microphone, GPU, Windows SAPI, and Piper still need testing on the actual laptop.
+
+## TTS: why Edge-TTS was silent
+
+HTTP 403 from `speech.platform.bing.com` is an **online Edge-TTS endpoint/authentication problem**, not a missing Ollama model. Edge-TTS is not an offline model.
+
+Satou now defaults to `SATOU_TTS_BACKEND=auto`:
+1. **Piper** when `SATOU_PIPER_MODEL` points to an existing `.onnx` plus matching `.onnx.json`.
+2. **Windows SAPI** built-in speech synthesizer when Piper is not configured.
+3. Edge is available by setting `SATOU_TTS_BACKEND=edge`; it requires internet and can still fail.
+
+Windows SAPI may sound robotic and may not have an Indonesian voice installed. It is a functional fallback, not the planned custom Satou voice.
+
+### Optional Piper (recommended for offline Indonesian output)
+
+```powershell
+pip install piper-tts
+```
+
+Download the paired `id_ID-news_tts-medium.onnx` and `id_ID-news_tts-medium.onnx.json` from:
+https://huggingface.co/rhasspy/piper-voices/tree/main/id/id_ID/news_tts/medium
+
+Place both in a folder outside Git, for example `models/piper/`. Add these values to `.env`:
+
+```dotenv
+SATOU_TTS_BACKEND=auto
+SATOU_PIPER_MODEL=C:/Users/William/Desktop/Satou-AI-Companion-Assistent/models/piper/id_ID-news_tts-medium.onnx
+```
+
+Use your actual path. **Do not put model files in GitHub**. This local Piper voice is not yet a custom voice-cloning model.
+
+## STT: inaccurate recognition
+
+Defaults use Faster-Whisper `base` on CPU (`int8`), beam size 3, and an Indonesian vocabulary prompt. For better recognition, try `SATOU_STT_MODEL=small` in `.env`, at the cost of extra CPU load and latency. Restart Satou after editing `.env`.
+
+Recording begins/stops on F9; speak after recording starts and do not hit F9 immediately. Use a stable microphone input and quieter surroundings. Avoid aggressive word-substitution rules that could alter genuine speech.
+
+## Latency / hardware inspection
+
+```powershell
+python -m scripts.diagnose_performance
+ollama ps
+nvidia-smi
+python main.py --voice
+```
+
+After one utterance, `SATOU_PROFILE=true` outputs:
+- STT transcription time (includes first model load)
+- Ollama load, prompt evaluation and response-generation time
+- Response token count
+- TTS synthesis plus playback duration
+
+Interpretation:
+- High `load` only on the first request: model warm-up; Ollama keeps the chat model loaded for 5 minutes.
+- High `prompt`: large history/system prompt; consider a smaller context.
+- High `generate`: long answers or CPU offload; shorten responses and inspect `ollama ps`.
+- `ollama ps` PROCESSOR says 100% GPU / CPU+GPU / CPU. Prefer the 2B model on GPU over forcing Whisper onto the same 4 GB VRAM.
+- For quick voice replies, `SATOU_MAX_TOKENS=128` limits answer length, and `SATOU_NUM_CTX=4096` preserves moderate history. Increase max tokens when detailed coding help is needed.
+
+Recommended allocation for i7-12700H / 32 GB RAM / RTX 3050 4 GB:
+
+| Component | Preferred placement |
+|---|---|
+| Qwen3.5 2B (Ollama) | GPU first, allow CPU offload if necessary |
+| Faster-Whisper base or small (CTranslate2) | CPU int8 |
+| Piper or Windows SAPI | CPU |
+| SQLite facts / conversation history | RAM + SSD |
+| Vision models (future) | On demand; avoid simultaneous large GPU models |
+
+Do not assume that all VRAM is free; Windows graphics, browsers and games also use it.
+
+## Other notices
+
+`RequestsDependencyWarning` signals inconsistent `requests` and `urllib3`/`charset-normalizer` package versions in the Python environment. It is not the root cause of Edge-TTS HTTP 403. Run `python -m pip check` to identify dependency conflicts before modifying packages.
+
+If the voice is still silent, test default Windows output device, volume, and system voice installation. For Piper, ensure both model files exist and `python -m piper --help` runs inside the activated environment.
+
+ESC cancels recorded audio or ongoing playback. It does not yet forcibly cancel an Ollama inference that was already sent to the server.
