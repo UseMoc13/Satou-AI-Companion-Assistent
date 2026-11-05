@@ -1,0 +1,3 @@
+# Piper is optional; install separately to keep basic voice requirements light.
+-r requirements-voice.txt
+piper-tts>=1.3,<2
