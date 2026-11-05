@@ -33,27 +33,35 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
-## Voice Engine v2 — branch develop
+## Voice Engine v3 — pipelined Piper / F9 / ESC
 
-Voice start warms Ollama Qwen3.5 2B and the STT model before enabling
-F9, shifting first-turn loading delay to startup. Ollama stays resident
-for 30 minutes by default, which uses GPU/RAM even when idle.
-Configure `SATOU_VOICE_WARMUP=false` and
-`SATOU_OLLAMA_KEEP_ALIVE=5m` to reduce idle resource usage.
+Voice mode warms Qwen3.5 2B, Whisper and (if configured) Piper before
+enabling F9. Ollama stays resident up to 30 minutes by default (adjust
+`SATOU_OLLAMA_KEEP_ALIVE` if other GPU applications need VRAM).
 
 ```powershell
-pip install -r requirements-voice.txt
+pip install -r requirements-piper.txt
 python main.py --voice
 ```
 
-- **F9**: begin recording; press **F9** again to transcribe, ask Ollama, and hear Edge-TTS.
-- **ESC**: discard an active recording, stop audio playback, or discard a pending answer.
-- **Ctrl+C**: close Satou voice mode.
-- Each recording is capped at 60 seconds. STT is Faster-Whisper on CPU by default; Windows SAPI works offline by default; Edge-TTS requires internet when explicitly selected. Models are loaded lazily on first request.
-- For Piper setup, microphone accuracy, GPU/CPU measurement and Edge 403 troubleshooting see [Voice & Performance guide](docs/VOICE_PERFORMANCE.md).\n- This is a **single hotkey listener/state machine**, replacing duplicate F9 event handlers from the old project. The old `/voice` demo remains available for comparison.
-- **Known limitations:** ESC cannot forcibly terminate an in-flight Ollama inference or Edge-TTS synthesis. It suppresses stale speech after cancellation, and stops playback when active. User may wait for the pending worker to finish before restarting. There is no keyword wake word, continuous voice interruption during TTS, TTS streaming or Piper offline fallback yet.
-- This voice mode does not execute arbitrary computer tools. Spoken slash commands are treated as conversation, not commands.
-- All audio stays local for STT. Voice output text is sent to Edge-TTS cloud when using voice mode.
+- **F9**: toggle recording and send spoken text to the assistant.
+- **ESC**: discard a recording or stop current playback / queued speech.
+- **Ctrl+C**: exit voice mode.
+- **Piper v3 (default)**: split the complete AI response into phrases;
+  synthesize subsequent phrases on a producer thread while playing the
+  current phrase. Configurable via `SATOU_TTS_CHUNKED=true` and
+  `SATOU_TTS_CHUNK_CHARS=145` in `.env`.
+- `SATOU_TTS_CHUNKED=false` returns to the previous full-WAV mode.
+- **Privacy**: Whisper, Ollama and Piper are local. Selecting Edge-TTS
+  explicitly sends the response text to an online speech service.
+- **Limits**: This is TTS pipelining, **not yet streaming tokens from
+  Ollama**; pygame may introduce pauses between chunks. ESC stops
+  playback promptly but cannot forcibly interrupt an ONNX inference
+  already underway or an Ollama request already sent.
+
+**[Voice v3 setup and validation](docs/VOICE_V3.md)** ·
+**[Piper setup](docs/PIPER_SETUP.md)** ·
+**[Performance troubleshooting](docs/VOICE_PERFORMANCE.md)**
 
 ## Local model plan
 
@@ -106,9 +114,9 @@ satou/
   memory/store.py
   tools/pc.py            # safe explicit PC commands
   voice/basic.py         # five-second voice demo
-  voice/engine.py        # F9/ESC engine with a single listener
+  voice/engine.py        # F9/ESC engine with a single listener\n  voice/tts.py           # TTS backend selection and timing\n  voice/piper_backend.py # cached CPU Piper model\n  voice/chunked.py       # pipelined speech chunk generator/playback
 scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: improve cancellation of in-flight requests, warm streaming TTS, local embedding memory, then screen/camera vision and an opt-in 2D companion.
+Next: Ollama token streaming and true audio streaming, stronger interruption, local embedding memory, then screen/camera vision and an opt-in 2D companion.
