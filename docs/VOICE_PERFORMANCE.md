@@ -47,6 +47,33 @@ Defaults use Faster-Whisper `base` on CPU (`int8`), beam size 3, and an Indonesi
 
 Recording begins/stops on F9; speak after recording starts and do not hit F9 immediately. Use a stable microphone input and quieter surroundings. Avoid aggressive word-substitution rules that could alter genuine speech.
 
+## Latest hardware test (5 Nov 2026)
+
+Observed: STT first turn 5.53s, Qwen3.5 load 17.35s,
+prompt 0.39s, generation 0.44s (18 tokens), Windows speech plus
+playback 9.71s. Model generation is **not** the slow part; the
+cold-load dominates. The audio duration also contributes to the
+last measurement.
+
+The new optional warmup defaults to enabled:
+
+```dotenv
+SATOU_VOICE_WARMUP=true
+SATOU_OLLAMA_KEEP_ALIVE=30m
+```
+
+Warmup moves the model-load wait to application startup, **not**
+eliminates loading time or reduces inference compute requirements.
+First startup may therefore pause 15-25 seconds or longer. Ollama
+keeps the model loaded for up to 30 minutes after a request, consuming
+VRAM/RAM in the meantime. If you run games or other GPU-heavy apps,
+set `SATOU_OLLAMA_KEEP_ALIVE=5m`, disable warmup, or run `ollama stop qwen3.5:2b`
+after exiting Satou.
+
+To inspect GPU usage **while model is loaded**, run `ollama ps` in
+another PowerShell window after warmup, not before starting Satou.
+The earlier 63 MiB GPU reading was an idle measurement.
+
 ## Latency / hardware inspection
 
 ```powershell
