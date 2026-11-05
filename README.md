@@ -1,18 +1,14 @@
 # Satou AI Assistant & Companion
 
-**Version 0.1 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended. Designed for i7-12700H, RAM 32 GB, RTX 3050 4 GB; actual model speed depends on drivers, quantization, and Ollama memory management.
+**Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
-> This is an **honest foundation**, not a complete desktop agent or animated companion. Functional: text chat via Ollama, explicit safe PC commands, persistent opt-in facts, optional microphone-to-speech roundtrip, optional Gemini, basic tests, legacy memory migration. Not yet implemented: wake word, voice interruption, Live2D, camera, screen understanding, automatic tool calling, semantic memory retrieval, reactive desktop UI.
+## Start (Windows PowerShell)
 
-## 1. Start on Windows PowerShell
-
-Install Python 3.11 or 3.12, Git and Ollama first.
+Install Python 3.11/3.12, Git and Ollama, then:
 
 ```powershell
-cd satou-v2-starter
 py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 pip install -r requirements.txt
 Copy-Item .env.example .env
 ollama pull qwen3.5:0.8b
@@ -21,92 +17,78 @@ python main.py --doctor
 python main.py
 ```
 
-If `py -3.12` is unavailable, use your installed compatible Python with `py -m venv .venv`. Start Ollama first. Never install giant default `qwen3.5:latest` by accident — specify tags explicitly.
+Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
-Useful commands: `/help`, `/models`, `/remember Saya suka ...`, `/memories`, `/forget 1`, `/reset`, `/open https://example.com`, `/app notepad`, `/read notes.txt`, `/exit`.
-
-Put files for `/read` inside the `workspace/` folder (created automatically). No arbitrary shell, deletion, overwrite, or app execution. LLM text does **not** automatically execute tools.
-
-## 2. Local model plan
-
-| Role | Default | Optional upgrade | Note |
-|---|---|---|---|
-| Lightweight | `qwen3.5:0.8b` | `qwen3:1.7b` | Fast, but reduced quality |
-| Chat | `qwen3.5:2b` | `qwen3.5:4b` | 4B model may cause CPU offload on 4GB VRAM |
-| Vision (future) | `qwen3.5:2b` | `gemma3:4b` | Vision not yet wired |
-| Embeddings (future) | `embeddinggemma` | — | Not yet wired into retrieval |
-
-`qwen3.5:2b` supports images but current chat uses text. `SATOU_NUM_CTX=4096` intentionally limits KV cache use. Ollama may use GPU and CPU jointly. Only download extra models when required.
-
-```powershell
-# Optional later, not essential to first boot:
-ollama pull qwen3.5:4b
-ollama pull embeddinggemma
-```
-
-Edit `.env` to change models. Model names must match `ollama list`.
-
-## 3. Optional voice demo
+## Voice Engine v2 — branch develop
 
 ```powershell
 pip install -r requirements-voice.txt
-python main.py
-# Type /voice to record 5 seconds, transcribe via CPU Whisper, then speak via Edge TTS
+python main.py --voice
 ```
 
-Requires a working microphone, speakers, and **internet for Edge-TTS**. Whisper model downloads at first use. Voice demo is fixed 5-second recording; no hotkey, wake word, real-time interruption, or offline Piper fallback yet. Voice is consciously isolated to avoid inheriting duplicate F9 handlers from v1.
+- **F9**: begin recording; press **F9** again to transcribe, ask Ollama, and hear Edge-TTS.
+- **ESC**: discard an active recording, stop audio playback, or discard a pending answer.
+- **Ctrl+C**: close Satou voice mode.
+- Each recording is capped at 60 seconds. STT is Faster-Whisper on CPU by default; Edge-TTS requires internet. Models are loaded lazily on first request.
+- This is a **single hotkey listener/state machine**, replacing duplicate F9 event handlers from the old project. The old `/voice` demo remains available for comparison.
+- **Known limitations:** ESC cannot forcibly terminate an in-flight Ollama inference or Edge-TTS synthesis. It suppresses stale speech after cancellation, and stops playback when active. User may wait for the pending worker to finish before restarting. There is no keyword wake word, continuous voice interruption during TTS, TTS streaming or Piper offline fallback yet.
+- This voice mode does not execute arbitrary computer tools. Spoken slash commands are treated as conversation, not commands.
+- All audio stays local for STT. Voice output text is sent to Edge-TTS cloud when using voice mode.
 
-## 4. Optional cloud provider (explicit opt-in)
+## Local model plan
+
+| Role | Default | Optional upgrade |
+|---|---|---|
+| Lightweight | `qwen3.5:0.8b` | `qwen3:1.7b` |
+| Chat | `qwen3.5:2b` | `qwen3.5:4b` |
+| Vision (future) | `qwen3.5:2b` | `gemma3:4b` |
+| Embedding (future) | `embeddinggemma` | — |
+
+`SATOU_NUM_CTX=4096` reduces memory pressure. Download extra models only if needed. Configure Ollama models in `.env`.
+
+## Cloud provider (optional)
 
 ```powershell
 pip install -r requirements-cloud.txt
 ```
 
-Set `SATOU_ENABLE_CLOUD=true` and `GEMINI_API_KEY=...` in `.env` and use `!cloud pesan`. Normal chat stays on Ollama; no automatic cloud routing or private data transfer. Verify `GEMINI_MODEL` against your Gemini account before enabling; its name is configurable. `.env` is ignored by Git.
+Set `SATOU_ENABLE_CLOUD=true` and `GEMINI_API_KEY` inside `.env`. `!cloud` explicitly selects cloud, with no automatic forwarding of private data.
 
-## 5. Legacy database migration
+## Legacy memory migration
 
-**Back up** your old zip / `memory.db` first. Do not copy `memory.db`, `conversation_log.db`, `site_history.db`, voice models or keys to GitHub.
+Back up old `memory.db` first; do not commit databases or API keys.
 
 ```powershell
 python -m scripts.migrate_legacy_memory --source "C:\path\to\old\memory.db" --dest "data\satou.db"
 ```
 
-Copies only *active* facts (`content`, `category`) into new SQLite schema. It does not alter the original and does not import old cloud-generated embeddings (different embedding vector spaces cannot safely be mixed). It also does not import old raw conversations or private histories. A later semantic indexing step will compute fresh local embeddings if enabled.
+Migration imports active memory facts, not raw conversations or embeddings; those will need fresh local indexing.
 
-## 6. Tests and repository
+## Quality & safety
 
 ```powershell
 python -m unittest discover -s tests -v
-git init
-git add .
-git status
-git commit -m "chore: bootstrap Satou 2.0 foundation"
-git branch -M main
-# Create an empty repository in GitHub, then:
-git remote add origin https://github.com/YOUR_USERNAME/satou-ai-companion.git
-git push -u origin main
 ```
 
-**Before `git add`**, inspect `git status` and ensure no secrets, private DBs, personal model files or downloaded dependencies are tracked. `.gitignore` blocks these patterns by default. If you copied secrets into any tracked text file, remove them.
+No automatic LLM tool execution, arbitrary shell, file deletion, or overwrite. Readable workspace is restricted. Screenshot, webcam, wake word, Live2D, autonomous multi-step tasks and semantic retrieval are planned. Mic/camera/screen should always have visible controls, with confirmation on risky actions.
 
-## 7. Architecture and roadmap
+## Structure
 
-```
+```text
+main.py
 satou/
-  cli.py                  # single command entrypoint
-  settings.py             # one configuration source
-  core/assistant.py       # local/cloud conversation orchestration
-  core/router.py          # opt-in provider selection
-  core/persona.py         # Satou identity
-  providers/ollama.py     # local REST provider
-  providers/gemini.py     # cloud opt-in
-  memory/store.py         # SQLite fact & optional interaction log
-  tools/pc.py             # explicit allowlisted tools
-  voice/basic.py          # optional fixed-duration voice demo
+  cli.py                 # CLI: --doctor, --voice, text commands
+  settings.py            # .env configuration
+  core/assistant.py      # chat/memory
+  core/router.py         # local/fast/cloud overrides
+  providers/ollama.py
+  providers/gemini.py
+  memory/store.py
+  tools/pc.py            # safe explicit PC commands
+  voice/basic.py         # five-second voice demo
+  voice/engine.py        # F9/ESC engine with a single listener
 scripts/migrate_legacy_memory.py
+tests/
 ```
 
-Next stages: (1) structured action registry and confirmations, (2) streaming voice+F9+ESC interrupt with one state machine, (3) local embedding search and memory governance, (4) screenshot/webcam vision with permissions, (5) GUI/2D avatar, (6) reliable multistep agent.
-
-All screen/camera/mic features must remain opt-in with visible indicators; destructive tools always require user confirmation. Respect copyright and licensing for Live2D assets and voice models.
+Next: improve cancellation of in-flight requests, offline Piper backend, speech streaming, local embedding memory, then screen/camera vision and an opt-in 2D companion.
