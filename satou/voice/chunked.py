@@ -146,6 +146,10 @@ def stream_piper(
                 if profile:
                     print(f"[Profile] Piper chunk {i+1}/{len(chunks)}: "
                           f"synth={duration:.2f}s, playback={playback:.2f}s")
+        except BaseException:
+            # Release a blocked producer if the playback device raises.
+            cancel.set()
+            raise
         finally:
             # Model inference currently cannot be forcibly interrupted. Wait
             # for it before deleting temporary WAVs to avoid Windows WinError 32.
