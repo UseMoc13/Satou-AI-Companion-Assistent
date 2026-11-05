@@ -134,6 +134,13 @@ def speak(text: str, settings, cancel, on_speaking=None) -> str:
                 print(f"[Profile] Piper model load: {load_time:.2f}s")
             if cancel.is_set():
                 return backend
+            if bool(getattr(settings, "tts_chunked", True)):
+                from satou.voice.chunked import stream_piper
+                stream_piper(
+                    text, settings, cancel, on_speaking=on_speaking,
+                    engine=PIPER_ENGINE, player=_play_file,
+                )
+                return backend
             path = Path(folder) / "speech.wav"
             duration = PIPER_ENGINE.synthesize(
                 text, path, cancel, speed=float(getattr(settings, "piper_speed", 1.0))
