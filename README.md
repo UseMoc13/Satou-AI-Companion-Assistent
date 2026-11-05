@@ -29,8 +29,8 @@ python main.py --voice
 - **F9**: begin recording; press **F9** again to transcribe, ask Ollama, and hear Edge-TTS.
 - **ESC**: discard an active recording, stop audio playback, or discard a pending answer.
 - **Ctrl+C**: close Satou voice mode.
-- Each recording is capped at 60 seconds. STT is Faster-Whisper on CPU by default; Edge-TTS requires internet. Models are loaded lazily on first request.
-- This is a **single hotkey listener/state machine**, replacing duplicate F9 event handlers from the old project. The old `/voice` demo remains available for comparison.
+- Each recording is capped at 60 seconds. STT is Faster-Whisper on CPU by default; Windows SAPI works offline by default; Edge-TTS requires internet when explicitly selected. Models are loaded lazily on first request.
+- For Piper setup, microphone accuracy, GPU/CPU measurement and Edge 403 troubleshooting see [Voice & Performance guide](docs/VOICE_PERFORMANCE.md).\n- This is a **single hotkey listener/state machine**, replacing duplicate F9 event handlers from the old project. The old `/voice` demo remains available for comparison.
 - **Known limitations:** ESC cannot forcibly terminate an in-flight Ollama inference or Edge-TTS synthesis. It suppresses stale speech after cancellation, and stops playback when active. User may wait for the pending worker to finish before restarting. There is no keyword wake word, continuous voice interruption during TTS, TTS streaming or Piper offline fallback yet.
 - This voice mode does not execute arbitrary computer tools. Spoken slash commands are treated as conversation, not commands.
 - All audio stays local for STT. Voice output text is sent to Edge-TTS cloud when using voice mode.
@@ -91,4 +91,4 @@ scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: improve cancellation of in-flight requests, offline Piper backend, speech streaming, local embedding memory, then screen/camera vision and an opt-in 2D companion.
+Next: improve cancellation of in-flight requests, warm streaming TTS, local embedding memory, then screen/camera vision and an opt-in 2D companion.
