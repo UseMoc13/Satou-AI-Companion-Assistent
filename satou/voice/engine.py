@@ -184,6 +184,13 @@ class VoiceEngine:
                 print("[Satou] Ucapan tidak terdeteksi.")
                 return
             print(f"\nKamu (mic) > {transcript}")
+            from satou.voice.transcript_correction import normalize_transcript
+            corrected, changed = normalize_transcript(
+                transcript, enabled=getattr(self.settings, "stt_phrase_correction", True)
+            )
+            if changed:
+                print(f"[Satou] Koreksi transkrip: {transcript!r} -> {corrected!r}")
+                transcript = corrected
             # Transcription remains chat input, not an executable slash command.
             started = time.perf_counter()
             reply, backend = self.assistant.reply(transcript)
