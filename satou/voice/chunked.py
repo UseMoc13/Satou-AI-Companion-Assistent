@@ -24,11 +24,8 @@ def split_speech(text: str, max_chars: int = 145, min_chars: int = 38) -> list[s
     """
     if max_chars < 30 or min_chars < 1 or min_chars > max_chars:
         raise ValueError("Invalid speech chunk limits")
-    # Remove visual Markdown, which otherwise gets pronounced as punctuation.
-    cleaned = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", text)
-    cleaned = re.sub(r"\*\*|__|[`*_]", "", cleaned)
-    cleaned = re.sub(r"\[([^\]]+)\]\((?:https?://|www\.)[^)]+\)", r"\1", cleaned)
-    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    from satou.voice.text_cleaner import speech_text
+    cleaned = speech_text(text)
     if not cleaned:
         return []
     # A boundary requires whitespace, to avoid breaking decimals and URLs.
