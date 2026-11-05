@@ -36,6 +36,8 @@ class WarmupTests(unittest.TestCase):
             stt_device="cpu",
             stt_compute="int8",
             profile=False,
+            tts_backend="windows",
+            piper_model="",
         )
         provider = SimpleNamespace(preload=lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("offline")))
         ai = SimpleNamespace(settings=config, local=provider)
