@@ -23,10 +23,11 @@ class Ollama:
         except (HTTPError, URLError, TimeoutError, ValueError) as exc:
             raise ProviderError(f"Ollama tidak bisa diakses: {exc}") from exc
 
-    def chat(self, model: str, messages: list[dict], num_ctx: int = 4096) -> str:
+    def chat(self, model: str, messages: list[dict], num_ctx: int = 4096, max_tokens: int = 128) -> str:
         result = self._post("/api/chat", {"model": model, "messages": messages,
                                           "stream": False, "think": False,
-                                          "options": {"num_ctx": num_ctx}, "keep_alive": "2m"})
+                                          "options": {"num_ctx": num_ctx, "num_predict": max_tokens}, "keep_alive": "5m"})
+        self.last_stats = {key: result.get(key, 0) for key in ("total_duration", "load_duration", "prompt_eval_duration", "eval_duration", "prompt_eval_count", "eval_count")}
         answer = result.get("message", {}).get("content", "")
         if not answer:
             raise ProviderError("Ollama mengembalikan respons kosong. Cek model dan log Ollama.")
