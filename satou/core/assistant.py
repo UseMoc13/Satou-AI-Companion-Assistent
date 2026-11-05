@@ -28,7 +28,11 @@ class Assistant:
             answer = self.cloud.chat(msgs)
         else:
             model = self.settings.fast_model if backend == 'fast' else self.settings.chat_model
-            answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx)
+            answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx, max_tokens=self.settings.max_tokens)
+            if self.settings.profile:
+                stats = self.local.last_stats
+                convert = lambda key: stats.get(key, 0) / 1_000_000_000
+                print(f"[Profile] Ollama {model}: load={convert('load_duration'):.2f}s, prompt={convert('prompt_eval_duration'):.2f}s, generate={convert('eval_duration'):.2f}s, output={stats.get('eval_count',0)} tokens")
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
         if self.settings.conversation_log:
