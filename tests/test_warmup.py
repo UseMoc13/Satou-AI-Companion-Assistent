@@ -11,11 +11,12 @@ class WarmupTests(unittest.TestCase):
     def test_preload_payload(self):
         model = Ollama("http://127.0.0.1:11434")
         with patch.object(model, "_post", return_value={"load_duration": 100}) as request:
-            result = model.preload("qwen3.5:2b", "30m")
+            result = model.preload("qwen3.5:2b", "30m", num_ctx=4096)
         self.assertEqual(result["load_duration"], 100)
         request.assert_called_once_with(
             "/api/generate",
-            {"model": "qwen3.5:2b", "stream": False, "keep_alive": "30m"},
+            {"model": "qwen3.5:2b", "stream": False, "keep_alive": "30m",
+             "options": {"num_ctx": 4096}},
         )
 
     def test_warmup_off_is_noop(self):
@@ -30,6 +31,7 @@ class WarmupTests(unittest.TestCase):
             warmup_voice=True,
             chat_model="qwen3.5:2b",
             keep_alive="30m",
+            num_ctx=4096,
             stt_model="base",
             stt_device="cpu",
             stt_compute="int8",
