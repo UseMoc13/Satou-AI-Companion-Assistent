@@ -239,6 +239,18 @@ class VoiceEngine:
                 print(f"[Profile] Whisper preload: {time.perf_counter()-start:.2f}s")
         except Exception as exc:
             print(f"[Satou] Preload Whisper dilewati: {exc}")
+        try:
+            from satou.voice.tts import warmup_piper, tts_backend
+            backend = tts_backend(self.settings.tts_backend, self.settings.piper_model)
+            print(f"[Satou] TTS backend: {backend}")
+            piper_time = warmup_piper(self.settings)
+            if piper_time is not None and self.settings.profile:
+                print(f"[Profile] Piper preload: {piper_time:.2f}s (CPU)")
+            elif backend == "windows":
+                print("[Satou] Piper belum dikonfigurasi. Memakai Windows Speech.")
+        except Exception as exc:
+            print(f"[Satou] Peringatan TTS: {exc}")
+            print("[Satou] Periksa SATOU_PIPER_MODEL atau ubah SATOU_TTS_BACKEND=windows")
         print("[Satou] Persiapan selesai. Siap menerima input F9.")
 
     def run(self) -> None:
