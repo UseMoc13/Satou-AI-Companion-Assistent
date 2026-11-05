@@ -219,7 +219,8 @@ class VoiceEngine:
         start = time.perf_counter()
         try:
             stats = self.assistant.local.preload(
-                self.settings.chat_model, keep_alive=self.settings.keep_alive
+                self.settings.chat_model, keep_alive=self.settings.keep_alive,
+                num_ctx=self.settings.num_ctx,
             )
             if self.settings.profile:
                 print(f"[Profile] Ollama preload: {time.perf_counter()-start:.2f}s; "
