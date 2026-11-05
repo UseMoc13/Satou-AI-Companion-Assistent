@@ -38,6 +38,8 @@ class Settings:
     stt_prompt: str = os.getenv("SATOU_STT_PROMPT", "Satou, Ollama, Python, Windows, laptop, jam, cuaca, aplikasi.")
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
+    keep_alive: str = os.getenv("SATOU_OLLAMA_KEEP_ALIVE", "30m")
+    warmup_voice: bool = _flag("SATOU_VOICE_WARMUP", True)
     profile: bool = _flag("SATOU_PROFILE", True)
     max_tokens: int = int(os.getenv("SATOU_MAX_TOKENS", "128"))
     tts_voice: str = os.getenv("SATOU_TTS_VOICE", "id-ID-GadisNeural")
