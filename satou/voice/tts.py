@@ -97,6 +97,8 @@ def warmup_piper(settings) -> float | None:
 
 def speak(text: str, settings, cancel, on_speaking=None) -> str:
     """Speak one response and return the actual backend used."""
+    from satou.voice.text_cleaner import speech_text
+    text = speech_text(text)
     if not text or cancel.is_set():
         return "none"
 
