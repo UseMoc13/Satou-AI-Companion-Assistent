@@ -5,7 +5,6 @@ No automatic PC action execution occurs from transcribed speech.
 """
 from __future__ import annotations
 
-import asyncio
 from enum import Enum
 from pathlib import Path
 import queue
@@ -127,50 +126,31 @@ class VoiceEngine:
                 writer.setframerate(SAMPLE_RATE)
                 writer.writeframes(audio)
             segments, _ = self._model.transcribe(
-                str(path), language=self.settings.language, vad_filter=True
+                str(path),
+                language=self.settings.language,
+                vad_filter=True,
+                beam_size=self.settings.stt_beam,
+                condition_on_previous_text=False,
+                initial_prompt=self.settings.stt_prompt or None,
             )
             return join_segments(segments)
 
-    @staticmethod
-    async def _generate_speech(text: str, voice: str, output: Path) -> None:
-        import edge_tts
-        await edge_tts.Communicate(text, voice).save(str(output))
-
     def _speak(self, text: str, cancel: threading.Event) -> None:
-        if not text or cancel.is_set():
-            return
-        try:
-            import pygame
-        except ImportError as exc:
-            raise RuntimeError("Install requirements-voice.txt terlebih dahulu") from exc
-        with tempfile.TemporaryDirectory(prefix="satou-tts-") as folder:
-            output = Path(folder) / "voice.mp3"
-            # Edge-TTS requires the internet; synthesis may not be interruptible.
-            asyncio.run(self._generate_speech(text, self.settings.tts_voice, output))
-            if cancel.is_set():
-                return
-            pygame.mixer.init()
-            try:
-                pygame.mixer.music.load(str(output))
-                if cancel.is_set():
-                    return
-                self.events.put(("speaking", None))
-                pygame.mixer.music.play()
-                while pygame.mixer.music.get_busy():
-                    if cancel.is_set():
-                        break
-                    time.sleep(0.05)
-            finally:
-                pygame.mixer.music.stop()
-                try:
-                    pygame.mixer.music.unload()
-                except (AttributeError, pygame.error):
-                    pass
-                pygame.mixer.quit()
+        from satou.voice.tts import speak
+
+        def on_speaking():
+            self.events.put(("speaking", None))
+
+        backend = speak(text, self.settings, cancel, on_speaking)
+        if self.settings.profile and not cancel.is_set():
+            print(f"[Profile] TTS backend: {backend}")
 
     def _process_turn(self, audio: bytes, cancel: threading.Event) -> None:
         try:
+            started = time.perf_counter()
             transcript = self._transcribe(audio)
+            if self.settings.profile:
+                print(f'[Profile] STT: {time.perf_counter()-started:.2f}s')
             if cancel.is_set():
                 return
             if not transcript:
@@ -178,11 +158,17 @@ class VoiceEngine:
                 return
             print(f"\nKamu (mic) > {transcript}")
             # Transcription remains chat input, not an executable slash command.
+            started = time.perf_counter()
             reply, backend = self.assistant.reply(transcript)
+            if self.settings.profile:
+                print(f'[Profile] AI end-to-end: {time.perf_counter()-started:.2f}s')
             if cancel.is_set():
                 return
             print(f"\n{self.settings.name} [{backend}] > {reply}")
+            started = time.perf_counter()
             self._speak(reply, cancel)
+            if self.settings.profile:
+                print(f'[Profile] TTS synthesis + playback: {time.perf_counter()-started:.2f}s')
         except Exception as exc:
             self.events.put(("warning", f"Voice error: {exc}"))
         finally:
