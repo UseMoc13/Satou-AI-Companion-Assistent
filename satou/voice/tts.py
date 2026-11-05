@@ -1,7 +1,7 @@
-"""Offline-first speech: Piper model -> Windows SAPI; Edge only by explicit choice.
+"""Offline-first speech: persistent Piper -> Windows SAPI -> optional Edge.
 
-Audio playback and speech subprocesses obey a cancellation event.
-Piper requires piper-tts package and both .onnx and .onnx.json voice files.
+Piper synthesis is CPU-only, leaving VRAM for Ollama. The timing of model
+load, synthesis and playback is measured independently.
 """
 from __future__ import annotations
 
@@ -10,7 +10,6 @@ import base64
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 import time
 
@@ -27,17 +26,12 @@ def tts_backend(preference: str, piper_model: str | Path | None, platform: str |
     return "windows" if platform == "nt" else "edge"
 
 
-def _execute(cmd: list[str], cancel, *, text: str | None = None) -> None:
-    """Run a child program without blocking cancellation forever."""
+def _execute(cmd: list[str], cancel) -> None:
+    """Windows Speech subprocess, stoppable with ESC."""
     proc = subprocess.Popen(
-        cmd, stdin=subprocess.PIPE if text is not None else subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+        cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
     )
     try:
-        if text is not None:
-            assert proc.stdin is not None
-            proc.stdin.write(text.encode("utf-8"))
-            proc.stdin.close()
         while proc.poll() is None:
             if cancel.is_set():
                 proc.terminate()
@@ -50,7 +44,7 @@ def _execute(cmd: list[str], cancel, *, text: str | None = None) -> None:
             time.sleep(0.05)
         if proc.returncode != 0:
             detail = (proc.stderr.read() if proc.stderr else b"").decode("utf-8", errors="replace")
-            raise RuntimeError(f"TTS subprocess failed ({proc.returncode}): {detail[-500:]}")
+            raise RuntimeError(f"Windows TTS gagal ({proc.returncode}): {detail[-500:]}")
     finally:
         if proc.poll() is None:
             proc.kill()
@@ -59,13 +53,16 @@ def _execute(cmd: list[str], cancel, *, text: str | None = None) -> None:
             proc.stderr.close()
 
 
-def _play_file(path: Path, cancel, on_speaking=None) -> None:
+def _play_file(path: Path, cancel, on_speaking=None) -> float:
+    """Play an existing audio file and return playback duration."""
     import pygame
+
+    started = time.perf_counter()
     pygame.mixer.init()
     try:
         pygame.mixer.music.load(str(path))
         if cancel.is_set():
-            return
+            return 0.0
         if on_speaking:
             on_speaking()
         pygame.mixer.music.play()
@@ -73,6 +70,7 @@ def _play_file(path: Path, cancel, on_speaking=None) -> None:
             if cancel.is_set():
                 break
             time.sleep(0.05)
+        return time.perf_counter() - started
     finally:
         pygame.mixer.music.stop()
         try:
@@ -87,38 +85,70 @@ async def _edge_generate(text: str, voice: str, path: Path):
     await edge_tts.Communicate(text, voice).save(str(path))
 
 
-def speak(text: str, settings, cancel, on_speaking=None) -> str:
-    """Speak a single response; returns actual backend used."""
-    if not text or cancel.is_set():
-        return "none"
+def warmup_piper(settings) -> float | None:
+    """Load configured Piper once at Satou startup, without any audio playback."""
     model = getattr(settings, "piper_model", "")
     backend = tts_backend(getattr(settings, "tts_backend", "auto"), model)
+    if backend != "piper":
+        return None
+    from satou.voice.piper_backend import PIPER_ENGINE
+    return PIPER_ENGINE.load(model)
+
+
+def speak(text: str, settings, cancel, on_speaking=None) -> str:
+    """Speak one response and return the actual backend used."""
+    if not text or cancel.is_set():
+        return "none"
+
+    model = getattr(settings, "piper_model", "")
+    preference = getattr(settings, "tts_backend", "auto")
+    backend = tts_backend(preference, model)
+    profile = getattr(settings, "profile", False)
+
     if backend == "windows":
         if os.name != "nt":
-            raise RuntimeError("Windows SAPI is available only on Windows")
-        # Encode text, never interpolate raw user/LLM text into PowerShell.
+            raise RuntimeError("Windows SAPI hanya tersedia di Windows")
         encoded_text = base64.b64encode(text.encode("utf-8")).decode("ascii")
         script = (
             "Add-Type -AssemblyName System.Speech; "
             "$s=New-Object System.Speech.Synthesis.SpeechSynthesizer; "
-            "$s.Speak([Text.Encoding]::UTF8.GetString("
-            f"[Convert]::FromBase64String('{encoded_text}')));"
+            "try { $s.Speak([Text.Encoding]::UTF8.GetString("
+            f"[Convert]::FromBase64String('{encoded_text}'))) }}"
+            " finally { $s.Dispose() }"
         )
         encoded_script = base64.b64encode(script.encode("utf-16le")).decode("ascii")
         if on_speaking:
             on_speaking()
+        start = time.perf_counter()
         _execute(["powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded_script], cancel)
+        if profile:
+            print(f"[Profile] Windows TTS process + speech: {time.perf_counter()-start:.2f}s")
         return backend
+
     with tempfile.TemporaryDirectory(prefix="satou-tts-") as folder:
         if backend == "piper":
-            if not model or not Path(model).is_file() or not Path(str(model) + ".json").is_file():
-                raise FileNotFoundError("Piper needs a .onnx model and its .onnx.json config; set SATOU_PIPER_MODEL")
+            from satou.voice.piper_backend import PIPER_ENGINE
+            start = time.perf_counter()
+            load_time = PIPER_ENGINE.load(model)
+            if profile:
+                print(f"[Profile] Piper model load: {load_time:.2f}s")
+            if cancel.is_set():
+                return backend
             path = Path(folder) / "speech.wav"
-            cmd = [sys.executable, "-m", "piper", "--model", str(model), "--output_file", str(path)]
-            _execute(cmd, cancel, text=text)
+            duration = PIPER_ENGINE.synthesize(
+                text, path, cancel, speed=float(getattr(settings, "piper_speed", 1.0))
+            )
+            if profile:
+                print(f"[Profile] Piper synthesis: {duration:.2f}s")
         else:
             path = Path(folder) / "speech.mp3"
+            start = time.perf_counter()
             asyncio.run(_edge_generate(text, settings.tts_voice, path))
-        if not cancel.is_set():
-            _play_file(path, cancel, on_speaking)
+            if profile:
+                print(f"[Profile] Edge synthesis/network: {time.perf_counter()-start:.2f}s")
+
+        if not cancel.is_set() and path.is_file() and path.stat().st_size > 44:
+            played = _play_file(path, cancel, on_speaking)
+            if profile:
+                print(f"[Profile] Audio playback: {played:.2f}s")
     return backend
