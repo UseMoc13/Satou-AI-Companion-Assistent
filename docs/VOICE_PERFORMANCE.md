@@ -115,3 +115,28 @@ Do not assume that all VRAM is free; Windows graphics, browsers and games also u
 If the voice is still silent, test default Windows output device, volume, and system voice installation. For Piper, ensure both model files exist and `python -m piper --help` runs inside the activated environment.
 
 ESC cancels recorded audio or ongoing playback. It does not yet forcibly cancel an Ollama inference that was already sent to the server.
+
+
+## Model preload regression: 8192 vs 4096 context
+
+The November 5 test showed a 17.38s warmup, followed by another
+17.26s load on the first chat. `ollama ps` showed context 8192
+during warmup and 4096 during chat. The preloader previously omitted
+`num_ctx`, allowing Ollama to choose a different context size.
+
+This is now corrected: both `/api/generate` preload and
+`/api/chat` use the same configured `SATOU_NUM_CTX`.
+The first conversation should no longer trigger a full 17-second load
+**if** Ollama keeps the model resident and no competing request evicts
+or reconfigures it.
+
+Note that an empty-prompt preload response can omit
+`load_duration`. A displayed `load_duration=0.00s` for that specific
+call does not imply there was no loading: use the separately measured
+wall-clock `Ollama preload` value.
+
+Test with two voice interactions and compare `[Profile] Ollama ... load=`
+and `ollama ps` after warmup. If the reload remains,
+check Ollama logs for model unload/reload, other Ollama clients,
+memory pressure and `num_ctx` settings. Do not force full GPU
+offload until the reason is understood.
