@@ -37,6 +37,7 @@ class Settings:
     stt_beam: int = int(os.getenv("SATOU_STT_BEAM", "5"))
     stt_normalize: bool = _flag("SATOU_STT_NORMALIZE", True)
     stt_min_logprob: float = float(os.getenv("SATOU_STT_MIN_LOGPROB", "-1.2"))
+    stt_phrase_correction: bool = _flag("SATOU_STT_PHRASE_CORRECTION", True)
     mic_device: str = os.getenv("SATOU_MIC_DEVICE", "").strip()
     stt_prompt: str = os.getenv("SATOU_STT_PROMPT", "Satou, Ollama, Python, Windows, laptop, jam, cuaca, aplikasi.")
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
