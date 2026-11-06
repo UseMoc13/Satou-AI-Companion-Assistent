@@ -56,6 +56,8 @@ class VoiceEngine:
         self._pressed: set[str] = set()
         self._pending_transcript: str | None = None
         self._last_stt_score: float | None = None
+        self._confirmation_cancel = threading.Event()
+        self._confirmation_worker: threading.Thread | None = None
 
     def _record_callback(self, indata, frames, _time_info, status) -> None:
         if status:
@@ -248,8 +250,35 @@ class VoiceEngine:
         finally:
             self.events.put(("done", cancel))
 
+    def _stop_confirmation_audio(self) -> None:
+        """Cancel the separate confirmation prompt without touching the AI turn."""
+        self._confirmation_cancel.set()
+
+    def _start_confirmation_audio(self, transcript: str) -> None:
+        """Speak an interruptible prompt, independent of LLM and its history."""
+        if not getattr(self.settings, "voice_spoken_confirmation", True):
+            return
+        from satou.voice.confirmation import spoken_confirmation_prompt
+        cancel = threading.Event()
+        self._confirmation_cancel = cancel
+        prompt = spoken_confirmation_prompt(transcript)
+
+        def play_prompt() -> None:
+            try:
+                from satou.voice.tts import speak
+                speak(prompt, self.settings, cancel)
+            except Exception as exc:
+                if not cancel.is_set():
+                    self.events.put(("warning", f"Audio konfirmasi gagal: {exc}"))
+
+        self._confirmation_worker = threading.Thread(
+            target=play_prompt, daemon=True, name="satou-confirmation-audio"
+        )
+        self._confirmation_worker.start()
+
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
+            self._stop_confirmation_audio()
             self._pending_transcript = None
             if self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
@@ -267,9 +296,11 @@ class VoiceEngine:
                 self._pending_transcript = str(payload)
                 self.phase = VoicePhase.CONFIRMING
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
+                self._start_confirmation_audio(self._pending_transcript)
         elif action == "f8":
             if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
                 confirmed = self._pending_transcript
+                self._stop_confirmation_audio()
                 self._pending_transcript = None
                 self._cancel = threading.Event()
                 self.phase = VoicePhase.PROCESSING
@@ -282,6 +313,7 @@ class VoiceEngine:
                 print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
         elif action == "f9":
             if self.phase == VoicePhase.CONFIRMING:
+                self._stop_confirmation_audio()
                 self._pending_transcript = None
                 self._start_recording()
             elif self.phase == VoicePhase.IDLE:
@@ -292,6 +324,7 @@ class VoiceEngine:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
             if self.phase == VoicePhase.CONFIRMING:
+                self._stop_confirmation_audio()
                 self._pending_transcript = None
                 self.phase = VoicePhase.IDLE
                 print("[Satou] Transkripsi dibatalkan; tidak dikirim ke AI.")
@@ -388,7 +421,7 @@ class VoiceEngine:
                 self._pressed.discard(name)
 
         self.warmup()
-        print("Satou Voice v4.2 | F9: rekam / ulang | F8: konfirmasi | ESC: batal / stop | Ctrl+C: keluar")
+        print("Satou Voice v4.3 | F9: rekam / ulang | F8: konfirmasi | ESC: batal / stop | Ctrl+C: keluar")
         print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.start()
@@ -403,6 +436,7 @@ class VoiceEngine:
         except KeyboardInterrupt:
             print("\n[Satou] Menutup voice mode...")
         finally:
+            self._stop_confirmation_audio()
             self._cancel.set()
             if self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
