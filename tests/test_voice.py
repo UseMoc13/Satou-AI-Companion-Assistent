@@ -46,6 +46,26 @@ class VoiceTests(unittest.TestCase):
         self.assertIn("self.assistant.reply(transcript)", source)
         self.assertNotIn("handle_command(", source)
 
+    def test_voice_engine_uses_live_piper_when_enabled(self):
+        settings = SimpleNamespace(
+            name="Satou", profile=False, tts_backend="piper",
+            piper_model="models/piper/test.onnx", llm_streaming=True,
+            tts_chunked=True, stt_phrase_correction=False,
+        )
+        assistant = SimpleNamespace(settings=settings)
+        assistant.reply_stream = lambda text, cancel=None: iter(["Halo semua."])
+        assistant.reply = lambda text: ("Fallback", "chat")
+        engine = VoiceEngine(assistant)
+        from satou.voice.piper_backend import PIPER_ENGINE
+        with patch.object(engine, "_transcribe", return_value="Halo") as transcribe, \
+             patch("satou.voice.tts.tts_backend", return_value="piper"), \
+             patch.object(PIPER_ENGINE, "load", return_value=0), \
+             patch("satou.voice.live_stream.speak_token_stream",
+                   return_value={"complete": True, "answer": "Halo semua."}) as live:
+            engine._process_turn(b"fakepcm", threading.Event())
+        live.assert_called_once()
+        self.assertEqual(engine.events.get_nowait()[0], "done")
+
     def test_done_event_resets_phase(self):
         engine = self.create_engine()
         engine.phase = VoicePhase.SPEAKING
