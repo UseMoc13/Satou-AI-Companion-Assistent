@@ -4,6 +4,7 @@ from satou.providers.gemini import Gemini
 from satou.providers.ollama import Ollama, ProviderError
 from satou.memory.store import MemoryStore
 from satou.memory.extraction import extract_fact
+from satou.memory.recall import memory_recall_reply
 from satou.settings import Settings
 from satou.tools.clock import local_clock_reply
 from satou.tools.arithmetic import arithmetic_reply
@@ -21,9 +22,13 @@ class Assistant:
         if not prompt:
             raise ValueError('Pesan kosong')
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
-        # Clock reads the host OS and cannot hallucinate the current time.
+        # Deterministic tools avoid hallucinations from small local models.
         if prompt == text.strip():
-            clock_answer = arithmetic_reply(prompt) or local_clock_reply(prompt)
+            memory_answer = (
+                memory_recall_reply(prompt, self.memory, self.settings.name)
+                if getattr(self.settings, "companion_memory", True) else None
+            )
+            clock_answer = memory_answer or arithmetic_reply(prompt) or local_clock_reply(prompt)
             if clock_answer is not None:
                 self.history += [
                     {'role': 'user', 'content': prompt},
@@ -33,7 +38,8 @@ class Assistant:
                 if self.settings.conversation_log:
                     self.memory.log('user', prompt)
                     self.memory.log('assistant', clock_answer)
-                return clock_answer, 'arithmetic' if arithmetic_reply(prompt) is not None else 'system-clock'
+                return clock_answer, ('companion-memory' if memory_answer is not None else
+                                      'arithmetic' if arithmetic_reply(prompt) is not None else 'system-clock')
         context = self.memory.search(prompt)
         if getattr(self.settings, 'companion_memory', True):
             context += self.memory.relevant_facts(prompt)
@@ -76,7 +82,11 @@ class Assistant:
 
         started = time.perf_counter()
         if prompt == text.strip():
-            quick_answer = arithmetic_reply(prompt) or local_clock_reply(prompt)
+            memory_answer = (
+                memory_recall_reply(prompt, self.memory, self.settings.name)
+                if getattr(self.settings, "companion_memory", True) else None
+            )
+            quick_answer = memory_answer or arithmetic_reply(prompt) or local_clock_reply(prompt)
             if quick_answer is not None:
                 if cancel is not None and cancel.is_set():
                     return
