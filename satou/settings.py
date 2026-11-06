@@ -39,6 +39,7 @@ class Settings:
     stt_min_logprob: float = float(os.getenv("SATOU_STT_MIN_LOGPROB", "-1.2"))
     stt_phrase_correction: bool = _flag("SATOU_STT_PHRASE_CORRECTION", True)
     voice_confirmation: bool = _flag("SATOU_VOICE_CONFIRMATION", True)
+    voice_spoken_confirmation: bool = _flag("SATOU_VOICE_SPOKEN_CONFIRMATION", True)
     voice_confirm_logprob: float = float(os.getenv("SATOU_VOICE_CONFIRM_LOGPROB", "-0.85"))
     mic_device: str = os.getenv("SATOU_MIC_DEVICE", "").strip()
     stt_prompt: str = os.getenv("SATOU_STT_PROMPT", "Satou, Ollama, Python, Windows, laptop, jam, cuaca, aplikasi.")
