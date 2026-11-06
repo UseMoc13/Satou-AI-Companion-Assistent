@@ -33,6 +33,28 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## AI Core v5 — Companion Memory
+
+Satou now stores small structured facts in a separate SQLite table,
+with `user` and `assistant` namespaces. Existing memories and tool
+audit data are preserved.
+
+```text
+/remember-fact Nama saya Budi.
+/remember-fact Saya suka Hollow Knight.
+/remember-fact Nama kamu adalah Satou.
+/facts
+/forget-fact ID
+```
+
+Relevant facts are retrieved locally for regular conversation. Automatic
+fact capture is **off by default** (`SATOU_COMPANION_AUTO_CAPTURE=false`);
+it can be opted into for a very small set of positive, unambiguous
+sentences. Sensitive details and uncertain voice transcripts are not
+intentionally auto-saved. No new packages or models required.
+
+**[Companion Memory v5 setup, safety and tests](docs/COMPANION_MEMORY_V5.md)**
+
 ## Voice v4.3 — spoken confirmation
 
 Uncertain Whisper transcripts now also receive a short spoken confirmation
@@ -210,7 +232,8 @@ satou/
   providers/ollama.py
   providers/ollama_stream.py # Ollama streamed NDJSON client
   providers/gemini.py
-  memory/store.py
+  memory/store.py       # legacy and structured local SQLite memory
+  memory/extraction.py  # opt-in selective fact extraction
   tools/pc.py            # safe explicit PC commands
   tools/registry.py      # explicit read-only tool allowlist
   tools/planner.py       # LLM JSON proposal (no execution)
@@ -225,4 +248,4 @@ scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: validate v4.2 transcript confirmation on Windows, then add optional spoken confirmation, gated voice tool permissions, semantic memory, and screen/camera vision.
+Next: validate v5 Companion Memory on Windows, then add an explicit memory review queue, opt-in semantic retrieval, gated voice tools and screen/camera vision.
