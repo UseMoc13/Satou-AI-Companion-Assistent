@@ -50,6 +50,7 @@ class Settings:
     warmup_voice: bool = _flag("SATOU_VOICE_WARMUP", True)
     profile: bool = _flag("SATOU_PROFILE", True)
     max_tokens: int = int(os.getenv("SATOU_MAX_TOKENS", "128"))
+    voice_max_tokens: int = int(os.getenv("SATOU_VOICE_MAX_TOKENS", "256"))
     tts_voice: str = os.getenv("SATOU_TTS_VOICE", "id-ID-GadisNeural")
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
