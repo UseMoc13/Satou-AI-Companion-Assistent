@@ -8,7 +8,22 @@ from satou.tools.arithmetic import arithmetic_reply, parse_number
 from satou.core.assistant import Assistant
 from satou.providers.ollama import Ollama
 from satou.providers.ollama_stream import StreamProviderError
-from tests.test_ollama_stream import Response, event
+import json
+
+
+class Response:
+    def __init__(self, events):
+        self.events = [json.dumps(e).encode("utf-8") + b"\\n" for e in events]
+    def __enter__(self):
+        return self
+    def __exit__(self, *_):
+        return False
+    def __iter__(self):
+        return iter(self.events)
+
+
+def event(chunk="", done=False, **extras):
+    return {"message": {"content": chunk}, "done": done, **extras}
 
 
 class ArithmeticTests(unittest.TestCase):
