@@ -33,6 +33,20 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## AI Core v5.2 — opt-in model-mediated memory (preview)
+
+The v5.1.2 baseline passed **150/150 Windows tests**. In this preview,
+`SATOU_MEMORY_RESPONSE_MODE=model` asks Qwen3.5 to reason about memory
+questions using relevant local SQLite facts and recent chat history,
+instead of relying on fixed response templates. Text and streamed voice
+both use the same retrieved memory. `direct` remains the default and
+safe fallback while AI grounding is evaluated.
+
+The AI cannot execute arbitrary SQL. Memory writes remain manually
+controlled by default.
+
+**[Model-Mediated Memory v5.2 setup](docs/MODEL_MEDIATED_MEMORY_V52.md)**
+
 ## AI Core v5.1 — reliable direct memory recall
 
 After the first v5 Windows test (**136/136 passed**), a real interaction
@@ -268,4 +282,4 @@ scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: validate v5.1 local memory recall on Windows, then add an explicit memory review queue, opt-in semantic retrieval, gated voice tools and screen/camera vision.
+Next: validate optional v5.2 model-mediated memory on Windows, then improve relevance retrieval and add a memory review queue, gated voice tools and screen/camera vision.
