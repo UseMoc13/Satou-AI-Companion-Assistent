@@ -54,3 +54,88 @@ class Assistant:
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
         return answer, backend
+
+    def reply_stream(self, text: str, cancel=None):
+        """Yield reply tokens. Store history only after successful completion.
+
+        Text mode and existing full-response voice mode still call reply().
+        A cancelled or failed Ollama stream never becomes an assistant turn.
+        """
+        import time
+
+        backend, prompt = route(text, self.settings.enable_cloud)
+        if not prompt:
+            raise ValueError("Pesan kosong")
+        if cancel is not None and cancel.is_set():
+            return
+
+        started = time.perf_counter()
+        if prompt == text.strip():
+            quick_answer = local_clock_reply(prompt)
+            if quick_answer is not None:
+                if cancel is not None and cancel.is_set():
+                    return
+                yield quick_answer
+                if cancel is not None and cancel.is_set():
+                    return
+                self._save_stream_turn(prompt, quick_answer)
+                return
+
+        context = self.memory.search(prompt)
+        msgs = ([{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
+                + self.history[-12:] + [{'role': 'user', 'content': prompt}])
+
+        if backend == "cloud":
+            if not self.settings.enable_cloud:
+                raise ValueError("Cloud dinonaktifkan")
+            if not self.settings.gemini_key:
+                raise ValueError("GEMINI_API_KEY belum tersedia")
+            answer = self.cloud.chat(msgs)
+            if cancel is not None and cancel.is_set():
+                return
+            yield answer
+        else:
+            model = self.settings.fast_model if backend == "fast" else self.settings.chat_model
+            chunks = []
+            first_token = True
+            iterator = self.local.chat_stream(
+                model, msgs, num_ctx=self.settings.num_ctx,
+                max_tokens=self.settings.max_tokens,
+                keep_alive=self.settings.keep_alive, cancel=cancel
+            )
+            try:
+                for part in iterator:
+                    if cancel is not None and cancel.is_set():
+                        return
+                    if first_token:
+                        first_token = False
+                        if self.settings.profile:
+                            print(f"[Profile] Ollama first token: {time.perf_counter()-started:.2f}s")
+                    chunks.append(part)
+                    yield part
+            finally:
+                close = getattr(iterator, "close", None)
+                if close is not None:
+                    close()
+            answer = "".join(chunks)
+            if self.settings.profile and not (cancel is not None and cancel.is_set()):
+                stats = getattr(self.local, 'last_stats', {})
+                print(f"[Profile] Ollama streaming complete: "
+                      f"{time.perf_counter()-started:.2f}s, "
+                      f"output={stats.get('eval_count', 0)} tokens")
+
+        if cancel is not None and cancel.is_set():
+            return
+        if not answer.strip():
+            raise ProviderError("Respons streaming kosong")
+        self._save_stream_turn(prompt, answer)
+
+    def _save_stream_turn(self, prompt: str, answer: str) -> None:
+        self.history += [
+            {'role': 'user', 'content': prompt},
+            {'role': 'assistant', 'content': answer}
+        ]
+        self.history = self.history[-24:]
+        if self.settings.conversation_log:
+            self.memory.log('user', prompt)
+            self.memory.log('assistant', answer)
