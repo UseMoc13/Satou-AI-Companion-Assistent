@@ -22,6 +22,7 @@ class VoicePhase(str, Enum):
     RECORDING = "recording"
     PROCESSING = "processing"
     SPEAKING = "speaking"
+    CONFIRMING = "confirming"
 
 
 def pcm_duration(data: bytes, sample_rate: int = SAMPLE_RATE) -> float:
@@ -53,6 +54,8 @@ class VoiceEngine:
         self._cancel = threading.Event()
         self._worker: threading.Thread | None = None
         self._pressed: set[str] = set()
+        self._pending_transcript: str | None = None
+        self._last_stt_score: float | None = None
 
     def _record_callback(self, indata, frames, _time_info, status) -> None:
         if status:
@@ -116,6 +119,7 @@ class VoiceEngine:
         from faster_whisper import WhisperModel
         from satou.voice.audio_quality import prepare_pcm, confidence_score
 
+        self._last_stt_score = None
         audio, quality = prepare_pcm(
             audio, enabled=getattr(self.settings, "stt_normalize", True)
         )
@@ -154,10 +158,11 @@ class VoiceEngine:
             )
             segments = list(segments)
             score = confidence_score(segments)
+            self._last_stt_score = score
             if getattr(self.settings, "profile", False) and score is not None:
                 print(f"[Profile] Whisper confidence (avg logprob): {score:.2f}")
             threshold = getattr(self.settings, "stt_min_logprob", -1.2)
-            if score is not None and score < threshold:
+            if score is not None and score < threshold and not getattr(self.settings, "voice_confirmation", True):
                 print("[Satou] Ucapan kurang jelas; coba ulangi perlahan.")
                 return ""
             return join_segments(segments)
@@ -172,18 +177,23 @@ class VoiceEngine:
         if self.settings.profile and not cancel.is_set():
             print(f"[Profile] TTS backend: {backend}")
 
-    def _process_turn(self, audio: bytes, cancel: threading.Event) -> None:
+    def _process_turn(self, audio: bytes | None, cancel: threading.Event,
+                      confirmed_text: str | None = None) -> None:
         try:
-            started = time.perf_counter()
-            transcript = self._transcribe(audio)
-            if self.settings.profile:
-                print(f'[Profile] STT: {time.perf_counter()-started:.2f}s')
+            if confirmed_text is not None:
+                transcript = confirmed_text
+            else:
+                started = time.perf_counter()
+                transcript = self._transcribe(audio)
+                if self.settings.profile:
+                    print(f'[Profile] STT: {time.perf_counter()-started:.2f}s')
             if cancel.is_set():
                 return
             if not transcript:
                 print("[Satou] Ucapan tidak terdeteksi.")
                 return
-            print(f"\nKamu (mic) > {transcript}")
+            print(f"\nKamu (mic) > {transcript}" if confirmed_text is None
+                  else f"\nKamu (confirmed) > {transcript}")
             from satou.voice.transcript_correction import normalize_transcript
             corrected, changed = normalize_transcript(
                 transcript, enabled=getattr(self.settings, "stt_phrase_correction", True)
@@ -191,6 +201,13 @@ class VoiceEngine:
             if changed:
                 print(f"[Satou] Koreksi transkrip: {transcript!r} -> {corrected!r}")
                 transcript = corrected
+            if confirmed_text is None:
+                from satou.voice.confirmation import needs_confirmation
+                if needs_confirmation(transcript, self._last_stt_score,
+                        enabled=getattr(self.settings, "voice_confirmation", True),
+                        threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
+                    self.events.put(("confirm_required", transcript))
+                    return
             # Transcribed audio remains chat input, never executable CLI.
             from satou.voice.tts import tts_backend
             streaming = bool(getattr(self.settings, "llm_streaming", False))
@@ -229,7 +246,7 @@ class VoiceEngine:
         except Exception as exc:
             self.events.put(("warning", f"Voice error: {exc}"))
         finally:
-            self.events.put(("done", None))
+            self.events.put(("done", cancel))
 
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
@@ -316,6 +333,8 @@ class VoiceEngine:
         def name_of(key):
             if key == keyboard.Key.f9:
                 return "f9"
+            if key == keyboard.Key.f8:
+                return "f8"
             if key == keyboard.Key.esc:
                 return "esc"
             return None
@@ -332,7 +351,7 @@ class VoiceEngine:
                 self._pressed.discard(name)
 
         self.warmup()
-        print("Satou Voice v3.4 | F9: rekam / kirim | ESC: batal / stop | Ctrl+C: keluar")
+        print("Satou Voice v4.2 | F9: rekam / ulang | F8: konfirmasi | ESC: batal / stop | Ctrl+C: keluar")
         print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.start()
