@@ -33,6 +33,19 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Voice v4.3 — spoken confirmation
+
+Uncertain Whisper transcripts now also receive a short spoken confirmation
+through the already configured TTS backend, while the console shows the full
+transcript. The prompt uses a separate cancellable worker (no Ollama call);
+**F8** accepts, **F9** re-records and **ESC** discards.
+
+To turn off speech without removing text confirmation, use
+`SATOU_VOICE_SPOKEN_CONFIRMATION=false`. Defaults to `true` in the
+real Settings file. Existing PC tools remain text-only.
+
+**[Voice v4.3 spoken confirmation and Windows tests](docs/VOICE_SPOKEN_CONFIRMATION_V43.md)**
+
 ## Voice Reliability v4.2 — transcript confirmation
 
 Voice mode now checks ambiguous Whisper transcriptions before sending them
