@@ -5,6 +5,7 @@ from satou.providers.ollama import Ollama, ProviderError
 from satou.memory.store import MemoryStore
 from satou.memory.extraction import extract_fact
 from satou.memory.recall import memory_recall_reply
+from satou.memory.retrieval import contextual_facts
 from satou.settings import Settings
 from satou.tools.clock import local_clock_reply
 from satou.tools.arithmetic import arithmetic_reply
@@ -41,9 +42,7 @@ class Assistant:
                     self.memory.log('assistant', clock_answer)
                 return clock_answer, ('companion-memory' if memory_answer is not None else
                                       'arithmetic' if arithmetic_reply(prompt) is not None else 'system-clock')
-        context = self.memory.search(prompt)
-        if getattr(self.settings, 'companion_memory', True):
-            context += self.memory.relevant_facts(prompt)
+        context = self._memory_context(prompt)
         msgs = ([{'role':'system','content':system_prompt(self.settings.name, context)}]
                 + self.history[-12:] + [{'role':'user','content':prompt}])
         if backend == 'cloud':
@@ -98,9 +97,7 @@ class Assistant:
                 self._save_stream_turn(prompt, quick_answer)
                 return
 
-        context = self.memory.search(prompt)
-        if getattr(self.settings, "companion_memory", True):
-            context += self.memory.relevant_facts(prompt)
+        context = self._memory_context(prompt)
         msgs = ([{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
                 + self.history[-12:] + [{'role': 'user', 'content': prompt}])
 
@@ -148,6 +145,22 @@ class Assistant:
         if not answer.strip():
             raise ProviderError("Respons streaming kosong")
         self._save_stream_turn(prompt, answer)
+
+    def _memory_context(self, prompt: str) -> list[str]:
+        """Build an LLM context from stored facts, never from an LLM SQL query."""
+        context = self.memory.search(prompt)
+        if not getattr(self.settings, "companion_memory", True):
+            return context
+        if getattr(self.settings, "memory_retrieval_mode", "lexical") == "contextual":
+            facts = contextual_facts(
+                self.memory, prompt, self.history,
+                limit=getattr(self.settings, "memory_fact_limit", 5),
+                char_budget=getattr(self.settings, "memory_fact_budget", 700),
+            )
+        else:
+            facts = self.memory.relevant_facts(prompt)
+        context += facts
+        return context
 
     def _maybe_capture_fact(self, prompt: str) -> None:
         """Opt-in, conservative capture after a fully successful AI reply only."""
