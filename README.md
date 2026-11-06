@@ -33,6 +33,30 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## AI Core v4 — phase 1: explicit read-only tool registry
+
+Satou now has a typed, allowlisted **read-only tool registry** for
+`system_status`, `workspace_files` and `read_workspace_file`.
+Try it in text mode:
+
+```text
+/tools
+/tool system_status
+/tool workspace_files
+/tool read_workspace_file {"path":"notes.txt"}
+```
+
+**Security boundary:** tools run only when explicitly invoked via text CLI;
+LLM output or transcribed speech cannot execute them. The workspace reader
+is limited to existing text files inside `SATOU_WORKSPACE`; no shell,
+file writes or deletions are available. Autonomous tool planning with
+permission gates comes later.
+
+Occasional speech transcription errors are tracked for a future
+confirmation/re-recording flow, not changed in this milestone.
+
+**[AI Core v4 plan and voice confirmation backlog](docs/AI_CORE_V4.md)**
+
 ## System clock (read-only, local)
 
 Questions like `Jam berapa sekarang?` and `Tanggal berapa hari ini?`
@@ -140,6 +164,7 @@ satou/
   providers/gemini.py
   memory/store.py
   tools/pc.py            # safe explicit PC commands
+  tools/registry.py      # explicit read-only tool allowlist
   voice/basic.py         # five-second voice demo
   voice/engine.py        # F9/ESC engine with a single listener\n  voice/tts.py           # TTS backend selection and timing\n  voice/piper_backend.py # cached CPU Piper model\n  voice/chunked.py       # v3 pipelined speech chunk generator/playback
   voice/live_stream.py   # v3.4 incremental Ollama token-to-speech pipeline
@@ -150,4 +175,4 @@ scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: validate live streaming on Windows, improve stop during blocked inference, implement local embedding memory and safe PC tools, then screen/camera vision and an opt-in 2D companion.
+Next: implement typed model tool proposals and per-action permissions, add voice transcript confirmation/re-record, then local embedding memory, screen/camera vision and opt-in 2D companion.
