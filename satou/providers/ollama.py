@@ -40,6 +40,13 @@ class Ollama:
             raise ProviderError("Ollama mengembalikan respons kosong. Cek model dan log Ollama.")
         return answer
 
+    def chat_stream(self, model: str, messages: list[dict], num_ctx: int = 4096,
+                    max_tokens: int = 128, keep_alive: str = "30m", cancel=None):
+        from satou.providers.ollama_stream import stream_chat
+        yield from stream_chat(self, model, messages, num_ctx=num_ctx,
+                               max_tokens=max_tokens, keep_alive=keep_alive,
+                               cancel=cancel)
+
     def embed(self, model: str, text: str) -> list[float]:
         result = self._post("/api/embed", {"model": model, "input": text, "keep_alive": "30s"})
         vectors = result.get("embeddings", [])
