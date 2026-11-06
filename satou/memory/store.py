@@ -21,6 +21,7 @@ class MemoryStore:
         with self.connect() as db:
             db.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, content TEXT NOT NULL UNIQUE, category TEXT NOT NULL DEFAULT 'manual', created_at TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS interactions (id INTEGER PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS tool_audit (id INTEGER PRIMARY KEY, tool TEXT NOT NULL, decision TEXT NOT NULL, created_at TEXT NOT NULL)")
 
     @contextmanager
     def connect(self):
@@ -63,3 +64,24 @@ class MemoryStore:
     def log(self, role: str, content: str):
         with self.connect() as db:
             db.execute("INSERT INTO interactions(role,content,created_at) VALUES (?,?,?)", (role,content,timestamp()))
+
+    def audit_tool(self, name: str, decision: str) -> None:
+        """Store only minimal tool metadata: never prompts, file paths or content."""
+        if decision not in {"proposed", "approved", "denied", "completed", "failed"}:
+            raise ValueError("Invalid tool audit decision")
+        if name not in {"system_status", "workspace_files", "read_workspace_file"}:
+            raise ValueError("Tool tidak dikenal")
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO tool_audit(tool,decision,created_at) VALUES (?,?,?)",
+                (name, decision, timestamp()),
+            )
+
+    def recent_tool_audit(self, limit: int = 20) -> list[tuple[str, str, str]]:
+        if not 1 <= limit <= 100:
+            raise ValueError("Invalid audit limit")
+        with self.connect() as db:
+            return db.execute(
+                "SELECT tool,decision,created_at FROM tool_audit "
+                "ORDER BY id DESC LIMIT ?", (limit,)
+            ).fetchall()
