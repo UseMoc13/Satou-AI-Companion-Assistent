@@ -5,6 +5,7 @@ from satou.providers.ollama import Ollama, ProviderError
 from satou.memory.store import MemoryStore
 from satou.settings import Settings
 from satou.tools.clock import local_clock_reply
+from satou.tools.arithmetic import arithmetic_reply
 
 class Assistant:
     def __init__(self, settings: Settings):
@@ -21,7 +22,7 @@ class Assistant:
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Clock reads the host OS and cannot hallucinate the current time.
         if prompt == text.strip():
-            clock_answer = local_clock_reply(prompt)
+            clock_answer = arithmetic_reply(prompt) or local_clock_reply(prompt)
             if clock_answer is not None:
                 self.history += [
                     {'role': 'user', 'content': prompt},
@@ -31,7 +32,7 @@ class Assistant:
                 if self.settings.conversation_log:
                     self.memory.log('user', prompt)
                     self.memory.log('assistant', clock_answer)
-                return clock_answer, 'system-clock'
+                return clock_answer, 'local-tool'
         context = self.memory.search(prompt)
         msgs = ([{'role':'system','content':system_prompt(self.settings.name, context)}]
                 + self.history[-12:] + [{'role':'user','content':prompt}])
@@ -71,7 +72,7 @@ class Assistant:
 
         started = time.perf_counter()
         if prompt == text.strip():
-            quick_answer = local_clock_reply(prompt)
+            quick_answer = arithmetic_reply(prompt) or local_clock_reply(prompt)
             if quick_answer is not None:
                 if cancel is not None and cancel.is_set():
                     return
