@@ -4,6 +4,7 @@ from satou.core.assistant import Assistant
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
+from satou.tools.registry import SafeToolRegistry, parse_explicit_tool_command
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -13,9 +14,19 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
+        print('         /tools, /tool system_status, /tool workspace_files,')
+        print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
+    elif command == '/tools':
+        for spec in SafeToolRegistry(s.workspace).list_tools():
+            print(f"  {spec.name} — {spec.description} (parameter: {spec.parameter})")
+    elif command.startswith('/tool '):
+        import json
+        name, args = parse_explicit_tool_command(command)
+        result = SafeToolRegistry(s.workspace).execute(name, args)
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command == '/reset':
         ai.history.clear()
         print('Konteks sesi direset (memori permanen tetap ada).')
