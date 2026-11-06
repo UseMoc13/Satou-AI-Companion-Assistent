@@ -50,6 +50,10 @@ class MemoryDatabaseTests(unittest.TestCase):
         self.assertTrue(self.store.remember_fact("assistant", "name", "Satou"))
         self.assertEqual(len(self.store.list_facts("user")), 1)
         self.assertEqual(len(self.store.list_facts("assistant")), 1)
+        self.assertEqual(self.store.relevant_facts("Siapa nama saya?"),
+                         ["user.name: Budi"])
+        self.assertEqual(self.store.relevant_facts("Siapa nama kamu?"),
+                         ["assistant.name: Satou"])
 
     def test_deduplication_and_name_replacement(self):
         self.assertTrue(self.store.remember_fact("user", "name", "Budi"))
