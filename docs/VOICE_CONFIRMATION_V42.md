@@ -72,8 +72,22 @@ The additional tests cover:
 - No unintended AI invocation from unconfirmed text
 
 The previous **100/100 tests passed** on Windows for AI Core v4.1.1.
-Ten additional offline tests are included here; **110 tests expected**
-pending validation on the user's Windows PC.
+Ten confirmation tests were added in v4.2. After the first Windows run,\nregression fixes and four more tests yield **114 expected** pending validation.
+
+## v4.2.1 — Regression fixes after first Windows test
+
+User test: 108/110 checks passed. Two failing tests originated from the
+offline test harness leaving VoiceEngine in IDLE before replaying
+`confirm_required`. Real F9 recordings correctly set PROCESSING first,
+so actual F8 and F9 confirmation worked in the observed audio session.
+
+- Tests now simulate the actual PROCESSING state before event dispatch.
+- A late `done` event may no longer reset an active F9 re-recording or
+  a pending confirmation.
+- The arithmetic parser recognizes a short spoken form such as
+  "Satu, tambah dua berapa?" → `1 + 2 = 3.`, with strict matching.
+- Four additional tests cover stale completion and spoken math variants.
+- Expected suite size: **114**; re-run on Windows before assuming all pass.
 
 ## Next steps
 
