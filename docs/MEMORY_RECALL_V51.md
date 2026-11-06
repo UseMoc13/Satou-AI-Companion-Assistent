@@ -77,6 +77,32 @@ deterministic reply and no `[Profile] Ollama first token` for that
 turn. Whisper misrecognition remains possible; F8/F9/ESC confirmation
 behavior is unchanged.
 
+## v5.1.1 — Windows feedback fixes and LLM context
+
+The first v5.1 Windows run executed 148 tests: **145 passed, 3 errors**.
+All three errors were caused by earlier test fixtures omitting
+`settings.name`; they did **not** indicate corrupted SQLite data.
+The direct name lookup worked in both the live text and Piper voice trials.
+
+A second issue appeared when Whisper transcribed the user question as
+`Apa yang kamu ingat dengan saya?`. That phrase was not on the strict
+direct-recall list, so the model incorrectly claimed it had no long-term
+memory. It is now recognized as an observed alternate phrasing.
+
+**Important architecture detail:** SQLite remains the source of truth,
+and Python retrieves context on behalf of the LLM. The model does not
+get direct unrestricted SQL access. For explicit fact questions, Python
+formats accurate answers without Qwen. For open-ended questions,
+Python retrieves relevant facts and includes them in the model's
+context, allowing Qwen to reason and respond naturally.
+
+The voice streaming path previously omitted the structured
+`relevant_facts()` retrieval in its ordinary LLM branch; this is now
+aligned with text chat.
+
+Two more regression tests are added. **Expected total: 150**, pending
+Windows test verification.
+
 ## Boundaries and future improvements
 
 This is **not general semantic memory**. The strict question patterns
