@@ -7,7 +7,7 @@ No arbitrary shell, network, file mutation, or process launch is available.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import json
 import platform
 import sys
@@ -58,7 +58,10 @@ class SafeToolRegistry:
         if not isinstance(path, str) or not path.strip() or len(path) > 300:
             raise ToolValidationError("path harus teks relatif (maksimum 300 karakter)")
         candidate = Path(path)
-        if candidate.is_absolute() or any(part == ".." for part in candidate.parts):
+        windows_path = PureWindowsPath(path)
+        if (candidate.is_absolute() or windows_path.drive or windows_path.root
+                or any(part == ".." for part in candidate.parts)
+                or ".." in windows_path.parts):
             raise ToolValidationError("Hanya path relatif dalam workspace")
         # Even validated model paths are rechecked by read_text() at execution.
 
