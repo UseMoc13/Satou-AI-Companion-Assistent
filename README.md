@@ -33,6 +33,20 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Voice Reliability v4.2 — transcript confirmation
+
+Voice mode now checks ambiguous Whisper transcriptions before sending them
+to the assistant. On a questionable transcript, **F8** confirms the visible
+text, **F9** records again, and **ESC** discards it. The confirmation
+prompt is currently printed in the terminal; spoken confirmation is
+deferred until its audio interrupt state can be isolated safely.
+
+`SATOU_VOICE_CONFIRMATION=true` enables this by default; adjust
+`SATOU_VOICE_CONFIRM_LOGPROB=-0.85` to tune sensitivity. No audio
+or transcribed voice text can approve PC tools.
+
+**[Voice v4.2 setup and reliability notes](docs/VOICE_CONFIRMATION_V42.md)**
+
 ## AI Core v4.1 — LLM Tool Planning with User Approval
 
 Local Qwen3.5 2B can now propose **one strictly validated read-only tool**
@@ -193,8 +207,9 @@ satou/
   voice/text_cleaner.py  # emoji-free TTS text
   voice/audio_quality.py # mic volume and Whisper confidence monitoring
   voice/transcript_correction.py # opt-in, exact phrase STT corrections
+  voice/confirmation.py # F8/F9/ESC transcript confirmation gate
 scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: validate v4.1 model planning on Windows, add voice transcript confirmation/re-record, and design gated tool actions before semantic memory and screen/camera vision.
+Next: validate v4.2 transcript confirmation on Windows, then add optional spoken confirmation, gated voice tool permissions, semantic memory, and screen/camera vision.
