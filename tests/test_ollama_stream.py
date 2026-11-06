@@ -39,6 +39,7 @@ def assistant():
     ai.local = Mock()
     ai.memory = Mock()
     ai.memory.search.return_value = []
+    ai.memory.relevant_facts.return_value = []  # SQLite retrieval returns a list
     ai.history = []
     return ai
 
