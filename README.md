@@ -33,6 +33,26 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## AI Core v5.3 — contextual memory retrieval (preview)
+
+The user verified **157/157 Windows tests** for v5.2. This optional
+retriever ranks local SQLite facts by topical aliases and short follow-up
+questions, rather than relying only on exact word matches. It selects a
+bounded set of facts and passes them to Qwen3.5 in **model** response mode.
+
+```dotenv
+SATOU_MEMORY_RESPONSE_MODE=model
+SATOU_MEMORY_RETRIEVAL_MODE=contextual
+SATOU_MEMORY_FACT_LIMIT=5
+SATOU_MEMORY_FACT_BUDGET=700
+```
+
+These are opt-in settings; the stable `direct`/`lexical` defaults
+remain unchanged. This is lightweight **contextual keyword retrieval**,
+not vector embeddings or unrestricted LLM database access.
+
+**[Contextual Retrieval v5.3 guide](docs/CONTEXTUAL_RETRIEVAL_V53.md)**
+
 ## AI Core v5.2 — opt-in model-mediated memory (preview)
 
 The v5.1.2 baseline passed **150/150 Windows tests**. In this preview,
@@ -268,6 +288,7 @@ satou/
   memory/store.py       # legacy and structured local SQLite memory
   memory/extraction.py  # opt-in selective fact extraction
   memory/recall.py      # deterministic direct answers from SQLite
+  memory/retrieval.py   # opt-in contextual fact ranking and follow-up retrieval
   tools/pc.py            # safe explicit PC commands
   tools/registry.py      # explicit read-only tool allowlist
   tools/planner.py       # LLM JSON proposal (no execution)
