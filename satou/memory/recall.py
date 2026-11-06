@@ -33,6 +33,8 @@ def memory_recall_reply(text: str, store: MemoryStore, assistant_name: str = "Sa
         "apa yang kamu tahu tentang saya", "apa yang kamu ketahui tentang saya",
         "apa yang kau ingat tentang saya", "kamu ingat apa tentang saya",
         "apa saja yang kamu ingat tentang saya",
+        "apa yang kamu ingat dengan saya",
+        "apa yang kamu ingat dengan aku",
     }
     user_likes = {
         "saya suka apa", "aku suka apa", "apa yang saya suka",
