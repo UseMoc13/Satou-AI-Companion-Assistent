@@ -33,6 +33,14 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## System clock (read-only, local)
+
+Questions like `Jam berapa sekarang?` and `Tanggal berapa hari ini?`
+are answered from the computer's current local clock, **not guessed by
+Qwen3.5**. Works in both text and voice modes, does not require internet,
+and does not execute shell commands. Check Windows time/time zone settings
+if the returned time seems incorrect.
+
 ## Voice Engine v3 — pipelined Piper / F9 / ESC
 
 Voice mode warms Qwen3.5 2B, Whisper and (if configured) Piper before
