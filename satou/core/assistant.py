@@ -4,6 +4,7 @@ from satou.providers.gemini import Gemini
 from satou.providers.ollama import Ollama, ProviderError
 from satou.memory.store import MemoryStore
 from satou.settings import Settings
+from satou.tools.clock import local_clock_reply
 
 class Assistant:
     def __init__(self, settings: Settings):
@@ -17,6 +18,20 @@ class Assistant:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError('Pesan kosong')
+        # Only ordinary local requests, never explicit !fast / !cloud overrides.
+        # Clock reads the host OS and cannot hallucinate the current time.
+        if prompt == text.strip():
+            clock_answer = local_clock_reply(prompt)
+            if clock_answer is not None:
+                self.history += [
+                    {'role': 'user', 'content': prompt},
+                    {'role': 'assistant', 'content': clock_answer},
+                ]
+                self.history = self.history[-24:]
+                if self.settings.conversation_log:
+                    self.memory.log('user', prompt)
+                    self.memory.log('assistant', clock_answer)
+                return clock_answer, 'system-clock'
         context = self.memory.search(prompt)
         msgs = ([{'role':'system','content':system_prompt(self.settings.name, context)}]
                 + self.history[-12:] + [{'role':'user','content':prompt}])
