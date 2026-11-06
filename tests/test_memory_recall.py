@@ -56,6 +56,18 @@ class ReliableRecallTests(unittest.TestCase):
         self.assertNotIn("emoji", reply)
         self.ai.local.chat.assert_not_called()
 
+    def test_whisper_says_ingat_dengan_saya(self):
+        answer, backend = self.ai.reply("Apa yang kamu ingat dengan saya?")
+        self.assertEqual(backend, "companion-memory")
+        self.assertIn("William", answer)
+        self.assertIn("bermain game", answer)
+        self.ai.local.chat.assert_not_called()
+
+    def test_nonexact_voice_stream_receives_memory_context(self):
+        list(self.ai.reply_stream("Ceritakan tentang bermain game.", threading.Event()))
+        args = self.ai.local.chat_stream.call_args.args
+        self.assertIn("user.likes: bermain game", args[1][0]["content"])
+
     def test_likes_are_read_directly(self):
         answer, _ = self.ai.reply("Apa yang saya suka?")
         self.assertIn("bermain game", answer)
