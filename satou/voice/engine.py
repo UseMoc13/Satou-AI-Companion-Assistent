@@ -256,7 +256,7 @@ class VoiceEngine:
 
     def _start_confirmation_audio(self, transcript: str) -> None:
         """Speak an interruptible prompt, independent of LLM and its history."""
-        if not getattr(self.settings, "voice_spoken_confirmation", True):
+        if not getattr(self.settings, "voice_spoken_confirmation", False):
             return
         from satou.voice.confirmation import spoken_confirmation_prompt
         cancel = threading.Event()
