@@ -103,6 +103,41 @@ aligned with text chat.
 Two more regression tests are added. **Expected total: 150**, pending
 Windows test verification.
 
+## Companion memory design decision (user preference)
+
+The current deterministic SQLite answers are a **temporary reliability
+baseline** while companion memory is under development. The intended
+long-term interaction is **model-mediated**:
+
+1. Satou/Python retrieves relevant facts from local SQLite (eventually
+   semantic retrieval, not just exact keywords).
+2. Retrieved facts are labeled as data, with user/assistant ownership,
+   and combined with relevant conversation history.
+3. The Qwen model analyzes the user's current conversational context and
+   produces a natural, flexible response grounded in those facts.
+4. Satou does not grant Qwen unrestricted SQL execution. The application's
+   memory layer handles database reads and checks authorization.
+
+When the retrieval/grounding design is sufficiently reliable, even simple
+memory questions should normally be answered by the LLM using fetched
+facts, rather than through a rigid text template. The deterministic
+answer path can remain as a narrowly scoped fallback if desired.
+
+This preference is **recorded for future development**, not enabled in
+v5.1.1: no behavior change has been made to the existing direct recall.
+
+## v5.1.2 regression fixture correction
+
+After the v5.1.1 update, the Windows user test ran 150 cases:
+**147 passed and 3 failed**. All three failures came from
+`tests/test_ollama_stream.py`, whose fake `MemoryStore` used a generic
+`Mock` with no iterable `relevant_facts()` return value.
+
+The test fixture now returns `[]` for this method, consistent with the
+real SQLite-backed API when no relevant facts exist. No production
+memory logic, voice code, or LLM inference behavior was changed.
+Expected suite remains **150 tests** pending verification on Windows.
+
 ## Boundaries and future improvements
 
 This is **not general semantic memory**. The strict question patterns
