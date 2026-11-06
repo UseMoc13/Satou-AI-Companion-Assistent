@@ -122,7 +122,12 @@ class MemoryIntegrationTests(unittest.TestCase):
             handle_command("/remember-fact Nama saya Budi.", self.ai)
             handle_command("/facts", self.ai)
         self.assertEqual(self.store.list_facts("user")[0][3], "Budi")
-        self.ai.reply("Siapa nama saya?")
+        # Direct recall deliberately bypasses Qwen's unreliable paraphrase.
+        self.assertEqual(self.ai.reply("Siapa nama saya?"),
+                         ("Nama kamu Budi.", "companion-memory"))
+        self.ai.local.chat.assert_not_called()
+        # A non-exact question still uses relevant memory as model context.
+        self.ai.reply("Ceritakan tentang Budi.")
         messages = self.ai.local.chat.call_args.args[1]
         self.assertIn("user.name: Budi", messages[0]["content"])
 
