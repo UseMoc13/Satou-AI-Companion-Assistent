@@ -64,6 +64,27 @@ Type `tidak` or press Enter instead of `YA` to deny. Try
 For direct/manual commands, the original `/tools` and `/tool NAME`
 remain unchanged and work without the AI planner.
 
+## v4.1.1 — Structured JSON planner fix
+
+Windows validation confirmed **98/98 tests** for v4.1. One request,
+`/ask Sistem operasi dan versi Python saya apa?`, returned JSON with
+unexpected keys and was safely rejected. Reading `notes.txt` worked
+with explicit `YA` approval and produced the correct local audit.
+
+The planner now provides Ollama a JSON Schema with:
+- Required keys: `tool`, `arguments`, `reason`
+- Exact allowlisted tool values (`none` or one of three read-only tools)
+- No additional top-level keys
+
+A malformed reply causes at most **one corrective retry**; second failure
+stops with a clear message, and no tool is run. The registry still validates
+all arguments independently, and the user must still approve execution.
+
+Run `python -m unittest discover -s tests -v` (expected **100 tests**),
+then retry both `/ask Sistem operasi dan versi Python saya apa?` and
+`/ask Tolong baca isi notes.txt di workspace`. Test rejection by typing
+anything other than uppercase `YA`.
+
 ## Security and limitations
 
 - **Text-only.** Voice transcription cannot request or approve tool
