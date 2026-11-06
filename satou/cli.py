@@ -5,6 +5,7 @@ from satou.providers.ollama import ProviderError
 from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
 from satou.tools.registry import SafeToolRegistry, parse_explicit_tool_command
+from satou.tools.planner import propose_tool
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -14,7 +15,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
-        print('         /tools, /tool system_status, /tool workspace_files,')
+        print('         /tools, /ask PERMINTAAN, /tool-audit,')
+        print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
@@ -22,6 +24,42 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/tools':
         for spec in SafeToolRegistry(s.workspace).list_tools():
             print(f"  {spec.name} — {spec.description} (parameter: {spec.parameter})")
+    elif command == '/tool-audit':
+        for name, status, at in ai.memory.recent_tool_audit():
+            print(f"  {at} | {name} | {status}")
+    elif command.startswith('/ask '):
+        import json
+        request = command[5:].strip()
+        registry = SafeToolRegistry(s.workspace)
+        plan = propose_tool(
+            ai.local, s.chat_model, request, registry,
+            num_ctx=s.num_ctx, keep_alive=s.keep_alive
+        )
+        if plan is None:
+            print("Satou tidak menemukan tool read-only yang sesuai. "
+                  "Coba percakapan biasa atau /tools.")
+            return True
+        ai.memory.audit_tool(plan.name, "proposed")
+        print(f"[Satou] Rencana tool: {plan.name}")
+        print("Parameter:", json.dumps(plan.arguments, ensure_ascii=False))
+        print("Alasan:", plan.reason or "(tidak ada)")
+        print("Tool ini hanya membaca informasi lokal dan dapat menampilkan isi file.")
+        # Explicit human input. No approval is inferred from LLM or microphone.
+        response = input("Setujui menjalankan tool ini? ketik YA: ").strip()
+        if response != "YA":
+            ai.memory.audit_tool(plan.name, "denied")
+            print("[Satou] Tool dibatalkan; tidak ada tool yang dijalankan.")
+            return True
+        ai.memory.audit_tool(plan.name, "approved")
+        try:
+            # Validation is performed again at execution, after approval.
+            result = registry.execute(plan.name, plan.arguments)
+        except (ValueError, OSError, UnicodeError) as exc:
+            ai.memory.audit_tool(plan.name, "failed")
+            print(f"[Satou] Tool gagal: {exc}")
+            return True
+        ai.memory.audit_tool(plan.name, "completed")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command.startswith('/tool '):
         import json
         name, args = parse_explicit_tool_command(command)
