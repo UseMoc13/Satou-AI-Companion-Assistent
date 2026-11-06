@@ -63,7 +63,14 @@ def parse_number(value: str) -> int | None:
 
 
 def arithmetic_reply(text: str) -> str | None:
-    match = _PATTERN.fullmatch(" ".join(text.split()))
+    phrase = " ".join(text.casefold().strip().split())
+    # Spoken Indonesian often places "berapa?" at the end rather than
+    # the beginning: "Satu, tambah dua berapa?". Remove only that exact
+    # question suffix and an optional pause comma, not arbitrary wording.
+    phrase = re.sub(r"[?!.]+$", "", phrase).strip()
+    phrase = re.sub(r"\\s+berapa(?:kah)?$", "", phrase).strip()
+    phrase = re.sub(r",\\s*", " ", phrase)
+    match = _PATTERN.fullmatch(phrase)
     if not match:
         return None
     left_text, op_text, right_text = match.groups()
