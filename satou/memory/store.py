@@ -22,6 +22,7 @@ class MemoryStore:
             db.execute("CREATE TABLE IF NOT EXISTS memories (id INTEGER PRIMARY KEY, content TEXT NOT NULL UNIQUE, category TEXT NOT NULL DEFAULT 'manual', created_at TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS interactions (id INTEGER PRIMARY KEY, role TEXT NOT NULL, content TEXT NOT NULL, created_at TEXT NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS tool_audit (id INTEGER PRIMARY KEY, tool TEXT NOT NULL, decision TEXT NOT NULL, created_at TEXT NOT NULL)")
+            db.execute("CREATE TABLE IF NOT EXISTS companion_facts (id INTEGER PRIMARY KEY, owner TEXT NOT NULL, key TEXT NOT NULL, value TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL, UNIQUE(owner,key,value))")
 
     @contextmanager
     def connect(self):
@@ -85,3 +86,80 @@ class MemoryStore:
                 "SELECT tool,decision,created_at FROM tool_audit "
                 "ORDER BY id DESC LIMIT ?", (limit,)
             ).fetchall()
+
+    def remember_fact(self, owner: str, key: str, value: str) -> bool:
+        """Add one structured, explicitly approved fact without altering legacy data."""
+        if owner not in {"user", "assistant"} or key not in {"name", "likes", "project", "other"}:
+            raise ValueError("Invalid memory owner/category")
+        value = " ".join(value.strip().split())
+        if not 2 <= len(value) <= 150:
+            raise ValueError("Memory value must be 2-150 characters")
+        from satou.memory.extraction import _SENSITIVE
+        if _SENSITIVE.search(value):
+            raise ValueError("Sensitive information is not stored automatically")
+        with self.connect() as db:
+            if key == "name":
+                # A name is single-valued per owner. Replace previous name.
+                existing = db.execute(
+                    "SELECT value FROM companion_facts WHERE owner=? AND key=?",
+                    (owner, key)
+                ).fetchall()
+                if len(existing) == 1 and existing[0][0].casefold() == value.casefold():
+                    return False
+                db.execute("DELETE FROM companion_facts WHERE owner=? AND key=?", (owner, key))
+            existing = db.execute(
+                "SELECT 1 FROM companion_facts WHERE owner=? AND key=? AND lower(value)=lower(?)",
+                (owner, key, value)
+            ).fetchone()
+            if existing:
+                return False
+            now = timestamp()
+            db.execute(
+                "INSERT INTO companion_facts(owner,key,value,created_at,updated_at) "
+                "VALUES (?,?,?,?,?)", (owner, key, value, now, now)
+            )
+            return True
+
+    def list_facts(self, owner: str | None = None) -> list[tuple[int, str, str, str]]:
+        if owner is not None and owner not in {"user", "assistant"}:
+            raise ValueError("Invalid memory owner")
+        with self.connect() as db:
+            if owner is None:
+                return db.execute(
+                    "SELECT id,owner,key,value FROM companion_facts ORDER BY id"
+                ).fetchall()
+            return db.execute(
+                "SELECT id,owner,key,value FROM companion_facts WHERE owner=? ORDER BY id",
+                (owner,)
+            ).fetchall()
+
+    def forget_fact(self, ident: int) -> bool:
+        if not isinstance(ident, int) or ident < 1:
+            raise ValueError("Invalid memory identifier")
+        with self.connect() as db:
+            return db.execute(
+                "DELETE FROM companion_facts WHERE id=?", (ident,)
+            ).rowcount > 0
+
+    def relevant_facts(self, query: str, limit: int = 5) -> list[str]:
+        """Small lexical scorer, no extra model, no embeddings or external calls."""
+        if not 1 <= limit <= 20:
+            raise ValueError("Invalid memory limit")
+        import re
+        words = {w for w in re.findall(r"\w+", query.casefold()) if len(w) > 3}
+        rows = self.list_facts()
+        scored = []
+        name_question = any(term in query.casefold() for term in ("nama", "panggil"))
+        for _id, owner, key, value in rows:
+            value_words = set(re.findall(r"\w+", value.casefold()))
+            overlap = len(words & value_words)
+            if name_question and key == "name":
+                overlap += 2
+            if "suka" in query.casefold() and key == "likes":
+                overlap += 2
+            if ("proyek" in query.casefold() or "project" in query.casefold()) and key == "project":
+                overlap += 2
+            if overlap:
+                scored.append((overlap, _id, f"{owner}.{key}: {value}"))
+        scored.sort(key=lambda x: (-x[0], x[1]))
+        return [entry[2] for entry in scored[:limit]]
