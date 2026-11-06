@@ -176,6 +176,14 @@ class MemoryStore:
                 continue
             if "suka" in query.casefold() and key == "likes":
                 overlap += 2
+            # General preference questions about games need not repeat a
+            # stored game's exact title to retrieve the user's likes.
+            if key == "likes" and any(term in lowered_query for term in (
+                "game", "gim", "permainan", "bermain", "gaming"
+            )) and any(term in value.casefold() for term in (
+                "game", "gim", "bermain", "knight", "minecraft"
+            )):
+                overlap += 1
             if ("proyek" in query.casefold() or "project" in query.casefold()) and key == "project":
                 overlap += 2
             if overlap:
