@@ -304,12 +304,19 @@ class VoiceEngine:
             if self.phase == VoicePhase.PROCESSING and not self._cancel.is_set():
                 self.phase = VoicePhase.SPEAKING
         elif action == "done":
+            # A previous worker may finish after F9 has already opened a new
+            # recording, or while the user reviews a pending transcript.
+            # Neither event may knock the main thread out of its new phase.
             if payload is not None and payload is not self._cancel:
                 return True
+            if self.phase == VoicePhase.CONFIRMING:
+                self._worker = None
+                return True
+            if self.phase not in (VoicePhase.PROCESSING, VoicePhase.SPEAKING):
+                return True
             self._worker = None
-            if self.phase != VoicePhase.CONFIRMING:
-                self.phase = VoicePhase.IDLE
-                print("[Satou] Siap. F9 untuk bicara.")
+            self.phase = VoicePhase.IDLE
+            print("[Satou] Siap. F9 untuk bicara.")
         return True
 
     def warmup(self) -> None:
