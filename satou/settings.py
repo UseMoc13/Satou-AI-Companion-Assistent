@@ -57,5 +57,7 @@ class Settings:
     tts_voice: str = os.getenv("SATOU_TTS_VOICE", "id-ID-GadisNeural")
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
+    companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
+    companion_auto_capture: bool = _flag("SATOU_COMPANION_AUTO_CAPTURE", False)
     memory_embeddings: bool = _flag("SATOU_MEMORY_EMBEDDINGS")
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
