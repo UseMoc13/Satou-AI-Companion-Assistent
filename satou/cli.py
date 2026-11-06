@@ -6,6 +6,7 @@ from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
 from satou.tools.registry import SafeToolRegistry, parse_explicit_tool_command
 from satou.tools.planner import propose_tool
+from satou.memory.extraction import extract_fact
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -16,6 +17,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /ask PERMINTAAN, /tool-audit,')
+        print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
@@ -72,6 +74,23 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Model Ollama:', ', '.join(ai.local.models()) or '(tidak ada)')
     elif command.startswith('/remember '):
         print('Disimpan.' if ai.memory.remember(command[10:]) else 'Sudah ada / kosong.')
+    elif command.startswith('/remember-fact '):
+        statement = command[len('/remember-fact '):].strip()
+        fact = extract_fact(statement)
+        if fact is None:
+            print('Pernyataan belum cocok dengan format fakta aman. Contoh: Nama saya Budi.')
+        else:
+            stored = ai.memory.remember_fact(fact.owner, fact.key, fact.value)
+            print('Fakta disimpan.' if stored else 'Fakta tersebut sudah ada.')
+    elif command == '/facts':
+        facts = ai.memory.list_facts()
+        if not facts:
+            print('(Belum ada fakta companion yang disimpan)')
+        for ident, owner, category, value in facts:
+            print(f'  {ident}. [{owner}/{category}] {value}')
+    elif command.startswith('/forget-fact '):
+        ident = int(command[len('/forget-fact '):].strip())
+        print('Fakta dihapus.' if ai.memory.forget_fact(ident) else 'ID tidak ditemukan.')
     elif command == '/memories':
         for ident, content in ai.memory.all_memories():
             print(f'  {ident}. {content}')
