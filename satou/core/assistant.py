@@ -101,7 +101,7 @@ class Assistant:
             first_token = True
             iterator = self.local.chat_stream(
                 model, msgs, num_ctx=self.settings.num_ctx,
-                max_tokens=self.settings.max_tokens,
+                max_tokens=getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
                 keep_alive=self.settings.keep_alive, cancel=cancel
             )
             try:
