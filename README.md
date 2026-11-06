@@ -33,6 +33,27 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## AI Core v4.1 — LLM Tool Planning with User Approval
+
+Local Qwen3.5 2B can now propose **one strictly validated read-only tool**
+when the user explicitly types `/ask PERMINTAAN` in text mode.
+Satou shows the proposed tool, JSON arguments and reason before requesting
+uppercase `YA` confirmation. No model or voice output executes tools by itself.
+
+```text
+/ask Sistem operasi saya apa?
+/ask Tampilkan daftar berkas di workspace
+/ask Baca file notes.txt di workspace
+/tool-audit
+```
+
+An SQLite audit stores only tool name, decision and timestamp (not file
+content or prompt). All three prior read-only tools remain available via
+`/tool`; no new package or GPU model is needed. Voice confirmation for
+ambiguous transcripts remains a separate planned milestone.
+
+**[AI Core v4.1 setup and safety checks](docs/AI_CORE_V41.md)**
+
 ## AI Core v4 — phase 1: explicit read-only tool registry
 
 Satou now has a typed, allowlisted **read-only tool registry** for
@@ -165,6 +186,7 @@ satou/
   memory/store.py
   tools/pc.py            # safe explicit PC commands
   tools/registry.py      # explicit read-only tool allowlist
+  tools/planner.py       # LLM JSON proposal (no execution)
   voice/basic.py         # five-second voice demo
   voice/engine.py        # F9/ESC engine with a single listener\n  voice/tts.py           # TTS backend selection and timing\n  voice/piper_backend.py # cached CPU Piper model\n  voice/chunked.py       # v3 pipelined speech chunk generator/playback
   voice/live_stream.py   # v3.4 incremental Ollama token-to-speech pipeline
@@ -175,4 +197,4 @@ scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: implement typed model tool proposals and per-action permissions, add voice transcript confirmation/re-record, then local embedding memory, screen/camera vision and opt-in 2D companion.
+Next: validate v4.1 model planning on Windows, add voice transcript confirmation/re-record, and design gated tool actions before semantic memory and screen/camera vision.
