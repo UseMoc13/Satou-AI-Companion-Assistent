@@ -33,6 +33,25 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## AI Core v5.1 — reliable direct memory recall
+
+After the first v5 Windows test (**136/136 passed**), a real interaction
+showed Qwen3.5 incorrectly answering `Siapa nama saya?` even though
+`user.name` was already stored. The fix formats narrowly matched
+memory questions **directly from local SQLite** rather than letting the
+LLM guess. Normal open-ended conversations still use the LLM.
+
+```text
+Siapa nama saya?
+Siapa nama kamu?
+Apa yang kamu ingat tentang saya?
+Apa yang saya suka?
+```
+
+Direct memory recall works for both text and voice, respects deleted facts,
+and never confuses the user's name with Satou's identity. No voice/PC tool
+permission changes. See **[v5.1 memory recall guide](docs/MEMORY_RECALL_V51.md)**.
+
 ## AI Core v5 — Companion Memory
 
 Satou now stores small structured facts in a separate SQLite table,
@@ -234,6 +253,7 @@ satou/
   providers/gemini.py
   memory/store.py       # legacy and structured local SQLite memory
   memory/extraction.py  # opt-in selective fact extraction
+  memory/recall.py      # deterministic direct answers from SQLite
   tools/pc.py            # safe explicit PC commands
   tools/registry.py      # explicit read-only tool allowlist
   tools/planner.py       # LLM JSON proposal (no execution)
@@ -248,4 +268,4 @@ scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: validate v5 Companion Memory on Windows, then add an explicit memory review queue, opt-in semantic retrieval, gated voice tools and screen/camera vision.
+Next: validate v5.1 local memory recall on Windows, then add an explicit memory review queue, opt-in semantic retrieval, gated voice tools and screen/camera vision.
