@@ -68,8 +68,8 @@ def arithmetic_reply(text: str) -> str | None:
     # the beginning: "Satu, tambah dua berapa?". Remove only that exact
     # question suffix and an optional pause comma, not arbitrary wording.
     phrase = re.sub(r"[?!.]+$", "", phrase).strip()
-    phrase = re.sub(r"\\s+berapa(?:kah)?$", "", phrase).strip()
-    phrase = re.sub(r",\\s*", " ", phrase)
+    phrase = re.sub(r"\s+berapa(?:kah)?$", "", phrase).strip()
+    phrase = re.sub(r",\s*", " ", phrase)
     match = _PATTERN.fullmatch(phrase)
     if not match:
         return None
