@@ -181,7 +181,7 @@ class MemoryStore:
             if key == "likes" and any(term in lowered_query for term in (
                 "game", "gim", "permainan", "bermain", "gaming"
             )) and any(term in value.casefold() for term in (
-                "game", "gim", "bermain", "knight", "minecraft"
+                "game", "gim", "bermain", "gaming", "permainan"
             )):
                 overlap += 1
             if ("proyek" in query.casefold() or "project" in query.casefold()) and key == "project":
