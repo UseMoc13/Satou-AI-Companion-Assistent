@@ -41,6 +41,17 @@ Qwen3.5**. Works in both text and voice modes, does not require internet,
 and does not execute shell commands. Check Windows time/time zone settings
 if the returned time seems incorrect.
 
+## v3.4.1 — response correctness
+
+Voice streaming remains enabled, with a separate default **256-token** budget
+(`SATOU_VOICE_MAX_TOKENS=256`). Basic Indonesian arithmetic uses a restricted,
+read-only local calculator rather than trusting LLM guesses. If Ollama ends with
+`done_reason=length`, a partial response is reported, not saved as complete.
+The previous text mode output limit stays unchanged. No clock/time-zone or
+mic/GPU configuration change was made.
+
+**[Response correctness guide](docs/VOICE_RESPONSE_QUALITY.md)**
+
 ## Voice Engine v3.4 — live Ollama token streaming + Piper / F9 / ESC
 
 Voice mode warms Qwen3.5 2B, Whisper and (if configured) Piper before
