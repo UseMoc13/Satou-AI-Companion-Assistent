@@ -3,6 +3,7 @@ from satou.core.router import route
 from satou.providers.gemini import Gemini
 from satou.providers.ollama import Ollama, ProviderError
 from satou.memory.store import MemoryStore
+from satou.memory.extraction import extract_fact
 from satou.settings import Settings
 from satou.tools.clock import local_clock_reply
 from satou.tools.arithmetic import arithmetic_reply
@@ -34,6 +35,8 @@ class Assistant:
                     self.memory.log('assistant', clock_answer)
                 return clock_answer, 'arithmetic' if arithmetic_reply(prompt) is not None else 'system-clock'
         context = self.memory.search(prompt)
+        if getattr(self.settings, 'companion_memory', True):
+            context += self.memory.relevant_facts(prompt)
         msgs = ([{'role':'system','content':system_prompt(self.settings.name, context)}]
                 + self.history[-12:] + [{'role':'user','content':prompt}])
         if backend == 'cloud':
@@ -49,6 +52,7 @@ class Assistant:
                 stats = self.local.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
                 print(f"[Profile] Ollama {model}: load={convert('load_duration'):.2f}s, prompt={convert('prompt_eval_duration'):.2f}s, generate={convert('eval_duration'):.2f}s, output={stats.get('eval_count',0)} tokens")
+        self._maybe_capture_fact(prompt)
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
         if self.settings.conversation_log:
@@ -131,7 +135,16 @@ class Assistant:
             raise ProviderError("Respons streaming kosong")
         self._save_stream_turn(prompt, answer)
 
+    def _maybe_capture_fact(self, prompt: str) -> None:
+        """Opt-in, conservative capture after a fully successful AI reply only."""
+        if not getattr(self.settings, "companion_auto_capture", False):
+            return
+        fact = extract_fact(prompt)
+        if fact is not None:
+            self.memory.remember_fact(fact.owner, fact.key, fact.value)
+
     def _save_stream_turn(self, prompt: str, answer: str) -> None:
+        self._maybe_capture_fact(prompt)
         self.history += [
             {'role': 'user', 'content': prompt},
             {'role': 'assistant', 'content': answer}
