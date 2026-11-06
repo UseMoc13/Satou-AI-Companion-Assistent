@@ -191,7 +191,30 @@ class VoiceEngine:
             if changed:
                 print(f"[Satou] Koreksi transkrip: {transcript!r} -> {corrected!r}")
                 transcript = corrected
-            # Transcription remains chat input, not an executable slash command.
+            # Transcribed audio remains chat input, never executable CLI.
+            from satou.voice.tts import tts_backend
+            streaming = bool(getattr(self.settings, "llm_streaming", False))
+            is_piper = tts_backend(self.settings.tts_backend, self.settings.piper_model) == "piper"
+            if streaming and is_piper and bool(getattr(self.settings, "tts_chunked", True)):
+                from satou.voice.live_stream import speak_token_stream
+                from satou.voice.piper_backend import PIPER_ENGINE
+
+                def on_speaking():
+                    self.events.put(("speaking", None))
+
+                started = time.perf_counter()
+                PIPER_ENGINE.load(self.settings.piper_model)
+                result = speak_token_stream(
+                    self.assistant.reply_stream(transcript, cancel=cancel),
+                    self.settings, cancel, on_speaking=on_speaking,
+                )
+                if result["complete"] and result["answer"]:
+                    print(f"\\n{self.settings.name} [stream] > {result['answer']}")
+                if self.settings.profile:
+                    print(f"[Profile] Live response + TTS: {time.perf_counter()-started:.2f}s")
+                return
+
+            # v3 fallback for non-Piper backends or disabled streaming.
             started = time.perf_counter()
             reply, backend = self.assistant.reply(transcript)
             if self.settings.profile:
@@ -309,8 +332,8 @@ class VoiceEngine:
                 self._pressed.discard(name)
 
         self.warmup()
-        print("Satou Voice v3 | F9: rekam / kirim | ESC: batal / stop | Ctrl+C: keluar")
-        print("Catatan: ESC menghentikan playback, tetapi tidak membatalkan request Ollama yang sudah dikirim.")
+        print("Satou Voice v3.4 | F9: rekam / kirim | ESC: batal / stop | Ctrl+C: keluar")
+        print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.start()
         try:
