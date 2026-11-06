@@ -250,6 +250,7 @@ class VoiceEngine:
 
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
+            self._pending_transcript = None
             if self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
             self._cancel.set()
@@ -260,15 +261,41 @@ class VoiceEngine:
             if self.phase == VoicePhase.RECORDING:
                 print("[Satou] Durasi maksimum tercapai.")
                 self._stop_recording(discard=False)
+        elif action == "confirm_required":
+            if self.phase == VoicePhase.PROCESSING and not self._cancel.is_set():
+                from satou.voice.confirmation import confirmation_prompt
+                self._pending_transcript = str(payload)
+                self.phase = VoicePhase.CONFIRMING
+                print("[Satou] " + confirmation_prompt(self._pending_transcript))
+        elif action == "f8":
+            if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
+                confirmed = self._pending_transcript
+                self._pending_transcript = None
+                self._cancel = threading.Event()
+                self.phase = VoicePhase.PROCESSING
+                self._worker = threading.Thread(
+                    target=self._process_turn,
+                    args=(None, self._cancel, confirmed),
+                    daemon=True,
+                )
+                self._worker.start()
+                print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
         elif action == "f9":
-            if self.phase == VoicePhase.IDLE:
+            if self.phase == VoicePhase.CONFIRMING:
+                self._pending_transcript = None
+                self._start_recording()
+            elif self.phase == VoicePhase.IDLE:
                 self._start_recording()
             elif self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=False)
             else:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
-            if self.phase == VoicePhase.RECORDING:
+            if self.phase == VoicePhase.CONFIRMING:
+                self._pending_transcript = None
+                self.phase = VoicePhase.IDLE
+                print("[Satou] Transkripsi dibatalkan; tidak dikirim ke AI.")
+            elif self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
             elif self.phase in (VoicePhase.PROCESSING, VoicePhase.SPEAKING):
                 self._cancel.set()
@@ -277,9 +304,12 @@ class VoiceEngine:
             if self.phase == VoicePhase.PROCESSING and not self._cancel.is_set():
                 self.phase = VoicePhase.SPEAKING
         elif action == "done":
-            self.phase = VoicePhase.IDLE
+            if payload is not None and payload is not self._cancel:
+                return True
             self._worker = None
-            print("[Satou] Siap. F9 untuk bicara.")
+            if self.phase != VoicePhase.CONFIRMING:
+                self.phase = VoicePhase.IDLE
+                print("[Satou] Siap. F9 untuk bicara.")
         return True
 
     def warmup(self) -> None:
