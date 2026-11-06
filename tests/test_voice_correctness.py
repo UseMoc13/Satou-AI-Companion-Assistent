@@ -40,6 +40,17 @@ class ArithmeticTests(unittest.TestCase):
         self.assertEqual(arithmetic_reply("Berapa satu ditambah dua puluh?"), "1 + 20 = 21.")
         self.assertEqual(arithmetic_reply("Berapa 1 ditambah 20?"), "1 + 20 = 21.")
 
+    def test_spoken_trailing_berapa_and_pause(self):
+        self.assertEqual(arithmetic_reply("Satu, tambah dua berapa?"), "1 + 2 = 3.")
+        self.assertEqual(arithmetic_reply("Satu tambah dua berapa?"), "1 + 2 = 3.")
+        self.assertEqual(arithmetic_reply("Satu ditambah dua berapa?"), "1 + 2 = 3.")
+        self.assertEqual(arithmetic_reply("Dua puluh tambah satu berapa?"), "20 + 1 = 21.")
+
+    def test_spoken_question_does_not_guess_ambiguous_text(self):
+        self.assertIsNone(arithmetic_reply("Satu tambah dua berapa panjangnya?"))
+        self.assertIsNone(arithmetic_reply("Satu tambah dua bahasa Inggris"))
+        self.assertIsNone(arithmetic_reply("Satu tambah dua berapa kali lagi?"))
+
     def test_other_operations(self):
         self.assertEqual(arithmetic_reply("Berapa 7 kali 6?"), "7 * 6 = 42.")
         self.assertEqual(arithmetic_reply("10 dikurangi tiga"), "10 - 3 = 7.")
