@@ -13,7 +13,7 @@ import json
 
 class Response:
     def __init__(self, events):
-        self.events = [json.dumps(e).encode("utf-8") + b"\\n" for e in events]
+        self.events = [json.dumps(e).encode("utf-8") + b"\n" for e in events]
     def __enter__(self):
         return self
     def __exit__(self, *_):
