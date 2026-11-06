@@ -41,7 +41,7 @@ Qwen3.5**. Works in both text and voice modes, does not require internet,
 and does not execute shell commands. Check Windows time/time zone settings
 if the returned time seems incorrect.
 
-## Voice Engine v3 — pipelined Piper / F9 / ESC
+## Voice Engine v3.4 — live Ollama token streaming + Piper / F9 / ESC
 
 Voice mode warms Qwen3.5 2B, Whisper and (if configured) Piper before
 enabling F9. Ollama stays resident up to 30 minutes by default (adjust
@@ -55,20 +55,26 @@ python main.py --voice
 - **F9**: toggle recording and send spoken text to the assistant.
 - **ESC**: discard a recording or stop current playback / queued speech.
 - **Ctrl+C**: exit voice mode.
-- **Piper v3 (default)**: split the complete AI response into phrases;
+- **Ollama streaming v3.4 (default with Piper)**: pass generated tokens into a
+  sentence buffer; begin synth and playback before the entire answer is ready.
+  Set `SATOU_LLM_STREAMING=false` to restore v3 full-response speech.
+- **Piper v3 fallback**: split the complete AI response into phrases;
   synthesize subsequent phrases on a producer thread while playing the
   current phrase. Configurable via `SATOU_TTS_CHUNKED=true` and
   `SATOU_TTS_CHUNK_CHARS=145` in `.env`.
 - `SATOU_TTS_CHUNKED=false` returns to the previous full-WAV mode.
 - **Privacy**: Whisper, Ollama and Piper are local. Selecting Edge-TTS
   explicitly sends the response text to an online speech service.
-- **Limits**: This is TTS pipelining, **not yet streaming tokens from
-  Ollama**; pygame may introduce pauses between chunks. ESC stops
-  playback promptly but cannot forcibly interrupt an ONNX inference
-  already underway or an Ollama request already sent.
+- **Limits**: streamed speech still waits for a complete phrase before
+  synthesis; pygame may introduce small pauses between chunks. ESC stops
+  playback promptly, and stops reading the token stream when possible;
+  a blocked Ollama read or active ONNX inference may still need time to end.
+- Response history is saved only after Ollama has sent a successful completion;
+  partially generated replies are not recorded as full assistant turns.
 
 **[Voice v3.3 transcript/persona corrections](docs/VOICE_V33.md)** ·
-**[Voice accuracy, microphone and emoji handling](docs/VOICE_QUALITY.md)** ·\n**[Voice v3 setup and validation](docs/VOICE_V3.md)** ·
+**[Voice accuracy, microphone and emoji handling](docs/VOICE_QUALITY.md)** ·\n**[Voice v3.4 live-streaming setup and testing](docs/VOICE_V34.md)** ·
+**[Voice v3 fallback](docs/VOICE_V3.md)** ·
 **[Piper setup](docs/PIPER_SETUP.md)** ·
 **[Performance troubleshooting](docs/VOICE_PERFORMANCE.md)**
 
@@ -119,11 +125,13 @@ satou/
   core/assistant.py      # chat/memory
   core/router.py         # local/fast/cloud overrides
   providers/ollama.py
+  providers/ollama_stream.py # Ollama streamed NDJSON client
   providers/gemini.py
   memory/store.py
   tools/pc.py            # safe explicit PC commands
   voice/basic.py         # five-second voice demo
-  voice/engine.py        # F9/ESC engine with a single listener\n  voice/tts.py           # TTS backend selection and timing\n  voice/piper_backend.py # cached CPU Piper model\n  voice/chunked.py       # pipelined speech chunk generator/playback
+  voice/engine.py        # F9/ESC engine with a single listener\n  voice/tts.py           # TTS backend selection and timing\n  voice/piper_backend.py # cached CPU Piper model\n  voice/chunked.py       # v3 pipelined speech chunk generator/playback
+  voice/live_stream.py   # v3.4 incremental Ollama token-to-speech pipeline
   voice/text_cleaner.py  # emoji-free TTS text
   voice/audio_quality.py # mic volume and Whisper confidence monitoring
   voice/transcript_correction.py # opt-in, exact phrase STT corrections
@@ -131,4 +139,4 @@ scripts/migrate_legacy_memory.py
 tests/
 ```
 
-Next: evaluate Whisper small vs base with real speech samples, Ollama token streaming, stronger interruption and local embedding memory, then screen/camera vision and an opt-in 2D companion.
+Next: validate live streaming on Windows, improve stop during blocked inference, implement local embedding memory and safe PC tools, then screen/camera vision and an opt-in 2D companion.
