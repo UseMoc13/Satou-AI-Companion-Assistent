@@ -209,7 +209,7 @@ class VoiceEngine:
                     self.settings, cancel, on_speaking=on_speaking,
                 )
                 if result["complete"] and result["answer"]:
-                    print(f"\\n{self.settings.name} [stream] > {result['answer']}")
+                    print(f"\n{self.settings.name} [stream] > {result['answer']}")
                 if self.settings.profile:
                     print(f"[Profile] Live response + TTS: {time.perf_counter()-started:.2f}s")
                 return
