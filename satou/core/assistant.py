@@ -32,7 +32,7 @@ class Assistant:
                 if self.settings.conversation_log:
                     self.memory.log('user', prompt)
                     self.memory.log('assistant', clock_answer)
-                return clock_answer, 'local-tool'
+                return clock_answer, 'arithmetic' if arithmetic_reply(prompt) is not None else 'system-clock'
         context = self.memory.search(prompt)
         msgs = ([{'role':'system','content':system_prompt(self.settings.name, context)}]
                 + self.history[-12:] + [{'role':'user','content':prompt}])
