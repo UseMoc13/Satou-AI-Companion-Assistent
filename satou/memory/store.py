@@ -149,7 +149,13 @@ class MemoryStore:
         words = {w for w in re.findall(r"\w+", query.casefold()) if len(w) > 3}
         rows = self.list_facts()
         scored = []
-        name_question = any(term in query.casefold() for term in ("nama", "panggil"))
+        lowered_query = query.casefold()
+        wants_user_name = any(x in lowered_query for x in (
+            "nama saya", "nama aku", "namaku", "panggil saya", "panggil aku"
+        ))
+        wants_assistant_name = any(x in lowered_query for x in (
+            "nama kamu", "namamu", "nama satou", "siapa namamu"
+        ))
         profile_question = any(phrase in query.casefold() for phrase in (
             "apa yang kamu ingat", "apa yang kau ingat",
             "apa yang kamu tahu tentang saya", "apa yang kamu ketahui tentang saya",
@@ -160,8 +166,14 @@ class MemoryStore:
             overlap = len(words & value_words)
             if profile_question and owner == "user":
                 overlap += 2
-            if name_question and key == "name":
+            if key == "name" and owner == "user" and wants_user_name:
                 overlap += 2
+            if key == "name" and owner == "assistant" and wants_assistant_name:
+                overlap += 2
+            if key == "name" and owner == "assistant" and wants_user_name:
+                continue
+            if key == "name" and owner == "user" and wants_assistant_name:
+                continue
             if "suka" in query.casefold() and key == "likes":
                 overlap += 2
             if ("proyek" in query.casefold() or "project" in query.casefold()) and key == "project":
