@@ -64,7 +64,7 @@ class LiveStreamTests(unittest.TestCase):
         self.assertGreaterEqual(result["chunks"], 2)
         self.assertEqual(played, sorted(played))
         self.assertEqual(len(first), 1)
-        self.assertEqual(engine.texts[-1], "Aku Satou .")  # Emoji removed from spoken audio
+        self.assertEqual(engine.texts[-1], "Aku Satou.")  # Emoji removed from spoken audio
 
     def test_esc_stops_remaining_audio(self):
         cancel = threading.Event()
