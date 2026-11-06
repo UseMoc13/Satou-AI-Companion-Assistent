@@ -68,6 +68,15 @@ class MemoryDatabaseTests(unittest.TestCase):
         self.assertTrue(self.store.forget_fact(ident))
         self.assertFalse(self.store.forget_fact(ident))
 
+    def test_general_user_recall(self):
+        self.store.remember_fact("user", "name", "Budi")
+        self.store.remember_fact("user", "likes", "Hollow Knight")
+        self.store.remember_fact("assistant", "name", "Satou")
+        items = self.store.relevant_facts("Apa yang kamu ingat tentang saya?")
+        self.assertIn("user.name: Budi", items)
+        self.assertIn("user.likes: Hollow Knight", items)
+        self.assertNotIn("assistant.name: Satou", items)
+
     def test_legacy_memories_preserved(self):
         self.store.remember("Saya suka coding")
         self.store.remember_fact("user", "name", "Budi")
