@@ -25,7 +25,7 @@ class Assistant:
         # Deterministic tools avoid hallucinations from small local models.
         if prompt == text.strip():
             memory_answer = (
-                memory_recall_reply(prompt, self.memory, self.settings.name)
+                memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if getattr(self.settings, "companion_memory", True) else None
             )
             clock_answer = memory_answer or arithmetic_reply(prompt) or local_clock_reply(prompt)
@@ -83,7 +83,7 @@ class Assistant:
         started = time.perf_counter()
         if prompt == text.strip():
             memory_answer = (
-                memory_recall_reply(prompt, self.memory, self.settings.name)
+                memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if getattr(self.settings, "companion_memory", True) else None
             )
             quick_answer = memory_answer or arithmetic_reply(prompt) or local_clock_reply(prompt)
@@ -97,6 +97,8 @@ class Assistant:
                 return
 
         context = self.memory.search(prompt)
+        if getattr(self.settings, "companion_memory", True):
+            context += self.memory.relevant_facts(prompt)
         msgs = ([{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
                 + self.history[-12:] + [{'role': 'user', 'content': prompt}])
 
