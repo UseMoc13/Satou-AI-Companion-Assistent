@@ -64,9 +64,35 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(proposal.name, "system_status")
         endpoint, payload = local._post.call_args.args
         self.assertEqual(endpoint, "/api/chat")
-        self.assertEqual(payload["format"], "json")
+        self.assertIsInstance(payload["format"], dict)
+        self.assertEqual(payload["format"]["required"], ["tool", "arguments", "reason"])
+        self.assertFalse(payload["format"]["additionalProperties"])
+        self.assertIn("system_status", payload["format"]["properties"]["tool"]["enum"])
         self.assertFalse(payload["stream"])
         self.assertFalse(payload["think"])
+
+    def test_malformed_first_proposal_is_retried_once(self):
+        local = Mock()
+        local._post.side_effect = [
+            {"message": {"content": json.dumps({"name": "system_status", "args": {}})}},
+            {"message": {"content": json.dumps({
+                "tool": "system_status", "arguments": {}, "reason": "Sistem lokal"
+            })}},
+        ]
+        proposal = propose_tool(local, "qwen3.5:2b", "Sistem operasi saya apa?", self.registry)
+        self.assertEqual(proposal.name, "system_status")
+        self.assertEqual(local._post.call_count, 2)
+        second_messages = local._post.call_args.args[1]["messages"]
+        self.assertIn("Format proposal sebelumnya tidak valid", second_messages[-1]["content"])
+
+    def test_two_malformed_proposals_never_execute(self):
+        local = Mock()
+        local._post.return_value = {"message": {"content": '{"name":"system_status"}'}}
+        with patch("satou.tools.registry.SafeToolRegistry.execute") as execute:
+            with self.assertRaises(ToolValidationError):
+                propose_tool(local, "qwen3.5:2b", "Cek OS", self.registry)
+        self.assertEqual(local._post.call_count, 2)
+        execute.assert_not_called()
 
     def test_invalid_json_rejected(self):
         local = Mock()
