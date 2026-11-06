@@ -1,7 +1,7 @@
 """Explicit, read-only tool registry for Satou AI Core v4.
 
-V4 stage 1 intentionally does not execute tools from untrusted LLM output or
-voice transcripts. Every tool invocation is a visible text CLI command.
+Tool proposals may originate from a model, but execution still requires
+explicit CLI approval; voice transcripts cannot execute tools.
 No arbitrary shell, network, file mutation, or process launch is available.
 """
 from __future__ import annotations
@@ -44,15 +44,29 @@ class SafeToolRegistry:
     def list_tools(self) -> tuple[ToolSpec, ...]:
         return SPECS
 
-    def execute(self, name: str, args: dict | None = None) -> dict:
+    def validate(self, name: str, args: dict | None = None) -> None:
+        """Validate proposal without running any tool. Execution revalidates."""
         if name not in self._specs:
             raise ToolValidationError(f"Tool tidak dikenal atau tidak diizinkan: {name}")
-        if args is None:
-            args = {}
         if not isinstance(args, dict):
             raise ToolValidationError("Parameter tool harus JSON object")
-        if name == "system_status":
+        if name in {"system_status", "workspace_files"}:
             self._ensure_args(args, set())
+            return
+        self._ensure_args(args, {"path"})
+        path = args["path"]
+        if not isinstance(path, str) or not path.strip() or len(path) > 300:
+            raise ToolValidationError("path harus teks relatif (maksimum 300 karakter)")
+        candidate = Path(path)
+        if candidate.is_absolute() or any(part == ".." for part in candidate.parts):
+            raise ToolValidationError("Hanya path relatif dalam workspace")
+        # Even validated model paths are rechecked by read_text() at execution.
+
+    def execute(self, name: str, args: dict | None = None) -> dict:
+        if args is None:
+            args = {}
+        self.validate(name, args)
+        if name == "system_status":
             return {
                 "os": platform.system(),
                 "release": platform.release(),
@@ -70,12 +84,7 @@ class SafeToolRegistry:
                 and entry.suffix.lower() in {".txt", ".md", ".py", ".json", ".csv", ".log"}
             )
             return {"files": files[:100], "truncated": len(files) > 100}
-        self._ensure_args(args, {"path"})
         path = args["path"]
-        if not isinstance(path, str) or not path.strip() or len(path) > 300:
-            raise ToolValidationError("path harus teks relatif (maksimum 300 karakter)")
-        if Path(path).is_absolute():
-            raise ToolValidationError("Hanya path relatif dalam workspace")
         return {"path": path, "content": read_text(path, self.workspace)}
 
     @staticmethod
