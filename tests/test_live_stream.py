@@ -66,6 +66,27 @@ class LiveStreamTests(unittest.TestCase):
         self.assertEqual(len(first), 1)
         self.assertEqual(engine.texts[-1], "Aku Satou.")  # Emoji removed from spoken audio
 
+    def test_first_sentence_plays_before_next_tokens_arrive(self):
+        unlocked = threading.Event()
+        engine = FakeVoice()
+        def token_source():
+            yield "Kalimat pertama sudah siap. "
+            if not unlocked.wait(timeout=2.0):
+                raise TimeoutError("First audio did not play before second token")
+            yield "Kalimat kedua baru dibuat setelah playback."
+        def play(path, cancel, callback):
+            unlocked.set()
+            if callback:
+                callback()
+            return 0.01
+        result = speak_token_stream(
+            token_source(), cfg(), threading.Event(),
+            engine=engine, player=play,
+        )
+        self.assertTrue(result["complete"])
+        self.assertEqual(result["chunks"], 2)
+        self.assertTrue(unlocked.is_set())
+
     def test_esc_stops_remaining_audio(self):
         cancel = threading.Event()
         played = []
