@@ -46,6 +46,9 @@ class ConfirmationEngineTests(unittest.TestCase):
         def unclear(_):
             engine._last_stt_score = -0.98
             return "Kelaskan 3.4R menggunakan Python."
+        # A real recording has already put the engine into PROCESSING.
+        # Simulate that state before dispatching the worker's events.
+        engine.phase = VoicePhase.PROCESSING
         with patch.object(engine, "_transcribe", side_effect=unclear):
             engine._process_turn(b"fake_pcm", engine._cancel)
         while not engine.events.empty():
@@ -84,6 +87,20 @@ class ConfirmationEngineTests(unittest.TestCase):
         self.assertEqual(engine.phase, VoicePhase.IDLE)
         self.assertIsNone(engine._pending_transcript)
         assistant.reply.assert_not_called()
+
+    def test_previous_done_does_not_stop_rerecording(self):
+        engine, assistant = self.prompt_for_uncertain()
+        with patch.object(engine, "_start_recording", side_effect=lambda: setattr(engine, "phase", VoicePhase.RECORDING)):
+            engine._handle("f9")
+        # The earlier transcription worker can report done after F9.
+        engine._handle("done", engine._cancel)
+        self.assertEqual(engine.phase, VoicePhase.RECORDING)
+        assistant.reply.assert_not_called()
+
+    def test_confirmation_ignores_worker_done(self):
+        engine, _ = self.prompt_for_uncertain()
+        engine._handle("done", engine._cancel)
+        self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
 
     def test_stale_done_event_cannot_reset_new_turn(self):
         engine, _ = self.engine()
