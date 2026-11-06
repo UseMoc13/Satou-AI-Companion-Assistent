@@ -43,6 +43,11 @@ def stream_chat(client, model, messages, *, num_ctx=4096, max_tokens=128,
                 if token:
                     yield token
                 if event.get("done") is True:
+                    if event.get("done_reason") == "length":
+                        raise StreamProviderError(
+                            "Jawaban mencapai batas token dan belum selesai. "
+                            "Tingkatkan SATOU_VOICE_MAX_TOKENS atau minta jawaban lebih singkat."
+                        )
                     client.last_stats = {
                         key: event.get(key, 0)
                         for key in ("total_duration", "load_duration",
