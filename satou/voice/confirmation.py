@@ -37,3 +37,19 @@ def confirmation_prompt(text: str) -> str:
         "Tekan F8 untuk mengonfirmasi, F9 untuk merekam ulang, "
         "atau ESC untuk membatalkan."
     )
+
+
+def spoken_confirmation_prompt(text: str) -> str:
+    """Speak a short clarification and keys; never let untrusted text act as commands.
+
+    The transcript is shown in full in the terminal. The speech preview is
+    bounded so malformed Whisper output cannot force a long spoken monologue.
+    """
+    preview = " ".join(text.split())
+    if len(preview) > 100:
+        preview = preview[:97].rstrip() + "..."
+    return (
+        f'Aku kurang yakin. Aku mendengar: {preview}. '
+        "Jika benar tekan F delapan. Untuk merekam ulang tekan F sembilan. "
+        "Tekan Escape untuk membatalkan."
+    )
