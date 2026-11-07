@@ -33,6 +33,34 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.7 — Search Manager and evidence screening
+
+New general query-term relevance filter excludes clearly off-topic
+search snippets, including the real-world game/company ICEY collision.
+Qwen research outputs are checked for unsupported multi-digit claims
+and invalid source citations (a conservative heuristic, not complete
+fact checking).
+
+`/search-usage` shows approximate monthly request attempts by
+provider. An optional SQLite cache avoids spending new API credits on
+repeated searches; it is disabled by default to avoid saving web
+snippets without permission. Tavily remains the default recommended
+provider, and an opt-in SerpApi fallback **always requires a separate
+uppercase `YA`** before making its own network request.
+
+```dotenv
+SATOU_SEARCH_PROVIDER=tavily
+SATOU_WEB_RELEVANCE_FILTER=true
+SATOU_WEB_CACHE=false
+SATOU_WEB_CACHE_TTL=3600
+SATOU_WEB_MONTHLY_LIMIT=0
+SATOU_WEB_FALLBACK_PROVIDER=off
+```
+
+See [web documentation](docs/WEB_SEARCH_V54.md) for privacy, estimates,
+setup and limits. Existing 234 offline Windows tests passed in v5.6;
+18 new tests bring v5.7 to **252 expected** pending verification.
+
 ## Satou v5.6 — Tavily Search API option
 
 **Tavily** is now a supported Internet search provider for Python
