@@ -1,5 +1,61 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.6 — Tavily Search API (opt-in provider)
+
+Satou can now use **Tavily** in place of SerpApi, without changing
+the existing consent-gated `/search`, `/research`, or Smart Web Search
+Routing workflow. Tavily offers 1,000 credits per month on its free
+Researcher plan (as of November 2026). **Basic** search costs 1
+credit per request; **advanced** costs 2, so `basic` is the default.
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+SATOU_WEB_ROUTER_MODE=smart
+SATOU_SEARCH_PROVIDER=tavily
+TAVILY_API_KEY=YOUR_PRIVATE_KEY
+SATOU_TAVILY_DEPTH=basic
+SATOU_WEB_SEARCH_RESULTS=4
+SATOU_WEB_SEARCH_TIMEOUT=10
+```
+
+The API key is sent using an `Authorization: Bearer` header over a
+fixed HTTPS endpoint; it is **not** included in the URL, console output,
+or results. Satou calls `POST https://api.tavily.com/search` with
+`include_answer=false`, `include_raw_content=false`, and
+`include_images=false` to request concise evidence snippets only.
+Results (title, HTTPS URL, truncated content) are normalized to the
+existing `SearchResult` type and passed through the existing
+entity filter and grounded Qwen research prompt.
+
+**Manual provider selection:** switch `SATOU_SEARCH_PROVIDER` between
+`tavily` and `serpapi` in `.env`, then restart Satou. SerpApi,
+Brave, and eligible Google Custom Search JSON API accounts remain
+supported. **No automatic fallback** exists: a Tavily error or empty
+result does not silently trigger SerpApi, which might spend quota.
+Every search still displays its query and requires uppercase `YA`
+before network access, including in smart mode. Voice cannot
+automatically run text slash commands.
+
+To validate on Windows:
+
+```powershell
+git switch develop
+git pull origin develop
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Test `/search Hollow Knight` once and answer `YA` only when you
+intend to use a Tavily credit. Then test `/research Rekomendasikan
+game PC mirip Hollow Knight` if you want to check Qwen integration
+(another credit). Do not upload your real `.env` or API key.
+
+The previous v5.5.2 baseline passed **222 tests** on Windows; this
+change adds **12 offline Tavily tests**, so **234 tests are expected**,
+pending confirmation on your Windows PC.
+
+
+
 ## v5.5.2 — source quality for release-date searches
 
 The Windows v5.5.1 run passed **219/219 offline tests**. Live searches
