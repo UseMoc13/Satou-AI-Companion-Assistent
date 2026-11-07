@@ -169,7 +169,12 @@ class Assistant:
         research_rule = (
             f"Tanggal lokal saat ini: {date_today}. Kamu menganalisis HASIL PENCARIAN, "
             "bukan menebak pengetahuan lama. Sumber yang tersedia adalah CUPLIKAN, "
-            "bukan keseluruhan halaman. Jawab langsung tanpa salam. "
+            "bukan keseluruhan halaman. Selalu jawab dalam bahasa Indonesia yang "
+            "jelas, tidak mencampur bahasa Inggris tanpa alasan. Jawab langsung "
+            "tanpa salam. Jangan menyimpulkan tanggal pasti dari rumor, estimasi, "
+            "atau tanggal rilis produk lain (game utama, soundtrack, port). "
+            "Jika sumber hanya menyebut tahun atau TBC, sebutkan bahwa tanggal "
+            "pastinya belum dapat dipastikan dari sumber ini. "
             "Prioritaskan tanggal/fakta eksplisit dari cuplikan, dan beri sitasi [1], [2] "
             "sesuai nomor sumber yang benar. JANGAN mengatakan belum ada tanggal "
             "peluncuran jika sumber secara eksplisit memberikan tanggal; jelaskan "
