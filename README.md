@@ -36,8 +36,8 @@ Install using `pip install -r requirements-piper.txt`, download both
 ## SATOU v5.10.2 + v5.11 — Quality Guard and local Hybrid Research Queue
 
 **Windows-verified baseline:** 464/464 unit tests (v5.10.1). New
-v5.10.2/v5.11 features have **35 new offline regression tests**;
-target **499**, pending new Windows test run.
+v5.10.2/v5.11 features have **37 new offline regression tests**;
+target **501**, pending new Windows test run.
 
 v5.10.2 adds a **policy-versioned, immutable, local-only semantic
 quality warning** table. Use `/knowledge-quality-scan [1-20]` and
@@ -55,6 +55,9 @@ switches). Commands: `/research-status`,
 `/research-queue [1-20]`, `/research-local JOB_ID` and
 `/research-cancel JOB_ID`. Job states persist after a restart
 but do **not** persist authorization to spend API credits.
+Opinion and inconsistent-reason gaps are routed to
+`needs_human_review`, while missing-source gaps reach
+`needs_web_permission`; neither state authorizes a web request.
 `/research-run` explicitly refuses internet until the
 separate consent-gated v5.12 feature is implemented. No
 background scheduler is currently attached, regardless of
