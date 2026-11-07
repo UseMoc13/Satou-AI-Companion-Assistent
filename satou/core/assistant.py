@@ -9,6 +9,7 @@ from satou.memory.retrieval import contextual_facts
 from satou.settings import Settings
 from satou.tools.clock import local_clock_reply
 from satou.tools.arithmetic import arithmetic_reply
+from satou.tools.game_intro import game_intro_reply
 
 class Assistant:
     def __init__(self, settings: Settings):
@@ -30,7 +31,8 @@ class Assistant:
                 if (getattr(self.settings, "companion_memory", True)
                     and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
             )
-            clock_answer = memory_answer or arithmetic_reply(prompt) or local_clock_reply(prompt)
+            clock_answer = (memory_answer or arithmetic_reply(prompt)
+                            or local_clock_reply(prompt) or game_intro_reply(prompt))
             if clock_answer is not None:
                 self.history += [
                     {'role': 'user', 'content': prompt},
@@ -41,7 +43,9 @@ class Assistant:
                     self.memory.log('user', prompt)
                     self.memory.log('assistant', clock_answer)
                 return clock_answer, ('companion-memory' if memory_answer is not None else
-                                      'arithmetic' if arithmetic_reply(prompt) is not None else 'system-clock')
+                                      'arithmetic' if arithmetic_reply(prompt) is not None else
+                                      'game-intro' if game_intro_reply(prompt) is not None else
+                                      'system-clock')
         context = self._memory_context(prompt)
         msgs = ([{'role':'system','content':system_prompt(self.settings.name, context)}]
                 + self.history[-12:] + [{'role':'user','content':prompt}])
@@ -87,7 +91,8 @@ class Assistant:
                 if (getattr(self.settings, "companion_memory", True)
                     and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
             )
-            quick_answer = memory_answer or arithmetic_reply(prompt) or local_clock_reply(prompt)
+            quick_answer = (memory_answer or arithmetic_reply(prompt)
+                            or local_clock_reply(prompt) or game_intro_reply(prompt))
             if quick_answer is not None:
                 if cancel is not None and cancel.is_set():
                     return
