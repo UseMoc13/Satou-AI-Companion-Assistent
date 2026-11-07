@@ -76,6 +76,58 @@ class ContextSearchTests(unittest.TestCase):
             (question, ""),
         )
 
+    def test_explicit_new_game_title_does_not_inherit_previous_game(self):
+        for question in (
+            "apa itu Hollow Knight",
+            "tanggal rilis Hollow Knight",
+            "kapan Hollow Knight rilis?",
+            "apa itu hollow knight",
+            "apa itu game Hollow Knight",
+            "Arknights: Endfield rilis tahun berapa?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(
+                    resolve_search_context(question, self.history),
+                    (question, ""),
+                )
+
+    def test_generic_new_topic_does_not_inherit_game_history(self):
+        for question in (
+            "apa itu PostgreSQL",
+            "jelaskan bahasa Python",
+            "kapan rilis Genshin?",
+        ):
+            with self.subTest(question=question):
+                self.assertEqual(
+                    resolve_search_context(question, self.history),
+                    (question, ""),
+                )
+
+    def test_anaphoric_followup_still_receives_previous_game(self):
+        question, subject = resolve_search_context(
+            "kapan tanggal rilisnya?", self.history
+        )
+        self.assertEqual(subject, "Arknights")
+        self.assertIn("Arknights", question)
+
+    def test_cli_new_topic_does_not_leak_into_approved_query(self):
+        ai = Mock()
+        ai.history = self.history
+        ai.settings = SimpleNamespace(
+            web_search_mode="manual", search_provider="tavily",
+            tavily_api_key="secret", tavily_depth="basic",
+            web_fallback_provider="off", web_cache_enabled=False,
+            web_relevance_filter=True, web_monthly_request_limit=0,
+            web_search_results=4, web_search_timeout=10, web_cache_ttl=3600,
+        )
+        output = io.StringIO()
+        with patch("builtins.input", return_value="tidak"), \
+             patch("satou.cli.search_web") as fetch, redirect_stdout(output):
+            handle_command("/research apa itu Hollow Knight", ai)
+        self.assertIn("kueri: apa itu Hollow Knight", output.getvalue())
+        self.assertNotIn("Arknights", output.getvalue())
+        fetch.assert_not_called()
+
     def test_previous_game_title_extraction_stops_before_prose(self):
         q, subject = resolve_search_context(
             "Apa banner berikutnya?",
@@ -177,6 +229,22 @@ class MixedGameSearchTests(unittest.TestCase):
             filter_web_results("Arknights banner operator november 2026", [endfield, original]),
             [original],
         )
+
+    def test_release_followup_suffix_excludes_unrequested_sequel(self):
+        from satou.tools.web_intent import prepare_web_query
+        source = SearchResult(
+            "Hollow Knight - original",
+            "https://example.org/hollow",
+            "Hollow Knight released February 24, 2017 for Windows."
+        )
+        sequel = SearchResult(
+            "Hollow Knight: Silksong",
+            "https://example.org/silksong",
+            "Silksong was released in 2025."
+        )
+        followup = "kapan tanggal rilisnya? Hollow Knight"
+        self.assertIn("-Silksong", prepare_web_query(followup))
+        self.assertEqual(filter_web_results(followup, [sequel, source]), [source])
 
     def test_banner_dates_in_different_notation_are_not_flagged(self):
         results = [SearchResult(
