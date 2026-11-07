@@ -9,6 +9,15 @@ from __future__ import annotations
 import re
 from urllib.parse import urlsplit
 
+# The normal Indonesian possessive suffix makes "rilisnya" a natural
+# release-date request too. Reuse this intent across query refinement
+# and result filtering; never trigger an additional network request.
+_RELEASE_QUESTION = re.compile(
+    r"\b(?:tanggal\s+rilis(?:nya)?|kapan.{0,100}rilis(?:nya)?|release\s+date)\b",
+    re.I,
+)
+
+
 
 def prepare_web_query(question: str) -> str:
     """Refine only well-defined entities, preserving other user questions."""
@@ -21,7 +30,7 @@ def prepare_web_query(question: str) -> str:
     # Explicit Silksong / DLC requests are never rewritten as base game.
     if (re.search(r"\bhollow knight\b", q, re.I)
             and not re.search(r"\b(silksong|dlc|sekuel|sequel)\b", q, re.I)
-            and re.search(r"\b(tanggal rilis|kapan.*rilis|release date)\b", q, re.I)):
+            and _RELEASE_QUESTION.search(q)):
         return '"Hollow Knight" original PC game release date Team Cherry -Silksong'
     return q
 
@@ -63,7 +72,7 @@ def filter_web_results(question: str, results):
                 )
             )
         ]
-    if re.search(r"\b(tanggal rilis|kapan.*rilis|release date)\b", question, re.I):
+    if _RELEASE_QUESTION.search(question):
         results = [r for r in results if _factual_release_source(r)]
     if re.search(r"\bicey\b", question, re.I) and re.search(
         r"\b(game|gim|permainan|steam|pc|google|cari)\b", question, re.I
@@ -78,7 +87,7 @@ def filter_web_results(question: str, results):
         ]
     if (re.search(r"\bhollow knight\b", question, re.I)
             and not re.search(r"\b(silksong|dlc|sekuel|sequel)\b", question, re.I)
-            and re.search(r"\b(tanggal rilis|kapan.*rilis|release date)\b", question, re.I)):
+            and _RELEASE_QUESTION.search(question)):
         return [
             result for result in results
             if not re.search(r"\bsilksong\b", result.title + " " + result.snippet, re.I)
