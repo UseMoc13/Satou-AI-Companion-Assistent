@@ -22,6 +22,31 @@ MAX_LIST = 20
 MAX_JSON = 800
 MAX_SCAN = 4096
 
+# Fixed JSON schema is forwarded to localhost Ollama /api/chat via
+# "format". Python still validates every returned key and verdict pair.
+REVIEW_JSON_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "verdict": {
+            "type": "string",
+            "enum": ["entails", "contradicts", "insufficient"],
+        },
+        "reason_code": {
+            "type": "string",
+            "enum": [
+                "direct_statement", "direct_negation", "missing_information",
+                "different_subject", "subjective_opinion", "ambiguous_context",
+            ],
+        },
+    },
+    "required": ["verdict", "reason_code"],
+    "additionalProperties": False,
+}
+REVIEW_FAILURES = frozenset({
+    "invalid_json", "invalid_schema", "model_error", "storage_error",
+    "stale_evidence", "unknown",
+})
+
 VERDICTS = frozenset({"entails", "contradicts", "insufficient"})
 REASONS = frozenset({
     "direct_statement", "direct_negation", "missing_information",
@@ -48,10 +73,12 @@ def _evidence_key(claim: str, title: str, excerpt: str, quote: str) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
-def _parse_decision(raw: str) -> tuple[str, str] | None:
-    """Reject explanations, extra fields, scores and 'verified' labels."""
+def _parse_decision_diagnostic(
+    raw: str,
+) -> tuple[tuple[str, str] | None, str | None]:
+    """Strict fail-closed parser; diagnostics contain safe fixed identifiers."""
     if not isinstance(raw, str) or not 1 <= len(raw) <= MAX_JSON:
-        return None
+        return None, "invalid_json"
     raw = raw.strip()
     fenced = re.fullmatch(
         r"(?s:\x60\x60\x60(?:json)?\s*(.*?)\s*\x60\x60\x60)", raw, re.I,
@@ -61,14 +88,20 @@ def _parse_decision(raw: str) -> tuple[str, str] | None:
     try:
         data = json.loads(raw)
     except (ValueError, TypeError):
-        return None
+        return None, "invalid_json"
     if not isinstance(data, dict) or set(data) != {"verdict", "reason_code"}:
-        return None
+        return None, "invalid_schema"
     verdict, reason = data["verdict"], data["reason_code"]
     if (not isinstance(verdict, str) or not isinstance(reason, str)
             or verdict not in VERDICTS or reason not in _ALLOWED[verdict]):
-        return None
-    return verdict, reason
+        return None, "invalid_schema"
+    return (verdict, reason), None
+
+
+def _parse_decision(raw: str) -> tuple[str, str] | None:
+    """Backwards-compatible strict parser for old unit tests."""
+    decision, _ = _parse_decision_diagnostic(raw)
+    return decision
 
 
 @dataclass(frozen=True)
