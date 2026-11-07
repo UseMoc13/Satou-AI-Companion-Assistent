@@ -391,6 +391,17 @@ class CliProvenanceTests(RegistryFixture, unittest.TestCase):
         self.assertIn("Gagal menyimpan", stream.getvalue())
         self.assertEqual(self.registry.stats()["revisions"], 0)
 
+    def test_oversized_cli_source_id_never_crashes_or_prompts(self):
+        huge = "9" * 5000
+        with redirect_stdout(io.StringIO()) as stream, \
+                patch("builtins.input") as approve:
+            handle_command("/provenance-show " + huge, self.ai)
+            handle_command("/provenance-annotate " + huge +
+                           ' {"publisher":"Example"}', self.ai)
+        self.assertIn("tidak ditemukan", stream.getvalue())
+        self.assertIn("ditolak", stream.getvalue())
+        approve.assert_not_called()
+
     def test_eof_during_prompt_does_not_write(self):
         with redirect_stdout(io.StringIO()) as stream, \
                 patch("builtins.input", side_effect=EOFError):
