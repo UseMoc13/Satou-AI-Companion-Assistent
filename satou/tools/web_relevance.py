@@ -56,6 +56,6 @@ def relevant_web_results(question: str, results: list):
         ))
         if game_query and not game_context:
             continue
-        if title_matches or all_matches >= minimum:
+        if all_matches >= minimum:
             kept.append(row)
     return kept
