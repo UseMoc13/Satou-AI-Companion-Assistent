@@ -848,3 +848,32 @@ versions and no automatic internet or model calls.
 
 See [v5.13 phase 4 documentation](docs/HYBRID_RESEARCH_V513_PHASE4.md).
 This branch is a draft until Windows regression testing has completed.
+
+
+### Experimental v5.14 phase 1 — Unified Evidence Assessment
+
+The local read-only command `/research-assessment CLAIM_ID` combines
+**genuinely claim-linked** evidence, current local review verdicts,
+all saved source URLs associated with the inspected evidence (including
+multiple URLs per knowledge item), current/stale manual provenance
+summaries, direct source-dependence candidates and human review history.
+
+The output uses **diagnostic flags, not factual verdicts**:
+`needs_more_evidence`, `possible_source_dependency`,
+`human_review_required`, `audit_partial`, and
+`independence_unconfirmed`. An absent candidate edge **does not**
+establish independent corroboration. Rejected human source-dependency
+hypotheses **never** promote claims or remove detector edges.
+
+Bounds: at most 5 evidence records, 40 related URL records (newest),
+and a candidate graph of the 20 newest saved URLs. Historical human
+reviews with now-absent edges are counted as warnings. CLI shows fixed
+diagnostic codes and record IDs, not raw claims, snippets, original
+URLs, query strings or user private data.
+
+This command requires only local Knowledge Store and Atomic Claims
+enabled; **no Hybrid Research Queue, web API, cloud/local model,
+permission prompt, new SQLite table, or database mutation**. It refuses
+to initialize a missing knowledge database. See
+[v5.14 phase 1 documentation](docs/HYBRID_RESEARCH_V514_PHASE1.md).
+This experimental branch must be validated on Windows before merge.
