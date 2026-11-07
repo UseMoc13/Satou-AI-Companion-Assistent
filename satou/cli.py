@@ -10,7 +10,7 @@ from satou.memory.extraction import extract_fact
 from satou.tools.web_search import search_web, validate_query, SearchError
 from satou.tools.web_grounding import should_offer_web_search
 from satou.tools.web_router import needs_web_search
-from satou.tools.web_intent import prepare_web_query, filter_web_results
+from satou.tools.web_manager import search_with_consent, usage_report
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -22,12 +22,15 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /ask PERMINTAAN, /tool-audit,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
-        print('         /search KATA_KUNCI, /research PERTANYAAN (butuh izin YA),')
+        print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage,')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
+    elif command == '/search-usage':
+        for line in usage_report(s):
+            print(line)
     elif command.startswith('/search ') or command.startswith('/research '):
         research = command.startswith('/research ')
         phrase = command[len('/research ') if research else len('/search '):].strip()
@@ -35,56 +38,12 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("[Satou] Pencarian web dinonaktifkan. Set SATOU_WEB_SEARCH_MODE=manual.")
             return True
         phrase = validate_query(phrase)
-        provider = getattr(s, "search_provider", "brave")
-        keys = {
-            "tavily": getattr(s, "tavily_api_key", ""),
-            "serpapi": getattr(s, "serpapi_key", ""),
-            "google_legacy": getattr(s, "google_search_api_key", ""),
-            "brave": getattr(s, "brave_search_api_key", ""),
-        }
-        if provider not in keys:
-            print("[Satou] Provider tidak dikenal. Pilih tavily, serpapi, google_legacy, atau brave.")
-            return True
-        api_key = keys[provider]
-        if not api_key:
-            key_name = {
-                "tavily": "TAVILY_API_KEY",
-                "serpapi": "SERPAPI_KEY",
-                "google_legacy": "GOOGLE_SEARCH_API_KEY",
-                "brave": "BRAVE_SEARCH_API_KEY",
-            }[provider]
-            print(f"[Satou] {key_name} belum dikonfigurasi; tidak ada permintaan dikirim.")
-            return True
-        if provider == "google_legacy" and not getattr(s, "google_search_cx", ""):
-            print("[Satou] GOOGLE_SEARCH_CX belum dikonfigurasi; tidak ada permintaan dikirim.")
-            return True
-        search_query = prepare_web_query(phrase)
-        print(f"[Satou] Pencarian internet via {provider} untuk kueri: {search_query}")
-        print("Tidak mengirim memori SQLite atau isi file; pencarian hanya membaca cuplikan hasil.")
-        if input("Izinkan akses internet untuk kueri ini? ketik YA: ").strip() != "YA":
-            print("[Satou] Pencarian dibatalkan.")
-            return True
-        try:
-            options = {}
-            if provider != "brave":
-                options["provider"] = provider
-            if provider == "google_legacy":
-                options["google_cx"] = s.google_search_cx
-            if provider == "tavily":
-                options["tavily_depth"] = getattr(s, "tavily_depth", "basic")
-            results = search_web(
-                search_query, api_key=api_key,
-                count=getattr(s, "web_search_results", 4),
-                timeout=getattr(s, "web_search_timeout", 10),
-                **options,
-            )
-        except SearchError as exc:
-            print(f"[Satou] Pencarian gagal: {exc}")
-            return True
-        results = filter_web_results(phrase, results)
+        # All providers share the same consent-gated search orchestration.
+        # Pass dependencies explicitly so old CLI tests can mock network.
+        results = search_with_consent(
+            phrase, s, search_fn=search_web, approve=input, emit=print,
+        )
         if not results:
-            print("[Satou] Tidak ditemukan sumber yang benar-benar sesuai dengan objek pertanyaan.")
-            print("[Satou] Tidak membuat jawaban berdasarkan hasil yang tidak relevan; coba /search dengan judul lengkap.")
             return True
         for index, result in enumerate(results, 1):
             print(f"  [{index}] {result.title}")
