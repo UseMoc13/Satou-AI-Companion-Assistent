@@ -10,6 +10,7 @@ from satou.memory.semantic import SemanticKnowledgeIndex
 
 from satou.memory.knowledge import KnowledgeStore
 from satou.memory.claims import ClaimStore, extract_pending
+from satou.memory.evidence_review import EvidenceReviewStore, assess_pending
 
 
 def _store(settings) -> KnowledgeStore | None:
@@ -138,6 +139,112 @@ def knowledge_context(settings, question: str, embedder) -> str:
         )
     return "\n".join(lines)
 
+
+
+def _review_store(settings):
+    if (not getattr(settings, "knowledge_review_enabled", False)
+            or not getattr(settings, "knowledge_claims_enabled", False)):
+        return None
+    store = _store(settings)
+    return EvidenceReviewStore(store) if store is not None else None
+
+
+def knowledge_review_stats(settings) -> list[str]:
+    if not getattr(settings, "knowledge_review_enabled", False):
+        return [
+            "[Satou] Evidence Review nonaktif.",
+            "Set SATOU_KNOWLEDGE_REVIEW_ENABLED=true di .env.",
+        ]
+    try:
+        reviewer = _review_store(settings)
+        if reviewer is None:
+            return ["[Satou] Aktifkan Knowledge Store dan Atomic Claims terlebih dahulu."]
+        model = getattr(settings, "knowledge_review_model", "qwen3.5:2b")
+        stats = reviewer.stats(model)
+        lines = [
+            f"[Satou] Penilaian kutipan lokal ({model}; BUKAN verifikasi fakta):",
+            f"  Penilaian tersimpan: {stats['reviewed']} "
+            f"| pasangan bukti pending: {stats['pending']}",
+            f"  Model lokal: {stats['methods'].get('model',0)} "
+            f"| pemeriksaan aturan: {stats['methods'].get('rule',0)}",
+        ]
+        for verdict in ("entails", "contradicts", "insufficient"):
+            lines.append(f"  {verdict}: {stats['verdicts'].get(verdict,0)}")
+        return lines
+    except (sqlite3.Error, OSError, ValueError):
+        return ["[Satou] Statistik Evidence Review gagal dibaca."]
+
+
+def knowledge_review(settings, local_model, *, limit: int = 3) -> list[str]:
+    """One explicit manual batch; no cloud/web use and no fact promotion."""
+    if not getattr(settings, "knowledge_review_enabled", False):
+        return [
+            "[Satou] Evidence Review nonaktif.",
+            "Set SATOU_KNOWLEDGE_REVIEW_ENABLED=true di .env.",
+        ]
+    if not getattr(settings, "knowledge_claims_enabled", False):
+        return ["[Satou] Aktifkan Atomic Claims terlebih dahulu."]
+    store = _store(settings)
+    if store is None:
+        return ["[Satou] Knowledge Store belum diaktifkan."]
+    try:
+        model = getattr(settings, "knowledge_review_model", "qwen3.5:2b")
+        result = assess_pending(
+            store, local_model, model, limit=limit,
+            num_ctx=getattr(settings, "num_ctx", 4096),
+        )
+        lines = [
+            f"[Satou] Evidence Review lokal: {model}",
+            f"  Pasangan dicoba: {result['attempted']} "
+            f"| dinilai: {result['reviewed']} | gagal: {result['failed']}",
+            f"  Pemanggilan model: {result['model_calls']} "
+            f"| diputuskan pemeriksaan aturan: {result['rule_reviews']}",
+        ]
+        for verdict in ("entails", "contradicts", "insufficient"):
+            if result["verdicts"].get(verdict, 0):
+                lines.append(
+                    f"  {verdict}: {result['verdicts'][verdict]}"
+                )
+        lines.extend([
+            "  Ini penilaian DUKUNGAN KUTIPAN, bukan kebenaran sumber.",
+            "  Semua claim.status tetap candidate; "
+            "tidak ada promosi, cloud, atau pencarian web.",
+        ])
+        return lines
+    except (sqlite3.Error, OSError, ValueError, TypeError, ProviderError):
+        return [
+            "[Satou] Evidence Review gagal. "
+            "Periksa model lokal, pengaturan, atau batas 1-5 pasangan."
+        ]
+
+
+def knowledge_review_list(settings, *, limit: int = 10) -> list[str]:
+    if not getattr(settings, "knowledge_review_enabled", False):
+        return ["[Satou] Evidence Review belum diaktifkan."]
+    try:
+        reviewer = _review_store(settings)
+        if reviewer is None:
+            return ["[Satou] Knowledge Store dan Atomic Claims belum aktif."]
+        model = getattr(settings, "knowledge_review_model", "qwen3.5:2b")
+        rows = reviewer.list_reviews(limit=limit, model=model)
+        if not rows:
+            return ["[Satou] Belum ada penilaian kutipan tersimpan."]
+        lines = ["[Satou] Penilaian DUKUNGAN BUKTI (bukan fakta terverifikasi):"]
+        for row in rows:
+            lines.append(
+                f"  Review #{row.review_id} | claim #{row.claim_id} "
+                f"[{row.claim_status}] | {row.verdict} ({row.reason_code}; "
+                f"{row.method})"
+            )
+            lines.append(f"    Klaim: {row.claim}")
+            lines.append(f"    Sumber: {row.source_url}")
+        lines.append(
+            "  Label entails/contradicts adalah penilaian kutipan "
+            "oleh model/aturan, bukan kebenaran dunia nyata."
+        )
+        return lines
+    except (sqlite3.Error, OSError, ValueError):
+        return ["[Satou] Penilaian bukti tidak dapat dibaca."]
 
 
 def knowledge_claim_stats(settings) -> list[str]:
