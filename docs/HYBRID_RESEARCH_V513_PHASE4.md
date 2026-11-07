@@ -18,45 +18,45 @@ manual reviews are not statements of verified truth.
 
 Available when Knowledge Store is enabled:
 
-\`\`\`text
+```text
 /dependency-review-stats
 /dependency-review-list 20
 /dependency-review-show SOURCE_A SOURCE_B 10
-\`\`\`
+```
 
 These **read only** and do not send network requests, consume web
 credits, create dependency review tables, or ask permission.
 
-To write a decision, first set in your local \`.env\`:
+To write a decision, first set in your local `.env`:
 
-\`\`\`dotenv
+```dotenv
 SATOU_DEPENDENCY_REVIEW_ENABLED=true
-\`\`\`
+```
 
 Restart Satou. The flag is **false by default**. A distinct provenance
 annotation flag can remain off. For each manual decision issue:
 
-\`\`\`text
+```text
 /dependency-review SOURCE_A SOURCE_B DECISION
-\`\`\`
+```
 
 Exactly three decisions are accepted:
 
-- \`possible_dependency\` — operator thinks there may be a dependence
+- `possible_dependency` — operator thinks there may be a dependence
   worthy of further inspection. This does NOT mean established.
-- \`insufficient_evidence\` — currently insufficient information to
+- `insufficient_evidence` — currently insufficient information to
   evaluate whether two publications have a common origin.
-- \`rejected_hypothesis\` — operator rejects the *current suspected
+- `rejected_hypothesis` — operator rejects the *current suspected
   dependence hypothesis*, not proof that two publishers are independent.
 
 Satou displays both Source IDs, detected pair signals, the intended
 decision and the next review version. It asks you to type exact
-uppercase **YA** on the local CLI. \`TIDAK\`, \`tidak\`, \`ya\`,
-\`YA \`, Enter, EOF and Ctrl+C all reject persistence.
+uppercase **YA** on the local CLI. `TIDAK`, `tidak`, `ya`,
+`YA `, Enter, EOF and Ctrl+C all reject persistence.
 
 ## Important data model boundaries
 
-- \`SOURCE_A\` and \`SOURCE_B\` are **saved URL record IDs**, not Claim
+- `SOURCE_A` and `SOURCE_B` are **saved URL record IDs**, not Claim
   IDs, Evidence IDs or URL indices. The command canonicalizes their
   order internally, so 7/11 and 11/7 are the same pair.
 - A *new* review can only be issued for a **direct candidate pair**
@@ -64,13 +64,13 @@ uppercase **YA** on the local CLI. \`TIDAK\`, \`tidak\`, \`ya\`,
   a candidate. Merely belonging to the same connected cluster does
   not qualify (e.g. chain A-B-C does not imply edge A-C).
 - Saved decisions do **not** change the underlying candidate edges
-  or clusters. A \`rejected_hypothesis\` does not remove an edge from
-  \`/provenance-clusters\`.
+  or clusters. A `rejected_hypothesis` does not remove an edge from
+  `/provenance-clusters`.
 - Each approved revision is appended to a new additive SQLite table
-  \`knowledge_source_dependency_reviews\`:
-  \`source_a\`, \`source_b\`, \`version\`, \`decision\`,
-  \`reasons_json\` (fixed detector reason names), \`pair_fingerprint\`,
-  \`method=manual_unverified\`, \`reviewed_at\`. Unique pair+version.
+  `knowledge_source_dependency_reviews`:
+  `source_a`, `source_b`, `version`, `decision`,
+  `reasons_json` (fixed detector reason names), `pair_fingerprint`,
+  `method=manual_unverified`, `reviewed_at`. Unique pair+version.
 - Repeating an unchanged, current decision does not prompt or create
   a new version.
 - The preview fingerprint binds the source URL, title, excerpt digest,
@@ -85,26 +85,26 @@ uppercase **YA** on the local CLI. \`TIDAK\`, \`tidak\`, \`ya\`,
   As in prior versions, deleting the underlying URL record via raw
   SQLite can trigger foreign-key cascade on review history. There
   is no review deletion command in this release.
-- **No writes** to \`knowledge_items\`, \`knowledge_sources\`,
-  \`knowledge_claims\`, \`knowledge_claim_evidence\`,
-  \`knowledge_evidence_reviews\`, private memory, research job
+- **No writes** to `knowledge_items`, `knowledge_sources`,
+  `knowledge_claims`, `knowledge_claim_evidence`,
+  `knowledge_evidence_reviews`, private memory, research job
   queue or web usage ledger.
 
 ## Windows validation
 
 In PowerShell in your existing Satou directory:
 
-\`\`\`powershell
+```powershell
 git fetch origin
 git switch --track origin/feature/v5-13-manual-dependency-review
 python -m unittest discover -s tests -p "test_dependency_review.py" -v
 python -m unittest discover -s tests -v
 python main.py
-\`\`\`
+```
 
 Inside Satou (read-only checks):
 
-\`\`\`text
+```text
 /dependency-review-stats
 /dependency-review-list 20
 /dependency-review-show 7 11
@@ -114,7 +114,7 @@ Inside Satou (read-only checks):
 /knowledge-claim-stats
 /knowledge-review-stats
 /search-usage
-\`\`\`
+```
 
 With the last reported local data, the candidate count is expected to
 be 10 pairs, reviewed pairs 0, revisions 0. Historical counts were
@@ -123,19 +123,19 @@ knowledge items. Web usage was Tavily 13 / SerpApi 2 HTTP attempts.
 The new read commands must not change these counts.
 
 **Permission denial test (safe):** Set
-\`SATOU_DEPENDENCY_REVIEW_ENABLED=true\` in \`.env\`, restart,
+`SATOU_DEPENDENCY_REVIEW_ENABLED=true` in `.env`, restart,
 then issue:
 
-\`\`\`text
+```text
 /dependency-review 7 11 insufficient_evidence
-\`\`\`
+```
 
-Type \`TIDAK\` at the confirmation prompt. Then check:
+Type `TIDAK` at the confirmation prompt. Then check:
 
-\`\`\`text
+```text
 /dependency-review-stats
 /dependency-review-show 7 11
-\`\`\`
+```
 
 Expected: 0 reviewed pairs, 0 revisions, no stored decision.
 
