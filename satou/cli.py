@@ -17,6 +17,7 @@ from satou.tools.research_manager import (
     quality_scan, quality_audit, research_status, research_list,
     research_plan, research_enqueue, research_local, research_cancel,
     research_source_audit, research_evidence_audit, research_assessment,
+    research_timeline, research_next_steps, research_report,
 )
 from satou.tools.research_runner import run_research_job
 from satou.tools.dependency_review_manager import (dependency_review_stats, dependency_review_list, dependency_review_show, dependency_review_write)
@@ -53,6 +54,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /research-source-audit JOB_ID (analisis redaksi lokal),')
         print('         /research-evidence-audit CLAIM_ID (bukti tertaut lokal),')
         print('         /research-assessment CLAIM_ID (audit terpadu baca-saja),')
+        print('         /research-timeline CLAIM_ID [1-30] (kronologi lokal),')
+        print('         /research-next-steps CLAIM_ID (saran deterministik, tanpa eksekusi),')
+        print('         /research-report CLAIM_ID [1-30] (laporan gabungan lokal),')
         print('         /provenance-stats, /provenance-list [1-20], /provenance-show SOURCE_ID,')
         print('         /provenance-history SOURCE_ID [1-20],')
         print('         /provenance-clusters [1-20] (indikasi klaster lokal baca-saja),')
@@ -210,6 +214,25 @@ def handle_command(command: str, ai: Assistant) -> bool:
         value = command[len('/research-source-audit'):].strip()
         job_id = int(value) if value.isascii() and value.isdecimal() else 0
         for line in research_source_audit(s, job_id):
+            print(line)
+    elif command == '/research-timeline' or command.startswith('/research-timeline '):
+        parts = command[len('/research-timeline'):].strip().split()
+        cid = _provenance_int(parts[0]) if len(parts) > 0 else 0
+        limit = (_provenance_int(parts[1]) if len(parts) == 2
+                 else 15 if len(parts) == 1 else 0)
+        for line in research_timeline(s, cid, limit):
+            print(line)
+    elif command == '/research-next-steps' or command.startswith('/research-next-steps '):
+        parts = command[len('/research-next-steps'):].strip().split()
+        cid = _provenance_int(parts[0]) if len(parts) == 1 else 0
+        for line in research_next_steps(s, cid):
+            print(line)
+    elif command == '/research-report' or command.startswith('/research-report '):
+        parts = command[len('/research-report'):].strip().split()
+        cid = _provenance_int(parts[0]) if len(parts) > 0 else 0
+        limit = (_provenance_int(parts[1]) if len(parts) == 2
+                 else 15 if len(parts) == 1 else 0)
+        for line in research_report(s, cid, limit):
             print(line)
     elif command == '/research-assessment' or command.startswith('/research-assessment '):
         raw = command[len('/research-assessment'):].strip()

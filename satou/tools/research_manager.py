@@ -16,6 +16,7 @@ from satou.research.public_query import public_query_from_claim
 from satou.research.source_quality import format_source_audit
 from satou.research.provenance import audit_claim_evidence, format_claim_evidence_audit
 from satou.research.unified_assessment import assess_claim, format_assessment
+from satou.research.audit_timeline import (audit_timeline, format_timeline, format_next_steps, format_dossier, make_dossier)
 from satou.tools.web_search import SearchResult
 
 
@@ -292,3 +293,54 @@ def research_assessment(settings, claim_id: int) -> list[str]:
             "[Satou] Assessment ditolak: periksa ID klaim kandidat, "
             "privasi, atau keberadaan tabel bukti."
         ]
+
+
+
+def _assessment_store(settings):
+    """Existing DB only: diagnostics must not initialize new storage."""
+    if not (getattr(settings, "knowledge_enabled", False)
+            and getattr(settings, "knowledge_claims_enabled", False)):
+        return None
+    directory = getattr(settings, "data_dir", None)
+    if directory is None or not (
+            Path(directory) / "satou_knowledge.db").is_file():
+        return None
+    return KnowledgeStore(Path(directory))
+
+
+def research_timeline(settings, claim_id: int, limit: int = 15) -> list[str]:
+    try:
+        store = _assessment_store(settings)
+        if store is None:
+            return ["[Satou] Timeline memerlukan Knowledge/Claims dan "
+                    "database lokal yang sudah tersedia."]
+        assessment = assess_claim(store, claim_id)
+        return format_timeline(audit_timeline(store, assessment, limit=limit))
+    except (sqlite3.Error, ValueError, OSError, TypeError):
+        return ["[Satou] Timeline ditolak: ID klaim, privasi, "
+                "tabel, atau batas event (1-30) tidak valid."]
+
+
+def research_next_steps(settings, claim_id: int) -> list[str]:
+    try:
+        store = _assessment_store(settings)
+        if store is None:
+            return ["[Satou] Rekomendasi memerlukan Knowledge/Claims dan "
+                    "database lokal yang sudah tersedia."]
+        return format_next_steps(assess_claim(store, claim_id))
+    except (sqlite3.Error, ValueError, OSError, TypeError):
+        return ["[Satou] Rekomendasi ditolak: periksa klaim kandidat "
+                "dan aturan privasi."]
+
+
+def research_report(settings, claim_id: int, limit: int = 15) -> list[str]:
+    """Full text to console only; no saved files, providers or DB writes."""
+    try:
+        store = _assessment_store(settings)
+        if store is None:
+            return ["[Satou] Laporan memerlukan Knowledge/Claims dan "
+                    "database lokal yang sudah tersedia."]
+        return format_dossier(make_dossier(store, claim_id, limit=limit))
+    except (sqlite3.Error, ValueError, OSError, TypeError):
+        return ["[Satou] Laporan ditolak: periksa klaim kandidat, "
+                "aturan privasi, tabel, atau batas event (1-30)."]
