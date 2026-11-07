@@ -50,6 +50,7 @@ class UnifiedAssessment:
     provenance_current: int
     provenance_stale: int
     relevant_pairs: tuple[PairAssessment, ...]
+    historical_pairs_without_signal: int
     flags: tuple[str, ...]
     notes: tuple[str, ...]
 
@@ -146,6 +147,31 @@ def assess_claim(knowledge: KnowledgeStore, claim_id: int,
             stale_review=changed,
         ))
 
+    # Historical human decisions can outlive a detector edge. Such
+    # decisions must not silently disappear, nor prove independence.
+    old_pairs_without_signal = 0
+    if linked_ids:
+        with knowledge._connect() as db:
+            has_history = bool(db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='knowledge_source_dependency_reviews'"
+            ).fetchone())
+            if has_history:
+                chosen = tuple(sorted(linked_ids))
+                placeholders = ",".join("?" for _ in chosen)
+                historical = int(db.execute(
+                    "SELECT COUNT(*) FROM (SELECT source_a,source_b "
+                    "FROM knowledge_source_dependency_reviews "
+                    f"WHERE source_a IN ({placeholders}) "
+                    f"AND source_b IN ({placeholders}) "
+                    "GROUP BY source_a,source_b)",
+                    (*chosen, *chosen)
+                ).fetchone()[0])
+                old_pairs_without_signal = max(
+                    0, historical -
+                    sum(bool(p.review_version) for p in pairs)
+                )
+
     reasons: set[str] = set()
     notes: list[str] = []
     if evidence.linked_total < 2 or sum(
@@ -171,7 +197,8 @@ def assess_claim(knowledge: KnowledgeStore, claim_id: int,
         and not pair.stale_review for pair in pairs
     )
     if (scope or obsolete or stale_provenance or stale_pairs
-            or flagged_manual or evidence.potential_label_conflict
+            or old_pairs_without_signal or flagged_manual
+            or evidence.potential_label_conflict
             or evidence.reviewer_disagreement):
         reasons.add("human_review_required")
         notes.append(
@@ -183,6 +210,11 @@ def assess_claim(knowledge: KnowledgeStore, claim_id: int,
         or total_urls > MAX_CLAIM_URLS
         or bool(linked_ids - window)
     )
+    if old_pairs_without_signal:
+        notes.append(
+            "Ada review historis pada pasangan URL tertaut yang edge-nya "
+            "tidak muncul lagi pada jendela ini; tinjau riwayat manual."
+        )
     if incomplete:
         reasons.add("audit_partial")
         notes.append(
@@ -205,6 +237,7 @@ def assess_claim(knowledge: KnowledgeStore, claim_id: int,
         provenance_current=valid_provenance,
         provenance_stale=stale_provenance,
         relevant_pairs=tuple(pairs),
+        historical_pairs_without_signal=old_pairs_without_signal,
         flags=tuple(flag for flag in FLAGS if flag in reasons),
         notes=tuple(notes),
     )
@@ -224,6 +257,8 @@ def format_assessment(result: UnifiedAssessment) -> list[str]:
         f"  Provenance manual_unverified: {result.provenance_current} terkini "
         f"| {result.provenance_stale} tidak sesuai fingerprint",
         f"  Pasangan indikasi langsung pada klaim: {len(result.relevant_pairs)}",
+        f"  Riwayat review pasangan tanpa edge saat ini: "
+        f"{result.historical_pairs_without_signal}",
         "  Assessment flags: " + ", ".join(result.flags),
     ]
     for item in evidence.inspected:
