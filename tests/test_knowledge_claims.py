@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 from satou.cli import handle_command
 from satou.memory.knowledge import KnowledgeStore
-from satou.memory.claims import ClaimStore, _parse, extract_pending
+from satou.memory.claims import ClaimStore, _parse, _claim_warnings, extract_pending
 from satou.tools.knowledge_manager import (
     knowledge_claim_stats, knowledge_claim_list, knowledge_extract,
 )
@@ -135,6 +135,76 @@ class ClaimStoreTests(unittest.TestCase):
         self.assertEqual([r[0] for r in next_sources], self.ids[1:])
         self.assertEqual(self.claims.stats("qwen3.5:2b")["pending"], 3)
 
+    def test_extra_region_and_named_event_missing_in_quote_rejected(self):
+        quote = (
+            "the Global server releases Arknights Celebration events "
+            "in late October or early November."
+        )
+        claim = (
+            "Global celebration events in late October or early November "
+            "contain 'Absolved Will Be', while CN versions release "
+            "them on mid-October."
+        )
+        raw = json.dumps({
+            "claims": [{"claim": claim, "evidence_quote": quote}]
+        })
+        self.assertEqual(_parse(raw, quote, "Event - Arknights Terra Wiki"),
+                         ([], False))
+        warnings = _claim_warnings(claim, quote, "Event - Arknights Terra Wiki")
+        self.assertTrue(any("region" in note for note in warnings))
+        self.assertTrue(any("nama dalam tanda kutip" in note for note in warnings))
+
+    def test_unanchored_first_and_extra_ordering_are_rejected(self):
+        quote = ("in Global, they are released about 3 months "
+                 "after the year's Carnival event.")
+        claim = ("The first Global celebration event was released "
+                 "after the Carnival.")
+        self.assertEqual(_parse(reply(claim=claim, quote=quote),
+                                 quote, "Event - Arknights Wiki"), ([], False))
+
+    def test_unresolved_subject_is_rejected_but_named_subject_accepted(self):
+        quote = "dirilis di Tiongkok pada 1 Mei 2019"
+        vague = "Permainan ini dirilis di Tiongkok pada 1 Mei 2019"
+        named = "Arknights dirilis di Tiongkok pada 1 Mei 2019"
+        self.assertEqual(_parse(reply(claim=vague, quote=quote),
+                                 quote, "Arknights - Wikipedia"), ([], False))
+        self.assertEqual(_parse(reply(claim=named, quote=quote),
+                                 quote, "Arknights - Wikipedia"),
+                         ([(named, quote)], True))
+
+    def test_unresolved_relative_year_cannot_be_saved(self):
+        quote = "dengan versi untuk macOS dan Linux dirilis pada 11 April di tahun yang sama."
+        claim = ("versi untuk macOS dan Linux dikeluarkan pada tahun yang "
+                 "sama setelah game pertama kali rilis di Windows")
+        self.assertEqual(_parse(reply(claim=claim, quote=quote),
+                                 quote, "Hollow Knight"), ([], False))
+
+    def test_audit_flags_existing_bad_candidate_without_altering_rows(self):
+        quote = "in Global, they are released about 3 months after Carnival."
+        claim = "The first Global event is held three months after Carnival."
+        old = json.dumps({"claims": [{"claim": claim, "evidence_quote": quote}]})
+        # Simulate older versions by inserting legacy candidate into
+        # temporary test DB; audit must be read-only and not promote it.
+        import hashlib
+        key = hashlib.sha256(claim.casefold().encode("utf-8")).hexdigest()
+        with self.knowledge._connect() as db:
+            db.execute(
+                "INSERT INTO knowledge_claims "
+                "(claim_key,claim_text,status,extractor_model,created_at) "
+                "VALUES(?,?,'candidate','qwen3.5:2b',1)", (key, claim)
+            )
+            claim_id = db.execute("SELECT id FROM knowledge_claims").fetchone()[0]
+            db.execute(
+                "INSERT INTO knowledge_claim_evidence "
+                "(claim_id,knowledge_id,quote) VALUES(?,?,?)",
+                (claim_id, self.ids[0], quote)
+            )
+        issues = self.claims.audit()
+        self.assertEqual(len(issues), 1)
+        self.assertEqual(issues[0][0].status, "candidate")
+        self.assertTrue(issues[0][1])
+        self.assertEqual(self.claims.stats("qwen3.5:2b")["claims"], 1)
+
     def test_invalid_limit_and_model_rejected(self):
         with self.assertRaises(ValueError):
             self.claims.pending_sources("qwen3.5:2b", limit=6)
@@ -242,6 +312,20 @@ class ExtractionFlowTests(unittest.TestCase):
         self.assertIn("selesai: 1", result)
         # Original failed source is still pending for a later retry.
         self.assertEqual(ClaimStore(self.knowledge).stats("qwen3.5:2b")["pending"], 1)
+
+    def test_claim_audit_is_read_only_and_never_calls_cloud_or_search(self):
+        from satou.tools.knowledge_manager import knowledge_claim_audit
+        knowledge_extract(self.settings, self.ai.local, limit=1)
+        before = ClaimStore(self.knowledge).stats("qwen3.5:2b")
+        with patch("builtins.input") as approval, \
+             patch("satou.cli.search_web") as web_api, \
+             redirect_stdout(io.StringIO()) as output:
+            handle_command("/knowledge-claim-audit", self.ai)
+        approval.assert_not_called()
+        web_api.assert_not_called()
+        self.ai.cloud.chat.assert_not_called()
+        self.assertIn("BUKAN", " ".join(knowledge_claim_audit(self.settings)).upper())
+        self.assertEqual(ClaimStore(self.knowledge).stats("qwen3.5:2b"), before)
 
     def test_invalid_cli_batch_does_not_call_model(self):
         for command in ("/knowledge-extract 100", "/knowledge-extract invalid"):
