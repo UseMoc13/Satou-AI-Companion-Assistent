@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 
 _GAME_KNOWLEDGE = re.compile(
-    r"^\s*(?:apa(?:kah)?\s+)?(?:kamu\s+)?"
+    r"^\s*(?:apa(?:kah)?\s+)?(?:(?:kamu|kau|anda|lu)\s+)?"
     r"(?:tahu|tau|mengetahui|kenal|familiar\s+dengan)\s+"
     r"(?:tentang\s+)?(?:game|gim|permainan)\s+"
     r"([A-Za-z0-9][A-Za-z0-9 '&:.\-]{1,65})\s*[?!.]?\s*$",
