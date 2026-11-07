@@ -37,16 +37,18 @@ def handle_command(command: str, ai: Assistant) -> bool:
         phrase = validate_query(phrase)
         provider = getattr(s, "search_provider", "brave")
         keys = {
+            "tavily": getattr(s, "tavily_api_key", ""),
             "serpapi": getattr(s, "serpapi_key", ""),
             "google_legacy": getattr(s, "google_search_api_key", ""),
             "brave": getattr(s, "brave_search_api_key", ""),
         }
         if provider not in keys:
-            print("[Satou] Provider tidak dikenal. Pilih serpapi atau google_legacy.")
+            print("[Satou] Provider tidak dikenal. Pilih tavily, serpapi, google_legacy, atau brave.")
             return True
         api_key = keys[provider]
         if not api_key:
             key_name = {
+                "tavily": "TAVILY_API_KEY",
                 "serpapi": "SERPAPI_KEY",
                 "google_legacy": "GOOGLE_SEARCH_API_KEY",
                 "brave": "BRAVE_SEARCH_API_KEY",
@@ -68,6 +70,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
                 options["provider"] = provider
             if provider == "google_legacy":
                 options["google_cx"] = s.google_search_cx
+            if provider == "tavily":
+                options["tavily_depth"] = getattr(s, "tavily_depth", "basic")
             results = search_web(
                 search_query, api_key=api_key,
                 count=getattr(s, "web_search_results", 4),
