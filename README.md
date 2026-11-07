@@ -49,7 +49,7 @@ and `/knowledge-claim-stats`. No automatic extraction, web search
 credits, model training, cloud calls, or claim promotion occur.
 **Evidence quote matching is NOT truth verification**: extracted
 claims remain marked `candidate` and are not treated as trusted facts
-by Qwen. 22 new offline tests were added; expected total **374**,
+by Qwen. 24 new offline tests were added; expected total **376**,
 pending user Windows verification.
 
 [Setup, limitations and tests](docs/KNOWLEDGE_V592.md).
