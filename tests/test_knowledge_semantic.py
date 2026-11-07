@@ -124,6 +124,55 @@ class SemanticKnowledgeTests(unittest.TestCase):
                                        "embeddinggemma", limit=2)
         self.assertEqual(hits[0].title, GARDEN.title)
 
+    def test_named_subject_rejects_unrelated_high_similarity_result(self):
+        # The fake embeddings deliberately make the unrelated sequel almost
+        # as similar as the named topic. Hybrid must not trust cosine alone.
+        self.index.index_pending(self.fake, "embeddinggemma")
+        broad = self.index.semantic_search(
+            "Star Lantern", self.fake, "embeddinggemma", limit=3
+        )
+        self.assertIn(SEQUEL.title, [hit.title for hit in broad])
+        narrow = self.index.hybrid_search(
+            "Star Lantern", self.fake, "embeddinggemma", limit=3
+        )
+        self.assertEqual([hit.title for hit in narrow], [STAR.title])
+
+    def test_natural_language_entity_question_rejects_other_topic(self):
+        self.index.index_pending(self.fake, "embeddinggemma")
+        result = self.index.hybrid_search(
+            "apa itu Star Lantern", self.fake, "embeddinggemma", limit=3
+        )
+        self.assertEqual([hit.title for hit in result], [STAR.title])
+
+    def test_paraphrase_without_lexical_anchor_still_uses_semantic(self):
+        self.index.index_pending(self.fake, "embeddinggemma")
+        self.assertEqual(self.store.search("flora reference"), [])
+        hits = self.index.hybrid_search(
+            "flora reference", self.fake, "embeddinggemma", limit=3
+        )
+        self.assertTrue(hits)
+        self.assertEqual(hits[0].title, GARDEN.title)
+
+    def test_named_related_title_is_still_searchable(self):
+        self.index.index_pending(self.fake, "embeddinggemma")
+        hits = self.index.hybrid_search(
+            "Garden Archive Sequel", self.fake, "embeddinggemma", limit=3
+        )
+        self.assertEqual(hits[0].title, SEQUEL.title)
+
+    def test_cross_topic_results_not_passed_into_local_qwen_context(self):
+        self.index.index_pending(self.fake, "embeddinggemma")
+        settings = SimpleNamespace(
+            data_dir=self.directory, knowledge_enabled=True,
+            knowledge_semantic_enabled=True,
+            knowledge_retrieval_mode="hybrid", embed_model="embeddinggemma",
+        )
+        context = knowledge_context(settings, "Star Lantern", self.fake)
+        self.assertIn("Star Lantern", context)
+        self.assertNotIn("Garden Archive", context)
+        self.assertNotIn("Sequel", context)
+        self.assertEqual(self.store.stats()["items"], 3)
+
     def test_invalid_vectors_are_atomic_and_never_partially_saved(self):
         for vectors in (
             [[1, 0, 0], [1, 0], [1, 0, 0]],
