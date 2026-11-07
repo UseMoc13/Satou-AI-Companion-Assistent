@@ -146,6 +146,37 @@ class Assistant:
             raise ProviderError("Respons streaming kosong")
         self._save_stream_turn(prompt, answer)
 
+    def reply_with_web(self, question: str, results) -> str:
+        """Qwen summarizes consented search snippets; never stores snippets as facts.
+
+        The caller obtains explicit network permission before searching.
+        Only the user's original question enters conversation history.
+        """
+        from satou.tools.web_search import build_web_context
+        question = question.strip()
+        if not question or not results:
+            raise ValueError("Pertanyaan dan hasil pencarian diperlukan")
+        web_evidence = build_web_context(results)
+        context = self._memory_context(question)
+        messages = [
+            {"role": "system", "content": system_prompt(self.settings.name, context)},
+            {"role": "system", "content": web_evidence},
+        ] + self.history[-12:] + [{"role": "user", "content": question}]
+        answer = self.local.chat(
+            self.settings.chat_model, messages, num_ctx=self.settings.num_ctx,
+            max_tokens=max(256, self.settings.max_tokens),
+            keep_alive=self.settings.keep_alive,
+        )
+        self.history += [
+            {"role": "user", "content": question},
+            {"role": "assistant", "content": answer},
+        ]
+        self.history = self.history[-24:]
+        if self.settings.conversation_log:
+            self.memory.log("user", question)
+            self.memory.log("assistant", answer)
+        return answer
+
     def _memory_context(self, prompt: str) -> list[str]:
         """Build an LLM context from stored facts, never from an LLM SQL query."""
         context = self.memory.search(prompt)
