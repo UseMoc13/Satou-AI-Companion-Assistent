@@ -26,7 +26,7 @@ def _ledger(settings):
 
 
 def search_with_consent(question, settings, *, search_fn=search_web,
-                        approve=input, emit=print):
+                        approve=input, emit=print, required_entity=""):
     """Return relevant sources, or [] if denied/error/insufficient.
 
     The local cache may satisfy a query without a network prompt, but users
@@ -45,6 +45,14 @@ def search_with_consent(question, settings, *, search_fn=search_web,
     ledger = _ledger(settings)
     cache_enabled = bool(getattr(settings, "web_cache_enabled", False)) and ledger is not None
     relevance_enabled = bool(getattr(settings, "web_relevance_filter", True))
+    # Context from prior USER requests is mandatory, even if lexical filtering
+    # is disabled. Unrelated same-category results may share banner/date words.
+    def enforce_subject(rows):
+        if not required_entity:
+            return rows
+        needle = required_entity.casefold()
+        return [row for row in rows if needle in (row.title + " " + row.snippet).casefold()]
+
     count = getattr(settings, "web_search_results", 4)
     timeout = getattr(settings, "web_search_timeout", 10)
     limit = max(0, int(getattr(settings, "web_monthly_request_limit", 0)))
@@ -72,6 +80,7 @@ def search_with_consent(question, settings, *, search_fn=search_web,
                 filtered = filter_web_results(question, cached)
                 if relevance_enabled:
                     filtered = relevant_web_results(question, filtered)
+                filtered = enforce_subject(filtered)
                 if filtered:
                     return filtered
                 # Old cache with off-topic evidence is never passed to Qwen.
@@ -115,6 +124,7 @@ def search_with_consent(question, settings, *, search_fn=search_web,
         results = filter_web_results(question, results)
         if relevance_enabled:
             results = relevant_web_results(question, results)
+        results = enforce_subject(results)
         if results:
             return results
         emit("[Satou] Tidak ditemukan sumber yang benar-benar sesuai dengan objek pertanyaan.")
