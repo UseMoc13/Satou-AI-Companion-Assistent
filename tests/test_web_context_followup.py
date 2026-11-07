@@ -60,6 +60,13 @@ class ContextSearchTests(unittest.TestCase):
             ("Kapan game Honkai Star Rail rilis?", "")
         )
 
+    def test_explicit_dlc_title_not_contaminated_by_previous_game(self):
+        question = "kapan dlc hollow knight silksong rilis?"
+        self.assertEqual(
+            resolve_search_context(question, self.history),
+            (question, ""),
+        )
+
     def test_previous_game_title_extraction_stops_before_prose(self):
         q, subject = resolve_search_context(
             "Apa banner berikutnya?",
