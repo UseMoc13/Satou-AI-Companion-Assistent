@@ -159,6 +159,7 @@ class Annotation:
     relationship: str
     note: str | None
     recorded_at: int
+    source_fingerprint: str
 
 
 @dataclass(frozen=True)
@@ -167,6 +168,7 @@ class AnnotationPreview:
     expected_version: int
     values: tuple[str | None, ...]
     changed: bool
+    rebased: bool = False
 
 
 class ProvenanceRegistry:
@@ -224,7 +226,7 @@ class ProvenanceRegistry:
     def _latest(db, source_id: int) -> Annotation | None:
         row = db.execute(
             "SELECT source_id,version,publisher,author,published_on,"
-            "original_url,relationship,note,recorded_at "
+            "original_url,relationship,note,recorded_at,source_fingerprint "
             "FROM knowledge_source_provenance "
             "WHERE source_id=? ORDER BY version DESC LIMIT 1", (source_id,)
         ).fetchone()
@@ -274,7 +276,7 @@ class ProvenanceRegistry:
             self._source(db, source_id)
             rows = db.execute(
                 "SELECT source_id,version,publisher,author,published_on,"
-                "original_url,relationship,note,recorded_at "
+                "original_url,relationship,note,recorded_at,source_fingerprint "
                 "FROM knowledge_source_provenance "
                 "WHERE source_id=? ORDER BY version DESC LIMIT ?",
                 (source_id, limit)
@@ -284,10 +286,18 @@ class ProvenanceRegistry:
     def preview(self, source_id: int, raw_json: str) -> AnnotationPreview:
         patch = parse_patch(raw_json)
         source, previous = self.get(source_id)
-        current = {
-            name: getattr(previous, name) if previous else (
-                "unknown" if name == "relationship" else None
+        rebased = bool(
+            previous is not None
+            and previous.source_fingerprint != source.fingerprint
+        )
+        if rebased and set(patch) != set(FIELDS):
+            raise ValueError(
+                "Sumber berubah sejak anotasi lama; harus input semua field "
+                "untuk versi sumber baru (gunakan null bila unknown)"
             )
+        current = {
+            name: (getattr(previous, name) if previous and not rebased
+                   else "unknown" if name == "relationship" else None)
             for name in FIELDS
         }
         merged = {**current, **patch}
@@ -295,7 +305,8 @@ class ProvenanceRegistry:
             source=source,
             expected_version=previous.version if previous else 0,
             values=tuple(merged[k] for k in FIELDS),
-            changed=merged != current,
+            changed=merged != current or rebased,
+            rebased=rebased,
         )
 
     def commit(self, preview: AnnotationPreview, *, approved: bool) -> bool:
@@ -310,10 +321,15 @@ class ProvenanceRegistry:
             if (source.fingerprint != preview.source.fingerprint
                     or current_version != preview.expected_version):
                 raise ValueError("Sumber/anotasi berubah selama persetujuan")
+            stale_prior = bool(
+                previous is not None
+                and previous.source_fingerprint != source.fingerprint
+            )
+            if stale_prior != preview.rebased:
+                raise ValueError("Status versi sumber berubah saat persetujuan")
             expected = {
-                name: getattr(previous, name) if previous else (
-                    "unknown" if name == "relationship" else None
-                )
+                name: (getattr(previous, name) if previous and not stale_prior
+                       else "unknown" if name == "relationship" else None)
                 for name in FIELDS
             }
             proposed = dict(zip(FIELDS, preview.values))
