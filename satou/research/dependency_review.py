@@ -285,7 +285,8 @@ class DependencyReviewStore:
             version = previous.version if previous else 0
             if version != preview.expected_version:
                 raise ValueError("Riwayat pasangan berubah selama persetujuan")
-            if previous and previous.decision == preview.decision:
+            if (previous and previous.decision == preview.decision
+                    and previous.pair_fingerprint == current.fingerprint):
                 return False
             if not preview.changed:
                 return False
