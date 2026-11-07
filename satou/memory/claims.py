@@ -30,7 +30,64 @@ def _model(model: str) -> str:
     return model
 
 
-def _parse(raw: str, excerpt: str) -> tuple[list[tuple[str, str]], bool]:
+# Mechanical warnings are NOT semantic entailment or fact verification.
+# Prefer withholding an ambiguous candidate over storing invented context.
+_DEICTIC_START = re.compile(
+    r"^(?:(?:permainan|game|aplikasi|produk|event|acara|judul|versi)"
+    r"\s+(?:ini|itu|tersebut)\b|(?:this|that|the)\s+"
+    r"(?:game|application|app|product|event|version)\b)", re.I
+)
+_UNRESOLVED_TIME = re.compile(
+    r"\b(?:tahun yang sama|tahun tersebut|same year|following year|"
+    r"at that time|saat itu|di waktu yang sama)\b", re.I
+)
+_PRECISE_QUALIFIER = re.compile(
+    r"\b(?:first|second|third|last|only|before|after|earliest|latest|"
+    r"pertama|kedua|terakhir|sebelum|setelah|satu-satunya)\b", re.I
+)
+_QUOTED_NAME = re.compile(r"['\"“‘]([^'\"”’]{3,80})['\"”’]")
+_ACRONYM = re.compile(r"\b[A-Z]{2,8}\b")
+_CAPITALIZED_NAME = re.compile(r"\b[A-Z][a-zA-Z]{2,}\b")
+
+
+def _claim_warnings(claim: str, quote: str, title: str = "") -> list[str]:
+    """Flag obvious unsupported anchors; not proof of semantic correctness.
+
+    An entity name from the source title may identify a snippet subject;
+    novel named details, numbers and ordering must be in the evidence quote.
+    """
+    notes = []
+    if _DEICTIC_START.match(claim.strip()) or _UNRESOLVED_TIME.search(claim):
+        notes.append("rujukan ambigu (mis. 'permainan ini' atau 'tahun yang sama')")
+    quote_norm = _norm(quote)
+    context = quote_norm + " " + _norm(title)
+    def present(term: str, haystack: str) -> bool:
+        return bool(re.search(r"(?<!\w)" + re.escape(_norm(term)) +
+                              r"(?!\w)", haystack))
+
+    for word in _PRECISE_QUALIFIER.findall(claim):
+        if not present(word, quote_norm):
+            notes.append("urutan/waktu tambahan tidak ada dalam kutipan")
+            break
+    for phrase in _QUOTED_NAME.findall(claim):
+        if not present(phrase, context):
+            notes.append("nama dalam tanda kutip tidak ada pada bukti")
+            break
+    for word in _ACRONYM.findall(claim):
+        if not present(word, context):
+            notes.append("singkatan/region tidak ada pada bukti")
+            break
+    # Exclude sentence-initial capitalization; match named words elsewhere.
+    for matched in _CAPITALIZED_NAME.finditer(claim):
+        if matched.start() == 0:
+            continue
+        if not present(matched.group(), context):
+            notes.append("nama khusus tidak ada pada bukti")
+            break
+    return notes
+
+
+def _parse(raw: str, excerpt: str, title: str = "") -> tuple[list[tuple[str, str]], bool]:
     if not isinstance(raw, str) or not 1 <= len(raw) <= 4800:
         return [], False
     raw = raw.strip()
@@ -61,6 +118,8 @@ def _parse(raw: str, excerpt: str) -> tuple[list[tuple[str, str]], bool]:
         numbers = set(re.findall(r"\d+(?:[.,]\d+)*", claim))
         evidence_numbers = set(re.findall(r"\d+(?:[.,]\d+)*", quote))
         if not numbers.issubset(evidence_numbers):
+            continue
+        if _claim_warnings(claim, quote, title):
             continue
         if _norm(claim) in {_norm(old) for old, _ in valid}:
             continue
@@ -176,7 +235,7 @@ class ClaimStore:
             raise ValueError("Source ID tidak valid")
         with self.knowledge._connect() as db:
             row = db.execute(
-                "SELECT excerpt FROM knowledge_items WHERE id=?", (source_id,)
+                "SELECT title,excerpt FROM knowledge_items WHERE id=?", (source_id,)
             ).fetchone()
             if row is None:
                 raise ValueError("Sumber tidak ditemukan")
@@ -185,7 +244,7 @@ class ClaimStore:
                 "WHERE knowledge_id=? AND model=?", (source_id, model)
             ).fetchone():
                 return 0, 0, False
-            candidates, valid = _parse(raw, row[0])
+            candidates, valid = _parse(raw, row[1], row[0])
             if not valid:
                 return 0, 0, False
             new_claims = new_links = 0
@@ -235,6 +294,17 @@ class ClaimStore:
                 for i, claim, status, count, title, url, quote in rows]
 
 
+    def audit(self, limit: int = 20) -> list[tuple[ClaimRecord, list[str]]]:
+        """Read-only quality triage for historical candidate claims.
+
+        Never reclassifies, deletes or 'verifies' any saved claim.
+        """
+        return [(item, warnings)
+                for item in self.list_claims(limit)
+                if (warnings := _claim_warnings(
+                    item.claim, item.quote, item.source_title))]
+
+
 def _messages(title: str, excerpt: str) -> list[dict[str, str]]:
     system = (
         "You are an EVIDENCE EXTRACTOR, never a fact verifier. "
@@ -243,6 +313,12 @@ def _messages(title: str, excerpt: str) -> list[dict[str, str]]:
         "with EXACTLY claim and evidence_quote string keys. "
         "Each claim is a single short factual assertion stated explicitly "
         "in the snippet; do not add facts, dates or conclusions. "
+        "Make every claim self-contained: use the source title for subject "
+        "identity instead of pronouns like 'permainan ini' or 'the game'. "
+        "Never say 'tahun yang sama', 'first', 'before', 'after', "
+        "mention CN/Global, a new platform, or name a specific event "
+        "unless those exact details appear in the evidence_quote. "
+        "If the excerpt is truncated, do not infer missing context. "
         "Each evidence_quote MUST be an EXACT contiguous substring of the "
         "snippet, including capitalization and punctuation. "
         "Keep game/version/region/date distinctions and uncertainty. "
