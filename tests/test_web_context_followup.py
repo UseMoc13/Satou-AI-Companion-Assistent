@@ -46,6 +46,10 @@ class ContextSearchTests(unittest.TestCase):
             ("Apa Banner operator selanjutnya?", "")
         )
 
+    def test_mock_history_is_ignored_for_legacy_cli_tests(self):
+        question = "kapan tanggal rilis Hollow Knight"
+        self.assertEqual(resolve_search_context(question, Mock()), (question, ""))
+
     def test_previous_assistant_hallucination_not_imported(self):
         query, subject = resolve_search_context(
             "Apa Banner operator selanjutnya?", self.history
