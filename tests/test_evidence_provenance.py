@@ -79,12 +79,14 @@ class EvidenceProvenanceTests(QueueFixture):
                 "WHERE e.id=?", (evidence_id,)
             ).fetchone()
             fp = _evidence_key(*row)
+            reason = ("direct_negation" if verdict == "contradicts"
+                      else "direct_statement")
             db.execute(
                 "INSERT INTO knowledge_evidence_reviews "
                 "(claim_evidence_id,claim_id,reviewer_model,evidence_fingerprint,"
                 "verdict,reason_code,method,reviewed_at) "
-                "VALUES(?,3,?,?,?,'direct_statement','model',1)",
-                (evidence_id, model, fp, verdict)
+                "VALUES(?,3,?,?,?,?, 'model',1)",
+                (evidence_id, model, fp, verdict, reason)
             )
 
     def test_existing_single_link_remains_single_link(self):
