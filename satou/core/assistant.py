@@ -152,21 +152,42 @@ class Assistant:
         The caller obtains explicit network permission before searching.
         Only the user's original question enters conversation history.
         """
+        from datetime import datetime
         from satou.tools.web_search import build_web_context
+        from satou.tools.web_grounding import guard_research_answer
         question = question.strip()
         if not question or not results:
             raise ValueError("Pertanyaan dan hasil pencarian diperlukan")
         web_evidence = build_web_context(results)
         context = self._memory_context(question)
+        # Prior assistant text may contain hallucinations. Only trusted memory
+        # and fresh sources are factual evidence for this research turn.
+        user_context = [
+            turn for turn in self.history[-6:] if turn.get("role") == "user"
+        ][-2:]
+        date_today = datetime.now().astimezone().strftime("%d %B %Y")
+        research_rule = (
+            f"Tanggal lokal saat ini: {date_today}. Kamu menganalisis HASIL PENCARIAN, "
+            "bukan menebak pengetahuan lama. Sumber yang tersedia adalah CUPLIKAN, "
+            "bukan keseluruhan halaman. Jawab langsung tanpa salam. "
+            "Prioritaskan tanggal/fakta eksplisit dari cuplikan, dan beri sitasi [1], [2] "
+            "sesuai nomor sumber yang benar. JANGAN mengatakan belum ada tanggal "
+            "peluncuran jika sumber secara eksplisit memberikan tanggal; jelaskan "
+            "perbedaan game utama dengan DLC jika pertanyaan menyebut DLC. "
+            "Jangan membuat tahun, nama, atau mekanik game yang tidak didukung cuplikan. "
+            "Jika bukti tidak memadai, jelaskan bagian yang tidak diketahui."
+        )
         messages = [
             {"role": "system", "content": system_prompt(self.settings.name, context)},
+            {"role": "system", "content": research_rule},
             {"role": "system", "content": web_evidence},
-        ] + self.history[-12:] + [{"role": "user", "content": question}]
+        ] + user_context + [{"role": "user", "content": question}]
         answer = self.local.chat(
             self.settings.chat_model, messages, num_ctx=self.settings.num_ctx,
             max_tokens=max(256, self.settings.max_tokens),
             keep_alive=self.settings.keep_alive,
         )
+        answer = guard_research_answer(question, results, answer)
         self.history += [
             {"role": "user", "content": question},
             {"role": "assistant", "content": answer},
