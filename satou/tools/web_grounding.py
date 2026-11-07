@@ -11,7 +11,7 @@ import re
 # Suggest existing consent-gated /research on obviously time-sensitive queries.
 _TIMELY = re.compile(
     r"\b(?:terbaru|terkini|update terbaru|berita|news|"
-    r"tanggal rilis|kapan rilis|release date|"
+    r"tanggal rilis|kapan rilis|rilis(?:\\s+di)?\\s+tahun\\s+berapa|release date|"
     r"menurut (?:search )?google|hasil (?:pencarian|search)|"
     r"harga (?:sekarang|terbaru|saat ini))\b",
     re.IGNORECASE,
