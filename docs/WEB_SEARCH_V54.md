@@ -1,5 +1,70 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.4.1 — Google results without Brave (recommended)
+
+SerpApi can supply **Google Search organic results** to Satou. As
+of November 2026, its free plan lists 250 searches per month, subject
+to current plan restrictions. The normal Google Search page being free
+does NOT grant programmatic API access or unlimited free queries.
+
+For new Satou installations, configure:
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+SATOU_SEARCH_PROVIDER=serpapi
+SERPAPI_KEY=YOUR_SERPAPI_SECRET
+SATOU_WEB_SEARCH_RESULTS=4
+SATOU_WEB_SEARCH_TIMEOUT=10
+```
+
+**Do not paste either provider key into GitHub, an issue, a chat,
+source files or a public screenshot.** Keep `.env` local.
+
+Use `/search Hollow Knight` or
+`/research Rekomendasi game PC mirip Hollow Knight`, and type `YA`
+to approve the exact outbound query. It goes to **SerpApi**, which
+retrieves results of the **Google** search engine. It is not a
+connection to your personal Google Chrome/browser session.
+
+### Existing Google Custom Search JSON API accounts only
+
+Google officially closed Custom Search JSON API to **new** customers in
+2026. Existing customers must migrate before **January 1, 2027**.
+That integration needs BOTH an API key and a Programmable Search
+Engine ID (`cx`); a Google Cloud API key alone is insufficient.
+The historical free allowance of 100 queries/day applies only to
+eligible existing API customers and is not a new-user free offer.
+
+For a legacy account that actually has this API entitlement:
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+SATOU_SEARCH_PROVIDER=google_legacy
+GOOGLE_SEARCH_API_KEY=YOUR_EXISTING_GOOGLE_API_KEY
+GOOGLE_SEARCH_CX=YOUR_SEARCH_ENGINE_ID
+```
+
+If Google's API responds HTTP 403, check API access and eligibility;
+there is no guarantee a newly created API key works. For new accounts
+use `serpapi` instead.
+
+Official docs:
+- https://developers.google.com/custom-search/v1/overview
+- https://serpapi.com/search-api
+- https://serpapi.com/pricing
+
+### Migration from Brave
+
+Replace Brave-specific `.env` entries with the SerpApi example above.
+Brave is still in source as a legacy compatibility adapter so previously
+validated tests do not break, but the normal configuration no longer
+selects it. No automatic network search is enabled.
+
+Version 5.4.1 adds **9 new offline tests**, giving **187 expected**
+(178 previously validated plus 9). Real API key calls require the
+local user's consent and consume their configured service quota.
+
+
 **Status:** Implemented on `develop`, pending Windows validation.
 Previously validated baseline: **166/166 unit tests** for v5.3.
 
