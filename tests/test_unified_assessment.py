@@ -356,6 +356,35 @@ class UnifiedAssessmentTests(QueueFixture):
         with self.assertRaises(ValueError):
             assess_claim(self.knowledge, 3)
 
+    def test_sensitive_candidate_claim_is_rejected_without_output_leak(self):
+        raw = "My private password=TOP_SECRET must never be researched"
+        with self.knowledge._connect() as db:
+            db.execute(
+                "INSERT INTO knowledge_claims "
+                "(claim_key,claim_text,status,extractor_model,created_at) "
+                "VALUES(?,?,'candidate',?,1)",
+                (hashlib.sha256(raw.encode()).hexdigest(), raw, MODEL)
+            )
+            cid = int(db.execute(
+                "SELECT MAX(id) FROM knowledge_claims"
+            ).fetchone()[0])
+        with self.assertRaises(ValueError):
+            assess_claim(self.knowledge, cid)
+        ai = Mock(settings=self.settings)
+        with redirect_stdout(io.StringIO()) as output:
+            handle_command(f"/research-assessment {cid}", ai)
+        self.assertIn("Assessment ditolak", output.getvalue())
+        self.assertNotIn("TOP_SECRET", output.getvalue())
+
+    def test_enabled_but_missing_db_never_creates_sqlite(self):
+        with tempfile.TemporaryDirectory() as directory:
+            self.settings.data_dir = Path(directory)
+            ai = Mock(settings=self.settings)
+            with redirect_stdout(io.StringIO()) as output:
+                handle_command("/research-assessment 3", ai)
+            self.assertIn("belum tersedia", output.getvalue())
+            self.assertFalse((Path(directory) / "satou_knowledge.db").exists())
+
     def test_cli_read_only_no_network_models_consent_or_db_write(self):
         before = self._snapshot()
         ai = Mock(settings=self.settings)
