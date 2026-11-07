@@ -41,6 +41,17 @@ def _factual_release_source(result) -> bool:
 
 def filter_web_results(question: str, results):
     """Remove plainly off-target titles, with no second search/API cost."""
+    # The original Arknights mobile/tower-defense title is a different
+    # product from Arknights: Endfield. Never infer one release/banner
+    # schedule from the other unless Endfield was explicitly requested.
+    if (re.search(r"\barknights?\b", question, re.I)
+            and not re.search(r"\bendfield\b", question, re.I)
+            and re.search(r"\b(rilis|release|tanggal|banner|headhunting|operator)\b",
+                          question, re.I)):
+        results = [
+            row for row in results
+            if not re.search(r"\bendfield\b", row.title, re.I)
+        ]
     if re.search(r"\b(tanggal rilis|kapan.*rilis|release date)\b", question, re.I):
         results = [r for r in results if _factual_release_source(r)]
     if re.search(r"\bicey\b", question, re.I) and re.search(
