@@ -142,4 +142,9 @@ class Settings:
     dependency_review_enabled: bool = _flag(
         "SATOU_DEPENDENCY_REVIEW_ENABLED", False
     )
+    # v5.14 phase 3: audited report export is separate, opt-in and
+    # additionally requires an exact uppercase YA for every file.
+    research_export_enabled: bool = _flag(
+        "SATOU_RESEARCH_EXPORT_ENABLED", False
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
