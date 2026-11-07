@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 
 from satou.tools.web_grounding import should_offer_web_search
+from satou.tools.game_intro import game_intro_reply
 
 SCHEMA = {
     "type": "object",
@@ -27,6 +28,9 @@ def needs_web_search(local, model: str, question: str, *,
         return False
     if should_offer_web_search(question):
         return True
+    # A bare "do you know game X?" question needs no web or LLM router call.
+    if game_intro_reply(question) is not None:
+        return False
     # Normal chat and personal memory questions should not invoke a second
     # local-model request just to decide whether to use a web API.
     lower = question.casefold()
