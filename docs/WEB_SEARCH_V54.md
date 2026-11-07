@@ -1,5 +1,46 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.7.4 — colloquial game introductions and reliable banner dates
+
+Windows **v5.7.3 passed all 277 tests**, including the nine newly
+added game-fact checks. A subsequent live session uncovered two
+remaining gaps:
+
+- The casual question `apa kau tau game Arknights` did not match the
+  more formal `apakah kamu mengetahui game Arknights` pattern and the
+  small local Qwen model invented a game genre and "14 weapon" mechanics.
+- A consented Tavily research request about November 2026 Arknights
+  operator banners returned useful but partly truncated wiki snippets
+  for **CN**, while Qwen combined different dates, operator names and
+  rarity claims, and implied those schedules applied without regard
+  to the target game server.
+
+This patch broadens the minimal game-introduction handler to recognize
+`kau` (and other ordinary informal forms) in text and streaming voice.
+For banner *schedule* questions, a generic **source-grounded schedule
+formatter** uses only explicitly labelled dates of the form
+`CN date: YYYY/MM/DD – YYYY/MM/DD` (and other named regions), validates
+the calendar ranges, filters against the requested month and shows
+proper source citation numbers. When structured dates are present,
+it avoids Qwen-generated banner speculation. For example, the
+observed wiki excerpt supports **Stronghold Headhunting (CN):
+8 November–2 December 2026** and **Joint Operation #24 (CN):
+15–29 November 2026**; it does **not** establish the Global server
+dates or a reliable operator lineup.
+
+If no usable dates are found in snippets, Satou explicitly says
+the schedule cannot be confirmed instead of guessing. Other
+non-schedule research questions keep the existing local Qwen path;
+no new web requests or fallback approvals are introduced.
+This is **conservative partial extraction**, not confirmation from
+the original publisher or a universal date parser.
+
+There are **11 new offline regression tests**; the expected suite size
+is **288 tests** (277 + 11), pending Windows verification. Offline
+extraction checks passed and use no Tavily/SerpApi quota.
+
+
+
 ## v5.7.3 — Natural-language release routing and safe game introductions
 
 Windows v5.7.2 passed **268/268** offline tests, including **16/16**
