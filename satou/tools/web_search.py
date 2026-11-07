@@ -15,6 +15,7 @@ from urllib.request import Request, urlopen
 ENDPOINT = "https://api.search.brave.com/res/v1/web/search"  # legacy provider
 SERPAPI_ENDPOINT = "https://serpapi.com/search.json"
 GOOGLE_LEGACY_ENDPOINT = "https://customsearch.googleapis.com/customsearch/v1"
+TAVILY_ENDPOINT = "https://api.tavily.com/search"
 MAX_QUERY = 220
 MAX_RESULTS = 5
 MAX_SNIPPET = 550
@@ -45,6 +46,7 @@ def validate_query(query: str) -> str:
 def search_web(
     query: str, *, api_key: str, count: int = 4, timeout: int = 10,
     provider: str = "brave", google_cx: str = "",
+    tavily_depth: str = "basic",
 ) -> list[SearchResult]:
     """Search a fixed HTTPS API endpoint. Never fetch the returned webpages.
 
@@ -57,7 +59,7 @@ def search_web(
         raise ValueError("Jumlah hasil harus antara 1 dan 5")
     if not isinstance(timeout, int) or not 1 <= timeout <= 20:
         raise ValueError("Timeout harus antara 1 dan 20 detik")
-    if provider not in {"serpapi", "google_legacy", "brave"}:
+    if provider not in {"serpapi", "google_legacy", "brave", "tavily"}:
         raise ValueError("Provider pencarian tidak didukung")
     if not isinstance(api_key, str) or not api_key.strip():
         raise SearchError("API key untuk penyedia pencarian belum diatur.")
@@ -65,6 +67,11 @@ def search_web(
         not isinstance(google_cx, str) or not google_cx.strip()
     ):
         raise SearchError("GOOGLE_SEARCH_CX diperlukan untuk Google Custom Search lama.")
+
+    if provider == "tavily":
+        if tavily_depth not in {"basic", "advanced"}:
+            raise ValueError("SATOU_TAVILY_DEPTH harus basic atau advanced")
+        return _search_tavily(query, api_key.strip(), count, timeout, tavily_depth)
 
     headers = {"Accept": "application/json", "User-Agent": "SatouCompanion/5.4"}
     if provider == "serpapi":
@@ -137,6 +144,78 @@ def search_web(
             title=" ".join(title.split())[:160],
             url=address[:500],
             snippet=" ".join(snippet.split())[:MAX_SNIPPET],
+        ))
+    return results
+
+
+def _search_tavily(
+    query: str, api_key: str, count: int, timeout: int, depth: str,
+) -> list[SearchResult]:
+    """POST Tavily Search API with the key only in the Authorization header.
+
+    Never request raw page contents, Tavily-generated summaries, or images;
+    only return bounded source snippets for the existing grounded Qwen path.
+    """
+    payload = json.dumps({
+        "query": query,
+        "search_depth": depth,
+        "max_results": count,
+        "include_answer": False,
+        "include_raw_content": False,
+        "include_images": False,
+    }).encode("utf-8")
+    request = Request(
+        TAVILY_ENDPOINT, data=payload, method="POST",
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + api_key,
+            "User-Agent": "SatouCompanion/5.6",
+        },
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            raw = response.read(256_001)
+            if len(raw) > 256_000:
+                raise SearchError("Respons Tavily terlalu besar.")
+    except HTTPError as exc:
+        if exc.code in (401, 403):
+            raise SearchError(
+                f"Akses Tavily ditolak (HTTP {exc.code}). Periksa TAVILY_API_KEY."
+            ) from None
+        if exc.code == 429:
+            raise SearchError("Batas atau kuota Tavily tercapai (HTTP 429).") from None
+        raise SearchError(f"Tavily mengembalikan HTTP {exc.code}.") from None
+    except (URLError, TimeoutError, OSError):
+        raise SearchError("Gagal menghubungi Tavily Search API.") from None
+
+    try:
+        response_data = json.loads(raw)
+        if not isinstance(response_data, dict):
+            raise ValueError("Response must be an object")
+        if response_data.get("error"):
+            raise SearchError("Tavily menolak permintaan. Periksa API key atau kuota.")
+        entries = response_data.get("results", [])
+        if not isinstance(entries, list):
+            raise ValueError("Results must be a list")
+    except (ValueError, UnicodeDecodeError, TypeError, AttributeError):
+        raise SearchError("Format respons Tavily tidak valid.") from None
+
+    results = []
+    for entry in entries[:count]:
+        if not isinstance(entry, dict):
+            continue
+        url = entry.get("url")
+        title = entry.get("title")
+        excerpt = entry.get("content", "")
+        if not isinstance(url, str) or not url.startswith("https://"):
+            continue
+        if not isinstance(title, str) or not isinstance(excerpt, str):
+            continue
+        results.append(SearchResult(
+            title=" ".join(title.split())[:160],
+            url=url[:500],
+            snippet=" ".join(excerpt.split())[:MAX_SNIPPET],
         ))
     return results
 
