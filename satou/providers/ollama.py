@@ -30,10 +30,26 @@ class Ollama:
             "options": {"num_ctx": num_ctx},
         })
 
-    def chat(self, model: str, messages: list[dict], num_ctx: int = 4096, max_tokens: int = 128, keep_alive: str = "30m") -> str:
-        result = self._post("/api/chat", {"model": model, "messages": messages,
-                                          "stream": False, "think": False,
-                                          "options": {"num_ctx": num_ctx, "num_predict": max_tokens}, "keep_alive": keep_alive})
+    def chat(self, model: str, messages: list[dict], num_ctx: int = 4096,
+             max_tokens: int = 128, keep_alive: str = "30m",
+             *, format_schema: dict | None = None) -> str:
+        """Local chat; optional Ollama JSON Schema structured-output format.
+
+        Existing callers retain their previous payload when omitted.
+        """
+        payload = {
+            "model": model, "messages": messages,
+            "stream": False, "think": False,
+            "options": {"num_ctx": num_ctx, "num_predict": max_tokens},
+            "keep_alive": keep_alive,
+        }
+        if format_schema is not None:
+            if (not isinstance(format_schema, dict)
+                    or format_schema.get("type") != "object"
+                    or len(json.dumps(format_schema)) > 4000):
+                raise ValueError("Schema respons Ollama tidak valid")
+            payload["format"] = format_schema
+        result = self._post("/api/chat", payload)
         self.last_stats = {key: result.get(key, 0) for key in ("total_duration", "load_duration", "prompt_eval_duration", "eval_duration", "prompt_eval_count", "eval_count")}
         answer = result.get("message", {}).get("content", "")
         if not answer:
