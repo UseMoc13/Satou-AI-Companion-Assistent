@@ -17,7 +17,7 @@ never excerpts, model responses, URLs, queries, error traces or keys.
 `invalid_schema`, `invalid_claim`, `quote_mismatch`,
 `unsupported_number`, `ambiguous_reference`,
 `unsupported_entity`, `unsupported_qualifier`,
-`model_error` and `unknown`. Old failures from v5.9.3
+`model_error`, `storage_error` (SQLite failure), and `unknown`. Old failures from v5.9.3
 that have no stored reason are reported as `legacy_unknown`;
 their original reason is **not** reconstructed or guessed.
 Only the fixed reason identifier and a count are stored in
@@ -50,9 +50,9 @@ diagnostics command is read-only for counters. The candidate
 quality review, NOT a fact verifier. All claims remain
 `candidate`, including legacy claims not flagged by the audit.
 
-**New tests:** 23 offline regressions in
-`tests/test_knowledge_diagnostics.py`. Expected **405 tests**
-(382 Windows-verified baseline + 23 new), pending the new Windows
+**New tests:** 24 offline regressions in
+`tests/test_knowledge_diagnostics.py`. Expected **406 tests**
+(382 Windows-verified baseline + 24 new), pending the new Windows
 run. Existing v5.9.3 tests remain.
 
 ### Windows commands
