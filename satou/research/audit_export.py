@@ -209,7 +209,7 @@ def _render_markdown(data: dict, stamp: str, digest: str) -> str:
         f"- Claim ID: **#{data['claim_id']}**",
         f"- Captured (UTC): **{stamp}**",
         "- Status: **unverified** (not a fact check)",
-        f"- Content SHA-256: \`{digest}\`",
+        f"- Content SHA-256: `{digest}`",
         "- SHA-256 compares snapshot content; it is not a signature.",
         "",
         "## Assessment",
@@ -274,13 +274,13 @@ def _render_markdown(data: dict, stamp: str, digest: str) -> str:
         )
     lines += ["", "## Recommended manual checks", ""]
     for step in data["recommendations"]:
-        lines.append(f"- \`{step['code']}\` — suggestion only; not executed")
+        lines.append(f"- `{step['code']}` — suggestion only; not executed")
     lines += [
         "",
         "## Limitations",
         "",
     ]
-    lines.extend(f"- \`{c}\`" for c in data["cautions"])
+    lines.extend(f"- `{c}`" for c in data["cautions"])
     return "\n".join(lines) + "\n"
 
 
