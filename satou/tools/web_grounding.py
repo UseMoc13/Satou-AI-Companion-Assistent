@@ -32,9 +32,24 @@ _DATE = re.compile(
 )
 
 
+# Flexible, but bounded, natural phrasing: "kapan Arknights rilis?",
+# "kapan game tersebut dirilis?", "di tahun berapa game X rilis?".
+# This only suggests browsing; the CLI still requires uppercase YA.
+_RELEASE_QUESTION = re.compile(
+    r"\b(?:kapan(?:\s+[\w:-]+){1,8}\s+(?:di)?rilis|"
+    r"(?:kapan|tahun\s+berapa|tanggal\s+berapa).{0,90}"
+    r"\b(?:rilis|dirilis|diluncurkan)|"
+    r"\b(?:rilis|dirilis|peluncuran).{0,60}\b(?:tahun|tanggal)\b)",
+    re.I,
+)
+
+
 def should_offer_web_search(question: str) -> bool:
     """Only a recommendation; no request may be sent by this function."""
-    return bool(isinstance(question, str) and _TIMELY.search(question))
+    return bool(
+        isinstance(question, str)
+        and (_TIMELY.search(question) or _RELEASE_QUESTION.search(question))
+    )
 
 
 def guard_research_answer(question: str, results, answer: str) -> str:
