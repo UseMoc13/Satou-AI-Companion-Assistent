@@ -102,4 +102,11 @@ class Settings:
     knowledge_extract_format_retry: bool = _flag(
         "SATOU_KNOWLEDGE_EXTRACT_FORMAT_RETRY", True
     )
+    # v5.10 stage 1: manual, local-only evidence judgement, OFF by default.
+    knowledge_review_enabled: bool = _flag(
+        "SATOU_KNOWLEDGE_REVIEW_ENABLED", False
+    )
+    knowledge_review_model: str = os.getenv(
+        "SATOU_KNOWLEDGE_REVIEW_MODEL", "qwen3.5:2b"
+    ).strip()
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
