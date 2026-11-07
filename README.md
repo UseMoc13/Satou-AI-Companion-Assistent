@@ -33,6 +33,25 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.7.4 — Better casual chat and banner schedule grounding
+
+The Windows baseline for v5.7.3 passed **277/277** offline tests,
+but live chat exposed two gaps: `apa kau tau game Arknights` reached
+Qwen and prompted fabricated gameplay details, and a Tavily-backed
+November banner answer mixed **CN** dates and operator rosters.
+
+Satou now recognizes colloquial game-introduction phrases without
+guessing facts. For banner schedule questions with explicitly labelled
+regional date ranges in source snippets, a deterministic formatter
+reports only sourced banner names and exact date intervals, with
+citation indexes and explicit CN-versus-Global warnings. It does not
+fabricate character rosters or trigger additional API calls.
+If evidence is incomplete, it says so instead of improvising.
+
+**11 new offline regression tests**, **288 expected total**
+pending Windows verification. More details in
+[search docs](docs/WEB_SEARCH_V54.md).
+
 ## Satou v5.7.3 — Natural release questions & safer small-model chat
 
 The Windows v5.7.2 baseline passed **268/268 tests**. A live
