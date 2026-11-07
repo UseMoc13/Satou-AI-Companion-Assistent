@@ -877,3 +877,35 @@ permission prompt, new SQLite table, or database mutation**. It refuses
 to initialize a missing knowledge database. See
 [v5.14 phase 1 documentation](docs/HYBRID_RESEARCH_V514_PHASE1.md).
 This experimental branch must be validated on Windows before merge.
+
+
+### Experimental v5.14 phase 2 — Evidence Audit Timeline & Research Recommendations
+
+Three new **foreground, read-only** commands extend the unified local
+assessment:
+
+- `/research-timeline CLAIM_ID [1-30]`: bounded UTC timeline of when
+  a candidate claim was recorded, each relevant source URL was first saved,
+  evidence was reviewed, provenance was annotated, and dependency
+  relationships were manually reviewed. The timestamp is the local
+  **recording/review time**, never an inferred publication date.
+- `/research-next-steps CLAIM_ID`: deterministic, conservative research
+  guidance from existing diagnostic flags; it only **prints** optional
+  safe commands and **never executes** them or starts web searches.
+- `/research-report CLAIM_ID [1-30]`: integrated terminal-only view of
+  assessment, timeline and next steps. No file export or new persistence.
+
+Each command enforces the same candidate-claim privacy gate as the
+v5.14 Phase 1 assessment; only genuinely linked evidence and URL records
+appear. Up to five evidence records and forty related URLs are inspected.
+The timeline displays up to thirty events, with at most eighty fetched
+per revision category. Stale/superseded manual revisions are distinguished,
+and disappearing source-dependency edges do not establish independence.
+
+No schema changes, SQL writes, provider/model calls, permission prompts,
+background jobs, web credits or claim status promotion. A missing local
+knowledge database is **never initialized** by these commands.
+
+See [v5.14 phase 2 documentation](docs/HYBRID_RESEARCH_V514_PHASE2.md).
+The feature is a **draft** until its Windows offline regression suite
+passes.
