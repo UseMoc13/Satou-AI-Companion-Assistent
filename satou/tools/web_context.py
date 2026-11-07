@@ -54,7 +54,7 @@ def _has_explicit_topic(question: str) -> bool:
     if any(c.split()[0].casefold() not in _TOPIC_STOP for c in candidates):
         return True
     # Explicit single-token names often occur before the release predicate.
-    starter = re.match(r"^\s*([A-Z][a-zA-Z0-9_-]{3,})\s+.*"
+    starter = re.match(r"^\s*([A-Z][a-zA-Z0-9_-]{3,})(?:\s*[:\-]\s*|\s+).*"
                        r"\b(?:rilis|release|banner|jadwal)\b", question)
     return bool(starter and starter.group(1).casefold() not in _TOPIC_STOP)
 
