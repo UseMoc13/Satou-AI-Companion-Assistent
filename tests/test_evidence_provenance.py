@@ -102,6 +102,8 @@ class EvidenceProvenanceTests(QueueFixture):
         self.assertFalse(result.reviewer_disagreement)
         self.assertIn("TIDAK DIKETAHUI", "\n".join(
             format_claim_evidence_audit(result)))
+        self.assertIn("source_id=", "\n".join(
+            format_claim_evidence_audit(result)))
 
     def test_repeated_text_warning_is_only_for_linked_sources(self):
         self._extra_link()

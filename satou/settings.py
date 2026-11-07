@@ -133,4 +133,9 @@ class Settings:
     research_max_web_requests_per_run: int = int(
         os.getenv("SATOU_RESEARCH_MAX_WEB_REQUESTS_PER_RUN", "1")
     )
+    # v5.13 phase 2: manual annotations must be explicitly enabled.
+    # All provenance read commands are local and available when Knowledge is ON.
+    provenance_manual_enabled: bool = _flag(
+        "SATOU_PROVENANCE_MANUAL_ENABLED", False
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")

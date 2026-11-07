@@ -36,6 +36,7 @@ _PLATFORM = (
 class LinkedEvidence:
     evidence_id: int
     knowledge_id: int
+    source_id: int
     title: str
     hostname: str
     source_links: int
@@ -102,6 +103,8 @@ def audit_claim_evidence(knowledge: KnowledgeStore, claim_id: int,
             "SELECT e.id,e.knowledge_id,k.title,k.excerpt,e.quote,k.fresh_until,"
             "COALESCE((SELECT s.url FROM knowledge_sources s "
             "WHERE s.knowledge_id=k.id ORDER BY s.id LIMIT 1),''),"
+            "COALESCE((SELECT s.id FROM knowledge_sources s "
+            "WHERE s.knowledge_id=k.id ORDER BY s.id LIMIT 1),0),"
             "COALESCE((SELECT s.first_seen_at FROM knowledge_sources s "
             "WHERE s.knowledge_id=k.id ORDER BY s.id LIMIT 1),0),"
             "(SELECT COUNT(*) FROM knowledge_sources s "
@@ -137,7 +140,7 @@ def audit_claim_evidence(knowledge: KnowledgeStore, claim_id: int,
     linked: list[LinkedEvidence] = []
     snippet_results: list[SearchResult] = []
     for evidence_id, knowledge_id, title, excerpt, quote, fresh_until, \
-            url, first_seen, source_links in entries:
+            url, source_id, first_seen, source_links in entries:
         eid = int(evidence_id)
         fingerprint = _evidence_key(claim, str(title), str(excerpt), str(quote))
         all_reviews = indexed_reviews.get(eid, [])
@@ -147,7 +150,7 @@ def audit_claim_evidence(knowledge: KnowledgeStore, claim_id: int,
         stale = sum(1 for fp, _ in all_reviews if fp != fingerprint)
         linked.append(LinkedEvidence(
             evidence_id=eid, knowledge_id=int(knowledge_id),
-            title=str(title)[:100],
+            source_id=int(source_id), title=str(title)[:100],
             hostname=(urlsplit(str(url)).hostname or "tidak_tersedia").casefold(),
             source_links=int(source_links),
             first_seen_at=int(first_seen),
@@ -210,7 +213,8 @@ def format_claim_evidence_audit(result: ClaimEvidenceAudit) -> list[str]:
             if 0 < source.first_seen_at < 4102444800 else "tidak_tersedia"
         )
         lines.append(
-            f"  [{i}] evidence #{source.evidence_id} | {source.hostname} "
+            f"  [{i}] evidence #{source.evidence_id} "
+            f"| source_id={source.source_id} | {source.hostname} "
             f"| first_seen_utc={first_seen} | "
             f"review={review} | scope={issues} "
             f"| url_tertaut={source.source_links} | "
@@ -247,6 +251,8 @@ def format_claim_evidence_audit(result: ClaimEvidenceAudit) -> list[str]:
             f"{result.total_stale_reviews} (tidak dipakai dalam penilaian)."
         )
     lines.extend([
+        "  source_id adalah URL pertama untuk evidence itu; jika url_tertaut"
+        " >1, periksa /provenance-list untuk ID URL lainnya.",
         "  Jumlah situs/tautan bukan hitungan bukti independen.",
         "  Label entails/contradicts hanya hasil penilai lokal, bukan kebenaran.",
         "  Kekurangan scope adalah sinyal tidak adanya anchor, bukan bukti salah.",
