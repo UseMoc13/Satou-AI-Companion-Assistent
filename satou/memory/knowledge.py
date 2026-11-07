@@ -25,11 +25,21 @@ MAX_URL = 500
 MAX_QUERY_TOKENS = 8
 MAX_MATCHES = 5
 MAX_FRESH_DAYS = 365
+# Generic relation terms identify a page predominantly about a related
+# edition, expansion or spin-off rather than the user's base topic.
+# These are NOT game names or an entity database.
+_RELATED_TITLE = re.compile(
+    r"\b(?:dlc|sequel|sekuel|spin[\s-]?off|expansion|ekspansi|remake|"
+    r"remaster|prequel|prekuel)\b", re.I,
+)
+_TITLE_METADATA = frozenset({"on", "at", "di", "official", "steam",
+                             "wikipedia", "wiki", "website", "homepage", "site"})
 _STOP = {
     "aku", "apa", "apakah", "yang", "dan", "dari", "pada", "untuk",
     "dengan", "bagaimana", "kapan", "tanggal", "tahun", "informasi",
     "menurut", "jelaskan", "tentang", "saya", "kamu", "ingin", "tau",
     "tahu", "game", "berikutnya", "selanjutnya", "di", "ke", "ini",
+    "rilis", "dirilis", "released", "release", "date", "peluncuran",
     "itu", "the", "what", "when", "where", "about", "please",
 }
 
@@ -75,14 +85,75 @@ def _fingerprint(excerpt: str) -> str:
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
-def _fts_query(text: str) -> str:
-    # Quoted literals, not user-controlled FTS operators or SQL.
-    tokens = [
+def _query_terms(text: str) -> list[str]:
+    """Stable lexical terms. No user-provided FTS or SQL operators."""
+    return list(dict.fromkeys(
         word for word in re.findall(r"[\w]+", text.casefold())
         if len(word) >= 3 and word not in _STOP
-    ]
-    unique = list(dict.fromkeys(tokens))[:MAX_QUERY_TOKENS]
-    return " OR ".join('"' + token.replace('"', '') + '"' for token in unique)
+    ))[:MAX_QUERY_TOKENS]
+
+
+def _fts_query(text: str) -> str:
+    return " OR ".join('"' + token + '"' for token in _query_terms(text))
+
+
+def _knowledge_rank(question: str, hit: KnowledgeHit) -> tuple:
+    """Prefer a page about the *named subject* over a related work.
+
+    Reranks locally retrieved excerpts; nothing is removed from storage.
+    No domain-specific title dictionaries, LLM calls, or internet traffic.
+    """
+    terms = _query_terms(question)
+    title_tokens = re.findall(r"[\w]+", hit.title.casefold())
+    excerpt_tokens = set(re.findall(r"[\w]+", hit.excerpt.casefold()))
+    n = len(terms)
+    if not terms:
+        return (9, hit.score)
+
+    all_in_title = all(t in title_tokens for t in terms)
+    all_in_evidence = all(t in title_tokens or t in excerpt_tokens
+                          for t in terms)
+    # Avoid claiming a single match to 'Knight' covers a two-term title.
+    if not all_in_evidence:
+        return (8, hit.score)
+
+    # Exact title and conventional catalog-style titles strongly identify
+    # the requested product, compared to e.g. 'Product: Sequel'.
+    exact = title_tokens == terms
+    prefix = title_tokens[:n] == terms
+    tail = title_tokens[n:] if prefix else []
+    is_related = (bool(_RELATED_TITLE.search(hit.title))
+                  and not _RELATED_TITLE.search(question))
+    # For short titles, a colon often introduces a distinct named work.
+    # This is a *soft* penalty: if there is nothing better, still show it.
+    colon_extension = bool(
+        prefix and tail and re.match(
+            r"^\s*:", hit.title[len(" ".join(terms)):]
+        )
+    )
+    if exact:
+        group = 0
+    elif prefix and tail and tail[0] in _TITLE_METADATA and not is_related:
+        group = 1
+    elif is_related:
+        group = 6
+    elif prefix and not colon_extension:
+        group = 2
+    elif prefix:
+        group = 4
+    elif all_in_title and _contiguous(terms, title_tokens):
+        group = 3
+    elif all_in_title:
+        group = 5
+    else:
+        group = 7
+    # FTS BM25 breaks ties among candidates of the same group.
+    return (group, hit.score)
+
+
+def _contiguous(needle: list[str], haystack: list[str]) -> bool:
+    return any(haystack[i:i + len(needle)] == needle
+               for i in range(len(haystack) - len(needle) + 1))
 
 
 class KnowledgeStore:
@@ -225,13 +296,17 @@ class KnowledgeStore:
             params = [query]
             if not include_stale:
                 params.append(stamp)
-            params.append(limit)
+            # First use SQLite FTS5 to find a bounded candidate pool,
+            # then re-rank by subject specificity (no added database tables).
+            params.append(max(40, limit * 12))
             rows = db.execute(sql, params).fetchall()
-        return [
+        hits = [
             KnowledgeHit(str(title), str(excerpt), str(url), int(created),
                          int(fresh), int(count), float(score))
             for title, excerpt, url, created, fresh, count, score in rows
         ]
+        hits.sort(key=lambda hit: _knowledge_rank(question, hit))
+        return hits[:limit]
 
     def context(self, question: str, *, limit: int = 2) -> str:
         """Return bounded, explicitly untrusted offline citations to Qwen."""
