@@ -9,6 +9,7 @@ import hashlib
 import json
 import sqlite3
 import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -33,8 +34,19 @@ class SearchLedger:
                 "credits_estimate INTEGER NOT NULL, PRIMARY KEY(month, provider))"
             )
 
+    @contextmanager
     def _connect(self):
-        return sqlite3.connect(self.path, timeout=3)
+        """Commit or roll back transactions AND always close the SQLite handle.
+
+        sqlite3.Connection.__exit__ manages transactions only, so using
+        with sqlite3.connect(...) directly leaves files locked on Windows.
+        """
+        db = sqlite3.connect(self.path, timeout=3)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
 
     @staticmethod
     def _key(provider: str, query: str, count: int, depth: str) -> str:
