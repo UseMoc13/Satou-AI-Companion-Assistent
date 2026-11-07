@@ -114,7 +114,7 @@ CREATE TABLE IF NOT EXISTS knowledge_research_jobs (
   ('insufficient_evidence','subjective_claim','inconsistent_reason',
    'stale_evidence','source_conflict','unclear_scope')),
  state TEXT NOT NULL DEFAULT 'queued_local' CHECK (state IN
-  ('queued_local','needs_web_permission','needs_save_optin',
+  ('queued_local','needs_web_permission','needs_human_review','needs_save_optin',
    'completed','blocked','failed')),
  priority INTEGER NOT NULL DEFAULT 3 CHECK(priority BETWEEN 1 AND 5),
  created_at INTEGER NOT NULL,
