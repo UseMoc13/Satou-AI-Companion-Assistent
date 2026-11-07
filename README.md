@@ -33,6 +33,18 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.5.1 — search entity precision
+
+Live v5.5 Windows testing passed 209/209 unit tests but exposed two
+wrong-target searches: **ICEY** the PC game was confused with the ICEY
+Games app developer, and the original **Hollow Knight** was confused
+with its sequel *Silksong*. A small explicit entity-intent layer
+clarifies these two searches before approval, filters clearly
+irrelevant results, and refuses to fabricate an answer when all
+results are off-target. It never automatically retries or spends
+more SerpApi quota. 10 new offline regression tests are included;
+219 tests are expected before Windows verification.
+
 ## Satou v5.5 — opt-in Smart Web Search Routing
 
 If enabled, local Qwen3.5 may judge whether a typed question needs
