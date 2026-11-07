@@ -33,6 +33,38 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## SATOU v5.10.2 + v5.11 — Quality Guard and local Hybrid Research Queue
+
+**Windows-verified baseline:** 464/464 unit tests (v5.10.1). New
+v5.10.2/v5.11 features have **35 new offline regression tests**;
+target **499**, pending new Windows test run.
+
+v5.10.2 adds a **policy-versioned, immutable, local-only semantic
+quality warning** table. Use `/knowledge-quality-scan [1-20]` and
+`/knowledge-quality-audit [1-20]` to inspect model mislabelling:
+subjective masterpieces evaluated as objective facts; releases or
+locations incorrectly labelled subjective; sales numbers needing
+independent corroboration. The original 15 historical reviews are
+never rewritten. Warnings are not new `verified` labels.
+
+v5.11 adds an **additive SQLite local gap queue**, not web automation.
+Enable `SATOU_RESEARCH_MODE=hybrid` and
+`SATOU_RESEARCH_LOCAL_QUEUE=true` (and existing Knowledge/Claims
+switches). Commands: `/research-status`,
+`/research-plan CLAIM_ID`, `/research-enqueue CLAIM_ID`,
+`/research-queue [1-20]`, `/research-local JOB_ID` and
+`/research-cancel JOB_ID`. Job states persist after a restart
+but do **not** persist authorization to spend API credits.
+`/research-run` explicitly refuses internet until the
+separate consent-gated v5.12 feature is implemented. No
+background scheduler is currently attached, regardless of
+`SATOU_RESEARCH_BACKGROUND_LOCAL`.
+
+No old Knowledge Store, personal memory or cache rows are deleted;
+no Gemini, Tavily, SerpApi or Ollama calls occur in these new
+quality/queue commands. See [v5.11 Windows validation](docs/HYBRID_RESEARCH_V511.md) and
+[design](docs/HYBRID_RESEARCH_DESIGN.md).
+
 ## Satou v5.10.1 — Structured evidence review reliability
 
 **Windows-verified baseline:** v5.10 stage 1 passed **432/432 tests**
