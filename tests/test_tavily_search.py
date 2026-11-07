@@ -115,14 +115,14 @@ class TavilyCliTests(unittest.TestCase):
         )
 
     def test_cli_denial_no_network(self):
-        with patch("builtins.input", return_value="tidak"), \\
+        with patch("builtins.input", return_value="tidak"), \
              patch("satou.cli.search_web") as fn, redirect_stdout(io.StringIO()):
             handle_command("/search situs python", self.ai)
         fn.assert_not_called()
 
     def test_cli_uses_tavily_and_basic_depth(self):
         output = io.StringIO()
-        with patch("builtins.input", return_value="YA"), \\
+        with patch("builtins.input", return_value="YA"), \
              patch("satou.cli.search_web", return_value=[]) as fn, redirect_stdout(output):
             handle_command("/search situs python", self.ai)
         self.assertEqual(fn.call_args.kwargs["provider"], "tavily")
@@ -132,7 +132,7 @@ class TavilyCliTests(unittest.TestCase):
 
     def test_missing_tavily_key_skips_approval(self):
         self.ai.settings.tavily_api_key = ""
-        with patch("builtins.input") as approve, \\
+        with patch("builtins.input") as approve, \
              patch("satou.cli.search_web") as fn, redirect_stdout(io.StringIO()):
             handle_command("/research situs python", self.ai)
         approve.assert_not_called()
