@@ -1,13 +1,17 @@
 """v5.13 phase 1 — synthetic offline, read-only provenance regressions."""
 import hashlib
 import io
+import tempfile
 import unittest
+from pathlib import Path
 from contextlib import redirect_stdout
 from unittest.mock import Mock, patch
 
 from test_research_queue import MODEL, QueueFixture
 from satou.cli import handle_command
 from satou.memory.evidence_review import _evidence_key
+from satou.memory.claims import ClaimStore
+from satou.memory.knowledge import KnowledgeStore
 from satou.research.provenance import (
     _scope_warnings,
     audit_claim_evidence,
@@ -192,6 +196,40 @@ class EvidenceProvenanceTests(QueueFixture):
         approve.assert_not_called()
         ai.local.chat.assert_not_called()
         ai.cloud.chat.assert_not_called()
+
+    def test_multiple_urls_are_still_one_linked_evidence(self):
+        self.knowledge.add_sources([
+            SearchResult("A second URL", "https://mirror.example.com/game",
+                         "Hollow Knight is a 2D action adventure.")
+        ])
+        result = audit_claim_evidence(self.knowledge, 3)
+        self.assertEqual(result.linked_total, 1)
+        self.assertEqual(result.inspected[0].source_links, 2)
+        self.assertFalse(result.potential_label_conflict)
+
+    def test_no_review_table_is_treated_as_unreviewed(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        knowledge = KnowledgeStore(Path(temporary.name))
+        ClaimStore(knowledge)
+        text = "Hollow Knight is a classically styled 2D action adventure."
+        knowledge.add_sources([
+            SearchResult("Game", "https://source.example.org/article", text)
+        ])
+        with knowledge._connect() as db:
+            db.execute(
+                "INSERT INTO knowledge_claims "
+                "(claim_key,claim_text,status,extractor_model,created_at) "
+                "VALUES(?,?,'candidate',?,1)",
+                (hashlib.sha256(text.encode()).hexdigest(), text, MODEL)
+            )
+            db.execute(
+                "INSERT INTO knowledge_claim_evidence "
+                "(claim_id,knowledge_id,quote) VALUES(1,1,?)", (text,)
+            )
+        result = audit_claim_evidence(knowledge, 1)
+        self.assertEqual(result.inspected[0].valid_verdicts, ())
+        self.assertEqual(result.total_stale_reviews, 0)
 
     def test_capped_at_five_and_does_not_count_urls_as_evidence(self):
         for i in range(6):
