@@ -69,6 +69,8 @@ class Settings:
     # v5.5: suggest (legacy), smart (local Qwen classifier + consent prompt)
     web_router_mode: str = os.getenv("SATOU_WEB_ROUTER_MODE", "suggest").strip().lower()
     search_provider: str = os.getenv("SATOU_SEARCH_PROVIDER", "serpapi").strip().lower()
+    tavily_api_key: str = os.getenv("TAVILY_API_KEY", "").strip()
+    tavily_depth: str = os.getenv("SATOU_TAVILY_DEPTH", "basic").strip().lower()
     serpapi_key: str = os.getenv("SERPAPI_KEY", "").strip()
     google_search_api_key: str = os.getenv("GOOGLE_SEARCH_API_KEY", "").strip()
     google_search_cx: str = os.getenv("GOOGLE_SEARCH_CX", "").strip()
