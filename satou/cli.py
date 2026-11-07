@@ -10,6 +10,7 @@ from satou.memory.extraction import extract_fact
 from satou.tools.web_search import search_web, validate_query, SearchError
 from satou.tools.web_grounding import should_offer_web_search
 from satou.tools.web_router import needs_web_search
+from satou.tools.web_intent import prepare_web_query, filter_web_results
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -55,7 +56,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         if provider == "google_legacy" and not getattr(s, "google_search_cx", ""):
             print("[Satou] GOOGLE_SEARCH_CX belum dikonfigurasi; tidak ada permintaan dikirim.")
             return True
-        print(f"[Satou] Pencarian internet via {provider} untuk kueri: {phrase}")
+        search_query = prepare_web_query(phrase)
+        print(f"[Satou] Pencarian internet via {provider} untuk kueri: {search_query}")
         print("Tidak mengirim memori SQLite atau isi file; pencarian hanya membaca cuplikan hasil.")
         if input("Izinkan akses internet untuk kueri ini? ketik YA: ").strip() != "YA":
             print("[Satou] Pencarian dibatalkan.")
@@ -67,7 +69,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
             if provider == "google_legacy":
                 options["google_cx"] = s.google_search_cx
             results = search_web(
-                phrase, api_key=api_key,
+                search_query, api_key=api_key,
                 count=getattr(s, "web_search_results", 4),
                 timeout=getattr(s, "web_search_timeout", 10),
                 **options,
@@ -75,8 +77,10 @@ def handle_command(command: str, ai: Assistant) -> bool:
         except SearchError as exc:
             print(f"[Satou] Pencarian gagal: {exc}")
             return True
+        results = filter_web_results(phrase, results)
         if not results:
-            print("[Satou] Tidak ada hasil pencarian yang dapat digunakan.")
+            print("[Satou] Tidak ditemukan sumber yang benar-benar sesuai dengan objek pertanyaan.")
+            print("[Satou] Tidak membuat jawaban berdasarkan hasil yang tidak relevan; coba /search dengan judul lengkap.")
             return True
         for index, result in enumerate(results, 1):
             print(f"  [{index}] {result.title}")
