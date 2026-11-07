@@ -1,5 +1,41 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.7.3 — Natural-language release routing and safe game introductions
+
+Windows v5.7.2 passed **268/268** offline tests, including **16/16**
+context-specific regression tests. A live chat uncovered a distinct
+gap: Qwen3.5:2b described **Arknights** as **Genshin Impact** and
+invented a launch date when the user asked "kapan arknights rilis?".
+The smart router had not recognized the intervening game name between
+`kapan` and `rilis`.
+
+Changes:
+
+- Detect more natural release-time questions such as `kapan arknights
+  rilis?`, `kapan game Arknights dirilis?`, and `Arknights rilis tahun
+  berapa?` deterministically, before calling the local classifier.
+  Existing smart mode then asks for uppercase `YA` before any Tavily
+  request. Declining does **not** fall through to an unsupported
+  local-model date.
+- For a **bare recognition** question like `apakah kamu mengetahui
+  game Arknights?`, use a short, factual-claim-free answer rather
+  than asking Qwen3.5:2b to invent developer/game relations. This
+  applies to normal text and voice stream paths, and avoids an
+  unnecessary router LLM call. Other complex game questions still
+  use the existing model or consented research pipeline.
+- Add **9 offline regression tests** for release intent, denied
+  searches never invoking the API or the local answer path,
+  basic game recognition and voice/text parity.
+
+These are targeted safeguards, **not a general factual verifier**.
+The model can still hallucinate in arbitrary offline fact requests;
+for high-confidence answers use consented `/research`.
+
+Expected test suite size: **277** (268 + 9), pending a Windows run.
+Tests mock all search traffic, so no API credits are consumed.
+
+
+
 ## v5.7.2 — Original game vs spin-off and banner date format
 
 Windows v5.7.1: **264/264** offline tests passed. Live search also verified
