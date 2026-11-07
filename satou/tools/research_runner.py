@@ -12,6 +12,7 @@ import sqlite3
 from satou.memory.knowledge import KnowledgeStore
 from satou.research.public_query import public_query_from_claim
 from satou.research.queue import ResearchQueueStore
+from satou.research.source_quality import format_source_audit
 from satou.tools.knowledge_manager import maybe_store_web_sources
 from satou.tools.web_manager import search_with_consent
 from satou.tools.web_search import SearchError, search_web
@@ -111,6 +112,9 @@ def run_research_job(settings, job_id: int, *, search_fn=search_web,
         emit(f"  [{index}] {source.title[:160]}")
         emit(f"      {source.url[:500]}")
         emit(f"      {source.snippet[:550]}")
+
+    for line in format_source_audit(results):
+        emit(line)
 
     if getattr(settings, "knowledge_auto_save", False):
         try:
