@@ -87,7 +87,8 @@ def research_status(settings) -> list[str]:
         return [
             "[Satou] Research Queue LOKAL (tidak mencari web):",
             f"  Menunggu cek lokal: {counts['queued_local']} | "
-            f"menunggu izin web: {counts['needs_web_permission']}",
+            f"menunggu izin web: {counts['needs_web_permission']} | "
+            f"tinjauan manusia: {counts['needs_human_review']}",
             f"  Dibatalkan: {counts['cancelled']} | "
             f"selesai: {counts['completed']}",
             "  Pencarian internet dari antrean BELUM diimplementasikan.",
@@ -131,7 +132,9 @@ def research_plan(settings, claim_id: int) -> list[str]:
             lines.append(f"  - {title[:100]}")
         lines.extend([
             "  Sumber lokal belum cukup untuk menyatakan kebenaran klaim.",
-            "  Penelitian web baru perlu perintah dan persetujuan terpisah.",
+            ("  Perlu tinjauan manusia sebelum riset web."
+             if plan["human_review_required"] else
+             "  Penelitian web baru perlu perintah dan persetujuan terpisah."),
             f"  /research-enqueue {claim_id} untuk memasukkan antrean."
         ])
         return lines
@@ -161,11 +164,16 @@ def research_local(settings, job_id: int) -> list[str]:
         if queue is None:
             return ["[Satou] Research Queue belum diaktifkan."]
         plan = queue.local_check(job_id)
+        state = (
+            "needs_human_review" if plan["human_review_required"]
+            else "needs_web_permission"
+        )
         return [
             f"[Satou] Job #{job_id} selesai diperiksa di SQLite lokal.",
             f"  Claim #{plan['claim_id']} | kekurangan: {plan['gap_code']}",
             f"  Referensi lokal ditemukan: {plan['local_sources']}",
-            "  Status: needs_web_permission. Ini BUKAN persetujuan internet.",
+            f"  Status: {state}. Tidak ada persetujuan atau akses internet.",
+            "  needs_human_review = evaluasi keputusan/opini secara manual.",
             "  /research-run belum tersedia hingga implementasi consent-gated web."
         ]
     except (sqlite3.Error, ValueError, OSError, TypeError):
