@@ -1,5 +1,59 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.5 Preview — Smart Web Search Routing (opt-in)
+
+Satou now has an **optional local Qwen routing step** for ordinary typed
+chat messages. It decides whether checking Google results might help.
+This decision runs locally in Ollama, with no personal SQLite context,
+no network tool execution, and no automatic SerpApi charge.
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+SATOU_SEARCH_PROVIDER=serpapi
+SERPAPI_KEY=YOUR_PRIVATE_KEY
+SATOU_WEB_ROUTER_MODE=smart
+```
+
+Two router modes:
+
+- `suggest` (default): existing rule-based message telling you to
+  type `/research ...` when obvious up-to-date information is needed.
+- `smart` (opt-in): for each ordinary text message, Satou uses simple
+  deterministic rules or an additional **local Ollama classifier** to
+  decide whether to *offer* web search. If yes, Satou immediately
+  shows the exact query and requests uppercase `YA`. Only after
+  confirmation does the existing `/research` flow use SerpApi
+  and ask Qwen to summarize the web evidence.
+
+If you type anything other than `YA`, **no Internet search runs** and
+no API quota is spent. If the local classifier fails or returns invalid
+JSON, Satou treats the message as normal offline chat.
+Forced `!local`, `!fast`, and `!cloud` commands skip the smart router.
+Voice transcripts do not automatically use web tools.
+
+Be aware that `smart` may require an extra local-model request per
+ordinary conversation turn, even when no search is performed. It can
+misclassify questions. Choose `suggest` if you prefer faster responses.
+`SATOU_WEB_SEARCH_MODE=off` continues to prevent the smart router
+from proposing or conducting searches.
+
+Sample conversation:
+
+```text
+Kamu > Ada rekomendasi game PC yang mirip Hollow Knight?
+[Satou] Informasi ini sebaiknya diperiksa di internet...
+[Satou] Pencarian internet via serpapi untuk kueri: ...
+Izinkan akses internet untuk kueri ini? ketik YA: YA
+... four Google results ...
+Satou [web+chat] > ...
+```
+
+**Expected after v5.5: 209 offline tests**, based on the user-verified
+198 tests of v5.4.4 plus 11 new smart-router tests. Windows testing
+of this change is pending.
+
+
+
 ## v5.4.3 — Windows regression fix and response cleanup
 
 The Windows run of v5.4.2 reported **196 tests, 195 passing and 1
