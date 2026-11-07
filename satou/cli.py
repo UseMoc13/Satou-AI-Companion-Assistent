@@ -19,6 +19,7 @@ from satou.tools.research_manager import (
     research_source_audit, research_evidence_audit,
 )
 from satou.tools.research_runner import run_research_job
+from satou.tools.dependency_review_manager import (dependency_review_stats, dependency_review_list, dependency_review_show, dependency_review_write)
 from satou.tools.provenance_manager import (provenance_stats, provenance_list, provenance_show, provenance_history, provenance_annotate, provenance_clusters)
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
 
@@ -54,6 +55,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /provenance-stats, /provenance-list [1-20], /provenance-show SOURCE_ID,')
         print('         /provenance-history SOURCE_ID [1-20],')
         print('         /provenance-clusters [1-20] (indikasi klaster lokal baca-saja),')
+        print('         /dependency-review-stats, /dependency-review-list [1-20],')
+        print('         /dependency-review-show SOURCE_A SOURCE_B [1-20],')
+        print('         /dependency-review SOURCE_A SOURCE_B DECISION (manual, izin YA),')
         print('         /provenance-annotate SOURCE_ID {"publisher":"..."} (manual, izin YA),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
@@ -125,6 +129,28 @@ def handle_command(command: str, ai: Assistant) -> bool:
         count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
         for line in quality_audit(s, limit=count):
             print(line)
+    elif command == '/dependency-review-stats':
+        for line in dependency_review_stats(s):
+            print(line)
+    elif command == '/dependency-review-list' or command.startswith('/dependency-review-list '):
+        raw = command[len('/dependency-review-list'):].strip()
+        limit = _provenance_int(raw) if raw else 20
+        for line in dependency_review_list(s, limit):
+            print(line)
+    elif command == '/dependency-review-show' or command.startswith('/dependency-review-show '):
+        parts = command[len('/dependency-review-show'):].strip().split()
+        a = _provenance_int(parts[0]) if len(parts) > 0 else 0
+        b = _provenance_int(parts[1]) if len(parts) > 1 else 0
+        limit = (_provenance_int(parts[2]) if len(parts) == 3
+                 else 10 if len(parts) == 2 else 0)
+        for line in dependency_review_show(s, a, b, limit):
+            print(line)
+    elif command == '/dependency-review' or command.startswith('/dependency-review '):
+        parts = command[len('/dependency-review'):].strip().split()
+        a = _provenance_int(parts[0]) if len(parts) > 0 else 0
+        b = _provenance_int(parts[1]) if len(parts) > 1 else 0
+        decision = parts[2] if len(parts) == 3 else ""
+        dependency_review_write(s, a, b, decision, approve=input, emit=print)
     elif command == '/provenance-clusters' or command.startswith('/provenance-clusters '):
         raw = command[len('/provenance-clusters'):].strip()
         count = _provenance_int(raw) if raw else 20
