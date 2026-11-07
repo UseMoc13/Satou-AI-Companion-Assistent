@@ -1,3 +1,39 @@
+## Live Windows evaluation and context-routing hotfix
+
+The latest user Windows run confirms **315/315 total unit tests** and
+**19/19 Knowledge Store tests** after fixing a raw SQLite test handle.
+Opt-in knowledge capture also worked in live chat, grew from 0 to 10
+source-linked excerpts and survived restarting Satou.
+
+The live test revealed a separate **cross-topic context leak**:
+while discussing Arknights, the explicit request `/research apa itu
+Hollow Knight` was incorrectly expanded to `apa itu Hollow Knight
+Arknights`. This wasted authorized provider attempts, returned no
+relevant sources and blocked useful knowledge capture. A general
+topic detector now avoids inheriting old context whenever the new
+question clearly names a subject, e.g. `apa itu Hollow Knight`,
+`tanggal rilis Hollow Knight`, `kapan rilis Genshin?` or
+`apa itu PostgreSQL`. True pronoun follow-ups (`kapan tanggal
+rilisnya?`) still inherit the last named game when appropriate.
+`rilisnya` is also recognized when refining/filtering release-date
+sources, reducing unrequested sequel results in that particular path.
+
+**5 extra regression tests**, bringing the new expected suite to
+**320 tests** (315 + 5), pending user Windows verification. A focused
+15-case regex smoke check passed locally. None of the tests request
+Tavily or SerpApi, and existing knowledge records are never
+automatically deleted.
+
+**Known limitations from the same live log:** Source excerpts about
+Silksong appeared under original Hollow Knight searches; even with
+the corrected release-query filter, previously saved tangential
+knowledge persists until dedicated memory-management commands exist.
+Lexical FTS5 search does not yet resolve entity relationships. Qwen
+sometimes answered in English or introduced unsourced claims despite
+being prompted to use Indonesian; unit tests passing is not proof of
+factual accuracy. These are follow-up tasks for general reranking,
+semantic consolidation and answer validation.
+
 # Satou v5.8 — Knowledge Store foundation (stage 1)
 
 Satou's *persistent knowledge* is separate from:
