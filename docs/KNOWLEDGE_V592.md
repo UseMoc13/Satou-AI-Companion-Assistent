@@ -27,6 +27,10 @@ feature is explicitly enabled and used:
 - `knowledge_claim_evidence`: links a claim to an existing source record
   and an exact contiguous quotation from its original excerpt.
   Duplicate claims across sources can have multiple evidence links.
+- `knowledge_claim_failures`: increments failed local extraction attempts;
+  untried sources are prioritized on subsequent manual runs so one
+  malformed source cannot permanently block the queue. Failed sources
+  remain pending and can be retried.
 - `knowledge_claim_processing`: tracks completed source records by
   local model, permitting incremental manual extraction. Bad/malformed
   model outputs remain pending for retry.
@@ -123,8 +127,8 @@ when disabled.
 
 ## Regression testing
 
-v5.9.1 user-verified **352** tests; **22 new offline tests** added,
-so the expected full suite is **374 tests** pending user Windows
+v5.9.1 user-verified **352** tests; **24 new offline tests** added,
+so the expected full suite is **376 tests** pending user Windows
 verification. Tests use temporary SQLite files and mocked Ollama;
 they do not require web credits or additional model downloads.
 
