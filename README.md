@@ -33,6 +33,32 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.6 — Tavily Search API option
+
+**Tavily** is now a supported Internet search provider for Python
+alongside existing SerpApi, Brave, and legacy Google Custom Search.
+Recommended for low-cost AI research; its free plan includes
+1,000 credits/month, with basic search costing 1 credit/request
+(pricing as of November 2026).
+
+Configure your **private** `.env` (never commit real API keys):
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+SATOU_WEB_ROUTER_MODE=smart
+SATOU_SEARCH_PROVIDER=tavily
+TAVILY_API_KEY=YOUR_PRIVATE_KEY
+SATOU_TAVILY_DEPTH=basic
+```
+
+`/search QUERY` returns bounded Tavily result snippets; `/research
+QUESTION` uses the same sources in local Qwen. Every network query
+requires explicit uppercase `YA`. For SerpApi, set
+`SATOU_SEARCH_PROVIDER=serpapi` instead; it is **not** triggered
+automatically when Tavily errors or yields no results.
+
+[Full web search instructions](docs/WEB_SEARCH_V54.md).
+
 ## Satou v5.5.1 — search entity precision
 
 Live v5.5 Windows testing passed 209/209 unit tests but exposed two
