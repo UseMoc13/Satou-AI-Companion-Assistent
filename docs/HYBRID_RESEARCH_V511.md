@@ -2,8 +2,8 @@
 
 Status: **implemented on develop, Windows validation pending**.
 Previously verified baseline: **464/464 unittest cases**.
-New tests: **16** in `tests/test_review_quality.py` and **19** in
-`tests/test_research_queue.py`. Expected full-suite target: **499**
+New tests: **16** in `tests/test_review_quality.py` and **21** in
+`tests/test_research_queue.py`. Expected full-suite target: **501**
 (unverified until the user runs it).
 
 ## Purpose
@@ -63,8 +63,9 @@ New `satou/research/queue.py` and `satou/tools/research_manager.py`:
   source titles. It does **not** consult external sites.
 - `/research-enqueue CLAIM_ID` idempotently adds a gap job.
 - `/research-local JOB_ID` rechecks claim version, privacy hints and
-  existing SQLite evidence; sets `needs_web_permission` but does NOT
-  grant permission or dispatch any HTTP request.
+  existing SQLite evidence; sets `needs_human_review` for opinion/reason inconsistencies,
+  or `needs_web_permission` for missing corroborating sources.
+  Neither state grants permission or dispatches any HTTP request.
 - `/research-queue [1-20]` / `/research-status` show local metadata.
 - `/research-cancel JOB_ID` irreversibly cancels the current job
   without deleting old claim/evidence/review rows.
@@ -156,7 +157,8 @@ Expected safety properties:
   review; a second scan is idempotent.
 - Job enqueue may add a queue row; repeating it does not duplicate
   events or a job for the same claim version/policy/gap.
-- Local job can move to `needs_web_permission` with zero HTTP.
+- Local job can move to `needs_human_review` (e.g. #8/#14)
+  or `needs_web_permission` (missing independent source), with zero HTTP.
 - `/research-run` never calls Tavily/SerpApi, no matter the setting.
 - `/search-usage` should stay at previous observed 12 Tavily and
   2 SerpApi attempts, barring unrelated manual searches.
