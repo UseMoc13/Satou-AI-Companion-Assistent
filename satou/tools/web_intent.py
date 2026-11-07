@@ -48,9 +48,20 @@ def filter_web_results(question: str, results):
             and not re.search(r"\bendfield\b", question, re.I)
             and re.search(r"\b(rilis|release|tanggal|banner|headhunting|operator)\b",
                           question, re.I)):
+        # Search providers sometimes label a result only "Instagram" or
+        # "News", hiding the actual product title in the snippet. Exclude
+        # those pages when Endfield is their primary topic. An original-game
+        # page titled "Arknights" may mention the spin-off in passing; keep it.
         results = [
             row for row in results
-            if not re.search(r"\bendfield\b", row.title, re.I)
+            if not (
+                re.search(r"\bendfield\b", row.title, re.I)
+                or (
+                    re.search(r"\barknights\s*:?\s*endfield\b",
+                              row.snippet[:300], re.I)
+                    and not re.search(r"\barknights\b", row.title, re.I)
+                )
+            )
         ]
     if re.search(r"\b(tanggal rilis|kapan.*rilis|release date)\b", question, re.I):
         results = [r for r in results if _factual_release_source(r)]
