@@ -98,4 +98,8 @@ class Settings:
     knowledge_extract_model: str = os.getenv(
         "SATOU_KNOWLEDGE_EXTRACT_MODEL", "qwen3.5:2b"
     ).strip()
+    # v5.9.4: only for manually requested extraction. One local JSON-only retry.
+    knowledge_extract_format_retry: bool = _flag(
+        "SATOU_KNOWLEDGE_EXTRACT_FORMAT_RETRY", True
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
