@@ -909,3 +909,35 @@ knowledge database is **never initialized** by these commands.
 See [v5.14 phase 2 documentation](docs/HYBRID_RESEARCH_V514_PHASE2.md).
 The feature is a **draft** until its Windows offline regression suite
 passes.
+
+
+### Experimental v5.14 phase 3 — Consent-Gated Research Audit Export
+
+Two manual commands can persist sanitized evidence assessment snapshots:
+
+- `/research-export CLAIM_ID json [1-30]`
+- `/research-export CLAIM_ID md [1-30]`
+
+Set `SATOU_RESEARCH_EXPORT_ENABLED=true` in your local `.env`
+and restart to enable these commands. The flag is **OFF by default**
+and **each** export still requires exact uppercase `YA` confirmation
+after a preview. Denying the prompt does not create an export directory
+or any file.
+
+Reports go exclusively into the configured data directory's
+`research_reports/` child. They use exclusive non-overwriting filenames,
+are at most 64 KiB, and contain only allowlisted diagnostic IDs, labels,
+bounded counts, UTC event times, historical review statuses, and action
+codes. They explicitly remain `unverified` and exclude claim text,
+source excerpts, titles, URLs, API keys, manual notes, and personal
+memory. JSON and Markdown exports include the same stable SHA-256
+comparison hash when the underlying *sanitized* audit is unchanged.
+
+Before writing, Satou re-runs the local assessment and re-renders the
+allowlisted content to detect changes since the consent preview.
+No research jobs, cloud/local model calls, web credits, database
+migrations, or claim status changes occur. Snapshots are **not**
+authenticated fact checks or proofs of publisher independence.
+
+See [v5.14 phase 3 documentation](docs/HYBRID_RESEARCH_V514_PHASE3.md).
+The experimental branch should not be merged before Windows tests pass.
