@@ -11,6 +11,7 @@ from satou.tools.web_search import search_web, validate_query, SearchError
 from satou.tools.web_grounding import should_offer_web_search
 from satou.tools.web_router import needs_web_search
 from satou.tools.web_manager import search_with_consent, usage_report
+from satou.tools.web_context import resolve_search_context
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -40,8 +41,16 @@ def handle_command(command: str, ai: Assistant) -> bool:
         phrase = validate_query(phrase)
         # All providers share the same consent-gated search orchestration.
         # Pass dependencies explicitly so old CLI tests can mock network.
+        # Resolve implicit game subject from previous USER text only.
+        # The expanded exact query is always displayed before authorization.
+        search_question, subject = resolve_search_context(
+            phrase, getattr(ai, "history", []),
+        )
+        if subject:
+            print(f"[Satou] Konteks dari pertanyaan sebelumnya: {subject}")
         results = search_with_consent(
-            phrase, s, search_fn=search_web, approve=input, emit=print,
+            search_question, s, search_fn=search_web, approve=input, emit=print,
+            required_entity=subject,
         )
         if not results:
             return True
