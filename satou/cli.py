@@ -1,5 +1,6 @@
 """Single entry point; tools only execute on explicit slash commands."""
 import argparse
+import sqlite3
 from satou.core.assistant import Assistant
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
@@ -74,7 +75,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
             if stored is not None:
                 print(f"[Satou] Knowledge lokal: {stored[0]} catatan baru, "
                       f"{stored[1]} relasi sumber baru.")
-        except (ValueError, OSError, RuntimeError) as exc:
+        except (ValueError, OSError, RuntimeError, sqlite3.Error):
             print("[Satou] Penyimpanan Knowledge Store dilewati karena gagal.")
         for index, result in enumerate(results, 1):
             print(f"  [{index}] {result.title}")
