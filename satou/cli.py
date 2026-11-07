@@ -16,7 +16,7 @@ from satou.tools.web_context import resolve_search_context
 from satou.tools.research_manager import (
     quality_scan, quality_audit, research_status, research_list,
     research_plan, research_enqueue, research_local, research_cancel,
-    research_source_audit, research_evidence_audit,
+    research_source_audit, research_evidence_audit, research_assessment,
 )
 from satou.tools.research_runner import run_research_job
 from satou.tools.dependency_review_manager import (dependency_review_stats, dependency_review_list, dependency_review_show, dependency_review_write)
@@ -52,6 +52,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /research-run JOB_ID (manual, izin YA sebelum HTTP),')
         print('         /research-source-audit JOB_ID (analisis redaksi lokal),')
         print('         /research-evidence-audit CLAIM_ID (bukti tertaut lokal),')
+        print('         /research-assessment CLAIM_ID (audit terpadu baca-saja),')
         print('         /provenance-stats, /provenance-list [1-20], /provenance-show SOURCE_ID,')
         print('         /provenance-history SOURCE_ID [1-20],')
         print('         /provenance-clusters [1-20] (indikasi klaster lokal baca-saja),')
@@ -209,6 +210,11 @@ def handle_command(command: str, ai: Assistant) -> bool:
         value = command[len('/research-source-audit'):].strip()
         job_id = int(value) if value.isascii() and value.isdecimal() else 0
         for line in research_source_audit(s, job_id):
+            print(line)
+    elif command == '/research-assessment' or command.startswith('/research-assessment '):
+        raw = command[len('/research-assessment'):].strip()
+        claim_id = _provenance_int(raw)
+        for line in research_assessment(s, claim_id):
             print(line)
     elif command == '/research-evidence-audit' or command.startswith('/research-evidence-audit '):
         value = command[len('/research-evidence-audit'):].strip()
