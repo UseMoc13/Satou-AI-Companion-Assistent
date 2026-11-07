@@ -163,7 +163,7 @@ class AuditTimelineTests(QueueFixture):
         events = make_dossier(self.knowledge, 3).timeline.events
         manual = [e for e in events if e.kind == "provenance_annotation"]
         self.assertEqual(sorted(e.version for e in manual), [1, 2])
-        self.assertEqual({e.current for e in manual}, {"current"})
+        self.assertEqual({e.current for e in manual}, {"current", "superseded"})
         self.assertEqual({
             e.detail for e in manual
         }, {"possible_original", "unknown"})
@@ -183,6 +183,23 @@ class AuditTimelineTests(QueueFixture):
         ).timeline.events if e.kind == "provenance_annotation"]
         self.assertEqual(len(manual), 1)
         self.assertEqual(manual[0].current, "stale")
+
+    def test_old_manual_review_revision_is_superseded(self):
+        a, b = self._linked_pair()
+        store = DependencyReviewStore(self.knowledge)
+        store.commit(store.preview(
+            a, b, "possible_dependency"
+        ), approved=True)
+        store.commit(store.preview(
+            a, b, "rejected_hypothesis"
+        ), approved=True)
+        reviewed = [e for e in make_dossier(
+            self.knowledge, 3
+        ).timeline.events if e.kind == "dependency_review"]
+        self.assertEqual(len(reviewed), 2)
+        self.assertEqual({
+            (e.version, e.current) for e in reviewed
+        }, {(1, "superseded"), (2, "current")})
 
     def test_unlinked_provenance_not_in_timeline(self):
         sid = self._link(
