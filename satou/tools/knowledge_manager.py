@@ -9,6 +9,7 @@ from satou.providers.ollama import ProviderError
 from satou.memory.semantic import SemanticKnowledgeIndex
 
 from satou.memory.knowledge import KnowledgeStore
+from satou.memory.claims import ClaimStore, extract_pending
 
 
 def _store(settings) -> KnowledgeStore | None:
@@ -136,6 +137,83 @@ def knowledge_context(settings, question: str, embedder) -> str:
             f"Cuplikan: {hit.excerpt[:400]}"
         )
     return "\n".join(lines)
+
+
+
+def knowledge_claim_stats(settings) -> list[str]:
+    if not getattr(settings, "knowledge_claims_enabled", False):
+        return ["[Satou] Atomic Claim Extraction nonaktif (opsional)."]
+    store = _store(settings)
+    if store is None:
+        return ["[Satou] Knowledge Store belum diaktifkan."]
+    try:
+        model = getattr(settings, "knowledge_extract_model", "qwen3.5:2b")
+        counts = ClaimStore(store).stats(model)
+        return [
+            "[Satou] Kandidat fakta, BELUM diverifikasi:",
+            f"  Klaim: {counts['claims']} | tautan bukti: {counts['evidence']}",
+            f"  Sumber diproses ({model}): {counts['processed']} "
+            f"| belum diproses: {counts['pending']}",
+        ]
+    except (sqlite3.Error, OSError, ValueError):
+        return ["[Satou] Statistik klaim tidak dapat dibaca."]
+
+
+def knowledge_extract(settings, local_model, *, limit: int = 3) -> list[str]:
+    """Only a direct manual command; no background/cloud/model router use."""
+    if not getattr(settings, "knowledge_claims_enabled", False):
+        return [
+            "[Satou] Ekstraksi klaim nonaktif.",
+            "Set SATOU_KNOWLEDGE_CLAIMS_ENABLED=true di .env.",
+        ]
+    store = _store(settings)
+    if store is None:
+        return ["[Satou] Aktifkan Knowledge Store terlebih dahulu."]
+    try:
+        if type(limit) is not int or not 1 <= limit <= 5:
+            raise ValueError("Jumlah sumber di luar batas")
+        model = getattr(settings, "knowledge_extract_model", "qwen3.5:2b")
+        result = extract_pending(
+            store, local_model, model, limit=limit,
+            num_ctx=getattr(settings, "num_ctx", 4096)
+        )
+        return [
+            f"[Satou] Ekstraksi kandidat fakta via Ollama lokal: {model}",
+            f"  Sumber dicoba: {result['attempted']} | selesai: {result['processed']} "
+            f"| gagal/perlu retry: {result['failed']}",
+            f"  Kandidat baru: {result['claims']} | tautan bukti baru: "
+            f"{result['evidence']}",
+            "  Status seluruh klaim: candidate (BUKAN fakta terverifikasi).",
+            "  Tidak memanggil layanan pencarian internet atau cloud.",
+        ]
+    except (sqlite3.Error, OSError, ValueError, TypeError, ProviderError):
+        return [
+            "[Satou] Ekstraksi klaim tidak dapat dilakukan.",
+            "Cek Ollama lokal, model, pengaturan atau batas 1-5 sumber.",
+        ]
+
+
+def knowledge_claim_list(settings, *, limit: int = 10) -> list[str]:
+    if not getattr(settings, "knowledge_claims_enabled", False):
+        return ["[Satou] Atomic Claim Extraction belum diaktifkan."]
+    store = _store(settings)
+    if store is None:
+        return ["[Satou] Knowledge Store belum diaktifkan."]
+    try:
+        claims = ClaimStore(store).list_claims(limit=limit)
+        if not claims:
+            return ["[Satou] Belum ada kandidat fakta yang tersimpan."]
+        lines = ["[Satou] Kandidat klaim (bukan pengetahuan terverifikasi):"]
+        for claim in claims:
+            lines.extend([
+                f"  [#{claim.id}] {claim.claim} [{claim.status}; "
+                f"{claim.evidence_count} kutipan]",
+                f"      Sumber: {claim.source_title} | {claim.source_url}",
+                f"      Kutipan: {claim.quote}",
+            ])
+        return lines
+    except (sqlite3.Error, OSError, ValueError):
+        return ["[Satou] Daftar klaim tidak dapat dibaca."]
 
 
 def maybe_store_web_sources(settings, results) -> tuple[int, int] | None:
