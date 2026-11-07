@@ -1,17 +1,20 @@
-"""Local-only user-facing Hybrid Research and quality audit commands.
+"""Local-only research queue, quality and read-only source diagnostics.
 
-No web search connector, Gemini provider or approval token is imported.
-The upcoming web implementation must be a separate explicit foreground
-operation, not a queue state transition.
+The v5.12 foreground web runner lives in a separate module; no HTTP or
+cloud providers are imported here.
 """
 from __future__ import annotations
 
 import sqlite3
+import hashlib
 from pathlib import Path
 
 from satou.memory.knowledge import KnowledgeStore
 from satou.memory.review_quality import ReviewQualityStore, POLICY_VERSION
 from satou.research.queue import ResearchQueueStore
+from satou.research.public_query import public_query_from_claim
+from satou.research.source_quality import format_source_audit
+from satou.tools.web_search import SearchResult
 
 
 def _quality(settings):
@@ -91,8 +94,11 @@ def research_status(settings) -> list[str]:
             f"tinjauan manusia: {counts['needs_human_review']}",
             f"  Dibatalkan: {counts['cancelled']} | "
             f"selesai: {counts['completed']}",
-            "  Pencarian internet dari antrean BELUM diimplementasikan.",
-            "  Tidak ada izin internet otomatis dari .env atau status antrean.",
+            ("  Riset web manual tersedia via /research-run JOB_ID (izin YA)."
+             if (getattr(settings, "research_web_mode", "off") == "manual"
+                 and getattr(settings, "web_search_mode", "off") == "manual")
+             else "  Riset web antrean nonaktif; kedua mode web harus manual."),
+            "  Antrean tidak pernah memberi izin internet otomatis.",
         ]
     except (sqlite3.Error, ValueError, OSError, TypeError):
         return ["[Satou] Statistik Research Queue gagal dibaca."]
@@ -174,7 +180,9 @@ def research_local(settings, job_id: int) -> list[str]:
             f"  Referensi lokal ditemukan: {plan['local_sources']}",
             f"  Status: {state}. Tidak ada persetujuan atau akses internet.",
             "  needs_human_review = evaluasi keputusan/opini secara manual.",
-            "  /research-run belum tersedia hingga implementasi consent-gated web."
+            ("  Gunakan /research-run JOB_ID untuk meminta izin YA per kueri."
+             if state == "needs_web_permission" else
+             "  Perlu tinjauan manusia sebelum riset web; jangan gunakan /research-run.")
         ]
     except (sqlite3.Error, ValueError, OSError, TypeError):
         return ["[Satou] Pemeriksaan lokal gagal. Job bisa sudah dibatalkan."]
@@ -193,3 +201,44 @@ def research_cancel(settings, job_id: int) -> list[str]:
         ]
     except (sqlite3.Error, ValueError, OSError, TypeError):
         return ["[Satou] Pembatalan gagal. Periksa ID atau status job."]
+
+
+def research_source_audit(settings, job_id: int) -> list[str]:
+    """Read-only, bounded FTS candidates; never counts URLs as corroboration."""
+    try:
+        queue = _queue(settings)
+        if queue is None:
+            return ["[Satou] Research Queue belum diaktifkan."]
+        job = queue.get(job_id)
+        if job.state not in {"needs_web_permission", "needs_human_review"}:
+            return ["[Satou] Periksa job lokal sebelum audit sumber."]
+        claim, _ = queue._claim(job.claim_id)
+        # A source audit is local, but still refuse to expose private claims.
+        public_query_from_claim(claim)
+        with queue.knowledge._connect() as db:
+            original = db.execute(
+                "SELECT claim_fingerprint FROM knowledge_research_jobs "
+                "WHERE id=?", (job_id,)
+            ).fetchone()
+        if (original is None or hashlib.sha256(
+                claim.encode("utf-8")).hexdigest() != original[0]):
+            raise ValueError("Versi klaim berubah")
+        hits = queue.knowledge.search(claim, limit=5)
+        results = [SearchResult(h.title, h.url, h.excerpt) for h in hits]
+        lines = [
+            f"[Satou] Kandidat sumber lokal untuk job #{job_id} "
+            "(maksimum lima berdasarkan pencarian leksikal)."
+        ]
+        if not results:
+            return lines + [
+                "  Belum ada kandidat sumber tersimpan yang cocok.",
+                "  Tidak ada pencarian internet atau perubahan database.",
+            ]
+        lines.extend(format_source_audit(results))
+        lines.append(
+            "  Kandidat FTS bukan tautan evidence yang sudah disetujui "
+            "dan tidak otomatis menjawab klaim."
+        )
+        return lines
+    except (sqlite3.Error, ValueError, OSError, TypeError):
+        return ["[Satou] Audit sumber ditolak. Periksa ID/status/privasi klaim."]
