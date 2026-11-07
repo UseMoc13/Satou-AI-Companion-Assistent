@@ -33,6 +33,25 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.4.1 — Google Search through SerpApi
+
+For new installations, use **Google results via SerpApi** rather
+than Brave. The browser's free Google search is not an unlimited,
+free Python search API. Google's old Custom Search JSON API is closed
+to new customers in 2026 and sunsets for eligible existing customers
+in January 2027.
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+SATOU_SEARCH_PROVIDER=serpapi
+SERPAPI_KEY=YOUR_PRIVATE_KEY
+```
+
+Satou also supports `google_legacy` for existing Google Custom
+Search API customers with both an eligible API key and a `cx` search
+engine ID. Every query still requires uppercase `YA` consent.
+See [Web Search setup](docs/WEB_SEARCH_V54.md).
+
 ## Satou v5.4 — manual web search (preview)
 
 Use a Brave Search API key to opt into **read-only Internet search**.
