@@ -333,7 +333,7 @@ class ProvenanceRegistry:
                 for name in FIELDS
             }
             proposed = dict(zip(FIELDS, preview.values))
-            if proposed == expected:
+            if proposed == expected and not preview.rebased:
                 return False
             if not preview.changed:
                 raise ValueError("Preview tidak sesuai")
