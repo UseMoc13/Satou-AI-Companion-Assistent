@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from satou.cli import handle_command
 from satou.tools.web_context import resolve_search_context
-from satou.tools.web_grounding import guard_research_answer
+from satou.tools.web_grounding import guard_research_answer, should_offer_web_search
 from satou.tools.web_manager import search_with_consent
 from satou.tools.web_search import SearchResult
 
@@ -39,6 +39,9 @@ class ContextSearchTests(unittest.TestCase):
         self.assertEqual(subject, "Arknights")
         self.assertIn("Arknights", query)
         self.assertIn("november 2026", query)
+
+    def test_release_year_question_is_offered_web_search(self):
+        self.assertTrue(should_offer_web_search("Arknight rilis di tahun berapa?"))
 
     def test_no_history_does_not_guess_topic(self):
         self.assertEqual(
