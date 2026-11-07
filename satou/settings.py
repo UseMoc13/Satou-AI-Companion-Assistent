@@ -77,4 +77,10 @@ class Settings:
     brave_search_api_key: str = os.getenv("BRAVE_SEARCH_API_KEY", "").strip()
     web_search_results: int = int(os.getenv("SATOU_WEB_SEARCH_RESULTS", "4"))
     web_search_timeout: int = int(os.getenv("SATOU_WEB_SEARCH_TIMEOUT", "10"))
+    # v5.7: local cache opt-in; fallback always requires independent YA consent.
+    web_relevance_filter: bool = _flag("SATOU_WEB_RELEVANCE_FILTER", True)
+    web_cache_enabled: bool = _flag("SATOU_WEB_CACHE", False)
+    web_cache_ttl: int = int(os.getenv("SATOU_WEB_CACHE_TTL", "3600"))
+    web_fallback_provider: str = os.getenv("SATOU_WEB_FALLBACK_PROVIDER", "off").strip().lower()
+    web_monthly_request_limit: int = int(os.getenv("SATOU_WEB_MONTHLY_LIMIT", "0"))
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
