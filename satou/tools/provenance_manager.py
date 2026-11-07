@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 
 from satou.memory.knowledge import KnowledgeStore
 from satou.research.provenance_registry import ProvenanceRegistry
+from satou.research.source_clusters import audit_source_clusters, format_cluster_audit
 
 
 def _registry(settings) -> ProvenanceRegistry | None:
@@ -204,3 +205,19 @@ def provenance_annotate(settings, source_id: int, raw_json: str,
              "(manual_unverified).")
     else:
         emit("[Satou] Tidak ada perubahan; tidak menyimpan versi baru.")
+
+
+
+def provenance_clusters(settings, limit: int = 20) -> list[str]:
+    """Read-only graph of conservative source-dependence candidates."""
+    try:
+        if not getattr(settings, "knowledge_enabled", False):
+            return ["[Satou] Knowledge Store belum aktif."]
+        directory = getattr(settings, "data_dir", None)
+        if directory is None:
+            return ["[Satou] Direktori Knowledge Store tidak tersedia."]
+        # No provenance registry instance: absent annotation tables stay absent.
+        store = KnowledgeStore(Path(directory))
+        return format_cluster_audit(audit_source_clusters(store, limit=limit))
+    except (sqlite3.Error, ValueError, TypeError, OSError):
+        return ["[Satou] Audit klaster gagal. Gunakan batas 1-20."]

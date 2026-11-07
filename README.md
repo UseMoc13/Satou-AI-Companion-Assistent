@@ -800,3 +800,20 @@ claim statuses, review history, cache and personal memory are untouched.
 
 See [v5.13 phase 2 setup and safety notes](docs/HYBRID_RESEARCH_V513_PHASE2.md).
 This version remains a draft until the Windows regression suite passes.
+
+
+### Experimental v5.13 phase 3 — Source Dependency Candidate Clustering
+
+New local-only, read-only `/provenance-clusters [1-20]` evaluates the
+newest saved source URLs as **candidate graph edges**. Signals are the
+same saved knowledge item, an overlapping run of 12 words in two saved
+excerpts, and `manual_unverified` source `possible_reprint` or
+`possible_citation` annotations pointing uniquely to another saved URL.
+The command never performs network searches, model calls, new annotations,
+or fact verification; it does not change claim statuses or stored reviews.
+
+Same hostname alone does **not** form a cluster. Connected components are
+navigation groups and do **not** imply that every pair in a group is
+related. Output shows Source IDs, sanitized hostnames and edge reasons,
+not raw snippets or URLs. See
+[v5.13 phase 3 documentation](docs/HYBRID_RESEARCH_V513_PHASE3.md).
