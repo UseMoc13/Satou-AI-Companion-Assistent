@@ -52,7 +52,7 @@ class NaturalReleaseIntentTests(unittest.TestCase):
                  "kapan arknights rilis?", "tidak", "/exit"
              ]), patch("sys.argv", ["satou"]), redirect_stdout(output):
             main()
-        self.assertIn("Izinkan akses internet", output.getvalue())
+        self.assertIn("Pencarian internet via tavily", output.getvalue())
         self.assertIn("Pencarian dibatalkan", output.getvalue())
         search.assert_not_called()
         ai.reply.assert_not_called()
