@@ -40,6 +40,7 @@ class SourceClusterAudit:
     groups: tuple[tuple[int, ...], ...]
     edges: tuple[DependencyEdge, ...]
     same_hostname_pairs: tuple[tuple[int, int], ...]
+    source_hosts: tuple[tuple[int, str], ...]
     stale_annotations_ignored: int
     ambiguous_manual_links_ignored: int
 
@@ -208,6 +209,13 @@ def audit_source_clusters(knowledge: KnowledgeStore, *,
         groups=_components(source_ids, edge_rows),
         edges=edge_rows,
         same_hostname_pairs=tuple(same_hostname),
+        source_hosts=tuple(
+            (int(row[0]), re.sub(
+                r"[^a-z0-9.-]", "?", (
+                    urlsplit(str(row[2])).hostname or "unknown"
+                ).casefold()
+            )[:100]) for row in rows
+        ),
         stale_annotations_ignored=stale,
         ambiguous_manual_links_ignored=ambiguous,
     )
@@ -226,6 +234,8 @@ def format_cluster_audit(result: SourceClusterAudit) -> list[str]:
         lines.append(
             "  Audit parsial: sumber lebih lama tidak diperiksa pada putaran ini."
         )
+    for sid, host in result.source_hosts:
+        lines.append(f"  Source #{sid} | {host}")
     for i, group in enumerate(result.groups, 1):
         lines.append(
             f"  Klaster #{i} (hipotesis): "
