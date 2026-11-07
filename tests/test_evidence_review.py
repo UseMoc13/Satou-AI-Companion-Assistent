@@ -175,6 +175,25 @@ class ReviewTests(Fixture):
         self.assertEqual(self.reviews.stats(MODEL)["pending"], 4)
         self.local.chat.assert_called_once()
 
+    def test_failed_pair_deferred_for_untried_sources(self):
+        first = self.reviews.pending(MODEL, limit=1)[0]
+        self.local.chat.return_value = "not valid JSON"
+        result = assess_pending(self.knowledge, self.local, MODEL, limit=1)
+        self.assertEqual(result["failed"], 1)
+        next_pair = self.reviews.pending(MODEL, limit=1)[0]
+        self.assertNotEqual(first.evidence_id, next_pair.evidence_id)
+        self.assertEqual(self.reviews.stats(MODEL)["pending"], 4)
+
+    def test_failure_counters_survive_restart_and_are_model_specific(self):
+        first = self.reviews.pending(MODEL, limit=1)[0]
+        self.reviews.note_failure(first, MODEL)
+        reopened = EvidenceReviewStore(KnowledgeStore(self.directory))
+        self.assertNotEqual(reopened.pending(MODEL, limit=1)[0].evidence_id,
+                            first.evidence_id)
+        self.assertEqual(reopened.pending("qwen3:4b", limit=1)[0].evidence_id,
+                         first.evidence_id)
+        self.assertEqual(self.claims.stats(MODEL)["claims"], 4)
+
     def test_local_model_unavailable_stays_pending(self):
         self.local.chat.side_effect = RuntimeError("ollama not active")
         self.assertEqual(
