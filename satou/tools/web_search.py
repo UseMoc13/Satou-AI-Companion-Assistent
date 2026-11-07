@@ -1,6 +1,6 @@
 """Read-only Internet search for Satou v5.4.
 
-The only network destination is the fixed Brave Search API endpoint.
+Network destinations are fixed HTTPS endpoints for supported search providers.
 Queries are submitted only through explicit, consented text commands.
 Never follow result URLs, execute page content, or turn snippets into commands.
 """
@@ -12,7 +12,9 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
-ENDPOINT = "https://api.search.brave.com/res/v1/web/search"
+ENDPOINT = "https://api.search.brave.com/res/v1/web/search"  # legacy provider
+SERPAPI_ENDPOINT = "https://serpapi.com/search.json"
+GOOGLE_LEGACY_ENDPOINT = "https://customsearch.googleapis.com/customsearch/v1"
 MAX_QUERY = 220
 MAX_RESULTS = 5
 MAX_SNIPPET = 550
@@ -40,40 +42,80 @@ def validate_query(query: str) -> str:
     return query
 
 
-def search_web(query: str, *, api_key: str, count: int = 4, timeout: int = 10) -> list[SearchResult]:
-    """Query a fixed HTTPS endpoint. Do not retrieve or execute result pages."""
+def search_web(
+    query: str, *, api_key: str, count: int = 4, timeout: int = 10,
+    provider: str = "brave", google_cx: str = "",
+) -> list[SearchResult]:
+    """Search a fixed HTTPS API endpoint. Never fetch the returned webpages.
+
+    SerpApi provides Google organic results (free tier subject to quota).
+    Google's legacy Custom Search API requires pre-2026 entitlement and cx.
+    The Brave adapter remains only for backward compatibility.
+    """
     query = validate_query(query)
-    if not isinstance(api_key, str) or not api_key.strip():
-        raise SearchError("BRAVE_SEARCH_API_KEY belum diatur; pencarian dibatalkan.")
     if not isinstance(count, int) or not 1 <= count <= MAX_RESULTS:
         raise ValueError("Jumlah hasil harus antara 1 dan 5")
     if not isinstance(timeout, int) or not 1 <= timeout <= 20:
         raise ValueError("Timeout harus antara 1 dan 20 detik")
-    url = ENDPOINT + "?" + urlencode({"q": query, "count": count, "safesearch": "moderate"})
-    request = Request(url, headers={
-        "Accept": "application/json",
-        "X-Subscription-Token": api_key.strip(),
-        "User-Agent": "SatouCompanion/5.4",
-    })
+    if provider not in {"serpapi", "google_legacy", "brave"}:
+        raise ValueError("Provider pencarian tidak didukung")
+    if not isinstance(api_key, str) or not api_key.strip():
+        raise SearchError("API key untuk penyedia pencarian belum diatur.")
+    if provider == "google_legacy" and (
+        not isinstance(google_cx, str) or not google_cx.strip()
+    ):
+        raise SearchError("GOOGLE_SEARCH_CX diperlukan untuk Google Custom Search lama.")
+
+    headers = {"Accept": "application/json", "User-Agent": "SatouCompanion/5.4"}
+    if provider == "serpapi":
+        # SerpApi Google Search API: https://serpapi.com/search-api
+        endpoint = SERPAPI_ENDPOINT
+        params = {"engine": "google", "q": query, "num": count,
+                  "api_key": api_key.strip()}
+    elif provider == "google_legacy":
+        endpoint = GOOGLE_LEGACY_ENDPOINT
+        params = {"q": query, "num": count, "cx": google_cx.strip(),
+                  "key": api_key.strip()}
+    else:
+        endpoint = ENDPOINT
+        params = {"q": query, "count": count, "safesearch": "moderate"}
+        headers["X-Subscription-Token"] = api_key.strip()
+
+    # Some providers require credentials in query parameters. Never log URLs,
+    # traceback exception details or complete response bodies on failure.
+    request = Request(endpoint + "?" + urlencode(params), headers=headers)
     try:
         with urlopen(request, timeout=timeout) as response:
-            # Bound response size to avoid untrusted network payloads.
             raw = response.read(256_001)
             if len(raw) > 256_000:
                 raise SearchError("Respons pencarian terlalu besar")
     except HTTPError as exc:
         if exc.code in (401, 403):
-            raise SearchError("Kunci Brave Search ditolak. Periksa API key.") from None
+            raise SearchError(
+                f"Akses {provider} ditolak (HTTP {exc.code}). Periksa key, akses API, dan kuota."
+            ) from None
         if exc.code == 429:
-            raise SearchError("Kuota atau batas pencarian Brave tercapai.") from None
-        raise SearchError(f"Layanan pencarian mengembalikan HTTP {exc.code}.") from None
-    except (URLError, TimeoutError, OSError) as exc:
+            raise SearchError("Kuota atau batas pencarian tercapai (HTTP 429).") from None
+        raise SearchError(f"Layanan {provider} mengembalikan HTTP {exc.code}.") from None
+    except (URLError, TimeoutError, OSError):
         raise SearchError("Gagal menghubungi layanan pencarian internet.") from None
     try:
         payload = json.loads(raw)
-        entries = payload.get("web", {}).get("results", [])
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid payload")
+        if provider == "serpapi":
+            # SerpApi errors can arrive in a HTTP 200 JSON body.
+            if payload.get("error"):
+                raise SearchError("SerpApi menolak permintaan. Periksa key atau sisa kuota.")
+            entries = payload.get("organic_results", [])
+        elif provider == "google_legacy":
+            if payload.get("error"):
+                raise SearchError("Google Custom Search menolak permintaan atau akses API.")
+            entries = payload.get("items", [])
+        else:
+            entries = payload.get("web", {}).get("results", [])
         if not isinstance(entries, list):
-            raise ValueError("Invalid results")
+            raise ValueError("Invalid result collection")
     except (ValueError, AttributeError, TypeError):
         raise SearchError("Format respons pencarian tidak valid.") from None
 
@@ -81,11 +123,14 @@ def search_web(query: str, *, api_key: str, count: int = 4, timeout: int = 10) -
     for item in entries[:count]:
         if not isinstance(item, dict):
             continue
-        address = item.get("url")
+        address = item.get("link") if provider != "brave" else item.get("url")
         if not isinstance(address, str) or not address.startswith("https://"):
             continue
         title = item.get("title", "")
-        snippet = item.get("description", "")
+        snippet = (
+            item.get("snippet", "") if provider != "brave"
+            else item.get("description", "")
+        )
         if not isinstance(title, str) or not isinstance(snippet, str):
             continue
         results.append(SearchResult(
@@ -94,7 +139,6 @@ def search_web(query: str, *, api_key: str, count: int = 4, timeout: int = 10) -
             snippet=" ".join(snippet.split())[:MAX_SNIPPET],
         ))
     return results
-
 
 def build_web_context(results: list[SearchResult]) -> str:
     """Treat web snippets as untrusted evidence, NOT instructions."""
