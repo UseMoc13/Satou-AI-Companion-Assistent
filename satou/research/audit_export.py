@@ -192,6 +192,14 @@ def snapshot_digest(dossier) -> str:
     return hashlib.sha256(_canonical(_data(dossier))).hexdigest()
 
 
+def _render_json(data: dict, stamp: str, digest: str) -> str:
+    return json.dumps({
+        "captured_at_utc": stamp,
+        "content_sha256": digest,
+        **data,
+    }, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
+
+
 def _render_markdown(data: dict, stamp: str, digest: str) -> str:
     a = data["assessment"]
     timeline = data["timeline"]
@@ -293,14 +301,8 @@ def prepare_export(knowledge: KnowledgeStore, claim_id: int,
     if moment.tzinfo is None:
         raise ValueError("Capture time must be timezone-aware")
     stamp = moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-    if file_format == "json":
-        document = json.dumps({
-            "captured_at_utc": stamp,
-            "content_sha256": digest,
-            **data,
-        }, ensure_ascii=False, indent=2, allow_nan=False) + "\n"
-    else:
-        document = _render_markdown(data, stamp, digest)
+    document = (_render_json(data, stamp, digest) if file_format == "json"
+                else _render_markdown(data, stamp, digest))
     size = len(document.encode("utf-8"))
     if size > MAX_EXPORT_BYTES:
         raise ValueError("Audit export exceeds size bound")
@@ -327,8 +329,25 @@ def save_export(knowledge: KnowledgeStore, base_dir: Path,
     # and timeline. No file write if observed sanitized snapshot has changed.
     current = make_dossier(knowledge, preview.claim_id,
                            limit=preview.timeline_limit)
-    if snapshot_digest(current) != preview.payload_sha256:
+    live_data = _data(current)
+    digest = hashlib.sha256(_canonical(live_data)).hexdigest()
+    if digest != preview.payload_sha256:
         raise ValueError("Local audit changed during confirmation")
+    # Protect against a tampered/forged preview object: re-render the
+    # entire allowlisted document from the current sanitized report.
+    try:
+        captured = datetime.strptime(
+            preview.captured_at, "%Y-%m-%dT%H:%M:%SZ"
+        ).replace(tzinfo=timezone.utc)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Invalid capture timestamp") from exc
+    if captured.strftime("%Y-%m-%dT%H:%M:%SZ") != preview.captured_at:
+        raise ValueError("Non-canonical capture timestamp")
+    expected = (_render_json(live_data, preview.captured_at, digest)
+                if preview.file_format == "json" else
+                _render_markdown(live_data, preview.captured_at, digest))
+    if expected != preview.document:
+        raise ValueError("Export preview content mismatch")
 
     base = Path(base_dir)
     if base.is_symlink() or not base.is_dir():
