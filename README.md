@@ -33,6 +33,26 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.4 — manual web search (preview)
+
+Use a Brave Search API key to opt into **read-only Internet search**.
+`/search QUERY` displays source links and snippets; `/research QUESTION`
+retrieves them and asks **local Qwen3.5** to generate a source-aware
+answer, with relevant local SQLite memory when useful. Every query
+requires explicit uppercase `YA` permission; no voice or automatic
+web tool execution is enabled.
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+BRAVE_SEARCH_API_KEY=YOUR_PRIVATE_API_KEY
+```
+
+Default is `SATOU_WEB_SEARCH_MODE=off`. Avoid putting private details
+in search queries. v5.4 adds 12 offline security and integration tests,
+and needs a real API key for live tests.
+
+**[Web Search v5.4 setup and safety guide](docs/WEB_SEARCH_V54.md)**
+
 ## AI Core v5.3 — contextual memory retrieval (preview)
 
 The user verified **157/157 Windows tests** for v5.2. This optional
