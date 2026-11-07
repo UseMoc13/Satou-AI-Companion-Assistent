@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 import sqlite3
 import time
+from datetime import datetime, timezone
 from dataclasses import dataclass
 from urllib.parse import urlsplit
 
@@ -202,9 +203,16 @@ def format_claim_evidence_audit(result: ClaimEvidenceAudit) -> list[str]:
     for i, source in enumerate(result.inspected, 1):
         review = ",".join(source.valid_verdicts) if source.valid_verdicts else "belum_ada"
         issues = ",".join(source.scope_warnings) if source.scope_warnings else "-"
+        first_seen = (
+            datetime.fromtimestamp(
+                source.first_seen_at, timezone.utc
+            ).strftime("%Y-%m-%d")
+            if source.first_seen_at > 0 else "tidak_tersedia"
+        )
         lines.append(
             f"  [{i}] evidence #{source.evidence_id} | {source.hostname} "
-            f"| review={review} | scope={issues} "
+            f"| first_seen_utc={first_seen} | "
+            f"review={review} | scope={issues} "
             f"| url_tertaut={source.source_links} | "
             f"{'fresh' if source.fresh else 'stale'}"
         )
