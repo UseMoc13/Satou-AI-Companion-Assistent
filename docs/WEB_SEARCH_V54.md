@@ -1,5 +1,50 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.7.5 — Generic-title spin-off filtering and cache status command
+
+Windows **v5.7.4 passed 288/288 offline tests** (11/11 new tests).
+The live test showed that `game-intro` correctly avoids game-fact
+hallucination, and a November 2026 Arknights banner query correctly
+reports **CN-only** Joint Operation and Stronghold dates from source
+snippets. The usage ledger recorded **7 attempted Tavily searches**.
+The user also tried `/search-cache`, but it did not yet exist.
+
+The original Arknights release-date results still contained two
+**Arknights: Endfield** Instagram results because their displayed titles
+were simply "Instagram". For an original-Arknights release or banner
+question, the result filter now additionally checks the first 300
+characters of generic-titled snippets for explicit "Arknights:
+Endfield" subject mentions. A source explicitly titled Arknights
+may mention its spin-off in passing and remains eligible, and
+questions that explicitly name Endfield are not modified. This is a
+narrow conservative noise filter, not a universal entity classifier.
+
+The new **`/search-cache`** read-only command displays whether
+`SATOU_WEB_CACHE` is enabled, counts live and expired SQLite
+entries, and shows the configured TTL. It never prints hashed
+query identifiers, original queries, URLs, snippets or API keys.
+When cache is disabled, status does not create a database. The
+command requires **no network request**, does not call a model, and
+cannot spend Tavily/SerpApi credits. It does not clear or mutate
+cached entries. The existing `/search-usage` still reports
+estimated monthly provider attempts.
+
+**8 offline regression tests** added; expected full suite:
+**296 tests** (288 + 8), pending Windows verification.
+Use:
+
+```powershell
+git switch develop
+git pull origin develop
+python -m unittest discover -s tests -v
+python -m unittest discover -s tests -p "test_search_cache_status.py" -v
+python main.py
+```
+
+Inside Satou: `/search-cache` and `/search-usage`.
+
+
+
 ## v5.7.4 — colloquial game introductions and reliable banner dates
 
 Windows **v5.7.3 passed all 277 tests**, including the nine newly
