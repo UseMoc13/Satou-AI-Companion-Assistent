@@ -33,6 +33,27 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.9.3 — Candidate evidence quality hardening
+
+**User Windows verification:** v5.9.2 passed **376/376 tests** and
+**24/24 claim extraction tests**. Real local Qwen3.5 2B extraction
+produced candidate claims but some responses failed, and several
+accepted candidates used unsupported CN/Global timing, event names,
+ordinals, or context-dependent subject references.
+
+The latest update adds conservative mechanical checks for unsupported
+names, acronyms, ordering and ambiguous references; the local
+extraction prompt now requests self-contained claims bounded by
+the selected source quote. Historical candidate records are never
+altered automatically. New **`/knowledge-claim-audit [1-20]`** is a
+read-only quality triage for saved claims, not a fact-verification
+or deletion command. All claims remain candidate. No cloud/web API
+calls or database reindex are required.
+
+**Six new offline regression tests** added: **382 expected**,
+pending Windows verification. Full notes:
+[Knowledge v5.9.2-3](docs/KNOWLEDGE_V592.md).
+
 ## Satou v5.9.2 — Manual atomic claim candidates (experimental)
 
 **Verified Windows baseline:** 352/352 tests from v5.9.1.
