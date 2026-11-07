@@ -230,6 +230,9 @@ class LocalResearchQueueTests(QueueFixture):
 
     def test_research_run_cannot_contact_internet(self):
         id_, _ = self.queue.enqueue(1)
+        self.settings.research_web_mode = "manual"
+        self.settings.web_search_mode = "manual"
+        self.settings.research_max_web_requests_per_run = 1
         ai = Mock(settings=self.settings)
         with patch("satou.cli.search_web") as web, \
              patch("builtins.input") as permission, \
