@@ -219,6 +219,38 @@ class RegistryReviewTests(ReviewFixture, unittest.TestCase):
                 self.store.preview(a, b, "possible_dependency")
         self.assertFalse(self._table_exists())
 
+    def test_same_hostname_alone_cannot_be_manually_reviewed(self):
+        self.knowledge.add_sources([
+            SearchResult(
+                "Another article", "https://one.example.org/different",
+                DIFFERENT + " an unrelated account of something else."
+            )
+        ])
+        with self.assertRaises(ValueError):
+            self.store.preview(1, 4, "possible_dependency")
+        self.assertFalse(self._table_exists())
+
+    def test_shared_cluster_does_not_imply_a_direct_pair(self):
+        with tempfile.TemporaryDirectory() as folder:
+            knowledge = KnowledgeStore(Path(folder))
+            knowledge.add_sources([
+                SearchResult("A", "https://first.example.org/p",
+                             SHARED + " with only the first text."),
+                SearchResult("B", "https://second.example.org/p",
+                             SHARED + " " + DIFFERENT + " linking two texts."),
+                SearchResult("C", "https://third.example.org/p",
+                             DIFFERENT + " and the third ending."),
+            ])
+            other_store = DependencyReviewStore(knowledge)
+            with self.assertRaises(ValueError):
+                other_store.preview(1, 3, "possible_dependency")
+            self.assertTrue(
+                other_store.preview(1, 2, "possible_dependency").changed
+            )
+            self.assertTrue(
+                other_store.preview(2, 3, "insufficient_evidence").changed
+            )
+
     def test_bad_decisions_do_not_mutate(self):
         for decision in ("verified", "independent", "", "approve",
                          "confirmed_dependency", None, 1):
