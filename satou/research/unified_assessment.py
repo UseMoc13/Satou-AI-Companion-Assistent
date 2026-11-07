@@ -86,7 +86,7 @@ def assess_claim(knowledge: KnowledgeStore, claim_id: int,
             ).fetchone()[0])
             rows = db.execute(
                 "SELECT DISTINCT s.id,s.knowledge_id,s.url,s.source_title "
-                + sql + " ORDER BY s.id LIMIT ?",
+                + sql + " ORDER BY s.id DESC LIMIT ?",
                 (*args, MAX_CLAIM_URLS)
             ).fetchall()
             table = bool(db.execute(
