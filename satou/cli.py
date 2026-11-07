@@ -13,6 +13,10 @@ from satou.tools.web_grounding import should_offer_web_search
 from satou.tools.web_router import needs_web_search
 from satou.tools.web_manager import search_with_consent, usage_report, cache_report
 from satou.tools.web_context import resolve_search_context
+from satou.tools.research_manager import (
+    quality_scan, quality_audit, research_status, research_list,
+    research_plan, research_enqueue, research_local, research_cancel,
+)
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
 
 
@@ -32,6 +36,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /knowledge-extract-diagnostics (ringkasan error, tanpa konten),')
         print('         /knowledge-review [1-5], /knowledge-review-stats, /knowledge-reviews [1-20],')
         print('         /knowledge-review-diagnostics (kode kegagalan, baca-saja),')
+        print('         /knowledge-quality-scan [1-20], /knowledge-quality-audit [1-20],')
+        print('         /research-status, /research-queue [1-20], /research-plan ID,')
+        print('         /research-enqueue ID, /research-local JOB_ID, /research-cancel JOB_ID,')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
@@ -92,6 +99,47 @@ def handle_command(command: str, ai: Assistant) -> bool:
         count = int(value) if value.isascii() and value.isdecimal() else (10 if not value else 0)
         for line in knowledge_review_list(s, limit=count):
             print(line)
+    elif command == '/knowledge-quality-scan' or command.startswith('/knowledge-quality-scan '):
+        value = command[len('/knowledge-quality-scan'):].strip()
+        count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
+        for line in quality_scan(s, limit=count):
+            print(line)
+    elif command == '/knowledge-quality-audit' or command.startswith('/knowledge-quality-audit '):
+        value = command[len('/knowledge-quality-audit'):].strip()
+        count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
+        for line in quality_audit(s, limit=count):
+            print(line)
+    elif command == '/research-status':
+        for line in research_status(s):
+            print(line)
+    elif command == '/research-queue' or command.startswith('/research-queue '):
+        value = command[len('/research-queue'):].strip()
+        count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
+        for line in research_list(s, limit=count):
+            print(line)
+    elif command.startswith('/research-plan '):
+        value = command[len('/research-plan '):].strip()
+        claim_id = int(value) if value.isascii() and value.isdecimal() else 0
+        for line in research_plan(s, claim_id):
+            print(line)
+    elif command.startswith('/research-enqueue '):
+        value = command[len('/research-enqueue '):].strip()
+        claim_id = int(value) if value.isascii() and value.isdecimal() else 0
+        for line in research_enqueue(s, claim_id):
+            print(line)
+    elif command.startswith('/research-local '):
+        value = command[len('/research-local '):].strip()
+        job_id = int(value) if value.isascii() and value.isdecimal() else 0
+        for line in research_local(s, job_id):
+            print(line)
+    elif command.startswith('/research-cancel '):
+        value = command[len('/research-cancel '):].strip()
+        job_id = int(value) if value.isascii() and value.isdecimal() else 0
+        for line in research_cancel(s, job_id):
+            print(line)
+    elif command == '/research-run' or command.startswith('/research-run '):
+        print("[Satou] Consent-gated Web Research belum diimplementasikan.")
+        print("  Antrean lokal bukan izin internet. Tidak ada permintaan dikirim.")
     elif command.startswith('/search ') or command.startswith('/research '):
         research = command.startswith('/research ')
         phrase = command[len('/research ') if research else len('/search '):].strip()
