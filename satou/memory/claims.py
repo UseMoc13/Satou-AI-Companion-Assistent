@@ -92,7 +92,7 @@ def _claim_warnings(claim: str, quote: str, title: str = "") -> list[str]:
 REASONS = frozenset({
     "invalid_json", "invalid_schema", "invalid_claim", "quote_mismatch",
     "unsupported_number", "ambiguous_reference", "unsupported_entity",
-    "unsupported_qualifier", "model_error", "unknown",
+    "unsupported_qualifier", "model_error", "storage_error", "unknown",
 })
 
 
@@ -485,7 +485,11 @@ def extract_pending(knowledge: KnowledgeStore, local_model, model: str,
                 )
                 if done:
                     result["format_recovered"] += 1
-        except (OSError, ValueError, sqlite3.Error, RuntimeError, TypeError):
+        except sqlite3.Error:
+            # A SQLite failure is not evidence that the local LLM failed.
+            reason = "storage_error"
+            done = False
+        except (OSError, ValueError, RuntimeError, TypeError):
             # Exception messages can contain tokens, keys or source data;
             # store a fixed category only.
             reason = "model_error"
