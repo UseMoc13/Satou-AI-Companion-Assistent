@@ -33,6 +33,32 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.9.4 — Extraction failure diagnostics and one JSON-only retry
+
+**User Windows baseline:** 382/382 unit tests passed after v5.9.3.
+Live extraction from stored sources retained 14 candidate claims,
+8/10 processed sources and 2 pending, with 4 legacy candidates
+flagged by the read-only quality audit.
+
+For a manually invoked `/knowledge-extract`, failures are now
+reported using fixed codes such as `invalid_json`,
+`quote_mismatch`, `unsupported_entity` and `model_error`.
+`/knowledge-extract-diagnostics` prints aggregate persistent
+failure counts with **no stored raw model output, snippets, URLs,
+queries or error messages**. Prior failures are reported as
+`legacy_unknown`, never retroactively guessed.
+
+One extra **local-only** Qwen call is allowed solely to repair
+invalid JSON/schema formatting, never to bypass evidence rejection.
+Configure `SATOU_KNOWLEDGE_EXTRACT_FORMAT_RETRY=false` to disable
+this extra request. Existing web cache, memory, sources, vectors,
+claim statuses and provider-specific `YA` confirmation are
+unchanged. No background extraction, automatic cloud calls,
+fact promotion or truth certification is introduced.
+
+**23 offline regressions added; 405 tests expected**, pending Windows
+verification. Read [Knowledge v5.9.4 setup and testing](docs/KNOWLEDGE_V592.md).
+
 ## Satou v5.9.3 — Candidate evidence quality hardening
 
 **User Windows verification:** v5.9.2 passed **376/376 tests** and
