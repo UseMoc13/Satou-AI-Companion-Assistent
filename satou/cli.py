@@ -16,7 +16,7 @@ from satou.tools.web_context import resolve_search_context
 from satou.tools.research_manager import (
     quality_scan, quality_audit, research_status, research_list,
     research_plan, research_enqueue, research_local, research_cancel,
-    research_source_audit,
+    research_source_audit, research_evidence_audit,
 )
 from satou.tools.research_runner import run_research_job
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
@@ -43,6 +43,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /research-enqueue ID, /research-local JOB_ID, /research-cancel JOB_ID,')
         print('         /research-run JOB_ID (manual, izin YA sebelum HTTP),')
         print('         /research-source-audit JOB_ID (analisis redaksi lokal),')
+        print('         /research-evidence-audit CLAIM_ID (bukti tertaut lokal),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
@@ -140,6 +141,11 @@ def handle_command(command: str, ai: Assistant) -> bool:
         value = command[len('/research-source-audit'):].strip()
         job_id = int(value) if value.isascii() and value.isdecimal() else 0
         for line in research_source_audit(s, job_id):
+            print(line)
+    elif command == '/research-evidence-audit' or command.startswith('/research-evidence-audit '):
+        value = command[len('/research-evidence-audit'):].strip()
+        claim_id = int(value) if value.isascii() and value.isdecimal() else 0
+        for line in research_evidence_audit(s, claim_id):
             print(line)
     elif command.startswith('/research-cancel '):
         value = command[len('/research-cancel '):].strip()
