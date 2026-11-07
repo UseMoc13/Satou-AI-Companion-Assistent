@@ -140,6 +140,17 @@ class LocalResearchQueueTests(QueueFixture):
         self.assertTrue(self.queue.cancel(id_))
         self.assertEqual(self.queue.get(id_).state, "cancelled")
 
+    def test_stale_claim_version_cannot_inherit_queue_permission_state(self):
+        item, _ = self.queue.enqueue(1)
+        with self.knowledge._connect() as db:
+            db.execute(
+                "UPDATE knowledge_claims SET claim_text=? WHERE id=1",
+                ("Hollow Knight now has another release description.",)
+            )
+        with self.assertRaises(ValueError):
+            self.queue.local_check(item)
+        self.assertEqual(self.queue.get(item).state, "queued_local")
+
     def test_reopened_database_keeps_jobs_without_auto_execution(self):
         id_, _ = self.queue.enqueue(1)
         self.queue.local_check(id_)
