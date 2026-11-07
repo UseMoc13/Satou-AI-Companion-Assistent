@@ -91,6 +91,12 @@ class ResearchExportTests(QueueFixture):
         for leak in ("Hollow Knight", "https://", MODEL):
             self.assertNotIn(leak, result.document)
 
+    def test_markdown_uses_literal_backticks_without_escape_warnings(self):
+        rendered = self._preview("md").document
+        self.assertIn("`", rendered)
+        self.assertIn("- Content SHA-256: `", rendered)
+        self.assertNotIn(chr(92) + "`", rendered)
+
     def test_json_has_only_allowlisted_metadata_not_excerpt(self):
         doc = self._preview().document
         for secret in (
