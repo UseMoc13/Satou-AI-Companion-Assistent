@@ -33,6 +33,24 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.9.1 — Hybrid topic precision
+
+**User Windows verification:** v5.9 passed **347/347** tests,
+including **22/22 semantic tests**. Ollama `embeddinggemma` indexed
+**10/10 saved web excerpts** without changing web search API usage.
+
+The live hybrid query `/knowledge-search Arknights` incorrectly
+included an unrelated Hollow Knight: Silksong article as a third
+result. The latest hotfix requires semantic candidates to match an
+identified query subject when lexical retrieval already has a strong
+topical anchor, rather than treating cosine similarity as proof of
+entity identity. Semantic-only paraphrases still work if no strong
+lexical anchor exists. No game-specific knowledge was added, and
+nothing is deleted or reindexed. **5 new offline tests** were added:
+**352 expected**, pending Windows verification.
+
+[Details and Windows testing](docs/KNOWLEDGE_V59.md).
+
 ## Satou v5.9 (stage 1) — Opt-in semantic/hybrid knowledge search
 
 Windows-verified v5.8.1 baseline: **325/325 tests passed**, with
