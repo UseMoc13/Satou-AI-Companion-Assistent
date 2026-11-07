@@ -1,5 +1,69 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.4.2 — Research grounding reliability
+
+A real SerpApi/Google test confirmed that search results were received
+successfully, but local Qwen3.5 2B sometimes ignored fresh facts and
+hallucinated the launch status of a game. In one case the provided
+snippets explicitly included **September 4, 2025** for *Hollow Knight:
+Silksong*, yet the model claimed there was no announced date.
+
+The reliability update:
+
+1. In `/research`, a stronger instruction emphasizes current date,
+   numbered sources and explicit evidence over training-memory guesses.
+2. Past **assistant-generated** messages are excluded from the
+   research prompt, preventing earlier hallucinations from polluting
+   current research. Two recent *user* messages remain for context.
+3. A conservative release-date safety check detects two red flags:
+   claiming no release date when snippets explicitly state one, and
+   introducing a year absent from the snippets. When it fires, Satou
+   **discards the unsupported answer** and displays the dated source
+   excerpts and links. This is not a full fact checker.
+4. Questions involving a DLC/expansion are distinguished from a
+   base game's launch: the base game date is never presented as proof
+   of a DLC release date.
+5. With web search enabled in `manual` mode, ordinary typed
+   questions that clearly need current information now **suggest the
+   explicit `/research` command**. They do **not** automatically
+   access the Internet or call the LLM to bluff about current results.
+6. The literal `\\n` printed before the `[web+chat]` header was fixed.
+
+These changes do NOT guarantee model factuality for all topics; date
+guardrails are targeted and evidence snippets themselves may be
+incorrect. Check official release pages when precision matters.
+
+### Verification
+
+```powershell
+git switch develop
+git pull origin develop
+python -m unittest discover -s tests -v
+python main.py
+```
+
+**Expected: 196 tests** (187 tests validated before this change + 9
+new offline tests; not yet revalidated on Windows).
+
+Try these questions in sequence:
+
+```text
+Kamu > Tanggal rilis Hollow Knight Silksong DLC terbaru
+[Satou] ... gunakan: /research Tanggal rilis Hollow Knight Silksong DLC terbaru
+
+Kamu > /research Tanggal rilis Hollow Knight Silksong DLC terbaru
+Izinkan akses internet untuk kueri ini? ketik YA: YA
+...
+Satou [web+chat] > ... informasi dengan rujukan [1], [2] ...
+```
+
+The first question must **not** spend any SerpApi quota. The second
+searches only after explicit approval. If search results support the
+main game's release but not the DLC date, the answer should make
+that distinction instead of asserting a made-up DLC date.
+
+
+
 ## v5.4.1 — Google results without Brave (recommended)
 
 SerpApi can supply **Google Search organic results** to Satou. As
