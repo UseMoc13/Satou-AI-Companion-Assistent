@@ -47,9 +47,12 @@ def guard_research_answer(question: str, results, answer: str) -> str:
     """
     # Small local models can stop exactly after a new section heading.
     # Do not save an unfinished heading as though it were a conclusion.
+    # Markdown headings may put the final ** after the colon.
+    # Match actual newline characters rather than a literal backslash-n.
     answer = re.sub(
-        r"(?:\\n|^)(?:\\*\\*)?(?:kesimpulan|ringkasan|catatan)"
-        r"(?:\\*\\*)?\\s*:\\s*$", "", answer.strip(), flags=re.I
+        r"(?:\n|^)\s*(?:\*\*)?(?:kesimpulan|ringkasan|catatan)"
+        r"\s*:\s*(?:\*\*)?\s*$",
+        "", answer.strip(), flags=re.I,
     ).strip()
     if not _RELEASE.search(question):
         return answer
