@@ -7,6 +7,7 @@ from satou.tools.pc import open_app, open_website, read_text
 from satou.tools.registry import SafeToolRegistry, parse_explicit_tool_command
 from satou.tools.planner import propose_tool
 from satou.memory.extraction import extract_fact
+from satou.tools.web_search import search_web, validate_query, SearchError
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -18,11 +19,51 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /ask PERMINTAAN, /tool-audit,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
+        print('         /search KATA_KUNCI, /research PERTANYAAN (butuh izin YA),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
+    elif command.startswith('/search ') or command.startswith('/research '):
+        research = command.startswith('/research ')
+        phrase = command[len('/research ') if research else len('/search '):].strip()
+        if getattr(s, "web_search_mode", "off") != "manual":
+            print("[Satou] Pencarian web dinonaktifkan. Set SATOU_WEB_SEARCH_MODE=manual.")
+            return True
+        phrase = validate_query(phrase)
+        if not getattr(s, "brave_search_api_key", ""):
+            print("[Satou] BRAVE_SEARCH_API_KEY belum dikonfigurasi; tidak ada permintaan dikirim.")
+            return True
+        print(f"[Satou] Pencarian internet akan mengirim kueri ini ke Brave Search: {phrase}")
+        print("Tidak mengirim memori SQLite atau isi file; pencarian hanya membaca cuplikan hasil.")
+        if input("Izinkan akses internet untuk kueri ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Pencarian dibatalkan.")
+            return True
+        try:
+            results = search_web(
+                phrase, api_key=s.brave_search_api_key,
+                count=getattr(s, "web_search_results", 4),
+                timeout=getattr(s, "web_search_timeout", 10),
+            )
+        except SearchError as exc:
+            print(f"[Satou] Pencarian gagal: {exc}")
+            return True
+        if not results:
+            print("[Satou] Tidak ada hasil pencarian yang dapat digunakan.")
+            return True
+        for index, result in enumerate(results, 1):
+            print(f"  [{index}] {result.title}")
+            print(f"      {result.url}")
+            print(f"      {result.snippet}")
+        if research:
+            try:
+                answer = ai.reply_with_web(phrase, results)
+            except (ProviderError, ValueError, RuntimeError, OSError) as exc:
+                print(f"[Satou] Gagal merangkum hasil: {exc}")
+                return True
+            print(f"\\n{s.name} [web+chat] > {answer}")
+            print("[Satou] URL sumber tercantum di atas; verifikasi klaim penting pada halaman aslinya.")
     elif command == '/tools':
         for spec in SafeToolRegistry(s.workspace).list_tools():
             print(f"  {spec.name} — {spec.description} (parameter: {spec.parameter})")
