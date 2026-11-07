@@ -8,6 +8,8 @@ from unittest.mock import Mock, patch
 from satou.cli import handle_command
 from satou.tools.web_context import resolve_search_context
 from satou.tools.web_grounding import guard_research_answer, should_offer_web_search
+from satou.tools.web_intent import filter_web_results
+from satou.tools.web_validation import validate_web_answer
 from satou.tools.web_manager import search_with_consent
 from satou.tools.web_search import SearchResult
 
@@ -130,6 +132,60 @@ class ContextSearchTests(unittest.TestCase):
             handle_command("/research Apa Banner operator selanjutnya November 2026?", ai)
         self.assertIn("Arknights", out.getvalue())
         fn.assert_not_called()
+
+
+class MixedGameSearchTests(unittest.TestCase):
+    def test_original_arknights_release_ignores_endfield(self):
+        endfield = SearchResult(
+            "Arknights: Endfield Sets Jan. 22, 2026 Global Launch",
+            "https://example.org/endfield",
+            "Arknights Endfield releases on January 22, 2026 for PC and PS5",
+        )
+        original = SearchResult(
+            "Arknights - Wikipedia",
+            "https://example.org/arknights",
+            "Arknights released on 1 May 2019 in China and 16 January 2020 globally.",
+        )
+        self.assertEqual(
+            filter_web_results("Kapan tanggal rilis arknights?", [endfield, original]),
+            [original],
+        )
+
+    def test_explicit_endfield_request_keeps_endfield(self):
+        endfield = SearchResult(
+            "Arknights: Endfield",
+            "https://example.org/endfield",
+            "Endfield launch date January 2026",
+        )
+        self.assertEqual(
+            filter_web_results("kapan Arknights Endfield rilis?", [endfield]),
+            [endfield],
+        )
+
+    def test_banner_query_drops_endfield_results(self):
+        endfield = SearchResult(
+            "Arknights Endfield banner schedule",
+            "https://example.org/endfield",
+            "Next Endfield weapon banner November 2026",
+        )
+        original = SearchResult(
+            "Arknights upcoming headhunting banners",
+            "https://example.org/arknights",
+            "Arknights Joint Operation banner November 2026",
+        )
+        self.assertEqual(
+            filter_web_results("Arknights banner operator november 2026", [endfield, original]),
+            [original],
+        )
+
+    def test_banner_dates_in_different_notation_are_not_flagged(self):
+        results = [SearchResult(
+            "Arknights headhunting",
+            "https://example.org/arknights",
+            "Joint Operation #24 CN date: 2026/11/15 - 2026/11/29",
+        )]
+        answer = "Joint Operation #24 berlangsung 15-29 November 2026 [1]."
+        self.assertEqual(validate_web_answer(answer, results), answer)
 
 
 class DlcResearchGuardTests(unittest.TestCase):
