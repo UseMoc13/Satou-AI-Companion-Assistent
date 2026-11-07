@@ -206,6 +206,15 @@ class EvidenceReviewStore:
                 or reason not in _ALLOWED[verdict]
                 or method not in {"model", "rule"}):
             raise ValueError("Penilaian bukti tidak valid")
+        if method == "rule" and (
+                verdict != "insufficient" or reason not in {
+                    "unsupported_anchor", "subjective_opinion",
+                    "quote_not_in_source",
+                }):
+            raise ValueError("Pemeriksaan aturan tidak dapat menyatakan fakta valid")
+        if method == "model" and reason in {
+                "unsupported_anchor", "quote_not_in_source"}:
+            raise ValueError("Label hanya untuk pemeriksaan aturan")
         with self.knowledge._connect() as db:
             # Re-read the linked text inside the transaction: a stale
             # in-memory pair must never be used to assess changed evidence.
