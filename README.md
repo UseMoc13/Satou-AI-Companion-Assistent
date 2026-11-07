@@ -33,6 +33,28 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.9 (stage 1) — Opt-in semantic/hybrid knowledge search
+
+Windows-verified v5.8.1 baseline: **325/325 tests passed**, with
+generic topic-aware source ranking. New v5.9 adds a **local-only,
+explicit manual** embedding index in the existing knowledge SQLite
+database. It uses Ollama `/api/embed` in batches, model-isolated
+vectors, cosine similarity and bounded hybrid FTS5 + semantic ranking.
+Previously saved source excerpts and provenance remain untouched.
+
+Set `SATOU_KNOWLEDGE_SEMANTIC_ENABLED=true` and
+`SATOU_KNOWLEDGE_RETRIEVAL_MODE=hybrid` in private `.env` and
+install `embeddinggemma` in local Ollama when you choose to.
+`/knowledge-index` indexes up to 10 pending notes per run (maximum 12).
+`/knowledge-search <topic>` and optional local-Qwen context now
+use hybrid retrieval, with safe lexical fallback if embeddings
+are unavailable. This does not perform cloud API calls,
+automatically scrape or search the internet, or train the model.
+
+Read [v5.9 setup and test guide](docs/KNOWLEDGE_V59.md).
+**22 new offline regression tests** added; **347 total expected**,
+pending Windows verification.
+
 ## Satou v5.8 (stage 1) — Opt-in offline knowledge foundation
 
 Satou can now preserve *source-linked web evidence* separately from user
