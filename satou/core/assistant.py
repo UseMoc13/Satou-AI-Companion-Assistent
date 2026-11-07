@@ -243,10 +243,12 @@ class Assistant:
         if directory is None:
             return ""
         import sqlite3
-        from satou.memory.knowledge import KnowledgeStore
+        from satou.providers.ollama import ProviderError
+        from satou.tools.knowledge_manager import knowledge_context
         try:
-            return KnowledgeStore(directory).context(prompt, limit=2)
-        except (sqlite3.Error, OSError, ValueError):
+            # Local Ollama embeddings only, never cloud or web APIs.
+            return knowledge_context(self.settings, prompt, self.local)
+        except (sqlite3.Error, OSError, ValueError, ProviderError):
             return ""
 
     def _memory_context(self, prompt: str) -> list[str]:
