@@ -231,6 +231,30 @@ class UnifiedAssessmentTests(QueueFixture):
         self.assertTrue(result.relevant_pairs[0].stale_review)
         self.assertIn("human_review_required", result.flags)
 
+    def test_historical_review_without_current_edge_is_flagged(self):
+        a, b = self._add_linked_pair()
+        store = DependencyReviewStore(self.knowledge)
+        store.commit(
+            store.preview(a, b, "possible_dependency"),
+            approved=True
+        )
+        with self.knowledge._connect() as db:
+            kid = db.execute(
+                "SELECT knowledge_id FROM knowledge_sources WHERE id=?",
+                (b,)
+            ).fetchone()[0]
+            db.execute(
+                "UPDATE knowledge_items SET excerpt=? WHERE id=?",
+                (B12 + " completely different text without overlap.", kid)
+            )
+        result = assess_claim(self.knowledge, 3)
+        self.assertEqual(result.relevant_pairs, ())
+        self.assertEqual(result.historical_pairs_without_signal, 1)
+        self.assertIn("human_review_required", result.flags)
+        self.assertIn("independence_unconfirmed", result.flags)
+        self.assertIn("Riwayat review pasangan tanpa edge saat ini: 1",
+                      "\n".join(format_assessment(result)))
+
     def test_rejected_hypothesis_never_means_independence_verified(self):
         a, b = self._add_linked_pair()
         registry = DependencyReviewStore(self.knowledge)
