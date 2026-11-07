@@ -9,6 +9,7 @@ from satou.tools.planner import propose_tool
 from satou.memory.extraction import extract_fact
 from satou.tools.web_search import search_web, validate_query, SearchError
 from satou.tools.web_grounding import should_offer_web_search
+from satou.tools.web_router import needs_web_search
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -217,15 +218,28 @@ def main():
                 if not handle_command(text, ai):
                     break
             else:
-                # No automatic network calls or bogus "searched Google" claims.
+                # Smart routing is opt-in and classification is local-only.
+                # Reuse existing /research implementation for mandatory YA
+                # approval; the model NEVER authorizes network traffic.
                 if (getattr(s, "web_search_mode", "off") == "manual"
-                        and should_offer_web_search(text)
                         and not text.lstrip().startswith(("!local ", "!fast ", "!cloud "))):
-                    print("[Satou] Pertanyaan ini membutuhkan informasi terbaru. "
-                          "Aku belum mencari internet pada pesan ini.")
-                    print(f"[Satou] Untuk menelusuri sumber Google dengan izinmu, "
-                          f"gunakan: /research {text}")
-                    continue
+                    router_mode = getattr(s, "web_router_mode", "suggest")
+                    if router_mode == "smart":
+                        research_needed = needs_web_search(
+                            ai.local, s.chat_model, text,
+                            num_ctx=s.num_ctx, keep_alive=s.keep_alive,
+                        )
+                        if research_needed:
+                            print("[Satou] Informasi ini sebaiknya diperiksa di internet. "
+                                  "Aku akan meminta izin sebelum mencari.")
+                            handle_command("/research " + text, ai)
+                            continue
+                    elif router_mode == "suggest" and should_offer_web_search(text):
+                        print("[Satou] Pertanyaan ini membutuhkan informasi terbaru. "
+                              "Aku belum mencari internet pada pesan ini.")
+                        print(f"[Satou] Untuk menelusuri sumber Google dengan izinmu, "
+                              f"gunakan: /research {text}")
+                        continue
                 answer, backend = ai.reply(text)
                 print(f'\n{s.name} [{backend}] > {answer}')
         except (EOFError, KeyboardInterrupt):
