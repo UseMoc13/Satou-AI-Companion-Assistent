@@ -1,5 +1,50 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.7.1 — Contextual follow-up search and DLC date guard
+
+Windows v5.7 verified **252/252 offline tests** and live Tavily usage
+reporting works. However, a real user conversation exposed that a query
+asking for "operator banner November 2026" after discussing **Arknights**
+was submitted to Tavily without the game title, producing only
+**Genshin Impact** search results. The small Qwen model also hallucinated
+facts about Arknights in offline chat and conflated dates of the main
+Silksong game, soundtrack and possible DLC.
+
+Changes in this patch:
+
+- Resolve a missing game topic in relevant follow-up **web** questions
+  from prior **user** turns only. Never trust previous assistant answers
+  or search private SQLite memory for this purpose. Example: the banner
+  query becomes "Apa Banner operator selanjutnya di bulan november 2026?
+  Arknights". Display the expanded query and require the same explicit
+  uppercase `YA` before accessing Tavily.
+- Require the inherited game name in the returned title/snippet before
+  sending sources to Qwen. If the search finds only unrelated Genshin
+  pages, it refuses to generate a research answer, without automatically
+  spending a second API credit.
+- Avoid appending prior game names to questions that explicitly specify
+  a different game/DLC.
+- Recognize release-year questions, e.g. "Arknight rilis di tahun
+  berapa?", as candidates for existing consent-gated web verification.
+- When a DLC source explicitly says `Release Date: TBC`, present that
+  uncertainty rather than using the date of the game or its soundtrack.
+  If a year is given, only use it when explicitly attributed to that
+  DLC. An unverified third-party wiki is not official confirmation.
+- Strengthen the research instruction to answer in Indonesian and not
+  silently convert rumors or game/soundtrack dates into DLC facts.
+
+**Limits:** Context extraction is intentionally conservative, most
+useful for questions following a message like "jelaskan game Arknights".
+It does not resolve all references, renamed titles, or topics. Offline
+Qwen answers without web evidence may still hallucinate. A title
+appearing in a search snippet does not prove the source is accurate.
+
+The existing 252-test baseline plus 12 offline tests gives **264
+expected** tests, pending Windows verification. No API credit is needed
+for these offline tests.
+
+
+
 ## Satou v5.7 — evidence screening, cache and quota-aware fallback
 
 This update builds on the **234/234 Windows-passed tests of v5.6**.
