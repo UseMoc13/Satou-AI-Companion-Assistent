@@ -28,6 +28,13 @@ class NaturalReleaseIntentTests(unittest.TestCase):
     def test_simple_recognition_is_not_forced_online(self):
         self.assertFalse(should_offer_web_search("apakah kamu mengetahui game Arknights"))
 
+    def test_game_intro_skips_classifier(self):
+        local = Mock()
+        self.assertFalse(needs_web_search(
+            local, "qwen3.5:2b", "apakah kamu mengetahui game Arknights"
+        ))
+        local._post.assert_not_called()
+
     def test_release_question_skips_llm_router(self):
         local = Mock()
         self.assertTrue(needs_web_search(local, "qwen3.5:2b", "kapan arknights rilis?"))
