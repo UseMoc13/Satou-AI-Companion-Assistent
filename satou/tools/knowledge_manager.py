@@ -192,6 +192,7 @@ def knowledge_review(settings, local_model, *, limit: int = 3) -> list[str]:
         result = assess_pending(
             store, local_model, model, limit=limit,
             num_ctx=getattr(settings, "num_ctx", 4096),
+            format_retry=getattr(settings, "knowledge_review_format_retry", True),
         )
         lines = [
             f"[Satou] Evidence Review lokal: {model}",
@@ -199,7 +200,16 @@ def knowledge_review(settings, local_model, *, limit: int = 3) -> list[str]:
             f"| dinilai: {result['reviewed']} | gagal: {result['failed']}",
             f"  Pemanggilan model: {result['model_calls']} "
             f"| diputuskan pemeriksaan aturan: {result['rule_reviews']}",
+            f"  Retry format JSON: {result['format_retries']} "
+            f"| pulih setelah retry: {result['format_recovered']}",
         ]
+        if result["reasons"]:
+            lines.append(
+                "  Penyebab gagal (kode saja): " + ", ".join(
+                    f"{key}={count}"
+                    for key, count in sorted(result["reasons"].items())
+                )
+            )
         for verdict in ("entails", "contradicts", "insufficient"):
             if result["verdicts"].get(verdict, 0):
                 lines.append(
@@ -216,6 +226,33 @@ def knowledge_review(settings, local_model, *, limit: int = 3) -> list[str]:
             "[Satou] Evidence Review gagal. "
             "Periksa model lokal, pengaturan, atau batas 1-5 pasangan."
         ]
+
+
+def knowledge_review_diagnostics(settings) -> list[str]:
+    """Read-only counters; never prints source excerpts or error payloads."""
+    if not getattr(settings, "knowledge_review_enabled", False):
+        return ["[Satou] Evidence Review belum diaktifkan."]
+    try:
+        reviewer = _review_store(settings)
+        if reviewer is None:
+            return ["[Satou] Knowledge Store dan Atomic Claims belum aktif."]
+        model = getattr(settings, "knowledge_review_model", "qwen3.5:2b")
+        data = reviewer.diagnostics(model)
+        lines = [
+            f"[Satou] Diagnostik Evidence Review ({model}; hanya hitungan):",
+            f"  Total batch review gagal tercatat: {data['failed_attempts']}",
+            f"  Pasangan pending pernah gagal: {data['failed_pending_pairs']}",
+        ]
+        for reason, count in sorted(data["reasons"].items()):
+            lines.append(f"  {reason}: {count}")
+        lines.extend([
+            "  legacy_unknown = kegagalan lama sebelum diagnostik diperkenalkan.",
+            "  Tidak menyimpan respons mentah, kutipan, URL, atau pesan error.",
+            "  Tidak mengubah status candidate atau hasil penilaian lama.",
+        ])
+        return lines
+    except (sqlite3.Error, OSError, ValueError):
+        return ["[Satou] Statistik diagnostik Evidence Review tidak dapat dibaca."]
 
 
 def knowledge_review_list(settings, *, limit: int = 10) -> list[str]:
