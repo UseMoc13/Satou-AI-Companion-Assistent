@@ -93,4 +93,9 @@ class Settings:
     knowledge_retrieval_mode: str = os.getenv(
         "SATOU_KNOWLEDGE_RETRIEVAL_MODE", "lexical"
     ).strip().lower()
+    # v5.9.2 manual candidate claim extraction; never auto-verify/trust.
+    knowledge_claims_enabled: bool = _flag("SATOU_KNOWLEDGE_CLAIMS_ENABLED", False)
+    knowledge_extract_model: str = os.getenv(
+        "SATOU_KNOWLEDGE_EXTRACT_MODEL", "qwen3.5:2b"
+    ).strip()
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
