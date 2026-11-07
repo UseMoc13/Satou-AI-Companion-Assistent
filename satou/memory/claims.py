@@ -87,45 +87,89 @@ def _claim_warnings(claim: str, quote: str, title: str = "") -> list[str]:
     return notes
 
 
-def _parse(raw: str, excerpt: str, title: str = "") -> tuple[list[tuple[str, str]], bool]:
+# Fixed diagnostic identifiers only. No quote, model reply, URL, prompt,
+# user input or provider error text is stored in diagnostic tables.
+REASONS = frozenset({
+    "invalid_json", "invalid_schema", "invalid_claim", "quote_mismatch",
+    "unsupported_number", "ambiguous_reference", "unsupported_entity",
+    "unsupported_qualifier", "model_error", "unknown",
+})
+
+
+def _parse_diagnostic(
+    raw: str, excerpt: str, title: str = ""
+) -> tuple[list[tuple[str, str]], bool, str | None]:
+    """Strict parser with one safe reason for a wholly rejected response.
+
+    Partial candidate acceptance is permitted, but no invalid claim is
+    stored. Valid empty lists are processed without a failure label.
+    """
     if not isinstance(raw, str) or not 1 <= len(raw) <= 4800:
-        return [], False
+        return [], False, "invalid_json"
     raw = raw.strip()
-    fenced = re.fullmatch(r"(?s:\x60\x60\x60(?:json)?\s*(.*?)\s*\x60\x60\x60)", raw, re.I)
+    fenced = re.fullmatch(
+        r"(?s:\x60\x60\x60(?:json)?\s*(.*?)\s*\x60\x60\x60)",
+        raw, re.I,
+    )
     if fenced:
         raw = fenced.group(1)
     try:
         data = json.loads(raw)
-    except (TypeError, ValueError):
-        return [], False
+    except (ValueError, TypeError):
+        return [], False, "invalid_json"
     if not isinstance(data, dict) or set(data) != {"claims"}:
-        return [], False
+        return [], False, "invalid_schema"
     entries = data["claims"]
     if not isinstance(entries, list) or len(entries) > MAX_PER_SOURCE:
-        return [], False
-    valid = []
+        return [], False, "invalid_schema"
+    if not entries:
+        return [], True, None
+
+    valid: list[tuple[str, str]] = []
+    failed_reasons: list[str] = []
     for item in entries:
         if not isinstance(item, dict) or set(item) != {"claim", "evidence_quote"}:
+            failed_reasons.append("invalid_schema")
             continue
         claim, quote = item["claim"], item["evidence_quote"]
         if not isinstance(claim, str) or not isinstance(quote, str):
+            failed_reasons.append("invalid_schema")
             continue
         claim, quote = claim.strip(), quote.strip()
         if not 15 <= len(claim) <= 260 or not 12 <= len(quote) <= 360:
+            failed_reasons.append("invalid_claim")
             continue
         if quote not in excerpt:
+            failed_reasons.append("quote_mismatch")
             continue
         numbers = set(re.findall(r"\d+(?:[.,]\d+)*", claim))
         evidence_numbers = set(re.findall(r"\d+(?:[.,]\d+)*", quote))
         if not numbers.issubset(evidence_numbers):
+            failed_reasons.append("unsupported_number")
             continue
-        if _claim_warnings(claim, quote, title):
+        warnings = _claim_warnings(claim, quote, title)
+        if warnings:
+            if any("rujukan ambigu" in w for w in warnings):
+                failed_reasons.append("ambiguous_reference")
+            elif any("urutan/waktu" in w for w in warnings):
+                failed_reasons.append("unsupported_qualifier")
+            else:
+                failed_reasons.append("unsupported_entity")
             continue
         if _norm(claim) in {_norm(old) for old, _ in valid}:
+            failed_reasons.append("invalid_claim")
             continue
         valid.append((claim, quote))
-    # Never mark sources processed on malformed or all-rejected responses.
-    return valid, bool(valid) or len(entries) == 0
+    if valid:
+        return valid, True, None
+    return [], False, failed_reasons[0] if failed_reasons else "invalid_claim"
+
+
+def _parse(raw: str, excerpt: str, title: str = ""
+           ) -> tuple[list[tuple[str, str]], bool]:
+    """Compatibility wrapper for existing extraction and regression tests."""
+    accepted, processed, _ = _parse_diagnostic(raw, excerpt, title)
+    return accepted, processed
 
 
 @dataclass(frozen=True)
@@ -176,6 +220,14 @@ class ClaimStore:
                 "last_attempt INTEGER NOT NULL, "
                 "PRIMARY KEY(knowledge_id,model))"
             )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS knowledge_claim_failure_reasons ("
+                "knowledge_id INTEGER NOT NULL "
+                "REFERENCES knowledge_items(id) ON DELETE CASCADE, "
+                "model TEXT NOT NULL, reason TEXT NOT NULL, "
+                "failures INTEGER NOT NULL DEFAULT 0, "
+                "PRIMARY KEY(knowledge_id,model,reason))"
+            )
 
     def stats(self, model: str) -> dict[str, int]:
         model = _model(model)
@@ -211,7 +263,8 @@ class ClaimStore:
                 (model, model, limit)
             ).fetchall()
 
-    def note_failure(self, source_id: int, model: str) -> None:
+    def note_failure(self, source_id: int, model: str,
+                     reason: str = "unknown") -> None:
         """Defer repeatedly failing sources behind untried ones.
 
         Nothing is discarded or marked processed; all remain retryable.
@@ -219,6 +272,8 @@ class ClaimStore:
         model = _model(model)
         if type(source_id) is not int or source_id <= 0:
             raise ValueError("Source ID tidak valid")
+        if reason not in REASONS:
+            raise ValueError("Kode diagnostik tidak valid")
         with self.knowledge._connect() as db:
             db.execute(
                 "INSERT INTO knowledge_claim_failures "
@@ -227,9 +282,48 @@ class ClaimStore:
                 "attempts=attempts+1,last_attempt=excluded.last_attempt",
                 (source_id, model, int(time.time()))
             )
+            db.execute(
+                "INSERT INTO knowledge_claim_failure_reasons "
+                "(knowledge_id,model,reason,failures) VALUES(?,?,?,1) "
+                "ON CONFLICT(knowledge_id,model,reason) DO UPDATE "
+                "SET failures=failures+1",
+                (source_id, model, reason)
+            )
 
-    def commit(self, source_id: int, model: str, raw: str
-               ) -> tuple[int, int, bool]:
+    def diagnostics(self, model: str) -> dict[str, object]:
+        """Aggregate-only counts; never exposes source text or IDs."""
+        model = _model(model)
+        with self.knowledge._connect() as db:
+            totals = db.execute(
+                "SELECT COALESCE(SUM(attempts),0) FROM "
+                "knowledge_claim_failures WHERE model=?", (model,)
+            ).fetchone()[0]
+            rows = db.execute(
+                "SELECT reason,SUM(failures) "
+                "FROM knowledge_claim_failure_reasons WHERE model=? "
+                "GROUP BY reason ORDER BY reason", (model,)
+            ).fetchall()
+            failed_pending = db.execute(
+                "SELECT COUNT(*) FROM knowledge_claim_failures f "
+                "WHERE f.model=? AND NOT EXISTS "
+                "(SELECT 1 FROM knowledge_claim_processing p "
+                "WHERE p.knowledge_id=f.knowledge_id AND p.model=f.model)",
+                (model,)
+            ).fetchone()[0]
+        reasons = {str(reason): int(count) for reason, count in rows}
+        # v5.9.3 records attempts without reasons. Preserve them; label
+        # them as legacy_unknown instead of inventing explanations.
+        legacy = max(0, int(totals) - sum(reasons.values()))
+        if legacy:
+            reasons["legacy_unknown"] = legacy
+        return {
+            "failed_attempts": int(totals),
+            "failed_pending_sources": int(failed_pending),
+            "reasons": reasons,
+        }
+
+    def commit(self, source_id: int, model: str, raw: str,
+               *, diagnose: bool = False):
         model = _model(model)
         if type(source_id) is not int or source_id <= 0:
             raise ValueError("Source ID tidak valid")
@@ -243,10 +337,10 @@ class ClaimStore:
                 "SELECT 1 FROM knowledge_claim_processing "
                 "WHERE knowledge_id=? AND model=?", (source_id, model)
             ).fetchone():
-                return 0, 0, False
-            candidates, valid = _parse(raw, row[1], row[0])
+                return (0, 0, False, "unknown") if diagnose else (0, 0, False)
+            candidates, valid, reason = _parse_diagnostic(raw, row[1], row[0])
             if not valid:
-                return 0, 0, False
+                return (0, 0, False, reason) if diagnose else (0, 0, False)
             new_claims = new_links = 0
             now = int(time.time())
             for claim, quote in candidates:
@@ -271,6 +365,8 @@ class ClaimStore:
                 "(knowledge_id,model,processed_at) VALUES(?,?,?)",
                 (source_id, model, now)
             )
+        if diagnose:
+            return new_claims, new_links, True, None
         return new_claims, new_links, True
 
     def list_claims(self, limit: int = 10) -> list[ClaimRecord]:
