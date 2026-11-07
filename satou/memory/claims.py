@@ -88,7 +88,9 @@ class ClaimStore:
                 "CREATE TABLE IF NOT EXISTS knowledge_claims ("
                 "id INTEGER PRIMARY KEY, claim_key TEXT NOT NULL UNIQUE, "
                 "claim_text TEXT NOT NULL, status TEXT NOT NULL "
-                "CHECK(status='candidate'), extractor_model TEXT NOT NULL, "
+                "CHECK(status IN ('candidate','supported','conflicting',"
+                "'insufficient','stale','rejected')), "
+                "extractor_model TEXT NOT NULL, "
                 "created_at INTEGER NOT NULL)"
             )
             db.execute(
@@ -104,6 +106,15 @@ class ClaimStore:
                 "knowledge_id INTEGER NOT NULL "
                 "REFERENCES knowledge_items(id) ON DELETE CASCADE, "
                 "model TEXT NOT NULL, processed_at INTEGER NOT NULL, "
+                "PRIMARY KEY(knowledge_id,model))"
+            )
+
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS knowledge_claim_failures ("
+                "knowledge_id INTEGER NOT NULL "
+                "REFERENCES knowledge_items(id) ON DELETE CASCADE, "
+                "model TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,"
+                "last_attempt INTEGER NOT NULL, "
                 "PRIMARY KEY(knowledge_id,model))"
             )
 
@@ -133,10 +144,30 @@ class ClaimStore:
         with self.knowledge._connect() as db:
             return db.execute(
                 "SELECT k.id,k.title,k.excerpt FROM knowledge_items k "
+                "LEFT JOIN knowledge_claim_failures f "
+                "ON f.knowledge_id=k.id AND f.model=? "
                 "WHERE NOT EXISTS (SELECT 1 FROM knowledge_claim_processing p "
                 "WHERE p.knowledge_id=k.id AND p.model=?) "
-                "ORDER BY k.id LIMIT ?", (model, limit)
+                "ORDER BY COALESCE(f.attempts,0),k.id LIMIT ?",
+                (model, model, limit)
             ).fetchall()
+
+    def note_failure(self, source_id: int, model: str) -> None:
+        """Defer repeatedly failing sources behind untried ones.
+
+        Nothing is discarded or marked processed; all remain retryable.
+        """
+        model = _model(model)
+        if type(source_id) is not int or source_id <= 0:
+            raise ValueError("Source ID tidak valid")
+        with self.knowledge._connect() as db:
+            db.execute(
+                "INSERT INTO knowledge_claim_failures "
+                "(knowledge_id,model,attempts,last_attempt) VALUES(?,?,1,?) "
+                "ON CONFLICT(knowledge_id,model) DO UPDATE SET "
+                "attempts=attempts+1,last_attempt=excluded.last_attempt",
+                (source_id, model, int(time.time()))
+            )
 
     def commit(self, source_id: int, model: str, raw: str
                ) -> tuple[int, int, bool]:
@@ -245,9 +276,17 @@ def extract_pending(knowledge: KnowledgeStore, local_model, model: str,
             created, links, done = claims.commit(int(source_id), model, raw)
         except (OSError, ValueError, sqlite3.Error, RuntimeError, TypeError):
             result["failed"] += 1
+            try:
+                claims.note_failure(int(source_id), model)
+            except (sqlite3.Error, OSError, ValueError):
+                pass
             continue
         if not done:
             result["failed"] += 1
+            try:
+                claims.note_failure(int(source_id), model)
+            except (sqlite3.Error, OSError, ValueError):
+                pass
             continue
         result["processed"] += 1
         result["claims"] += created
