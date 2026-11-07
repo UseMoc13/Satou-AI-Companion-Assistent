@@ -236,6 +236,18 @@ class ManualRetryTests(unittest.TestCase):
         report = str(ClaimStore(self.knowledge).diagnostics(MODEL))
         self.assertNotIn("SECRET_TOKEN", report)
 
+    def test_sqlite_error_is_not_mislabelled_as_model_error(self):
+        self.model.chat.return_value = valid_reply()
+        with patch(
+            "satou.memory.claims.ClaimStore.commit",
+            side_effect=sqlite3.OperationalError("disk busy"),
+        ):
+            result = extract_pending(self.knowledge, self.model, MODEL)
+        self.assertEqual(self.model.chat.call_count, 1)
+        self.assertEqual(result["reasons"], {"storage_error": 1})
+        self.assertEqual(ClaimStore(self.knowledge).stats(MODEL)["pending"], 1)
+        self.assertEqual(ClaimStore(self.knowledge).stats(MODEL)["claims"], 0)
+
     def test_json_retry_can_be_disabled(self):
         self.model.chat.return_value = "not json"
         result = extract_pending(
