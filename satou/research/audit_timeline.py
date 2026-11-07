@@ -195,6 +195,12 @@ def audit_timeline(knowledge: KnowledgeStore,
                     f"WHERE source_id IN ({source_marks})", source_ids
                 ).fetchone()[0])
                 recorded_count += count
+                latest_provenance = dict(db.execute(
+                    "SELECT source_id,MAX(version) "
+                    "FROM knowledge_source_provenance "
+                    f"WHERE source_id IN ({source_marks}) "
+                    "GROUP BY source_id", source_ids
+                ).fetchall())
                 annotations = db.execute(
                     "SELECT source_id,version,relationship,"
                     "source_fingerprint,recorded_at "
@@ -212,7 +218,9 @@ def audit_timeline(knowledge: KnowledgeStore,
                     events.append(TimelineEvent(
                         int(stamp), "provenance_annotation", int(sid), 0,
                         int(version), _label(relation, _RELATIONS),
-                        "current" if fingerprint == live else "stale"
+                        ("stale" if fingerprint != live else
+                         "current" if int(version) == int(latest_provenance[int(sid)])
+                         else "superseded")
                     ))
 
             if source_ids and _has_table(
@@ -225,6 +233,17 @@ def audit_timeline(knowledge: KnowledgeStore,
                     (*source_ids, *source_ids)
                 ).fetchone()[0])
                 recorded_count += count
+                latest_dependency = {
+                    (int(a), int(b)): int(v)
+                    for a, b, v in db.execute(
+                        "SELECT source_a,source_b,MAX(version) "
+                        "FROM knowledge_source_dependency_reviews "
+                        f"WHERE source_a IN ({source_marks}) "
+                        f"AND source_b IN ({source_marks}) "
+                        "GROUP BY source_a,source_b",
+                        (*source_ids, *source_ids)
+                    ).fetchall()
+                }
                 decisions = db.execute(
                     "SELECT source_a,source_b,version,decision,"
                     "pair_fingerprint,reviewed_at "
@@ -250,8 +269,10 @@ def audit_timeline(knowledge: KnowledgeStore,
                     events.append(TimelineEvent(
                         int(stamp), "dependency_review", int(a), int(b),
                         int(version), _label(decision, _DECISIONS),
-                        ("current" if current is not None and
-                         current.fingerprint == str(fp) else "stale_or_outside_window")
+                        ("stale_or_outside_window" if
+                         current is None or current.fingerprint != str(fp)
+                         else "current" if int(version) ==
+                         latest_dependency[int(a), int(b)] else "superseded")
                     ))
 
     events.sort(key=lambda e: (
