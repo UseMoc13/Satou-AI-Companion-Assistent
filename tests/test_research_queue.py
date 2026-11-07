@@ -111,9 +111,23 @@ class LocalResearchQueueTests(QueueFixture):
         before = self._legacy_snapshot()
         plan = self.queue.local_check(id_)
         self.assertEqual(plan["claim_id"], 1)
-        self.assertEqual(self.queue.get(id_).state, "needs_web_permission")
+        self.assertEqual(self.queue.get(id_).state, "needs_human_review")
         self.assertEqual(before, self._legacy_snapshot())
-        self.assertEqual(self.queue.stats()["needs_web_permission"], 1)
+        self.assertEqual(self.queue.stats()["needs_human_review"], 1)
+
+    def test_direct_fact_goes_to_web_permission_not_human_review(self):
+        id_, _ = self.queue.enqueue(3)
+        plan = self.queue.local_check(id_)
+        self.assertTrue(plan["web_required"])
+        self.assertFalse(plan["human_review_required"])
+        self.assertEqual(self.queue.get(id_).state, "needs_web_permission")
+
+    def test_opinion_problem_does_not_need_web_approval(self):
+        id_, _ = self.queue.enqueue(2)
+        plan = self.queue.local_check(id_)
+        self.assertFalse(plan["web_required"])
+        self.assertTrue(plan["human_review_required"])
+        self.assertEqual(self.queue.get(id_).state, "needs_human_review")
 
     def test_local_check_idempotent_without_extra_event(self):
         id_, _ = self.queue.enqueue(3)
@@ -155,7 +169,7 @@ class LocalResearchQueueTests(QueueFixture):
         id_, _ = self.queue.enqueue(1)
         self.queue.local_check(id_)
         reopened = ResearchQueueStore(KnowledgeStore(self.directory))
-        self.assertEqual(reopened.get(id_).state, "needs_web_permission")
+        self.assertEqual(reopened.get(id_).state, "needs_human_review")
         self.assertEqual(reopened.stats()["queued_local"], 0)
         self.assertEqual(len(reopened.list_jobs()), 1)
 
@@ -208,7 +222,7 @@ class LocalResearchQueueTests(QueueFixture):
             handle_command("/research-enqueue 1", ai)
             handle_command("/research-local 1", ai)
             handle_command("/research-status", ai)
-        self.assertIn("needs_web_permission", output.getvalue())
+        self.assertIn("needs_human_review", output.getvalue())
         ai.local.chat.assert_not_called()
         ai.cloud.chat.assert_not_called()
         web.assert_not_called()
