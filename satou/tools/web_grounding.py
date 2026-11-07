@@ -45,6 +45,12 @@ def guard_research_answer(question: str, results, answer: str) -> str:
     Distinguish a DLC request from the base game's launch: a source about
     the original title does NOT prove an expansion's release date.
     """
+    # Small local models can stop exactly after a new section heading.
+    # Do not save an unfinished heading as though it were a conclusion.
+    answer = re.sub(
+        r"(?:\\n|^)(?:\\*\\*)?(?:kesimpulan|ringkasan|catatan)"
+        r"(?:\\*\\*)?\\s*:\\s*$", "", answer.strip(), flags=re.I
+    ).strip()
     if not _RELEASE.search(question):
         return answer
     dated = []
@@ -61,6 +67,19 @@ def guard_research_answer(question: str, results, answer: str) -> str:
     answer_years = set(re.findall(r"20\d{2}", answer))
     contradiction = bool(_NO_DATE.search(answer))
     unsupported_year = bool(answer_years - source_years)
+    # An answer to a DLC question must address the DLC specifically.
+    # Game launch dates from snippets alone cannot prove the expansion date.
+    has_dlc_caveat = bool(re.search(
+        r"(?:dlc|ekspansi|konten tambahan).{0,160}"
+        r"(?:belum|tidak (?:ada|diketahui|dapat|cukup)|belum pasti|tidak bisa)",
+        answer, re.I | re.S
+    ) or re.search(
+        r"(?:belum|tidak (?:ada|diketahui|dapat|cukup)).{0,160}"
+        r"(?:dlc|ekspansi|konten tambahan)",
+        answer, re.I | re.S
+    ))
+    if _DLC.search(question) and not has_dlc_caveat:
+        contradiction = True
     if not contradiction and not unsupported_year:
         return answer
     # Do not imply that the date of a game is also the date of its DLC.
