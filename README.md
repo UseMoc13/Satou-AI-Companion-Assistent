@@ -33,6 +33,25 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.7.1 — Follow-up context and source-mismatch fix
+
+Live tests found two critical problems: a follow-up Arknights
+operator-banner question searched generic terms and returned Genshin
+sources; a Silksong DLC answer confused dates for the base game,
+soundtrack and speculative expansion.
+
+Satou now appends the **previous user-stated game title** when a web
+follow-up omits its subject, shows the full expanded query before
+the mandatory `YA`, and rejects sources that do not mention the
+inherited game. It also treats a DLC source's `Release Date: TBC`
+as uncertainty rather than inventing a specific date. Release-year
+questions are more likely to suggest checking the web.
+
+This does **not** eliminate offline small-model hallucinations; for
+important dates and named entities, prefer consented `/research`
+over local Qwen guesses. 12 regression tests were added; **264
+expected** after the earlier Windows-verified 252 baseline.
+
 ## Satou v5.7 — Search Manager and evidence screening
 
 New general query-term relevance filter excludes clearly off-topic
