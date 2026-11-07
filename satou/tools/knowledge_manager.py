@@ -216,6 +216,38 @@ def knowledge_claim_list(settings, *, limit: int = 10) -> list[str]:
         return ["[Satou] Daftar klaim tidak dapat dibaca."]
 
 
+def knowledge_claim_audit(settings, *, limit: int = 20) -> list[str]:
+    """Read-only triage: source quote matching is not truth validation."""
+    if not getattr(settings, "knowledge_claims_enabled", False):
+        return ["[Satou] Atomic Claim Extraction belum diaktifkan."]
+    store = _store(settings)
+    if store is None:
+        return ["[Satou] Knowledge Store belum diaktifkan."]
+    try:
+        flagged = ClaimStore(store).audit(limit=limit)
+        if not flagged:
+            return [
+                "[Satou] Tidak ditemukan indikator kualitas yang mencurigakan "
+                "pada klaim yang diperiksa.",
+                "  Ini BUKAN bukti bahwa klaim lain benar atau sudah diverifikasi.",
+            ]
+        lines = [
+            "[Satou] Audit kandidat fakta (baca-saja, bukan pemeriksaan kebenaran):",
+        ]
+        for item, warnings in flagged:
+            lines.append(f"  [#{item.id}] {item.claim}")
+            lines.append("      Perlu tinjauan: " + "; ".join(warnings))
+            lines.append(f"      Sumber: {item.source_url}")
+        lines.append(
+            "  Semua klaim tetap tersimpan dan berstatus sebelumnya. "
+            "Belum ada promosi ke fakta valid."
+        )
+        return lines
+    except (sqlite3.Error, OSError, ValueError):
+        return ["[Satou] Audit klaim tidak dapat dijalankan."]
+
+
+
 def maybe_store_web_sources(settings, results) -> tuple[int, int] | None:
     """Only opt-in save of already-approved and filtered source snippets."""
     if not (getattr(settings, "knowledge_enabled", False)
