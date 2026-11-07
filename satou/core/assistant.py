@@ -160,6 +160,7 @@ class Assistant:
         from datetime import datetime
         from satou.tools.web_search import build_web_context
         from satou.tools.web_grounding import guard_research_answer
+        from satou.tools.web_schedule import banner_schedule_reply
         question = question.strip()
         if not question or not results:
             raise ValueError("Pertanyaan dan hasil pencarian diperlukan")
@@ -198,14 +199,19 @@ class Assistant:
             {"role": "system", "content": research_rule},
             {"role": "system", "content": web_evidence},
         ] + user_context + [{"role": "user", "content": question}]
-        answer = self.local.chat(
-            self.settings.chat_model, messages, num_ctx=self.settings.num_ctx,
-            max_tokens=max(256, self.settings.max_tokens),
-            keep_alive=self.settings.keep_alive,
-        )
-        answer = guard_research_answer(question, results, answer)
-        from satou.tools.web_validation import validate_web_answer
-        answer = validate_web_answer(answer, results)
+        # For event schedule questions with structured dates in source
+        # snippets, avoid asking a small LLM to mix unrelated date ranges
+        # and character rosters. All non-schedule questions retain Qwen.
+        answer = banner_schedule_reply(question, results)
+        if answer is None:
+            answer = self.local.chat(
+                self.settings.chat_model, messages, num_ctx=self.settings.num_ctx,
+                max_tokens=max(256, self.settings.max_tokens),
+                keep_alive=self.settings.keep_alive,
+            )
+            answer = guard_research_answer(question, results, answer)
+            from satou.tools.web_validation import validate_web_answer
+            answer = validate_web_answer(answer, results)
         self.history += [
             {"role": "user", "content": question},
             {"role": "assistant", "content": answer},
