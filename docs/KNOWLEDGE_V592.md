@@ -1,3 +1,105 @@
+## v5.9.4 — Extraction Diagnostics & bounded JSON retry
+
+**Last user-verified baseline:** 382/382 Windows unit tests, including
+30/30 claim tests, passed in v5.9.3. Live extraction reached
+14 candidates, 8/10 source excerpts processed and 2 pending.
+A read-only audit flagged four existing candidates with unsupported
+or ambiguous factual context. The search usage ledger stayed at
+12 Tavily and 2 SerpApi HTTP attempts.
+
+This milestone separates the **reason for an extraction failure**
+from the content of the failed response. The new command
+`/knowledge-extract-diagnostics` displays aggregate counts only,
+never excerpts, model responses, URLs, queries, error traces or keys.
+
+**Categorized terminal failure reasons:**
+`invalid_json` (not parseable JSON or empty/oversized output),
+`invalid_schema`, `invalid_claim`, `quote_mismatch`,
+`unsupported_number`, `ambiguous_reference`,
+`unsupported_entity`, `unsupported_qualifier`,
+`model_error` and `unknown`. Old failures from v5.9.3
+that have no stored reason are reported as `legacy_unknown`;
+their original reason is **not** reconstructed or guessed.
+Only the fixed reason identifier and a count are stored in
+`knowledge_claim_failure_reasons` inside the same existing
+SQLite Knowledge database. No old rows, source snippets, embeddings,
+candidate claims, audit statuses or URLs are rewritten or purged.
+
+For a **manually invoked** `/knowledge-extract`, one extra local
+Ollama request is allowed when the **first** attempt returned
+`invalid_json` or `invalid_schema`. The retry receives only the
+same bounded source title and snippet plus format-specific
+instructions; it **never** includes the previous malformed raw
+model output. A second invalid response is retained as a failure,
+no third attempt occurs, and the source remains pending.
+Failures caused by fabricated evidence, unsupported named details,
+date mismatch or a model runtime error **do not** cause extra
+retries. No outside API search, automatic cloud model fallback,
+background scheduling or model downloads occur.
+
+The format retry is enabled by default **only within explicitly
+requested extraction**. Disable it with:
+
+```dotenv
+SATOU_KNOWLEDGE_EXTRACT_FORMAT_RETRY=false
+```
+
+A failed batch reports safe codes and retry counts; the persistent
+diagnostics command is read-only for counters. The candidate
+`/knowledge-claim-audit` remains a separate, read-only heuristic
+quality review, NOT a fact verifier. All claims remain
+`candidate`, including legacy claims not flagged by the audit.
+
+**New tests:** 23 offline regressions in
+`tests/test_knowledge_diagnostics.py`. Expected **405 tests**
+(382 Windows-verified baseline + 23 new), pending the new Windows
+run. Existing v5.9.3 tests remain.
+
+### Windows commands
+
+```powershell
+git switch develop
+git pull origin develop
+python -m unittest discover -s tests -p "test_knowledge_diagnostics.py" -v
+python -m unittest discover -s tests -p "test_knowledge_claims.py" -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Within Satou:
+
+```text
+/knowledge-claim-stats
+/knowledge-extract-diagnostics
+/knowledge-extract 2
+/knowledge-extract-diagnostics
+/knowledge-claim-stats
+/knowledge-claim-audit 20
+/search-usage
+```
+
+**What to inspect:** before new extraction, previous failure attempts
+may be labeled `legacy_unknown`; after an unsuccessful new batch,
+specific reasons should appear. `format_retries` counts extra
+local model requests, not new source records or web API calls.
+Do not expect previously processed excerpts to be re-extracted,
+and do not expect 100% extraction success with Qwen3.5:2B.
+After a successful batch, processed and candidate counts may grow,
+but the 10 original source snippets, 10 embeddings, and any
+pre-existing claims must remain intact. No Tavily/SerpApi credits
+should increase.
+
+### Next milestone — v5.10
+
+A distinct, reviewed **Evidence Entailment & Conflict Detection**
+engine will compare the meaning of a claim against an exact source
+quote, distinguish insufficient support and source conflict,
+consider region/time/platform context and retain reversible audit
+history. It must never automatically promote source quotations
+to verified truth. Cloud review, if added, will be optional and
+requires separate consent. The v5.9.4 reason codes are diagnostics,
+**not** scores of truth or source credibility.
+
 ## v5.9.3 — Extraction quality guard and non-destructive audit
 
 The user verified **24/24 claim tests** and the **376/376 full
