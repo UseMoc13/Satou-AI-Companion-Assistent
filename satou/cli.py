@@ -19,6 +19,7 @@ from satou.tools.research_manager import (
     research_source_audit, research_evidence_audit,
 )
 from satou.tools.research_runner import run_research_job
+from satou.tools.provenance_manager import (provenance_stats, provenance_list, provenance_show, provenance_history, provenance_annotate)
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
 
 
@@ -44,6 +45,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /research-run JOB_ID (manual, izin YA sebelum HTTP),')
         print('         /research-source-audit JOB_ID (analisis redaksi lokal),')
         print('         /research-evidence-audit CLAIM_ID (bukti tertaut lokal),')
+        print('         /provenance-stats, /provenance-list [1-20], /provenance-show SOURCE_ID,')
+        print('         /provenance-history SOURCE_ID [1-20],')
+        print('         /provenance-annotate SOURCE_ID {"publisher":"..."} (manual, izin YA),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
@@ -114,6 +118,32 @@ def handle_command(command: str, ai: Assistant) -> bool:
         count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
         for line in quality_audit(s, limit=count):
             print(line)
+    elif command == '/provenance-stats':
+        for line in provenance_stats(s):
+            print(line)
+    elif command == '/provenance-list' or command.startswith('/provenance-list '):
+        value = command[len('/provenance-list'):].strip()
+        count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
+        for line in provenance_list(s, count):
+            print(line)
+    elif command == '/provenance-show' or command.startswith('/provenance-show '):
+        value = command[len('/provenance-show'):].strip()
+        source_id = int(value) if value.isascii() and value.isdecimal() else 0
+        for line in provenance_show(s, source_id):
+            print(line)
+    elif command == '/provenance-history' or command.startswith('/provenance-history '):
+        value = command[len('/provenance-history'):].strip().split()
+        source_id = int(value[0]) if value and value[0].isascii() and value[0].isdecimal() else 0
+        count = (int(value[1]) if len(value) == 2 and value[1].isascii()
+                 and value[1].isdecimal() else 5 if len(value) == 1 else 0)
+        for line in provenance_history(s, source_id, count):
+            print(line)
+    elif command == '/provenance-annotate' or command.startswith('/provenance-annotate '):
+        value = command[len('/provenance-annotate'):].strip()
+        pieces = value.split(None, 1)
+        source_id = int(pieces[0]) if pieces and pieces[0].isascii() and pieces[0].isdecimal() else 0
+        annotation_json = pieces[1] if len(pieces) == 2 else ""
+        provenance_annotate(s, source_id, annotation_json, approve=input, emit=print)
     elif command == '/research-status':
         for line in research_status(s):
             print(line)
