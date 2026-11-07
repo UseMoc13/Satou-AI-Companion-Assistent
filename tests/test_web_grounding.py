@@ -74,6 +74,24 @@ class ResearchGroundingTests(unittest.TestCase):
             "Belum ada informasi.",
         )
 
+    def test_dangling_conclusion_is_removed(self):
+        response = "Game sudah dirilis [1].\\n\\n**Kesimpulan:**"
+        self.assertEqual(
+            guard_research_answer("Tanggal rilis Silksong?", SOURCES, response),
+            "Game sudah dirilis [1].",
+        )
+
+    def test_dlc_question_without_dlc_answer_gets_qualified(self):
+        response = (
+            "Silksong dirilis tanggal 4 September 2025 [1]. "
+            "Ini adalah tanggal pasti."
+        )
+        fixed = guard_research_answer(
+            "Tanggal rilis DLC Silksong terbaru?", SOURCES, response
+        )
+        self.assertIn("tidak cukup untuk memastikan tanggal rilis DLC", fixed)
+        self.assertIn("September 4, 2025", fixed)
+
     def test_cli_normal_query_suggests_research_without_calling_llm(self):
         settings = SimpleNamespace(
             web_search_mode="manual", workspace=Path(tempfile.gettempdir()),
