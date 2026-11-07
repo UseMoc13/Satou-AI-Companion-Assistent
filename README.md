@@ -33,6 +33,36 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.10.1 — Structured evidence review reliability
+
+**Windows-verified baseline:** v5.10 stage 1 passed **432/432 tests**
+(26/26 focused Evidence Review). Live store: 15 candidate claims,
+4 rule-only `insufficient` reviews, 11 evidence pairs pending, and
+0 stored reviews from local Qwen; Tavily/SerpApi usage unchanged.
+
+v5.10.1 asks Ollama **localhost** for structured JSON via the
+optional `format` JSON Schema of `/api/chat` rather than only
+prompt-based instructions. Strict Python validation still rejects
+incorrect verdict/reason pairs, unsupported fields, `verified`
+labels and scores. A single extra **local format retry** is permitted
+only for `invalid_json`/`invalid_schema` on an explicitly
+requested `/knowledge-review` command; no retries for semantic
+insufficiency, runtime or database errors. Set
+`SATOU_KNOWLEDGE_REVIEW_FORMAT_RETRY=false` to disable retries.
+
+New `/knowledge-review-diagnostics` shows only aggregate failure
+codes (`invalid_json`, `invalid_schema`, `model_error`,
+`storage_error`, `stale_evidence`) and counts;
+old unclassified attempts appear as `legacy_unknown`.
+No raw model output, quotes, URLs or exception details are stored
+in new diagnostic tables. Historical reviews, status `candidate`,
+source snippets and local embeddings are preserved. No web, cloud,
+background review, fact promotion or model training occurs.
+
+**32 new offline regressions**, so **464 expected total tests**,
+pending Windows verification. Read the
+[v5.10.1 setup and validation guide](docs/KNOWLEDGE_V5101.md).
+
 ## Satou v5.10 (stage 1) — Opt-in local evidence entailment
 
 **Windows-verified baseline:** v5.9.4 passed **406/406 unit tests**.
