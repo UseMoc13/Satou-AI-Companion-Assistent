@@ -143,7 +143,7 @@ Expected: 0 reviewed pairs, 0 revisions, no stored decision.
 create a real manual review. The unit tests already cover approved
 writes using isolated temporary SQLite databases.
 
-The expected regression target is **617 tests** (589 previous + 28
+The expected regression target is **619 tests** (589 previous + 30
 new synthetic tests). This is **not yet a confirmed test result**.
 
 ## Future improvement
