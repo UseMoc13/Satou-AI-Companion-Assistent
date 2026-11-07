@@ -426,7 +426,7 @@ def _messages(title: str, excerpt: str, *,
         system += (
             " Your preceding attempt was not valid JSON in the specified "
             "schema. This is ONE format-only retry. Do not infer new "
-            "information; return exact JSON, e.g. {\\\"claims\\\":[]}. "
+            "information; return exactly the required claims JSON schema. "
             "Do not wrap in commentary or additional keys."
         )
     return [
