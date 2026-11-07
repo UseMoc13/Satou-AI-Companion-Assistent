@@ -15,6 +15,7 @@ from satou.research.queue import ResearchQueueStore
 from satou.research.public_query import public_query_from_claim
 from satou.research.source_quality import format_source_audit
 from satou.research.provenance import audit_claim_evidence, format_claim_evidence_audit
+from satou.research.unified_assessment import assess_claim, format_assessment
 from satou.tools.web_search import SearchResult
 
 
@@ -262,4 +263,32 @@ def research_evidence_audit(settings, claim_id: int) -> list[str]:
         return [
             "[Satou] Audit evidence ditolak. Periksa ID klaim kandidat, "
             "privasi, atau tabel Evidence Review."
+        ]
+
+
+
+def research_assessment(settings, claim_id: int) -> list[str]:
+    """One local read-only assessment: claim-linked evidence + source provenance.
+
+    Does not run an LLM, consume web credits, create tables, or write reviews.
+    """
+    try:
+        if not (getattr(settings, "knowledge_enabled", False)
+                and getattr(settings, "knowledge_claims_enabled", False)):
+            return [
+                "[Satou] Assessment memerlukan Knowledge Store dan "
+                "Atomic Claims aktif. Tidak ada data yang diubah."
+            ]
+        directory = getattr(settings, "data_dir", None)
+        if directory is None:
+            return ["[Satou] Direktori Knowledge Store tidak tersedia."]
+        if not (Path(directory) / "satou_knowledge.db").is_file():
+            return ["[Satou] Database Knowledge Store belum tersedia. "
+                    "Assessment tidak membuat database baru."]
+        store = KnowledgeStore(Path(directory))
+        return format_assessment(assess_claim(store, claim_id))
+    except (sqlite3.Error, ValueError, OSError, TypeError):
+        return [
+            "[Satou] Assessment ditolak: periksa ID klaim kandidat, "
+            "privasi, atau keberadaan tabel bukti."
         ]
