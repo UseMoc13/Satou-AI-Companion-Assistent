@@ -16,11 +16,11 @@ _STOP = frozenset({"apa", "itu", "yang", "mirip", "dengan", "tentang", "kapan", 
 # Recognize a clearly named current topic *before* inheriting older context.
 # These generic patterns support games, libraries, software, books and people.
 _TOPIC_PHRASE = re.compile(
-    r"^\\s*(?:apa\\s+itu|jelaskan(?:\\s+tentang)?|ceritakan(?:\\s+tentang)?|"
-    r"mengenai|tentang|tanggal\\s+rilis|kapan\\s+rilis|release\\s+date)"
-    r"\\s+(?:game\\s+|gim\\s+|permainan\\s+)?(.+?)\\s*[?.!]*$", re.I
+    r"^\s*(?:apa\s+itu|jelaskan(?:\s+tentang)?|ceritakan(?:\s+tentang)?|"
+    r"mengenai|tentang|tanggal\s+rilis|kapan\s+rilis|release\s+date)"
+    r"\s+(?:game\s+|gim\s+|permainan\s+)?(.+?)\s*[?.!]*$", re.I
 )
-_TOPIC_TITLE = re.compile(r"\\b[A-Z][a-z]{2,}(?:\\s+[A-Z][a-z]{2,}){1,3}\\b")
+_TOPIC_TITLE = re.compile(r"\b[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,}){1,3}\b")
 _TOPIC_STOP = frozenset({
     "apa", "kapan", "siapa", "berapa", "cari", "tolong", "jelaskan",
     "apakah", "bisa", "game", "genre", "tanggal", "tahun", "apa itu",
@@ -43,19 +43,19 @@ def _has_explicit_topic(question: str) -> bool:
     if match:
         subject = match.group(1).strip(" ?.!,")
         if subject and subject.casefold() not in _TOPIC_STOP and not re.fullmatch(
-            r"(?:ini|itu|tersebut|yang\\s+berikutnya|berikutnya|selanjutnya|rilisnya)",
+            r"(?:ini|itu|tersebut|yang\s+berikutnya|berikutnya|selanjutnya|rilisnya)",
             subject, re.I,
         ):
             return True
     # Remove question-start words before looking for capitalized names.
-    normalized = re.sub(r"^\\s*(?:apa|kapan|siapa|jelaskan|tolong|apakah)\\s+",
+    normalized = re.sub(r"^\s*(?:apa|kapan|siapa|jelaskan|tolong|apakah)\s+",
                         "", question, flags=re.I)
     candidates = _TOPIC_TITLE.findall(normalized)
     if any(c.split()[0].casefold() not in _TOPIC_STOP for c in candidates):
         return True
     # Explicit single-token names often occur before the release predicate.
-    starter = re.match(r"^\\s*([A-Z][a-zA-Z0-9_-]{3,})\\s+.*"
-                       r"\\b(?:rilis|release|banner|jadwal)\\b", question)
+    starter = re.match(r"^\s*([A-Z][a-zA-Z0-9_-]{3,})\s+.*"
+                       r"\b(?:rilis|release|banner|jadwal)\b", question)
     return bool(starter and starter.group(1).casefold() not in _TOPIC_STOP)
 
 
