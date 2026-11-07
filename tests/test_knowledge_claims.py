@@ -129,6 +129,12 @@ class ClaimStoreTests(unittest.TestCase):
         self.assertFalse((self.directory / "satou.db").exists())
         self.assertEqual(self.knowledge.stats()["items"], 3)
 
+    def test_failed_source_is_deferred_without_discarding(self):
+        self.claims.note_failure(self.ids[0], "qwen3.5:2b")
+        next_sources = self.claims.pending_sources("qwen3.5:2b", limit=2)
+        self.assertEqual([r[0] for r in next_sources], self.ids[1:])
+        self.assertEqual(self.claims.stats("qwen3.5:2b")["pending"], 3)
+
     def test_invalid_limit_and_model_rejected(self):
         with self.assertRaises(ValueError):
             self.claims.pending_sources("qwen3.5:2b", limit=6)
@@ -222,6 +228,20 @@ class ExtractionFlowTests(unittest.TestCase):
         self.assertIn("perlu retry: 1", result)
         self.assertEqual(ClaimStore(self.knowledge).stats("qwen3.5:2b")["pending"], 1)
         self.assertEqual(self.knowledge.stats()["items"], 1)
+
+    def test_failed_source_does_not_block_subsequent_sources(self):
+        self.ai.local.chat.side_effect = RuntimeError("malformed/offline")
+        knowledge_extract(self.settings, self.ai.local, limit=1)
+        self.knowledge.add_sources([S3])
+        self.ai.local.chat.side_effect = None
+        self.ai.local.chat.return_value = '{"claims":[]}'
+        result = " ".join(knowledge_extract(
+            self.settings, self.ai.local, limit=1
+        ))
+        self.assertIn("Sumber dicoba: 1", result)
+        self.assertIn("selesai: 1", result)
+        # Original failed source is still pending for a later retry.
+        self.assertEqual(ClaimStore(self.knowledge).stats("qwen3.5:2b")["pending"], 1)
 
     def test_invalid_cli_batch_does_not_call_model(self):
         for command in ("/knowledge-extract 100", "/knowledge-extract invalid"):
