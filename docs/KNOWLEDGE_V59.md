@@ -1,3 +1,64 @@
+## v5.9.1 — Hybrid subject precision fix
+
+The user confirmed **22/22 semantic tests** and the complete
+**347/347 Windows unit tests**. Live Ollama **embeddinggemma** was
+downloaded and indexed all 10 previously saved web excerpts;
+`/knowledge-stats` showed `10 terindeks | 0 belum diindeks`.
+`/knowledge-search Hollow Knight` and the Silksong query returned
+topically suitable results, with **no increase in Tavily or SerpApi
+usage**.
+
+A remaining live failure was exposed: `/knowledge-search Arknights`
+returned two relevant Arknights sources, then **a wholly unrelated
+Hollow Knight: Silksong article** as result #3. Similarity embeddings
+can link articles about the same *kind* of subject without proving
+that they discuss the *same entity*.
+
+v5.9.1 applies a **generic query-subject consistency guard** during
+hybrid fusion. If FTS5 has already produced a strong title/subject
+match, other vector candidates must contain the query's subject
+terms before being shown in the same result list or passed to Qwen
+as knowledge context. Otherwise, no relevant third result is better
+than an unrelated third result. If no strong lexical anchor exists,
+semantic-only matches remain available for paraphrased questions.
+This is a precision-first lexical/semantic heuristic, *not*
+verified entity linking, model fine-tuning, or semantic deduplication.
+
+The guard **does not delete or rewrite** the 10 source excerpts,
+their embeddings, source URLs or search cache. It makes **no web
+request and does not reindex** existing embeddings.
+
+**5 new offline regressions** cover high cosine similarity for an
+unrelated topic, natural-language requests, semantic-only
+paraphrases, explicit related titles, and safe Qwen evidence
+context. Expected full suite: **352** (347 Windows-verified
+baseline + 5), pending new Windows test run.
+
+```powershell
+git switch develop
+git pull origin develop
+python -m unittest discover -s tests -p "test_knowledge_semantic.py" -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Inside Satou:
+
+```text
+/knowledge-search Arknights
+/knowledge-search Hollow Knight
+/knowledge-search Hollow Knight Silksong
+/knowledge-stats
+/search-usage
+```
+
+**Expected:** The `Arknights` list must no longer contain the
+Silksong source. Two Arknights sources instead of an unrelated third
+one is a valid outcome. Previously indexed notes should still
+show `10 terindeks`, and web API usage should remain unchanged.
+For a semantic-only paraphrase, hybrid retrieval can still return
+a matching source even when FTS5 finds none.
+
 # Satou v5.9 — Semantic Knowledge Memory (stage 1)
 
 **Current baseline:** v5.8.1 passed **325/325** tests in the user's
