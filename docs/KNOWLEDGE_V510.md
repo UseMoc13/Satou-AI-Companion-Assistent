@@ -37,6 +37,10 @@ sumbernya benar atau tepercaya; tidak ada status fakta yang berubah.
   dan bukan izin untuk mempromosikan klaim ke `supported`.
 - JSON salah, model offline atau SQLite error: penilaian gagal,
   pasangan tetap pending untuk dipanggil manual lagi.
+  Tabel tambahan `knowledge_evidence_review_failures` hanya menyimpan
+  hitungan kegagalan per bukti/model/versi. Pasangan yang belum dicoba
+  didahulukan agar satu sumber gagal tidak menghalangi semua kandidat.
+  Gagal tidak berarti dihapus atau ditandai selesai.
   Tidak ada fallback cloud, pencarian internet, atau retry liar.
 - Perintah manual:
   `/knowledge-review [1-5]` (default 3);
@@ -56,8 +60,8 @@ python -m unittest discover -s tests -p "test_evidence_review.py" -v
 python -m unittest discover -s tests -v
 ```
 
-Pengujian sebelumnya 406/406. Ada **24 regression tests baru**,
-sehingga target full suite sekarang **430**, menunggu validasi
+Pengujian sebelumnya 406/406. Ada **26 regression tests baru**,
+sehingga target full suite sekarang **432**, menunggu validasi
 Windows terbaru. Semua tes baru memakai fake Ollama dan database
 SQLite sementara; tidak memerlukan API key atau koneksi web.
 
