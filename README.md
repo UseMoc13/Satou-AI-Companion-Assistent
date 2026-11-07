@@ -44,8 +44,10 @@ For a manually invoked `/knowledge-extract`, failures are now
 reported using fixed codes such as `invalid_json`,
 `quote_mismatch`, `unsupported_entity` and `model_error`.
 `/knowledge-extract-diagnostics` prints aggregate persistent
-failure counts with **no stored raw model output, snippets, URLs,
-queries or error messages**. Prior failures are reported as
+failure counts. **Only fixed codes and counters are stored in the new
+diagnostic table**; original source excerpts and URLs remain in their
+pre-existing Knowledge Store tables. Raw model replies and errors are
+not stored by diagnostics. Prior failures are reported as
 `legacy_unknown`, never retroactively guessed.
 
 One extra **local-only** Qwen call is allowed solely to repair
