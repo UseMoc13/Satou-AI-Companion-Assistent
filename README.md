@@ -766,5 +766,17 @@ each foreground run to **one** provider request (no fallback). Cache hits do
 not use credits. Results are ephemeral unless the existing independent
 `SATOU_KNOWLEDGE_AUTO_SAVE=true` setting is enabled. No background web
 research or automatic fact verification is introduced. See
-[full setup and safety checks](docs/HYBRID_RESEARCH_V512.md). This branch
-still requires the Windows full-suite regression check before merge.
+[full setup and safety checks](docs/HYBRID_RESEARCH_V512.md). The v5.12.1 feature branch passed 522/522 Windows regression tests and one
+consented Tavily search. The source wording audit is described in
+[the v5.12.1 notes](docs/HYBRID_RESEARCH_V5121.md).
+
+
+### Experimental v5.13 — claim-linked evidence provenance (feature branch)
+
+New local-only `/research-evidence-audit CLAIM_ID` distinguishes evidence
+*linked* to a candidate claim from merely relevant search results. It reports
+stored URL hostnames, first-seen times, review fingerprint staleness, copied
+wording, scope anchors and **potential review-label disagreements**. It does
+not infer author, publisher independence, original reporting, or factual
+truth; all historical claim and review rows stay unchanged. See
+[v5.13 scope and verification](docs/HYBRID_RESEARCH_V513.md).
