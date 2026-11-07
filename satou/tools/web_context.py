@@ -17,7 +17,8 @@ _STOP = frozenset({"apa", "itu", "yang", "mirip", "dengan", "tentang", "kapan", 
 
 def resolve_search_context(question: str, history) -> tuple[str, str]:
     """Return (search question, explicit previous user game title or '')."""
-    if not isinstance(question, str) or not _FOLLOWUP.search(question):
+    if (not isinstance(question, str) or not _FOLLOWUP.search(question)
+            or not isinstance(history, (list, tuple))):
         return question, ""
     # "DLC Hollow Knight Silksong" already names the desired subject.
     # Never mix it with a different game mentioned previously.
