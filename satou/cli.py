@@ -8,6 +8,7 @@ from satou.tools.registry import SafeToolRegistry, parse_explicit_tool_command
 from satou.tools.planner import propose_tool
 from satou.memory.extraction import extract_fact
 from satou.tools.web_search import search_web, validate_query, SearchError
+from satou.tools.web_grounding import should_offer_web_search
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -86,7 +87,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
             except (ProviderError, ValueError, RuntimeError, OSError) as exc:
                 print(f"[Satou] Gagal merangkum hasil: {exc}")
                 return True
-            print(f"\\n{s.name} [web+chat] > {answer}")
+            print(f"\n{s.name} [web+chat] > {answer}")
             print("[Satou] URL sumber tercantum di atas; verifikasi klaim penting pada halaman aslinya.")
     elif command == '/tools':
         for spec in SafeToolRegistry(s.workspace).list_tools():
@@ -216,6 +217,15 @@ def main():
                 if not handle_command(text, ai):
                     break
             else:
+                # No automatic network calls or bogus "searched Google" claims.
+                if (getattr(s, "web_search_mode", "off") == "manual"
+                        and should_offer_web_search(text)
+                        and not text.lstrip().startswith(("!local ", "!fast ", "!cloud "))):
+                    print("[Satou] Pertanyaan ini membutuhkan informasi terbaru. "
+                          "Aku belum mencari internet pada pesan ini.")
+                    print(f"[Satou] Untuk menelusuri sumber Google dengan izinmu, "
+                          f"gunakan: /research {text}")
+                    continue
                 answer, backend = ai.reply(text)
                 print(f'\n{s.name} [{backend}] > {answer}')
         except (EOFError, KeyboardInterrupt):
