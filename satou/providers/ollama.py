@@ -54,6 +54,20 @@ class Ollama:
             raise ProviderError("Model embedding tidak mengembalikan vector")
         return vectors[0]
 
+    def embed_many(self, model: str, texts: list[str]) -> list[list[float]]:
+        """One local Ollama /api/embed batch; no external provider calls."""
+        if (not isinstance(texts, list) or not 1 <= len(texts) <= 12
+                or any(not isinstance(t, str) or not t or len(t) > 700
+                       for t in texts)):
+            raise ValueError("Embedding batch harus berisi 1-12 teks pendek")
+        result = self._post("/api/embed", {
+            "model": model, "input": texts, "keep_alive": "30s"
+        })
+        vectors = result.get("embeddings")
+        if (not isinstance(vectors, list) or len(vectors) != len(texts)):
+            raise ProviderError("Jumlah vector dari Ollama tidak sesuai batch")
+        return vectors
+
     def models(self) -> list[str]:
         try:
             with urlopen(self.base_url + "/api/tags", timeout=5) as response:
