@@ -132,10 +132,10 @@ def knowledge_context(settings, question: str, embedder) -> str:
         label = ("KEDALUWARSA/perlu verifikasi web"
                  if hit.fresh_until <= now else "tersimpan")
         lines.append(
-            f"[K{i}] {hit.title} | status: {label} | URL: {hit.url}\\n"
+            f"[K{i}] {hit.title} | status: {label} | URL: {hit.url}\n"
             f"Cuplikan: {hit.excerpt[:400]}"
         )
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def maybe_store_web_sources(settings, results) -> tuple[int, int] | None:
