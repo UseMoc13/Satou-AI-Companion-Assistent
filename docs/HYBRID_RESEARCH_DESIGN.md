@@ -1,7 +1,11 @@
 # SATOU Hybrid Research — Technical Design (proposal)
 
-Status: **DESIGN ONLY**, no runtime research worker, web automation, migrations
-or revised-review behavior implemented by this document.
+Status: **Implementation underway**. v5.10.2 audit warnings and the
+v5.11 **manual local queue foundation** now exist in `develop`.
+See [implemented commands and validation](HYBRID_RESEARCH_V511.md).
+This document also describes FUTURE steps (v5.12+); no web
+research runner, automatic background worker, fact promotion, or cloud
+automation has been implemented.
 Branch target: `develop`. Current baseline: 464/464 Windows tests verified in
 v5.10.1; 15 candidate claims and 15 source-linked evidence reviews, all
 `claim.status='candidate'`. Two old uncategorized local model failures remain
