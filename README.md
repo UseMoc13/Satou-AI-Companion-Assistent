@@ -33,6 +33,27 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.5 — opt-in Smart Web Search Routing
+
+If enabled, local Qwen3.5 may judge whether a typed question needs
+fresh Google Search evidence. Satou then **asks for uppercase `YA`
+before any SerpApi query**. Invalid router output falls back to
+ordinary offline chat, and personal SQLite facts are not included
+in the routing request. No automatic voice web searches.
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+SATOU_WEB_ROUTER_MODE=smart
+SATOU_SEARCH_PROVIDER=serpapi
+SERPAPI_KEY=YOUR_PRIVATE_KEY
+```
+
+Default `SATOU_WEB_ROUTER_MODE=suggest` preserves v5.4 behavior.
+Smart mode uses an additional local Qwen request for questions that
+need classification; it may be slower but consumes no API quota unless
+the exact search query is confirmed. See
+[web search documentation](docs/WEB_SEARCH_V54.md).
+
 ## Satou v5.4.2 — evidence-first research and search suggestions
 
 A real Windows test exposed a severe Qwen3.5:2b research hallucination:
