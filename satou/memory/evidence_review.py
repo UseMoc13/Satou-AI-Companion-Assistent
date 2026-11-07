@@ -170,6 +170,17 @@ class EvidenceReviewStore:
                 "attempts INTEGER NOT NULL DEFAULT 0,"
                 "PRIMARY KEY(claim_evidence_id,reviewer_model,evidence_fingerprint))"
             )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS knowledge_evidence_review_failure_reasons ("
+                "claim_evidence_id INTEGER NOT NULL "
+                "REFERENCES knowledge_claim_evidence(id) ON DELETE CASCADE,"
+                "reviewer_model TEXT NOT NULL,"
+                "evidence_fingerprint TEXT NOT NULL,"
+                "reason TEXT NOT NULL,"
+                "failures INTEGER NOT NULL DEFAULT 0,"
+                "PRIMARY KEY(claim_evidence_id,reviewer_model,"
+                "evidence_fingerprint,reason))"
+            )
 
     def _pairs(self) -> list[EvidencePair]:
         with self.knowledge._connect() as db:
@@ -193,11 +204,16 @@ class EvidenceReviewStore:
             raise ValueError("Batas review harus 1-5")
         return self.pending_all(model)[:limit]
 
-    def note_failure(self, pair: EvidencePair, model: str) -> None:
-        """Store attempt count only; defer failed pair after new pairs."""
+    def note_failure(self, pair: EvidencePair, model: str,
+                     reason: str = "unknown") -> None:
+        """Persist only fixed reason codes and attempt counts.
+
+        Old failure rows remain intact and become legacy_unknown when
+        displaying diagnostic summaries; no historical cause is guessed.
+        """
         model = _model(model)
-        if type(pair) is not EvidencePair:
-            raise ValueError("Bukti tidak valid")
+        if type(pair) is not EvidencePair or reason not in REVIEW_FAILURES:
+            raise ValueError("Pasangan review atau kategori error tidak valid")
         with self.knowledge._connect() as db:
             db.execute(
                 "INSERT INTO knowledge_evidence_review_failures "
@@ -207,6 +223,52 @@ class EvidenceReviewStore:
                 "DO UPDATE SET attempts=attempts+1",
                 (pair.evidence_id, model, pair.fingerprint)
             )
+            db.execute(
+                "INSERT INTO knowledge_evidence_review_failure_reasons "
+                "(claim_evidence_id,reviewer_model,evidence_fingerprint,"
+                "reason,failures) VALUES(?,?,?,?,1) "
+                "ON CONFLICT(claim_evidence_id,reviewer_model,"
+                "evidence_fingerprint,reason) DO UPDATE SET "
+                "failures=failures+1",
+                (pair.evidence_id, model, pair.fingerprint, reason)
+            )
+
+    def diagnostics(self, model: str) -> dict[str, object]:
+        """Aggregate counters only, no claim, quote, source or raw response."""
+        model = _model(model)
+        with self.knowledge._connect() as db:
+            attempts = db.execute(
+                "SELECT COALESCE(SUM(attempts),0) "
+                "FROM knowledge_evidence_review_failures "
+                "WHERE reviewer_model=?", (model,)
+            ).fetchone()[0]
+            rows = db.execute(
+                "SELECT reason,SUM(failures) "
+                "FROM knowledge_evidence_review_failure_reasons "
+                "WHERE reviewer_model=? GROUP BY reason ORDER BY reason",
+                (model,)
+            ).fetchall()
+            failed_pairs = db.execute(
+                "SELECT claim_evidence_id,evidence_fingerprint "
+                "FROM knowledge_evidence_review_failures "
+                "WHERE reviewer_model=?", (model,)
+            ).fetchall()
+        current_pending = {
+            (pair.evidence_id, pair.fingerprint)
+            for pair in self.pending_all(model)
+        }
+        by_reason = {str(reason): int(count) for reason, count in rows}
+        legacy = max(0, int(attempts) - sum(by_reason.values()))
+        if legacy:
+            by_reason["legacy_unknown"] = legacy
+        return {
+            "failed_attempts": int(attempts),
+            "failed_pending_pairs": sum(
+                (int(eid), str(fp)) in current_pending
+                for eid, fp in failed_pairs
+            ),
+            "reasons": by_reason,
+        }
 
     def stats(self, model: str) -> dict[str, object]:
         model = _model(model)
