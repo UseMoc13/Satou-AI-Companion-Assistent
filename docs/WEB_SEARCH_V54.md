@@ -1,5 +1,34 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.5.2 — source quality for release-date searches
+
+The Windows v5.5.1 run passed **219/219 offline tests**. Live searches
+confirmed the query refinement correctly targets the game **ICEY** on
+Steam and separates *Hollow Knight* from *Silksong*. However, the only
+original-Hollow-Knight release result was a fictional fanon wiki page
+whose excerpt described the **Switch port** in 2018 rather than the
+initial PC release. This was insufficient evidence for the requested
+launch date.
+
+The v5.5.2 source filter now rejects obviously fan-made/fanon sources
+on game release-date queries, and drops snippets exclusively about
+console ports when the question asks when the game originally released.
+The original game's search query no longer inserts a hard-coded year.
+If no reliable, on-topic source remains, Satou reports insufficient
+evidence and does not forward it to Qwen or spend another search quota
+on a hidden retry.
+
+This filter is a *partial heuristic*, not an authenticity rating for
+all sites or a complete solution to source reliability. It may reject
+a source that legitimately discusses both release and port details.
+For best results, check official or Steam pages.
+
+**Expected 222 offline tests** (219 confirmed + 3 new tests), pending
+Windows verification. Live SerpApi does not need to be repeated merely
+to confirm the offline filtering tests.
+
+
+
 ## v5.5.1 — Search intent & entity precision
 
 The Windows run of v5.5 passed **209/209 unit tests**. Live testing exposed
