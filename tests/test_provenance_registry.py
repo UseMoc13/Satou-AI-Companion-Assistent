@@ -92,7 +92,7 @@ class ParseTests(unittest.TestCase):
             parse_patch('{"note":"' + "x" * 1700 + '"}')
 
 
-class RegistryTests(unittest.TestCase):
+class RegistryFixture:
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -119,6 +119,7 @@ class RegistryTests(unittest.TestCase):
                 db.execute("SELECT * FROM knowledge_sources").fetchall(),
             )
 
+class RegistryTests(RegistryFixture, unittest.TestCase):
     def test_initial_stats_and_list(self):
         self.assertEqual(self.registry.stats(), {
             "sources": 1, "annotated": 0,
@@ -236,6 +237,62 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual(first.publisher, "Team Cherry")
         self.assertIsNone(second)
 
+    def test_changed_source_requires_complete_manual_reannotation(self):
+        self.registry.commit(
+            self.registry.preview(1, '{"publisher":"Old Studio"}'),
+            approved=True,
+        )
+        with self.knowledge._connect() as db:
+            db.execute(
+                "UPDATE knowledge_sources SET source_title='Revised title' WHERE id=1"
+            )
+        with self.assertRaises(ValueError):
+            self.registry.preview(1, '{"publisher":"New Studio"}')
+        rebased = self.registry.preview(1, json.dumps({
+            "publisher": "New Studio",
+            "author": None,
+            "published_on": None,
+            "original_url": None,
+            "relationship": "unknown",
+            "note": None,
+        }))
+        self.assertTrue(rebased.rebased)
+        self.assertTrue(self.registry.commit(rebased, approved=True))
+        versions = self.registry.history(1)
+        self.assertEqual([x.version for x in versions], [2, 1])
+        self.assertEqual(versions[0].publisher, "New Studio")
+        self.assertEqual(versions[1].publisher, "Old Studio")
+
+    def test_previously_saved_annotation_warns_when_source_changes(self):
+        self.registry.commit(
+            self.registry.preview(1, '{"publisher":"Old Studio"}'),
+            approved=True,
+        )
+        with self.knowledge._connect() as db:
+            db.execute(
+                "UPDATE knowledge_sources SET source_title='Different title' "
+                "WHERE id=1"
+            )
+        with redirect_stdout(io.StringIO()) as stream:
+            handle_command("/provenance-show 1", self.ai)
+        self.assertIn("PERINGATAN", stream.getvalue())
+        self.assertIn("tidak berlaku", stream.getvalue())
+
+    def test_show_hides_url_query_and_terminal_escape_in_title(self):
+        self.knowledge.add_sources([
+            SearchResult(
+                "Title\x1b[31m (bad terminal controls)",
+                "https://example.org/article?token=PRIVATE",
+                "The document describes an imaginary product overview."
+            )
+        ])
+        with redirect_stdout(io.StringIO()) as stream:
+            handle_command("/provenance-show 2", self.ai)
+        shown = stream.getvalue()
+        self.assertNotIn("token=PRIVATE", shown)
+        self.assertNotIn("\x1b", shown)
+        self.assertIn("query disembunyikan", shown)
+
     def test_limits_and_missing_sources(self):
         for sid in (0, -1, 999, "1"):
             with self.subTest(source_id=sid), self.assertRaises(ValueError):
@@ -248,7 +305,7 @@ class RegistryTests(unittest.TestCase):
                 self.registry.history(1, n)
 
 
-class CliProvenanceTests(RegistryTests):
+class CliProvenanceTests(RegistryFixture, unittest.TestCase):
     def test_read_cli_commands_never_call_network_or_model(self):
         before = self._legacy_snapshot()
         with redirect_stdout(io.StringIO()) as stream, \
@@ -332,6 +389,16 @@ class CliProvenanceTests(RegistryTests):
                 patch("builtins.input", side_effect=mutate_source):
             handle_command('/provenance-annotate 1 {"publisher":"Team Cherry"}', self.ai)
         self.assertIn("Gagal menyimpan", stream.getvalue())
+        self.assertEqual(self.registry.stats()["revisions"], 0)
+
+    def test_eof_during_prompt_does_not_write(self):
+        with redirect_stdout(io.StringIO()) as stream, \
+                patch("builtins.input", side_effect=EOFError):
+            handle_command(
+                '/provenance-annotate 1 {"publisher":"Team Cherry"}',
+                self.ai
+            )
+        self.assertIn("dibatalkan", stream.getvalue())
         self.assertEqual(self.registry.stats()["revisions"], 0)
 
     def test_disabled_knowledge_prevents_all_actions(self):
