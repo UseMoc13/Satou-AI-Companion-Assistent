@@ -1,5 +1,69 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## Satou v5.7 — evidence screening, cache and quota-aware fallback
+
+This update builds on the **234/234 Windows-passed tests of v5.6**.
+
+1. **Generic search relevance.** A local lexical filter checks whether a
+   title/snippet matches meaningful words in the user's question. For
+   explicitly video-game questions, obvious business-name collisions (e.g.
+   ICEY the video game versus an unrelated web agency) are excluded. The
+   earlier title-specific disambiguation remains in place. This filter
+   is heuristic; it does not determine whether all remaining sources are
+   trustworthy or factually correct.
+2. **Conservative output validation.** Research replies now check that
+   cited `[N]` references exist and that multi-digit numerical claims are
+   present in supplied source excerpts. If a mismatch is detected, the
+   model's reply is replaced by attributed source snippets instead of
+   inventing details. This is **not full semantic fact checking**;
+   text-only unsupported statements may still escape detection.
+3. **Opt-in local SQLite search cache.** Set `SATOU_WEB_CACHE=true` to
+   store only source snippets, titles and URLs in `data/satou_search.db`
+   for a short TTL. Cached hits do **not** send a web request or consume
+   provider credit. Cache keys are query hashes; raw queries are not
+   saved. Since snippets themselves can still contain personal data,
+   caching is **off by default**.
+4. **Approximate usage ledger.** `/search-usage` reports monthly counts
+   of approved HTTP attempts for each provider, plus estimated credits.
+   Failed attempts are counted conservatively and true vendor billing
+   may differ. Set `SATOU_WEB_MONTHLY_LIMIT=50` for a local per-provider
+   safeguard, or `0` to disable. The limit does not query Tavily or
+   SerpApi's account billing balances.
+5. **Optional fallback.** `SATOU_WEB_FALLBACK_PROVIDER=serpapi` permits
+   offering SerpApi when the Tavily request fails or has no matching
+   snippets. Satou displays the alternative provider and the exact
+   search query, and requests a **second independent uppercase `YA`**.
+   A declined request never contacts the fallback service. The default
+   is `off` and no fallback is automatic.
+
+Recommended settings (no secrets in source control):
+
+```dotenv
+SATOU_WEB_SEARCH_MODE=manual
+SATOU_WEB_ROUTER_MODE=smart
+SATOU_SEARCH_PROVIDER=tavily
+TAVILY_API_KEY=YOUR_PRIVATE_KEY
+SATOU_TAVILY_DEPTH=basic
+SATOU_WEB_RELEVANCE_FILTER=true
+SATOU_WEB_CACHE=false
+SATOU_WEB_CACHE_TTL=3600
+SATOU_WEB_MONTHLY_LIMIT=0
+SATOU_WEB_FALLBACK_PROVIDER=off
+SERPAPI_KEY=YOUR_OPTIONAL_PRIVATE_KEY
+```
+
+With cache enabled and 1-hour TTL, a repeated search can use the
+previous snippets without new approval because it causes no network
+access. An uncached search, including a fallback, still requests its
+own approval.
+
+There are **18 new offline tests** for relevance, evidence validation,
+privacy of cache/ledger, local request caps and independent fallback
+consent. The expected suite size is **252 tests** (234 + 18);
+Windows execution of this new version has **not yet been verified**.
+
+
+
 ## v5.6 — Tavily Search API (opt-in provider)
 
 Satou can now use **Tavily** in place of SerpApi, without changing
