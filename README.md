@@ -817,3 +817,34 @@ navigation groups and do **not** imply that every pair in a group is
 related. Output shows Source IDs, sanitized hostnames and edge reasons,
 not raw snippets or URLs. See
 [v5.13 phase 3 documentation](docs/HYBRID_RESEARCH_V513_PHASE3.md).
+
+
+### Experimental v5.13 phase 4 — Manual Dependency Review
+
+The local candidate graph from phase 3 can now be reviewed **one direct
+source pair at a time** using:
+
+- \`/dependency-review-stats\` — counts candidate pairs and human review versions.
+- \`/dependency-review-list [1-20]\` — pair IDs, current graph signals,
+  latest human decision and stale-review warnings.
+- \`/dependency-review-show SOURCE_A SOURCE_B [1-20]\` — local history.
+- \`/dependency-review SOURCE_A SOURCE_B DECISION\` — append a decision
+  only after showing the preview and obtaining an exact uppercase \`YA\`.
+
+Allowed decisions are \`possible_dependency\`, \`insufficient_evidence\`,
+and \`rejected_hypothesis\`. None means factually verified or independent.
+The new \`knowledge_source_dependency_reviews\` SQLite ledger is created
+only after an explicitly approved write. Every review is stored as
+\`manual_unverified\`; no claim or evidence status is promoted.
+
+Writing is **OFF by default**:
+\`SATOU_DEPENDENCY_REVIEW_ENABLED=false\`.
+This flag is separate from source provenance annotations. A candidate
+must be a **direct pair edge within the latest 20 stored source URLs**;
+shared hostname or mere membership in the same component is not enough.
+Old decisions are marked stale if relevant source content or
+provenance annotations change. Review history uses app-level append-only
+versions and no automatic internet or model calls.
+
+See [v5.13 phase 4 documentation](docs/HYBRID_RESEARCH_V513_PHASE4.md).
+This branch is a draft until Windows regression testing has completed.
