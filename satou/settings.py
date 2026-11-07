@@ -88,4 +88,9 @@ class Settings:
     knowledge_auto_save: bool = _flag("SATOU_KNOWLEDGE_AUTO_SAVE", False)
     knowledge_context_enabled: bool = _flag("SATOU_KNOWLEDGE_CONTEXT", False)
     knowledge_fresh_days: int = int(os.getenv("SATOU_KNOWLEDGE_FRESH_DAYS", "30"))
+    # v5.9 opt-in: manual local embedding index; hybrid retrieval optional.
+    knowledge_semantic_enabled: bool = _flag("SATOU_KNOWLEDGE_SEMANTIC_ENABLED", False)
+    knowledge_retrieval_mode: str = os.getenv(
+        "SATOU_KNOWLEDGE_RETRIEVAL_MODE", "lexical"
+    ).strip().lower()
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
