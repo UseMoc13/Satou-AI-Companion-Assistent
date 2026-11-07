@@ -83,4 +83,9 @@ class Settings:
     web_cache_ttl: int = int(os.getenv("SATOU_WEB_CACHE_TTL", "3600"))
     web_fallback_provider: str = os.getenv("SATOU_WEB_FALLBACK_PROVIDER", "off").strip().lower()
     web_monthly_request_limit: int = int(os.getenv("SATOU_WEB_MONTHLY_LIMIT", "0"))
+    # v5.8 opt-in knowledge evidence, separate from cache and personal memory.
+    knowledge_enabled: bool = _flag("SATOU_KNOWLEDGE_ENABLED", False)
+    knowledge_auto_save: bool = _flag("SATOU_KNOWLEDGE_AUTO_SAVE", False)
+    knowledge_context_enabled: bool = _flag("SATOU_KNOWLEDGE_CONTEXT", False)
+    knowledge_fresh_days: int = int(os.getenv("SATOU_KNOWLEDGE_FRESH_DAYS", "30"))
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
