@@ -33,6 +33,24 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.7.5 — Better source filtering and /search-cache
+
+User-verified Windows v5.7.4 baseline: **288/288 tests passed**.
+The original Arknights release-date search still showed Endfield
+news under generic titles such as "Instagram", so the filter now
+also checks explicit Endfield references early in generic-titled
+source snippets (without discarding original-Arknights sources
+that merely mention the spin-off).
+
+The new read-only `/search-cache` command reports enabled/disabled
+status, live and expired entry counts, and configured TTL. It never
+prints query text, cached snippets, URLs, or API keys. It also
+does not call search APIs or models. For usage estimation, continue
+using `/search-usage`.
+
+**8 regression tests added**, **296 expected total** pending
+Windows verification. See [search docs](docs/WEB_SEARCH_V54.md).
+
 ## Satou v5.7.4 — Better casual chat and banner schedule grounding
 
 The Windows baseline for v5.7.3 passed **277/277** offline tests,
