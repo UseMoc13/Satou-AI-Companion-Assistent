@@ -14,6 +14,7 @@ from satou.memory.review_quality import ReviewQualityStore, POLICY_VERSION
 from satou.research.queue import ResearchQueueStore
 from satou.research.public_query import public_query_from_claim
 from satou.research.source_quality import format_source_audit
+from satou.research.provenance import audit_claim_evidence, format_claim_evidence_audit
 from satou.tools.web_search import SearchResult
 
 
@@ -242,3 +243,23 @@ def research_source_audit(settings, job_id: int) -> list[str]:
         return lines
     except (sqlite3.Error, ValueError, OSError, TypeError):
         return ["[Satou] Audit sumber ditolak. Periksa ID/status/privasi klaim."]
+
+
+
+def research_evidence_audit(settings, claim_id: int) -> list[str]:
+    """Inspect only explicitly linked candidate evidence in existing SQLite.
+
+    Does not search the web, call local/cloud models, annotate provenance,
+    or infer independent corroboration from URL counts.
+    """
+    try:
+        queue = _queue(settings)
+        if queue is None:
+            return ["[Satou] Research Queue belum diaktifkan."]
+        result = audit_claim_evidence(queue.knowledge, claim_id)
+        return format_claim_evidence_audit(result)
+    except (sqlite3.Error, ValueError, OSError, TypeError):
+        return [
+            "[Satou] Audit evidence ditolak. Periksa ID klaim kandidat, "
+            "privasi, atau tabel Evidence Review."
+        ]
