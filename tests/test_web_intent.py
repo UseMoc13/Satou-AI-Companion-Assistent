@@ -48,6 +48,36 @@ class WebIntentTests(unittest.TestCase):
             filter_web_results("kapan tanggal rilis Hollow Knight", [bad, good]), [good]
         )
 
+    def test_reject_fanon_release_date_sources(self):
+        fanon = SearchResult(
+            "Hollow Knight (2017) | Video Games Fanon Wiki | Fandom",
+            "https://videogames-fanon.fandom.com/wiki/Hollow_Knight_(2017)",
+            "The Nintendo Switch version released 12 June 2018.",
+        )
+        self.assertEqual(
+            filter_web_results("kapan tanggal rilis Hollow Knight", [fanon]), []
+        )
+
+    def test_reject_console_port_as_original_release_evidence(self):
+        port = SearchResult(
+            "Hollow Knight Switch release",
+            "https://example.org/switch",
+            "Nintendo Switch version released 12 June 2018.",
+        )
+        self.assertEqual(
+            filter_web_results("kapan tanggal rilis Hollow Knight", [port]), []
+        )
+
+    def test_keep_explicit_pc_release_source(self):
+        pc = SearchResult(
+            "Hollow Knight Steam release",
+            "https://store.steampowered.com/app/367520/Hollow_Knight/",
+            "Hollow Knight released for Windows PC on February 24, 2017.",
+        )
+        self.assertEqual(
+            filter_web_results("kapan tanggal rilis Hollow Knight", [pc]), [pc]
+        )
+
     def test_explicit_silksong_keeps_sequel_results(self):
         result = SearchResult("Hollow Knight Silksong", "https://example.org/", "2025")
         self.assertEqual(
