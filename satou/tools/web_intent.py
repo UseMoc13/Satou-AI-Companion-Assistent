@@ -29,19 +29,19 @@ def prepare_web_query(question: str) -> str:
 def _factual_release_source(result) -> bool:
     """Avoid fan-made fiction and platform-only evidence for a launch date."""
     host = (urlsplit(result.url).hostname or "").lower()
-    if "fanon" in host or re.search(r"\\bfanon\\b", result.title, re.I):
+    if "fanon" in host or re.search(r"\bfanon\b", result.title, re.I):
         return False
     snippet = result.snippet.lower()
     # Console port dates do not establish the first PC game's release.
-    if re.search(r"\\b(nintendo switch|switch version|ps4 version|xbox version)\\b", snippet):
-        if not re.search(r"\\b(pc|windows|steam|initial|original|first released)\\b", snippet):
+    if re.search(r"\b(nintendo switch|switch version|ps4 version|xbox version)\b", snippet):
+        if not re.search(r"\b(pc|windows|steam|initial|original|first released)\b", snippet):
             return False
     return True
 
 
 def filter_web_results(question: str, results):
     """Remove plainly off-target titles, with no second search/API cost."""
-    if re.search(r"\\b(tanggal rilis|kapan.*rilis|release date)\\b", question, re.I):
+    if re.search(r"\b(tanggal rilis|kapan.*rilis|release date)\b", question, re.I):
         results = [r for r in results if _factual_release_source(r)]
     if re.search(r"\bicey\b", question, re.I) and re.search(
         r"\b(game|gim|permainan|steam|pc|google|cari)\b", question, re.I
