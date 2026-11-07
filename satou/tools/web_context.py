@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import re
 
-_GAME = re.compile(r"\b(?:game|gim|permainan)\s+([A-Za-z][A-Za-z0-9:_'-]{2,}(?:\s+[A-Z][A-Za-z0-9:_'-]+){0,2})", re.I)
+_GAME = re.compile(r"\b(?i:game|gim|permainan)\s+([A-Za-z][A-Za-z0-9:_'-]{2,}(?:\s+[A-Z][A-Za-z0-9:_'-]+){0,2})")
 _FOLLOWUP = re.compile(
     r"\b(?:banner|operator|karakter|character|patch|update|event|rilis|"
     r"release|dlc|selanjutnya|berikutnya|tersebut|itu|kapan|tahun berapa)\b", re.I
