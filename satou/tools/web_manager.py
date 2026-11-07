@@ -133,6 +133,25 @@ def search_with_consent(question, settings, *, search_fn=search_web,
     return []
 
 
+
+def cache_report(settings) -> list[str]:
+    """Display local cache status without showing query hashes or snippets."""
+    enabled = bool(getattr(settings, "web_cache_enabled", False))
+    lines = [f"[Satou] Cache pencarian lokal: {'aktif' if enabled else 'nonaktif'}."]
+    if not enabled:
+        lines.append("Aktifkan SATOU_WEB_CACHE=true di .env untuk menyimpan cuplikan sementara.")
+        return lines
+    ledger = _ledger(settings)
+    if ledger is None:
+        return lines + ["[Satou] SATOU_DATA_DIR belum disetel; statistik tidak tersedia."]
+    valid, expired = ledger.cache_stats()
+    ttl = int(getattr(settings, "web_cache_ttl", 3600))
+    lines.append(f"  Entri aktif: {valid} | Entri kedaluwarsa: {expired}")
+    lines.append(f"  TTL konfigurasi: {ttl} detik (pencarian lama tidak diperpanjang).")
+    lines.append("  Hanya statistik; tidak menampilkan query, URL, cuplikan, atau API key.")
+    return lines
+
+
 def usage_report(settings) -> list[str]:
     ledger = _ledger(settings)
     if ledger is None:
