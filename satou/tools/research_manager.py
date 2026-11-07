@@ -282,6 +282,9 @@ def research_assessment(settings, claim_id: int) -> list[str]:
         directory = getattr(settings, "data_dir", None)
         if directory is None:
             return ["[Satou] Direktori Knowledge Store tidak tersedia."]
+        if not (Path(directory) / "satou_knowledge.db").is_file():
+            return ["[Satou] Database Knowledge Store belum tersedia. "
+                    "Assessment tidak membuat database baru."]
         store = KnowledgeStore(Path(directory))
         return format_assessment(assess_claim(store, claim_id))
     except (sqlite3.Error, ValueError, OSError, TypeError):
