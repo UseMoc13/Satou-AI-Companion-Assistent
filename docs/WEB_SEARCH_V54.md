@@ -1,5 +1,40 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.5.1 — Search intent & entity precision
+
+The Windows run of v5.5 passed **209/209 unit tests**. Live testing exposed
+two serious **entity mismatches** rather than a broken API:
+
+- A search for **ICEY** (PC video game) surfaced the unrelated
+  **ICEY Games** Google Play developer and Roblox channels.
+- A question about the original **Hollow Knight** release returned
+  results about its separate sequel, *Silksong*.
+
+A conservative new `satou/tools/web_intent.py` adapter clarifies these
+two unambiguous game-title requests **before showing the exact query
+for approval**. After one search, it rejects results that clearly
+reference the wrong entity. If all sources are off-target, Satou
+says so and **does not ask Qwen to fabricate an answer**. It does
+not automatically spend additional API quota on retries.
+
+The original user question (not the transformed search query) remains
+the prompt for Qwen. Explicit *Silksong* or *DLC* searches are not
+rewritten as the base game. Other topics are unchanged.
+
+These are targeted regressions, not a general named-entity
+disambiguation system or guarantee of correctness. Source snippets
+remain untrusted. In smart mode, the local classifier may still
+choose to answer a recommendation offline rather than offer a search.
+You can explicitly use `/research` whenever freshness or verification
+matters.
+
+**Expected unit tests: 219** (209 previously passed + 10 new offline
+entity-precision tests). Windows test and a small number of live
+queries are still pending. To avoid wasting a limited SerpApi quota,
+run offline unit tests first and optionally test each entity once.
+
+
+
 ## v5.5 Preview — Smart Web Search Routing (opt-in)
 
 Satou now has an **optional local Qwen routing step** for ordinary typed
