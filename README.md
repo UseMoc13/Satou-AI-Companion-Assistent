@@ -780,3 +780,23 @@ wording, scope anchors and **potential review-label disagreements**. It does
 not infer author, publisher independence, original reporting, or factual
 truth; all historical claim and review rows stay unchanged. See
 [v5.13 scope and verification](docs/HYBRID_RESEARCH_V513.md).
+
+
+### Experimental v5.13 phase 2 — manual provenance registry (stacked feature branch)
+
+The new local-only source annotation commands are `/provenance-stats`,
+`/provenance-list [1-20]`, `/provenance-show SOURCE_ID`,
+`/provenance-history SOURCE_ID [1-20]` and
+`/provenance-annotate SOURCE_ID {"publisher":"..."}`.
+
+**SOURCE_ID refers to a stored URL**, not to a claim or research job.
+Each manually entered publisher, author, publication date, possible
+source relationship and original URL stays `manual_unverified`.
+Writes are off by default: to enable them, set
+`SATOU_PROVENANCE_MANUAL_ENABLED=true` and restart. Each edit still
+requires an exact, uppercase `YA` confirmation. Denial never writes
+an annotation. Every edit appends a new version; existing knowledge,
+claim statuses, review history, cache and personal memory are untouched.
+
+See [v5.13 phase 2 setup and safety notes](docs/HYBRID_RESEARCH_V513_PHASE2.md).
+This version remains a draft until the Windows regression suite passes.
