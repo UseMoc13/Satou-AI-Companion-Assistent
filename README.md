@@ -33,6 +33,24 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.4.2 — evidence-first research and search suggestions
+
+A real Windows test exposed a severe Qwen3.5:2b research hallucination:
+sources gave a release date, but Satou responded that no date existed.
+Research prompts now prioritize recent source snippets over older
+assistant statements and check obvious release-date contradictions.
+Unsupported claims are replaced by source-linked excerpts. For DLC
+questions, the original game's launch date is not mistaken for DLC
+confirmation.
+
+With `SATOU_WEB_SEARCH_MODE=manual`, a normal text question clearly
+requesting recent information now **suggests `/research` without
+automatically searching** or spending SerpApi quota. You still must
+type `YA` for any actual search. This remains a lightweight partial
+guard against hallucinations, not general automated fact-checking.
+
+**[Grounding and tests](docs/WEB_SEARCH_V54.md)**
+
 ## Satou v5.4.1 — Google Search through SerpApi
 
 For new installations, use **Google results via SerpApi** rather
