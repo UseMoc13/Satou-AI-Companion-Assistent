@@ -113,4 +113,24 @@ class Settings:
     knowledge_review_format_retry: bool = _flag(
         "SATOU_KNOWLEDGE_REVIEW_FORMAT_RETRY", True
     )
+    # v5.11: local-first research queue; no automatic web implementation.
+    research_mode: str = os.getenv(
+        "SATOU_RESEARCH_MODE", "off"
+    ).strip().lower()
+    research_local_queue: bool = _flag(
+        "SATOU_RESEARCH_LOCAL_QUEUE", False
+    )
+    # Reserved for a later local-only worker; currently NO scheduler runs.
+    research_background_local: bool = _flag(
+        "SATOU_RESEARCH_BACKGROUND_LOCAL", False
+    )
+    research_web_mode: str = os.getenv(
+        "SATOU_RESEARCH_WEB_MODE", "manual"
+    ).strip().lower()
+    research_max_jobs_per_session: int = int(
+        os.getenv("SATOU_RESEARCH_MAX_JOBS_PER_SESSION", "5")
+    )
+    research_max_web_requests_per_run: int = int(
+        os.getenv("SATOU_RESEARCH_MAX_WEB_REQUESTS_PER_RUN", "1")
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
