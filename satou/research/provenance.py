@@ -112,7 +112,11 @@ def audit_claim_evidence(knowledge: KnowledgeStore, claim_id: int,
         ).fetchall()
         ids = tuple(int(row[0]) for row in entries)
         # No dynamic SQL with user input: fixed placeholder count, bounded.
-        if ids:
+        has_reviews = bool(db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' "
+            "AND name='knowledge_evidence_reviews'"
+        ).fetchone())
+        if ids and has_reviews:
             placeholders = ",".join("?" for _ in ids)
             reviews = db.execute(
                 "SELECT claim_evidence_id,evidence_fingerprint,verdict "
