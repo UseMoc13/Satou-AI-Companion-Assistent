@@ -235,7 +235,7 @@ class LocalResearchQueueTests(QueueFixture):
              patch("builtins.input") as permission, \
              redirect_stdout(io.StringIO()) as output:
             handle_command(f"/research-run {id_}", ai)
-        self.assertIn("belum diimplementasikan", output.getvalue())
+        self.assertIn("/research-local", output.getvalue())
         ai.local.chat.assert_not_called()
         ai.cloud.chat.assert_not_called()
         web.assert_not_called()
