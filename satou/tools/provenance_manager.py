@@ -8,6 +8,8 @@ from __future__ import annotations
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
+import unicodedata
+from urllib.parse import urlunsplit
 from urllib.parse import urlsplit
 
 from satou.memory.knowledge import KnowledgeStore
@@ -21,6 +23,19 @@ def _registry(settings) -> ProvenanceRegistry | None:
     if directory is None:
         return None
     return ProvenanceRegistry(KnowledgeStore(Path(directory)))
+
+
+def _display(value: str, limit: int) -> str:
+    """Avoid rendering terminal control sequences from untrusted source titles."""
+    return " ".join(
+        "".join(c for c in value if unicodedata.category(c)[0] != "C").split()
+    )[:limit]
+
+
+def _safe_link(value: str) -> str:
+    """Hide query params (which may include tokens) when printing source URLs."""
+    parts = urlsplit(value)
+    return urlunsplit((parts.scheme, parts.netloc, parts.path, "", ""))[:500]
 
 
 def _when(stamp: int) -> str:
@@ -56,7 +71,7 @@ def provenance_list(settings, limit: int = 20) -> list[str]:
         lines = ["[Satou] Daftar ID URL sumber (bukan ID klaim atau evidence):"]
         for source, latest in rows:
             version = latest.version if latest else 0
-            title = " ".join(source.source_title.split())[:75]
+            title = _display(source.source_title, 75)
             lines.append(
                 f"  Source #{source.source_id} | {source.hostname[:100]} "
                 f"| versi={version} | {title}"
@@ -95,13 +110,20 @@ def provenance_show(settings, source_id: int) -> list[str]:
         lines = [
             f"[Satou] Provenance source #{source.source_id} "
             "(manual_unverified, bukan fact check):",
-            f"  URL tersimpan: {source.url[:500]}",
+            f"  URL tersimpan (query disembunyikan): {_safe_link(source.url)}",
             f"  Hostname: {source.hostname} | "
             f"first_seen_utc: {_when(source.first_seen_at)}",
             f"  Knowledge item ID: {source.knowledge_id} "
-            f"| source title: {source.source_title[:100]}",
+            f"| source title: {_display(source.source_title, 100)}",
         ]
         lines.extend(_format_fields(latest))
+        if latest and latest.source_fingerprint != source.fingerprint:
+            lines.append(
+                "  PERINGATAN: URL/judul sumber berubah sejak anotasi "
+                "terakhir. Metadata lama tidak berlaku untuk versi baru. "
+                "Untuk memperbarui, input SEMUA enam field (gunakan null "
+                "untuk yang belum diketahui)."
+            )
         lines.append(
             "  Waktu first_seen bukan tanggal publikasi; anotasi tidak "
             "dipakai untuk mempromosikan fakta."
@@ -158,6 +180,9 @@ def provenance_annotate(settings, source_id: int, raw_json: str,
         return
     emit(f"[Satou] Menambahkan versi {preview.expected_version + 1} "
          f"untuk source #{source_id} ({preview.source.hostname}).")
+    if preview.rebased:
+        emit("  PERINGATAN: sumber berubah; snapshot baru dibuat hanya "
+             "dari enam field yang diberikan, tanpa mewarisi metadata lama.")
     emit("  Ini metadata manual, tidak diverifikasi, tidak mengubah "
          "claim.status, evidence review, atau hubungan antar sumber.")
     try:
