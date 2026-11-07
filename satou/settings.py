@@ -66,6 +66,8 @@ class Settings:
     memory_embeddings: bool = _flag("SATOU_MEMORY_EMBEDDINGS")
     # v5.4: explicit read-only Brave search, no automatic network access
     web_search_mode: str = os.getenv("SATOU_WEB_SEARCH_MODE", "off").strip().lower()
+    # v5.5: suggest (legacy), smart (local Qwen classifier + consent prompt)
+    web_router_mode: str = os.getenv("SATOU_WEB_ROUTER_MODE", "suggest").strip().lower()
     search_provider: str = os.getenv("SATOU_SEARCH_PROVIDER", "serpapi").strip().lower()
     serpapi_key: str = os.getenv("SERPAPI_KEY", "").strip()
     google_search_api_key: str = os.getenv("GOOGLE_SEARCH_API_KEY", "").strip()
