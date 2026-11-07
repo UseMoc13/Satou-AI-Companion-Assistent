@@ -3,7 +3,7 @@ import io
 import sqlite3
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -70,7 +70,9 @@ class KnowledgeDatabaseTests(unittest.TestCase):
         # Avoid interpreting raw FTS operators or injected SQL.
         self.assertEqual(self.store.search('") OR *; DROP TABLE knowledge_items;--'), [])
         self.assertEqual(self.store.stats()["items"], 1)
-        with sqlite3.connect(self.store.path) as db:
+        # sqlite3.Connection.__exit__ commits transactions but does NOT
+        # close the file handle. Windows otherwise keeps the temp DB locked.
+        with closing(sqlite3.connect(self.store.path)) as db:
             contents = " ".join(str(v) for row in db.execute(
                 "SELECT title,excerpt FROM knowledge_items"
             ) for v in row)
