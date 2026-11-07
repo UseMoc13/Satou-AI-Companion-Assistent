@@ -21,6 +21,10 @@ Tabel baru aditif di dalam `satou_knowledge.db`:
 
 Satu source ID adalah **URL record ID**, berbeda dari knowledge ID,
 claim ID, evidence ID, dan research job ID.
+Perintah `/research-evidence-audit CLAIM_ID` sekarang juga menampilkan
+`source_id=` untuk URL pertama yang tertaut dengan evidence tersebut;
+jika satu evidence mempunyai lebih dari satu URL, gunakan
+`/provenance-list` untuk melihat seluruh Source ID.
 
 - Perubahan ditambahkan sebagai **snapshot versi baru**; perintah
   tidak menimpa atau menghapus versi lama.
