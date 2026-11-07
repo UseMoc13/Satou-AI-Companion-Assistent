@@ -175,17 +175,27 @@ def knowledge_extract(settings, local_model, *, limit: int = 3) -> list[str]:
         model = getattr(settings, "knowledge_extract_model", "qwen3.5:2b")
         result = extract_pending(
             store, local_model, model, limit=limit,
-            num_ctx=getattr(settings, "num_ctx", 4096)
+            num_ctx=getattr(settings, "num_ctx", 4096),
+            format_retry=getattr(settings, "knowledge_extract_format_retry", True),
         )
-        return [
+        lines = [
             f"[Satou] Ekstraksi kandidat fakta via Ollama lokal: {model}",
             f"  Sumber dicoba: {result['attempted']} | selesai: {result['processed']} "
             f"| gagal/perlu retry: {result['failed']}",
             f"  Kandidat baru: {result['claims']} | tautan bukti baru: "
             f"{result['evidence']}",
+            f"  Retry format JSON: {result['format_retries']} "
+            f"| berhasil setelah retry: {result['format_recovered']}",
             "  Status seluruh klaim: candidate (BUKAN fakta terverifikasi).",
             "  Tidak memanggil layanan pencarian internet atau cloud.",
         ]
+        if result["reasons"]:
+            detail = ", ".join(
+                f"{reason}={count}"
+                for reason, count in sorted(result["reasons"].items())
+            )
+            lines.append(f"  Penyebab batch (kode saja): {detail}")
+        return lines
     except (sqlite3.Error, OSError, ValueError, TypeError, ProviderError):
         return [
             "[Satou] Ekstraksi klaim tidak dapat dilakukan.",
@@ -214,6 +224,37 @@ def knowledge_claim_list(settings, *, limit: int = 10) -> list[str]:
         return lines
     except (sqlite3.Error, OSError, ValueError):
         return ["[Satou] Daftar klaim tidak dapat dibaca."]
+
+
+def knowledge_extract_diagnostics(settings) -> list[str]:
+    """Read-only aggregate failure counts; never display raw source text."""
+    if not getattr(settings, "knowledge_claims_enabled", False):
+        return ["[Satou] Atomic Claim Extraction belum diaktifkan."]
+    store = _store(settings)
+    if store is None:
+        return ["[Satou] Knowledge Store belum diaktifkan."]
+    try:
+        model = getattr(settings, "knowledge_extract_model", "qwen3.5:2b")
+        stats = ClaimStore(store).diagnostics(model)
+        lines = [
+            f"[Satou] Diagnostik ekstraksi lokal ({model}; hitungan saja):",
+            f"  Percobaan gagal tercatat: {stats['failed_attempts']}",
+            f"  Sumber pending yang pernah gagal: "
+            f"{stats['failed_pending_sources']}",
+        ]
+        for reason, count in sorted(stats["reasons"].items()):
+            lines.append(f"  {reason}: {count}")
+        lines.append(
+            "  Tidak menyimpan respons model, kutipan, URL, query, atau API key "
+            "di tabel diagnostik."
+        )
+        lines.append(
+            "  legacy_unknown = kegagalan lama sebelum pencatatan kategori; "
+            "bukan indikasi kesalahan data."
+        )
+        return lines
+    except (sqlite3.Error, OSError, ValueError):
+        return ["[Satou] Diagnostik ekstraksi tidak dapat dibaca."]
 
 
 def knowledge_claim_audit(settings, *, limit: int = 20) -> list[str]:
