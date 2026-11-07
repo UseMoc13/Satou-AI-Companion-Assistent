@@ -124,7 +124,7 @@ Saat Satou meminta izin, ketik `TIDAK`. Lalu cek
 `/provenance-stats` dan `/provenance-history SOURCE_ID 5`.
 Tidak diperlukan menulis anotasi sungguhan untuk tes penolakan.
 
-**Target keseluruhan 568 unit test** (537 sebelumnya + 31 baru),
+**Target keseluruhan 569 unit test** (537 sebelumnya + 32 baru),
 bukan angka yang sudah diuji pada PC pengguna.
 
 ## Fase lanjutan
