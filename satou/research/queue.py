@@ -21,8 +21,8 @@ GAP_CODES = frozenset({
     "stale_evidence", "source_conflict", "unclear_scope",
 })
 STATUSES = frozenset({
-    "queued_local", "needs_web_permission", "completed", "blocked",
-    "cancelled", "failed",
+    "queued_local", "needs_web_permission", "needs_human_review",
+    "completed", "blocked", "cancelled", "failed",
 })
 # Only obvious high-risk strings. New web query generation, which is NOT
 # implemented, must have additional fail-closed redaction/approval.
@@ -64,7 +64,8 @@ class ResearchQueueStore:
                 "'inconsistent_reason','stale_evidence',"
                 "'source_conflict','unclear_scope')),"
                 "state TEXT NOT NULL CHECK(state IN ("
-                "'queued_local','needs_web_permission','completed',"
+                "'queued_local','needs_web_permission','needs_human_review',"
+                "'completed',"
                 "'blocked','cancelled','failed')),"
                 "priority INTEGER NOT NULL CHECK(priority BETWEEN 1 AND 5),"
                 "created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,"
@@ -143,7 +144,12 @@ class ResearchQueueStore:
             "claim_id": claim_id, "gap_code": gap_code,
             "local_sources": len(hits),
             "titles": tuple(hit.title for hit in hits),
-            "web_required": True,  # corroboration is NOT verification
+            "web_required": gap_code not in {
+                "subjective_claim", "inconsistent_reason",
+            },
+            "human_review_required": gap_code in {
+                "subjective_claim", "inconsistent_reason",
+            },
         }
 
     def enqueue(self, claim_id: int, *, priority: int = 3) -> tuple[int, bool]:
@@ -209,13 +215,17 @@ class ResearchQueueStore:
         # No saved query, source text or personal memory is sent anywhere.
         plan = self.plan(item.claim_id)
         if item.state == "queued_local":
+            next_state = (
+                "needs_human_review" if plan["human_review_required"]
+                else "needs_web_permission"
+            )
             stamp = int(time.time())
             with self.knowledge._connect() as db:
                 cur = db.execute(
                     "UPDATE knowledge_research_jobs "
-                    "SET state='needs_web_permission',updated_at=? "
+                    "SET state=?,updated_at=? "
                     "WHERE id=? AND state='queued_local'",
-                    (stamp, job_id)
+                    (next_state, stamp, job_id)
                 )
                 if cur.rowcount:
                     db.execute(
@@ -238,7 +248,7 @@ class ResearchQueueStore:
                 "UPDATE knowledge_research_jobs "
                 "SET state='cancelled',updated_at=? "
                 "WHERE id=? AND state IN "
-                "('queued_local','needs_web_permission')",
+                "('queued_local','needs_web_permission','needs_human_review')",
                 (stamp, job_id)
             )
             if result.rowcount:
