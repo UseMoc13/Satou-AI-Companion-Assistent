@@ -64,4 +64,9 @@ class Settings:
     memory_fact_budget: int = int(os.getenv("SATOU_MEMORY_FACT_BUDGET", "700"))
     companion_auto_capture: bool = _flag("SATOU_COMPANION_AUTO_CAPTURE", False)
     memory_embeddings: bool = _flag("SATOU_MEMORY_EMBEDDINGS")
+    # v5.4: explicit read-only Brave search, no automatic network access
+    web_search_mode: str = os.getenv("SATOU_WEB_SEARCH_MODE", "off").strip().lower()
+    brave_search_api_key: str = os.getenv("BRAVE_SEARCH_API_KEY", "").strip()
+    web_search_results: int = int(os.getenv("SATOU_WEB_SEARCH_RESULTS", "4"))
+    web_search_timeout: int = int(os.getenv("SATOU_WEB_SEARCH_TIMEOUT", "10"))
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
