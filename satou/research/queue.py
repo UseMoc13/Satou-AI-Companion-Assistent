@@ -194,8 +194,19 @@ class ResearchQueueStore:
         item = self.get(job_id)
         if item.state in {"cancelled", "blocked", "completed", "failed"}:
             raise ValueError("Research job sudah tidak bisa diproses")
-        # Recheck privacy and current claim before processing. No saved
-        # query, source text or personal memory is passed to a provider.
+        # Recheck privacy, exact claim version and policy before processing.
+        # A revised claim must be assigned a NEW job rather than silently
+        # inheriting an old job's prior state.
+        claim, _ = self._claim(item.claim_id)
+        with self.knowledge._connect() as db:
+            original_fp = db.execute(
+                "SELECT claim_fingerprint FROM knowledge_research_jobs "
+                "WHERE id=?", (job_id,)
+            ).fetchone()[0]
+        if (hashlib.sha256(claim.encode("utf-8")).hexdigest() != original_fp
+                or item.policy_version != QUEUE_POLICY):
+            raise ValueError("Klaim atau versi kebijakan berubah; buat job baru")
+        # No saved query, source text or personal memory is sent anywhere.
         plan = self.plan(item.claim_id)
         if item.state == "queued_local":
             stamp = int(time.time())
