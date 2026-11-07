@@ -84,6 +84,7 @@ class ResearchGroundingTests(unittest.TestCase):
         output = io.StringIO()
         with patch("satou.cli.Settings", return_value=settings), \
              patch("satou.cli.Assistant", return_value=fake), \
+             patch("sys.argv", ["satou"]), \
              patch("builtins.input", side_effect=[
                  "Tanggal rilis Silksong terbaru", "/exit"
              ]), redirect_stdout(output):
