@@ -125,7 +125,7 @@ python -m unittest discover -s tests -v
 python main.py
 ```
 
-**Expected target:** **31 new tests**, **703 total** (672 + 31).
+**Expected target:** **32 tests (31 initial + 1 Markdown warning regression)**, **704 total after warning fix** (672 + 31).
 These numbers are **targets, not confirmed Windows test results**.
 
 At the Satou prompt, first confirm that writing is blocked with
