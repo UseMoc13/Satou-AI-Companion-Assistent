@@ -47,8 +47,13 @@ class Assistant:
                                       'game-intro' if game_intro_reply(prompt) is not None else
                                       'system-clock')
         context = self._memory_context(prompt)
-        msgs = ([{'role':'system','content':system_prompt(self.settings.name, context)}]
-                + self.history[-12:] + [{'role':'user','content':prompt}])
+        msgs = [{'role':'system','content':system_prompt(self.settings.name, context)}]
+        # Optional local-only RAG. Never forward newly collected web
+        # knowledge implicitly to a cloud model.
+        knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
+        if knowledge:
+            msgs.append({'role':'system','content':knowledge})
+        msgs += self.history[-12:] + [{'role':'user','content':prompt}]
         if backend == 'cloud':
             if not self.settings.enable_cloud:
                 raise ValueError('Cloud dinonaktifkan. Set SATOU_ENABLE_CLOUD=true untuk !cloud')
@@ -103,8 +108,11 @@ class Assistant:
                 return
 
         context = self._memory_context(prompt)
-        msgs = ([{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
-                + self.history[-12:] + [{'role': 'user', 'content': prompt}])
+        msgs = [{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
+        knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
+        if knowledge:
+            msgs.append({'role': 'system', 'content': knowledge})
+        msgs += self.history[-12:] + [{'role': 'user', 'content': prompt}]
 
         if backend == "cloud":
             if not self.settings.enable_cloud:
@@ -221,6 +229,25 @@ class Assistant:
             self.memory.log("user", question)
             self.memory.log("assistant", answer)
         return answer
+
+    def _knowledge_context(self, prompt: str) -> str:
+        """Retrieve bounded local web evidence, never from a network API.
+
+        Off by default. This is untrusted source data, not a personal fact,
+        and expired evidence is explicitly labelled as requiring recheck.
+        """
+        if not (getattr(self.settings, "knowledge_enabled", False)
+                and getattr(self.settings, "knowledge_context_enabled", False)):
+            return ""
+        directory = getattr(self.settings, "data_dir", None)
+        if directory is None:
+            return ""
+        import sqlite3
+        from satou.memory.knowledge import KnowledgeStore
+        try:
+            return KnowledgeStore(directory).context(prompt, limit=2)
+        except (sqlite3.Error, OSError, ValueError):
+            return ""
 
     def _memory_context(self, prompt: str) -> list[str]:
         """Build an LLM context from stored facts, never from an LLM SQL query."""
