@@ -10,7 +10,7 @@ from satou.memory.extraction import extract_fact
 from satou.tools.web_search import search_web, validate_query, SearchError
 from satou.tools.web_grounding import should_offer_web_search
 from satou.tools.web_router import needs_web_search
-from satou.tools.web_manager import search_with_consent, usage_report
+from satou.tools.web_manager import search_with_consent, usage_report, cache_report
 from satou.tools.web_context import resolve_search_context
 
 
@@ -23,7 +23,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /ask PERMINTAAN, /tool-audit,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
-        print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage,')
+        print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
@@ -31,6 +31,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
     elif command == '/search-usage':
         for line in usage_report(s):
+            print(line)
+    elif command == '/search-cache':
+        for line in cache_report(s):
             print(line)
     elif command.startswith('/search ') or command.startswith('/research '):
         research = command.startswith('/research ')
