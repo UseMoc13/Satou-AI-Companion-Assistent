@@ -33,6 +33,42 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.10 (stage 1) — Opt-in local evidence entailment
+
+**Windows-verified baseline:** v5.9.4 passed **406/406 unit tests**.
+Live saved knowledge currently has 15 source-linked candidate claims,
+9 of 10 excerpts processed, and original sources/embeddings preserved.
+
+v5.10 stage 1 adds **manual quote-level model assessments** in new
+SQLite tables, separate from existing candidates and personal memory.
+`/knowledge-review [1-5]` asks the **local** Ollama model whether an
+exact source quote entails, explicitly contradicts or insufficiently
+supports a candidate claim. Deterministic checks mark ambiguous
+source anchors and subjective opinions as insufficient first, without
+using the model. All results are **assessments**, not verified truth.
+`claim.status` is never promoted from `candidate`.
+
+A review links to its claim, quote, source, local reviewer model
+and content fingerprint. Matching reviews are skipped on rerun,
+source changes create a new historical review rather than overwrite
+old evidence, and failed reviews remain pending but move behind
+untried pairs. Commands `/knowledge-review-stats` and
+`/knowledge-reviews [1-20]` inspect model assessments.
+Enable explicitly in private `.env`:
+
+```dotenv
+SATOU_KNOWLEDGE_ENABLED=true
+SATOU_KNOWLEDGE_CLAIMS_ENABLED=true
+SATOU_KNOWLEDGE_REVIEW_ENABLED=true
+SATOU_KNOWLEDGE_REVIEW_MODEL=qwen3.5:2b
+```
+
+There are **26 new offline regressions** (target **432 tests**,
+pending Windows confirmation). No cloud/web request, automatic
+verification, status promotion, semantic conflict aggregation, or
+retraining occurs. A model may still misjudge entailment.
+[Implementation scope and Windows testing](docs/KNOWLEDGE_V510.md).
+
 ## Satou v5.9.4 — Extraction failure diagnostics and one JSON-only retry
 
 **User Windows baseline:** 382/382 unit tests passed after v5.9.3.
