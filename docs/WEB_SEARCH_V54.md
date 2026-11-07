@@ -1,5 +1,37 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.7.2 — Original game vs spin-off and banner date format
+
+Windows v5.7.1: **264/264** offline tests passed. Live search also verified
+that `/search-usage` counted 4 Tavily attempts and a repeated search
+used the local cache without increasing API requests.
+
+Live research still showed two errors: the original **Arknights** release
+question combined the base game's 2019/2020 dates with **Arknights:
+Endfield** (a different game), and a banner summary was replaced by
+source excerpts even though its dates were merely formatted differently
+from the source.
+
+This patch excludes *Endfield* titled sources from original-Arknights
+release and operator-banner questions, **unless Endfield is explicitly
+requested**. It applies equally to cached results. It also checks
+unsupported **four-digit years** and invalid citation indices, rather
+than rejecting every number in a natural-language answer (e.g. dates
+`2026/11/15` versus `15 November 2026`, or `#24` banner names).
+
+The research prompt now emphasizes differentiation of base game versus
+spin-off and **CN versus Global server** dates, and asks Qwen to answer
+the user's question directly in Indonesian without greeting-only
+responses.
+
+**Limits:** The new check is still lexical, not proof of all factual
+claims. An incorrect assertion without a conflicting year or invalid
+citation may survive. This patch adds **four offline regression tests**;
+expected total **268** (264 + 4). No live provider quota is required
+for unit tests.
+
+
+
 ## v5.7.1 — Contextual follow-up search and DLC date guard
 
 Windows v5.7 verified **252/252 offline tests** and live Tavily usage
