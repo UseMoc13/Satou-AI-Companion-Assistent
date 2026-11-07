@@ -16,7 +16,7 @@ _TIMELY = re.compile(
     r"harga (?:sekarang|terbaru|saat ini))\b",
     re.IGNORECASE,
 )
-_RELEASE = re.compile(r"\b(?:tanggal rilis|kapan rilis|release date|peluncuran|launch date)\b", re.I)
+_RELEASE = re.compile(r"\b(?:tanggal rilis|kapan rilis|rilis|release date|peluncuran|launch date)\b", re.I)
 _DLC = re.compile(r"\b(?:dlc|expansion|ekspansi|konten tambahan)\b", re.I)
 _NO_DATE = re.compile(r"(?:belum ada|tidak ada|belum memiliki|tidak memiliki|belum diumumkan).{0,85}(?:tanggal|jadwal|rilis|peluncuran)", re.I | re.S)
 _MONTHS = (
@@ -56,6 +56,26 @@ def guard_research_answer(question: str, results, answer: str) -> str:
     ).strip()
     if not _RELEASE.search(question):
         return answer
+    # A search snippet explicitly marking a DLC's date "TBC/TBA" is
+    # stronger evidence of uncertainty than dates for the base game,
+    # soundtrack, or platform ports elsewhere in search results.
+    if _DLC.search(question):
+        for index, result in enumerate(results[:5], 1):
+            excerpt = str(result.snippet)
+            if (re.search(r"\\brelease\\s+date\\s*:\\s*(?:TBC|TBA|TBD)\\b", excerpt, re.I)
+                    and re.search(r"\\b(?:dlc|expansion|ekspansi)\\b",
+                                  result.title + " " + excerpt, re.I)):
+                year = re.search(r"\\b20\\d{2}\\b", excerpt)
+                year_info = (
+                    f" Cuplikan menyebut rencana tahun {year.group(0)}, "
+                    "tetapi bukan tanggal peluncuran yang pasti."
+                    if year else ""
+                )
+                return (
+                    f"Menurut sumber [{index}] {result.title}, tanggal pasti "
+                    f"rilis DLC masih TBC (belum diumumkan).{year_info} "
+                    f"Sumber: {result.url}. Verifikasi dengan pengumuman resmi."
+                )
     dated = []
     for index, result in enumerate(results[:5], 1):
         excerpt = " ".join(str(result.snippet).split())
