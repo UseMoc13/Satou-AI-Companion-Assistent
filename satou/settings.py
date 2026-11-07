@@ -138,4 +138,8 @@ class Settings:
     provenance_manual_enabled: bool = _flag(
         "SATOU_PROVENANCE_MANUAL_ENABLED", False
     )
+    # v5.13 phase 4: opt-in local human review of candidate source pairs.
+    dependency_review_enabled: bool = _flag(
+        "SATOU_DEPENDENCY_REVIEW_ENABLED", False
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
