@@ -12,6 +12,7 @@ from satou.tools.web_grounding import should_offer_web_search
 from satou.tools.web_router import needs_web_search
 from satou.tools.web_manager import search_with_consent, usage_report, cache_report
 from satou.tools.web_context import resolve_search_context
+from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, maybe_store_web_sources
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -24,6 +25,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /tools, /ask PERMINTAAN, /tool-audit,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
+        print('         /knowledge-stats, /knowledge-search KATA_KUNCI,')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
@@ -34,6 +36,13 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print(line)
     elif command == '/search-cache':
         for line in cache_report(s):
+            print(line)
+    elif command == '/knowledge-stats':
+        for line in knowledge_stats(s):
+            print(line)
+    elif command.startswith('/knowledge-search '):
+        phrase = command[len('/knowledge-search '):].strip()
+        for line in knowledge_search(s, phrase):
             print(line)
     elif command.startswith('/search ') or command.startswith('/research '):
         research = command.startswith('/research ')
@@ -57,6 +66,16 @@ def handle_command(command: str, ai: Assistant) -> bool:
         )
         if not results:
             return True
+        # The user authorized the web request already. Only explicitly
+        # opted-in local knowledge capture occurs; no new API call.
+        # Knowledge saving failures must not break the research answer.
+        try:
+            stored = maybe_store_web_sources(s, results)
+            if stored is not None:
+                print(f"[Satou] Knowledge lokal: {stored[0]} catatan baru, "
+                      f"{stored[1]} relasi sumber baru.")
+        except (ValueError, OSError, RuntimeError) as exc:
+            print("[Satou] Penyimpanan Knowledge Store dilewati karena gagal.")
         for index, result in enumerate(results, 1):
             print(f"  [{index}] {result.title}")
             print(f"      {result.url}")
