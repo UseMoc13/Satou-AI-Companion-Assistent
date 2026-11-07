@@ -33,6 +33,25 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.7.3 — Natural release questions & safer small-model chat
+
+The Windows v5.7.2 baseline passed **268/268 tests**. A live
+conversation nevertheless showed Qwen3.5:2b confusing Arknights with
+Genshin Impact and inventing a release date.
+
+Natural-language questions such as `kapan arknights rilis?` now go
+through the existing **consent-gated research suggestion** in Smart
+Web mode rather than silently receiving an unverified local answer.
+The search still requires an explicit uppercase `YA`; refusal spends
+zero credits. A narrow game-recognition request such as `apakah kamu
+mengetahui game Arknights?` gets a safe non-factual introduction
+rather than an unsupported guess. Both text and voice stream paths
+are covered.
+
+This is not complete fact checking of the local model. **9 regression
+tests** bring the target to **277**, pending Windows verification.
+[Details](docs/WEB_SEARCH_V54.md).
+
 ## Satou v5.7.1 — Follow-up context and source-mismatch fix
 
 Live tests found two critical problems: a follow-up Arknights
