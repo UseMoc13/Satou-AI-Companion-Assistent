@@ -34,7 +34,6 @@ def _parse(raw: str, excerpt: str) -> tuple[list[tuple[str, str]], bool]:
     if not isinstance(raw, str) or not 1 <= len(raw) <= 4800:
         return [], False
     raw = raw.strip()
-    fenced = re.fullmatch(r"(?s:...)", "")
     fenced = re.fullmatch(r"(?s:\x60\x60\x60(?:json)?\s*(.*?)\s*\x60\x60\x60)", raw, re.I)
     if fenced:
         raw = fenced.group(1)
