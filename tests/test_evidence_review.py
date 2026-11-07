@@ -173,7 +173,9 @@ class ReviewTests(Fixture):
         r = assess_pending(self.knowledge, self.local, MODEL, limit=1)
         self.assertEqual(r["failed"], 1)
         self.assertEqual(self.reviews.stats(MODEL)["pending"], 4)
-        self.local.chat.assert_called_once()
+        self.assertEqual(self.local.chat.call_count, 2)
+        self.assertEqual(r["format_retries"], 1)
+        self.assertEqual(r["reasons"], {"invalid_json": 1})
 
     def test_failed_pair_deferred_for_untried_sources(self):
         first = self.reviews.pending(MODEL, limit=1)[0]
