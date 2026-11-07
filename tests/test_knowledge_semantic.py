@@ -43,7 +43,8 @@ class FakeLocalEmbedder:
         text = text.casefold()
         if "garden archive: sequel" in text:
             return [0.3, 0.9539392, 0.0]
-        if "garden archive" in text or "botanical" in text or "seeds" in text:
+        if ("garden archive" in text or "botanical" in text
+                or "flora reference" in text or "seeds" in text):
             return [1, 0, 0]
         if "star lantern" in text or "astronomy" in text:
             return [0, 1, 0]
@@ -99,20 +100,20 @@ class SemanticKnowledgeTests(unittest.TestCase):
         reopened = SemanticKnowledgeIndex(KnowledgeStore(self.directory))
         self.assertEqual(reopened.stats("embeddinggemma").indexed, 3)
         self.assertEqual(
-            reopened.semantic_search("botanical records", self.fake,
+            reopened.semantic_search("flora reference", self.fake,
                                      "embeddinggemma", limit=1)[0].title,
             GARDEN.title
         )
 
     def test_semantic_query_finds_paraphrase_without_literal_overlap(self):
         self.index.index_pending(self.fake, "embeddinggemma")
-        self.assertEqual(self.store.search("botanical records"), [])  # only in excerpt? 
-        hits = self.index.semantic_search("botanical records", self.fake,
+        self.assertEqual(self.store.search("flora reference"), []) 
+        hits = self.index.semantic_search("flora reference", self.fake,
                                           "embeddinggemma", limit=1)
         self.assertEqual(hits[0].title, GARDEN.title)
 
     def test_semantic_does_not_use_model_when_no_index_exists(self):
-        hits = self.index.semantic_search("botanical records", self.fake,
+        hits = self.index.semantic_search("flora reference", self.fake,
                                           "embeddinggemma")
         self.assertEqual(hits, [])
         self.assertEqual(self.fake.calls, [])
@@ -155,7 +156,7 @@ class SemanticKnowledgeTests(unittest.TestCase):
             db.execute("UPDATE knowledge_items SET fresh_until=0")
         self.index.index_pending(self.fake, "embeddinggemma")
         self.assertEqual(
-            self.index.semantic_search("botanical records", self.fake,
+            self.index.semantic_search("flora reference", self.fake,
                                        "embeddinggemma", include_stale=False),
             [],
         )
@@ -215,9 +216,9 @@ class KnowledgeCommandsTests(unittest.TestCase):
     def test_offline_hybrid_search_and_rag_context(self):
         knowledge_index(self.settings, self.embedder)
         self.assertIn("Garden Archive", "\n".join(
-            knowledge_search(self.settings, "botanical records", self.embedder)
+            knowledge_search(self.settings, "flora reference", self.embedder)
         ))
-        context = knowledge_context(self.settings, "botanical records", self.embedder)
+        context = knowledge_context(self.settings, "flora reference", self.embedder)
         self.assertIn("REFERENSI WEB LOKAL", context)
         self.assertIn("https://example.org/garden", context)
         self.assertIn("Cuplikan:", context)
