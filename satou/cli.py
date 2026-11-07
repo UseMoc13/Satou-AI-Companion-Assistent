@@ -13,7 +13,7 @@ from satou.tools.web_grounding import should_offer_web_search
 from satou.tools.web_router import needs_web_search
 from satou.tools.web_manager import search_with_consent, usage_report, cache_report
 from satou.tools.web_context import resolve_search_context
-from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics
+from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -30,6 +30,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /knowledge-claim-stats, /knowledge-claims [1-20], /knowledge-extract [1-5],')
         print('         /knowledge-claim-audit [1-20] (baca-saja),')
         print('         /knowledge-extract-diagnostics (ringkasan error, tanpa konten),')
+        print('         /knowledge-review [1-5], /knowledge-review-stats, /knowledge-reviews [1-20],')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
@@ -73,6 +74,19 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print(line)
     elif command == '/knowledge-extract-diagnostics':
         for line in knowledge_extract_diagnostics(s):
+            print(line)
+    elif command == '/knowledge-review-stats':
+        for line in knowledge_review_stats(s):
+            print(line)
+    elif command == '/knowledge-review' or command.startswith('/knowledge-review '):
+        value = command[len('/knowledge-review'):].strip()
+        batch = int(value) if value.isascii() and value.isdecimal() else (3 if not value else 0)
+        for line in knowledge_review(s, ai.local, limit=batch):
+            print(line)
+    elif command == '/knowledge-reviews' or command.startswith('/knowledge-reviews '):
+        value = command[len('/knowledge-reviews'):].strip()
+        count = int(value) if value.isascii() and value.isdecimal() else (10 if not value else 0)
+        for line in knowledge_review_list(s, limit=count):
             print(line)
     elif command.startswith('/search ') or command.startswith('/research '):
         research = command.startswith('/research ')
