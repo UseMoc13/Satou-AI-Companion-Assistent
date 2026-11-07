@@ -46,6 +46,16 @@ def relevant_web_results(question: str, results: list):
         all_matches = sum(bool(re.search(r"(?<!\w)" + re.escape(t) + r"(?!\w)",
                                          title + " " + snippet))
                           for t in unique)
+        # A name may denote both a video game and an unrelated company.
+        # Require at least one gaming context signal for explicitly game queries.
+        game_query = bool(re.search(r"\\b(game|gim|permainan|steam|metroidvania)\\b", question, re.I))
+        game_context = bool(re.search(
+            r"\\b(game|gaming|steam|video game|side.scroll|hack.and.slash|"
+            r"metroidvania|nintendo|xbox|playstation|pc game|action game)\\b",
+            title + " " + snippet + " " + host, re.I
+        ))
+        if game_query and not game_context:
+            continue
         if title_matches or all_matches >= minimum:
             kept.append(row)
     return kept
