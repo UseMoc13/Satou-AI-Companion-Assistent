@@ -216,9 +216,20 @@ class SemanticKnowledgeIndex:
         semantic = self.semantic_search(
             query, embedder, model, limit=5, include_stale=include_stale,
         )
+        # A strong lexical match establishes the *named subject* of the
+        # question. Cosine similarity alone cannot establish identity:
+        # unrelated games, people, libraries, etc. can share a theme.
+        # Avoid injecting semantic-only candidates that lack all query
+        # subject terms (knowledge rank 8). With no strong lexical anchor,
+        # keep semantic-only recall for paraphrases without word overlap.
+        anchored_subject = any(
+            _knowledge_rank(query, hit)[0] <= 3 for hit in lexical
+        )
         merged: dict[tuple[str, str], tuple[KnowledgeHit, float]] = {}
         for hits, weight in ((lexical, 1.3), (semantic, 1.0)):
             for rank, hit in enumerate(hits, 1):
+                if anchored_subject and _knowledge_rank(query, hit)[0] >= 8:
+                    continue
                 key = (hit.url, hit.excerpt)
                 old = merged.get(key)
                 score = weight / (12 + rank)
