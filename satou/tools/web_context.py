@@ -19,6 +19,16 @@ def resolve_search_context(question: str, history) -> tuple[str, str]:
     """Return (search question, explicit previous user game title or '')."""
     if not isinstance(question, str) or not _FOLLOWUP.search(question):
         return question, ""
+    # "DLC Hollow Knight Silksong" already names the desired subject.
+    # Never mix it with a different game mentioned previously.
+    explicit_dlc = re.search(
+        r"\b(?:dlc|expansion|ekspansi)\s+([A-Za-z][A-Za-z0-9_-]{2,})",
+        question, re.I,
+    )
+    if explicit_dlc and explicit_dlc.group(1).casefold() not in {
+        "baru", "terbaru", "berikutnya", "selanjutnya", "rilis", "untuk",
+    }:
+        return question, ""
     for turn in reversed((history or [])[-12:]):
         if not isinstance(turn, dict) or turn.get("role") != "user":
             continue
