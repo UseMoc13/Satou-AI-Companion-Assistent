@@ -19,17 +19,18 @@ def validate_web_answer(answer: str, results: list) -> str:
     refs = [int(n) for n in re.findall(r"\[(\d{1,2})\]", text)]
     wrong_refs = any(n < 1 or n > len(results) for n in refs)
     evidence = " ".join(r.title + " " + r.snippet for r in results)
-    # Avoid treating marker indexes or years of publication in URLs as facts.
-    numbers = set(re.findall(r"(?<!\w)\d+(?:[.,]\d+)?(?!\w)", evidence))
-    claim_numbers = {
-        n for n in re.findall(r"(?<!\w)\d+(?:[.,]\d+)?(?!\w)", re.sub(r"\[\d+\]", "", text))
-        if len(n) >= 2
-    }
-    unsupported = claim_numbers - numbers
+    # Year claims are high-impact and easy to compare reliably. Do not
+    # compare every number: dates can be written 2026/11/15 in sources
+    # but "15 November 2026" by Qwen; banner numbers and star ratings
+    # also have different notation.
+    source_years = set(re.findall(r"(?<!\d)20\d{2}(?!\d)", evidence))
+    answer_years = set(re.findall(r"(?<!\d)20\d{2}(?!\d)",
+                                      re.sub(r"\[\d+\]", "", text)))
+    unsupported = answer_years - source_years
     if not wrong_refs and not unsupported:
         return text
     lines = [
-        "Ada rincian angka atau sitasi dalam jawaban model yang tidak didukung "
+        "Ada rincian tahun atau sitasi dalam jawaban model yang tidak didukung "
         "cuplikan sumber. Berikut bukti pencarian yang tersedia:"
     ]
     for i, row in enumerate(results[:3], 1):
