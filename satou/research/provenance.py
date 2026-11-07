@@ -207,7 +207,7 @@ def format_claim_evidence_audit(result: ClaimEvidenceAudit) -> list[str]:
             datetime.fromtimestamp(
                 source.first_seen_at, timezone.utc
             ).strftime("%Y-%m-%d")
-            if source.first_seen_at > 0 else "tidak_tersedia"
+            if 0 < source.first_seen_at < 4102444800 else "tidak_tersedia"
         )
         lines.append(
             f"  [{i}] evidence #{source.evidence_id} | {source.hostname} "
