@@ -1,3 +1,53 @@
+## v5.8.1 — Generic topic-aware local ranking
+
+Windows baseline after the topic-switching hotfix: **320/320 unit
+tests passed**, including **21/21 context follow-up tests**. Live
+`/research apa itu Hollow Knight` correctly hit the previously
+approved Tavily cache, without network charge, and stored **zero
+new entries** on the repeated evidence. Knowledge Store stayed at
+10 source-linked excerpts.
+
+Remaining problem visible in the same session: `/knowledge-search
+Hollow Knight` ranked articles about *Hollow Knight: Silksong* and a
+separate DLC above or alongside evidence about the original game.
+This did not corrupt the database but could inject off-topic context
+into Qwen.
+
+This small update **does not purge or rewrite old knowledge**. It
+introduces a generic deterministic second-pass reranker over a
+bounded set of FTS5 candidates. Exact named subjects and
+catalog-style titles receive priority; title extensions, sequels,
+spin-offs, and DLC are demoted for queries that do not request them.
+When the user explicitly asks for the related item, that related
+source can rank first. There are **no per-game title definitions,
+new API calls, embeddings or model calls**.
+
+It is only a lexical heuristic, not full entity resolution.
+Ambiguous subjects and incorrect source articles remain possible;
+semantic embeddings, fact-level consolidation and safe curation
+are still later work. Existing records remain intact, accessible
+through appropriately specific queries.
+
+**5 focused offline regression tests** using a fictional project
+name were added. Expected suite: **325 tests** (320 Windows-verified
+baseline + 5), pending Windows execution.
+
+Commands:
+
+```powershell
+git switch develop
+git pull origin develop
+python -m unittest discover -s tests -p "test_knowledge_ranking.py" -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Inside Satou, try `/knowledge-search Hollow Knight` (the base
+game should rank ahead of sequel-only and DLC-only articles) and
+`/knowledge-search Hollow Knight Silksong` (the related game should
+remain searchable). Neither command requires internet permission
+or consumes API credits. All current evidence remains in SQLite.
+
 ## Live Windows evaluation and context-routing hotfix
 
 The latest user Windows run confirms **315/315 total unit tests** and
