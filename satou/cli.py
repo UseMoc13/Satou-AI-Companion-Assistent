@@ -13,7 +13,7 @@ from satou.tools.web_grounding import should_offer_web_search
 from satou.tools.web_router import needs_web_search
 from satou.tools.web_manager import search_with_consent, usage_report, cache_report
 from satou.tools.web_context import resolve_search_context
-from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources
+from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -27,6 +27,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
+        print('         /knowledge-claim-stats, /knowledge-claims [1-20], /knowledge-extract [1-5],')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
@@ -49,6 +50,19 @@ def handle_command(command: str, ai: Assistant) -> bool:
         value = command[len('/knowledge-index'):].strip()
         batch = int(value) if value.isascii() and value.isdecimal() else (10 if not value else 0)
         for line in knowledge_index(s, ai.local, limit=batch):
+            print(line)
+    elif command == '/knowledge-claim-stats':
+        for line in knowledge_claim_stats(s):
+            print(line)
+    elif command == '/knowledge-extract' or command.startswith('/knowledge-extract '):
+        value = command[len('/knowledge-extract'):].strip()
+        batch = int(value) if value.isascii() and value.isdecimal() else (3 if not value else 0)
+        for line in knowledge_extract(s, ai.local, limit=batch):
+            print(line)
+    elif command == '/knowledge-claims' or command.startswith('/knowledge-claims '):
+        value = command[len('/knowledge-claims'):].strip()
+        count = int(value) if value.isascii() and value.isdecimal() else (10 if not value else 0)
+        for line in knowledge_claim_list(s, limit=count):
             print(line)
     elif command.startswith('/search ') or command.startswith('/research '):
         research = command.startswith('/research ')
