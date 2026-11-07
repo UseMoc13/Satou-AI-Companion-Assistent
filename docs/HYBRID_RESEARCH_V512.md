@@ -91,7 +91,6 @@ git pull origin develop
 git fetch origin feature/v5-12-consent-research
 git switch feature/v5-12-consent-research
 
-python -m unittest discover -s tests -p "test_public_query.py" -v
 python -m unittest discover -s tests -p "test_research_run.py" -v
 python -m unittest discover -s tests -p "test_research_queue.py" -v
 python -m unittest discover -s tests -p "test_web_manager.py" -v
@@ -100,9 +99,7 @@ python -m unittest discover -s tests -v
 python main.py
 ```
 
-The public-query tests are in `test_research_run.py`; there is no
-separate `test_public_query.py`. Expect the first command to find 0
-tests, then the second to run the public-query and consent tests.
+The public-query and consent regressions both live in `test_research_run.py`.
 Full-suite target: **514** (not yet run). Confirm that
 `/knowledge-claim-stats`, `/knowledge-review-stats` and `/search-usage`
 are unchanged before and after a denied request.
