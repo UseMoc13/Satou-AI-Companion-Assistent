@@ -1,3 +1,73 @@
+## v5.9.3 — Extraction quality guard and non-destructive audit
+
+The user verified **24/24 claim tests** and the **376/376 full
+Windows suite**. In a live `qwen3.5:2b` run, the first three stored
+source excerpts yielded six candidate claims, but later extraction
+batches produced two or more failed responses. Eight candidates were
+present after five sources had been processed. No Tavily/SerpApi
+credits were consumed.
+
+**Live quality issue:** a candidate about Arknights celebration
+events combined a Global schedule, a specific event name and CN
+timing, despite its evidence quote mentioning only the Global
+schedule. Other candidates used context-dependent wording such as
+"Permainan ini", "first" and "tahun yang sama".
+
+The latest fix adds generic conservative source-anchor checks:
+- A candidate with deictic/relative subject or time references is
+  rejected in favor of a standalone claim.
+- Newly mentioned quoted event/product names, uppercase acronyms
+  (including region identifiers), named terms and ordinal/time
+  qualifiers must be present in the source excerpt's chosen quotation
+  and/or title as appropriate; invented dates still fail existing
+  numeric checks.
+- The extractor prompt demands a source-anchored standalone subject,
+  emphasizes truncated snippets and prohibits expanding names,
+  ordering or release-region contexts beyond the quote.
+- Manual **`/knowledge-claim-audit [1-20]`** checks *previously
+  stored candidates* using the new heuristics and prints candidates
+  that need inspection. This command is **read-only**: it does not
+  erase, rewrite, reverify or reclassify legacy claims.
+- Candidate claims never become trusted facts automatically. This
+  remains a heuristic; linguistic paraphrases or incorrect original
+  sources can still be wrong. False rejections are possible, and the
+  Qwen 2B model's output reliability is unchanged. Try 4B only if
+  already installed and needed; changing the configured extractor
+  model indexes the pending processing ledger separately.
+
+**Six extra offline regressions** cover unsupported names/regions,
+missing ordinals, ambiguous subjects, relative dates and read-only
+audit controls. Expected full suite: **382 tests** (376 Windows
+baseline + 6), pending fresh Windows verification.
+
+Recommended checks:
+
+```powershell
+git switch develop
+git pull origin develop
+python -m unittest discover -s tests -p "test_knowledge_claims.py" -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Then inside Satou:
+
+```text
+/knowledge-claim-stats
+/knowledge-claim-audit
+/knowledge-claims 20
+/knowledge-extract 3
+/knowledge-claim-audit 20
+/knowledge-claim-stats
+/search-usage
+```
+
+The saved source and embedding totals should remain unchanged.
+Existing candidates (including imperfect old ones) are **not
+automatically cleaned**; review the audit output. Failed sources
+may remain pending for retry. There are no new web requests and no
+automatic cloud use.
+
 # Satou v5.9.2 — Atomic Claim Extraction & Evidence Linking
 
 ## Objective and current status
