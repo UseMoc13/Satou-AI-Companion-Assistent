@@ -75,7 +75,7 @@ class ResearchGroundingTests(unittest.TestCase):
         )
 
     def test_dangling_conclusion_is_removed(self):
-        response = "Game sudah dirilis [1].\\n\\n**Kesimpulan:**"
+        response = "Game sudah dirilis [1].\n\n**Kesimpulan:**"
         self.assertEqual(
             guard_research_answer("Tanggal rilis Silksong?", SOURCES, response),
             "Game sudah dirilis [1].",
