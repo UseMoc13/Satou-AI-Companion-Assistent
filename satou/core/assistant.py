@@ -188,6 +188,8 @@ class Assistant:
             keep_alive=self.settings.keep_alive,
         )
         answer = guard_research_answer(question, results, answer)
+        from satou.tools.web_validation import validate_web_answer
+        answer = validate_web_answer(answer, results)
         self.history += [
             {"role": "user", "content": question},
             {"role": "assistant", "content": answer},
