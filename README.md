@@ -33,6 +33,27 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.9.2 — Manual atomic claim candidates (experimental)
+
+**Verified Windows baseline:** 352/352 tests from v5.9.1.
+This milestone adds explicit, local-only extraction of **candidate
+factual claims** from stored web excerpts. Each candidate links to
+an exact supporting quote, source record and source URL in
+`satou_knowledge.db`, while existing FTS5 and embeddings remain intact.
+The new claimant tables are only initialized when explicitly enabled.
+
+Set `SATOU_KNOWLEDGE_CLAIMS_ENABLED=true` and optionally
+`SATOU_KNOWLEDGE_EXTRACT_MODEL=qwen3.5:2b` in private `.env`.
+Commands: `/knowledge-extract [1-5]`, `/knowledge-claims [1-20]`,
+and `/knowledge-claim-stats`. No automatic extraction, web search
+credits, model training, cloud calls, or claim promotion occur.
+**Evidence quote matching is NOT truth verification**: extracted
+claims remain marked `candidate` and are not treated as trusted facts
+by Qwen. 22 new offline tests were added; expected total **374**,
+pending user Windows verification.
+
+[Setup, limitations and tests](docs/KNOWLEDGE_V592.md).
+
 ## Satou v5.9.1 — Hybrid topic precision
 
 **User Windows verification:** v5.9 passed **347/347** tests,
