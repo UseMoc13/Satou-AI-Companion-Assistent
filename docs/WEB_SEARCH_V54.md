@@ -1,5 +1,35 @@
 # Satou v5.4 — Manual Web Search & Research
 
+## v5.4.3 — Windows regression fix and response cleanup
+
+The Windows run of v5.4.2 reported **196 tests, 195 passing and 1
+error**. The sole error came from the **test harness**, not application
+search: a unit test invoked `satou.cli.main()` while the test runner's
+`sys.argv` still contained `discover -s tests -v`. The test now patches
+`sys.argv` to `["satou"]` during the call. Existing application
+command-line parsing stays unchanged.
+
+The live SerpApi search succeeded with proper permission `YA`.
+The answer distinguished the game's launch date but was too verbose and
+ended after an unfinished `**Kesimpulan:**` heading. A targeted output
+guard now removes trailing empty headings. For a question asking about
+DLC, if Qwen's answer never clearly addresses whether a DLC date is
+supported, the output is replaced by concise, attributed source
+excerpts that **do not equate game launch with DLC release**.
+This is a narrow release-date guard, not a universal factual verifier.
+
+Two new offline tests cover these cases. Expected next suite is
+**198 tests**, not yet validated on the user's Windows machine.
+
+```powershell
+git switch develop
+git pull origin develop
+python -m unittest discover -s tests -v
+```
+
+The normal-mode smart suggestion continues to avoid spending SerpApi
+quota until the user explicitly invokes `/research` and types `YA`.
+
 ## v5.4.2 — Research grounding reliability
 
 A real SerpApi/Google test confirmed that search results were received
