@@ -32,19 +32,43 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("[Satou] Pencarian web dinonaktifkan. Set SATOU_WEB_SEARCH_MODE=manual.")
             return True
         phrase = validate_query(phrase)
-        if not getattr(s, "brave_search_api_key", ""):
-            print("[Satou] BRAVE_SEARCH_API_KEY belum dikonfigurasi; tidak ada permintaan dikirim.")
+        provider = getattr(s, "search_provider", "brave")
+        keys = {
+            "serpapi": getattr(s, "serpapi_key", ""),
+            "google_legacy": getattr(s, "google_search_api_key", ""),
+            "brave": getattr(s, "brave_search_api_key", ""),
+        }
+        if provider not in keys:
+            print("[Satou] Provider tidak dikenal. Pilih serpapi atau google_legacy.")
             return True
-        print(f"[Satou] Pencarian internet akan mengirim kueri ini ke Brave Search: {phrase}")
+        api_key = keys[provider]
+        if not api_key:
+            key_name = {
+                "serpapi": "SERPAPI_KEY",
+                "google_legacy": "GOOGLE_SEARCH_API_KEY",
+                "brave": "BRAVE_SEARCH_API_KEY",
+            }[provider]
+            print(f"[Satou] {key_name} belum dikonfigurasi; tidak ada permintaan dikirim.")
+            return True
+        if provider == "google_legacy" and not getattr(s, "google_search_cx", ""):
+            print("[Satou] GOOGLE_SEARCH_CX belum dikonfigurasi; tidak ada permintaan dikirim.")
+            return True
+        print(f"[Satou] Pencarian internet via {provider} untuk kueri: {phrase}")
         print("Tidak mengirim memori SQLite atau isi file; pencarian hanya membaca cuplikan hasil.")
         if input("Izinkan akses internet untuk kueri ini? ketik YA: ").strip() != "YA":
             print("[Satou] Pencarian dibatalkan.")
             return True
         try:
+            options = {}
+            if provider != "brave":
+                options["provider"] = provider
+            if provider == "google_legacy":
+                options["google_cx"] = s.google_search_cx
             results = search_web(
-                phrase, api_key=s.brave_search_api_key,
+                phrase, api_key=api_key,
                 count=getattr(s, "web_search_results", 4),
                 timeout=getattr(s, "web_search_timeout", 10),
+                **options,
             )
         except SearchError as exc:
             print(f"[Satou] Pencarian gagal: {exc}")
