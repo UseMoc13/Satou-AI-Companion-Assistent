@@ -94,6 +94,18 @@ class SearchLedger:
                 (MAX_CACHE_ENTRIES,),
             )
 
+    def cache_stats(self) -> tuple[int, int]:
+        """Report valid and expired cache entry counts without exposing queries."""
+        now = int(time.time())
+        with self._connect() as db:
+            row = db.execute(
+                "SELECT COALESCE(SUM(CASE WHEN expires>? THEN 1 ELSE 0 END), 0), "
+                "COALESCE(SUM(CASE WHEN expires<=? THEN 1 ELSE 0 END), 0) "
+                "FROM search_cache",
+                (now, now),
+            ).fetchone()
+        return int(row[0]), int(row[1])
+
     @staticmethod
     def _month() -> str:
         return datetime.now(timezone.utc).strftime("%Y-%m")
