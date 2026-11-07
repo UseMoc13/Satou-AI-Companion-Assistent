@@ -755,3 +755,16 @@ tests/
 ```
 
 Next: validate optional v5.2 model-mediated memory on Windows, then improve relevance retrieval and add a memory review queue, gated voice tools and screen/camera vision.
+
+
+### Experimental v5.12 — queued web research (feature branch)
+
+The opt-in `/research-run JOB_ID` command uses the existing per-request
+uppercase `YA` approval path. It accepts only eligible `needs_web_permission`
+research jobs, screens candidate text for obvious private data, and restricts
+each foreground run to **one** provider request (no fallback). Cache hits do
+not use credits. Results are ephemeral unless the existing independent
+`SATOU_KNOWLEDGE_AUTO_SAVE=true` setting is enabled. No background web
+research or automatic fact verification is introduced. See
+[full setup and safety checks](docs/HYBRID_RESEARCH_V512.md). This branch
+still requires the Windows full-suite regression check before merge.
