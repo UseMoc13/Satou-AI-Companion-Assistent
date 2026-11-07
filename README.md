@@ -58,7 +58,7 @@ claim statuses and provider-specific `YA` confirmation are
 unchanged. No background extraction, automatic cloud calls,
 fact promotion or truth certification is introduced.
 
-**23 offline regressions added; 405 tests expected**, pending Windows
+**24 offline regressions added; 406 tests expected**, pending Windows
 verification. Read [Knowledge v5.9.4 setup and testing](docs/KNOWLEDGE_V592.md).
 
 ## Satou v5.9.3 — Candidate evidence quality hardening
