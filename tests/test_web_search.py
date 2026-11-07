@@ -131,7 +131,8 @@ class WebCommandTests(unittest.TestCase):
             handle_command("/research rekomendasi game PC", self.ai)
         self.ai.local.chat.assert_called_once()
         messages = self.ai.local.chat.call_args.args[1]
-        self.assertIn("https://example.org/game", messages[1]["content"])
+        self.assertIn("https://example.org/game", messages[2]["content"])
+        self.assertIn("JANGAN mengatakan belum ada tanggal", messages[1]["content"])
         self.assertIn("user.likes: bermain game", messages[0]["content"])
         self.assertEqual(self.ai.history[0]["content"], "rekomendasi game PC")
         self.assertNotIn("https://example.org/game", self.ai.history[0]["content"])
