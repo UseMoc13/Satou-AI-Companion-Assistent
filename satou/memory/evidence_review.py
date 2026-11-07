@@ -128,6 +128,15 @@ class EvidenceReviewStore:
                 "CREATE INDEX IF NOT EXISTS knowledge_evidence_reviews_model "
                 "ON knowledge_evidence_reviews(reviewer_model)"
             )
+            db.execute(
+                "CREATE TABLE IF NOT EXISTS knowledge_evidence_review_failures ("
+                "claim_evidence_id INTEGER NOT NULL "
+                "REFERENCES knowledge_claim_evidence(id) ON DELETE CASCADE,"
+                "reviewer_model TEXT NOT NULL,"
+                "evidence_fingerprint TEXT NOT NULL,"
+                "attempts INTEGER NOT NULL DEFAULT 0,"
+                "PRIMARY KEY(claim_evidence_id,reviewer_model,evidence_fingerprint))"
+            )
 
     def _pairs(self) -> list[EvidencePair]:
         with self.knowledge._connect() as db:
@@ -147,22 +156,24 @@ class EvidenceReviewStore:
 
     def pending(self, model: str, *, limit: int = MAX_BATCH
                 ) -> list[EvidencePair]:
-        model = _model(model)
         if type(limit) is not int or not 1 <= limit <= MAX_BATCH:
             raise ValueError("Batas review harus 1-5")
+        return self.pending_all(model)[:limit]
+
+    def note_failure(self, pair: EvidencePair, model: str) -> None:
+        """Store attempt count only; defer failed pair after new pairs."""
+        model = _model(model)
+        if type(pair) is not EvidencePair:
+            raise ValueError("Bukti tidak valid")
         with self.knowledge._connect() as db:
-            keys = {
-                (int(eid), str(fp))
-                for eid, fp in db.execute(
-                    "SELECT claim_evidence_id,evidence_fingerprint "
-                    "FROM knowledge_evidence_reviews WHERE reviewer_model=?",
-                    (model,)
-                )
-            }
-        return [
-            pair for pair in self._pairs()
-            if (pair.evidence_id, pair.fingerprint) not in keys
-        ][:limit]
+            db.execute(
+                "INSERT INTO knowledge_evidence_review_failures "
+                "(claim_evidence_id,reviewer_model,evidence_fingerprint,attempts) "
+                "VALUES(?,?,?,1) "
+                "ON CONFLICT(claim_evidence_id,reviewer_model,evidence_fingerprint) "
+                "DO UPDATE SET attempts=attempts+1",
+                (pair.evidence_id, model, pair.fingerprint)
+            )
 
     def stats(self, model: str) -> dict[str, object]:
         model = _model(model)
@@ -193,10 +204,23 @@ class EvidenceReviewStore:
                     (model,)
                 )
             }
-        return [
+            failures = {
+                (int(eid), str(fp)): int(attempts)
+                for eid, fp, attempts in db.execute(
+                    "SELECT claim_evidence_id,evidence_fingerprint,attempts "
+                    "FROM knowledge_evidence_review_failures WHERE reviewer_model=?",
+                    (model,)
+                )
+            }
+        pending = [
             pair for pair in self._pairs()
             if (pair.evidence_id, pair.fingerprint) not in keys
         ]
+        pending.sort(key=lambda pair: (
+            failures.get((pair.evidence_id, pair.fingerprint), 0),
+            pair.evidence_id
+        ))
+        return pending
 
     def save(self, pair: EvidencePair, model: str, verdict: str,
              reason: str, *, method: str) -> bool:
@@ -339,11 +363,19 @@ def assess_pending(knowledge: KnowledgeStore, local_model, model: str,
 
         if decision is None:
             result["failed"] += 1
+            try:
+                store.note_failure(pair, model)
+            except (sqlite3.Error, OSError, ValueError):
+                pass
             continue
         try:
             saved = store.save(pair, model, *decision, method=method)
         except (sqlite3.Error, OSError, ValueError):
             result["failed"] += 1
+            try:
+                store.note_failure(pair, model)
+            except (sqlite3.Error, OSError, ValueError):
+                pass
             continue
         if saved:
             result["reviewed"] += 1
