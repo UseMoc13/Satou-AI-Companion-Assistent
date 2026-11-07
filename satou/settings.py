@@ -109,4 +109,8 @@ class Settings:
     knowledge_review_model: str = os.getenv(
         "SATOU_KNOWLEDGE_REVIEW_MODEL", "qwen3.5:2b"
     ).strip()
+    # v5.10.1: one extra local call ONLY for invalid JSON/schema.
+    knowledge_review_format_retry: bool = _flag(
+        "SATOU_KNOWLEDGE_REVIEW_FORMAT_RETRY", True
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
