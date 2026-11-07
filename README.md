@@ -33,6 +33,27 @@ Install using `pip install -r requirements-piper.txt`, download both
 
 **[Detailed Piper setup for Windows](docs/PIPER_SETUP.md)**
 
+## Satou v5.8 (stage 1) — Opt-in offline knowledge foundation
+
+Satou can now preserve *source-linked web evidence* separately from user
+memory and temporary search cache, with SQLite FTS5 search, normalized
+exact-duplicate suppression, URL provenance and freshness timestamps.
+These notes are **unverified web excerpts**, not facts or model weights.
+All settings default to **off**.
+
+Enable `SATOU_KNOWLEDGE_ENABLED=true`, optionally
+`SATOU_KNOWLEDGE_AUTO_SAVE=true` after consented searches and
+`SATOU_KNOWLEDGE_CONTEXT=true` for local Qwen text/voice retrieval.
+Commands: `/knowledge-stats` and `/knowledge-search <topic>`.
+The database does **not** automatically train the model, send
+anything to cloud, fetch web pages or spend search credits; existing
+provider-specific uppercase `YA` remains required.
+
+For setup, privacy limitations and regression tests see
+[Knowledge v5.8 documentation](docs/KNOWLEDGE_V58.md).
+Semantic deduplication, knowledge consolidation, idle scheduler, and
+adaptive reasoning models remain future stages.
+
 ## Satou v5.7.5 — Better source filtering and /search-cache
 
 User-verified Windows v5.7.4 baseline: **288/288 tests passed**.
