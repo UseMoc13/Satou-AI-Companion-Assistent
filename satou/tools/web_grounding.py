@@ -56,18 +56,20 @@ def guard_research_answer(question: str, results, answer: str) -> str:
     ).strip()
     if not _RELEASE.search(question):
         return answer
-    # A search snippet explicitly marking a DLC's date "TBC/TBA" is
-    # stronger evidence of uncertainty than dates for the base game,
-    # soundtrack, or platform ports elsewhere in search results.
+    # If the source explicitly marks the DLC date as TBC/TBA, do not
+    # substitute dates for the base game or a soundtrack from other sources.
     if _DLC.search(question):
         for index, result in enumerate(results[:5], 1):
             excerpt = str(result.snippet)
-            if (re.search(r"\\brelease\\s+date\\s*:\\s*(?:TBC|TBA|TBD)\\b", excerpt, re.I)
-                    and re.search(r"\\b(?:dlc|expansion|ekspansi)\\b",
+            if (re.search(r"\brelease\s+date\s*:\s*(?:TBC|TBA|TBD)\b", excerpt, re.I)
+                    and re.search(r"\b(?:dlc|expansion|ekspansi)\b",
                                   result.title + " " + excerpt, re.I)):
-                year = re.search(r"\\b20\\d{2}\\b", excerpt)
+                year = re.search(
+                    r"(?:confirmed release year\s*:\s*|set to release in\s+)(20\d{2})",
+                    excerpt, re.I,
+                )
                 year_info = (
-                    f" Cuplikan menyebut rencana tahun {year.group(0)}, "
+                    f" Cuplikan menyebut rencana tahun {year.group(1)}, "
                     "tetapi bukan tanggal peluncuran yang pasti."
                     if year else ""
                 )
