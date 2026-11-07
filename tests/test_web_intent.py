@@ -21,7 +21,7 @@ class WebIntentTests(unittest.TestCase):
 
     def test_base_game_release_query_excludes_silksong(self):
         q = prepare_web_query("kapan tanggal rilis Hollow Knight")
-        self.assertIn("original game", q)
+        self.assertIn("original PC game", q)
         self.assertIn("-Silksong", q)
 
     def test_silksong_explicit_request_unchanged(self):
