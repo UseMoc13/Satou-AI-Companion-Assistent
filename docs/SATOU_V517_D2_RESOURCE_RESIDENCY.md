@@ -1,0 +1,280 @@
+# Satou v5.17-D2 — Model Residency & Bounded Keep-Alive
+
+**Status:** new D2 Draft branch, based on the **Windows-tested** D1
+branch. **The NEW D2 code has not yet been tested by the user.**
+Feature defaults remain **OFF**, and no model is pulled/stopped
+by the changes.
+
+## The concrete reason for D2 (user's D1 Windows report)
+
+**D1 passed its Windows acceptance tests** on 2026-11-08:
+- 34/34 D1 focused tests;
+- 35/35 C2 TaskFrame tests;
+- 26/26 B thermal tests;
+- full test suite **1115 tests, 1111 pass + 4 expected Windows
+  symlink skips**, 0 failures/errors, 36.829 seconds.
+
+The user's real CMD two-topic smoke succeeded on control flow:
+- `/model-registry` listed configured 0.8b fast / 2b chat,
+  with clear unverified quality labels.
+- `/model-preview` predicted fast for an exact low-stakes
+  pantun and chat for a more complex inventory request.
+- Task #1 (CRM) retained manual **chat** pin and its own Task Brief.
+- Task #2 (Gaming / Hollow Knight) retained manual **fast** pin,
+  used qwen3.5:0.8b, and returned the correct discussed game.
+- Returning to CRM restored its **chat** pin, selected qwen3.5:2b
+  and preserved the CRM Task Brief. Status reported two CRM
+  turns and one Gaming turn.
+
+**Remaining semantic quality failure:** The question
+"Jelaskan dua modul CRM yang menjadi fokus kita" was
+answered mostly as "Inventory", without naming
+**Inventory** and **Stock Movements** distinctly.
+The 2b model also introduced unrelated orders and
+financial reporting as if relevant. This is a model
+instruction-following and context-use gap, **not**
+evidence of broken task routing. Record for A3/D
+quality evaluation rather than treating it as fixed.
+
+The separate 2-second NVIDIA temperature sample shows:
+- GPU temperature **46–68°C**, maximum observed **68°C**;
+- GPU total memory observed **3094 MiB** before chat,
+  peak **3827 MiB** (~93.4% of a nominal 4096 MiB),
+  and back near **3094 MiB** afterward;
+- observed peak power **88.08 W**.
+
+**Critical interpretation:** thermal samples from short
+chats look cooler than a previous **85–86°C long
+benchmark**, but do NOT establish sustained-workload
+or 24/7 thermal safety. The 3827 MiB GPU allocation
+leaves little headroom relative to nominal 4 GiB.
+The 3094 MiB idle allocation does NOT prove how
+many Ollama models were resident: nvidia-smi records
+device allocations from all processes; Ollama's
+`/api/ps` is needed for actual Ollama model inventory.
+
+## What D2 actually implements
+
+### 1. Manual, local, read-only residency diagnostics
+
+`/residency-status` explicitly queries **only**
+the configured local Ollama server's **GET /api/ps**
+and reads the existing NVIDIA sensor snapshot.
+The endpoint URL is strictly limited to
+`http://127.0.0.1:PORT` or `http://localhost:PORT`
+(with no credentials, query, path, URL redirects or
+remote origin). The HTTP call has a **2-second**
+timeout, reads at most 32 KiB, and validates up to
+16 model entries. Model names and memory fields
+are strictly checked; malformed responses are
+rejected, not shown raw.
+
+The command reports:
+- *currently loaded* Ollama model names;
+- Ollama-reported `size_vram` and `size` converted
+  to MiB, plus an aggregate `size_vram`;
+- **separately**, an NVIDIA temperature, all-process
+  allocated GPU memory, and instantaneous power,
+  where the sensor is available;
+- a caution if device allocation exceeds
+  3600 MiB (practical diagnostic, NOT a
+  manufacturer damage or thermal limit).
+
+The Ollama aggregate is **not equal** to NVIDIA
+device allocated memory. These values come from
+different scopes and timings. The diagnostic
+does not stop, unload, install, pull, prewarm,
+or run any model, and does not save snapshots.
+
+`/residency-policy` shows whether the optional
+per-request lifetime policy is active. It requires
+no Ollama or GPU call.
+
+**Official Ollama API:** `https://docs.ollama.com/api/ps`
+documents GET `/api/ps` with model names and
+`size_vram`. `https://docs.ollama.com/api/chat`
+documents `keep_alive`, including `0`
+to request immediate unload after a generation.
+
+### 2. Optional strictly bounded per-request lifetime
+
+Default `SATOU_MODEL_LIFETIME_ENABLED=false`:
+**EXACT existing behavior** on direct chat and voice:
+requests keep using `SATOU_OLLAMA_KEEP_ALIVE`
+(default 30 minutes).
+
+When **explicitly** enabled, only the existing
+direct `Assistant.reply` and `reply_stream`
+Ollama `/api/chat` calls use different
+`keep_alive` values based on role:
+
+| Local role | D2 opt-in default | Interpretation |
+| --- | --- | --- |
+| fast | `0` | Ask Ollama to unload that model after completing the request |
+| chat | `30s` | Retain chat model briefly for interactive follow-ups |
+
+Allowed override values are **only**
+`0`, `15s`, `30s`, `60s`, `120s`,
+and `300s`. Invalid or unbounded values
+are refused before the model is called.
+A zero lifetime can make later interactions
+slower because the model must be reloaded.
+
+No additional API call, `ollama stop`,
+`ollama pull`, file write or background
+resource manager is introduced by enabling
+this policy. This modifies only a field in
+the existing local chat HTTP request, and
+only if the flag is ON.
+
+**NOT covered:** manual research extraction,
+embeddings, web-answer summaries, smart
+web classifier, voice warmup/preloads
+and other independent Ollama clients.
+They preserve their existing `keep_alive`
+choices, so old model allocations can remain.
+Even 0 on both fast/chat would not guarantee
+the GPU is exclusive or unloaded from other
+processes. D2 is a **bounded lifetime policy**,
+not a universal GPU scheduler.
+
+B's opt-in Thermal Guard still independently
+performs its existing admission and stream checks
+when enabled. Neither D1 nor D2 changes
+power limits, fans or GPU clocks. A user
+should not assume 4 GiB VRAM always suffices
+for multiple simultaneous larger models.
+
+## Commands
+
+| Command | Network/side effects |
+| --- | --- |
+| `/residency-policy` | Reads in-RAM settings only, no inference |
+| `/residency-status` | **GET localhost /api/ps** + **read-only nvidia-smi**; no model load/stop |
+| `/model-registry` | Existing configured role list; no HTTP |
+| `/model-status` | Existing in-RAM per-task routing policy; no HTTP |
+| `/model-preview TEXT` | Existing deterministic role decision; no inference |
+
+**No new command permits a model action, downloads models,
+or grants cloud/web/file access.**
+
+## Windows test and smoke plan
+
+Use **CMD**, not PowerShell, for the `set` syntax:
+
+```bat
+git fetch origin
+git switch --track origin/feature/v5-17-d2-resource-residency
+git pull --ff-only
+
+REM NEW D2 offline tests, no network/GPU
+python -m unittest discover -s tests -p "test_v517_d2_residency.py" -v
+
+REM Compatibility
+python -m unittest discover -s tests -p "test_v517_d_model_policy.py" -v
+python -m unittest discover -s tests -p "test_v517_c_task_context.py" -v
+python -m unittest discover -s tests -p "test_v517_b_reliability_thermal.py" -v
+python -m unittest discover -s tests -v
+```
+
+D1's previous full suite was **1115 tests, 4 skips**.
+D2 adds **26** new offline tests, so **1141 total**
+is an **expected** count, NOT a validation result.
+
+### First: read-only smoke, with lifetime flag OFF
+
+```bat
+python main.py
+```
+
+Inside Satou:
+
+```text
+/residency-policy
+/residency-status
+/model-registry
+/exit
+```
+
+This does not run LLM inference. If
+`/residency-status` says unavailable,
+inspect `ollama ps` manually; do not
+silently assume zero loaded models.
+
+### Second: short opt-in lifetime behavior (ONLY after tests)
+
+```bat
+set SATOU_STICKY_ROUTER_ENABLED=true
+set SATOU_TASK_CONTEXT_ENABLED=true
+set SATOU_MODEL_LIFETIME_ENABLED=true
+python main.py
+```
+
+Inside Satou:
+
+```text
+/residency-policy
+/residency-status
+/model-status
+/task-start CRM
+/task-brief CRM Laravel; dua modul fokus: Inventory dan Stock Movements.
+!local Sebutkan dua nama modul fokus tanpa menambah modul lain.
+/residency-status
+/task-start Gaming
+/task-brief Kita membahas Hollow Knight.
+/model-pin fast
+Apa game yang sedang kita bahas?
+/residency-status
+/task-switch 1
+/model-status
+!local Sebutkan kembali dua modul yang kita bahas.
+/residency-status
+/exit
+```
+
+For an independent baseline, use a second CMD:
+
+```bat
+ollama ps
+nvidia-smi --query-gpu=temperature.gpu,memory.used,power.draw --format=csv -l 2
+```
+
+The original user-observed 3094 MiB baseline may
+include models loaded by earlier commands or
+other GPU processes. **D2 does not retroactively
+unload them**. Compare `ollama ps`,
+`/residency-status`, and the separate
+NVIDIA reading before/after short requests
+to diagnose which model remained resident.
+
+After exiting, **clear the temporary CMD flags**:
+
+```bat
+set SATOU_MODEL_LIFETIME_ENABLED=
+set SATOU_STICKY_ROUTER_ENABLED=
+set SATOU_TASK_CONTEXT_ENABLED=
+```
+
+If using PowerShell instead:
+`$env:SATOU_MODEL_LIFETIME_ENABLED = "true"`;
+clear via `Remove-Item Env:SATOU_MODEL_LIFETIME_ENABLED`.
+Do not mix CMD and PowerShell environment syntax.
+
+### Pending acceptance gates
+
+- [ ] D2's 26 new offline tests passed on Windows
+- [ ] Full regression passed with only expected Windows skips
+- [ ] `/residency-status` lists actual loaded Ollama models and sanitizes failures
+- [ ] Snapshot and policy commands never run inference/downloads
+- [ ] Explicit opt-in TTL values reach direct chat/stream API
+- [ ] Default OFF retains exact existing keep_alive
+- [ ] Real model switch smoke shows appropriate running-model/VRAM observations
+- [ ] No unapproved Ollama stop/pull, new cloud request or GPU power/fan changes
+- [ ] No claim of sustained safety or universal model correctness
+
+**Keep Draft / unmerged until Windows evidence arrives.**
+The results should determine whether we need a D3
+**manual, consent-gated unload workflow** or just
+adjusting per-request lifetime; do not add
+automatic global unloading without explicit
+approval and tests.
