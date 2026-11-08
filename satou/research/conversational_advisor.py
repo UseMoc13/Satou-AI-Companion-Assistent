@@ -151,6 +151,15 @@ def _advice_from_intent(settings, intent: AdvisorIntent) -> str:
             detail = _FLAG_TEXT.get(flag)
             if detail:
                 lines.append(detail)
+        # A direct dependency candidate suppresses independence_unconfirmed
+        # as a flag; this does NOT prove that sources are independent.
+        # Two URLs for one item remain just one evidence record.
+        if ("possible_source_dependency" in audit.flags
+                and "independence_unconfirmed" not in audit.flags):
+            lines.append(
+                "Independensi sumber belum terverifikasi; kemiripan "
+                "atau banyaknya URL bukan bukti independensi."
+            )
         advice = recommend_next_steps(audit)
         for action in advice[:3]:
             explanation = _ADVICE_TEXT.get(action.code)
