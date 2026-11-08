@@ -2138,3 +2138,83 @@ tests. The profile does not mitigate
 model semantic hallucination or voice STT
 accuracy by itself. See
 `docs/SATOU_V517_D3_RESOURCE_PROFILES.md`.
+
+
+---
+
+## D3 Windows acceptance: 1176 tests, warm reuse, embedding smoke boundary — 2026-11-09
+
+**User Windows log from D3 branch:**
+`test_v517_d3_resource_profiles.py` **35/35 passed**
+in 0.045s. Full `python -m unittest discover -s tests -v`
+**1176 total; 1172 passed + 4 Windows symlink
+permission skips; no failures/errors** in **27.582s**.
+The intentional invalid-CLI thermal argparse
+output ended in a passed negative test.
+
+**Real manual CLI results:**
+- Initial `/resource-profile status` OFF/legacy;
+  `/resource-profile interactive` selected
+  **fast=0, chat=120s, knowledge embed=30s**
+  in RAM, matching `/residency-policy`.
+- Two consecutive `qwen3.5:2b` chat turns:
+  **load 6.43s → 0.27s** (~95.8% shorter);
+  three-stage sums **8.02s → 2.34s**
+  (~70.8% shorter). This is one successful
+  **Interactive warm reuse** case, not a
+  repeated benchmark or voice end-to-end metric.
+- Interactive `/residency-status` showed
+  **qwen3.5:2b** + **embeddinggemma:latest**,
+  Ollama-reported total **2417 MiB**
+  and separate NVIDIA device allocation
+  **3284 MiB, 64°C, 37.0W**.
+- `/resource-profile low-memory` selected
+  **fast=0, chat=30s, knowledge embed=0**
+  in RAM. One `!fast` request returned
+  successfully; next residency snapshot
+  showed only `qwen3.5:2b`, no fast or
+  embedding resident, and NVIDIA
+  **2238 MiB, 54°C, 13.1W**. The
+  **1046 MiB** difference from Interactive
+  sampling is descriptive, NOT provably
+  caused by the profile switch: elapsed
+  time, model expiry and process loads
+  all differ.
+- `/resource-profile off` successfully
+  restored legacy `SATOU_OLLAMA_KEEP_ALIVE`
+  behavior. No model stop/pull or profile
+  persistence was observed.
+
+**Honest D3 gate split:**
+- [x] 35 focused and 1176 full Windows tests
+- [x] Default-off and profile selection CLI
+- [x] Interactive two-turn warm reuse
+- [x] Low Memory configured, fast unloaded in live smoke
+- [ ] **Automatic hybrid-knowledge embedding
+  `keep_alive=0` isolated live test**;
+  mock integration passed but the user
+  only tested `!fast` after selecting
+  Low Memory. The disappearance of
+  embeddinggemma can simply be its
+  earlier `30s` expiration.
+- [ ] Production-quality instruction
+  following and short factual answers;
+  local model inaccurately described
+  foreign-key referencing values as
+  necessarily "unik" and gave an
+  irrelevant address example. Foreign
+  key values can repeat.
+
+**Disposition:** D3 *regression and
+specified manual profile smoke* accepted.
+Keep D3 **Draft PR #24**, default-OFF
+and unmerged pending real semantic embed
+trace and resource/quality decisions.
+No automatic GPU scheduler, model stop,
+cloud escalation, voice thermal stress,
+or default change. Next substantive
+roadmap focus after this narrow gate
+can return to **A3 cross-family quality
+benchmarking, concise/factual responses,
+and TaskFrame-safe knowledge relevance**.
+See `docs/SATOU_V517_D3_RESOURCE_PROFILES.md`.
