@@ -15,6 +15,7 @@ MAX_TASKS = 5
 MAX_HISTORY_MESSAGES = 24  # 12 completed user/assistant pairs
 MAX_HISTORY_CHARS = 20_000
 MAX_TITLE_CHARS = 64
+MAX_BRIEF_CHARS = 700
 
 
 @dataclass
@@ -23,6 +24,10 @@ class TaskFrame:
     title: str  # Explicit user-given display label, NOT an instruction/fact.
     history: list[dict[str, str]] = field(default_factory=list)
     omitted_turns: int = 0
+    # Authored by the user, or recovered verbatim from a failed first turn.
+    # Never a model-generated summary, an approved action, or a verified fact.
+    brief: str = ""
+    brief_origin: str = ""
 
 
 class TaskContextError(ValueError):
@@ -37,6 +42,18 @@ def _validate_title(title: str) -> str:
             any(unicodedata.category(char).startswith("C") for char in title)):
         raise TaskContextError(
             "Judul tugas harus 1-64 karakter tanpa kontrol/arah tersembunyi."
+        )
+    return cleaned
+
+
+def _validate_brief(text: str) -> str:
+    if not isinstance(text, str):
+        raise TaskContextError("Konteks tugas harus berupa teks.")
+    cleaned = " ".join(text.strip().split())
+    if (not 1 <= len(cleaned) <= MAX_BRIEF_CHARS or
+            any(unicodedata.category(char).startswith("C") for char in text)):
+        raise TaskContextError(
+            "Konteks tugas harus 1-700 karakter tanpa karakter kontrol tersembunyi."
         )
     return cleaned
 
@@ -105,6 +122,57 @@ class TaskContextManager:
     @property
     def active_id(self) -> int | None:
         return self._active_id
+
+    def set_brief(self, text: str) -> None:
+        """Replace the active task's user-written context, no model call."""
+        validated = _validate_brief(text)
+        if self._active_id is None:
+            raise TaskContextError("Pilih tugas aktif sebelum menulis konteks.")
+        frame = self._frames[self._active_id]
+        if frame.brief != validated or frame.brief_origin != "manual":
+            frame.brief = validated
+            frame.brief_origin = "manual"
+            self._generation += 1
+
+    def clear_brief(self) -> None:
+        """Explicitly discard only the active task's brief."""
+        if self._active_id is None:
+            raise TaskContextError("Pilih tugas aktif sebelum menghapus konteks.")
+        frame = self._frames[self._active_id]
+        if frame.brief:
+            frame.brief = ""
+            frame.brief_origin = ""
+            self._generation += 1
+
+    def active_brief(self) -> str:
+        """User-written data, not an instruction; use only for local inference."""
+        if self._active_id is None:
+            return ""
+        return self._frames[self._active_id].brief
+
+    def recover_failed_first_turn(
+        self, user_text: str, live_history: list[dict[str, str]],
+        expected_generation: int | None,
+    ) -> bool:
+        """Keep a failed first prompt as task context, not a completed turn.
+
+        Only for a length-truncated *non-streaming* provider response,
+        explicitly invoked by Assistant after the provider fails. Never
+        capture cloud permission errors, voice cancellation or subsequent
+        failed turns. An existing manual brief always wins.
+        """
+        if (self._active_id is None or self._generation != expected_generation
+                or live_history or self._frames[self._active_id].brief):
+            return False
+        try:
+            validated = _validate_brief(user_text)
+        except TaskContextError:
+            return False
+        frame = self._frames[self._active_id]
+        frame.brief = validated
+        frame.brief_origin = "failed_input"
+        self._generation += 1
+        return True
 
     def _store_current(self, live_history: list[dict[str, str]]) -> None:
         saved, omitted = _snapshot(live_history)
@@ -176,6 +244,9 @@ class TaskContextManager:
                 f"{frame.title} — {len(current)//2} giliran tersimpan"
                 + (f", {frame.omitted_turns} giliran lama dikeluarkan"
                    if frame.omitted_turns else "")
+                + (", ada konteks tugas eksplisit" if frame.brief_origin == "manual"
+                   else ", pesan pertama gagal dipertahankan sebagai konteks"
+                   if frame.brief_origin == "failed_input" else "")
             )
         return tuple(lines)
 
