@@ -2,6 +2,7 @@ from contextlib import nullcontext
 from satou.core.thermal_guard import ThermalGuard
 from satou.core.task_context import TaskContextManager
 from satou.core.model_policy import ModelRegistry, StickyModelRouter
+from satou.core.model_residency import ModelLifetimePolicy
 from satou.core.persona import system_prompt
 from satou.core.router import route
 from satou.providers.gemini import Gemini
@@ -30,6 +31,12 @@ class Assistant:
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
         self.memory = MemoryStore(settings.data_dir / 'satou.db')
         self.history = []
+        self._model_lifetime = (
+            ModelLifetimePolicy(
+                fast_keep_alive=settings.model_keep_alive_fast,
+                chat_keep_alive=settings.model_keep_alive_chat,
+            ) if getattr(settings, "model_lifetime_enabled", False) else None
+        )
         # Explicit local role registry; no model downloads, model switching
         # side effects or GPU/HTTP calls during assistant construction.
         self._model_router = (
@@ -53,6 +60,13 @@ class Assistant:
                 resume_c=settings.thermal_resume_c,
             ) if getattr(settings, "thermal_guard_enabled", False) else None
         )
+
+    def _local_keep_alive(self, backend: str) -> str:
+        """D2 optional per-request TTL, or exact legacy 30m setting."""
+        policy = getattr(self, "_model_lifetime", None)
+        if policy is None:
+            return self.settings.keep_alive
+        return policy.for_backend(backend, self.settings.keep_alive)
 
     def _model_policy_decision(
         self, text: str, prompt: str, backend: str,
@@ -377,7 +391,7 @@ class Assistant:
                     answer = self.local.chat(
                         model, msgs, num_ctx=self.settings.num_ctx,
                         max_tokens=self.settings.max_tokens,
-                        keep_alive=self.settings.keep_alive,
+                        keep_alive=self._local_keep_alive(backend),
                     )
             except ProviderError:
                 # A length-truncated *first* reply must not erase the
@@ -491,7 +505,7 @@ class Assistant:
                 iterator = self.local.chat_stream(
                     model, msgs, num_ctx=self.settings.num_ctx,
                     max_tokens=getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
-                    keep_alive=self.settings.keep_alive, cancel=cancel
+                    keep_alive=self._local_keep_alive(backend), cancel=cancel
                 )
                 try:
                     for part in iterator:
