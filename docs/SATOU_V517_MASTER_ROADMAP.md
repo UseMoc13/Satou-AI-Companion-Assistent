@@ -2218,3 +2218,76 @@ can return to **A3 cross-family quality
 benchmarking, concise/factual responses,
 and TaskFrame-safe knowledge relevance**.
 See `docs/SATOU_V517_D3_RESOURCE_PROFILES.md`.
+
+
+---
+
+## D3 low-memory indexed knowledge live observation — 2026-11-09
+
+After D3 passed 35/35 focused and 1176 full Windows
+tests, the user ran an additional *real local knowledge
+query* under `/resource-profile low-memory`.
+The CLI confirmed `fast=0, chat=30s,
+automatic knowledge embed=0`.
+
+`/knowledge-stats` reported **14 unique notes,
+14 sources, 14 fresh, 14 embeddings indexed,
+0 pending**. Combined with previously verified
+settings (`knowledge=True`, `context=True`,
+`semantic=True`, `retrieval=hybrid` and
+`embed_model=embeddinggemma`), the application's
+hybrid search is configured to use an embedding
+lookup if the indexed data remains usable.
+The model responded with a Hollow Knight topic
+to a generic request about saved knowledge
+(`qwen3.5:2b`: **load 7.96s, prompt 0.44s,
+generate 2.98s, 95 tokens**). The 3-stage
+sum is **11.38 seconds**; do not mistake
+this for voice end-to-end time.
+
+The next read-only `/residency-status`
+showed **only Qwen3.5:2b resident**,
+with Ollama `size_vram=1768 MiB`,
+and independent NVIDIA snapshot
+**2558 MiB allocated, 57°C, 23.8W**.
+`embeddinggemma` was absent. The user
+returned the profile to `off` normally.
+
+**Acceptance distinction:** Low Memory's
+*observed one-model residency after an indexed
+knowledge-topic request* **PASS**. However,
+no request-level trace or success counter
+showed that this exact request actually
+called `/api/embed` with `keep_alive=0`.
+It could conceivably use a fallback or
+another client could influence residency.
+Therefore **direct proof of live automatic
+embedding TTL=0 is still PENDING**.
+Unit tests already verified the adapter
+forwards `0` in mocked hybrid lookup.
+
+**Grounding/quality finding:** the
+2B answer claimed the information came
+from online sites **directly**. That
+was not established: the system was using
+a local store of *previously saved web
+evidence*, explicitly not fully verified
+facts. This overclaim is distinct from
+resource-profile correctness and supports
+a subsequent quality/knowledge grounding
+workstream. The selected knowledge item
+was not explicitly requested by name,
+and its specific source was not shown
+by the response.
+
+**Next narrowly scoped action (only if
+needed for definitive evidence):** consider
+opt-in, read-only, privacy-safe on-device
+embedding request instrumentation that
+tracks request role, keep_alive and
+success/fallback, **never query content,
+prompt strings or private source URLs**.
+No extra HTTP calls, no GPU stress, no
+model unload and no changes to profile
+defaults. D3 stays Draft #24,
+default OFF, unmerged.
