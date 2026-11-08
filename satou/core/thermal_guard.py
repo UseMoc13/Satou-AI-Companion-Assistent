@@ -120,6 +120,36 @@ class ThermalGuard:
                                    "Suhu GPU meningkat; pantau beban.")
         return ThermalDecision(True, "READY", temp, "Suhu GPU terpantau.")
 
+    def checkpoint(self) -> ThermalDecision:
+        """Optional cooperative mid-stream thermal check.
+
+        Call periodically while the admitted stream yields. If hot or
+        telemetry vanishes, stop subsequent tokens by raising. Already
+        spoken tokens cannot be unsaid, but no truncated response is
+        committed to conversation history.
+        """
+        with self._mutex:
+            if not self._active:
+                raise ThermalGuardError("Tidak ada inferensi aktif untuk diperiksa.")
+            try:
+                snapshot = self.reader()
+            except Exception:
+                snapshot = None
+            if snapshot is None:
+                raise ThermalGuardError(
+                    "Sensor GPU tidak tersedia saat streaming; respons dihentikan."
+                )
+            temp = snapshot.temperature_c
+            if temp >= self.stop_c:
+                self._latched = True
+                raise ThermalGuardError(
+                    "Suhu GPU mencapai batas kehati-hatian; streaming dihentikan."
+                )
+            return ThermalDecision(
+                True, "WARM" if temp >= self.warn_c else "READY", temp,
+                "Streaming terpantau; temperatur belum mencapai batas.",
+            )
+
     @contextmanager
     def admission(self) -> Iterator[ThermalDecision]:
         """Atomically reserve one local inference; always release on exit."""
