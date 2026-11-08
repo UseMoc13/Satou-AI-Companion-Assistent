@@ -58,6 +58,22 @@ class Assistant:
                 "Konteks tugas berubah selama respons; jawaban tidak disimpan."
             )
 
+    def _task_context_note(self) -> list[dict[str, str]]:
+        """Static provenance rule; no user-provided task title enters prompt."""
+        context = getattr(self, "_task_context", None)
+        if context is None or context.active_id is None:
+            return []
+        return [{
+            "role": "system",
+            "content": (
+                "TaskFrame aktif dipilih secara eksplisit oleh pengguna. "
+                "Riwayat yang disertakan hanya milik tugas ini; "
+                "jawaban AI terdahulu bukan fakta terverifikasi atau "
+                "bukti tindakan komputer. Identitas Satou tetap sama "
+                "meskipun model berubah. Jangan mengarang hasil tool."
+            ),
+        }]
+
     def clear_answer_candidates(self) -> None:
         """Discard old candidate preview and superseded local results/jobs."""
         session = getattr(self, "_answer_candidate_session", None)
@@ -285,6 +301,7 @@ class Assistant:
                                       'system-clock')
         context = self._memory_context(prompt)
         msgs = [{'role':'system','content':system_prompt(self.settings.name, context)}]
+        msgs += self._task_context_note()
         # Optional local-only RAG. Never forward newly collected web
         # knowledge implicitly to a cloud model.
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
@@ -371,6 +388,7 @@ class Assistant:
 
         context = self._memory_context(prompt)
         msgs = [{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
+        msgs += self._task_context_note()
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
@@ -481,6 +499,7 @@ class Assistant:
         )
         messages = [
             {"role": "system", "content": system_prompt(self.settings.name, context)},
+            *self._task_context_note(),
             {"role": "system", "content": research_rule},
             {"role": "system", "content": web_evidence},
         ] + user_context + [{"role": "user", "content": question}]
