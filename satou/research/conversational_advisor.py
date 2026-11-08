@@ -20,7 +20,7 @@ from satou.research.unified_assessment import assess_claim
 _MAX_UTTERANCE = 220
 _CLAIM_ID_RE = re.compile(
     r"\b(?:klaim|claim)\s+(?:(?:nomor|id|no\.?)\s*)?#?\s*"
-    r"([0-9]{1,9})\b",
+    r"([0-9]{1,9})(?![0-9]|[./-][0-9])\b",
     re.IGNORECASE | re.ASCII,
 )
 _START_RE = re.compile(
