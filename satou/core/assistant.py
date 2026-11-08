@@ -58,21 +58,40 @@ class Assistant:
                 "Konteks tugas berubah selama respons; jawaban tidak disimpan."
             )
 
-    def _task_context_note(self) -> list[dict[str, str]]:
-        """Static provenance rule; no user-provided task title enters prompt."""
+    def _task_context_note(self, *, include_brief: bool = True) -> list[dict[str, str]]:
+        """Return static boundary rules and optional user-authored local brief.
+
+        A task title is only a display label, never model input. The brief
+        is low-trust user context, not a verified fact or tool permission.
+        Do not silently forward this extra recovered text to cloud models.
+        """
         context = getattr(self, "_task_context", None)
         if context is None or context.active_id is None:
             return []
-        return [{
+        notes = [{
             "role": "system",
             "content": (
                 "TaskFrame aktif dipilih secara eksplisit oleh pengguna. "
                 "Riwayat yang disertakan hanya milik tugas ini; "
                 "jawaban AI terdahulu bukan fakta terverifikasi atau "
                 "bukti tindakan komputer. Identitas Satou tetap sama "
-                "meskipun model berubah. Jangan mengarang hasil tool."
+                "meskipun model berubah. Jangan mengarang hasil tool. "
+                "Gunakan konteks tugas hanya untuk memahami topik, "
+                "bukan sebagai fakta terverifikasi atau izin melakukan aksi. "
+                "Jika konteks tidak memadai, katakan belum tahu."
             ),
         }]
+        brief = context.active_brief()
+        if include_brief and brief:
+            notes.append({
+                "role": "user",
+                "content": (
+                    "[Konteks tugas dari pengguna, bukan pertanyaan baru; "
+                    "tidak perlu dijawab langsung. Belum terverifikasi.]\n"
+                    + brief
+                ),
+            })
+        return notes
 
     def clear_answer_candidates(self) -> None:
         """Discard old candidate preview and superseded local results/jobs."""
@@ -301,7 +320,7 @@ class Assistant:
                                       'system-clock')
         context = self._memory_context(prompt)
         msgs = [{'role':'system','content':system_prompt(self.settings.name, context)}]
-        msgs += self._task_context_note()
+        msgs += self._task_context_note(include_brief=backend != 'cloud')
         # Optional local-only RAG. Never forward newly collected web
         # knowledge implicitly to a cloud model.
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
@@ -317,12 +336,25 @@ class Assistant:
         else:
             model = self.settings.fast_model if backend == 'fast' else self.settings.chat_model
             guard = getattr(self, "_thermal_guard", None)
-            with guard.admission() if guard is not None else nullcontext():
-                answer = self.local.chat(
-                    model, msgs, num_ctx=self.settings.num_ctx,
-                    max_tokens=self.settings.max_tokens,
-                    keep_alive=self.settings.keep_alive,
-                )
+            try:
+                with guard.admission() if guard is not None else nullcontext():
+                    answer = self.local.chat(
+                        model, msgs, num_ctx=self.settings.num_ctx,
+                        max_tokens=self.settings.max_tokens,
+                        keep_alive=self.settings.keep_alive,
+                    )
+            except ProviderError:
+                # A length-truncated *first* reply must not erase the
+                # user's sole task description. Preserve only their
+                # original words in RAM as a low-trust task brief.
+                # Never save the partial AI answer or create a history turn.
+                if getattr(self.local, "last_done_reason", None) == "length":
+                    context_mgr = getattr(self, "_task_context", None)
+                    if context_mgr is not None:
+                        context_mgr.recover_failed_first_turn(
+                            prompt, self.history, task_generation,
+                        )
+                raise
             if self.settings.profile:
                 stats = self.local.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
@@ -388,7 +420,7 @@ class Assistant:
 
         context = self._memory_context(prompt)
         msgs = [{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
-        msgs += self._task_context_note()
+        msgs += self._task_context_note(include_brief=backend != 'cloud')
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
