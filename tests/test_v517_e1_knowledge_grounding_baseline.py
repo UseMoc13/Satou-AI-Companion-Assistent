@@ -9,7 +9,7 @@ import io
 import sqlite3
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -347,7 +347,7 @@ class GroundingProbeTests(unittest.TestCase):
 
     def test_run_without_model_is_rejected_before_any_model(self):
         with patch("satou.providers.ollama.Ollama") as ctor, \
-             redirect_stderr(io.StringIO()) if False else redirect_stdout(io.StringIO()):
+             redirect_stderr(io.StringIO()):
             with self.assertRaises(SystemExit):
                 main(["--run"])
         ctor.assert_not_called()
