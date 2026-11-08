@@ -9,7 +9,7 @@ import io
 import sqlite3
 import tempfile
 import unittest
-from contextlib import redirect_stdout, redirect_stderr
+from contextlib import closing, redirect_stdout, redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -153,13 +153,13 @@ class AuditTests(unittest.TestCase):
         )])
         path = store.path
         before = path.read_bytes()
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db:
             before_tables = db.execute(
                 "SELECT name FROM sqlite_master ORDER BY name"
             ).fetchall()
         knowledge_integrity_audit(self.settings)
         self.assertEqual(path.read_bytes(), before)
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db:
             self.assertEqual(db.execute(
                 "SELECT name FROM sqlite_master ORDER BY name"
             ).fetchall(), before_tables)
@@ -217,7 +217,7 @@ class AuditTests(unittest.TestCase):
             return item
 
         path = self.root / "satou_knowledge.db"
-        with native_connect(path) as db:
+        with closing(native_connect(path)) as db:
             db.execute("CREATE TABLE unrelated (id INTEGER)")
 
         with patch("satou.tools.knowledge_integrity_audit.sqlite3.connect",
@@ -245,7 +245,7 @@ class AuditTests(unittest.TestCase):
 
     def test_wrong_schema_returns_unknown_not_zero_bad_facts(self):
         path = self.root / "satou_knowledge.db"
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db:
             db.execute("CREATE TABLE unrelated (id INTEGER)")
         out = "\n".join(knowledge_integrity_audit(self.settings))
         self.assertIn("tidak lengkap", out)
