@@ -19,6 +19,46 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-D3 — explicit Interactive / Low Memory resource profiles (DRAFT)
+
+The **D2 functional lifetime tests** on the user's 4GB NVIDIA GPU
+confirmed the fast model unloading with `keep_alive=0`, Qwen and
+embedding models expiring during idle, and **Qwen3.5:2b two-turn
+warm reuse** at `chat=120s`: Ollama load stage **8.72s → 0.57s**.
+These observations motivate a user-selectable latency/VRAM tradeoff;
+they do **not** prove a universally best production default.
+
+D3 adds a **global, RAM-only, default-OFF profile** for future local
+inference calls. `/resource-profiles` and
+`/resource-profile status` are read-only; use
+`/resource-profile interactive` or
+`/resource-profile low-memory` to select deliberately in the
+text CLI; `/resource-profile off` returns to the existing
+D2 opt-in (if enabled) or legacy keep-alive.
+Optional startup environment:
+`SATOU_RESOURCE_PROFILE=interactive|low-memory|off`,
+default **off**.
+
+| Profile | Direct fast | Direct chat | Auto hybrid knowledge query embed |
+| --- | --- | --- | --- |
+| Interactive | `0` | `120s` | `30s` |
+| Low Memory | `0` | `30s` | `0` |
+| Off (default) | Existing D2 or legacy | Existing D2 or legacy | Existing embed `30s` |
+
+The **embedding override is scoped only to automatic hybrid knowledge
+retrieval**. Manual indexing, unrelated Ollama processes, research
+workers, voice prewarm and other providers keep their existing
+independent lifetime policies. No profile selection invokes Ollama,
+reads the GPU, downloads, or force-unloads a model, and it does not
+affect cloud permissions or persist profile choices to SQLite.
+Satou retains **one TaskFrame history per task**; the profile is
+global because device memory is shared.
+
+**D3 focused and full Windows tests have not been run yet**;
+Draft PR stays unmerged. See
+[D3 Resource Profiles design and Windows acceptance]
+(docs/SATOU_V517_D3_RESOURCE_PROFILES.md).
+
 ## SATOU v5.17-D2 — on-demand model residency & optional bounded lifetime (DRAFT)
 
 D1's **34/34 focused** and **1115 total Windows tests**
