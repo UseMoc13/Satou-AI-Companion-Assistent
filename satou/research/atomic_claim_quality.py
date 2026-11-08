@@ -63,10 +63,16 @@ def is_atomic_developer_identity(value: str) -> bool:
     """
     if type(value) is not str:
         return False
-    return bool(re.fullmatch(
-        rf"{_TITLE}\s+dikembangkan\s+oleh\s+{_MAKER}",
+    match = re.fullmatch(
+        rf"(?P<title>{_TITLE})\s+dikembangkan\s+oleh\s+{_MAKER}",
         value, flags=re.ASCII
-    ))
+    )
+    if match is None:
+        return False
+    return match.group("title").casefold() not in {
+        "permainan", "game", "proyek", "produk", "project",
+        "studio", "team", "tim", "this", "the",
+    }
 
 
 def _split_known_developer_year(candidate: str) -> tuple[str, ...] | None:
@@ -127,15 +133,14 @@ def atomic_guard_preview(
         else:
             pieces = (text,)
         for piece in pieces:
-            if is_atomic_developer_identity(piece):
-                # A strict identity can be checked without a date, but
-                # must still be blocked for whole-answer secrets.
-                checked = True
-            else:
-                result = extract_answer_candidates(piece, original.origin)
-                checked = (
-                    result is not None and result.candidates == (piece,)
-                )
+            # Even synthetically separated identities pass the SAME
+            # privacy, control-character, question and opinion gate as
+            # normal candidates; only their time-anchor rule differs.
+            result = extract_answer_candidates(
+                piece, original.origin,
+                allow_atomic_developer_identity=True,
+            )
+            checked = result is not None and result.candidates == (piece,)
             if not checked:
                 withheld += 1
                 continue
