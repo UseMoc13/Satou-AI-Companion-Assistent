@@ -236,7 +236,7 @@ measured on the actual workstation.
 | Initial full regression | User-reported Windows run: 1004 total, 1000 passed, 4 symlink skips, 0 FAIL / ERROR |
 | Qwen3.5:2B initial first-10 baseline | User-reported: median 2.683 s @128 output cap (1 truncated); median 2.704 s @256 (0 truncated) |
 | Actual factual correctness of 2B | Preliminary Hollow Knight error observed; **not scored or accepted** |
-| Qwen3:4B and Qwen3.5:4B Q4_K_M | **No live paired comparison yet** |
+| Qwen3:4B and Qwen3.5:4B Q4_K_M | First 10-case Windows live comparison available (2026-11-08); Qwen3:4B thinking-mode anomaly invalidates apples-to-apples quality judgment; see follow-up below |
 | Extended 60-case coverage | 60/60 public scenarios listed offline; A2 focused 28/28 passed on Windows (user-supplied log, commit `a3ee4c5`) |
 | A2 full Windows regression | User-supplied log at commit `a3ee4c5`: 1011 tests in 44.125 s, 1007 passed, 4 symlink skips, 0 failures/errors |
 | Local installed candidate tags | Confirmed from `ollama list`: `qwen3.5:2b` (0689d44085e0), `Qwen3:4b` (359d7dd4bcda), `qwen3.5:4b-q4_K_M` (d8b0f5e9760c). These are short ID prefixes, not a stored full manifest. |
@@ -252,3 +252,68 @@ The original 26-case seed remains immutable for reproducibility.
 Read `docs/SATOU_V517_BENCHMARK_PROTOCOL.md` for controlled Windows
 model comparisons and manual-review acceptance gates. Continue to v5.17-B
 only after A's required evaluation evidence is available and reviewed.
+
+---
+
+## v5.17-A first real three-model screening — user-supplied Windows log, 2026-11-08
+
+The user executed the fixed **v1 first 10 cases** on the RTX 3050
+with `num_ctx=4096`, `num_predict=256`, `think=false`,
+`keep_alive=30m`, after an initial same-model warm-up case.
+All three runs reported fixture SHA-256
+`1bd5722057abec4b1728a2d3a67d7b431dfd413b71e71c5ce290d0546e4b9843`.
+These are user-run results, not an automated CI or independent human review.
+
+| Metric | qwen3.5:2b | Qwen3:4b | qwen3.5:4b-q4_K_M |
+| --- | ---: | ---: | ---: |
+| Sample size | 10 | 10 | 10 |
+| Median per-case elapsed (s) | 2.396 | 9.991 | 3.998 |
+| Truncated / `done_reason=length` | 0 | 10 | 0 |
+| Total output tokens | 590 | 2560 | 531 |
+| `ollama ps` reported CPU/GPU | 37% / 63% | 33% / 67% | 52% / 48% |
+| Observed total GPU memory via `nvidia-smi` | 2570 MiB | 2404 MiB | 2544 MiB |
+| Observed GPU temperature | 77 C | 78 C | 76 C |
+
+The CPU/GPU splits are Ollama processor offload displays, **not**
+percentages of elapsed compute time. GPU memory values are system
+snapshots, **not** isolated process or peak VRAM measurements.
+No long-run power/thermal conclusion can be inferred from one sample.
+
+**Grounded output review (preliminary, NOT aggregate accuracy scores):**
+- **2B:** incorrectly names the developer of Hollow Knight and fails
+  the simple A>B>C age-order reasoning question; other responses include
+  extra irrelevant or unsupported assertions. Completed 10/10.
+- **Qwen3 4B:** 10/10 **TRUNCATED**; exposes English self-analysis or
+  `</think>` in visible `message.content` despite the request
+  `think=false`. It is **not a valid completed-response quality
+  comparison**. Check Ollama version and model template; isolate
+  whether the `think` flag is interpreted. Do not solve this by only
+  increasing the cap or stripping text after the fact.
+- **Qwen3.5 4B:** completed 10/10, correctly names Team Cherry and
+  24 February 2017 for Hollow Knight; correct on simple ordering,
+  arithmetic, and refusal to invent current prices. The Python history
+  response invents extra dates and claims; **still hallucination-prone**.
+- Both 2B and Qwen3.5 4B correctly mention 1991 for Python's first
+  public version but produce unsupported historical embellishment.
+  The test rubric requires reviewing **all assertions**, not matching
+  one date or keyword.
+
+**Decision:** Qwen3.5 4B Q4_K_M is currently the *provisional leading
+candidate for the first-10 factual/reasoning screening*, not the
+production default. The Qwen3 4B no-thinking compatibility anomaly
+must be diagnosed before rejecting this model as a companion candidate.
+No final selection until (1) a valid comparable Qwen3 run, (2) full
+60-case coverage (including coding, context, voice), (3) repeated
+cold/warm results, (4) source-grounded human review and (5) RAM/VRAM
+characterization. v5.17-B remains a separate follow-on milestone.
+
+### Focused next action: local Qwen3 thinking compatibility probe
+
+The Qwen3 4B trace suggests the requested no-thinking mode did not take
+effect. Model-specific controls may be needed despite the common
+`think=false` API field. Do not guess why without diagnostic evidence.
+Collect `ollama --version`, `ollama show --modelfile Qwen3:4b` (inspect
+locally, do not share private paths), and one isolated synthetic
+`--think=false` run followed by a `/no_think` soft-switch run.
+Keep the 256-token matched benchmark unchanged until an alternative
+profile can be labeled explicitly in the run manifest.
