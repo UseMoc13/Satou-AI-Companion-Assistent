@@ -18,7 +18,7 @@ from satou.cli import handle_command
 from satou.memory.knowledge import KnowledgeStore
 from satou.memory.semantic import SemanticKnowledgeIndex
 from satou.tools.web_search import SearchResult
-from satou.tools.knowledge_integrity_audit import knowledge_integrity_audit
+from satou.tools.knowledge_integrity_audit import knowledge_integrity_audit, ReadonlyKnowledgeStore
 from scripts.e1_grounding_probe import (
     CASES, _CONTRACT, case_by_id, variants, run_probe,
     main, load_optional_local_context,
@@ -377,6 +377,82 @@ class GroundingProbeTests(unittest.TestCase):
                 self.assertIsNone(load_optional_local_context(CASES[0], client))
             retrieval.assert_not_called()
             self.assertEqual(list(root.iterdir()), [])
+
+
+    def test_readonly_store_disallows_ddl_and_insert(self):
+        # Probe test creates its own isolated store to avoid shared state.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            original = KnowledgeStore(root)
+            readonly = ReadonlyKnowledgeStore(original.path)
+            with readonly._connect() as db:
+                with self.assertRaises(sqlite3.OperationalError):
+                    db.execute("CREATE TABLE forbidden (id INTEGER)")
+                with self.assertRaises(sqlite3.OperationalError):
+                    db.execute("INSERT INTO knowledge_items "
+                               "(fingerprint,title,excerpt,created_at,last_seen_at,fresh_until) "
+                               "VALUES('X','X','X',1,1,1)")
+
+    def test_optional_local_lexical_context_reads_existing_db_without_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = KnowledgeStore(root)
+            store.add_sources([SearchResult(
+                "Primary Key tutorial", "https://example.org/primary",
+                "Primary key uniquely identifies a database row and cannot be NULL.",
+            )])
+            original_bytes = store.path.read_bytes()
+            settings = SimpleNamespace(
+                data_dir=root, knowledge_enabled=True,
+                knowledge_context_enabled=True,
+                knowledge_semantic_enabled=False,
+                knowledge_retrieval_mode="lexical",
+            )
+            client = Mock()
+            with patch("satou.settings.Settings", return_value=settings):
+                context = load_optional_local_context(
+                    case_by_id("sql_primary_key"), client
+                )
+            self.assertIsNotNone(context)
+            self.assertIn("Primary Key tutorial", context)
+            self.assertEqual(store.path.read_bytes(), original_bytes)
+            client.embed.assert_not_called()
+
+    def test_optional_existing_hybrid_index_queries_with_ttl_zero_no_db_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            store = KnowledgeStore(root)
+            store.add_sources([SearchResult(
+                "Hollow Knight official release", "https://example.org/hollow",
+                "Hollow Knight Windows first release, then Nintendo Switch later.",
+            )])
+            SemanticKnowledgeIndex(store)
+            with store._connect() as db:
+                ident = db.execute("SELECT id FROM knowledge_items").fetchone()[0]
+                db.execute(
+                    "INSERT INTO knowledge_embeddings "
+                    "(knowledge_id,model,dimensions,vector_json,created_at) "
+                    "VALUES(?,?,?,?,?)",
+                    (ident, "embeddinggemma", 2, "[0.8,0.6]", 1),
+                )
+            original_bytes = store.path.read_bytes()
+            settings = SimpleNamespace(
+                data_dir=root, knowledge_enabled=True,
+                knowledge_context_enabled=True,
+                knowledge_semantic_enabled=True,
+                knowledge_retrieval_mode="hybrid",
+                embed_model="embeddinggemma",
+            )
+            client = Mock()
+            client.embed.return_value = [0.8, 0.6]
+            with patch("satou.settings.Settings", return_value=settings):
+                context = load_optional_local_context(
+                    case_by_id("hk_release"), client
+                )
+            self.assertIsNotNone(context)
+            self.assertEqual(store.path.read_bytes(), original_bytes)
+            client.embed.assert_called_once()
+            self.assertEqual(client.embed.call_args.kwargs["keep_alive"], "0")
 
     def test_local_read_optout_does_not_touch_settings(self):
         fake = Mock()
