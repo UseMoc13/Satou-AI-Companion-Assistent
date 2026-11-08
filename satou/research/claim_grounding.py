@@ -23,7 +23,10 @@ _DECLARATION = re.compile(
     r"dimulai|dikembangkan|didirikan|dibuat|"
     r"terletak|berlokasi|berasal|"
     r"released|developed|founded|launched|is|was)\b",
-    re.ASCII | re.IGNORECASE,
+    # Subject tokens MUST retain actual Title Case. With IGNORECASE,
+    # "Permainan telah dirilis" would be misread as subject
+    # "Permainan telah" and poison the disambiguation step.
+    re.ASCII,
 )
 _REFERENT = re.compile(
     r"^(?:permainan(?:\s+ini|\s+tersebut)?|"
