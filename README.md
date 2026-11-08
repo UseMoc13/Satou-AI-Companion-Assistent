@@ -975,3 +975,37 @@ snapshots. Comparison does not call web services, models, research jobs,
 SQLite or write to disk. See
 [v5.14 phase 4 documentation](docs/HYBRID_RESEARCH_V514_PHASE4.md).
 This remains a stacked draft until Windows tests pass.
+
+
+### Experimental v5.15 phase 1 — Local Conversational Research Advisor
+
+An optional **local-first research intelligence layer** can intercept
+ordinary text or voice requests that explicitly mention one numeric
+candidate Claim ID, e.g. `cek bukti klaim 13` or
+`Apa kekurangan bukti untuk klaim nomor 13?`. The response is
+deterministic and **UNVERIFIED**, summarizing the existing Phase 1
+assessment flags and up to three suggestions from the Phase 2
+recommendation rules. The advisor **never** states that evidence is
+independent or a claim is verified.
+
+Set `SATOU_RESEARCH_ADVISOR_ENABLED=true` (default **false**)
+alongside `SATOU_KNOWLEDGE_ENABLED=true` and
+`SATOU_KNOWLEDGE_CLAIMS_ENABLED=true` in your local `.env`,
+then restart. With the flag OFF, ordinary chat/voice behavior stays
+unchanged. Any utterance with no explicitly written numeric Claim ID,
+or more than one distinct ID, is never resolved by guesswork.
+Explicit `/research-*` and `!cloud` / `!local` / `!fast`
+commands remain separate.
+
+When enabled and a supported intent is present, text and voice-stream
+responses use a **query-only, existing-file SQLite** connection; they
+do not initialize tables, save conversation history, make a model call,
+invoke web search, request consent or create a job. In the CLI, this
+opted-in advisory takes precedence over the smart web router to avoid
+misrouting local audit questions into an HTTP workflow. Public-candidate
+privacy rules, bounds of 5 evidence/40 URLs/20 cluster sources, and
+fixed output codes from v5.14 remain enforced.
+
+See [v5.15 phase 1 documentation](docs/RESEARCH_INTELLIGENCE_V515_PHASE1.md).
+This branch is experimental and requires Windows regression testing
+before merge.
