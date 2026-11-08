@@ -54,6 +54,14 @@ _DEICTIC = re.compile(
     r"produk tersebut|this|that|it|they|there)\b",
     re.IGNORECASE | re.ASCII,
 )
+_QUESTION_START = re.compile(
+    r"^(?:apakah|kapan|siapa|berapa|bagaimana|mengapa|kenapa|"
+    r"di mana|dimana|adakah|benarkah|"
+    r"who|what|when|where|why|how|"
+    r"is|are|was|were|do|does|did|can|could|would|should)\b",
+    re.IGNORECASE | re.ASCII,
+)
+
 _FACT_VERB = re.compile(
     r"\b(?:dirilis|rilis|diluncurkan|diperkenalkan|didirikan|"
     r"dibuat|dikembangkan|diumumkan|diresmikan|dibangun|"
@@ -137,8 +145,13 @@ def extract_answer_candidates(answer: str, origin: str = "chat") -> CandidatePre
             if checked >= MAX_STATEMENTS:
                 break
             checked += 1
-            candidate = statement.strip(" \t\"“”'")
-            candidate = candidate.rstrip(".!? \t")
+            raw_candidate = statement.strip(" \t\"“”'")
+            # A question is not a factual assertion, even if it
+            # contains a release year and an apparent factual verb.
+            if (raw_candidate.rstrip().endswith("?")
+                    or _QUESTION_START.match(raw_candidate)):
+                continue
+            candidate = raw_candidate.rstrip(".!? \t")
             candidate = " ".join(candidate.split())
             if not MIN_CANDIDATE_CHARS <= len(candidate) <= MAX_CANDIDATE_CHARS:
                 continue
