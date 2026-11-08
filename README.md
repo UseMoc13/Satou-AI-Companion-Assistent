@@ -19,6 +19,69 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E1 — evidence audit and controlled grounding baseline (DRAFT)
+
+**E1 answers a root-cause question rather than guessing it:**
+does a short factual error come from poor pretrained knowledge,
+unsuitable local retrieved evidence, or failure to obey a known
+reference? The existing 14 indexed records and a successful
+`/api/embed keep_alive=0` request are **not truth certificates**.
+
+New **read-only** text CLI:
+
+```text
+/knowledge-audit
+```
+
+It scans an **existing** SQLite knowledge store using `mode=ro`
+(with no `KnowledgeStore` construction/schema writes) and shows
+only aggregate evidence counts: notes, source links, freshness/
+staleness, missing source links, basic URL transport anomalies and
+embedding-index coverage for the configured model. **It never shows
+the user's query, excerpts, source URLs/titles, file paths or secrets.**
+Source freshness, the count of URL links and available embeddings
+are **NOT** evidence that a statement is true or independent.
+The command never runs a model, cloud, web request or GPU sensor.
+
+For a **controlled public grounding experiment**:
+
+```bat
+REM Default: just list fixed public test case and official sources, NO model
+python -m scripts.e1_grounding_probe --case-id hk_release
+
+REM Explicit user action: 2 localhost-only chat requests (no model download)
+python -m scripts.e1_grounding_probe --run --model qwen3.5:2b --case-id hk_release --show-answers
+
+REM Explicitly allow reading current local knowledge as a third evidence arm
+python -m scripts.e1_grounding_probe --run --model qwen3.5:2b --case-id hk_release --with-local-knowledge --show-answers
+```
+
+Each arm uses an independent one-turn conversation with
+the same short-answer behavior instruction. The only intended
+difference is evidence availability:
+**model-only**, **current local unverified knowledge** (only if
+explicitly permitted and found), and **curated public source
+reference**. Cases also cover PostgreSQL primary/foreign key
+constraints. No auto-accuracy label is computed; an individual
+human must examine whether the cited source actually supports
+the answer. Retrieved local excerpts may become visible in model
+answers when `--show-answers` is selected, so keep the local
+console output private. Without that flag, only metadata/length
+is displayed; nothing is written to persistent reports.
+
+**Not a production answer-guard or authoritative fact database.**
+The E1 baseline deliberately does not change Satou's normal
+LLM prompts, knowledge-store schema, source trust flags,
+model routing, resource profiles, embedding lifetime, cloud
+permissions or voice behavior. Reference snippets are fixed
+benchmark data and are never silently injected into normal
+dialogue.
+
+**E1 35 offline tests are not yet validated on user Windows.**
+Expected total is **1242** (= last D3a 1207 + 35).
+Keep E1 Draft and stacked on D3a Draft PR #25.
+Read [E1 evidence audit and grounding probe protocol](docs/SATOU_V517_E1_KNOWLEDGE_GROUNDING_BASELINE.md).
+
 ## SATOU v5.17-D3a — opt-in private automatic embedding diagnostics (DRAFT)
 
 D3 user Windows regression **passed 1176 tests**
