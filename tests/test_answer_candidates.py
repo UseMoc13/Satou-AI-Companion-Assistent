@@ -72,10 +72,30 @@ class CandidateParserTests(unittest.TestCase):
         self.assertEqual(preview.candidates, ())
 
     def test_question_not_considered_assertion(self):
-        preview = extract_answer_candidates(
-            "Apakah Hollow Knight dirilis pada 2017?"
+        # A question must never be rewritten as a factual statement
+        # simply because punctuation is trimmed for display.
+        cases = (
+            "Apakah Hollow Knight dirilis pada 2017?",
+            "Apakah Hollow Knight dirilis pada 2017? [1]",
+            "Kapan Hollow Knight dirilis pada 2017?",
+            "Benarkah Hollow Knight dirilis pada 2017",
+            "Is Hollow Knight released in 2017?",
+            "Bagaimana Hollow Knight dirilis pada 2017?",
         )
-        self.assertEqual(preview.candidates, ())
+        for question in cases:
+            with self.subTest(question=question):
+                preview = extract_answer_candidates(question)
+                self.assertEqual(preview.candidates, ())
+
+    def test_mixed_question_and_fact_keeps_only_fact(self):
+        mixed = (
+            "Apakah Hollow Knight dirilis pada 2017? "
+            "Hollow Knight dirilis pada 2017 untuk Windows."
+        )
+        self.assertEqual(
+            extract_answer_candidates(mixed).candidates,
+            (PUBLIC.rstrip("."),),
+        )
 
     def test_unresolved_subject_not_selected(self):
         preview = extract_answer_candidates(
