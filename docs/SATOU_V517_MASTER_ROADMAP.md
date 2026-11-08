@@ -237,7 +237,9 @@ measured on the actual workstation.
 | Qwen3.5:2B initial first-10 baseline | User-reported: median 2.683 s @128 output cap (1 truncated); median 2.704 s @256 (0 truncated) |
 | Actual factual correctness of 2B | Preliminary Hollow Knight error observed; **not scored or accepted** |
 | Qwen3:4B and Qwen3.5:4B Q4_K_M | **No live paired comparison yet** |
-| Extended 60-case coverage | Added as v5.17-A2 draft changes; new tests and Windows live runs **pending** |
+| Extended 60-case coverage | 60/60 public scenarios listed offline; A2 focused 28/28 passed on Windows (user-supplied log, commit `a3ee4c5`) |
+| A2 full Windows regression | User-supplied log at commit `a3ee4c5`: 1011 tests in 44.125 s, 1007 passed, 4 symlink skips, 0 failures/errors |
+| Local installed candidate tags | Confirmed from `ollama list`: `qwen3.5:2b` (0689d44085e0), `Qwen3:4b` (359d7dd4bcda), `qwen3.5:4b-q4_K_M` (d8b0f5e9760c). These are short ID prefixes, not a stored full manifest. |
 | Human review, VRAM, model digests, repeatability | **Pending** |
 | v5.17-A final acceptance / role model selection | **NOT COMPLETE** |
 | v5.17-B generation reliability | Not yet started in this checkpoint |
