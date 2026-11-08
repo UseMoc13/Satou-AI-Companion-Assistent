@@ -280,6 +280,8 @@ class LocalVerificationWorker:
             with self._condition:
                 if (self._stopped or generation != self._generation
                         or event.is_set()):
+                    # Do not retain cancelled candidate in worker locals.
+                    candidate = ""
                     continue
                 self._rows[index] = checked
                 self._condition.notify_all()
