@@ -19,6 +19,26 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-B — generation reliability + optional thermal guard (DRAFT)
+
+- **Non-streaming Ollama truncation** (`done_reason=length`) now raises a
+  provider error rather than returning a partial answer as complete.
+- **Default-OFF NVIDIA thermal admission**: guarded direct text/voice local
+  requests, one direct inference at a time, optional mid-stream checks,
+  caution thresholds 80/85/75°C (warn/stop/resume).
+- Read-only diagnosis: in CLI `/thermal-status`, or from terminal:
+
+```bat
+python -m scripts.thermal_check --samples 6 --interval 3
+```
+
+This branch is **not merged or Windows-validated yet**. Do **not** assume
+it guarantees 24/7 thermal safety: blocking non-streaming calls, external
+Ollama processes, standalone benchmarks and other research providers
+are outside the new guard's active thermal interrupt scope.
+See [v5.17-B reliability and thermal protocol](docs/SATOU_V517_B_RELIABILITY_THERMAL.md)
+for exact limitations, opt-in, and Windows regression commands.
+
 ## Piper TTS (offline Indonesian voice)
 
 Piper now runs through the maintained **Python API**: an ONNX voice model is
