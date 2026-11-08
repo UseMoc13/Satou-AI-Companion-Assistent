@@ -1722,3 +1722,58 @@ idle. Clear using
 in that same CMD. No forced model stops,
 heavy benchmarks or unapproved GPU changes.
 Keep D2 PR #23 Draft, default OFF.
+
+
+---
+
+## v5.17-D2 live fast TTL success, chat expiry still open — 2026-11-08
+
+The first **correctly opted-in** D2 live Windows run was completed
+with `set "SATOU_MODEL_LIFETIME_ENABLED=true"` in CMD and
+`echo %SATOU_MODEL_LIFETIME_ENABLED%` returning `true`.
+`/residency-policy` explicitly displayed `fast: 0; chat: 30s`.
+
+At baseline the read-only Ollama snapshot showed **qwen3.5:2b
+and qwen3.5:0.8b** (2302 MiB Ollama-reported GPU model
+allocation, 3094 MiB NVIDIA all-process allocation, 47°C).
+After a brief **!fast** request, **qwen3.5:0.8b
+disappeared**, while `qwen3.5:2b` and
+**`embeddinggemma:latest`** remained. This is direct
+**positive evidence for fast-role `keep_alive=0`**;
+the observed NVIDIA sample was 2148 MiB and 67°C,
+but cross-source data must not be subtracted as
+identical memory-accounting measurements.
+
+After one **!local** request, `qwen3.5:2b`
+remained resident with embeddinggemma,
+and NVIDIA reported 3272 MiB, 62°C.
+**No 35–45-second idle sample** was provided, so
+expiry of the `chat=30s` policy is not yet verified.
+Likewise a cold-start/repeated-request latency
+tradeoff has not been evaluated.
+
+**Embedding path code audit (candidate, not proven
+runtime cause):** Assistant's optional local
+`_knowledge_context` invokes knowledge retrieval
+only if both knowledge and context flags are enabled.
+With semantic enabled, hybrid retrieval mode and an
+existing indexed corpus, the manager can call the
+Ollama embedding provider. Its `embed`/embed_many`
+calls currently specify their own `keep_alive=30s`,
+independent of D2's direct chat/stream TTL.
+Do not infer this specific path was executed solely
+from embeddinggemma appearing in `/api/ps`:
+actual runtime knowledge flags/trace and other
+Ollama clients remain unknown.
+
+**Immediate validation priorities:** one idle
+`ollama ps` after >35s with no new inference to
+evaluate chat expiration; print only relevant
+knowledge feature flags (never private `.env`
+contents) to narrow embedding origin; compare
+latency and GPU allocation with minimal calls.
+Avoid forced unload, automatic multi-model
+preload and long thermal stress. D2 remains
+Draft, default-OFF; no model installation,
+cloud permission, GPU clock/fan/power change
+or branch merge.
