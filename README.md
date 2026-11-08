@@ -19,6 +19,39 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-D2 — on-demand model residency & optional bounded lifetime (DRAFT)
+
+D1's **34/34 focused** and **1115 total Windows tests**
+(1111 pass, 4 expected Windows skips) passed on
+2026-11-08. Live CRM/Gaming TaskFrame scope and
+manual model pins were restored correctly.
+The observed peak of **3827 MiB** GPU allocation
+on the 4GB laptop indicates **very little VRAM
+headroom**; 3094 MiB persisted after inference,
+but that alone does not identify which model
+or GPU process holds the allocation.
+
+D2 adds `/residency-status`: explicitly fetch a
+bounded **read-only localhost Ollama `/api/ps`**
+snapshot plus NVIDIA telemetry, without inference,
+model pull, unload, cloud or database writes.
+`/residency-policy` shows in-RAM lifetime settings.
+
+Default **`SATOU_MODEL_LIFETIME_ENABLED=false`**
+preserves existing `SATOU_OLLAMA_KEEP_ALIVE`.
+If explicitly enabled after Windows tests, direct
+text/voice chat sends `keep_alive=0` for fast
+and `keep_alive=30s` for chat by default;
+both are strictly bounded and configurable.
+This **does not force-stop other models**,
+control VRAM processes, or change power/fans,
+and may increase cold-start latency.
+
+The new D2 tests and live smoke are still
+**pending user Windows validation**.
+See [D2 resource residency operations](docs/SATOU_V517_D2_RESOURCE_RESIDENCY.md).
+Keep this D2 branch Draft, unmerged, and flag OFF.
+
 ## SATOU v5.17-D1 — Model Registry & Sticky Router (DRAFT)
 
 **Default OFF**. Satou can now keep a deterministic, per-TaskFrame
