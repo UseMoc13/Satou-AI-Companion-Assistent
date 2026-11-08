@@ -453,3 +453,50 @@ GPU behavior while actively processing, plus model digests.
 Interpret hardware samples cautiously in Windows WDDM.
 This gate only records evaluation data: no cloud, no edits to
 private memory or database, and no automatic score promotion.
+
+
+### Targeted next probe after full v2 Windows sweep: context 256 -> 384
+
+The **first full v2 run is complete** (all three candidates x 60
+cases), with finished counts 58/60, 57/60 and 58/60. The
+`context_task_resume` case fails at *turn 1/3* in **all three
+models** because the prompt asks for a lengthy explanation of
+database normalization to 3NF under a strict 256-token cap.
+This is **not** evidence that the models forgot the topic
+after switching tasks: the follow-up turns were not run.
+
+A bounded controlled recheck can use the runner's already-supported
+`384` output token cap, compare the same first **four context**
+scenarios (the fourth is `context_task_resume`), and opt in to
+printing *synthetic public* answers for manual review. Use CMD:
+
+```bat
+git pull --ff-only
+python -m scripts.quality_benchmark --run --suite v2 --category context --limit 4 --model qwen3.5:2b --num-ctx 4096 --max-tokens 384 --show-answers
+ollama stop qwen3.5:2b
+python -m scripts.quality_benchmark --run --suite v2 --category context --limit 4 --model qwen3:4b-instruct --num-ctx 4096 --max-tokens 384 --show-answers
+ollama stop qwen3:4b-instruct
+python -m scripts.quality_benchmark --run --suite v2 --category context --limit 4 --model qwen3.5:4b-q4_K_M --num-ctx 4096 --max-tokens 384 --show-answers
+ollama stop qwen3.5:4b-q4_K_M
+```
+
+This is a **separate test profile**, not a correction to the
+immutable 256-token baseline. Record `done_reasons`, all turns,
+the follow-up's correctness, and unsupported claims. If even
+384 tokens are insufficient on turn 1, **do not infer context
+failure**; use a newly versioned *short-answer-context*
+fixture for fair memory tests or add a separately validated
+target-case selection option in a later PR. Keep default
+inference configuration unchanged.
+
+Separately, code cases `coding_laravel_unique` (2B and
+Qwen3 4B Instruct), `coding_debug` (Qwen3 4B Instruct), and
+`coding_sql_join` (Qwen3.5 4B) truncated at 256. These
+require explicit code-review and compile/runtime tests where
+safe, not only lexical tokens or length checks.
+
+The 60-case run contains **metadata only**, with `score=null`
+for all 180 cases; manual quality review and varied-order repeats
+are still needed for acceptance. Do not automatically save
+any user/private data, call cloud/web models or select a new
+production default.
