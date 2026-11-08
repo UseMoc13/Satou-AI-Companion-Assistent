@@ -2481,3 +2481,166 @@ unmerged; all new flags default OFF.
 No model pulling, forced Ollama stop,
 GPU power changes, or automatic cloud
 permissions.
+
+
+---
+
+## v5.17-E1 — read-only knowledge integrity and source-grounding baseline (2026-11-09)
+
+### Why E1, based on D3a's real Windows findings
+
+D3a 31/31 offline focused and **1207 full
+(1203 pass + 4 Windows symlink skips)** passed,
+and the real Low Memory provider-level
+automatic embedding diagnostics recorded
+**1 attempt, 1 success, last keep_alive=0**.
+After the request, `embeddinggemma` did not
+appear among loaded Ollama models. This
+validated retrieval/embedding execution,
+but Qwen3.5:2b still produced *factually
+misleading or unsupported* Hollow Knight
+details (first PC 2017 versus later
+Nintendo Switch 2018) and verbose prose,
+demonstrating that **indexing and a successful
+embedding request do NOT establish truth,
+relevance, or grounded generation**.
+
+E1 deliberately avoids a premature claim
+that replacing the model or collecting
+more URLs alone resolves the issue.
+
+### E1 branch and implementation
+
+Branch `feature/v5-17-e1-knowledge-audit-grounding-probe`
+stacked on D3a Draft PR #25, preserving
+all earlier Draft PRs unmerged.
+
+1. New `/knowledge-audit` **read-only**
+   CLI command uses existing
+   `satou_knowledge.db` with SQLite
+   URI `mode=ro` and
+   `PRAGMA query_only=ON`, without
+   initializing `KnowledgeStore`.
+   Aggregate-only: unique items,
+   source URL links, fresh/stale,
+   unlinked items, malformed basic
+   URL transport, embedding-index
+   coverage for the configured model.
+   It explicitly states **source
+   credibility, source independence,
+   claim support and factual truth
+   are NOT determined**. It prints
+   no user excerpts, titles, URLs,
+   local file paths or private facts;
+   does not call Ollama, GPU,
+   web or cloud and never writes
+   SQLite rows/tables.
+2. New `scripts/e1_grounding_probe.py`
+   runs **OFFLINE list by default**.
+   Optional `--run --model MODEL`
+   invokes a **single selected public
+   case** under a maximum of three
+   bounded **localhost Ollama chat**
+   requests, each with independent
+   context and the same concise
+   behavior contract. This compares
+   `model_only`, **explicit optional
+   local unverified evidence**
+   (`--with-local-knowledge`),
+   and **curated public reference**
+   conditions. Local evidence
+   retrieval itself uses the existing
+   hybrid/lexical `_retrieve`
+   logic but a new **ReadOnly
+   KnowledgeStore subclass**:
+   no schema creation/mutation.
+   Existing hybrid indexes are
+   queried with local embedding
+   `keep_alive=0`. Source and
+   prompt contents are not printed
+   by default; `--show-answers`
+   explicitly prints local-only
+   for human review and may expose
+   stored excerpts.
+3. Three **public benchmark cases**:
+   Hollow Knight original Windows
+   vs Nintendo Switch releases
+   (Team Cherry original notes,
+   Team Cherry Switch launch,
+   MobyGames Windows date);
+   PostgreSQL foreign-key
+   uniqueness misconception; and
+   PostgreSQL primary-key uniqueness/
+   NOT NULL. Public reference sources
+   are anchored to Team Cherry and
+   PostgreSQL v18 documentation.
+   These references are **benchmark
+   anchors, not an automatic
+   global verified-knowledge DB**.
+4. **38 new E1 offline tests**
+   validating no writes, missing
+   and malformed DB, no private
+   content leaks, no model calls
+   from default CLI, deterministic
+   two- or three-arm separation,
+   no false accuracy score,
+   model parameter bounds, and
+   actual read-only lexical/hybrid
+   retrieval with low-memory
+   embedding TTL=0 in mocks.
+
+### Gates: PENDING actual user Windows run
+
+- [ ] E1 **38/38** new offline tests PASS.
+- [ ] D3a 31 and D3 35 remain PASS.
+- [ ] Full suite expected **1245**
+  (D3a 1207 + E1 38, plus
+  four expected Windows skips).
+- [ ] `/knowledge-audit` runs read-only
+  with current knowledge and never
+  implies `fresh=verified`.
+- [ ] Offline `python -m
+  scripts.e1_grounding_probe`
+  lists public references without
+  Ollama, web or DB access.
+- [ ] Optional bounded
+  `--run --model qwen3.5:2b
+  --case-id hk_release
+  --with-local-knowledge
+  --show-answers` distinguishes
+  each arm with manual human review
+  of incorrect and unsupported claims.
+- [ ] No production default, cloud,
+  model, voice, thermal or
+  automatic fact status changes.
+- [ ] Draft/unmerged, source/data
+  handling remains non-destructive.
+
+Read protocol:
+`docs/SATOU_V517_E1_KNOWLEDGE_GROUNDING_BASELINE.md`.
+
+### After E1
+
+- **E2 human-reviewed evidence ledger:**
+  design claim-source versioned
+  decisions without allowing a
+  small model to certify its
+  own unsourced assertions.
+- **E3 grounding contract:**
+  opt-in source referencing,
+  deterministic citation-ID
+  validation and conservative
+  abstention when evidence
+  does not support a factual
+  answer. Keep streaming and
+  TaskFrame lifecycle intact.
+- **E4 controlled model evaluation:**
+  the existing 60 public A3
+  cases plus grounded SQL/game
+  examples and an explicit
+  human-reviewed quality rubric;
+  compare accuracy vs GPU/latency.
+No E1 code has been run on the
+user's Windows setup yet; test
+counts are source inventory,
+NOT PASS claims.
