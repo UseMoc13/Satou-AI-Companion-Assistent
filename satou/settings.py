@@ -147,4 +147,9 @@ class Settings:
     research_export_enabled: bool = _flag(
         "SATOU_RESEARCH_EXPORT_ENABLED", False
     )
+    # v5.15 phase 1: deterministic local-only research advisor for an
+    # explicitly mentioned numeric Claim ID, OFF by default.
+    research_advisor_enabled: bool = _flag(
+        "SATOU_RESEARCH_ADVISOR_ENABLED", False
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
