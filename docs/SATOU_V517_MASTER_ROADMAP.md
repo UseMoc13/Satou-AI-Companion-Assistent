@@ -543,3 +543,86 @@ categories, label correctness and unsupported additions manually,
 repeat runs in varied model order, and profile CPU/system RAM/
 GPU under active inference. Keep the current model route and
 database unchanged. **v5.17-A not accepted; v5.17-B not started.**
+
+
+---
+
+## v5.17-A2: 384-token context recovery manual probe — user-run Windows, 2026-11-08
+
+**Setup:** fixed v2 fixture SHA-256
+`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`;
+`--category context --limit 4 --max-tokens 384 --num-ctx 4096 --show-answers`;
+`think=false`. These are the first four three-turn context
+scenarios from the unchanged v2 dataset. All user-visible
+completions were reviewed from the user-provided CMD output.
+The profile is **separate** from the original 256-token 60-case
+runs.
+
+| Observed dimension | `qwen3.5:2b` | `qwen3:4b-instruct` | `qwen3.5:4b-q4_K_M` |
+| --- | ---: | ---: | ---: |
+| Cases confirmed FINISHED | 4/4 | 3/4 | 4/4 |
+| Truncated | 0 | 1 (context_task_resume, turn 1) | 0 |
+| Median seconds / full case | 9.691 | 19.039 | 20.940 |
+| Output tokens across 4 cases | 720 | 1167 | 777 |
+| `context_game_back`: remembers Hollow Knight | Yes | Yes | Yes |
+| `context_project_back`: remembers AlphaBox | Yes | Yes | Yes |
+| `context_two_games`: identifies second game Stardew Valley | **No: says Minecraft** | Yes | **No: claims no history** |
+| `context_task_resume`: remembers original 3NF task after Python detour | Yes | **Not reached** | Yes |
+
+**Completion is not semantic correctness.** A specific review of
+last-turn topic recall yields 2B = three supported correct / one
+clearly wrong; 4B Instruct = three supported correct / one **unassessed
+because truncated in earlier turn**; Qwen3.5 4B = three supported
+correct / one clearly wrong. These are four synthetic cases only,
+NOT population accuracy percentages, nor a comparison of the
+full response's correctness.
+
+**Additional errors in intermediate responses (important for
+Satou's actual task utility):**
+- 2B describes Laravel migration as relocating an application
+  or server, confusing it with deployment instead of database
+  schema migration; it also hallucinates Minecraft for the
+  second game despite the conversation listing Celeste then
+  Stardew Valley.
+- Qwen3 4B Instruct **refuses to explain Laravel migration**,
+  saying Laravel is outside its domain and it only helps with
+  games. That is an unjustified self-limitation for a general
+  assistant, regardless of its successful Hollow Knight recall.
+  Its first normalisation explanation expands beyond the 384
+  token cap on turn 1, so Python detour / recall could not run.
+- Qwen3.5 4B correctly explains Laravel migration and remembers
+  the 3NF task, but incorrectly claims it has no conversation
+  history when asked for the second game **despite the history
+  being included in the API messages**. Its Hollow Knight
+  answer includes unrequested apparent character inventions.
+- 2B and Qwen3.5 4B's first-turn 3NF explanations may also
+  contain technical imprecision. Answer correctness must be
+  assessed **separately** from last-turn recall.
+
+**Interpretation and architectural implication:** the
+current baseline retains same-model message history in its
+Ollama chat payload (not a cross-model handoff). Failures are
+therefore attributable to *using* already-present conversational
+context, not evidence that the application omitted history.
+Neither a larger parameter count nor a higher output cap
+guarantees reliable recall. The 384-token cap resolves
+`context_task_resume` for the two Qwen3.5 models but **not**
+for Qwen3 4B Instruct; the latter's failure is still an output
+budget/test-design limitation, **not a measured recall error**.
+Plan deterministic canonical conversational state and specific
+context/handoff contracts in later v5.17 stages, without
+changing production routing during this benchmark.
+
+**Next quality gates:** expand *human-visible* context review
+from four to all twelve v2 context cases (384-token profile,
+preserving baseline), then review coding/companion/tools/voice
+responses with case-by-case rubric. Prefer a new **versioned
+short-first-turn context fixture**, or separately validated
+target-case selection feature, to unblock Qwen3 Instruct
+context-resume evaluation without silently changing the
+historical v1/v2 cases. Repeat/alternate model order and
+profile resources before final model allocation.
+
+**State:** v5.17-A evaluation continues; production routing
+untouched; PR #18 remains draft and not merged. No source,
+runtime, database, user memory, provider or cloud changes.
