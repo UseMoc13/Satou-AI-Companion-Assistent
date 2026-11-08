@@ -350,6 +350,34 @@ class DialogueRuntimeTests(QueueFixture):
         router.assert_not_called()
         web.assert_not_called()
 
+    def test_cli_new_topic_clears_context_before_web_router_consent(self):
+        fake = Mock()
+        fake.research_followup_ready.return_value = False
+        calls = []
+        def route_command(command, assistant):
+            if command.startswith("/research "):
+                # Regression: previously the web-router continued before
+                # Assistant.reply() and left the old Claim ID active.
+                self.assertEqual(
+                    fake.clear_research_context.call_count, 1
+                )
+                calls.append(command)
+                return True
+            if command == "/exit":
+                return False
+            return True
+        with patch("satou.cli.Settings", return_value=self.settings), \
+                patch("satou.cli.Assistant", return_value=fake), \
+                patch("satou.cli.needs_web_search", return_value=True), \
+                patch("satou.cli.handle_command",
+                      side_effect=route_command), \
+                patch("builtins.input", side_effect=[
+                    "Kapan harga perangkat terbaru berubah?", "/exit"
+                ]), patch("sys.argv", ["satou"]), redirect_stdout(io.StringIO()):
+            main()
+        self.assertEqual(len(calls), 1)
+        fake.reply.assert_not_called()
+
     def test_cli_slash_command_clears_active_context(self):
         fake = Mock()
         fake.research_followup_ready.return_value = True
