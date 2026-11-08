@@ -3,6 +3,8 @@ import argparse
 import sqlite3
 from satou.core.assistant import Assistant
 from satou.core.task_context import TaskContextError
+from satou.core.model_policy import ModelRegistry, StickyModelRouter, ModelPolicyError
+from satou.core.router import route
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
@@ -58,6 +60,7 @@ def _task_command(command: str, ai: Assistant) -> None:
         return
     try:
         prior_active = ctx.active_id
+        closed_task_id = None
         if command.startswith("/task-start "):
             title = command[len("/task-start "):]
             ident, next_history = ctx.start(title, ai.history)
@@ -77,6 +80,7 @@ def _task_command(command: str, ai: Assistant) -> None:
             next_history = ctx.close(ident, ai.history)
             message = f"[Satou] Task #{ident} ditutup dari RAM."
             changed_scope = prior_active == ident
+            closed_task_id = ident
         elif command.startswith("/task-brief "):
             ctx.set_brief(command[len("/task-brief "):])
             next_history = list(ai.history)
@@ -109,7 +113,72 @@ def _task_command(command: str, ai: Assistant) -> None:
         if callable(clear_candidates):
             clear_candidates()
     ai.history = next_history
+    if closed_task_id is not None:
+        router = getattr(ai, "_model_router", None)
+        if router is not None:
+            router.forget_task(closed_task_id)
     print(message)
+
+
+def _model_command(command: str, ai: Assistant) -> None:
+    """Deterministic manual diagnostics, no HTTP, GPU probe, or model call."""
+    router = getattr(ai, "_model_router", None)
+    settings = ai.settings
+    if command == "/model-registry":
+        registry = router.registry if router is not None else ModelRegistry(
+            fast_model=settings.fast_model, chat_model=settings.chat_model
+        )
+        for line in registry.lines():
+            print(line)
+        if router is None:
+            print("[Satou] Sticky router: OFF (default).")
+        return
+    if router is None:
+        print("[Satou] Sticky Router nonaktif (default). "
+              "Set SATOU_STICKY_ROUTER_ENABLED=true secara eksplisit.")
+        return
+
+    task_context = getattr(ai, "_task_context", None)
+    task_id = task_context.active_id if task_context is not None else None
+    if command == "/model-status":
+        for line in router.status_lines(task_id):
+            print(line)
+        return
+    if command.startswith("/model-preview "):
+        raw = command[len("/model-preview "):].strip()
+        backend, prompt = route(raw, getattr(settings, "enable_cloud", False))
+        try:
+            decision = router.decide(
+                text=prompt, backend=backend,
+                explicit=raw.startswith(("!fast ", "!local ", "!cloud ")),
+                task_id=task_id,
+            )
+        except ModelPolicyError as exc:
+            print(f"[Satou] Route preview ditolak: {exc}")
+            return
+        # Print only policy, not the user-provided message or task brief.
+        model = decision.model if decision.model is not None else "remote (hanya simulasi)"
+        print(f"[Satou] PREVIEW TANPA EKSEKUSI: {decision.backend} — "
+              f"{model}; alasan={decision.reason}; "
+              f"scope={'general' if task_id is None else f'task #{task_id}'}.")
+        print("[Satou] Tidak ada inferensi, unduhan model, atau izin cloud.")
+        return
+    if command.startswith("/model-pin "):
+        role = command[len("/model-pin "):].strip()
+        try:
+            router.pin(role, task_id)
+        except ModelPolicyError as exc:
+            print(f"[Satou] Pin ditolak: {exc}")
+            return
+        print(f"[Satou] Model role {role} dipilih secara manual hanya "
+              "untuk scope aktif (RAM, bukan izin tool/cloud).")
+        return
+    if command == "/model-unpin":
+        router.unpin(task_id)
+        print("[Satou] Pin model scope aktif dihapus. Kembali ke kebijakan konservatif.")
+        return
+    print("[Satou] Perintah: /model-registry, /model-status, "
+          "/model-preview TEKS, /model-pin fast|chat, /model-unpin.")
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -154,6 +223,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /thermal-status (sensor GPU lokal, baca-saja),')
+        print('         /model-registry, /model-status, /model-preview TEKS,')
+        print('         /model-pin fast|chat, /model-unpin (router OFF default)')
         print('         /task-start JUDUL, /task-list, /task-switch ID, /task-pause, /task-close ID')
         print('         /task-brief TEKS, /task-brief-clear (konteks pengguna, RAM saja)')
         print('         TaskFrame: SATOU_TASK_CONTEXT_ENABLED=true (default OFF; RAM only).')
@@ -206,6 +277,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print('[Satou] Pemeriksaan lokal belum tersedia.')
     elif command.startswith('/task-'):
         _task_command(command, ai)
+    elif command.startswith('/model-'):
+        _model_command(command, ai)
     elif command == '/thermal-status':
         from satou.core.thermal_guard import read_gpu_snapshot
         snapshot = read_gpu_snapshot()
@@ -518,6 +591,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         ctx = getattr(ai, "_task_context", None)
         if ctx is not None:
             ctx.reset()
+        model_router = getattr(ai, "_model_router", None)
+        if model_router is not None:
+            model_router.reset()
         ai.history.clear()
         clear = getattr(ai, "clear_answer_candidates", None)
         if callable(clear):

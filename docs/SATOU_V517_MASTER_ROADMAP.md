@@ -1414,3 +1414,117 @@ runs, auto cloud escalation or background workflows
 require separate acceptance. Avoid falsely
 treating qwen3.5:0.8b's single relevant answer as
 proof of reliability across complex tasks.
+
+
+---
+
+## v5.17-D1 Model Registry & Sticky Router implementation — 2026-11-08
+
+**New stacked branch:** `feature/v5-17-d-model-registry-sticky-router`,
+based on **C2** Draft PR #21, itself stacked on
+B #20 and A3 #19. No merges, model pulls, production
+defaults or cloud permission changes were performed.
+
+The previously **user-validated C2 baseline** remains:
+**35/35 focused tests**, **1081 full tests: 1077 passed,
+4 Windows skips, 0 failures**, and a short two-topic
+Qwen3.5:0.8b/2b CRM-Gaming Task Brief smoke.
+This does **NOT** validate the new D1 changes.
+
+### Implemented D1
+
+1. `satou/core/model_policy.py`: an explicit configured
+   **two-role registry** (`fast` uses existing
+   `SATOU_MODEL_FAST`, `chat` uses existing
+   `SATOU_MODEL_CHAT`), static capability descriptions
+   labelled as candidates/baselines rather than
+   installed, quality-certified or best-performing.
+   No Ollama requests, web, installs, files or
+   GPU checks occur during policy creation.
+2. A deterministic **default-OFF** `StickyModelRouter`
+   with one RAM-only pin per TaskFrame/general-chat
+   scope; each active task can use its own explicit
+   `/model-pin fast|chat` selection without
+   creating another persona, history or permission
+   store. A `/task-close` removes that task's
+   policy cache; `/reset` removes all ephemeral
+   model pins. No SQLite migration.
+3. Existing `!fast`, `!local`, `!cloud`
+   always win for **one message only** and do not
+   implicitly change manual pins. Cloud still
+   requires the existing explicit opt-in and
+   configured key, with **no automatic cloud
+   escalation** under any request.
+4. Automatic role selection is **conservative**:
+   all active TaskFrame prompts and normal complex
+   general questions use chat. Only four exact,
+   known low-stakes standalone creative phrases
+   can use fast in general chat. A change away
+   from that allowlist escalates to chat rather
+   than holding the small model as the task grows.
+   Success sticky state is committed only after
+   fully completed text/stream answer storage,
+   never for failed/truncated/cancelled turns.
+5. Policy is integrated into **`Assistant.reply`**
+   and **`Assistant.reply_stream`**, preserving
+   shared TaskFrame history, C2 Task Brief
+   and B thermal admission where enabled.
+   Other model paths (manual research, embedding,
+   tool planning, vision, standby voice warmup,
+   benchmark scripts) are intentionally outside
+   D1's scope.
+6. New **text-CLI** controls:
+   `/model-registry` (configured roles,
+   works OFF), `/model-status` (current
+   scope and pin), `/model-preview TEXT`
+   (policy only; no inference/prompt echo),
+   `/model-pin fast|chat`, `/model-unpin`.
+   Default environment flag:
+   `SATOU_STICKY_ROUTER_ENABLED=false`.
+   Registry/preview/status do not run
+   Ollama/HTTP or access GPU.
+7. New offline test module
+   `tests/test_v517_d_model_policy.py`
+   contains **34** synthetic regression tests
+   for allowlisted vs complex requests, manual
+   per-task pins, explicit override precedence,
+   disabled compatibility, cloud consent,
+   malformed role/name input, reset/close,
+   stream completion/cancel, failed-answer
+   cache behavior and read-only diagnostics.
+
+### Explicit D1 limitations and next D2
+
+- The role registry lists **configured** models,
+  NOT which Ollama models are installed, loaded,
+  healthy, efficient, accurate or compatible.
+- No model download, auto preload, `ollama stop`
+  or GPU power/fan/clock change. Changing between
+  two configured models can leave BOTH temporarily
+  resident with the existing `keep_alive=30m`;
+  the D1 router is **NOT** a VRAM/thermal scheduler.
+- The user's short 0.8B success on CRM in C2
+  is insufficient evidence for unrestricted
+  auto-fast routing, especially coding/research
+  and high-stakes tasks. A3 small matched
+  suites also do not identify a universal winner.
+- Model user-facing output may still hallucinate,
+  and routing does not verify facts or grant
+  tool/web permissions.
+- **D1 validation PENDING:** no Windows focused
+  or full regression data for D1 code yet.
+  Added 34 cases implies expected **1115 total**
+  tests if nothing else changed, not a pass claim.
+  Gate real-model smoke behind offline regression
+  and use short turns while observing VRAM.
+- **D2 planned:** read-only installed/resident
+  model snapshot and careful model-lifetime
+  ownership / keep-alive budgeting to avoid
+  prolonged dual-model residency on the
+  RTX 3050 4 GB laptop. A full universal
+  thermal watchdog/24x7 certification remains
+  out of scope and must not be claimed.
+
+See `docs/SATOU_V517_D_MODEL_REGISTRY_STICKY_ROUTER.md`
+for exact command syntax and Windows validation
+instructions. Keep D1 Draft, default-OFF, unmerged.

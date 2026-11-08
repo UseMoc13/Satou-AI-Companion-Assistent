@@ -19,6 +19,41 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-D1 — Model Registry & Sticky Router (DRAFT)
+
+**Default OFF**. Satou can now keep a deterministic, per-TaskFrame
+manual role pin (`fast` or `chat`) in RAM while preserving the one
+shared task history and one persona. The code only routes to the
+**already configured local models** (`SATOU_MODEL_FAST` and
+`SATOU_MODEL_CHAT`); it **never pulls models, grants cloud use,
+installs an alternate family, or changes the GPU**.
+
+After enabling `SATOU_STICKY_ROUTER_ENABLED=true` temporarily,
+the text CLI offers:
+
+- `/model-registry` — show configured roles, **not installed-state claims**
+- `/model-status` — show active task/general scope and current pin
+- `/model-preview TEKS` — predict backend without inference/HTTP or printing the prompt
+- `/model-pin fast` / `/model-pin chat` — explicitly pin the current scope
+- `/model-unpin` — return to conservative policy in that scope
+
+Ordinary questions and active TaskFrames remain on the main chat model.
+Only four short, explicitly allowlisted, low-stakes phrases in
+**general chat** are eligible for automatic use of the small
+fast model. After a topic changes to something complex,
+the router escalates to the chat role rather than
+blindly sticking with fast. `!fast`, `!local`, and
+existing opt-in `!cloud` always override for **one turn only**.
+
+This is **not** an all-purpose automatic model selector,
+not a resource scheduler, and not proof that 0.8B is
+accurate on hard tasks. The B-stage thermal guard remains
+independent and default OFF. Ollama's configured
+`keep_alive=30m` still permits GPU memory residency
+after switching between models. See
+[the v5.17-D1 operating protocol](docs/SATOU_V517_D_MODEL_REGISTRY_STICKY_ROUTER.md)
+before running Windows tests or live inference.
+
 ## SATOU v5.17-C — explicit TaskFrame / context switching (DRAFT)
 
 This branch adds a **default-OFF**, RAM-only TaskContextManager. A

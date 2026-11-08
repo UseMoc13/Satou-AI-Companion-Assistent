@@ -1,6 +1,7 @@
 from contextlib import nullcontext
 from satou.core.thermal_guard import ThermalGuard
 from satou.core.task_context import TaskContextManager
+from satou.core.model_policy import ModelRegistry, StickyModelRouter
 from satou.core.persona import system_prompt
 from satou.core.router import route
 from satou.providers.gemini import Gemini
@@ -29,6 +30,14 @@ class Assistant:
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
         self.memory = MemoryStore(settings.data_dir / 'satou.db')
         self.history = []
+        # Explicit local role registry; no model downloads, model switching
+        # side effects or GPU/HTTP calls during assistant construction.
+        self._model_router = (
+            StickyModelRouter(ModelRegistry(
+                fast_model=settings.fast_model,
+                chat_model=settings.chat_model,
+            )) if getattr(settings, "sticky_router_enabled", False) else None
+        )
         # Explicit, RAM-only task slots. The same active history is shared by
         # !fast, !local, and other allowed backends; the model is not its owner.
         self._task_context = (
@@ -44,6 +53,26 @@ class Assistant:
                 resume_c=settings.thermal_resume_c,
             ) if getattr(settings, "thermal_guard_enabled", False) else None
         )
+
+    def _model_policy_decision(
+        self, text: str, prompt: str, backend: str,
+    ):
+        """Opt-in policy after legacy !overrides; TaskFrame owns history."""
+        router = getattr(self, "_model_router", None)
+        if router is None:
+            return None
+        task_context = getattr(self, "_task_context", None)
+        task_id = task_context.active_id if task_context is not None else None
+        explicit = text.strip().startswith(("!fast ", "!local ", "!cloud "))
+        return router.decide(
+            text=prompt, backend=backend,
+            explicit=explicit, task_id=task_id,
+        )
+
+    def _model_policy_commit(self, decision) -> None:
+        router = getattr(self, "_model_router", None)
+        if router is not None and decision is not None:
+            router.commit_success(decision)
 
     def _task_generation(self) -> int | None:
         context = getattr(self, "_task_context", None)
@@ -280,6 +309,9 @@ class Assistant:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError('Pesan kosong')
+        model_decision = self._model_policy_decision(text, prompt, backend)
+        if model_decision is not None:
+            backend = model_decision.backend
         # A new answer invalidates the old preview even when it is
         # deterministic, fails, or is an explicit model override.
         self.clear_answer_candidates()
@@ -334,7 +366,11 @@ class Assistant:
                 raise ValueError('GEMINI_API_KEY belum tersedia; tidak ada data dikirim ke cloud')
             answer = self.cloud.chat(msgs)
         else:
-            model = self.settings.fast_model if backend == 'fast' else self.settings.chat_model
+            model = (
+                model_decision.model if model_decision is not None
+                else self.settings.fast_model if backend == 'fast'
+                else self.settings.chat_model
+            )
             guard = getattr(self, "_thermal_guard", None)
             try:
                 with guard.admission() if guard is not None else nullcontext():
@@ -367,6 +403,7 @@ class Assistant:
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
         self._capture_answer_candidates(answer, backend)
+        self._model_policy_commit(model_decision)
         return answer, backend
 
     def reply_stream(self, text: str, cancel=None):
@@ -381,6 +418,9 @@ class Assistant:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError("Pesan kosong")
+        model_decision = self._model_policy_decision(text, prompt, backend)
+        if model_decision is not None:
+            backend = model_decision.backend
         self.clear_answer_candidates()
         if cancel is not None and cancel.is_set():
             return
@@ -436,7 +476,11 @@ class Assistant:
                 return
             yield answer
         else:
-            model = self.settings.fast_model if backend == "fast" else self.settings.chat_model
+            model = (
+                model_decision.model if model_decision is not None
+                else self.settings.fast_model if backend == "fast"
+                else self.settings.chat_model
+            )
             chunks = []
             first_token = True
             guard = getattr(self, "_thermal_guard", None)
@@ -482,6 +526,7 @@ class Assistant:
         self._save_stream_turn(prompt, answer)
         # No preview from partially generated or ESC-cancelled voice.
         self._capture_answer_candidates(answer, backend)
+        self._model_policy_commit(model_decision)
 
     def reply_with_web(self, question: str, results) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.

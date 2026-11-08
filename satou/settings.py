@@ -49,6 +49,10 @@ class Settings:
     tts_chunked: bool = _flag("SATOU_TTS_CHUNKED", True)
     llm_streaming: bool = _flag("SATOU_LLM_STREAMING", True)
     tts_chunk_chars: int = int(os.getenv("SATOU_TTS_CHUNK_CHARS", "145"))
+    # v5.17-D: opt-in deterministic local model registry and sticky router.
+    # No model downloads, cloud escalation, automatic alternate family, or
+    # GPU power/clock changes; explicit !fast/!local/!cloud still take priority.
+    sticky_router_enabled: bool = _flag("SATOU_STICKY_ROUTER_ENABLED", False)
     # v5.17-C: explicit user-created RAM-only TaskFrames for topic switching.
     # Default OFF; no automatic topic classifier or persistent task store.
     task_context_enabled: bool = _flag("SATOU_TASK_CONTEXT_ENABLED", False)
