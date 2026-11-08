@@ -374,3 +374,64 @@ reviewed. The existing A3 code, baseline suite and default
 model routing are unchanged. Next inference testing should
 remain explicit, local, one model at a time, and matched
 by sampling profile and cap.
+
+---
+
+## A3 follow-up: first post-load idle GPU reading (user CMD, 2026-11-08)
+
+After the Llama full-60 and 12-context benchmark snapshots had
+reported 85-86 C GPU temperature, the user stopped Ollama and
+submitted a **single idle/post-load** reading:
+- `ollama ps`: **no loaded Ollama models**.
+- `nvidia-smi --query-gpu=temperature.gpu,memory.used,utilization.gpu,power.draw --format=csv`:
+  **63 C**, **0 MiB**, **0% GPU utilization**, **13.78 W**.
+
+This is a drop of **22-23 C** relative to the earlier
+immediate-post-benchmark readings, supporting that compute
+and model residency ended. It **does not** establish stabilized
+idle thermal baseline, safe sustained GPU load, fan health,
+or a laptop-specific thermal limit. `0 MiB` is the driver-
+reported GPU memory at that instant, not an accounting of
+other system RAM or historical peaks.
+
+**Bounded next diagnostic (only if laptop/airflow are normal):**
+obtain another GPU idle snapshot after allowing the device
+to settle; close unnecessary apps. If the temperature is
+stable/declining and there is no unusual fan behavior,
+proceed with **two small, sequential, 10-case public-fixture
+screens**, rather than new 60-case loops. Run in separate CMD
+terminals so temperature can be observed independently:
+
+```bat
+REM CMD window A: read-only GPU monitoring; Ctrl+C to stop
+nvidia-smi --query-gpu=temperature.gpu,memory.used,utilization.gpu,power.draw --format=csv -l 5
+```
+
+```bat
+REM CMD window B: only after stable idle check
+git pull --ff-only
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:2b --limit 10 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1 --show-answers
+ollama ps
+ollama stop qwen3.5:2b
+
+python -m scripts.quality_benchmark --run --suite v2 --model llama3.2:3b --limit 10 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1 --show-answers
+ollama ps
+ollama stop llama3.2:3b
+```
+
+Both profiles test the same **first 10 v2 cases** (6 facts,
+4 reasoning) and show only synthetic public answers. This
+is a *bounded qualitative first comparison*, not an overall
+speed winner. Cold loading, ambient temperature and model
+order can affect latency. There is no automatic scoring.
+Do not continue the second model if the first becomes
+thermally problematic. Stop inference if thermals climb
+toward previously observed elevated levels, unusual
+cooling/noise or performance degradation is observed; the
+85-86 C observed values are a **precautionary empirical
+reference**, not a manufacturer maximum limit.
+
+No changes were made to the runtime router, benchmark
+code, fixed fixtures, installed models or persistent
+memory by documenting this checkpoint. PR #19 remains
+draft and A3 production acceptance stays open.
