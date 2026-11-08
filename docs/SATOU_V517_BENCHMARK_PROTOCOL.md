@@ -383,3 +383,73 @@ See:
 - https://ollama.com/library/qwen3/tags
 - https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
 - https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+
+
+---
+
+### v5.17-A three-way direct-response A3 evaluation gate — 2026-11-08
+
+User-run Windows screening confirmed `qwen3:4b-instruct`
+(`0edcdef34593`), a **distinct** Q4_K_M non-thinking candidate,
+was installed deliberately and correctly executes the benchmark:
+one warm-up case `FINISHED` (8.141 seconds), then the same first ten
+v1 fixtures `FINISHED` **10/10**, `TRUNCATED` **0/10**, median
+**2.838 seconds**, 577 output tokens, all with `think=false`,
+`num_ctx=4096`, `num_predict=256`. `ollama ps` showed
+33%/67% CPU/GPU and a loaded size of 3.5 GB. GPU snapshot at
+inspection time: 2386 MiB / 4096 MiB total VRAM; 68 C.
+The short ten-case data suggest lower latency than Qwen3.5:4B
+but the instruct model **incorrectly** gave the Windows release
+date as 15 March 2017 and falsely placed Team Cherry in Japan.
+See the master roadmap for source links and full comparison.
+All accuracy scores remain `null`.
+
+**Lexical hint caveat:** the literal forbidden substring
+`pasti merah` is present in `tidak pasti merah`, which is
+actually the desired negated conclusion in `reason_logic`. The
+runner correctly labels hints **diagnostic only**. Review the
+entire answer, its negation/scope and all claims; do not classify
+a case automatically from `present_forbidden_terms`, nor change
+the immutable v1 fixture merely to adjust one hint.
+
+For the next 60-case profiling run, use Windows **CMD** and keep
+the same model cap and context across the three candidates.
+**Do not re-download them or replace any default model.**
+
+```bat
+git pull --ff-only
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:2b --limit 60 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3.5:2b
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3:4b-instruct --limit 60 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3:4b-instruct
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:4b-q4_K_M --limit 60 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3.5:4b-q4_K_M
+```
+
+Review outputs after the metadata run, with deliberate console
+opt-in and bounded categories. This prints public benchmark
+responses but does not write raw responses to a file:
+
+```bat
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3:4b-instruct --category coding --limit 12 --num-ctx 4096 --max-tokens 256 --show-answers
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:4b-q4_K_M --category context --limit 12 --num-ctx 4096 --max-tokens 256 --show-answers
+```
+
+The two category commands are *illustrative*, **not** a substitute
+for a full manually reviewed three-model comparison: expand the
+same review to all seven categories and each candidate, and keep
+one rubric verdict per case with explicit notes on correctness,
+unsupported additions, contradictions, tool safety, persona and
+context continuity. Multi-turn cases are scored as a whole and
+`done_reason=length` is never accepted as success.
+
+Collect at least three varied-order trials after this first
+screening. `ollama ps` reports residency and offload, not peak
+memory; record separately sampled system idle baseline, RAM and
+GPU behavior while actively processing, plus model digests.
+Interpret hardware samples cautiously in Windows WDDM.
+This gate only records evaluation data: no cloud, no edits to
+private memory or database, and no automatic score promotion.
