@@ -429,15 +429,18 @@ def compare_snapshots(base_dir: Path, older_filename: str,
         if (left[event]["detail"], left[event]["state"]) != (
                 right[event]["detail"], right[event]["state"]):
             kind, a, b, version, timestamp = event
-            add(f"Timeline state revised: {kind} #{a}" +
+            add(f"Timeline diagnostic revised: {kind} #{a}" +
                 (f"/#{b}" if b else "") + f" v{version}" +
-                f": {left[event]['state']} -> {right[event]['state']}")
+                f": {left[event]['detail']}/{left[event]['state']} -> " +
+                f"{right[event]['detail']}/{right[event]['state']}")
     oldsteps = {x["code"] for x in old["recommendations"]}
     newsteps = {x["code"] for x in new["recommendations"]}
     for step in sorted(newsteps - oldsteps):
         add(f"Recommendation added: {step}")
     for step in sorted(oldsteps - newsteps):
         add(f"Recommendation removed: {step}")
+    if old["content_sha256"] != new["content_sha256"] and not changed:
+        add("Sanitized content differs in an unlisted ordering/metadata detail.")
     # The comparison is of *saved bounded reports*, not a fresh audit.
     coverage = bool(
         ta["partial"] or tb["partial"]
