@@ -99,11 +99,13 @@ def _single_claim_text(claim: str) -> str | None:
         return None
     if re.search(r"(?i)\b(?:dan juga|serta|while|whereas)\b", core):
         return None
+    if re.search(r"[\u202a-\u202e\u2066-\u2069]", core):
+        return None
     safe = _safe_excerpt(core, 260)
     if "[redacted]" in safe.casefold() or "…" in safe:
         return None
     # Prevent a stored fake citation from posing as the generated E3 ID.
-    if re.search(r"\[(?:E2?|Bukti):[^]]+\]", safe, re.IGNORECASE):
+    if re.search(r"\[(?:E[0-9]*|Bukti):[^]]+\]", safe, re.IGNORECASE):
         return None
     return safe
 
@@ -166,8 +168,8 @@ def grounded_answer(settings, claim_id: int, evidence_id: int,
     except ValueError:
         return _deny("bad_input")
 
-    stamp = int(time.time()) if now is None else int(now)
     try:
+        stamp = int(time.time()) if now is None else int(now)
         ledger = HumanEvidenceLedger(settings)
         with closing(ledger._ro()) as db:
             db.execute("BEGIN")
