@@ -29,9 +29,16 @@ explicit `!fast` / `!local` model changes.
 After enabling `SATOU_TASK_CONTEXT_ENABLED=true` in a *temporary*
 CMD/PowerShell environment, the **text CLI** supports
 `/task-start JUDUL`, `/task-list`, `/task-switch ID`,
-`/task-pause`, `/task-close ID`, and `/reset`.
-A new task starts with empty chat history: give Satou the task details
-in your next message. Task labels are not injected into prompts.
+`/task-pause`, `/task-close ID`, `/task-brief TEKS`,
+`/task-brief-clear`, and `/reset`. Start a new task with
+`/task-start CRM`, then record its user-authored context using
+`/task-brief Saya mengembangkan modul inventory CRM di Laravel.`
+**without** asking the LLM to generate an acknowledgment.
+A first Ollama reply that terminates with `done_reason=length`
+can recover the original user input as low-trust RAM-only task
+context (not a successful chat turn). Task titles stay
+out of model prompts, and additional task brief data
+is not forwarded to the cloud by default.
 
 No automatic topic classification, cloud grant, database migration,
 background processing or tool execution is introduced. TaskFrames
