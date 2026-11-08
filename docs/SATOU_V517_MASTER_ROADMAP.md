@@ -1071,3 +1071,35 @@ Keep A3 open until its acceptance gate is satisfied,
 and do not merge B or promote a new production model.
 The next v5.17-C task-context work should remain
 separate from this B reliability change.
+
+
+---
+
+## v5.17-B validated Windows software checkpoint — 2026-11-08
+
+User-provided Windows CMD output confirms the branch
+`feature/v5-17-b-reliability-thermal-guard` passed:
+- New reliability/thermal unit suite: **26/26 passed**
+- Quality benchmark tests: **37/37 passed**
+- Full regression: **1046 tests / 1042 passed / 4 skipped**,
+  **0 failures / 0 errors**, duration 25.264 seconds
+- `python -m scripts.thermal_check --samples 6 --interval 3`:
+  **6/6 valid idle readings**, temperature
+  **45–47°C**, reported VRAM **0 MiB**, power **12.1–12.6 W**;
+  all `NORMAL`
+
+The four skips concern existing Windows symlink restrictions.
+A logged argparse error from the deliberately invalid
+`--samples 500` test is expected negative-test behavior,
+not a failed test.
+
+**Updated assessment:** v5.17-B software and idle telemetry
+validation gates are **PASS**. Important remaining gates:
+short real Ollama text smoke with guard explicitly enabled
+**temporarily**, independent concurrent GPU monitoring,
+voice/stream runtime smoke where appropriate, review of
+remaining thermal scope gaps. The guard remains **OFF by
+default**, and PR #20 is **DRAFT**, stacked on A3 PR #19.
+No 24/7 safe-runtime claim or production promotion is
+justified. See `docs/SATOU_V517_B_RELIABILITY_THERMAL.md`
+for CMD-only temporary opt-in and safe test procedure.
