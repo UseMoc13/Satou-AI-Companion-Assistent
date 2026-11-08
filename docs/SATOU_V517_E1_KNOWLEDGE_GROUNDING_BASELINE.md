@@ -1,7 +1,7 @@
 # Satou v5.17-E1 — Knowledge Integrity Audit + Controlled Grounding Baseline
 
 **Status:** Draft on `feature/v5-17-e1-knowledge-audit-grounding-probe`,
-stacked on D3a Draft PR #25. **First E1 Windows tests ran but failed on SQLite file-handle cleanup; patch pending user re-test**.
+stacked on D3a Draft PR #25. **Windows post-fix acceptance PASS: 40 focused (39 passed, 1 symlink skip), 1247 full (1242 passed, 5 symlink skips), zero errors/failures**.
 No new default ON, no cloud permission change and no merge.
 
 ## Root-cause hypothesis
@@ -165,7 +165,7 @@ python -m unittest discover -s tests -v
 
 Last D3a Windows total **1207** with four known symlink skips,
 so expected E1 full inventory **1247** (=1207 +40) *if
-no other tests change*. **No E1 focused/full PASS is claimed until the user re-runs the corrected Windows branch.**
+no other tests change*. **Windows validation completed after patch:** user ran focused E1 and full suite on 2026-11-09; **40 focused tests: OK (skipped=1)** and **1247 full tests: OK (skipped=5)**. The skipped cases require Windows symlink privileges; no failures/errors.
 
 ## Light manual CLI and optional model probe
 
@@ -288,3 +288,36 @@ error. The results support prioritizing evidence quality and model grounding;
 they do not justify a blanket assertion that all local knowledge is false
 or that an explicit public reference prevents hallucinations completely.
 No automatic truth score, model upgrade, cloud permission or source mutation.
+
+
+## E1 Windows acceptance completed — 2026-11-09
+
+After `git pull --ff-only` fast-forwarded `405c9ac..41ed84d`,
+the user re-ran **both** requested test commands in Windows CMD
+(Python 3.12) on branch `feature/v5-17-e1-knowledge-audit-grounding-probe`:
+
+| Execution | Total | Passed | Skipped | Failed | Errors | Output |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Focused `test_v517_e1_knowledge_grounding_baseline.py` | 40 | 39 | 1 | 0 | 0 | `Ran 40 tests in 0.245s; OK (skipped=1)` |
+| Full `python -m unittest discover -s tests -v` | 1247 | 1242 | 5 | 0 | 0 | `Ran 1247 tests in 41.951s; OK (skipped=5)` |
+
+The two new explicit connection-close regression tests both passed,
+as did the previously affected `test_audit_does_not_mutate_sqlite_database`
+and `test_cli_knowledge_audit_does_not_call_model_web_or_sensor`.
+No `WinError 32` remains in the reported run. Each skipped test involves
+symlink creation permissions on this Windows setup (expected environment
+constraint rather than a regression). The `argparse: error:` strings
+in certain negative tests are *intentional* input validation checks and
+finish `ok`; they are **not failed tests**.
+
+**Acceptance decision:** E1 implementation/Windows regression gate **PASS**.
+Prior pilot outcome, three-arm qualitative case and its limitations remain
+unchanged. This does **not** demonstrate that the 14 local knowledge records
+are true, that claims have been independently verified, or that every LLM
+answer is grounded. No production changes to routing, voice, cloud consent,
+resource policy, model selection or personal-memory storage.
+
+**Release management:** E1 remains in stacked **Draft PR #26**, not merged.
+Proceed to **E2 design** (human-reviewed claim-source eligibility with
+versioned decisions and source independence) only as separate work with
+explicit approvals for any source/memory writes or PR merging.
