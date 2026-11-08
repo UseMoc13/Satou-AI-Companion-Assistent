@@ -15,7 +15,7 @@ from dataclasses import dataclass
 import json
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import Request, HTTPRedirectHandler, build_opener
 
 from satou.core.model_policy import _model_name
 
@@ -95,6 +95,13 @@ def parse_residency_payload(data: object) -> ResidencySnapshot:
     )
 
 
+class _NoRedirect(HTTPRedirectHandler):
+    """Never follow HTTP redirects outside loopback, or to any other URL."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 class ResidencyMonitor:
     """On-demand read-only local snapshot; no start/pull/unload operations."""
 
@@ -107,8 +114,9 @@ class ResidencyMonitor:
             headers={"Accept": "application/json"},
         )
         try:
-            with urlopen(req, timeout=2) as response:
-                # Reject redirects: an attacker could redirect to non-local.
+            opener = build_opener(_NoRedirect())
+            with opener.open(req, timeout=2) as response:
+                # Defense in depth: fail even if a custom handler rewrites URL.
                 if response.geturl() != self._ps_url:
                     raise ResidencyError("Pengalihan dari endpoint lokal ditolak.")
                 raw = response.read(MAX_RESPONSE_BYTES + 1)
