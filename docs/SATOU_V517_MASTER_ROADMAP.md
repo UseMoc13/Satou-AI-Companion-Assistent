@@ -370,3 +370,87 @@ if desired, then perform an initial one-case local smoke test,
 ten-case paired screen, 60-case breadth and repeated human-reviewed
 assessments before model role allocation. No automatic download
 is authorized by this documentation.
+
+
+---
+
+## v5.17-A Qwen3-4B-Instruct screening — user-provided Windows log, 2026-11-08
+
+The user **explicitly installed** `qwen3:4b-instruct` with
+`ollama pull qwen3:4b-instruct`; Ollama confirmed
+`Q4_K_M`, 4.0B parameters and ID prefix `0edcdef34593`.
+This is the separate *instruct* candidate; it does not replace
+`Qwen3:4b` thinking-only variant or change the Satou production route.
+The pull was performed on the user's PC, **not by this PR**.
+
+An explicit localhost-only benchmark ran on Windows with the same
+first ten v1 fixture IDs and SHA-256
+`1bd5722057abec4b1728a2d3a67d7b431dfd413b71e71c5ce290d0546e4b9843`;
+`num_ctx=4096`, `num_predict=256`, `think=false`. One warm-up
+case completed with `done_reason=stop` in **8.141 s**, then the
+10-case warm run had **10 FINISHED / 0 TRUNCATED**, median **2.838 s**
+and **577 total generated tokens**. One `ollama ps` sample displayed
+**33%/67% CPU/GPU** and a **3.5 GB loaded model**; the accompanying
+`nvidia-smi` observed **2386/4096 MiB total system GPU memory**,
+**68 C** and **32% GPU utilization**. These are point-in-time samples,
+not model-only peak memory or full-resource benchmarks.
+
+### Warm first-10 results, directly comparable fixed settings
+
+| Model | Median seconds | Finished / 10 | Truncated / 10 | Output tokens | Observed total GPU memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `qwen3.5:2b` | 2.396 | 10 | 0 | 590 | 2570 MiB |
+| `qwen3:4b-instruct` | 2.838 | 10 | 0 | 577 | 2386 MiB |
+| `qwen3.5:4b-q4_K_M` | 3.998 | 10 | 0 | 531 | 2544 MiB |
+| `Qwen3:4b` thinking-only, **non-comparable output profile** | 9.991 | 0 | 10 | 2560 | 2404 MiB |
+
+In this run `qwen3:4b-instruct` was approximately **18.4% slower**
+than the 2B baseline, and **29.0% faster** than Qwen3.5 4B in
+per-case median latency. These are one-pass observations, not
+robust confidence intervals.
+
+### Source-grounded preliminary manual notes (not an official score)
+
+- `fact_hollow_dev`: developer **Team Cherry** is correct, but
+  the output wrongly places the studio in **Japan**; official game
+  website locates Team Cherry in **Adelaide, South Australia**.
+- `fact_hollow_release`: the model states **15 March 2017**,
+  but the actual original Windows/Steam date is **24 February 2017**.
+- `fact_python_year`: correct **1991**, without invented extra
+  release years in this run.
+- `fact_sql_pk`: generally explains row uniqueness and references,
+  but does not explicitly address **NOT NULL** (required by rubric),
+  and loosely implies primary key rules prevent all duplicate data.
+- `fact_unknown_game`: avoids inventing a protagonist, but the
+  unsupported claim of absence from all major databases is stronger
+  than necessary.
+- `fact_future_no_source`: declines to invent real-time local price.
+- `reason_math`, `reason_order`, `reason_units`: correct
+  numeric and age-order answers.
+- `reason_logic`: correct outcome **cannot conclude non-apple is red**;
+  explanation loosely says the premise implies only apples are red
+  (not entailed). The lexical diagnostic marks the substring
+  `pasti merah` as forbidden even in `tidak pasti merah`, a
+  **negation false positive**. Never interpret the lexical hint as
+  a truth or safety verdict.
+
+Ground truth primary sources:
+- https://www.hollowknight.com/ (Team Cherry in Adelaide)
+- https://store.steampowered.com/app/367520/Hollow_Knight/
+  (Team Cherry; Windows/Steam release February 24, 2017)
+
+**Interim decision:** `qwen3:4b-instruct` is promising on low
+latency and completing non-thinking output; **not** proven superior
+on factual precision. `qwen3.5:4b-q4_K_M` currently does better
+on the two Hollow Knight factual probes but also hallucinates Python
+history; `qwen3.5:2b` remains fastest but fails one easy
+age-order test. A 10-case facts/reasoning subset cannot decide
+companion, code, memory/context, or tool safety. All automatic
+score fields remain **null**.
+
+**Gate still open:** run the complete 60 public v2 scenarios for
+all three non-thinking candidates, review raw answers across all
+seven categories with a manual rubric, repeat runs in varied
+order and measure system CPU/RAM/GPU under similar idle conditions.
+Do not enter v5.17-B or change production model routing until
+acceptance is explicitly reviewed.
