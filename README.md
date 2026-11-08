@@ -1067,3 +1067,40 @@ erase the preview. Existing chat history/log settings are unchanged.
 See [v5.16 phase 1](docs/ANSWER_CANDIDATES_V516_PHASE1.md)
 and the [Answer Verification roadmap](docs/ANSWER_VERIFICATION_ROADMAP_V516.md).
 This code is a stacked **draft**, awaiting Windows regression tests.
+
+
+### Experimental v5.16 phase 2 — Background **Local** Evidence Worker
+
+Once a completed Satou answer has eligible v5.16 candidate sentences, an
+optional, **default-OFF** daemon worker can check whether any **already
+stored local Knowledge Store** snippet appears topically/year-anchored.
+This is a **read-only lexical discovery**, not an assertion that the
+answer is true, false, supported by independent sources, or contradicted.
+The model's answer itself is **never promoted to evidence**.
+
+Manual opt-in requires `SATOU_ANSWER_CANDIDATES_ENABLED=true`,
+`SATOU_KNOWLEDGE_ENABLED=true`, and
+`SATOU_ANSWER_LOCAL_VERIFY_ENABLED=true`; it then adds:
+`/answer-verify-local` to schedule up to 3 short public candidates,
+`/answer-verify-status` to inspect fixed diagnostic codes and
+bounded counts, and `/answer-verify-cancel` to stop pending/running jobs.
+Use the **separate** default-OFF flag
+`SATOU_ANSWER_LOCAL_VERIFY_AUTORUN=true` only if you expressly
+want each completed response to start that **local-only** worker.
+No standing web permission, HTTP, model call, personal-memory/knowledge
+write, or raw source logging is performed by this worker.
+
+Concurrency is one daemon worker per Assistant, with up to 3 jobs
+and 3 local hits per job; cancellation, last-answer scoping,
+read-only SQLite, a bounded SQL deadline, deduplication, and a
+5-minute batch TTL are enforced. The existing unrelated
+`SATOU_RESEARCH_BACKGROUND_LOCAL` flag remains reserved for
+the older research queue and does **not** enable this feature.
+All new flags default to false and this PR does **not** modify
+the actual `.env`.
+
+See [Phase 2 implementation and Windows tests](docs/ANSWER_VERIFICATION_V516_PHASE2.md)
+and the [verification roadmap](docs/ANSWER_VERIFICATION_ROADMAP_V516.md).
+Voice device testing is pending, while voice stream cancellation is
+covered by automated regression tests. This is a stacked draft PR,
+**not yet validated by Windows tests or merged into develop**.
