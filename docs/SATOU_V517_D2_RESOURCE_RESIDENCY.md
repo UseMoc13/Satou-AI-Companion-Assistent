@@ -850,3 +850,96 @@ chat TTL (e.g. 120s), embedding-model lifecycle
 independence and prompt quality. No automated
 `ollama stop`, model pull, clock/fan control or
 cloud permission changes are warranted by this test.
+
+
+---
+
+## D2 bounded chat=120s experiment: configuration ON, warm reuse not yet measured — 2026-11-08
+
+The user supplied two distinct CLI sequences. **Do not merge their
+timestamps into a single post-request lifetime measurement.**
+
+### A. Separate read-only `ollama ps` before opt-in session
+
+First `ollama ps` reported **qwen3.5:2b**
+(about **one minute** remaining) and
+**embeddinggemma:latest** (**20 seconds**
+remaining). After `timeout /t 40`,
+a second `ollama ps` showed **only
+qwen3.5:2b**, again displaying the coarse
+label "About a minute from now".
+This is consistent with embedding expiring
+and chat remaining loaded, but the output
+does not explain the renewed/coarsely rounded
+chat deadline (e.g. another process could
+have refreshed the model). It was captured
+**before** the user showed the Satou
+`chat=120s` opt-in settings; therefore it
+must **not** be offered as direct proof of
+120s retention in the new Satou session.
+
+### B. Confirmed opt-in direct chat request
+
+In a CMD shell, the user then ran:
+
+```bat
+set "SATOU_MODEL_LIFETIME_ENABLED=true"
+set "SATOU_MODEL_KEEP_ALIVE_CHAT=120s"
+python main.py
+```
+
+Satou `/residency-policy` explicitly reported
+**fast: 0; chat: 120s**. A single
+`!local Jelaskan fungsi database index secara singkat.`
+reply completed with **qwen3.5:2b**:
+
+| Stage | chat 120s run |
+| --- | ---: |
+| Model load | **6.46 s** |
+| Prompt | **0.41 s** |
+| Generation | **0.96 s** |
+| Three-stage sum | **7.83 s** |
+| Output | **38 tokens** |
+
+The earlier `chat=30s` run on a similar
+database-index question reported **5.95s
+load / 0.40s prompt / 2.01s generation /
+78 tokens** (three-stage sum **8.36s**).
+The two requests differ in answer length,
+model warm/cold state and possible external
+loads. They are **not a controlled benchmark**
+and do not demonstrate that 120s improves
+first-answer latency. **Keep-alive acts after
+a response**; any prospective benefit
+comes from *subsequent warm reuse* before
+expiry.
+
+**Missing evidence:** The 120s-enabled
+session contained **only one** `!local`
+reply and no contemporaneous `ollama ps`
+or second within-window local model reply.
+No reliable conclusion about **warm
+turn 2 load time**, 120-second expiry,
+or net Nvidia freed VRAM is supported.
+
+**Next minimum controlled comparison:**
+Under one 120s-enabled CMD session, issue
+one short `!local` prompt; immediately
+issue a second *similarly short* `!local`
+prompt before 120 seconds elapse; record
+both `[Profile] load` times. Optionally
+check `ollama ps` once between replies
+and after an idle period. Do **not**
+start another GPU stress benchmark or
+download/unload models to force a result.
+Prioritize subjective conversation
+responsiveness and available VRAM, not
+only the lowest average loading time.
+
+**Disposition:** D2 functional TTL
+acceptance remains PASS; the
+`chat=120s` configuration is **verified
+active**, but its **warm-hit benefit and
+VRAM tradeoff remain PENDING**. The
+production default flag stays OFF and
+Draft PR #23 remains unmerged.
