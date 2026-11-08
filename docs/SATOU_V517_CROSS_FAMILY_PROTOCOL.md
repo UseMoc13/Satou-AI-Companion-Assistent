@@ -549,3 +549,61 @@ phi4-mini:3.8b` for an independent third-family
 challenger. Do not start downloading Phi/Gemma from
 a script or GitHub connector, and never change the
 production router due to these few results.
+
+
+---
+
+## A3 NVIDIA thermal limits — driver report, 2026-11-08
+
+The user queried `nvidia-smi -q -d TEMPERATURE,PERFORMANCE,CLOCK`
+on Windows after the benchmarks stopped. The NVIDIA driver
+reported the following **device-specific values**:
+
+| Field | Driver report |
+| --- | --- |
+| GPU Current Temp | **45 C** (at this snapshot) |
+| GPU Target Temperature Specification | **87 C** |
+| GPU Slowdown Temp | **97 C** |
+| GPU Shutdown Temp | **100 C** |
+| GPU Max Operating Temp | **105 C** |
+| HW Thermal Slowdown | **Not Active** |
+| SW Thermal Slowdown | **Not Active** |
+| HW Power Brake Slowdown | **Not Active** |
+| HW/SW Thermal Slowdown Counters | **0 us** |
+| Clocks Event Reason: Idle | **Active** |
+| Performance State | **P0** |
+
+The 85-86 C values observed immediately after the long
+Llama benchmark were **1-2 C below the driver's 87 C
+target**, not above its reported 97 C hardware-slowdown
+threshold. The later 45 C reading, together with 50-54 C
+cooldown readings, is encouraging evidence of heat
+dissipation at light/no workload.
+
+**Interpretation limits:** target temperature is the GPU's
+thermal management target, **not** a fail/pass threshold
+for lifetime safety; 97/100/105 C are **NOT recommended
+operating setpoints**. A single post-load report with
+`HW/SW Thermal Slowdown: Not Active` and counters
+`0 us` does not prove whether throttling occurred during
+any earlier benchmark or whether future sustained use
+will remain thermally stable. `P0` is a performance-state
+designation, not proof of high GPU utilization; `Idle:
+Active` is the event reason reported at that instant.
+Ignore deprecated-clock feature warnings unrelated to
+the benchmark, unless an actual driver/clock issue
+occurs.
+
+**Proceed cautiously with short A3 targeted tests once
+the new `--case-id` offline tests pass**, with concurrent
+`nvidia-smi` monitoring in another CMD. Do not run
+long multi-model benchmark loops while temperature is
+approaching 87 C and still rising; allow cooling
+between models. If sustained temperatures are unusual
+for this laptop, significant clock/performance drops,
+unusual fan behavior or stability problems occur, stop
+and investigate cooling before further stress.
+
+No hardware change, driver settings change, router
+modification, model download or memory migration was
+performed by this documentation update.
