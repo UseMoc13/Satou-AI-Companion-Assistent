@@ -1610,3 +1610,53 @@ until new tests pass. No hot stress loop
 or automatic unrelated Ollama stops.
 
 See `docs/SATOU_V517_D2_RESOURCE_RESIDENCY.md`.
+
+
+---
+
+## v5.17-D2 Windows offline and loaded-model snapshot acceptance — 2026-11-08
+
+**User Windows tests now actually PASS:**
+- `test_v517_d2_residency.py`: **26/26 passed**;
+- full suite **1141 run, 1137 passed + 4 expected symlink
+  permission skips, no failures/errors, 24.317s**;
+- running `python main.py`, default-OFF
+  `/residency-policy` and explicit read-only
+  `/residency-status` returned useful status.
+
+**Two Ollama models are confirmed simultaneously loaded**:
+`qwen3.5:2b` (Ollama model size ~3.0GB, processor
+37% CPU / 63% GPU, context 4096), and
+`qwen3.5:0.8b` (560 MB, 100% GPU, context 4096).
+The user's `ollama ps` snapshot showed around
+**8 minutes until expiry for each** under the
+**legacy/off** model lifetime flag.
+
+D2's explicit read-only `/api/ps` gives
+`size_vram` **1768 MiB (2b)** and
+**534 MiB (0.8b)** = **2302 MiB** known
+Ollama-reported VRAM, as distinct from the
+NVIDIA all-process memory allocation **3094 MiB**
+at **45°C** and **4.4W**. A ~792 MiB difference
+cannot be safely attributed to an unidentified
+third model or specific GPU process.
+
+**D2 phase gates:**
+- [x] Offline focused and full Windows regression
+- [x] Read-only Ollama loaded-model diagnostics
+- [x] Two-model residency identified and accounted for in policy review
+- [ ] Live `SATOU_MODEL_LIFETIME_ENABLED=true` short A/B
+      test (`fast=0`, `chat=30s`) and comparison
+      to `ollama ps` and total GPU allocation;
+- [ ] Record any increased model load/latency or
+      unexpectedly persistent allocations from
+      other processes / direct Ollama usage.
+
+Keep D2 flag **OFF by default**, PR #23
+**Draft/unmerged**. The existing `8 minutes
+from now` is NOT evidence about a D2 TTL
+that was disabled at measurement time.
+Do not automatically stop models or claim
+24/7 thermal safety. See
+`docs/SATOU_V517_D2_RESOURCE_RESIDENCY.md`
+for safe CMD short-smoke protocol.
