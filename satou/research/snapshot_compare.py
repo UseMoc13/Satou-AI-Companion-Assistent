@@ -443,6 +443,10 @@ def compare_snapshots(base_dir: Path, older_filename: str,
         ta["partial"] or tb["partial"]
         or aa["linked_evidence_total"] > aa["inspected_evidence_count"]
         or bb["linked_evidence_total"] > bb["inspected_evidence_count"]
+        or aa["linked_source_urls_total"] > aa["source_urls_inspected"]
+        or bb["linked_source_urls_total"] > bb["source_urls_inspected"]
+        or aa["source_urls_in_cluster_window"] < aa["source_urls_inspected"]
+        or bb["source_urls_in_cluster_window"] < bb["source_urls_inspected"]
         or ta["omitted_events"] or tb["omitted_events"]
     )
     return SnapshotComparison(
