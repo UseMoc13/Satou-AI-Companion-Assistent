@@ -2291,3 +2291,99 @@ No extra HTTP calls, no GPU stress, no
 model unload and no changes to profile
 defaults. D3 stays Draft #24,
 default OFF, unmerged.
+
+
+---
+
+## v5.17-D3a — private, explicit embedding request diagnostics (2026-11-09)
+
+### Motivation based on user Windows D3 observations
+
+- D3 branch passed 35/35 focused and **1176 full**
+  (1172 pass + 4 expected Windows symlink skips).
+- Interactive `chat=120s` exhibited Qwen3.5:2b
+  model load improvement **6.43s → 0.27s** on
+  adjacent real questions.
+- Low Memory under a knowledge-themed local
+  query showed **14/14 indexed knowledge items**,
+  with only Qwen3.5:2b remaining resident
+  afterward and embeddinggemma absent.
+- The last evidence is compatible with
+  automatic hybrid query `keep_alive=0`,
+  but *does not directly show that the query
+  embedding request was made and completed*.
+- The small model described locally stored
+  sources as if sourced directly online,
+  an accuracy/grounding defect unrelated
+  to resource profile TTL.
+
+### D3a implementation, stacked on D3 Draft #24
+
+New branch `feature/v5-17-d3a-embedding-diagnostics`.
+Adds a **default-OFF, manual-only RAM counter**
+for **automatic hybrid knowledge query embedding
+adapter calls**, without altering provider
+requests or using additional Ollama APIs.
+
+Text CLI commands:
+`/embedding-diagnostics status` (read-only),
+`/embedding-diagnostics on` (reset and enable),
+`/embedding-diagnostics off` (disable and
+erase counts), and `/embedding-diagnostics reset`
+(clear while preserving ON/OFF).
+
+The counter stores **only** bounded attempts,
+successes, failures and pending, fixed last
+TTL (`0` or `30s`) and fixed last outcome
+(`none/pending/success/failed`). It never
+retains model names, user prompts, source
+contents, URLs, filesystem paths, credentials,
+vectors, exception strings or conversation
+history. Thread-safe generation tickets
+prevent old in-flight results from
+repopulating counts after reset/OFF.
+No background jobs, model stop/pull, telemetry,
+cloud permission or persistence.
+
+D3a tracker attaches to the pre-existing
+`KnowledgeEmbeddingLifetimeAdapter` only
+when D3 profile is active. The selected
+TTL travels unchanged through the provider
+to the existing `/api/embed` call.
+Manual indexing/research and other
+Ollama clients are **not observed**.
+Status is not evidence of VRAM residency,
+factual correctness, or retrieved citation
+accuracy.
+
+### Acceptance gates (NOT YET USER-TESTED)
+
+- [ ] New **31** D3a offline focused tests pass
+- [ ] Full Windows regression **1207** expected
+  (= prior 1176 + 31), no new failures/errors;
+  four symlink skips may remain
+- [ ] Read-only diagnostics status / off by default
+- [ ] Real Low Memory automatic semantic request
+  reports **attempts >= 1, success >= 1,
+  last keep_alive=0**; no request content shown
+- [ ] Interactive analogous request returns
+  **last keep_alive=30s** if executed
+- [ ] OFF erases counters; invalid controls fail closed
+- [ ] No unexpected Ollama / GPU / cloud / SQLite action
+- [ ] All previous D3/D2/D1/C2/B behavior preserved
+- [ ] Draft/unmerged, no default profile changes
+
+User can run the focused/offline/full Windows
+commands and one short manual knowledge query
+from `docs/SATOU_V517_D3A_EMBEDDING_DIAGNOSTICS.md`.
+Do not claim tests pass from merely writing them.
+
+After this narrow observability gate, the
+substantive next roadmap work should prioritize
+**answer factuality/conciseness and cross-family
+model evaluation** using the existing public
+benchmark fixtures. Address the improper
+claim of direct browsing and previous
+false assertion that foreign keys must be
+unique; do not try to solve semantic-quality
+failures with resource TTL policy alone.
