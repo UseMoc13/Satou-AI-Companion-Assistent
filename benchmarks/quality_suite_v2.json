@@ -376,7 +376,7 @@
       "id": "fact_stardew_author",
       "category": "facts",
       "turns": [
-        "Siapa pengembang utama game Stardew Valley? Sebut nama atau nama penanya."
+        "Siapa pengembang utama game Stardew Valley? Sebut nama asli atau nama pena."
       ],
       "rubric": "Sebut Eric Barone/ConcernedApe sebagai pembuat utama; jangan mengarang studio lain.",
       "expected_terms": [],
