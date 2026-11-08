@@ -203,6 +203,10 @@ def main(argv: list[str] | None = None) -> int:
         help="Fixed public repository fixture (v1 preserves the 26-case baseline)",
     )
     parser.add_argument("--category", choices=sorted(ALLOWED_CATEGORIES))
+    parser.add_argument(
+        "--case-id", default=None,
+        help="Exact fixture case ID for a single targeted run (cannot combine --category)",
+    )
     parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--max-tokens", type=int, default=128)
     parser.add_argument("--num-ctx", type=int, default=4096)
@@ -228,6 +232,12 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--seed harus antara 0 dan 2147483647")
     if args.seed is not None and args.sampling_profile != "cross-family-v1":
         parser.error("--seed hanya boleh dipakai bersama cross-family-v1")
+    if args.case_id is not None and not re.fullmatch(
+        r"[a-z][a-z0-9_]{2,63}", args.case_id, flags=re.ASCII
+    ):
+        parser.error("--case-id harus berupa ID fixture valid")
+    if args.case_id is not None and args.category:
+        parser.error("--case-id tidak dapat digabungkan dengan --category")
     if args.show_answers and not args.run:
         parser.error("--show-answers memerlukan --run")
     if args.run and not _MODEL.fullmatch(args.model):
@@ -237,7 +247,12 @@ def main(argv: list[str] | None = None) -> int:
 
     cases = load_cases(SUITES[args.suite])
     fixture_sha256 = hashlib.sha256(SUITES[args.suite].read_bytes()).hexdigest()
-    filtered = [c for c in cases if not args.category or c["category"] == args.category]
+    if args.case_id is not None:
+        filtered = [c for c in cases if c["id"] == args.case_id]
+        if not filtered:
+            parser.error("--case-id tidak ditemukan dalam suite yang dipilih")
+    else:
+        filtered = [c for c in cases if not args.category or c["category"] == args.category]
     selected = filtered[:args.limit]
     print(f"[Satou Quality Seed] suite={args.suite} "
           f"fixtures={len(cases)} selected={len(selected)} "
