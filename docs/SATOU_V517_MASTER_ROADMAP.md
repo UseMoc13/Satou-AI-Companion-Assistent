@@ -1000,3 +1000,74 @@ at a time, stopping if temperatures continue rising
 near the 87 C target or unusual cooling/performance
 problems occur. No production model selection or
 routing changes were made. PR #19 remains draft.
+
+
+---
+
+## v5.17-B draft implementation checkpoint — 2026-11-08
+
+**New independent feature branch (stacked on A3, not merged):**
+`feature/v5-17-b-reliability-thermal-guard`.
+
+**Scope actually implemented in code:**
+1. `Ollama.chat` non-streaming now raises `ProviderError` on
+   `done_reason=length` (truncated responses are not treated as
+   final or appended to assistant history), rejects unsupported
+   explicit termination reasons, clears stale statistics and checks
+   nonempty message type. For backwards compatibility,
+   mocked/legacy Ollama responses without `done_reason`
+   remain admitted as unconfirmed. No automatic retries or
+   output-token budget increases were introduced.
+2. Opt-in local-only `ThermalGuard`: fixed `nvidia-smi`
+   command with no shell/network, two-second timeout, bounded
+   numeric CSV parsing, temperature/VRAM/power snapshot,
+   fail-closed on unavailable telemetry, 80 C warning,
+   85 C blocking/latching, 75 C resume. One direct local
+   LLM inference at a time **per Assistant instance**;
+   errors and cancellations release the reservation.
+3. Guard is attached only to direct `Assistant.reply()`
+   local LLM path, `Assistant.reply_stream()` local LLM path,
+   and `VoiceEngine.warmup()` model preload. During actively
+   yielding streams, the guard cooperatively rechecks GPU
+   temperature every ~5 seconds and aborts unfinished streams
+   if an over-temperature reading is observed. Already emitted
+   speech/tokens cannot be retracted.
+4. Added read-only CLI `/thermal-status` and bounded stand-alone
+   `python -m scripts.thermal_check --samples N --interval S`.
+   No telemetry is stored, no model is downloaded or
+   automatically unloaded, no changes to GPU clocks/fans,
+   no permissions granted, no context/memory schema migration.
+5. A new offline unit-test module covers non-streaming
+   done_reason correctness, thermal CSV parsing, missing
+   sensors, hysteresis, stream checkpoint interruption,
+   concurrency, no history pollution, deterministic
+   shortcut bypass and default-off behavior.
+6. `.env.example` added only **default-OFF** flags,
+   plus separate operating/acceptance documentation:
+   `docs/SATOU_V517_B_RELIABILITY_THERMAL.md`.
+
+**Very important scope limitation:** This is an
+**admission gate**, not a validated universal
+thermal-watchdog scheduler. Blocking HTTP `Ollama.chat`
+requests cannot be interrupted mid-call by this feature;
+direct provider calls in other modules, independent
+processes, embeddings, web research, stand-alone
+benchmarks and other runtimes are not all covered.
+No 24/7 safety guarantee, GPU-throttling elimination,
+or per-model performance/accuracy conclusion is claimed.
+It does not replace hardware cooling or continuous
+independent telemetry.
+
+**Pending acceptance:** NO Windows test results exist
+for this B branch as of this checkpoint. The previous
+A3 full regression and user-run Qwen/Llama benchmark
+do not validate these new code paths. User must run
+focused `test_v517_b_reliability_thermal.py`, full
+regression, read-only thermal monitor, and consented
+short live smoke before enabling new guard in `.env`.
+
+**PR state:** DRAFT, stacked on A3's draft PR #19.
+Keep A3 open until its acceptance gate is satisfied,
+and do not merge B or promote a new production model.
+The next v5.17-C task-context work should remain
+separate from this B reliability change.
