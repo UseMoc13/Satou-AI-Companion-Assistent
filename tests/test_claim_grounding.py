@@ -69,6 +69,23 @@ class GroundingParserTests(unittest.TestCase):
         ))
         self.assertGreater(result.held, 0)
 
+    def test_future_named_subject_cannot_resolve_earlier_generic_claim(self):
+        value = ground_answer_candidates(
+            "Permainan ini dirilis pada 2017 untuk Windows. "
+            "Hollow Knight adalah game indie."
+        )
+        self.assertEqual(value.candidates, ())
+        self.assertEqual(value.resolved, 0)
+
+    def test_distant_named_subject_cannot_resolve_generic_claim(self):
+        value = ground_answer_candidates(
+            "Hollow Knight adalah game indie. "
+            "Keterangan umum tidak menyediakan fakta tambahan. "
+            "Permainan ini dirilis pada 2017 untuk Windows."
+        )
+        self.assertEqual(value.candidates, ())
+        self.assertEqual(value.resolved, 0)
+
     def test_direct_named_subject_needs_no_resolution(self):
         result = ground_answer_candidates(RELEASE + ".")
         self.assertEqual(result.candidates, (RELEASE,))
