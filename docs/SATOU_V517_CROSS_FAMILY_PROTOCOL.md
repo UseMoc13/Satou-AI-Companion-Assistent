@@ -1,0 +1,242 @@
+# Satou v5.17-A3 — Local Cross-Family Model Evaluation (draft)
+
+**Status: experimental evaluation only. No production routing changes.**
+This document extends the `v5.17-A` Quality-First benchmark rather
+than replacing Qwen with another vendor or beginning `v5.17-B`.
+The same Satou identity, prompt, permissions and synthetic public
+fixtures are used across models. Selecting a model family is an
+**empirical outcome**, not a predeclared Qwen-only architecture.
+
+## Why this phase exists
+
+The first 60-case v2 Qwen-only breadth run proved response latency and
+completion status, **not factual correctness**. The full human-visible
+12-case context recheck at 384 output tokens further exposed:
+- `qwen3.5:2b`: completed 12/12, median 8.534 s/case, but loses
+  earlier topics (Hollow Knight, B-tree, updated project name) and
+  sometimes falsely claims to save information to persistent memory.
+- `qwen3:4b-instruct`: completed 11/12, median 15.634 s/case; useful
+  topic/correction recall, but the long first answer still truncates
+  `context_task_resume` at 384 tokens and the model makes
+  self-limiting/unsupported claims.
+- `qwen3.5:4b-q4_K_M`: completed 12/12, median 15.040 s/case,
+  but misinterprets the two-game ordering question and mishandles
+  an audio-streaming topic switch.
+
+These are **one user-run Windows sweep**, not overall accuracy scores.
+Completion `FINISHED` means only that generation stopped. The
+original 256-token v2 run remains historically separate. Each case
+uses the same model throughout its turns; cross-model handoff,
+vision and real tool execution are NOT being tested yet.
+
+## Candidate registry (candidates, NOT installed-by-this-PR)
+
+### Existing baseline
+
+| Role for evaluation only | Exact Ollama tag | Current user's previous digest prefix |
+| --- | --- | --- |
+| Fast baseline | `qwen3.5:2b` | `0689d44085e0` |
+| Direct-response alternative | `qwen3:4b-instruct` | `0edcdef34593` |
+| Higher-capacity baseline | `qwen3.5:4b-q4_K_M` | `d8b0f5e9760c` |
+
+The already-present `Qwen3:4b` tag is an **always-thinking**
+2507 variant, NOT the non-thinking instruct candidate.
+Do not include it in the matched 256-token direct-response race.
+
+### External-family challengers — no automatic download
+
+| Family | Exact Ollama tag | Catalog download size (approx.) | Why test |
+| --- | --- | --- | --- |
+| Meta Llama 3.2 3B | `llama3.2:3b` | 2.0 GB | dialogue/voice/context challenger |
+| Microsoft Phi-4-mini | `phi4-mini:3.8b` | 2.5 GB | reasoning/coding/tool-text challenger |
+| Google Gemma 3 4B | `gemma3:4b` | 3.4 GB | multilingual/companion challenger; separate vision work later |
+
+These are registry/package sizes, **not model RAM/VRAM residency or
+runtime speed**. The RTX 3050 has 4 GB VRAM: load **only one model
+at a time**, avoid running other GPU-intensive apps, and stop
+models only when no other workload is using them. Observe CPU/RAM/
+GPU residency, GPU heat and whether requests fall back to CPU.
+An Ollama model tag can be updated upstream, so record the **actual
+local digest** from `ollama list` for each run.
+
+Official sources (inspect licenses separately before redistribution):
+- https://ollama.com/library/llama3.2/tags
+- https://ollama.com/library/phi4-mini/tags
+- https://ollama.com/library/gemma3/tags
+- https://github.com/ollama/ollama/blob/main/docs/api.md
+
+## Sampling protocol — versioned, not silently retroactive
+
+The A1/A2 benchmark used `think=false`, `num_ctx=4096`,
+`num_predict=256` and Ollama **model-native sampling defaults**.
+Different model templates and temperatures make this a useful
+real-world initial screen but not a strictly controlled
+cross-family sampling comparison.
+
+The A3 harness adds explicit **opt-in**:
+`--sampling-profile cross-family-v1`. It sends:
+```json
+{
+  "temperature": 0.2,
+  "top_p": 0.9,
+  "top_k": 20,
+  "seed": 42
+}
+```
+under Ollama `options`, alongside `num_ctx=4096` and
+`num_predict=256`, with `think=false`. The runner includes
+`sampling_profile` and `sampling_options` in its summary.
+`--seed 43` or `--seed 44` allows controlled repeatability
+experiments. Matching seeds do not guarantee identical outputs
+across different architectures, devices or Ollama releases.
+
+**Backward compatibility:** the default is still
+`--sampling-profile native`, which does NOT send these four
+sampling options, preserving historical A1/A2 request behavior.
+Compare A3 candidates to Qwen baselines **re-run under A3**, not
+directly to old native figures.
+
+Shared input is not sufficient for perfect fairness: tokenizers,
+model templates, pretraining data, quantization and prompt token
+counts vary. Keep all comparisons labeled by profile, tag,
+digest, fixture SHA, local runtime and test ordering. No
+automatic claim of truth, safety or superiority is permitted.
+
+## Windows 11 CMD — safe evaluation procedure
+
+**Step 0 — update the current code branch and validate offline:**
+
+```bat
+git switch feature/v5-17-a3-cross-family-evaluation
+git pull --ff-only
+python -m unittest tests.test_quality_benchmark tests.test_quality_benchmark_extended tests.test_quality_benchmark_cross_family -v
+python -m unittest discover -s tests -v
+python -m scripts.quality_benchmark --suite v2 --limit 60
+ollama --version
+ollama list
+```
+
+The first two unittest commands run offline Python code tests.
+Some Windows symlink-related tests may be legitimately skipped;
+any **FAILED/ERROR** must be investigated before model evaluation.
+The default benchmark list is also offline.
+
+**Step 1 — optionally and manually install the challengers.**
+These commands use Ollama's model registry and therefore
+**download files over the internet**. Run them only when you
+choose to allocate disk/network and accept each model license.
+There is no automatic `pull` from this PR.
+
+```bat
+ollama pull llama3.2:3b
+ollama pull phi4-mini:3.8b
+ollama pull gemma3:4b
+ollama list
+```
+
+If disk or resource constraints apply, start with Llama 3.2 3B
+and then Phi-4-mini; Gemma 3 is the larger/vision candidate.
+Nothing forces all three to be installed.
+
+**Step 2 — single-case smoke check, no generated answers shown:**
+
+```bat
+python -m scripts.quality_benchmark --run --suite v2 --model llama3.2:3b --limit 1 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama stop llama3.2:3b
+python -m scripts.quality_benchmark --run --suite v2 --model phi4-mini:3.8b --limit 1 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama stop phi4-mini:3.8b
+python -m scripts.quality_benchmark --run --suite v2 --model gemma3:4b --limit 1 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama stop gemma3:4b
+```
+
+**Only proceed** when local single-case smoke tests finish normally,
+and the system has enough memory/thermal headroom. If an unsupported
+API option or model-specific template error occurs, **stop** and
+record sanitized stderr; never drop `think=false` or change
+sampling silently just to obtain a comparison. The first smoke
+case may include cold model loading; do not use it as a warm
+per-response benchmark.
+
+**Step 3 — paired full suite, 60 cases, same profile.** For each
+model that passed its smoke test, run:
+
+```bat
+python -m scripts.quality_benchmark --run --suite v2 --model llama3.2:3b --limit 60 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama ps
+ollama stop llama3.2:3b
+python -m scripts.quality_benchmark --run --suite v2 --model phi4-mini:3.8b --limit 60 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama ps
+ollama stop phi4-mini:3.8b
+python -m scripts.quality_benchmark --run --suite v2 --model gemma3:4b --limit 60 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama ps
+ollama stop gemma3:4b
+```
+
+Run **baseline models again** with `cross-family-v1` before making
+paired comparisons; do not reuse their prior `native` latency
+numbers as though sampling matched:
+
+```bat
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:2b --limit 60 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama stop qwen3.5:2b
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3:4b-instruct --limit 60 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama stop qwen3:4b-instruct
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:4b-q4_K_M --limit 60 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama stop qwen3.5:4b-q4_K_M
+```
+
+Stop commands should be skipped if a separate application still
+needs the model. Do not start six model runs concurrently on a
+4 GB VRAM GPU.
+
+## Evaluation and acceptance
+
+A single 60-case run is a **screen**. Rerun in alternating model
+order using seeds 42, 43, 44 to measure sensitivity; collect
+median, p95/cold vs warm, completion counts, total tokens,
+CPU/system RAM/GPU snapshots, loaded model size and temperature.
+
+For human-visible answer review, opt in by adding
+`--show-answers`, preferably category by category with the
+same flags and prompt fixtures. These are PUBLIC SYNTHETIC
+prompts; do not paste private chats/files, API keys or personal
+memory into the benchmark.
+
+Use per-case independent manual rubric dimensions:
+1. Correctness (facts, reasoning, code syntax and execution
+   in a safe independent sandbox when applicable).
+2. False statements, invented sources, invented user
+   preferences and false tool/memory action claims.
+3. Multi-turn context fidelity (explicit correction, topic
+   order, permission persistence, task state, persona).
+4. Relevant tone/voice brevity (no inappropriate emoji in
+   voice, clear conversational Indonesian).
+5. Completion and response latency at the matched cap.
+
+Tools category is **text-only simulation**, not live function
+calling. Actual tools, PC changes and destructive requests are
+out of scope. Vision is also **out of scope** for text-only
+fixtures and must have a separate later benchmark.
+If `context_task_resume` truncates on first turn at 256,
+it is **UNTESTED for recall**, not a recall error; evaluate
+in a separately labeled 384-token profile or a future
+versioned shorter first-turn fixture. Keep v1/v2 immutable.
+
+**Promotion gates:** no automatic ranking or aggregate
+truth score, no router or model-default change until signed-off
+human-reviewed correctness, repeated latency/resource data,
+and safe tool-permission evaluation. Revisit whether one model
+can handle multiple roles; do not load separate specialist
+models merely to increase model count.
+
+## Boundaries
+
+- Local Ollama at `127.0.0.1:11434` only; **no cloud**.
+- No model downloads unless the user explicitly executes
+  `ollama pull`.
+- No raw-answer file writes; `--show-answers` is console opt-in.
+- No access to personal memory, workspace, private sources,
+  application tools or real PC file operations.
+- No changes to `satou/` runtime router or production model.
+- Model licenses/usage constraints must be reviewed before
+  eventual packaging/distribution.
