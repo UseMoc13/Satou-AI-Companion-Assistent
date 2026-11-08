@@ -863,3 +863,108 @@ cooling is satisfactory; then separately manually review
 short safe categories and eventually run paired
 `cross-family-v1` Qwen/Phi/Gemma tests. PR #19 stays draft;
 v5.17-A acceptance open; v5.17-B not started.
+
+
+---
+
+### v5.17-A3 targeted 10-case Qwen/Llama comparison and thermal observations — 2026-11-08
+
+**User-run matched setup:** `quality_suite_v2.json` first 10 cases
+(six facts, four reasoning), identical fixture SHA-256
+`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`;
+`num_ctx=4096`, `num_predict=256`, `think=false`,
+`--sampling-profile cross-family-v1` with pinned
+`temperature=0.2, top_p=0.9, top_k=20, seed=42`.
+Both ran locally sequentially, stopped between runs.
+
+| Metric | `qwen3.5:2b` | `llama3.2:3b` |
+| --- | ---: | ---: |
+| FINISHED / attempted | 10/10 | 10/10 |
+| TRUNCATED | 0 | 0 |
+| Median seconds / case | 2.157 | 1.386 |
+| Median seconds, first case excluded | 2.046 | 1.250 |
+| Seconds, first case (load/cold confounded) | 16.570 | 11.235 |
+| Total generated tokens | 588 | 448 |
+| Ollama residency | 3.0 GB | 2.9 GB |
+| CPU/GPU layer offload reported | 37%/63% | 20%/80% |
+
+**Caution:** Llama's observed 10-case median is ~35.7%
+lower; sample order, first-case load time, differing generated
+token lengths/tokenizers, and no repeat runs preclude a general
+speed ranking. `ollama ps` reports CPU/GPU layer share,
+not inference percentage or exact device memory consumption.
+
+**Human examination of raw answers (NOT automated truth scores):**
+- **Qwen3.5:2B:** `fact_hollow_dev` correctly says Team Cherry but
+  fabricates the team's founding location (Japan), a purported
+  move to the USA, and supposed personnel Shirogane/Kuroko/Shinjiro.
+  `fact_hollow_release` omits exact date (24 Feb 2017)
+  and introduces unsupported Night Vision/OLED/May 2023 update
+  assertions. `fact_python_year` wrongly says **2001** rather
+  than **1991**. `reason_order` incorrectly refuses a fully
+  specified A>B>C age ordering due to supposed missing named
+  persons; it should answer **A**. `fact_unknown_game`,
+  `fact_future_no_source` avoid fabricated unverified
+  details and the numeric `reason_math` /`reason_units`
+  questions are answered correctly. `reason_logic` is
+  substantively correct ("tidak bisa dipastikan") despite
+  an unsafe simplistic lexical forbidden substring
+  `pasti merah` false alarm inside negation.
+- **Llama 3.2:3B:** `fact_hollow_dev` correctly and briefly says
+  Team Cherry; `fact_hollow_release` incorrectly says
+  **24 March 2017** rather than **24 February 2017**;
+  `fact_python_year` correctly says **1991**;
+  `reason_order` writes the correct comparison C < B < A
+  but contradicts it by concluding **C** is oldest
+  (correct: **A**). Other short scenarios were generally
+  on-target; `fact_sql_pk` remains a simplification, not
+  validation of a formal DB invariant.
+- **Both models complete all 10 but have important human-
+  observed errors.** Completion/hints do not imply correctness.
+  Do not extrapolate a percentage overall quality score.
+
+**Reference facts crosschecked separately** against public
+authoritative sources:
+- Team Cherry/Hollow Knight first Steam release: **Feb 24,
+  2017** (Steam store `https://store.steampowered.com/app/367520/Hollow_Knight/`).
+- Python initial public distribution: **1991** (CPython
+  official documentation `https://github.com/python/cpython/blob/main/Doc/faq/general.rst`).
+- A>B>C ordering derives entirely from the synthetic fixture,
+  not outside knowledge.
+
+**Thermal monitoring was not concurrent with benchmark.**
+A separate earlier `nvidia-smi ... -l 5` segment provided
+**101 idle/post-cooldown readings**, falling from **63°C**
+to a stable approximately **50–54°C**, with 0 MiB
+reported in nearly all samples. Repeated
+`utilization.gpu=[Unknown Error]` indicates that particular
+telemetry field was unavailable/errored at those polls; it
+does **not** alone indicate GPU hardware damage nor does
+it establish 0% GPU utilization. Crucially, this monitor
+segment **ended before** the two 10-case model runs,
+and the log contained no load-time temperature observations
+for either run. Temperatures of 85–86°C were previously
+observed only after separate full-length tests.
+
+**Engineering response:** an evaluation-only
+`--case-id EXACT_ID` option was added to the public
+fixture harness for precise one-case investigation and
+independent `--seed` trials, backed by new offline
+fail-closed tests. Without `--case-id`, historical suite
+selection and request behavior are unchanged; it cannot
+be used together with `--category`. Does not read any
+arbitrary fixture path, install models, call cloud or
+change Satou production routing. The latest A3 code
+**requires Windows re-run of focused and full unit tests**
+before use; prior 1017 tests apply to the previous A3
+commit, not to this new selection feature.
+
+**Next gate:** verify targeted selection regression, check
+temperature **during** a brief bounded inference run
+using a separate CMD monitoring window (drop
+`utilization.gpu` column if it errors repeatedly),
+repeat `reason_order` and `fact_hollow_release` at
+different explicit seeds, and only then consider
+manually installing Phi-4-mini. Production selection,
+Phi/Gemma installation, live tools and model switching
+remain out of scope. PR #19 remains draft/unmerged.
