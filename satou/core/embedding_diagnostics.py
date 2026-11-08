@@ -34,6 +34,7 @@ class EmbeddingDiagnostics:
     def __init__(self):
         self._lock = Lock()
         self._enabled = False
+        self._generation = 0
         self._clear()
 
     def _clear(self) -> None:
@@ -46,39 +47,44 @@ class EmbeddingDiagnostics:
 
     def enable(self) -> None:
         with self._lock:
+            self._generation += 1
             self._clear()
             self._enabled = True
 
     def disable(self) -> None:
         with self._lock:
+            self._generation += 1
             self._enabled = False
             self._clear()
 
     def reset(self) -> None:
         with self._lock:
+            self._generation += 1
             self._clear()
 
-    def started(self, keep_alive: str) -> bool:
-        """Call before the existing provider; false means diagnostics are OFF."""
+    def started(self, keep_alive: str) -> int | None:
+        """Return a generation ticket, or None when diagnostics are OFF."""
         # Record only strict TTL codes. No model/query parameters are accepted.
         if type(keep_alive) is not str or keep_alive not in _TTLS:
-            return False
+            return None
         with self._lock:
             if not self._enabled:
-                return False
+                return None
             self._attempts = min(_MAX_COUNT, self._attempts + 1)
             self._pending = min(_MAX_COUNT, self._pending + 1)
             self._last_ttl = keep_alive
             self._last_result = "pending"
-            return True
+            return self._generation
 
-    def finished(self, *, success: bool, keep_alive: str) -> None:
+    def finished(self, *, success: bool, keep_alive: str,
+                 ticket: int | None) -> None:
         if type(keep_alive) is not str or keep_alive not in _TTLS:
             return
         with self._lock:
             # A disable, reset, or re-enable during a provider request must
             # not repopulate data which the user explicitly cleared.
-            if not self._enabled or self._pending == 0:
+            if (ticket is None or ticket != self._generation
+                    or not self._enabled or self._pending == 0):
                 return
             self._pending -= 1
             if success:
