@@ -30,7 +30,9 @@ _PRIVATE = re.compile(
     r"\b(?:\+62|0)8\d{8,12}\b|"
     r"\b(?:nama|alamat|nomor|email|telepon|rekening)\s+"
     r"(?:saya|pengguna|user|kamu|anda)\b|"
-    r"\b(?:my\s+(?:name|address|phone|password|account))\b)",
+    r"\b(?:my\s+(?:name|address|phone|password|account))\b|"
+    r"\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{16,})\b|"
+    r"\b(?:nomor\s+)?(?:rekening|ktp|nik|passport|paspor)\b)",
     re.IGNORECASE | re.ASCII,
 )
 _UNCERTAIN = re.compile(
@@ -105,7 +107,12 @@ def extract_answer_candidates(answer: str, origin: str = "chat") -> CandidatePre
             or type(origin) is not str
             or origin not in {"chat", "fast", "cloud", "web"}):
         return None
-    if _PRIVATE.search(answer):
+    # No terminal control/bidirectional spoofing is ever echoed in CLI.
+    if (_PRIVATE.search(answer) or any(
+            (ord(ch) < 32 and ch not in "\n\r\t")
+            or ord(ch) in (0x7f, 0x202a, 0x202b, 0x202c, 0x202d,
+                           0x202e, 0x2066, 0x2067, 0x2068, 0x2069)
+            for ch in answer)):
         return None
 
     candidates: list[str] = []
