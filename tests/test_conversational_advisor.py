@@ -7,7 +7,7 @@ import sqlite3
 import tempfile
 import threading
 import unittest
-from contextlib import redirect_stdout
+from contextlib import closing, redirect_stdout
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -111,6 +111,11 @@ class ResearchAdvisorRuntimeTests(QueueFixture):
         self.settings.workspace = self.directory
         self.settings.web_search_mode = "manual"
         self.settings.web_router_mode = "smart"
+        # QueueFixture only models research settings. The full CLI smart
+        # router also expects the ordinary chat configuration values.
+        self.settings.chat_model = MODEL
+        self.settings.num_ctx = 4096
+        self.settings.keep_alive = "30m"
         self.assistant = Assistant.__new__(Assistant)
         self.assistant.settings = self.settings
         self.assistant.local = Mock()
@@ -172,15 +177,19 @@ class ResearchAdvisorRuntimeTests(QueueFixture):
     def test_read_only_adapter_does_not_create_missing_tables(self):
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder)
-            with sqlite3.connect(data / "satou_knowledge.db") as db:
+            # sqlite3.Connection.__exit__ commits but DOES NOT CLOSE.
+            # On Windows the temporary directory cannot be removed while
+            # that database file is held open.
+            with closing(sqlite3.connect(data / "satou_knowledge.db")) as db:
                 db.execute("CREATE TABLE marker (v INTEGER)")
                 db.execute("INSERT INTO marker VALUES (7)")
+                db.commit()
             self.settings.data_dir = data
             response = research_advisor_reply(
                 "periksa klaim 3", self.settings
             )
             self.assertIn("belum dapat diaudit", response)
-            with sqlite3.connect(data / "satou_knowledge.db") as db:
+            with closing(sqlite3.connect(data / "satou_knowledge.db")) as db:
                 tables = [r[0] for r in db.execute(
                     "SELECT name FROM sqlite_master WHERE type='table'"
                 )]
@@ -329,7 +338,9 @@ class ResearchAdvisorRuntimeTests(QueueFixture):
         )
         self.assertIn("Evidence tertaut: 1", response)
         self.assertIn("URL untuk evidence diperiksa: 2", response)
-        self.assertIn("Independensi", response)
+        self.assertIn("Ada indikasi hubungan antarsumber", response)
+        self.assertIn("Independensi sumber belum terverifikasi", response)
+        self.assertNotIn("sumber terbukti independen", response)
 
     def test_no_research_queue_or_export_files_created(self):
         before = self._snapshot()
