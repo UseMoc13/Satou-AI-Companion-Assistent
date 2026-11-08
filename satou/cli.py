@@ -77,9 +77,23 @@ def _task_command(command: str, ai: Assistant) -> None:
             next_history = ctx.close(ident, ai.history)
             message = f"[Satou] Task #{ident} ditutup dari RAM."
             changed_scope = prior_active == ident
+        elif command.startswith("/task-brief "):
+            ctx.set_brief(command[len("/task-brief "):])
+            next_history = list(ai.history)
+            message = (
+                "[Satou] Konteks tugas pengguna disimpan di RAM, "
+                "terpisah dari riwayat jawaban AI."
+            )
+            changed_scope = True
+        elif command == "/task-brief-clear":
+            ctx.clear_brief()
+            next_history = list(ai.history)
+            message = "[Satou] Konteks singkat tugas aktif dibersihkan."
+            changed_scope = True
         else:
             print("[Satou] Perintah: /task-start JUDUL, /task-list, "
-                  "/task-switch ID, /task-pause, /task-close ID.")
+                  "/task-switch ID, /task-pause, /task-close ID, "
+                  "/task-brief TEKS, /task-brief-clear.")
             return
     except TaskContextError as exc:
         print(f"[Satou] TaskFrame ditolak: {exc}")
@@ -141,6 +155,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /thermal-status (sensor GPU lokal, baca-saja),')
         print('         /task-start JUDUL, /task-list, /task-switch ID, /task-pause, /task-close ID')
+        print('         /task-brief TEKS, /task-brief-clear (konteks pengguna, RAM saja)')
         print('         TaskFrame: SATOU_TASK_CONTEXT_ENABLED=true (default OFF; RAM only).')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode research advisor: SATOU_RESEARCH_ADVISOR_ENABLED=true (default OFF).')
