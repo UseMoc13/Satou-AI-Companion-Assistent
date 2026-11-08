@@ -19,6 +19,75 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E3 — opt-in deterministic grounded answers (DRAFT)
+
+**E2 Windows acceptance passed:** 36/36 focused and
+1283 full cases (1278 passed + five symlink-permission skips).
+Real read-only ledger status, history and inspect worked
+for a stored Arknights candidate and quote; **zero human
+review decisions exist**. A quote matching a Wikipedia
+excerpt and an E2 evidence fingerprint do **not** mean
+the candidate is independently verified.
+
+E3 introduces a **narrow, deterministic, read-only
+one-claim response contract**. It is **NOT** a general
+fact-checking LLM, automatic citation generator for
+normal chat, or live web search. It never calls Ollama,
+Gemini, microphone, GPU tools, or normal conversation
+history.
+
+```text
+/grounded-status
+/grounded-answer CLAIM_ID EVIDENCE_ID PERTANYAAN
+```
+
+The E3 command is **OFF by default**:
+
+```dotenv
+SATOU_GROUNDED_ANSWER_ENABLED=false
+```
+
+When explicitly enabled, one answer needs (1) a
+real linked claim/evidence pair, (2) a **current**
+E2 human `supports_quote` review for the exact
+fingerprint, (3) an unexpired HTTPS-linked excerpt
+containing that quote, (4) no current contradictory
+E2 review of another linked quote, (5) one short
+safe claim, and (6) **strict word-level question/
+claim overlap**. Otherwise Satou **abstains**,
+prints no claim detail and generates **no citation**.
+This rule intentionally rejects many legitimate
+paraphrases rather than invent unsupported detail.
+
+A successful response quotes only the already-stored
+candidate statement and labels it **not independently
+verified**; its local `[E3:CLAIM_ID:EVIDENCE_ID:FP]`
+reference is built from real database IDs and
+fingerprint bytes, **not from a model**. This is
+not a web URL or a fact certificate. Normal
+`!local`, `!fast`, `!cloud`, TaskFrame and
+voice paths remain exactly as before.
+
+Real sample with current E2 ledger **will refuse**
+under opt-in because **no human review is saved**:
+```text
+/grounded-answer 1 1 Apakah Arknights permainan video seluler pertahanan menara?
+```
+
+Do not enable `SATOU_EVIDENCE_LEDGER_WRITE_ENABLED`
+or approve a real review to make this test pass.
+The positive path is covered by synthetic,
+temporary SQLite fixtures.
+
+**43 new offline tests (Windows not yet validated)**,
+including absence/staleness of review, contradictory
+evidence, source URL safety, strict relevance, forged
+references, no DB writes and TaskFrame/cloud isolation.
+Expected full inventory **1326** (= E2 1283 + E3 43).
+All PRs remain stacked Draft and unmerged.
+
+Read [E3 grounded-answer contract and Windows protocol](docs/SATOU_V517_E3_GROUNDED_ANSWER_CONTRACT.md).
+
 ## SATOU v5.17-E2 — human-reviewed claim / evidence ledger (DRAFT)
 
 E1 passed user Windows 40 focused and 1247 full regression tests
