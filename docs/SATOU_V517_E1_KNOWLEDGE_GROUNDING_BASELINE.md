@@ -112,7 +112,7 @@ The evidence content naturally has different formatting
 so this is a diagnostic **comparison**, not a strict randomized
 experiment proving unique causality.
 
-A test runs **at most three local chat requests for one case**,
+The optional local knowledge arm uses a **read-only SQLite store** that bypasses production KnowledgeStore schema initialization. Existing FTS and embedding indexes may be queried in SQLite `mode=ro`; missing index/schema cannot be created by this experiment.\n\nA test runs **at most three local chat requests for one case**,
 with `num_ctx=4096`, `max_tokens=128`,
 `keep_alive=30s`; the optional retrieval arm may also
 make one local embedding call. No model pulls, force stops,
@@ -152,7 +152,7 @@ git fetch origin
 git switch --track origin/feature/v5-17-e1-knowledge-audit-grounding-probe
 git pull --ff-only
 
-REM 35 new E1 offline tests, no Ollama provider or GPU actions
+REM 38 new E1 offline tests, no Ollama provider or GPU actions
 python -m unittest discover -s tests -p "test_v517_e1_knowledge_grounding_baseline.py" -v
 
 REM Existing D3a/D3 regressions
@@ -164,7 +164,7 @@ python -m unittest discover -s tests -v
 ```
 
 Last D3a Windows total **1207** with four known symlink skips,
-so expected E1 full inventory **1242** (=1207 +35) *if
+so expected E1 full inventory **1245** (=1207 +38) *if
 no other tests change*. **No E1 focused/full pass is claimed**.
 
 ## Light manual CLI and optional model probe
