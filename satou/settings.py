@@ -166,6 +166,11 @@ class Settings:
     dependency_review_enabled: bool = _flag(
         "SATOU_DEPENDENCY_REVIEW_ENABLED", False
     )
+    # E2: distinct human claim-evidence assessment; default-OFF.
+    # Writes require this flag AND uppercase YA for each review.
+    evidence_ledger_write_enabled: bool = _flag(
+        "SATOU_EVIDENCE_LEDGER_WRITE_ENABLED", False
+    )
     # v5.14 phase 3: audited report export is separate, opt-in and
     # additionally requires an exact uppercase YA for every file.
     research_export_enabled: bool = _flag(
