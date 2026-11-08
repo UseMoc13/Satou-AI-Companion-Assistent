@@ -1924,3 +1924,58 @@ narrow functional TTL behavior **PASS**.
 Keep PR #23 Draft and flag OFF by default;
 do not merge automatically, stop models,
 change GPU power/fans, or authorize cloud.
+
+
+---
+
+## D2 chat=120s configured, first-request cold-load unchanged — 2026-11-08
+
+The user set both CMD flags
+`SATOU_MODEL_LIFETIME_ENABLED=true` and
+`SATOU_MODEL_KEEP_ALIVE_CHAT=120s`.
+`/residency-policy` confirmed
+`fast: 0; chat: 120s`. One
+Qwen3.5:2b `!local` database-index
+answer reported **6.46s model load,
+0.41s prompt, 0.96s generation,
+38 tokens** (three-stage sum **7.83s**).
+This run demonstrates the new policy
+is configured, **NOT that warm reuse
+is faster**: there was no second
+local-model reply within the same
+120-second residency window.
+
+A separate `ollama ps` reading taken
+**before this opt-in Satou session**
+reported 2b and embeddinggemma loaded.
+After 40 seconds, embeddinggemma
+was absent but 2b remained. The
+text "About a minute from now"
+for 2b appeared both before and
+after and is a rounded countdown,
+not an exact deadline. Since
+the snapshot precedes the 120s
+session, do **not** use it to certify
+120s residency or expiry; external
+clients could also renew a model.
+
+The previous 30s database-index
+run reported 5.95s load, 0.40s
+prompt, 2.01s generation, 78 tokens;
+different response lengths and
+warm/cold conditions make these
+two **non-matched** latency samples.
+Long `load` remains a major voice
+companion UX risk regardless of
+requested TTL.
+
+**Next narrow gate:** one 120s-enabled
+Satou session, two short `!local`
+requests performed consecutively
+(within 120s), record both
+`[Profile] load` durations and
+check `ollama ps` if useful.
+Only then assess warm reuse
+versus VRAM residency, without
+heavy benchmarks. D2 stays
+default-OFF, Draft/unmerged.
