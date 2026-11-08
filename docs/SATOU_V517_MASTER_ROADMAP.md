@@ -2387,3 +2387,97 @@ claim of direct browsing and previous
 false assertion that foreign keys must be
 unique; do not try to solve semantic-quality
 failures with resource TTL policy alone.
+
+
+---
+
+## v5.17-D3a Windows gate completed; shift to knowledge-grounding quality — 2026-11-09
+
+**User Windows confirmation:** New D3a
+`test_v517_d3a_embedding_diagnostics.py`
+**31/31 PASS in 0.035s**. Full regression
+**1207 run, 1203 passed + 4 expected symlink
+permission skips, 0 failures/errors**
+in **25.112s**. The negative thermal
+argparse message ended in a passing test.
+
+The user explicitly selected
+`/resource-profile low-memory`,
+`/embedding-diagnostics on`, and ran
+one `!local` Hollow Knight question
+against 14 indexed knowledge items.
+Diagnostic `/embedding-diagnostics status`
+reported **attempts=1, success=1,
+failures=0, pending=0, last TTL=0,
+last result=success**. This closes the
+previous missing provider-level evidence:
+**the automatic local hybrid embedding adapter
+completed a successful request with `keep_alive=0`**,
+without observing or storing any query text.
+No separate `/api/embed` packet capture
+was required for this scoped adapter signal.
+
+The subsequent read-only Ollama snapshot
+showed **only qwen3.5:2b** resident:
+Ollama model-reported VRAM **1768 MiB**,
+independent NVIDIA GPU **2558 MiB,
+61°C, 35.0W**. The embedding model was
+absent. Do not claim an exact number
+of VRAM MiB reclaimed: no controlled
+before/after NVIDIA comparison exists.
+
+The model's one-turn profile was
+**load 7.54s, prompt 0.43s,
+generation 2.83s, 111 tokens**,
+with a three-stage sum **10.80s**.
+This remains a poor cold-start experience
+for short voice chats despite functional
+embedding unload. The user requested
+a brief answer but got a long response
+containing **unsupported/misleading facts**:
+Switch was incorrectly implied to be an
+original 2017 launch platform, whereas
+Nintendo documents its **12 June 2018**
+Switch release. The model also used
+likely fabricated region names
+`Dustwallow Valley` and
+`Blackheart City`, and awkward
+Indonesian phrasing. Treat the original
+claims as ungrounded until supported by
+real evidence; **do not** reinterpret
+one successful embedding call as
+proof of knowledge relevance or truth.
+
+**D3a acceptance:** [x] focused tests,
+[x] full regression, [x] default-OFF,
+[x] real Low Memory embedding TTL=0
+success, [x] 1-model post-query snapshot,
+[x] user explicitly disabled both
+diagnostics and profile after the test.
+Interactive embedding TTL=30s was
+tested in mocks but not run live;
+not required for current Low Memory gate.
+
+**Next roadmap priority:** stop tuning
+residency until new evidence warrants it.
+Begin **answer-quality/grounding milestone**
+using existing 60 public benchmark cases
+and short focused test cases for:
+(1) incorrect original-vs-port platform
+dates, (2) nonexistent named locations,
+(3) unnecessary lore/personalization,
+(4) claim of live web access when only
+stored local sources were consulted,
+(5) concise and accurate SQL primary/foreign
+key definitions, (6) preserving TaskFrame
+context, (7) local-only consent boundaries.
+Distinguish retrieval **performed**,
+retrieval **relevant**, source **supports claim**
+and response **correct** as separate checks.
+
+**Safety:** keep D3a PR #25, D3 #24,
+D2 #23 and older stacked PRs Draft /
+unmerged; all new flags default OFF.
+No model pulling, forced Ollama stop,
+GPU power changes, or automatic cloud
+permissions.
