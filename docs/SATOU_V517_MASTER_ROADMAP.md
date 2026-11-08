@@ -2916,3 +2916,137 @@ claim verified truth, or silently accept a
 single source as independent confirmation.
 No new model, memory, cloud or source
 write permission follows from E2.
+
+
+---
+
+## v5.17-E3 — conservative deterministic grounded answer pilot (2026-11-09)
+
+**Why now:** The user's Windows E2 tests
+passed **36/36 focused**, and full
+**1283 run / 1278 passed + five
+Windows symlink skips / zero errors**.
+The E2 read-only live `status`,
+`history 1 1` and `inspect 1 1`
+succeeded on a saved Arknights
+candidate/quote with one
+`id.wikipedia.org` source URL,
+but **no manual E2 reviews were saved**.
+Neither a literal match, one Wikipedia
+URL nor the fingerprint gives the model
+permission to claim universal truth.
+
+**Branch:** `feature/v5-17-e3-grounded-answer-contract`,
+stacked Draft on E2 PR #27; prior
+stacked Draft PRs remain unmerged.
+
+**Implemented:**
+1. Separate, **default-OFF** setting
+   `SATOU_GROUNDED_ANSWER_ENABLED=false`
+   and CLI `/grounded-status`,
+   `/grounded-answer CLAIM_ID EVIDENCE_ID
+   PERTANYAAN`.
+2. **Deterministic read-only** engine
+   `satou/research/grounded_answer_contract.py`
+   selecting *one explicit existing*
+   claim/evidence pair, never picking
+   a source automatically. Opens the
+   existing knowledge DB in SQLite
+   `mode=ro` + `query_only=ON`,
+   checks one consistent read
+   snapshot then closes the handle.
+   The engine does not call local
+   Ollama, cloud, browser, research
+   tools, embedding, voice, GPU
+   sensors, personal memory or
+   TaskFrames and never writes to
+   knowledge/review/status tables.
+3. Fail-closed eligibility gates:
+   **latest existing E2 human
+   supports_quote verdict**, same
+   current SHA-256 claim/quote/
+   source fingerprint, a literally
+   present quote, ≥1 valid HTTPS
+   source URL, unexpired evidence,
+   eligible candidate status, no
+   other **current contradictory**
+   E2 review for the same claim,
+   one short sanitized claim, and
+   strict lexical relevance between
+   the explicit user question and
+   the stored claim (≥2 substantive
+   terms; no unexplained tokens).
+   Ambiguous cases abstain
+   **without claim content or a
+   citation**. This can reject
+   legitimate paraphrases and is
+   NOT semantic NLI.
+4. When eligible, output only the
+   existing short claim with a
+   strictly program-generated
+   `[E3:CLAIM_ID:EVIDENCE_ID:
+   FINGERPRINT_PREFIX]` identifier,
+   plus explicit caveat that a
+   human quote review is **not
+   independent fact verification**.
+   Do not confuse the local ID
+   with an external source URL,
+   general truth certificate,
+   or model-generated citation.
+5. **43 new synthetic tests** for
+   all refusal boundaries,
+   precise status, stale review,
+   invalid HTTPS, expired source,
+   contradictory current vs
+   historical reviews, prompt
+   injection/citation tokens,
+   one-claim safety, read-only
+   bytes preservation, CLI
+   default-off/side-effect
+   isolation and unchanged
+   existing conversation history.
+
+**Test acceptance: PENDING user Windows.**
+- [ ] E3 **43/43** focused offline tests
+- [ ] E2 **36** compatibility tests,
+  all E1/D3a/D3 suites remain green
+- [ ] Full **1326 expected**
+  (= prior 1283 + 43), prior
+  Windows symlink skips may remain
+- [ ] CLI `/grounded-status` reports
+  default OFF, no DB/model calls
+- [ ] Real `/grounded-answer 1 1`
+  refuses while OFF, and refuses
+  without E2 human review even
+  if E3 read-only gate is manually
+  enabled; no live DB writes
+- [ ] Synthetic approved review
+  results in stable E3 ID citation,
+  **not** an assertion of verified
+  independent world truth
+- [ ] Normal chat/stream/voice,
+  TaskFrame, cloud and resource
+  profiles remain unchanged
+- [ ] Draft/unmerged; no default
+  enablement or model pull/stop
+
+**Design limit (intentional):**
+This is an E3 *one-claim pilot*,
+not arbitrary natural-language
+generation. The purpose is to
+prove safety boundaries and
+detect abstention behavior before
+any future optional model-based
+paraphrase/verification component.
+The user's real E2 ledger has
+**zero manual reviews** at this
+checkpoint; do not create a real
+review solely for acceptance.
+
+Read `docs/SATOU_V517_E3_GROUNDED_ANSWER_CONTRACT.md`.
+After E3, evaluate **E3b** source
+display + optional factual paraphrase
+with deterministic checks, then
+**E4** family-specialist model
+comparison on 60 public cases
+and short source-grounding cases.
