@@ -75,6 +75,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /provenance-annotate SOURCE_ID {"publisher":"..."} (manual, izin YA),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
+        print('         /thermal-status (sensor GPU lokal, baca-saja),')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode research advisor: SATOU_RESEARCH_ADVISOR_ENABLED=true (default OFF).')
         print('Research dialogue: SATOU_RESEARCH_DIALOGUE_ENABLED=true (default OFF).')
@@ -122,6 +123,22 @@ def handle_command(command: str, ai: Assistant) -> bool:
                 print(line)
         else:
             print('[Satou] Pemeriksaan lokal belum tersedia.')
+    elif command == '/thermal-status':
+        from satou.core.thermal_guard import read_gpu_snapshot
+        snapshot = read_gpu_snapshot()
+        if snapshot is None:
+            print('[Satou] Sensor NVIDIA tidak tersedia; tidak ada model dijalankan.')
+        else:
+            print(f'[Satou] GPU: {snapshot.temperature_c}°C | '
+                  f'VRAM {snapshot.memory_mib} MiB | '
+                  f'Daya {snapshot.power_w:.1f} W (snapshot, bukan peak).')
+        guard = getattr(ai, '_thermal_guard', None)
+        if guard is None:
+            print('[Satou] Thermal admission: OFF (default).')
+        else:
+            decision = guard.status()
+            print(f'[Satou] Thermal admission: {decision.state}; '
+                  f'{"READY" if decision.allowed else "BLOCKED"}.')
     elif command == '/search-usage':
         for line in usage_report(s):
             print(line)
