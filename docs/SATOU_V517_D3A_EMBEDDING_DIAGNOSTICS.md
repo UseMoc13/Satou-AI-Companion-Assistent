@@ -178,17 +178,116 @@ and D3a PR stays Draft/unmerged.
 
 ## Acceptance gates
 
-- [ ] 31/31 offline focused tests pass on user Windows
-- [ ] D3/D2 compatibility and full regression pass
-- [ ] Default status is OFF, no extra provider calls
-- [ ] ON/status/OFF/reset works; OFF clears all counters
-- [ ] Low Memory live automatic embed reports TTL=0 and success
+- [x] **31/31** offline focused tests PASS on user Windows (0.035s)
+- [x] D3/D2 compatibility and full Windows regression PASS (1207 run; 1203 passed + 4 Windows symlink skips)
+- [x] Default status OFF in real CLI; offline unit tests confirm no additional provider calls
+- [x] ON/status/OFF work in live CLI and offline; reset and OFF clearing verified by offline tests (no post-OFF live status provided)
+- [x] Real Low Memory automatic embedding: **1 attempt / 1 success / 0 failure; last TTL 0**
 - [ ] Interactive automatic embed reports TTL=30s if checked
-- [ ] No exception text, query, source or vector retained/displayed
-- [ ] Other callers remain uninstrumented
-- [ ] Profile OFF unchanged; TaskFrame and cloud permissions unaffected
-- [ ] PR remains Draft, no forced stop or default changes
+- [x] No user query, vector, raw exception, or source appeared in diagnostics; offline privacy tests PASS
+- [x] Separate other callers remain uninstrumented in offline tests
+- [x] OFF compatibility, task and cloud boundaries PASS existing regression; live profile restored OFF
+- [x] PR remains Draft, no forced stop or default changes
 
 **D3a ends at safe observability and a realistic user
 smoke test. Model factuality/answer relevance require
 a distinct subsequent quality milestone.**
+
+
+---
+
+## D3a live Windows acceptance — November 9, 2026
+
+**User-provided CMD log from `feature/v5-17-d3a-embedding-diagnostics`.**
+All required code was fetched and the user confirmed `git pull --ff-only`
+was up to date.
+
+### Test results
+
+| Test run | Result | Time |
+| --- | --- | --- |
+| Focused `test_v517_d3a_embedding_diagnostics.py` | **31/31 PASS**, 0 failures | **0.035s** |
+| Full `python -m unittest discover -s tests -v` | **1207 run, 1203 passed + 4 expected Windows symlink skips**, 0 errors/failures | **25.112s** |
+
+The deliberately invalid argparse output during a negative thermal
+test ended `ok` and is **not a new suite failure**.
+
+### Real local knowledge query, provider-level lifetime signal
+
+1. `/embedding-diagnostics status` reported **OFF** by default.
+2. `/resource-profile low-memory` switched the runtime session.
+   `/embedding-diagnostics on` enabled content-free counters and
+   reset previous counts.
+3. `/knowledge-stats`: **14 notes / 14 sources,
+   14 fresh, 0 needing recheck; 14 embeddings indexed,
+   0 pending**.
+4. A short `!local` request asking about **Hollow Knight based
+   on stored knowledge** returned a Qwen3.5:2b answer.
+   Reported Ollama stages were **load=7.54s,
+   prompt=0.43s, generate=2.83s, output=111 tokens**,
+   totaling **10.80s of model stages** (NOT full voice E2E).
+5. **Decisive diagnostic output:**
+   ```text
+   Provider embed attempts: 1 | sukses: 1 | gagal: 0 | berjalan: 0.
+   TTL terakhir: 0 | hasil: success.
+   ```
+   This is request-level evidence in the existing automatic
+   hybrid query adapter: the local embedding provider
+   **returned successfully with the selected `keep_alive=0`**.
+   This closes the D3a scope's primary uncertainty.
+   It is not a raw HTTP packet capture and cannot establish
+   retrieved evidence accuracy or whether response factual
+   claims were based on that particular returned vector.
+6. `/residency-status` showed **one loaded Ollama model**:
+   `qwen3.5:2b`, Ollama-reported GPU
+   `size_vram=1768 MiB`; embeddinggemma not resident.
+   Independent NVIDIA all-process allocation was
+   **2558 MiB, 61°C, 35.0W**.
+   No before/after NVIDIA snapshot with identical conditions
+   was provided: **do not claim a numerical amount freed
+   by embedding model eviction**.
+7. `/embedding-diagnostics off` confirmed counters were
+   disabled and cleared; `/resource-profile off`
+   restored the resource policy; `/exit` completed.
+   A separate post-OFF live diagnostic status was not
+   provided, but OFF/reset semantics have passing
+   offline tests.
+
+### New high-priority finding: answers remain ungrounded
+
+The model's answer was unusually verbose for `secara singkat`
+(111 output tokens) and asserted that Hollow Knight's 2017
+initial release included **Nintendo Switch**, which is
+**incorrect**. Independent primary/official information:
+Team Cherry's January 2017 update explicitly described
+**Windows** as the initial platform:
+https://www.teamcherry.com.au/blog/2017-begins-with-a-switch
+Nintendo lists the **Switch release as 12 June 2018**:
+https://www.nintendo.com/en-gb/Games/Nintendo-Switch-download-software/Hollow-Knight-1125772.html
+
+The model additionally described **Dustwallow Valley** and
+**Blackheart City** as Hollow Knight locations without
+any visible supporting local excerpt. These names appear
+unsupported and should be **treated as potential fabricated
+locations until source evidence is supplied**, not promoted
+to knowledge truth. The genuine game setting includes
+Hallownest and Dirtmouth in Nintendo's official description.
+The wording `dikemilakan oleh Team Cherry` also indicates
+poor Indonesian fluency. This is a **model-quality,
+instruction-following and knowledge-grounding issue**,
+not a resource controller failure.
+
+**Acceptance disposition:** D3a **31/31 focused + full
+1207 Windows regression PASS**, real automatic local
+embedding TTL `0` **PASS**, privacy/status commands
+observed, only Qwen resident after query **observed**.
+Interactive `TTL=30s` is covered by mock tests but
+was **not** separately observed in this live run; it
+is not necessary to close Low Memory D3a scope.
+PR #25 stays **Draft / unmerged**, diagnostics and
+resource profile both **default OFF**. The next
+substantive development stage should target
+**quality and grounded responses**, distinguishing
+relevance/sources/answer accuracy from retrieval
+and TTL success. No additional residency or
+thermal stress test is needed for D3a.
