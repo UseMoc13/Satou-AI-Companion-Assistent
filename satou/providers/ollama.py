@@ -87,21 +87,33 @@ class Ollama:
                                max_tokens=max_tokens, keep_alive=keep_alive,
                                cancel=cancel)
 
-    def embed(self, model: str, text: str) -> list[float]:
-        result = self._post("/api/embed", {"model": model, "input": text, "keep_alive": "30s"})
+    def embed(self, model: str, text: str, *, keep_alive: str = "30s") -> list[float]:
+        """Existing local embedding call, optional explicit bounded TTL."""
+        if type(keep_alive) is not str or keep_alive not in (
+            "0", "15s", "30s", "60s", "120s", "300s"
+        ):
+            raise ValueError("Keep-alive embedding tidak valid.")
+        result = self._post("/api/embed", {
+            "model": model, "input": text, "keep_alive": keep_alive
+        })
         vectors = result.get("embeddings", [])
         if not vectors:
             raise ProviderError("Model embedding tidak mengembalikan vector")
         return vectors[0]
 
-    def embed_many(self, model: str, texts: list[str]) -> list[list[float]]:
+    def embed_many(self, model: str, texts: list[str], *,
+                   keep_alive: str = "30s") -> list[list[float]]:
         """One local Ollama /api/embed batch; no external provider calls."""
+        if type(keep_alive) is not str or keep_alive not in (
+            "0", "15s", "30s", "60s", "120s", "300s"
+        ):
+            raise ValueError("Keep-alive embedding tidak valid.")
         if (not isinstance(texts, list) or not 1 <= len(texts) <= 12
                 or any(not isinstance(t, str) or not t or len(t) > 700
                        for t in texts)):
             raise ValueError("Embedding batch harus berisi 1-12 teks pendek")
         result = self._post("/api/embed", {
-            "model": model, "input": texts, "keep_alive": "30s"
+            "model": model, "input": texts, "keep_alive": keep_alive
         })
         vectors = result.get("embeddings")
         if (not isinstance(vectors, list) or len(vectors) != len(texts)):

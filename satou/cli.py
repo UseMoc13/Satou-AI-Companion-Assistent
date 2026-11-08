@@ -5,6 +5,9 @@ from satou.core.assistant import Assistant
 from satou.core.task_context import TaskContextError
 from satou.core.model_policy import ModelRegistry, StickyModelRouter, ModelPolicyError
 from satou.core.router import route
+from satou.core.resource_profiles import (
+    ResourceProfileManager, ResourceProfileError,
+)
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
@@ -181,6 +184,40 @@ def _model_command(command: str, ai: Assistant) -> None:
           "/model-preview TEKS, /model-pin fast|chat, /model-unpin.")
 
 
+def _resource_profile_command(command: str, ai: Assistant) -> None:
+    """Explicit, process-wide RAM-only selection; no Ollama/GPU action."""
+    manager = getattr(ai, "_resource_profile", None)
+    if manager is None:
+        manager = ResourceProfileManager("off")
+    if command == "/resource-profiles":
+        for line in manager.list_lines():
+            print(line)
+        return
+    if command in ("/resource-profile", "/resource-profile status"):
+        d2 = getattr(ai, "_model_lifetime", None)
+        fallback = (
+            "D2 keep_alive (diaktifkan secara terpisah)"
+            if d2 is not None else "SATOU_OLLAMA_KEEP_ALIVE (legacy)"
+        )
+        for line in manager.status_lines(fallback=fallback):
+            print(line)
+        return
+    if command.startswith("/resource-profile "):
+        selected = command[len("/resource-profile "):].strip()
+        try:
+            manager.select(selected)
+        except ResourceProfileError as exc:
+            print(f"[Satou] Resource Profile ditolak: {exc}")
+            return
+        # Explicitly selected by user only; no .env/SQLite writes.
+        ai._resource_profile = manager
+        print(f"[Satou] Resource Profile -> {manager.name} (RAM sesi ini).")
+        print("[Satou] Hanya permintaan BERIKUTNYA yang memakai kebijakan ini.")
+        return
+    print("[Satou] Gunakan /resource-profiles, /resource-profile status, "
+          "atau /resource-profile interactive|low-memory|off.")
+
+
 def handle_command(command: str, ai: Assistant) -> bool:
     s = ai.settings
     if command in {'/quit', '/exit'}:
@@ -226,6 +263,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /model-registry, /model-status, /model-preview TEKS,')
         print('         /model-pin fast|chat, /model-unpin (router OFF default)')
         print('         /residency-status (Ollama /api/ps + GPU, baca-saja), /residency-policy')
+        print('         /resource-profiles, /resource-profile status|interactive|low-memory|off')
         print('         /task-start JUDUL, /task-list, /task-switch ID, /task-pause, /task-close ID')
         print('         /task-brief TEKS, /task-brief-clear (konteks pengguna, RAM saja)')
         print('         TaskFrame: SATOU_TASK_CONTEXT_ENABLED=true (default OFF; RAM only).')
@@ -280,14 +318,23 @@ def handle_command(command: str, ai: Assistant) -> bool:
         _task_command(command, ai)
     elif command.startswith('/model-'):
         _model_command(command, ai)
+    elif command == '/resource-profiles' or command == '/resource-profile' or command.startswith('/resource-profile '):
+        _resource_profile_command(command, ai)
     elif command == '/residency-policy':
-        policy = getattr(ai, "_model_lifetime", None)
-        if policy is None:
-            print("[Satou] Model lifetime: OFF (default). "
-                  "Direct chat/stream memakai SATOU_OLLAMA_KEEP_ALIVE.")
-        else:
-            for line in policy.lines():
+        resource = getattr(ai, "_resource_profile", None)
+        if resource is not None and resource.active:
+            for line in resource.status_lines(fallback="tidak dipakai saat profil aktif"):
                 print(line)
+            print("[Satou] Resource Profile memiliki prioritas atas lifetime D2 "
+                  "untuk direct chat dan automatic knowledge embedding.")
+        else:
+            policy = getattr(ai, "_model_lifetime", None)
+            if policy is None:
+                print("[Satou] Model lifetime: OFF (default). "
+                      "Direct chat/stream memakai SATOU_OLLAMA_KEEP_ALIVE.")
+            else:
+                for line in policy.lines():
+                    print(line)
     elif command == '/residency-status':
         from satou.core.model_residency import (
             ResidencyError, ResidencyMonitor, format_residency_lines,

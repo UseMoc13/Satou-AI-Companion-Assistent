@@ -2047,3 +2047,247 @@ Do not auto-tune or silently stop
 models. Keep D2 Draft, default OFF
 and unmerged pending a clearly
 scoped follow-up design/acceptance.
+
+
+---
+
+## v5.17-D3: user-selected Interactive and Low Memory resource profiles — 2026-11-09
+
+**Validated inherited evidence from Windows D2 (not new D3 tests):**
+D2's focused 26/26 and full **1141 = 1137 pass +
+4 Windows skips** were user-run PASS. In real Ollama
+sessions, local `fast=0` removal was observed,
+chat and embedding unloaded after an idle >40s
+interval, and `chat=120s` showed **Qwen3.5:2b
+8.72s first-load → 0.57s second-load**.
+These demonstrate a meaningful warm-reuse
+tradeoff but not long-term VRAM or voice safety.
+
+**D3 branch:** `feature/v5-17-d3-resource-profiles`
+stacked on D2 Draft PR #23 (which itself is stacked
+on D1 #22, C2 #21, B #20 and A3 #19).
+Keep all PRs Draft/unmerged until their respective
+Windows acceptance, and do not alter production
+model defaults or permissions.
+
+**New D3 implementation (pending Windows validation):**
+- Explicit **process-global** Resource Profile
+  manager, RAM only and OFF by default
+  (`SATOU_RESOURCE_PROFILE=off`).
+  Profile selection does **not** load/unload
+  any model, access NVIDIA, call Ollama,
+  write SQLite or change cloud/tool permissions.
+  GPU memory is shared across TaskFrames;
+  profiles therefore must NOT be per-task.
+- **Interactive** preset: direct fast TTL
+  `0`, direct chat TTL `120s`,
+  automatic hybrid-knowledge query embed TTL
+  `30s`. Candidate for prompt back-to-back
+  responsiveness; no claim this is ideal for
+  all use cases.
+- **Low Memory** preset: fast `0`,
+  chat `30s`, automatic hybrid knowledge query
+  embed `0`. It may cause additional
+  cold embedding loads; do not disable
+  knowledge or silently lower source quality.
+- **Off** uses D2's `ModelLifetimePolicy`
+  only if D2 is independently enabled;
+  otherwise exact legacy chat keep_alive
+  and existing embedding `30s`.
+  Precedence is D3 > opted D2 > legacy.
+- Text CLI `/resource-profiles`,
+  `/resource-profile status`,
+  `/resource-profile interactive`,
+  `/resource-profile low-memory`,
+  `/resource-profile off`; and
+  `/residency-policy` reports effective
+  D3 TTL when active.
+- `Ollama.embed`/`embed_many` accepts
+  an optional **strictly allowlisted**
+  keyword `keep_alive` without altering
+  legacy default `30s`. New narrowly
+  scoped adapter forwards preset TTL only
+  for `Assistant._knowledge_context` hybrid
+  query lookups; manual /knowledge-index,
+  other embeddings, voice warmup, research,
+  independent Ollama clients and background
+  processes are **not governed by D3**.
+- New **35** synthetic offline D3 tests
+  for profiles, rejection/no mutation,
+  provider TTL, direct/stream path,
+  hybrid query embedding path, cloud
+  opt-in, CLI side-effect isolation,
+  history/TaskFrame compatibility and
+  legacy/D2 fallback.
+- **No D3 Windows or live-model tests yet.**
+  Prior D2 1141 + 35 predicts **1176**
+  full regression tests before any
+  unrelated suite changes; this count
+  is not a PASS claim.
+
+**Next acceptance gates:** D3 focused suite;
+D2/D1/C2/B compatibility; full Windows
+regression; read-only profile/CLI smoke;
+real short Interactive two-turn reuse and
+Low Memory single knowledge-query residency;
+check Ollama `/api/ps` vs independent
+NVIDIA memory without subtracting them
+as if they had identical accounting.
+Avoid forced model stop/pull and long stress
+tests. The profile does not mitigate
+model semantic hallucination or voice STT
+accuracy by itself. See
+`docs/SATOU_V517_D3_RESOURCE_PROFILES.md`.
+
+
+---
+
+## D3 Windows acceptance: 1176 tests, warm reuse, embedding smoke boundary — 2026-11-09
+
+**User Windows log from D3 branch:**
+`test_v517_d3_resource_profiles.py` **35/35 passed**
+in 0.045s. Full `python -m unittest discover -s tests -v`
+**1176 total; 1172 passed + 4 Windows symlink
+permission skips; no failures/errors** in **27.582s**.
+The intentional invalid-CLI thermal argparse
+output ended in a passed negative test.
+
+**Real manual CLI results:**
+- Initial `/resource-profile status` OFF/legacy;
+  `/resource-profile interactive` selected
+  **fast=0, chat=120s, knowledge embed=30s**
+  in RAM, matching `/residency-policy`.
+- Two consecutive `qwen3.5:2b` chat turns:
+  **load 6.43s → 0.27s** (~95.8% shorter);
+  three-stage sums **8.02s → 2.34s**
+  (~70.8% shorter). This is one successful
+  **Interactive warm reuse** case, not a
+  repeated benchmark or voice end-to-end metric.
+- Interactive `/residency-status` showed
+  **qwen3.5:2b** + **embeddinggemma:latest**,
+  Ollama-reported total **2417 MiB**
+  and separate NVIDIA device allocation
+  **3284 MiB, 64°C, 37.0W**.
+- `/resource-profile low-memory` selected
+  **fast=0, chat=30s, knowledge embed=0**
+  in RAM. One `!fast` request returned
+  successfully; next residency snapshot
+  showed only `qwen3.5:2b`, no fast or
+  embedding resident, and NVIDIA
+  **2238 MiB, 54°C, 13.1W**. The
+  **1046 MiB** difference from Interactive
+  sampling is descriptive, NOT provably
+  caused by the profile switch: elapsed
+  time, model expiry and process loads
+  all differ.
+- `/resource-profile off` successfully
+  restored legacy `SATOU_OLLAMA_KEEP_ALIVE`
+  behavior. No model stop/pull or profile
+  persistence was observed.
+
+**Honest D3 gate split:**
+- [x] 35 focused and 1176 full Windows tests
+- [x] Default-off and profile selection CLI
+- [x] Interactive two-turn warm reuse
+- [x] Low Memory configured, fast unloaded in live smoke
+- [ ] **Automatic hybrid-knowledge embedding
+  `keep_alive=0` isolated live test**;
+  mock integration passed but the user
+  only tested `!fast` after selecting
+  Low Memory. The disappearance of
+  embeddinggemma can simply be its
+  earlier `30s` expiration.
+- [ ] Production-quality instruction
+  following and short factual answers;
+  local model inaccurately described
+  foreign-key referencing values as
+  necessarily "unik" and gave an
+  irrelevant address example. Foreign
+  key values can repeat.
+
+**Disposition:** D3 *regression and
+specified manual profile smoke* accepted.
+Keep D3 **Draft PR #24**, default-OFF
+and unmerged pending real semantic embed
+trace and resource/quality decisions.
+No automatic GPU scheduler, model stop,
+cloud escalation, voice thermal stress,
+or default change. Next substantive
+roadmap focus after this narrow gate
+can return to **A3 cross-family quality
+benchmarking, concise/factual responses,
+and TaskFrame-safe knowledge relevance**.
+See `docs/SATOU_V517_D3_RESOURCE_PROFILES.md`.
+
+
+---
+
+## D3 low-memory indexed knowledge live observation — 2026-11-09
+
+After D3 passed 35/35 focused and 1176 full Windows
+tests, the user ran an additional *real local knowledge
+query* under `/resource-profile low-memory`.
+The CLI confirmed `fast=0, chat=30s,
+automatic knowledge embed=0`.
+
+`/knowledge-stats` reported **14 unique notes,
+14 sources, 14 fresh, 14 embeddings indexed,
+0 pending**. Combined with previously verified
+settings (`knowledge=True`, `context=True`,
+`semantic=True`, `retrieval=hybrid` and
+`embed_model=embeddinggemma`), the application's
+hybrid search is configured to use an embedding
+lookup if the indexed data remains usable.
+The model responded with a Hollow Knight topic
+to a generic request about saved knowledge
+(`qwen3.5:2b`: **load 7.96s, prompt 0.44s,
+generate 2.98s, 95 tokens**). The 3-stage
+sum is **11.38 seconds**; do not mistake
+this for voice end-to-end time.
+
+The next read-only `/residency-status`
+showed **only Qwen3.5:2b resident**,
+with Ollama `size_vram=1768 MiB`,
+and independent NVIDIA snapshot
+**2558 MiB allocated, 57°C, 23.8W**.
+`embeddinggemma` was absent. The user
+returned the profile to `off` normally.
+
+**Acceptance distinction:** Low Memory's
+*observed one-model residency after an indexed
+knowledge-topic request* **PASS**. However,
+no request-level trace or success counter
+showed that this exact request actually
+called `/api/embed` with `keep_alive=0`.
+It could conceivably use a fallback or
+another client could influence residency.
+Therefore **direct proof of live automatic
+embedding TTL=0 is still PENDING**.
+Unit tests already verified the adapter
+forwards `0` in mocked hybrid lookup.
+
+**Grounding/quality finding:** the
+2B answer claimed the information came
+from online sites **directly**. That
+was not established: the system was using
+a local store of *previously saved web
+evidence*, explicitly not fully verified
+facts. This overclaim is distinct from
+resource-profile correctness and supports
+a subsequent quality/knowledge grounding
+workstream. The selected knowledge item
+was not explicitly requested by name,
+and its specific source was not shown
+by the response.
+
+**Next narrowly scoped action (only if
+needed for definitive evidence):** consider
+opt-in, read-only, privacy-safe on-device
+embedding request instrumentation that
+tracks request role, keep_alive and
+success/fallback, **never query content,
+prompt strings or private source URLs**.
+No extra HTTP calls, no GPU stress, no
+model unload and no changes to profile
+defaults. D3 stays Draft #24,
+default OFF, unmerged.

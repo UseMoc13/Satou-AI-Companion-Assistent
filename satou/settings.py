@@ -49,6 +49,10 @@ class Settings:
     tts_chunked: bool = _flag("SATOU_TTS_CHUNKED", True)
     llm_streaming: bool = _flag("SATOU_LLM_STREAMING", True)
     tts_chunk_chars: int = int(os.getenv("SATOU_TTS_CHUNK_CHARS", "145"))
+    # v5.17-D3: opt-in named residency presets, global RAM policy.
+    # OFF preserves D2's existing opt-in behavior (or legacy keep_alive).
+    # This never automatically pulls/stops models or modifies GPU controls.
+    resource_profile: str = os.getenv("SATOU_RESOURCE_PROFILE", "off").strip().lower()
     # v5.17-D2: bounded keep_alive values for local DIRECT chat/stream ONLY.
     # Default OFF. 0 requests unload after this reply; not a global Ollama
     # stop and does not affect voice warmup/embedding/manual research processes.
