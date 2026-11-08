@@ -19,6 +19,68 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E2 — human-reviewed claim / evidence ledger (DRAFT)
+
+E1 passed user Windows 40 focused and 1247 full regression tests
+(39/40 and 1242/1247 respectively; only symlink-permission skips).
+Knowledge freshness, an embedding lookup and a model's `entails`
+decision do **not** mean a claim has been independently verified.
+
+E2 adds a separate **manual-only, versioned, append-only** ledger for
+the relationship between **one existing candidate claim** and
+**one existing linked evidence quote**. It **does not** mark the
+original claim `verified`, does not decide source independence, and
+is not connected to ordinary automatic Chat or voice generation.
+
+Read-only commands (Knowledge must already be enabled):
+
+```text
+/evidence-ledger-status
+/knowledge-claims 10
+/research-evidence-audit CLAIM_ID
+/evidence-ledger-inspect CLAIM_ID EVIDENCE_ID
+/evidence-ledger-history CLAIM_ID EVIDENCE_ID
+```
+
+The inspect command **explicitly displays bounded text from the local
+knowledge store in the user's terminal** to make review possible.
+Some common secrets are redacted on a best-effort basis; inspect
+all logs carefully before sharing. `status` and `history`
+do not print claim/source contents. All read operations open
+SQLite `mode=ro`; they do not create tables or call a model.
+
+Manual writes remain **OFF by default**:
+
+```dotenv
+SATOU_EVIDENCE_LEDGER_WRITE_ENABLED=false
+```
+
+If later explicitly enabled by the user, each individual
+`/evidence-ledger-review CLAIM_ID EVIDENCE_ID
+supports_quote|contradicts_quote|insufficient_quote`
+shows an informed local preview and requires **exact `YA`**.
+A valid write creates or appends a versioned
+`human_unverified` assessment scoped to current source content.
+Any change in claim text, evidence, source metadata or concurrent
+review version rejects the stale preview. Underlying claim status,
+original text, model assessments, source provenance, and private
+memories remain unchanged. Deleted evidence also deletes linked
+review history via foreign keys.
+
+**E2 Windows acceptance PASS (2026-11-09):** the user's CMD run
+reported **36/36 focused tests PASS** and **1283 full tests:
+1278 passed, 5 expected Windows symlink skips, zero failures/errors**.
+Consent refusal, source drift, concurrent previews, append-only
+history, read-only paths and privacy were exercised using synthetic
+temporary knowledge. Live `/evidence-ledger-status` reported
+**0 human reviews, 0 pairs, Write OFF**, while existing claim #1
+remained a candidate with one evidence link and an *older local
+model* assessment `insufficient`. Real ledger inspect/history
+has not yet been reported. E2 stays stacked Draft on E1 #26.
+No merge, model pull/stop, voice policy, cloud grant, or source changes
+have been performed. Read
+[E2 Human Evidence Ledger Windows protocol](docs/SATOU_V517_E2_HUMAN_EVIDENCE_LEDGER.md).
+
 ## SATOU v5.17-E1 — evidence audit and controlled grounding baseline (DRAFT)
 
 **E1 answers a root-cause question rather than guessing it:**
