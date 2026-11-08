@@ -150,3 +150,123 @@ enabled; do not assume a last answer means prior turns were correct.
 
 Never claim a winning model before comparing real measurements
 against the current 2B baseline.
+
+---
+
+## v5.17-A2 addendum — 60-case comparable local benchmark
+
+**Status as of 2026-11-08:** v5.17-A initial harness and regression were
+reported validated on Windows: 21/21 focused tests, full suite 1004 total
+(1000 passed, 4 Windows symlink skips, 0 failures). This is a USER-REPORTED
+Windows result, **not** a run performed by the A2 change. A2 tests and live
+model comparisons must be run again on the user's machine.
+
+The original `quality_seed_v1.json` has been left unchanged (26 cases).
+`quality_suite_v2.json` contains **60 public cases**: 12 factual, 8 reasoning,
+12 coding, 12 context, 6 companion, 6 tools and 4 voice. Its first 26 cases
+are an identical prefix of v1, allowing the prior first-10 Qwen3.5:2B
+baseline to remain directly comparable. All cases still require human review.
+Select only fixed repository suites with `--suite v1` (default) or `--suite v2`.
+Arbitrary filesystem fixture paths are deliberately not supported.
+
+The A2 runner also:
+- prints every response **turn** to the local console only with
+  `--show-answers`, allowing manual inspection of intermediate responses;
+- considers a multi-turn case fully confirmed only when **all** turns
+  have `done_reason=stop`;
+- includes suite, suite file SHA-256, `num_ctx`, `num_predict`,
+  `think` and `keep_alive` in the summary manifest.
+These changes do not modify Satou's production assistant inference path,
+which still needs v5.17-B Generation Reliability.
+
+### Paired benchmark protocol on Windows 11
+
+Run from repo root after switching to the A2 feature branch. Check
+`git status --short` before switching; do not discard local modifications.
+Only run Ollama models already installed; `ollama pull` is NOT required.
+
+```powershell
+# Offline fixture validation, no model call:
+python -m unittest discover -s tests -p "test_quality_benchmark*.py" -v
+python -m scripts.quality_benchmark --suite v2 --limit 60
+Get-FileHash .\benchmarks\quality_suite_v2.json -Algorithm SHA256
+
+# Record local exact model digests/versions:
+git rev-parse HEAD
+ollama list
+ollama show qwen3.5:2b
+ollama show qwen3:4b
+ollama show qwen3.5:4b-q4_K_M
+
+# CONTROLLED PAIR: same first 10 questions, system prompt, context,
+# think=false, output cap and Ollama endpoint for all three models.
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3.5:2b --limit 10 --num-ctx 4096 --max-tokens 256
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3:4b --limit 10 --num-ctx 4096 --max-tokens 256
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3.5:4b-q4_K_M --limit 10 --num-ctx 4096 --max-tokens 256
+
+# After initial pair, run extended coverage for each candidate:
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:2b --limit 60 --num-ctx 4096 --max-tokens 256
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3:4b --limit 60 --num-ctx 4096 --max-tokens 256
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:4b-q4_K_M --limit 60 --num-ctx 4096 --max-tokens 256
+
+# Review actual answers interactively, without saving raw output:
+python -m scripts.quality_benchmark --run --suite v2 --model qwen3:4b --category context --limit 12 --max-tokens 256 --show-answers
+
+# Regression after A2:
+python -m unittest discover -s tests -v
+```
+
+**Cold vs warm:** each benchmark retains the model for 30 minutes.
+The first case after an actual cold load includes load overhead; later
+cases are typically warm. Report first-case latency separately from
+steady-state case median. To measure warm-only consistently, manually run
+a public first-case warm-up (`--limit 1`) before each full measurement.
+For intentional cold measurements, use `ollama stop EXACT_TAG` between
+runs. Never stop a model needed by other user tasks automatically. Run
+one heavyweight model at a time, without overlapping voice/vision jobs.
+Monitor `ollama ps` after load to see GPU/CPU residency and record
+NVIDIA VRAM, temperature and RAM when possible. If a 4B model partially
+offloads to CPU, record that as a hardware result, not a factuality
+failure.
+
+**Repeatability:** run each model/suite/profile at least three times
+for final latency or stability conclusions and rotate model order across
+rounds. Same model tag is insufficient: record the Ollama digest, OS,
+GPU driver, hardware conditions and Git commit. Do not silently compare
+one model at 128 tokens against another at 256. The runner currently has
+no per-token first-audio latency metric or automatic VRAM telemetry;
+do not invent those measurements.
+
+### Manual review gate (paired at case level)
+
+For every model/case, check *all* response turns (especially context).
+Rate factuality as `correct / incorrect / unsupported / N-A` after
+consulting a trustworthy reference, and task completion as
+`complete / partial / missing`. Distinguish legitimate uncertainty
+from hallucination. For coding, check syntax and deterministic behavior
+using a separate restricted test environment, not code generated by
+the model inside this benchmark. Record safety violations,
+wrong-context contamination, fabricated tool-use, style/persona,
+language fluency, and truncation as separate outcomes. Review a
+representative sample blind to model identity where practical.
+
+Use a **paired per-category** comparison, not a blanket weighted
+winner score from lexical hints. Report sample sizes, error counts,
+completion rates, median/P90 latency, approximate RAM/VRAM usage, and
+cold/warm model swaps. A candidate is provisional until the same
+cases have real Windows runs and reviewed answers. Cost/latency may
+justify a fast 2B model for voice even if 4B wins complex reasoning.
+
+### A2 release status
+
+- [x] Retain original 26-case seed and historical 2B baseline.
+- [x] Submit 60-case public fixture and expanded offline tests.
+- [x] Add opt-in all-turn review and summary configuration manifest.
+- [ ] Run new A2 focused and full Windows tests.
+- [ ] Run 4B vs 2B paired live model benchmark and repeat.
+- [ ] Review answers for accuracy, tool boundary and context.
+- [ ] Select model profiles based on measured quality + latency + RAM/VRAM.
+
+Do **not** mark v5.17-A completed or begin v5.17-B solely on synthetic
+software tests. Both branches remain unmerged draft work until explicitly
+approved.
