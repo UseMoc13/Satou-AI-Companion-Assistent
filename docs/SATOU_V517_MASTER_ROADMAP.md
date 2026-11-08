@@ -2481,3 +2481,237 @@ unmerged; all new flags default OFF.
 No model pulling, forced Ollama stop,
 GPU power changes, or automatic cloud
 permissions.
+
+
+---
+
+## v5.17-E1 — read-only knowledge integrity and source-grounding baseline (2026-11-09)
+
+### Why E1, based on D3a's real Windows findings
+
+D3a 31/31 offline focused and **1207 full
+(1203 pass + 4 Windows symlink skips)** passed,
+and the real Low Memory provider-level
+automatic embedding diagnostics recorded
+**1 attempt, 1 success, last keep_alive=0**.
+After the request, `embeddinggemma` did not
+appear among loaded Ollama models. This
+validated retrieval/embedding execution,
+but Qwen3.5:2b still produced *factually
+misleading or unsupported* Hollow Knight
+details (first PC 2017 versus later
+Nintendo Switch 2018) and verbose prose,
+demonstrating that **indexing and a successful
+embedding request do NOT establish truth,
+relevance, or grounded generation**.
+
+E1 deliberately avoids a premature claim
+that replacing the model or collecting
+more URLs alone resolves the issue.
+
+### E1 branch and implementation
+
+Branch `feature/v5-17-e1-knowledge-audit-grounding-probe`
+stacked on D3a Draft PR #25, preserving
+all earlier Draft PRs unmerged.
+
+1. New `/knowledge-audit` **read-only**
+   CLI command uses existing
+   `satou_knowledge.db` with SQLite
+   URI `mode=ro` and
+   `PRAGMA query_only=ON`, without
+   initializing `KnowledgeStore`.
+   Aggregate-only: unique items,
+   source URL links, fresh/stale,
+   unlinked items, malformed basic
+   URL transport, embedding-index
+   coverage for the configured model.
+   It explicitly states **source
+   credibility, source independence,
+   claim support and factual truth
+   are NOT determined**. It prints
+   no user excerpts, titles, URLs,
+   local file paths or private facts;
+   does not call Ollama, GPU,
+   web or cloud and never writes
+   SQLite rows/tables.
+2. New `scripts/e1_grounding_probe.py`
+   runs **OFFLINE list by default**.
+   Optional `--run --model MODEL`
+   invokes a **single selected public
+   case** under a maximum of three
+   bounded **localhost Ollama chat**
+   requests, each with independent
+   context and the same concise
+   behavior contract. This compares
+   `model_only`, **explicit optional
+   local unverified evidence**
+   (`--with-local-knowledge`),
+   and **curated public reference**
+   conditions. Local evidence
+   retrieval itself uses the existing
+   hybrid/lexical `_retrieve`
+   logic but a new **ReadOnly
+   KnowledgeStore subclass**:
+   no schema creation/mutation.
+   Existing hybrid indexes are
+   queried with local embedding
+   `keep_alive=0`. Source and
+   prompt contents are not printed
+   by default; `--show-answers`
+   explicitly prints local-only
+   for human review and may expose
+   stored excerpts.
+3. Three **public benchmark cases**:
+   Hollow Knight original Windows
+   vs Nintendo Switch releases
+   (Team Cherry original notes,
+   Team Cherry Switch launch,
+   MobyGames Windows date);
+   PostgreSQL foreign-key
+   uniqueness misconception; and
+   PostgreSQL primary-key uniqueness/
+   NOT NULL. Public reference sources
+   are anchored to Team Cherry and
+   PostgreSQL v18 documentation.
+   These references are **benchmark
+   anchors, not an automatic
+   global verified-knowledge DB**.
+4. **38 new E1 offline tests**
+   validating no writes, missing
+   and malformed DB, no private
+   content leaks, no model calls
+   from default CLI, deterministic
+   two- or three-arm separation,
+   no false accuracy score,
+   model parameter bounds, and
+   actual read-only lexical/hybrid
+   retrieval with low-memory
+   embedding TTL=0 in mocks.
+
+### Gates: PENDING actual user Windows run
+
+- [ ] E1 **38/38** new offline tests PASS.
+- [ ] D3a 31 and D3 35 remain PASS.
+- [ ] Full suite expected **1245**
+  (D3a 1207 + E1 38, plus
+  four expected Windows skips).
+- [ ] `/knowledge-audit` runs read-only
+  with current knowledge and never
+  implies `fresh=verified`.
+- [ ] Offline `python -m
+  scripts.e1_grounding_probe`
+  lists public references without
+  Ollama, web or DB access.
+- [ ] Optional bounded
+  `--run --model qwen3.5:2b
+  --case-id hk_release
+  --with-local-knowledge
+  --show-answers` distinguishes
+  each arm with manual human review
+  of incorrect and unsupported claims.
+- [ ] No production default, cloud,
+  model, voice, thermal or
+  automatic fact status changes.
+- [ ] Draft/unmerged, source/data
+  handling remains non-destructive.
+
+Read protocol:
+`docs/SATOU_V517_E1_KNOWLEDGE_GROUNDING_BASELINE.md`.
+
+### After E1
+
+- **E2 human-reviewed evidence ledger:**
+  design claim-source versioned
+  decisions without allowing a
+  small model to certify its
+  own unsourced assertions.
+- **E3 grounding contract:**
+  opt-in source referencing,
+  deterministic citation-ID
+  validation and conservative
+  abstention when evidence
+  does not support a factual
+  answer. Keep streaming and
+  TaskFrame lifecycle intact.
+- **E4 controlled model evaluation:**
+  the existing 60 public A3
+  cases plus grounded SQL/game
+  examples and an explicit
+  human-reviewed quality rubric;
+  compare accuracy vs GPU/latency.
+No E1 code has been run on the
+user's Windows setup yet; test
+counts are source inventory,
+NOT PASS claims.
+
+
+---
+
+## E1 first Windows trial: 11 SQLite handle cleanup errors, read-only audit and three-arm responses — 2026-11-09
+
+The user ran `feature/v5-17-e1-knowledge-audit-grounding-probe`
+with Python 3.12 on Windows. E1 focused **38 run: 26 pass,
+11 ERROR, 1 expected symlink skip**. Full regression
+**1245 run: 1229 pass, 11 ERROR, 5 expected symlink skips**.
+Every ERROR traces to Windows `WinError 32` unlinking
+`TemporaryDirectory`'s temporary `satou_knowledge.db`, not an assertion
+or Ollama failure. **Root cause:** E1 audit used
+`with sqlite3.connect(...)`, which commits/rolls back but **does not
+close the handle**. Corrected E1 source to use
+`contextlib.closing` and changed E1 fixture direct connections to
+explicitly close too. Added **2** focused connection-close regression tests
+(success, early return, corrupted DB exception), increasing E1 focused
+inventory **38 → 40**, full inventory **1245 → 1247**.
+**Retest on Windows is PENDING**; do not mark green before output.
+
+Live `/knowledge-audit` gave 14 unique notes/14 URLs, 14 fresh,
+zero orphan/invalid transport, 14 embeddings indexed; source credibility
+and factual verification **remain unevaluated**. The explicit E1 three-arm
+`hk_release` probe ran successfully: Qwen3.5:2b **model_only** invented
+initial release `2014`, `local_unverified` correctly indicated first
+release 2017 but lacked exact Switch date, and curated public reference
+produced **Windows Feb 2017 vs Switch June 2018** while adding a weak
+unsubstantiated launch-strategy inference. All three require human
+claim-level review; a single pass cannot be generalized. Sequential wall
+clock **10.358s, 2.054s, 1.657s** is NOT a fair apples-to-apples latency
+benchmark, especially with cold loading on the first arm.
+
+**Disposition:** E1 bugfix committed to Draft PR #26, still unmerged;
+regression and qualitative experiment remain separate gates. No changes
+to local model selection, voice, data, cloud consent or resource profile.
+
+
+---
+
+## E1 Windows acceptance: focused and full regression PASS — 2026-11-09
+
+The user re-tested the SQLite handle-closure patch on Python 3.12 / Windows,
+after `git pull --ff-only` fast-forwarded E1 `405c9ac..41ed84d`.
+The focused command
+`python -m unittest discover -s tests -p "test_v517_e1_knowledge_grounding_baseline.py" -v`
+reported **`Ran 40 tests in 0.245s; OK (skipped=1)`**:
+**39 PASS, 1 symlink-permission skip, 0 failures, 0 errors**.
+The full regression command
+`python -m unittest discover -s tests -v`
+reported **`Ran 1247 tests in 41.951s; OK (skipped=5)`**:
+**1242 PASS, 5 symlink-permission skips, 0 failures, 0 errors**.
+
+Both new explicit SQLite connection closure tests passed, as did
+all previously affected audit and cleanup cases. The earlier eleven
+`WinError 32` file-lock errors are no longer present in the tested
+branch. Negative-argument validation prints `error:` in unit-test
+logs but ends `ok` as intended; they are not actual test errors.
+
+**Milestone decision: v5.17-E1 Windows implementation/automated regression
+ACCEPTED.** The opt-in three-arm qualitative probe and read-only
+knowledge audit were exercised in the preceding user test; do not confuse
+index coverage, age, query retrieval, source count or a curated prompt
+with independently verified truth. This remains a diagnostic baseline,
+not an automated truth authority or system-wide answer guarantee.
+
+**E1 Draft PR #26 remains Draft and unmerged; no model change, source
+promotion, cloud permission, memory write, voice/runtime default or merge.**
+Next planned phase is **E2: human-reviewed evidence ledger** with versioned
+claim/source eligibility decisions; require explicit human approval for
+any write, and test privacy, provenance and independence before enabling.

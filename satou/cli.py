@@ -260,7 +260,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /tools, /ask PERMINTAAN, /tool-audit,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
-        print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
+        print('         /knowledge-stats, /knowledge-audit (E1 baca-saja),')
+        print('         /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
         print('         /knowledge-claim-stats, /knowledge-claims [1-20], /knowledge-extract [1-5],')
         print('         /knowledge-claim-audit [1-20] (baca-saja),')
         print('         /knowledge-extract-diagnostics (ringkasan error, tanpa konten),')
@@ -405,6 +406,10 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print(line)
     elif command == '/knowledge-stats':
         for line in knowledge_stats(s):
+            print(line)
+    elif command == '/knowledge-audit':
+        from satou.tools.knowledge_integrity_audit import knowledge_integrity_audit
+        for line in knowledge_integrity_audit(s):
             print(line)
     elif command.startswith('/knowledge-search '):
         phrase = command[len('/knowledge-search '):].strip()
