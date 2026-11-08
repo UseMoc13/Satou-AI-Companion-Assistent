@@ -943,3 +943,102 @@ active**, but its **warm-hit benefit and
 VRAM tradeoff remain PENDING**. The
 production default flag stays OFF and
 Draft PR #23 remains unmerged.
+
+
+---
+
+## D2 actual chat=120s warm-reuse acceptance — Windows 2026-11-09
+
+**A real two-turn, single-session Windows CMD test has now been supplied**,
+replacing the prior one-turn-only `chat=120s` evidence.
+
+Configuration actually active in the same CMD:
+
+```bat
+set "SATOU_MODEL_LIFETIME_ENABLED=true"
+set "SATOU_MODEL_KEEP_ALIVE_CHAT=120s"
+python main.py
+```
+
+Satou reported `fast: 0; chat: 120s`. Two consecutive
+explicit `!local` prompts ran through Qwen3.5:2b:
+
+| Measured Ollama profile | First question: primary key | Second question: foreign key |
+| --- | ---: | ---: |
+| Model load duration | **8.72 s** | **0.57 s** |
+| Prompt evaluation | **0.50 s** | **0.16 s** |
+| Generation | **1.79 s** | **2.72 s** |
+| Sum of three profile stages | **11.01 s** | **3.45 s** |
+| Output tokens | **52** | **83** |
+
+**Observed warm reuse:** second-turn model load was
+**8.15s shorter** (~**93.5%** lower, approx 15.3×
+smaller) than the first; the measured three-stage sum
+fell by **7.56s** (~68.7%) despite the second answer
+generating more tokens. This is a valid **single
+session warm-hit acceptance**, not a statistical
+average and **not end-to-end voice latency**.
+The user's subjective note that first load felt
+around 4 seconds differs from the **8.72s** value
+in the concrete Ollama profile; use the latter for
+technical comparison and treat user perception
+separately.
+
+**Independent `ollama ps` after the conversation**
+reported `qwen3.5:2b` loaded (coarsely
+"About a minute from now"), and
+`embeddinggemma:latest` loaded with **21s**
+remaining. After a later approx 40s timeout
+(the log showed **9s remaining** in the first
+display, followed by an unrelated mistyped
+`out /t 40 /nobreak` command), a subsequent
+`ollama ps` omitted embeddinggemma but
+still showed Qwen3.5:2b. Another snapshot
+reported the chat model at **47s remaining**.
+This is consistent with a longer chat residency
+and the embedding model's independent short
+lifetime. Because the countdown text is rounded,
+separate processes may refresh lifetimes, and
+the user did not provide a >120s post-reply
+idle expiration sample, it does **not**
+establish exact 120s expiry.
+
+**Semantic-quality findings stay separate
+from the resource result.** The second
+`!local` answer correctly described a foreign
+key's relationship to a primary key in
+another table, but unnecessarily appended a
+generic disclaimer about having no live
+access to the user's database. The primary
+key response also added extraneous game and
+transaction examples, rather than adhering
+to the requested one-sentence concise
+format. The model's answer length and
+inference quality are not fixed by
+model lifetime changes.
+
+**Milestone interpretation:**
+- [x] D2 offline and full Windows regressions;
+- [x] Read-only local loaded-model telemetry;
+- [x] Fast-role model `keep_alive=0` unload observed;
+- [x] Chat (30s) and embedding post-idle eviction observed;
+- [x] **Chat (120s) model warm reuse observed with a
+      real faster second-turn load**;
+- [ ] Exact `chat=120s` post-idle expiry and
+      NVIDIA all-process freed VRAM measured;
+- [ ] Repeated trials with matched tasks, and
+      actual voice STT/LLM/TTS end-to-end latency;
+- [ ] Attribution/cost of embedding residency
+      under the enabled hybrid retrieval path.
+
+**Recommendation for a future configurable profile:**
+`fast=0` plus `chat=120s` is a plausible
+**interactive** profile on this 4GB GPU.
+It clearly benefits a quick second turn but
+retains model memory longer during idle; do
+not silently promote it to a production
+default from a single two-turn test.
+Retain `SATOU_MODEL_LIFETIME_ENABLED=false`
+as current default. D2 PR stays Draft/unmerged,
+and no forced Ollama stops or new background
+GPU management are approved.
