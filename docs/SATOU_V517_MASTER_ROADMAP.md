@@ -1203,3 +1203,214 @@ ownership across all local provider paths; account
 for the observed VRAM persistence after inference.
 These future stages must be implemented separately,
 not silently implied by v5.17-B's passing smoke.
+
+
+---
+
+## v5.17-C explicit Unified Task Context implementation — 2026-11-08
+
+**New stacked feature branch:** `feature/v5-17-c-unified-task-context`,
+based on `feature/v5-17-b-reliability-thermal-guard`
+(PR #20; B had a successful Windows user-run 1046-test
+regression and a short guarded Qwen smoke). **C's new
+code has not yet been Windows-tested.**
+
+### Implemented
+
+- A dedicated, **RAM-only** `TaskContextManager` in
+  `satou/core/task_context.py`: at most **five**
+  user-labelled TaskFrames, monotonically assigned
+  session IDs, a separate general-chat slot, explicit
+  active/suspended state, last **12 complete
+  user/assistant pairs**, and max **20,000 characters**
+  of saved transcript per slot.
+- **No AI-generated summaries, automatic topic detection,
+  authoritative task fact extraction, or new SQLite
+  persistence**. History is copied only at explicit
+  transitions. Oversized history is dropped by whole
+  pairs rather than cutting technical text; omitted
+  task turns are reported in status. Task labels stay
+  out of model system prompts.
+- A single Assistant retains task-specific `history`
+  across **!fast / !local** model changes, so the
+  model is a replaceable inference engine—not a
+  separate persona/memory owner. A fixed task-context
+  system note labels prior assistant messages as
+  unverified dialogue, not authoritative tool outcomes.
+- Manual text CLI commands:
+  `/task-start JUDUL`, `/task-list` /
+  `/task-status`, `/task-switch ID`,
+  `/task-pause`, `/task-close ID`.
+  `/reset` now clears all ephemeral task slots
+  and general transcript when opt-in is enabled.
+  Existing persistent personal SQLite facts and
+  permission policies remain unchanged.
+- On successful scope transitions, the previous
+  research Claim ID follow-up state and answer
+  preview/worker are invalidated; command failure
+  leaves current history untouched. Spoken text is
+  **not parsed into slash commands**.
+- A task-generation counter rejects late **text,
+  streaming, research** commits after a task switch.
+  Streaming checks on each token and before history
+  commit; this prevents wrong-task memory pollution,
+  although already emitted audio cannot be retracted.
+- **Default OFF** `SATOU_TASK_CONTEXT_ENABLED=false`
+  added to `satou/settings.py` and `.env.example`.
+  New offline tests in
+  `tests/test_v517_c_task_context.py` cover
+  three-topic return, transcript isolation,
+  cross-model handoff, invalid IDs/control chars,
+  bounded history, task closure/reset, negative
+  side effects, stale nonstream and streaming replies.
+- Full user testing protocol and examples:
+  `docs/SATOU_V517_C_UNIFIED_TASK_CONTEXT.md`.
+
+### Strict scope and remaining risks
+
+This release is **explicit task context** only.
+It does not infer topic switches automatically;
+users must start a task and seed it with actual chat
+details. It does not invent or verify recalled facts,
+nor persist TaskFrames across restarts. Personal
+memory and local Knowledge Store remain shared
+between tasks according to their separate settings,
+not per-task segregated. No automatic web/cloud
+request, desktop action, new model, background
+scheduler or resource-policy change.
+
+**Pending gates:** new focused tests and full suite on
+user Windows, realistic 3-topic and !fast/!local
+smoke, review of memory relevance with tasks, and
+concurrent UX testing. Prior B thermal smoke does
+**not** validate C. Next phase v5.17-D will add
+the actual model registry, sticky router, residency
+ownership and resource controls, not prematurely
+merge those responsibilities into C.
+
+**Integration:** keep PR #19 (A3), PR #20 (B) and
+new C draft stacked and unmerged pending their
+individual Windows acceptance gates.
+
+
+---
+
+## v5.17-C Windows tests PASS, live semantic gaps and C2 fix — 2026-11-08
+
+**User-run results, on the first C implementation (before C2):**
+**23/23** C unit tests passed, **26/26** B unit tests
+passed, and **1069** full tests reported **1065 pass,
+4 Windows symlink skips, 0 failures/errors** in
+43.257s. That result validates the *earlier*
+C commit, not the subsequent C2 reliability patch.
+
+**Live 3-topic behavior:** all explicit /task-start,
+/task-switch, /task-list, /task-pause and !fast/!local
+commands executed without CLI exceptions. However,
+the CRM opening user message produced an Ollama
+`done_reason=length` error at 128 output tokens,
+leaving **zero completed turns**. After switching
+back, the small qwen3.5:0.8b model had **no CRM
+history** and gave a nonsensical generic answer.
+The Gaming and Satou AI slots retained their
+respective topics, but model responses lacked
+specificity and—in the Satou AI slot—incorrectly
+implied cloud architecture for a local-first project.
+Task-context isolation **does not prove
+semantic answer quality**.
+
+**C2 fix on the same branch and Draft PR #21:**
+- `TaskFrame.brief` now stores a bounded
+  **user-authored, RAM-only** description,
+  editable via `/task-brief TEKS` and
+  `/task-brief-clear`; title remains display-only.
+- When the **first** non-streaming Ollama reply for
+  a task explicitly terminates with
+  `done_reason=length`, Satou now preserves
+  only the original user input (up to 700
+  characters, control-char checked) as a
+  recovered task brief instead of losing the
+  entire task anchor. Partial assistant answers
+  remain rejected, never appended as completed
+  turns, never verified as facts. No recovery
+  from later failures or cancelled streaming.
+- `!fast`/`!local` and local voice-stream
+  prompts receive the same low-trust user
+  brief; extra recovered/manual brief text
+  is **not implicitly added to cloud** prompts.
+  Task administration commands still do not
+  run models, grant tool/web/cloud permissions,
+  persist SQLite changes, or change GPU settings.
+- Added **12** new offline tests (35 focused
+  C tests total) covering failure recovery,
+  manual updates, topic isolation, non-cloud
+  disclosure, permission boundaries and
+  recovery stale-context rejection. **These
+  C2 tests have not yet been run on the
+  user's Windows machine.**
+
+**Updated gates:** previously observed 1069
+tests PASS for old C; C2 focused suite and
+full-suite rerun **PENDING**. A short real
+three-topic smoke should prioritize explicit
+`/task-brief` per topic, then compare `!fast`
+and `!local` without interpreting generated
+hallucinations as successful cross-model recall.
+The 0.8B model quality remains an independent
+v5.17-A3/v5.17-D evaluation concern.
+
+Keep Draft PR #21 stacked on B #20, both
+unmerged; keep default
+`SATOU_TASK_CONTEXT_ENABLED=false` and no
+automatic cloud/device permission changes.
+
+
+---
+
+## v5.17-C2 acceptance checkpoint — user Windows, 2026-11-08
+
+**C2 implementation passed its updated targeted and full
+regression tests on Windows (HEAD at test: `8367965`).**
+35/35 TaskFrame tests passed. Full
+`python -m unittest discover -s tests -v`: **1081 run,
+1077 passed, 4 Windows symlink skips, 0 failures/errors,
+25.349 seconds**. These tests are actual user-run
+evidence, not estimates.
+
+Real CMD opt-in smoke: `/task-start CRM`,
+`/task-brief` for PostgreSQL/inventory/stock movements,
+`!fast` using qwen3.5:0.8b returned a relevant CRM
+description; second Game TaskFrame with Hollow Knight
+`/task-brief` used qwen3.5:2b `!local` successfully;
+switching back to CRM with `!local` again gave
+CRM-focused rather than game-focused content. Status
+showed exactly **2 CRM completed turns**, **1 Gaming
+completed turn**, both with explicit task briefs.
+Temporary flag was cleared after `/exit`.
+
+**Validated narrow capability:** manual low-trust task
+anchor survives explicit switching and model handoff,
+and the code's normal history integration passes
+Windows regressions. **Remaining gaps:** model outputs
+can still volunteer unverified facts; live
+first-response length recovery was not triggered in
+this smoke; cancellation while switching voice stream,
+long-session reliability, persistence across restarts,
+and continuous thermal operation remain untested/
+unimplemented. No new GPU benchmarks are implied.
+
+**Disposition:** C2 targeted acceptance **PASS**,
+implementation still default OFF and PR #21 still
+**Draft/unmerged** stacked on #20/#19. Do not
+change default model, cloud permissions or thermal
+thresholds based on the passing tests.
+
+**Next focus v5.17-D:** explicit capability/role model
+registry + sticky local router with shared TaskFrame
+history, evidence-based selection and strict
+resource residency. Start with a default-OFF,
+mock-tested policy; model downloads, long thermal
+runs, auto cloud escalation or background workflows
+require separate acceptance. Avoid falsely
+treating qwen3.5:0.8b's single relevant answer as
+proof of reliability across complex tasks.

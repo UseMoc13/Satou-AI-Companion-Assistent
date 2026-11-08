@@ -19,6 +19,36 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-C — explicit TaskFrame / context switching (DRAFT)
+
+This branch adds a **default-OFF**, RAM-only TaskContextManager. A
+single Satou identity can keep up to **five** named task transcripts
+separate, pause/resume work and carry the currently active task across
+explicit `!fast` / `!local` model changes.
+
+After enabling `SATOU_TASK_CONTEXT_ENABLED=true` in a *temporary*
+CMD/PowerShell environment, the **text CLI** supports
+`/task-start JUDUL`, `/task-list`, `/task-switch ID`,
+`/task-pause`, `/task-close ID`, `/task-brief TEKS`,
+`/task-brief-clear`, and `/reset`. Start a new task with
+`/task-start CRM`, then record its user-authored context using
+`/task-brief Saya mengembangkan modul inventory CRM di Laravel.`
+**without** asking the LLM to generate an acknowledgment.
+A first Ollama reply that terminates with `done_reason=length`
+can recover the original user input as low-trust RAM-only task
+context (not a successful chat turn). Task titles stay
+out of model prompts, and additional task brief data
+is not forwarded to the cloud by default.
+
+No automatic topic classification, cloud grant, database migration,
+background processing or tool execution is introduced. TaskFrames
+are lost when Satou exits. Windows regression and real-model
+acceptance are **pending**; the existing v5.17-B Thermal Guard
+remains default-OFF.
+
+See [v5.17-C Unified Task Context protocol](docs/SATOU_V517_C_UNIFIED_TASK_CONTEXT.md)
+for examples, limitations, and focused test commands.
+
 ## SATOU v5.17-B — generation reliability + optional thermal guard (DRAFT)
 
 - **Non-streaming Ollama truncation** (`done_reason=length`) now raises a

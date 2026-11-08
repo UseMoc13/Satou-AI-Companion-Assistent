@@ -2,6 +2,7 @@
 import argparse
 import sqlite3
 from satou.core.assistant import Assistant
+from satou.core.task_context import TaskContextError
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
@@ -32,6 +33,83 @@ def _provenance_int(text: str) -> int:
     """Reject pathological CLI integer strings before int() / SQLite."""
     return (int(text) if (text.isascii() and text.isdecimal()
                         and 1 <= len(text) <= 18) else 0)
+
+
+def _task_id(raw: str) -> int:
+    """Strict small decimal IDs; no Python int() on unbounded input."""
+    if not (1 <= len(raw) <= 8 and raw.isascii() and raw.isdecimal()):
+        raise TaskContextError("ID tugas harus bilangan positif.")
+    ident = int(raw)
+    if ident < 1:
+        raise TaskContextError("ID tugas harus bilangan positif.")
+    return ident
+
+
+def _task_command(command: str, ai: Assistant) -> None:
+    """Manual text-CLI commands only. Never callable from microphone text."""
+    ctx = getattr(ai, "_task_context", None)
+    if ctx is None:
+        print("[Satou] TaskFrame nonaktif. Set SATOU_TASK_CONTEXT_ENABLED=true "
+              "secara eksplisit lalu restart Satou.")
+        return
+    if command in ("/task-list", "/task-status"):
+        for line in ctx.list_tasks(ai.history):
+            print(line)
+        return
+    try:
+        prior_active = ctx.active_id
+        if command.startswith("/task-start "):
+            title = command[len("/task-start "):]
+            ident, next_history = ctx.start(title, ai.history)
+            message = f"[Satou] Task #{ident} dibuat dan aktif. Riwayat tugas lain terpisah."
+            changed_scope = True
+        elif command.startswith("/task-switch "):
+            ident = _task_id(command[len("/task-switch "):].strip())
+            next_history = ctx.switch(ident, ai.history)
+            message = f"[Satou] Beralih ke Task #{ident}."
+            changed_scope = prior_active != ident
+        elif command == "/task-pause":
+            next_history = ctx.pause(ai.history)
+            message = "[Satou] Tugas ditangguhkan. Kembali ke percakapan umum."
+            changed_scope = True
+        elif command.startswith("/task-close "):
+            ident = _task_id(command[len("/task-close "):].strip())
+            next_history = ctx.close(ident, ai.history)
+            message = f"[Satou] Task #{ident} ditutup dari RAM."
+            changed_scope = prior_active == ident
+        elif command.startswith("/task-brief "):
+            ctx.set_brief(command[len("/task-brief "):])
+            next_history = list(ai.history)
+            message = (
+                "[Satou] Konteks tugas pengguna disimpan di RAM, "
+                "terpisah dari riwayat jawaban AI."
+            )
+            changed_scope = True
+        elif command == "/task-brief-clear":
+            ctx.clear_brief()
+            next_history = list(ai.history)
+            message = "[Satou] Konteks singkat tugas aktif dibersihkan."
+            changed_scope = True
+        else:
+            print("[Satou] Perintah: /task-start JUDUL, /task-list, "
+                  "/task-switch ID, /task-pause, /task-close ID, "
+                  "/task-brief TEKS, /task-brief-clear.")
+            return
+    except TaskContextError as exc:
+        print(f"[Satou] TaskFrame ditolak: {exc}")
+        return
+
+    # A suspended task's independent context is restored only by explicit
+    # switch. Stale research claim IDs/candidate previews never cross tasks.
+    if changed_scope:
+        clear_research = getattr(ai, "clear_research_context", None)
+        if callable(clear_research):
+            clear_research()
+        clear_candidates = getattr(ai, "clear_answer_candidates", None)
+        if callable(clear_candidates):
+            clear_candidates()
+    ai.history = next_history
+    print(message)
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
@@ -76,6 +154,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /thermal-status (sensor GPU lokal, baca-saja),')
+        print('         /task-start JUDUL, /task-list, /task-switch ID, /task-pause, /task-close ID')
+        print('         /task-brief TEKS, /task-brief-clear (konteks pengguna, RAM saja)')
+        print('         TaskFrame: SATOU_TASK_CONTEXT_ENABLED=true (default OFF; RAM only).')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode research advisor: SATOU_RESEARCH_ADVISOR_ENABLED=true (default OFF).')
         print('Research dialogue: SATOU_RESEARCH_DIALOGUE_ENABLED=true (default OFF).')
@@ -123,6 +204,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
                 print(line)
         else:
             print('[Satou] Pemeriksaan lokal belum tersedia.')
+    elif command.startswith('/task-'):
+        _task_command(command, ai)
     elif command == '/thermal-status':
         from satou.core.thermal_guard import read_gpu_snapshot
         snapshot = read_gpu_snapshot()
@@ -432,6 +515,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         result = SafeToolRegistry(s.workspace).execute(name, args)
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command == '/reset':
+        ctx = getattr(ai, "_task_context", None)
+        if ctx is not None:
+            ctx.reset()
         ai.history.clear()
         clear = getattr(ai, "clear_answer_candidates", None)
         if callable(clear):
