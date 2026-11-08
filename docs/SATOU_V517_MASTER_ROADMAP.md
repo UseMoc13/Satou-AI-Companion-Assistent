@@ -300,8 +300,10 @@ No long-run power/thermal conclusion can be inferred from one sample.
 
 **Decision:** Qwen3.5 4B Q4_K_M is currently the *provisional leading
 candidate for the first-10 factual/reasoning screening*, not the
-production default. The Qwen3 4B no-thinking compatibility anomaly
-must be diagnosed before rejecting this model as a companion candidate.
+production default. The apparent no-thinking compatibility anomaly is explained below: the
+local tag is an always-thinking 2507 variant, not a hybrid model.
+The non-thinking Qwen3 4B Instruct-2507 must be measured separately
+before comparing families as direct-response companion candidates.
 No final selection until (1) a valid comparable Qwen3 run, (2) full
 60-case coverage (including coding, context, voice), (3) repeated
 cold/warm results, (4) source-grounded human review and (5) RAM/VRAM
@@ -317,3 +319,54 @@ locally, do not share private paths), and one isolated synthetic
 `--think=false` run followed by a `/no_think` soft-switch run.
 Keep the 256-token matched benchmark unchanged until an alternative
 profile can be labeled explicitly in the run manifest.
+
+
+### Resolution of Qwen3:4b no-thinking anomaly — user log 2026-11-08
+
+The user confirmed `ollama --version` is `0.32.5`.
+`ollama show Qwen3:4b` advertises architecture `qwen3`, Q4_K_M,
+and `thinking` capability. Its `--modelfile` output ends the chat
+prompt with a hard-coded `<think>`. Both
+`ollama run --think=false Qwen3:4b ...` and the same command
+with a user-supplied `/no_think` suffix produced a long reasoning
+trace before a short correct final answer.
+
+**Root cause found by matching official Ollama registry digests:**
+`Qwen3:4b` points to short digest **359d7dd4bcda**, exactly
+the same as `qwen3:4b-thinking` and
+`qwen3:4b-thinking-2507-q4_K_M`. The Qwen3-4B-Thinking-2507
+model is an **always-thinking model**; neither API `think=false`
+nor text `/no_think` can turn off its inherent thinking.
+This is **not proof of an Ollama version bug** and must not be
+silently attributed to broken app code.
+
+The actual 4B non-thinking comparison candidate is
+**`qwen3:4b-instruct`**, short registry digest **0edcdef34593**
+(Qwen3-4B-Instruct-2507 Q4_K_M, approximately 2.5 GB model
+download). The user `ollama list` did not show this candidate;
+**do not auto-pull** or silently replace the original model.
+An explicit local `ollama pull qwen3:4b-instruct` by the user
+would be required before running the existing ten-case harness.
+The benchmark's built-in `think=false` can remain pinned for
+Qwen3.5/direct-response comparison; confirm API compatibility
+with the instruct tag and record digest, case completion and
+hardware before drawing conclusions.
+
+Keep `Qwen3:4b` in a *distinct thinking-only role*, potentially
+for slower deliberate reasoning after a separate token-budget
+and quality study. Its earlier 10/10 length truncations at 256
+tokens are **expected in this inappropriate no-think profile**
+and should not be misreported as a 4B instruct quality failure.
+Neither original model weights nor runtime provider config were changed.
+
+Official registry:
+https://ollama.com/library/qwen3/tags
+Official variant details:
+https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
+https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+
+**Next gate:** explicitly opt into downloading the instruct model
+if desired, then perform an initial one-case local smoke test,
+ten-case paired screen, 60-case breadth and repeated human-reviewed
+assessments before model role allocation. No automatic download
+is authorized by this documentation.
