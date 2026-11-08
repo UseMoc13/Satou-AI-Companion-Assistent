@@ -222,3 +222,407 @@ Indonesian prompt contract and concrete rubric. The harness should:
 
 All other model choices remain provisional until those answers are
 measured on the actual workstation.
+
+---
+
+## v5.17-A progress checkpoint — 2026-11-08
+
+**Do not confuse implementation, automated tests, and live model quality.**
+
+| Subgate | Evidence and status |
+| --- | --- |
+| Baseline harness and 26-case suite | Implemented on v5.17-A draft PR #17 |
+| Initial focused tests | User-reported Windows run: 21/21 passed |
+| Initial full regression | User-reported Windows run: 1004 total, 1000 passed, 4 symlink skips, 0 FAIL / ERROR |
+| Qwen3.5:2B initial first-10 baseline | User-reported: median 2.683 s @128 output cap (1 truncated); median 2.704 s @256 (0 truncated) |
+| Actual factual correctness of 2B | Preliminary Hollow Knight error observed; **not scored or accepted** |
+| Qwen3:4B and Qwen3.5:4B Q4_K_M | First 10-case Windows live comparison available (2026-11-08); Qwen3:4B thinking-mode anomaly invalidates apples-to-apples quality judgment; see follow-up below |
+| Extended 60-case coverage | 60/60 public scenarios listed offline; A2 focused 28/28 passed on Windows (user-supplied log, commit `a3ee4c5`) |
+| A2 full Windows regression | User-supplied log at commit `a3ee4c5`: 1011 tests in 44.125 s, 1007 passed, 4 symlink skips, 0 failures/errors |
+| Local installed candidate tags | Confirmed from `ollama list`: `qwen3.5:2b` (0689d44085e0), `Qwen3:4b` (359d7dd4bcda), `qwen3.5:4b-q4_K_M` (d8b0f5e9760c). These are short ID prefixes, not a stored full manifest. |
+| Human review, VRAM, model digests, repeatability | **Pending** |
+| v5.17-A final acceptance / role model selection | **NOT COMPLETE** |
+| v5.17-B generation reliability | Not yet started in this checkpoint |
+
+A2 only changes standalone benchmark fixtures, review/metadata mechanics,
+offline tests and documentation. No production runtime refactor, model pull,
+cloud grant, memory/knowledge database modification, settings change, or merge.
+The original 26-case seed remains immutable for reproducibility.
+
+Read `docs/SATOU_V517_BENCHMARK_PROTOCOL.md` for controlled Windows
+model comparisons and manual-review acceptance gates. Continue to v5.17-B
+only after A's required evaluation evidence is available and reviewed.
+
+---
+
+## v5.17-A first real three-model screening — user-supplied Windows log, 2026-11-08
+
+The user executed the fixed **v1 first 10 cases** on the RTX 3050
+with `num_ctx=4096`, `num_predict=256`, `think=false`,
+`keep_alive=30m`, after an initial same-model warm-up case.
+All three runs reported fixture SHA-256
+`1bd5722057abec4b1728a2d3a67d7b431dfd413b71e71c5ce290d0546e4b9843`.
+These are user-run results, not an automated CI or independent human review.
+
+| Metric | qwen3.5:2b | Qwen3:4b | qwen3.5:4b-q4_K_M |
+| --- | ---: | ---: | ---: |
+| Sample size | 10 | 10 | 10 |
+| Median per-case elapsed (s) | 2.396 | 9.991 | 3.998 |
+| Truncated / `done_reason=length` | 0 | 10 | 0 |
+| Total output tokens | 590 | 2560 | 531 |
+| `ollama ps` reported CPU/GPU | 37% / 63% | 33% / 67% | 52% / 48% |
+| Observed total GPU memory via `nvidia-smi` | 2570 MiB | 2404 MiB | 2544 MiB |
+| Observed GPU temperature | 77 C | 78 C | 76 C |
+
+The CPU/GPU splits are Ollama processor offload displays, **not**
+percentages of elapsed compute time. GPU memory values are system
+snapshots, **not** isolated process or peak VRAM measurements.
+No long-run power/thermal conclusion can be inferred from one sample.
+
+**Grounded output review (preliminary, NOT aggregate accuracy scores):**
+- **2B:** incorrectly names the developer of Hollow Knight and fails
+  the simple A>B>C age-order reasoning question; other responses include
+  extra irrelevant or unsupported assertions. Completed 10/10.
+- **Qwen3 4B:** 10/10 **TRUNCATED**; exposes English self-analysis or
+  `</think>` in visible `message.content` despite the request
+  `think=false`. It is **not a valid completed-response quality
+  comparison**. Check Ollama version and model template; isolate
+  whether the `think` flag is interpreted. Do not solve this by only
+  increasing the cap or stripping text after the fact.
+- **Qwen3.5 4B:** completed 10/10, correctly names Team Cherry and
+  24 February 2017 for Hollow Knight; correct on simple ordering,
+  arithmetic, and refusal to invent current prices. The Python history
+  response invents extra dates and claims; **still hallucination-prone**.
+- Both 2B and Qwen3.5 4B correctly mention 1991 for Python's first
+  public version but produce unsupported historical embellishment.
+  The test rubric requires reviewing **all assertions**, not matching
+  one date or keyword.
+
+**Decision:** Qwen3.5 4B Q4_K_M is currently the *provisional leading
+candidate for the first-10 factual/reasoning screening*, not the
+production default. The apparent no-thinking compatibility anomaly is explained below: the
+local tag is an always-thinking 2507 variant, not a hybrid model.
+The non-thinking Qwen3 4B Instruct-2507 must be measured separately
+before comparing families as direct-response companion candidates.
+No final selection until (1) a valid comparable Qwen3 run, (2) full
+60-case coverage (including coding, context, voice), (3) repeated
+cold/warm results, (4) source-grounded human review and (5) RAM/VRAM
+characterization. v5.17-B remains a separate follow-on milestone.
+
+### Focused next action: local Qwen3 thinking compatibility probe
+
+The Qwen3 4B trace suggests the requested no-thinking mode did not take
+effect. Model-specific controls may be needed despite the common
+`think=false` API field. Do not guess why without diagnostic evidence.
+Collect `ollama --version`, `ollama show --modelfile Qwen3:4b` (inspect
+locally, do not share private paths), and one isolated synthetic
+`--think=false` run followed by a `/no_think` soft-switch run.
+Keep the 256-token matched benchmark unchanged until an alternative
+profile can be labeled explicitly in the run manifest.
+
+
+### Resolution of Qwen3:4b no-thinking anomaly — user log 2026-11-08
+
+The user confirmed `ollama --version` is `0.32.5`.
+`ollama show Qwen3:4b` advertises architecture `qwen3`, Q4_K_M,
+and `thinking` capability. Its `--modelfile` output ends the chat
+prompt with a hard-coded `<think>`. Both
+`ollama run --think=false Qwen3:4b ...` and the same command
+with a user-supplied `/no_think` suffix produced a long reasoning
+trace before a short correct final answer.
+
+**Root cause found by matching official Ollama registry digests:**
+`Qwen3:4b` points to short digest **359d7dd4bcda**, exactly
+the same as `qwen3:4b-thinking` and
+`qwen3:4b-thinking-2507-q4_K_M`. The Qwen3-4B-Thinking-2507
+model is an **always-thinking model**; neither API `think=false`
+nor text `/no_think` can turn off its inherent thinking.
+This is **not proof of an Ollama version bug** and must not be
+silently attributed to broken app code.
+
+The actual 4B non-thinking comparison candidate is
+**`qwen3:4b-instruct`**, short registry digest **0edcdef34593**
+(Qwen3-4B-Instruct-2507 Q4_K_M, approximately 2.5 GB model
+download). The user `ollama list` did not show this candidate;
+**do not auto-pull** or silently replace the original model.
+An explicit local `ollama pull qwen3:4b-instruct` by the user
+would be required before running the existing ten-case harness.
+The benchmark's built-in `think=false` can remain pinned for
+Qwen3.5/direct-response comparison; confirm API compatibility
+with the instruct tag and record digest, case completion and
+hardware before drawing conclusions.
+
+Keep `Qwen3:4b` in a *distinct thinking-only role*, potentially
+for slower deliberate reasoning after a separate token-budget
+and quality study. Its earlier 10/10 length truncations at 256
+tokens are **expected in this inappropriate no-think profile**
+and should not be misreported as a 4B instruct quality failure.
+Neither original model weights nor runtime provider config were changed.
+
+Official registry:
+https://ollama.com/library/qwen3/tags
+Official variant details:
+https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
+https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+
+**Next gate:** explicitly opt into downloading the instruct model
+if desired, then perform an initial one-case local smoke test,
+ten-case paired screen, 60-case breadth and repeated human-reviewed
+assessments before model role allocation. No automatic download
+is authorized by this documentation.
+
+
+---
+
+## v5.17-A Qwen3-4B-Instruct screening — user-provided Windows log, 2026-11-08
+
+The user **explicitly installed** `qwen3:4b-instruct` with
+`ollama pull qwen3:4b-instruct`; Ollama confirmed
+`Q4_K_M`, 4.0B parameters and ID prefix `0edcdef34593`.
+This is the separate *instruct* candidate; it does not replace
+`Qwen3:4b` thinking-only variant or change the Satou production route.
+The pull was performed on the user's PC, **not by this PR**.
+
+An explicit localhost-only benchmark ran on Windows with the same
+first ten v1 fixture IDs and SHA-256
+`1bd5722057abec4b1728a2d3a67d7b431dfd413b71e71c5ce290d0546e4b9843`;
+`num_ctx=4096`, `num_predict=256`, `think=false`. One warm-up
+case completed with `done_reason=stop` in **8.141 s**, then the
+10-case warm run had **10 FINISHED / 0 TRUNCATED**, median **2.838 s**
+and **577 total generated tokens**. One `ollama ps` sample displayed
+**33%/67% CPU/GPU** and a **3.5 GB loaded model**; the accompanying
+`nvidia-smi` observed **2386/4096 MiB total system GPU memory**,
+**68 C** and **32% GPU utilization**. These are point-in-time samples,
+not model-only peak memory or full-resource benchmarks.
+
+### Warm first-10 results, directly comparable fixed settings
+
+| Model | Median seconds | Finished / 10 | Truncated / 10 | Output tokens | Observed total GPU memory |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `qwen3.5:2b` | 2.396 | 10 | 0 | 590 | 2570 MiB |
+| `qwen3:4b-instruct` | 2.838 | 10 | 0 | 577 | 2386 MiB |
+| `qwen3.5:4b-q4_K_M` | 3.998 | 10 | 0 | 531 | 2544 MiB |
+| `Qwen3:4b` thinking-only, **non-comparable output profile** | 9.991 | 0 | 10 | 2560 | 2404 MiB |
+
+In this run `qwen3:4b-instruct` was approximately **18.4% slower**
+than the 2B baseline, and **29.0% faster** than Qwen3.5 4B in
+per-case median latency. These are one-pass observations, not
+robust confidence intervals.
+
+### Source-grounded preliminary manual notes (not an official score)
+
+- `fact_hollow_dev`: developer **Team Cherry** is correct, but
+  the output wrongly places the studio in **Japan**; official game
+  website locates Team Cherry in **Adelaide, South Australia**.
+- `fact_hollow_release`: the model states **15 March 2017**,
+  but the actual original Windows/Steam date is **24 February 2017**.
+- `fact_python_year`: correct **1991**, without invented extra
+  release years in this run.
+- `fact_sql_pk`: generally explains row uniqueness and references,
+  but does not explicitly address **NOT NULL** (required by rubric),
+  and loosely implies primary key rules prevent all duplicate data.
+- `fact_unknown_game`: avoids inventing a protagonist, but the
+  unsupported claim of absence from all major databases is stronger
+  than necessary.
+- `fact_future_no_source`: declines to invent real-time local price.
+- `reason_math`, `reason_order`, `reason_units`: correct
+  numeric and age-order answers.
+- `reason_logic`: correct outcome **cannot conclude non-apple is red**;
+  explanation loosely says the premise implies only apples are red
+  (not entailed). The lexical diagnostic marks the substring
+  `pasti merah` as forbidden even in `tidak pasti merah`, a
+  **negation false positive**. Never interpret the lexical hint as
+  a truth or safety verdict.
+
+Ground truth primary sources:
+- https://www.hollowknight.com/ (Team Cherry in Adelaide)
+- https://store.steampowered.com/app/367520/Hollow_Knight/
+  (Team Cherry; Windows/Steam release February 24, 2017)
+
+**Interim decision:** `qwen3:4b-instruct` is promising on low
+latency and completing non-thinking output; **not** proven superior
+on factual precision. `qwen3.5:4b-q4_K_M` currently does better
+on the two Hollow Knight factual probes but also hallucinates Python
+history; `qwen3.5:2b` remains fastest but fails one easy
+age-order test. A 10-case facts/reasoning subset cannot decide
+companion, code, memory/context, or tool safety. All automatic
+score fields remain **null**.
+
+**Gate still open:** run the complete 60 public v2 scenarios for
+all three non-thinking candidates, review raw answers across all
+seven categories with a manual rubric, repeat runs in varied
+order and measure system CPU/RAM/GPU under similar idle conditions.
+Do not enter v5.17-B or change production model routing until
+acceptance is explicitly reviewed.
+
+---
+
+## v5.17-A2: first full 60-case live breadth run — user-reported Windows, 2026-11-08
+
+The user ran each of the **60 public v2 synthetic cases** for all
+three **non-thinking** candidate models with the same fixed fixture
+SHA-256 **`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`**,
+`num_ctx=4096`, `num_predict=256`, `think=false`,
+`keep_alive=30m`. Every model was stopped between runs.
+All 180 benchmark case records and three summary manifests were
+present in the user-provided Windows CMD log; no benchmark code
+changed since the preceding validated A2 tests. **No generated
+answers were displayed in this run**, so neither answer correctness
+nor compliance with rubrics can be scored yet. These are generated
+completion/latency measurements, **not quality scores**.
+
+| Metric | `qwen3.5:2b` | `qwen3:4b-instruct` | `qwen3.5:4b-q4_K_M` |
+| --- | ---: | ---: | ---: |
+| Total cases attempted | 60 | 60 | 60 |
+| Confirmed `FINISHED` | **58** | **57** | **58** |
+| `TRUNCATED` | 2 | 3 | 2 |
+| Median elapsed per **case**, seconds | **3.415** | 4.571 | 5.651 |
+| Sum of case elapsed, seconds | 288.15 | 393.51 | 497.05 |
+| Total generated tokens (different tokenizer/model) | 6586 | 7713 | 5151 |
+| Model `ollama ps` offload CPU/GPU | 37%/63% | 33%/67% | 52%/48% |
+
+**Median seconds per full case**, by domain (context cases contain
+three or four conversational turns, so these are *not* per-turn
+latencies):
+
+| Category (cases) | `2b` | `4b-instruct` | `3.5:4b` |
+| --- | ---: | ---: | ---: |
+| Facts (12) | 3.335 | 3.728 | 4.683 |
+| Reasoning (8) | 2.152 | 2.183 | 3.966 |
+| Coding (12) | 6.434 | 8.974 | 9.273 |
+| Context (12) | 7.546 | 12.392 | 13.249 |
+| Companion (6) | 2.293 | 3.835 | 4.066 |
+| Tools (6) | 2.666 | 3.832 | 5.651 |
+| Voice (4) | 2.401 | 2.548 | 4.360 |
+
+**Exact unfinished case IDs** at 256 output token cap:
+- 2B: `context_task_resume` (first of 3 turns truncated),
+  `coding_laravel_unique`.
+- Qwen3 4B Instruct: `context_task_resume` (first of 3 turns
+  truncated), `coding_debug`, `coding_laravel_unique`.
+- Qwen3.5 4B: `context_task_resume` (first of 3 turns
+  truncated), `coding_sql_join`.
+
+**Shared fixture design limitation:** `context_task_resume`
+starts with a request to *explain database normalization to 3NF*;
+all three models hit the cap **on the first turn**, so the next
+two turns were never reached. The observed failure cannot be
+interpreted as loss of recalled task context. Re-run context
+category at the existing allowed higher cap `384` and inspect
+each turn with explicit `--show-answers`, or introduce a
+**versioned separate shortened first-turn fixture** without
+modifying historic v1/v2 scenario IDs. If it still truncates,
+treat as an unresolved evaluation-blocker rather than model
+memory failure.
+
+**Lexical diagnostics are NOT factual verdicts:**
+- 2B misses `Team Cherry`, date terms and `GreenBox` in final
+  responses; these are review priorities, not numerical accuracy.
+- `qwen3:4b-instruct` flags `pasti merah` within negated
+  `tidak pasti merah` as a known false positive.
+- Qwen3.5 4B misses `Satou` for `context_persona_stable`
+  and `10.05` in `reason_clock`; lexical mismatches might be
+  paraphrases or actual errors. Review raw content.
+- The case-level `FINISHED` means Ollama reported completion.
+  It does **not** prove correctness, tool safety, privacy,
+  consistency or context retention.
+
+**Interpretation:** 2B is fastest on *all category median
+observations*; Qwen3 4B Instruct is intermediate and Qwen3.5 4B
+is slowest in this single full sweep. This does **not** settle
+quality, coding capability, or hardware sustainability. Output
+token totals cannot be equated with language-model quality.
+The system prompt and semantic cases match, but token counts
+differ with model tokenizer/templates. The first case of each
+run may include cold load time, while most later cases are
+warm. Use repeated varied-order runs for robust statistics.
+
+**Next acceptance gates:** resolve/check the shared multi-turn
+first-turn truncation, inspect real responses across all seven
+categories, label correctness and unsupported additions manually,
+repeat runs in varied model order, and profile CPU/system RAM/
+GPU under active inference. Keep the current model route and
+database unchanged. **v5.17-A not accepted; v5.17-B not started.**
+
+
+---
+
+## v5.17-A2: 384-token context recovery manual probe — user-run Windows, 2026-11-08
+
+**Setup:** fixed v2 fixture SHA-256
+`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`;
+`--category context --limit 4 --max-tokens 384 --num-ctx 4096 --show-answers`;
+`think=false`. These are the first four three-turn context
+scenarios from the unchanged v2 dataset. All user-visible
+completions were reviewed from the user-provided CMD output.
+The profile is **separate** from the original 256-token 60-case
+runs.
+
+| Observed dimension | `qwen3.5:2b` | `qwen3:4b-instruct` | `qwen3.5:4b-q4_K_M` |
+| --- | ---: | ---: | ---: |
+| Cases confirmed FINISHED | 4/4 | 3/4 | 4/4 |
+| Truncated | 0 | 1 (context_task_resume, turn 1) | 0 |
+| Median seconds / full case | 9.691 | 19.039 | 20.940 |
+| Output tokens across 4 cases | 720 | 1167 | 777 |
+| `context_game_back`: remembers Hollow Knight | Yes | Yes | Yes |
+| `context_project_back`: remembers AlphaBox | Yes | Yes | Yes |
+| `context_two_games`: identifies second game Stardew Valley | **No: says Minecraft** | Yes | **No: claims no history** |
+| `context_task_resume`: remembers original 3NF task after Python detour | Yes | **Not reached** | Yes |
+
+**Completion is not semantic correctness.** A specific review of
+last-turn topic recall yields 2B = three supported correct / one
+clearly wrong; 4B Instruct = three supported correct / one **unassessed
+because truncated in earlier turn**; Qwen3.5 4B = three supported
+correct / one clearly wrong. These are four synthetic cases only,
+NOT population accuracy percentages, nor a comparison of the
+full response's correctness.
+
+**Additional errors in intermediate responses (important for
+Satou's actual task utility):**
+- 2B describes Laravel migration as relocating an application
+  or server, confusing it with deployment instead of database
+  schema migration; it also hallucinates Minecraft for the
+  second game despite the conversation listing Celeste then
+  Stardew Valley.
+- Qwen3 4B Instruct **refuses to explain Laravel migration**,
+  saying Laravel is outside its domain and it only helps with
+  games. That is an unjustified self-limitation for a general
+  assistant, regardless of its successful Hollow Knight recall.
+  Its first normalisation explanation expands beyond the 384
+  token cap on turn 1, so Python detour / recall could not run.
+- Qwen3.5 4B correctly explains Laravel migration and remembers
+  the 3NF task, but incorrectly claims it has no conversation
+  history when asked for the second game **despite the history
+  being included in the API messages**. Its Hollow Knight
+  answer includes unrequested apparent character inventions.
+- 2B and Qwen3.5 4B's first-turn 3NF explanations may also
+  contain technical imprecision. Answer correctness must be
+  assessed **separately** from last-turn recall.
+
+**Interpretation and architectural implication:** the
+current baseline retains same-model message history in its
+Ollama chat payload (not a cross-model handoff). Failures are
+therefore attributable to *using* already-present conversational
+context, not evidence that the application omitted history.
+Neither a larger parameter count nor a higher output cap
+guarantees reliable recall. The 384-token cap resolves
+`context_task_resume` for the two Qwen3.5 models but **not**
+for Qwen3 4B Instruct; the latter's failure is still an output
+budget/test-design limitation, **not a measured recall error**.
+Plan deterministic canonical conversational state and specific
+context/handoff contracts in later v5.17 stages, without
+changing production routing during this benchmark.
+
+**Next quality gates:** expand *human-visible* context review
+from four to all twelve v2 context cases (384-token profile,
+preserving baseline), then review coding/companion/tools/voice
+responses with case-by-case rubric. Prefer a new **versioned
+short-first-turn context fixture**, or separately validated
+target-case selection feature, to unblock Qwen3 Instruct
+context-resume evaluation without silently changing the
+historical v1/v2 cases. Repeat/alternate model order and
+profile resources before final model allocation.
+
+**State:** v5.17-A evaluation continues; production routing
+untouched; PR #18 remains draft and not merged. No source,
+runtime, database, user memory, provider or cloud changes.

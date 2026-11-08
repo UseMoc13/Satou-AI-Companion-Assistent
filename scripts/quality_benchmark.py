@@ -23,6 +23,10 @@ from pathlib import Path
 from typing import Callable
 
 FIXTURE = Path(__file__).resolve().parents[1] / "benchmarks" / "quality_seed_v1.json"
+SUITES = {
+    "v1": FIXTURE,
+    "v2": FIXTURE.with_name("quality_suite_v2.json"),
+}
 ALLOWED_CATEGORIES = frozenset({
     "facts", "reasoning", "coding", "context", "companion", "tools", "voice",
 })
@@ -132,21 +136,24 @@ def run_case(
         done_reasons.append(reason if type(reason) is str else "unknown")
         total_output_tokens += max(0, int(response.get("eval_count") or 0))
         total_prompt_tokens += max(0, int(response.get("prompt_eval_count") or 0))
+        if show_answers:
+            # Show every turn for valid human review of context continuity.
+            emit(
+                f"\n--- {case['id']} / turn {len(done_reasons)}"
+                f"/{len(case['turns'])} / model response ---\n"
+                f"{final_text}\n---"
+            )
         # A truncated answer must NOT become model context or a "pass".
         if not final_text or reason == "length":
             break
         messages.append({"role": "assistant", "content": final_text})
-    if show_answers:
-        # Explicit opt-in: fixture is public but the model output can
-        # still be nonsensical. Never save it to a DB or JSON report.
-        emit(f"\n--- {case['id']} / model response ---\n{final_text}\n---")
     completed = len(done_reasons) == len(case["turns"])
     truncated = "length" in done_reasons
     status = (
         "TRUNCATED" if truncated else
         "EMPTY" if not final_text else
         "INCOMPLETE" if not completed else
-        "FINISHED" if done_reasons[-1] == "stop" else
+        "FINISHED" if all(r == "stop" for r in done_reasons) else
         "FINISHED_UNCONFIRMED_REASON"
     )
     return {
@@ -174,6 +181,10 @@ def main(argv: list[str] | None = None) -> int:
                         help="Explicitly call LOCAL Ollama on fixed public fixtures")
     parser.add_argument("--model", default="",
                         help="Exact pre-installed Ollama model tag (required with --run)")
+    parser.add_argument(
+        "--suite", choices=sorted(SUITES), default="v1",
+        help="Fixed public repository fixture (v1 preserves the 26-case baseline)",
+    )
     parser.add_argument("--category", choices=sorted(ALLOWED_CATEGORIES))
     parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--max-tokens", type=int, default=128)
@@ -195,10 +206,12 @@ def main(argv: list[str] | None = None) -> int:
     if not args.run and args.model:
         parser.error("--model hanya dipakai bersama --run")
 
-    cases = load_cases()
+    cases = load_cases(SUITES[args.suite])
+    fixture_sha256 = hashlib.sha256(SUITES[args.suite].read_bytes()).hexdigest()
     filtered = [c for c in cases if not args.category or c["category"] == args.category]
     selected = filtered[:args.limit]
-    print(f"[Satou Quality Seed] fixtures={len(cases)} selected={len(selected)} "
+    print(f"[Satou Quality Seed] suite={args.suite} "
+          f"fixtures={len(cases)} selected={len(selected)} "
           f"mode={'LOCAL_OLLAMA' if args.run else 'OFFLINE_LIST'}")
     if not args.run:
         for c in selected:
@@ -231,6 +244,12 @@ def main(argv: list[str] | None = None) -> int:
     elapsed = [r["elapsed_s"] for r in rows]
     print(json.dumps({
         "model": args.model,
+        "suite": args.suite,
+        "fixture_sha256": fixture_sha256,
+        "num_ctx": args.num_ctx,
+        "num_predict": args.max_tokens,
+        "think": False,
+        "keep_alive": "30m",
         "sample_count": len(rows),
         "truncated": sum(r["status"] == "TRUNCATED" for r in rows),
         "not_confirmed_finished": sum(r["status"] != "FINISHED" for r in rows),
