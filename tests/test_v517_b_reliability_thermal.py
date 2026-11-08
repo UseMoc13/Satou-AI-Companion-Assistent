@@ -179,6 +179,23 @@ class ThermalReadTests(unittest.TestCase):
             self.assertTrue(decision.allowed)
             self.assertEqual(decision.temperature_c, 75)
 
+    def test_checkpoint_interrupts_hot_active_stream_and_latches(self):
+        readings = iter([gpu(52), gpu(85), gpu(80), gpu(74)])
+        guard = ThermalGuard(reader=lambda: next(readings))
+        with guard.admission():
+            with self.assertRaisesRegex(ThermalGuardError, "streaming dihentikan"):
+                guard.checkpoint()
+        with self.assertRaises(ThermalGuardError):
+            with guard.admission():
+                pass
+        with guard.admission():
+            self.assertEqual(guard.checkpoint().state, "READY")
+
+    def test_checkpoint_without_admission_fails_closed(self):
+        guard = ThermalGuard(reader=lambda: gpu(55))
+        with self.assertRaises(ThermalGuardError):
+            guard.checkpoint()
+
     def test_missing_sensor_blocks_explicitly_enabled_guard(self):
         guard = ThermalGuard(reader=lambda: None)
         with self.assertRaisesRegex(ThermalGuardError, "Sensor GPU"):
@@ -229,6 +246,22 @@ class ThermalIntegrationTests(unittest.TestCase):
         self.assertIn("5", answer)
         self.assertEqual(backend, "arithmetic")
         ai.local.chat.assert_not_called()
+
+    def test_live_stream_periodic_checkpoint_prevents_history_commit(self):
+        ai = fake_ai()
+        # First read admits stream at 70C; next read is already 86C.
+        readings = iter([gpu(70), gpu(86)])
+        guard = ThermalGuard(reader=lambda: next(readings))
+        ai._thermal_guard = guard
+        times = iter([0.0, 0.0, 6.0])
+        with patch("time.perf_counter", side_effect=lambda: next(times, 6.0)):
+            with self.assertRaises(ThermalGuardError):
+                list(ai.reply_stream("Jelaskan database dalam paragraf panjang"))
+        self.assertEqual(ai.history, [])
+        ai.memory.log.assert_not_called()
+        # Stream context manager must release lock even on thermal abort.
+        self.assertFalse(guard._active)
+        self.assertTrue(guard._latched)
 
     def test_guard_releases_after_stream_closes_early(self):
         ai = fake_ai()
