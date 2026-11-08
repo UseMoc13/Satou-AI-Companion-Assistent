@@ -1660,3 +1660,65 @@ Do not automatically stop models or claim
 24/7 thermal safety. See
 `docs/SATOU_V517_D2_RESOURCE_RESIDENCY.md`
 for safe CMD short-smoke protocol.
+
+
+---
+
+## D2 mixed-shell smoke + third resident embedding model — 2026-11-08
+
+The latest user smoke is **NOT an enabled TTL test**.
+`Remove-Item Env:...` in a PowerShell terminal
+reported only that the variables were absent in
+that PowerShell session; `$env:... = "true"`
+was then attempted in a **different CMD**
+terminal, where it failed. Satou correctly
+reported `Model lifetime: OFF (default)`.
+No D2 model residency policy effectiveness
+can be inferred from this OFF run.
+
+Despite lifetime OFF, on explicit model chat:
+- initial: 2 resident models (2b + 0.8b),
+  Ollama sum **2302 MiB**, NVIDIA **3094 MiB**
+  total at **45°C**;
+- after `!fast`: a **third**
+  `embeddinggemma:latest` appeared,
+  consuming Ollama-reported **649 MiB**
+  additional `size_vram`. Ollama sum
+  **2951 MiB**, NVIDIA **3817 MiB**,
+  **64°C**;
+- after `!local`: three models still
+  reported, NVIDIA peak **3827 MiB**,
+  **63°C**. This exceeds ~93% of nominal
+  4096 MiB VRAM, not a high-temperature event.
+
+The evidence confirms **three loaded models**
+but does not prove which component or process
+loaded `embeddinggemma`. It may relate to
+local semantic memory/knowledge retrieval;
+do not claim causality without tracing
+its actual provider call. D2's optional
+per-direct-chat TTL cannot manage an
+embedding model loaded by a distinct
+client and cannot unload older allocations.
+
+**Quality notes:** the 0.8B model replied
+with Hollow Knight-specific material to a
+generic encouragement request; potential
+global context retrieval relevance or
+model hallucination must be assessed
+separately. 2B's primary-key answer
+remained semantically imprecise.
+
+**Immediate gate:** repeat a *short,
+single-CMD terminal* TTL test, enabling
+only `set "SATOU_MODEL_LIFETIME_ENABLED=true"`
+(verify with `echo %SATOU_MODEL_LIFETIME_ENABLED%`)
+before `python main.py`; examine
+`/residency-policy` for ON state and
+`ollama ps` immediately after each
+`!fast`/`!local` reply and after ~30 s
+idle. Clear using
+`set "SATOU_MODEL_LIFETIME_ENABLED="`
+in that same CMD. No forced model stops,
+heavy benchmarks or unapproved GPU changes.
+Keep D2 PR #23 Draft, default OFF.
