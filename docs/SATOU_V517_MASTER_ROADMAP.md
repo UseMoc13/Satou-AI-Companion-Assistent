@@ -1363,3 +1363,54 @@ Keep Draft PR #21 stacked on B #20, both
 unmerged; keep default
 `SATOU_TASK_CONTEXT_ENABLED=false` and no
 automatic cloud/device permission changes.
+
+
+---
+
+## v5.17-C2 acceptance checkpoint — user Windows, 2026-11-08
+
+**C2 implementation passed its updated targeted and full
+regression tests on Windows (HEAD at test: `8367965`).**
+35/35 TaskFrame tests passed. Full
+`python -m unittest discover -s tests -v`: **1081 run,
+1077 passed, 4 Windows symlink skips, 0 failures/errors,
+25.349 seconds**. These tests are actual user-run
+evidence, not estimates.
+
+Real CMD opt-in smoke: `/task-start CRM`,
+`/task-brief` for PostgreSQL/inventory/stock movements,
+`!fast` using qwen3.5:0.8b returned a relevant CRM
+description; second Game TaskFrame with Hollow Knight
+`/task-brief` used qwen3.5:2b `!local` successfully;
+switching back to CRM with `!local` again gave
+CRM-focused rather than game-focused content. Status
+showed exactly **2 CRM completed turns**, **1 Gaming
+completed turn**, both with explicit task briefs.
+Temporary flag was cleared after `/exit`.
+
+**Validated narrow capability:** manual low-trust task
+anchor survives explicit switching and model handoff,
+and the code's normal history integration passes
+Windows regressions. **Remaining gaps:** model outputs
+can still volunteer unverified facts; live
+first-response length recovery was not triggered in
+this smoke; cancellation while switching voice stream,
+long-session reliability, persistence across restarts,
+and continuous thermal operation remain untested/
+unimplemented. No new GPU benchmarks are implied.
+
+**Disposition:** C2 targeted acceptance **PASS**,
+implementation still default OFF and PR #21 still
+**Draft/unmerged** stacked on #20/#19. Do not
+change default model, cloud permissions or thermal
+thresholds based on the passing tests.
+
+**Next focus v5.17-D:** explicit capability/role model
+registry + sticky local router with shared TaskFrame
+history, evidence-based selection and strict
+resource residency. Start with a default-OFF,
+mock-tested policy; model downloads, long thermal
+runs, auto cloud escalation or background workflows
+require separate acceptance. Avoid falsely
+treating qwen3.5:0.8b's single relevant answer as
+proof of reliability across complex tasks.
