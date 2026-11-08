@@ -114,7 +114,7 @@ def run_case(
             "stream": False,
             "think": False,
             "options": {"num_ctx": num_ctx, "num_predict": max_tokens},
-            "keep_alive": "0s",
+            "keep_alive": "30m",
             "messages": messages,
         }
         started = time.perf_counter()
@@ -218,9 +218,8 @@ def main(argv: list[str] | None = None) -> int:
                 show_answers=args.show_answers,
             )
             rows.append(row)
-            hints = row["hints"]
             print(json.dumps(row, ensure_ascii=False, sort_keys=True))
-    except (ProviderError, OSError, ValueError) as exc:
+    except (ProviderError, OSError, ValueError):
         # Never print raw model completions, arbitrary provider payloads or keys.
         print("[Satou Quality Seed] LOCAL_OLLAMA_ERROR: "
               "periksa Ollama localhost, tag model, dan kapasitas memori.",
