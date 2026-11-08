@@ -2869,3 +2869,50 @@ answer contract**, using deterministic evidence-ID constraints,
 claim-level abstention on missing/contradictory support and an
 explicit privacy boundary. Avoid silently turning E2 manual
 review into an automatic verified-fact switch.
+
+
+---
+
+## E2 final live read-only evidence review smoke — 2026-11-09
+
+The user's subsequent real Windows Satou CLI session completed
+the two E2 read commands that were previously pending:
+`/evidence-ledger-history 1 1` returned **no stored
+human reviews**; `/evidence-ledger-inspect 1 1` returned
+the actual candidate, linked quote, source excerpt
+and metadata for **claim #1 / evidence #1**.
+The stored quote matched the excerpt text,
+`quote_in_excerpt=yes`, **one linked source URL**
+from `id.wikipedia.org`, and a **SHA-256 fingerprint
+prefix** indicating the current evidence version.
+The claim concerned Arknights being a mobile
+tower-defense videogame. Literal match **does
+not** equal an independently verified claim.
+Wikipedia's single citation is **not** independent
+corroboration; no other linked source was observed.
+
+**E2 acceptance disposition:** prior **36/36**
+E2 focused Windows tests and full **1283 run,
+1278 passed + five expected symlink skips** remain
+PASS. Read-only status, history and inspect
+were all observed on real local knowledge.
+E2 human-ledger count remains zero and no manual
+approval or write was requested or performed.
+Feature write default **OFF**; stacked Draft PR
+#27 **not merged**. The CLI log alone is not a
+direct file diff, but source and regression
+tests establish the expected read-only
+boundary.
+
+**E3 priority:** build a conservative,
+opt-in claim-level grounded answer contract.
+Separate (1) quote-in-excerpt string presence,
+(2) relevance to exact requested question,
+(3) semantic claim support, (4) current
+evidence version, and (5) publisher/source
+independence. The model must not invent
+references, use stale E2 decisions to
+claim verified truth, or silently accept a
+single source as independent confirmation.
+No new model, memory, cloud or source
+write permission follows from E2.
