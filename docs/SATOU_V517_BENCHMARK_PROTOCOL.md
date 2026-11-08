@@ -201,13 +201,25 @@ ollama show qwen3.5:4b-q4_K_M
 # CONTROLLED PAIR: same first 10 questions, system prompt, context,
 # think=false, output cap and Ollama endpoint for all three models.
 python -m scripts.quality_benchmark --run --suite v1 --model qwen3.5:2b --limit 10 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3.5:2b
 python -m scripts.quality_benchmark --run --suite v1 --model qwen3:4b --limit 10 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3:4b
 python -m scripts.quality_benchmark --run --suite v1 --model qwen3.5:4b-q4_K_M --limit 10 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3.5:4b-q4_K_M
 
 # After initial pair, run extended coverage for each candidate:
 python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:2b --limit 60 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3.5:2b
 python -m scripts.quality_benchmark --run --suite v2 --model qwen3:4b --limit 60 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3:4b
 python -m scripts.quality_benchmark --run --suite v2 --model qwen3.5:4b-q4_K_M --limit 60 --num-ctx 4096 --max-tokens 256
+ollama ps
+ollama stop qwen3.5:4b-q4_K_M
 
 # Review actual answers interactively, without saving raw output:
 python -m scripts.quality_benchmark --run --suite v2 --model qwen3:4b --category context --limit 12 --max-tokens 256 --show-answers
@@ -217,12 +229,17 @@ python -m unittest discover -s tests -v
 ```
 
 **Cold vs warm:** each benchmark retains the model for 30 minutes.
+The explicit `ollama stop` commands above are manual and prevent
+overlapping large models. Only run them if the model is not serving
+another task on the PC.
 The first case after an actual cold load includes load overhead; later
 cases are typically warm. Report first-case latency separately from
 steady-state case median. To measure warm-only consistently, manually run
 a public first-case warm-up (`--limit 1`) before each full measurement.
 For intentional cold measurements, use `ollama stop EXACT_TAG` between
-runs. Never stop a model needed by other user tasks automatically. Run
+runs. For warm-only measurement, explicitly do one same-model
+`--limit 1` warm-up before the full run, then report the first
+case's duration from the full run separately. Never stop a model needed by other user tasks automatically. Run
 one heavyweight model at a time, without overlapping voice/vision jobs.
 Monitor `ollama ps` after load to see GPU/CPU residency and record
 NVIDIA VRAM, temperature and RAM when possible. If a 4B model partially
