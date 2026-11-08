@@ -55,9 +55,7 @@ Satou retains **one TaskFrame history per task**; the profile is
 global because device memory is shared.
 
 **D3 focused and full Windows tests have not been run yet**;
-Draft PR stays unmerged. See
-[D3 Resource Profiles design and Windows acceptance]
-(docs/SATOU_V517_D3_RESOURCE_PROFILES.md).
+Draft PR stays unmerged. See [D3 Resource Profiles design and Windows acceptance](docs/SATOU_V517_D3_RESOURCE_PROFILES.md).
 
 ## SATOU v5.17-D2 — on-demand model residency & optional bounded lifetime (DRAFT)
 
