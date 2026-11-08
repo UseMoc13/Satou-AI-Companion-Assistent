@@ -1,7 +1,7 @@
 # Satou v5.17-E1 — Knowledge Integrity Audit + Controlled Grounding Baseline
 
 **Status:** Draft on `feature/v5-17-e1-knowledge-audit-grounding-probe`,
-stacked on D3a Draft PR #25. **No E1 Windows tests completed yet**.
+stacked on D3a Draft PR #25. **First E1 Windows tests ran but failed on SQLite file-handle cleanup; patch pending user re-test**.
 No new default ON, no cloud permission change and no merge.
 
 ## Root-cause hypothesis
@@ -152,7 +152,7 @@ git fetch origin
 git switch --track origin/feature/v5-17-e1-knowledge-audit-grounding-probe
 git pull --ff-only
 
-REM 38 new E1 offline tests, no Ollama provider or GPU actions
+REM 40 E1 offline tests after Windows SQLite handle-closure regression additions, no Ollama provider or GPU actions
 python -m unittest discover -s tests -p "test_v517_e1_knowledge_grounding_baseline.py" -v
 
 REM Existing D3a/D3 regressions
@@ -164,8 +164,8 @@ python -m unittest discover -s tests -v
 ```
 
 Last D3a Windows total **1207** with four known symlink skips,
-so expected E1 full inventory **1245** (=1207 +38) *if
-no other tests change*. **No E1 focused/full pass is claimed**.
+so expected E1 full inventory **1247** (=1207 +40) *if
+no other tests change*. **No E1 focused/full PASS is claimed until the user re-runs the corrected Windows branch.**
 
 ## Light manual CLI and optional model probe
 
@@ -234,3 +234,57 @@ The optional probe is not a long or thermal stress test.
 **Keep PR Draft/unmerged.** This E1 stage is a
 non-destructive diagnostic baseline, not a
 production answer correctness guarantee.
+
+
+## Windows failure diagnosis and handle-closure patch (2026-11-09)
+
+The user ran E1 on Python 3.12 / Windows, including the full suite and
+one explicit local grounding probe. **Before the patch**, the results were:
+
+| Run | Count | Result |
+| --- | ---: | --- |
+| E1 focused (38 existing cases) | 38 | **26 passed, 11 ERROR, 1 symlink skip**, 0 assertion failures |
+| Full regression | 1245 | **1229 passed, 11 ERROR, 5 symlink skips**, 0 assertion failures |
+
+All 11 E1 errors were from `TemporaryDirectory.cleanup()` on a still-open
+`satou_knowledge.db` with Windows **`PermissionError: [WinError 32]`**.
+The original E1 `knowledge_integrity_audit()` read-only query used
+`with sqlite3.connect(...) as db:`. In Python's SQLite API this manages
+a transaction but **does NOT automatically close the SQLite connection**;
+Windows does not permit immediate unlink of such a file. This was a bug
+introduced in E1, **not** an Ollama, GPU, knowledge-index or source-truth
+failure. The real existing `/knowledge-audit` command did report 14 items,
+14 links, 14 fresh, 0 stale, 0 orphan, 0 invalid transport links and
+14 indexed embeddings, while **explicitly not calling them verified**.
+
+**Fix on the same E1 branch:**
+- `knowledge_integrity_audit()` uses `contextlib.closing(sqlite3.connect(...))`
+  so its read-only DB handle is explicitly closed on success, early returns,
+  or SQL exceptions.
+- All E1 fixture-level `sqlite3.connect` context managers now also use
+  `contextlib.closing` for reliable Windows cleanup.
+- Two new focused tests assert that the audit connection was closed on
+  **success, invalid-schema early return, and corrupt-database exception**.
+- Test inventory increases from E1 **38 to 40**, full **1245 to 1247**.
+
+**Status:** code/fixture patch committed; **corrected branch not yet rerun
+on the user's Windows machine**, so there is no new green test claim.
+Re-run the focused E1 file and full regression after `git pull --ff-only`.
+
+### Live three-arm example (no code exception)
+
+The user ran one local `hk_release` case with the current knowledge arm:
+
+| Arm | What the Qwen3.5:2b answer showed | Reported duration |
+| --- | --- | ---: |
+| `model_only` | Incorrect initial release year `2014` and numerous unsupported platforms; rambling/incomplete text | **10.358s** |
+| `local_unverified` | Original game in `2017`, later Switch port, but could not establish the Switch date | **2.054s** |
+| `curated_public_reference` | Correct broad Windows **February 2017** vs Switch **June 2018**, but added an awkward unsupported inference about company launch strategy | **1.657s** |
+
+These numbers are **single-request timings in sequential order**, NOT a
+controlled latency comparison (first call may be cold). The difference
+between evidence arms is informative but does not prove what caused each
+error. The results support prioritizing evidence quality and model grounding;
+they do not justify a blanket assertion that all local knowledge is false
+or that an explicit public reference prevents hallucinations completely.
+No automatic truth score, model upgrade, cloud permission or source mutation.
