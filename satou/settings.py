@@ -152,4 +152,9 @@ class Settings:
     research_advisor_enabled: bool = _flag(
         "SATOU_RESEARCH_ADVISOR_ENABLED", False
     )
+    # v5.15 phase 2: ephemeral Claim ID dialogue (5-minute TTL).
+    # Never on by default and never grants web/worker permission.
+    research_dialogue_enabled: bool = _flag(
+        "SATOU_RESEARCH_DIALOGUE_ENABLED", False
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")

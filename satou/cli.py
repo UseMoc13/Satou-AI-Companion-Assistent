@@ -74,6 +74,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode research advisor: SATOU_RESEARCH_ADVISOR_ENABLED=true (default OFF).')
+        print('Research dialogue: SATOU_RESEARCH_DIALOGUE_ENABLED=true (default OFF).')
+        print('  Setelah audit klaim 13, coba: apa kekurangannya? / apa langkah berikutnya?')
         print('Contoh: cek bukti klaim 13; apa kekurangan bukti untuk klaim nomor 13?')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
@@ -450,6 +452,11 @@ def main():
             if not text:
                 continue
             if text.startswith('/'):
+                # A slash command switches away from conversational
+                # research context; no implied follow-up after manual tools.
+                clear = getattr(ai, "clear_research_context", None)
+                if callable(clear):
+                    clear()
                 if not handle_command(text, ai):
                     break
             else:
@@ -457,10 +464,21 @@ def main():
                 # over the smart web router; it never requests or initiates
                 # HTTP searches, and only reads the preexisting SQLite data.
                 if (getattr(s, "research_advisor_enabled", False)
-                        and parse_research_advisor_intent(text) is not None):
+                        and (parse_research_advisor_intent(text) is not None
+                             or (getattr(s, "research_dialogue_enabled", False)
+                                 and getattr(
+                                     ai, "research_followup_ready",
+                                     lambda _: False
+                                 )(text) is True))):
                     answer, backend = ai.reply(text)
                     print(f'\n{s.name} [{backend}] > {answer}')
                     continue
+                # The smart web router can answer/ask consent BEFORE
+                # Assistant.reply() is called. Clear a previous research
+                # context here for any other topic or explicit model route.
+                clear = getattr(ai, "clear_research_context", None)
+                if callable(clear):
+                    clear()
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
                 # approval; the model NEVER authorizes network traffic.
