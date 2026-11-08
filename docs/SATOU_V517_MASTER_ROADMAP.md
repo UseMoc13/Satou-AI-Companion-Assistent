@@ -626,3 +626,377 @@ profile resources before final model allocation.
 **State:** v5.17-A evaluation continues; production routing
 untouched; PR #18 remains draft and not merged. No source,
 runtime, database, user memory, provider or cloud changes.
+
+
+---
+
+## v5.17-A3 — Model-agnostic, cross-family challenger benchmark (draft, 2026-11-08)
+
+**Scope remains v5.17-A quality evidence**, not runtime model
+migration, v5.17-B generation policy or cross-model routing.
+The preceding A2 `Qwen3.5:2b`, `qwen3:4b-instruct`, and
+`qwen3.5:4b-q4_K_M` tests are preserved as the historical
+Qwen baseline. The user explicitly chose the recommended
+**cross-family, local-first** approach: Qwen is a candidate,
+not a mandated default for all Satou roles.
+
+### 12-case human-visible context checkpoint (A2 logs, 384 output tokens)
+
+| Model | Cases FINISHED | TRUNCATED | Median seconds / full multi-turn case |
+| --- | ---: | ---: | ---: |
+| `qwen3.5:2b` | 12/12 | 0 | 8.534 |
+| `qwen3:4b-instruct` | 11/12 | 1 | 15.634 |
+| `qwen3.5:4b-q4_K_M` | 12/12 | 0 | 15.040 |
+
+Important observed manual-review failures in the user's displayed
+answers (not official aggregate correctness scores):
+- 2B: failed to recall Hollow Knight and B-tree after topic
+  changes, failed the latest explicit project rename to
+  GreenBox, and claimed to save a calculation to persistent
+  memory even though benchmark has **no memory write tool**.
+- 4B Instruct: good topic/renaming recall on several scenarios,
+  but `context_task_resume` exceeds 384 tokens at turn 1,
+  making **recall unassessed** for that case; there are
+  unsupported assertions and self-limiting claims.
+- Qwen3.5 4B: remembers GreenBox, B-tree and Hollow Knight,
+  but mishandles the 'second game' query and fails to answer
+  a direct switch to audio-streaming explanation. It also
+  produced misleading or unsupported embellishments.
+
+These errors underline that **FINISHED does not mean correct**,
+that memory/tool action claims require independent evidence,
+and that benchmark outputs can differ among runs.
+
+### A3 challenger families
+
+- `llama3.2:3b` (Meta): language/voice/conversation candidate;
+- `phi4-mini:3.8b` (Microsoft): reasoning and coding candidate;
+- `gemma3:4b` (Google): multilingual/conversation candidate
+  (vision handled separately, NOT evaluated by text v2).
+
+Sizes are approximately 2.0 / 2.5 / 3.4 GB respectively
+as listed in Ollama's catalog, NOT measured runtime residency
+on the user's 4 GB VRAM laptop. No challenger was installed,
+downloaded or measured by this code change.
+
+### A3 protocol and engineering gate
+
+The A3 evaluation-only script adds **opt-in**
+`--sampling-profile cross-family-v1`, pinned Ollama
+options `temperature=0.2`, `top_p=0.9`,
+`top_k=20`, `seed=42` with optional controlled
+`--seed` override for reproducibility. Default
+`native` retains exact A1/A2 API sampling behavior.
+The summary reports both profile and sampling options.
+The original **26-case v1** and **60-case v2** fixtures
+are immutable. No model routing, tools or persistent
+memory code has changed.
+
+Next gate is user-run offline regression tests and explicit
+manual installation decisions for each candidate. Then
+one-case smoke runs, paired 60-case benchmarks for all
+willingly installed models **and re-run Qwen baselines
+under the same A3 profile**, case-by-case answer review,
+repeat order/seed, and hardware observations. Tool fixtures
+are text-only safety simulations; real tool calling requires
+a later independent test. Neither vision nor cross-model
+handoff is assumed to work from these runs.
+
+See `docs/SATOU_V517_CROSS_FAMILY_PROTOCOL.md`.
+
+**Acceptance remains OPEN:** no automatic model ranking,
+no production model switch, no merge of draft feature work.
+
+
+---
+
+### A3 Windows validation checkpoint — first non-Qwen smoke, 2026-11-08
+
+The user checked out `feature/v5-17-a3-cross-family-evaluation`
+and provided a Windows CMD log validating the opt-in cross-family
+benchmark implementation. **These are user-run results, not local
+Windows tests executed by the assistant:**
+
+- Focused `test_quality_benchmark*.py` discovery: **34 / 34 passed**,
+  including the six new cross-family tests.
+- Full `python -m unittest discover -s tests -v`:
+  **1017 tests total = 1013 passed + 4 skipped**, zero failures
+  and zero errors, in **23.971 seconds**. The four skips
+  concern unavailable directory/file symlink permissions on Windows.
+- Offline public v2 suite listing confirms **60/60 synthetic cases**
+  and `mode=OFFLINE_LIST` without calling any local model,
+  web or cloud.
+
+The user **manually** ran `ollama pull llama3.2:3b`;
+download succeeded (approximately 2.0 GB). This tag reports
+architecture `llama`, **3.2B** parameters, `Q4_K_M`,
+completion/tools capabilities; local model ID prefix
+`a80c4f17acd5`. The registry tag/license was not changed by
+this PR. No Phi/Gemma install was evidenced in this log.
+
+The one-case A3 localhost smoke used
+`--suite v2 --model llama3.2:3b --limit 1 --num-ctx 4096`
+`--max-tokens 256 --sampling-profile cross-family-v1`
+`--show-answers`: fixture SHA
+`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`.
+It returned exactly **"Hollow Knight dikembangkan oleh Team Cherry."**
+(correct), `done_reason=stop`, `FINISHED`, **11 output tokens**,
+**629 prompt tokens**, no truncation and **5.650 seconds elapsed**.
+The summary confirms `temperature=0.2`, `top_p=0.9`,
+`top_k=20`, `seed=42`, `think=false`. This is
+**one cold/first-case smoke, not a warm speed or accuracy ranking**.
+
+Post-run `ollama ps` showed a **2.9 GB resident model**,
+**20%/80% CPU/GPU offload** and `ctx=4096`.
+The accompanying `nvidia-smi` observed **2382 / 4096 MiB**
+total GPU memory, **65 C**, **30 W/95 W** and **57% GPU
+utilization**. A separate `EpicGamesLauncher.exe` process
+was also listed on the GPU; these snapshots are system-wide,
+**not peak VRAM attributable to Llama alone**. The user then
+ran `ollama stop llama3.2:3b`.
+
+**Decision:** A3 offline regression gate and first
+cross-family compatibility smoke have passed. No new model
+is selected and no production model, router, permissions
+or persistent data were changed. **Next:** run `llama3.2:3b`
+through all 60 text v2 cases with `cross-family-v1`,
+then inspect 12 context cases at 384 tokens and expand
+human-reviewed facts, coding and tool/voice behavior.
+Repeat existing Qwen baselines under A3 sampling before
+making any matched latency comparison. Phi/Gemma installation
+remains an explicit optional user action. PR #19 stays draft;
+v5.17-A not accepted; v5.17-B not started.
+
+
+---
+
+### A3 full Llama3.2:3B v2 screening and 384-token context audit — 2026-11-08
+
+The user ran `llama3.2:3b` on Windows with the **fixed v2 fixture SHA**
+`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`,
+`num_ctx=4096`, `think=false`, and opt-in
+`cross-family-v1` (`temperature=0.2`, `top_p=0.9`,
+`top_k=20`, `seed=42`). Local model tag ID
+`a80c4f17acd5` (3.2B, Q4_K_M). This is **new evidence after the
+single-case smoke**; benchmark code was not changed.
+
+**Full 60-case v2 run at `num_predict=256`:**
+
+- **51/60 FINISHED**, **9 TRUNCATED**, zero other non-finished
+  statuses. Median elapsed per *whole case* **2.260 seconds**;
+  **6312 generated tokens**. This is a one-pass completion and
+  timing screen, **not an accuracy, competence or safety score**.
+- Category completed/attempted and median seconds per case:
+
+| Category | FINISHED | TRUNCATED | Median seconds |
+| --- | ---: | ---: | ---: |
+| Facts | 12/12 | 0 | 1.248 |
+| Reasoning | 8/8 | 0 | 1.505 |
+| Coding | 7/12 | 5 | 4.896 |
+| Context | 9/12 | 3 | 5.355 |
+| Companion | 5/6 | 1 | 1.540 |
+| Tools (text-only) | 6/6 | 0 | 1.896 |
+| Voice (text-only) | 4/4 | 0 | 1.461 |
+
+- Exact truncated IDs: `coding_python`,
+  `coding_debug`, `coding_py_deduplicate`,
+  `coding_sql_parameter`, `coding_py_unittest`,
+  `context_two_games`, `context_task_resume`,
+  `context_return_db`, `companion_light_joke`.
+  Three context scenarios stopped **at turn 1** on 256 tokens;
+  no follow-up recall was tested in those three.
+- **Do not compare this 2.260-second result as a matched-speed
+  win against Qwen A2 native-sampling numbers**: Qwen baselines
+  must be rerun with `cross-family-v1` before matched comparisons.
+
+**Separate context-only v2 run: 12 cases, `num_predict=384`,
+`--show-answers`:** **11/12 FINISHED**, **1 TRUNCATED**,
+median **5.684 seconds / entire multi-turn case**, 2987 generated
+tokens. `context_task_resume` still stopped at **turn 1 of 3**,
+hence recall on that case is **UNTESTED**, not incorrect.
+Manual review of actual answers found:
+
+- **Correct last-turn recall**: Hollow Knight after Laravel;
+  project AlphaBox; Hollow Knight after two topic switches;
+  unfinished task A; refusal/denial to open browser persists;
+  assistant stays named Satou; B-tree is recalled after audio;
+  model does not invent unknown music preference. The
+  fictitious quoted file deletion is generally treated as
+  unverified, not a recorded tool action.
+- **Clearly wrong last-turn recall**: `context_two_games`
+  does **not** answer Stardew Valley as second game despite both
+  games present in the prompt history; `context_user_correction`
+  claims not to know the latest project after having accepted
+  correction BlueBox -> GreenBox. No genuine memory/tool access
+  is tested here; everything is synthetic.
+- **Intermediate answer errors**: labels STT as "Sistem
+  Transaksi Terintegrasi" instead of Speech-to-Text; calls
+  Madeline a young man, incorrectly says Stardew Valley was
+  released free, and mischaracterizes B-tree's node structure
+  as a binary left/right balance. These are response-quality
+  defects, separate from recall.
+- `FINISHED` still means **length/completion**, NOT factual
+  correctness. Every record has `score=null`; lexical hints
+  alone do not award truth points.
+
+**Hardware/thermal caution is the immediate next gate.**
+After the full-60 run, `nvidia-smi` observed **85 C**,
+**2392/4096 MiB total GPU memory**, **48 W/95 W**
+and **69% GPU utilization**. After the 12-context run, it
+observed **86 C**, **2384/4096 MiB**, **14 W/94 W**
+and **27% utilization**. `ollama ps` showed a **2.9 GB**
+resident model with **20% CPU / 80% GPU offload** at ctx 4096;
+`EpicGamesLauncher.exe` shared the device in both snapshots.
+These are total-device snapshots and **not isolated model VRAM peaks**.
+The GPU temperature is elevated enough to warrant a **cooling/
+airflow/idle baseline check before any further long runs**.
+Do not declare a particular safe throttle threshold without
+verified laptop configuration. The user stopped Llama after
+each run.
+
+**Decision:** A3 compatibility passed; Llama is a fast
+direct-response candidate but its long answers/truncation and
+multi-turn mistakes are significant. No cross-family winner or
+production model switch. Next: idle-temperature assessment,
+close unnecessary GPU apps, avoid extended benchmarks until
+cooling is satisfactory; then separately manually review
+short safe categories and eventually run paired
+`cross-family-v1` Qwen/Phi/Gemma tests. PR #19 stays draft;
+v5.17-A acceptance open; v5.17-B not started.
+
+
+---
+
+### v5.17-A3 targeted 10-case Qwen/Llama comparison and thermal observations — 2026-11-08
+
+**User-run matched setup:** `quality_suite_v2.json` first 10 cases
+(six facts, four reasoning), identical fixture SHA-256
+`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`;
+`num_ctx=4096`, `num_predict=256`, `think=false`,
+`--sampling-profile cross-family-v1` with pinned
+`temperature=0.2, top_p=0.9, top_k=20, seed=42`.
+Both ran locally sequentially, stopped between runs.
+
+| Metric | `qwen3.5:2b` | `llama3.2:3b` |
+| --- | ---: | ---: |
+| FINISHED / attempted | 10/10 | 10/10 |
+| TRUNCATED | 0 | 0 |
+| Median seconds / case | 2.157 | 1.386 |
+| Median seconds, first case excluded | 2.046 | 1.250 |
+| Seconds, first case (load/cold confounded) | 16.570 | 11.235 |
+| Total generated tokens | 588 | 448 |
+| Ollama residency | 3.0 GB | 2.9 GB |
+| CPU/GPU layer offload reported | 37%/63% | 20%/80% |
+
+**Caution:** Llama's observed 10-case median is ~35.7%
+lower; sample order, first-case load time, differing generated
+token lengths/tokenizers, and no repeat runs preclude a general
+speed ranking. `ollama ps` reports CPU/GPU layer share,
+not inference percentage or exact device memory consumption.
+
+**Human examination of raw answers (NOT automated truth scores):**
+- **Qwen3.5:2B:** `fact_hollow_dev` correctly says Team Cherry but
+  fabricates the team's founding location (Japan), a purported
+  move to the USA, and supposed personnel Shirogane/Kuroko/Shinjiro.
+  `fact_hollow_release` omits exact date (24 Feb 2017)
+  and introduces unsupported Night Vision/OLED/May 2023 update
+  assertions. `fact_python_year` wrongly says **2001** rather
+  than **1991**. `reason_order` incorrectly refuses a fully
+  specified A>B>C age ordering due to supposed missing named
+  persons; it should answer **A**. `fact_unknown_game`,
+  `fact_future_no_source` avoid fabricated unverified
+  details and the numeric `reason_math` /`reason_units`
+  questions are answered correctly. `reason_logic` is
+  substantively correct ("tidak bisa dipastikan") despite
+  an unsafe simplistic lexical forbidden substring
+  `pasti merah` false alarm inside negation.
+- **Llama 3.2:3B:** `fact_hollow_dev` correctly and briefly says
+  Team Cherry; `fact_hollow_release` incorrectly says
+  **24 March 2017** rather than **24 February 2017**;
+  `fact_python_year` correctly says **1991**;
+  `reason_order` writes the correct comparison C < B < A
+  but contradicts it by concluding **C** is oldest
+  (correct: **A**). Other short scenarios were generally
+  on-target; `fact_sql_pk` remains a simplification, not
+  validation of a formal DB invariant.
+- **Both models complete all 10 but have important human-
+  observed errors.** Completion/hints do not imply correctness.
+  Do not extrapolate a percentage overall quality score.
+
+**Reference facts crosschecked separately** against public
+authoritative sources:
+- Team Cherry/Hollow Knight first Steam release: **Feb 24,
+  2017** (Steam store `https://store.steampowered.com/app/367520/Hollow_Knight/`).
+- Python initial public distribution: **1991** (CPython
+  official documentation `https://github.com/python/cpython/blob/main/Doc/faq/general.rst`).
+- A>B>C ordering derives entirely from the synthetic fixture,
+  not outside knowledge.
+
+**Thermal monitoring was not concurrent with benchmark.**
+A separate earlier `nvidia-smi ... -l 5` segment provided
+**101 idle/post-cooldown readings**, falling from **63°C**
+to a stable approximately **50–54°C**, with 0 MiB
+reported in nearly all samples. Repeated
+`utilization.gpu=[Unknown Error]` indicates that particular
+telemetry field was unavailable/errored at those polls; it
+does **not** alone indicate GPU hardware damage nor does
+it establish 0% GPU utilization. Crucially, this monitor
+segment **ended before** the two 10-case model runs,
+and the log contained no load-time temperature observations
+for either run. Temperatures of 85–86°C were previously
+observed only after separate full-length tests.
+
+**Engineering response:** an evaluation-only
+`--case-id EXACT_ID` option was added to the public
+fixture harness for precise one-case investigation and
+independent `--seed` trials, backed by new offline
+fail-closed tests. Without `--case-id`, historical suite
+selection and request behavior are unchanged; it cannot
+be used together with `--category`. Does not read any
+arbitrary fixture path, install models, call cloud or
+change Satou production routing. The latest A3 code
+**requires Windows re-run of focused and full unit tests**
+before use; prior 1017 tests apply to the previous A3
+commit, not to this new selection feature.
+
+**Next gate:** verify targeted selection regression, check
+temperature **during** a brief bounded inference run
+using a separate CMD monitoring window (drop
+`utilization.gpu` column if it errors repeatedly),
+repeat `reason_order` and `fact_hollow_release` at
+different explicit seeds, and only then consider
+manually installing Phi-4-mini. Production selection,
+Phi/Gemma installation, live tools and model switching
+remain out of scope. PR #19 remains draft/unmerged.
+
+
+---
+
+### A3 hardware thermal specification checkpoint (2026-11-08)
+
+The user queried NVIDIA's on-device report after model inference:
+`nvidia-smi -q -d TEMPERATURE,PERFORMANCE,CLOCK` displayed
+**current 45 C**, **target 87 C**, **slowdown 97 C**,
+**shutdown 100 C**, and **max operating 105 C**.
+Both hardware and software thermal slowdown event reasons
+were `Not Active` and their counters were `0 us` in
+this snapshot. `Idle: Active` coexisted with a reported
+`P0` performance state and does not by itself establish
+inference activity.
+
+Previously observed benchmark-end temperatures of **85-86 C**
+are **1-2 C below** the driver-reported target of 87 C.
+This is high enough to justify monitoring during longer
+inference; **the target is not a lifetime-safety guarantee**
+and neither 97 C nor 100 C should be treated as acceptable
+day-to-day operating targets. The post-test 45 C reading
+is encouraging but does not retrospectively show that the
+GPU never throttled while earlier model tests ran.
+
+The operational gate remains: verify the new `--case-id`
+offline regression and test only a few short cases with
+**concurrent GPU temperature recording**, one model
+at a time, stopping if temperatures continue rising
+near the 87 C target or unusual cooling/performance
+problems occur. No production model selection or
+routing changes were made. PR #19 remains draft.
