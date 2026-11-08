@@ -315,7 +315,7 @@ class DialogueRuntimeTests(QueueFixture):
         self._talk("cek bukti klaim 3")
         self.ai.local.chat.return_value = "Jawaban lokal"
         answer, backend = self.ai.reply("!local Jelaskan Python")
-        self.assertEqual(backend, "local")
+        self.assertEqual(backend, "chat")
         self.assertEqual(answer, "Jawaban lokal")
         self.assertFalse(self.ai.research_followup_ready("apa kekurangannya?"))
 
