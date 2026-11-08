@@ -109,7 +109,7 @@ automatic claim of truth, safety or superiority is permitted.
 ```bat
 git switch feature/v5-17-a3-cross-family-evaluation
 git pull --ff-only
-python -m unittest tests.test_quality_benchmark tests.test_quality_benchmark_extended tests.test_quality_benchmark_cross_family -v
+python -m unittest discover -s tests -p "test_quality_benchmark*.py" -v
 python -m unittest discover -s tests -v
 python -m scripts.quality_benchmark --suite v2 --limit 60
 ollama --version
