@@ -1291,3 +1291,75 @@ merge those responsibilities into C.
 **Integration:** keep PR #19 (A3), PR #20 (B) and
 new C draft stacked and unmerged pending their
 individual Windows acceptance gates.
+
+
+---
+
+## v5.17-C Windows tests PASS, live semantic gaps and C2 fix — 2026-11-08
+
+**User-run results, on the first C implementation (before C2):**
+**23/23** C unit tests passed, **26/26** B unit tests
+passed, and **1069** full tests reported **1065 pass,
+4 Windows symlink skips, 0 failures/errors** in
+43.257s. That result validates the *earlier*
+C commit, not the subsequent C2 reliability patch.
+
+**Live 3-topic behavior:** all explicit /task-start,
+/task-switch, /task-list, /task-pause and !fast/!local
+commands executed without CLI exceptions. However,
+the CRM opening user message produced an Ollama
+`done_reason=length` error at 128 output tokens,
+leaving **zero completed turns**. After switching
+back, the small qwen3.5:0.8b model had **no CRM
+history** and gave a nonsensical generic answer.
+The Gaming and Satou AI slots retained their
+respective topics, but model responses lacked
+specificity and—in the Satou AI slot—incorrectly
+implied cloud architecture for a local-first project.
+Task-context isolation **does not prove
+semantic answer quality**.
+
+**C2 fix on the same branch and Draft PR #21:**
+- `TaskFrame.brief` now stores a bounded
+  **user-authored, RAM-only** description,
+  editable via `/task-brief TEKS` and
+  `/task-brief-clear`; title remains display-only.
+- When the **first** non-streaming Ollama reply for
+  a task explicitly terminates with
+  `done_reason=length`, Satou now preserves
+  only the original user input (up to 700
+  characters, control-char checked) as a
+  recovered task brief instead of losing the
+  entire task anchor. Partial assistant answers
+  remain rejected, never appended as completed
+  turns, never verified as facts. No recovery
+  from later failures or cancelled streaming.
+- `!fast`/`!local` and local voice-stream
+  prompts receive the same low-trust user
+  brief; extra recovered/manual brief text
+  is **not implicitly added to cloud** prompts.
+  Task administration commands still do not
+  run models, grant tool/web/cloud permissions,
+  persist SQLite changes, or change GPU settings.
+- Added **12** new offline tests (35 focused
+  C tests total) covering failure recovery,
+  manual updates, topic isolation, non-cloud
+  disclosure, permission boundaries and
+  recovery stale-context rejection. **These
+  C2 tests have not yet been run on the
+  user's Windows machine.**
+
+**Updated gates:** previously observed 1069
+tests PASS for old C; C2 focused suite and
+full-suite rerun **PENDING**. A short real
+three-topic smoke should prioritize explicit
+`/task-brief` per topic, then compare `!fast`
+and `!local` without interpreting generated
+hallucinations as successful cross-model recall.
+The 0.8B model quality remains an independent
+v5.17-A3/v5.17-D evaluation concern.
+
+Keep Draft PR #21 stacked on B #20, both
+unmerged; keep default
+`SATOU_TASK_CONTEXT_ENABLED=false` and no
+automatic cloud/device permission changes.
