@@ -32,7 +32,8 @@ class ModelPolicyError(ValueError):
 
 
 def _model_name(value: str) -> str:
-    if not isinstance(value, str) or _MODEL_TAG.fullmatch(value) is None:
+    if (not isinstance(value, str) or _MODEL_TAG.fullmatch(value) is None
+            or ".." in value or "//" in value or value.endswith("/")):
         raise ModelPolicyError("Nama model lokal tidak valid.")
     return value
 
@@ -76,7 +77,7 @@ class ModelRegistry:
         }
 
     def get(self, role: str) -> ModelSpec:
-        if role not in self._entries:
+        if not isinstance(role, str) or role not in self._entries:
             raise ModelPolicyError("Hanya role fast atau chat yang tersedia.")
         return self._entries[role]
 
