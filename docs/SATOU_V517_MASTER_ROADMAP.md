@@ -1103,3 +1103,52 @@ default**, and PR #20 is **DRAFT**, stacked on A3 PR #19.
 No 24/7 safe-runtime claim or production promotion is
 justified. See `docs/SATOU_V517_B_RELIABILITY_THERMAL.md`
 for CMD-only temporary opt-in and safe test procedure.
+
+
+---
+
+## v5.17-B first live local model smoke (guard accidentally OFF) — 2026-11-08
+
+User's **PowerShell** transcript showed
+`set SATOU_THERMAL_GUARD_ENABLED=true` before
+`python main.py`, but in PowerShell `set`
+sets a *PowerShell variable* rather than a
+Python-inherited environment variable. Satou
+displayed `Thermal admission: OFF (default)`
+on both `/thermal-status` calls: the intended
+guard-enabled validation **has not occurred**.
+
+The one-sentence primary-key local Qwen3.5:2B
+request completed normally: **0.66 s load,
+0.37 s prompt, 0.71 s generation, 24 tokens**.
+Temperature at `/thermal-status` increased
+from **46 C** (63 MiB, 3.8 W) before to
+**62 C** (3290 MiB, 35.5 W) after. An independent
+two-second NVIDIA monitoring sequence peaked
+at **60 C** and returned to around 46-51 C
+as load ended; slightly different point-in-time
+peaks are expected from asynchronous polling.
+After request completion, GPU memory retained
+as much as **3290 MiB** for part of the log
+and later **2558 MiB** while device power was
+close to idle. This is **not** evidence that the
+GPU was continuously calculating; Ollama
+`keep_alive=30m` retains model residency.
+
+**Decision:** live *unguarded* chat compatibility
+is encouraging; the guarded runtime acceptance
+gate remains **PENDING**. Correct PowerShell syntax
+is `$env:SATOU_THERMAL_GUARD_ENABLED = "true"`,
+verified before launching Python, followed by
+`Remove-Item Env:SATOU_THERMAL_GUARD_ENABLED`
+for cleanup. CMD `set VAR=value` is not
+interchangeable with PowerShell. A further
+short, monitored request should confirm
+`Thermal admission: READY` or `WARM`,
+not `OFF`. Do not run stress tests or enable
+the guard permanently to prove it works.
+
+This event motivates future v5.17-D
+**idle keep-alive and VRAM residency** options,
+but no automatic model unload or production
+routing change was made at this checkpoint.
