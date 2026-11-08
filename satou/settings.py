@@ -167,6 +167,11 @@ class Settings:
     answer_grounding_enabled: bool = _flag(
         "SATOU_ANSWER_GROUNDING_ENABLED", False
     )
+    # v5.16 phase 2.2: extra conservative facet split (maker vs year).
+    # Only usable with the separate Phase 2.1 grounding opt-in.
+    answer_atomic_guard_enabled: bool = _flag(
+        "SATOU_ANSWER_ATOMIC_GUARD_ENABLED", False
+    )
     # v5.16 phase 2: local read-only evidence discovery (one daemon worker).
     # Two independent opt-ins: manual command and automatic post-answer.
     # Neither grants internet/LLM access or persists candidate strings.

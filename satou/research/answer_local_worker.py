@@ -103,6 +103,12 @@ def _date_anchors(value: str) -> set[tuple[str, str, str]]:
 
 def _matches_scope(candidate: str, source: str) -> bool:
     """Conservative co-occurrence check; NOT a semantic entailment score."""
+    # Even a lone development YEAR must appear in the SAME excerpt.
+    # A year only in the title/another Knowledge row cannot satisfy it.
+    if not set(_YEAR.findall(candidate)).issubset(
+        set(_YEAR.findall(source))
+    ):
+        return False
     need_platform = {x.casefold() for x in _PLATFORM.findall(candidate)}
     got_platform = {x.casefold() for x in _PLATFORM.findall(source)}
     if not need_platform.issubset(got_platform):
@@ -186,7 +192,9 @@ def check_local_candidate(
             or not 0 < max_seconds <= JOB_TIMEOUT_SECONDS):
         return LocalCheck(0, "UNAVAILABLE")
     # Recheck the privacy/uncertainty gate independently of the caller.
-    preview = extract_answer_candidates(candidate)
+    preview = extract_answer_candidates(
+        candidate, allow_atomic_developer_identity=True
+    )
     if preview is None or preview.candidates != (candidate,):
         return LocalCheck(0, "UNAVAILABLE")
     if cancelled.is_set():
@@ -220,9 +228,9 @@ def check_local_candidate(
         anchor_years = set(_YEAR.findall(candidate))
         with_year = (
             [hit for hit in matched
-             if anchor_years.intersection(_YEAR.findall(
-                 hit.title + " " + hit.excerpt
-             ))]
+             if anchor_years.issubset(set(_YEAR.findall(
+                 hit.excerpt
+             )))]
             if anchor_years else matched
         )
         if not with_year:
@@ -291,7 +299,9 @@ class LocalVerificationWorker:
             if type(candidate) is not str:
                 self.cancel()
                 return 0
-            result = extract_answer_candidates(candidate)
+            result = extract_answer_candidates(
+                candidate, allow_atomic_developer_identity=True
+            )
             if result is None or result.candidates != (candidate,):
                 self.cancel()
                 return 0
