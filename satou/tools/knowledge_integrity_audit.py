@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from pathlib import Path
 
 from satou.memory.knowledge import KnowledgeStore
@@ -70,8 +70,14 @@ def knowledge_integrity_audit(settings, *, now: int | None = None) -> tuple[str,
     stamp = int(time.time()) if now is None else int(now)
     try:
         # .as_uri handles Windows paths safely and encodes special chars.
-        with sqlite3.connect(path.absolute().as_uri() + "?mode=ro",
-                             uri=True, timeout=1.0) as db:
+        # sqlite3.Connection.__exit__ commits/rolls back but DOES NOT
+        # close the handle. Windows requires explicit close so temporary
+        # SQLite DB files can be deleted immediately after read-only audit.
+        # closing() also closes on early return and failed SQL statements.
+        with closing(sqlite3.connect(
+            path.absolute().as_uri() + "?mode=ro",
+            uri=True, timeout=1.0,
+        )) as db:
             db.execute("PRAGMA query_only=ON")
             tables = {row[0] for row in db.execute(
                 "SELECT name FROM sqlite_master WHERE type='table'"
