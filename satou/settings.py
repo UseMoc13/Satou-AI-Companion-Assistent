@@ -157,4 +157,9 @@ class Settings:
     research_dialogue_enabled: bool = _flag(
         "SATOU_RESEARCH_DIALOGUE_ENABLED", False
     )
+    # v5.16 phase 1: safe, manual-only preview from completed LLM output.
+    # No model, web, persisted claim or background worker is introduced.
+    answer_candidates_enabled: bool = _flag(
+        "SATOU_ANSWER_CANDIDATES_ENABLED", False
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")

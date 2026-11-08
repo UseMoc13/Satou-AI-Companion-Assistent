@@ -39,7 +39,7 @@ persetujuan jaringan, kuota vendor, atau perintah otomatis dari dokumen ini.**
 | Prioritas | Milestone | Deliverable | Syarat kelulusan |
 |---|---|---|---|
 | P0 | **v5.15 Fase 2 — Context-Aware Research Dialogue** | Claim ID aktif selama maksimal 5 menit di RAM; follow-up tetap offline dan read-only; clear pada topik baru/perintah/timeout | Tes scope, expiry, voice cancel, tidak ada penyimpanan/HTTP/model; **PR draft fase ini** |
-| P1 | **v5.16 Fase 1 — Answer Candidate Capture** | Pemilah pertanyaan & keluaran LLM; identifikasi pernyataan faktual terbatas, pisahkan opini/kreasi/pribadi; *manual-only review* awal | Tidak otomatis menyimpan model output sebagai evidence; tidak mengirim data ke provider |
+| P1 | **v5.16 Fase 1 — Answer Candidate Capture** | **Implemented on draft branch; tests pending.** Opt-in deterministic candidate preview from completed Qwen/Gemini/research replies, 5-minute in-memory expiry, manual `/answer-candidates [1-5]` | No model-output evidence promotion; 45 new synthetic tests; no background HTTP |
 | P1 | **v5.16 Fase 2 — Local Verification Worker** | Queue lokal in-process dengan deadline/cancel dan concurrency=1; audit evidence hanya lokal; balasan kedua/notifikasi jika tersedia | Ada batas jumlah job, dedupe, snapshot read-only, uji shutdown/interrupt/crash; default OFF |
 | P1 | **v5.16 Fase 3 — Standing Online Consent & Budget** | Pengaturan izin §off§ / §ask§ / §auto_bounded§ yang baru; ledger permintaan persisten, reservation atomik, durasi izin dan revokasi | Tanpa izin aktif ⇒ **0 HTTP**; melewati batas ⇒ **ask/deny**, tidak auto-fallback, audit tidak menyimpan query sensitif |
 | P2 | **v5.16 Fase 4 — Adaptive Verification Orchestrator** | Pilihan answer-first untuk risiko rendah, provisional+update untuk menengah, verify-first untuk info terkini/berisiko tinggi | Tes klasifikasi fail-closed, informasi kedaluwarsa, multiple claims, indikator pending/result |
@@ -146,3 +146,9 @@ berbatas dengan alternatif permintaan izin.
 **BELUM disetujui untuk aktivasi:** angka kuota final, provider
 otomatis, grant persisten, retensi, aturan kategori sensitif, serta
 pembelian atau penggunaan API tanpa izin eksplisit yang berlaku.
+
+## Status implementation addendum — v5.16 Phase 1 (2026-11-08)
+
+Fase 1 sekarang memiliki kode pada branch `feature/v5-16-answer-claim-candidates`, belum di-merge dan **belum lulus tes Windows**. Pratinjau manual `/answer-candidates [1-5]` tidak membuat klaim database; hanya mengusulkan kalimat dari jawaban yang telah selesai dengan label `UNVERIFIED`.
+
+Ekstraksi semantik yang lebih luas, pencocokan evidence tersimpan, worker verifikasi lokal otomatis, dan izin online terbatas **belum aktif**. Seluruh batas dan izin online yang tertulis di atas tetap usulan yang membutuhkan keputusan eksplisit pengguna.

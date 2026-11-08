@@ -75,10 +75,26 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode research advisor: SATOU_RESEARCH_ADVISOR_ENABLED=true (default OFF).')
         print('Research dialogue: SATOU_RESEARCH_DIALOGUE_ENABLED=true (default OFF).')
+        print('Answer candidates: SATOU_ANSWER_CANDIDATES_ENABLED=true (default OFF).')
+        print('  /answer-candidates [1-5], /answer-candidates-clear (manual, local, no write).')
         print('  Setelah audit klaim 13, coba: apa kekurangannya? / apa langkah berikutnya?')
         print('Contoh: cek bukti klaim 13; apa kekurangan bukti untuk klaim nomor 13?')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
+    elif command == '/answer-candidates' or command.startswith('/answer-candidates '):
+        args = command[len('/answer-candidates'):].strip().split()
+        limit = (_provenance_int(args[0]) if len(args) == 1
+                 else 5 if not args else 0)
+        if not 1 <= limit <= 5:
+            print('[Satou] Limit kandidat harus 1-5, tanpa argumen tambahan.')
+        else:
+            for line in ai.answer_candidate_lines(limit):
+                print(line)
+    elif command == '/answer-candidates-clear':
+        clear = getattr(ai, "clear_answer_candidates", None)
+        if callable(clear):
+            clear()
+        print('[Satou] Preview kandidat jawaban di RAM dibersihkan.')
     elif command == '/search-usage':
         for line in usage_report(s):
             print(line)
@@ -373,6 +389,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command == '/reset':
         ai.history.clear()
+        clear = getattr(ai, "clear_answer_candidates", None)
+        if callable(clear):
+            clear()
         print('Konteks sesi direset (memori permanen tetap ada).')
     elif command == '/models':
         print('Model Ollama:', ', '.join(ai.local.models()) or '(tidak ada)')

@@ -1040,3 +1040,30 @@ See [Phase 2 dialogue](docs/RESEARCH_INTELLIGENCE_V515_PHASE2.md)
 and the [Answer Verification Engine roadmap](docs/ANSWER_VERIFICATION_ROADMAP_V516.md)
 for future adaptive/background checking and **separately approved**
 bounded online searches.
+
+
+### Experimental v5.16 phase 1 — Answer Claim Candidate Preview
+
+The new **manual-only, deterministic** `/answer-candidates [1-5]`
+command previews potential fact statements from the **last fully
+completed** local Qwen, fast, optional Gemini or previously consented
+web-research reply. Candidate detection uses a conservative
+year/number/location pattern and expressly **does not fact-check,
+run a search, make a model call, create a research job, or insert
+LLM output into Knowledge Store**. No evidence source is inferred
+from the answer. Every candidate is labelled `UNVERIFIED`.
+
+The optional `SATOU_ANSWER_CANDIDATES_ENABLED` setting is **false by
+default**. When enabled, the buffer holds at most **five candidate
+sentences** in RAM for **five minutes**, not the complete answer,
+and drops prior candidates on a new turn or cancelled voice stream.
+A whole-answer privacy/terminal-control screen refuses preview
+for detected credentials, user identifiers, contact details and
+unsafe output. This heuristic filter cannot guarantee that all
+personal information is detected; no automatic online use is
+introduced. Use `/answer-candidates-clear` or `/reset` to
+erase the preview. Existing chat history/log settings are unchanged.
+
+See [v5.16 phase 1](docs/ANSWER_CANDIDATES_V516_PHASE1.md)
+and the [Answer Verification roadmap](docs/ANSWER_VERIFICATION_ROADMAP_V516.md).
+This code is a stacked **draft**, awaiting Windows regression tests.
