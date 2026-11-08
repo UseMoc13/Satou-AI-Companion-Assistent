@@ -8,6 +8,7 @@ from satou.core.router import route
 from satou.core.resource_profiles import (
     ResourceProfileManager, ResourceProfileError,
 )
+from satou.core.embedding_diagnostics import EmbeddingDiagnostics
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
@@ -184,6 +185,34 @@ def _model_command(command: str, ai: Assistant) -> None:
           "/model-preview TEKS, /model-pin fast|chat, /model-unpin.")
 
 
+def _embedding_diagnostics_command(command: str, ai: Assistant) -> None:
+    """RAM-only counters; no model, GPU, web, DB or HTTP calls."""
+    diag = getattr(ai, "_embedding_diagnostics", None)
+    if command in ("/embedding-diagnostics", "/embedding-diagnostics status"):
+        for line in (diag or EmbeddingDiagnostics()).status_lines():
+            print(line)
+        return
+    if command == "/embedding-diagnostics on":
+        if diag is None:
+            diag = EmbeddingDiagnostics()
+            ai._embedding_diagnostics = diag
+        diag.enable()  # reset on opt-in; never retain old private session data
+        print("[Satou] Embedding diagnostics ON (RAM; penghitung mulai nol).")
+        return
+    if command == "/embedding-diagnostics off":
+        if diag is not None:
+            diag.disable()  # clear immediately, including after an in-flight call
+        print("[Satou] Embedding diagnostics OFF; penghitung RAM dihapus.")
+        return
+    if command == "/embedding-diagnostics reset":
+        if diag is not None:
+            diag.reset()
+        print("[Satou] Embedding diagnostics: penghitung RAM di-reset.")
+        return
+    print("[Satou] Gunakan /embedding-diagnostics "
+          "status|on|off|reset (tanpa argumen tambahan).")
+
+
 def _resource_profile_command(command: str, ai: Assistant) -> None:
     """Explicit, process-wide RAM-only selection; no Ollama/GPU action."""
     manager = getattr(ai, "_resource_profile", None)
@@ -264,6 +293,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /model-pin fast|chat, /model-unpin (router OFF default)')
         print('         /residency-status (Ollama /api/ps + GPU, baca-saja), /residency-policy')
         print('         /resource-profiles, /resource-profile status|interactive|low-memory|off')
+        print('         /embedding-diagnostics status|on|off|reset (RAM, konten tidak disimpan)')
         print('         /task-start JUDUL, /task-list, /task-switch ID, /task-pause, /task-close ID')
         print('         /task-brief TEKS, /task-brief-clear (konteks pengguna, RAM saja)')
         print('         TaskFrame: SATOU_TASK_CONTEXT_ENABLED=true (default OFF; RAM only).')
@@ -320,6 +350,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         _model_command(command, ai)
     elif command == '/resource-profiles' or command == '/resource-profile' or command.startswith('/resource-profile '):
         _resource_profile_command(command, ai)
+    elif command == '/embedding-diagnostics' or command.startswith('/embedding-diagnostics '):
+        _embedding_diagnostics_command(command, ai)
     elif command == '/residency-policy':
         resource = getattr(ai, "_resource_profile", None)
         if resource is not None and resource.active:

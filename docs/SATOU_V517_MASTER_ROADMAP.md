@@ -2291,3 +2291,193 @@ No extra HTTP calls, no GPU stress, no
 model unload and no changes to profile
 defaults. D3 stays Draft #24,
 default OFF, unmerged.
+
+
+---
+
+## v5.17-D3a — private, explicit embedding request diagnostics (2026-11-09)
+
+### Motivation based on user Windows D3 observations
+
+- D3 branch passed 35/35 focused and **1176 full**
+  (1172 pass + 4 expected Windows symlink skips).
+- Interactive `chat=120s` exhibited Qwen3.5:2b
+  model load improvement **6.43s → 0.27s** on
+  adjacent real questions.
+- Low Memory under a knowledge-themed local
+  query showed **14/14 indexed knowledge items**,
+  with only Qwen3.5:2b remaining resident
+  afterward and embeddinggemma absent.
+- The last evidence is compatible with
+  automatic hybrid query `keep_alive=0`,
+  but *does not directly show that the query
+  embedding request was made and completed*.
+- The small model described locally stored
+  sources as if sourced directly online,
+  an accuracy/grounding defect unrelated
+  to resource profile TTL.
+
+### D3a implementation, stacked on D3 Draft #24
+
+New branch `feature/v5-17-d3a-embedding-diagnostics`.
+Adds a **default-OFF, manual-only RAM counter**
+for **automatic hybrid knowledge query embedding
+adapter calls**, without altering provider
+requests or using additional Ollama APIs.
+
+Text CLI commands:
+`/embedding-diagnostics status` (read-only),
+`/embedding-diagnostics on` (reset and enable),
+`/embedding-diagnostics off` (disable and
+erase counts), and `/embedding-diagnostics reset`
+(clear while preserving ON/OFF).
+
+The counter stores **only** bounded attempts,
+successes, failures and pending, fixed last
+TTL (`0` or `30s`) and fixed last outcome
+(`none/pending/success/failed`). It never
+retains model names, user prompts, source
+contents, URLs, filesystem paths, credentials,
+vectors, exception strings or conversation
+history. Thread-safe generation tickets
+prevent old in-flight results from
+repopulating counts after reset/OFF.
+No background jobs, model stop/pull, telemetry,
+cloud permission or persistence.
+
+D3a tracker attaches to the pre-existing
+`KnowledgeEmbeddingLifetimeAdapter` only
+when D3 profile is active. The selected
+TTL travels unchanged through the provider
+to the existing `/api/embed` call.
+Manual indexing/research and other
+Ollama clients are **not observed**.
+Status is not evidence of VRAM residency,
+factual correctness, or retrieved citation
+accuracy.
+
+### Acceptance gates (NOT YET USER-TESTED)
+
+- [ ] New **31** D3a offline focused tests pass
+- [ ] Full Windows regression **1207** expected
+  (= prior 1176 + 31), no new failures/errors;
+  four symlink skips may remain
+- [ ] Read-only diagnostics status / off by default
+- [ ] Real Low Memory automatic semantic request
+  reports **attempts >= 1, success >= 1,
+  last keep_alive=0**; no request content shown
+- [ ] Interactive analogous request returns
+  **last keep_alive=30s** if executed
+- [ ] OFF erases counters; invalid controls fail closed
+- [ ] No unexpected Ollama / GPU / cloud / SQLite action
+- [ ] All previous D3/D2/D1/C2/B behavior preserved
+- [ ] Draft/unmerged, no default profile changes
+
+User can run the focused/offline/full Windows
+commands and one short manual knowledge query
+from `docs/SATOU_V517_D3A_EMBEDDING_DIAGNOSTICS.md`.
+Do not claim tests pass from merely writing them.
+
+After this narrow observability gate, the
+substantive next roadmap work should prioritize
+**answer factuality/conciseness and cross-family
+model evaluation** using the existing public
+benchmark fixtures. Address the improper
+claim of direct browsing and previous
+false assertion that foreign keys must be
+unique; do not try to solve semantic-quality
+failures with resource TTL policy alone.
+
+
+---
+
+## v5.17-D3a Windows gate completed; shift to knowledge-grounding quality — 2026-11-09
+
+**User Windows confirmation:** New D3a
+`test_v517_d3a_embedding_diagnostics.py`
+**31/31 PASS in 0.035s**. Full regression
+**1207 run, 1203 passed + 4 expected symlink
+permission skips, 0 failures/errors**
+in **25.112s**. The negative thermal
+argparse message ended in a passing test.
+
+The user explicitly selected
+`/resource-profile low-memory`,
+`/embedding-diagnostics on`, and ran
+one `!local` Hollow Knight question
+against 14 indexed knowledge items.
+Diagnostic `/embedding-diagnostics status`
+reported **attempts=1, success=1,
+failures=0, pending=0, last TTL=0,
+last result=success**. This closes the
+previous missing provider-level evidence:
+**the automatic local hybrid embedding adapter
+completed a successful request with `keep_alive=0`**,
+without observing or storing any query text.
+No separate `/api/embed` packet capture
+was required for this scoped adapter signal.
+
+The subsequent read-only Ollama snapshot
+showed **only qwen3.5:2b** resident:
+Ollama model-reported VRAM **1768 MiB**,
+independent NVIDIA GPU **2558 MiB,
+61°C, 35.0W**. The embedding model was
+absent. Do not claim an exact number
+of VRAM MiB reclaimed: no controlled
+before/after NVIDIA comparison exists.
+
+The model's one-turn profile was
+**load 7.54s, prompt 0.43s,
+generation 2.83s, 111 tokens**,
+with a three-stage sum **10.80s**.
+This remains a poor cold-start experience
+for short voice chats despite functional
+embedding unload. The user requested
+a brief answer but got a long response
+containing **unsupported/misleading facts**:
+Switch was incorrectly implied to be an
+original 2017 launch platform, whereas
+Nintendo documents its **12 June 2018**
+Switch release. The model also used
+likely fabricated region names
+`Dustwallow Valley` and
+`Blackheart City`, and awkward
+Indonesian phrasing. Treat the original
+claims as ungrounded until supported by
+real evidence; **do not** reinterpret
+one successful embedding call as
+proof of knowledge relevance or truth.
+
+**D3a acceptance:** [x] focused tests,
+[x] full regression, [x] default-OFF,
+[x] real Low Memory embedding TTL=0
+success, [x] 1-model post-query snapshot,
+[x] user explicitly disabled both
+diagnostics and profile after the test.
+Interactive embedding TTL=30s was
+tested in mocks but not run live;
+not required for current Low Memory gate.
+
+**Next roadmap priority:** stop tuning
+residency until new evidence warrants it.
+Begin **answer-quality/grounding milestone**
+using existing 60 public benchmark cases
+and short focused test cases for:
+(1) incorrect original-vs-port platform
+dates, (2) nonexistent named locations,
+(3) unnecessary lore/personalization,
+(4) claim of live web access when only
+stored local sources were consulted,
+(5) concise and accurate SQL primary/foreign
+key definitions, (6) preserving TaskFrame
+context, (7) local-only consent boundaries.
+Distinguish retrieval **performed**,
+retrieval **relevant**, source **supports claim**
+and response **correct** as separate checks.
+
+**Safety:** keep D3a PR #25, D3 #24,
+D2 #23 and older stacked PRs Draft /
+unmerged; all new flags default OFF.
+No model pulling, forced Ollama stop,
+GPU power changes, or automatic cloud
+permissions.
