@@ -21,6 +21,7 @@ from satou.tools.research_manager import (
 )
 from satou.tools.research_runner import run_research_job
 from satou.tools.research_export_manager import research_export
+from satou.tools.research_snapshot_manager import snapshot_list, snapshot_compare
 from satou.tools.dependency_review_manager import (dependency_review_stats, dependency_review_list, dependency_review_show, dependency_review_write)
 from satou.tools.provenance_manager import (provenance_stats, provenance_list, provenance_show, provenance_history, provenance_annotate, provenance_clusters)
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
@@ -59,6 +60,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /research-next-steps CLAIM_ID (saran deterministik, tanpa eksekusi),')
         print('         /research-report CLAIM_ID [1-30] (laporan gabungan lokal),')
         print('         /research-export CLAIM_ID json|md [1-30] (file lokal, izin YA),')
+        print('         /research-snapshot-list [1-20] (file JSON lokal baca-saja),')
+        print('         /research-snapshot-compare OLD.json NEW.json (klaim sama, baca-saja),')
         print('         /provenance-stats, /provenance-list [1-20], /provenance-show SOURCE_ID,')
         print('         /provenance-history SOURCE_ID [1-20],')
         print('         /provenance-clusters [1-20] (indikasi klaster lokal baca-saja),')
@@ -228,6 +231,17 @@ def handle_command(command: str, ai: Assistant) -> bool:
         parts = command[len('/research-next-steps'):].strip().split()
         cid = _provenance_int(parts[0]) if len(parts) == 1 else 0
         for line in research_next_steps(s, cid):
+            print(line)
+    elif command == '/research-snapshot-list' or command.startswith('/research-snapshot-list '):
+        args = command[len('/research-snapshot-list'):].strip().split()
+        limit = (_provenance_int(args[0]) if len(args) == 1
+                 else 10 if not args else 0)
+        for line in snapshot_list(s, limit):
+            print(line)
+    elif command == '/research-snapshot-compare' or command.startswith('/research-snapshot-compare '):
+        args = command[len('/research-snapshot-compare'):].strip().split()
+        first, second = (args if len(args) == 2 else ("", ""))
+        for line in snapshot_compare(s, first, second):
             print(line)
     elif command == '/research-export' or command.startswith('/research-export '):
         args = command[len('/research-export'):].strip().split()
