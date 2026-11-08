@@ -98,6 +98,9 @@ class _DeadlineKnowledge(_ReadOnlyKnowledge):
     def _connect(self):
         # Use parent to preserve mode=ro, path/symlink validation and close.
         with super()._connect() as db:
+            # A locked SQLite database should not stall the one worker
+            # for the parent's default 3-second busy timeout.
+            db.execute("PRAGMA busy_timeout=250")
             db.set_progress_handler(
                 lambda: int(self._cancelled.is_set()
                             or self._clock() >= self._deadline),
