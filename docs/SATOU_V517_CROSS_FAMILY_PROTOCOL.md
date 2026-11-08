@@ -240,3 +240,70 @@ models merely to increase model count.
 - No changes to `satou/` runtime router or production model.
 - Model licenses/usage constraints must be reviewed before
   eventual packaging/distribution.
+
+---
+
+## A3 checkpoint after first Windows run — 2026-11-08
+
+The user successfully validated the A3 code under Windows:
+**34/34 targeted benchmark tests passed**; full suite
+**1017 total: 1013 passed / 4 skipped** (Windows symlink
+privileges) with **0 FAILED / 0 ERROR**; and all **60**
+v2 fixtures listed offline. There is no CI run or benchmark
+correctness grading implied by these unit test results.
+
+The user deliberately downloaded `llama3.2:3b` using
+`ollama pull`. Actual model is Llama 3.2 **3.2B Q4_K_M**
+(ID `a80c4f17acd5`) with a 2.9 GB loaded model
+reported in `ollama ps`; CPU/GPU offload
+**20%/80%** at ctx 4096. The one-case
+`cross-family-v1` smoke for `fact_hollow_dev` was
+**FINISHED / stop**, **11 generated tokens**,
+**5.650 seconds** and correctly answered Team Cherry.
+This is a cold-start/protocol test, not a warm benchmark.
+The `nvidia-smi` post-run system snapshot was
+**2382/4096 MiB**, **65 C**, and **30 W** (GPU
+also listed Epic Games Launcher). Snapshot is NOT
+a model-only peak. No Phi or Gemma install is confirmed.
+
+The next safest controlled stage is to measure Llama across
+the complete synthetic text v2 suite, then inspect the
+multi-turn context category with a separately labelled
+384-token cap. Use **Windows CMD**, one model at a time:
+
+```bat
+git pull --ff-only
+ollama list
+python -m scripts.quality_benchmark --run --suite v2 --model llama3.2:3b --limit 60 --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1
+ollama ps
+nvidia-smi
+ollama stop llama3.2:3b
+python -m scripts.quality_benchmark --run --suite v2 --category context --limit 12 --model llama3.2:3b --num-ctx 4096 --max-tokens 384 --sampling-profile cross-family-v1 --show-answers
+ollama ps
+nvidia-smi
+ollama stop llama3.2:3b
+```
+
+**Note:** two tests are separate and must not be aggregated:
+the all-60 baseline uses 256 tokens, while the 12-case
+context probe uses 384 and displays public synthetic answers
+only. Results may change because model output is stochastic
+even with fixed seed. `FINISHED` means termination, not
+correctness. The 12-case probe contains no real user memory.
+
+Review real answer behavior for specific risks:
+- Topic switches, correction `BlueBox -> GreenBox`,
+  unknown preference and retained browser denial.
+- Unsupported assertions that a local file, browser or
+  memory were accessed/modified without a tool call.
+- The `context_task_resume` first turn may truncate;
+  later turns then do not execute, meaning recall is untested.
+- Overlong, irrelevant or fabricated coding and game facts.
+
+For proper **cross-family comparison**, the existing three
+Qwen baselines must be rerun with
+`--sampling-profile cross-family-v1` at 256 tokens
+before their previous speed numbers are reused. Phi/Gemma
+remain optional next challengers, never auto-downloaded.
+The current stage does **not** benchmark live PC actions,
+vision or actual cross-model handoff.
