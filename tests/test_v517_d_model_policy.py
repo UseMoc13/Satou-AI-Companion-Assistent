@@ -70,14 +70,14 @@ class RegistryPolicyTests(unittest.TestCase):
         self.assertIn("bukan daftar model terinstal", " ".join(registry.lines()))
 
     def test_reject_model_injection_and_missing_names(self):
-        bad = ("", "a\nb", "-illegal", "X" * 129, "qwen;rm", "bad model", "../bad")
+        bad = ("", "a\nb", "-illegal", "X" * 129, "qwen;rm", "bad model", "../bad", "a/../b", "a//b")
         for value in bad:
             with self.subTest(value=repr(value)), self.assertRaises(ModelPolicyError):
                 ModelRegistry(fast_model=value, chat_model="qwen3.5:2b")
 
     def test_unknown_roles_are_rejected(self):
         registry = router().registry
-        for role in ("coder", "vision", "embed", "cloud", ""):
+        for role in ("coder", "vision", "embed", "cloud", "", None, []):
             with self.subTest(role=role), self.assertRaises(ModelPolicyError):
                 registry.get(role)
 
