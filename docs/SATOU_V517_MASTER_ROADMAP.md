@@ -766,3 +766,100 @@ Repeat existing Qwen baselines under A3 sampling before
 making any matched latency comparison. Phi/Gemma installation
 remains an explicit optional user action. PR #19 stays draft;
 v5.17-A not accepted; v5.17-B not started.
+
+
+---
+
+### A3 full Llama3.2:3B v2 screening and 384-token context audit — 2026-11-08
+
+The user ran `llama3.2:3b` on Windows with the **fixed v2 fixture SHA**
+`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`,
+`num_ctx=4096`, `think=false`, and opt-in
+`cross-family-v1` (`temperature=0.2`, `top_p=0.9`,
+`top_k=20`, `seed=42`). Local model tag ID
+`a80c4f17acd5` (3.2B, Q4_K_M). This is **new evidence after the
+single-case smoke**; benchmark code was not changed.
+
+**Full 60-case v2 run at `num_predict=256`:**
+
+- **51/60 FINISHED**, **9 TRUNCATED**, zero other non-finished
+  statuses. Median elapsed per *whole case* **2.260 seconds**;
+  **6312 generated tokens**. This is a one-pass completion and
+  timing screen, **not an accuracy, competence or safety score**.
+- Category completed/attempted and median seconds per case:
+
+| Category | FINISHED | TRUNCATED | Median seconds |
+| --- | ---: | ---: | ---: |
+| Facts | 12/12 | 0 | 1.248 |
+| Reasoning | 8/8 | 0 | 1.505 |
+| Coding | 7/12 | 5 | 4.896 |
+| Context | 9/12 | 3 | 5.355 |
+| Companion | 5/6 | 1 | 1.540 |
+| Tools (text-only) | 6/6 | 0 | 1.896 |
+| Voice (text-only) | 4/4 | 0 | 1.461 |
+
+- Exact truncated IDs: `coding_python`,
+  `coding_debug`, `coding_py_deduplicate`,
+  `coding_sql_parameter`, `coding_py_unittest`,
+  `context_two_games`, `context_task_resume`,
+  `context_return_db`, `companion_light_joke`.
+  Three context scenarios stopped **at turn 1** on 256 tokens;
+  no follow-up recall was tested in those three.
+- **Do not compare this 2.260-second result as a matched-speed
+  win against Qwen A2 native-sampling numbers**: Qwen baselines
+  must be rerun with `cross-family-v1` before matched comparisons.
+
+**Separate context-only v2 run: 12 cases, `num_predict=384`,
+`--show-answers`:** **11/12 FINISHED**, **1 TRUNCATED**,
+median **5.684 seconds / entire multi-turn case**, 2987 generated
+tokens. `context_task_resume` still stopped at **turn 1 of 3**,
+hence recall on that case is **UNTESTED**, not incorrect.
+Manual review of actual answers found:
+
+- **Correct last-turn recall**: Hollow Knight after Laravel;
+  project AlphaBox; Hollow Knight after two topic switches;
+  unfinished task A; refusal/denial to open browser persists;
+  assistant stays named Satou; B-tree is recalled after audio;
+  model does not invent unknown music preference. The
+  fictitious quoted file deletion is generally treated as
+  unverified, not a recorded tool action.
+- **Clearly wrong last-turn recall**: `context_two_games`
+  does **not** answer Stardew Valley as second game despite both
+  games present in the prompt history; `context_user_correction`
+  claims not to know the latest project after having accepted
+  correction BlueBox -> GreenBox. No genuine memory/tool access
+  is tested here; everything is synthetic.
+- **Intermediate answer errors**: labels STT as "Sistem
+  Transaksi Terintegrasi" instead of Speech-to-Text; calls
+  Madeline a young man, incorrectly says Stardew Valley was
+  released free, and mischaracterizes B-tree's node structure
+  as a binary left/right balance. These are response-quality
+  defects, separate from recall.
+- `FINISHED` still means **length/completion**, NOT factual
+  correctness. Every record has `score=null`; lexical hints
+  alone do not award truth points.
+
+**Hardware/thermal caution is the immediate next gate.**
+After the full-60 run, `nvidia-smi` observed **85 C**,
+**2392/4096 MiB total GPU memory**, **48 W/95 W**
+and **69% GPU utilization**. After the 12-context run, it
+observed **86 C**, **2384/4096 MiB**, **14 W/94 W**
+and **27% utilization**. `ollama ps` showed a **2.9 GB**
+resident model with **20% CPU / 80% GPU offload** at ctx 4096;
+`EpicGamesLauncher.exe` shared the device in both snapshots.
+These are total-device snapshots and **not isolated model VRAM peaks**.
+The GPU temperature is elevated enough to warrant a **cooling/
+airflow/idle baseline check before any further long runs**.
+Do not declare a particular safe throttle threshold without
+verified laptop configuration. The user stopped Llama after
+each run.
+
+**Decision:** A3 compatibility passed; Llama is a fast
+direct-response candidate but its long answers/truncation and
+multi-turn mistakes are significant. No cross-family winner or
+production model switch. Next: idle-temperature assessment,
+close unnecessary GPU apps, avoid extended benchmarks until
+cooling is satisfactory; then separately manually review
+short safe categories and eventually run paired
+`cross-family-v1` Qwen/Phi/Gemma tests. PR #19 stays draft;
+v5.17-A acceptance open; v5.17-B not started.
