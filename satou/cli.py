@@ -22,6 +22,7 @@ from satou.tools.research_manager import (
 from satou.tools.research_runner import run_research_job
 from satou.tools.research_export_manager import research_export
 from satou.tools.research_snapshot_manager import snapshot_list, snapshot_compare
+from satou.research.conversational_advisor import parse_research_advisor_intent
 from satou.tools.dependency_review_manager import (dependency_review_stats, dependency_review_list, dependency_review_show, dependency_review_write)
 from satou.tools.provenance_manager import (provenance_stats, provenance_list, provenance_show, provenance_history, provenance_annotate, provenance_clusters)
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
@@ -72,6 +73,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /voice (demo rekam 5 detik), /exit')
+        print('Mode research advisor: SATOU_RESEARCH_ADVISOR_ENABLED=true (default OFF).')
+        print('Contoh: cek bukti klaim 13; apa kekurangan bukti untuk klaim nomor 13?')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
     elif command == '/search-usage':
@@ -450,6 +453,14 @@ def main():
                 if not handle_command(text, ai):
                     break
             else:
+                # v5.15: opt-in explicit Claim ID advisory takes precedence
+                # over the smart web router; it never requests or initiates
+                # HTTP searches, and only reads the preexisting SQLite data.
+                if (getattr(s, "research_advisor_enabled", False)
+                        and parse_research_advisor_intent(text) is not None):
+                    answer, backend = ai.reply(text)
+                    print(f'\n{s.name} [{backend}] > {answer}')
+                    continue
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
                 # approval; the model NEVER authorizes network traffic.
