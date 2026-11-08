@@ -66,6 +66,8 @@ class ResearchIntentTests(unittest.TestCase):
         for phrase in (
             "cek klaim 00000000000000000000000013",
             "cek klaim -1", "cek klaim ١٣",
+            "cek klaim 13-14", "cek klaim 13/14",
+            "cek klaim 13.5",
             "cek klaim 13 " + ("x" * 300),
             "", None, 13, b"cek klaim 13",
         ):
