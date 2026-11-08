@@ -67,10 +67,16 @@ original text, model assessments, source provenance, and private
 memories remain unchanged. Deleted evidence also deletes linked
 review history via foreign keys.
 
-**36 new E2 offline tests**, covering consent refusal, source drift,
-concurrent previews, append-only history, read-only paths and privacy;
-**not yet validated on user Windows**. Expected full test inventory
-**1283** (= prior 1247 + 36). E2 stays stacked Draft on E1 #26.
+**E2 Windows acceptance PASS (2026-11-09):** the user's CMD run
+reported **36/36 focused tests PASS** and **1283 full tests:
+1278 passed, 5 expected Windows symlink skips, zero failures/errors**.
+Consent refusal, source drift, concurrent previews, append-only
+history, read-only paths and privacy were exercised using synthetic
+temporary knowledge. Live `/evidence-ledger-status` reported
+**0 human reviews, 0 pairs, Write OFF**, while existing claim #1
+remained a candidate with one evidence link and an *older local
+model* assessment `insufficient`. Real ledger inspect/history
+has not yet been reported. E2 stays stacked Draft on E1 #26.
 No merge, model pull/stop, voice policy, cloud grant, or source changes
 have been performed. Read
 [E2 Human Evidence Ledger Windows protocol](docs/SATOU_V517_E2_HUMAN_EVIDENCE_LEDGER.md).
