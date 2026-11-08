@@ -788,3 +788,65 @@ expiry is observed on that run; if still
 present, determine whether another process
 renewed the model. Do not forcibly stop
 models just to obtain a passing snapshot.
+
+
+---
+
+## D2 post-idle Ollama expiry directly observed — 2026-11-08
+
+**User-confirmed read-only CMD sequence:**
+
+```text
+C:\Users\William>ollama ps
+NAME                     ... UNTIL
+qwen3.5:2b               ... 28 seconds from now
+embeddinggemma:latest    ... 19 seconds from now
+
+C:\Users\William>timeout /t 40
+Waiting for 0 seconds, press a key to continue ...
+
+C:\Users\William>ollama ps
+NAME    ID    SIZE    PROCESSOR    CONTEXT    UNTIL
+```
+
+**Observed:** After the 40-second idle interval, the
+**Ollama loaded-model list was empty**. Both Qwen3.5:2b
+and embeddinggemma had disappeared, matching their
+previously reported remaining residency countdown.
+The later additional `timeout /t 40` line was
+unnecessary and does not change the observation.
+
+**Acceptance decision:** User-run read-only evidence now
+supports **chat model expiration after idle** and
+**embedding model expiration after idle**, in addition
+to the earlier observed **fast `keep_alive=0` unload**.
+This establishes the intended limited **model lifetime
+mechanism working in the tested Windows environment**.
+It does *not* prove every model always expires at exactly
+30 seconds, and it is not a guarantee against model
+reload/TTL renewal by another Ollama client.
+
+**What is still NOT tested/established:**
+- Nvidia GPU all-process allocation after this empty
+  `ollama ps` snapshot; do not claim a particular MiB
+  GPU saving solely from Ollama's empty model list.
+- Performance/latency A/B for chat TTL **30s vs 120s**;
+  previous 5.95s/7.21s cold-load profiles are real but
+  only two observations, and they do not isolate causality.
+- Sustained voice use, cross-process resource ownership,
+  or 24/7 thermal stability.
+- Automatic extraction of reliable factual answers;
+  model quality and knowledge retrieval remain separate.
+- The source of a specific runtime embed request, though
+  the active hybrid knowledge configuration makes it plausible.
+
+**Milestone disposition:** v5.17-D2's *narrow functional
+lifetime and diagnostic* acceptance **PASS**. Keep the
+optional runtime flag **OFF by default** and Draft PR #23
+unmerged while measuring latency/headroom tradeoffs
+before choosing a comfortable interactive policy. The
+next resource discussion should consider a configurable
+chat TTL (e.g. 120s), embedding-model lifecycle
+independence and prompt quality. No automated
+`ollama stop`, model pull, clock/fan control or
+cloud permission changes are warranted by this test.
