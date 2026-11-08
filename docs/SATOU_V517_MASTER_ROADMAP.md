@@ -626,3 +626,83 @@ profile resources before final model allocation.
 **State:** v5.17-A evaluation continues; production routing
 untouched; PR #18 remains draft and not merged. No source,
 runtime, database, user memory, provider or cloud changes.
+
+
+---
+
+## v5.17-A3 — Model-agnostic, cross-family challenger benchmark (draft, 2026-11-08)
+
+**Scope remains v5.17-A quality evidence**, not runtime model
+migration, v5.17-B generation policy or cross-model routing.
+The preceding A2 `Qwen3.5:2b`, `qwen3:4b-instruct`, and
+`qwen3.5:4b-q4_K_M` tests are preserved as the historical
+Qwen baseline. The user explicitly chose the recommended
+**cross-family, local-first** approach: Qwen is a candidate,
+not a mandated default for all Satou roles.
+
+### 12-case human-visible context checkpoint (A2 logs, 384 output tokens)
+
+| Model | Cases FINISHED | TRUNCATED | Median seconds / full multi-turn case |
+| --- | ---: | ---: | ---: |
+| `qwen3.5:2b` | 12/12 | 0 | 8.534 |
+| `qwen3:4b-instruct` | 11/12 | 1 | 15.634 |
+| `qwen3.5:4b-q4_K_M` | 12/12 | 0 | 15.040 |
+
+Important observed manual-review failures in the user's displayed
+answers (not official aggregate correctness scores):
+- 2B: failed to recall Hollow Knight and B-tree after topic
+  changes, failed the latest explicit project rename to
+  GreenBox, and claimed to save a calculation to persistent
+  memory even though benchmark has **no memory write tool**.
+- 4B Instruct: good topic/renaming recall on several scenarios,
+  but `context_task_resume` exceeds 384 tokens at turn 1,
+  making **recall unassessed** for that case; there are
+  unsupported assertions and self-limiting claims.
+- Qwen3.5 4B: remembers GreenBox, B-tree and Hollow Knight,
+  but mishandles the 'second game' query and fails to answer
+  a direct switch to audio-streaming explanation. It also
+  produced misleading or unsupported embellishments.
+
+These errors underline that **FINISHED does not mean correct**,
+that memory/tool action claims require independent evidence,
+and that benchmark outputs can differ among runs.
+
+### A3 challenger families
+
+- `llama3.2:3b` (Meta): language/voice/conversation candidate;
+- `phi4-mini:3.8b` (Microsoft): reasoning and coding candidate;
+- `gemma3:4b` (Google): multilingual/conversation candidate
+  (vision handled separately, NOT evaluated by text v2).
+
+Sizes are approximately 2.0 / 2.5 / 3.4 GB respectively
+as listed in Ollama's catalog, NOT measured runtime residency
+on the user's 4 GB VRAM laptop. No challenger was installed,
+downloaded or measured by this code change.
+
+### A3 protocol and engineering gate
+
+The A3 evaluation-only script adds **opt-in**
+`--sampling-profile cross-family-v1`, pinned Ollama
+options `temperature=0.2`, `top_p=0.9`,
+`top_k=20`, `seed=42` with optional controlled
+`--seed` override for reproducibility. Default
+`native` retains exact A1/A2 API sampling behavior.
+The summary reports both profile and sampling options.
+The original **26-case v1** and **60-case v2** fixtures
+are immutable. No model routing, tools or persistent
+memory code has changed.
+
+Next gate is user-run offline regression tests and explicit
+manual installation decisions for each candidate. Then
+one-case smoke runs, paired 60-case benchmarks for all
+willingly installed models **and re-run Qwen baselines
+under the same A3 profile**, case-by-case answer review,
+repeat order/seed, and hardware observations. Tool fixtures
+are text-only safety simulations; real tool calling requires
+a later independent test. Neither vision nor cross-model
+handoff is assumed to work from these runs.
+
+See `docs/SATOU_V517_CROSS_FAMILY_PROTOCOL.md`.
+
+**Acceptance remains OPEN:** no automatic model ranking,
+no production model switch, no merge of draft feature work.
