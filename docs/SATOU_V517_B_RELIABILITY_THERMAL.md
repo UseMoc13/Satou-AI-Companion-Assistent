@@ -266,3 +266,110 @@ blocked non-streaming calls, device-wide arbitration,
 or all-day continuous AI workload safety. No merge, default
 activation, automatic model install or permanent settings
 change is authorized by the successful unit tests.
+
+
+---
+
+## Live runtime observation: PowerShell smoke with guard OFF — 2026-11-08
+
+User ran a real local Qwen3.5:2B Satou text conversation under
+**Windows PowerShell**, after successfully pulling PR #20's
+documentation updates. The user entered:
+
+```powershell
+set SATOU_THERMAL_GUARD_ENABLED=true
+python main.py
+```
+
+**This is CMD environment-variable syntax, NOT PowerShell syntax.**
+PowerShell's `set` is an alias for `Set-Variable`; it did
+not place `SATOU_THERMAL_GUARD_ENABLED` into the process
+environment inherited by Python. Satou correctly reported:
+
+```text
+[Satou] Thermal admission: OFF (default).
+```
+
+The single real local request **succeeded with the guard OFF**:
+- Qwen3.5:2B: **load 0.66 s**, prompt **0.37 s**,
+  generation **0.71 s**, **24 output tokens**.
+- Before inference, `/thermal-status` showed
+  **46 C, 63 MiB GPU memory, 3.8 W**.
+- Immediately after, the status command showed
+  **62 C, 3290 MiB, 35.5 W**.
+- A separate two-second `nvidia-smi` sampler observed
+  a **60 C** high sample, roughly **46-51 C** while
+  settling, and reported 3290 MiB peak device GPU
+  memory. A lower sampled peak in one terminal vs
+  the status command is compatible with different
+  sample times; neither is a sustained thermal maximum.
+  Retained GPU memory after the reply is consistent
+  with Ollama `keep_alive`, not evidence of active
+  GPU computation. No device-only allocation attribution
+  or all-day thermal-safety claim is made.
+- **The guard's live-enabled behavior is NOT verified**;
+  this was a valid unguarded short local inference smoke.
+
+### Correct temporary PowerShell activation (user opt-in only)
+
+In **PowerShell**, not CMD, set an environment variable
+for the current terminal and explicitly verify it:
+
+```powershell
+git pull --ff-only
+$env:SATOU_THERMAL_GUARD_ENABLED = "true"
+python -c "import os; print('Thermal guard env:', os.getenv('SATOU_THERMAL_GUARD_ENABLED'))"
+python main.py
+```
+
+Inside Satou:
+
+```text
+/thermal-status
+Jelaskan apa itu primary key dalam satu kalimat.
+/thermal-status
+/exit
+```
+
+Expected **only when the guard is really enabled**:
+`Thermal admission: READY; READY.` or
+`Thermal admission: WARM; READY.`; a hot GPU instead
+reports `HOT` / `COOLING` / `BLOCKED`, and an
+unreadable sensor reports `SENSOR_UNAVAILABLE` /
+`BLOCKED`. If it still reports `OFF (default)`,
+**stop the smoke and inspect the environment first**.
+Do not infer a successful thermal admission from a
+normal Ollama answer alone.
+
+After `/exit`, remove the temporary PowerShell
+environment variable:
+
+```powershell
+Remove-Item Env:SATOU_THERMAL_GUARD_ENABLED -ErrorAction SilentlyContinue
+```
+
+In **CMD** (not PowerShell), the equivalent setup and
+cleanup are:
+
+```bat
+set SATOU_THERMAL_GUARD_ENABLED=true
+python main.py
+set SATOU_THERMAL_GUARD_ENABLED=
+```
+
+Keep a **second terminal** running
+`nvidia-smi --query-gpu=temperature.gpu,memory.used,power.draw --format=csv -l 2`
+during the short model request. Do not perform prolonged
+thermal stress just to prove guard operation; automated
+tests cover the hot/blocked path with mocked sensor
+readings. Keep `.env.example` unchanged and the new
+guard **OFF by default** until live verification and
+explicit user acceptance.
+
+**Next gate:** repeat this one short request with the
+PowerShell environment correct, confirm the
+`/thermal-status` label is **READY/WARM** (not OFF)
+and share the concurrent temperature monitor. No
+code fault was demonstrated by the accidental `set`
+syntax mistake, so this checkpoint is documentation
+only.
