@@ -1883,3 +1883,44 @@ Keep embeddinggemma's distinct
 No default model, thermal, cloud
 or permission changes and no forced
 model unload are authorized.
+
+
+---
+
+## D2 Qwen + embedding model idle-expiry observed — 2026-11-08
+
+Latest real Windows CMD `ollama ps` reported
+**qwen3.5:2b: 28 seconds remaining** and
+**embeddinggemma:latest: 19 seconds remaining**.
+After `timeout /t 40` completed, a second
+`ollama ps` returned **headers only**:
+**both models no longer loaded**.
+
+**Accepted functional scope:** Ollama's locally
+observed model-lifetime countdown and post-idle
+eviction are consistent with D2 opt-in
+`chat=30s` and embedding provider's separate
+`keep_alive=30s`, alongside the previously
+observed fast-role `keep_alive=0` unload.
+A further second timeout command is
+irrelevant to this acceptance result.
+
+**Remaining evaluations:** no accompanying
+post-expiry NVIDIA allocation was provided,
+so **no numerical freed-VRAM claim** can
+be made from this snapshot. Compare
+**chat TTL 30s vs 120s** in a few short
+controlled cases because 2B loading has
+previously taken 5.95–7.21s and can
+harm voice companion response speed.
+Explore independent embedding-model
+resource policy and knowledge relevance
+without disabling opt-in knowledge by
+default. Do not claim 24/7 thermal safety.
+
+**Disposition:** v5.17-D2 read-only
+diagnostics, offline regression and
+narrow functional TTL behavior **PASS**.
+Keep PR #23 Draft and flag OFF by default;
+do not merge automatically, stop models,
+change GPU power/fans, or authorize cloud.
