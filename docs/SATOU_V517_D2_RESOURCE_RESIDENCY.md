@@ -390,3 +390,105 @@ running-model diagnosis **PASS**. Actual live TTL
 effectiveness, reduced VRAM baseline, load latency
 trade-off and sustained-operation safety remain
 **UNVERIFIED**. Keep PR Draft, default-OFF and unmerged.
+
+## Live TTL smoke attempted with mixed shells — not a valid D2 opt-in test (2026-11-08)
+
+The user attempted a live test while **mixing Windows CMD and PowerShell syntax**:
+
+- In a PowerShell prompt (`PS C:\\...`), `Remove-Item Env:SATOU_STICKY_ROUTER_ENABLED` and `Remove-Item Env:SATOU_MODEL_LIFETIME_ENABLED` both returned **PathNotFound**: those variables were **already absent in that PowerShell process**; there was nothing to remove there.
+- In a **CMD prompt** (`C:\\...`), `$env:SATOU_STICKY_ROUTER_ENABLED = "true"` and `$env:SATOU_MODEL_LIFETIME_ENABLED = "true"` both failed with **filename/directory/volume syntax** errors. Those are PowerShell-only assignments; they did not enable anything in CMD.
+- Subsequent `/residency-policy` explicitly reported **OFF (default)**. Therefore this run **did not exercise** the opt-in `keep_alive=0/30s` feature, and persistence of a loaded fast or chat model cannot be counted as a D2 failure.
+
+**New evidence after one explicit `!fast` and one `!local` chat with D2 still OFF:**
+
+| Moment | Ollama reported loaded models | Summed `size_vram` | NVIDIA all-process allocation | GPU temp |
+| --- | --- | ---: | ---: | ---: |
+| Before requests | qwen3.5:2b, qwen3.5:0.8b | 2302 MiB | 3094 MiB | 45°C |
+| After `!fast` | above + **embeddinggemma:latest** | **2951 MiB** | **3817 MiB** | 64°C |
+| After `!local` | same three model names | **2951 MiB** | **3827 MiB** | 63°C |
+
+The newly observed `embeddinggemma:latest` reports
+**649 MiB** `size_vram`. This is consistent with
+a separate embedding/semantic retrieval client
+loading its model, but the logs **do not prove**
+which Satou path or external process caused it.
+It is **not** managed by D2's direct chat/stream
+`keep_alive` policy. The NVIDIA peak ~3827 MiB
+is ~93.4% of nominal 4096 MiB; this is a
+**VRAM headroom warning**, not evidence of
+thermal throttling or physical hardware failure.
+
+The small 0.8b model also produced an off-topic
+"Hollow Knight" themed response to a generic
+encouragement request. This is a **model quality
+and shared retrieval/context relevance** concern,
+not proof that scoped model-routing broke.
+A chat model's response to "primary key" included
+an awkward statement about values not being
+"refilled"; factual and wording quality need
+separate evaluation, regardless of routing.
+
+### Correct, minimal CMD retest (same CMD terminal)
+
+The explicit `!fast` / `!local` commands do
+**not require** the Sticky Router or TaskFrame flags,
+so **enable only the D2 flag** to isolate the TTL
+hypothesis. In the existing CMD window identified
+by `C:\\...`, run:
+
+```bat
+set "SATOU_MODEL_LIFETIME_ENABLED=true"
+echo %SATOU_MODEL_LIFETIME_ENABLED%
+python main.py
+```
+
+Inside Satou:
+
+```text
+/residency-policy
+/residency-status
+!fast Berikan satu kalimat semangat tanpa menyebut permainan.
+/residency-status
+!local Definisikan primary key dalam satu kalimat.
+/residency-status
+/exit
+```
+
+In another terminal, run `ollama ps` **as soon as**
+each reply completes, and once more after **at
+least 30 seconds** after the `!local` reply
+(without another chat request meanwhile).
+Compare model names and VRAM to the initial
+sample, and note whether any separate client
+reloads embeddinggemma. Do **not** forcibly stop
+the shared embedding or chat models as part
+of this test.
+
+Back in the **same CMD**, clear and verify:
+
+```bat
+set "SATOU_MODEL_LIFETIME_ENABLED="
+echo %SATOU_MODEL_LIFETIME_ENABLED%
+```
+
+`echo` should display `true` before starting
+and the literal variable placeholder after
+deletion; reopening a new shell also means
+you need to set the flag again. Never infer
+activation from attempts that produced errors.
+
+**If intentionally using PowerShell instead**:
+
+```powershell
+$env:SATOU_MODEL_LIFETIME_ENABLED = "true"
+python main.py
+Remove-Item Env:SATOU_MODEL_LIFETIME_ENABLED -ErrorAction SilentlyContinue
+```
+
+The D2 live TTL/VRAM-reduction acceptance gate
+**remains PENDING**; the offline 1141-test PASS
+and loaded-model status diagnostics remain valid.
+Further architecture work should evaluate
+the separate embedding model's residency and
+background/Ollama clients, rather than assuming
+the direct chat TTL controls the whole GPU.
