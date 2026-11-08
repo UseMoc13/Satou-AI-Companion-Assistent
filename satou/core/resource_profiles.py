@@ -125,18 +125,34 @@ class KnowledgeEmbeddingLifetimeAdapter:
     including manual indexing and independent research workers.
     """
 
-    def __init__(self, provider, keep_alive: str):
+    def __init__(self, provider, keep_alive: str, *, diagnostics=None):
         if keep_alive not in ("0", "30s"):
             raise ResourceProfileError("TTL embedding knowledge tidak valid.")
         self._provider = provider
         self._keep_alive = keep_alive
+        # D3a diagnostics is optional and OFF unless the user explicitly
+        # enables it. No prompts/vectors/URLs/exceptions are passed to it.
+        self._diagnostics = diagnostics
+
+    def _observe(self, method, model: str, value):
+        diag = self._diagnostics
+        ticket = diag.started(self._keep_alive) if diag is not None else None
+        try:
+            result = method(model, value, keep_alive=self._keep_alive)
+        except Exception:
+            if diag is not None:
+                diag.finished(
+                    success=False, keep_alive=self._keep_alive, ticket=ticket,
+                )
+            raise
+        if diag is not None:
+            diag.finished(
+                success=True, keep_alive=self._keep_alive, ticket=ticket,
+            )
+        return result
 
     def embed(self, model: str, text: str) -> list[float]:
-        return self._provider.embed(
-            model, text, keep_alive=self._keep_alive
-        )
+        return self._observe(self._provider.embed, model, text)
 
     def embed_many(self, model: str, texts: list[str]) -> list[list[float]]:
-        return self._provider.embed_many(
-            model, texts, keep_alive=self._keep_alive
-        )
+        return self._observe(self._provider.embed_many, model, texts)
