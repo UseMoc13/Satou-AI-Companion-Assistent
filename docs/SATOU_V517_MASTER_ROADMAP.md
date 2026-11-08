@@ -1979,3 +1979,71 @@ Only then assess warm reuse
 versus VRAM residency, without
 heavy benchmarks. D2 stays
 default-OFF, Draft/unmerged.
+
+
+---
+
+## D2 chat=120s warm reuse verified in one real two-turn session — 2026-11-09
+
+After enabling `SATOU_MODEL_LIFETIME_ENABLED=true`
+and `SATOU_MODEL_KEEP_ALIVE_CHAT=120s` in
+the **same CMD**, Satou confirmed policy
+`fast=0; chat=120s`. Two consecutive
+`!local` Qwen3.5:2b requests successfully
+reused the warm model in the same session:
+
+| Profile | Turn 1 | Turn 2 |
+| --- | ---: | ---: |
+| load | **8.72 s** | **0.57 s** |
+| prompt | 0.50 s | 0.16 s |
+| generate | 1.79 s | 2.72 s |
+| 3-stage total | **11.01 s** | **3.45 s** |
+| output tokens | 52 | 83 |
+
+Model-loading stage dropped ~**93.5%**
+(8.15s) on the second response. This
+is a true observed **warm reuse benefit**,
+not a repeated-sample benchmark or
+STT/TTS end-to-end timing. The user
+estimated the first load as ~4s, while
+the Ollama profile recorded 8.72s;
+technical conclusions use logged
+durations.
+
+After exit, `ollama ps` showed
+Qwen3.5:2b and embeddinggemma loaded.
+After a later ~40s interval,
+embeddinggemma was absent but 2b
+remained, with a later 47s remaining
+countdown. This matches the qualitative
+intent of a longer chat TTL and a
+separate shorter embedding lifetime,
+but it does **not prove exact 120s
+expiration** (coarse status wording
+and possible unrelated client renewals).
+No final NVIDIA freed-VRAM measurement
+was supplied.
+
+**D2 functional gate now PASS** for
+the scoped 30s fast/chat expiry
+observations AND **120s chat warm
+second-turn reuse**; remaining profile
+choice hinges on balancing ~8s cold
+model loading, VRAM idle occupation,
+embedding memory and model answer
+quality. The second-turn foreign-key
+answer added an unnecessary disclaimer,
+so correctness/conciseness remains
+a distinct quality workstream.
+
+**Next resource roadmap recommendation:**
+design a **manual or user-configured
+"interactive" TTL profile** (candidate
+fast=0, chat=120s) distinct from an
+"idle/low-memory" profile, with an
+explicit source-of-truth for embedding
+residency and read-only GPU accounting.
+Do not auto-tune or silently stop
+models. Keep D2 Draft, default OFF
+and unmerged pending a clearly
+scoped follow-up design/acceptance.
