@@ -8,7 +8,36 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from contextlib import contextmanager
 from pathlib import Path
+
+from satou.memory.knowledge import KnowledgeStore
+
+
+class ReadonlyKnowledgeStore(KnowledgeStore):
+    """Existing SQLite store through read-only connections, no DDL.
+
+    Needed by E1's optional human-approved local context probe.
+    It deliberately bypasses KnowledgeStore.__init__ (which creates
+    tables). The production store continues to work unchanged.
+    """
+
+    def __init__(self, existing_path: Path):
+        path = Path(existing_path)
+        if path.is_symlink() or path.parent.is_symlink() or not path.is_file():
+            raise ValueError("Database read-only tidak tersedia.")
+        self.path = path
+
+    @contextmanager
+    def _connect(self):
+        db = sqlite3.connect(
+            self.path.absolute().as_uri() + "?mode=ro", uri=True, timeout=1.0
+        )
+        try:
+            db.execute("PRAGMA query_only=ON")
+            yield db
+        finally:
+            db.close()
 
 
 def knowledge_integrity_audit(settings, *, now: int | None = None) -> tuple[str, ...]:
