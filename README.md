@@ -1091,7 +1091,7 @@ No standing web permission, HTTP, model call, personal-memory/knowledge
 write, or raw source logging is performed by this worker.
 
 Concurrency is one daemon worker per Assistant, with up to 3 jobs
-and 3 local hits per job; cancellation, last-answer scoping,
+and 3 local hits per job; cancellation, full reset/discard, last-answer scoping,
 read-only SQLite, a bounded SQL deadline, deduplication, and a
 5-minute batch TTL are enforced. The existing unrelated
 `SATOU_RESEARCH_BACKGROUND_LOCAL` flag remains reserved for
