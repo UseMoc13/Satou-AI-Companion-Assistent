@@ -500,3 +500,66 @@ for all 180 cases; manual quality review and varied-order repeats
 are still needed for acceptance. Do not automatically save
 any user/private data, call cloud/web models or select a new
 production default.
+
+
+### Context probe result: 384-token profile, actual visible answers (2026-11-08)
+
+The user ran the four first v2 context scenarios at 384 tokens.
+`qwen3.5:2b` and `qwen3.5:4b-q4_K_M` completed all
+4; `qwen3:4b-instruct` completed 3, still truncating
+`context_task_resume` at **turn 1** before the switch or recall.
+
+Crucially, full completion **did not mean good context recall**:
+- 2B recalls Hollow Knight, AlphaBox and the original 3NF
+  task but wrongly identifies the second game as **Minecraft**
+  (the provided history says Celeste then Stardew Valley).
+  Intermediate Laravel migration response confuses it with
+  moving a project/server.
+- 4B Instruct recalls Hollow Knight, AlphaBox and the second
+  game correctly, but falsely refuses Laravel migration help
+  as supposedly outside its domain. The 3NF recall remains
+  **untested** owing to the earlier length stop.
+- Qwen3.5 4B recalls Hollow Knight, AlphaBox, original 3NF,
+  but falsely reports it has **no conversation history**
+  when asked for the second game, even though the API
+  included it. This is a context-usage error, not missing
+  application history; its game-answer also includes
+  unsupported unrequested character names.
+
+The 384-token probe is a distinct profile from 256-token
+baseline and must not be inserted into its aggregate.
+The four synthetic cases yield a focused last-turn assessment
+(2B 3 correct/1 wrong; Instruct 3 correct/1 untested;
+Qwen3.5 4B 3 correct/1 wrong) but **are not** a generalized
+accuracy or safety score. Review intermediate explanations
+and contextual appropriateness separately.
+
+**Next reproducible manual-review CMD run for all 12 context
+fixtures, same 384-token profile; run one model at a time:**
+
+```bat
+git pull --ff-only
+python -m scripts.quality_benchmark --run --suite v2 --category context --limit 12 --model qwen3.5:2b --num-ctx 4096 --max-tokens 384 --show-answers
+ollama stop qwen3.5:2b
+python -m scripts.quality_benchmark --run --suite v2 --category context --limit 12 --model qwen3:4b-instruct --num-ctx 4096 --max-tokens 384 --show-answers
+ollama stop qwen3:4b-instruct
+python -m scripts.quality_benchmark --run --suite v2 --category context --limit 12 --model qwen3.5:4b-q4_K_M --num-ctx 4096 --max-tokens 384 --show-answers
+ollama stop qwen3.5:4b-q4_K_M
+```
+
+These commands rerun the first four cases as part of the complete
+context category; responses are nondeterministic and may differ.
+The script never calls web/cloud nor writes raw completion files.
+The `show-answers` flag prints **public synthetic** answers
+only. A failed/truncated turn prevents later turns in that case;
+do not count them as wrong recall. In a later independent
+versioned context suite, use a short assistant response prompt
+on turn 1 so recall can be tested even on constrained models,
+while retaining the original v1/v2 fixture hashes.
+
+Before promoting any model, review actual outputs for
+the rest of the 60-case suite: factual correctness,
+working code, hallucinations, model-scope refusals,
+untrusted text handling, tool consent, persona, context
+consistency, and voice-compatible brevity. A model can
+be faster and still fail critical high-impact behaviors.
