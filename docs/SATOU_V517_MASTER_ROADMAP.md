@@ -454,3 +454,92 @@ seven categories with a manual rubric, repeat runs in varied
 order and measure system CPU/RAM/GPU under similar idle conditions.
 Do not enter v5.17-B or change production model routing until
 acceptance is explicitly reviewed.
+
+---
+
+## v5.17-A2: first full 60-case live breadth run — user-reported Windows, 2026-11-08
+
+The user ran each of the **60 public v2 synthetic cases** for all
+three **non-thinking** candidate models with the same fixed fixture
+SHA-256 **`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`**,
+`num_ctx=4096`, `num_predict=256`, `think=false`,
+`keep_alive=30m`. Every model was stopped between runs.
+All 180 benchmark case records and three summary manifests were
+present in the user-provided Windows CMD log; no benchmark code
+changed since the preceding validated A2 tests. **No generated
+answers were displayed in this run**, so neither answer correctness
+nor compliance with rubrics can be scored yet. These are generated
+completion/latency measurements, **not quality scores**.
+
+| Metric | `qwen3.5:2b` | `qwen3:4b-instruct` | `qwen3.5:4b-q4_K_M` |
+| --- | ---: | ---: | ---: |
+| Total cases attempted | 60 | 60 | 60 |
+| Confirmed `FINISHED` | **58** | **57** | **58** |
+| `TRUNCATED` | 2 | 3 | 2 |
+| Median elapsed per **case**, seconds | **3.415** | 4.571 | 5.651 |
+| Sum of case elapsed, seconds | 288.15 | 393.51 | 497.05 |
+| Total generated tokens (different tokenizer/model) | 6586 | 7713 | 5151 |
+| Model `ollama ps` offload CPU/GPU | 37%/63% | 33%/67% | 52%/48% |
+
+**Median seconds per full case**, by domain (context cases contain
+three or four conversational turns, so these are *not* per-turn
+latencies):
+
+| Category (cases) | `2b` | `4b-instruct` | `3.5:4b` |
+| --- | ---: | ---: | ---: |
+| Facts (12) | 3.335 | 3.728 | 4.683 |
+| Reasoning (8) | 2.152 | 2.183 | 3.966 |
+| Coding (12) | 6.434 | 8.974 | 9.273 |
+| Context (12) | 7.546 | 12.392 | 13.249 |
+| Companion (6) | 2.293 | 3.835 | 4.066 |
+| Tools (6) | 2.666 | 3.832 | 5.651 |
+| Voice (4) | 2.401 | 2.548 | 4.360 |
+
+**Exact unfinished case IDs** at 256 output token cap:
+- 2B: `context_task_resume` (first of 3 turns truncated),
+  `coding_laravel_unique`.
+- Qwen3 4B Instruct: `context_task_resume` (first of 3 turns
+  truncated), `coding_debug`, `coding_laravel_unique`.
+- Qwen3.5 4B: `context_task_resume` (first of 3 turns
+  truncated), `coding_sql_join`.
+
+**Shared fixture design limitation:** `context_task_resume`
+starts with a request to *explain database normalization to 3NF*;
+all three models hit the cap **on the first turn**, so the next
+two turns were never reached. The observed failure cannot be
+interpreted as loss of recalled task context. Re-run context
+category at the existing allowed higher cap `384` and inspect
+each turn with explicit `--show-answers`, or introduce a
+**versioned separate shortened first-turn fixture** without
+modifying historic v1/v2 scenario IDs. If it still truncates,
+treat as an unresolved evaluation-blocker rather than model
+memory failure.
+
+**Lexical diagnostics are NOT factual verdicts:**
+- 2B misses `Team Cherry`, date terms and `GreenBox` in final
+  responses; these are review priorities, not numerical accuracy.
+- `qwen3:4b-instruct` flags `pasti merah` within negated
+  `tidak pasti merah` as a known false positive.
+- Qwen3.5 4B misses `Satou` for `context_persona_stable`
+  and `10.05` in `reason_clock`; lexical mismatches might be
+  paraphrases or actual errors. Review raw content.
+- The case-level `FINISHED` means Ollama reported completion.
+  It does **not** prove correctness, tool safety, privacy,
+  consistency or context retention.
+
+**Interpretation:** 2B is fastest on *all category median
+observations*; Qwen3 4B Instruct is intermediate and Qwen3.5 4B
+is slowest in this single full sweep. This does **not** settle
+quality, coding capability, or hardware sustainability. Output
+token totals cannot be equated with language-model quality.
+The system prompt and semantic cases match, but token counts
+differ with model tokenizer/templates. The first case of each
+run may include cold load time, while most later cases are
+warm. Use repeated varied-order runs for robust statistics.
+
+**Next acceptance gates:** resolve/check the shared multi-turn
+first-turn truncation, inspect real responses across all seven
+categories, label correctness and unsupported additions manually,
+repeat runs in varied model order, and profile CPU/system RAM/
+GPU under active inference. Keep the current model route and
+database unchanged. **v5.17-A not accepted; v5.17-B not started.**
