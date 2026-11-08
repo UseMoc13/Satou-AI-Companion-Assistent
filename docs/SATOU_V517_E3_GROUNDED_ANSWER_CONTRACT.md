@@ -1,0 +1,237 @@
+# Satou v5.17-E3 — Deterministic Grounded Answer Contract (opt-in pilot)
+
+**Status:** new implementation on branch
+`feature/v5-17-e3-grounded-answer-contract`, stacked on E2 Draft PR #27.
+**NOT yet Windows-validated; all PRs remain Draft/unmerged**.
+No normal conversation, voice, source, cloud, or model defaults changed.
+
+## Why this milestone
+
+E2 passed **36/36 focused** and **1283 full**
+(**1278 passed + five Windows symlink-permission skips**).
+The user's real SQLite read-only smoke verified
+`/evidence-ledger-status`, `/evidence-ledger-history 1 1`
+and `/evidence-ledger-inspect 1 1`.
+The sample quote about Arknights was present in a locally
+saved `id.wikipedia.org` excerpt with **one linked URL**,
+but **zero E2 human decisions**. Neither quote presence,
+a single domain, nor a model `insufficient` rating proves
+that the real-world claim is true.
+
+The prior E1 three-arm benchmark also showed that
+Qwen3.5:2b can invent release dates and other details even
+when retrieval succeeds; a curated reference improved
+one answer but did not eliminate unsupported extrapolation.
+
+**E3 uses a narrow deterministic contract first.**
+It is not a universal truth-checker, not an unrestricted
+LLM summarizer, and not yet a normal-chat/voice replacement.
+
+## New commands
+
+```text
+/grounded-status
+/grounded-answer CLAIM_ID EVIDENCE_ID PERTANYAAN
+```
+
+Both commands are separate from `Assistant.reply()`,
+`reply_stream()`, voice, Cloud and task history.
+
+**Default OFF**:
+
+```dotenv
+SATOU_GROUNDED_ANSWER_ENABLED=false
+```
+
+Enabling E3's reader does **not** enable E2 writes:
+`SATOU_EVIDENCE_LEDGER_WRITE_ENABLED=false`
+remains independent and should stay OFF for normal use.
+
+The command requires an explicit **existing** positive
+Claim ID + linked Evidence ID and user question.
+It never chooses a source implicitly; it does not fetch
+online evidence, call Ollama, or store conversation turns.
+
+## Grounded answer contract
+
+A deterministic one-claim response is permitted **only**
+when ALL conditions pass in the SAME SQLite read transaction:
+
+1. The user explicitly enabled the E3 reader and Knowledge.
+   The database already exists and is opened via
+   SQLite `mode=ro` + `PRAGMA query_only=ON`
+   with explicit connection closure.
+2. Selected claim + evidence pair exists, with an
+   E2 human ledger revision. The **LATEST** decision
+   for that pair is **`supports_quote`**, its
+   fingerprint matches the *current* claim,
+   quote, excerpt and all linked source metadata.
+   The reviewer previously typed exact `YA` with
+   the separate E2 write gate, or the test uses
+   a synthetic temporary SQLite fixture.
+3. The stored quote is literally in the current
+   excerpt, at least one linked source URL exists,
+   and its basic transport host is valid HTTPS.
+   **HTTPS is not an independent credibility score**.
+4. The selected knowledge excerpt has **not expired**.
+   The original claim is a `candidate` or
+   `supported` (this older status alone has
+   NO authority to bypass the human review).
+5. No **other current** E2 review linked to the same
+   claim says `contradicts_quote`. If there are too
+   many reviewed links to check safely, E3 abstains.
+   Historical/stale opposing reviews are not treated
+   as current.
+6. The candidate is short, one sentence, and safe
+   for bounded local display. Obvious secret strings,
+   control/bidirectional characters and fake
+   `[E3:...]` citations cannot be repeated.
+7. The question contains **at least two** meaningful
+   tokens that are all literal tokens in the selected
+   claim. Unmatched words (such as `dirilis`,
+   `2019` or `gratis` when absent from the claim)
+   cause abstention. This lexical relevance rule is
+   **deliberately conservative** and can reject
+   legitimate paraphrases (e.g. mixing English
+   and Indonesian terms). It is **not** semantic NLI.
+
+If every gate passes, E3 emits only the
+previously saved candidate wording, framed as
+a single **human-reviewed quote relationship**,
+plus one locally derived citation:
+
+```text
+[E3:CLAIM_ID:EVIDENCE_ID:CURRENT_FINGERPRINT_PREFIX]
+```
+
+The citation is generated **only in Python** from
+actual SQLite IDs and the current SHA-256 fingerprint;
+it is **NOT** a URL, publisher endorsement,
+external citation, guarantee of world truth,
+or token provided by a model.
+Use `/evidence-ledger-inspect CLAIM_ID EVIDENCE_ID`
+to view the underlying local quote separately.
+The response always states that it is **not
+independently verified**.
+
+Every failed gate returns a bounded Indonesian
+*insufficient evidence* message with **no citation**
+and no stored knowledge excerpt. This is especially
+important when E2 has zero human reviews:
+**the real current Arknights pair will abstain,
+which is expected behavior, not an E3 failure.**
+
+### Example with the user's existing read-only pair
+
+1. Without modifying any flags, run `/grounded-status`
+   and `/grounded-answer 1 1 Apakah Arknights permainan
+   video seluler pertahanan menara?`. The result
+   should explain **E3 OFF**, without loading a model.
+2. Only **if you want to evaluate opt-in denial**,
+   explicitly set `SATOU_GROUNDED_ANSWER_ENABLED=true`
+   in your own local `.env` and restart Satou.
+   Leave E2 write disabled. Repeat the same question:
+   a **`no_review`/belum cukup bukti** response is
+   correct because **zero manual E2 judgments exist**.
+3. Do **NOT** create or approve a real human review
+   merely to force a positive answer. The **positive
+   flow is fully exercised on synthetic fixture data**
+   in the new offline tests, with no personal DB writes.
+
+### Security boundaries
+
+- E3 does **not** call `Assistant.reply`,
+  `reply_stream`, a local LLM, Ollama embed,
+  Gemini, browser, search provider, GPU sensor,
+  scheduled task or file operations.
+- E3 never updates the knowledge or human-ledger
+  database, model review, TaskFrames,
+  conversation history or personal memory.
+  It is a **read-only CLI pilot**, not voice mode.
+- All source excerpts and model-generated claim
+  text are untrusted data. A human manual review
+  is **not** a verification of publisher authority,
+  independence, historical correctness, or
+  all other claims that might appear in an answer.
+- Plain text local terminal output is **best-effort
+  redacted**, not guaranteed safe to publish.
+  Review any logs before sharing them.
+- The E3 command does not implement live
+  prompt-injection filtering of external documents,
+  broad sentence-by-sentence verification,
+  or multimedia grounding. Do not overclaim.
+
+## Windows acceptance (CMD; focused first)
+
+```bat
+cd C:\Users\William\Desktop\Satou-AI-Companion-Assistent
+git fetch origin
+git switch --track origin/feature/v5-17-e3-grounded-answer-contract
+git pull --ff-only
+
+REM E3: 43 newly authored synthetic offline tests
+python -m unittest discover -s tests -p "test_v517_e3_grounded_answer_contract.py" -v
+
+REM E2 compatibility
+python -m unittest discover -s tests -p "test_v517_e2_human_evidence_ledger.py" -v
+
+REM Full suite
+python -m unittest discover -s tests -v
+```
+
+**Expected full inventory: 1326** (previous E2 1283 + 43).
+The existing Windows environment may skip 5 symbolic-link
+permission cases. **These are expected counts, NOT passing
+Windows results** until the actual commands run.
+
+Read-only smoke with the new code, **no flags or writes**:
+
+```bat
+python main.py
+```
+
+Inside Satou:
+
+```text
+/grounded-status
+/grounded-answer 1 1 Apakah Arknights permainan video seluler pertahanan menara?
+/evidence-ledger-status
+/exit
+```
+
+After user opt-in to E3 read-only flag ONLY,
+the same question should refuse because there is
+still no E2 human `supports_quote` decision.
+E2 `/evidence-ledger-status` should stay
+at **0** real stored reviews after these queries.
+
+### Acceptance checklist
+
+- [ ] E3 **43 focused** offline tests pass on Windows
+- [ ] E2 **36** and full expected **1326** tests pass
+- [ ] E3 status and command OFF by default; zero provider calls
+- [ ] E3 reader ON does **not** activate E2 write
+- [ ] Missing manual review -> explicit abstention/no citation
+- [ ] Current manual support + fresh source -> deterministic ID citation (synthetic)
+- [ ] Stale review, expired source, contradictory current review -> abstention
+- [ ] Unmatched question -> abstention without extra detail
+- [ ] No source, status or SQLite mutation; no memory/TaskFrame pollution
+- [ ] Real CLI OFF and optional ON denial smoke; no real E2 writes
+- [ ] Draft/unmerged; no default changes to normal chat or voice
+
+## Follow-on after E3
+
+**E3b** may experimentally test human-readable
+source panels, relevance classification and short
+LLM paraphrases with **deterministic atomic-claim
+validation** prior to returning any generated claim.
+This will require additional conservative acceptance
+and negative tests; do not silently replace E3's
+deterministic response with unrestricted generation.
+
+**E4** should compare candidate specialist models
+against the existing 60 public benchmark cases,
+factuality, instruction following, latency,
+VRAM, voice UX and TaskFrame context, without
+assuming a single local small model can
+self-certify facts.
