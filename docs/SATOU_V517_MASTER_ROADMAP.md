@@ -1528,3 +1528,85 @@ This does **NOT** validate the new D1 changes.
 See `docs/SATOU_V517_D_MODEL_REGISTRY_STICKY_ROUTER.md`
 for exact command syntax and Windows validation
 instructions. Keep D1 Draft, default-OFF, unmerged.
+
+
+---
+
+## v5.17-D1 Windows acceptance + D2 resource investigation — 2026-11-08
+
+**D1 actually validated on user's Windows laptop:**
+- D1 policy **34/34 passed**; C2 TaskFrame **35/35 passed**;
+  B thermal **26/26 passed**.
+- Full regression **1115 run: 1111 passed, 4 expected Windows
+  symlink skips**, zero errors/failures, 36.829 seconds.
+- CMD live model scope smoke: CRM uses manual chat pin and
+  Qwen3.5:2b, Gaming uses manual fast pin and Qwen3.5:0.8b.
+  Returning to CRM restores its chat pin and Task Brief;
+  command registry/status/preview used no model inference.
+  **D1 scoped-routing acceptance PASS** in this limited smoke,
+  not proof of high-quality model semantics.
+- Quality gap: when asked for **two CRM modules**, 2b
+  did not cleanly list **Inventory** and **Stock Movements**,
+  but speculated about orders/financial reporting.
+  Track model instruction-following/evidence quality separately.
+- NVIDIA 2-second samples: GPU **46–68°C**,
+  peak **3827 MiB** (nominal 4GiB -> ~93.4%),
+  max observed **88.08W**, idle/after
+  around **3094 MiB**. No evidence that
+  3094 MiB uniquely represents one/multiple
+  specific models; NVIDIA totals include other processes.
+  No conclusion that 68°C brief use predicts
+  safe 85–86°C continuous benchmarking.
+
+**D2 new branch:** `feature/v5-17-d2-resource-residency`
+stacked on **D1 Draft PR #22** (above C2 #21, B #20,
+A3 #19), with no merges/default changes.
+
+Implemented **D2 foundation, default OFF**:
+- Safe, explicit read-only `/residency-status`:
+  strictly loopback Ollama **GET /api/ps** plus
+  existing NVIDIA sensor snapshot. HTTP redirect
+  denied, 2-second timeout, 32KiB response cap,
+  16-model bound, strict payload/URL validation,
+  no raw external model data or prompt leakage.
+  Model `size_vram` metadata is distinguished
+  from NVIDIA all-process allocation and not
+  treated as additive ground truth.
+- `/residency-policy`: settings-only view,
+  no HTTP/GPU calls.
+- New explicitly opt-in
+  `SATOU_MODEL_LIFETIME_ENABLED=false`;
+  when ON only **direct chat and streaming**
+  sends a bounded Ollama `keep_alive`
+  (`fast=0` for unload-after-request,
+  `chat=30s` for short reuse by default).
+  Allowed TTLs: 0/15s/30s/60s/120s/300s.
+  OFF preserves existing 30m and every
+  older code path. Does not issue another
+  HTTP request, `ollama stop`, model pull,
+  or change power/clocks/fans.
+- Nothing here guarantees one model
+  exclusively owns VRAM; external Ollama
+  clients, embedding, voice warmup,
+  research and existing resident
+  models are NOT controlled by this
+  opt-in direct chat-only budget.
+- Added **26** offline D2 tests covering
+  strict localhost GET, redirect defense,
+  payload bounds/sanitization, no-action
+  diagnostics, conditional TTL, explicit
+  chat/fast streaming, default-off behavior.
+
+**Pending D2 acceptance**: new focused tests
+and full suite Windows rerun; prior D1
+baseline 1115 + 26 tests implies **1141
+expected cases** (not a pass claim).
+Then read-only `/residency-status` and
+few short monitored local interactions;
+compare `ollama ps` and NVIDIA device
+memory before/after to identify actual
+resident Ollama models. Keep D2 flag OFF
+until new tests pass. No hot stress loop
+or automatic unrelated Ollama stops.
+
+See `docs/SATOU_V517_D2_RESOURCE_RESIDENCY.md`.
