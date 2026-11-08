@@ -294,6 +294,18 @@ New C2 changes on the **same Draft PR #21**, not merged:
   SATOU_TASK_CONTEXT_ENABLED=false** default flag.
   No model upgrade or global output-budget change.
 
+**Cloud privacy boundary:** `/task-brief` does not
+directly append extra brief text to a `!cloud` request.
+However, a previous **assistant reply could repeat or
+paraphrase** that brief in the normal task history.
+An explicitly requested `!cloud` turn still uses
+the existing conversation-history forwarding
+rules. Therefore this is *not* a guarantee that
+brief contents can never be included in user-approved
+cloud traffic. Avoid sensitive task details when
+choosing cloud routing; cloud permissions and
+history-sharing controls are separate future work.
+
 **Operational implication:** a task's initial **description
 should preferably be set through `/task-brief`**, which
 requires **no model generation at all**. This directly
