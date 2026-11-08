@@ -1,0 +1,178 @@
+# Satou v5.17-B — Generation Reliability + Opt-in Thermal Admission
+
+**Status:** draft, not merged, **Windows regression pending**. Based on
+`feature/v5-17-a3-cross-family-evaluation` (Draft PR #19).
+This adds protective infrastructure, **not a new model or benchmark winner**.
+
+## What changed
+
+### 1. Non-streaming generation completion
+
+`satou.providers.ollama.Ollama.chat` now checks Ollama's
+`done_reason` before returning generated text. When the Ollama API
+returns `length`, the partial reply is **not returned**. It raises
+`ProviderError` with the hint to request a shorter answer or update
+`SATOU_MAX_TOKENS`; no partial model answer is printed in the error.
+
+`Assistant.reply()` only appends to `history` or optional memory logging
+after the provider returns normally. This prevents a length-truncated
+non-streaming reply from becoming an authoritative completed turn.
+Unknown explicit completion reasons and `done=false` also fail closed.
+
+**Compatibility:** old test mocks that omit `done_reason` remain accepted
+for legacy API-contract compatibility, but are labelled internally as
+`last_done_reason=None` (unconfirmed); live Ollama should report
+`stop` or `length`. The streaming adapter already rejected
+`done_reason=length` in prior versions. The default token limits
+remain unchanged (`SATOU_MAX_TOKENS=128`,
+`SATOU_VOICE_MAX_TOKENS=256`); this change does **not**
+retry truncated output automatically or invent missing text.
+
+### 2. Thermal admission guard — opt in only
+
+`satou/core/thermal_guard.py` adds local-only sensor snapshots via a
+hard-coded `nvidia-smi` executable and allowlisted command arguments
+using `subprocess.run(shell=False)`, a 2-second timeout, bounded
+parsing, and **no raw error output**.
+
+When `SATOU_THERMAL_GUARD_ENABLED=true` (default false), the
+single-assistant guard checks temperature before these paths:
+- `Assistant.reply()` direct local Ollama generation (text + non-stream voice)
+- `Assistant.reply_stream()` direct local Ollama generation
+- `VoiceEngine.warmup()` Ollama model preloading
+
+It admits **one direct LLM inference at a time** per Assistant object,
+and closes the reservation on success, exception, cancellation or
+generator close. This limits accidental concurrent direct requests
+without adding a background scheduler or mutating GPU state.
+
+While an admitted **token stream is actively yielding**, an extra
+temperature checkpoint is attempted approximately once every
+5 seconds. Reaching stop temperature during streaming raises
+`ThermalGuardError`, aborts the rest of the stream, and prevents
+the unfinished turn from being committed to conversation history.
+Tokens already emitted/audio already played cannot be retracted.
+
+| Policy threshold | Default | Behavior |
+| --- | ---: | --- |
+| Warn | 80 C | Admit but recommend observing load |
+| Stop | 85 C | Reject new inference / abort at periodic streaming check |
+| Resume | 75 C | Allow new inference after a stop/cooldown latch |
+
+These are **user-defined conservative policies** for the current
+workstation, NOT Nvidia damage/slowdown thresholds.
+The user's Nvidia driver reported 87 C thermal management target,
+97 C slowdown, 100 C shutdown; **97/100 C are never recommended
+operating setpoints**. The 85 C stop policy is intentionally below
+the driver's thermal target. Adjust only after reviewing machine
+cooling and testing.
+
+**Fail closed:** if guard is enabled but NVIDIA telemetry is missing,
+malformed or times out, new directly guarded local inference is denied
+rather than silently bypassing the policy. Normal deterministic
+non-LLM shortcuts and optional cloud routing are unaffected by this
+local-only check; **this guard does not itself authorize cloud calls**.
+
+**Limitations, especially for long-running tasks:**
+- Sensor snapshots at request admission; no hard real-time interrupt
+  for a blocking **non-streaming** Ollama request already in flight.
+- Streaming samples happen between tokens, not during a stalled
+  network/model call. A max of ~2 seconds may be spent reading the
+  sensor at each checkpoint.
+- Other Ollama access paths (manual research, embeddings, direct
+  provider use, standalone benchmarks, independently constructed
+  Assistant instances, and external processes) are **not** protected
+  by this per-Assistant gate. It is not a system-wide GPU scheduler.
+- Does not control CPU temperature, fan curves, GPU power limits,
+  VRAM peak, or 24/7 stability; a baseline and a monitored sustained
+  workload are still needed. Never claim it eliminates heat damage.
+- No power/driver configuration changes, no automatic `ollama stop`,
+  no idle unloading, no downloading models, no scheduling tasks.
+- Short answers may finish before the next 5-second streaming check.
+  In that case preflight was the only sensor observation.
+
+These gaps belong to future v5.17-D resource scheduling and an
+explicitly tested watchdog, not to silent changes in this draft.
+
+### 3. Local-only diagnostics
+
+`/thermal-status` in `python main.py` reads one NVIDIA snapshot
+and reports current device temperature / used VRAM / power. It is
+read-only and works even with thermal admission **OFF**.
+
+`python -m scripts.thermal_check` is a separate bounded monitor.
+It never starts Ollama or contacts cloud/web and never stores raw
+data to disk. Available options:
+
+```bat
+python -m scripts.thermal_check
+python -m scripts.thermal_check --samples 6 --interval 3
+```
+
+The second command takes 6 samples with 3-second intervals
+(15 seconds between first and last). Counts must be 1-30 and
+intervals 1-30 seconds. Exit code 2 indicates one or more failed
+sensor reads; exit code 0 means readable snapshots, **not**
+a certification of long-term temperature safety.
+
+## Windows validation sequence (before enabling)
+
+```bat
+git fetch origin
+git switch --track origin/feature/v5-17-b-reliability-thermal-guard
+git pull --ff-only
+
+REM Focused software regressions, no Ollama or external calls
+python -m unittest discover -s tests -p "test_v517_b_reliability_thermal.py" -v
+python -m unittest discover -s tests -p "test_quality_benchmark*.py" -v
+python -m unittest discover -s tests -p "test_ollama_stream.py" -v
+
+REM Full regression; the previous A3 baseline was 1017 tests, 4 Windows skips
+python -m unittest discover -s tests -v
+
+REM Bounded read-only sensor diagnostic
+python -m scripts.thermal_check --samples 6 --interval 3
+
+REM Optional read-only status in Satou's text CLI
+python main.py
+/thermal-status
+/exit
+```
+
+**Do not enable the new guard or run long continuous model loops
+until the regression suite passes on Windows.**
+
+## Optional explicit activation (after tests)
+
+In the local untracked `.env` file only, if you choose to
+enable it (never commit `.env`):
+
+```dotenv
+SATOU_THERMAL_GUARD_ENABLED=true
+SATOU_THERMAL_WARN_C=80
+SATOU_THERMAL_STOP_C=85
+SATOU_THERMAL_RESUME_C=75
+```
+
+The `.env.example` remains OFF by default. Running `/thermal-status`
+does not enable thermal blocking; it is a report-only tool.
+
+## Regression scope / acceptance checklist
+
+- [ ] New offline tests pass on actual user Windows setup.
+- [ ] Full existing suite passes with the usual 4 Windows symlink skips.
+- [ ] User confirms `/thermal-status` reads values comparable to `nvidia-smi`.
+- [ ] Direct `Ollama.chat` length error never returns a partial answer.
+- [ ] Streaming thermal stop does not commit a partial turn.
+- [ ] Guard disabled does **not** invoke NVIDIA subprocess.
+- [ ] Guard enabled with no sensor fails closed for local direct replies.
+- [ ] User-approved short live smoke under temperature monitoring.
+- [ ] No unexpected disruption to Piper, speech recognition, research
+  permission, knowledge store, cloud opt-ins or tool execution.
+- [ ] No merge, production model switch, or dependency installation
+  before review.
+
+**A3 model comparisons continue separately.** The evaluation harness,
+fixtures, Qwen/Llama model settings, and existing Draft PR #19 were
+not modified by this branch. Any source-specific model responses are
+public synthetic benchmarks; they are not proof of factual reliability.
