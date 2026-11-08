@@ -15,7 +15,6 @@ from satou.core.assistant import Assistant
 from satou.research.dialogue_context import (
     ResearchDialogueSession, followup_kind, followup_reply,
 )
-from satou.settings import Settings
 
 
 class DialogueParserTests(unittest.TestCase):
@@ -120,6 +119,7 @@ class DialogueRuntimeTests(QueueFixture):
         self.ai.local = Mock()
         self.ai.cloud = Mock()
         self.ai.memory = Mock()
+        self.ai.memory.search.return_value = []
         self.ai.history = []
 
     def _talk(self, text):
@@ -361,8 +361,13 @@ class DialogueRuntimeTests(QueueFixture):
             main()
         fake.clear_research_context.assert_called_once()
 
-    def test_default_settings_mode_is_off(self):
-        self.assertFalse(getattr(Settings(), "research_dialogue_enabled"))
+    def test_missing_legacy_dialogue_setting_remains_off(self):
+        # Older SimpleNamespace fixtures have no new flag; the feature must
+        # be opt-in even for a manually enabled Phase 1 advisor.
+        del self.settings.research_dialogue_enabled
+        answer = self._talk("cek bukti klaim 3")
+        self.assertIn("Audit lokal klaim #3", answer)
+        self.assertFalse(self.ai.research_followup_ready("apa kekurangannya?"))
 
     def test_readonly_helper_rejects_invalid_kind(self):
         with self.assertRaises(ValueError):
