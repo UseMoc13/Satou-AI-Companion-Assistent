@@ -1158,3 +1158,37 @@ SQLite writes, or changes to the real .env**. See
 [Phase 2.2 details and Windows test instructions](docs/ANSWER_VERIFICATION_V516_PHASE22.md).
 Stacked draft PR awaits Windows regression tests and explicit
 approval before any merge.
+
+
+## Satou v5.17+ — Quality-First Multi-Model Roadmap (draft branch)
+
+Following 983 Windows regression tests (979 pass, 4 symlink skips) and
+a real Qwen3.5:2b factual hallucination with an answer clipped at
+128 tokens, the roadmap prioritizes improving **answer quality,
+cross-model context, and safe orchestration** before autonomous
+online search, UI avatars or additional tools.
+
+Read the updated non-destructive plan:
+
+- [v5.17+ MASTER ROADMAP — open-source gap analysis, model candidates, milestones, risks and release gates](docs/SATOU_V517_MASTER_ROADMAP.md)
+- [ADR-017 — ONE Satou identity / shared context across replaceable models](docs/SATOU_ADR_017_MULTIMODEL_CONTEXT.md)
+- [v5.17-A Quality Benchmark Protocol — opt-in local-only evaluation](docs/SATOU_V517_BENCHMARK_PROTOCOL.md)
+
+An initial **26-case public synthetic seed** covers facts, reasoning,
+coding, cross-topic conversation, companion style, tools and voice.
+It does NOT establish any model accuracy score. Run from the repo root:
+
+```powershell
+python -m scripts.quality_benchmark
+
+# EXPLICIT local Ollama inference only; no cloud/web or model download:
+python -m scripts.quality_benchmark --run --model qwen3.5:2b --limit 10
+python -m scripts.quality_benchmark --run --model qwen3.5:2b --category facts --show-answers
+```
+
+The runner never persists generated answers or personal prompts,
+and only reports lexical hints as diagnostics; blind human review
+is required before selecting "best" specialist models.
+**21 new standalone offline tests**, target **1004 total** on Windows,
+not yet validated. This branch does NOT change production routing,
+personal SQLite, `.env`, cloud permissions or merged PR history.
