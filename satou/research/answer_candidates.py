@@ -107,9 +107,16 @@ class CandidatePreview:
     held: int = 0
     resolved: int = 0
     decomposed: int = 0
+    # v5.16 phase 2.2: facet counts only, original compound text not stored.
+    atomic_guard_mode: bool = False
+    atomic_splits: int = 0
+    atomic_withheld: int = 0
 
 
-def extract_answer_candidates(answer: str, origin: str = "chat") -> CandidatePreview | None:
+def extract_answer_candidates(
+    answer: str, origin: str = "chat",
+    *, allow_atomic_developer_identity: bool = False,
+) -> CandidatePreview | None:
     """Heuristic preview from a complete LLM answer. False negatives are OK.
 
     None means refused (oversize/sensitive/malformed). Empty candidates
@@ -173,6 +180,13 @@ def extract_answer_candidates(answer: str, origin: str = "chat") -> CandidatePre
                 or (_LOCATION_VERB.search(candidate)
                     and _HAS_ENTITY.search(candidate))
             )
+            if not anchored and allow_atomic_developer_identity:
+                # Only a strict "Title dikembangkan oleh Team/Studio X"
+                # identity may omit a date. No general subject guessing.
+                from satou.research.atomic_claim_quality import (
+                    is_atomic_developer_identity,
+                )
+                anchored = is_atomic_developer_identity(candidate)
             if not anchored:
                 continue
             fingerprint = candidate.casefold()
@@ -205,12 +219,18 @@ class AnswerCandidateSession:
         self._created = None
 
     def capture(self, answer: str, origin: str,
-                *, grounding_enabled: bool = False) -> None:
+                *, grounding_enabled: bool = False,
+                atomic_guard_enabled: bool = False) -> None:
         self.clear()
         if grounding_enabled:
             # Lazy import: grounding imports this module's candidate schema.
             from satou.research.claim_grounding import ground_answer_candidates
             preview = ground_answer_candidates(answer, origin)
+            if atomic_guard_enabled:
+                from satou.research.atomic_claim_quality import (
+                    atomic_guard_preview,
+                )
+                preview = atomic_guard_preview(preview)
         else:
             preview = extract_answer_candidates(answer, origin)
         if preview is not None:
@@ -250,6 +270,17 @@ def format_candidate_preview(preview: CandidatePreview | None,
         lines.append(
             "  Subjek dari jawaban model BELUM diverifikasi. "
             "Klausa tertahan tidak boleh otomatis dikirim ke worker."
+        )
+    if preview.atomic_guard_mode:
+        lines.append(
+            "  Atomic Quality Guard: "
+            f"{preview.atomic_splits} klaim komposit diuraikan; "
+            f"{preview.atomic_withheld} klausa/atribut ditahan."
+        )
+        lines.append(
+            "  Identitas pengembang dan tahun ditinjau TERPISAH. "
+            "Genre/kategori yang tidak cukup berjangkar tidak "
+            "otomatis dianggap terverifikasi."
         )
     if not preview.candidates:
         lines.append(
