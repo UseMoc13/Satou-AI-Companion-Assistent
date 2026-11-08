@@ -222,3 +222,31 @@ Indonesian prompt contract and concrete rubric. The harness should:
 
 All other model choices remain provisional until those answers are
 measured on the actual workstation.
+
+---
+
+## v5.17-A progress checkpoint — 2026-11-08
+
+**Do not confuse implementation, automated tests, and live model quality.**
+
+| Subgate | Evidence and status |
+| --- | --- |
+| Baseline harness and 26-case suite | Implemented on v5.17-A draft PR #17 |
+| Initial focused tests | User-reported Windows run: 21/21 passed |
+| Initial full regression | User-reported Windows run: 1004 total, 1000 passed, 4 symlink skips, 0 FAIL / ERROR |
+| Qwen3.5:2B initial first-10 baseline | User-reported: median 2.683 s @128 output cap (1 truncated); median 2.704 s @256 (0 truncated) |
+| Actual factual correctness of 2B | Preliminary Hollow Knight error observed; **not scored or accepted** |
+| Qwen3:4B and Qwen3.5:4B Q4_K_M | **No live paired comparison yet** |
+| Extended 60-case coverage | Added as v5.17-A2 draft changes; new tests and Windows live runs **pending** |
+| Human review, VRAM, model digests, repeatability | **Pending** |
+| v5.17-A final acceptance / role model selection | **NOT COMPLETE** |
+| v5.17-B generation reliability | Not yet started in this checkpoint |
+
+A2 only changes standalone benchmark fixtures, review/metadata mechanics,
+offline tests and documentation. No production runtime refactor, model pull,
+cloud grant, memory/knowledge database modification, settings change, or merge.
+The original 26-case seed remains immutable for reproducibility.
+
+Read `docs/SATOU_V517_BENCHMARK_PROTOCOL.md` for controlled Windows
+model comparisons and manual-review acceptance gates. Continue to v5.17-B
+only after A's required evaluation evidence is available and reviewed.
