@@ -1,0 +1,224 @@
+# SATOU — MASTER ROADMAP v5.17+ (quality-first, local-first, multi-model)
+
+**Date:** 2026-11-08  
+**Status:** Approved direction to *plan and begin non-destructive work*; model selection,
+cloud grants, migrations, new UI, and merges still require explicit decisions.
+This document supersedes feature-order suggestions in older roadmaps, but DOES
+NOT delete, mutate or mark old v5.16 reviews as merged.
+
+**Target workstation:** Windows 11, Intel i7-12700H, 32 GB RAM, NVIDIA RTX 3050
+4 GB VRAM. Local inference is preferred. A 3.3 GB model WEIGHT FILE is not
+a guarantee of 4 GB VRAM residency (KV cache, vision encoder, desktop, CUDA
+runtime and allocations have overhead). Never preload multiple heavyweight
+LLMs by default.
+
+**Observed baseline (user, 2026-11-08):** v5.16 Phase 2.2 branch:
+45/45 focused tests OK, 983 full tests, 979 pass, 4 Windows symlink skips,
+0 failures. Actual Qwen3.5:2b answer about Hollow Knight hallucinated
+developer date/origins and ended at **128 generated tokens**; Phase 2.2
+preview withheld all candidates, so no local verification job was created.
+Unit tests demonstrate software behavior, NOT model factual accuracy.
+
+## Product decision
+
+Build ONE **Satou** assistant identity and ONE shared context/permission system,
+coordinating multiple **specialized local models and deterministic capabilities**,
+with optional cloud only after explicit grants. Models are replaceable inference
+engines, NOT independent personas, memories or permission-holders.
+
+**Do not restart the repository or blindly import whole external frameworks.**
+Preserve existing: Piper, faster-whisper, approved PC allowlist/tool registry,
+Ollama/Gemini adapters, SQLite personal memory, Knowledge Store, provenance/
+research diagnostics, explicit web consent, v5.16 candidate/workers and tests.
+
+### Open-source comparison — design patterns, not copied code
+
+| Project | Verified architectural reference | What Satou should adopt | What Satou should NOT assume |
+| --- | --- | --- | --- |
+| isair/jarvis | local-first desktop voice/chat, shared diary, memory graph, MCP, agent-behavior evaluations | live-model behavioral evaluations, user-facing diagnostics, memory continuity | reported scores transfer to Satou hardware or models |
+| leon-ai/leon | controlled/smart/agent modes, skills -> tools, context, layered memory (2.0 developer preview) | split deterministic actions from agent planning | dev-preview architecture is production-ready on Windows |
+| moeru-ai/airi | voice, digital companion avatar, apps/games integrations; many WIP | persona/voice/avatar event separation | render/voice/game modules are free in VRAM/CPU |
+| letta-ai/letta-code | persistent agent identity, recall vs context window, memory blocks | session/task/memory ownership outside LLM | auto-learning model statements are verified user facts |
+| OpenVoiceOS/architecture | session carrier, bus, modular voice pipeline specs (draft) | stable voice event interface, cancellable turns | must adopt OVOS runtime wholesale |
+| SillyTavern | persona/character cards, presets, RAG | one versioned persona contract across models | roleplay prompt is an authorization policy |
+
+Sources (re-check licenses before adopting code):
+https://github.com/isair/jarvis
+https://github.com/isair/jarvis/blob/main/EVALS.md
+https://github.com/leon-ai/leon
+https://github.com/moeru-ai/airi
+https://github.com/letta-ai/letta-code
+https://github.com/OpenVoiceOS/architecture
+https://github.com/SillyTavern/SillyTavern
+
+### Code audit — grounded implementation gaps
+
+1. \`satou/core/assistant.py\` constructs most normal responses by sending
+   \`system_prompt + optional local knowledge + history[-12:] + user\` to
+   the selected LLM. No cross-model TaskFrame/suspended-topic registry.
+2. \`satou/core/router.py\`: \`!fast\`, \`!local\`, \`!cloud\` explicit,
+   otherwise \`chat\`. Web suggestion lives elsewhere. No unified
+   cost/accuracy/latency-aware routing in the main reply path.
+3. \`satou/settings.py\`: \`SATOU_MAX_TOKENS=128\` default, context 4096.
+   Local \`Ollama.chat\` currently returns content without refusing
+   \`done_reason=length\`; streamed path DOES reject length.
+4. \`satou/core/persona.py\` mixes companion style, memory, tool policy
+   and answer behavior in one system prompt; not versioned across models.
+5. \`satou/memory/retrieval.py\` offers bounded contextual facts, but
+   history/task-state reconstruction isn't unified for topic switching.
+6. Local RAG (\`_knowledge_context\`) is opt-in; existing evidence
+   and offline claim checks tend to be downstream of generated answers.
+   Lexical evidence overlap is NOT an entailment or truth judgment.
+7. \`satou/tools/planner.py\` validates proposals and has a safe
+   allowlist. Expand only via permissioned typed capabilities, never
+   raw shell execution from untrusted model output.
+
+### System layers (single owner per responsibility)
+
+\`\`\`text
+ User text / voice / (later) camera / screen
+        |
+ Speech gateway -> turn_id and cancellation
+        |
+ Satou Core / Session + Task Context Manager  <--- Persona profile
+        |       |                  |
+        |       +- personal facts (opt-in, local)
+        |       +- immutable user/tool-turn evidence
+        |       +- TaskFrame active/suspended + handoff
+        |
+ Intent / Risk Router (local deterministic default)
+        |
+ Capability Policy & Permission Ledger (NOT controlled by model)
+        |
+ +------------------+------------------+--------------------+
+ | local fast/chat   | evidence-first   | permissioned tools |
+ | or coder/vision   | RAG, manual web  | PC actions, vision |
+ +------------------+------------------+--------------------+
+        |
+ Model Registry + VRAM Scheduler (sticky routing, serial load)
+        |
+ Answer Composer + Quality Gate (scope, sources, length, uncertainty)
+        |
+ ONE Satou response + UI/TTS + result state + safe telemetry
+\`\`\`
+
+**Non-negotiable rule:** model inference output is *untrusted*.
+Only trusted user input, observed tool results, bounded sourced evidence
+and explicit approvals may populate authoritative task state.
+
+### v5.17+ execution roadmap (order is a dependency, not a calendar)
+
+| Stage | Deliverables | Acceptance gate |
+| --- | --- | --- |
+| **P0 / v5.17-A** Quality Baseline | pinned offline public scenarios, explicit Ollama-only benchmarking, run profiles and rubric, baseline 2B vs 4B candidates; separate unit vs live model tests | no web/cloud by default; no private prompt logs; reproducible manifest; a real Windows benchmark report |
+| **P0 / v5.17-B** Generation Reliability | non-streaming \`done_reason=length\` handling, consistent streaming semantics, configurable output profiles (voice vs text) and token limits, error vs final-answer distinction | 0 truncated completions presented as completed; targeted regression + 983 existing tests |
+| **P0 / v5.17-C** Unified Context Manager | session IDs, bounded last turns, structured TaskFrame (active/suspended), topic handoff, relevant memory, provenance, no hallucinated summaries | 3 topic switches and returns preserve right task; wrong-context injection zero; no memory writes unless opt-in |
+| **P0 / v5.17-D** Model Registry & Sticky Router | model manifest/capabilities, explicit override priority, task routing, keep-alive/unload policy, GPU/CPU fallback, one high-load LLM at a time | compare 2B, Qwen3 4B, Qwen3.5 4B; routing acceptance tests; swap overhead measured |
+| **P1 / v5.18-A** Evidence-First Answer | intent-based factual gating, local evidence before generation, source-bound answer composing, calibrated no-evidence response | for source-required cases, no fabricated dates; cite only observed source IDs; existing v5.16 worker remains downstream diagnostic |
+| **P1 / v5.18-B** Consent + Budget | carry forward old v5.16 Phase 3: provider-specific time-limited opt-in, per-day/month/per-turn reservations, revocation, privacy classification | zero external calls without active explicit grant; no fallback piggyback; bounded atomic budget |
+| **P1 / v5.19** Task Orchestrator | task state graph, typed safe skills, execution feedback, rollback/cancel, per-task approvals | successful 3-step simulated coding/file workflows, safe denial, no autonomous shell |
+| **P1 / v5.20** Memory & Persona | versioned persona contract, explicit episodic memory opt-in, fact correction/deletion, stale provenance | no assistant hallucination promoted to user fact; cross-model style consistency and recall benchmarks |
+| **P2 / v5.21** Voice UX & Desktop UI | reusable event stream, responsive TTS/STT, mic indicators, model/evidence/approval status | interrupt/stop consistent; device-off mocks pass; user voice acceptance |
+| **P2 / v5.22** Vision, Camera, Avatar | opt-in screenshots/camera, measured vision candidate, optional Live2D/3D | no capture without session consent; works within resource budget; avatar cannot block assistant |
+| **P2 / v5.23** Hardening & Release | packaging, rollback, feature flag retirement, docs/backup, threat model, latency dashboard | Windows fresh install and recovery drill, no secrets in artifacts |
+
+v5.16 Phase 1/2/2.1/2.2 remain **validated foundations** but are not
+general-purpose factual reasoners. Avoid indefinite regex patches to
+make one model hallucination pattern pass.
+
+### Model shortlist — hypotheses to benchmark, not winners
+
+| Role | Candidate / baseline | Primary evaluation | Cost constraint |
+| --- | --- | --- | --- |
+| fast/router | existing \`qwen3.5:0.8b\` | routing, intent, memory | avoid extra call for obvious input |
+| chat baseline | existing \`qwen3.5:2b\` | Indonesian fluency, speed | 4 GB VRAM, voice latency |
+| candidate companion | \`qwen3:4b\` | topic switches, humor, persona | ~2.5GB weight download; runtime larger |
+| candidate general/vision | \`qwen3.5:4b-q4_K_M\` | fact QA, reasoning, screenshot | ~3.3GB weights; 4GB GPU not guaranteed |
+| candidate coder | \`qwen2.5-coder:3b\` | Python, SQL, Laravel tests | evaluate vs general 4B |
+| embeddings | existing \`embeddinggemma\` | retrieval accuracy | separate smaller model; lazy load |
+| speech | existing faster-whisper + Piper | WER and speech latency | CPU share; avoid VRAM conflict |
+| cloud fallback | existing Gemini adapter | difficult tasks only | user-specific approval and privacy budget |
+
+Current Ollama metadata:
+https://ollama.com/library/qwen3.5/tags
+https://ollama.com/library/qwen3/tags
+https://ollama.com/library/qwen2.5-coder/tags
+https://ollama.com/library/embeddinggemma
+
+**Never pull/unload/update models automatically**; the benchmark
+does not change \`.env\` or install dependencies. Benchmark candidates
+are not claims of superiority. Model versions/digests must be pinned
+in actual reproducible runs.
+
+### v5.17-A benchmark protocol (first implementation)
+
+Use small, *public synthetic* baseline seed cases with a fixed
+Indonesian prompt contract and concrete rubric. The harness should:
+- Default to **list/offline**; any local Ollama call requires \`--run\`
+  and an explicit \`--model\`.
+- Never contact cloud/web, read personal chat/knowledge DB, modify
+  \`.env\`, or execute code suggested by a model.
+- Track model/version, explicit \`num_ctx\`, token limit, latency,
+  prompt/eval token counts and \`done_reason\` where available.
+- Record no raw user messages, source documents or model completions
+  by default; public test prompts may be viewed from tracked fixtures.
+- Treat lexical hints as **diagnostics only**, not a correctness score.
+  Blind human review of factuality, usefulness, context and Indonesian
+  persona is still required for a final model recommendation.
+- Add 60+ scenarios across: factual QA, source-required abstention,
+  coding, reasoning, context-switching, companion, safe tool refusal,
+  memory boundaries and voice concise response.
+- Include multiple output caps (128 / 256 / 384) for truncation
+  measurement, and repeat seeds/cases for stability.
+- Use real model responses for quality benchmarks, never claim a mock
+  test implies an LLM is accurate.
+
+**Proposed release gates (targets, NOT observed scores):**
+  * no regression in 983 legacy tests;
+  * zero truncated completions falsely presented as final;
+  * zero unauthorized external calls or unsafe actions;
+  * zero cross-task context contamination in deterministic tests;
+  * live factual hallucination rate **measurably lower** than 2B
+    baseline under paired, human-reviewed scenarios;
+  * choose default model by quality + latency + VRAM, not just accuracy.
+
+### Risk register and mitigations
+
+| Risk | Mitigation |
+| --- | --- |
+| GPU 4GB thrash and model swap stalls | sticky model, lazy-load, observe CPU/GPU, one heavy LLM; no fixed fantasy latency claim |
+| model switching loses meaning | one Session/TaskContext owner + source-backed snapshots, no model-private history |
+| summary hallucinates preferences/results | never promote assistant text; retain references to original user/tool events |
+| evidence false positives | source provenance, date/entity/scope, unknown instead of certainty |
+| automation overreach | immutable trust boundary between model proposals and permission ledger |
+| provider privacy/cost | offline default, scoped grant, no implicit cloud and no automatic fallback |
+| too many layers | milestones with exit gates and small draft PRs; preserve existing interfaces |
+| code/license incompatibilities | study architecture, review licenses per imported file; do not transplant whole projects |
+
+### Branch/merge/migration plan
+
+- Existing v5.16 phases are **stacked draft PRs**, not confirmed
+  integrated into \`develop\`; continue on a new feature branch
+  based on the last Phase 2.2 draft head.
+- Integrate by review in dependency order, after Windows regressions.
+- No \`.env\` change, DB schema destructive migration, automatic model
+  downloads, provider permission, or merge from this plan alone.
+- First implementation may safely add standalone, **opt-in**
+  benchmark tooling and tests without touching runtime behavior.
+- Next focused PR: reliable non-streaming length detection, then
+  context-layer contracts and multi-model handoff test fixtures.
+
+### Decision points after v5.17-A Windows report
+
+1. Did any 4B candidate reduce factual errors enough to justify
+   swap/CPU cost on actual RTX 3050?
+2. Does \`qwen3:4b\` or \`qwen3.5:4b\` meet Indonesian companion
+   quality while retaining acceptable first-response latency?
+3. Should coding use a specialist or the best general 4B?
+4. Does a voice-specific low-latency profile beat global model
+   switching for short exchanges?
+5. Which tasks truly need online evidence; which can stop at
+   "belum bisa memastikan" without spending quota?
+
+All other model choices remain provisional until those answers are
+measured on the actual workstation.
