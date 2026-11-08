@@ -1130,3 +1130,31 @@ database writes or automatic online consent. The user's actual
 
 See [Phase 2.1, safety and Windows tests](docs/ANSWER_VERIFICATION_V516_PHASE21.md).
 Stacked draft based on v5.16 Phase 2 (PR #14). Windows validation pending.
+
+
+### Experimental v5.16 Phase 2.2 — Atomic Claim Quality Guard
+
+Optional, **default-OFF** `SATOU_ANSWER_ATOMIC_GUARD_ENABLED=false`
+requires BOTH `SATOU_ANSWER_CANDIDATES_ENABLED=true` and
+`SATOU_ANSWER_GROUNDING_ENABLED=true` to affect new answers.
+It expands a narrowly recognized mixed claim, e.g. the local model
+said *"Hollow Knight adalah sebuah game platformer yang dikembangkan
+oleh Team Cherry pada tahun 1995"*, into two **UNVERIFIED** candidates:
+`Hollow Knight dikembangkan oleh Team Cherry` and
+`Hollow Knight dikembangkan pada tahun 1995`. The separate genre
+classification is held rather than treated as verified. Unsupported
+relative-clause forms are withheld; no semantic NER/LLM guessing.
+
+The existing read-only local worker checks those two candidates
+**individually** and requires a requested development year to
+appear in the SAME stored evidence excerpt, never only the source
+title. `POTENTIAL_LOCAL_MATCH_UNVERIFIED` remains a *lexical*
+diagnostic, NOT proof; `SCOPE_MISMATCH_NEEDS_REVIEW` is not a
+factual contradiction. Max five preview candidates and three
+local jobs per completed answer remain unchanged.
+
+This adds **no external search, internet consent, model calls,
+SQLite writes, or changes to the real .env**. See
+[Phase 2.2 details and Windows test instructions](docs/ANSWER_VERIFICATION_V516_PHASE22.md).
+Stacked draft PR awaits Windows regression tests and explicit
+approval before any merge.
