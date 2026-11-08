@@ -180,7 +180,7 @@ class ThermalReadTests(unittest.TestCase):
             self.assertEqual(decision.temperature_c, 75)
 
     def test_checkpoint_interrupts_hot_active_stream_and_latches(self):
-        readings = iter([gpu(52), gpu(85), gpu(80), gpu(74)])
+        readings = iter([gpu(52), gpu(85), gpu(80), gpu(74), gpu(74)])
         guard = ThermalGuard(reader=lambda: next(readings))
         with guard.admission():
             with self.assertRaisesRegex(ThermalGuardError, "streaming dihentikan"):
