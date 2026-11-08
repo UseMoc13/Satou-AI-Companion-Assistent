@@ -1203,3 +1203,91 @@ ownership across all local provider paths; account
 for the observed VRAM persistence after inference.
 These future stages must be implemented separately,
 not silently implied by v5.17-B's passing smoke.
+
+
+---
+
+## v5.17-C explicit Unified Task Context implementation — 2026-11-08
+
+**New stacked feature branch:** `feature/v5-17-c-unified-task-context`,
+based on `feature/v5-17-b-reliability-thermal-guard`
+(PR #20; B had a successful Windows user-run 1046-test
+regression and a short guarded Qwen smoke). **C's new
+code has not yet been Windows-tested.**
+
+### Implemented
+
+- A dedicated, **RAM-only** `TaskContextManager` in
+  `satou/core/task_context.py`: at most **five**
+  user-labelled TaskFrames, monotonically assigned
+  session IDs, a separate general-chat slot, explicit
+  active/suspended state, last **12 complete
+  user/assistant pairs**, and max **20,000 characters**
+  of saved transcript per slot.
+- **No AI-generated summaries, automatic topic detection,
+  authoritative task fact extraction, or new SQLite
+  persistence**. History is copied only at explicit
+  transitions. Oversized history is dropped by whole
+  pairs rather than cutting technical text; omitted
+  task turns are reported in status. Task labels stay
+  out of model system prompts.
+- A single Assistant retains task-specific `history`
+  across **!fast / !local** model changes, so the
+  model is a replaceable inference engine—not a
+  separate persona/memory owner. A fixed task-context
+  system note labels prior assistant messages as
+  unverified dialogue, not authoritative tool outcomes.
+- Manual text CLI commands:
+  `/task-start JUDUL`, `/task-list` /
+  `/task-status`, `/task-switch ID`,
+  `/task-pause`, `/task-close ID`.
+  `/reset` now clears all ephemeral task slots
+  and general transcript when opt-in is enabled.
+  Existing persistent personal SQLite facts and
+  permission policies remain unchanged.
+- On successful scope transitions, the previous
+  research Claim ID follow-up state and answer
+  preview/worker are invalidated; command failure
+  leaves current history untouched. Spoken text is
+  **not parsed into slash commands**.
+- A task-generation counter rejects late **text,
+  streaming, research** commits after a task switch.
+  Streaming checks on each token and before history
+  commit; this prevents wrong-task memory pollution,
+  although already emitted audio cannot be retracted.
+- **Default OFF** `SATOU_TASK_CONTEXT_ENABLED=false`
+  added to `satou/settings.py` and `.env.example`.
+  New offline tests in
+  `tests/test_v517_c_task_context.py` cover
+  three-topic return, transcript isolation,
+  cross-model handoff, invalid IDs/control chars,
+  bounded history, task closure/reset, negative
+  side effects, stale nonstream and streaming replies.
+- Full user testing protocol and examples:
+  `docs/SATOU_V517_C_UNIFIED_TASK_CONTEXT.md`.
+
+### Strict scope and remaining risks
+
+This release is **explicit task context** only.
+It does not infer topic switches automatically;
+users must start a task and seed it with actual chat
+details. It does not invent or verify recalled facts,
+nor persist TaskFrames across restarts. Personal
+memory and local Knowledge Store remain shared
+between tasks according to their separate settings,
+not per-task segregated. No automatic web/cloud
+request, desktop action, new model, background
+scheduler or resource-policy change.
+
+**Pending gates:** new focused tests and full suite on
+user Windows, realistic 3-topic and !fast/!local
+smoke, review of memory relevance with tasks, and
+concurrent UX testing. Prior B thermal smoke does
+**not** validate C. Next phase v5.17-D will add
+the actual model registry, sticky router, residency
+ownership and resource controls, not prematurely
+merge those responsibilities into C.
+
+**Integration:** keep PR #19 (A3), PR #20 (B) and
+new C draft stacked and unmerged pending their
+individual Windows acceptance gates.
