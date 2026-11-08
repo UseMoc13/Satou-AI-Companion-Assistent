@@ -2644,3 +2644,39 @@ No E1 code has been run on the
 user's Windows setup yet; test
 counts are source inventory,
 NOT PASS claims.
+
+
+---
+
+## E1 first Windows trial: 11 SQLite handle cleanup errors, read-only audit and three-arm responses — 2026-11-09
+
+The user ran `feature/v5-17-e1-knowledge-audit-grounding-probe`
+with Python 3.12 on Windows. E1 focused **38 run: 26 pass,
+11 ERROR, 1 expected symlink skip**. Full regression
+**1245 run: 1229 pass, 11 ERROR, 5 expected symlink skips**.
+Every ERROR traces to Windows `WinError 32` unlinking
+`TemporaryDirectory`'s temporary `satou_knowledge.db`, not an assertion
+or Ollama failure. **Root cause:** E1 audit used
+`with sqlite3.connect(...)`, which commits/rolls back but **does not
+close the handle**. Corrected E1 source to use
+`contextlib.closing` and changed E1 fixture direct connections to
+explicitly close too. Added **2** focused connection-close regression tests
+(success, early return, corrupted DB exception), increasing E1 focused
+inventory **38 → 40**, full inventory **1245 → 1247**.
+**Retest on Windows is PENDING**; do not mark green before output.
+
+Live `/knowledge-audit` gave 14 unique notes/14 URLs, 14 fresh,
+zero orphan/invalid transport, 14 embeddings indexed; source credibility
+and factual verification **remain unevaluated**. The explicit E1 three-arm
+`hk_release` probe ran successfully: Qwen3.5:2b **model_only** invented
+initial release `2014`, `local_unverified` correctly indicated first
+release 2017 but lacked exact Switch date, and curated public reference
+produced **Windows Feb 2017 vs Switch June 2018** while adding a weak
+unsubstantiated launch-strategy inference. All three require human
+claim-level review; a single pass cannot be generalized. Sequential wall
+clock **10.358s, 2.054s, 1.657s** is NOT a fair apples-to-apples latency
+benchmark, especially with cold loading on the first arm.
+
+**Disposition:** E1 bugfix committed to Draft PR #26, still unmerged;
+regression and qualitative experiment remain separate gates. No changes
+to local model selection, voice, data, cloud consent or resource profile.
