@@ -241,10 +241,56 @@ fact-quality validation of all 14 stored sources.
 - [x] Claim/source mutations and simultaneous reviews fail closed in offline tests
 - [x] Append-only versions and stale-history labels tested offline
 - [x] No raw content duplicated into review ledger; no claim promotion in test suite
-- [ ] Real CLI read-only inspect/history smoke with an existing pair (status and evidence audit observed)
+- [x] Real CLI read-only history and inspect observed for claim #1 / evidence #1; no human review stored
 - [ ] PR stays Draft/unmerged, all defaults OFF
 
 **E3 is a separate design gate:** only after E2 evidence
 quality is reviewed should Satou consider an *opt-in*
 grounded-answer contract that references validated
 evidence IDs without trusting model-invented citations.
+
+
+## E2 real SQLite inspect/history smoke completed — 2026-11-09
+
+The user independently executed **both previously unchecked read-only
+commands** on the real knowledge DB (same claim #1/evidence #1):
+
+- `/evidence-ledger-history 1 1` → shows **no stored human
+  assessments** for that pair; does not alter the candidate's status.
+- `/evidence-ledger-inspect 1 1` → retrieved the **existing**
+  claim/evidence link, with **1 URL**, `quote_in_excerpt=yes`,
+  and a stable **16-character display prefix of the SHA-256 source
+  version fingerprint**. Source-host display was `id.wikipedia.org`.
+  The excerpt described Arknights as a mobile tower-defense
+  videogame; the candidate claim and quote had a direct
+  textual match.
+- The user did **not** invoke `/evidence-ledger-review`,
+  enable the E2 write flag, or type `YA`. This is **inspection,
+  not human approval**, and the earlier local-model verdict
+  `insufficient` is still separate from the E2 human ledger.
+
+**Interpretation:** Existing source content can be read
+and its version tracked, but quote presence is only a
+literal alignment signal. The source is a **single
+Wikipedia URL**, not independent corroboration or
+proof the underlying claim is globally true.
+The fingerprint marks evidence **identity/version**,
+not truth, confidence or trust. No source was manually
+promoted to verified status. A read-only implementation
+cannot be proven free of every side effect from printed
+output alone, but source inspection and synthetic
+database-mutation tests validate the designed boundary.
+
+**Live E2 CLI read-only smoke: PASS** for status,
+history, and inspect. **E2 automated Windows regression:
+PASS** (36/36 focused; 1278 passed + 5 expected skips
+out of 1283 full). **E2 Draft PR #27 remains unmerged**,
+human-review write gate default **OFF**. Do not request
+a real write merely to complete E2 acceptance.
+
+**Remaining research-quality issue:** The only attached
+URL is not a second independent reference and the
+current source is not human-certified. E3 must distinguish
+literal quote matching, manual quote relation, current
+version, publisher assessment, and full claim support
+before constructing citation-bearing answers.
