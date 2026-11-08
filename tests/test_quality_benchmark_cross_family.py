@@ -100,6 +100,52 @@ class CrossFamilyProfileTests(unittest.TestCase):
         self.assertEqual(fake._post.call_args.args[1]["options"],
                          {"num_ctx": 4096, "num_predict": 128})
 
+    def test_targeted_case_offline_lists_only_requested_fixture(self):
+        with patch("satou.providers.ollama.Ollama") as ctor, \
+             redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main([
+                "--suite", "v2", "--case-id", "reason_order",
+                "--sampling-profile", "cross-family-v1",
+            ]), 0)
+        ctor.assert_not_called()
+        lines = output.getvalue()
+        self.assertIn("selected=1", lines)
+        self.assertIn("reason_order [reasoning]", lines)
+        self.assertNotIn("fact_hollow_dev [facts]", lines)
+
+    def test_targeted_case_runs_only_matching_id(self):
+        fake = Mock()
+        fake._post.return_value = response("A adalah paling tua.")
+        with patch("satou.providers.ollama.Ollama", return_value=fake), \
+             redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main([
+                "--run", "--suite", "v2", "--case-id", "reason_order",
+                "--model", "llama3.2:3b", "--sampling-profile",
+                "cross-family-v1", "--seed", "43",
+            ]), 0)
+        rows = [json.loads(line) for line in output.getvalue().splitlines()
+                if line.startswith("{")]
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0]["case_id"], "reason_order")
+        self.assertEqual(rows[0]["status"], "FINISHED")
+        self.assertEqual(rows[-1]["sample_count"], 1)
+        self.assertEqual(rows[-1]["sampling_options"]["seed"], 43)
+        self.assertNotIn("A adalah paling tua.", output.getvalue())
+        fake._post.assert_called_once()
+
+    def test_unknown_or_invalid_targeted_case_fails_before_model(self):
+        for opts in (
+            ["--case-id", "../private.db"],
+            ["--case-id", "missing_fixture_case"],
+            ["--case-id", "reason_order", "--category", "reasoning"],
+        ):
+            with self.subTest(opts=opts), \
+                 patch("satou.providers.ollama.Ollama") as ctor, \
+                 redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                main(["--suite", "v2", "--run", "--model",
+                      "llama3.2:3b"] + opts)
+            ctor.assert_not_called()
+
     def test_invalid_sampling_requests_fail_before_ollama(self):
         invalid = [
             ["--sampling-profile", "imaginary"],
