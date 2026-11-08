@@ -12,6 +12,9 @@ from satou.tools.arithmetic import arithmetic_reply
 from satou.tools.game_intro import game_intro_reply
 from satou.research.conversational_advisor import (research_advisor_reply, parse_research_advisor_intent)
 from satou.research.dialogue_context import ResearchDialogueSession, followup_reply
+from satou.research.answer_candidates import (
+    AnswerCandidateSession, format_candidate_preview,
+)
 
 class Assistant:
     def __init__(self, settings: Settings):
@@ -20,6 +23,34 @@ class Assistant:
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
         self.memory = MemoryStore(settings.data_dir / 'satou.db')
         self.history = []
+
+    def clear_answer_candidates(self) -> None:
+        """Discard only ephemeral candidate preview; never modify history/DB."""
+        session = getattr(self, "_answer_candidate_session", None)
+        if session is not None:
+            session.clear()
+
+    def _capture_answer_candidates(self, answer: str, backend: str) -> None:
+        """Capture ONLY after a completed LLM/research response, if opted in."""
+        self.clear_answer_candidates()
+        if not getattr(self.settings, "answer_candidates_enabled", False):
+            return
+        session = getattr(self, "_answer_candidate_session", None)
+        if session is None:
+            session = AnswerCandidateSession()
+            self._answer_candidate_session = session
+        session.capture(answer, backend)
+
+    def answer_candidate_lines(self, limit: int = 5) -> tuple[str, ...]:
+        if not getattr(self.settings, "answer_candidates_enabled", False):
+            return (
+                "[Satou] Preview kandidat jawaban nonaktif. "
+                "SATOU_ANSWER_CANDIDATES_ENABLED=false (default).",
+            )
+        session = getattr(self, "_answer_candidate_session", None)
+        return format_candidate_preview(
+            session.get() if session is not None else None, limit
+        )
 
     def clear_research_context(self) -> None:
         """Discard only ephemeral research Claim ID; no saved facts touched."""
@@ -99,6 +130,9 @@ class Assistant:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError('Pesan kosong')
+        # A new answer invalidates the old preview even when it is
+        # deterministic, fails, or is an explicit model override.
+        self.clear_answer_candidates()
         if prompt != text.strip():
             self.clear_research_context()
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
@@ -159,6 +193,7 @@ class Assistant:
         if self.settings.conversation_log:
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
+        self._capture_answer_candidates(answer, backend)
         return answer, backend
 
     def reply_stream(self, text: str, cancel=None):
@@ -172,6 +207,7 @@ class Assistant:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError("Pesan kosong")
+        self.clear_answer_candidates()
         if cancel is not None and cancel.is_set():
             return
         if prompt != text.strip():
@@ -257,6 +293,8 @@ class Assistant:
         if not answer.strip():
             raise ProviderError("Respons streaming kosong")
         self._save_stream_turn(prompt, answer)
+        # No preview from partially generated or ESC-cancelled voice.
+        self._capture_answer_candidates(answer, backend)
 
     def reply_with_web(self, question: str, results) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.
@@ -269,6 +307,7 @@ class Assistant:
         from satou.tools.web_grounding import guard_research_answer
         from satou.tools.web_schedule import banner_schedule_reply
         self.clear_research_context()
+        self.clear_answer_candidates()
         question = question.strip()
         if not question or not results:
             raise ValueError("Pertanyaan dan hasil pencarian diperlukan")
@@ -328,6 +367,7 @@ class Assistant:
         if self.settings.conversation_log:
             self.memory.log("user", question)
             self.memory.log("assistant", answer)
+        self._capture_answer_candidates(answer, "web")
         return answer
 
     def _knowledge_context(self, prompt: str) -> str:
