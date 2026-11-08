@@ -362,3 +362,41 @@ There is no reason to run long thermal benchmark
 loops or switch production model defaults in this
 phase. PR #21 stays DRAFT; no merge/migration
 or new cloud permission is authorized.
+
+
+---
+
+## C2 Windows follow-up: Task Brief validation PASSED — 2026-11-08
+
+The user checked out `8367965` on their Windows machine, then
+ran the **new C2 source**, not only the previous C baseline.
+
+### Observed test results
+
+| Verification | Windows observed |
+| --- | --- |
+| `test_v517_c_task_context.py` | **35/35 passed**, 0 failed/error (0.021 s) |
+| Entire `tests` directory | **1081 cases**, **1077 passed**, **4 skipped** (Windows symlink permission), **0 failed/error** (25.349 s) |
+| Code update | `git pull --ff-only` to `8367965`, fast-forward |
+| Opt-in | `set SATOU_TASK_CONTEXT_ENABLED=true` only for the smoke session, then cleared in CMD |
+
+The intentionally printed argparse rejection for
+`--samples`/`--interval` during a negative test
+was followed by `ok`; it is not a failure.
+
+### Real local two-task smoke (user submitted full CLI output)
+
+1. `/task-start CRM` -> `/task-brief ...inventory dan stock_movements menggunakan PostgreSQL.` accepted without inference.
+2. `!fast Sebutkan fokus tugas kita dalam satu kalimat.`: **qwen3.5:0.8b** gave a relevant inventory/stock-movement/PostgreSQL/Laravel answer, **50 output tokens**, prompt 0.83s, generation 0.49s, load 0.27s.
+3. `/task-start Gaming` -> `/task-brief ...Hollow Knight.` accepted.
+4. `!local Apa game yang sedang kita bahas?`: **qwen3.5:2b** correctly identified Hollow Knight; reply added unsolicited details (e.g., Game Pass). Those details are **not verified** by this test.
+5. `/task-switch 1` -> `!local Jelaskan kembali fokus pengembangan CRM kita.`: **qwen3.5:2b** returned to PostgreSQL inventory/stock movement, not Gaming. 86 output tokens, generation 2.21s.
+6. `/task-list`: 2/5 TaskFrames; CRM active with **2 completed turns** and manual brief; Gaming suspended with **1 completed turn** and manual brief. Application exited and temporary setting cleared.
+
+**Supported acceptance:** TaskBrief manual creation, presence status, transcript separation, and real **0.8B -> 2B** handoff across two task topics now operate with relevant local replies. The previous first-message context-loss scenario is **avoided** when the initial task description is explicitly saved as a Task Brief.
+
+**Not established by this smoke:** automatic first-turn `done_reason=length` recovery on real Ollama (only **synthetically tested**); live voice/stream interruptions during task switch; long-session truncation quality; restart persistence (not implemented); all possible task cross-contamination; factual correctness of unsolicited model details; thermal behavior under continuous tasks; or privacy guarantees from a real `!cloud` call.
+
+**Milestone disposition:** v5.17-C2's narrowly scoped **offline Windows and manual two-task acceptance gates have passed**. Keep Draft PR #21 stacked on B #20 and A3 #19, default flag **OFF**. Remaining stress/voice/security evaluations should be tracked separately; do not equate context routing success with model quality or production readiness.
+
+**Recommended next milestone:** v5.17-D Model Registry & Sticky Router, first implemented as a **default-OFF**, offline-verifiable foundation: explicit model role/capability registry, deterministic opt-in routing policy based on requests and known model roles, shared TaskFrame context owner, conservative VRAM residency/thermal gate, no unapproved model pulls/cloud inference and no automatic change to default models. This recommendation is a plan, not an implemented feature.
