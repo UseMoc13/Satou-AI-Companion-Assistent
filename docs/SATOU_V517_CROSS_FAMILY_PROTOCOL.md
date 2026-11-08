@@ -307,3 +307,70 @@ before their previous speed numbers are reused. Phi/Gemma
 remain optional next challengers, never auto-downloaded.
 The current stage does **not** benchmark live PC actions,
 vision or actual cross-model handoff.
+
+
+---
+
+## A3 Llama full-suite checkpoint and thermal gating — 2026-11-08
+
+The user-run Windows `llama3.2:3b` full `--suite v2`
+`--limit 60 --max-tokens 256 --sampling-profile cross-family-v1`
+screen yielded **51 FINISHED, 9 TRUNCATED**, median **2.260 s
+per case**. A **separate** `--category context --limit 12
+--max-tokens 384 --show-answers` run yielded **11 FINISHED,
+1 TRUNCATED**, median **5.684 s per multi-turn case**.
+The fixture hash/profile were identical other than the
+explicitly different output-token cap. The truncated 384-token
+case `context_task_resume` still ends at turn 1: memory
+recall is **unmeasured** for that case. Last-turn recall on
+`context_two_games` and `context_user_correction` was
+**incorrect** despite completed turns. Several intermediate
+answers were also factually wrong, including STT expansion,
+Celeste character details, free Stardew Valley release,
+and B-tree explanation. No automatic scores or safety verdicts
+are allowed. See the master roadmap for all nine truncated IDs
+and category latencies.
+
+**Important safety gate: high laptop GPU temperature.**
+`nvidia-smi` snapshots following the 60- and 12-case runs
+showed **85 C** and **86 C** respectively (total device
+2384-2392 MiB VRAM), with `EpicGamesLauncher.exe`
+concurrently listed. `ollama ps` reported 2.9GB loaded,
+20% CPU / 80% GPU offload. These are NOT model-only VRAM
+or continuous thermal traces.
+
+**Before running any more 60-case or 12-case inference
+loops,** let the laptop cool and establish idle conditions:
+1. Stop Ollama model only when no other program requires it,
+   close unnecessary GPU-heavy apps/launchers and confirm
+   airflow/fans/ventilation.
+2. With no benchmark active, observe the temperature at
+   idle and after a short, bounded workload. A snapshot is
+   insufficient to establish thermal stability.
+3. If temperatures stay unusually high, thermal throttling
+   is observed, or cooling seems inadequate, defer further
+   sustained workloads and investigate fans, dust, airflow,
+   power profile and laptop-specific thermal limits. Do
+   **not** assume an unverified hard temperature threshold.
+
+CMD for a **single read-only temperature and GPU-resource
+snapshot** (no model invocation or continuous load):
+
+```bat
+ollama ps
+nvidia-smi --query-gpu=temperature.gpu,memory.used,utilization.gpu,power.draw --format=csv
+```
+
+For a brief monitored idle sample, run the above single
+snapshot again after the system settles. If a genuinely
+continuous monitor is needed during a later *short* smoke
+test, `nvidia-smi ... -l 5` refreshes every five seconds
+and is stopped with Ctrl+C; it does not itself execute
+inference.
+
+**Do not install/evaluate Phi/Gemma automatically** or
+start a new sustained comparative run until this gate is
+reviewed. The existing A3 code, baseline suite and default
+model routing are unchanged. Next inference testing should
+remain explicit, local, one model at a time, and matched
+by sampling profile and cap.
