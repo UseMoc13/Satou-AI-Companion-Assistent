@@ -37,6 +37,9 @@ def _provenance_int(text: str) -> int:
 def handle_command(command: str, ai: Assistant) -> bool:
     s = ai.settings
     if command in {'/quit', '/exit'}:
+        shutdown = getattr(ai, "shutdown_verification", None)
+        if callable(shutdown):
+            shutdown()
         return False
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
@@ -77,6 +80,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Research dialogue: SATOU_RESEARCH_DIALOGUE_ENABLED=true (default OFF).')
         print('Answer candidates: SATOU_ANSWER_CANDIDATES_ENABLED=true (default OFF).')
         print('  /answer-candidates [1-5], /answer-candidates-clear (manual, local, no write).')
+        print('  /answer-verify-local, /answer-verify-status, /answer-verify-cancel')
+        print('  Local verifier: SATOU_ANSWER_LOCAL_VERIFY_ENABLED=true (default OFF).')
+        print('  Optional autorun: SATOU_ANSWER_LOCAL_VERIFY_AUTORUN=true (default OFF).')
         print('  Setelah audit klaim 13, coba: apa kekurangannya? / apa langkah berikutnya?')
         print('Contoh: cek bukti klaim 13; apa kekurangan bukti untuk klaim nomor 13?')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
@@ -95,6 +101,27 @@ def handle_command(command: str, ai: Assistant) -> bool:
         if callable(clear):
             clear()
         print('[Satou] Preview kandidat jawaban di RAM dibersihkan.')
+    elif command == '/answer-verify-local':
+        action = getattr(ai, "answer_verify_local", None)
+        if callable(action):
+            for line in action():
+                print(line)
+        else:
+            print('[Satou] Pemeriksaan lokal belum tersedia.')
+    elif command == '/answer-verify-status':
+        action = getattr(ai, "answer_verify_status", None)
+        if callable(action):
+            for line in action():
+                print(line)
+        else:
+            print('[Satou] Pemeriksaan lokal belum tersedia.')
+    elif command == '/answer-verify-cancel':
+        action = getattr(ai, "answer_verify_cancel", None)
+        if callable(action):
+            for line in action():
+                print(line)
+        else:
+            print('[Satou] Pemeriksaan lokal belum tersedia.')
     elif command == '/search-usage':
         for line in usage_report(s):
             print(line)

@@ -15,6 +15,9 @@ from satou.research.dialogue_context import ResearchDialogueSession, followup_re
 from satou.research.answer_candidates import (
     AnswerCandidateSession, format_candidate_preview,
 )
+from satou.research.answer_local_worker import (
+    LocalVerificationWorker, format_local_status,
+)
 
 class Assistant:
     def __init__(self, settings: Settings):
@@ -25,10 +28,77 @@ class Assistant:
         self.history = []
 
     def clear_answer_candidates(self) -> None:
-        """Discard only ephemeral candidate preview; never modify history/DB."""
+        """Discard old candidate preview and superseded local results/jobs."""
         session = getattr(self, "_answer_candidate_session", None)
         if session is not None:
             session.clear()
+        worker = getattr(self, "_answer_local_worker", None)
+        if worker is not None:
+            worker.discard()
+
+    def _local_verification_ready(self) -> bool:
+        """Both per-feature permission and preexisting Knowledge are required."""
+        return (
+            getattr(self.settings, "answer_candidates_enabled", False)
+            and getattr(self.settings, "answer_local_verify_enabled", False)
+            and getattr(self.settings, "knowledge_enabled", False)
+            and getattr(self.settings, "data_dir", None) is not None
+        )
+
+    def _verification_worker(self):
+        if not self._local_verification_ready():
+            return None
+        worker = getattr(self, "_answer_local_worker", None)
+        if worker is None:
+            worker = LocalVerificationWorker(self.settings.data_dir)
+            self._answer_local_worker = worker
+        return worker
+
+    def answer_verify_local(self) -> tuple[str, ...]:
+        """Explicit local start: one worker, at most three public candidates."""
+        if not self._local_verification_ready():
+            return (
+                "[Satou] Verifikasi lokal belum aktif. Perlu flag "
+                "ANSWER_CANDIDATES dan ANSWER_LOCAL_VERIFY serta "
+                "Knowledge Store; tidak ada pencarian internet.",
+            )
+        session = getattr(self, "_answer_candidate_session", None)
+        preview = session.get() if session is not None else None
+        if preview is None or not preview.candidates:
+            return (
+                "[Satou] Tidak ada kandidat publik aktif untuk diperiksa. "
+                "Minta jawaban faktual baru atau periksa preview.",
+            )
+        worker = self._verification_worker()
+        count = worker.begin(preview)
+        return (
+            f"[Satou] {count} kandidat dijadwalkan untuk pemeriksaan "
+            "evidence lokal baca-saja (maksimal 3).",
+            "Gunakan /answer-verify-status; status bukan keputusan "
+            "kebenaran. Tidak ada HTTP, model, atau penulisan SQLite.",
+        )
+
+    def answer_verify_status(self) -> tuple[str, ...]:
+        if not self._local_verification_ready():
+            return (
+                "[Satou] Pemeriksaan lokal nonaktif atau Knowledge "
+                "Store belum aktif.",
+            )
+        worker = getattr(self, "_answer_local_worker", None)
+        return format_local_status(worker.snapshot() if worker else None)
+
+    def answer_verify_cancel(self) -> tuple[str, ...]:
+        worker = getattr(self, "_answer_local_worker", None)
+        if worker is None:
+            return ("[Satou] Tidak ada pekerjaan lokal aktif.",)
+        worker.cancel()
+        return ("[Satou] Antrean pemeriksaan lokal dibatalkan; "
+                "hasil lama tidak akan mengubah status baru.",)
+
+    def shutdown_verification(self) -> None:
+        worker = getattr(self, "_answer_local_worker", None)
+        if worker is not None:
+            worker.shutdown()
 
     def _capture_answer_candidates(self, answer: str, backend: str) -> None:
         """Capture ONLY after a completed LLM/research response, if opted in."""
@@ -40,6 +110,11 @@ class Assistant:
             session = AnswerCandidateSession()
             self._answer_candidate_session = session
         session.capture(answer, backend)
+        # An optional local-only background read begins AFTER the complete
+        # answer is available. Never infer consent for HTTP or write claims.
+        if getattr(self.settings, "answer_local_verify_autorun", False):
+            if self._local_verification_ready() and session.get() is not None:
+                self.answer_verify_local()
 
     def answer_candidate_lines(self, limit: int = 5) -> tuple[str, ...]:
         if not getattr(self.settings, "answer_candidates_enabled", False):
