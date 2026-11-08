@@ -95,9 +95,9 @@ Tidak membuat DB baru atau tabel tambahan.
 
 ## Pengujian
 
-30 tes di `tests/test_research_dialogue.py` mencakup:
+31 tes di `tests/test_research_dialogue.py` mencakup:
 strict follow-up grammar; local-only metadata; TTL,
-clock rollback, ID ambigu; switching topic; explicit
+clock rollback, ID ambigu; switching topic (termasuk web router); explicit
 `!local` override; stream cancel; no history/log;
 input privat/non-candidate; missing DB; beda
 Assistant instance; dan CLI smart web router bypass.
@@ -109,7 +109,7 @@ python -m unittest discover -s tests -p "test_research_dialogue.py" -v
 python -m unittest discover -s tests -v
 ```
 
-**Target tes: 30 tes baru; 794 total (764 + 30)**.
+**Target tes: 31 tes baru; 795 total (764 + 31)**.
 Hasil aktual masih memerlukan konfirmasi dari PC Windows.
 Tiga tes symlink terdahulu dapat tetap skipped.
 
