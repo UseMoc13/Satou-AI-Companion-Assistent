@@ -2830,3 +2830,42 @@ small local vs specialist models
 using the prior 60 public cases,
 latency/memory and human quality review.
 See `docs/SATOU_V517_E2_HUMAN_EVIDENCE_LEDGER.md`.
+
+
+---
+
+## E2 Windows acceptance — 36 focused and 1283 full tests PASS (2026-11-09)
+
+The user completed E2 regression on Windows from the actual
+`feature/v5-17-e2-human-evidence-ledger` branch after
+`git fetch origin`, `git switch --track`, and `git pull --ff-only`.
+**Focused E2:** `Ran 36 tests in 1.321s; OK` (36 passed, 0 skipped,
+0 failures/errors). **Full:** `Ran 1283 tests in 29.256s;
+OK (skipped=5)` (1278 passed, 5 expected Windows symlink skips,
+0 failures/errors). The E1 regression tests were included and passed
+in the full run. The E2 read-only and synthetic consent, source drift,
+concurrent preview, revision, privacy and cascade tests passed.
+
+Actual local CLI smoke: `/evidence-ledger-status` reported
+**0 human review revisions, 0 reviewed pairs, 0 stale, Write OFF**.
+`/knowledge-claims 10` showed existing **candidate** claims;
+`/research-evidence-audit 1` found **one evidence record #1**
+linked to claim #1. The existing local model evidence review
+was `insufficient`, **not** an E2 human judgement. No claim was
+promoted, and no real ledger write was performed.
+
+**Acceptance:** E2 automated Windows gate **PASS**, E2
+read-only aggregate status smoke **PASS**. Real
+`/evidence-ledger-inspect CLAIM_ID EVIDENCE_ID` and
+`/evidence-ledger-history CLAIM_ID EVIDENCE_ID` were **not present
+in the uploaded output**, and remain optional read-only live smoke.
+Do not claim these specific live commands passed merely
+from offline test results. The ledger is **not a source-truth authority**.
+
+**Disposition:** E2 Draft PR #27 remains unmerged, write flag OFF,
+no production answer/voice/model/router/cloud changes, no source
+promotion. Next E3 should be designed as an **opt-in grounded
+answer contract**, using deterministic evidence-ID constraints,
+claim-level abstention on missing/contradictory support and an
+explicit privacy boundary. Avoid silently turning E2 manual
+review into an automatic verified-fact switch.
