@@ -1777,3 +1777,62 @@ preload and long thermal stress. D2 remains
 Draft, default-OFF; no model installation,
 cloud permission, GPU clock/fan/power change
 or branch merge.
+
+
+---
+
+## D2 actual hybrid knowledge flags + Qwen2b cold-load latency — 2026-11-08
+
+User-inspected `Settings()` confirms
+`knowledge_enabled=True`,
+`knowledge_context_enabled=True`,
+`knowledge_semantic_enabled=True`,
+`knowledge_retrieval_mode=hybrid`,
+`embed_model=embeddinggemma`. The code path
+`Assistant._knowledge_context` →
+`knowledge_manager._retrieve` →
+`SemanticKnowledgeIndex.hybrid_search`
+→ `Ollama.embed` with its own
+**`keep_alive="30s"`** is enabled
+under these configured gates **when
+pre-indexed embedding records exist**.
+This strengthens the explanation of the
+third resident model `embeddinggemma:latest`;
+the particular real-time embedding request
+was not instrumented/traced, so exclude
+categorical attribution to one process.
+
+D2 enabled on user's CMD with
+`SATOU_MODEL_LIFETIME_ENABLED=true`
+and Satou reporting `fast=0 / chat=30s`.
+A single Qwen3.5:2b short foreign-key
+response reported **load 7.21s**,
+**prompt 0.59s**, **generation 1.23s**,
+**40 tokens** (sum 9.03s). This is
+consistent with significant cold model
+loading, possibly from a short idle TTL,
+and can be too slow for a responsive
+desktop voice companion. One request
+cannot establish average load time or
+exact cause. The definition itself had
+wording/accuracy deficiencies, distinct
+from resource policy.
+
+The user's reply did **not** include
+`ollama ps` immediate and 35–45s later.
+Therefore live **chat TTL expiry remains
+PENDING** despite the confirmed opt-in
+flag and successful inference.
+
+Next: measure **model expiry and
+user-perceived latency together**,
+using 30s chat versus optional
+bounded 120s chat TTL in short,
+comparable sessions after the
+independent read-only `ollama ps`
+observations. Embed model's residency
+and relevance quality are separate
+resource questions. Avoid turning off
+semantic knowledge merely to improve
+memory readings, and avoid production
+model/thermal changes before acceptance.
