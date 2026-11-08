@@ -49,6 +49,12 @@ class Settings:
     tts_chunked: bool = _flag("SATOU_TTS_CHUNKED", True)
     llm_streaming: bool = _flag("SATOU_LLM_STREAMING", True)
     tts_chunk_chars: int = int(os.getenv("SATOU_TTS_CHUNK_CHARS", "145"))
+    # v5.17-D2: bounded keep_alive values for local DIRECT chat/stream ONLY.
+    # Default OFF. 0 requests unload after this reply; not a global Ollama
+    # stop and does not affect voice warmup/embedding/manual research processes.
+    model_lifetime_enabled: bool = _flag("SATOU_MODEL_LIFETIME_ENABLED", False)
+    model_keep_alive_fast: str = os.getenv("SATOU_MODEL_KEEP_ALIVE_FAST", "0")
+    model_keep_alive_chat: str = os.getenv("SATOU_MODEL_KEEP_ALIVE_CHAT", "30s")
     # v5.17-D: opt-in deterministic local model registry and sticky router.
     # No model downloads, cloud escalation, automatic alternate family, or
     # GPU power/clock changes; explicit !fast/!local/!cloud still take priority.

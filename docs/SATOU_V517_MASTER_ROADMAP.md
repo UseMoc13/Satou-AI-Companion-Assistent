@@ -1528,3 +1528,522 @@ This does **NOT** validate the new D1 changes.
 See `docs/SATOU_V517_D_MODEL_REGISTRY_STICKY_ROUTER.md`
 for exact command syntax and Windows validation
 instructions. Keep D1 Draft, default-OFF, unmerged.
+
+
+---
+
+## v5.17-D1 Windows acceptance + D2 resource investigation — 2026-11-08
+
+**D1 actually validated on user's Windows laptop:**
+- D1 policy **34/34 passed**; C2 TaskFrame **35/35 passed**;
+  B thermal **26/26 passed**.
+- Full regression **1115 run: 1111 passed, 4 expected Windows
+  symlink skips**, zero errors/failures, 36.829 seconds.
+- CMD live model scope smoke: CRM uses manual chat pin and
+  Qwen3.5:2b, Gaming uses manual fast pin and Qwen3.5:0.8b.
+  Returning to CRM restores its chat pin and Task Brief;
+  command registry/status/preview used no model inference.
+  **D1 scoped-routing acceptance PASS** in this limited smoke,
+  not proof of high-quality model semantics.
+- Quality gap: when asked for **two CRM modules**, 2b
+  did not cleanly list **Inventory** and **Stock Movements**,
+  but speculated about orders/financial reporting.
+  Track model instruction-following/evidence quality separately.
+- NVIDIA 2-second samples: GPU **46–68°C**,
+  peak **3827 MiB** (nominal 4GiB -> ~93.4%),
+  max observed **88.08W**, idle/after
+  around **3094 MiB**. No evidence that
+  3094 MiB uniquely represents one/multiple
+  specific models; NVIDIA totals include other processes.
+  No conclusion that 68°C brief use predicts
+  safe 85–86°C continuous benchmarking.
+
+**D2 new branch:** `feature/v5-17-d2-resource-residency`
+stacked on **D1 Draft PR #22** (above C2 #21, B #20,
+A3 #19), with no merges/default changes.
+
+Implemented **D2 foundation, default OFF**:
+- Safe, explicit read-only `/residency-status`:
+  strictly loopback Ollama **GET /api/ps** plus
+  existing NVIDIA sensor snapshot. HTTP redirect
+  denied, 2-second timeout, 32KiB response cap,
+  16-model bound, strict payload/URL validation,
+  no raw external model data or prompt leakage.
+  Model `size_vram` metadata is distinguished
+  from NVIDIA all-process allocation and not
+  treated as additive ground truth.
+- `/residency-policy`: settings-only view,
+  no HTTP/GPU calls.
+- New explicitly opt-in
+  `SATOU_MODEL_LIFETIME_ENABLED=false`;
+  when ON only **direct chat and streaming**
+  sends a bounded Ollama `keep_alive`
+  (`fast=0` for unload-after-request,
+  `chat=30s` for short reuse by default).
+  Allowed TTLs: 0/15s/30s/60s/120s/300s.
+  OFF preserves existing 30m and every
+  older code path. Does not issue another
+  HTTP request, `ollama stop`, model pull,
+  or change power/clocks/fans.
+- Nothing here guarantees one model
+  exclusively owns VRAM; external Ollama
+  clients, embedding, voice warmup,
+  research and existing resident
+  models are NOT controlled by this
+  opt-in direct chat-only budget.
+- Added **26** offline D2 tests covering
+  strict localhost GET, redirect defense,
+  payload bounds/sanitization, no-action
+  diagnostics, conditional TTL, explicit
+  chat/fast streaming, default-off behavior.
+
+**Pending D2 acceptance**: new focused tests
+and full suite Windows rerun; prior D1
+baseline 1115 + 26 tests implies **1141
+expected cases** (not a pass claim).
+Then read-only `/residency-status` and
+few short monitored local interactions;
+compare `ollama ps` and NVIDIA device
+memory before/after to identify actual
+resident Ollama models. Keep D2 flag OFF
+until new tests pass. No hot stress loop
+or automatic unrelated Ollama stops.
+
+See `docs/SATOU_V517_D2_RESOURCE_RESIDENCY.md`.
+
+
+---
+
+## v5.17-D2 Windows offline and loaded-model snapshot acceptance — 2026-11-08
+
+**User Windows tests now actually PASS:**
+- `test_v517_d2_residency.py`: **26/26 passed**;
+- full suite **1141 run, 1137 passed + 4 expected symlink
+  permission skips, no failures/errors, 24.317s**;
+- running `python main.py`, default-OFF
+  `/residency-policy` and explicit read-only
+  `/residency-status` returned useful status.
+
+**Two Ollama models are confirmed simultaneously loaded**:
+`qwen3.5:2b` (Ollama model size ~3.0GB, processor
+37% CPU / 63% GPU, context 4096), and
+`qwen3.5:0.8b` (560 MB, 100% GPU, context 4096).
+The user's `ollama ps` snapshot showed around
+**8 minutes until expiry for each** under the
+**legacy/off** model lifetime flag.
+
+D2's explicit read-only `/api/ps` gives
+`size_vram` **1768 MiB (2b)** and
+**534 MiB (0.8b)** = **2302 MiB** known
+Ollama-reported VRAM, as distinct from the
+NVIDIA all-process memory allocation **3094 MiB**
+at **45°C** and **4.4W**. A ~792 MiB difference
+cannot be safely attributed to an unidentified
+third model or specific GPU process.
+
+**D2 phase gates:**
+- [x] Offline focused and full Windows regression
+- [x] Read-only Ollama loaded-model diagnostics
+- [x] Two-model residency identified and accounted for in policy review
+- [ ] Live `SATOU_MODEL_LIFETIME_ENABLED=true` short A/B
+      test (`fast=0`, `chat=30s`) and comparison
+      to `ollama ps` and total GPU allocation;
+- [ ] Record any increased model load/latency or
+      unexpectedly persistent allocations from
+      other processes / direct Ollama usage.
+
+Keep D2 flag **OFF by default**, PR #23
+**Draft/unmerged**. The existing `8 minutes
+from now` is NOT evidence about a D2 TTL
+that was disabled at measurement time.
+Do not automatically stop models or claim
+24/7 thermal safety. See
+`docs/SATOU_V517_D2_RESOURCE_RESIDENCY.md`
+for safe CMD short-smoke protocol.
+
+
+---
+
+## D2 mixed-shell smoke + third resident embedding model — 2026-11-08
+
+The latest user smoke is **NOT an enabled TTL test**.
+`Remove-Item Env:...` in a PowerShell terminal
+reported only that the variables were absent in
+that PowerShell session; `$env:... = "true"`
+was then attempted in a **different CMD**
+terminal, where it failed. Satou correctly
+reported `Model lifetime: OFF (default)`.
+No D2 model residency policy effectiveness
+can be inferred from this OFF run.
+
+Despite lifetime OFF, on explicit model chat:
+- initial: 2 resident models (2b + 0.8b),
+  Ollama sum **2302 MiB**, NVIDIA **3094 MiB**
+  total at **45°C**;
+- after `!fast`: a **third**
+  `embeddinggemma:latest` appeared,
+  consuming Ollama-reported **649 MiB**
+  additional `size_vram`. Ollama sum
+  **2951 MiB**, NVIDIA **3817 MiB**,
+  **64°C**;
+- after `!local`: three models still
+  reported, NVIDIA peak **3827 MiB**,
+  **63°C**. This exceeds ~93% of nominal
+  4096 MiB VRAM, not a high-temperature event.
+
+The evidence confirms **three loaded models**
+but does not prove which component or process
+loaded `embeddinggemma`. It may relate to
+local semantic memory/knowledge retrieval;
+do not claim causality without tracing
+its actual provider call. D2's optional
+per-direct-chat TTL cannot manage an
+embedding model loaded by a distinct
+client and cannot unload older allocations.
+
+**Quality notes:** the 0.8B model replied
+with Hollow Knight-specific material to a
+generic encouragement request; potential
+global context retrieval relevance or
+model hallucination must be assessed
+separately. 2B's primary-key answer
+remained semantically imprecise.
+
+**Immediate gate:** repeat a *short,
+single-CMD terminal* TTL test, enabling
+only `set "SATOU_MODEL_LIFETIME_ENABLED=true"`
+(verify with `echo %SATOU_MODEL_LIFETIME_ENABLED%`)
+before `python main.py`; examine
+`/residency-policy` for ON state and
+`ollama ps` immediately after each
+`!fast`/`!local` reply and after ~30 s
+idle. Clear using
+`set "SATOU_MODEL_LIFETIME_ENABLED="`
+in that same CMD. No forced model stops,
+heavy benchmarks or unapproved GPU changes.
+Keep D2 PR #23 Draft, default OFF.
+
+
+---
+
+## v5.17-D2 live fast TTL success, chat expiry still open — 2026-11-08
+
+The first **correctly opted-in** D2 live Windows run was completed
+with `set "SATOU_MODEL_LIFETIME_ENABLED=true"` in CMD and
+`echo %SATOU_MODEL_LIFETIME_ENABLED%` returning `true`.
+`/residency-policy` explicitly displayed `fast: 0; chat: 30s`.
+
+At baseline the read-only Ollama snapshot showed **qwen3.5:2b
+and qwen3.5:0.8b** (2302 MiB Ollama-reported GPU model
+allocation, 3094 MiB NVIDIA all-process allocation, 47°C).
+After a brief **!fast** request, **qwen3.5:0.8b
+disappeared**, while `qwen3.5:2b` and
+**`embeddinggemma:latest`** remained. This is direct
+**positive evidence for fast-role `keep_alive=0`**;
+the observed NVIDIA sample was 2148 MiB and 67°C,
+but cross-source data must not be subtracted as
+identical memory-accounting measurements.
+
+After one **!local** request, `qwen3.5:2b`
+remained resident with embeddinggemma,
+and NVIDIA reported 3272 MiB, 62°C.
+**No 35–45-second idle sample** was provided, so
+expiry of the `chat=30s` policy is not yet verified.
+Likewise a cold-start/repeated-request latency
+tradeoff has not been evaluated.
+
+**Embedding path code audit (candidate, not proven
+runtime cause):** Assistant's optional local
+`_knowledge_context` invokes knowledge retrieval
+only if both knowledge and context flags are enabled.
+With semantic enabled, hybrid retrieval mode and an
+existing indexed corpus, the manager can call the
+Ollama embedding provider. Its `embed`/embed_many`
+calls currently specify their own `keep_alive=30s`,
+independent of D2's direct chat/stream TTL.
+Do not infer this specific path was executed solely
+from embeddinggemma appearing in `/api/ps`:
+actual runtime knowledge flags/trace and other
+Ollama clients remain unknown.
+
+**Immediate validation priorities:** one idle
+`ollama ps` after >35s with no new inference to
+evaluate chat expiration; print only relevant
+knowledge feature flags (never private `.env`
+contents) to narrow embedding origin; compare
+latency and GPU allocation with minimal calls.
+Avoid forced unload, automatic multi-model
+preload and long thermal stress. D2 remains
+Draft, default-OFF; no model installation,
+cloud permission, GPU clock/fan/power change
+or branch merge.
+
+
+---
+
+## D2 actual hybrid knowledge flags + Qwen2b cold-load latency — 2026-11-08
+
+User-inspected `Settings()` confirms
+`knowledge_enabled=True`,
+`knowledge_context_enabled=True`,
+`knowledge_semantic_enabled=True`,
+`knowledge_retrieval_mode=hybrid`,
+`embed_model=embeddinggemma`. The code path
+`Assistant._knowledge_context` →
+`knowledge_manager._retrieve` →
+`SemanticKnowledgeIndex.hybrid_search`
+→ `Ollama.embed` with its own
+**`keep_alive="30s"`** is enabled
+under these configured gates **when
+pre-indexed embedding records exist**.
+This strengthens the explanation of the
+third resident model `embeddinggemma:latest`;
+the particular real-time embedding request
+was not instrumented/traced, so exclude
+categorical attribution to one process.
+
+D2 enabled on user's CMD with
+`SATOU_MODEL_LIFETIME_ENABLED=true`
+and Satou reporting `fast=0 / chat=30s`.
+A single Qwen3.5:2b short foreign-key
+response reported **load 7.21s**,
+**prompt 0.59s**, **generation 1.23s**,
+**40 tokens** (sum 9.03s). This is
+consistent with significant cold model
+loading, possibly from a short idle TTL,
+and can be too slow for a responsive
+desktop voice companion. One request
+cannot establish average load time or
+exact cause. The definition itself had
+wording/accuracy deficiencies, distinct
+from resource policy.
+
+The user's reply did **not** include
+`ollama ps` immediate and 35–45s later.
+Therefore live **chat TTL expiry remains
+PENDING** despite the confirmed opt-in
+flag and successful inference.
+
+Next: measure **model expiry and
+user-perceived latency together**,
+using 30s chat versus optional
+bounded 120s chat TTL in short,
+comparable sessions after the
+independent read-only `ollama ps`
+observations. Embed model's residency
+and relevance quality are separate
+resource questions. Avoid turning off
+semantic knowledge merely to improve
+memory readings, and avoid production
+model/thermal changes before acceptance.
+
+
+---
+
+## D2 additional chat TTL countdown and cold-load evidence — 2026-11-08
+
+New independent CMD `ollama ps` shows
+`qwen3.5:2b` loaded with **28 seconds
+remaining**, and `embeddinggemma:latest`
+loaded with **20 seconds remaining**.
+This supports Ollama honoring a **short
+~30s chat keep-alive countdown** while
+the embedding model has its own lifetime.
+A `timeout /t 40` command reached its
+0-second terminal line, but **no second
+`ollama ps` snapshot** was supplied, so
+**actual chat eviction at expiry remains
+UNVERIFIED**. Avoid declaring the full
+30s expiration acceptance passed.
+
+Another properly opted-in CMD Satou request
+(`SATOU_MODEL_LIFETIME_ENABLED=true`,
+`/residency-policy: fast=0; chat=30s`)
+used Qwen3.5:2b for a brief database-index
+question. Profile reported **5.95s load,
+0.40s prompt, 2.01s generation,
+78 output tokens**; the 8.36s three-stage
+sum spends **~71% on model loading**.
+This and the prior 7.21s model load
+highlight a likely **latency penalty
+of short model residency**, although
+precise causality and end-to-end voice
+time remain unmeasured.
+
+**Roadmap decision:** retain current
+default-OFF D2 while validating actual
+post-expiry `ollama ps` snapshot with
+`timeout /t 40 /nobreak` and no new
+inference. Then compare short equal
+prompts under `chat=30s` versus
+bounded **`chat=120s`** to measure
+load-to-answer and GPU residency.
+Keep embeddinggemma's distinct
+30s `/api/embed` TTL in scope.
+No default model, thermal, cloud
+or permission changes and no forced
+model unload are authorized.
+
+
+---
+
+## D2 Qwen + embedding model idle-expiry observed — 2026-11-08
+
+Latest real Windows CMD `ollama ps` reported
+**qwen3.5:2b: 28 seconds remaining** and
+**embeddinggemma:latest: 19 seconds remaining**.
+After `timeout /t 40` completed, a second
+`ollama ps` returned **headers only**:
+**both models no longer loaded**.
+
+**Accepted functional scope:** Ollama's locally
+observed model-lifetime countdown and post-idle
+eviction are consistent with D2 opt-in
+`chat=30s` and embedding provider's separate
+`keep_alive=30s`, alongside the previously
+observed fast-role `keep_alive=0` unload.
+A further second timeout command is
+irrelevant to this acceptance result.
+
+**Remaining evaluations:** no accompanying
+post-expiry NVIDIA allocation was provided,
+so **no numerical freed-VRAM claim** can
+be made from this snapshot. Compare
+**chat TTL 30s vs 120s** in a few short
+controlled cases because 2B loading has
+previously taken 5.95–7.21s and can
+harm voice companion response speed.
+Explore independent embedding-model
+resource policy and knowledge relevance
+without disabling opt-in knowledge by
+default. Do not claim 24/7 thermal safety.
+
+**Disposition:** v5.17-D2 read-only
+diagnostics, offline regression and
+narrow functional TTL behavior **PASS**.
+Keep PR #23 Draft and flag OFF by default;
+do not merge automatically, stop models,
+change GPU power/fans, or authorize cloud.
+
+
+---
+
+## D2 chat=120s configured, first-request cold-load unchanged — 2026-11-08
+
+The user set both CMD flags
+`SATOU_MODEL_LIFETIME_ENABLED=true` and
+`SATOU_MODEL_KEEP_ALIVE_CHAT=120s`.
+`/residency-policy` confirmed
+`fast: 0; chat: 120s`. One
+Qwen3.5:2b `!local` database-index
+answer reported **6.46s model load,
+0.41s prompt, 0.96s generation,
+38 tokens** (three-stage sum **7.83s**).
+This run demonstrates the new policy
+is configured, **NOT that warm reuse
+is faster**: there was no second
+local-model reply within the same
+120-second residency window.
+
+A separate `ollama ps` reading taken
+**before this opt-in Satou session**
+reported 2b and embeddinggemma loaded.
+After 40 seconds, embeddinggemma
+was absent but 2b remained. The
+text "About a minute from now"
+for 2b appeared both before and
+after and is a rounded countdown,
+not an exact deadline. Since
+the snapshot precedes the 120s
+session, do **not** use it to certify
+120s residency or expiry; external
+clients could also renew a model.
+
+The previous 30s database-index
+run reported 5.95s load, 0.40s
+prompt, 2.01s generation, 78 tokens;
+different response lengths and
+warm/cold conditions make these
+two **non-matched** latency samples.
+Long `load` remains a major voice
+companion UX risk regardless of
+requested TTL.
+
+**Next narrow gate:** one 120s-enabled
+Satou session, two short `!local`
+requests performed consecutively
+(within 120s), record both
+`[Profile] load` durations and
+check `ollama ps` if useful.
+Only then assess warm reuse
+versus VRAM residency, without
+heavy benchmarks. D2 stays
+default-OFF, Draft/unmerged.
+
+
+---
+
+## D2 chat=120s warm reuse verified in one real two-turn session — 2026-11-09
+
+After enabling `SATOU_MODEL_LIFETIME_ENABLED=true`
+and `SATOU_MODEL_KEEP_ALIVE_CHAT=120s` in
+the **same CMD**, Satou confirmed policy
+`fast=0; chat=120s`. Two consecutive
+`!local` Qwen3.5:2b requests successfully
+reused the warm model in the same session:
+
+| Profile | Turn 1 | Turn 2 |
+| --- | ---: | ---: |
+| load | **8.72 s** | **0.57 s** |
+| prompt | 0.50 s | 0.16 s |
+| generate | 1.79 s | 2.72 s |
+| 3-stage total | **11.01 s** | **3.45 s** |
+| output tokens | 52 | 83 |
+
+Model-loading stage dropped ~**93.5%**
+(8.15s) on the second response. This
+is a true observed **warm reuse benefit**,
+not a repeated-sample benchmark or
+STT/TTS end-to-end timing. The user
+estimated the first load as ~4s, while
+the Ollama profile recorded 8.72s;
+technical conclusions use logged
+durations.
+
+After exit, `ollama ps` showed
+Qwen3.5:2b and embeddinggemma loaded.
+After a later ~40s interval,
+embeddinggemma was absent but 2b
+remained, with a later 47s remaining
+countdown. This matches the qualitative
+intent of a longer chat TTL and a
+separate shorter embedding lifetime,
+but it does **not prove exact 120s
+expiration** (coarse status wording
+and possible unrelated client renewals).
+No final NVIDIA freed-VRAM measurement
+was supplied.
+
+**D2 functional gate now PASS** for
+the scoped 30s fast/chat expiry
+observations AND **120s chat warm
+second-turn reuse**; remaining profile
+choice hinges on balancing ~8s cold
+model loading, VRAM idle occupation,
+embedding memory and model answer
+quality. The second-turn foreign-key
+answer added an unnecessary disclaimer,
+so correctness/conciseness remains
+a distinct quality workstream.
+
+**Next resource roadmap recommendation:**
+design a **manual or user-configured
+"interactive" TTL profile** (candidate
+fast=0, chat=120s) distinct from an
+"idle/low-memory" profile, with an
+explicit source-of-truth for embedding
+residency and read-only GPU accounting.
+Do not auto-tune or silently stop
+models. Keep D2 Draft, default OFF
+and unmerged pending a clearly
+scoped follow-up design/acceptance.
