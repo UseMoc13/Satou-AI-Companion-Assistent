@@ -237,7 +237,7 @@ def check_local_candidate(
         # One item must cover ALL these lexical scope markers.
         scoped = [hit for hit in with_year
                   if _matches_scope(
-                      candidate, hit.title + " " + hit.excerpt
+                      candidate, hit.excerpt
                   )]
         if not scoped:
             return LocalCheck(0, "SCOPE_MISMATCH_NEEDS_REVIEW",
