@@ -968,3 +968,35 @@ different explicit seeds, and only then consider
 manually installing Phi-4-mini. Production selection,
 Phi/Gemma installation, live tools and model switching
 remain out of scope. PR #19 remains draft/unmerged.
+
+
+---
+
+### A3 hardware thermal specification checkpoint (2026-11-08)
+
+The user queried NVIDIA's on-device report after model inference:
+`nvidia-smi -q -d TEMPERATURE,PERFORMANCE,CLOCK` displayed
+**current 45 C**, **target 87 C**, **slowdown 97 C**,
+**shutdown 100 C**, and **max operating 105 C**.
+Both hardware and software thermal slowdown event reasons
+were `Not Active` and their counters were `0 us` in
+this snapshot. `Idle: Active` coexisted with a reported
+`P0` performance state and does not by itself establish
+inference activity.
+
+Previously observed benchmark-end temperatures of **85-86 C**
+are **1-2 C below** the driver-reported target of 87 C.
+This is high enough to justify monitoring during longer
+inference; **the target is not a lifetime-safety guarantee**
+and neither 97 C nor 100 C should be treated as acceptable
+day-to-day operating targets. The post-test 45 C reading
+is encouraging but does not retrospectively show that the
+GPU never throttled while earlier model tests ran.
+
+The operational gate remains: verify the new `--case-id`
+offline regression and test only a few short cases with
+**concurrent GPU temperature recording**, one model
+at a time, stopping if temperatures continue rising
+near the 87 C target or unusual cooling/performance
+problems occur. No production model selection or
+routing changes were made. PR #19 remains draft.
