@@ -185,7 +185,8 @@ def grounded_answer(settings, claim_id: int, evidence_id: int,
                 return _deny("stale_review")
             if latest[1] != "supports_quote":
                 return _deny("not_support")
-            if snap.source_count < 1 or not snap.quote_in_excerpt:
+            if (snap.source_count < 1 or not snap.quote_in_excerpt
+                    or "untrusted_url" in snap.source_hosts):
                 return _deny("inconsistent")
             row = db.execute(
                 "SELECT c.status,k.fresh_until FROM knowledge_claims c "
