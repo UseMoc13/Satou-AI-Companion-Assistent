@@ -10,7 +10,8 @@ from satou.settings import Settings
 from satou.tools.clock import local_clock_reply
 from satou.tools.arithmetic import arithmetic_reply
 from satou.tools.game_intro import game_intro_reply
-from satou.research.conversational_advisor import research_advisor_reply
+from satou.research.conversational_advisor import (research_advisor_reply, parse_research_advisor_intent)
+from satou.research.dialogue_context import ResearchDialogueSession, followup_reply
 
 class Assistant:
     def __init__(self, settings: Settings):
@@ -20,18 +21,96 @@ class Assistant:
         self.memory = MemoryStore(settings.data_dir / 'satou.db')
         self.history = []
 
+    def clear_research_context(self) -> None:
+        """Discard only ephemeral research Claim ID; no saved facts touched."""
+        session = getattr(self, "_research_dialogue_session", None)
+        if session is not None:
+            session.clear()
+
+    def research_followup_ready(self, text: str) -> bool:
+        """Pure CLI routing check; expired context is handled locally too."""
+        if not (getattr(self.settings, "research_advisor_enabled", False)
+                and getattr(self.settings, "research_dialogue_enabled", False)):
+            return False
+        session = getattr(self, "_research_dialogue_session", None)
+        return bool(session is not None and session.recognizes(text))
+
+    def _research_session(self):
+        if not getattr(self.settings, "research_dialogue_enabled", False):
+            self.clear_research_context()
+            return None
+        session = getattr(self, "_research_dialogue_session", None)
+        if session is None:
+            session = ResearchDialogueSession()
+            self._research_dialogue_session = session
+        return session
+
+    def _prepare_research_turn(self, text: str):
+        """Return (safe response, Claim ID to remember or None) if recognized.
+
+        Preparing does not commit session state. The streaming caller
+        commits ONLY after the full advisor output was yielded uncancelled.
+        """
+        if not getattr(self.settings, "research_advisor_enabled", False):
+            self.clear_research_context()
+            return None
+        session = self._research_session()
+        explicit = parse_research_advisor_intent(text)
+        if explicit is not None:
+            advisory = research_advisor_reply(text, self.settings)
+            claim_id = (
+                explicit.claim_id
+                if (not explicit.ambiguous and advisory is not None
+                    and advisory.startswith(
+                        f"Audit lokal klaim #{explicit.claim_id} (UNVERIFIED"))
+                else None
+            )
+            return advisory, claim_id
+        if session is not None and session.recognizes(text):
+            from satou.research.dialogue_context import followup_kind
+            lookup = session.lookup()
+            if lookup.expired:
+                return (
+                    "Konteks audit sesi telah kedaluwarsa (5 menit). "
+                    "Sebutkan Claim ID lagi; tidak ada pencarian otomatis.",
+                    None,
+                )
+            if lookup.claim_id is not None:
+                kind = followup_kind(text)
+                advisory = followup_reply(lookup.claim_id, kind, self.settings)
+                next_claim = (
+                    lookup.claim_id
+                    if advisory.startswith(
+                        f"Audit lanjutan klaim #{lookup.claim_id}: UNVERIFIED")
+                    else None
+                )
+                return advisory, next_claim
+        self.clear_research_context()
+        return None
+
+    def _commit_research_turn(self, claim_id: int | None) -> None:
+        session = self._research_session()
+        if session is None or claim_id is None:
+            self.clear_research_context()
+        else:
+            session.remember(claim_id)
+
     def reply(self, text: str) -> tuple[str, str]:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError('Pesan kosong')
+        if prompt != text.strip():
+            self.clear_research_context()
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Deterministic tools avoid hallucinations from small local models.
         if prompt == text.strip():
             # Opt-in local research guidance for one explicit numeric Claim ID.
             # The early return does not append to memory/history, run tools,
             # invoke Ollama/Gemini or write an audit record.
-            advisory = research_advisor_reply(prompt, self.settings)
-            if advisory is not None:
+            prepared = self._prepare_research_turn(prompt)
+            if prepared is not None:
+                advisory, claim_id = prepared
+                self._commit_research_turn(claim_id)
                 return advisory, "research-advisor"
             memory_answer = (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
@@ -95,16 +174,21 @@ class Assistant:
             raise ValueError("Pesan kosong")
         if cancel is not None and cancel.is_set():
             return
+        if prompt != text.strip():
+            self.clear_research_context()
 
         started = time.perf_counter()
         if prompt == text.strip():
-            advisory = research_advisor_reply(prompt, self.settings)
-            if advisory is not None:
+            prepared = self._prepare_research_turn(prompt)
+            if prepared is not None:
+                advisory, claim_id = prepared
                 if cancel is not None and cancel.is_set():
                     return
                 yield advisory
-                # A cancelled spoken turn is not saved. Neither is a
-                # completed read-only advisor reply.
+                if cancel is not None and cancel.is_set():
+                    return
+                self._commit_research_turn(claim_id)
+                # The advisor turn never enters history or user memory.
                 return
             memory_answer = (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
@@ -184,6 +268,7 @@ class Assistant:
         from satou.tools.web_search import build_web_context
         from satou.tools.web_grounding import guard_research_answer
         from satou.tools.web_schedule import banner_schedule_reply
+        self.clear_research_context()
         question = question.strip()
         if not question or not results:
             raise ValueError("Pertanyaan dan hasil pencarian diperlukan")
