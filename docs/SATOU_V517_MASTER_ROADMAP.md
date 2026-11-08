@@ -706,3 +706,63 @@ See `docs/SATOU_V517_CROSS_FAMILY_PROTOCOL.md`.
 
 **Acceptance remains OPEN:** no automatic model ranking,
 no production model switch, no merge of draft feature work.
+
+
+---
+
+### A3 Windows validation checkpoint — first non-Qwen smoke, 2026-11-08
+
+The user checked out `feature/v5-17-a3-cross-family-evaluation`
+and provided a Windows CMD log validating the opt-in cross-family
+benchmark implementation. **These are user-run results, not local
+Windows tests executed by the assistant:**
+
+- Focused `test_quality_benchmark*.py` discovery: **34 / 34 passed**,
+  including the six new cross-family tests.
+- Full `python -m unittest discover -s tests -v`:
+  **1017 tests total = 1013 passed + 4 skipped**, zero failures
+  and zero errors, in **23.971 seconds**. The four skips
+  concern unavailable directory/file symlink permissions on Windows.
+- Offline public v2 suite listing confirms **60/60 synthetic cases**
+  and `mode=OFFLINE_LIST` without calling any local model,
+  web or cloud.
+
+The user **manually** ran `ollama pull llama3.2:3b`;
+download succeeded (approximately 2.0 GB). This tag reports
+architecture `llama`, **3.2B** parameters, `Q4_K_M`,
+completion/tools capabilities; local model ID prefix
+`a80c4f17acd5`. The registry tag/license was not changed by
+this PR. No Phi/Gemma install was evidenced in this log.
+
+The one-case A3 localhost smoke used
+`--suite v2 --model llama3.2:3b --limit 1 --num-ctx 4096`
+`--max-tokens 256 --sampling-profile cross-family-v1`
+`--show-answers`: fixture SHA
+`faafe7419c91ba8826045d5e861f896fc49d60040a0dae056b0cca787ba8bee0`.
+It returned exactly **"Hollow Knight dikembangkan oleh Team Cherry."**
+(correct), `done_reason=stop`, `FINISHED`, **11 output tokens**,
+**629 prompt tokens**, no truncation and **5.650 seconds elapsed**.
+The summary confirms `temperature=0.2`, `top_p=0.9`,
+`top_k=20`, `seed=42`, `think=false`. This is
+**one cold/first-case smoke, not a warm speed or accuracy ranking**.
+
+Post-run `ollama ps` showed a **2.9 GB resident model**,
+**20%/80% CPU/GPU offload** and `ctx=4096`.
+The accompanying `nvidia-smi` observed **2382 / 4096 MiB**
+total GPU memory, **65 C**, **30 W/95 W** and **57% GPU
+utilization**. A separate `EpicGamesLauncher.exe` process
+was also listed on the GPU; these snapshots are system-wide,
+**not peak VRAM attributable to Llama alone**. The user then
+ran `ollama stop llama3.2:3b`.
+
+**Decision:** A3 offline regression gate and first
+cross-family compatibility smoke have passed. No new model
+is selected and no production model, router, permissions
+or persistent data were changed. **Next:** run `llama3.2:3b`
+through all 60 text v2 cases with `cross-family-v1`,
+then inspect 12 context cases at 384 tokens and expand
+human-reviewed facts, coding and tool/voice behavior.
+Repeat existing Qwen baselines under A3 sampling before
+making any matched latency comparison. Phi/Gemma installation
+remains an explicit optional user action. PR #19 stays draft;
+v5.17-A not accepted; v5.17-B not started.
