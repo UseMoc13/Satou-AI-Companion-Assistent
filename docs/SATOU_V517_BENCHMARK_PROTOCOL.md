@@ -340,3 +340,46 @@ that log are `qwen3.5:2b` 0689d44085e0, `Qwen3:4b` 359d7dd4bcda and
 resource observations remain to be recorded. The CMD instructions and
 status documentation were updated **after** the validated code commit;
 no benchmark execution code was changed by the documentation update.
+
+
+### Important model-variant correction: Qwen3:4b is THINKING-ONLY
+
+After Windows validation of Ollama v0.32.5, `ollama show --modelfile Qwen3:4b`
+and raw local CLI answers, official Ollama registry IDs prove that
+**`Qwen3:4b` = `qwen3:4b-thinking-2507-q4_K_M`**, digest prefix
+`359d7dd4bcda`. It deliberately has a hard-coded assistant
+`<think>` prefix and **cannot** serve as the non-thinking Qwen3 4B
+candidate. The `--think=false` and `/no_think` local probes still
+generate a long reasoning trace and an eventual correct final answer.
+This result does **not** establish a general Ollama v0.32.5 bug.
+
+The correct distinct non-thinking model is
+`qwen3:4b-instruct`, Qwen3-4B-Instruct-2507 Q4_K_M,
+Ollama registry digest prefix `0edcdef34593`. Do not alias or
+overwrite the original `Qwen3:4b`: keep it available for a separately
+budgeted thinking-only benchmark. No automatic model pull or runtime
+switch follows from these instructions.
+
+**Only after the user explicitly chooses to download another 2.5 GB model:**
+
+```bat
+ollama pull qwen3:4b-instruct
+ollama show qwen3:4b-instruct
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3:4b-instruct --limit 1 --num-ctx 4096 --max-tokens 256
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3:4b-instruct --limit 10 --num-ctx 4096 --max-tokens 256 --show-answers
+ollama ps
+nvidia-smi
+ollama stop qwen3:4b-instruct
+```
+
+Record API acceptance, completion count, actual responses, digest,
+latency and GPU snapshot. The test script still sets `think=false`;
+validate acceptance with the new instruct tag before running 60 cases.
+If the one-case smoke test errors, stop the comparison and capture
+the sanitized error. It must not silently fall back to thinking mode,
+another model, or cloud.
+
+See:
+- https://ollama.com/library/qwen3/tags
+- https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
+- https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
