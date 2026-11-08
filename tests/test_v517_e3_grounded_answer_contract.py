@@ -289,6 +289,28 @@ class EvidenceBoundaryTests(GroundedFixture):
         self.assertFalse(result.eligible)
         self.assertIsNone(result.citation)
 
+    def test_non_https_source_transport_abstains_without_citation(self):
+        self._enable()
+        with self.store._connect() as db:
+            db.execute(
+                "UPDATE knowledge_sources SET url=? WHERE knowledge_id=?",
+                ("http://example.org/unsafe", self.knowledge_id),
+            )
+        self._review()
+        result = self._respond()
+        self.assertEqual(result.code, "inconsistent")
+        self.assertIsNone(result.citation)
+
+    def test_bidi_control_in_claim_is_refused(self):
+        self._enable()
+        with self.store._connect() as db:
+            db.execute(
+                "UPDATE knowledge_claims SET claim_text=? WHERE id=?",
+                (CLAIM + chr(0x202e) + "ABC", self.claim_id),
+            )
+        self._review()
+        self.assertEqual(self._respond().code, "ambiguous_claim")
+
     def test_current_conflicting_other_evidence_abstains(self):
         self._enable()
         self._review()
