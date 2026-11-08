@@ -185,9 +185,9 @@ def _ensure_table(db: sqlite3.Connection) -> None:
     db.execute(
         f"CREATE TABLE IF NOT EXISTS {_TABLE} ("
         "id INTEGER PRIMARY KEY,"
-        "claim_id INTEGER NOT NULL REFERENCES knowledge_claims(id),"
+        "claim_id INTEGER NOT NULL REFERENCES knowledge_claims(id) ON DELETE CASCADE,"
         "claim_evidence_id INTEGER NOT NULL "
-        "REFERENCES knowledge_claim_evidence(id),"
+        "REFERENCES knowledge_claim_evidence(id) ON DELETE CASCADE,"
         "version INTEGER NOT NULL CHECK(version >= 1),"
         "decision TEXT NOT NULL CHECK(decision IN "
         "('supports_quote','contradicts_quote','insufficient_quote')),"
