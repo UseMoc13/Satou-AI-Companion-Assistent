@@ -3,6 +3,9 @@ from satou.core.thermal_guard import ThermalGuard
 from satou.core.task_context import TaskContextManager
 from satou.core.model_policy import ModelRegistry, StickyModelRouter
 from satou.core.model_residency import ModelLifetimePolicy
+from satou.core.resource_profiles import (
+    ResourceProfileManager, KnowledgeEmbeddingLifetimeAdapter,
+)
 from satou.core.persona import system_prompt
 from satou.core.router import route
 from satou.providers.gemini import Gemini
@@ -31,6 +34,12 @@ class Assistant:
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
         self.memory = MemoryStore(settings.data_dir / 'satou.db')
         self.history = []
+        # D3 profile is global to the Satou process because the GPU is
+        # shared across tasks, not a per-TaskFrame context or persona.
+        # OFF is a pure in-memory no-op; manual CLI selection is explicit.
+        self._resource_profile = ResourceProfileManager(
+            getattr(settings, "resource_profile", "off")
+        )
         self._model_lifetime = (
             ModelLifetimePolicy(
                 fast_keep_alive=settings.model_keep_alive_fast,
@@ -62,7 +71,12 @@ class Assistant:
         )
 
     def _local_keep_alive(self, backend: str) -> str:
-        """D2 optional per-request TTL, or exact legacy 30m setting."""
+        """D3 preset > D2 optional lifetime > exact legacy 30m setting."""
+        resource = getattr(self, "_resource_profile", None)
+        if resource is not None and resource.active:
+            ttl = resource.direct_keep_alive(backend)
+            if ttl is not None:
+                return ttl
         policy = getattr(self, "_model_lifetime", None)
         if policy is None:
             return self.settings.keep_alive
@@ -635,8 +649,16 @@ class Assistant:
         from satou.providers.ollama import ProviderError
         from satou.tools.knowledge_manager import knowledge_context
         try:
-            # Local Ollama embeddings only, never cloud or web APIs.
-            return knowledge_context(self.settings, prompt, self.local)
+            # D3 limits ONLY automatic hybrid-knowledge query embeddings.
+            # Manual indexing/research and other Ollama clients retain their
+            # own keep_alive. No preload, model stop, or download on selection.
+            embedder = self.local
+            resource = getattr(self, "_resource_profile", None)
+            if resource is not None:
+                ttl = resource.automatic_knowledge_embed_keep_alive()
+                if ttl is not None:
+                    embedder = KnowledgeEmbeddingLifetimeAdapter(self.local, ttl)
+            return knowledge_context(self.settings, prompt, embedder)
         except (sqlite3.Error, OSError, ValueError, ProviderError):
             return ""
 
