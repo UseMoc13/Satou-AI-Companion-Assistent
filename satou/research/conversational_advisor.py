@@ -37,7 +37,8 @@ _SIGNAL_RE = re.compile(
     r"riset|research|review|kualitas|kurang|kekurangan|"
     r"cukup|valid|verifikasi|terverifikasi|diverifikasi|"
     r"status|independen|independensi|dependensi|"
-    r"terpercaya|dukungan|didukung|langkah|lanjutan)\b",
+    r"terpercaya|dukungan|didukung|benar|salah|terbukti|" 
+    r"langkah|lanjutan)\b",
     re.IGNORECASE,
 )
 
@@ -144,7 +145,7 @@ def _advice_from_intent(settings, intent: AdvisorIntent) -> str:
             f"Audit lokal klaim #{cid} (UNVERIFIED, bukan fact check).",
             f"Evidence tertaut: {total}; diperiksa: {checked}; "
             f"review lokal terkini: {current}; "
-            f"URL terkait: {audit.linked_urls_total}.",
+            f"URL untuk evidence diperiksa: {audit.linked_urls_total}.",
         ]
         for flag in audit.flags:
             detail = _FLAG_TEXT.get(flag)
