@@ -35,6 +35,9 @@ from satou.tools.evidence_ledger_manager import (
     evidence_ledger_status, evidence_ledger_inspect,
     evidence_ledger_history, evidence_ledger_review,
 )
+from satou.research.grounded_answer_contract import (
+    grounded_status, grounded_answer,
+)
 from satou.tools.provenance_manager import (provenance_stats, provenance_list, provenance_show, provenance_history, provenance_annotate, provenance_clusters)
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
 
@@ -294,6 +297,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /evidence-ledger-inspect CLAIM_ID EVIDENCE_ID (lihat teks lokal),')
         print('         /evidence-ledger-history CLAIM_ID EVIDENCE_ID [1-20],')
         print('         /evidence-ledger-review CLAIM_ID EVIDENCE_ID supports_quote|contradicts_quote|insufficient_quote (izin YA),')
+        print('         /grounded-status (E3 read-only, OFF default),')
+        print('         /grounded-answer CLAIM_ID EVIDENCE_ID PERTANYAAN (E3 opt-in, tanpa model/web),')
         print('         /provenance-annotate SOURCE_ID {"publisher":"..."} (manual, izin YA),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
@@ -475,6 +480,19 @@ def handle_command(command: str, ai: Assistant) -> bool:
         count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
         for line in quality_audit(s, limit=count):
             print(line)
+    elif command == '/grounded-status':
+        for line in grounded_status(s):
+            print(line)
+    elif command == '/grounded-answer' or command.startswith('/grounded-answer '):
+        # Explicitly selected pair and exact question, no implicit selection
+        # or search. Never route to model or web; refusal is side-effect-free.
+        args = command[len('/grounded-answer'):].strip().split(maxsplit=2)
+        if len(args) != 3:
+            print('[Satou E3] Gunakan /grounded-answer CLAIM_ID EVIDENCE_ID PERTANYAAN.')
+        else:
+            claim_id = _provenance_int(args[0])
+            evidence_id = _provenance_int(args[1])
+            print(grounded_answer(s, claim_id, evidence_id, args[2]).response)
     elif command == '/evidence-ledger-status':
         for line in evidence_ledger_status(s):
             print(line)
