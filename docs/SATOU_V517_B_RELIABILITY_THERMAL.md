@@ -176,3 +176,93 @@ does not enable thermal blocking; it is a report-only tool.
 fixtures, Qwen/Llama model settings, and existing Draft PR #19 were
 not modified by this branch. Any source-specific model responses are
 public synthetic benchmarks; they are not proof of factual reliability.
+
+
+---
+
+## Windows validation evidence — user-run, 2026-11-08
+
+The user checked out `feature/v5-17-b-reliability-thermal-guard`
+and ran the prescribed commands in Windows CMD. **This section records
+actual user-run observations, not GitHub CI or assistant-executed
+Windows tests.**
+
+| Gate | Actual result | Decision |
+| --- | --- | --- |
+| Focused `test_v517_b_reliability_thermal.py` | **26 tests / 26 passed** (0.013s) | PASS |
+| `test_quality_benchmark*.py` | **37 tests / 37 passed** (0.280s) | PASS |
+| Full `unittest discover -s tests -v` | **1046 tests total: 1042 passed + 4 skipped**, 0 failures/errors, 25.264s | PASS |
+| Bounded `thermal_check --samples 6 --interval 3` | 6/6 valid samples; **45,46,46,47,47,47 C**, VRAM **0 MiB**, power **12.1–12.6 W**, all `NORMAL` | PASS (idle sensor) |
+| Real model inference with guard ON | **Not performed** in supplied log | PENDING |
+| Temperature data concurrent with model inference | **Not included** | PENDING |
+| Long-session safety / other standalone model paths | **Not tested** | NOT CLAIMED |
+
+Four full-suite skips concern Windows directory/file symlink permissions;
+they are existing environment-dependent skips, **not regressions**.
+
+The focused test intentionally passes an invalid
+`--samples 500` value to the monitor to verify that the CLI
+**rejects out-of-bounds requests before accessing GPU telemetry**.
+Argparse prints `error: Batas: --samples 1-30...` inside the
+test output, but the enclosing test is `ok` and the full suite
+finishes `OK (skipped=4)`. This is expected negative-test output,
+not a runtime failure.
+
+**Current decision:** the offline regression and read-only GPU
+sensor gates are satisfied. Keep `SATOU_THERMAL_GUARD_ENABLED=false`
+as the default, and proceed only with an explicit **short,
+monitored** real-model smoke. Do not infer sustained 24/7
+operational safety from 15 seconds of low-load readings.
+
+### Optional, temporary CMD-only live thermal smoke (after passing tests)
+
+Open a second CMD window **before** model inference and keep it
+running throughout the smoke:
+
+```bat
+nvidia-smi --query-gpu=temperature.gpu,memory.used,power.draw --format=csv -l 2
+```
+
+In the repository CMD, set the guard only for this terminal
+session (leave the tracked `.env.example` and private `.env`
+unchanged), and start the real Satou CLI:
+
+```bat
+set SATOU_THERMAL_GUARD_ENABLED=true
+python main.py
+```
+
+Inside Satou, execute only short, non-sensitive commands:
+
+```text
+/thermal-status
+Jelaskan apa itu primary key dalam satu kalimat.
+/thermal-status
+/exit
+```
+
+After the program exits, **disable the temporary environment
+override** in that CMD session:
+
+```bat
+set SATOU_THERMAL_GUARD_ENABLED=
+```
+
+Stop the separate `nvidia-smi` monitor with Ctrl+C. Check the
+temperature trace, whether `/thermal-status` showed admission
+`READY` or `WARM`, and whether the local request completed,
+or failed with a justified `ProviderError` /
+`ThermalGuardError`. If the model hits the 128-token cap,
+**that is an expected fail-closed response rather than a
+successful model answer**. Do not increase GPU load just to
+make this smoke pass. If temperatures rapidly climb near
+the observed NVIDIA 87 C target or the laptop acts oddly,
+stop and let it cool.
+
+**Limitations of the smoke:** it exercises the direct
+Assistant text path and sensor only. It does not prove
+background research paths, embeddings, separate processes,
+blocked non-streaming calls, device-wide arbitration,
+or all-day continuous AI workload safety. No merge, default
+activation, automatic model install or permanent settings
+change is authorized by the successful unit tests.
