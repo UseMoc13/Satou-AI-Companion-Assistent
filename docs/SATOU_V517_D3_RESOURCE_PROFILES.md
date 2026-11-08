@@ -362,3 +362,76 @@ long thermal benchmark is needed.
 live embedding lifetime effect remains
 **PENDING**. Keep `SATOU_RESOURCE_PROFILE=off`
 as default, D3 Draft PR #24 unmerged.
+
+
+---
+
+## Additional low-memory indexed-knowledge smoke — November 9, 2026
+
+**New user-supplied live CMD evidence** (Satou text CLI, after D3
+35/35 focused and 1176 full regression PASS; no D3 code modifications):
+
+1. `/resource-profile low-memory` successfully selected the session
+   profile. `/residency-policy` printed
+   **direct fast=0, chat=30s, automatic knowledge embed=0**.
+2. `/knowledge-stats` printed **14 unique notes, 14 sources,
+   14 fresh / 0 requiring recheck, 14 embeddings indexed / 0 pending**.
+   Prior Windows settings inspection on the same project reported
+   **knowledge=True, context=True, semantic=True, retrieval=hybrid,
+   embed_model=embeddinggemma**. The checked-in code
+   `knowledge_manager._retrieve` calls
+   `SemanticKnowledgeIndex.hybrid_search` when those gates are active
+   and an index exists, which calls
+   `semantic_search -> embedder.embed(...)`; the D3 adapter uses
+   the selected `keep_alive="0"` for **automatic knowledge queries**.
+3. A single generic `!local` question ("Jelaskan salah satu topik
+   yang sudah tersimpan dalam knowledge Satou") returned
+   a **Hollow Knight** summary through `qwen3.5:2b`;
+   the model reported **load=7.96s**, **prompt=0.44s**,
+   **generate=2.98s**, **95 output tokens**.
+   Total three reported stages **11.38s**, not end-to-end voice time.
+4. Immediately afterward `/residency-status` showed **one loaded
+   model**: `qwen3.5:2b` (`size_vram=1768 MiB`,
+   total `size=2816 MiB`). `embeddinggemma` was **not listed**.
+   NVIDIA separately reported **2558 MiB** all-process allocation,
+   **57°C**, **23.8W**.
+5. `/resource-profile off` returned the session to OFF and
+   Satou exited normally.
+
+**Evidence interpretation:** This is **stronger circumstantial
+support for low-memory embedding unloading** than the earlier
+`!fast`-only smoke: the indexed local knowledge was nonempty,
+hybrid retrieval was configured, the response mentioned a stored
+knowledge topic, and embeddinggemma was absent after a local
+request under `knowledge embed=0`. However, these logs show
+**neither an individual `/api/embed` request with `keep_alive=0`
+nor an application-provided successful semantic lookup trace**.
+A silent lexical fallback, other Ollama clients, or a prior model
+expiry cannot be ruled out from this output. Mark the observed
+**single-resident-model outcome as PASS**, but the precise
+**embed=0 request-level runtime proof remains PENDING**.
+
+**Model semantic quality:** The reply claimed the information
+came from online sites **"secara langsung"**. This test did
+not establish any live external web request: the knowledge
+store explicitly describes itself as **locally saved web
+evidence not independently verified**. The correct distinction
+is *saved local material originally obtained from web sources*,
+not fresh web access. Also, the user requested one stored
+knowledge topic but did not name Hollow Knight; grounding
+of the chosen example in an actual retrieved excerpt is
+not visible from this answer alone. This should be handled
+under the separate model instruction-following and
+grounding evaluation, not by changing TTL.
+
+**D3 functional evaluation:** 35/35 focused, full
+1176 tests, Interactive warm reuse, profile switching
+and low-memory **observed residency** are green on
+the user's Windows environment. No new default is
+promoted: profile OFF, Draft PR #24 unmerged.
+Before claiming definitive embedding `keep_alive=0`
+effectiveness, use a *privacy-preserving request-level*
+diagnostic (count and TTL only, no user query text),
+or equivalent explicit local trace that does not
+reissue a model request, stop models, or contact
+external servers.
