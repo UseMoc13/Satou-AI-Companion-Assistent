@@ -225,6 +225,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /thermal-status (sensor GPU lokal, baca-saja),')
         print('         /model-registry, /model-status, /model-preview TEKS,')
         print('         /model-pin fast|chat, /model-unpin (router OFF default)')
+        print('         /residency-status (Ollama /api/ps + GPU, baca-saja), /residency-policy')
         print('         /task-start JUDUL, /task-list, /task-switch ID, /task-pause, /task-close ID')
         print('         /task-brief TEKS, /task-brief-clear (konteks pengguna, RAM saja)')
         print('         TaskFrame: SATOU_TASK_CONTEXT_ENABLED=true (default OFF; RAM only).')
@@ -279,6 +280,28 @@ def handle_command(command: str, ai: Assistant) -> bool:
         _task_command(command, ai)
     elif command.startswith('/model-'):
         _model_command(command, ai)
+    elif command == '/residency-policy':
+        policy = getattr(ai, "_model_lifetime", None)
+        if policy is None:
+            print("[Satou] Model lifetime: OFF (default). "
+                  "Direct chat/stream memakai SATOU_OLLAMA_KEEP_ALIVE.")
+        else:
+            for line in policy.lines():
+                print(line)
+    elif command == '/residency-status':
+        from satou.core.model_residency import (
+            ResidencyError, ResidencyMonitor, format_residency_lines,
+        )
+        from satou.core.thermal_guard import read_gpu_snapshot
+        try:
+            snapshot = ResidencyMonitor(s.ollama_url).snapshot()
+        except ResidencyError as exc:
+            print(f"[Satou] Snapshot Ollama gagal: {exc} "
+                  "Tidak ada model dihentikan.")
+        else:
+            gpu = read_gpu_snapshot()
+            for line in format_residency_lines(snapshot, gpu_snapshot=gpu):
+                print(line)
     elif command == '/thermal-status':
         from satou.core.thermal_guard import read_gpu_snapshot
         snapshot = read_gpu_snapshot()
