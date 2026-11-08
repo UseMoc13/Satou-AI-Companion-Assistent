@@ -342,12 +342,17 @@ class LocalVerificationWorker:
             self._condition.notify_all()
 
     def shutdown(self) -> None:
-        """Nonblocking; thread is daemon and read queries are interrupted."""
-        self.cancel()
+        """Stop worker and briefly join to release SQLite handles on Windows."""
+        self.discard()
         with self._condition:
             self._stopped = True
             self._pending.clear()
+            thread = self._thread
             self._condition.notify_all()
+        # Not an unlimited wait: a broken backend must not hang CLI exit.
+        # Closing SQLite first avoids WinError 32 during temporary DB cleanup.
+        if thread is not None and thread is not threading.current_thread():
+            thread.join(timeout=JOB_TIMEOUT_SECONDS + 0.5)
 
     def wait_idle(self, timeout: float = 3.0) -> bool:
         """Test/UI convenience; no background sleep, only condition wait."""
