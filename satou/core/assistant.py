@@ -1,5 +1,6 @@
 from contextlib import nullcontext
 from satou.core.thermal_guard import ThermalGuard
+from satou.core.task_context import TaskContextManager
 from satou.core.persona import system_prompt
 from satou.core.router import route
 from satou.providers.gemini import Gemini
@@ -28,6 +29,12 @@ class Assistant:
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
         self.memory = MemoryStore(settings.data_dir / 'satou.db')
         self.history = []
+        # Explicit, RAM-only task slots. The same active history is shared by
+        # !fast, !local, and other allowed backends; the model is not its owner.
+        self._task_context = (
+            TaskContextManager()
+            if getattr(settings, "task_context_enabled", False) else None
+        )
         # Single shared guard across direct text/voice turns; no model loads
         # or telemetry reads at startup when disabled (default).
         self._thermal_guard = (
@@ -37,6 +44,19 @@ class Assistant:
                 resume_c=settings.thermal_resume_c,
             ) if getattr(settings, "thermal_guard_enabled", False) else None
         )
+
+    def _task_generation(self) -> int | None:
+        context = getattr(self, "_task_context", None)
+        return context.generation if context is not None else None
+
+    def _ensure_task_generation(self, expected: int | None) -> None:
+        context = getattr(self, "_task_context", None)
+        if (expected is not None and context is not None
+                and context.generation != expected):
+            # Never commit a reply that was started in a different task.
+            raise RuntimeError(
+                "Konteks tugas berubah selama respons; jawaban tidak disimpan."
+            )
 
     def clear_answer_candidates(self) -> None:
         """Discard old candidate preview and superseded local results/jobs."""
@@ -221,6 +241,7 @@ class Assistant:
             session.remember(claim_id)
 
     def reply(self, text: str) -> tuple[str, str]:
+        task_generation = self._task_generation()
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError('Pesan kosong')
@@ -238,6 +259,7 @@ class Assistant:
             prepared = self._prepare_research_turn(prompt)
             if prepared is not None:
                 advisory, claim_id = prepared
+                self._ensure_task_generation(task_generation)
                 self._commit_research_turn(claim_id)
                 return advisory, "research-advisor"
             memory_answer = (
@@ -248,6 +270,7 @@ class Assistant:
             clock_answer = (memory_answer or arithmetic_reply(prompt)
                             or local_clock_reply(prompt) or game_intro_reply(prompt))
             if clock_answer is not None:
+                self._ensure_task_generation(task_generation)
                 self.history += [
                     {'role': 'user', 'content': prompt},
                     {'role': 'assistant', 'content': clock_answer},
@@ -287,6 +310,7 @@ class Assistant:
                 stats = self.local.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
                 print(f"[Profile] Ollama {model}: load={convert('load_duration'):.2f}s, prompt={convert('prompt_eval_duration'):.2f}s, generate={convert('eval_duration'):.2f}s, output={stats.get('eval_count',0)} tokens")
+        self._ensure_task_generation(task_generation)
         self._maybe_capture_fact(prompt)
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
@@ -304,6 +328,7 @@ class Assistant:
         """
         import time
 
+        task_generation = self._task_generation()
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError("Pesan kosong")
@@ -323,6 +348,7 @@ class Assistant:
                 yield advisory
                 if cancel is not None and cancel.is_set():
                     return
+                self._ensure_task_generation(task_generation)
                 self._commit_research_turn(claim_id)
                 # The advisor turn never enters history or user memory.
                 return
@@ -339,6 +365,7 @@ class Assistant:
                 yield quick_answer
                 if cancel is not None and cancel.is_set():
                     return
+                self._ensure_task_generation(task_generation)
                 self._save_stream_turn(prompt, quick_answer)
                 return
 
@@ -383,6 +410,7 @@ class Assistant:
                             first_token = False
                             if self.settings.profile:
                                 print(f"[Profile] Ollama first token: {time.perf_counter()-started:.2f}s")
+                        self._ensure_task_generation(task_generation)
                         chunks.append(part)
                         yield part
                 finally:
@@ -400,6 +428,7 @@ class Assistant:
             return
         if not answer.strip():
             raise ProviderError("Respons streaming kosong")
+        self._ensure_task_generation(task_generation)
         self._save_stream_turn(prompt, answer)
         # No preview from partially generated or ESC-cancelled voice.
         self._capture_answer_candidates(answer, backend)
@@ -410,6 +439,7 @@ class Assistant:
         The caller obtains explicit network permission before searching.
         Only the user's original question enters conversation history.
         """
+        task_generation = self._task_generation()
         from datetime import datetime
         from satou.tools.web_search import build_web_context
         from satou.tools.web_grounding import guard_research_answer
@@ -467,6 +497,7 @@ class Assistant:
             answer = guard_research_answer(question, results, answer)
             from satou.tools.web_validation import validate_web_answer
             answer = validate_web_answer(answer, results)
+        self._ensure_task_generation(task_generation)
         self.history += [
             {"role": "user", "content": question},
             {"role": "assistant", "content": answer},
