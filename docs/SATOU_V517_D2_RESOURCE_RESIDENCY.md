@@ -707,3 +707,84 @@ ungrammatical phrase and did not clearly
 explain the reference to a key in another
 table. Routing and TTL acceptance do
 not guarantee factual correctness.
+
+
+## D2 28-second remaining lifetime observed; 5.95s load on another turn — 2026-11-08
+
+**New user-provided CMD evidence:**
+
+First terminal, a manual `ollama ps` reported:
+
+```text
+qwen3.5:2b             3.0 GB   37%/63% CPU/GPU   4096    28 seconds from now
+embeddinggemma:latest  681 MB   100% GPU          2048    20 seconds from now
+```
+
+A subsequent `timeout /t 40` log ends at
+`Waiting for 0 seconds` and returns to the prompt.
+**No second `ollama ps` snapshot is present.**
+Consequently we have direct evidence that Ollama
+advertised an approximately **30-second remaining
+lifetime on the chat model** (consistent with
+D2 `chat=30s`) and a separate shorter embedding
+expiry; we **do not yet have direct post-idle
+evidence of eviction**. Do not mark the exact
+chat-model unload acceptance gate as passed.
+
+In a separate CMD Satou session the user
+explicitly set `SATOU_MODEL_LIFETIME_ENABLED=true`
+and the CLI again reported `fast: 0; chat: 30s`.
+One `!local` database-index question produced a
+completed Qwen3.5:2b response with:
+
+| Model stage | Reported duration |
+| --- | ---: |
+| Load | **5.95 s** |
+| Prompt | **0.40 s** |
+| Generate | **2.01 s** |
+| Sum of reported model stages | **8.36 s** |
+| Output | **78 tokens** |
+
+The model-loading portion is **~71.2%** of that
+8.36-second stage sum. This is another instance
+of high load latency in a short request (previously
+7.21s load / 9.03s stage sum on a different
+question), consistent with cold/repeated loading.
+It is **not causal proof** that the D2 TTL
+alone causes all delay; the observed embedding
+model, Ollama memory pressure, model state and
+timing may matter. Do not interpret this as
+a full end-to-end voice/desktop latency metric:
+the profile excludes any UI, retrieval, STT
+and TTS processing.
+
+The 78-token reply about database indexes
+contains a broadly relevant point about lookup
+speed and extra storage, but it is verbose for
+`secara singkat` and includes unnecessary
+generalizations. This reinforces the separate
+small-model instruction-following/conciseness
+quality gap, which D2 resource scheduling
+cannot fix.
+
+**Disposition:** acceptance now includes
+actual `ollama ps` **remaining TTL countdown
+near 30s** and two relatively slow real-world
+Qwen2b loading profiles with D2 active.
+The precise `chat` eviction at expiration,
+steady-state GPU allocation, and latency A/B
+under `chat=120s` remain open gates. No
+change to D2 default-OFF, production models,
+tool/cloud permissions or model-unload policy.
+
+**One final read-only confirmation** can be
+performed entirely outside Satou: record
+`ollama ps` immediately after a model reply;
+then `timeout /t 40 /nobreak`, then **another**
+`ollama ps`. Avoid further model requests in
+between, which can renew lifetimes. If the
+second list excludes `qwen3.5:2b`, chat
+expiry is observed on that run; if still
+present, determine whether another process
+renewed the model. Do not forcibly stop
+models just to obtain a passing snapshot.
