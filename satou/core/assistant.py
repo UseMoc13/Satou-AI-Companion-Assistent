@@ -28,13 +28,13 @@ class Assistant:
         self.history = []
 
     def clear_answer_candidates(self) -> None:
-        """Discard old preview and cancel superseded local check jobs."""
+        """Discard old candidate preview and superseded local results/jobs."""
         session = getattr(self, "_answer_candidate_session", None)
         if session is not None:
             session.clear()
         worker = getattr(self, "_answer_local_worker", None)
         if worker is not None:
-            worker.cancel()
+            worker.discard()
 
     def _local_verification_ready(self) -> bool:
         """Both per-feature permission and preexisting Knowledge are required."""
