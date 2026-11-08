@@ -153,7 +153,7 @@ def ground_answer_candidates(
     decomposed = 0
     resolved = 0
     omitted = 0
-    for sentence in sentences:
+    for sentence_index, sentence in enumerate(sentences):
         # A question remains a question even when punctuation is trimmed.
         if _QUESTION.match(sentence) or "?" in sentence:
             continue
@@ -170,7 +170,23 @@ def ground_answer_candidates(
                 continue
             generic = _REFERENT.match(part)
             if generic:
-                if subject is None:
+                # Never resolve a pronoun from a later sentence or a
+                # distant topic. The one known title must be explicitly
+                # introduced in the IMMEDIATELY previous sentence, or
+                # already established in this same compound sentence.
+                previous = (
+                    _DECLARATION.match(sentences[sentence_index - 1])
+                    if sentence_index > 0 else None
+                )
+                preceded = (
+                    previous is not None and subject is not None
+                    and previous.group("name").casefold() == subject.casefold()
+                )
+                same_statement = (
+                    local_subject is not None and subject is not None
+                    and local_subject.casefold() == subject.casefold()
+                )
+                if subject is None or not (preceded or same_statement):
                     held += 1
                     continue
                 part = subject + part[generic.end():]
