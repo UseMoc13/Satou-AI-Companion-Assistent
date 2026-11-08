@@ -473,6 +473,12 @@ def main():
                     answer, backend = ai.reply(text)
                     print(f'\n{s.name} [{backend}] > {answer}')
                     continue
+                # The smart web router can answer/ask consent BEFORE
+                # Assistant.reply() is called. Clear a previous research
+                # context here for any other topic or explicit model route.
+                clear = getattr(ai, "clear_research_context", None)
+                if callable(clear):
+                    clear()
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
                 # approval; the model NEVER authorizes network traffic.
