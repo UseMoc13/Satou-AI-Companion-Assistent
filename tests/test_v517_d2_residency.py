@@ -11,7 +11,7 @@ import threading
 import unittest
 from contextlib import redirect_stdout
 from types import SimpleNamespace
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 from satou.core.assistant import Assistant
 from satou.core.model_residency import (
@@ -151,7 +151,7 @@ class LoopbackAndReadTests(unittest.TestCase):
         response.read.return_value = json.dumps(
             {"models": [entry()]}
         ).encode()
-        cm = Mock()
+        cm = MagicMock()
         cm.__enter__ = Mock(return_value=response)
         cm.__exit__ = Mock(return_value=False)
         opener = Mock()
@@ -169,7 +169,7 @@ class LoopbackAndReadTests(unittest.TestCase):
         response = Mock()
         response.geturl.return_value = "http://malicious.invalid"
         opener = Mock()
-        cm = Mock()
+        cm = MagicMock()
         cm.__enter__ = Mock(return_value=response)
         cm.__exit__ = Mock(return_value=False)
         opener.open.return_value = cm
@@ -182,7 +182,7 @@ class LoopbackAndReadTests(unittest.TestCase):
         response = Mock()
         response.geturl.return_value = "http://localhost:11434/api/ps"
         response.read.return_value = b"x" * (MAX_RESPONSE_BYTES + 1)
-        cm = Mock()
+        cm = MagicMock()
         cm.__enter__ = Mock(return_value=response)
         cm.__exit__ = Mock(return_value=False)
         opener = Mock(open=Mock(return_value=cm))
@@ -194,7 +194,7 @@ class LoopbackAndReadTests(unittest.TestCase):
         response = Mock()
         response.geturl.return_value = "http://localhost:11434/api/ps"
         response.read.return_value = b"{invalid"
-        cm = Mock()
+        cm = MagicMock()
         cm.__enter__ = Mock(return_value=response)
         cm.__exit__ = Mock(return_value=False)
         with patch("satou.core.model_residency.build_opener") as builder:
