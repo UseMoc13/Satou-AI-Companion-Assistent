@@ -320,6 +320,14 @@ class LocalWorkerTests(unittest.TestCase):
         self.assertIn("NO_LOCAL_EVIDENCE", value)
         self.assertNotIn(FACT, value)
 
+    def test_discard_drops_all_rows_including_completed(self):
+        self.worker.begin(preview(FACT))
+        self.assertTrue(self.worker.wait_idle())
+        self.assertEqual(len(self.worker.snapshot().rows), 1)
+        self.worker.discard()
+        self.assertEqual(self.worker.snapshot().rows, ())
+        self.assertTrue(self.worker.wait_idle())
+
     def test_no_busy_spin_on_empty_status(self):
         self.assertTrue(self.worker.wait_idle(0.01))
         self.assertEqual(self.worker.snapshot().rows, ())
@@ -431,10 +439,11 @@ class LocalVerificationIntegrationTests(unittest.TestCase):
         self.run_command("/answer-candidates-clear")
         self.assertIn("Tidak ada preview",
                       self.run_command("/answer-candidates"))
-        self.assertTrue(all(
-            row.status not in ("QUEUED", "RUNNING")
-            for row in self.ai._answer_local_worker.snapshot().rows
-        ))
+        self.assertEqual(
+            self.ai._answer_local_worker.snapshot().rows, ()
+        )
+        self.assertIn("Belum ada pemeriksaan",
+                      self.run_command("/answer-verify-status"))
 
     def test_reset_discards_worker_and_preview(self):
         self.ai.reply("!local Jelaskan Hollow Knight")
@@ -442,10 +451,11 @@ class LocalVerificationIntegrationTests(unittest.TestCase):
         self.run_command("/reset")
         self.assertIn("Tidak ada preview",
                       self.run_command("/answer-candidates"))
-        self.assertTrue(all(
-            row.status not in ("QUEUED", "RUNNING")
-            for row in self.ai._answer_local_worker.snapshot().rows
-        ))
+        self.assertEqual(
+            self.ai._answer_local_worker.snapshot().rows, ()
+        )
+        self.assertIn("Belum ada pemeriksaan",
+                      self.run_command("/answer-verify-status"))
 
     def test_readonly_does_not_change_sqlite_tables(self):
         self.ai.reply("!local Jelaskan Hollow Knight")
