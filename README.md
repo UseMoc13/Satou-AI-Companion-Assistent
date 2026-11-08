@@ -19,6 +19,55 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-D3a — opt-in private automatic embedding diagnostics (DRAFT)
+
+D3 user Windows regression **passed 1176 tests**
+(1172 pass + four Windows symlink skips). Real `low-memory`
+knowledge lookup found **14 indexed knowledge items**, returned a
+Hollow Knight response, and left only Qwen3.5:2B in the local
+resident-model snapshot. That observation was compatible with
+`knowledge embed=0`, but **did not prove that `Ollama.embed()`
+was actually called and returned a vector with `keep_alive=0`**.
+
+D3a provides **manual, non-persistent, content-free observation**:
+
+```text
+/embedding-diagnostics status
+/resource-profile low-memory
+/embedding-diagnostics on
+!local Jelaskan satu hal tentang Hollow Knight dari knowledge tersimpan.
+/embedding-diagnostics status
+/embedding-diagnostics off
+/resource-profile off
+```
+
+The status command reports **counts only** for automatic hybrid
+knowledge-query calls: provider attempts, successes, failures,
+pending count, and last selected TTL (`0` or `30s`).
+Nothing runs until the user sends a normal model request.
+The tracker never receives or saves a prompt, query, source URL,
+embedding vector, model name, exception text or credentials.
+Counters exist in **RAM only**, are **OFF by default**, and are
+deleted by `/embedding-diagnostics off`; `reset` clears
+counts while keeping the selected diagnostic state.
+Selection/status do not contact Ollama, NVIDIA or external
+services. Manual indexing, research, model prewarm and
+other embedding clients are not instrumented.
+
+A successful entry with **TTL=0** means the automatic knowledge
+adapter invoked the provider and received a result, not
+that the retrieved evidence is factual or the GPU memory
+was freed. If attempts are 0, the auto semantic path did
+not execute or was ineligible; lexical fallback can still
+produce an answer.
+
+**New D3a offline tests are not yet validated on user Windows**.
+D3a Draft PR is stacked on D3 #24; profile and diagnostics
+remain default-OFF and no merge or GPU/autonomous actions
+are authorized.
+
+Read [D3a private embedding diagnostic validation](docs/SATOU_V517_D3A_EMBEDDING_DIAGNOSTICS.md).
+
 ## SATOU v5.17-D3 — explicit Interactive / Low Memory resource profiles (DRAFT)
 
 The **D2 functional lifetime tests** on the user's 4GB NVIDIA GPU
