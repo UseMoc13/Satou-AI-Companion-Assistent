@@ -325,6 +325,22 @@ class LocalVerificationWorker:
             }
             self._condition.notify_all()
 
+    def discard(self) -> None:
+        """Forget all previous answer metadata, not only active jobs.
+
+        Used by /reset, preview clear, and new-answer handoff. In contrast,
+        cancel() retains safe CANCELLED status for manual inspection.
+        """
+        with self._condition:
+            self._cancel_event.set()
+            self._generation += 1
+            self._cancel_event = threading.Event()
+            self._pending.clear()
+            self._rows.clear()
+            self._signature = None
+            self._batch_created_at = None
+            self._condition.notify_all()
+
     def shutdown(self) -> None:
         """Nonblocking; thread is daemon and read queries are interrupted."""
         self.cancel()
