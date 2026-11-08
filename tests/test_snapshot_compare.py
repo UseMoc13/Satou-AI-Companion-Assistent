@@ -14,6 +14,7 @@ from unittest.mock import Mock, patch
 from test_research_queue import QueueFixture
 from satou.cli import handle_command
 from satou.research.audit_export import prepare_export, save_export
+from satou.research.dependency_review import DependencyReviewStore
 from satou.research.snapshot_compare import (
     MAX_LIST, MAX_SCAN, _read_snapshot, compare_snapshots, format_comparison,
     format_listing, list_snapshots,
@@ -166,6 +167,59 @@ class SnapshotComparisonTests(QueueFixture):
         self.assertIn("Assessment linked_evidence_total: 1 -> 2", changed)
         self.assertIn("Evidence #4 appears in later snapshot", changed)
         self.assertFalse(compared.same_content)
+
+    def test_manual_pair_review_transition_is_detected(self):
+        sources = []
+        shared = (
+            "amber cobalt dahlia ember forest glacier harbor island "
+            "juniper kettle lantern meadow "
+        )
+        for n in (1, 2):
+            url = f"https://research{n}.example.org/entry"
+            excerpt = shared + f"Unique trailing paragraph for source {n}."
+            self.knowledge.add_sources([
+                SearchResult(f"Research source {n}", url, excerpt)
+            ])
+            with self.knowledge._connect() as db:
+                sid, kid = db.execute(
+                    "SELECT id,knowledge_id FROM knowledge_sources "
+                    "WHERE url=?", (url,)
+                ).fetchone()
+                db.execute(
+                    "INSERT INTO knowledge_claim_evidence "
+                    "(claim_id,knowledge_id,quote) VALUES(3,?,?)",
+                    (kid, excerpt)
+                )
+            sources.append(sid)
+        a, b = sources
+        earlier = self._export(minutes=0)
+        reviews = DependencyReviewStore(self.knowledge)
+        reviews.commit(
+            reviews.preview(a, b, "possible_dependency"), approved=True
+        )
+        later = self._export(minutes=1)
+        comparison = compare_snapshots(
+            self.directory, earlier.name, later.name
+        )
+        changes = "\n".join(comparison.changes)
+        self.assertIn(
+            f"Pair #{a}/#{b} manual_decision: belum_direview "
+            "-> possible_dependency", changes
+        )
+        self.assertIn("Timeline observed: dependency_review", changes)
+        self.assertNotIn("verified", changes)
+
+    def test_timeline_limit_difference_warns_incomplete_history(self):
+        earlier = self._export(minutes=0, limit=1)
+        later = self._export(minutes=1, limit=15)
+        comparison = compare_snapshots(
+            self.directory, earlier.name, later.name
+        )
+        self.assertFalse(comparison.same_content)
+        self.assertTrue(comparison.coverage_warning)
+        changes = "\n".join(comparison.changes)
+        self.assertIn("Timeline displayed_events: 1 -> 3", changes)
+        self.assertIn("Timeline omitted_events: 2 -> 0", changes)
 
     def test_different_claim_rejected(self):
         old = self._export(cid=3, minutes=0)
