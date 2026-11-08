@@ -115,7 +115,9 @@ def run_case(
             "think": False,
             "options": {"num_ctx": num_ctx, "num_predict": max_tokens},
             "keep_alive": "30m",
-            "messages": messages,
+            # Use a snapshot, not a mutable list reused across turns.
+            # This also makes mock/test payloads accurate for each request.
+            "messages": [dict(message) for message in messages],
         }
         started = time.perf_counter()
         response = post("/api/chat", payload)
