@@ -164,6 +164,78 @@ class AuditTests(unittest.TestCase):
                 "SELECT name FROM sqlite_master ORDER BY name"
             ).fetchall(), before_tables)
 
+    def test_audit_explicitly_closes_connection_on_success(self):
+        """Windows cannot delete a temp SQLite DB until every handle closes."""
+        KnowledgeStore(self.root)
+        native_connect = sqlite3.connect
+        created = []
+
+        class TrackedConnection:
+            def __init__(self, *args, **kwargs):
+                self._db = native_connect(*args, **kwargs)
+                self.closed = False
+
+            def execute(self, *args, **kwargs):
+                return self._db.execute(*args, **kwargs)
+
+            def close(self):
+                self._db.close()
+                self.closed = True
+
+        def tracked_connect(*args, **kwargs):
+            item = TrackedConnection(*args, **kwargs)
+            created.append(item)
+            return item
+
+        with patch("satou.tools.knowledge_integrity_audit.sqlite3.connect",
+                   side_effect=tracked_connect):
+            report = knowledge_integrity_audit(self.settings)
+        self.assertIn("Catatan: 0", " ".join(report))
+        self.assertEqual(len(created), 1)
+        self.assertTrue(created[0].closed)
+
+    def test_audit_closes_connection_on_early_return_and_sql_error(self):
+        """Both invalid-schema return and malformed DB must release file."""
+        native_connect = sqlite3.connect
+        created = []
+
+        class TrackedConnection:
+            def __init__(self, *args, **kwargs):
+                self._db = native_connect(*args, **kwargs)
+                self.closed = False
+
+            def execute(self, *args, **kwargs):
+                return self._db.execute(*args, **kwargs)
+
+            def close(self):
+                self._db.close()
+                self.closed = True
+
+        def tracked_connect(*args, **kwargs):
+            item = TrackedConnection(*args, **kwargs)
+            created.append(item)
+            return item
+
+        path = self.root / "satou_knowledge.db"
+        with native_connect(path) as db:
+            db.execute("CREATE TABLE unrelated (id INTEGER)")
+
+        with patch("satou.tools.knowledge_integrity_audit.sqlite3.connect",
+                   side_effect=tracked_connect):
+            output = knowledge_integrity_audit(self.settings)
+        self.assertIn("skema knowledge tidak lengkap", " ".join(output))
+        self.assertEqual(len(created), 1)
+        self.assertTrue(created[0].closed)
+
+        path.write_bytes(b"not a sqlite database")
+        created.clear()
+        with patch("satou.tools.knowledge_integrity_audit.sqlite3.connect",
+                   side_effect=tracked_connect):
+            output = knowledge_integrity_audit(self.settings)
+        self.assertIn("gagal membaca data lokal", " ".join(output))
+        self.assertEqual(len(created), 1)
+        self.assertTrue(created[0].closed)
+
     def test_corrupt_db_returns_generic_error_not_raw_bytes(self):
         path = self.root / "satou_knowledge.db"
         path.write_bytes(b"Not sqlite SECRET_USER_TEXT")
