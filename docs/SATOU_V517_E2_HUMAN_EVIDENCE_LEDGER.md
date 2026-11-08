@@ -1,7 +1,7 @@
 # Satou v5.17-E2 — Human-reviewed Evidence Ledger
 
 **Branch:** `feature/v5-17-e2-human-evidence-ledger` stacked on E1 Draft PR #26.
-**Status:** implementation complete on branch; **new tests not yet validated on user Windows**.
+**Status:** E2 automated Windows acceptance PASS (36 focused; 1283 full, 5 expected symlink skips); read-only live status and claim/evidence audit observed. Real-ledger inspect/history remain pending optional smoke.
 **Write flag OFF by default. No PR merges.**
 
 ## What E1 established, and why this is separate
@@ -143,12 +143,7 @@ REM Full Windows regression
 python -m unittest discover -s tests -v
 ```
 
-**Expected test inventory**, not a success claim:
-E1 full **1247** + E2 **36** = **1283 tests total**;
-prior Windows skips **5**, unless test inventory or
-permissions change. **No E2 Windows test results
-have been seen yet.** Never claim an E2 PASS
-merely from creating or reading this file.
+**User-reported Windows result (2026-11-09):** E2 focused **36 tests — OK**, 36 passed, zero skipped/failed/errors, completed in **1.321s**; full **1283 tests — OK (skipped=5)**, 1278 passed, 5 symlink-permission skips, zero failures/errors, completed in **29.256s**. These verify the synthetic regression behaviors, not the factual truth of existing knowledge.
 
 ### Read-only live CLI smoke
 
@@ -186,16 +181,67 @@ review, they can enable the write flag manually,
 inspect a specific claim, and explicitly type `YA`.
 No automatic review or migration is required.
 
+## Windows acceptance findings — 2026-11-09
+
+The user switched to E2 branch using `git fetch origin` and
+`git switch --track origin/feature/v5-17-e2-human-evidence-ledger`.
+The branch was up to date. In CMD the results were:
+
+| Run | Total | Passed | Skipped | Failures | Errors | Status |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Focused E2 | **36** | **36** | 0 | 0 | 0 | `OK` (1.321s) |
+| Full Windows regression | **1283** | **1278** | **5** | 0 | 0 | `OK (skipped=5)` (29.256s) |
+
+Five full-suite skips are existing Windows symlink permission
+limitations. No E2 test was skipped. Focused E1 cases also appear
+among passing full regression tests. No SQLite-lock errors
+or newly failing legacy modules were reported.
+
+The user then ran `python main.py` and these **read-only**
+commands:
+
+1. `/evidence-ledger-status` — output:
+   **0 stored manual review history**, **0 reviewed pairs**,
+   **0 latest-stale**, **Write OFF (default)**.
+   The command correctly labels human review as a limited
+   assessment, **not factual proof**.
+2. `/knowledge-claims 10` — returned existing candidate
+   claims. These are not automatically verified.
+3. `/research-evidence-audit 1` — found **one linked
+   evidence (#1, source #1)** for claim #1, marked
+   `review=insufficient` by the existing *local* evidence
+   reviewer; one attached URL, fresh, provenance fields
+   not independently established. This must not be
+   misreported as an E2 human review.
+4. `/exit` — normal shutdown.
+
+The log **does not show** real
+`/evidence-ledger-inspect 1 1` or
+`/evidence-ledger-history 1 1` invocation.
+The offline suite covers those paths, but
+real-knowledge interactive smoke of them
+is **not yet observed**. No real E2 write was
+requested, performed or implied.
+No source in the database was awarded
+a verified factual status.
+
+**Decision:** Windows focused/full automated gate **PASS**;
+live read-only status gate **PASS**. Optional read-only
+inspect/history smoke is still unchecked. E2
+remains Draft/unmerged with write flag OFF.
+This is a technical milestone, not a
+fact-quality validation of all 14 stored sources.
+
 ## Remaining acceptance and follow-up
 
-- [ ] 36/36 E2 focused tests pass on Windows (allow environment skips)
-- [ ] E1 40 cases and full expected 1283 remain green
-- [ ] Read-only status/inspect/history do not create schema or call providers
-- [ ] Synthetic manual write requires default-OFF flag + exact YA
-- [ ] Claim/source mutations and simultaneous reviews fail closed
-- [ ] Append-only versions and correct stale-history labeling
-- [ ] No raw content duplicated into review ledger; no claim promotion
-- [ ] Real CLI read-only smoke with user's existing pairs (if available)
+- [x] 36/36 E2 focused tests PASS on Windows; 0 skipped
+- [x] Full 1283 PASS: 1278 passed, 5 known Windows symlink skips, 0 failures/errors; E1 cases included
+- [x] Synthetic tests confirm read-only status/inspect/history do not create schema or call providers
+- [x] Synthetic manual write requires default-OFF flag + exact YA
+- [x] Claim/source mutations and simultaneous reviews fail closed in offline tests
+- [x] Append-only versions and stale-history labels tested offline
+- [x] No raw content duplicated into review ledger; no claim promotion in test suite
+- [ ] Real CLI read-only inspect/history smoke with an existing pair (status and evidence audit observed)
 - [ ] PR stays Draft/unmerged, all defaults OFF
 
 **E3 is a separate design gate:** only after E2 evidence
