@@ -10,6 +10,7 @@ from satou.settings import Settings
 from satou.tools.clock import local_clock_reply
 from satou.tools.arithmetic import arithmetic_reply
 from satou.tools.game_intro import game_intro_reply
+from satou.research.conversational_advisor import research_advisor_reply
 
 class Assistant:
     def __init__(self, settings: Settings):
@@ -26,6 +27,12 @@ class Assistant:
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Deterministic tools avoid hallucinations from small local models.
         if prompt == text.strip():
+            # Opt-in local research guidance for one explicit numeric Claim ID.
+            # The early return does not append to memory/history, run tools,
+            # invoke Ollama/Gemini or write an audit record.
+            advisory = research_advisor_reply(prompt, self.settings)
+            if advisory is not None:
+                return advisory, "research-advisor"
             memory_answer = (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if (getattr(self.settings, "companion_memory", True)
@@ -91,6 +98,14 @@ class Assistant:
 
         started = time.perf_counter()
         if prompt == text.strip():
+            advisory = research_advisor_reply(prompt, self.settings)
+            if advisory is not None:
+                if cancel is not None and cancel.is_set():
+                    return
+                yield advisory
+                # A cancelled spoken turn is not saved. Neither is a
+                # completed read-only advisor reply.
+                return
             memory_answer = (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if (getattr(self.settings, "companion_memory", True)
