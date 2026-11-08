@@ -1000,3 +1000,206 @@ at a time, stopping if temperatures continue rising
 near the 87 C target or unusual cooling/performance
 problems occur. No production model selection or
 routing changes were made. PR #19 remains draft.
+
+
+---
+
+## v5.17-B draft implementation checkpoint — 2026-11-08
+
+**New independent feature branch (stacked on A3, not merged):**
+`feature/v5-17-b-reliability-thermal-guard`.
+
+**Scope actually implemented in code:**
+1. `Ollama.chat` non-streaming now raises `ProviderError` on
+   `done_reason=length` (truncated responses are not treated as
+   final or appended to assistant history), rejects unsupported
+   explicit termination reasons, clears stale statistics and checks
+   nonempty message type. For backwards compatibility,
+   mocked/legacy Ollama responses without `done_reason`
+   remain admitted as unconfirmed. No automatic retries or
+   output-token budget increases were introduced.
+2. Opt-in local-only `ThermalGuard`: fixed `nvidia-smi`
+   command with no shell/network, two-second timeout, bounded
+   numeric CSV parsing, temperature/VRAM/power snapshot,
+   fail-closed on unavailable telemetry, 80 C warning,
+   85 C blocking/latching, 75 C resume. One direct local
+   LLM inference at a time **per Assistant instance**;
+   errors and cancellations release the reservation.
+3. Guard is attached only to direct `Assistant.reply()`
+   local LLM path, `Assistant.reply_stream()` local LLM path,
+   and `VoiceEngine.warmup()` model preload. During actively
+   yielding streams, the guard cooperatively rechecks GPU
+   temperature every ~5 seconds and aborts unfinished streams
+   if an over-temperature reading is observed. Already emitted
+   speech/tokens cannot be retracted.
+4. Added read-only CLI `/thermal-status` and bounded stand-alone
+   `python -m scripts.thermal_check --samples N --interval S`.
+   No telemetry is stored, no model is downloaded or
+   automatically unloaded, no changes to GPU clocks/fans,
+   no permissions granted, no context/memory schema migration.
+5. A new offline unit-test module covers non-streaming
+   done_reason correctness, thermal CSV parsing, missing
+   sensors, hysteresis, stream checkpoint interruption,
+   concurrency, no history pollution, deterministic
+   shortcut bypass and default-off behavior.
+6. `.env.example` added only **default-OFF** flags,
+   plus separate operating/acceptance documentation:
+   `docs/SATOU_V517_B_RELIABILITY_THERMAL.md`.
+
+**Very important scope limitation:** This is an
+**admission gate**, not a validated universal
+thermal-watchdog scheduler. Blocking HTTP `Ollama.chat`
+requests cannot be interrupted mid-call by this feature;
+direct provider calls in other modules, independent
+processes, embeddings, web research, stand-alone
+benchmarks and other runtimes are not all covered.
+No 24/7 safety guarantee, GPU-throttling elimination,
+or per-model performance/accuracy conclusion is claimed.
+It does not replace hardware cooling or continuous
+independent telemetry.
+
+**Pending acceptance:** NO Windows test results exist
+for this B branch as of this checkpoint. The previous
+A3 full regression and user-run Qwen/Llama benchmark
+do not validate these new code paths. User must run
+focused `test_v517_b_reliability_thermal.py`, full
+regression, read-only thermal monitor, and consented
+short live smoke before enabling new guard in `.env`.
+
+**PR state:** DRAFT, stacked on A3's draft PR #19.
+Keep A3 open until its acceptance gate is satisfied,
+and do not merge B or promote a new production model.
+The next v5.17-C task-context work should remain
+separate from this B reliability change.
+
+
+---
+
+## v5.17-B validated Windows software checkpoint — 2026-11-08
+
+User-provided Windows CMD output confirms the branch
+`feature/v5-17-b-reliability-thermal-guard` passed:
+- New reliability/thermal unit suite: **26/26 passed**
+- Quality benchmark tests: **37/37 passed**
+- Full regression: **1046 tests / 1042 passed / 4 skipped**,
+  **0 failures / 0 errors**, duration 25.264 seconds
+- `python -m scripts.thermal_check --samples 6 --interval 3`:
+  **6/6 valid idle readings**, temperature
+  **45–47°C**, reported VRAM **0 MiB**, power **12.1–12.6 W**;
+  all `NORMAL`
+
+The four skips concern existing Windows symlink restrictions.
+A logged argparse error from the deliberately invalid
+`--samples 500` test is expected negative-test behavior,
+not a failed test.
+
+**Updated assessment:** v5.17-B software and idle telemetry
+validation gates are **PASS**. Important remaining gates:
+short real Ollama text smoke with guard explicitly enabled
+**temporarily**, independent concurrent GPU monitoring,
+voice/stream runtime smoke where appropriate, review of
+remaining thermal scope gaps. The guard remains **OFF by
+default**, and PR #20 is **DRAFT**, stacked on A3 PR #19.
+No 24/7 safe-runtime claim or production promotion is
+justified. See `docs/SATOU_V517_B_RELIABILITY_THERMAL.md`
+for CMD-only temporary opt-in and safe test procedure.
+
+
+---
+
+## v5.17-B first live local model smoke (guard accidentally OFF) — 2026-11-08
+
+User's **PowerShell** transcript showed
+`set SATOU_THERMAL_GUARD_ENABLED=true` before
+`python main.py`, but in PowerShell `set`
+sets a *PowerShell variable* rather than a
+Python-inherited environment variable. Satou
+displayed `Thermal admission: OFF (default)`
+on both `/thermal-status` calls: the intended
+guard-enabled validation **has not occurred**.
+
+The one-sentence primary-key local Qwen3.5:2B
+request completed normally: **0.66 s load,
+0.37 s prompt, 0.71 s generation, 24 tokens**.
+Temperature at `/thermal-status` increased
+from **46 C** (63 MiB, 3.8 W) before to
+**62 C** (3290 MiB, 35.5 W) after. An independent
+two-second NVIDIA monitoring sequence peaked
+at **60 C** and returned to around 46-51 C
+as load ended; slightly different point-in-time
+peaks are expected from asynchronous polling.
+After request completion, GPU memory retained
+as much as **3290 MiB** for part of the log
+and later **2558 MiB** while device power was
+close to idle. This is **not** evidence that the
+GPU was continuously calculating; Ollama
+`keep_alive=30m` retains model residency.
+
+**Decision:** live *unguarded* chat compatibility
+is encouraging; the guarded runtime acceptance
+gate remains **PENDING**. Correct PowerShell syntax
+is `$env:SATOU_THERMAL_GUARD_ENABLED = "true"`,
+verified before launching Python, followed by
+`Remove-Item Env:SATOU_THERMAL_GUARD_ENABLED`
+for cleanup. CMD `set VAR=value` is not
+interchangeable with PowerShell. A further
+short, monitored request should confirm
+`Thermal admission: READY` or `WARM`,
+not `OFF`. Do not run stress tests or enable
+the guard permanently to prove it works.
+
+This event motivates future v5.17-D
+**idle keep-alive and VRAM residency** options,
+but no automatic model unload or production
+routing change was made at this checkpoint.
+
+
+---
+
+## v5.17-B guarded local model smoke: VERIFIED (2026-11-08)
+
+The user repeated the minimal runtime smoke with the
+correct shell environment: **CMD**
+`set SATOU_THERMAL_GUARD_ENABLED=true`
+and `python main.py`, plus a separate
+**PowerShell** 2-second `nvidia-smi` monitoring window.
+Satou reported **`Thermal admission: READY; READY.`**
+before **and** after the Qwen3.5:2B local response,
+establishing that the opt-in admission feature was
+actually enabled on the user's machine. A one-sentence
+primary-key answer completed without guard or provider
+errors. Profile: **0.28s load / 0.05s prompt /
+1.08s generate / 38 tokens**.
+
+The real Satou sensor snapshots were **46 C,
+2558 MiB, 4.2 W** before and **53 C, 3290 MiB,
+25.4 W** after. The simultaneous 2-second monitor
+sampled temperatures no higher than **53 C** and
+showed cooldown to **44-45 C** afterward; memory
+remained partly resident while power approached
+**4 W**. No unobserved instantaneous thermal peaks
+or sustained-duration safety conclusions are inferred.
+
+**Gate state:** v5.17-B direct-text generation and
+optional thermal **enabled happy path** now
+user-validated in addition to the previously reported
+**1046 full tests (1042 passed, 4 Windows skips,
+0 failures)**. High-temperature blocking,
+missing telemetry, midstream cancellation and
+serial arbitration passed **mock tests only**;
+real voice streaming, background research inference,
+and multi-hour stress coverage are **still pending**.
+No need to intentionally heat the device to 85 C;
+do not treat guard as full system watchdog. Guard
+remains OFF by default, and PR #20 remains Draft
+until further review.
+
+**Next v5.17-C milestone:** shared TaskFrame and
+bounded context handoff across switching topics /
+models without promoting model-generated hallucinations
+to authoritative user state. **Next v5.17-D milestone:**
+model residency / keep-alive, routing and resource
+ownership across all local provider paths; account
+for the observed VRAM persistence after inference.
+These future stages must be implemented separately,
+not silently implied by v5.17-B's passing smoke.

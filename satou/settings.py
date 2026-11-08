@@ -49,6 +49,13 @@ class Settings:
     tts_chunked: bool = _flag("SATOU_TTS_CHUNKED", True)
     llm_streaming: bool = _flag("SATOU_LLM_STREAMING", True)
     tts_chunk_chars: int = int(os.getenv("SATOU_TTS_CHUNK_CHARS", "145"))
+    # v5.17-B: optional, local NVIDIA preflight for direct LLM replies.
+    # Disabled by default; thresholds are cautious user-configurable policy,
+    # never manufacturer damage limits. No auto clock/fan/power changes.
+    thermal_guard_enabled: bool = _flag("SATOU_THERMAL_GUARD_ENABLED", False)
+    thermal_warn_c: int = int(os.getenv("SATOU_THERMAL_WARN_C", "80"))
+    thermal_stop_c: int = int(os.getenv("SATOU_THERMAL_STOP_C", "85"))
+    thermal_resume_c: int = int(os.getenv("SATOU_THERMAL_RESUME_C", "75"))
     keep_alive: str = os.getenv("SATOU_OLLAMA_KEEP_ALIVE", "30m")
     warmup_voice: bool = _flag("SATOU_VOICE_WARMUP", True)
     profile: bool = _flag("SATOU_PROFILE", True)

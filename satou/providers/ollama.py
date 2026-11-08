@@ -49,11 +49,35 @@ class Ollama:
                     or len(json.dumps(format_schema)) > 4000):
                 raise ValueError("Schema respons Ollama tidak valid")
             payload["format"] = format_schema
+        # Stale success statistics must never survive a failed request.
+        self.last_stats = {}
+        self.last_done_reason = None
         result = self._post("/api/chat", payload)
-        self.last_stats = {key: result.get(key, 0) for key in ("total_duration", "load_duration", "prompt_eval_duration", "eval_duration", "prompt_eval_count", "eval_count")}
-        answer = result.get("message", {}).get("content", "")
-        if not answer:
+        if not isinstance(result, dict):
+            raise ProviderError("Format respons Ollama tidak valid.")
+        self.last_stats = {key: result.get(key, 0) for key in (
+            "total_duration", "load_duration", "prompt_eval_duration",
+            "eval_duration", "prompt_eval_count", "eval_count",
+        )}
+        reason = result.get("done_reason")
+        self.last_done_reason = reason if isinstance(reason, str) else None
+        # The server can return a nonempty partial answer when num_predict
+        # is exhausted. Never present or persist it as a completed answer.
+        if reason == "length":
+            raise ProviderError(
+                "Jawaban mencapai batas token dan belum selesai. "
+                "Minta jawaban lebih singkat atau tingkatkan SATOU_MAX_TOKENS."
+            )
+        if reason not in (None, "stop") or result.get("done") is False:
+            raise ProviderError("Ollama tidak mengonfirmasi penyelesaian jawaban.")
+        message = result.get("message")
+        if not isinstance(message, dict):
+            raise ProviderError("Konten respons Ollama tidak valid.")
+        answer = message.get("content")
+        if not isinstance(answer, str) or not answer.strip():
             raise ProviderError("Ollama mengembalikan respons kosong. Cek model dan log Ollama.")
+        # Older provider mocks do not include done_reason. Preserve those
+        # call contracts, but flag their completion as unconfirmed.
         return answer
 
     def chat_stream(self, model: str, messages: list[dict], num_ctx: int = 4096,

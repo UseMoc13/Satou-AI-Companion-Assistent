@@ -359,10 +359,14 @@ class VoiceEngine:
         print("[Satou] Menyiapkan model AI dan STT (cold start)...")
         start = time.perf_counter()
         try:
-            stats = self.assistant.local.preload(
-                self.settings.chat_model, keep_alive=self.settings.keep_alive,
-                num_ctx=self.settings.num_ctx,
-            )
+            # A guarded voice session must not preload a hot GPU.
+            from contextlib import nullcontext
+            guard = getattr(self.assistant, "_thermal_guard", None)
+            with guard.admission() if guard is not None else nullcontext():
+                stats = self.assistant.local.preload(
+                    self.settings.chat_model, keep_alive=self.settings.keep_alive,
+                    num_ctx=self.settings.num_ctx,
+                )
             if self.settings.profile:
                 print(f"[Profile] Ollama preload: {time.perf_counter()-start:.2f}s; "
                       f"load_duration={stats.get('load_duration', 0)/1e9:.2f}s")

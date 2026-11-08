@@ -1,3 +1,5 @@
+from contextlib import nullcontext
+from satou.core.thermal_guard import ThermalGuard
 from satou.core.persona import system_prompt
 from satou.core.router import route
 from satou.providers.gemini import Gemini
@@ -26,6 +28,15 @@ class Assistant:
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
         self.memory = MemoryStore(settings.data_dir / 'satou.db')
         self.history = []
+        # Single shared guard across direct text/voice turns; no model loads
+        # or telemetry reads at startup when disabled (default).
+        self._thermal_guard = (
+            ThermalGuard(
+                stop_c=settings.thermal_stop_c,
+                warn_c=settings.thermal_warn_c,
+                resume_c=settings.thermal_resume_c,
+            ) if getattr(settings, "thermal_guard_enabled", False) else None
+        )
 
     def clear_answer_candidates(self) -> None:
         """Discard old candidate preview and superseded local results/jobs."""
@@ -265,7 +276,13 @@ class Assistant:
             answer = self.cloud.chat(msgs)
         else:
             model = self.settings.fast_model if backend == 'fast' else self.settings.chat_model
-            answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx, max_tokens=self.settings.max_tokens, keep_alive=self.settings.keep_alive)
+            guard = getattr(self, "_thermal_guard", None)
+            with guard.admission() if guard is not None else nullcontext():
+                answer = self.local.chat(
+                    model, msgs, num_ctx=self.settings.num_ctx,
+                    max_tokens=self.settings.max_tokens,
+                    keep_alive=self.settings.keep_alive,
+                )
             if self.settings.profile:
                 stats = self.local.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
@@ -345,25 +362,33 @@ class Assistant:
             model = self.settings.fast_model if backend == "fast" else self.settings.chat_model
             chunks = []
             first_token = True
-            iterator = self.local.chat_stream(
-                model, msgs, num_ctx=self.settings.num_ctx,
-                max_tokens=getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
-                keep_alive=self.settings.keep_alive, cancel=cancel
-            )
-            try:
-                for part in iterator:
-                    if cancel is not None and cancel.is_set():
-                        return
-                    if first_token:
-                        first_token = False
-                        if self.settings.profile:
-                            print(f"[Profile] Ollama first token: {time.perf_counter()-started:.2f}s")
-                    chunks.append(part)
-                    yield part
-            finally:
-                close = getattr(iterator, "close", None)
-                if close is not None:
-                    close()
+            guard = getattr(self, "_thermal_guard", None)
+            with guard.admission() if guard is not None else nullcontext():
+                # Every ~5 seconds during an active token stream, recheck the
+                # GPU. This is cooperative, not a watchdog for stalled HTTP.
+                next_thermal_check = time.perf_counter() + 5
+                iterator = self.local.chat_stream(
+                    model, msgs, num_ctx=self.settings.num_ctx,
+                    max_tokens=getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
+                    keep_alive=self.settings.keep_alive, cancel=cancel
+                )
+                try:
+                    for part in iterator:
+                        if cancel is not None and cancel.is_set():
+                            return
+                        if guard is not None and time.perf_counter() >= next_thermal_check:
+                            guard.checkpoint()
+                            next_thermal_check = time.perf_counter() + 5
+                        if first_token:
+                            first_token = False
+                            if self.settings.profile:
+                                print(f"[Profile] Ollama first token: {time.perf_counter()-started:.2f}s")
+                        chunks.append(part)
+                        yield part
+                finally:
+                    close = getattr(iterator, "close", None)
+                    if close is not None:
+                        close()
             answer = "".join(chunks)
             if self.settings.profile and not (cancel is not None and cancel.is_set()):
                 stats = getattr(self.local, 'last_stats', {})
