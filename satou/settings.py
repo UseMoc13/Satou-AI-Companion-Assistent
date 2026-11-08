@@ -162,6 +162,11 @@ class Settings:
     answer_candidates_enabled: bool = _flag(
         "SATOU_ANSWER_CANDIDATES_ENABLED", False
     )
+    # v5.16 phase 2.1: strict same-answer subject grounding and bounded
+    # clause decomposition; OFF by default, does not verify truth.
+    answer_grounding_enabled: bool = _flag(
+        "SATOU_ANSWER_GROUNDING_ENABLED", False
+    )
     # v5.16 phase 2: local read-only evidence discovery (one daemon worker).
     # Two independent opt-ins: manual command and automatic post-answer.
     # Neither grants internet/LLM access or persists candidate strings.
