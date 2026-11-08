@@ -1836,3 +1836,50 @@ resource questions. Avoid turning off
 semantic knowledge merely to improve
 memory readings, and avoid production
 model/thermal changes before acceptance.
+
+
+---
+
+## D2 additional chat TTL countdown and cold-load evidence — 2026-11-08
+
+New independent CMD `ollama ps` shows
+`qwen3.5:2b` loaded with **28 seconds
+remaining**, and `embeddinggemma:latest`
+loaded with **20 seconds remaining**.
+This supports Ollama honoring a **short
+~30s chat keep-alive countdown** while
+the embedding model has its own lifetime.
+A `timeout /t 40` command reached its
+0-second terminal line, but **no second
+`ollama ps` snapshot** was supplied, so
+**actual chat eviction at expiry remains
+UNVERIFIED**. Avoid declaring the full
+30s expiration acceptance passed.
+
+Another properly opted-in CMD Satou request
+(`SATOU_MODEL_LIFETIME_ENABLED=true`,
+`/residency-policy: fast=0; chat=30s`)
+used Qwen3.5:2b for a brief database-index
+question. Profile reported **5.95s load,
+0.40s prompt, 2.01s generation,
+78 output tokens**; the 8.36s three-stage
+sum spends **~71% on model loading**.
+This and the prior 7.21s model load
+highlight a likely **latency penalty
+of short model residency**, although
+precise causality and end-to-end voice
+time remain unmeasured.
+
+**Roadmap decision:** retain current
+default-OFF D2 while validating actual
+post-expiry `ollama ps` snapshot with
+`timeout /t 40 /nobreak` and no new
+inference. Then compare short equal
+prompts under `chat=30s` versus
+bounded **`chat=120s`** to measure
+load-to-answer and GPU residency.
+Keep embeddinggemma's distinct
+30s `/api/embed` TTL in scope.
+No default model, thermal, cloud
+or permission changes and no forced
+model unload are authorized.
