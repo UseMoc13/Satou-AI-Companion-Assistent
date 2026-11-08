@@ -162,4 +162,13 @@ class Settings:
     answer_candidates_enabled: bool = _flag(
         "SATOU_ANSWER_CANDIDATES_ENABLED", False
     )
+    # v5.16 phase 2: local read-only evidence discovery (one daemon worker).
+    # Two independent opt-ins: manual command and automatic post-answer.
+    # Neither grants internet/LLM access or persists candidate strings.
+    answer_local_verify_enabled: bool = _flag(
+        "SATOU_ANSWER_LOCAL_VERIFY_ENABLED", False
+    )
+    answer_local_verify_autorun: bool = _flag(
+        "SATOU_ANSWER_LOCAL_VERIFY_AUTORUN", False
+    )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
