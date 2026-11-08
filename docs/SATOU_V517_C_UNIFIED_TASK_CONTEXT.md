@@ -207,3 +207,146 @@ a few short text turns suffice.
 PR stays **Draft** until acceptance evidence arrives. B's
 previously Windows-verified reliability and thermal guard
 code is inherited unchanged.
+
+
+---
+
+## Windows acceptance checkpoint and C2 reliability repair — 2026-11-08
+
+### Actual user-run regression, before C2 code changes
+
+User checked out the C feature branch and reported:
+
+| Test set | Observed result |
+| --- | --- |
+| New TaskFrame suite | **23/23 passed** |
+| v5.17-B reliability + thermal suite | **26/26 passed** |
+| Full Windows regression | **1069 total: 1065 passed, 4 skipped**, zero FAIL or ERROR; 43.257 seconds |
+
+Four skips were Windows symlink-permission-specific cases. The
+intentional argparse `error: --samples 1-30` text in the
+negative-test fixture was followed by `ok`; it is not
+a test failure. This verifies **the previous C implementation**,
+not the new C2 reliability code added below.
+
+### Real local three-task dialogue findings
+
+User enabled `SATOU_TASK_CONTEXT_ENABLED=true` in CMD,
+launched the real Satou CLI and created task slots #1 CRM,
+#2 Gaming (Hollow Knight), and #3 Satou AI (Qwen/Piper).
+Switching, listing, pausing and cross-model command
+routing all completed **without a runtime exception**.
+
+However, the **first CRM input** (`Kita sedang membuat modul
+inventory pada aplikasi CRM Laravel.`) triggered
+`ProviderError: Jawaban mencapai batas token...`
+at the default 128-token generation cap.
+The C manager stored **zero completed turns** for CRM,
+so `!fast Apa proyek yang sedang kita bahas?`
+later had no CRM dialogue to recover. The
+qwen3.5:0.8b reply hallucinated an irrelevant answer.
+**This is not proof of robust task continuity.**
+
+Gaming slot #2 retained the user-provided Hollow Knight
+subject but the model gave mostly generic discussion
+prompts. Satou AI slot #3 retained the Qwen/Piper subject,
+but the model invented a cloud-oriented architecture and
+blurred the components' roles. These are real **semantic
+quality/model limitations**, not proof of incorrect
+transcript slot selection. An LLM saying it remembers a
+subject is not a factual verification of its claims.
+
+### C2 targeted repair: bounded user-authored Task Brief
+
+New C2 changes on the **same Draft PR #21**, not merged:
+- Manual text CLI command `/task-brief TEKS` records
+  up to **700 characters** of **user-written** task
+  description in the **active TaskFrame only**, RAM-only,
+  without calling a model or storing it in SQLite.
+- `/task-brief-clear` discards the active task brief
+  without erasing completed dialogue or global facts.
+- If and **only if** the **first** local non-streaming
+  model attempt for a task returns an explicit Ollama
+  `done_reason=length`, the original *user message*
+  (up to 700 characters, without terminal/bidi control
+  characters) is retained as a **recovered Task Brief**
+  when no completed transcript or existing brief exists.
+  The partial model answer is **never** stored.
+- A later failed request cannot overwrite an existing
+  user brief or successful transcript. Other failures,
+  voice cancellation, disabled TaskFrames and in-flight
+  responses for a now-inactive task do not auto-create
+  a task brief. The automatic recovery changes
+  **RAM-only context**, never the model's answer status.
+- Local Ollama chat, `!fast`, voice-stream inference,
+  and locally summarized approved research may receive
+  an explicitly labelled **low-trust user brief**.
+  Additional task-brief text is **not automatically sent**
+  to Gemini on `!cloud` (other previously completed
+  dialogue/history retains its existing cloud behavior).
+  The task title is still never sent to the model.
+- Task context commands and `/task-list` show **only the
+  presence/origin** of the brief; never print its raw text.
+  Manual replacement/clear, cross-task separation,
+  first-turn recovery and cloud non-forwarding are covered
+  by **12 additional synthetic offline tests**.
+- All new behavior remains behind the **existing
+  SATOU_TASK_CONTEXT_ENABLED=false** default flag.
+  No model upgrade or global output-budget change.
+
+**Operational implication:** a task's initial **description
+should preferably be set through `/task-brief`**, which
+requires **no model generation at all**. This directly
+addresses the default-model's tendency to use excessive
+output tokens when merely acknowledging a new topic.
+
+Example (CMD, after successful new regression tests):
+
+```text
+/task-start CRM
+/task-brief Saya mengembangkan aplikasi CRM Laravel. Fokus: inventory, stock_movements, dan PostgreSQL.
+/task-start Gaming
+/task-brief Bahas Hollow Knight, terutama eksplorasi dan mekanik.
+/task-start Satou AI
+/task-brief Satou adalah desktop voice assistant lokal: Whisper untuk STT, Qwen untuk LLM, Piper untuk TTS; cloud hanya bila eksplisit diizinkan.
+/task-list
+/task-switch 1
+!fast Sebutkan fokus modul CRM tadi dalam satu kalimat.
+/task-switch 3
+!local Jelaskan peran Whisper, Qwen, dan Piper masing-masing satu kalimat.
+/task-brief-clear
+/task-list
+/exit
+```
+
+When the 0.8B model is still incoherent, this is
+**model quality failure**, not necessarily task isolation
+failure. Prefer rechecking with `!local` and reviewing
+actual answers. Nothing in C2 asserts the fast model
+passed human quality evaluation; that is a future
+model selection/routing decision.
+
+### C2 release gating — new code needs new Windows tests
+
+```bat
+git pull --ff-only
+python -m unittest discover -s tests -p "test_v517_c_task_context.py" -v
+python -m unittest discover -s tests -p "test_v517_b_reliability_thermal.py" -v
+python -m unittest discover -s tests -v
+```
+
+**Expected new test inventory:** focused TaskFrame tests
+are now **35** (23 old + 12 new), and a complete
+suite will include 12 more tests than the last
+reported **1069** baseline if no other cases change.
+Do **not** report them as passed before Windows
+actually runs them.
+
+Only after offline tests pass should a minimal
+explicit Task Brief smoke be run via CMD with
+`set SATOU_TASK_CONTEXT_ENABLED=true` (remember
+`set SATOU_TASK_CONTEXT_ENABLED=` on exit).
+There is no reason to run long thermal benchmark
+loops or switch production model defaults in this
+phase. PR #21 stays DRAFT; no merge/migration
+or new cloud permission is authorized.
