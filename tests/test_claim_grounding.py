@@ -312,6 +312,48 @@ class ScopedEvidenceTests(unittest.TestCase):
         ))
 
 
+class ScopedKnowledgeIntegrationTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+        self.store = KnowledgeStore(self.root)
+        self.cancel = threading.Event()
+
+    def test_year_match_without_requested_platform_is_partial_only(self):
+        self.store.add_sources([SearchResult(
+            "Hollow Knight release", "https://example.org/linux",
+            "Hollow Knight dirilis pada 2017 untuk Linux.",
+        )])
+        result = check_local_candidate(RELEASE, self.root, self.cancel)
+        self.assertEqual(result.status, "SCOPE_MISMATCH_NEEDS_REVIEW")
+
+    def test_exact_date_and_platform_must_be_in_same_excerpt(self):
+        self.store.add_sources([
+            SearchResult(
+                "Hollow Knight", "https://example.org/a",
+                "Hollow Knight dirilis pada 2017 untuk Windows."
+            ),
+            SearchResult(
+                "Hollow Knight", "https://example.org/b",
+                "Hollow Knight dirilis pada 24 Februari 2017 untuk Linux."
+            ),
+        ])
+        result = check_local_candidate(ATOMIC, self.root, self.cancel)
+        self.assertEqual(result.status, "SCOPE_MISMATCH_NEEDS_REVIEW")
+
+    def test_model_invented_developer_does_not_match_real_developer(self):
+        self.store.add_sources([SearchResult(
+            "Hollow Knight developer", "https://example.org/developer",
+            "Hollow Knight dikembangkan oleh Team Cherry pada 2017."
+        )])
+        result = check_local_candidate(
+            "Hollow Knight dikembangkan oleh Studio Mudkipa pada 2017",
+            self.root, self.cancel,
+        )
+        self.assertEqual(result.status, "SCOPE_MISMATCH_NEEDS_REVIEW")
+
+
 class GroundingIntegrationTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
