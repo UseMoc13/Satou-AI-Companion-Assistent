@@ -941,3 +941,37 @@ authenticated fact checks or proofs of publisher independence.
 
 See [v5.14 phase 3 documentation](docs/HYBRID_RESEARCH_V514_PHASE3.md).
 The experimental branch should not be merged before Windows tests pass.
+
+
+### Experimental v5.14 phase 4 — Offline Research Snapshot Comparison
+
+Two new **strictly read-only** CLI commands operate on the locally
+exported, sanitized JSON audit snapshots from phase 3:
+
+- `/research-snapshot-list [1-20]`: list newest generated JSON snapshots
+  under `SATOU_DATA_DIR/research_reports/`; show whether the snapshot's
+  fixed schema, filename metadata and canonical SHA-256 are consistent.
+- `/research-snapshot-compare OLD.json NEW.json`: compare two different
+  validated JSON files for the **same Claim ID**, oldest first. Detect
+  changes in diagnostic flags, counts, evidence review labels, scope
+  warnings, source dependency candidate/review versions, timeline
+  visibility and recommendation codes. Does **not** rewrite reports.
+
+The reader rejects traversal, arbitrary paths, unrecognized JSON keys
+and code labels, non-candidate `verified` statuses, unsupported versions,
+mismatched digests, oversized input, symbolic links and different claims.
+File scans are limited to 500 directory entries; at most 20 entries
+are listed and 40 changed lines are printed. Bounded audit/timeline
+coverage is always called out. An absent timeline event does **not**
+prove deletion, and a matching hash is **not authenticity or fact proof**.
+
+Markdown files are human-readable exports and are **not parsed** by
+this structured comparison tool. Create a second JSON export with the
+existing exact `YA` approval before testing a comparison if only
+one JSON file exists.
+
+No new setting or export permission is needed to **read** existing
+snapshots. Comparison does not call web services, models, research jobs,
+SQLite or write to disk. See
+[v5.14 phase 4 documentation](docs/HYBRID_RESEARCH_V514_PHASE4.md).
+This remains a stacked draft until Windows tests pass.
