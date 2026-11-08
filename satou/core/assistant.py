@@ -364,6 +364,9 @@ class Assistant:
             first_token = True
             guard = getattr(self, "_thermal_guard", None)
             with guard.admission() if guard is not None else nullcontext():
+                # Every ~5 seconds during an active token stream, recheck the
+                # GPU. This is cooperative, not a watchdog for stalled HTTP.
+                next_thermal_check = time.perf_counter() + 5
                 iterator = self.local.chat_stream(
                     model, msgs, num_ctx=self.settings.num_ctx,
                     max_tokens=getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
@@ -373,6 +376,9 @@ class Assistant:
                     for part in iterator:
                         if cancel is not None and cancel.is_set():
                             return
+                        if guard is not None and time.perf_counter() >= next_thermal_check:
+                            guard.checkpoint()
+                            next_thermal_check = time.perf_counter() + 5
                         if first_token:
                             first_token = False
                             if self.settings.profile:
