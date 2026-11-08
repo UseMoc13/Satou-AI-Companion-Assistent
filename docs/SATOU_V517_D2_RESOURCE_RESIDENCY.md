@@ -608,3 +608,102 @@ Draft and default-OFF; chat expiry,
 embedding-lifetime ownership, long-duration
 resource planning, and model semantic quality
 remain separate gates.
+
+
+## D2 knowledge configuration and 2B cold-load observation — 2026-11-08
+
+The user checked their actual `Settings()` in Windows CMD.
+This is **runtime configuration evidence** (not speculation):
+
+```text
+knowledge: True
+context: True
+semantic: True
+retrieval: hybrid
+embed_model: embeddinggemma
+```
+
+This meets the configured feature gates for the **optional**
+local semantic knowledge path in
+`Assistant._knowledge_context` and
+`knowledge_manager._retrieve`. With indexed
+`embeddinggemma` vectors present,
+`SemanticKnowledgeIndex.hybrid_search` calls
+`semantic_search`, which calls
+`embedder.embed(model, query.strip())`, and
+the Ollama provider posts to **local `/api/embed`**
+with `keep_alive="30s"`. Therefore the
+embedding model appearing during local replies
+has a concrete explanation supported by both
+configuration and code. However, the submitted
+runtime log does **not directly trace** the
+actual `/api/embed` call and cannot definitively
+exclude another Ollama client or confirm which
+saved sources were selected.
+
+The user correctly activated D2 in CMD:
+`set "SATOU_MODEL_LIFETIME_ENABLED=true"`.
+Satou printed **`fast: 0; chat: 30s`**.
+One short explicit `!local` foreign-key reply
+completed with:
+
+| Profile stage | Observed duration |
+| --- | ---: |
+| `qwen3.5:2b` load | **7.21 s** |
+| Prompt evaluation | **0.59 s** |
+| Response generation | **1.23 s** |
+| Three profile stages combined | **9.03 s** |
+| Output | **40 tokens** |
+
+A much larger model load duration than in
+the previous warm short chats is consistent with
+**cold model loading or reloading** under the
+new short TTL (and/or Ollama memory pressure).
+This is a measurable user-experience tradeoff:
+the model generated quickly after its long load,
+but the app may feel slow in voice/conversational
+use. **One profile is insufficient to determine
+typical latency, exact reason for the load,
+or the optimal `chat` keep-alive.**
+
+**Missing evidence:** The user exited Satou and
+cleared the CMD variable after this request,
+but did **not** supply `ollama ps` immediately
+after the request and again following a
+`35–45 s` idle interval. Thus the `chat=30s`
+expiry gate remains **PENDING**; the correct
+flag and model execution do not prove expiry.
+
+**Product decision:** do not promote D2
+`chat=30s` to production defaults.
+Evaluate **0/30s** fast/chat against
+a more interactive, bounded chat TTL
+(e.g. `120s`) in short comparable
+conversations and account for the
+embedding model's separate TTL/VRAM.
+No automatic model stop, forced GPU
+test, cloud permission change, or
+knowledge-feature disablement is justified
+from this log alone. The router and
+TaskFrame remain independent controls.
+
+Recommended next **read-only** validation:
+use a second CMD terminal to record
+`ollama ps` immediately after one short
+`!local` response and again after
+`timeout /t 40` seconds **without any
+new model/embedding request**. Optionally
+compare with `/residency-status`.
+A truly absent 2b model after the idle
+interval would support successful expiry;
+remaining residency could be caused by
+another client or renewed keep-alive and
+must be investigated, not assumed to be
+a D2 defect.
+
+**Important quality finding:** the generated
+foreign-key definition included an
+ungrammatical phrase and did not clearly
+explain the reference to a key in another
+table. Routing and TTL acceptance do
+not guarantee factual correctness.
