@@ -1009,3 +1009,34 @@ fixed output codes from v5.14 remain enforced.
 See [v5.15 phase 1 documentation](docs/RESEARCH_INTELLIGENCE_V515_PHASE1.md).
 This branch is experimental and requires Windows regression testing
 before merge.
+
+
+### Experimental v5.15 phase 2 — Context-Aware Research Dialogue
+
+After a successful local **explicit Claim ID** audit such as
+`cek bukti klaim 13`, a narrow, allowlisted follow-up can reuse that
+ID: `Apa kekurangannya?`, `Apa langkah berikutnya?`,
+`Bagaimana sumbernya?`, or `Bagaimana statusnya?`.
+Responses are deterministic, **UNVERIFIED**, and **read-only**;
+no claim body, provider URL, excerpt or personal memory is shown.
+
+The optional flag `SATOU_RESEARCH_DIALOGUE_ENABLED` remains
+**false by default** and requires the existing
+`SATOU_RESEARCH_ADVISOR_ENABLED` and Knowledge/Claims flags
+to use real stored claims. Context lasts at most **5 minutes**
+and contains only a numeric Claim ID plus timestamp **in RAM**
+per Assistant instance. It is cleared when the user changes topics,
+uses an explicit slash/model command, provides an ambiguous or
+invalid Claim ID, or the evidence no longer passes privacy checks.
+Interrupted voice streams never commit pending context.
+
+These follow-ups bypass the optional smart web router **only when**
+a matching active local context exists. No hidden internet
+request, new research queue item, model call or file/database
+write is permitted. The real `.env` and standing online
+permissions are not modified by this experimental branch.
+
+See [Phase 2 dialogue](docs/RESEARCH_INTELLIGENCE_V515_PHASE2.md)
+and the [Answer Verification Engine roadmap](docs/ANSWER_VERIFICATION_ROADMAP_V516.md)
+for future adaptive/background checking and **separately approved**
+bounded online searches.
