@@ -492,3 +492,119 @@ Further architecture work should evaluate
 the separate embedding model's residency and
 background/Ollama clients, rather than assuming
 the direct chat TTL controls the whole GPU.
+
+
+## D2 enabled live smoke: fast TTL verified, chat expiry still pending — 2026-11-08
+
+This is the first user-provided **correctly enabled** D2 request-level
+lifetime test. In the same CMD session, the user ran:
+
+```bat
+set "SATOU_MODEL_LIFETIME_ENABLED=true"
+echo %SATOU_MODEL_LIFETIME_ENABLED%
+python main.py
+```
+
+`echo` returned `true`; `/residency-policy` showed
+**fast: 0; chat: 30s**. This eliminates the prior CMD/PowerShell
+environment mismatch.
+
+| Checkpoint | /api/ps models | Ollama-reported VRAM sum | NVIDIA GPU allocation | GPU temperature |
+| --- | --- | ---: | ---: | ---: |
+| Before requests | `qwen3.5:2b`, `qwen3.5:0.8b` | 2302 MiB | 3094 MiB | 47°C |
+| Immediately after `!fast` | `qwen3.5:2b`, `embeddinggemma:latest` | 2417 MiB | 2148 MiB | 67°C |
+| Immediately after `!local` | `qwen3.5:2b`, `embeddinggemma:latest` | 2417 MiB | 3272 MiB | 62°C |
+
+The user issued explicit short queries through both local roles.
+Qwen3.5:0.8b completed one request (Ollama profile:
+load 0.59s, prompt 0.76s, generation 0.72s,
+48 tokens), then **disappeared from the loaded-model
+snapshot**. This is positive real-world evidence for
+the intended **fast `keep_alive=0` unload behavior**.
+No separate `ollama stop` call was issued.
+
+Qwen3.5:2b completed the next request (load 0.58s,
+prompt 0.47s, generation 1.02s, 34 tokens)
+and was still reported immediately after the request.
+That is **consistent with `chat=30s`** but a
+post-expiration observation (e.g. after 35–45
+idle seconds) is **not included**. Therefore chat
+expiry, typical later cold-start delays and any
+sustained VRAM savings remain **PENDING**.
+
+**Do not compare the two telemetry totals as if
+they are identical measurements.** One observed
+Ollama-reported `size_vram` aggregate is **2417 MiB**,
+while one NVIDIA all-process GPU snapshot at a different
+point reports **2148 MiB**. The difference (and the
+increase to 3272 MiB later) is evidence that
+the sources have different scopes, update timing
+and memory accounting. Neither is a reliable
+byte-by-byte attribution to a specific process
+or proof of a guaranteed free-VRAM amount.
+
+### Embedding-model source-code investigation
+
+The checked-in `Assistant.reply` and
+`reply_stream` call `_knowledge_context(prompt)`
+for local requests **only when enabled** by
+`SATOU_KNOWLEDGE_ENABLED` and
+`SATOU_KNOWLEDGE_CONTEXT`. Within
+`satou/tools/knowledge_manager.py`, knowledge
+retrieval calls `SemanticKnowledgeIndex.hybrid_search`
+only when `SATOU_KNOWLEDGE_SEMANTIC_ENABLED=true`,
+`SATOU_KNOWLEDGE_RETRIEVAL_MODE=hybrid`,
+and matching pre-indexed records exist.
+That path can call the local Ollama embedding
+model `SATOU_MODEL_EMBED`, default
+`embeddinggemma`. In the current provider,
+`Ollama.embed()` sends `/api/embed` with its
+own explicit **`keep_alive="30s"`**.
+
+This is a concrete **candidate explanation** for
+`embeddinggemma:latest` appearing after local
+chat despite D2 direct-chat TTL; however,
+**the user-provided log does not show the runtime
+knowledge flag values or an embedding request
+trace**, and other clients/processes could
+also load the same model. Do not claim a
+unique causal origin until independently verified.
+
+A safe read-only runtime configuration check,
+printing only relevant booleans and model aliases
+(**not passwords or private .env contents**):
+
+```bat
+python -c "from satou.settings import Settings; s=Settings(); print('knowledge:',s.knowledge_enabled,'context:',s.knowledge_context_enabled,'semantic:',s.knowledge_semantic_enabled,'retrieval:',s.knowledge_retrieval_mode,'embed_model:',s.embed_model)"
+```
+
+If the knowledge flags are OFF, investigate
+other embedding paths or processes before
+attributing model residency to knowledge retrieval.
+Even if the flags are ON, the *individual*
+embedding request still needs tracing to prove
+causality. Do not turn off knowledge just to
+make a VRAM statistic look favorable without
+weighing the resulting retrieval-quality loss.
+
+### Small next experiment, no additional stress load
+
+In CMD (same terminal as Satou), enable only
+`SATOU_MODEL_LIFETIME_ENABLED=true` and
+verify `/residency-policy` is ON. After a
+single `!local` reply, inspect `ollama ps`
+soon after the response, then again after
+**35–45 seconds idle**, without sending any
+other inference request. In parallel, compare
+only the *names* and times with the explicit
+`/residency-status` snapshots. This test may
+show the chat model expiring; if another process
+renews it, the result is inconclusive rather
+than proof the D2 implementation is broken.
+
+The fast role is **validated for this narrow
+live unload test**. D2 as a whole remains
+Draft and default-OFF; chat expiry,
+embedding-lifetime ownership, long-duration
+resource planning, and model semantic quality
+remain separate gates.
