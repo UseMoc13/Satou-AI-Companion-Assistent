@@ -114,6 +114,9 @@ class Assistant:
             grounding_enabled=getattr(
                 self.settings, "answer_grounding_enabled", False
             ),
+            atomic_guard_enabled=getattr(
+                self.settings, "answer_atomic_guard_enabled", False
+            ),
         )
         # An optional local-only background read begins AFTER the complete
         # answer is available. Never infer consent for HTTP or write claims.
