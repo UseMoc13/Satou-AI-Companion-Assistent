@@ -77,8 +77,7 @@ permissions or voice behavior. Reference snippets are fixed
 benchmark data and are never silently injected into normal
 dialogue.
 
-**E1 38 offline tests are not yet validated on user Windows.**
-Expected total is **1245** (= last D3a 1207 + 38).
+**E1 first Windows run identified and reproduced a SQLite handle bug:** prior 38 focused tests ended with 11 Windows `WinError 32` cleanup errors and 1 symlink skip; full 1245 also had 11 errors and 5 skips. The audit used `with sqlite3.connect(...)`, which handles transactions but **does not close connections**. E1 now explicitly closes the readonly connection and all direct test fixture connections; two new handle-closure regression tests cover success, early return and SQL exceptions. **Re-test is pending, not PASS.** Expected total after adding tests: **1247** (= last D3a 1207 + 40).
 Keep E1 Draft and stacked on D3a Draft PR #25.
 Read [E1 evidence audit and grounding probe protocol](docs/SATOU_V517_E1_KNOWLEDGE_GROUNDING_BASELINE.md).
 
