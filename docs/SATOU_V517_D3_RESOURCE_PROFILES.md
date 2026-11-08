@@ -228,19 +228,137 @@ Avoid mixing syntaxes across terminals.
 
 ## Pending acceptance gates
 
-- [ ] New D3 35/35 focused offline tests on user Windows
-- [ ] Stacked D2/D1/C2/B and full regression pass
-- [ ] Profile commands never call Ollama/remote web/GPU or write config
-- [ ] Effective TTL goes to direct text and streaming local chat
-- [ ] Automatic hybrid knowledge query embeds honor selected TTL
-- [ ] Default-OFF preserves provider and D2 behavior
-- [ ] Runtime profile change leaves TaskFrame history and cloud permissions intact
-- [ ] Short real warm-chat and low-memory embedding samples demonstrate tradeoffs
-- [ ] No claim of freed GPU VRAM without independent NVIDIA snapshot
-- [ ] No automatic stop/pull, background monitoring, thermal defaults or merge
+- [x] New D3 **35/35** focused offline tests PASS on user Windows
+- [x] Stacked D2/D1/C2/B pass in full Windows regression: **1176 run, 1172 pass + 4 expected Windows symlink skips**, 0 errors/failures
+- [x] Read-only CLI paths and selection pass mocked no-provider tests; live commands work without unexpected inference
+- [x] Mocked direct text/stream TTL tests PASS; real interactive chat warm reuse observed
+- [x] Mocked automatic hybrid-query adapter honors selected TTL (legacy 30s vs low-memory 0); actual low-memory embed unload NOT verified
+- [x] Default-OFF preserves provider and D2 behavior in tests and live CLI status
+- [x] TaskFrame/history and cloud permission boundaries pass offline unit tests; real TaskFrame switch not included in this smoke
+- [ ] Low-memory **query embedding=0** live sample is still missing; Interactive warm chat reuse PASS
+- [x] NVIDIA snapshots captured, but variation is not assigned causally to mode or specific model
+- [x] No stop/pull/background monitor/thermal-default changes in D3 code or observed CLI; Draft PR unmerged
 
 **Keep PR Draft, default OFF, stacked on D2 #23.**
 D3 validates explicit resource decisions and
 existing-provider compatibility. Automatic
 multi-model scheduling would require a separate,
 well-scoped future milestone and user approval.
+
+
+## Windows acceptance checkpoint — November 9, 2026
+
+**User-run evidence:** On the D3 branch, `git fetch`,
+`git switch --track`, and `git pull --ff-only`
+completed successfully. Exact focused and full-suite results:
+
+| Run | Tests | Result |
+| --- | ---: | --- |
+| `test_v517_d3_resource_profiles.py` | **35** | **35 OK**, 0 failures; 0.045 s |
+| `python -m unittest discover -s tests -v` | **1176** | **1172 passed**, **4 Windows symlink-permission skips**, 0 failures/errors; 27.582 s |
+
+An argparse usage message for intentionally invalid thermal
+`--samples/--interval` arguments is emitted by a **negative
+validation test** that ends `ok`; it is not an unexpected
+test-suite error.
+
+### Actual manual text-CLI smoke
+
+1. `/resource-profiles` listed the static policies.
+   `/resource-profile status` initially said
+   **OFF**, fallback **SATOU_OLLAMA_KEEP_ALIVE**
+   (legacy).
+2. `/resource-profile interactive` switched
+   successfully in RAM. `/residency-policy` showed
+   **fast=0, chat=120s, automatic knowledge embed=30s**.
+   Two consecutive **qwen3.5:2b** `!local` requests:
+
+   | Ollama profile | First (primary key) | Second (foreign key) |
+   | --- | ---: | ---: |
+   | Model load | **6.43 s** | **0.27 s** |
+   | Prompt | 0.40 s | 0.13 s |
+   | Generation | 1.19 s | 1.94 s |
+   | 3-stage sum | **8.02 s** | **2.34 s** |
+   | Output | 45 tokens | 73 tokens |
+
+   The **6.16 s / 95.8% lower model-loading stage**
+   and **5.68 s / 70.8% lower profile-stage sum**
+   on the second request are evidence of real warm
+   reuse *for this one two-turn session*, NOT a
+   statistically averaged performance result or
+   full voice STT/LLM/TTS timing.
+
+3. `/residency-status` during Interactive reported:
+   **qwen3.5:2b** (`size_vram=1768 MiB`) and
+   **embeddinggemma:latest** (`649 MiB`), total
+   **2417 MiB Ollama-reported model VRAM**.
+   Independently, NVIDIA reported **3284 MiB**
+   all-process GPU allocation, **64°C**, **37.0W**.
+   These accounting scopes/times differ.
+4. `/resource-profile low-memory` changed
+   policy to **fast=0, chat=30s, automatic knowledge
+   embed=0**, then a single `!fast` request used
+   qwen3.5:0.8b (`load=3.66s, prompt=0.24s,
+   generate=0.19s, 14 tokens`).
+   Subsequent `/residency-status` listed **only
+   qwen3.5:2b** (`size_vram=1768 MiB`),
+   NVIDIA **2238 MiB**, **54°C**, **13.1W**.
+   Fast 0.8b no longer loaded, consistent with
+   `fast=0`. The embedding model also did
+   not appear, **but this does NOT confirm
+   `knowledge embed=0`**: no isolated new
+   Low Memory **hybrid knowledge retrieval**
+   request or /api/embed request trace appears
+   in this log. The previously loaded embedding
+   model may have expired naturally under
+   the earlier **30s** policy.
+5. `/resource-profile off` returned to
+   **OFF/legacy direct keep_alive** as expected;
+   Satou exited normally.
+
+The NVIDIA allocation changed from **3284 MiB**
+at the Interactive snapshot to **2238 MiB**
+later (difference **1046 MiB**). Because model
+requests, elapsed time, and loaded-model lists
+changed, the complete difference must **NOT**
+be credited to Low Memory selection.
+No post-expiry independent NVIDIA measurement
+or exact cause of each allocation was established.
+
+### Quality issue unrelated to profile selection
+
+The model's answer to **Foreign Key** said the
+referencing column contains **unique values**,
+which is **incorrect in general**: foreign
+key values can repeat and may be nullable.
+It also added an irrelevant "address" example.
+The question requested a short explanation,
+so this is a **factuality/conciseness defect** in
+the local model/knowledge prompt path, not a
+failure of the D3 lifetime controller.
+Retain this observation for the separate
+A3 quality/model evaluation; do not mark
+model-answer quality as a D3 PASS.
+
+### Remaining minimal confirmation
+
+**Offline logic, regression, manual profile
+selection, direct chat/fast TTL and Interactive
+warm reuse: PASS in the observed Windows run.**
+The **Low Memory automatic embedding TTL=0**
+feature is **unit-tested but not demonstrated**
+by a live isolated semantic knowledge request.
+A follow-up can select Low Memory, run one
+normal local query for known indexed knowledge,
+then immediately read `/residency-status`
+and `ollama ps`. Even then, a missing
+embedding model is circumstantial unless
+the active query really used the semantic path.
+No model stop/pull, cloud permission, or
+long thermal benchmark is needed.
+
+**Disposition:** D3 targeted acceptance
+**PASS for tests and interactive CLI scope**;
+live embedding lifetime effect remains
+**PENDING**. Keep `SATOU_RESOURCE_PROFILE=off`
+as default, D3 Draft PR #24 unmerged.
