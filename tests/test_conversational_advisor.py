@@ -86,6 +86,12 @@ class ResearchIntentTests(unittest.TestCase):
             ), AdvisorIntent(13, False)
         )
 
+    def test_truth_wording_gets_unverified_guidance_not_fact_promotion(self):
+        intent = parse_research_advisor_intent(
+            "Apakah klaim 13 benar?"
+        )
+        self.assertEqual(intent, AdvisorIntent(13, False))
+
     def test_plain_mention_avoid_guessing_implicit_claim(self):
         self.assertIsNone(
             parse_research_advisor_intent(
@@ -300,7 +306,7 @@ class ResearchAdvisorRuntimeTests(QueueFixture):
             SearchResult(
                 "Unlinked Synthetic",
                 "https://unlinked.example.org/new",
-                "Hollow Knight is a 2D action adventure."
+                "Another unrelated synthetic topic with unique words and data."
             )
         ])
         response = research_advisor_reply(
@@ -320,7 +326,7 @@ class ResearchAdvisorRuntimeTests(QueueFixture):
             "cek bukti klaim 3", self.settings
         )
         self.assertIn("Evidence tertaut: 1", response)
-        self.assertIn("URL terkait: 2", response)
+        self.assertIn("URL untuk evidence diperiksa: 2", response)
         self.assertIn("Independensi", response)
 
     def test_no_research_queue_or_export_files_created(self):
