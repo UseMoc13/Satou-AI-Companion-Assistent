@@ -102,6 +102,11 @@ class CandidatePreview:
     candidates: tuple[str, ...]
     omitted: int
     checked_statements: int
+    # v5.16 phase 2.1: optional metadata counts only, no raw withheld text.
+    grounding_mode: bool = False
+    held: int = 0
+    resolved: int = 0
+    decomposed: int = 0
 
 
 def extract_answer_candidates(answer: str, origin: str = "chat") -> CandidatePreview | None:
@@ -199,9 +204,15 @@ class AnswerCandidateSession:
         self._preview = None
         self._created = None
 
-    def capture(self, answer: str, origin: str) -> None:
+    def capture(self, answer: str, origin: str,
+                *, grounding_enabled: bool = False) -> None:
         self.clear()
-        preview = extract_answer_candidates(answer, origin)
+        if grounding_enabled:
+            # Lazy import: grounding imports this module's candidate schema.
+            from satou.research.claim_grounding import ground_answer_candidates
+            preview = ground_answer_candidates(answer, origin)
+        else:
+            preview = extract_answer_candidates(answer, origin)
         if preview is not None:
             self._preview = preview
             self._created = self._clock()
@@ -229,6 +240,17 @@ def format_candidate_preview(preview: CandidatePreview | None,
         "[Satou] Kandidat klaim dari jawaban LLM terakhir "
         f"({preview.origin}; preview lokal saja).",
     ]
+    if preview.grounding_mode:
+        lines.append(
+            "  Grounding konservatif: "
+            f"{preview.decomposed} kalimat dipisah, "
+            f"{preview.resolved} referen/subject disalin dari jawaban model "
+            f"yang sama, {preview.held} klausa ditahan/tidak memenuhi syarat."
+        )
+        lines.append(
+            "  Subjek dari jawaban model BELUM diverifikasi. "
+            "Klausa tertahan tidak boleh otomatis dikirim ke worker."
+        )
     if not preview.candidates:
         lines.append(
             "  Tidak ditemukan kalimat faktual berjangkar tanggal/angka/lokasi. "

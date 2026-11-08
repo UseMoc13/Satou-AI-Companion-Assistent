@@ -1104,3 +1104,29 @@ and the [verification roadmap](docs/ANSWER_VERIFICATION_ROADMAP_V516.md).
 Voice device testing is pending, while voice stream cancellation is
 covered by automated regression tests. This is a stacked draft PR,
 **not yet validated by Windows tests or merged into develop**.
+
+
+### Experimental v5.16 phase 2.1 — Claim Grounding & Decomposition
+
+`SATOU_ANSWER_GROUNDING_ENABLED=false` by default, separately gated
+by `SATOU_ANSWER_CANDIDATES_ENABLED`. Once explicitly enabled,
+Satou's last **completed** answer receives conservative **same-answer**
+subject grounding and atomic clause decomposition. A generic label such
+as "Permainan" may inherit a clearly named subject only from the
+**immediately preceding sentence**; two competing names, later
+sentences, vague reference, hedge language or compound predicates
+that cannot be split safely are **withheld**, never filled in by an
+LLM. The preview displays withheld/split counts but not withheld
+source text. Model-provided subject names are **UNVERIFIED**, never
+promoted to Evidence/Knowledge Store.
+
+The existing local worker also now requires the **same stored evidence
+excerpt** to contain requested platform, exact date, release/developer
+predicate and any explicitly stated studio/team. Partial lexical
+matches yield `SCOPE_MISMATCH_NEEDS_REVIEW`, **not** a factual
+contradiction or a truth label. No HTTP, new provider call,
+database writes or automatic online consent. The user's actual
+`.env` remains unchanged.
+
+See [Phase 2.1, safety and Windows tests](docs/ANSWER_VERIFICATION_V516_PHASE21.md).
+Stacked draft based on v5.16 Phase 2 (PR #14). Windows validation pending.

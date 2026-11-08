@@ -109,7 +109,12 @@ class Assistant:
         if session is None:
             session = AnswerCandidateSession()
             self._answer_candidate_session = session
-        session.capture(answer, backend)
+        session.capture(
+            answer, backend,
+            grounding_enabled=getattr(
+                self.settings, "answer_grounding_enabled", False
+            ),
+        )
         # An optional local-only background read begins AFTER the complete
         # answer is available. Never infer consent for HTTP or write claims.
         if getattr(self.settings, "answer_local_verify_autorun", False):
