@@ -1,9 +1,11 @@
 # Satou v5.16 — Fase 1: Answer Claim Candidate Preview
 
-**Status:** implementasi draft, belum diuji pada Windows dan belum merge.
-**Baseline:** v5.15 Fase 2 menjalankan **795 tes: 792 passed,
-3 skipped, 0 failed**. Fase ini menambah **45 tes sintetis**;
-target regresi **840 total**, belum dikonfirmasi.
+**Status:** implementasi draft, regresi Windows awal menemukan satu
+kegagalan pada pertanyaan yang ditafsir sebagai pernyataan; kode
+tersebut telah diperbaiki dan **menunggu uji ulang**, belum merge.
+**Baseline:** pengujian terbaru menjalankan **840 tes: 836 passed,
+1 failed, 3 skipped**. Setelah perbaikan, fase ini memiliki
+**46 tes sintetis**; target regresi baru **841 total**.
 
 ## Tujuan
 
@@ -115,9 +117,16 @@ python -m unittest discover -s tests -p "test_answer_candidates.py" -v
 python -m unittest discover -s tests -v
 ```
 
-Target 45 tes baru (tanpa skipped) dan **840 total**, dengan
+Target **46 tes** fase ini (tanpa skipped) dan **841 total**, dengan
 kemungkinan tiga tes symlink Windows masih skipped.
-Angka tersebut adalah **target, bukan hasil yang sudah lulus**.
+Tes sudah menunjukkan bug pada `Apakah Hollow Knight dirilis
+pada 2017?` yang sebelumnya salah dianggap fakta;
+perbaikan menolak pertanyaan **sebelum tanda tanya dihapus**.
+Angka 841 adalah **target uji ulang**, bukan hasil yang sudah lulus.
+
+Lihat juga [panduan tes manual](ANSWER_CANDIDATES_V516_MANUAL_TESTS.md)
+untuk skenario deterministik, Qwen, voice, privasi, dan format
+jadwal Arknights yang belum tertangkap oleh heuristik.
 
 Pengujian manual (setelah menyalakan flag secara sengaja):
 
