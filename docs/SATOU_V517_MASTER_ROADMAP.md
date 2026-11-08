@@ -2680,3 +2680,38 @@ benchmark, especially with cold loading on the first arm.
 **Disposition:** E1 bugfix committed to Draft PR #26, still unmerged;
 regression and qualitative experiment remain separate gates. No changes
 to local model selection, voice, data, cloud consent or resource profile.
+
+
+---
+
+## E1 Windows acceptance: focused and full regression PASS — 2026-11-09
+
+The user re-tested the SQLite handle-closure patch on Python 3.12 / Windows,
+after `git pull --ff-only` fast-forwarded E1 `405c9ac..41ed84d`.
+The focused command
+`python -m unittest discover -s tests -p "test_v517_e1_knowledge_grounding_baseline.py" -v`
+reported **`Ran 40 tests in 0.245s; OK (skipped=1)`**:
+**39 PASS, 1 symlink-permission skip, 0 failures, 0 errors**.
+The full regression command
+`python -m unittest discover -s tests -v`
+reported **`Ran 1247 tests in 41.951s; OK (skipped=5)`**:
+**1242 PASS, 5 symlink-permission skips, 0 failures, 0 errors**.
+
+Both new explicit SQLite connection closure tests passed, as did
+all previously affected audit and cleanup cases. The earlier eleven
+`WinError 32` file-lock errors are no longer present in the tested
+branch. Negative-argument validation prints `error:` in unit-test
+logs but ends `ok` as intended; they are not actual test errors.
+
+**Milestone decision: v5.17-E1 Windows implementation/automated regression
+ACCEPTED.** The opt-in three-arm qualitative probe and read-only
+knowledge audit were exercised in the preceding user test; do not confuse
+index coverage, age, query retrieval, source count or a curated prompt
+with independently verified truth. This remains a diagnostic baseline,
+not an automated truth authority or system-wide answer guarantee.
+
+**E1 Draft PR #26 remains Draft and unmerged; no model change, source
+promotion, cloud permission, memory write, voice/runtime default or merge.**
+Next planned phase is **E2: human-reviewed evidence ledger** with versioned
+claim/source eligibility decisions; require explicit human approval for
+any write, and test privacy, provenance and independence before enabling.
