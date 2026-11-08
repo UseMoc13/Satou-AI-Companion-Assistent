@@ -262,12 +262,12 @@ Do not mix CMD and PowerShell environment syntax.
 
 ### Pending acceptance gates
 
-- [ ] D2's 26 new offline tests passed on Windows
-- [ ] Full regression passed with only expected Windows skips
-- [ ] `/residency-status` lists actual loaded Ollama models and sanitizes failures
-- [ ] Snapshot and policy commands never run inference/downloads
+- [x] D2's 26 new offline tests passed on Windows
+- [x] Full regression: 1141 tests / 1137 passed + 4 expected Windows symlink skips, zero failures (24.317 s)
+- [x] `/residency-status` lists two locally loaded models; manual `ollama ps` confirms same model names (not byte-for-byte comparable)
+- [x] Read-only status/policy run without inference in live CLI smoke; offline tests cover lack of provider calls
 - [ ] Explicit opt-in TTL values reach direct chat/stream API
-- [ ] Default OFF retains exact existing keep_alive
+- [x] Default OFF is visible in live `/residency-policy`, with no TTL control exercised; offline regression confirms legacy `keep_alive` unchanged
 - [ ] Real model switch smoke shows appropriate running-model/VRAM observations
 - [ ] No unapproved Ollama stop/pull, new cloud request or GPU power/fan changes
 - [ ] No claim of sustained safety or universal model correctness
@@ -278,3 +278,115 @@ The results should determine whether we need a D3
 adjusting per-request lifetime; do not add
 automatic global unloading without explicit
 approval and tests.
+
+
+## Windows D2 verification checkpoint — November 8, 2026
+
+**ACTUAL USER RESULTS, not expected test counts:**
+
+- D2 new offline tests: **26 run / 26 OK**, 0 failures;
+- Full regression on the D2 branch: **1141 run, 1137 passed,
+  4 Windows symlink-permission skips, 0 failures or errors**, 24.317s;
+- Default-off CLI smoke: `/residency-policy` printed
+  **"Model lifetime: OFF (default)"**, and `/residency-status`
+  completed locally with two loaded models and separate NVIDIA telemetry;
+- `/model-registry` still reported configured role names, not
+  a claim that it checked installed models.
+
+**Read-only Ollama /api/ps report:**
+
+| Loaded model | Ollama `size_vram` | Ollama total `size` |
+| --- | ---: | ---: |
+| `qwen3.5:2b` | **1768 MiB** | **2816 MiB** |
+| `qwen3.5:0.8b` | **534 MiB** | **534 MiB** |
+| **Sum of reported model VRAM** | **2302 MiB** | Not a GPU total |
+
+Independent NVIDIA snapshot at this moment:
+**45°C, 3094 MiB allocated on the GPU, 4.4 W**.
+The ~**792 MiB** difference between NVIDIA allocated
+memory and the summed Ollama model `size_vram`
+must **NOT** be assigned uncritically to a
+third LLM or a specific process: runtime allocations,
+CUDA/driver overhead, other GPU processes and
+different measurement scopes/timestamps may contribute.
+
+The user also ran **`ollama ps`**, which confirms
+**both** model names were resident at the same
+snapshot phase:
+
+| Ollama model | `ollama ps` SIZE | Processor allocation | Context | Expiration at inspection |
+| --- | --- | --- | ---: | --- |
+| `qwen3.5:2b` | 3.0 GB | **37% CPU / 63% GPU** | 4096 | **8 min remaining** |
+| `qwen3.5:0.8b` | 560 MB | **100% GPU** | 4096 | **8 min remaining** |
+
+This **confirms concurrent model residency**, not
+concurrent generation or an unsafe GPU temperature.
+`ollama ps` SIZE includes the total model size
+(including CPU-offloaded portions for 2b), whereas
+`size_vram` reports the model portion in GPU memory.
+The two values must not be added to estimate GPU
+memory pressure. A large residual NVIDIA allocation
+during an idle interval is therefore consistent with
+both models being kept loaded.
+
+**Remaining gate before accepting lifetime optimization:**
+The user has **not yet enabled**
+`SATOU_MODEL_LIFETIME_ENABLED=true` in a *live*
+Satou session. The approximate 8-minute remaining
+residency came from the existing legacy policy,
+and does NOT imply the new 0/30s TTL was ineffective.
+
+### Next bounded A/B smoke — no long benchmark
+
+First capture `ollama ps` and
+`/residency-status` with the flag OFF as a baseline.
+Then in **CMD**, explicitly opt in to D2:
+
+```bat
+set SATOU_MODEL_LIFETIME_ENABLED=true
+set SATOU_STICKY_ROUTER_ENABLED=true
+set SATOU_TASK_CONTEXT_ENABLED=true
+python main.py
+```
+
+Inside Satou, do only a few short requests:
+
+```text
+/residency-policy
+/residency-status
+!fast Berikan satu kalimat semangat.
+/residency-status
+!local Jelaskan arti primary key satu kalimat.
+/residency-status
+/exit
+```
+
+Run `ollama ps` **immediately** after
+`!fast` to check whether the requested
+`keep_alive=0` removes that model, and
+after `!local` plus ~30 seconds of idle
+time to check whether the chat model has
+expired. If another process has its own
+keep-alive, model retention can differ from
+the requested lifetime. Record model
+`load` time; aggressive unloading may
+make repeated use noticeably slower.
+
+Optional independent NVIDIA temperature/VRAM
+monitoring is observation only. Do not run
+a sustained thermal/throughput benchmark
+or stop models during this stage.
+
+Finally, return CMD to defaults:
+
+```bat
+set SATOU_MODEL_LIFETIME_ENABLED=
+set SATOU_STICKY_ROUTER_ENABLED=
+set SATOU_TASK_CONTEXT_ENABLED=
+```
+
+**D2 acceptance split:** offline logic and read-only
+running-model diagnosis **PASS**. Actual live TTL
+effectiveness, reduced VRAM baseline, load latency
+trade-off and sustained-operation safety remain
+**UNVERIFIED**. Keep PR Draft, default-OFF and unmerged.
