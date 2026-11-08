@@ -2,7 +2,7 @@
 
 **Status:** implementasi di branch draft, belum diuji di PC Windows.
 **Baseline tervalidasi:** Fase 1 = 841 tes (838 lulus, 3 skipped,
-0 FAIL/ERROR). Fase ini menambah **45 tes**; target **886 tes**.
+0 FAIL/ERROR). Fase ini menambah **46 tes**; target **887 tes**.
 
 ## Tujuan dan batasan
 
@@ -43,7 +43,7 @@ Fase ini tidak menjalankan:
    item evidence (maks 3), dan jumlah yang belum melewati
    masa freshness. Tidak ada raw candidate/excerpt/URL/title
    di laporan worker.
-7. Saat jawaban baru dimulai, pekerjaan lama dibatalkan;
+7. Saat jawaban baru dimulai, pekerjaan dan hasil lama dibuang;
    hasil lama tidak boleh menimpa hasil baru. Batch hasil
    kedaluwarsa setelah 300 detik dan tidak bertahan restart.
 
@@ -134,7 +134,7 @@ mengubah flag lama tersebut otomatis mengaktifkan verifikasi.
 - Kandidat harus lolos ulang deteksi privat dari Fase 1
   sebelum masuk ke antrean.
 - Setelah selesai/cancel, teks mentah tidak disimpan dalam
-  snapshot hasil. Dedupe menggunakan hash per batch.
+  snapshot hasil. `/reset` dan `/answer-candidates-clear` juga membuang seluruh status lama. Dedupe menggunakan hash per batch.
 - Maksimal tiga kandidat singkat tetap berada di RAM selama
   pekerjaan berlangsung; buffer Fase 1 masih punya TTL lima menit.
 - Tidak bisa menjamin semua PII terdeteksi oleh regex, karena
@@ -152,7 +152,7 @@ python -m unittest discover -s tests -p "test_answer_local_worker.py" -v
 python -m unittest discover -s tests -v
 ```
 
-**Target baru: 45 tes worker; 886 total**. Di Windows yang
+**Target baru: 46 tes worker; 887 total**. Di Windows yang
 tidak memiliki izin symlink, kemungkinan ada **empat skip**:
 tiga tes symlink lama ditambah satu skenario symlink
 read-only path yang baru. Tidak ada skip diharapkan untuk
