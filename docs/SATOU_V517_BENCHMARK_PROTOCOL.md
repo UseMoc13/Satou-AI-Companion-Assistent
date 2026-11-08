@@ -287,3 +287,56 @@ justify a fast 2B model for voice even if 4B wins complex reasoning.
 Do **not** mark v5.17-A completed or begin v5.17-B solely on synthetic
 software tests. Both branches remain unmerged draft work until explicitly
 approved.
+
+
+### Windows Command Prompt (CMD) variant — validated shell choice
+
+The supplied Windows log was executed from **CMD** (`C:\\...>`),
+not PowerShell. A standalone `#` comment is not recognized in CMD;
+this is a shell parsing issue, not a benchmark defect. To avoid it,
+paste **only the commands** below in CMD. Before running, `git pull
+--ff-only` on the A2 branch to include this documentation checkpoint;
+leave the untracked `docs/Satou-AI-Companion-Assistent.code-workspace`
+untouched.
+
+```bat
+git branch --show-current
+git pull --ff-only
+ollama list
+ollama show qwen3.5:2b
+ollama show Qwen3:4b
+ollama show qwen3.5:4b-q4_K_M
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3.5:2b --limit 1 --num-ctx 4096 --max-tokens 256
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3.5:2b --limit 10 --num-ctx 4096 --max-tokens 256 --show-answers
+ollama ps
+ollama stop qwen3.5:2b
+python -m scripts.quality_benchmark --run --suite v1 --model Qwen3:4b --limit 1 --num-ctx 4096 --max-tokens 256
+python -m scripts.quality_benchmark --run --suite v1 --model Qwen3:4b --limit 10 --num-ctx 4096 --max-tokens 256 --show-answers
+ollama ps
+ollama stop Qwen3:4b
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3.5:4b-q4_K_M --limit 1 --num-ctx 4096 --max-tokens 256
+python -m scripts.quality_benchmark --run --suite v1 --model qwen3.5:4b-q4_K_M --limit 10 --num-ctx 4096 --max-tokens 256 --show-answers
+ollama ps
+ollama stop qwen3.5:4b-q4_K_M
+```
+
+**What these commands do:** the one-case run warms the selected model;
+the ten-case run collects paired public responses and performance metadata
+for manual review. `--show-answers` is an explicit local-console-only
+opt-in and prints *public synthetic fixture* responses. Do not post
+private input or personal file contents alongside the output.
+`ollama ps` measures residency at inspection time, not peak VRAM;
+run `nvidia-smi` separately for observed GPU memory. The `ollama stop`
+commands may disrupt another app using the same model; skip stopping
+if a different workload still needs it. For a latency-only run without
+printed answers, omit `--show-answers`.
+
+As of the Windows user log on 2026-11-08: the A2 **28 focused tests**
+and **1011 full regression tests (1007 pass/4 skipped, 0 fail)** are
+validated at code SHA `a3ee4c5`. The log ends after `ollama list` and
+**does not contain a live 4B benchmark**. Installed tag prefixes from
+that log are `qwen3.5:2b` 0689d44085e0, `Qwen3:4b` 359d7dd4bcda and
+`qwen3.5:4b-q4_K_M` d8b0f5e9760c; exact full digests and local
+resource observations remain to be recorded. The CMD instructions and
+status documentation were updated **after** the validated code commit;
+no benchmark execution code was changed by the documentation update.
