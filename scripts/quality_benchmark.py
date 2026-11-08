@@ -35,6 +35,19 @@ MAX_CASES = 100
 MAX_TURNS = 5
 MAX_TEXT_CHARS = 500
 
+# A3 opt-in, cross-family sampling profile. "native" retains exact A1/A2
+# behavior so earlier 256-token baseline runs remain comparable to themselves.
+# Ollama options are explicit only for the cross-family profile.
+SAMPLING_PROFILES: dict[str, dict[str, float | int]] = {
+    "native": {},
+    "cross-family-v1": {
+        "temperature": 0.2,
+        "top_p": 0.9,
+        "top_k": 20,
+        "seed": 42,
+    },
+}
+
 
 def load_cases(path: Path = FIXTURE) -> tuple[dict, ...]:
     """Bounded schema-checked public test cases. No code execution."""
@@ -94,6 +107,7 @@ def run_case(
     case: dict, model: str, post: Callable[[str, dict], dict],
     *, num_ctx: int = 4096, max_tokens: int = 128,
     show_answers: bool = False,
+    sampling_options: dict[str, float | int] | None = None,
     emit: Callable[[str], None] = print,
 ) -> dict:
     """Evaluate a single (possibly multi-turn) public fixture.
@@ -117,7 +131,10 @@ def run_case(
             "model": model,
             "stream": False,
             "think": False,
-            "options": {"num_ctx": num_ctx, "num_predict": max_tokens},
+            "options": {
+                "num_ctx": num_ctx, "num_predict": max_tokens,
+                **(sampling_options or {}),
+            },
             "keep_alive": "30m",
             # Use a snapshot, not a mutable list reused across turns.
             # This also makes mock/test payloads accurate for each request.
@@ -189,6 +206,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=10)
     parser.add_argument("--max-tokens", type=int, default=128)
     parser.add_argument("--num-ctx", type=int, default=4096)
+    parser.add_argument(
+        "--sampling-profile", choices=sorted(SAMPLING_PROFILES), default="native",
+        help="native preserves historical runs; cross-family-v1 pins sampling",
+    )
+    parser.add_argument(
+        "--seed", type=int, default=None,
+        help="Optional cross-family-v1 seed override for repeated trials",
+    )
     parser.add_argument("--show-answers", action="store_true",
                         help="Explicitly print generated answers to local console")
     args = parser.parse_args(argv)
@@ -199,6 +224,10 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--max-tokens harus 128, 256, atau 384")
     if args.num_ctx not in {2048, 4096, 8192}:
         parser.error("--num-ctx harus 2048, 4096, atau 8192")
+    if args.seed is not None and not 0 <= args.seed <= 2_147_483_647:
+        parser.error("--seed harus antara 0 dan 2147483647")
+    if args.seed is not None and args.sampling_profile != "cross-family-v1":
+        parser.error("--seed hanya boleh dipakai bersama cross-family-v1")
     if args.show_answers and not args.run:
         parser.error("--show-answers memerlukan --run")
     if args.run and not _MODEL.fullmatch(args.model):
@@ -220,6 +249,10 @@ def main(argv: list[str] | None = None) -> int:
         print("Tidak ada model/web/cloud dipanggil. Gunakan --run --model TAG secara eksplisit.")
         return 0
 
+    sampling_options = dict(SAMPLING_PROFILES[args.sampling_profile])
+    if args.seed is not None:
+        sampling_options["seed"] = args.seed
+
     # No fallback, key access, network provider, model download or file writes.
     from satou.providers.ollama import Ollama, ProviderError
 
@@ -231,6 +264,7 @@ def main(argv: list[str] | None = None) -> int:
                 case, args.model, local._post, num_ctx=args.num_ctx,
                 max_tokens=args.max_tokens,
                 show_answers=args.show_answers,
+                sampling_options=sampling_options,
             )
             rows.append(row)
             print(json.dumps(row, ensure_ascii=False, sort_keys=True))
@@ -248,6 +282,8 @@ def main(argv: list[str] | None = None) -> int:
         "fixture_sha256": fixture_sha256,
         "num_ctx": args.num_ctx,
         "num_predict": args.max_tokens,
+        "sampling_profile": args.sampling_profile,
+        "sampling_options": sampling_options,
         "think": False,
         "keep_alive": "30m",
         "sample_count": len(rows),
