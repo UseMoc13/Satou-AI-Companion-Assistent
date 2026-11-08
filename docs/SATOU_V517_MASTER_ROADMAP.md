@@ -2715,3 +2715,118 @@ promotion, cloud permission, memory write, voice/runtime default or merge.**
 Next planned phase is **E2: human-reviewed evidence ledger** with versioned
 claim/source eligibility decisions; require explicit human approval for
 any write, and test privacy, provenance and independence before enabling.
+
+
+---
+
+## v5.17-E2 — separate human-reviewed claim-evidence ledger, default OFF (2026-11-09)
+
+**Evidence boundary:** E1 user-run Windows tests
+were PASS after SQLite fix (**40 focused: 39 pass +
+1 symlink skip; 1247 full: 1242 pass +
+5 Windows symlink skips; 0 failures/errors**).
+The E1 three-arm probe established a useful
+but limited hypothesis: Qwen3.5:2b hallucinated
+without evidence, local unverified context
+helped partially, and curated public evidence
+made the Windows/Switch dates substantially
+more correct while leaving an unsupported
+inference. No automated model judgment
+or freshness date is a truth certificate.
+
+**E2 implementation, separate Draft branch:**
+`feature/v5-17-e2-human-evidence-ledger`
+stacked on E1 Draft PR #26 (and older
+stacked Drafts). No merge, cloud permission,
+model routing, voice or PC tool change.
+
+1. New `HumanEvidenceLedger` stores only
+   a **human_unverified** relation between
+   one existing **candidate claim ID** and
+   one existing **claim-evidence link ID**.
+   Manual `supports_quote`,
+   `contradicts_quote` or
+   `insufficient_quote` decisions
+   express assessment of the *given quote*,
+   **not global claim truth, independent
+   source credibility or auto-verified
+   status**. The legacy claim candidate,
+   LLM review and source dependency tables
+   are not updated by this ledger.
+2. New `/evidence-ledger-status`
+   (aggregate read-only),
+   `/evidence-ledger-inspect CLAIM_ID EVIDENCE_ID`
+   (explicit bounded local excerpt reveal,
+   best-effort redacted),
+   `/evidence-ledger-history CLAIM_ID EVIDENCE_ID`
+   (metadata, stale label),
+   and manual
+   `/evidence-ledger-review CLAIM_ID EVIDENCE_ID DECISION`.
+   Existing `/knowledge-claims` and
+   `/research-evidence-audit CLAIM_ID`
+   provide grounded IDs. Review write needs
+   **SATOU_EVIDENCE_LEDGER_WRITE_ENABLED=true**
+   and **exact uppercase `YA` per change**;
+   default flag **OFF** and read commands
+   remain available when Knowledge is ON.
+3. All reads use existing SQLite
+   `mode=ro` and `PRAGMA query_only=ON`
+   without schema construction. On approved
+   write only, `BEGIN IMMEDIATE` re-checks
+   claim and evidence text, stored excerpt,
+   source links/metadata and latest review
+   version. Changes/races abort. Only then
+   append one version with SHA-256 evidence
+   fingerprint, fixed `human_unverified`
+   label and timestamp; original
+   source content is not duplicated
+   into ledger. Explicit source/claim
+   deletion cascades to reviews.
+4. **36 new offline E2 tests** for no-write
+   defaults, invalid decisions/IDs,
+   exact YA, denial/EOF, stale source,
+   changed claim/URL, concurrent preview,
+   append-only versioning and stale
+   history, privacy of read-only status,
+   manual no-model/no-cloud boundary
+   and older data preservation.
+
+**New acceptance gates: PENDING Windows results.**
+- [ ] E2 focused **36** synthetic tests PASS.
+- [ ] E1 40 tests remain green.
+- [ ] Full regression **1283 expected**
+  (= 1247 E1 +36 E2); previous symlink skips
+  may remain.
+- [ ] Read-only manual CLI smoke:
+  `/evidence-ledger-status` and
+  `/evidence-ledger-history` never
+  create schema or contact provider.
+- [ ] `inspect` displays bounded local
+  evidence **only when explicitly invoked**;
+  do not copy raw output to public PR.
+- [ ] E2 new table only on approved write,
+  manual label never promotes global truth;
+  approval remains default OFF.
+- [ ] No covert source/model/memory changes,
+  forced model downloads/stops, autonomous
+  web consent or merges.
+
+**Human approval remains explicit.** For
+safety, E2's initial live validation
+must remain *read-only*: the synthetic
+unit tests exercise write/consent on a
+TemporaryDirectory, and the user's
+real local knowledge is not modified
+without a separately considered
+specific human review decision.
+
+After E2, **E3** may design a grounded
+answer contract that requires source-ID
+and quote support per atomic answer
+claim, with opt-in fail-closed behavior,
+TaskFrame isolation, and no model
+invented citations. E4 compares
+small local vs specialist models
+using the prior 60 public cases,
+latency/memory and human quality review.
+See `docs/SATOU_V517_E2_HUMAN_EVIDENCE_LEDGER.md`.
