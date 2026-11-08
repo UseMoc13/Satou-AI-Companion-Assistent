@@ -6,6 +6,7 @@ from satou.core.model_residency import ModelLifetimePolicy
 from satou.core.resource_profiles import (
     ResourceProfileManager, KnowledgeEmbeddingLifetimeAdapter,
 )
+from satou.core.embedding_diagnostics import EmbeddingDiagnostics
 from satou.core.persona import system_prompt
 from satou.core.router import route
 from satou.providers.gemini import Gemini
@@ -40,6 +41,9 @@ class Assistant:
         self._resource_profile = ResourceProfileManager(
             getattr(settings, "resource_profile", "off")
         )
+        # D3a opt-in, ephemeral, content-free counters. Default remains OFF.
+        # No provider call or background logging at construction.
+        self._embedding_diagnostics = EmbeddingDiagnostics()
         self._model_lifetime = (
             ModelLifetimePolicy(
                 fast_keep_alive=settings.model_keep_alive_fast,
@@ -657,7 +661,10 @@ class Assistant:
             if resource is not None:
                 ttl = resource.automatic_knowledge_embed_keep_alive()
                 if ttl is not None:
-                    embedder = KnowledgeEmbeddingLifetimeAdapter(self.local, ttl)
+                    embedder = KnowledgeEmbeddingLifetimeAdapter(
+                        self.local, ttl,
+                        diagnostics=getattr(self, "_embedding_diagnostics", None),
+                    )
             return knowledge_context(self.settings, prompt, embedder)
         except (sqlite3.Error, OSError, ValueError, ProviderError):
             return ""
