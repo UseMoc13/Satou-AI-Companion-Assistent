@@ -1152,3 +1152,54 @@ This event motivates future v5.17-D
 **idle keep-alive and VRAM residency** options,
 but no automatic model unload or production
 routing change was made at this checkpoint.
+
+
+---
+
+## v5.17-B guarded local model smoke: VERIFIED (2026-11-08)
+
+The user repeated the minimal runtime smoke with the
+correct shell environment: **CMD**
+`set SATOU_THERMAL_GUARD_ENABLED=true`
+and `python main.py`, plus a separate
+**PowerShell** 2-second `nvidia-smi` monitoring window.
+Satou reported **`Thermal admission: READY; READY.`**
+before **and** after the Qwen3.5:2B local response,
+establishing that the opt-in admission feature was
+actually enabled on the user's machine. A one-sentence
+primary-key answer completed without guard or provider
+errors. Profile: **0.28s load / 0.05s prompt /
+1.08s generate / 38 tokens**.
+
+The real Satou sensor snapshots were **46 C,
+2558 MiB, 4.2 W** before and **53 C, 3290 MiB,
+25.4 W** after. The simultaneous 2-second monitor
+sampled temperatures no higher than **53 C** and
+showed cooldown to **44-45 C** afterward; memory
+remained partly resident while power approached
+**4 W**. No unobserved instantaneous thermal peaks
+or sustained-duration safety conclusions are inferred.
+
+**Gate state:** v5.17-B direct-text generation and
+optional thermal **enabled happy path** now
+user-validated in addition to the previously reported
+**1046 full tests (1042 passed, 4 Windows skips,
+0 failures)**. High-temperature blocking,
+missing telemetry, midstream cancellation and
+serial arbitration passed **mock tests only**;
+real voice streaming, background research inference,
+and multi-hour stress coverage are **still pending**.
+No need to intentionally heat the device to 85 C;
+do not treat guard as full system watchdog. Guard
+remains OFF by default, and PR #20 remains Draft
+until further review.
+
+**Next v5.17-C milestone:** shared TaskFrame and
+bounded context handoff across switching topics /
+models without promoting model-generated hallucinations
+to authoritative user state. **Next v5.17-D milestone:**
+model residency / keep-alive, routing and resource
+ownership across all local provider paths; account
+for the observed VRAM persistence after inference.
+These future stages must be implemented separately,
+not silently implied by v5.17-B's passing smoke.
