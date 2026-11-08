@@ -27,7 +27,7 @@ _PRIVATE = re.compile(
     r"bearer|authorization)\s*(?:[:=]|\bis\b)\s*\S+|"
     r"\b[A-Za-z]:\\(?:Users|Documents|Desktop|AppData)\\|"
     r"\b(?:\d[ -]?){12,19}\b|"
-    r"\b(?:\+62|0)8\d{8,12}\b|"
+    r"(?<!\w)(?:\+62|0)8\d{8,12}\b|"
     r"\b(?:nama|alamat|nomor|email|telepon|rekening)\s+"
     r"(?:saya|pengguna|user|kamu|anda)\b|"
     r"\b(?:my\s+(?:name|address|phone|password|account))\b|"
