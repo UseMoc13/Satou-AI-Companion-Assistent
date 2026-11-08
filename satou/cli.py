@@ -31,6 +31,10 @@ from satou.tools.research_export_manager import research_export
 from satou.tools.research_snapshot_manager import snapshot_list, snapshot_compare
 from satou.research.conversational_advisor import parse_research_advisor_intent
 from satou.tools.dependency_review_manager import (dependency_review_stats, dependency_review_list, dependency_review_show, dependency_review_write)
+from satou.tools.evidence_ledger_manager import (
+    evidence_ledger_status, evidence_ledger_inspect,
+    evidence_ledger_history, evidence_ledger_review,
+)
 from satou.tools.provenance_manager import (provenance_stats, provenance_list, provenance_show, provenance_history, provenance_annotate, provenance_clusters)
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
 
@@ -286,6 +290,10 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /dependency-review-stats, /dependency-review-list [1-20],')
         print('         /dependency-review-show SOURCE_A SOURCE_B [1-20],')
         print('         /dependency-review SOURCE_A SOURCE_B DECISION (manual, izin YA),')
+        print('         /evidence-ledger-status (agregat read-only),')
+        print('         /evidence-ledger-inspect CLAIM_ID EVIDENCE_ID (lihat teks lokal),')
+        print('         /evidence-ledger-history CLAIM_ID EVIDENCE_ID [1-20],')
+        print('         /evidence-ledger-review CLAIM_ID EVIDENCE_ID supports_quote|contradicts_quote|insufficient_quote (izin YA),')
         print('         /provenance-annotate SOURCE_ID {"publisher":"..."} (manual, izin YA),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
@@ -467,6 +475,34 @@ def handle_command(command: str, ai: Assistant) -> bool:
         count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
         for line in quality_audit(s, limit=count):
             print(line)
+    elif command == '/evidence-ledger-status':
+        for line in evidence_ledger_status(s):
+            print(line)
+    elif command == '/evidence-ledger-inspect' or command.startswith('/evidence-ledger-inspect '):
+        parts = command[len('/evidence-ledger-inspect'):].strip().split()
+        a = _provenance_int(parts[0]) if len(parts) > 0 else 0
+        b = _provenance_int(parts[1]) if len(parts) > 1 else 0
+        if len(parts) == 2:
+            evidence_ledger_inspect(s, a, b)
+        else:
+            print('[Satou] Gunakan /evidence-ledger-inspect CLAIM_ID EVIDENCE_ID.')
+    elif command == '/evidence-ledger-history' or command.startswith('/evidence-ledger-history '):
+        parts = command[len('/evidence-ledger-history'):].strip().split()
+        a = _provenance_int(parts[0]) if len(parts) > 0 else 0
+        b = _provenance_int(parts[1]) if len(parts) > 1 else 0
+        count = _provenance_int(parts[2]) if len(parts) > 2 else 10
+        if 2 <= len(parts) <= 3:
+            evidence_ledger_history(s, a, b, count)
+        else:
+            print('[Satou] Gunakan /evidence-ledger-history CLAIM_ID EVIDENCE_ID [1-20].')
+    elif command == '/evidence-ledger-review' or command.startswith('/evidence-ledger-review '):
+        parts = command[len('/evidence-ledger-review'):].strip().split()
+        a = _provenance_int(parts[0]) if len(parts) > 0 else 0
+        b = _provenance_int(parts[1]) if len(parts) > 1 else 0
+        if len(parts) == 3:
+            evidence_ledger_review(s, a, b, parts[2], approve=input, emit=print)
+        else:
+            print('[Satou] Gunakan /evidence-ledger-review CLAIM_ID EVIDENCE_ID DECISION.')
     elif command == '/dependency-review-stats':
         for line in dependency_review_stats(s):
             print(line)
