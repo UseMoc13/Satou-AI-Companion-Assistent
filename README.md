@@ -77,8 +77,8 @@ permissions or voice behavior. Reference snippets are fixed
 benchmark data and are never silently injected into normal
 dialogue.
 
-**E1 35 offline tests are not yet validated on user Windows.**
-Expected total is **1242** (= last D3a 1207 + 35).
+**E1 38 offline tests are not yet validated on user Windows.**
+Expected total is **1245** (= last D3a 1207 + 38).
 Keep E1 Draft and stacked on D3a Draft PR #25.
 Read [E1 evidence audit and grounding probe protocol](docs/SATOU_V517_E1_KNOWLEDGE_GROUNDING_BASELINE.md).
 
