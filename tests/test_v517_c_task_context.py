@@ -13,9 +13,10 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from satou.core.task_context import (
-    MAX_TASKS, MAX_HISTORY_CHARS, TaskContextError, TaskContextManager,
-    _snapshot,
+    MAX_TASKS, MAX_HISTORY_CHARS, MAX_BRIEF_CHARS,
+    TaskContextError, TaskContextManager, _snapshot,
 )
+from satou.providers.ollama import ProviderError
 from satou.core.assistant import Assistant
 from satou.cli import handle_command
 
@@ -326,6 +327,161 @@ class TaskFrameCliIntegrationTests(unittest.TestCase):
         cli(ai, "/task-start Nama saya SecretName")
         ai.memory.remember_fact.assert_not_called()
         ai.memory.remember.assert_not_called()
+
+
+
+class TaskBriefRecoveryTests(unittest.TestCase):
+    def test_manual_brief_used_across_models_and_task_switches(self):
+        ai = fake_assistant()
+        cli(ai, "/task-start CRM")
+        cli(ai, "/task-brief Saya mengembangkan inventory Laravel dan PostgreSQL.")
+        ai.reply("!fast Fokus tugas tadi apa?")
+        args = ai.local.chat.call_args.args
+        self.assertEqual(args[0], "qwen3.5:0.8b")
+        self.assertIn("inventory Laravel dan PostgreSQL", str(args[1]))
+        self.assertNotIn("CRM", str(args[1]))  # task title is only display data
+        cli(ai, "/task-start Game")
+        cli(ai, "/task-brief Membahas Hollow Knight.")
+        ai.reply("Bagaimana menjelajah map?")
+        self.assertNotIn("inventory Laravel", str(ai.local.chat.call_args.args[1]))
+        cli(ai, "/task-switch 1")
+        ai.reply("!local Lanjutkan pekerjaan kita.")
+        self.assertIn("inventory Laravel", str(ai.local.chat.call_args.args[1]))
+        self.assertNotIn("Hollow Knight", str(ai.local.chat.call_args.args[1]))
+        self.assertEqual(ai.local.chat.call_args.args[0], "qwen3.5:2b")
+
+    def test_first_length_error_preserves_only_user_text_in_ram(self):
+        ai = fake_assistant()
+        cli(ai, "/task-start CRM")
+        ai.local.chat.side_effect = ProviderError("Jawaban mencapai batas token")
+        ai.local.last_done_reason = "length"
+        with self.assertRaises(ProviderError):
+            ai.reply("Kita membuat modul inventory pada aplikasi CRM Laravel.")
+        self.assertEqual(ai.history, [])
+        listed = cli(ai, "/task-list")
+        self.assertIn("0 giliran tersimpan", listed)
+        self.assertIn("pesan pertama gagal dipertahankan", listed)
+        self.assertNotIn("inventory pada aplikasi", listed)
+        ai.memory.log.assert_not_called()
+        cli(ai, "/task-start Game")
+        cli(ai, "/task-switch 1")
+        ai.local.chat.side_effect = None
+        ai.local.chat.return_value = "Kita membahas inventory Laravel."
+        ai.reply("!fast Apa tugas kita?")
+        sent = ai.local.chat.call_args.args[1]
+        self.assertIn("inventory pada aplikasi CRM Laravel", str(sent))
+        self.assertNotIn("Jawaban mencapai batas", str(sent))
+        self.assertEqual(len(ai.history), 2)
+
+    def test_failed_prompt_never_overrides_manual_brief(self):
+        ai = fake_assistant()
+        cli(ai, "/task-start CRM")
+        cli(ai, "/task-brief Proyek CRM Laravel, fokus pada inventory.")
+        ai.local.chat.side_effect = ProviderError("limit")
+        ai.local.last_done_reason = "length"
+        with self.assertRaises(ProviderError):
+            ai.reply("Pertanyaan lain yang gagal.")
+        self.assertEqual(ai._task_context.active_brief(),
+                         "Proyek CRM Laravel, fokus pada inventory.")
+
+    def test_later_failed_request_does_not_overwrite_first_turn_context(self):
+        ai = fake_assistant()
+        cli(ai, "/task-start CRM")
+        ai.reply("Kita membahas Laravel.")
+        ai.local.chat.side_effect = ProviderError("limit")
+        ai.local.last_done_reason = "length"
+        with self.assertRaises(ProviderError):
+            ai.reply("Pertanyaan gagal setelah satu turn.")
+        self.assertEqual(ai._task_context.active_brief(), "")
+        self.assertEqual(len(ai.history), 2)
+
+    def test_unrelated_error_never_creates_unanswered_user_context(self):
+        ai = fake_assistant()
+        cli(ai, "/task-start CRM")
+        ai.local.chat.side_effect = ProviderError("Ollama offline")
+        ai.local.last_done_reason = "error"
+        with self.assertRaises(ProviderError):
+            ai.reply("Pesan pertama ketika offline")
+        self.assertEqual(ai._task_context.active_brief(), "")
+        self.assertEqual(ai.history, [])
+
+    def test_oversized_or_control_content_cannot_be_recovered(self):
+        ctx = TaskContextManager()
+        ctx.start("CRM", [])
+        for invalid in ("X" * (MAX_BRIEF_CHARS + 1), "A\\u202eB".replace("\\u202e", "\u202e"),
+                        "\x1b[31m"):
+            self.assertFalse(ctx.recover_failed_first_turn(invalid, [], ctx.generation))
+            self.assertEqual(ctx.active_brief(), "")
+        self.assertEqual(ctx.generation, 1)
+
+    def test_invalid_manual_brief_preserves_existing_context(self):
+        ctx = TaskContextManager()
+        ctx.start("CRM", [])
+        ctx.set_brief("Mengelola inventory Laravel.")
+        before = ctx.generation
+        for invalid in ("", "X" * (MAX_BRIEF_CHARS + 1), "b\u202eidi"):
+            with self.subTest(invalid=repr(invalid)), self.assertRaises(TaskContextError):
+                ctx.set_brief(invalid)
+        self.assertEqual(ctx.active_brief(), "Mengelola inventory Laravel.")
+        self.assertEqual(ctx.generation, before)
+
+    def test_no_active_task_cannot_write_or_clear_brief(self):
+        ctx = TaskContextManager()
+        with self.assertRaises(TaskContextError):
+            ctx.set_brief("Jelaskan proyek")
+        with self.assertRaises(TaskContextError):
+            ctx.clear_brief()
+        self.assertEqual(ctx.generation, 0)
+
+    def test_brief_status_does_not_print_private_body_and_clear_works(self):
+        ai = fake_assistant()
+        cli(ai, "/task-start Project")
+        result = cli(ai, "/task-brief Informasi internal contoh yang tidak boleh ditampilkan.")
+        self.assertIn("disimpan di RAM", result)
+        listing = cli(ai, "/task-list")
+        self.assertIn("ada konteks tugas eksplisit", listing)
+        self.assertNotIn("Informasi internal contoh", listing)
+        self.assertIn("dibersihkan", cli(ai, "/task-brief-clear"))
+        self.assertEqual(ai._task_context.active_brief(), "")
+        self.assertIn("0/5", cli(ai, "/reset") + cli(ai, "/task-list"))
+
+    def test_task_brief_does_not_implicitly_leave_machine_via_cloud(self):
+        ai = fake_assistant()
+        ai.settings.enable_cloud = True
+        ai.settings.gemini_key = "test-dummy-key"
+        ai.cloud.chat.return_value = "Jawaban eksplisit dari cloud."
+        cli(ai, "/task-start Project")
+        cli(ai, "/task-brief Detail lokal yang tidak boleh dikirim ke cloud.")
+        ai.reply("!cloud Beri salam satu kata.")
+        ai.cloud.chat.assert_called_once()
+        cloud_msgs = ai.cloud.chat.call_args.args[0]
+        self.assertNotIn("Detail lokal yang tidak boleh dikirim", str(cloud_msgs))
+        self.assertNotIn("Project", str(cloud_msgs))
+
+    def test_stale_generation_never_replays_failed_prompt_into_other_task(self):
+        ai = fake_assistant()
+        cli(ai, "/task-start Task A")
+        cli(ai, "/task-start Task B")
+        cli(ai, "/task-switch 1")
+        def late_failure(*_args, **_kwargs):
+            ai.history = ai._task_context.switch(2, ai.history)
+            ai.local.last_done_reason = "length"
+            raise ProviderError("length")
+        ai.local.chat.side_effect = late_failure
+        with self.assertRaises(ProviderError):
+            ai.reply("Rahasia dari tugas A")
+        self.assertEqual(ai._task_context.active_id, 2)
+        self.assertEqual(ai._task_context.active_brief(), "")
+
+    def test_short_streaming_response_receives_manual_brief(self):
+        ai = fake_assistant()
+        cli(ai, "/task-start Voice AI")
+        cli(ai, "/task-brief Input suara lewat Whisper, jawaban lewat Qwen, keluaran lewat Piper.")
+        result = list(ai.reply_stream("Apa jalur pemrosesannya?", threading.Event()))
+        self.assertTrue(result)
+        sent = ai.local.chat_stream.call_args.args[1]
+        self.assertIn("Whisper", str(sent))
+        self.assertIn("Piper", str(sent))
 
 
 if __name__ == "__main__":
