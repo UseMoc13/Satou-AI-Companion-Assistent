@@ -435,3 +435,117 @@ No changes were made to the runtime router, benchmark
 code, fixed fixtures, installed models or persistent
 memory by documenting this checkpoint. PR #19 remains
 draft and A3 production acceptance stays open.
+
+
+---
+
+## A3 matched 10-case Qwen/Llama check and targeted retries — 2026-11-08
+
+**User-provided evidence:** with the exact same v2 first-ten
+synthetic prompts and A3 `cross-family-v1` sampling
+(seed 42, ctx 4096, predict 256, think=false):
+
+| Metric | `qwen3.5:2b` | `llama3.2:3b` |
+| --- | ---: | ---: |
+| FINISHED | 10/10 | 10/10 |
+| Median case elapsed | 2.157 s | 1.386 s |
+| First case elapsed | 16.570 s | 11.235 s |
+| Median excluding first | 2.046 s | 1.250 s |
+| Generated tokens | 588 | 448 |
+
+The 10-case pairing is an initial **observed local sample**,
+not proof of generalized superiority in either speed or
+quality. The two models generate different response lengths
+and tokenize differently; first-case startup and run order
+confound latency.
+
+**Manual review showed substantive errors even though
+everything FINISHED:** Qwen wrongly reports Python first
+release as **2001**, fabricates Team Cherry location/people,
+adds unsubstantiated Hollow Knight release features, and
+claims A/B/C people must be identified before it can
+solve an already-specified age ordering. Llama incorrectly
+says Hollow Knight launched **24 March 2017** (actual
+24 February 2017), and after correctly ordering
+C < B < A nevertheless concludes C is oldest
+(correct **A**). Both should be withheld from
+unreviewed factual assertions and tool decisions at this
+stage. Qwen's flagged `pasti merah` substring is
+the **known negation false positive**, not a logic failure.
+
+**Thermal evidence:** 101 samples in the user log captured
+an idle/recovery window falling from **63 C to 50 C**
+(roughly 50–54 C after settling); monitoring stopped
+**before** Qwen/Llama started. Thus **NO GPU-temperature
+trace during these 10-case runs was captured**.
+`[Unknown Error]` appeared repeatedly for only the
+`utilization.gpu` query field. Do not assert damaged GPU,
+and avoid relying on that field for safety monitoring.
+For short bounded tests, monitor the three consistently
+reported fields: temperature, device memory and power.
+
+### New safe `--case-id` selector (evaluation-only, requires new tests)
+
+The A3 script supports an *exact* allowlisted fixture
+ID, such as `--case-id reason_order`, in offline list
+mode or explicit `--run --model` mode. It selects
+**one case** from a fixed versioned repository suite,
+preserves fixture SHA and inference profile, never
+loads user files/credentials and still never assigns
+an automatic truth score. It rejects an invalid or
+missing ID and disallows combining `--case-id`
+with `--category`. With no `--case-id`, selection
+behavior is unchanged.
+
+**First verify the changed script on the user's Windows
+environment before any new model call:**
+
+```bat
+git pull --ff-only
+python -m unittest discover -s tests -p "test_quality_benchmark*.py" -v
+python -m unittest discover -s tests -v
+python -m scripts.quality_benchmark --suite v2 --case-id reason_order
+```
+
+The last command must print exactly **one** public fixture
+in `OFFLINE_LIST` mode and must **not** contact Ollama.
+
+In a *separate CMD window* start read-only thermal
+monitoring **before** model inference, leaving it running
+until the second model has stopped:
+
+```bat
+nvidia-smi --query-gpu=temperature.gpu,memory.used,power.draw --format=csv -l 5
+```
+
+Then in the main CMD perform a bounded targeted regression
+check for the two observed failure cases. These are
+different seed trials; **not statistical confidence** or
+a model-quality verdict:
+
+```bat
+python -m scripts.quality_benchmark --run --suite v2 --case-id reason_order --model qwen3.5:2b --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1 --seed 43 --show-answers
+python -m scripts.quality_benchmark --run --suite v2 --case-id fact_hollow_release --model qwen3.5:2b --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1 --seed 43 --show-answers
+ollama ps
+ollama stop qwen3.5:2b
+
+python -m scripts.quality_benchmark --run --suite v2 --case-id reason_order --model llama3.2:3b --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1 --seed 43 --show-answers
+python -m scripts.quality_benchmark --run --suite v2 --case-id fact_hollow_release --model llama3.2:3b --num-ctx 4096 --max-tokens 256 --sampling-profile cross-family-v1 --seed 43 --show-answers
+ollama ps
+ollama stop llama3.2:3b
+```
+
+Observe actual answers, not `FINISHED`. Do not run
+the second model if temperature is climbing toward the
+previously observed elevated 85–86 C or cooling is
+unusual. The earlier elevated temperature is a caution
+based on this user's prior experiment, **not** a verified
+manufacturer hardware limit. Hit `Ctrl+C` to stop the
+`nvidia-smi` monitoring stream afterward.
+
+**Next:** after these checks and a sufficient thermal
+margin, the user may **manually opt in** to `ollama pull
+phi4-mini:3.8b` for an independent third-family
+challenger. Do not start downloading Phi/Gemma from
+a script or GitHub connector, and never change the
+production router due to these few results.
