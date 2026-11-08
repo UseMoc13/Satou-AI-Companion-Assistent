@@ -55,7 +55,71 @@ _STOP = frozenset({
     "pertama", "kali", "sejak", "pada", "tahun", "bulan", "di",
     "sebagai", "sebuah", "untuk", "bernama", "oleh", "dengan",
     "first", "initially", "originally", "the", "an", "a", "in", "of",
+    "telah", "sudah", "secara", "resmi", "awalnya", "currently",
 })
+
+
+# Every distinctive scope marker in a candidate must appear in the
+# SAME Knowledge item, not split across several unrelated sources.
+_PLATFORM = re.compile(
+    r"\b(?:windows|macos|linux|android|ios|playstation|xbox|switch)\b",
+    re.IGNORECASE | re.ASCII,
+)
+_MONTH = re.compile(
+    r"\b(\d{1,2})\s+"
+    r"(januari|january|februari|february|maret|march|"
+    r"april|mei|may|juni|june|juli|july|agustus|august|"
+    r"september|oktober|october|november|desember|december)"
+    r"\s+((?:18|19|20)\d{2})\b",
+    re.IGNORECASE | re.ASCII,
+)
+_MONTH_ALIAS = {
+    "januari": "jan", "january": "jan", "februari": "feb", "february": "feb",
+    "maret": "mar", "march": "mar", "april": "apr",
+    "mei": "may", "may": "may", "juni": "jun", "june": "jun",
+    "juli": "jul", "july": "jul", "agustus": "aug", "august": "aug",
+    "september": "sep", "oktober": "oct", "october": "oct",
+    "november": "nov", "desember": "dec", "december": "dec",
+}
+_RELEASE = re.compile(
+    r"\b(?:dirilis|diluncurkan|rilis|released|launched)\b",
+    re.IGNORECASE | re.ASCII,
+)
+_DEVELOP = re.compile(
+    r"\b(?:dikembangkan|dibuat|didirikan|developed|created|founded)\b",
+    re.IGNORECASE | re.ASCII,
+)
+_BY_ORG = re.compile(
+    r"\b(?:oleh|by)\s+((?:studio|team)\s+"
+    r"[a-z0-9_-]+(?:\s+[a-z0-9_-]+){0,2})\b",
+    re.IGNORECASE | re.ASCII,
+)
+
+
+def _date_anchors(value: str) -> set[tuple[str, str, str]]:
+    return {(day.zfill(2), _MONTH_ALIAS.get(month.casefold(), month.casefold()), year)
+            for day, month, year in _MONTH.findall(value)}
+
+
+def _matches_scope(candidate: str, source: str) -> bool:
+    """Conservative co-occurrence check; NOT a semantic entailment score."""
+    need_platform = {x.casefold() for x in _PLATFORM.findall(candidate)}
+    got_platform = {x.casefold() for x in _PLATFORM.findall(source)}
+    if not need_platform.issubset(got_platform):
+        return False
+    dates = _date_anchors(candidate)
+    if dates and not dates.issubset(_date_anchors(source)):
+        return False
+    if _RELEASE.search(candidate) and not _RELEASE.search(source):
+        return False
+    if _DEVELOP.search(candidate) and not _DEVELOP.search(source):
+        return False
+    organisations = [re.sub(r"\s+", " ", x).casefold()
+                     for x in _BY_ORG.findall(candidate)]
+    source_words = re.sub(r"\s+", " ", source).casefold()
+    if any(org not in source_words for org in organisations):
+        return False
+    return True
 
 
 @dataclass(frozen=True)
@@ -162,17 +226,28 @@ def check_local_candidate(
             if anchor_years else matched
         )
         if not with_year:
-            # Different year anchors can refer to different editions,
-            # locations or events: this is NOT a factual contradiction.
+            # Different years can refer to editions/events; this is NOT
+            # a validated factual contradiction.
             return LocalCheck(0, "SCOPE_MISMATCH_NEEDS_REVIEW",
                               evidence_items=len(matched),
                               fresh_items=0)
+        # A source saying "Hollow Knight released in 2017" must NOT be
+        # treated as coverage for the more detailed "Windows on
+        # 24 February 2017" without platform and exact-date anchors.
+        # One item must cover ALL these lexical scope markers.
+        scoped = [hit for hit in with_year
+                  if _matches_scope(
+                      candidate, hit.title + " " + hit.excerpt
+                  )]
+        if not scoped:
+            return LocalCheck(0, "SCOPE_MISMATCH_NEEDS_REVIEW",
+                              evidence_items=len(matched), fresh_items=0)
         now = int(time.time())
-        fresh = sum(hit.fresh_until > now for hit in with_year)
+        fresh = sum(hit.fresh_until > now for hit in scoped)
         status = ("POTENTIAL_LOCAL_MATCH_UNVERIFIED"
                   if fresh else "STALE_LOCAL_MATCH_UNVERIFIED")
         # Two URLs pointing to a single KnowledgeHit count as ONE item.
-        return LocalCheck(0, status, len(with_year), fresh)
+        return LocalCheck(0, status, len(scoped), fresh)
     except (sqlite3.Error, OSError, ValueError, TypeError):
         return LocalCheck(0, "UNAVAILABLE")
     except Exception:
