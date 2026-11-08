@@ -373,3 +373,70 @@ and share the concurrent temperature monitor. No
 code fault was demonstrated by the accidental `set`
 syntax mistake, so this checkpoint is documentation
 only.
+
+
+---
+
+## B3 verified guarded live smoke — CMD inference + PowerShell monitor, 2026-11-08
+
+The user corrected the earlier shell mismatch by using **Windows CMD**
+for the application and `set SATOU_THERMAL_GUARD_ENABLED=true`,
+while a second **PowerShell** terminal independently sampled NVIDIA
+GPU temperature/memory/power every two seconds. Both terminal
+logs were supplied together, and the variable was cleared in CMD
+after `/exit` with `set SATOU_THERMAL_GUARD_ENABLED=`.
+
+**Real (not mocked) one-turn Qwen3.5:2B smoke:**
+
+| Observed metric | Before request | After request |
+| --- | --- | --- |
+| Satou `/thermal-status` | `Thermal admission: READY; READY.` | `Thermal admission: READY; READY.` |
+| Snapshot GPU temp | **46 C** | **53 C** |
+| Snapshot GPU used memory | **2558 MiB** | **3290 MiB** |
+| Snapshot GPU power | **4.2 W** | **25.4 W** |
+
+The assistant returned a valid one-sentence description of
+SQL primary keys, and Ollama profile reported
+`load=0.28s`, `prompt=0.05s`, `generate=1.08s`,
+`output=38 tokens`. No `ProviderError` or
+`ThermalGuardError` appeared. The guard remained
+`READY` both before and after the real model call,
+and a successfully guarded local reply was produced.
+
+**Independent PowerShell trace:** the visible monitor's
+maximum sampled temperature was **53 C** and sampled
+memory peak was **3290 MiB**; GPU temperature dropped
+back to **44–45 C** after the short activity. The
+loaded-memory trace decreased to **2558 MiB** while
+power was near **4 W**, consistent with memory residency
+at low computation, though it does not identify which
+process owned allocations. Sampled readings are not
+guaranteed absolute instantaneous peaks.
+
+**Updated acceptance:**
+- [x] Windows offline focused + full regressions (26 / 37 / 1046)
+- [x] Six idle diagnostic sensor samples, 45–47 C
+- [x] Real local Qwen **text** inference with guard
+  explicitly ON through CMD environment variable
+- [x] Independent concurrent NVIDIA load-temperature samples
+  during this one short guarded text request
+- [ ] Guard-enabled real voice streaming / preload
+  smoke under normal load
+- [ ] Sustained multi-task behavior, broader Ollama
+  provider paths, and system-wide arbitration
+- [ ] Full v5.17-D model lifetime / keep-alive policy
+
+**Interpretation:** This is the first positive *live
+guarded text* smoke, not proof that an actual hot
+GPU request was physically blocked. The hot threshold
+(85 C), cooldown latch (75 C), sensor unavailable
+denial, cooperative mid-stream stop and concurrent
+admission behavior remain **mock-tested**, not
+demonstrated at elevated real hardware temperatures.
+Do NOT intentionally heat the GPU to test them.
+The protection is still **opt-in and OFF by default**.
+Neither this live smoke nor passing unit tests is a
+24/7 hardware-safety guarantee. PR #20 remains Draft,
+unmerged, and stacked on A3 PR #19. No tested
+runtime code was modified after this smoke; only
+documentation and PR checklist were updated.
