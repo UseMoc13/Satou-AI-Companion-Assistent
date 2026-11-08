@@ -9,6 +9,7 @@ while a bounded job is queued/processing. A match is NEVER proof of truth.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import sqlite3
 import threading
@@ -194,6 +195,8 @@ class LocalVerificationWorker:
         self._cancel_event = threading.Event()
         self._pending: deque[tuple[int, str, int]] = deque()
         self._rows: dict[int, LocalCheck] = {}
+        self._signature: tuple[bytes, ...] | None = None
+        self._batch_created_at: float | None = None
         self._thread: threading.Thread | None = None
         self._stopped = False
 
@@ -205,14 +208,27 @@ class LocalVerificationWorker:
             return 0
         # Reject an injected preview rather than trusting its dataclass.
         accepted = []
+        seen: set[str] = set()
         for candidate in preview.candidates[:MAX_LOCAL_JOBS]:
-            if (type(candidate) is not str or
-                    extract_answer_candidates(candidate) is None or
-                    extract_answer_candidates(candidate).candidates !=
-                    (candidate,)):
+            if type(candidate) is not str:
                 self.cancel()
                 return 0
-            accepted.append(candidate)
+            result = extract_answer_candidates(candidate)
+            if result is None or result.candidates != (candidate,):
+                self.cancel()
+                return 0
+            if candidate.casefold() not in seen:
+                seen.add(candidate.casefold())
+                accepted.append(candidate)
+        signature = tuple(
+            hashlib.sha256(value.encode("utf-8")).digest()
+            for value in accepted
+        )
+        # Repeating the manual command for the same active answer should
+        # not start duplicate work or consume additional CPU/SQLite reads.
+        with self._condition:
+            if signature and signature == self._signature and self._rows:
+                return len(self._rows)
         self.cancel()
         if not accepted:
             return 0
@@ -220,6 +236,8 @@ class LocalVerificationWorker:
             if self._stopped:
                 return 0
             generation = self._generation
+            self._signature = signature
+            self._batch_created_at = time.monotonic()
             self._rows = {
                 i: LocalCheck(i, "QUEUED")
                 for i in range(1, len(accepted) + 1)
@@ -265,9 +283,23 @@ class LocalVerificationWorker:
                     continue
                 self._rows[index] = checked
                 self._condition.notify_all()
+            # Do not keep raw candidate text in an idle worker stack.
+            candidate = ""
 
     def snapshot(self) -> LocalCheckSnapshot:
         with self._condition:
+            if (self._batch_created_at is not None and
+                    time.monotonic() - self._batch_created_at >
+                    JOB_BATCH_TTL_SECONDS):
+                # Drop stale batch metadata and interrupt any remaining IO.
+                self._cancel_event.set()
+                self._generation += 1
+                self._cancel_event = threading.Event()
+                self._pending.clear()
+                self._rows.clear()
+                self._signature = None
+                self._batch_created_at = None
+                self._condition.notify_all()
             rows = tuple(self._rows[k] for k in sorted(self._rows))
             return LocalCheckSnapshot(
                 rows, any(row.status not in _TERMINAL for row in rows)
@@ -279,6 +311,8 @@ class LocalVerificationWorker:
             self._generation += 1
             self._cancel_event = threading.Event()
             self._pending.clear()
+            self._signature = None
+            self._batch_created_at = None
             self._rows = {
                 index: LocalCheck(index, "CANCELLED")
                 if row.status not in _TERMINAL else row
