@@ -19,6 +19,38 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5f-b — manual RAM/VRAM/Ollama resource snapshots (DRAFT)
+
+E5f-a passed **12/12 focused**, **1,590 regression tests OK (6
+Windows symlink skips)**. Its first-audio instrumentation now
+distinguishes WAV dispatch from playback callback, but priming has
+not shown consistent benefits and remains default OFF.
+
+E5f-b adds a **manual-only, read-only** resource probe. It uses
+existing D2 Ollama loopback `GET /api/ps`, the existing NVIDIA
+`nvidia-smi` sensor and optional installed `psutil` for
+independent RAM and GPU allocation snapshots. Ollama's
+`size_vram` is **not** global device memory, and NVIDIA memory
+usage includes all processes. No VRAM attribution or acoustic
+onset is claimed.
+
+```powershell
+python -m scripts.e5fb_resource_probe
+# DRY-RUN: no sampling
+python -m scripts.e5fb_resource_probe --run --samples 3 --interval 1
+# only if user explicitly requests read-only samples
+python -m unittest discover -s tests -p "test_v517_e5fb_resource_probe.py" -v
+python -m unittest discover -s tests -v
+```
+
+At most 5 snapshots, 0.5–5-second intervals, synchronous only.
+No cloud, model stop/pull/load, new LLM, automatic routing, file
+output, background task or changes to private `.env`. The
+existing loopback-only Ollama URL validation applies.
+
+See [E5f-b design and Windows tests](docs/SATOU_V517_E5FB_RESOURCE_OBSERVABILITY.md).
+Draft, owner Windows validation pending.
+
 ## SATOU v5.17-E5f-a — first-audio diagnostics and silent Piper priming (DRAFT)
 
 First Windows single-primary voice observation: Qwen2B generated its
