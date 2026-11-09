@@ -13,6 +13,7 @@ import sys
 from pathlib import Path
 
 from scripts import e4_human_review as e4
+from scripts import e4_exact_capture as exact
 from scripts.e4_manual_review import make_review
 from scripts.e4_run_capture import save_if_unchanged
 
@@ -57,19 +58,29 @@ def main(argv: list[str] | None = None) -> int:
         description="E4c: human-only compact review from a local benchmark transcript"
     )
     parser.add_argument("--scorecard", required=True)
-    parser.add_argument("--log", required=True, type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--log", type=Path, help="Legacy opt-in text transcript")
+    source.add_argument("--captures", action="store_true",
+                        help="E4d local exact JSON captures; never rerun a model")
     args = parser.parse_args(argv)
 
     try:
-        if (args.log.is_symlink() or not args.log.is_file()
-                or args.log.stat().st_size > 2_000_000):
-            raise ValueError("Log tidak tersedia atau terlalu besar (maks. 2 MB)")
-        raw = args.log.read_text(encoding="utf-8-sig")
-        outputs = parse_transcript(raw)
         doc = e4.read_scorecard(args.scorecard)
         cases = {case["id"]: case for case in e4.plan()}
-        if not outputs:
-            raise ValueError("Tidak ada blok respons benchmark dalam log")
+        if args.captures:
+            outputs = {}
+            for row in doc["reviews"]:
+                observed = exact.load_capture(doc, row, args.scorecard)
+                if observed is not None:
+                    outputs[row["case_id"]] = observed
+        else:
+            if (args.log.is_symlink() or not args.log.is_file()
+                    or args.log.stat().st_size > 2_000_000):
+                raise ValueError("Log tidak tersedia atau terlalu besar (maks. 2 MB)")
+            raw = args.log.read_text(encoding="utf-8-sig")
+            outputs = parse_transcript(raw)
+            if not outputs:
+                raise ValueError("Tidak ada blok respons benchmark dalam log")
     except (OSError, UnicodeError, ValueError) as exc:
         print(f"[E4c] Input tidak valid: {exc}", file=sys.stderr)
         return 2
