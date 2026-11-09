@@ -124,12 +124,86 @@ verified GPU/RAM occupancy, first-audio speedup, or VRAM
 availability. Keep the E5f-c resource-admission decision gated
 until grounded owner measurements are available.
 
+## First owner REAL idle snapshot — 2026-11-09
+
+The owner explicitly ran `--run --samples 3 --interval 1` in an
+idle Windows environment. This is the first non-mocked
+resource-probe observation; it is **not** a live Satou inference.
+
+| Signal | Sample 1 | Sample 2 | Sample 3 |
+|---|---:|---:|---:|
+| Available system RAM (MiB) | 17025 | 17041 | 17016 |
+| Total RAM (MiB) | 32472 | 32472 | 32472 |
+| NVIDIA sensor `memory.used` (MiB) | 0 | 0 | 0 |
+| NVIDIA temperature (°C) | 41 | 41 | 41 |
+| NVIDIA power (W) | 3.9 | 3.8 | 3.8 |
+| Ollama active model count | 0 | 0 | 0 |
+| Ollama reported sum `size_vram` (MiB) | 0 | 0 | 0 |
+
+A separately executed `ollama ps` returned the header but no
+model rows, consistent with `GET /api/ps` reporting zero loaded
+Ollama models. The probe finished read-only without creating logs
+or causing model loading/unloading.
+
+**Interpretation:** This establishes an **idle baseline** only:
+RAM availability around 17,000 MiB, one NVIDIA sensor at 41°C
+with a reported memory-used field of 0 MiB, and no Ollama
+models resident at that moment. It cannot demonstrate that Qwen
+2B or 4B fits entirely in GPU VRAM, show peak during generation,
+or prove which process owns a future memory allocation. Sensor
+zero is a *reported reading*, not a verified guarantee of
+zero physical allocation.
+
+### Next grounded active-model sample (manual, user initiated)
+
+Use **two separate PowerShell terminals**. In terminal A, with
+the installed model explicitly selected, start an ordinary
+authorized Satou voice session. Single-primary E5e-b and
+interactive profile are independent opt-ins and must be set
+in that terminal if desired:
+
+```powershell
+$env:SATOU_SINGLE_PRIMARY_ENABLED="true"
+$env:SATOU_E5_MULTIMODEL_ENABLED="false"
+$env:SATOU_RESOURCE_PROFILE="interactive"
+$env:SATOU_PIPER_PRIME_ENABLED="false"
+$env:SATOU_MODEL_CHAT="qwen3.5:4b-q4_K_M"
+python main.py --voice
+```
+
+Wait until voice warmup completes and Satou is in a normal
+ready/listening state. In **terminal B**, while terminal A
+still runs and the model may be resident:
+
+```powershell
+python -m scripts.e5fb_resource_probe --run --samples 5 --interval 1
+ollama ps
+```
+
+Optionally perform a short **user-initiated** voice turn and
+repeat the read-only probe while the model is still present.
+Do **not** require a private utterance, unsolicited speech,
+or any network/cloud request. Keep sample runs within the
+existing 5-sample limit. An after-the-fact snapshot alone
+can miss allocations or loaded models if `keep_alive` has
+expired (the interactive CHAT request policy uses 120s).
+The manual sensor samples still cannot establish *peak*
+VRAM during inference; use them to compare verified idle
+vs resident states only. Model `qwen3.5:2b` can be compared
+in a separate deliberate session, not switched automatically.
+
+**E5f-b status:** unit and full regression passed; default
+dry-run and the real idle sample have now passed. The
+**active-model sample and attribution limitations remain
+open**. Do not turn this baseline into an automatic
+resource-admission or model residency decision.
+
 ## Acceptance checklist
 
 - [x] 12 focused E5f-b tests pass on Windows
 - [x] Full suite regression passes
 - [x] Default dry-run produces intended no-sampling behavior (mocked tests plus manual dry-run)
-- [ ] Explicit read-only --run yields grounded resource snapshots
+- [x] Explicit read-only --run yields grounded **idle** resource snapshots
 - [ ] Unknown sensor never displayed as zero or safety guarantee
 - [ ] Repeated manual snapshot used to examine resource pressure
 - [ ] No auto model routing, stop/pull, cloud, file writes or speech
