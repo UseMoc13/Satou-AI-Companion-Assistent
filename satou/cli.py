@@ -38,6 +38,9 @@ from satou.tools.evidence_ledger_manager import (
 from satou.research.grounded_answer_contract import (
     grounded_status, grounded_answer,
 )
+from satou.research.grounded_evidence_presentation import (
+    presentation_status, grounded_presentation,
+)
 from satou.tools.provenance_manager import (provenance_stats, provenance_list, provenance_show, provenance_history, provenance_annotate, provenance_clusters)
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
 
@@ -299,6 +302,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /evidence-ledger-review CLAIM_ID EVIDENCE_ID supports_quote|contradicts_quote|insufficient_quote (izin YA),')
         print('         /grounded-status (E3 read-only, OFF default),')
         print('         /grounded-answer CLAIM_ID EVIDENCE_ID PERTANYAAN (E3 opt-in, tanpa model/web),')
+        print('         /grounded-presentation-status (E3b OFF default, read-only),')
+        print('         /grounded-brief CLAIM_ID EVIDENCE_ID PERTANYAAN (E3b opt-in),')
+        print('         /grounded-panel CLAIM_ID EVIDENCE_ID PERTANYAAN (tampilkan kutipan lokal),')
         print('         /provenance-annotate SOURCE_ID {"publisher":"..."} (manual, izin YA),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
@@ -480,6 +486,24 @@ def handle_command(command: str, ai: Assistant) -> bool:
         count = int(value) if value.isascii() and value.isdecimal() else (20 if not value else 0)
         for line in quality_audit(s, limit=count):
             print(line)
+    elif command == '/grounded-presentation-status':
+        for line in presentation_status(s):
+            print(line)
+    elif (command in ('/grounded-brief', '/grounded-panel')
+          or command.startswith('/grounded-brief ')
+          or command.startswith('/grounded-panel ')):
+        is_panel = command == '/grounded-panel' or command.startswith('/grounded-panel ')
+        prefix = '/grounded-panel' if is_panel else '/grounded-brief'
+        args = command[len(prefix):].strip().split(maxsplit=2)
+        if len(args) != 3:
+            print('[Satou E3b] Gunakan ' + prefix + ' CLAIM_ID EVIDENCE_ID PERTANYAAN.')
+        else:
+            claim_id = _provenance_int(args[0])
+            evidence_id = _provenance_int(args[1])
+            print(grounded_presentation(
+                s, claim_id, evidence_id, args[2],
+                style='panel' if is_panel else 'brief',
+            ).response)
     elif command == '/grounded-status':
         for line in grounded_status(s):
             print(line)
