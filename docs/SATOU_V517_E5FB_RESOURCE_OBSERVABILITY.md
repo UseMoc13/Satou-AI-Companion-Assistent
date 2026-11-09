@@ -247,6 +247,68 @@ root while the model is resident; the interactive chat TTL may
 expire, requiring a new manually initiated voice session.
 This is documentation-only, not a code or installation bug.
 
+## Successful Qwen4B resident-state measurements — 2026-11-09
+
+The owner corrected Terminal B's working directory; 
+`Test-Path .\\scripts\\e5fb_resource_probe.py` returned
+`True`. The user then explicitly executed the read-only probe with
+`--run --samples 5 --interval 1` while Qwen4B was resident:
+
+| Signal | Sample 1 | Sample 2 | Sample 3 | Sample 4 | Sample 5 |
+|---|---:|---:|---:|---:|---:|
+| Available RAM (MiB) | 14852 | 14866 | 14868 | 14852 | 14712 |
+| Total system RAM (MiB) | 32472 | 32472 | 32472 | 32472 | 32472 |
+| NVIDIA memory.used (MiB) | 2443 | 2443 | 2443 | 2443 | 2443 |
+| GPU temperature (°C) | 41 | 42 | 41 | 41 | 41 |
+| GPU power (W) | 4.1 | 4.2 | 4.2 | 4.1 | 4.1 |
+| Ollama models in `/api/ps` | 1 | 1 | 1 | 1 | 1 |
+| Ollama sum `size_vram` (MiB) | 1715 | 1715 | 1715 | 1715 | 1715 |
+
+A separate `ollama ps` confirmed
+`qwen3.5:4b-q4_K_M` (SIZE **3.7 GB**), context **4096**,
+**52% CPU / 48% GPU model placement** and around **11 seconds**
+remaining at observation time. The percentages are *model
+placement*, NOT current CPU or GPU utilization; 3.7 GB refers
+to the Ollama size field, not 3.7 GB exclusively in VRAM.
+
+Comparing different idle/resident sessions:
+- **Idle**: mean available RAM **17,027 MiB**, NVIDIA
+  memory.used **0 MiB reported**, Ollama **0 active**.
+- **Loaded Qwen4B**: mean available RAM **14,830 MiB**, NVIDIA
+  memory.used **2,443 MiB**, Ollama `size_vram` **1,715 MiB**.
+- Available RAM differed by ~**2,197 MiB** between sessions.
+  This is a system observation, **not** an isolated measurement
+  of Qwen's physical RAM usage; Windows caching/background
+  processes and other workloads may change.
+- The difference between device-wide NVIDIA memory.used and
+  Ollama's size_vram is **728 MiB**. Do **not** attribute it
+  wholly to Ollama runtime or unrelated apps; sensors report
+  different scopes/definitions.
+- The observed 41–42°C / 4.1–4.2W indicates a **resident, mostly
+  idle GPU state**, not loaded inference, peak temperature or
+  maximum VRAM requirement. The samples occurred close together
+  and are not five independent load scenarios.
+
+**E5f-b read-only resource measurement gate is now satisfied for
+idle and Qwen4B-resident states.** The actual device-wide GPU
+memory during generation, CPU/RAM consumption *per process*,
+and real response quality/TTFA remain unmeasured. A single
+resident-state baseline is not a sound threshold for automatic
+model admission, forced unload, or keeping multiple chat LLMs
+warm. Favor single-primary chat + explicit specialist use and
+keep `SATOU_PIPER_PRIME_ENABLED=false` until better evidence.
+
+### E5f-c engineering decision
+
+**Do not implement active resource eviction/admission yet.**
+Before setting VRAM thresholds or any automatic LLM switching,
+collect one more deliberately user-triggered snapshot while
+actually generating a response (or a separate Qwen2B run).
+It is optional for E5f-b acceptance but needed for E5f-c
+threshold claims. The earlier E5f-a voice loop can be used
+without additional installs or exposing private utterances.
+No default `.env` change is justified by this snapshot alone.
+
 ## Acceptance checklist
 
 - [x] 12 focused E5f-b tests pass on Windows
@@ -254,7 +316,7 @@ This is documentation-only, not a code or installation bug.
 - [x] Default dry-run produces intended no-sampling behavior (mocked tests plus manual dry-run)
 - [x] Explicit read-only --run yields grounded **idle** resource snapshots
 - [ ] Unknown sensor never displayed as zero or safety guarantee
-- [ ] Repeated manual snapshot used to examine resource pressure
+- [x] Repeated manual snapshot captured Qwen4B resident state (5 samples); peak during inference remains unknown
 - [ ] No auto model routing, stop/pull, cloud, file writes or speech
 - [ ] PR remains Draft; no merge to develop without owner approval
 
