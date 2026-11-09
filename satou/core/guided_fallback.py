@@ -41,7 +41,8 @@ class GuidedLocalFallback:
     def record_failure(self, *, model: str, category: str,
                        task_id: int | None) -> None:
         scope = self._scope(task_id)
-        if model not in _MODELS or category not in _FAILURES:
+        if (type(model) is not str or type(category) is not str
+                or model not in _MODELS or category not in _FAILURES):
             raise ModelPolicyError("Metadata kegagalan model E5b tidak valid.")
         if scope not in self._failures and len(self._failures) >= MAX_TRACKED_SCOPES:
             self._failures.pop(next(iter(self._failures)))
