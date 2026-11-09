@@ -63,6 +63,9 @@ class Settings:
     # No model downloads, cloud escalation, automatic alternate family, or
     # GPU power/clock changes; explicit !fast/!local/!cloud still take priority.
     sticky_router_enabled: bool = _flag("SATOU_STICKY_ROUTER_ENABLED", False)
+    # E5a: explicit multi-family local pair + scoped model handoff.
+    # OFF by default; uses D1 router and C TaskFrames, never downloads models.
+    e5_multimodel_enabled: bool = _flag("SATOU_E5_MULTIMODEL_ENABLED", False)
     # v5.17-C: explicit user-created RAM-only TaskFrames for topic switching.
     # Default OFF; no automatic topic classifier or persistent task store.
     task_context_enabled: bool = _flag("SATOU_TASK_CONTEXT_ENABLED", False)
