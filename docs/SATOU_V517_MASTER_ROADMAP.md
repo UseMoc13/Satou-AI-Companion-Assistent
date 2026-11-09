@@ -3006,28 +3006,28 @@ stacked Draft PRs remain unmerged.
    isolation and unchanged
    existing conversation history.
 
-**Test acceptance: PENDING user Windows.**
-- [ ] E3 **44/44** focused offline tests after clock-fixture correction
-- [ ] E2 **36** compatibility tests,
+**E3 automated Windows acceptance: PASS (2026-11-09).**
+- [x] E3 **44/44** focused offline tests after clock-fixture correction (1.214s)
+- [x] E2 **36** compatibility tests included in full regression,
   all E1/D3a/D3 suites remain green
-- [ ] Full **1327 expected**
+- [x] Full **1327 run / 1322 passed + 5 skips / 0 failure-error**
   (= prior 1283 + 44), prior
   Windows symlink skips may remain
-- [ ] CLI `/grounded-status` reports
+- [x] CLI `/grounded-status` reports
   default OFF, no DB/model calls
 - [ ] Real `/grounded-answer 1 1`
   refuses while OFF, and refuses
   without E2 human review even
   if E3 read-only gate is manually
   enabled; no live DB writes
-- [ ] Synthetic approved review
+- [x] Synthetic approved review
   results in stable E3 ID citation,
   **not** an assertion of verified
   independent world truth
-- [ ] Normal chat/stream/voice,
+- [x] Normal chat/stream/voice,
   TaskFrame, cloud and resource
   profiles remain unchanged
-- [ ] Draft/unmerged; no default
+- [x] Draft/unmerged; no default
   enablement or model pull/stop
 
 **Design limit (intentional):**
@@ -3061,7 +3061,58 @@ User ran the initial E3 code on Windows:
 - **Full regression:** 1326 tests / **1320 pass, 1 assertion failure, 5 known Windows symlink skips** (21.732s).
 - **Only failing case in both:** `GroundedCliTests.test_real_command_after_synthetic_human_review`. The fixture uses synthetic `now=1000` plus 30 days and its direct test path passes `now=2000`; the CLI path correctly used current November 2026 time and marked the source **expired**. The test erroneously expected a citation. This is a deterministic test-time mismatch, not an E3 freshness-policy defect.
 - **Test-only patch:** pinned `time.time` to synthetic 2000 during the positive CLI scenario and added a **new 44th test** exercising CLI source expiration after `1000+31*86400`. The engine code and production validation are unchanged. Commit `fe83b42`.
-- **New test gate PENDING:** focused **44** and full **1327**; do not claim PASS until the user retests.
+- **Subsequent Windows retest PASS:** focused **44/44** and full **1327 run / 1322 passed + 5 permission skips / 0 failures/errors**.
 - **Live CLI smoke:** `/grounded-status` → E3 OFF; `/grounded-answer 1 1 ...` → OFF refusal with **no citation**; `/evidence-ledger-status` → **0 human reviews, Write OFF**; normal exit. No data writes, source promotion, Ollama download, E2 review approval or merge requested.
 
 Draft PR #28 remains unmerged and stacked on E2 PR #27.
+
+
+---
+
+## E3 final Windows regression — focused 44/44 and full 1327 PASS (2026-11-09)
+
+After applying E3 test-only fixture-clock fix
+`fe83b42`, the user ran:
+
+```bat
+git pull --ff-only
+python -m unittest discover -s tests -p "test_v517_e3_grounded_answer_contract.py" -v
+python -m unittest discover -s tests -v
+```
+
+**Results on Windows:**
+- Focused E3: `Ran 44 tests in 1.214s; OK`
+  (**44 pass / 0 skips / 0 failures/errors**).
+- Full suite: `Ran 1327 tests in 26.956s;
+  OK (skipped=5)` (**1322 pass / 5
+  Windows symlink-permission skips /
+  0 failures/errors**).
+- The previously failing positive CLI
+  test `test_real_command_after_synthetic_human_review`
+  and the new negative test
+  `test_cli_real_clock_expired_source_abstains`
+  both passed. The production expiry rule
+  remains active and unchanged.
+- The 36 E2 tests, legacy voice,
+  memory, TaskFrames, web/research,
+  model router and resource profiles
+  all passed as part of full regression.
+- Prior real manual E3 OFF CLI check
+  showed refusal without reading the
+  knowledge DB or calling a model.
+  **Real opt-in E3 ON denial smoke has
+  not been observed**. It is optional
+  and should not require E2 manual review.
+
+**Disposition:** E3 **automated Windows acceptance
+PASS**, stacked Draft PR #28 still
+unmerged. New answer contract remains
+default OFF, one-claim deterministic,
+and read-only. This does **not**
+certify knowledge correctness,
+source independence, or model
+hallucination-free ordinary replies.
+Next E3b should evaluate bounded
+source display and answer generation
+without quietly weakening E3
+eligibility gates.
