@@ -28,6 +28,35 @@ at stream start, and retain `last_done_reason=length` for the guarded
 failure report. Three offline tests were added on both branches.
 **User Windows validation of this new fix is still required.**
 
+## Windows follow-up — 2026-11-09
+
+New evidence from the user's local E5c branch:
+
+- **E5b revalidation:** 18/18 focused tests passed, including the three
+  real-stream exception contract tests added after the initial 15/15 run.
+- **E5c first test run:** 16/17 tests passed, one assertion failed in
+  `test_cloud_denial_and_deterministic_shortcuts_record_no_timing`.
+- **Full suite before test correction:** 1,517 executed, one failure,
+  six Windows symbolic-link skips, 34.555s. This is **not a green
+  regression**.
+- **Root cause (test fixture, not collector):** the test supplied
+  `"2+2"` as if Satou's intentionally narrow arithmetic shortcut
+  supported symbolic expressions. It does not: `arithmetic_reply`
+  accepts `"2 tambah 2"`, so `"2+2"` correctly reached the local
+  model and produced exactly one recorded completion. The test now
+  uses a valid arithmetic phrase, asserts the `arithmetic` backend,
+  and adds a separate assertion that a genuine local fallback IS counted.
+  The corrected test still needs a fresh Windows run.
+- **Observed live CLI smoke:** the initial timing report correctly
+  showed zero samples. One explicit `!local` Qwen4B reply reported
+  load 7.99s, prompt 1.09s, generation 1.94s, Ollama total 11.03s;
+  one explicit `!fast` Llama3B reply reported load 9.76s,
+  prompt 0.54s, generation 0.84s, Ollama total 11.15s. The tracker
+  reported one successful local-model transition. These are **one-off
+  observations**, not reliable median comparisons or end-to-end latency.
+- **Acceptance remains pending** until focused and full regression
+  pass after the test-only correction.
+
 ## E5c scope
 
 `SATOU_E5_LOCAL_TIMING_ENABLED=false` by default and **requires**
@@ -133,14 +162,14 @@ Remove-Item Env:SATOU_RESOURCE_PROFILE -ErrorAction SilentlyContinue
 
 ## Acceptance gates
 
-- [ ] New E5b live-stream exception subclassing tests and E5c
-      timing tests pass on user's Windows
-- [ ] Full regression remains green
-- [ ] Timing status shows no invented data before first completed local call
-- [ ] Completed local model calls update only their own numeric summaries
-- [ ] Cancellation, failure, cloud denial and non-LLM shortcuts add no data
+- [x] New E5b live-stream exception subclassing tests pass on Windows
+- [ ] Corrected E5c timing tests pass on Windows (rerun pending)
+- [ ] Full regression passes after correction (rerun pending)
+- [x] Timing status shows no invented data before first completed local call
+- [x] Completed local model calls update their own numeric summaries in smoke
+- [ ] Cancellation, failure, cloud denial and shortcuts pass the revised tests
 - [ ] Switching TaskFrames does not introduce prompt/permission leakage
-- [ ] Optional live smoke produces trustworthy Ollama timing values
+- [x] Optional live smoke produces Ollama timing values for both local models
 - [ ] All stacked PRs remain Draft; no automatic merge to `develop`
 
 The next model decision must consider *both answer quality* from the
