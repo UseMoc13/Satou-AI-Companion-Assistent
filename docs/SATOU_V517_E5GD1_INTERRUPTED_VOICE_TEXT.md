@@ -68,4 +68,4 @@ To return to the old behavior: unset the temporary environment variable or set `
 
 ## Next
 
-Continue the separate E5g-d1 contextual STT / E5g-e verified vocabulary design once this text-visibility refinement passes. Neither lexical learning nor a speech accuracy guarantee is introduced here.
+Continue the separate E5g-d2 contextual STT / E5g-e verified vocabulary design once this text-visibility refinement passes. Neither lexical learning nor a speech accuracy guarantee is introduced here.
