@@ -266,7 +266,7 @@ class VoiceIntegrationTests(unittest.TestCase):
         # Library import is simulated but actual PCM -> WAV stays local/temp.
         with patch.dict(sys.modules, {"faster_whisper": SimpleNamespace(WhisperModel=Mock())}):
             with redirect_stdout(io.StringIO()):
-                result = e._transcribe(b"\x00\x00" * 8000)
+                result = e._transcribe(b"\xe8\x03" * 8000)
         self.assertEqual(result, "Halo")
         self.assertEqual(len(captured), 1)
         self.assertEqual(captured[0]["initial_prompt"], e.settings.stt_prompt)
@@ -283,7 +283,7 @@ class VoiceIntegrationTests(unittest.TestCase):
         e._model = FakeModel()
         with patch.dict(sys.modules, {"faster_whisper": SimpleNamespace(WhisperModel=Mock())}):
             with redirect_stdout(io.StringIO()):
-                result = e._transcribe(b"\x00\x00" * 8000)
+                result = e._transcribe(b"\xe8\x03" * 8000)
         self.assertEqual(result, "JavaScript")
         self.assertEqual(len(captured), 1)
         self.assertIn("JavaScript", captured[0]["initial_prompt"])
