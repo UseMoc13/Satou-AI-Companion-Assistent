@@ -194,6 +194,57 @@ demonstrate lower model-switch load, lower VRAM use, TTFA improvement,
 or acceptable response quality. A user-triggered, like-for-like
 Qwen2B vs Qwen4B voice A/B remains the performance acceptance gate.
 
+## First real voice A/B — owner Windows log, 2026-11-09
+
+One successful **single utterance** per model, both `Halo!`; this
+is a *diagnostic observation*, not a controlled statistical benchmark.
+Both models are installed. PowerShell settings included single-primary
+ON, E5a OFF, interactive resource profile and profiling ON.
+
+| Event (seconds) | qwen3.5:2b | qwen3.5:4b-q4_K_M |
+|---|---:|---:|
+| Ollama startup preload wall | 1.09 | 9.55 |
+| Whisper model preload | 1.37 | 0.74 |
+| Piper model preload | 0.94 | 0.88 |
+| STT time | 0.86 | 0.70 |
+| Ollama first token | 1.38 | 1.80 |
+| First audio *queue/player-entry* signal | 5.54 | 2.14 |
+| Stream generation complete | 5.64 | 2.93 |
+| First Piper chunk synthesis | 3.88 | 0.14 |
+| Piper playback first chunk | 4.49 | 1.05 |
+| Total live response + TTS | 13.63 | 6.12 |
+| LLM output tokens | 21 | 14 |
+
+- Initial Qwen2B launch reported 7.77s Ollama preload and was
+  **interrupted by the user** while Python imported the
+  `faster_whisper -> ctranslate2 -> transformers -> huggingface_hub`
+  dependency chain; this was `KeyboardInterrupt`, *not* evidence
+  of a package crash, and is excluded from successful comparison.
+- The second Qwen2B launch completed; the Qwen4B launch followed
+  it. Order, OS cache/model residency, output length, token
+  segmentation, text content and warm-up are confounders.
+- A shared library emitted `RequestsDependencyWarning` about
+  `urllib3` / `chardet` / `charset_normalizer` compatibility;
+  voice nevertheless completed. Inspect installed package versions
+  separately; do not reinstall dependencies blindly.
+- Crucial timing label: current `first_audio` is calculated when
+  the WAV queue consumer **reaches the player call**, before
+  `pygame` import, mixer initialization, and `music.play()`.
+  **It is not verified time until sound is audible.**
+- The first Qwen2B Piper synthesis took 3.88s vs 0.14s for Qwen4B.
+  This may indicate a TTS cold first-synthesis or scheduling artifact,
+  NOT a model-quality or LLM throughput advantage.
+- No `ollama ps` snapshot, GPU-memory measurement, repeated prompt
+  sample or audio-onset timestamp was included. No claim of reduced
+  RAM/VRAM or generally faster model is justified.
+- Both sample replies contain a smile emoji in their *text*; they
+  do not demonstrate Piper pronouncing emoji aloud.
+
+**Interpretation:** Code and one text+voice inference per model now
+work. Startups and first-audio paths should be observed separately.
+Move to E5f first-audio timing instrumentation / optional controlled
+priming before choosing Qwen4B as the always-on default.
+
 ## Acceptance checklist
 
 - [x] Focused E5e-b offline tests pass on Windows (21/21)
