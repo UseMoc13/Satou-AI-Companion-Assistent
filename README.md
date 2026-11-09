@@ -19,10 +19,35 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5d — repeated paired latency probe (DRAFT)
+
+**E5c Windows acceptance complete:** 18/18 focused tests and 1,518
+full regression tests OK (6 Windows symlink skips). One local smoke
+provided a timing sample per Qwen3.5 4B and Llama3.2 3B, not enough
+to establish stable switching costs.
+
+E5d adds a **manual-only, bounded, public-prompt Ollama experiment**.
+Compare grouped local requests with alternating models; measure load,
+prompt, generation, Ollama total and wall time with 2-3 samples per
+model per block. It does **not** change Satou's router, memory, voice
+or tool permissions, write transcripts, download models, auto-retry or
+contact cloud services. Without `--run`, it makes **zero** model calls.
+
+```powershell
+python -m unittest discover -s tests -p "test_v517_e5d_latency_probe.py" -v
+python -m scripts.e5d_latency_probe
+# Optional only after tests pass; 8 local requests, requires installed models:
+python -m scripts.e5d_latency_probe --run --rounds 2 --keep-alive 15s
+```
+
+See [E5d experiment plan and Windows validation](docs/SATOU_V517_E5D_PAIRED_LATENCY.md).
+All stacked PRs remain Draft, with no automatic routing based on timing.
+
 ## SATOU v5.17-E5c — local model timing (DRAFT / default OFF)
 
-E5b has passed 15 focused Windows tests and the 1,497-test regression
-(6 Windows symbolic-link skips). E5c adds a separate opt-in
+E5b has passed the revised 18 focused Windows tests, and E5c
+has passed its 18 focused tests plus the 1,518-test full Windows
+regression (6 Windows symbolic-link skips). E5c adds an opt-in
 `SATOU_E5_LOCAL_TIMING_ENABLED=true` switch, which also requires
 `SATOU_E5_MULTIMODEL_ENABLED=true`.
 
@@ -34,9 +59,8 @@ durations without ever sending a request or saving chat content.
 It is NOT end-to-end voice latency or evidence of confirmed GPU eviction.
 Model selection, tool permissions and fallback policy remain unchanged.
 
-This stacked branch also corrects the real streaming `StreamProviderError`
-type so E5b can classify real stream failures; additional offline tests
-still require Windows validation. See the
+The streaming `StreamProviderError` contract fix has passed its
+revised focused Windows tests. See the
 [E5c design and exact PowerShell tests](docs/SATOU_V517_E5C_LOCAL_LATENCY.md).
 PR remains Draft and default-OFF.
 
