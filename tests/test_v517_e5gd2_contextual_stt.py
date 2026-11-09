@@ -112,6 +112,8 @@ class PromptSelectionTests(unittest.TestCase):
         self.assertIsNone(topic_from_verified_text("Halo!"))
         self.assertIsNone(topic_from_verified_text("Saya bicara Java dan game"))
         self.assertIsNone(topic_from_verified_text("ZELE"))
+        self.assertIsNone(topic_from_verified_text("Apakah kamu tahu game ZELE?"))
+        self.assertIsNone(topic_from_verified_text("Saya suka game baru."))
         self.assertIsNone(topic_from_verified_text("x" * 501))
 
     def test_verified_specific_topic_detection(self):
