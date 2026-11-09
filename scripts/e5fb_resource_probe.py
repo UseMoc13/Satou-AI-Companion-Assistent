@@ -45,27 +45,39 @@ def sample_once(
     sample: int,
     monitor: ResidencyMonitor,
     *,
-    gpu_reader=read_gpu_snapshot,
-    ram_reader=read_ram_mib,
+    gpu_reader=None,
+    ram_reader=None,
 ) -> ResourceReading:
     """Synchronous on-demand probes, independently fail-safe.
 
+    Readers are resolved at CALL time so offline tests can replace
+    them without ever touching a real GPU or local Ollama server.
     An unavailable source is represented as None, never as zero or
-    'no model loaded'. We do not silently infer process/GPU ownership.
+    'no model loaded'. We do not infer process/GPU ownership.
     """
     if type(sample) is not int or sample < 1:
         raise ValueError("Nomor sampel tidak valid.")
+    gpu_reader = read_gpu_snapshot if gpu_reader is None else gpu_reader
+    ram_reader = read_ram_mib if ram_reader is None else ram_reader
     try:
         ram = ram_reader()
     except Exception:
+        ram = None
+    if (not isinstance(ram, tuple) or len(ram) != 2
+            or any(type(x) is not int for x in ram)
+            or not 0 <= ram[0] <= ram[1] <= (1 << 40)):
         ram = None
     try:
         gpu = gpu_reader()
     except Exception:
         gpu = None
+    if not isinstance(gpu, GpuSnapshot):
+        gpu = None
     try:
         resident = monitor.snapshot()
-    except (ResidencyError, OSError, TimeoutError, ValueError):
+    except Exception:
+        # Unsupported sensor/provider faults are not surfaced as
+        # potentially sensitive raw exception text.
         resident = None
     return ResourceReading(
         sample=sample,
