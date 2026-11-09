@@ -169,16 +169,30 @@ class PlaybackTimestampTests(unittest.TestCase):
         self.assertLess(sequence.index("callback"), sequence.index("stop"))
 
     def test_stream_reports_dispatch_and_callback_as_different_times(self):
+        # on_speaking is intentionally sent to the FIRST audio chunk
+        # only. Later WAVs must not announce a second playback start.
+        # The previous test incorrectly required a callback on every
+        # chunk and failed on a healthy two-chunk stream.
+        played = []
+        callback_calls = []
         def player(path, cancel, on_speaking):
             self.assertTrue(path.is_file())
-            self.assertIsNotNone(on_speaking)
-            on_speaking()
+            played.append(path.name)
+            if len(played) == 1:
+                self.assertIsNotNone(on_speaking)
+                on_speaking()
+                callback_calls.append("first")
+            else:
+                self.assertIsNone(on_speaking)
             return 0.01
         result = speak_token_stream(
             iter(["Halo. ", "Apa kabar?"]), fake_settings(),
             threading.Event(), engine=FakePiper(), player=player
         )
         self.assertTrue(result["complete"])
+        self.assertEqual(result["chunks"], 2)
+        self.assertEqual(len(played), 2)
+        self.assertEqual(callback_calls, ["first"])
         self.assertIsNotNone(result["first_audio"])
         self.assertIsNotNone(result["first_playback_start"])
         self.assertGreaterEqual(result["first_playback_start"],
