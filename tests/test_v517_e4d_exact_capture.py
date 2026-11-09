@@ -172,6 +172,22 @@ class ExactCaptureTests(unittest.TestCase):
             exact.capture_exact(updated, "fact_unknown_game",
                                 lambda *_: self.fail("unexpected call"))
 
+    def test_live_cli_with_mock_local_provider_saves_exact_capture(self):
+        with patch("satou.providers.ollama.Ollama") as provider, \
+                redirect_stdout(io.StringIO()) as output:
+            provider.return_value._post.side_effect = self.reply
+            code = exact.main([
+                "--scorecard", self.name, "--case-id", "fact_unknown_game",
+                "--run", "--save", "--save-answers"
+            ])
+        self.assertEqual(code, 0)
+        provider.assert_called_once()
+        self.assertIn('"exact_capture_saved": true', output.getvalue())
+        card = e4.read_scorecard(self.name)
+        row = next(r for r in card["reviews"] if r["case_id"] == "fact_unknown_game")
+        self.assertEqual(exact.load_capture(card, row, self.name)[0][2],
+                         "Jawaban publik.")
+
     def test_traversal_is_rejected(self):
         for name in ("../e4_review_outside.json", "e4_review_../unsafe.json"):
             with self.subTest(name=name), self.assertRaises(ValueError):
