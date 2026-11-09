@@ -19,6 +19,36 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5e-a — NRO safety foundation (DRAFT / default OFF)
+
+The companion roadmap is now **single-primary local LLM first**:
+Qwen4B for normal chat (pending controlled E5e-b validation),
+alternate LLMs only when explicitly useful, and STT/Piper/tools/RAG as
+on-demand specialists. E5d found that repeated local-model switches
+could be expensive on 4GB VRAM, but the sample is too small to claim
+a performance winner.
+
+E5e-a adds **Natural Response Orchestration policy only**. Safe
+`.env.example` settings control silent/adaptive/companion loading
+feedback and off/ambient/balanced/playful random-event *eligibility*,
+with independent opt-ins for speech, DND on by default, 2-8s
+feedback threshold and 10-60 minute event cooldown. No context
+profiling, surveillance, new LLM, timers, scheduler, avatar animation,
+filler speech, files, cloud, model loading, or automatic tools.
+
+The text CLI has read-only `/nro-status` and explicit
+`/nro-preview loading-work|loading-casual|loading-interrupted|event-idle|event-busy`.
+These are **simulated policy decisions**; neither the CLI nor the voice
+runtime emits random events in E5e-a.
+
+```powershell
+python -m unittest discover -s tests -p "test_v517_e5e_nro_policy.py" -v
+python -m unittest discover -s tests -v
+```
+
+See [Updated E5e+ roadmap, security gates and environment settings](docs/SATOU_V517_ROADMAP_NRO_RESOURCE_COMPANION.md).
+PRs are stacked Draft; no merge to `develop` or private `.env` modification.
+
 ## SATOU v5.17-E5d — repeated paired latency probe (DRAFT)
 
 **E5c Windows acceptance complete:** 18/18 focused tests and 1,518

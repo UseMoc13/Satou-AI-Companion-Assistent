@@ -320,6 +320,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /e5-status (E5a benchmark candidates; default OFF)')
         print('         /e5-fallback-status (E5b manual-only, default OFF)')
         print('         /e5-timing-status (E5c Ollama latency, default OFF)')
+        print('         /nro-status, /nro-preview loading-work|loading-casual|loading-interrupted|event-idle|event-busy')
+        print('         E5e-a NRO: hanya SIMULASI, tidak ada timer/event/audio otomatis.')
         print('         /residency-status (Ollama /api/ps + GPU, baca-saja), /residency-policy')
         print('         /resource-profiles, /resource-profile status|interactive|low-memory|off')
         print('         /embedding-diagnostics status|on|off|reset (RAM, konten tidak disimpan)')
@@ -375,6 +377,52 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print('[Satou] Pemeriksaan lokal belum tersedia.')
     elif command.startswith('/task-'):
         _task_command(command, ai)
+    elif command == '/nro-status':
+        nro = getattr(ai, "_nro", None)
+        if nro is None:
+            print("[Satou] E5e-a NRO: OFF (default), tidak ada event/voice.")
+        else:
+            for line in nro.status_lines():
+                print(line)
+    elif command.startswith('/nro-preview'):
+        nro = getattr(ai, "_nro", None)
+        if nro is None:
+            print("[Satou] E5e-a NRO: OFF; preview tidak tersedia.")
+        else:
+            key = command[len('/nro-preview'):].strip()
+            if key == 'loading-work':
+                plan = nro.loading_preview(
+                    elapsed_ms=nro.config.feedback_after_ms, context="work"
+                )
+            elif key == 'loading-casual':
+                plan = nro.loading_preview(
+                    elapsed_ms=nro.config.feedback_after_ms, context="casual"
+                )
+            elif key == 'loading-interrupted':
+                plan = nro.loading_preview(
+                    elapsed_ms=nro.config.feedback_after_ms, context="casual",
+                    user_speaking=True
+                )
+            elif key == 'event-idle':
+                plan = nro.event_preview(
+                    idle_ms=120_000, activity="idle", user_present=True,
+                    request_pending=False, user_speaking=False,
+                    visual_available=True, now_ms=120_000, roll=0.10,
+                )
+            elif key == 'event-busy':
+                plan = nro.event_preview(
+                    idle_ms=120_000, activity="focused", user_present=True,
+                    request_pending=True, user_speaking=False,
+                    visual_available=True, now_ms=120_000, roll=0.10,
+                )
+            else:
+                print("[Satou] Preview: loading-work, loading-casual, "
+                      "loading-interrupted, event-idle, event-busy.")
+                return True
+            print(f"[Satou] SIMULASI NRO: kind={plan.kind}, "
+                  f"channel={plan.channel}, reason={plan.reason}.")
+            print("[Satou] Tidak ada event atau suara dieksekusi, "
+                  "tidak memanggil provider, dan tidak merekam aktivitas.")
     elif command == '/e5-timing-status':
         latency = getattr(ai, "_e5_latency", None)
         if latency is None:
@@ -822,6 +870,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         latency = getattr(ai, "_e5_latency", None)
         if latency is not None:
             latency.reset()
+        nro = getattr(ai, "_nro", None)
+        if nro is not None:
+            nro.reset()
         ai.history.clear()
         clear = getattr(ai, "clear_answer_candidates", None)
         if callable(clear):

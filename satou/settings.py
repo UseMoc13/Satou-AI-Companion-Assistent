@@ -70,6 +70,23 @@ class Settings:
     e5_failure_advisor_enabled: bool = _flag("SATOU_E5_FAILURE_ADVISOR_ENABLED", False)
     # E5c: bounded, RAM-only Ollama timing observations for direct local replies.
     e5_local_timing_enabled: bool = _flag("SATOU_E5_LOCAL_TIMING_ENABLED", False)
+    # E5e-a NRO: policy-only phase. No automatic replies, voice or timer.
+    # All intrusive behaviors are independently opt-in; DND defaults ON.
+    nro_latency_mode: str = os.getenv(
+        "SATOU_NRO_LATENCY_MODE", "off"
+    ).strip().lower()
+    nro_feedback_after_ms: int = int(os.getenv(
+        "SATOU_NRO_FEEDBACK_AFTER_MS", "3000"
+    ))
+    nro_voice_feedback: bool = _flag("SATOU_NRO_VOICE_FEEDBACK", False)
+    nro_event_mode: str = os.getenv(
+        "SATOU_NRO_EVENT_MODE", "off"
+    ).strip().lower()
+    nro_proactive_voice: bool = _flag("SATOU_NRO_PROACTIVE_VOICE", False)
+    nro_event_cooldown_min: int = int(os.getenv(
+        "SATOU_NRO_EVENT_COOLDOWN_MIN", "20"
+    ))
+    nro_do_not_disturb: bool = _flag("SATOU_NRO_DO_NOT_DISTURB", True)
     # v5.17-C: explicit user-created RAM-only TaskFrames for topic switching.
     # Default OFF; no automatic topic classifier or persistent task store.
     task_context_enabled: bool = _flag("SATOU_TASK_CONTEXT_ENABLED", False)

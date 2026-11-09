@@ -5,6 +5,7 @@ from satou.core.model_policy import ModelRegistry, StickyModelRouter
 from satou.core.multimodel_handoff import benchmark_registry, ModelHandoffTracker
 from satou.core.guided_fallback import GuidedLocalFallback
 from satou.core.local_model_latency import LocalModelLatency
+from satou.core.nro_policy import NROPolicy
 from satou.core.model_residency import ModelLifetimePolicy
 from satou.core.resource_profiles import (
     ResourceProfileManager, KnowledgeEmbeddingLifetimeAdapter,
@@ -81,6 +82,15 @@ class Assistant:
             LocalModelLatency() if e5_enabled and getattr(
                 settings, "e5_local_timing_enabled", False
             ) else None
+        )
+        # E5e-a: opt-in, pure NRO *policy*. No background scheduler,
+        # timers, audio, speculative filler, GPU, or provider calls.
+        # Even when configured, only explicit CLI read-only previews exist.
+        self._nro = (
+            NROPolicy.from_settings(settings)
+            if (getattr(settings, "nro_latency_mode", "off") != "off" or
+                getattr(settings, "nro_event_mode", "off") != "off")
+            else None
         )
         # Explicit, RAM-only task slots. The same active history is shared by
         # !fast, !local, and other allowed backends; the model is not its owner.
