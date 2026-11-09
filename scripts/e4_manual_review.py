@@ -55,8 +55,10 @@ def make_review(
     return e4.validate_scorecard(updated)
 
 
-def guided_review(doc: dict, case_id: str, *, ask=input, emit=print) -> dict | None:
+def guided_review(doc: dict, case_id: str, *, ask=None, emit=print) -> dict | None:
     """Collect deliberate human judgments; no review on denial or invalid input."""
+    if ask is None:
+        ask = input
     e4.validate_scorecard(doc)
     if type(case_id) is not str or case_id not in e4.PLAN_IDS:
         raise ValueError("Kasus tidak dikenal")
