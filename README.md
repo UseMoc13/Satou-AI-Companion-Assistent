@@ -79,11 +79,11 @@ or approve a real review to make this test pass.
 The positive path is covered by synthetic,
 temporary SQLite fixtures.
 
-**44 E3 offline tests after a test-only clock-fixture repair (Windows retest pending)**,
+**E3 Windows regression PASS: 44/44 focused; full 1327 run / 1322 passed + 5 expected Windows symlink skips, zero failures/errors**,
 including absence/staleness of review, contradictory
 evidence, source URL safety, strict relevance, forged
 references, no DB writes and TaskFrame/cloud isolation.
-Expected post-fix full inventory **1327** (= E2 1283 + E3 44). The first Windows run completed 43 E3 tests with 42 passes and one synthetic-clock fixture failure (also the only failure in the 1326-case full run); no production code flaw or factual verification was established by this test.
+The first Windows run had a synthetic test-clock mismatch; a test-only fixture correction retained the production expiry rule and a new regression confirmed expiry still abstains. The user's second Windows run passed all **44** E3 tests and full **1327** tests (1322 pass + five permission skips). The real E2 ledger still has no observed human reviews, and E3's optional real-DB ON denial smoke has not been performed.
 All PRs remain stacked Draft and unmerged.
 
 Read [E3 grounded-answer contract and Windows protocol](docs/SATOU_V517_E3_GROUNDED_ANSWER_CONTRACT.md).
