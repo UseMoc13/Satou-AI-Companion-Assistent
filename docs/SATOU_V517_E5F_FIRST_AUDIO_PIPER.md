@@ -183,10 +183,15 @@ reversed-order test is optional; do not require additional
 user effort before moving to more promising resource tracing.
 Neither branch directly measures audible acoustic onset or VRAM.
 
-**Validation after the test-only correction remains pending**:
-the owner must `git pull --ff-only` and rerun focused/full tests;
-do not mark this stage accepted until those pass. No cloud,
-model download, permission change or spontaneous voice was made.
+**Windows validation after correction (2026-11-09):**
+owner ran `git pull --ff-only` to `9ed592e`; focused
+`test_v517_e5f_first_audio.py` **12/12 OK** (0.017s),
+full regression **1,590 tests OK (6 skipped)** in **27.421s**.
+The corrected two-chunk callback test passes in both runs.
+E5f-a **code/test acceptance complete**. The repeated real
+latency/quality/VRAM acceptance gate remains OPEN; no guaranteed
+priming speed benefit was demonstrated, so keep the flag OFF.
+No cloud, model download, permission change or spontaneous voice was made.
 
 ## Acceptance gates
 
