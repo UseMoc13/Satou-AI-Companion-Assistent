@@ -105,11 +105,30 @@ profiling should only be proposed after real Windows data.
 For existing voice startup numbers, continue using
 `SATOU_PROFILE=true`; do not conflate them with this probe.
 
+## Owner Windows validation — 2026-11-09
+
+After fetching and switching to
+`feature/v5-17-e5fb-resource-observability`, the owner reported:
+
+- `test_v517_e5fb_resource_probe.py`: **12/12 OK** in **0.025s**.
+- Whole repository: **1,602 tests OK (6 Windows symlink skips)** in **23.585s**, **zero failures**.
+- `python -m scripts.e5fb_resource_probe`: correctly printed
+  `DRY-RUN`, 3 planned samples at 1-second intervals and no
+  actual resource readings.
+- During invalid-argument tests `argparse` printed expected
+  usage/error output; each test still ended `ok`.
+
+**Code, mocked safety gates and dry-run have passed.**
+**Real --run resource snapshots remain pending.** Do not claim
+verified GPU/RAM occupancy, first-audio speedup, or VRAM
+availability. Keep the E5f-c resource-admission decision gated
+until grounded owner measurements are available.
+
 ## Acceptance checklist
 
-- [ ] 12 focused E5f-b tests pass on Windows
-- [ ] Full suite regression passes
-- [ ] Default dry-run causes no local API/sensor/model calls
+- [x] 12 focused E5f-b tests pass on Windows
+- [x] Full suite regression passes
+- [x] Default dry-run produces intended no-sampling behavior (mocked tests plus manual dry-run)
 - [ ] Explicit read-only --run yields grounded resource snapshots
 - [ ] Unknown sensor never displayed as zero or safety guarantee
 - [ ] Repeated manual snapshot used to examine resource pressure
