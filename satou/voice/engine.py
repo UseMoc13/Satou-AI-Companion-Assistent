@@ -363,8 +363,20 @@ class VoiceEngine:
             from contextlib import nullcontext
             guard = getattr(self.assistant, "_thermal_guard", None)
             with guard.admission() if guard is not None else nullcontext():
+                # E5e-b: with a single-primary policy, warm up the same
+                # chat model and TTL that subsequent direct turns will use.
+                # Legacy voice warmup is byte-for-byte equivalent when OFF.
+                warmup_model = getattr(
+                    self.assistant, "preferred_voice_warmup_model", None
+                )
+                warmup_ttl = getattr(
+                    self.assistant, "preferred_voice_warmup_keep_alive", None
+                )
                 stats = self.assistant.local.preload(
-                    self.settings.chat_model, keep_alive=self.settings.keep_alive,
+                    warmup_model() if callable(warmup_model)
+                    else self.settings.chat_model,
+                    keep_alive=warmup_ttl() if callable(warmup_ttl)
+                    else self.settings.keep_alive,
                     num_ctx=self.settings.num_ctx,
                 )
             if self.settings.profile:
