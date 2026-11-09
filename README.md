@@ -79,11 +79,11 @@ or approve a real review to make this test pass.
 The positive path is covered by synthetic,
 temporary SQLite fixtures.
 
-**43 new offline tests (Windows not yet validated)**,
+**44 E3 offline tests after a test-only clock-fixture repair (Windows retest pending)**,
 including absence/staleness of review, contradictory
 evidence, source URL safety, strict relevance, forged
 references, no DB writes and TaskFrame/cloud isolation.
-Expected full inventory **1326** (= E2 1283 + E3 43).
+Expected post-fix full inventory **1327** (= E2 1283 + E3 44). The first Windows run completed 43 E3 tests with 42 passes and one synthetic-clock fixture failure (also the only failure in the 1326-case full run); no production code flaw or factual verification was established by this test.
 All PRs remain stacked Draft and unmerged.
 
 Read [E3 grounded-answer contract and Windows protocol](docs/SATOU_V517_E3_GROUNDED_ANSWER_CONTRACT.md).
