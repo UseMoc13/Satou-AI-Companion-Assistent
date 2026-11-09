@@ -2,7 +2,7 @@ from contextlib import nullcontext
 from satou.core.thermal_guard import ThermalGuard
 from satou.core.task_context import TaskContextManager
 from satou.core.model_policy import ModelRegistry, StickyModelRouter
-from satou.core.multimodel_handoff import benchmark_registry, ModelHandoffTracker
+from satou.core.multimodel_handoff import benchmark_registry, ModelHandoffTracker, E5_CHAT_MODEL
 from satou.core.guided_fallback import GuidedLocalFallback
 from satou.core.local_model_latency import LocalModelLatency
 from satou.core.nro_policy import NROPolicy
@@ -34,6 +34,10 @@ from satou.research.answer_local_worker import (
 
 class Assistant:
     def __init__(self, settings: Settings):
+        # E5e-b: catch incompatible model configuration BEFORE creating
+        # Ollama/Gemini clients, SQLite memory, or starting any voice work.
+        # Otherwise voice/web could preload Qwen2B while E5a routes Qwen4B.
+        self._validate_primary_model_config(settings)
         self.settings = settings
         self.local = Ollama(settings.ollama_url, settings.timeout)
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
@@ -59,14 +63,16 @@ class Assistant:
         # E5a is opt-in and extends D1's existing role router, not another
         # autonomous tool/cloud decision layer. Default behavior is unchanged.
         e5_enabled = getattr(settings, "e5_multimodel_enabled", False)
+        primary_enabled = getattr(settings, "single_primary_enabled", False)
         self._model_router = (
             StickyModelRouter(
                 benchmark_registry() if e5_enabled else ModelRegistry(
                     fast_model=settings.fast_model,
                     chat_model=settings.chat_model,
-                )
+                ),
+                primary_chat_only=primary_enabled,
             ) if e5_enabled or getattr(settings, "sticky_router_enabled", False)
-            else None
+            or primary_enabled else None
         )
         self._e5_handoff = ModelHandoffTracker() if e5_enabled else None
         # E5b is a separate explicit opt-in requiring E5a's local pair.
@@ -107,6 +113,40 @@ class Assistant:
                 resume_c=settings.thermal_resume_c,
             ) if getattr(settings, "thermal_guard_enabled", False) else None
         )
+
+    @staticmethod
+    def _validate_primary_model_config(settings: Settings) -> None:
+        """Reject hidden two-chat-model residency when primary E5a is on.
+
+        This only constrains opt-in E5e-b. Old E5a experiments keep
+        their historical behavior when single-primary is OFF.
+        """
+        from satou.core.model_policy import ModelPolicyError
+        if not getattr(settings, "single_primary_enabled", False):
+            return
+        if (getattr(settings, "e5_multimodel_enabled", False)
+                and getattr(settings, "chat_model", None) != E5_CHAT_MODEL):
+            raise ModelPolicyError(
+                "E5e-b + E5a memerlukan SATOU_MODEL_CHAT="
+                + E5_CHAT_MODEL
+                + " agar voice warmup dan chat/web tidak memuat dua LLM."
+            )
+
+    def preferred_voice_warmup_model(self) -> str:
+        """Match the active primary chat router rather than legacy config."""
+        router = getattr(self, "_model_router", None)
+        if (router is not None and
+                getattr(router, "primary_chat_only", False)):
+            return router.registry.get("chat").name
+        return self.settings.chat_model
+
+    def preferred_voice_warmup_keep_alive(self) -> str:
+        """New opt-in voice preload must share the direct chat TTL."""
+        router = getattr(self, "_model_router", None)
+        if (router is not None and
+                getattr(router, "primary_chat_only", False)):
+            return self._local_keep_alive("chat")
+        return self.settings.keep_alive
 
     def _local_keep_alive(self, backend: str) -> str:
         """D3 preset > D2 optional lifetime > exact legacy 30m setting."""
