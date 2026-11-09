@@ -26,6 +26,58 @@ frequent local-model switching slower than staying on the same model
 for multiple turns?** The result is a descriptive local observation,
 not causal proof of eviction or a guaranteed productivity gain.
 
+## Windows E5d acceptance and initial benchmark — 2026-11-09
+
+The owner ran E5d on Windows 11 and provided the terminal log:
+
+- Branch `feature/v5-17-e5d-paired-latency-probe` checked out successfully.
+- Focused E5d tests: **16/16 passed** (0.008 seconds).
+- Entire project suite: **1,534 tests OK, 6 Windows symlink skips**
+  (31.062 seconds), zero failures/errors.
+- Dry run: 12 planned calls / **zero actual Ollama calls**.
+- Installed model IDs shown by `ollama list` match the E4e historical
+  digest prefixes: `qwen3.5:4b-q4_K_M` / `d8b0f5e9760c`,
+  `llama3.2:3b` / `a80c4f17acd5`. This is a listing,
+  not an independent runtime attestation of every generated response.
+- One explicit live `--run --rounds 2 --order grouped-first
+  --keep-alive 15s` finished **8/8** requests. No incomplete
+  responses or failed models were reported.
+
+### First observed results (seconds)
+
+| Block | Model | Load per request | Ollama total per request | Median load | Median total | Median wall | Median eval tokens |
+|---|---|---|---|---:|---:|---:|---:|
+| Grouped | Qwen4B | 7.69, 0.90 | 10.40, 3.03 | 4.29 | 6.71 | 6.72 | 32.5 |
+| Grouped | Llama3B | 5.98, 0.57 | 6.91, 1.49 | 3.28 | 4.20 | 4.20 | 48.5 |
+| Alternating | Qwen4B | 8.84, 8.84 | 10.87, 10.77 | 8.84 | 10.82 | 10.83 | 26.5 |
+| Alternating | Llama3B | 0.64, 6.01 | 1.58, 6.71 | 3.33 | 4.15 | 4.17 | 42.5 |
+
+The **second consecutive** request on Qwen4B has load 0.90s
+versus 8.84s on both alternating Qwen4B requests. Llama3B has
+a 0.57s consecutive load, while the second alternating Llama3B
+request had 6.01s load after Qwen4B. This is a meaningful
+*observed association* with switching/residency, NOT confirmation
+that the full latency difference is caused by VRAM eviction.
+
+Important limitations:
+- The alternating block begins immediately after a grouped Llama3B
+  completion, so its first Llama3B request is still warm (0.64s).
+- Grouped includes each model's first cold-ish call, which makes
+  grouped medians misleading when interpreted as steady-state latency.
+- Ollama's model file sizes (3.3 GB Qwen4B, 2.0 GB Llama3B) sum to
+  roughly 5.3 GB, beyond the laptop's nominal 4 GB dedicated GPU
+  memory, but this is **not** proof of actual GPU placement/offload.
+- Sample is **2 per model/block** with a single block order and
+  potentially variable output lengths (medians of 26.5-48.5 tokens).
+- Neither thermal state, competing processes, nor GPU/CPU split was
+  measured by E5d.
+
+**Next validation:** one separate manual **alternating-first** run
+using the *same* `--rounds 2 --keep-alive 15s`. Compare the two
+orders before considering a workload-aware sticky routing policy.
+Do not enable auto-selection, automatic provider retries or cloud
+fallback based only on this first data set.
+
 ## E5d design
 
 `python -m scripts.e5d_latency_probe` is a **dry run**: it lists
@@ -145,15 +197,15 @@ separate decision criteria.
 
 ## Windows acceptance gates
 
-- [ ] E5d focused mock tests pass
-- [ ] Full regression passes with existing Windows symlink skips
-- [ ] Default command makes zero Ollama/model calls
-- [ ] Explicit --run checks installed names, never pulls missing models
-- [ ] No response text, local memory or exception details in report
-- [ ] One error stops experiment; no retry, cloud or tool execution
-- [ ] Optional 8-call live run returns valid grouped/alternating summaries
-- [ ] Optional reverse-order run interpreted cautiously
-- [ ] PR remains Draft; no merge or default router change
+- [x] E5d focused mock tests pass (16/16 on Windows)
+- [x] Full regression passes (1,534 OK, 6 Windows symlink skips)
+- [x] Default command makes zero Ollama/model calls (dry-run output)
+- [x] Explicit --run checks installed names; both candidates found
+- [x] No response text, local memory or exception details in observed report
+- [x] Mock tests cover abort-without-retry/cloud/tools behavior
+- [x] Optional 8-call live grouped-first run returns valid summaries
+- [ ] Optional reverse-order run to check block-order dependence
+- [x] PR remains Draft; no merge or default router change
 
 Future **E5e routing policy** should only proceed after reviewing
 realistic quality, latency, long-conversation handoff, and VRAM impact.
