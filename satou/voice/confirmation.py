@@ -27,7 +27,7 @@ def needs_confirmation(text: str, logprob: float | None, *,
     return unusual and logprob is not None and logprob <= -0.65
 
 
-def confirmation_prompt(text: str) -> str:
+def confirmation_prompt(text: str, *, typed_enabled: bool = False) -> str:
     """Show full transcript for review; never treat this text as a command."""
     preview = " ".join(text.split())
     if len(preview) > 200:
@@ -35,11 +35,12 @@ def confirmation_prompt(text: str) -> str:
     return (
         f'Aku menangkap: "{preview}". Apakah benar? '
         "Tekan F8 untuk mengonfirmasi, F9 untuk merekam ulang, "
-        "atau ESC untuk membatalkan."
+        + ("F7 untuk mengetik koreksi, " if typed_enabled else "")
+        + "atau ESC untuk membatalkan."
     )
 
 
-def spoken_confirmation_prompt(text: str) -> str:
+def spoken_confirmation_prompt(text: str, *, typed_enabled: bool = False) -> str:
     """Speak a short clarification and keys; never let untrusted text act as commands.
 
     The transcript is shown in full in the terminal. The speech preview is
@@ -51,5 +52,6 @@ def spoken_confirmation_prompt(text: str) -> str:
     return (
         f'Aku kurang yakin. Aku mendengar: {preview}. '
         "Jika benar tekan F delapan. Untuk merekam ulang tekan F sembilan. "
-        "Tekan Escape untuk membatalkan."
+        + ("Untuk mengetik koreksi tekan F tujuh. " if typed_enabled else "")
+        + "Tekan Escape untuk membatalkan."
     )
