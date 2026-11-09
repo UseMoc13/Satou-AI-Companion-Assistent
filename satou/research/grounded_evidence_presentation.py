@@ -28,6 +28,7 @@ from satou.tools.evidence_ledger_manager import _safe_excerpt
 _FORGED_CITATION = re.compile(r"\[(?:E\d*|Bukti):[^]]+\]", re.IGNORECASE)
 _BIDI = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 _MAX_QUOTE_CHARS = 220
+_URL_LIKE = re.compile(r"(?i)(?:https?://|www\\.)")
 
 
 @dataclass(frozen=True)
@@ -76,7 +77,8 @@ def _safe_quote(quote: str) -> str | None:
         return None
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in quote):
         return None
-    if _BIDI.search(quote) or _FORGED_CITATION.search(quote):
+    if (_BIDI.search(quote) or _FORGED_CITATION.search(quote)
+            or _URL_LIKE.search(quote)):
         return None
     safe = _safe_excerpt(quote, _MAX_QUOTE_CHARS)
     if not safe.strip() or "[redacted]" in safe.casefold() or "…" in safe:
@@ -145,6 +147,10 @@ def grounded_presentation(
             claim = _single_claim_text(snap.claim)
             if claim is None or not _matches(question, claim):
                 return _abstain("changed")
+            # Avoid accidental exposure of complete URLs copied into
+            # candidate claims; E3b displays no full URL in any role.
+            if _URL_LIKE.search(claim):
+                return _abstain("unsafe_claim")
             quote = _safe_quote(snap.quote)
             if quote is None:
                 return _abstain("unsafe_quote")
