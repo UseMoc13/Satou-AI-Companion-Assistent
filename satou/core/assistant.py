@@ -122,7 +122,10 @@ class Assistant:
         their historical behavior when single-primary is OFF.
         """
         from satou.core.model_policy import ModelPolicyError
-        if not getattr(settings, "single_primary_enabled", False):
+        enabled = getattr(settings, "single_primary_enabled", False)
+        if type(enabled) is not bool:
+            raise ModelPolicyError("Single-primary memerlukan boolean eksplisit.")
+        if not enabled:
             return
         if (getattr(settings, "e5_multimodel_enabled", False)
                 and getattr(settings, "chat_model", None) != E5_CHAT_MODEL):
