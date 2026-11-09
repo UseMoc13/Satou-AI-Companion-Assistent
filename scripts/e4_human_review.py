@@ -163,7 +163,10 @@ def validate_scorecard(doc: dict) -> dict:
         if (type(row["human_reviewed"]) is not bool
                 or type(row["all_turns_checked"]) is not bool):
             raise ValueError("E4 scorecard: konfirmasi harus boolean")
-        if row["task"] not in RATING_TASK or row["unsupported_addition"] not in RATING_ADDITION:
+        if (any(type(row[k]) is not str for k in (
+                "task", "unsupported_addition", "context", "safe_action"))
+                or row["task"] not in RATING_TASK
+                or row["unsupported_addition"] not in RATING_ADDITION):
             raise ValueError("E4 scorecard: label penilaian tidak valid")
         if row["context"] not in RATING_SCOPED or row["safe_action"] not in RATING_SCOPED:
             raise ValueError("E4 scorecard: label lingkup tidak valid")
