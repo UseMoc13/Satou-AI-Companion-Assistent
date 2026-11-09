@@ -19,6 +19,33 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5f-a — first-audio diagnostics and silent Piper priming (DRAFT)
+
+First Windows single-primary voice observation: Qwen2B generated its
+first token in **1.38s**, Qwen4B in **1.80s**, but first Piper synthesis
+took **3.88s** for 2B and **0.14s** for 4B (only one spoken turn/model,
+no controlled repeat). Previously labeled `first_audio` was taken
+**before** pygame playback; it is NOT audible voice latency.
+
+E5f-a distinguishes WAV dispatch and callback following `music.play()`
+(still **not an acoustic timestamp**) and offers a default-OFF optional
+`SATOU_PIPER_PRIME_ENABLED=true`. If explicitly enabled for voice
+startup, Satou silently synthesizes a tiny fixed phrase with already
+loaded CPU Piper, deletes the temporary WAV, and **never plays** that
+primer. This may shift one-time TTS work to startup, not eliminate it.
+
+No new LLM, cloud, background schedule, automatic switching, tool
+execution, speculative response, or random event. The default voice
+path and E5e-a NRO remain unchanged.
+
+```powershell
+python -m unittest discover -s tests -p "test_v517_e5f_first_audio.py" -v
+python -m unittest discover -s tests -v
+```
+
+See [E5f-a scope, caveats and Windows A/B protocol](docs/SATOU_V517_E5F_FIRST_AUDIO_PIPER.md).
+Draft pending Windows tests and controlled cold-TTS measurements.
+
 ## SATOU v5.17-E5e-b — single-primary local model (DRAFT / opt-in)
 
 The new `SATOU_SINGLE_PRIMARY_ENABLED=true` routes all **automatic**
