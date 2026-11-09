@@ -2,6 +2,7 @@ from contextlib import nullcontext
 from satou.core.thermal_guard import ThermalGuard
 from satou.core.task_context import TaskContextManager
 from satou.core.model_policy import ModelRegistry, StickyModelRouter
+from satou.core.multimodel_handoff import benchmark_registry, ModelHandoffTracker
 from satou.core.model_residency import ModelLifetimePolicy
 from satou.core.resource_profiles import (
     ResourceProfileManager, KnowledgeEmbeddingLifetimeAdapter,
@@ -52,12 +53,19 @@ class Assistant:
         )
         # Explicit local role registry; no model downloads, model switching
         # side effects or GPU/HTTP calls during assistant construction.
+        # E5a is opt-in and extends D1's existing role router, not another
+        # autonomous tool/cloud decision layer. Default behavior is unchanged.
+        e5_enabled = getattr(settings, "e5_multimodel_enabled", False)
         self._model_router = (
-            StickyModelRouter(ModelRegistry(
-                fast_model=settings.fast_model,
-                chat_model=settings.chat_model,
-            )) if getattr(settings, "sticky_router_enabled", False) else None
+            StickyModelRouter(
+                benchmark_registry() if e5_enabled else ModelRegistry(
+                    fast_model=settings.fast_model,
+                    chat_model=settings.chat_model,
+                )
+            ) if e5_enabled or getattr(settings, "sticky_router_enabled", False)
+            else None
         )
+        self._e5_handoff = ModelHandoffTracker() if e5_enabled else None
         # Explicit, RAM-only task slots. The same active history is shared by
         # !fast, !local, and other allowed backends; the model is not its owner.
         self._task_context = (
@@ -105,6 +113,26 @@ class Assistant:
         router = getattr(self, "_model_router", None)
         if router is not None and decision is not None:
             router.commit_success(decision)
+
+    def _e5_task_id(self) -> int | None:
+        ctx = getattr(self, "_task_context", None)
+        return ctx.active_id if ctx is not None else None
+
+    def _e5_context_note(self, decision, backend: str) -> list[dict[str, str]]:
+        tracker = getattr(self, "_e5_handoff", None)
+        if tracker is None or decision is None or backend == "cloud":
+            return []
+        return tracker.handoff_note(
+            model=decision.model, task_id=self._e5_task_id(),
+            history=self.history[-12:],
+        )
+
+    def _e5_commit_success(self, decision, backend: str) -> None:
+        tracker = getattr(self, "_e5_handoff", None)
+        if tracker is not None and decision is not None and backend != "cloud":
+            tracker.commit_success(
+                model=decision.model, task_id=self._e5_task_id(),
+            )
 
     def _task_generation(self) -> int | None:
         context = getattr(self, "_task_context", None)
@@ -385,6 +413,7 @@ class Assistant:
         context = self._memory_context(prompt)
         msgs = [{'role':'system','content':system_prompt(self.settings.name, context)}]
         msgs += self._task_context_note(include_brief=backend != 'cloud')
+        msgs += self._e5_context_note(model_decision, backend)
         # Optional local-only RAG. Never forward newly collected web
         # knowledge implicitly to a cloud model.
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
@@ -436,6 +465,7 @@ class Assistant:
             self.memory.log('assistant', answer)
         self._capture_answer_candidates(answer, backend)
         self._model_policy_commit(model_decision)
+        self._e5_commit_success(model_decision, backend)
         return answer, backend
 
     def reply_stream(self, text: str, cancel=None):
@@ -493,6 +523,7 @@ class Assistant:
         context = self._memory_context(prompt)
         msgs = [{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
         msgs += self._task_context_note(include_brief=backend != 'cloud')
+        msgs += self._e5_context_note(model_decision, backend)
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
@@ -559,6 +590,7 @@ class Assistant:
         # No preview from partially generated or ESC-cancelled voice.
         self._capture_answer_candidates(answer, backend)
         self._model_policy_commit(model_decision)
+        self._e5_commit_success(model_decision, backend)
 
     def reply_with_web(self, question: str, results) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.
