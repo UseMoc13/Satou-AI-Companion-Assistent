@@ -14,6 +14,7 @@ import time
 import wave
 
 from satou.voice.nro_progress import VoiceProgressGate
+from satou.voice.contextual_stt import SessionSTTHints, selective_review_reason
 from satou.voice.typed_correction import TypedCorrectionBuffer, validate_typed_correction
 
 
@@ -62,6 +63,12 @@ class VoiceEngine:
         self._typed_buffer = TypedCorrectionBuffer()
         self._console_extended_key = False
         self._last_stt_score: float | None = None
+        # E5g-d2: ephemeral topic ONLY from explicitly F7/F8-approved text.
+        # No transcript text, alias, or personal vocabulary is retained here.
+        self._stt_hints = SessionSTTHints(
+            enabled=getattr(self.settings, "stt_context_hints_enabled", False),
+            topic=getattr(self.settings, "stt_context_topic", "auto"),
+        )
         self._confirmation_cancel = threading.Event()
         self._confirmation_worker: threading.Thread | None = None
         # E5g-a: no worker/timer; only this existing voice UI event loop
@@ -177,7 +184,11 @@ class VoiceEngine:
                 vad_filter=True,
                 beam_size=self.settings.stt_beam,
                 condition_on_previous_text=False,
-                initial_prompt=self.settings.stt_prompt or None,
+                initial_prompt=(
+                    self._stt_hints.prompt_for_next_utterance(
+                        self.settings.stt_prompt or ""
+                    ) or None
+                ),
             )
             segments = list(segments)
             score = confidence_score(segments)
@@ -237,6 +248,9 @@ class VoiceEngine:
                              transcript, self._last_stt_score,
                              enabled=True,
                              threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)
+                         ) or (
+                             getattr(self.settings, "stt_selective_review_enabled", False)
+                             and selective_review_reason(transcript) is not None
                          ))):
                     self.events.put(("confirm_required", transcript))
                     return
@@ -359,6 +373,9 @@ class VoiceEngine:
     def _accept_confirmed_transcript(self, transcript: str, *, typed: bool) -> None:
         """One user-approved utterance, never a CLI/tool command or vocab write."""
         self._stop_confirmation_audio()
+        # Only a real F8/F7 confirmation updates the *ephemeral topic*.
+        # Never learn an alias or store the typed utterance in a lexicon.
+        self._stt_hints.note_confirmed(transcript)
         self._pending_transcript = None
         self._typed_buffer.clear()
         self._console_extended_key = False
