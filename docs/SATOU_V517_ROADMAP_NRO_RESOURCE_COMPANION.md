@@ -65,8 +65,8 @@ generate filler while a larger LLM loads.
 |---|---|---|
 | E5a/b/c | Completed handoff, guided failures, numeric Ollama timing | Windows validated, Draft |
 | E5d | 8/12-call grouped vs alternating benchmark | 16 focused + 1534 full tests OK; first 8/8 live; reverse order optional |
-| **E5e-a (CURRENT)** | NRO safe config, pure policy, DND, explicit read-only CLI simulation, no scheduler/audio | Offline Windows tests, full regression, no side effects |
-| E5e-b | Conservative single-primary-LLM baseline; minimize avoidable switching via opt-in policy | Matched quality + latency with E5d; manual !fast still works; no implicit cloud |
+| E5e-a | NRO safe config, pure policy, DND, explicit read-only CLI simulation, no scheduler/audio | Windows **23/23 focused; 1,557 full tests OK (6 skipped)**; policy accepted, real events pending |
+| **E5e-b (CURRENT)** | Opt-in single-primary auto-routing, voice warmup/model/TTL consistency, manual overrides preserved | Code + 21 mocked tests submitted; Windows test and measured voice/quality A/B pending |
 | E5f | Resource admission, measured first-token/wall/TTFA instrumentation (no new hidden model) | Memory/thermal budgets, no unsafe unload or test auto-download |
 | E5g | Real opt-in **NRO latency feedback** coordinator with silent-first default and Piper scheduling | No extra speech in focused work, interrupt safety, no added latency to useful answer |
 | E5h | **Ambient visual events** if a real avatar layer exists; idle-only event scheduler | No extra model, no unsolicited voice, DND/cooldown, explicit idle/focus signal |
@@ -76,6 +76,40 @@ generate filler while a larger LLM loads.
 
 Do **not** mark later stages implemented just because their
 configuration options or policy functions exist.
+
+## E5e-b single-primary implementation (Draft, Windows pending)
+
+The baseline normal-chat router is already conservative, but the
+E5a/D1 allowlisted low-stakes route could still automatically choose
+FAST. E5e-b adds `SATOU_SINGLE_PRIMARY_ENABLED=false` by default;
+when turned on, **every automatic direct chat or voice stream** uses
+the configured or E5a-pinned CHAT model. Manual `!fast` and manual
+`/model-pin fast` remain possible. All cloud permission checks and
+TaskFrame continuity remain unchanged.
+
+An important resource fix: voice warmup previously always preloaded
+`SATOU_MODEL_CHAT` even if E5a actually routed Qwen4B while the
+owner's `.env` still specified Qwen2B. In E5e-b opt-in mode,
+preload resolves the *effective CHAT model* from the router and
+uses the same D3/D2/legacy keep_alive as direct CHAT. If
+E5a+single-primary are both on, startup now requires
+`SATOU_MODEL_CHAT=qwen3.5:4b-q4_K_M` to avoid inadvertently
+loading a different model for web chat. The check occurs **before**
+Ollama/Gemini/SQLite client construction.
+
+Recommended low-switching initial setup: E5a OFF,
+`SATOU_SINGLE_PRIMARY_ENABLED=true`,
+`SATOU_RESOURCE_PROFILE=interactive`, and an explicitly installed
+primary model via `SATOU_MODEL_CHAT`. Exact names must be checked
+with `ollama list`; no automatic pulls. Model research/extraction,
+embedding and separately invoked tools still have independent model
+choices and may require loading. This is **not** a global guarantee
+of single-model GPU residency.
+
+See `docs/SATOU_V517_E5EB_SINGLE_PRIMARY.md` for commands,
+quality/voice A/B protocols, rollback and safety boundaries.
+Do not enable adaptive routing or NRO audio based only on
+E5d's single 8-call grouped-first sample.
 
 ## E5e-a actual implementation
 
