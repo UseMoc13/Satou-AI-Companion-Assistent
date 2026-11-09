@@ -171,6 +171,11 @@ class Settings:
     evidence_ledger_write_enabled: bool = _flag(
         "SATOU_EVIDENCE_LEDGER_WRITE_ENABLED", False
     )
+    # E3: separate deterministic one-claim answer contract; default OFF.
+    # Does not turn on human-ledger writes, normal AI replies or cloud.
+    grounded_answer_enabled: bool = _flag(
+        "SATOU_GROUNDED_ANSWER_ENABLED", False
+    )
     # v5.14 phase 3: audited report export is separate, opt-in and
     # additionally requires an exact uppercase YA for every file.
     research_export_enabled: bool = _flag(
