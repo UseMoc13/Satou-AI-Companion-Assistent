@@ -30,7 +30,7 @@ VRAM admission/eviction. These timings do not prove acoustic
 audible onset or stable model quality.
 
 E5g-a begins user-visible Natural Response Orchestration
-**without adding latency or speech**: explicit opt-in
+**without a competing model or spoken filler**: explicit opt-in
 `SATOU_NRO_LIVE_VISUAL_ENABLED=true` **and**
 `SATOU_NRO_LATENCY_MODE=silent|adaptive|companion` show at
 most **one short terminal progress line per user voice
