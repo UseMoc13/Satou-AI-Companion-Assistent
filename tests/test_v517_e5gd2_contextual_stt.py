@@ -110,7 +110,7 @@ class PromptSelectionTests(unittest.TestCase):
 
     def test_unknown_and_mixed_verified_topic_never_assumed(self):
         self.assertIsNone(topic_from_verified_text("Halo!"))
-        self.assertIsNone(topic_from_verified_text("Saya bicara Java dan game"))
+        self.assertIsNone(topic_from_verified_text("Saya bicara Java dan Hollow Knight"))
         self.assertIsNone(topic_from_verified_text("ZELE"))
         self.assertIsNone(topic_from_verified_text("Apakah kamu tahu game ZELE?"))
         self.assertIsNone(topic_from_verified_text("Saya suka game baru."))
