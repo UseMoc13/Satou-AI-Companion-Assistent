@@ -378,21 +378,21 @@ class VoiceEngine:
                 if self._console_extended_key:
                     self._console_extended_key = False
                     continue
-                if char in ("\\x00", "\\xe0"):
+                if char in ("\x00", "\xe0"):
                     self._console_extended_key = True
                     continue
                 result, value = self._typed_buffer.feed(char)
                 if result == "echo":
                     print(value, end="", flush=True)
                 elif result == "backspace":
-                    print("\\b \\b", end="", flush=True)
+                    print("\b \b", end="", flush=True)
                 elif result == "cancel":
                     print()
                     self._handle("esc")
                     break
                 elif result == "invalid":
                     self._typed_buffer.clear()
-                    print("\\n[Satou] Koreksi kosong/tidak valid. "
+                    print("\n[Satou] Koreksi kosong/tidak valid. "
                           "Ketik satu baris yang benar, lalu Enter: ", end="", flush=True)
                 elif result == "limit":
                     # Silent cap; no unbounded allocation or repeated warning.
@@ -453,7 +453,7 @@ class VoiceEngine:
                 self._console_extended_key = False
                 self.phase = VoicePhase.TYPING_CORRECTION
                 print("[Satou] Ketik kalimat yang benar lalu Enter (maks. 500 karakter). "
-                      "F9: rekam ulang; ESC: batal.\\nKoreksi > ", end="", flush=True)
+                      "F9: rekam ulang; ESC: batal.\nKoreksi > ", end="", flush=True)
         elif action == "typed_correction":
             if self.phase == VoicePhase.TYPING_CORRECTION:
                 corrected = validate_typed_correction(payload)
