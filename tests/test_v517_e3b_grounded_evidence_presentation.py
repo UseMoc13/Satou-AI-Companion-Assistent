@@ -227,6 +227,16 @@ class PresentationsTests(GroundedFixture):
         self.assertNotIn("SecretToken", text)
         self.assertNotIn("token=secret", text)
         self.assertNotIn("https://", text)
+        # Even a full URL embedded into the candidate itself must refuse.
+        with self.store._connect() as db:
+            db.execute(
+                "UPDATE knowledge_claims SET claim_text=? WHERE id=?",
+                (CLAIM + " https://private.example.net/full/path", self.claim_id),
+            )
+        self._review("supports_quote")
+        result = self._run("panel")
+        self.assertEqual(result.code, "unsafe_claim")
+        self.assertNotIn("private.example.net", result.response)
 
     def test_quote_email_would_not_be_printed_even_with_support(self):
         self._ready()
@@ -278,6 +288,8 @@ class PresentationsTests(GroundedFixture):
     def test_quote_secret_marker_is_rejected(self):
         self.assertIsNone(_safe_quote("password=OVERRIDE"))
         self.assertIsNone(_safe_quote("api_key=abc123"))
+        self.assertIsNone(_safe_quote("Sumber https://private.example.org/path"))
+        self.assertIsNone(_safe_quote("Buka www.private.example.org sekarang"))
 
     def test_quote_normal_public_text_kept(self):
         self.assertEqual(_safe_quote(QUOTE), QUOTE)
