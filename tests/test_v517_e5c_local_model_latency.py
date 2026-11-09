@@ -234,9 +234,23 @@ class LatencyIntegrationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             ai.reply("!cloud Baca file privat saya.")
         self.assertEqual(sum(ai._e5_latency._completed.values()), 0)
-        ai.reply("2+2")
+        # Satou's deliberately narrow arithmetic parser accepts words
+        # such as "tambah", not symbolic expressions like "2+2".
+        answer, backend = ai.reply("2 tambah 2")
+        self.assertEqual((answer, backend), ("2 + 2 = 4.", "arithmetic"))
         self.assertEqual(sum(ai._e5_latency._completed.values()), 0)
+        ai.local.chat.assert_not_called()
+        ai.local.chat_stream.assert_not_called()
         ai.cloud.chat.assert_not_called()
+
+    def test_unrecognized_symbolic_math_is_counted_when_model_is_called(self):
+        ai = fake_assistant()
+        answer, backend = ai.reply("2+2")
+        self.assertEqual(answer, "Jawaban valid.")
+        self.assertEqual(backend, "chat")
+        ai.local.chat.assert_called_once()
+        self.assertEqual(ai._e5_latency._completed[E5_CHAT_MODEL], 1)
+        self.assertEqual(len(ai._e5_latency._samples[E5_CHAT_MODEL]), 1)
 
     def test_status_read_only_no_ollama_cloud_or_private_text(self):
         ai = fake_assistant()
