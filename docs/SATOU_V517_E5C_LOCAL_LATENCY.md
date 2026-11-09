@@ -57,6 +57,33 @@ New evidence from the user's local E5c branch:
 - **Acceptance remains pending** until focused and full regression
   pass after the test-only correction.
 
+## Windows acceptance confirmed — 2026-11-09
+
+A follow-up Windows PowerShell log confirms the corrected fixture was
+fast-forward pulled successfully to E5c head `0ea5f36` (with
+`4fd075c` test-only correction).
+
+- `test_v517_e5c_local_model_latency.py`: **18 tests, OK** (0.008s).
+  Both the supported deterministic phrase and the separate symbolic
+  expression that properly reaches the LLM now pass.
+- `python -m unittest discover -s tests -v`: **1,518 tests,
+  OK (skipped=6)** in **37.833s**.
+  Six skipped tests are Windows symlink-permission cases, not failed
+  assertions.
+- This follows successful **18/18** E5b focused revalidation including
+  the three additional real-stream exception tests, and the earlier
+  live E5c CLI smoke.
+- No E5c runtime code needed changing to resolve the earlier failure:
+  the faulty assumption was in the fixture, not the collector.
+- **E5c acceptance achieved for automated suite and initial live
+  read-only smoke.** Robust comparative latency or end-to-end voice
+  performance remains unproven until repeated realistic measurements.
+
+Next gate: collect a few paired, comparable explicit `!local` /
+`!fast` runs and check prompt length, model load and switch ordering;
+never call a winner or enable latency-based auto routing from the
+initial one-sample report.
+
 ## E5c scope
 
 `SATOU_E5_LOCAL_TIMING_ENABLED=false` by default and **requires**
@@ -163,14 +190,14 @@ Remove-Item Env:SATOU_RESOURCE_PROFILE -ErrorAction SilentlyContinue
 ## Acceptance gates
 
 - [x] New E5b live-stream exception subclassing tests pass on Windows
-- [ ] Corrected E5c timing tests pass on Windows (rerun pending)
-- [ ] Full regression passes after correction (rerun pending)
+- [x] Corrected E5c timing tests pass on Windows (18/18)
+- [x] Full regression passes after correction (1,518 OK; 6 Windows skips)
 - [x] Timing status shows no invented data before first completed local call
 - [x] Completed local model calls update their own numeric summaries in smoke
-- [ ] Cancellation, failure, cloud denial and shortcuts pass the revised tests
-- [ ] Switching TaskFrames does not introduce prompt/permission leakage
+- [x] Cancellation, failure, cloud denial and shortcuts pass the revised tests
+- [x] TaskFrame switching and privacy boundaries pass E5c mocked tests
 - [x] Optional live smoke produces Ollama timing values for both local models
-- [ ] All stacked PRs remain Draft; no automatic merge to `develop`
+- [x] All stacked PRs remain Draft; no automatic merge to `develop`
 
 The next model decision must consider *both answer quality* from the
 exploratory E4e human ratings **and** observed latency including repeat
