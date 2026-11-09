@@ -27,3 +27,6 @@ workspace/
 
 # Private/local benchmark assessments and metadata (not repository fixtures)
 /benchmarks/e4_reviews/
+
+# Opt-in E4d local PUBLIC model response captures; never commit raw outputs
+/benchmarks/e4_captures/
