@@ -19,6 +19,52 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5g-d2 — opt-in contextual Whisper hints and selective review (DRAFT)
+
+Owner Windows speech trials with a short technical-name `SATOU_STT_PROMPT`
+transcribed **Java/JavaScript/Hollow Knight** more consistently than
+earlier examples and remained fast (~0.70–0.81s STT); however, these were
+**not controlled identical-audio A/B samples**. Whisper still misheard
+important Indonesian words such as "jawabah" and "memutahu" with
+reasonable average logprob, so a pure confidence threshold is not enough.
+
+E5g-d2 adds **zero new models, database writes or external requests**,
+and preserves the existing one-pass Whisper Base CPU/int8 route.
+
+- `SATOU_STT_CONTEXT_HINTS_ENABLED=false` (default OFF). When enabled,
+  append up to **8 curated, pre-defined terms** to `initial_prompt`
+  within **240 chars** total (do not truncate user-provided base prompt).
+- `SATOU_STT_CONTEXT_TOPIC=auto` (default) uses only the broad topic
+  from an **explicitly F8-confirmed or F7-typed** voice phrase for
+  **two subsequent Whisper calls**. No unknown word/alias is learned
+  from Whisper or assistant output. For manual testing, select
+  `programming`, `games`, or `none` instead.
+- `SATOU_STT_SELECTIVE_REVIEW_ENABLED=false` (default OFF) optionally
+  holds a few specific meaning-changing garbled phrases for F7/F8 review.
+  It **never rewrites** raw transcript text or changes unknown names such
+  as "ZELE". Most normal utterances retain the no-confirmation fast path.
+- `SATOU_VOICE_REVIEW_ALL=false` remains recommended. Optionally
+  `SATOU_VOICE_SPOKEN_CONFIRMATION=false` avoids a long spoken prompt
+  while keeping the text confirmation UI.
+
+```powershell
+git fetch origin
+git switch --track origin/feature/v5-17-e5gd2-contextual-stt-gates
+python -m unittest discover -s tests -p "test_v517_e5gd2_contextual_stt.py" -v
+python -m unittest discover -s tests -v
+# Optional (after tests): fast explicit domain trial
+$env:SATOU_STT_CONTEXT_HINTS_ENABLED="true"
+$env:SATOU_STT_CONTEXT_TOPIC="programming"
+$env:SATOU_STT_SELECTIVE_REVIEW_ENABLED="true"
+$env:SATOU_VOICE_REVIEW_ALL="false"
+python main.py --voice
+```
+
+**30 new offline tests**, not yet run on the owner's Windows.
+Read [E5g-d2 design, limitations and Windows test plan](docs/SATOU_V517_E5GD2_CONTEXTUAL_STT.md).
+Stacked Draft, **unmerged**. Verified persistent speech lexicon with separate
+Save consent is a future E5g-e stage.
+
 ## SATOU v5.17-E5g-d1 — see model text after ESC interrupts speech (DRAFT)
 
 Owner Windows voice tests validated **23/23 E5g-d0 focused tests**
