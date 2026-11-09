@@ -281,7 +281,7 @@ class RealStreamFailureContractTests(unittest.TestCase):
                     "done": True,
                     "done_reason": "length",
                     "message": {"content": "partial"},
-                }).encode("utf-8") + b"\\n"])
+                }).encode("utf-8") + b"\n"])
 
         client = Ollama("http://127.0.0.1:11434")
         client.last_stats = {"total_duration": 9000000}
