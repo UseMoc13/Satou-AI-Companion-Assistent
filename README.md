@@ -74,7 +74,7 @@ source-write code path.
 
 **54 new offline tests; Windows validation pending.**
 Expected full inventory **1424** (1370 prior + 54 E4),
-with about five expected symlink-permission skips.
+with five or six possible Windows symlink-permission skips (one new optional E4 symlink test).
 This branch is Draft stacked on E3b PR #29 and unmerged.
 
 Read [E4 public human-review scorecard, rubric boundaries and
