@@ -21,6 +21,9 @@ _ENGLISH = frozenset({
     "here", "when", "where", "what", "why", "how", "which",
     "please", "explain", "means", "mean", "does", "do", "did",
     "has", "have", "had", "not", "don't", "isn't", "of", "to",
+    "language", "programming", "different", "difference", "works",
+    "use", "used", "using", "computer", "code", "example", "simple",
+    "love", "hello", "thanks", "thank",
 })
 _INDONESIAN = frozenset({
     "yang", "dan", "atau", "ini", "itu", "adalah", "dengan",
