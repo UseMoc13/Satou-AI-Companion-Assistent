@@ -19,6 +19,41 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5g-b — speaking pace and English phrase voice (DRAFT)
+
+The owner accepted current voice loading/inference responsiveness:
+E5g-a **20/20 focused, 1,622 full Windows tests OK (6 skipped)**,
+and successfully observed quiet status + ESC cancellation.
+Development now prioritizes **speaking pace and language
+pronunciation**, not further first-audio microbenchmarks.
+
+`SATOU_PIPER_SPEED` already controls Piper's **length_scale**:
+**0.90 speaks faster than 1.0**; **1.10 speaks slower**.
+Start with `0.90`, optionally `0.85` after judging clarity.
+The default remains `1.0`; no new dependency needed.
+
+A second **local English Piper** voice is now opt-in through
+`SATOU_PIPER_ENGLISH_ENABLED=false` (default OFF) and
+`SATOU_PIPER_ENGLISH_MODEL=` (existing local ONNX + JSON
+configuration). Clearly English **whole speech phrases**
+may use a separately cached CPU English voice. An Indonesian
+phrase containing English technical terms stays on the
+existing Indonesian voice. **Native per-word bilingual
+pronunciation is not solved**; no auto model download, cloud
+fallback or unapproved switch. Default behavior remains
+unchanged.
+
+```powershell
+python -m unittest discover -s tests -p "test_v517_e5gb_voice_quality.py" -v
+python -m unittest discover -s tests -v
+# After tests pass, one manual local voice trial:
+$env:SATOU_PIPER_SPEED="0.90"
+python main.py --voice
+```
+
+See [E5g-b voice pace/English scope and Windows tests](docs/SATOU_V517_E5GB_VOICE_QUALITY.md).
+Draft and pending Windows validation; private `.env` untouched.
+
 ## SATOU v5.17-E5g-a — quiet visual progress for voice (DRAFT)
 
 With the owner's Qwen3.5 4B local voice setup, the real first

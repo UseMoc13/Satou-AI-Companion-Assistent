@@ -46,6 +46,10 @@ class Settings:
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     piper_speed: float = float(os.getenv("SATOU_PIPER_SPEED", "1.0"))
+    # Opt-in second LOCAL voice for whole English TTS phrases.
+    # Technical names inside Indonesian sentences keep the original voice.
+    piper_english_enabled: bool = _flag("SATOU_PIPER_ENGLISH_ENABLED", False)
+    piper_english_model: str = os.getenv("SATOU_PIPER_ENGLISH_MODEL", "")
     # E5f-a optional CPU-only silent synthetic warmup at voice startup.
     # Disabled by default. Adds startup synthesis cost, no playback.
     piper_prime_enabled: bool = _flag("SATOU_PIPER_PRIME_ENABLED", False)

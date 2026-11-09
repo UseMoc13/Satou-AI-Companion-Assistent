@@ -242,6 +242,17 @@ class VoiceEngine:
 
                 started = time.perf_counter()
                 PIPER_ENGINE.load(self.settings.piper_model)
+                # E5g-b: optional on-demand English voice for clearly
+                # English speech phrases. No secondary voice is loaded at
+                # startup or if it has not been explicitly configured.
+                synth_kwargs = {}
+                if getattr(self.settings, "piper_english_enabled", False):
+                    from satou.voice.phrase_voice import routed_piper_engine
+                    routed = routed_piper_engine(
+                        self.settings, primary=PIPER_ENGINE
+                    )
+                    if routed is not PIPER_ENGINE:
+                        synth_kwargs["engine"] = routed
                 stream = self.assistant.reply_stream(transcript, cancel=cancel)
                 if self._nro_progress.enabled:
                     # Keep single producer, no extra thread/model and no
@@ -263,6 +274,7 @@ class VoiceEngine:
                     stream = watch_first_token(stream)
                 result = speak_token_stream(
                     stream, self.settings, cancel, on_speaking=on_speaking,
+                    **synth_kwargs,
                 )
                 if result["complete"] and result["answer"]:
                     print(f"\n{self.settings.name} [stream] > {result['answer']}")
@@ -454,6 +466,15 @@ class VoiceEngine:
             piper_time = warmup_piper(self.settings)
             if piper_time is not None and self.settings.profile:
                 print(f"[Profile] Piper preload: {piper_time:.2f}s (CPU)")
+            if backend == "piper" and getattr(
+                    self.settings, "piper_english_enabled", False):
+                from satou.voice.phrase_voice import english_model_ready
+                if english_model_ready(self.settings):
+                    print("[Satou] Piper English lokal: tersedia untuk "
+                          "frasa Inggris; dimuat hanya saat dibutuhkan.")
+                else:
+                    print("[Satou] Piper English lokal belum siap; "
+                          "suara utama tetap digunakan.")
             if backend == "piper" and getattr(
                     self.settings, "piper_prime_enabled", False):
                 # E5f-a: explicit opt-in only. The sample WAV is never
