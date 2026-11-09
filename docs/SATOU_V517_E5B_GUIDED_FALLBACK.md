@@ -19,6 +19,20 @@ request or change providers.
 - E5a #35 remains Draft/unmerged. E5b intentionally avoids new
   automatic model switching until recovery and safety properties are proven.
 
+## Post-acceptance streaming hardening (pending Windows retest)
+
+A code review after the initial 15/15 E5b Windows acceptance found
+that genuine Ollama streaming errors use `StreamProviderError`,
+which originally inherited directly from `RuntimeError`. E5b
+intercepts `ProviderError`; the original mock tests did not reveal
+this mismatch. The live streaming exception now inherits from
+`ProviderError`, and stream startup clears stale prior `last_stats`
+and `last_done_reason`. A length-limit streaming completion records
+`last_done_reason="length"` before raising. Three targeted offline
+tests cover the **actual streaming exception class**. These changes
+still require new Windows confirmation: the historical 15/15
+acceptance applies to the **previous** revision.
+
 ## Scope
 
 `SATOU_E5_FAILURE_ADVISOR_ENABLED=false` by default.
