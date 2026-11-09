@@ -54,4 +54,11 @@ def speech_phrase_language(text: str) -> str:
         return "id"
     if english >= 3 and english * 2 >= len(words):
         return "en"
+    # Very short English clauses ("I love Python") can have only two
+    # markers, but require at least one unambiguous English function word.
+    if (len(words) <= 4 and english >= 2 and
+            english * 2 >= len(words) and
+            any(w in {"i", "you", "we", "the", "is", "are",
+                      "how", "what", "your", "please"} for w in words)):
+        return "en"
     return "id"
