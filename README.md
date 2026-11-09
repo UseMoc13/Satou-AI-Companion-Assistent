@@ -19,6 +19,69 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E3b — evidence-aware bounded answer presentation (DRAFT)
+
+**E3 Windows automated regression PASS:** 44/44 focused;
+full **1327** run, **1322 passed + 5 expected Windows symlink skips**,
+no failures/errors. E3 is still a separate, default-OFF,
+single-claim contract. The real E2 ledger has **zero stored
+human reviews** at the last observed checkpoint.
+
+E3b adds a **second independent default-OFF read-only flag**,
+plus a fixed-template, one-claim answer and explicitly requested
+evidence panel:
+
+```text
+/grounded-presentation-status
+/grounded-brief CLAIM_ID EVIDENCE_ID PERTANYAAN
+/grounded-panel CLAIM_ID EVIDENCE_ID PERTANYAAN
+```
+
+```dotenv
+SATOU_GROUNDED_ANSWER_ENABLED=false
+SATOU_GROUNDED_PRESENTATION_ENABLED=false
+SATOU_EVIDENCE_LEDGER_WRITE_ENABLED=false
+```
+
+**Both E3 and E3b must be explicitly ON** to reveal a claim,
+and the selected claim/evidence pair must **already** have
+a current E2 human `supports_quote` review, an unexpired
+linked excerpt, valid source transport and strict question
+match. A second read-only SQLite transaction **rechecks**
+the exact E3 citation fingerprint and human decision before
+formatting. If anything changed, Satou refuses and prints
+**no claim, source or citation**.
+
+The `brief` keeps the claim's **original wording**, using a
+short Indonesian text template—**NOT an LLM-generated
+paraphrase**. The `panel` additionally displays one bounded
+stored quote, only hostname metadata and the count of
+source URLs, explicitly stating that links **are not independent
+corroboration**. Full URLs, title, query parameters and
+long raw excerpts are not printed. Obvious secrets,
+control/bidirectional characters and spoofed `[E3:...]`
+tags in quotes cause refusal. As with all local source
+inspection, check logs for private content before sharing.
+
+The new commands do not call Ollama, cloud, web, STT/TTS,
+GPU tools or normal `Assistant.reply`; they do not write
+SQLite, update TaskFrame history, approve E2 human reviews,
+download models or enable any chat/voice mode.
+
+**E3b Windows acceptance PASS (2026-11-09):**
+43/43 focused (1.256s) and full **1370 run /
+1365 passed + 5 Windows symlink-permission skips /
+0 failures or errors** (30.808s).
+Live default-OFF CLI status, brief, panel and E2 ledger
+status behaved as designed: E3b OFF, no quoted knowledge
+or citation exposed, and **0 human E2 reviews / Write OFF**.
+Only the optional E3b reader-ON real-DB smoke remains
+unobserved; synthetic tests covered the eligible case.
+E3b is stacked Draft on E3 PR #28, **unmerged**.
+
+Read [E3b evidence presentation, privacy and Windows
+acceptance protocol](docs/SATOU_V517_E3B_GROUNDED_EVIDENCE_PRESENTATION.md).
+
 ## SATOU v5.17-E3 — opt-in deterministic grounded answers (DRAFT)
 
 **E2 Windows acceptance passed:** 36/36 focused and
