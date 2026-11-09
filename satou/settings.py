@@ -46,6 +46,9 @@ class Settings:
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     piper_speed: float = float(os.getenv("SATOU_PIPER_SPEED", "1.0"))
+    # E5f-a optional CPU-only silent synthetic warmup at voice startup.
+    # Disabled by default. Adds startup synthesis cost, no playback.
+    piper_prime_enabled: bool = _flag("SATOU_PIPER_PRIME_ENABLED", False)
     tts_chunked: bool = _flag("SATOU_TTS_CHUNKED", True)
     llm_streaming: bool = _flag("SATOU_LLM_STREAMING", True)
     tts_chunk_chars: int = int(os.getenv("SATOU_TTS_CHUNK_CHARS", "145"))
