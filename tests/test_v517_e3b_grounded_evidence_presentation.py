@@ -161,7 +161,10 @@ class PresentationsTests(GroundedFixture):
         self.assertEqual(result.code, "bounded_brief")
         self.assertIn(CLAIM, result.response)
         self.assertIn("belum diverifikasi", result.response)
-        self.assertNotIn(QUOTE, result.response)
+        # The quote is also a substring of the candidate CLAIM.
+        # Brief must not render it as a separate evidence panel.
+        self.assertNotIn("Bukti lokal (kutipan", result.response)
+        self.assertNotIn("“" + QUOTE + "”", result.response)
         self.assertNotIn("https://", result.response)
 
     def test_panels_show_explicit_bounded_quote_and_host(self):
@@ -352,7 +355,7 @@ class ConcurrencyTests(GroundedFixture):
         result=self._run_after_mutation(mutate)
         self.assertEqual(result.code,"changed")
 
-    def test_unrelated_user_text_does_not_appear_on_refusal(self):
+    def test_new_unreviewed_link_does_not_create_conflict_or_mix_history(self):
         self._ready()
         result=self._run_after_mutation(lambda:self._add_second_evidence())
         # Adding another unreviewed evidence link to the claim does not
