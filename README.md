@@ -19,6 +19,35 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5g-d2b — F7 terminal input reliability (DRAFT)
+
+On owner Windows, F7 typed correction succeeded for BlazBlue once but two
+later correction prompts displayed only `Koreksi >` and ended with
+`Transkripsi dibatalkan`. The precise cause wasn't logged. A genuine
+UI mismatch exists: global `pynput` can detect F7 while the **local
+PowerShell console** (read via `msvcrt`) doesn't have text-input
+focus. Also, the old engine only checked console characters when the
+event queue was empty, which could delay typing.
+
+This fix polls console input **after every handled voice event as well as
+the ordinary queue timeout**, explains terminal focus when entering F7,
+and prints a **one-time reminder after five seconds without any input**
+(no automatic cancellation, no new thread or global key capture).
+ESC cancellation now explicitly says `(ESC diterima)`. A separate
+local text dialog remains a possible opt-in fallback **only if** owner
+Windows tests show that focusing the terminal still isn't reliable.
+
+```powershell
+git fetch origin
+git switch --track origin/feature/v5-17-e5gd2b-f7-console-input-reliability
+python -m unittest discover -s tests -p "test_v517_e5gd2b_f7_console_reliability.py" -v
+python -m unittest discover -s tests -v
+```
+
+See [E5g-d2b F7 terminal troubleshooting and Windows smoke test](docs/SATOU_V517_E5GD2B_F7_TERMINAL_INPUT.md).
+**Nine offline mocked tests authored**, owner Windows validation pending.
+The fix remains a stacked Draft; no branch merged into `develop`.
+
 ## SATOU v5.17-E5g-d2 — opt-in contextual Whisper hints and selective review (DRAFT)
 
 Owner Windows speech trials with a short technical-name `SATOU_STT_PROMPT`
