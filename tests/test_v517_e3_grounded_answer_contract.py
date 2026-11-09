@@ -455,10 +455,18 @@ class GroundedCliTests(GroundedFixture):
         ai = Mock(settings=self.settings)
         ai.history = [{"role": "user", "content": "unrelated task data"}]
         before = list(ai.history)
-        out = self._cli(
-            ai,
-            f"/grounded-answer {self.claim_id} {self.evidence_id} {QUESTION}",
-        )
+        # Fixture source was indexed at Unix t=1000 and expires after
+        # 30 days. CLI intentionally has no clock override, so pin its
+        # clock to the same synthetic timeline as _respond(now=2000).
+        # Do NOT disable the real source freshness check to fix this test.
+        with patch(
+            "satou.research.grounded_answer_contract.time.time",
+            return_value=2000,
+        ):
+            out = self._cli(
+                ai,
+                f"/grounded-answer {self.claim_id} {self.evidence_id} {QUESTION}",
+            )
         self.assertIn("[E3:", out)
         self.assertIn("belum diverifikasi", out)
         self.assertEqual(ai.history, before)
@@ -467,6 +475,26 @@ class GroundedCliTests(GroundedFixture):
         ai.cloud.chat.assert_not_called()
         ai.memory.log.assert_not_called()
         ai.memory.remember.assert_not_called()
+
+    def test_cli_real_clock_expired_source_abstains(self):
+        self._enable()
+        self._review()
+        ai = Mock(settings=self.settings)
+        # The same source *must* be rejected with a clock past TTL,
+        # even though an E2 supports_quote review was already saved.
+        with patch(
+            "satou.research.grounded_answer_contract.time.time",
+            return_value=1000 + 31 * 86400,
+        ):
+            out = self._cli(
+                ai,
+                f"/grounded-answer {self.claim_id} {self.evidence_id} {QUESTION}",
+            )
+        self.assertIn("kedaluwarsa", out)
+        self.assertNotIn("[E3:", out)
+        ai.local.chat.assert_not_called()
+        ai.local.embed.assert_not_called()
+        ai.cloud.chat.assert_not_called()
 
     def test_invalid_extra_command_never_calls_provider(self):
         self._enable()
