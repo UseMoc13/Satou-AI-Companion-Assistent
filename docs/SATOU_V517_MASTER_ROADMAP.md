@@ -3390,8 +3390,9 @@ are **unchanged**.
 **E4 Windows acceptance: PENDING.**
 - [ ] Focused E4 **54** offline tests PASS
 - [ ] Full regression expected **1424**
-  (= previous 1370 + 54; old
-  Windows symlink skips may recur)
+  (= previous 1370 + 54; five
+  old symlink skips and one new
+  E4 symlink case may skip)
 - [ ] Default `python -m scripts.e4_human_review`
   prints public plan with no Ollama
 - [ ] `--template --model qwen3.5:2b`
