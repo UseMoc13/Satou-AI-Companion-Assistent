@@ -74,8 +74,9 @@ generate filler while a larger LLM loads.
 | E5g-b | Improve Piper speaking pace using existing 0.90 length_scale and optional local English phrase voice | **Owner Windows 14/14 focused + 1,636 total tests OK (6 skipped)**; real voice 0.80–0.90 comfortable; separate English ONNX still unverified |
 | E5g-c | Later: expressive speech speed in 0.80–0.90 band, context-aware slash/markup normalization and multilingual TTS comparison | No global text rewrite, no random voice events, no first-audio latency optimization without owner demand |
 | E5g-d0 | Local F7 **typed correction** during existing STT confirmation plus optional `review_all` for high-confidence mistakes | **Owner Windows 23/23 focused + 1,659 total tests OK (6 skipped)**; real F7 and ESC voice smoke passed |
-| **E5g-d1 (CURRENT)** | Optional **terminal answer text when ESC interrupts Piper**, full-vs-partial model-generation distinction | 15 offline tests in stacked Draft PR; terminal-only, default OFF, Windows voice validation pending |
-| E5g-d2 | Lightweight contextual STT hints and entity-aware ambiguity detection | Whisper Base once per utterance; no extra LLM/model/web call; benchmark false correction as well as recall |
+| E5g-d1 | Optional **terminal answer text when ESC interrupts Piper**, full-vs-partial model-generation distinction | **Owner Windows voice smoke: complete/partial text visible on ESC; 15/15 focused tests OK.** Full-suite final summary not in supplied log; keep Draft |
+| **E5g-d2 (CURRENT)** | Opt-in **curated contextual Whisper initial_prompt** (only typed/F8-verified short-lived topic) and **selective exact-pattern ambiguity confirmation** | 30 new offline tests awaiting owner Windows; all flags default OFF; no extra Whisper/LLM, automatic rewrite or persistent vocab, preserve fast path |
+
 | E5g-e | Verified personal speech lexicon (opt-in SQLite, separately approved save and delete) | Never persist speculative STT aliases or corrections without an explicit second approval |
 | E5h | **Ambient visual events** if a real avatar layer exists; idle-only event scheduler | No extra model, no unsolicited voice, DND/cooldown, explicit idle/focus signal |
 | E5i | Separately opt-in **spoken random companion events** with adaptive frequency | Hard mute, ESC/voice interrupt, no event while work/loading, no repeated prompting |
