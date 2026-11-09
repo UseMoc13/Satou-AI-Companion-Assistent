@@ -78,13 +78,12 @@ def append_topic_hints(base_prompt: object, topic: str | None) -> str:
     if len(base_prompt) >= MAX_PROMPT_CHARS:
         return base_prompt
     # Honor an existing term without duplicating it in the Whisper prompt.
-    already = set(re.findall(r"[a-z0-9]+(?:\.[a-z0-9]+)*", base_prompt.casefold()))
     additions: list[str] = []
     for term in _TOPIC_TERMS[topic]:
-        # Single-word matching only. For multiword phrases preserve the full
-        # phrase unless the existing prompt already contains it verbatim.
-        if (term.casefold() in base_prompt.casefold() or
-                term.casefold() in already):
+        # Exact phrase with token boundaries: Java must not be considered
+        # present simply because the prompt includes "JavaScript".
+        escaped = re.escape(term.casefold())
+        if re.search(r"(?<!\w)" + escaped + r"(?!\w)", base_prompt.casefold()):
             continue
         if len(additions) >= MAX_HINTS:
             break
