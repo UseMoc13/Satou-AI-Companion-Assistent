@@ -131,6 +131,9 @@ def _task_command(command: str, ai: Assistant) -> None:
         router = getattr(ai, "_model_router", None)
         if router is not None:
             router.forget_task(closed_task_id)
+        handoff = getattr(ai, "_e5_handoff", None)
+        if handoff is not None:
+            handoff.forget_task(closed_task_id)
     print(message)
 
 
@@ -311,6 +314,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /thermal-status (sensor GPU lokal, baca-saja),')
         print('         /model-registry, /model-status, /model-preview TEKS,')
         print('         /model-pin fast|chat, /model-unpin (router OFF default)')
+        print('         /e5-status (E5a benchmark candidates; default OFF)')
         print('         /residency-status (Ollama /api/ps + GPU, baca-saja), /residency-policy')
         print('         /resource-profiles, /resource-profile status|interactive|low-memory|off')
         print('         /embedding-diagnostics status|on|off|reset (RAM, konten tidak disimpan)')
@@ -366,6 +370,15 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print('[Satou] Pemeriksaan lokal belum tersedia.')
     elif command.startswith('/task-'):
         _task_command(command, ai)
+    elif command == '/e5-status':
+        tracker = getattr(ai, "_e5_handoff", None)
+        if tracker is None:
+            print("[Satou] E5a multi-model: OFF (default).")
+        else:
+            task_context = getattr(ai, "_task_context", None)
+            active_task = task_context.active_id if task_context is not None else None
+            for line in tracker.status_lines(active_task):
+                print(line)
     elif command.startswith('/model-'):
         _model_command(command, ai)
     elif command == '/resource-profiles' or command == '/resource-profile' or command.startswith('/resource-profile '):
@@ -779,6 +792,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         model_router = getattr(ai, "_model_router", None)
         if model_router is not None:
             model_router.reset()
+        handoff = getattr(ai, "_e5_handoff", None)
+        if handoff is not None:
+            handoff.reset()
         ai.history.clear()
         clear = getattr(ai, "clear_answer_candidates", None)
         if callable(clear):
@@ -848,6 +864,13 @@ def main():
             print('Ollama OK. Installed:', ', '.join(installed))
             for model in [s.fast_model, s.chat_model, s.vision_model]:
                 print(model, 'OK' if model in installed else 'BELUM DI-PULL')
+            if getattr(s, "e5_multimodel_enabled", False):
+                from satou.core.multimodel_handoff import (
+                    E5_FAST_MODEL, E5_CHAT_MODEL,
+                )
+                print("E5a opt-in: periksa nama terpasang; digest belum diverifikasi:")
+                for model in (E5_FAST_MODEL, E5_CHAT_MODEL):
+                    print(model, "OK" if model in installed else "BELUM DI-PULL")
         except ProviderError as exc:
             print(str(exc))
         return
