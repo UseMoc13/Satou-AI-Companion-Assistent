@@ -66,7 +66,7 @@ generate filler while a larger LLM loads.
 | E5a/b/c | Completed handoff, guided failures, numeric Ollama timing | Windows validated, Draft |
 | E5d | 8/12-call grouped vs alternating benchmark | 16 focused + 1534 full tests OK; first 8/8 live; reverse order optional |
 | E5e-a | NRO safe config, pure policy, DND, explicit read-only CLI simulation, no scheduler/audio | Windows **23/23 focused; 1,557 full tests OK (6 skipped)**; policy accepted, real events pending |
-| **E5e-b (CURRENT)** | Opt-in single-primary auto-routing, voice warmup/model/TTL consistency, manual overrides preserved | Code + 21 mocked tests submitted; Windows test and measured voice/quality A/B pending |
+| **E5e-b (CURRENT)** | Opt-in single-primary auto-routing, voice warmup/model/TTL consistency, manual overrides preserved | **Windows 21/21 focused + 1,578 full tests OK (6 skipped)**, CLI smoke accepted; measured voice/quality A/B pending |
 | E5f | Resource admission, measured first-token/wall/TTFA instrumentation (no new hidden model) | Memory/thermal budgets, no unsafe unload or test auto-download |
 | E5g | Real opt-in **NRO latency feedback** coordinator with silent-first default and Piper scheduling | No extra speech in focused work, interrupt safety, no added latency to useful answer |
 | E5h | **Ambient visual events** if a real avatar layer exists; idle-only event scheduler | No extra model, no unsolicited voice, DND/cooldown, explicit idle/focus signal |
