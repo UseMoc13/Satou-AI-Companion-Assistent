@@ -62,6 +62,11 @@ class VoiceEngine:
         self._pending_transcript: str | None = None
         self._typed_buffer = TypedCorrectionBuffer()
         self._console_extended_key = False
+        # Console input is not global: pynput can see F7 even when the
+        # terminal itself has no keyboard focus. Show a single local hint
+        # if no character is received, without recording keys elsewhere.
+        self._typed_input_started = 0.0
+        self._typed_focus_reminded = False
         self._last_stt_score: float | None = None
         # E5g-d2: ephemeral topic ONLY from explicitly F7/F8-approved text.
         # No transcript text, alias, or personal vocabulary is retained here.
@@ -403,6 +408,20 @@ class VoiceEngine:
             return
         try:
             import msvcrt
+            # Unlike the global F7/F8/F9 hook, msvcrt only reads input
+            # delivered to Satou's own Windows console. A user may have
+            # pressed F7 while another app/terminal pane had focus.
+            if (not self._typed_focus_reminded and
+                    not self._typed_buffer.text and
+                    self._typed_input_started > 0.0 and
+                    time.monotonic() - self._typed_input_started >= 5.0 and
+                    not msvcrt.kbhit()):
+                self._typed_focus_reminded = True
+                print("\n[Satou] Belum ada ketikan masuk. Klik jendela "
+                      "PowerShell/terminal yang menjalankan Satou, "
+                      "lalu ketik dan tekan Enter. F7 dapat terdeteksi "
+                      "meskipun terminal belum fokus. ESC: batal.\n"
+                      "Koreksi > ", end="", flush=True)
             for _ in range(64):
                 if self.phase != VoicePhase.TYPING_CORRECTION or not msvcrt.kbhit():
                     break
@@ -416,6 +435,7 @@ class VoiceEngine:
                     continue
                 result, value = self._typed_buffer.feed(char)
                 if result == "echo":
+                    self._typed_focus_reminded = True
                     print(value, end="", flush=True)
                 elif result == "backspace":
                     print("\b \b", end="", flush=True)
@@ -485,7 +505,10 @@ class VoiceEngine:
                 self._typed_buffer.clear()
                 self._console_extended_key = False
                 self.phase = VoicePhase.TYPING_CORRECTION
+                self._typed_input_started = time.monotonic()
+                self._typed_focus_reminded = False
                 print("[Satou] Ketik kalimat yang benar lalu Enter (maks. 500 karakter). "
+                      "Pastikan jendela PowerShell/terminal Satou aktif. "
                       "F9: rekam ulang; ESC: batal.\nKoreksi > ", end="", flush=True)
         elif action == "typed_correction":
             if self.phase == VoicePhase.TYPING_CORRECTION:
@@ -517,7 +540,7 @@ class VoiceEngine:
                 self._typed_buffer.clear()
                 self._console_extended_key = False
                 self.phase = VoicePhase.IDLE
-                print("[Satou] Transkripsi dibatalkan; tidak dikirim ke AI.")
+                print("[Satou] Transkripsi dibatalkan (ESC diterima); tidak dikirim ke AI.")
             elif self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
             elif self.phase in (VoicePhase.PROCESSING, VoicePhase.SPEAKING):
@@ -669,11 +692,13 @@ class VoiceEngine:
                     if not self._handle(action, payload):
                         break
                 except queue.Empty:
-                    # Use the pre-existing 100ms event loop poll. There is
-                    # no E5g scheduler, timer, or second inference model.
+                    # Existing 100ms local console polling, no new worker.
                     self._poll_typed_correction()
                     self._nro_tick()
                     continue
+                # Also poll after HANDLED events: a busy event queue must not
+                # starve console letters while an F7 edit is pending.
+                self._poll_typed_correction()
         except KeyboardInterrupt:
             print("\n[Satou] Menutup voice mode...")
         finally:
