@@ -3206,28 +3206,16 @@ remain Draft/unmerged).
    model/cloud isolation, preserved DB
    bytes and read-only CLI behavior.
 
-**Test gate: PENDING user's Windows run.**
+**Test gate: PASS on user Windows (2026-11-09), with optional real E3b ON smoke not run.**
 
-- [ ] E3b focused **43** tests PASS;
-- [ ] Full regression expected **1370**
-  (prior E3 1327 +43), prior Windows
-  symlink skips may recur;
-- [ ] E3 and E2 tests remain green;
-- [ ] Status and both CLI commands
-  default OFF and do not touch Ollama;
-- [ ] Single unreviewed real pair
-  refuses with no claim leak/citation;
-- [ ] Positive fixture with E2 manual
-  support receives same deterministic
-  E3 ID, *not* a new model reference;
-- [ ] Concurrent change, stale source,
-  conflicting review or unsupported
-  question must abstain without
-  source output;
-- [ ] No real source review writes,
-  cloud, model downloads, GPU/model
-  stop, normal chat/voice/TaskFrame
-  changes or merge.
+- [x] E3b focused **43/43** tests PASS (1.256s);
+- [x] Full regression **1370 run / 1365 passed + 5 expected Windows symlink skips / 0 failures-errors** (30.808s);
+- [x] E3 44 and E2 36 cases remain green within full suite;
+- [x] Real status, brief and panel commands default OFF and return without model inference (as supported by tests);
+- [x] Real unreviewed pair 1/1 refuses with no source/citation while E3b OFF (real ON untested);
+- [x] Synthetic positive fixture with E2 human support receives same deterministic E3 ID, not a new model reference;
+- [x] Synthetic concurrency, stale source, contradictory review and unsupported question paths abstain without source output;
+- [x] No real source review writes, cloud, model downloads/stops, normal chat/voice/TaskFrame changes or PR merge.
 
 **Scope:** This is the **presentation**
 stage of E3b, not an LLM rewriting
@@ -3241,3 +3229,39 @@ paraphrase cannot count as
 independently verified factuality.
 
 Guide: `docs/SATOU_V517_E3B_GROUNDED_EVIDENCE_PRESENTATION.md`.
+
+
+---
+
+## E3b actual Windows results — 43 focused and 1370 full PASS (2026-11-09)
+
+User fetched and switched to the E3b branch, confirmed
+`git pull --ff-only` **Already up to date**, and ran:
+
+- E3b focused: `Ran 43 tests in 1.256s; OK` — **43 pass, 0 failures/errors/skips**.
+- Full regression: `Ran 1370 tests in 30.808s; OK (skipped=5)` — **1365 pass, 5 expected Windows symlink-permission skips, zero failures/errors**.
+- E2 36 and E3 44 tests were included and passed in the full suite.
+- Real Satou CLI: `/grounded-presentation-status` reported **OFF**;
+  `/grounded-brief 1 1 ...` and `/grounded-panel 1 1 ...`
+  both abstained with no citation or source details;
+  `/evidence-ledger-status` reported **0 human reviews, 0 reviewed pairs, 0 stale, write OFF**, followed by normal `/exit`.
+- This validates **default-OFF CLI** and synthetic
+  positive/negative flows, **not** real reader-ON
+  knowledge citation or independent truth of
+  any Wikipedia-hosted candidate. Real E3b-ON
+  smoke remains optional/unobserved.
+
+**Disposition:** E3b Windows gate **PASS**.
+Draft PR #29 remains **unmerged** and
+reader flags **OFF by default**. No live
+review write, cloud/model download, forced
+VRAM action, new permissions, or regular
+chat/voice behavior change.
+
+**Next E4:** collect reproducible, opt-in
+multimodel performance and answer-quality
+evidence from existing public 60-case
+fixtures, with strict local-only/non-pulling
+startup and privacy/thermal boundaries.
+Do not infer model factual accuracy merely
+from successful E3b unit tests.
