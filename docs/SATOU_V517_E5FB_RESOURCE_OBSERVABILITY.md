@@ -309,6 +309,93 @@ threshold claims. The earlier E5f-a voice loop can be used
 without additional installs or exposing private utterances.
 No default `.env` change is justified by this snapshot alone.
 
+## Owner three-phase voice resource series — 2026-11-09
+
+The owner captured **three manually identified activity phases**,
+each comprising 5 snapshots (1s requested spacing), while the
+installed `qwen3.5:4b-q4_K_M` was in Ollama residency. The user's
+labels are "preparing voice", "after asking" and "model answering
+with voice"; the resource probe is NOT synchronized to Ollama
+request boundaries or actual audio output. These are *short
+sampling windows*, not continuous peak monitoring.
+
+| Signal | Voice preparation | After question | Voice answer/playback |
+|---|---:|---:|---:|
+| Available RAM mean (MiB) | 14,749.8 | 14,431.0 | 14,398.2 |
+| Available RAM range (MiB) | 14,540–14,891 | 14,359–14,523 | 14,388–14,404 |
+| NVIDIA memory.used (MiB) | 2,443 | 2,447 | 2,447 |
+| GPU power mean (W) | 8.84 | 16.78 | 4.32 |
+| GPU power max sampled (W) | 14.5 | **37.0** | 4.4 |
+| GPU temp max sampled (°C) | 46 | **56** | 43 |
+| Ollama active models | 1 | 1 | 1 |
+| Ollama sum `size_vram` (MiB) | 1,715 | 1,715 | 1,715 |
+
+All 15 read-only requests succeeded. Each phase's associated
+`ollama ps` confirmed only Qwen3.5 4B at **SIZE 3.7 GB**,
+**52% CPU/48% GPU model placement**, context **4096**, with
+roughly one minute of remaining residency. This placement is not
+real-time utilization, and GPU memory.used covers **all** apps.
+The Ollama model size_vram report remained 1,715 MiB across
+all phases, while device-wide NVIDIA used memory rose only
+4 MiB from preparation to later windows. Sensor definitions
+differ; do not infer actual per-process VRAM or that the
+model's GPU memory requirement peaks at 2,447 MiB.
+
+The power/temperature elevation in the user's "after asking"
+phase (sampled peak **37W, 56°C**) is **consistent** with
+GPU computation but cannot be attributed to a particular
+model operation or proven to be thermal peak. GPU power during
+voice-answer samples was 4.3–4.4W, consistent with an idle-like
+GPU while CPU Piper / audio playback may continue. Because
+these windows aren't synchronized with the LLM stream, the
+data do not establish per-request peak VRAM.
+
+### The same run's actual voice log
+
+With single-primary ON, E5a OFF, D3 interactive, Piper priming
+OFF, Qwen4B:
+- Ollama voice warmup wall **8.63s** (`load_duration=0.00s` as
+  separately reported by its diagnostic); Whisper preload
+  **0.69s**, Piper preload **0.88s**.
+- Microphone STT **0.78s** with nonzero transcription noise
+  (initial word transcribed `Apapah` rather than `Apa`).
+- First Ollama token **2.03s**. WAV/player-dispatch signal
+  **5.30s** (NOT audible), full LLM generation finished
+  **5.48s**, **50 tokens**.
+- The first post-`music.play()` callback was at **6.80s**
+  (still NOT an acoustic hearing timestamp).
+- Piper chunk 1 synth **1.90s**, subsequent chunk synth
+  **0.18s / 0.10s**.
+- Playback durations **8.94s / 4.27s / 2.19s**
+  (sum **15.40s**), total live response plus TTS **22.02s**;
+  3/3 chunks played.
+- The topical response included an oversimplified/inaccurate
+  technical explanation of Java bytecode/runtime compilation;
+  this is an **answer-quality** issue independent of resource
+  occupancy. Any opt-in NRO progress feedback must NOT
+  pre-empt the answer, contradict it, or invent facts.
+
+**Engineering interpretation:** No observed severe GPU
+thermal signal or escalating allocation in these short
+samples. Keep one primary LLM and manual specialists; defer
+automatic admission/eviction thresholds. Improving perceived
+voice responsiveness calls for separately measured
+sentence segmentation, Piper first-chunk synthesis, audio
+device startup and full spoken playback duration. Do not
+confuse **first token**, **WAV dispatch**, **playback-start
+callback** and **audible onset** (not measured). In particular,
+do not play an unnecessary spoken acknowledgement over Piper
+when the answer is already queued.
+
+**E5f-c evaluation-only outcome:** preliminary GPU/resource
+observability is sufficient to DEFER implementing automatic
+admission; a true continuous peak trace and a matched
+controlled second run are still needed to make positive
+VRAM-safety claims. Next implementation priority should be
+the opt-in latency-safe E5g voice coordinator (quiet visual
+feedback by default) or playback-pipeline profiling,
+not hidden autonomous model switching.
+
 ## Acceptance checklist
 
 - [x] 12 focused E5f-b tests pass on Windows
