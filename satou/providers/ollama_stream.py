@@ -9,8 +9,13 @@ import time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
+# Lazy-imported by Ollama.chat_stream, so this shared error parent is safe.
+# E5b failure monitoring must handle exactly the same provider errors
+# for streaming and nonstreaming calls.
+from satou.providers.ollama import ProviderError
 
-class StreamProviderError(RuntimeError):
+
+class StreamProviderError(ProviderError):
     pass
 
 
@@ -28,6 +33,9 @@ def stream_chat(client, model, messages, *, num_ctx=4096, max_tokens=128,
         method="POST",
     )
     start = time.perf_counter()
+    # Never leave previous successful response statistics after a stream error.
+    client.last_stats = {}
+    client.last_done_reason = None
     completed = False
     try:
         with urlopen(request, timeout=client.timeout) as response:
@@ -43,7 +51,9 @@ def stream_chat(client, model, messages, *, num_ctx=4096, max_tokens=128,
                 if token:
                     yield token
                 if event.get("done") is True:
-                    if event.get("done_reason") == "length":
+                    reason = event.get("done_reason")
+                    client.last_done_reason = reason if isinstance(reason, str) else None
+                    if reason == "length":
                         raise StreamProviderError(
                             "Jawaban mencapai batas token dan belum selesai. "
                             "Tingkatkan SATOU_VOICE_MAX_TOKENS atau minta jawaban lebih singkat."
