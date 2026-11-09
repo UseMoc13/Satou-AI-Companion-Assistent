@@ -95,6 +95,7 @@ class SilentPrimingTests(unittest.TestCase):
         assistant = Mock()
         assistant.settings = fake_settings(piper_prime_enabled=False)
         assistant.local.preload.return_value = {"load_duration": 0}
+        assistant._thermal_guard = None
         voice = VoiceEngine(assistant)
         with patch.dict("sys.modules", {
             "faster_whisper": SimpleNamespace(WhisperModel=Mock())
@@ -108,6 +109,7 @@ class SilentPrimingTests(unittest.TestCase):
         assistant = Mock()
         assistant.settings = fake_settings(piper_prime_enabled=True, profile=True)
         assistant.local.preload.return_value = {"load_duration": 0}
+        assistant._thermal_guard = None
         voice = VoiceEngine(assistant)
         with patch.dict("sys.modules", {
             "faster_whisper": SimpleNamespace(WhisperModel=Mock())
@@ -123,6 +125,7 @@ class SilentPrimingTests(unittest.TestCase):
         assistant = Mock()
         assistant.settings = fake_settings(piper_prime_enabled=True)
         assistant.local.preload.return_value = {"load_duration": 0}
+        assistant._thermal_guard = None
         voice = VoiceEngine(assistant)
         with patch.dict("sys.modules", {
             "faster_whisper": SimpleNamespace(WhisperModel=Mock())
