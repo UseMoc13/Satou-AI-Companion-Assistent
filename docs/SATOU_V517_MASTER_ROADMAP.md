@@ -2993,7 +2993,7 @@ stacked Draft PRs remain unmerged.
    with an external source URL,
    general truth certificate,
    or model-generated citation.
-5. **43 new synthetic tests** for
+5. **44 E3 synthetic tests after test-only clock fix** for
    all refusal boundaries,
    precise status, stale review,
    invalid HTTPS, expired source,
@@ -3007,11 +3007,11 @@ stacked Draft PRs remain unmerged.
    existing conversation history.
 
 **Test acceptance: PENDING user Windows.**
-- [ ] E3 **43/43** focused offline tests
+- [ ] E3 **44/44** focused offline tests after clock-fixture correction
 - [ ] E2 **36** compatibility tests,
   all E1/D3a/D3 suites remain green
-- [ ] Full **1326 expected**
-  (= prior 1283 + 43), prior
+- [ ] Full **1327 expected**
+  (= prior 1283 + 44), prior
   Windows symlink skips may remain
 - [ ] CLI `/grounded-status` reports
   default OFF, no DB/model calls
@@ -3050,3 +3050,18 @@ with deterministic checks, then
 **E4** family-specialist model
 comparison on 60 public cases
 and short source-grounding cases.
+
+
+---
+
+## E3 first Windows run and test-only clock fixture correction — 2026-11-09
+
+User ran the initial E3 code on Windows:
+- **Focused E3:** 43 tests / **42 pass, 1 assertion failure, 0 skips** (0.858s).
+- **Full regression:** 1326 tests / **1320 pass, 1 assertion failure, 5 known Windows symlink skips** (21.732s).
+- **Only failing case in both:** `GroundedCliTests.test_real_command_after_synthetic_human_review`. The fixture uses synthetic `now=1000` plus 30 days and its direct test path passes `now=2000`; the CLI path correctly used current November 2026 time and marked the source **expired**. The test erroneously expected a citation. This is a deterministic test-time mismatch, not an E3 freshness-policy defect.
+- **Test-only patch:** pinned `time.time` to synthetic 2000 during the positive CLI scenario and added a **new 44th test** exercising CLI source expiration after `1000+31*86400`. The engine code and production validation are unchanged. Commit `fe83b42`.
+- **New test gate PENDING:** focused **44** and full **1327**; do not claim PASS until the user retests.
+- **Live CLI smoke:** `/grounded-status` → E3 OFF; `/grounded-answer 1 1 ...` → OFF refusal with **no citation**; `/evidence-ledger-status` → **0 human reviews, Write OFF**; normal exit. No data writes, source promotion, Ollama download, E2 review approval or merge requested.
+
+Draft PR #28 remains unmerged and stacked on E2 PR #27.
