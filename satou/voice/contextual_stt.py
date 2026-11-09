@@ -40,10 +40,12 @@ _PROGRAM_MARKERS = frozenset({
     "github", "laravel", "postgresql", "html", "css", "nodejs",
     "node", "coding",
 })
-_GAME_MARKERS = frozenset({
-    "game", "games", "gaming", "hollow", "knight", "silksong",
-    "cherry", "blasphemous", "roguelike",
-})
+# A generic "game" or a novel unknown title (e.g. "game ZELE")
+# is NOT sufficient to bias Whisper toward Hollow Knight.
+_KNOWN_GAME_ANCHORS = (
+    "hollow knight", "silksong", "dead cells", "team cherry",
+    "blasphemous",
+)
 
 
 def valid_context_topic(topic: object) -> str:
@@ -59,7 +61,11 @@ def topic_from_verified_text(text: object) -> str | None:
         return None
     tokens = set(re.findall(r"[a-z0-9]+", text.casefold()))
     coding = bool(tokens & _PROGRAM_MARKERS)
-    gaming = bool(tokens & _GAME_MARKERS)
+    folded = text.casefold()
+    gaming = any(
+        re.search(r"(?<!\w)" + re.escape(anchor) + r"(?!\w)", folded)
+        for anchor in _KNOWN_GAME_ANCHORS
+    )
     if coding == gaming:  # no clue, or cross-topic / ambiguous
         return None
     return TOPIC_PROGRAMMING if coding else TOPIC_GAMES
