@@ -77,7 +77,8 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
     totals = {"synthesis": 0.0, "playback": 0.0}
     produced = 0
     played = 0
-    first_audio = None
+    first_audio = None  # legacy metric: WAV queued -> player dispatch (NOT audible)
+    first_playback_start = None  # event callback after pygame music.play()
     complete = False
     started = time.perf_counter()
 
@@ -150,8 +151,23 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
                 if first_audio is None:
                     first_audio = time.perf_counter() - started
                     if profile:
-                        print(f"[Profile] Ollama-to-Piper first audio: {first_audio:.2f}s")
-                duration = player(audio, cancel, on_speaking if idx == 0 else None)
+                        print(f"[Profile] Ollama-to-Piper first audio: {first_audio:.2f}s "
+                              "(WAV dispatch, before player init; NOT audible TTFA)")
+
+                def first_playback_callback() -> None:
+                    nonlocal first_playback_start
+                    if first_playback_start is None:
+                        first_playback_start = time.perf_counter() - started
+                        if profile:
+                            print("[Profile] First playback-start callback: "
+                                  f"{first_playback_start:.2f}s "
+                                  "(after music.play request, NOT acoustic onset)")
+                    if on_speaking is not None:
+                        on_speaking()
+
+                duration = player(
+                    audio, cancel, first_playback_callback if idx == 0 else None
+                )
                 totals["playback"] += duration
                 played += 1
                 if profile:
@@ -179,6 +195,7 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
         "answer": "".join(answer_parts),
         "complete": complete and not cancel.is_set(),
         "chunks": played,
-        "first_audio": first_audio,
+        "first_audio": first_audio,  # backwards-compatible dispatch time
+        "first_playback_start": first_playback_start,
         **totals,
     }
