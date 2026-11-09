@@ -2,7 +2,7 @@
 
 **Status:** new implementation on branch
 `feature/v5-17-e3-grounded-answer-contract`, stacked on E2 Draft PR #27.
-**NOT yet Windows-validated; all PRs remain Draft/unmerged**.
+**Initial Windows run observed ONE synthetic CLI-clock fixture failure; test-only patch committed, Windows retest PENDING. All PRs remain Draft/unmerged**.
 No normal conversation, voice, source, cloud, or model defaults changed.
 
 ## Why this milestone
@@ -169,7 +169,7 @@ git fetch origin
 git switch --track origin/feature/v5-17-e3-grounded-answer-contract
 git pull --ff-only
 
-REM E3: 43 newly authored synthetic offline tests
+REM E3: 44 synthetic offline tests after one regression addition
 python -m unittest discover -s tests -p "test_v517_e3_grounded_answer_contract.py" -v
 
 REM E2 compatibility
@@ -179,7 +179,7 @@ REM Full suite
 python -m unittest discover -s tests -v
 ```
 
-**Expected full inventory: 1326** (previous E2 1283 + 43).
+**Expected post-fix full inventory: 1327** (previous E2 1283 + E3 44).
 The existing Windows environment may skip 5 symbolic-link
 permission cases. **These are expected counts, NOT passing
 Windows results** until the actual commands run.
@@ -207,8 +207,8 @@ at **0** real stored reviews after these queries.
 
 ### Acceptance checklist
 
-- [ ] E3 **43 focused** offline tests pass on Windows
-- [ ] E2 **36** and full expected **1326** tests pass
+- [ ] E3 **44 focused post-fix** offline tests pass on Windows
+- [ ] E2 **36** and full expected **1327 post-fix** tests pass
 - [ ] E3 status and command OFF by default; zero provider calls
 - [ ] E3 reader ON does **not** activate E2 write
 - [ ] Missing manual review -> explicit abstention/no citation
@@ -235,3 +235,60 @@ factuality, instruction following, latency,
 VRAM, voice UX and TaskFrame context, without
 assuming a single local small model can
 self-certify facts.
+
+
+## First Windows run, diagnosed fixture-clock bug, and correction — 2026-11-09
+
+The user's Windows CMD run successfully fetched/switched to
+`feature/v5-17-e3-grounded-answer-contract` and fast-forward status
+was already up to date. Before this patch:
+
+| Test scope | Ran | Pass | Failure | Skip | Summary |
+| --- | ---: | ---: | ---: | ---: | --- |
+| E3 focused | 43 | 42 | 1 | 0 | `FAILED (failures=1)`, 0.858s |
+| Full regression | 1326 | 1320 | 1 | 5 | `FAILED (failures=1, skipped=5)`, 21.732s |
+
+There was **one distinct failing case in both runs**:
+`GroundedCliTests.test_real_command_after_synthetic_human_review`.
+Its fixture created knowledge with `add_sources(..., now=1000,
+fresh_days=30)`; the direct contract tests correctly use
+`_respond(now=2000)` to stay within that synthetic date range.
+However, the **CLI** calls production `grounded_answer()`
+without a clock override, so it read the actual Windows wall clock
+in November 2026 and correctly refused the 1970-era source as expired.
+The assertion expected an `[E3:...]` citation, but the output
+was a safe `source_expired` abstention. This is a **unit-test
+fixture clock mismatch**, NOT evidence the real knowledge DB was
+corrupted, and NOT a reason to remove source freshness verification.
+
+**Test-only correction (commit `fe83b42`):**
+`test_real_command_after_synthetic_human_review` now patches
+`satou.research.grounded_answer_contract.time.time` to `2000`
+during the synthetic CLI invocation, consistently with the other
+fixture tests. A new
+`test_cli_real_clock_expired_source_abstains` uses simulated
+clock `1000+31*86400` and asserts that a reviewed but expired
+source still **does not generate a citation** and never calls
+Ollama or cloud. The production contract, freshness gate,
+claim validation and normal CLI **were not weakened or changed**.
+
+**New expected inventory:** E3 focused **44**, full **1327**
+(1283 preceding E2 + 44 E3). **Post-fix Windows results not
+yet provided**; do NOT mark green based on commit alone.
+
+The real manual CLI smoke in the same first run **passed**:
+- `/grounded-status` showed E3 OFF (default);
+- `/grounded-answer 1 1 ...` abstained without citation or
+  database/model access while E3 OFF;
+- `/evidence-ledger-status` showed **0 human decisions**,
+  **0 reviewed pairs**, **0 stale**, write OFF;
+- `/exit` was normal.
+
+Five full-suite Windows symlink skips were consistent with earlier
+runs. The logged `argparse: error` lines inside negative tests
+finished `ok` and are **not** separate test errors.
+
+**Retest:** `git pull --ff-only` on the E3 branch, then rerun
+the 44-case E3 focused suite and full suite. No model downloads,
+internet research, E2 human review, E3 enablement, personal
+knowledge write or merge is required.
