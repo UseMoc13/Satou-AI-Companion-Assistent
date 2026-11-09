@@ -33,6 +33,14 @@ model per block. It does **not** change Satou's router, memory, voice
 or tool permissions, write transcripts, download models, auto-retry or
 contact cloud services. Without `--run`, it makes **zero** model calls.
 
+**E5d Windows validation:** 16/16 focused tests; 1,534 full-suite
+tests OK with 6 Windows symlink skips. One manually started 8/8
+grouped-first live run showed Qwen4B's consecutive load time dropping
+from 7.69s to 0.90s, while alternating Qwen4B calls each showed
+8.84s load. This is initial evidence, **not proof of VRAM eviction or
+a statistically sound auto-routing rule**. A reverse-order run remains
+optional. [See the per-request numbers and caveats](docs/SATOU_V517_E5D_PAIRED_LATENCY.md).
+
 ```powershell
 python -m unittest discover -s tests -p "test_v517_e5d_latency_probe.py" -v
 python -m scripts.e5d_latency_probe
