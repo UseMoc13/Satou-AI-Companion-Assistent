@@ -67,8 +67,9 @@ generate filler while a larger LLM loads.
 | E5d | 8/12-call grouped vs alternating benchmark | 16 focused + 1534 full tests OK; first 8/8 live; reverse order optional |
 | E5e-a | NRO safe config, pure policy, DND, explicit read-only CLI simulation, no scheduler/audio | Windows **23/23 focused; 1,557 full tests OK (6 skipped)**; policy accepted, real events pending |
 | **E5e-b (CURRENT)** | Opt-in single-primary auto-routing, voice warmup/model/TTL consistency, manual overrides preserved | **Windows 21/21 focused + 1,578 full tests OK (6 skipped)**, CLI smoke accepted; measured voice/quality A/B pending |
-| **E5f-a (CURRENT)** | First-audio WAV dispatch vs playback-start measurement + optional silent CPU Piper priming (default OFF) | 12 new mocked tests; Windows voice latency A/B and regression pending |
-| E5f-b | Resource admission and measured end-to-end audio/VRAM observability (no new hidden model) | Thermal/memory budgets, avoid unsafe unload, no auto-download |
+| E5f-a | First-audio WAV dispatch vs playback-start callback, optional silent CPU Piper priming (default OFF) | **Windows 12/12 focused, 1,590 regression OK (6 skipped)**; real priming speedup not established |
+| **E5f-b (CURRENT)** | Manual bounded read-only snapshots: RAM, NVIDIA GPU memory (all processes), Ollama resident models | 12 offline tests submitted; Windows validation & first real sensor snapshots pending |
+| E5f-c | Evaluate thresholds / resource admission using measured evidence; do not enable automatically | Real RAM/VRAM baselines, sensor failure safety, no automatic unload |
 | E5g | Real opt-in **NRO latency feedback** coordinator with silent-first default and Piper scheduling | No extra speech in focused work, interrupt safety, no added latency to useful answer |
 | E5h | **Ambient visual events** if a real avatar layer exists; idle-only event scheduler | No extra model, no unsolicited voice, DND/cooldown, explicit idle/focus signal |
 | E5i | Separately opt-in **spoken random companion events** with adaptive frequency | Hard mute, ESC/voice interrupt, no event while work/loading, no repeated prompting |
