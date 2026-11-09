@@ -19,6 +19,26 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5b — guided local recovery (DRAFT / default OFF)
+
+**E5a Windows acceptance passed:** 15/15 focused and 1482 regression
+tests (6 expected symlink skips), zero failures. One explicit real
+multi-family TaskFrame handoff kept the Hollow Knight topic after
+Qwen3.5 4B → Llama3.2 3B, though the observed model cold-start cost
+was material.
+
+E5b introduces a separately optional **RAM-only metadata failure
+advisor**, not automatic failover. Set
+`SATOU_E5_FAILURE_ADVISOR_ENABLED=true` *and*
+`SATOU_E5_MULTIMODEL_ENABLED=true` to opt in after tests. The
+`/e5-fallback-status` command displays only the last failed
+local model and a coarse failure category for the active task, and
+suggests a **manual** retry when appropriate. It never stores user
+text, re-executes a request, switches to cloud, or grants a tool.
+
+Read [E5b design and Windows acceptance commands](docs/SATOU_V517_E5B_GUIDED_FALLBACK.md).
+E5b unit tests require Windows validation; all stacked PRs remain Draft.
+
 ## SATOU v5.17-E5a — local model handoff (DRAFT / default OFF)
 
 After the user-run matched E4e 384-token trial (14 public cases,

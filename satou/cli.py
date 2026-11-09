@@ -134,6 +134,9 @@ def _task_command(command: str, ai: Assistant) -> None:
         handoff = getattr(ai, "_e5_handoff", None)
         if handoff is not None:
             handoff.forget_task(closed_task_id)
+        advisor = getattr(ai, "_e5_fallback", None)
+        if advisor is not None:
+            advisor.forget_task(closed_task_id)
     print(message)
 
 
@@ -315,6 +318,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /model-registry, /model-status, /model-preview TEKS,')
         print('         /model-pin fast|chat, /model-unpin (router OFF default)')
         print('         /e5-status (E5a benchmark candidates; default OFF)')
+        print('         /e5-fallback-status (E5b manual-only, default OFF)')
         print('         /residency-status (Ollama /api/ps + GPU, baca-saja), /residency-policy')
         print('         /resource-profiles, /resource-profile status|interactive|low-memory|off')
         print('         /embedding-diagnostics status|on|off|reset (RAM, konten tidak disimpan)')
@@ -370,6 +374,15 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print('[Satou] Pemeriksaan lokal belum tersedia.')
     elif command.startswith('/task-'):
         _task_command(command, ai)
+    elif command == '/e5-fallback-status':
+        advisor = getattr(ai, "_e5_fallback", None)
+        if advisor is None:
+            print("[Satou] E5b guided local fallback: OFF (default).")
+        else:
+            task_context = getattr(ai, "_task_context", None)
+            active_task = task_context.active_id if task_context is not None else None
+            for line in advisor.status_lines(active_task):
+                print(line)
     elif command == '/e5-status':
         tracker = getattr(ai, "_e5_handoff", None)
         if tracker is None:
@@ -795,6 +808,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         handoff = getattr(ai, "_e5_handoff", None)
         if handoff is not None:
             handoff.reset()
+        advisor = getattr(ai, "_e5_fallback", None)
+        if advisor is not None:
+            advisor.reset()
         ai.history.clear()
         clear = getattr(ai, "clear_answer_candidates", None)
         if callable(clear):

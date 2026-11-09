@@ -3,6 +3,7 @@ from satou.core.thermal_guard import ThermalGuard
 from satou.core.task_context import TaskContextManager
 from satou.core.model_policy import ModelRegistry, StickyModelRouter
 from satou.core.multimodel_handoff import benchmark_registry, ModelHandoffTracker
+from satou.core.guided_fallback import GuidedLocalFallback
 from satou.core.model_residency import ModelLifetimePolicy
 from satou.core.resource_profiles import (
     ResourceProfileManager, KnowledgeEmbeddingLifetimeAdapter,
@@ -66,6 +67,13 @@ class Assistant:
             else None
         )
         self._e5_handoff = ModelHandoffTracker() if e5_enabled else None
+        # E5b is a separate explicit opt-in requiring E5a's local pair.
+        # No provider, retry, GPU probe, or transcript persistence.
+        self._e5_fallback = (
+            GuidedLocalFallback() if e5_enabled and getattr(
+                settings, "e5_failure_advisor_enabled", False
+            ) else None
+        )
         # Explicit, RAM-only task slots. The same active history is shared by
         # !fast, !local, and other allowed backends; the model is not its owner.
         self._task_context = (
@@ -133,6 +141,24 @@ class Assistant:
             tracker.commit_success(
                 model=decision.model, task_id=self._e5_task_id(),
             )
+            fallback = getattr(self, "_e5_fallback", None)
+            if fallback is not None:
+                fallback.clear_success(task_id=self._e5_task_id())
+
+    def _e5_record_failure(self, decision, backend: str,
+                           expected_generation: int | None,
+                           *, truncated: bool = False) -> None:
+        """Only metadata for the original task scope; never retry locally."""
+        fallback = getattr(self, "_e5_fallback", None)
+        if fallback is None or decision is None or backend == "cloud":
+            return
+        if self._task_generation() != expected_generation:
+            return  # A task switch must not inherit a different task's failure.
+        fallback.record_failure(
+            model=decision.model,
+            category="generation_limit" if truncated else "provider_error",
+            task_id=self._e5_task_id(),
+        )
 
     def _task_generation(self) -> int | None:
         context = getattr(self, "_task_context", None)
@@ -441,6 +467,10 @@ class Assistant:
                         keep_alive=self._local_keep_alive(backend),
                     )
             except ProviderError:
+                self._e5_record_failure(
+                    model_decision, backend, task_generation,
+                    truncated=getattr(self.local, "last_done_reason", None) == "length",
+                )
                 # A length-truncated *first* reply must not erase the
                 # user's sole task description. Preserve only their
                 # original words in RAM as a low-trust task brief.
@@ -570,6 +600,12 @@ class Assistant:
                         self._ensure_task_generation(task_generation)
                         chunks.append(part)
                         yield part
+                except ProviderError:
+                    self._e5_record_failure(
+                        model_decision, backend, task_generation,
+                        truncated=getattr(self.local, "last_done_reason", None) == "length",
+                    )
+                    raise
                 finally:
                     close = getattr(iterator, "close", None)
                     if close is not None:
@@ -584,6 +620,7 @@ class Assistant:
         if cancel is not None and cancel.is_set():
             return
         if not answer.strip():
+            self._e5_record_failure(model_decision, backend, task_generation)
             raise ProviderError("Respons streaming kosong")
         self._ensure_task_generation(task_generation)
         self._save_stream_turn(prompt, answer)
