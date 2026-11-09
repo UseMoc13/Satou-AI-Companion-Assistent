@@ -1,0 +1,121 @@
+# Satou v5.17-E5f-b — On-demand Resource Observability (Draft)
+
+**2026-11-09 | Manual only | Read-only | No hidden model calls**
+
+## Why this is the next gate
+
+E5f-a passed the owner's Windows regression (**12/12 focused,
+1,590 full tests OK, 6 symlink skips**). One Qwen2B Piper
+priming OFF/ON comparison showed first-playback callbacks of
+**2.31 vs 2.29 seconds**, with different response lengths.
+That does **not** justify enabling priming, nor selecting Qwen4B
+as the universally fastest model.
+
+Before changing the Satou single-primary strategy, we need
+a *grounded* view of which Ollama models are resident and
+whether device-wide memory pressure changes before and after
+a real user-controlled voice turn.
+
+Existing `/residency-status` already provides **one** read-only
+snapshot. E5f-b adds an independent **bounded manual CLI script**
+for repeating a few measurements. It reuses existing D2's
+strict local `/api/ps` client and B's read-only `nvidia-smi`
+sensor; it does not introduce another Ollama API client.
+
+## What is (and is not) measured
+
+- **System RAM available/total** from already installed optional
+  `psutil`. If unavailable, report unknown; never install packages.
+- **NVIDIA GPU memory used, temperature, power** from the existing
+  fixed-argv `nvidia-smi` sensor. The existing sensor chooses the
+  *hottest* GPU on multi-GPU devices. Its memory reading refers
+  to the selected device **across all applications**, not
+  Satou or the current model.
+- **Ollama active model count + sum of `size_vram`** as reported
+  by `GET http://127.0.0.1:<port>/api/ps` (also accepts
+  `localhost`). The sum is **not** equivalent to total used GPU
+  memory, and cannot prove which process owns an allocation.
+- Each of up to five observations is independent. No process
+  attribution, PCIe transfer, audio-onset measurement, GPU
+  allocation or automatic performance ranking is attempted.
+
+A zero from a successfully empty Ollama snapshot means Ollama
+reported **zero** active models; an unavailable probe is labelled
+*sensor tidak tersedia* or *Ollama tidak tersedia*, **never zero**.
+
+## Privacy and safety contract
+
+- Dry-run **default**; no local API read, GPU sensor, model call or
+  file write unless the user explicitly passes `--run`.
+- `--run` performs at most **5** samples, with **0.5–5s** intervals,
+  synchronously in the foreground. No scheduler or background worker.
+- The Ollama URL must be the existing loopback **HTTP** endpoint;
+  remote hosts, HTTPS redirects, URL credentials and paths are refused
+  through the existing `ResidencyMonitor` validation.
+- Read-only `GET /api/ps`; no `pull`, `stop`, inference,
+  warmup, unload, cloud, new prompt, screen, microphone or TTS calls.
+- Only bounded resource numbers are printed, no messages,
+  transcripts, API keys, source content, raw server JSON or files.
+- Failure of each sensor is shown as unknown, not interpreted as
+  a model unloaded or a GPU-safe state.
+- This adds **no `.env` switch**: deliberate `--run` is the
+  explicit consent gate. Existing `SATOU_OLLAMA_URL` configuration
+  must already resolve to HTTP localhost.
+
+## Windows acceptance — offline mocked tests first
+
+```powershell
+git fetch origin
+git switch --track origin/feature/v5-17-e5fb-resource-observability
+python -m unittest discover -s tests -p "test_v517_e5fb_resource_probe.py" -v
+python -m unittest discover -s tests -v
+```
+
+**12 new offline tests** check default dry-run, bad arguments,
+remote host rejection before any sensor access, sample limits,
+zero vs unavailable semantics, sanitized failures, preinstalled
+RAM sensor, no hidden sleep, and mocked read-only resource probes.
+
+If tests pass, first inspect the dry-run help:
+
+```powershell
+python -m scripts.e5fb_resource_probe
+```
+
+It must print `DRY-RUN` without contacting Ollama or NVIDIA.
+Only if desired, collect **on demand** while Satou is idle:
+
+```powershell
+python -m scripts.e5fb_resource_probe --run --samples 3 --interval 1
+ollama ps
+```
+
+The returned resource numbers are **not** saved automatically.
+For a manual comparison, perform a normally authorized Satou
+voice turn and rerun the same resource probe afterwards.
+Keep the laptop workload reasonably similar; GPU games, browser
+rendering, Windows compositor and other processes can cause
+changes unrelated to Satou. Do not post paths, keys, logs with
+private text or output from unrelated user applications.
+
+The probe can run whether Satou is already running or not;
+it has no integration with Satou request boundaries, so it does
+**not** measure exact per-request peak VRAM. Further E5f-c
+profiling should only be proposed after real Windows data.
+For existing voice startup numbers, continue using
+`SATOU_PROFILE=true`; do not conflate them with this probe.
+
+## Acceptance checklist
+
+- [ ] 12 focused E5f-b tests pass on Windows
+- [ ] Full suite regression passes
+- [ ] Default dry-run causes no local API/sensor/model calls
+- [ ] Explicit read-only --run yields grounded resource snapshots
+- [ ] Unknown sensor never displayed as zero or safety guarantee
+- [ ] Repeated manual snapshot used to examine resource pressure
+- [ ] No auto model routing, stop/pull, cloud, file writes or speech
+- [ ] PR remains Draft; no merge to develop without owner approval
+
+This stage is *observability only*, not an automatic Resource
+Admission Controller, model sleep implementation or audible TTFA
+measurement.
