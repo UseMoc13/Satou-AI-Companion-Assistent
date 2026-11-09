@@ -53,6 +53,14 @@ class Settings:
     voice_confirm_logprob: float = float(os.getenv("SATOU_VOICE_CONFIRM_LOGPROB", "-0.85"))
     mic_device: str = os.getenv("SATOU_MIC_DEVICE", "").strip()
     stt_prompt: str = os.getenv("SATOU_STT_PROMPT", "Satou, Ollama, Python, Windows, laptop, jam, cuaca, aplikasi.")
+    # E5g-d2: no extra model. Only append curated hints based on a manually
+    # configured topic or an explicitly F7/F8-approved previous turn.
+    # 'auto' never trusts unconfirmed Whisper text. Default OFF.
+    stt_context_hints_enabled: bool = _flag("SATOU_STT_CONTEXT_HINTS_ENABLED", False)
+    stt_context_topic: str = os.getenv("SATOU_STT_CONTEXT_TOPIC", "auto").strip().lower()
+    # Separate opt-in: small, audited patterns ask for F7/F8 review rather
+    # than guessing replacement words. Still requires voice_confirmation.
+    stt_selective_review_enabled: bool = _flag("SATOU_STT_SELECTIVE_REVIEW_ENABLED", False)
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     piper_speed: float = float(os.getenv("SATOU_PIPER_SPEED", "1.0"))
