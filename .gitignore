@@ -24,3 +24,6 @@ models/
 *.zip
 
 workspace/
+
+# Private/local benchmark assessments and metadata (not repository fixtures)
+/benchmarks/e4_reviews/
