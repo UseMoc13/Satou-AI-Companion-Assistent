@@ -80,6 +80,9 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
     first_audio = None  # legacy metric: WAV queued -> player dispatch (NOT audible)
     first_playback_start = None  # event callback after pygame music.play()
     complete = False
+    # Differentiate LLM stream exhaustion from uninterrupted TTS playback.
+    # The entire answer may already exist when ESC stops a later WAV chunk.
+    generation_complete = False
     started = time.perf_counter()
 
     def offer(value):
@@ -93,7 +96,7 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
 
     with tempfile.TemporaryDirectory(prefix="satou-live-tts-") as folder:
         def producer():
-            nonlocal produced, complete
+            nonlocal produced, complete, generation_complete
             try:
                 def synth_phrase(phrase):
                     nonlocal produced
@@ -120,6 +123,9 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
                         synth_phrase(phrase)
                 else:
                     if not cancel.is_set():
+                        # End-of-stream happened even if subsequent TTS audio
+                        # playback is interrupted by ESC.
+                        generation_complete = True
                         for phrase in accumulator.finish():
                             synth_phrase(phrase)
                         complete = not cancel.is_set()
@@ -194,6 +200,7 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
     return {
         "answer": "".join(answer_parts),
         "complete": complete and not cancel.is_set(),
+        "generation_complete": generation_complete,
         "chunks": played,
         "first_audio": first_audio,  # backwards-compatible dispatch time
         "first_playback_start": first_playback_start,

@@ -19,6 +19,36 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5g-d1 — see model text after ESC interrupts speech (DRAFT)
+
+Owner Windows voice tests validated **23/23 E5g-d0 focused tests**
+and **1,659 total tests (6 Windows symlink skips)**. With Piper
+speaking, the owner pressed ESC after Ollama had generated
+the text, but its answer wasn't printed because live-stream
+completion was tied to uninterrupted TTS playback.
+
+New optional `SATOU_VOICE_SHOW_INTERRUPTED_TEXT=false`
+(default OFF) distinguishes **LLM generation finished** from
+**TTS playback finished**. Pressing ESC still stops audio;
+when opted in, terminal output shows **only already-generated
+LLM text** as either `[teks lengkap; audio dihentikan]`
+or `[teks parsial; respons dibatalkan]`. No new model,
+audio generation, replay, persistent vocabulary, or history
+write is introduced. If ESC happens before any token, no
+answer is invented. Sensitive terminal output remains
+the user's responsibility and is bounded/sanitized.
+
+```powershell
+python -m unittest discover -s tests -p "test_v517_e5gd1_interrupted_voice_text.py" -v
+python -m unittest discover -s tests -v
+# Optional voice smoke after tests pass:
+$env:SATOU_VOICE_SHOW_INTERRUPTED_TEXT="true"
+python main.py --voice
+```
+
+See [E5g-d1 ESC text preview and Windows validation](docs/SATOU_V517_E5GD1_INTERRUPTED_VOICE_TEXT.md).
+Stacked Draft, 15 new offline tests, **not yet Windows-validated**.
+
 ## SATOU v5.17-E5g-d0 — type corrections to uncertain voice transcripts (DRAFT)
 
 Speech recognition can confidently mishear a term such as

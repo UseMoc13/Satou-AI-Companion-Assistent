@@ -45,6 +45,10 @@ class Settings:
     # Optional review EVERY spoken turn (including high-confidence STT).
     # Only effective when SATOU_VOICE_CONFIRMATION is enabled. Default OFF.
     voice_review_all: bool = _flag("SATOU_VOICE_REVIEW_ALL", False)
+    # E5g-d1: on ESC while streaming voice, optionally display only the
+    # generated model text (complete or marked PARTIAL) in the local terminal.
+    # No new LLM or voice call, transcript DB write or audio resume.
+    voice_show_interrupted_text: bool = _flag("SATOU_VOICE_SHOW_INTERRUPTED_TEXT", False)
     voice_spoken_confirmation: bool = _flag("SATOU_VOICE_SPOKEN_CONFIRMATION", True)
     voice_confirm_logprob: float = float(os.getenv("SATOU_VOICE_CONFIRM_LOGPROB", "-0.85"))
     mic_device: str = os.getenv("SATOU_MIC_DEVICE", "").strip()
