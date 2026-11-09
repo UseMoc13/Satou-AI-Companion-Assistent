@@ -19,6 +19,36 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5g-d0 — type corrections to uncertain voice transcripts (DRAFT)
+
+Speech recognition can confidently mishear a term such as
+"Java Scrape" instead of JavaScript. E5g-d0 adds a local
+keyboard alternative to the existing voice confirmation:
+
+- `SATOU_VOICE_TYPED_CORRECTION_ENABLED=false` (default):
+  opt into **F7** at an existing confirmation screen, type
+  one corrected utterance (max 500 chars) then press Enter.
+- `SATOU_VOICE_REVIEW_ALL=false` (default): optionally ask
+  for review of **every** STT result, including high-confidence
+  transcription errors. Requires `SATOU_VOICE_CONFIRMATION=true`.
+- F8 accepts STT's text, F9 re-records, ESC cancels. F8
+  cannot submit a partially typed correction.
+- Input is local Windows-console only, with non-blocking
+  polling in the existing event loop (no global character
+  hook, new model, cloud request or blocking background input).
+- An explicit typed correction is used **for one question**;
+  it is **not saved to a permanent speech vocabulary**. Any
+  future vocabulary learning must have its own explicit
+  review/save approval.
+
+```powershell
+python -m unittest discover -s tests -p "test_v517_e5gd0_typed_transcript_review.py" -v
+python -m unittest discover -s tests -v
+```
+
+See [E5g-d0 typed review, controls and Windows acceptance](docs/SATOU_V517_E5GD0_TYPED_TRANSCRIPT_REVIEW.md).
+This is an unmerged Draft pending actual Windows verification.
+
 ## SATOU v5.17-E5g-b — speaking pace and English phrase voice (DRAFT)
 
 The owner accepted current voice loading/inference responsiveness:
