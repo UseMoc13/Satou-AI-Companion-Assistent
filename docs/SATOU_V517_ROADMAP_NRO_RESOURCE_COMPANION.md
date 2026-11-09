@@ -67,9 +67,10 @@ generate filler while a larger LLM loads.
 | E5d | 8/12-call grouped vs alternating benchmark | 16 focused + 1534 full tests OK; first 8/8 live; reverse order optional |
 | E5e-a | NRO safe config, pure policy, DND, explicit read-only CLI simulation, no scheduler/audio | Windows **23/23 focused; 1,557 full tests OK (6 skipped)**; policy accepted, real events pending |
 | **E5e-b (CURRENT)** | Opt-in single-primary auto-routing, voice warmup/model/TTL consistency, manual overrides preserved | **Windows 21/21 focused + 1,578 full tests OK (6 skipped)**, CLI smoke accepted; measured voice/quality A/B pending |
-| **E5f-a (CURRENT)** | First-audio WAV dispatch vs playback-start measurement + optional silent CPU Piper priming (default OFF) | 12 new mocked tests; Windows voice latency A/B and regression pending |
-| E5f-b | Resource admission and measured end-to-end audio/VRAM observability (no new hidden model) | Thermal/memory budgets, avoid unsafe unload, no auto-download |
-| E5g | Real opt-in **NRO latency feedback** coordinator with silent-first default and Piper scheduling | No extra speech in focused work, interrupt safety, no added latency to useful answer |
+| E5f-a | First-audio WAV dispatch vs playback-start callback, optional silent CPU Piper priming (default OFF) | **Windows 12/12 focused, 1,590 regression OK (6 skipped)**; real priming speedup not established |
+| E5f-b | Manual bounded read-only snapshots: RAM, NVIDIA GPU memory (all processes), Ollama resident models | **Windows 12/12 focused, 1,602 regression OK (6 skipped)**; idle and Qwen4B resident read-only snapshots accepted (GPU 2,443 MiB total used, Ollama VRAM 1,715 MiB, mean RAM available 14,830 MiB) |
+| E5f-c (EVALUATION) | 15 Qwen4B voice-phase resource snapshots, decision whether automatic admission is justified | GPU used 2,443–2,447 MiB across sampled phases; sampled max 37W/56°C; **defer automatic admission/eviction**, peaks still unproven |
+| **E5g (NEXT)** | Opt-in NRO response-status (visual/quiet first), first-chunk Piper/audio scheduling and measurable feedback gating | Voice test: 2.03s first token, 5.30s WAV dispatch, 6.80s playback callback, 22.02s total; protect interrupts, avoid filler over queued audio |
 | E5h | **Ambient visual events** if a real avatar layer exists; idle-only event scheduler | No extra model, no unsolicited voice, DND/cooldown, explicit idle/focus signal |
 | E5i | Separately opt-in **spoken random companion events** with adaptive frequency | Hard mute, ESC/voice interrupt, no event while work/loading, no repeated prompting |
 | E5j | On-demand vision / tool specialists; evaluate backend or LoRA alternatives | Permission isolation, no memory leakage or GPU stability regressions |
