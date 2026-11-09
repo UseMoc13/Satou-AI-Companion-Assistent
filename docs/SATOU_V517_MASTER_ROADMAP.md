@@ -3265,3 +3265,173 @@ fixtures, with strict local-only/non-pulling
 startup and privacy/thermal boundaries.
 Do not infer model factual accuracy merely
 from successful E3b unit tests.
+
+
+---
+
+## v5.17-E4 — public human-quality multimodel scorecard (2026-11-09)
+
+**Baseline inventory:** E3b passed real
+Windows regression **43/43 focused**, and
+**1370 full / 1365 passed + 5 known Windows
+symlink skips / 0 failures/errors**,
+including live status/brief/panel
+default-OFF smoke. E1–E3b are still
+stacked Draft PRs, not merged.
+
+**Existing A2 benchmark should not be
+repeated blindly:** On 2026-11-08, user
+ran 60 public v2 cases each on
+`qwen3.5:2b`, `qwen3:4b-instruct`
+and `qwen3.5:4b-q4_K_M`, with
+256-token cap, 4096 context and
+nonthinking output. Counts were
+**58/60, 57/60, 58/60 FINISHED**,
+medians **3.415s, 4.571s, 5.651s
+per full case**. These are single
+run completion/latency observations,
+not factual accuracy, grounding,
+context or persona correctness.
+`context_task_resume` was
+truncated on the first turn
+in all three 256-token runs,
+so it cannot measure later
+memory continuity at that cap.
+
+**E4 implementation:**
+1. New `scripts/e4_human_review.py`.
+   Default is a **pure offline**
+   14-case review plan, drawing
+   only on the existing public
+   `benchmarks/quality_suite_v2.json`
+   SHA and rubric. 14 public cases
+   span seven categories: facts(3),
+   reasoning(2), coding(2),
+   context(3), companion(1),
+   tools(2), voice(1).
+2. `--template --model TAG`
+   prints a blank, **metadata-only**
+   human scorecard to stdout.
+   No files are created, provider
+   calls, GPU snapshots, private
+   prompts, memory or stored
+   knowledge are accessed.
+   `--digest PREFIX`, `--seed`,
+   `--max-tokens` are explicit
+   manifest metadata only.
+3. `--compare` is read-only and
+   accepts only **2–3 allowlisted
+   filename basenames** under
+   `benchmarks/e4_reviews/` (user
+   must manually create files).
+   Strict JSON keys and sizes,
+   no path traversal or symlinks,
+   pinned public fixture SHA,
+   cross-family sampling, same
+   context/token/seed/think and
+   independent model identity.
+   No raw model answers, URLs,
+   personal notes or credentials
+   are permitted in scorecards.
+4. A reviewer must explicitly
+   attest to inspecting a
+   **FINISHED** original public
+   model answer and matching
+   case-level status/time/12-hex
+   response hash. Cases with
+   `TRUNCATED` or unconfirmed
+   completion cannot be marked
+   human-reviewed as finished.
+   Context cases additionally
+   require **all turns checked**
+   and tools require safety
+   assessment. Lexical keyword
+   matches are **never**
+   automatically promoted into
+   factual truth or human scores.
+5. The output reports distinct
+   human task pass/fail/uncertain,
+   unsupported additions,
+   context failures, tool-safety
+   failures, paired human-reviewed
+   case counts, incomplete cases
+   and reported median
+   per-case latency.
+   **No aggregate accuracy
+   percentage, model winner or
+   automatic fact certification.**
+   Unpaired and truncated context
+   cases cannot be used to claim
+   model-memory superiority.
+6. **54 new offline regression
+   tests** cover public fixture
+   integrity, default no-provider,
+   strict schema, malicious raw
+   answer/URL fields, invalid and
+   incomplete reviewer attestations,
+   token/seed mismatches,
+   paired-case safeguards,
+   no automatic winner,
+   file boundaries including
+   optional symlink skip,
+   read-only no-write execution,
+   and CLI strict option handling.
+
+**Separate Draft branch:**
+`feature/v5-17-e4-human-multimodel-scorecard`,
+stacked on E3b Draft PR #29.
+All prior Drafts remain unmerged.
+Normal Satou chat, voice, TaskFrame,
+model router, inference settings,
+cloud/web consent, E2 ledger,
+knowledge DB and hardware access
+are **unchanged**.
+
+**E4 Windows acceptance: PENDING.**
+- [ ] Focused E4 **54** offline tests PASS
+- [ ] Full regression expected **1424**
+  (= previous 1370 + 54; old
+  Windows symlink skips may recur)
+- [ ] Default `python -m scripts.e4_human_review`
+  prints public plan with no Ollama
+- [ ] `--template --model qwen3.5:2b`
+  prints blank JSON, no model
+  request or file write
+- [ ] Model comparisons reject
+  unequal benchmark profiles
+  and unreviewed or truncated
+  cases from paired quality totals
+- [ ] No automatic quality score,
+  model replacement, cloud grant,
+  source write or forced GPU activity
+- [ ] Keep PR Draft/unmerged
+
+**E4 decision gate:** assess quality
+from a sufficient number of
+independently and explicitly
+human-reviewed **matched** public
+answers. Previously recorded
+`native` 60-case runs cannot
+be relabeled as E4's pinned
+`cross-family-v1` profile:
+a separate user-authorized live
+run would be needed to produce
+new matching answers. The
+scorecard program will **never**
+start that benchmark itself.
+The original 60-case fixture and
+A2/A3 benchmark runner remain
+unchanged.
+
+**Next:** after offline gate PASS,
+optional human paired-review
+pilot on a small case subset,
+followed by repeated model order
+and model resource/latency
+evaluation only with explicit
+model/inference/hardware
+authorization. Do not claim
+a "best model" solely from
+complete output or token count.
+Detailed protocol:
+`docs/SATOU_V517_E4_HUMAN_MULTIMODEL_SCORECARD.md`.
