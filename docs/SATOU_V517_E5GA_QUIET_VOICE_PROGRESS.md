@@ -98,7 +98,7 @@ python -m unittest discover -s tests -p "test_v517_e5ga_quiet_voice_progress.py"
 python -m unittest discover -s tests -v
 ```
 
-**19 new mocked tests** cover explicit double opt-in,
+**20 new mocked tests** cover explicit double opt-in,
 thresholds, no duplicate status, first-token vs audio stage,
 ESC, playback-start, stale turn and cancel identity,
 pending confirmation, no TTS or random event, stream
@@ -163,9 +163,9 @@ ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
 
 ## Acceptance and forward roadmap
 
-- [ ] All 19 focused tests pass on Windows.
+- [ ] All 20 focused tests pass on Windows.
 - [ ] Full repository regression passes (previous 1,602,
-      so approximately **1,621** after adding 19).
+      so approximately **1,622** after adding 20).
 - [ ] Default-OFF voice path behaves like existing v4.3.
 - [ ] One restrained status at most per intentionally delayed
       user turn, without audio, extra LLM, privacy leakage or spam.
