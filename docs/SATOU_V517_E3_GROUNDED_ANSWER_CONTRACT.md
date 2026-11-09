@@ -2,7 +2,7 @@
 
 **Status:** new implementation on branch
 `feature/v5-17-e3-grounded-answer-contract`, stacked on E2 Draft PR #27.
-**Initial Windows run observed ONE synthetic CLI-clock fixture failure; test-only patch committed, Windows retest PENDING. All PRs remain Draft/unmerged**.
+**Windows regression accepted after test-only clock-fixture patch: 44/44 focused, full 1327 run / 1322 passed + 5 expected skips, zero failures/errors. All PRs remain Draft/unmerged**.
 No normal conversation, voice, source, cloud, or model defaults changed.
 
 ## Why this milestone
@@ -181,8 +181,7 @@ python -m unittest discover -s tests -v
 
 **Expected post-fix full inventory: 1327** (previous E2 1283 + E3 44).
 The existing Windows environment may skip 5 symbolic-link
-permission cases. **These are expected counts, NOT passing
-Windows results** until the actual commands run.
+permission cases. **Confirmed on the user's Windows machine:** 44/44 focused, full 1327 run / 1322 passed + 5 expected symlink-permission skips; zero failures/errors.
 
 Read-only smoke with the new code, **no flags or writes**:
 
@@ -207,17 +206,17 @@ at **0** real stored reviews after these queries.
 
 ### Acceptance checklist
 
-- [ ] E3 **44 focused post-fix** offline tests pass on Windows
-- [ ] E2 **36** and full expected **1327 post-fix** tests pass
-- [ ] E3 status and command OFF by default; zero provider calls
-- [ ] E3 reader ON does **not** activate E2 write
-- [ ] Missing manual review -> explicit abstention/no citation
-- [ ] Current manual support + fresh source -> deterministic ID citation (synthetic)
-- [ ] Stale review, expired source, contradictory current review -> abstention
-- [ ] Unmatched question -> abstention without extra detail
-- [ ] No source, status or SQLite mutation; no memory/TaskFrame pollution
-- [ ] Real CLI OFF and optional ON denial smoke; no real E2 writes
-- [ ] Draft/unmerged; no default changes to normal chat or voice
+- [x] E3 **44/44 post-fix** focused offline tests pass on Windows (1.214s)
+- [x] E2 **36** included in full **1327 post-fix** tests: 1322 passed, 5 skips, 0 failures/errors (26.956s)
+- [x] E3 status and command OFF by default; zero provider calls (unit tests and prior manual CLI OFF smoke)
+- [x] E3 reader ON does **not** activate E2 write (synthetic test)
+- [x] Missing manual review -> explicit abstention/no citation (synthetic test)
+- [x] Current manual support + fresh source -> deterministic ID citation (synthetic)
+- [x] Stale review, expired source, contradictory current review -> abstention (synthetic tests)
+- [x] Unmatched question -> abstention without extra detail (synthetic tests)
+- [x] No source, status or SQLite mutation; no memory/TaskFrame pollution in synthetic tests
+- [ ] Optional E3 ON read-only denial not performed on real local DB; real E3 OFF smoke passed previously, no live E2 writes
+- [x] Draft/unmerged; no default changes to normal chat or voice (full regression passes)
 
 ## Follow-on after E3
 
@@ -272,9 +271,7 @@ source still **does not generate a citation** and never calls
 Ollama or cloud. The production contract, freshness gate,
 claim validation and normal CLI **were not weakened or changed**.
 
-**New expected inventory:** E3 focused **44**, full **1327**
-(1283 preceding E2 + 44 E3). **Post-fix Windows results not
-yet provided**; do NOT mark green based on commit alone.
+**New inventory confirmed in the subsequent Windows retest:** E3 focused **44/44 PASS**; full **1327 run / 1322 passed + five Windows symlink skips / zero failures/errors**. This acceptance is based on uploaded Windows terminal output, not on commit alone.
 
 The real manual CLI smoke in the same first run **passed**:
 - `/grounded-status` showed E3 OFF (default);
@@ -292,3 +289,48 @@ finished `ok` and are **not** separate test errors.
 the 44-case E3 focused suite and full suite. No model downloads,
 internet research, E2 human review, E3 enablement, personal
 knowledge write or merge is required.
+
+
+## E3 Windows regression acceptance — 2026-11-09
+
+After `git pull --ff-only`, the user's actual Windows CMD
+checked out E3 code at branch head `7fcca84` and completed:
+
+| Scope | Total | Passed | Skipped | Failure/Error | Duration |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| E3 focused (`test_v517_e3_grounded_answer_contract.py`) | 44 | 44 | 0 | 0 | 1.214s |
+| Full `python -m unittest discover -s tests -v` | 1327 | 1322 | 5 | 0 | 26.956s |
+
+The formerly failing
+`test_real_command_after_synthetic_human_review`
+**passed**, and the new
+`test_cli_real_clock_expired_source_abstains`
+also **passed**. All **36 E2 tests** were present within
+the full suite and passed. The five skipped tests are
+expected Windows symlink-permission tests; no test errors
+or failures were recorded. Any lines beginning `usage:`
+or `python.exe ... error:` occurred within deliberate
+negative argument-parsing tests that **finished `ok`**;
+they are not failures in the unittest result.
+
+**Disposition: E3 automated Windows regression PASS.**
+The previous real CLI OFF smoke passed before this retest;
+the current uploaded retest did not separately exercise
+the **opt-in E3 ON real-database denial**. This remains
+optional and unobserved. The user's real E2 human ledger
+was previously **zero reviewed pairs**; synthetic positive
+tests do NOT mean any real candidate claim has been
+independently verified or human-approved.
+
+E3 remains a **narrow, one-claim deterministic read-only
+pilot, default OFF**. It is not wired into ordinary
+local/streaming/voice answer generation. No model pull,
+cloud permission, real review, DB write, enablement or
+PR merge is necessary as part of E3 automated acceptance.
+
+**Next milestone candidate:** E3b design/evaluation of
+claim-bounded human-readable evidence panels, with
+optional generation only if deterministic validation can
+prevent unsupported additions. Maintain independent
+abstention rules and test VRAM/latency on a separate
+opt-in branch; keep prior PRs Draft/unmerged.
