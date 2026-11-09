@@ -27,8 +27,8 @@ failures/errors; live E3b default-OFF CLI status/brief/panel worked.
 All earlier stacked PRs remain Draft/unmerged.
 
 The previous **60-case public benchmark** already measured
-\`qwen3.5:2b\`, \`qwen3:4b-instruct\` and
-\`qwen3.5:4b-q4_K_M\` once each on Windows.
+`qwen3.5:2b`, `qwen3:4b-instruct` and
+`qwen3.5:4b-q4_K_M` once each on Windows.
 Their completion/latency results (**58/60** at median
 **3.415 s**, **57/60** at **4.571 s**, **58/60** at
 **5.651 s**, respectively) **do not establish response
@@ -49,7 +49,7 @@ No automatic truth score or model winner is produced;
 a truncated first turn does **not** automatically
 mean failure to remember earlier turns.
 
-\`\`\`bat
+```bat
 REM Default only lists public cases; no Ollama / files written:
 python -m scripts.e4_human_review
 
@@ -60,15 +60,15 @@ REM Optional later: reads ONLY manually created sanitized
 REM benchmarks/e4_reviews/e4_review_NAME.json basenames;
 REM cannot fabricate human reviews or run models:
 python -m scripts.e4_human_review --compare e4_review_a.json e4_review_b.json
-\`\`\`
+```
 
 **IMPORTANT:** E4's scorecard uses the explicitly pinned
-\`cross-family-v1\` inference profile. It **cannot
-reinterpret earlier \`native\` 60-case latency records
+`cross-family-v1` inference profile. It **cannot
+reinterpret earlier `native` 60-case latency records
 as if they had that profile**. Future model-output
 collection requires separate user authorization and
 actual already-installed models. E4 itself has no
-\`--run\`, model pull/stop, cloud/web, GPU probe,
+`--run`, model pull/stop, cloud/web, GPU probe,
 personal memory, SQLite, normal chat/voice, or
 source-write code path.
 
