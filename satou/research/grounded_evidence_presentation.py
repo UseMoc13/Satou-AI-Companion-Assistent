@@ -28,7 +28,7 @@ from satou.tools.evidence_ledger_manager import _safe_excerpt
 _FORGED_CITATION = re.compile(r"\[(?:E\d*|Bukti):[^]]+\]", re.IGNORECASE)
 _BIDI = re.compile(r"[\u202a-\u202e\u2066-\u2069]")
 _MAX_QUOTE_CHARS = 220
-_URL_LIKE = re.compile(r"(?i)(?:https?://|www\\.)")
+_URL_LIKE = re.compile(r"(?i)(?:https?://|www\.)")
 
 
 @dataclass(frozen=True)
