@@ -19,6 +19,31 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5a — local model handoff (DRAFT / default OFF)
+
+After the user-run matched E4e 384-token trial (14 public cases,
+12 cases paired across all three models), the exploratory candidates are
+`fast=llama3.2:3b` and `chat=qwen3.5:4b-q4_K_M`.
+E5a **reuses** the existing D1 Sticky Router and C TaskFrames.
+It adds a scoped RAM-only last-successful-model tracker and a static
+context-trust advisory when the local model changes. No permissions
+are inferred from model text; no automatic cloud, Ollama pull/stop,
+GPU scheduling or code/tool execution is introduced.
+
+```powershell
+# Optional AFTER offline Windows acceptance tests:
+$env:SATOU_E5_MULTIMODEL_ENABLED = "true"
+$env:SATOU_TASK_CONTEXT_ENABLED = "true"
+$env:SATOU_RESOURCE_PROFILE = "low-memory"
+python main.py --doctor
+python main.py
+# Inside Satou: /e5-status, /model-preview TEKS
+```
+
+Normal configuration is unchanged when the new flag is OFF.
+Read the [E5a safety design, 384-token findings and Windows test plan](docs/SATOU_V517_E5A_MULTIMODEL_HANDOFF.md).
+All earlier PRs remain unmerged Drafts.
+
 ## SATOU v5.17-E4 — offline multimodel human-quality scorecard (DRAFT)
 
 **E3b Windows acceptance PASS:** **43/43 focused** tests; full
