@@ -177,6 +177,52 @@ The assistant should check conflicts between E5a/D1/D2/D3 flags,
 voice warmup vs keep_alive, model tags and residency policy, and
 all new NRO opt-ins. Never copy secrets into a GitHub PR.
 
+## Windows acceptance observed — 2026-11-09
+
+The user confirmed E5e-a in a Windows shell without changing the private `.env`:
+
+- `test_v517_e5e_nro_policy.py`: **23/23 PASS** (0.023s).
+- Whole repository suite: **1,557 tests OK (6 Windows symlink skips)**, 38.359s.
+- Text CLI launched with temporary, explicit PowerShell variables:
+  `SATOU_NRO_LATENCY_MODE=silent`, `SATOU_NRO_EVENT_MODE=ambient`,
+  `SATOU_NRO_DO_NOT_DISTURB=true`, both speech flags false.
+- `/nro-status` reported policy ON, 3,000ms visual feedback threshold,
+  ambient eligibility, DND ON, and no scheduler/audio implementation.
+- `/nro-preview loading-work` and `loading-casual` returned
+  `visual_feedback/quiet_progress` (simulated only).
+- `/nro-preview event-idle` and `event-busy` returned
+  `none/do_not_disturb` (simulated only), as designed.
+- No event runtime, inference model change, scheduler or tool invocation
+  was observed in this CLI validation.
+
+**E5e-a acceptance achieved for policy/tests/CLI smoke.**
+This does **not** validate real first-token timing, a real avatar
+event, spoken random conversations, voice interruption, or quality
+of any speculative acknowledgement. Those remain separate phases.
+
+### Redacted user .env audit — configuration, not shared in repository
+
+Owner supplied an already-redacted local configuration for private
+review. Do **not** commit its contents or reconstruct any secret.
+A local audit found 98 assignments for 86 unique variables; some
+settings are duplicated, with inconsistent STT beam, TTS backend,
+and Piper path. No E5a/NRO flags were present in the supplied file
+(the smoke relied on PowerShell overrides). The existing local chat
+model was still Qwen 2B, whereas E5d evaluated Qwen 4B and Llama 3B.
+Other workload-relevant settings include hybrid embedding search, a
+30-minute legacy keep-alive, smart web suggestions, and local verify
+autorun; those choices can increase local model residency or
+background work depending on the active feature path.
+
+**Configuration recommendation:** produce a private redacted,
+single-assignment suggested local .env outside GitHub and validate
+relative Piper model paths and actual installed model tags on the
+Windows host. Consider `SATOU_RESOURCE_PROFILE=interactive` with
+one default Qwen chat model, no E5a or sticky auto-fast, and *manual*
+specialist calls; choose lexical retrieval for low-memory sessions
+if hybrid embeddings cause switching. This is an opt-in experiment,
+not a change to the user's real `.env`.
+
 ## Guardrails for upcoming phases
 
 No implicit search/cloud requests, automatic model downloads/unloads,
