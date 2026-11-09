@@ -14,6 +14,7 @@ import time
 import wave
 
 from satou.voice.nro_progress import VoiceProgressGate
+from satou.voice.typed_correction import TypedCorrectionBuffer, validate_typed_correction
 
 
 SAMPLE_RATE = 16000
@@ -25,6 +26,7 @@ class VoicePhase(str, Enum):
     PROCESSING = "processing"
     SPEAKING = "speaking"
     CONFIRMING = "confirming"
+    TYPING_CORRECTION = "typing_correction"
 
 
 def pcm_duration(data: bytes, sample_rate: int = SAMPLE_RATE) -> float:
@@ -57,6 +59,8 @@ class VoiceEngine:
         self._worker: threading.Thread | None = None
         self._pressed: set[str] = set()
         self._pending_transcript: str | None = None
+        self._typed_buffer = TypedCorrectionBuffer()
+        self._console_extended_key = False
         self._last_stt_score: float | None = None
         self._confirmation_cancel = threading.Event()
         self._confirmation_worker: threading.Thread | None = None
@@ -82,6 +86,8 @@ class VoiceEngine:
             self.events.put(("max_recording", None))
 
     def _start_recording(self) -> None:
+        self._typed_buffer.clear()
+        self._console_extended_key = False
         try:
             import sounddevice as sd
         except ImportError as exc:
@@ -212,17 +218,26 @@ class VoiceEngine:
             print(f"\nKamu (mic) > {transcript}" if confirmed_text is None
                   else f"\nKamu (confirmed) > {transcript}")
             from satou.voice.transcript_correction import normalize_transcript
+            # A literal user-typed or F8-confirmed transcript is authoritative
+            # for THIS turn. Do not apply guessed phrase rewrites to it.
             corrected, changed = normalize_transcript(
-                transcript, enabled=getattr(self.settings, "stt_phrase_correction", True)
+                transcript, enabled=(
+                    confirmed_text is None and
+                    getattr(self.settings, "stt_phrase_correction", True)
+                )
             )
             if changed:
                 print(f"[Satou] Koreksi transkrip: {transcript!r} -> {corrected!r}")
                 transcript = corrected
             if confirmed_text is None:
                 from satou.voice.confirmation import needs_confirmation
-                if needs_confirmation(transcript, self._last_stt_score,
-                        enabled=getattr(self.settings, "voice_confirmation", True),
-                        threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
+                if (getattr(self.settings, "voice_confirmation", True) and
+                        (getattr(self.settings, "voice_review_all", False) or
+                         needs_confirmation(
+                             transcript, self._last_stt_score,
+                             enabled=True,
+                             threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)
+                         ))):
                     self.events.put(("confirm_required", transcript))
                     return
             # E5g-a starts only after transcription and any required
@@ -325,11 +340,81 @@ class VoiceEngine:
         )
         self._confirmation_worker.start()
 
+    def _accept_confirmed_transcript(self, transcript: str, *, typed: bool) -> None:
+        """One user-approved utterance, never a CLI/tool command or vocab write."""
+        self._stop_confirmation_audio()
+        self._pending_transcript = None
+        self._typed_buffer.clear()
+        self._console_extended_key = False
+        self._cancel = threading.Event()
+        self.phase = VoicePhase.PROCESSING
+        self._worker = threading.Thread(
+            target=self._process_turn,
+            args=(None, self._cancel, transcript),
+            daemon=True,
+        )
+        self._worker.start()
+        if typed:
+            print("[Satou] Koreksi ketikan diterima hanya untuk giliran ini; "
+                  "tidak otomatis disimpan ke kamus.")
+        else:
+            print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
+
+    def _poll_typed_correction(self) -> None:
+        """Read ONLY the local Windows console while F7 edit mode is active.
+
+        No global character keyboard hook, blocking input() thread, background
+        listener, shell execution, or persistent transcript collection.
+        """
+        if self.phase != VoicePhase.TYPING_CORRECTION:
+            return
+        try:
+            import msvcrt
+            for _ in range(64):
+                if self.phase != VoicePhase.TYPING_CORRECTION or not msvcrt.kbhit():
+                    break
+                char = msvcrt.getwch()
+                # Windows console function keys arrive as 2-byte sequences.
+                if self._console_extended_key:
+                    self._console_extended_key = False
+                    continue
+                if char in ("\\x00", "\\xe0"):
+                    self._console_extended_key = True
+                    continue
+                result, value = self._typed_buffer.feed(char)
+                if result == "echo":
+                    print(value, end="", flush=True)
+                elif result == "backspace":
+                    print("\\b \\b", end="", flush=True)
+                elif result == "cancel":
+                    print()
+                    self._handle("esc")
+                    break
+                elif result == "invalid":
+                    self._typed_buffer.clear()
+                    print("\\n[Satou] Koreksi kosong/tidak valid. "
+                          "Ketik satu baris yang benar, lalu Enter: ", end="", flush=True)
+                elif result == "limit":
+                    # Silent cap; no unbounded allocation or repeated warning.
+                    continue
+                elif result == "submit":
+                    print()
+                    self._handle("typed_correction", value)
+                    break
+        except (ImportError, OSError):
+            self._typed_buffer.clear()
+            self._console_extended_key = False
+            self.phase = VoicePhase.CONFIRMING
+            print("[Satou] Input ketikan melalui console Windows tidak tersedia. "
+                  "Gunakan F8, F9, atau ESC.")
+
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
             self._nro_progress.clear()
             self._stop_confirmation_audio()
             self._pending_transcript = None
+            self._typed_buffer.clear()
+            self._console_extended_key = False
             if self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
             self._cancel.set()
@@ -355,26 +440,36 @@ class VoiceEngine:
                 from satou.voice.confirmation import confirmation_prompt
                 self._pending_transcript = str(payload)
                 self.phase = VoicePhase.CONFIRMING
-                print("[Satou] " + confirmation_prompt(self._pending_transcript))
+                print("[Satou] " + confirmation_prompt(
+                    self._pending_transcript,
+                    typed_enabled=getattr(self.settings, "voice_typed_correction_enabled", False)
+                ))
                 self._start_confirmation_audio(self._pending_transcript)
+        elif action == "f7":
+            if (self.phase == VoicePhase.CONFIRMING and self._pending_transcript and
+                    getattr(self.settings, "voice_typed_correction_enabled", False)):
+                self._stop_confirmation_audio()
+                self._typed_buffer.clear()
+                self._console_extended_key = False
+                self.phase = VoicePhase.TYPING_CORRECTION
+                print("[Satou] Ketik kalimat yang benar lalu Enter (maks. 500 karakter). "
+                      "F9: rekam ulang; ESC: batal.\\nKoreksi > ", end="", flush=True)
+        elif action == "typed_correction":
+            if self.phase == VoicePhase.TYPING_CORRECTION:
+                corrected = validate_typed_correction(payload)
+                if corrected is None:
+                    self._typed_buffer.clear()
+                    print("[Satou] Koreksi ketikan tidak valid. Masukkan satu baris saja.")
+                else:
+                    self._accept_confirmed_transcript(corrected, typed=True)
         elif action == "f8":
             if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
-                confirmed = self._pending_transcript
-                self._stop_confirmation_audio()
-                self._pending_transcript = None
-                self._cancel = threading.Event()
-                self.phase = VoicePhase.PROCESSING
-                self._worker = threading.Thread(
-                    target=self._process_turn,
-                    args=(None, self._cancel, confirmed),
-                    daemon=True,
-                )
-                self._worker.start()
-                print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
+                self._accept_confirmed_transcript(self._pending_transcript, typed=False)
         elif action == "f9":
-            if self.phase == VoicePhase.CONFIRMING:
+            if self.phase in (VoicePhase.CONFIRMING, VoicePhase.TYPING_CORRECTION):
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
+                self._typed_buffer.clear()
                 self._start_recording()
             elif self.phase == VoicePhase.IDLE:
                 self._start_recording()
@@ -383,9 +478,11 @@ class VoiceEngine:
             else:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
-            if self.phase == VoicePhase.CONFIRMING:
+            if self.phase in (VoicePhase.CONFIRMING, VoicePhase.TYPING_CORRECTION):
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
+                self._typed_buffer.clear()
+                self._console_extended_key = False
                 self.phase = VoicePhase.IDLE
                 print("[Satou] Transkripsi dibatalkan; tidak dikirim ke AI.")
             elif self.phase == VoicePhase.RECORDING:
@@ -405,7 +502,7 @@ class VoiceEngine:
             if payload is not None and payload is not self._cancel:
                 return True
             self._nro_progress.finish(self._cancel)
-            if self.phase == VoicePhase.CONFIRMING:
+            if self.phase in (VoicePhase.CONFIRMING, VoicePhase.TYPING_CORRECTION):
                 self._worker = None
                 return True
             if self.phase not in (VoicePhase.PROCESSING, VoicePhase.SPEAKING):
@@ -508,6 +605,8 @@ class VoiceEngine:
                 return "f9"
             if key == keyboard.Key.f8:
                 return "f8"
+            if key == keyboard.Key.f7:
+                return "f7"
             if key == keyboard.Key.esc:
                 return "esc"
             return None
@@ -525,6 +624,8 @@ class VoiceEngine:
 
         self.warmup()
         print("Satou Voice v4.3 | F9: rekam / ulang | F8: konfirmasi | ESC: batal / stop | Ctrl+C: keluar")
+        if getattr(self.settings, "voice_typed_correction_enabled", False):
+            print("[Satou] F7: ketik koreksi saat konfirmasi STT.")
         print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.start()
@@ -537,6 +638,7 @@ class VoiceEngine:
                 except queue.Empty:
                     # Use the pre-existing 100ms event loop poll. There is
                     # no E5g scheduler, timer, or second inference model.
+                    self._poll_typed_correction()
                     self._nro_tick()
                     continue
         except KeyboardInterrupt:
@@ -544,6 +646,7 @@ class VoiceEngine:
         finally:
             self._nro_progress.clear()
             self._stop_confirmation_audio()
+            self._typed_buffer.clear()
             self._cancel.set()
             if self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
