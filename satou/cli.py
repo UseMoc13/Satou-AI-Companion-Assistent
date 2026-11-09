@@ -319,6 +319,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /model-pin fast|chat, /model-unpin (router OFF default)')
         print('         /e5-status (E5a benchmark candidates; default OFF)')
         print('         /e5-fallback-status (E5b manual-only, default OFF)')
+        print('         /e5-timing-status (E5c Ollama latency, default OFF)')
         print('         /residency-status (Ollama /api/ps + GPU, baca-saja), /residency-policy')
         print('         /resource-profiles, /resource-profile status|interactive|low-memory|off')
         print('         /embedding-diagnostics status|on|off|reset (RAM, konten tidak disimpan)')
@@ -374,6 +375,13 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print('[Satou] Pemeriksaan lokal belum tersedia.')
     elif command.startswith('/task-'):
         _task_command(command, ai)
+    elif command == '/e5-timing-status':
+        latency = getattr(ai, "_e5_latency", None)
+        if latency is None:
+            print("[Satou] E5c local model timing: OFF (default).")
+        else:
+            for line in latency.status_lines():
+                print(line)
     elif command == '/e5-fallback-status':
         advisor = getattr(ai, "_e5_fallback", None)
         if advisor is None:
@@ -811,6 +819,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         advisor = getattr(ai, "_e5_fallback", None)
         if advisor is not None:
             advisor.reset()
+        latency = getattr(ai, "_e5_latency", None)
+        if latency is not None:
+            latency.reset()
         ai.history.clear()
         clear = getattr(ai, "clear_answer_candidates", None)
         if callable(clear):
