@@ -217,9 +217,12 @@ python -m scripts.e4_human_review --template --model qwen3.5:2b
 **Expected inventory:** E4 focused **54** and full
 **1424** (= previous E3b 1370 + E4 54);
 the Windows machine historically skips five
-symlink-permission tests, so about **1419 passed
-+ five skipped** if the suite remains otherwise
-unchanged. **These are targets, NOT a claim of a
+symlink-permission tests, and E4 adds **one
+new optional symlink test**. Expect **five
+or six permission skips** depending on
+Windows privileges; with six skips,
+**1418 passed + six skipped** is still
+a passing 1424-test suite. **These are targets, NOT a claim of a
 passing Windows run.**
 
 No `--run`, `ollama pull`, `ollama stop`,
