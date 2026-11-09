@@ -70,6 +70,10 @@ class Settings:
     e5_failure_advisor_enabled: bool = _flag("SATOU_E5_FAILURE_ADVISOR_ENABLED", False)
     # E5c: bounded, RAM-only Ollama timing observations for direct local replies.
     e5_local_timing_enabled: bool = _flag("SATOU_E5_LOCAL_TIMING_ENABLED", False)
+    # E5e-b: one local primary chat model on automatic turns only;
+    # explicit !fast and /model-pin fast still work. OFF preserves D1/E5a.
+    # Never downloads models, switches automatically to cloud, or unloads GPU.
+    single_primary_enabled: bool = _flag("SATOU_SINGLE_PRIMARY_ENABLED", False)
     # E5e-a NRO: policy-only phase. No automatic replies, voice or timer.
     # All intrusive behaviors are independently opt-in; DND defaults ON.
     nro_latency_mode: str = os.getenv(

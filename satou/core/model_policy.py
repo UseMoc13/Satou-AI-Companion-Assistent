@@ -104,8 +104,14 @@ class StickyModelRouter:
     to chat instead of continuing an inappropriate fast pin.
     """
 
-    def __init__(self, registry: ModelRegistry):
+    def __init__(self, registry: ModelRegistry, *,
+                 primary_chat_only: bool = False):
+        if type(primary_chat_only) is not bool:
+            raise ModelPolicyError("Single-primary memerlukan boolean eksplisit.")
         self.registry = registry
+        # E5e-b: user-opted preference; no auto-fast even for allowlisted
+        # snippets. Manual pins and explicit !fast/!local remain authoritative.
+        self.primary_chat_only = primary_chat_only
         self._pins: dict[int, Role] = {}
         self._sticky: dict[int, Role] = {}
 
@@ -167,6 +173,13 @@ class StickyModelRouter:
                 manual, self.registry.get(manual).name,
                 "manual_pin", scope, True
             )
+        # E5e-b only changes automatic routing. Manual pins and one-turn
+        # user overrides above remain intact. Do not clear existing pins.
+        if self.primary_chat_only:
+            return ModelDecision(
+                "chat", self.registry.get("chat").name,
+                "single_primary_chat", scope, False
+            )
         # No auto-fast inside TaskFrames: preserves quality during ongoing work.
         if task_id is None and self._safe_fast(text) and self._sticky.get(scope) != "chat":
             return ModelDecision(
@@ -186,7 +199,8 @@ class StickyModelRouter:
         """Mark only successful auto-routed local turns, never explicit ones."""
         if (decision.reason not in (
                 "allowlisted_low_stakes", "sticky_chat",
-                "contextual_task_default", "safe_chat_fallback"
+                "contextual_task_default", "safe_chat_fallback",
+                "single_primary_chat"
             ) or decision.backend not in ("fast", "chat")
                 or decision.scope in self._pins):
             return
@@ -203,6 +217,10 @@ class StickyModelRouter:
         return (
             f"[Satou] Sticky Router aktif; scope={'general' if scope == 0 else f'task #{scope}'}.",
             f"  Manual pin: {pin or 'tidak ada'}; sticky sukses: {sticky or 'belum ada'}.",
+            f"  E5e-b single-primary: {'ON' if self.primary_chat_only else 'OFF'}; "
+            f"chat={self.registry.get('chat').name}; "
+            "model bukan bukti instalasi.",
             "  Override !fast / !local / !cloud selalu hanya satu permintaan.",
+            "  Manual pin fast masih diizinkan (atas pilihan pengguna).",
             "  Tidak ada model diunduh/dihentikan; tidak ada cloud otomatis.",
         )

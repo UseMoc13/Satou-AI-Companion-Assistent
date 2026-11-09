@@ -19,6 +19,35 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5e-b — single-primary local model (DRAFT / opt-in)
+
+The new `SATOU_SINGLE_PRIMARY_ENABLED=true` routes all **automatic**
+text/voice LLM turns to the CHAT model. It suppresses the D1/E5a
+low-stakes auto-fast allowlist while preserving deliberate one-turn
+`!fast`, `!local`, and explicit manual `/model-pin fast` choices.
+No cloud fallback, model download, auto model stop, proactive speech,
+or new background LLM calls are introduced.
+
+Crucially, when this flag is active, voice startup warmup now uses the
+**same effective chat tag and D3/D2 keep_alive** as subsequent direct
+chat replies. With both E5a and single-primary active,
+`SATOU_MODEL_CHAT` must be the E5a Qwen4B candidate
+`qwen3.5:4b-q4_K_M`; mismatch is rejected *before* initializing
+Ollama/Gemini/SQLite. When single-primary is OFF, previous routing
+and voice warmup behavior remain unchanged.
+
+Single-primary does **not** limit manually initiated research,
+knowledge embedding or other Ollama clients to the same model,
+and does not guarantee a fixed VRAM allocation.
+
+```powershell
+python -m unittest discover -s tests -p "test_v517_e5eb_single_primary.py" -v
+python -m unittest discover -s tests -v
+```
+
+See [E5e-b design, config alternatives and Windows A/B protocol](docs/SATOU_V517_E5EB_SINGLE_PRIMARY.md).
+**Draft pending Windows tests and real latency/quality evaluation.**
+
 ## SATOU v5.17-E5e-a — NRO safety foundation (DRAFT / default OFF)
 
 The companion roadmap is now **single-primary local LLM first**:
