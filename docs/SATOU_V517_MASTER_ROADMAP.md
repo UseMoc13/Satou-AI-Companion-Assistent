@@ -3116,3 +3116,128 @@ Next E3b should evaluate bounded
 source display and answer generation
 without quietly weakening E3
 eligibility gates.
+
+
+---
+
+## v5.17-E3b — bounded grounded brief and evidence panel, no model paraphrase (2026-11-09)
+
+**Prior E3 acceptance:** User ran E3 post-fix
+on Windows and reported **44/44 focused
+PASS**, full **1327 run / 1322 passed +
+five expected Windows symlink-permission
+skips**, 0 failures/errors. E3 remains a
+default-OFF, deterministic one-claim
+answer route. The user's last observed
+real E2 human ledger was **0 manually
+reviewed pairs**; local Wikipedia quote
+matches do not certify fact validity.
+
+**E3b new Draft branch:**
+`feature/v5-17-e3b-grounded-evidence-presentation`
+stacked on E3 Draft PR #28 (earlier PRs
+remain Draft/unmerged).
+
+**Implementation:**
+
+1. Independent **default-OFF** environment
+   flag `SATOU_GROUNDED_PRESENTATION_ENABLED=false`
+   that does not enable E3
+   (`SATOU_GROUNDED_ANSWER_ENABLED=false`)
+   nor the E2 manual write flag.
+2. Explicit CLI `/grounded-presentation-status`
+   (no DB/model activity),
+   `/grounded-brief CLAIM_ID EVIDENCE_ID
+   PERTANYAAN` and `/grounded-panel
+   CLAIM_ID EVIDENCE_ID PERTANYAAN`.
+   Both read operations require E3 **and**
+   E3b ON and a selected existing
+   linked claim/evidence pair.
+3. For each request, invoke the **whole E3
+   deterministic eligibility contract**
+   first (live current human support,
+   excerpt source freshness, strict
+   lexical match, safe atomic claim,
+   no contradictory current review).
+   If eligible, E3b opens a fresh read-only
+   SQLite transaction and **rechecks**
+   fingerprint, E2 latest review,
+   question relevance, quote-in-excerpt,
+   expiry, source metadata and other
+   contradictory review before displaying
+   any claim/source text. If any gate
+   fails or source changes between
+   reads, it **abstains with no
+   citation and no local claim data**.
+4. `/grounded-brief` uses fixed Indonesian
+   framing and **verbatim candidate
+   claim wording**, with the exact
+   deterministic E3 citation token and
+   an explicit **not independently verified**
+   statement. This is more readable
+   but **NOT a generative paraphrase**.
+   Unrestricted local model rephrasing
+   is intentionally deferred because it
+   can silently add unsupported claims.
+5. `/grounded-panel` may additionally
+   display the explicitly requested
+   bounded stored quote (≤220 chars),
+   source hostname metadata (≤3 shown),
+   link count, and an instruction to
+   inspect evidence in E2. It hides
+   raw URLs, path/query, source titles,
+   longer excerpts and personal
+   conversation history. Sanitization
+   rejects secrets, terminal control,
+   bidi and forged citation text,
+   but user should still inspect
+   any displayed local data before
+   sharing. **One item with two URLs
+   is not two independent evidence
+   sources**.
+6. **43 new offline synthetic E3b tests**:
+   flags OFF, no leak on refuse,
+   correct E3 citation, quote and host
+   formatting, no raw URL display,
+   secret injection refusal, stale
+   fingerprint/changed verdict/expiry/
+   contradictions between E3+E3b gates,
+   permission independence, history/
+   model/cloud isolation, preserved DB
+   bytes and read-only CLI behavior.
+
+**Test gate: PENDING user's Windows run.**
+
+- [ ] E3b focused **43** tests PASS;
+- [ ] Full regression expected **1370**
+  (prior E3 1327 +43), prior Windows
+  symlink skips may recur;
+- [ ] E3 and E2 tests remain green;
+- [ ] Status and both CLI commands
+  default OFF and do not touch Ollama;
+- [ ] Single unreviewed real pair
+  refuses with no claim leak/citation;
+- [ ] Positive fixture with E2 manual
+  support receives same deterministic
+  E3 ID, *not* a new model reference;
+- [ ] Concurrent change, stale source,
+  conflicting review or unsupported
+  question must abstain without
+  source output;
+- [ ] No real source review writes,
+  cloud, model downloads, GPU/model
+  stop, normal chat/voice/TaskFrame
+  changes or merge.
+
+**Scope:** This is the **presentation**
+stage of E3b, not an LLM rewriting
+stage. The next safe step is to
+collect quality/latency evidence
+using E4's existing 60 public
+benchmark prompts and optional
+strictly audited single-claim
+rewrite candidates. A small model's
+paraphrase cannot count as
+independently verified factuality.
+
+Guide: `docs/SATOU_V517_E3B_GROUNDED_EVIDENCE_PRESENTATION.md`.
