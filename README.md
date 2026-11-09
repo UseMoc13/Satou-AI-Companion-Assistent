@@ -19,6 +19,67 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E4 — offline multimodel human-quality scorecard (DRAFT)
+
+**E3b Windows acceptance PASS:** **43/43 focused** tests; full
+**1370 run / 1365 passed + 5 expected Windows symlink skips**, zero
+failures/errors; live E3b default-OFF CLI status/brief/panel worked.
+All earlier stacked PRs remain Draft/unmerged.
+
+The previous **60-case public benchmark** already measured
+\`qwen3.5:2b\`, \`qwen3:4b-instruct\` and
+\`qwen3.5:4b-q4_K_M\` once each on Windows.
+Their completion/latency results (**58/60** at median
+**3.415 s**, **57/60** at **4.571 s**, **58/60** at
+**5.651 s**, respectively) **do not establish response
+accuracy**, because there are no systematic per-case
+human-reviewed quality labels.
+
+E4 introduces a **separate, strictly OFFLINE,
+read-only scorecard protocol**, covering 14 selected
+cases spanning all seven public benchmark categories.
+It validates public fixture SHA, model and local digest,
+pinned cross-family sampling/seed, token/context budgets,
+case completion, latency, response fingerprint, and
+**explicit human-reviewed** ratings. It reports
+task success, possible unsupported additions,
+context continuity, tool-action safety, and
+paired human-review coverage **separately**.
+No automatic truth score or model winner is produced;
+a truncated first turn does **not** automatically
+mean failure to remember earlier turns.
+
+\`\`\`bat
+REM Default only lists public cases; no Ollama / files written:
+python -m scripts.e4_human_review
+
+REM Prints blank metadata-only human scorecard JSON to console:
+python -m scripts.e4_human_review --template --model qwen3.5:2b
+
+REM Optional later: reads ONLY manually created sanitized
+REM benchmarks/e4_reviews/e4_review_NAME.json basenames;
+REM cannot fabricate human reviews or run models:
+python -m scripts.e4_human_review --compare e4_review_a.json e4_review_b.json
+\`\`\`
+
+**IMPORTANT:** E4's scorecard uses the explicitly pinned
+\`cross-family-v1\` inference profile. It **cannot
+reinterpret earlier \`native\` 60-case latency records
+as if they had that profile**. Future model-output
+collection requires separate user authorization and
+actual already-installed models. E4 itself has no
+\`--run\`, model pull/stop, cloud/web, GPU probe,
+personal memory, SQLite, normal chat/voice, or
+source-write code path.
+
+**54 new offline tests; Windows validation pending.**
+Expected full inventory **1424** (1370 prior + 54 E4),
+with about five expected symlink-permission skips.
+This branch is Draft stacked on E3b PR #29 and unmerged.
+
+Read [E4 public human-review scorecard, rubric boundaries and
+Windows protocol](docs/SATOU_V517_E4_HUMAN_MULTIMODEL_SCORECARD.md).
+
 ## SATOU v5.17-E3b — evidence-aware bounded answer presentation (DRAFT)
 
 **E3 Windows automated regression PASS:** 44/44 focused;
