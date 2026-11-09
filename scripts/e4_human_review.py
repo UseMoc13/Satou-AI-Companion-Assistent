@@ -160,6 +160,11 @@ def validate_scorecard(doc: dict) -> dict:
             raise ValueError("E4 scorecard: durasi tidak valid")
         if sha is not None and (type(sha) is not str or not HASH.fullmatch(sha)):
             raise ValueError("E4 scorecard: fingerprint respons tidak valid")
+        # Prevent selective latency reporting or "FINISHED" summaries
+        # without the case-level completion and response-version metadata.
+        if (status is None and (elapsed is not None or sha is not None)
+                or status is not None and (elapsed is None or sha is None)):
+            raise ValueError("E4 scorecard: status, durasi dan fingerprint harus bersama")
         if (type(row["human_reviewed"]) is not bool
                 or type(row["all_turns_checked"]) is not bool):
             raise ValueError("E4 scorecard: konfirmasi harus boolean")
