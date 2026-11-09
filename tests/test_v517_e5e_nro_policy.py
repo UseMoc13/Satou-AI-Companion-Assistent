@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from contextlib import redirect_stdout
-from dataclasses import replace
 import io
 from pathlib import Path
 from types import SimpleNamespace
@@ -204,16 +203,17 @@ class EventTests(unittest.TestCase):
         self.assertIsNone(p._last_event_ms)
 
     def test_bounded_proactive_voice_requires_separate_opt_in(self):
-        for mode, spoken, expected in (
-            ("balanced", False, "none"),
-            ("balanced", True, "voice_event"),
-            ("ambient", True, "none"),
-            ("playful", True, "voice_event"),
+        for mode, spoken, roll, expected in (
+            ("balanced", False, 0.215, "none"),
+            ("balanced", True, 0.215, "voice_event"),
+            ("ambient", True, 0.215, "visual_event"),
+            ("playful", True, 0.320, "voice_event"),
+            ("playful", False, 0.320, "none"),
         ):
             p = enabled(event=mode, proactive=spoken)
-            with self.subTest(mode=mode, spoken=spoken):
+            with self.subTest(mode=mode, spoken=spoken, roll=roll):
                 self.assertEqual(p.event_preview(
-                    **event_kwargs(roll=0.215, visual_available=True)
+                    **event_kwargs(roll=roll, visual_available=True)
                 ).kind, expected)
 
     def test_random_preview_does_not_mutate_or_draw_rng(self):
