@@ -293,6 +293,19 @@ class VoiceEngine:
                 )
                 if result["complete"] and result["answer"]:
                     print(f"\n{self.settings.name} [stream] > {result['answer']}")
+                elif (cancel.is_set() and
+                      getattr(self.settings, "voice_show_interrupted_text", False)):
+                    # ESC stops speech; optionally show only text that the LLM
+                    # had ALREADY produced. Never resume or write partial
+                    # answers to any new storage/history here.
+                    from satou.voice.interrupted_reply import interrupted_reply_line
+                    preview = interrupted_reply_line(
+                        result.get("answer"),
+                        generation_complete=result.get("generation_complete") is True,
+                        assistant_name=getattr(self.settings, "name", "Satou"),
+                    )
+                    if preview is not None:
+                        print(preview)
                 if self.settings.profile:
                     print(f"[Profile] Live response + TTS: {time.perf_counter()-started:.2f}s")
                 return
