@@ -68,6 +68,8 @@ class Settings:
     e5_multimodel_enabled: bool = _flag("SATOU_E5_MULTIMODEL_ENABLED", False)
     # E5b requires E5a; metadata-only guided recovery, never auto-retry.
     e5_failure_advisor_enabled: bool = _flag("SATOU_E5_FAILURE_ADVISOR_ENABLED", False)
+    # E5c: bounded, RAM-only Ollama timing observations for direct local replies.
+    e5_local_timing_enabled: bool = _flag("SATOU_E5_LOCAL_TIMING_ENABLED", False)
     # v5.17-C: explicit user-created RAM-only TaskFrames for topic switching.
     # Default OFF; no automatic topic classifier or persistent task store.
     task_context_enabled: bool = _flag("SATOU_TASK_CONTEXT_ENABLED", False)
