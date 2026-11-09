@@ -63,9 +63,12 @@ def _play_file(path: Path, cancel, on_speaking=None) -> float:
         pygame.mixer.music.load(str(path))
         if cancel.is_set():
             return 0.0
+        # Mark speaking only once the playback request has been issued.
+        # Previously the callback happened *before* music.play(), so
+        # metrics could describe a pre-playback event as audio onset.
+        pygame.mixer.music.play()
         if on_speaking:
             on_speaking()
-        pygame.mixer.music.play()
         while pygame.mixer.music.get_busy():
             if cancel.is_set():
                 break
@@ -93,6 +96,34 @@ def warmup_piper(settings) -> float | None:
         return None
     from satou.voice.piper_backend import PIPER_ENGINE
     return PIPER_ENGINE.load(model)
+
+
+def prime_piper(settings, *, engine=None) -> float | None:
+    """Optional *silent* CPU synthesis to separate cold-TTS cost from turn 1.
+
+    Caller must opt in and must have already loaded the Piper model.
+    Produces one tiny fixed public WAV inside a temporary directory,
+    discards it, and NEVER opens an audio output device or invokes Ollama.
+    Returns measured engine synthesis seconds, None when disabled.
+    """
+    if not getattr(settings, "piper_prime_enabled", False):
+        return None
+    if tts_backend(getattr(settings, "tts_backend", "auto"),
+                   getattr(settings, "piper_model", "")) != "piper":
+        return None
+    from satou.voice.piper_backend import PIPER_ENGINE
+    import threading
+
+    target = engine if engine is not None else PIPER_ENGINE
+    speed = float(getattr(settings, "piper_speed", 1.0))
+    if not 0.7 <= speed <= 1.5:
+        raise ValueError("SATOU_PIPER_SPEED must be between 0.7 and 1.5")
+    with tempfile.TemporaryDirectory(prefix="satou-prime-piper-") as folder:
+        path = Path(folder) / "prime.wav"
+        elapsed = target.synthesize("Halo.", path, threading.Event(), speed=speed)
+        if not path.is_file() or path.stat().st_size <= 44:
+            raise RuntimeError("Piper silent priming menghasilkan WAV kosong.")
+        return elapsed
 
 
 def speak(text: str, settings, cancel, on_speaking=None) -> str:
