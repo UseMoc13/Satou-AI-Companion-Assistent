@@ -173,12 +173,25 @@ python main.py --voice
 
 Wait until voice warmup completes and Satou is in a normal
 ready/listening state. In **terminal B**, while terminal A
-still runs and the model may be resident:
+still runs and the model may be resident, **first change into the
+repository root**. A new PowerShell session can start from the user
+home directory; `python -m scripts.e5fb_resource_probe` requires the
+repo's `scripts` package to be importable from that working folder.
+Running it from the home folder yields
+`No module named scripts.e5fb_resource_probe`; this is a
+**working-directory error, not a missing Python dependency**.
 
 ```powershell
+Set-Location "$HOME\Desktop\Satou-AI-Companion-Assistent"
+Test-Path .\scripts\e5fb_resource_probe.py
+# Expect True, then explicitly request local read-only measurements:
 python -m scripts.e5fb_resource_probe --run --samples 5 --interval 1
 ollama ps
 ```
+
+If your checkout is elsewhere, use its actual repository root.
+Do not change `PYTHONPATH`, reinstall Python or call the script by
+absolute file path to bypass module import assumptions.
 
 Optionally perform a short **user-initiated** voice turn and
 repeat the read-only probe while the model is still present.
@@ -197,6 +210,42 @@ dry-run and the real idle sample have now passed. The
 **active-model sample and attribution limitations remain
 open**. Do not turn this baseline into an automatic
 resource-admission or model residency decision.
+
+## Active-model observation, probe still pending — owner Windows 2026-11-09
+
+During the owner's attempted two-terminal E5f-b experiment:
+- **Terminal B** started at the Windows user home folder and
+  `python -m scripts.e5fb_resource_probe` failed with
+  `No module named scripts.e5fb_resource_probe`. The script
+  exists in the repository; it was invoked from the wrong
+  current working directory. The instructions above now require
+  explicit `Set-Location` in terminal B.
+- A separate `ollama ps` from terminal B **succeeded** and
+  showed `qwen3.5:4b-q4_K_M`, `SIZE 3.7 GB`,
+  `PROCESSOR 52%/48% CPU/GPU`, context `4096` and
+  approximately one minute of remaining model residency.
+  This is **Ollama model placement**, not CPU/GPU utilization
+  percentages, and the SIZE field is not observed VRAM usage.
+- Terminal A started Satou voice with single-primary ON, E5a OFF,
+  interactive profile and Piper priming OFF. It reported
+  `Ollama preload 17.03s; load_duration=0.00s`,
+  Whisper preload 0.84s, Piper preload 0.94s and
+  `Siap menerima input F9`. Voice mode then exited
+  without an utterance; no inference/first audio latency measured.
+- A preexisting `RequestsDependencyWarning` appeared, but
+  did not prevent voice startup; do not blindly upgrade packages
+  or claim it caused the warmup cost.
+- Because terminal B's actual `--run` **failed before probing**,
+  there are **no loaded-model NVIDIA/RAM sensor measurements** yet.
+  We therefore cannot calculate Qwen4B VRAM utilization or
+  declare a safe admission threshold. The earlier idle baseline
+  remains valid, and this `ollama ps` adds only model-residency
+  evidence.
+
+**Next step:** rerun the explicit `--run` probe from the repo
+root while the model is resident; the interactive chat TTL may
+expire, requiring a new manually initiated voice session.
+This is documentation-only, not a code or installation bug.
 
 ## Acceptance checklist
 
