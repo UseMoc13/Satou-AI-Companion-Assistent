@@ -19,6 +19,27 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5c — local model timing (DRAFT / default OFF)
+
+E5b has passed 15 focused Windows tests and the 1,497-test regression
+(6 Windows symbolic-link skips). E5c adds a separate opt-in
+`SATOU_E5_LOCAL_TIMING_ENABLED=true` switch, which also requires
+`SATOU_E5_MULTIMODEL_ENABLED=true`.
+
+After completed local direct model replies, a RAM-only collector
+records **numeric Ollama phase durations** (last 12 valid samples per
+model), successful call counts and the order of model transitions.
+`/e5-timing-status` reports median load, prompt, generation and total
+durations without ever sending a request or saving chat content.
+It is NOT end-to-end voice latency or evidence of confirmed GPU eviction.
+Model selection, tool permissions and fallback policy remain unchanged.
+
+This stacked branch also corrects the real streaming `StreamProviderError`
+type so E5b can classify real stream failures; additional offline tests
+still require Windows validation. See the
+[E5c design and exact PowerShell tests](docs/SATOU_V517_E5C_LOCAL_LATENCY.md).
+PR remains Draft and default-OFF.
+
 ## SATOU v5.17-E5b — guided local recovery (DRAFT / default OFF)
 
 **E5a Windows acceptance passed:** 15/15 focused and 1482 regression
