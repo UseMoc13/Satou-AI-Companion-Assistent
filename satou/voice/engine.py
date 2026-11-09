@@ -13,6 +13,8 @@ import threading
 import time
 import wave
 
+from satou.voice.nro_progress import VoiceProgressGate
+
 
 SAMPLE_RATE = 16000
 
@@ -58,6 +60,18 @@ class VoiceEngine:
         self._last_stt_score: float | None = None
         self._confirmation_cancel = threading.Event()
         self._confirmation_worker: threading.Thread | None = None
+        # E5g-a: no worker/timer; only this existing voice UI event loop
+        # may print a small, opt-in, once-per-turn nonverbal status.
+        self._nro_progress = VoiceProgressGate.from_settings(self.settings)
+
+    def _nro_tick(self) -> None:
+        status = self._nro_progress.maybe_status(
+            now=time.perf_counter(), turn=self._cancel,
+            processing=self.phase == VoicePhase.PROCESSING,
+            cancelled=self._cancel.is_set(),
+        )
+        if status is not None:
+            print(status)
 
     def _record_callback(self, indata, frames, _time_info, status) -> None:
         if status:
@@ -72,6 +86,7 @@ class VoiceEngine:
             import sounddevice as sd
         except ImportError as exc:
             raise RuntimeError("Install requirements-voice.txt terlebih dahulu") from exc
+        self._nro_progress.clear()
         self._chunks = []
         self._frames = 0
         selected = getattr(self.settings, "mic_device", "")
@@ -210,6 +225,10 @@ class VoiceEngine:
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
                     return
+            # E5g-a starts only after transcription and any required
+            # confirmation. No reading/printing of the transcript by NRO.
+            if self._nro_progress.enabled:
+                self.events.put(("nro_begin", (cancel, time.perf_counter())))
             # Transcribed audio remains chat input, never executable CLI.
             from satou.voice.tts import tts_backend
             streaming = bool(getattr(self.settings, "llm_streaming", False))
@@ -223,9 +242,27 @@ class VoiceEngine:
 
                 started = time.perf_counter()
                 PIPER_ENGINE.load(self.settings.piper_model)
+                stream = self.assistant.reply_stream(transcript, cancel=cancel)
+                if self._nro_progress.enabled:
+                    # Keep single producer, no extra thread/model and no
+                    # additional buffering; the first received token stops
+                    # the "thinking" phase. Closing this wrapper closes
+                    # the underlying model generator on ESC.
+                    def watch_first_token(source):
+                        notified = False
+                        try:
+                            for token in source:
+                                if not notified and token and not cancel.is_set():
+                                    notified = True
+                                    self.events.put(("nro_first_token", cancel))
+                                yield token
+                        finally:
+                            close = getattr(source, "close", None)
+                            if callable(close):
+                                close()
+                    stream = watch_first_token(stream)
                 result = speak_token_stream(
-                    self.assistant.reply_stream(transcript, cancel=cancel),
-                    self.settings, cancel, on_speaking=on_speaking,
+                    stream, self.settings, cancel, on_speaking=on_speaking,
                 )
                 if result["complete"] and result["answer"]:
                     print(f"\n{self.settings.name} [stream] > {result['answer']}")
@@ -278,13 +315,24 @@ class VoiceEngine:
 
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
+            self._nro_progress.clear()
             self._stop_confirmation_audio()
             self._pending_transcript = None
             if self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
             self._cancel.set()
             return False
-        if action == "warning":
+        if action == "nro_begin":
+            # Ignore stale workers, confirmation prompts and canceled turns.
+            if (self.phase == VoicePhase.PROCESSING and
+                    isinstance(payload, tuple) and len(payload) == 2 and
+                    payload[0] is self._cancel and not self._cancel.is_set()):
+                self._nro_progress.begin(payload[0], now=payload[1])
+        elif action == "nro_first_token":
+            if (self.phase == VoicePhase.PROCESSING and
+                    payload is self._cancel and not self._cancel.is_set()):
+                self._nro_progress.first_token(payload)
+        elif action == "warning":
             print(f"[Satou] {payload}")
         elif action == "max_recording":
             if self.phase == VoicePhase.RECORDING:
@@ -332,9 +380,11 @@ class VoiceEngine:
                 self._stop_recording(discard=True)
             elif self.phase in (VoicePhase.PROCESSING, VoicePhase.SPEAKING):
                 self._cancel.set()
+                self._nro_progress.finish(self._cancel)
                 print("[Satou] Interupsi diminta. Respons akan diabaikan bila masih diproses.")
         elif action == "speaking":
             if self.phase == VoicePhase.PROCESSING and not self._cancel.is_set():
+                self._nro_progress.finish(self._cancel)
                 self.phase = VoicePhase.SPEAKING
         elif action == "done":
             # A previous worker may finish after F9 has already opened a new
@@ -342,6 +392,7 @@ class VoiceEngine:
             # Neither event may knock the main thread out of its new phase.
             if payload is not None and payload is not self._cancel:
                 return True
+            self._nro_progress.finish(self._cancel)
             if self.phase == VoicePhase.CONFIRMING:
                 self._worker = None
                 return True
@@ -463,10 +514,14 @@ class VoiceEngine:
                     if not self._handle(action, payload):
                         break
                 except queue.Empty:
+                    # Use the pre-existing 100ms event loop poll. There is
+                    # no E5g scheduler, timer, or second inference model.
+                    self._nro_tick()
                     continue
         except KeyboardInterrupt:
             print("\n[Satou] Menutup voice mode...")
         finally:
+            self._nro_progress.clear()
             self._stop_confirmation_audio()
             self._cancel.set()
             if self.phase == VoicePhase.RECORDING:

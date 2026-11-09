@@ -19,6 +19,40 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5g-a — quiet visual progress for voice (DRAFT)
+
+With the owner's Qwen3.5 4B local voice setup, the real first
+token arrived in **2.03s**, first WAV dispatch in **5.30s**,
+and first post-play-request callback in **6.80s**; full
+streaming+Piper playback took **22.02s** (50 tokens, 3 chunks).
+The 15 observed RAM/GPU snapshots did **not** justify automatic
+VRAM admission/eviction. These timings do not prove acoustic
+audible onset or stable model quality.
+
+E5g-a begins user-visible Natural Response Orchestration
+**without a competing model or spoken filler**: explicit opt-in
+`SATOU_NRO_LIVE_VISUAL_ENABLED=true` **and**
+`SATOU_NRO_LATENCY_MODE=silent|adaptive|companion` show at
+most **one short terminal progress line per user voice
+request** after the selected 2000–8000ms threshold if
+playback has not started. A first-token signal distinguishes
+"menyusun jawaban" from "menyiapkan audio". The existing
+100ms keyboard event loop checks eligibility; ESC, playback
+and done always stop it. **Default is OFF**.
+
+No new event scheduler, thread, LLM, cloud, Piper filler
+speech, camera/screen read, transcript copying or model
+switch. `SATOU_NRO_VOICE_FEEDBACK` and random event settings
+do NOT enable spoken acknowledgements here.
+
+```powershell
+python -m unittest discover -s tests -p "test_v517_e5ga_quiet_voice_progress.py" -v
+python -m unittest discover -s tests -v
+```
+
+See [E5g-a behavior, safety and Windows voice checks](docs/SATOU_V517_E5GA_QUIET_VOICE_PROGRESS.md).
+Draft, Windows tests pending; private `.env` remains untouched.
+
 ## SATOU v5.17-E5f-b — manual RAM/VRAM/Ollama resource snapshots (DRAFT)
 
 E5f-a passed **12/12 focused**, **1,590 regression tests OK (6

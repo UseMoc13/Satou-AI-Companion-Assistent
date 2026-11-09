@@ -94,6 +94,10 @@ class Settings:
         "SATOU_NRO_EVENT_COOLDOWN_MIN", "20"
     ))
     nro_do_not_disturb: bool = _flag("SATOU_NRO_DO_NOT_DISTURB", True)
+    # E5g-a: ONE quiet terminal status if a user-requested voice
+    # reply has not begun playback after NRO threshold. No audio/TTS
+    # event, no background model or thread. Requires latency mode != off.
+    nro_live_visual_enabled: bool = _flag("SATOU_NRO_LIVE_VISUAL_ENABLED", False)
     # v5.17-C: explicit user-created RAM-only TaskFrames for topic switching.
     # Default OFF; no automatic topic classifier or persistent task store.
     task_context_enabled: bool = _flag("SATOU_TASK_CONTEXT_ENABLED", False)
