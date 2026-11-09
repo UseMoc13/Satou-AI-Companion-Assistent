@@ -9,7 +9,7 @@ import threading
 import unittest
 from contextlib import redirect_stdout
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from satou.core.assistant import Assistant
 from satou.core.model_policy import ModelPolicyError, StickyModelRouter
@@ -61,6 +61,36 @@ def run_cli(ai, text):
         result = handle_command(text, ai)
     assert result is True
     return output.getvalue()
+
+
+class E5ConstructionTests(unittest.TestCase):
+    def test_constructor_opt_in_only_changes_direct_router_roles(self):
+        from pathlib import Path
+        settings = SimpleNamespace(
+            data_dir=Path("unused"), ollama_url="http://127.0.0.1:11434",
+            timeout=120, gemini_key="", gemini_model="unused",
+            resource_profile="off", model_lifetime_enabled=False,
+            model_keep_alive_fast="0", model_keep_alive_chat="30s",
+            fast_model="qwen3.5:0.8b", chat_model="qwen3.5:2b",
+            sticky_router_enabled=False, task_context_enabled=False,
+            thermal_guard_enabled=False, e5_multimodel_enabled=True,
+        )
+        with patch("satou.core.assistant.Ollama"), patch(
+            "satou.core.assistant.Gemini"
+        ), patch("satou.core.assistant.MemoryStore"):
+            ai = Assistant(settings)
+            self.assertEqual(ai._model_router.registry.get("chat").name, E5_CHAT_MODEL)
+            self.assertEqual(ai._model_router.registry.get("fast").name, E5_FAST_MODEL)
+            self.assertIsNotNone(ai._e5_handoff)
+            settings.e5_multimodel_enabled = False
+            ai = Assistant(settings)
+            self.assertIsNone(ai._model_router)
+            self.assertIsNone(ai._e5_handoff)
+            settings.sticky_router_enabled = True
+            ai = Assistant(settings)
+            self.assertEqual(
+                ai._model_router.registry.get("chat").name, "qwen3.5:2b"
+            )
 
 
 class E5HandoffPolicyTests(unittest.TestCase):
