@@ -384,6 +384,14 @@ def handle_command(command: str, ai: Assistant) -> bool:
         else:
             for line in nro.status_lines():
                 print(line)
+        e5g_visual = (
+            nro is not None and nro.config.latency_mode != "off" and
+            getattr(getattr(ai, "settings", None),
+                    "nro_live_visual_enabled", False) is True
+        )
+        print("[Satou] E5g-a quiet visual progress: "
+              + ("configured ON" if e5g_visual else "OFF")
+              + "; hanya saat --voice, satu status terminal, tanpa TTS.")
     elif command.startswith('/nro-preview'):
         nro = getattr(ai, "_nro", None)
         if nro is None:
