@@ -4,6 +4,7 @@ from satou.core.task_context import TaskContextManager
 from satou.core.model_policy import ModelRegistry, StickyModelRouter
 from satou.core.multimodel_handoff import benchmark_registry, ModelHandoffTracker
 from satou.core.guided_fallback import GuidedLocalFallback
+from satou.core.local_model_latency import LocalModelLatency
 from satou.core.model_residency import ModelLifetimePolicy
 from satou.core.resource_profiles import (
     ResourceProfileManager, KnowledgeEmbeddingLifetimeAdapter,
@@ -72,6 +73,13 @@ class Assistant:
         self._e5_fallback = (
             GuidedLocalFallback() if e5_enabled and getattr(
                 settings, "e5_failure_advisor_enabled", False
+            ) else None
+        )
+        # E5c: independent default-OFF timing summary. Ollama already
+        # supplies the durations; no monitoring, preload or extra API call.
+        self._e5_latency = (
+            LocalModelLatency() if e5_enabled and getattr(
+                settings, "e5_local_timing_enabled", False
             ) else None
         )
         # Explicit, RAM-only task slots. The same active history is shared by
@@ -144,6 +152,12 @@ class Assistant:
             fallback = getattr(self, "_e5_fallback", None)
             if fallback is not None:
                 fallback.clear_success(task_id=self._e5_task_id())
+            latency = getattr(self, "_e5_latency", None)
+            if latency is not None:
+                latency.record_completed(
+                    model=decision.model,
+                    stats=getattr(self.local, "last_stats", None),
+                )
 
     def _e5_record_failure(self, decision, backend: str,
                            expected_generation: int | None,
