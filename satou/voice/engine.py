@@ -403,6 +403,21 @@ class VoiceEngine:
             piper_time = warmup_piper(self.settings)
             if piper_time is not None and self.settings.profile:
                 print(f"[Profile] Piper preload: {piper_time:.2f}s (CPU)")
+            if backend == "piper" and getattr(
+                    self.settings, "piper_prime_enabled", False):
+                # E5f-a: explicit opt-in only. The sample WAV is never
+                # played; it is deleted by prime_piper on completion.
+                from satou.voice.tts import prime_piper
+                try:
+                    primer_elapsed = prime_piper(self.settings)
+                    if primer_elapsed is not None and self.settings.profile:
+                        print(f"[Profile] Piper silent prime: "
+                              f"{primer_elapsed:.2f}s (CPU, no playback)")
+                except Exception:
+                    # Priming is optional; do not break subsequent normal
+                    # speech or expose file paths from the Piper library.
+                    print("[Satou] Silent Piper priming dilewati; "
+                          "TTS utama tetap tersedia.")
             elif backend == "windows":
                 print("[Satou] Piper belum dikonfigurasi. Memakai Windows Speech.")
         except Exception as exc:
