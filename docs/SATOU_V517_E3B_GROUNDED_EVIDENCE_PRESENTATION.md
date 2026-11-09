@@ -1,7 +1,7 @@
 # Satou v5.17-E3b — Read-only Grounded Evidence Presentation
 
 **Branch:** `feature/v5-17-e3b-grounded-evidence-presentation`, stacked on E3 Draft PR #28.
-**Status:** implemented, **not yet validated on user Windows**.
+**Status:** Windows automated acceptance **PASS** (43 focused; full 1370 with 5 expected skips), and live default-OFF CLI smoke **PASS**. The opt-in ON real-ledger path remains untested and is not required for this gate.
 **All stacked PRs remain Draft and unmerged. Both E3 and E3b are OFF by default.**
 
 ## Why this layer, and what it does NOT do
@@ -156,10 +156,7 @@ REM Full test suite, including all E3, E2 and previous stages:
 python -m unittest discover -s tests -v
 ```
 
-**Expected:** E3b focused **43 tests**, total full
-**1370** (= E3 1327 + E3b 43), with roughly five
-existing Windows symlink skips. These are **expected
-counts, not a claim of completed Windows validation**.
+**Confirmed Windows results:** E3b focused **43/43 PASS** in **1.256s**; full suite **1370 run, 1365 passed, five expected Windows symlink skips, zero failures/errors** in **30.808s**.
 
 ### Safe live CLI smoke (both reader flags remain OFF)
 
@@ -193,22 +190,72 @@ synthetic review rows in unit tests.
 
 ## New 43-test offline acceptance matrix
 
-- [ ] 43/43 focused E3b tests pass on Windows
-- [ ] Full 1370 regression passes, older E3/E2 remain green
-- [ ] E3 and E3b independently OFF; no model or DB read while disabled
-- [ ] Real unreviewed pair abstains, no excerpt/hostname/citation
-- [ ] Correct synthetic E2 revision + E3 eligibility -> identical local citation
-- [ ] Brief uses original candidate text, no generative paraphrase
-- [ ] Panel quote is bounded, safe and displays only metadata hostnames
-- [ ] Raw URLs, query tokens, untrusted source titles remain hidden
-- [ ] Email/key/ANSI/bidi/fake citation strings cannot leak as source quote
-- [ ] Changed source/review/current contradiction between E3 and E3b checks aborts
-- [ ] Expired source, topical mismatch, E2 contradiction -> refusal
-- [ ] No DB mutation, legacy chat history/voice/TaskFrame or cloud side effects
-- [ ] All PRs remain Draft/unmerged and defaults OFF
+- [x] 43/43 focused E3b tests PASS on Windows (1.256s)
+- [x] Full 1370 regression OK (1365 passed, 5 symlink skips, 0 failures/errors); E3 44 and E2 36 cases included
+- [x] E3 and E3b independently OFF; no model or DB read while disabled in synthetic tests
+- [x] Real pair 1/1 declined while E3b OFF; no excerpt/hostname/citation (ON denial not yet run)
+- [x] Correct synthetic E2 revision + E3 eligibility -> identical local citation
+- [x] Brief uses original candidate text, no generative paraphrase
+- [x] Panel quote is bounded and hostnames only in synthetic tests
+- [x] Raw URLs, query tokens, untrusted source titles hidden in synthetic tests
+- [x] Tests reject common email/key/ANSI/bidi/fake citation strings as source quote (best-effort, not comprehensive DLP)
+- [x] Changed source/review/current contradiction between E3 and E3b checks aborts in synthetic tests
+- [x] Expired source, topical mismatch, E2 contradiction -> refusal in synthetic tests
+- [x] No DB mutation, legacy chat history/voice/TaskFrame or cloud side effects in tested scenarios
+- [x] All PRs remain Draft/unmerged and defaults OFF
 
 **Next:** Separate quality evaluation is required before any
 LLM paraphrase experiment. E4 will benchmark candidate specialist
 models on the existing 60 public cases plus source-grounding tasks,
 latency, VRAM and answer fidelity. Do not automatically
 enable a model rewrite based solely on an E3b test pass.
+
+
+## E3b Windows acceptance — 2026-11-09
+
+The user fetched and tracked branch
+`feature/v5-17-e3b-grounded-evidence-presentation`,
+then `git pull --ff-only` reported **Already up to date**.
+The following results are from the user's real Windows terminal,
+not from GitHub CI:
+
+| Test command | Ran | Passed | Skipped | Failures | Errors | Duration |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Focused E3b (`test_v517_e3b_grounded_evidence_presentation.py`) | **43** | **43** | 0 | 0 | 0 | **1.256s** |
+| Full `unittest discover -s tests -v` | **1370** | **1365** | **5** | 0 | 0 | **30.808s** |
+
+The five skipped full-suite cases were explicitly marked
+for missing Windows symbolic-link permissions; they match
+known earlier environment skips, not newly failing behavior.
+All 44 E3 and 36 E2 cases appearing within the full
+suite completed `ok`. The simulated negative CLI argparse
+errors printed within passing tests are expected test output.
+
+Real `python main.py` CLI, with **flags unchanged**:
+
+- `/grounded-presentation-status` → **E3b OFF**.
+- `/grounded-brief 1 1 Apakah Arknights ...?` →
+  generic insufficient-evidence refusal **without citation**.
+- `/grounded-panel 1 1 Apakah Arknights ...?` →
+  same refusal **without quote or source details**.
+- `/evidence-ledger-status` → **0 manual review
+  revisions, 0 reviewed pairs, 0 stale, Write OFF**.
+- `/exit` → normal shutdown.
+
+**Decision: E3b automated Windows gate PASS and
+real default-OFF CLI smoke PASS.** No real E2
+human review, live ON positive or ON-denial
+smoke was executed; those are *not* implied
+by synthetic tests. The sample stored claim's
+factual truth and source independence remain
+unverified. No real knowledge-store write,
+model inference, model download, cloud grant
+or PR merge was required.
+
+**Next engineering milestone (E4):** controlled
+multi-model quality benchmarking against the
+existing 60 public cases and bounded evidence-
+grounding cases, including latency, resource
+profiles and context isolation. New model pulls
+or live GPU tests must not occur automatically;
+get explicit consent for each proposed run.
