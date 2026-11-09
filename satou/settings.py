@@ -176,6 +176,11 @@ class Settings:
     grounded_answer_enabled: bool = _flag(
         "SATOU_GROUNDED_ANSWER_ENABLED", False
     )
+    # E3b: separate read-only presentation gate; requires E3 also ON.
+    # No LLM, source changes, or human-ledger write activation.
+    grounded_presentation_enabled: bool = _flag(
+        "SATOU_GROUNDED_PRESENTATION_ENABLED", False
+    )
     # v5.14 phase 3: audited report export is separate, opt-in and
     # additionally requires an exact uppercase YA for every file.
     research_export_enabled: bool = _flag(
