@@ -68,11 +68,16 @@ GPU tools or normal `Assistant.reply`; they do not write
 SQLite, update TaskFrame history, approve E2 human reviews,
 download models or enable any chat/voice mode.
 
-**43 new synthetic offline tests; Windows validation
-NOT YET RUN.** Expected full inventory **1370**
-(earlier 1327 + 43), with approximately five
-Windows symlink-permission skips. E3b is stacked
-Draft on E3 PR #28, **unmerged**.
+**E3b Windows acceptance PASS (2026-11-09):**
+43/43 focused (1.256s) and full **1370 run /
+1365 passed + 5 Windows symlink-permission skips /
+0 failures or errors** (30.808s).
+Live default-OFF CLI status, brief, panel and E2 ledger
+status behaved as designed: E3b OFF, no quoted knowledge
+or citation exposed, and **0 human E2 reviews / Write OFF**.
+Only the optional E3b reader-ON real-DB smoke remains
+unobserved; synthetic tests covered the eligible case.
+E3b is stacked Draft on E3 PR #28, **unmerged**.
 
 Read [E3b evidence presentation, privacy and Windows
 acceptance protocol](docs/SATOU_V517_E3B_GROUNDED_EVIDENCE_PRESENTATION.md).
