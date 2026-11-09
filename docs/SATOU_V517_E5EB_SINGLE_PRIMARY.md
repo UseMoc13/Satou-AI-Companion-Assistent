@@ -162,18 +162,50 @@ Finally, remove temporary env overrides if used:
 ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
 ```
 
+## Windows validation — owner log received 2026-11-09
+
+The owner ran the exact checkout and acceptance steps on Windows:
+- `python -m unittest discover -s tests -p "test_v517_e5eb_single_primary.py" -v`:
+  **21/21 PASS**, **0.013s**.
+- `python -m unittest discover -s tests -v`:
+  **1,578 tests OK, 6 skipped**, **28.936s**, no errors or failures.
+  The skipped tests are Windows symbolic-link cases; their behavior is
+  not covered by these results.
+- In a temporary PowerShell environment (no private `.env` edits):
+  `SATOU_SINGLE_PRIMARY_ENABLED=true`,
+  `SATOU_E5_MULTIMODEL_ENABLED=false`,
+  `SATOU_MODEL_CHAT=qwen3.5:4b-q4_K_M`,
+  `SATOU_MODEL_FAST=llama3.2:3b`,
+  `SATOU_RESOURCE_PROFILE=interactive`.
+- `/model-status` printed **single-primary: ON** with CHAT Qwen4B;
+  manual pin absent, no successful sticky turn yet.
+- `/model-preview Buat satu pantun lucu` printed
+  `chat — qwen3.5:4b-q4_K_M; alasan=single_primary_chat`.
+  It explicitly reported **no inference, model download or cloud consent**.
+- `/resource-profile status` reported interactive: direct FAST=0,
+  direct CHAT=120s, automatic knowledge embedding=30s, and stated
+  no model is automatically loaded/stopped.
+- `/exit` returned cleanly.
+
+**Result:** E5e-b software regression and read-only routing smoke
+**ACCEPTED** on Windows. The user log did not invoke a real CHAT
+generation or voice playback for E5e-b; consequently it **does NOT**
+demonstrate lower model-switch load, lower VRAM use, TTFA improvement,
+or acceptable response quality. A user-triggered, like-for-like
+Qwen2B vs Qwen4B voice A/B remains the performance acceptance gate.
+
 ## Acceptance checklist
 
-- [ ] Focused E5e-b offline tests pass on Windows
-- [ ] Full regression suite passes, including previous E5a/D1/NRO tests
-- [ ] Auto short creative utterances no longer switch model when opted in
-- [ ] Explicit fast / manual pin / local and cloud permission unchanged
-- [ ] Voice preload uses the exact primary chat model and D3/D2 TTL
-- [ ] E5a Qwen2B/Qwen4B mismatch fails before opening clients/SQLite
-- [ ] Default OFF remains byte-for-byte compatible for routing/warmup
-- [ ] Text CLI preview is read-only and reports correct reason
-- [ ] Optional A/B model and voice evaluation has real measured results
-- [ ] PR stays Draft; no merging without owner approval
+- [x] Focused E5e-b offline tests pass on Windows (21/21)
+- [x] Full regression suite passes (1,578 OK; 6 skipped on Windows)
+- [x] Auto low-stakes requests use CHAT in CLI policy preview; mocked paths tested
+- [x] Explicit fast / manual pin / local and cloud permission preserved in tests
+- [x] Voice preload targets effective chat model / selected D3/D2 TTL in mocked tests
+- [x] E5a Qwen2B/Qwen4B mismatch fails before mocked clients/SQLite
+- [x] Default OFF preserves legacy routing and warmup in tests
+- [x] Text CLI preview read-only smoke reports correct reason
+- [ ] Real paired Qwen2B/Qwen4B voice latency, VRAM and answer-quality evaluation
+- [x] PR stays Draft; no merging without owner approval
 
 This phase implements and tests the **conservative routing policy**,
 not an auto model optimizer or completed production-quality evaluation.
