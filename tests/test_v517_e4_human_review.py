@@ -239,6 +239,17 @@ class ValidationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             e4.validate_scorecard(self.doc)
 
+    def test_status_latency_and_response_hash_must_be_recorded_together(self):
+        for key, value in (
+            ("status", "FINISHED"),
+            ("elapsed_s", 2.4),
+            ("response_sha256_prefix", "a"*12),
+        ):
+            d = copy.deepcopy(self.doc)
+            d["reviews"][0][key] = value
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                e4.validate_scorecard(d)
+
     def test_invalid_latency_types_nan_and_values(self):
         for bad in (True, float("nan"), float("inf"), -1, 1800.01, "3"):
             with self.subTest(value=bad):
