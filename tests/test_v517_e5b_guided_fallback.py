@@ -245,5 +245,71 @@ class AssistantFailureIntegrationTests(unittest.TestCase):
             ollama.return_value.chat.assert_not_called()
 
 
+
+class RealStreamFailureContractTests(unittest.TestCase):
+    def test_real_stream_error_type_is_caught_by_e5b_advisor(self):
+        from satou.providers.ollama_stream import StreamProviderError
+
+        ai = fake_assistant()
+
+        def failed(*args, **kwargs):
+            yield "Sebagian"
+            raise StreamProviderError("stream terhenti")
+
+        ai.local.chat_stream.side_effect = failed
+        with self.assertRaises(ProviderError):
+            list(ai.reply_stream("!local Jelaskan normalisasi database."))
+        self.assertEqual(ai.history, [])
+        self.assertEqual(ai._e5_fallback._failures[0].category, "provider_error")
+        ai.local.chat_stream.assert_called_once()
+        ai.cloud.chat.assert_not_called()
+
+    def test_real_stream_truncation_reports_length_and_clears_stale_stats(self):
+        import json
+        from satou.providers.ollama import Ollama
+        from satou.providers.ollama_stream import StreamProviderError
+
+        class FakeHTTPResponse:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+            def __iter__(self):
+                return iter([json.dumps({
+                    "done": True,
+                    "done_reason": "length",
+                    "message": {"content": "partial"},
+                }).encode("utf-8") + b"\\n"])
+
+        client = Ollama("http://127.0.0.1:11434")
+        client.last_stats = {"total_duration": 9000000}
+        client.last_done_reason = "stop"
+        with patch("satou.providers.ollama_stream.urlopen", return_value=FakeHTTPResponse()):
+            with self.assertRaises(StreamProviderError):
+                list(client.chat_stream("llama3.2:3b", [{
+                    "role": "user", "content": "tes"
+                }]))
+        self.assertEqual(client.last_done_reason, "length")
+        self.assertEqual(client.last_stats, {})
+
+    def test_stream_length_error_is_recorded_as_generation_limit(self):
+        from satou.providers.ollama_stream import StreamProviderError
+
+        ai = fake_assistant()
+        def limited(*args, **kwargs):
+            ai.local.last_done_reason = "length"
+            raise StreamProviderError("length")
+            yield "unreachable"
+
+        ai.local.chat_stream.side_effect = limited
+        with self.assertRaises(ProviderError):
+            list(ai.reply_stream("!local Jelaskan 3NF."))
+        self.assertEqual(ai._e5_fallback._failures[0].category, "generation_limit")
+        self.assertEqual(ai.history, [])
+
+
+
 if __name__ == "__main__":
     unittest.main()
