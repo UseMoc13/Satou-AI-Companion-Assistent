@@ -15,6 +15,8 @@ from unittest.mock import Mock, patch
 
 from satou.voice.engine import VoiceEngine, VoicePhase
 from satou.voice.nro_progress import VoiceProgressGate, VoiceProgressError
+from satou.core.nro_policy import NROPolicy
+from satou.cli import handle_command
 
 
 def settings(**values):
@@ -282,6 +284,23 @@ class VoiceIntegrationTests(unittest.TestCase):
             with redirect_stdout(io.StringIO()):
                 e._handle(*action)
         self.assertEqual(e.phase, VoicePhase.IDLE)
+
+    def test_cli_nro_status_shows_voice_progress_opt_in_without_speaking(self):
+        configured = settings(
+            nro_latency_mode="silent", nro_live_visual_enabled=True
+        )
+        ai = SimpleNamespace(
+            settings=configured, _nro=NROPolicy.from_settings(configured)
+        )
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertTrue(handle_command("/nro-status", ai))
+        self.assertIn("E5g-a quiet visual progress: configured ON",
+                      output.getvalue())
+        self.assertIn("tanpa TTS", output.getvalue())
+        configured.nro_live_visual_enabled = False
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertTrue(handle_command("/nro-status", ai))
+        self.assertIn("E5g-a quiet visual progress: OFF", output.getvalue())
 
     def test_no_random_events_or_tts_when_gate_tick(self):
         e = voice(nro_latency_mode="companion", nro_live_visual_enabled=True,
