@@ -130,6 +130,64 @@ Remove the experimental overrides when finished:
 ForEach-Object { Remove-Item "Env:$_" -ErrorAction SilentlyContinue }
 ```
 
+## First owner Windows run and narrow test correction (2026-11-09)
+
+The owner ran the 12 E5f-a tests and all 1,590 tests before the
+test correction:
+- **Focused: 12 run, 1 failure**;
+  **full suite: 1,590 run, 1 failure, 6 symlink skips** in 27.362s.
+- The exact same single failure appeared in both commands:
+  `test_stream_reports_dispatch_and_callback_as_different_times`.
+  Its fake player incorrectly demanded a non-null `on_speaking`
+  callback **for both synthesized chunks**.
+- The actual `speak_token_stream` contract deliberately gives the
+  callback **only to chunk #1** so voice phase and timing are updated
+  once. The second chunk intentionally receives `None`.
+- Commit `d5725dbcb719d226126b9e83669932b0eb2ff649` fixes
+  **the test only**: checks callback exists for the first chunk,
+  is absent on the second, fires exactly once, two chunks play,
+  and both timing values remain ordered. No voice runtime is
+  modified by this correction.
+
+The owner also ran two successful Qwen3.5 2B voice `Halo!`
+sessions using the new instrumentation:
+
+| Observed seconds | Priming OFF | Priming ON |
+|---|---:|---:|
+| Ollama startup preload wall | 8.02 | 1.16 |
+| Piper model preload | 0.86 | 0.79 |
+| Silent Piper prime | — | 0.08 |
+| STT | 0.64 | 0.63 |
+| Ollama first token | 1.50 | 1.17 |
+| WAV dispatch (pre-player) | 1.72 | 2.03 |
+| Playback-start callback (post-play request) | 2.31 | 2.29 |
+| First Piper synth | 0.14 | 0.30 |
+| Total response + TTS | 5.43 | 7.87 |
+| Output tokens | 14 | 21 |
+| Played TTS chunks | 2 | 1 |
+
+**Interpretation:** The priming ON session correctly printed a
+0.08-second silent startup synthesis; the first playback callback
+was within 0.02s of the priming OFF session. No meaningful
+improvement is established, and synthesis was **already fast**
+(0.14s) in the OFF arm. Crucially, the earlier separate Qwen2B
+run had a 3.88s first synth without any primer, strongly
+suggesting run-to-run cold/warm variability rather than a stable
+inference latency bound. Priming also does not account for
+different LLM output length/chunking.
+
+Current recommendation: **leave
+`SATOU_PIPER_PRIME_ENABLED=false`**. Do not optimize
+for startup microbenchmarks alone. Another pre-selected,
+reversed-order test is optional; do not require additional
+user effort before moving to more promising resource tracing.
+Neither branch directly measures audible acoustic onset or VRAM.
+
+**Validation after the test-only correction remains pending**:
+the owner must `git pull --ff-only` and rerun focused/full tests;
+do not mark this stage accepted until those pass. No cloud,
+model download, permission change or spontaneous voice was made.
+
 ## Acceptance gates
 
 - [ ] 12 new offline unit tests pass on Windows
