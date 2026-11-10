@@ -79,9 +79,17 @@ def save_approved_alias(
         return False
     target = Path(path)
     previous = read_learned_aliases(target)
-    if target.exists() and target.stat().st_size and not previous:
-        # Never overwrite corrupt content; preserve it for user recovery.
-        return False
+    if target.exists() and not previous:
+        # An intentionally empty store is valid (after /vocab-forget), while
+        # malformed or unreadable files must be preserved, not replaced.
+        try:
+            if target.stat().st_size > MAX_FILE_BYTES:
+                return False
+            doc = json.loads(target.read_text(encoding="utf-8"))
+            if not (isinstance(doc, dict) and doc.get("confirmed_aliases") == []):
+                return False
+        except (OSError, ValueError, UnicodeError):
+            return False
     for item in previous:
         if item["heard"].casefold() == heard.casefold():
             return item["canonical"].casefold() == canonical.casefold()
