@@ -41,7 +41,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /research-enqueue ID, /research-local JOB_ID, /research-cancel JOB_ID,')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
-        print('         /vocab-add FRASA | NAMA, /vocab-learned, /vocab-forget NOMOR,'
+        print('         /vocab-add FRASA | NAMA, /vocab-learned, /vocab-forget NOMOR,')
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
