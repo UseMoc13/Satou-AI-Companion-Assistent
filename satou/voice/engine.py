@@ -245,6 +245,17 @@ class VoiceEngine:
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
                     return
+            # S7.1: opt-in DRY RUN only. Never call a tool or treat speech/F8
+            # as execution approval. Confirmation above still takes priority.
+            if getattr(self.settings, "voice_tool_preview", False):
+                from satou.tools.registry import SafeToolRegistry
+                from satou.voice.action_preview import preview_voice_tool, preview_message
+                registry = SafeToolRegistry(self.settings.workspace)
+                planned = preview_voice_tool(transcript, registry)
+                if planned is not None:
+                    if not cancel.is_set():
+                        print(preview_message(planned))
+                    return
             # Transcribed audio remains chat input, never executable CLI.
             from satou.voice.tts import tts_backend
             streaming = bool(getattr(self.settings, "llm_streaming", False))
