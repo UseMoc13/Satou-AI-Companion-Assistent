@@ -91,6 +91,19 @@ class EntityReviewTests(unittest.TestCase):
             with self.subTest(sample=sample):
                 self.assertIsNone(entity_review_reason(sample))
 
+    def test_new_owner_samples_only_hold_with_game_context(self):
+        for sample in (
+            "Apa itu game art kenai?",
+            "Apakah kamu tahu game bless Blue?",
+            "Apa kamu tahu game holonai?",
+        ):
+            with self.subTest(sample=sample):
+                self.assertEqual(entity_review_reason(sample), "possible_game_title")
+        # Novel words without a game anchor must not become guessed aliases.
+        self.assertIsNone(entity_review_reason("Apakah kamu tahu tentang arkenek?"))
+        self.assertIsNone(entity_review_reason("Nama orang Holonai"))
+        self.assertIsNone(entity_review_reason("Apa itu aplikasi bless Blue?"))
+
     def test_nontext_and_overlong_never_trigger(self):
         for sample in (None, 1, True, ["game arknight"], "", "x" * 501):
             self.assertIsNone(entity_review_reason(sample))
@@ -297,6 +310,73 @@ class BenchmarkAlgorithmsTests(unittest.TestCase):
         self.assertIs(constructed[0]["local_files_only"], True)
         self.assertEqual(out.getvalue().count("Teks STT:"), 3)
         self.assertIn("WER leksikal", out.getvalue())
+
+    def test_manual_capture_can_match_voice_microphone_selection(self):
+        fake_sd = SimpleNamespace(
+            rec=Mock(return_value=np.zeros((16000, 1), dtype=np.int16)),
+            wait=Mock(),
+        )
+        with patch.dict(sys.modules, {"sounddevice": fake_sd}), redirect_stdout(io.StringIO()):
+            payload = record_pcm(1, "2")
+        self.assertEqual(len(payload), 32000)
+        fake_sd.rec.assert_called_once_with(
+            16000, samplerate=16000, channels=1, dtype="int16", device=2
+        )
+        fake_sd.wait.assert_called_once()
+
+    def test_manual_no_vad_uses_identical_decoder_options_across_arms(self):
+        seen = []
+        class FakeWhisper:
+            def __init__(self, *args, **kwargs):
+                self.local_only = kwargs["local_files_only"]
+            def transcribe(self, waveform, **kwargs):
+                seen.append((waveform, kwargs))
+                return iter([SimpleNamespace(text="Arknights", avg_logprob=-0.4)]), None
+        with patch("satou.voice.stt_benchmark.record_pcm",
+                   return_value=b"\\xe8\\x03" * 16000), patch.dict(
+                       sys.modules,
+                       {"faster_whisper": SimpleNamespace(WhisperModel=FakeWhisper)}
+                   ), redirect_stdout(io.StringIO()) as output:
+            status = main(["--record-seconds", "1", "--topic", "games",
+                           "--terms", "Arknights", "--disable-vad"])
+        self.assertEqual(status, 0)
+        self.assertEqual(len(seen), 3)
+        self.assertTrue(all(kwargs["vad_filter"] is False for _, kwargs in seen))
+        self.assertTrue(all(item is seen[0][0] for item, _ in seen))
+        self.assertIn("VAD: nonaktif (diagnostik)", output.getvalue())
+
+    def test_all_empty_transcriptions_return_invalid_comparison_status(self):
+        class EmptyWhisper:
+            def __init__(self, *args, **kwargs):
+                self.local_only = kwargs["local_files_only"]
+            def transcribe(self, waveform, **kwargs):
+                return iter([]), None
+        with patch("satou.voice.stt_benchmark.record_pcm",
+                   return_value=b"\\xe8\\x03" * 16000), patch.dict(
+                       sys.modules,
+                       {"faster_whisper": SimpleNamespace(WhisperModel=EmptyWhisper)}
+                   ), redirect_stdout(io.StringIO()) as output:
+            status = main(["--record-seconds", "1", "--topic", "games",
+                           "--terms", "Arknights", "--reference", "Arknights"])
+        self.assertEqual(status, 3)
+        self.assertIn("TIDAK VALID", output.getvalue())
+        self.assertIn("semua transkripsi kosong", output.getvalue())
+
+    def test_cli_explicit_mic_is_used_without_saving_audio(self):
+        class FakeWhisper:
+            def __init__(self, *args, **kwargs):
+                pass
+            def transcribe(self, waveform, **kwargs):
+                return iter([SimpleNamespace(text="Halo", avg_logprob=-0.5)]), None
+        with patch("satou.voice.stt_benchmark.record_pcm",
+                   return_value=b"\\xe8\\x03" * 16000) as record, patch.dict(
+                       sys.modules,
+                       {"faster_whisper": SimpleNamespace(WhisperModel=FakeWhisper)}
+                   ), redirect_stdout(io.StringIO()):
+            status = main(["--record-seconds", "1", "--topic", "games",
+                           "--mic-device", "3"])
+        self.assertEqual(status, 0)
+        record.assert_called_once_with(1, "3")
 
     def test_reference_is_optional_no_fabricated_accuracy_metrics(self):
         class FakeWhisper:
