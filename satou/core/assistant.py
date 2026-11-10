@@ -75,7 +75,7 @@ class Assistant:
             self.memory.log('assistant', answer)
         return answer, backend
 
-    def reply_stream(self, text: str, cancel=None):
+    def reply_stream(self, text: str, cancel=None, *, voice_concise: bool = False):
         """Yield reply tokens. Store history only after successful completion.
 
         Text mode and existing full-response voice mode still call reply().
@@ -109,6 +109,9 @@ class Assistant:
 
         context = self._memory_context(prompt)
         msgs = [{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
+        if voice_concise:
+            from satou.voice.response_budget import CONCISE_VOICE_RULE
+            msgs.append({'role': 'system', 'content': CONCISE_VOICE_RULE})
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
@@ -127,9 +130,16 @@ class Assistant:
             model = self.settings.fast_model if backend == "fast" else self.settings.chat_model
             chunks = []
             first_token = True
+            from satou.voice.response_budget import voice_budget
             iterator = self.local.chat_stream(
                 model, msgs, num_ctx=self.settings.num_ctx,
-                max_tokens=getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
+                max_tokens=(
+                    voice_budget(
+                        getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
+                        getattr(self.settings, "voice_concise_max_tokens", 160),
+                        enabled=voice_concise,
+                    )
+                ),
                 keep_alive=self.settings.keep_alive, cancel=cancel
             )
             try:

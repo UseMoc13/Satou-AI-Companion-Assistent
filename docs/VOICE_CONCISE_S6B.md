@@ -1,0 +1,68 @@
+# Satou v6 S6b — Concise Live Voice Replies (opt-in)
+
+S6a passed 554/554 tests on Windows and the real-microphone trace showed
+15–22 seconds for several streamed voice responses, mostly because multiple
+Piper audio chunks took several seconds each to play.
+
+S6b reduces **unnecessary answer verbosity at generation time**.
+It does **not** cut an already-generated text stream or interrupt audio at a
+time threshold, and does not claim to accelerate Piper's speech rate.
+
+## Enable for A/B experiments
+
+```dotenv
+SATOU_LLM_STREAMING=true
+SATOU_TTS_BACKEND=piper
+SATOU_VOICE_CONCISE=true
+SATOU_VOICE_CONCISE_MAX_TOKENS=160
+SATOU_VOICE_MAX_TOKENS=256
+```
+
+The default remains `SATOU_VOICE_CONCISE=false`, so existing behavior
+remains unchanged until explicitly enabled. A dedicated instruction
+encourages one or two short sentences for casual responses, removes
+unnecessary follow-up questions, and preserves explicit user requests
+for detailed explanations. Ollama receives
+`min(SATOU_VOICE_MAX_TOKENS, SATOU_VOICE_CONCISE_MAX_TOKENS)`
+as its output limit; it is still possible for a very long request to hit the
+token limit. Ollama's existing length error prevents committing a cut-off
+answer as complete, though chunks already spoken cannot be undone.
+
+This stage applies to the **Ollama streaming + Piper** voice path. Direct
+shortcuts, cloud responses, and nonstreaming fallback are not constrained
+by this output budget. Text chat continues to use `SATOU_MAX_TOKENS`.
+
+## Test
+
+```powershell
+git fetch origin
+git switch feature/voice-concise-s6b
+git pull origin feature/voice-concise-s6b
+python -m unittest tests.test_voice_concise_s6b -v
+python -m unittest discover -s tests -v
+python main.py --voice
+```
+
+Compare the **same spoken prompts** with concise mode false and true:
+"Hi Satou", "I'm currently playing Hollow Knight", "Apa yang kamu ingat
+tentang game yang kusukai?", and an intentionally detailed request such
+as "Jelaskan tiga langkah membuat proyek Laravel". Record generated
+tokens, Piper chunks, first audio latency, and total voice duration.
+Expect reply length to improve on simple chat but no guaranteed speedup
+for a fixed-length reply. If a detailed answer ends with a length error,
+turn concise off or raise `SATOU_VOICE_CONCISE_MAX_TOKENS` rather than
+accepting silent truncation.
+
+### Rollback
+
+Set `SATOU_VOICE_CONCISE=false` and restart Satou. S5 language controls
+and S6a F8/F9/ESC confirmation remain untouched.
+
+### Still outstanding
+
+- Some recordings produced no transcribed words even with reasonable RMS;
+  diagnose VAD / silence independently.
+- F7 keyboard transcript editor.
+- Tool actions from voice need an explicit, secure intent path and approval.
+- Fact/memory grounding requires separate corrections. Shorter replies do
+  not make unsupported claims true.

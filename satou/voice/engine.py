@@ -256,9 +256,14 @@ class VoiceEngine:
 
                 started = time.perf_counter()
                 PIPER_ENGINE.load(self.settings.piper_model)
+                concise = bool(getattr(self.settings, "voice_concise", False))
+                tokens = (
+                    self.assistant.reply_stream(
+                        transcript, cancel=cancel, voice_concise=True,
+                    ) if concise else self.assistant.reply_stream(transcript, cancel=cancel)
+                )
                 result = speak_token_stream(
-                    self.assistant.reply_stream(transcript, cancel=cancel),
-                    self.settings, cancel, on_speaking=on_speaking,
+                    tokens, self.settings, cancel, on_speaking=on_speaking,
                 )
                 if result["complete"] and result["answer"]:
                     print(f"\n{self.settings.name} [stream] > {result['answer']}")
