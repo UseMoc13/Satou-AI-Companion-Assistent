@@ -37,6 +37,7 @@ class Settings:
     stt_beam: int = int(os.getenv("SATOU_STT_BEAM", "5"))
     stt_language_mode: str = os.getenv("SATOU_STT_LANGUAGE_MODE", "fixed").strip().lower()
     stt_auto_language_confirmation: bool = _flag("SATOU_STT_AUTO_LANGUAGE_CONFIRMATION", True)
+    voice_review_all: bool = _flag("SATOU_VOICE_REVIEW_ALL", False)
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)
