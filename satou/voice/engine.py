@@ -57,6 +57,7 @@ class VoiceEngine:
         self._pending_transcript: str | None = None
         self._pending_correction = None
         self._last_stt_score: float | None = None
+        self._last_stt_language_uncertain: bool = False
         self._confirmation_cancel = threading.Event()
         self._confirmation_worker: threading.Thread | None = None
 
@@ -123,6 +124,7 @@ class VoiceEngine:
         from satou.voice.audio_quality import prepare_pcm, confidence_score
 
         self._last_stt_score = None
+        self._last_stt_language_uncertain = False
         audio, quality = prepare_pcm(
             audio, enabled=getattr(self.settings, "stt_normalize", True)
         )
@@ -173,6 +175,13 @@ class VoiceEngine:
                 initial_prompt=self.settings.stt_prompt or None,
             )
             segments = list(segments)
+            from satou.voice.language_reliability import needs_language_confirmation
+            self._last_stt_language_uncertain = needs_language_confirmation(
+                plan.mode,
+                getattr(info, "language", None),
+                getattr(info, "language_probability", None),
+                enabled=getattr(self.settings, "stt_auto_language_confirmation", True),
+            )
             if getattr(self.settings, "profile", False):
                 print("[Profile] STT " + detection_summary(info, mode=plan.mode))
             score = confidence_score(segments)
@@ -228,7 +237,7 @@ class VoiceEngine:
                     return
             if confirmed_text is None:
                 from satou.voice.confirmation import needs_confirmation
-                if needs_confirmation(transcript, self._last_stt_score,
+                if self._last_stt_language_uncertain or needs_confirmation(transcript, self._last_stt_score,
                         enabled=getattr(self.settings, "voice_confirmation", True),
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
