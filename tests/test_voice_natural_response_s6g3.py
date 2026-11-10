@@ -60,7 +60,7 @@ class NaturalVoiceReplyTests(unittest.TestCase):
         assistant, _ = self.run_voice("Alo Satou.")
         args, _ = assistant.local.chat_stream.call_args
         self.assertEqual(args[1][-1], {"role": "user", "content": "Alo Satou."})
-        self.assertEqual(assistant.history[-2]["content"], "Alo Satou.")
+        assistant._save_stream_turn.assert_called_once_with("Alo Satou.", "Jawaban asli.")
 
     def test_natural_guidance_is_advice_not_answer_validation(self):
         self.assertIn("Jangan mengarang", VOICE_NATURALNESS_RULE)
