@@ -77,17 +77,28 @@ Place matching audio files alongside the manifest, then run:
 python -m scripts.benchmark_stt_language --manifest data/stt_benchmark/manifest.json
 ```
 
-The script loads the configured faster-whisper model **once**, runs both
-`fixed` and `auto` on each **identical audio file**, with the same beam
-size, prompt, and S2 hotwords. It prints WER, CER, and median STT time
+The script loads the configured faster-whisper model **once** and runs
+**three modes** on each **identical audio file**:
+
+- `fixed_id`: force `language="id"`
+- `fixed_en`: force `language="en"`
+- `auto`: use `language=None` for Whisper detection
+
+It uses the same beam size, prompt and S2 hotwords for each mode. These
+benchmark modes do **not** change the `.env` voice configuration and do not
+depend on the value of `SATOU_LANGUAGE`; the everyday Satou voice
+mode still respects `SATOU_STT_LANGUAGE_MODE=fixed` and `SATOU_LANGUAGE=id`.
+The three modes run sequentially (ID, EN, auto) so latency measurements can
+be sensitive to warm caches / system load. Prefer multiple independent runs
+and a larger labeled sample before comparing performance. It prints WER, CER, and median STT time
 for each category plus an overall aggregate. It does not upload audio,
 store inferred transcripts or call a cloud model. Detailed hypothesis
 transcripts appear only with explicit `--show-examples`.
 
 ### Evaluation criteria
 
-Do **not** choose auto just because it detects English terms correctly on
-one clip. Compare all three categories and latency. Ideally run a
+Do **not** choose a new default just because one clip transcribes perfectly.
+Compare **all three language modes** across **all three sample categories**, and latency. Ideally run a
 representative batch under both quiet/noisy conditions. Keep `fixed`
 as the fallback unless accuracy improvements are reproducible and
 mixed-language regressions are acceptable.
