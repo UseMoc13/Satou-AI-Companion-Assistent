@@ -39,6 +39,7 @@ class Settings:
     stt_auto_language_confirmation: bool = _flag("SATOU_STT_AUTO_LANGUAGE_CONFIRMATION", True)
     voice_review_all: bool = _flag("SATOU_VOICE_REVIEW_ALL", False)
     voice_tool_preview: bool = _flag("SATOU_VOICE_TOOL_PREVIEW", False)
+    voice_tool_execute: bool = _flag("SATOU_VOICE_TOOL_EXECUTE", False)
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
     stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)
