@@ -114,7 +114,11 @@ class Assistant:
         context = self._memory_context(prompt)
         msgs = [{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
         if voice_concise:
+            from satou.voice.response_budget import voice_list_guidance
             msgs.append({'role': 'system', 'content': CONCISE_VOICE_RULE})
+            list_hint = voice_list_guidance(prompt)
+            if list_hint:
+                msgs.append({'role': 'system', 'content': list_hint})
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
