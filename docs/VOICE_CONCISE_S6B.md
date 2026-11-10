@@ -61,6 +61,30 @@ for a fixed-length reply. If a detailed answer ends with a length error,
 turn concise off or raise `SATOU_VOICE_CONCISE_MAX_TOKENS` rather than
 accepting silent truncation.
 
+## S6b.2 — Counted short answers (experimental)
+
+The first real-voice S6b.1 test completed with 563/563 regression tests
+passing. A detailed 144-token answer still occupied 58.53 seconds of
+voice output, while a 42-token answer took 17.84 seconds. The short
+answer did not clearly separate the requested three benefits.
+
+An additional **prompt-only** hint now recognizes explicit requests for
+2–5 benefits/examples/reasons/tips/steps/points and asks Ollama to
+give exactly that many short, separately spoken items, without filler.
+It does not rewrite generated text, silently correct STT, call another
+model or change Piper speed. The heuristic can miss variations of
+spoken requests and cannot guarantee the model follows item counts.
+
+After pulling this revision, rerun:
+```powershell
+python -m unittest tests.test_voice_concise_s6b -v
+python -m unittest discover -s tests -v
+```
+Then compare `Jelaskan 3 manfaat Python secara singkat` against
+`Jelaskan 3 manfaat Python secara detail` with concise mode enabled.
+Note: 58.53 seconds for requested detail is not a TTS processing
+failure—it includes the actual spoken duration.
+
 ### Rollback
 
 Set `SATOU_VOICE_CONCISE=false` and restart Satou. S5 language controls
