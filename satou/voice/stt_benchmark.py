@@ -114,15 +114,26 @@ def load_pcm_wav(audio_path: Path) -> bytes:
         raise ValueError("Unreadable or invalid WAV") from exc
 
 
-def record_pcm(seconds: int) -> bytes:
-    """One explicit foreground, ephemeral capture. No WAV file is created."""
+def record_pcm(seconds: int, mic_device: str = "") -> bytes:
+    """One explicit foreground capture. Match SATOU_MIC_DEVICE if supplied."""
     if type(seconds) is not int or not (1 <= seconds <= MAX_SECONDS):
         raise ValueError("Recording seconds must be 1-15")
+    if type(mic_device) is not str or len(mic_device) > 128 or any(
+            ord(ch) < 32 or ord(ch) == 127 for ch in mic_device):
+        raise ValueError("Invalid microphone device selection")
+    selected = mic_device.strip()
+    device = int(selected) if selected.isdecimal() else (selected or None)
     import sounddevice as sd
     print(f"[Benchmark] Mulai rekam {seconds} detik SEKARANG (hanya RAM)...", flush=True)
-    samples = sd.rec(
-        seconds * SAMPLE_RATE, samplerate=SAMPLE_RATE, channels=1, dtype="int16"
-    )
+    if device is None:
+        print("[Benchmark] Mikrofon: input default sounddevice. "
+              "Pastikan sama dengan mikrofon voice Satou.")
+    else:
+        print("[Benchmark] Mikrofon: SATOU_MIC_DEVICE / --mic-device (dipilih eksplisit).")
+    kwargs = dict(samplerate=SAMPLE_RATE, channels=1, dtype="int16")
+    if device is not None:
+        kwargs["device"] = device
+    samples = sd.rec(seconds * SAMPLE_RATE, **kwargs)
     sd.wait()
     return samples.tobytes()
 
@@ -159,7 +170,8 @@ def contains_entity(text: str, entity: str) -> bool:
 
 def run_arms(model, waveform, arms: tuple[BenchmarkArm, ...], *,
              language: str = "id", beam: int = 5,
-             reference: str | None = None, entity: str | None = None
+             reference: str | None = None, entity: str | None = None,
+             vad_filter: bool = True
              ) -> tuple[BenchmarkResult, ...]:
     """Same audio object and decoder settings for every comparison arm."""
     results: list[BenchmarkResult] = []
@@ -167,7 +179,7 @@ def run_arms(model, waveform, arms: tuple[BenchmarkArm, ...], *,
         started = time.perf_counter()
         segments, _ = model.transcribe(
             waveform,
-            language=language, vad_filter=True, beam_size=beam,
+            language=language, vad_filter=vad_filter, beam_size=beam,
             condition_on_previous_text=False, initial_prompt=arm.prompt,
         )
         segments = list(segments)
@@ -206,6 +218,12 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--compute", choices=("int8", "float16", "float32"), default="int8")
     parser.add_argument("--beam", type=int, default=5)
     parser.add_argument("--language", choices=("id", "en"), default="id")
+    parser.add_argument("--mic-device", default=os.getenv("SATOU_MIC_DEVICE", ""),
+                        help="Same input device as voice mode (SATOU_MIC_DEVICE). "
+                             "Index or sounddevice device name.")
+    parser.add_argument("--disable-vad", action="store_true",
+                        help="DIAGNOSTIC ONLY: retry manually with VAD disabled; "
+                             "may hallucinate on silence, not comparable to live voice.")
     return parser
 
 
@@ -229,7 +247,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.audio is not None:
             pcm = load_pcm_wav(args.audio)
         else:
-            pcm = record_pcm(args.record_seconds)
+            if args.mic_device:
+                pcm = record_pcm(args.record_seconds, args.mic_device)
+            else:
+                pcm = record_pcm(args.record_seconds)
         # Match ordinary voice preprocessing ONCE before comparing arms.
         # All prompts still receive the same bounded, prepared waveform.
         pcm, quality = prepare_pcm(pcm, enabled=True)
@@ -249,8 +270,10 @@ def main(argv: list[str] | None = None) -> int:
         results = run_arms(
             model, waveform, arms, language=args.language, beam=args.beam,
             reference=args.reference, entity=args.entity,
+            vad_filter=not args.disable_vad,
         )
         print("[Benchmark] Audio sama, model dan parameter decode sama untuk setiap arm.")
+        print(f"[Benchmark] VAD: {'nonaktif (diagnostik)' if args.disable_vad else 'aktif (seperti voice)'}")
         for arm, result in zip(arms, results):
             print(f"\n[{result.label}] prompt: {arm.prompt}")
             print(f"  Teks STT: {result.text or '(tidak terdeteksi)'}")
@@ -261,6 +284,14 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  WER leksikal (0 lebih baik; bukan ukuran fakta): {result.wer:.2f}")
             if result.entity_present is not None:
                 print(f"  Entitas cocok persis: {'ya' if result.entity_present else 'tidak'}")
+        if not any(result.text.strip() for result in results):
+            print("\n[Benchmark] TIDAK VALID untuk membandingkan akurasi: "
+                  "semua transkripsi kosong. RMS hanya menunjukkan energi, "
+                  "bukan bahwa suara manusia terdeteksi. Periksa input mic, "
+                  "ucapkan kalimat ketika rekaman dimulai, atau ulangi "
+                  "dengan --disable-vad untuk diagnosis VAD (waspadai "
+                  "halusinasi pada suara non-ucapan).")
+            return 3
         print("\n[Benchmark] Hanya hasil di terminal. Tidak menyimpan audio, transkrip, atau istilah.")
         print("[Benchmark] Urutan arm tetap; waktu pertama bisa dipengaruhi warmup. "
               "Satu sampel belum cukup untuk menyatakan peningkatan.")
