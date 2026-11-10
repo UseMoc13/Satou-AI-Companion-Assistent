@@ -180,7 +180,8 @@ class VoiceEngine:
                 plan.mode,
                 getattr(info, "language", None),
                 getattr(info, "language_probability", None),
-                enabled=getattr(self.settings, "stt_auto_language_confirmation", True),
+                enabled=(getattr(self.settings, "stt_auto_language_confirmation", True)
+                         and getattr(self.settings, "voice_confirmation", True)),
             )
             if getattr(self.settings, "profile", False):
                 print("[Profile] STT " + detection_summary(info, mode=plan.mode))
