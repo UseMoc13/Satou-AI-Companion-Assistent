@@ -270,8 +270,10 @@ class VoiceEngine:
                     return
             # Transcribed audio remains chat input, never executable CLI.
             from satou.voice.tts import tts_backend
+            from satou.voice.voice_profiles import selected_piper_model
+            active_piper_model = selected_piper_model(self.settings)
             streaming = bool(getattr(self.settings, "llm_streaming", False))
-            is_piper = tts_backend(self.settings.tts_backend, self.settings.piper_model) == "piper"
+            is_piper = tts_backend(self.settings.tts_backend, active_piper_model) == "piper"
             if streaming and is_piper and bool(getattr(self.settings, "tts_chunked", True)):
                 from satou.voice.live_stream import speak_token_stream
                 from satou.voice.piper_backend import PIPER_ENGINE
@@ -280,7 +282,7 @@ class VoiceEngine:
                     self.events.put(("speaking", None))
 
                 started = time.perf_counter()
-                PIPER_ENGINE.load(self.settings.piper_model)
+                PIPER_ENGINE.load(active_piper_model)
                 concise = bool(getattr(self.settings, "voice_concise", False))
                 tokens = (
                     self.assistant.reply_stream(
@@ -581,7 +583,8 @@ class VoiceEngine:
             print(f"[Satou] Preload Whisper dilewati: {exc}")
         try:
             from satou.voice.tts import warmup_piper, tts_backend
-            backend = tts_backend(self.settings.tts_backend, self.settings.piper_model)
+            from satou.voice.voice_profiles import selected_piper_model
+            backend = tts_backend(self.settings.tts_backend, selected_piper_model(self.settings))
             print(f"[Satou] TTS backend: {backend}")
             piper_time = warmup_piper(self.settings)
             if piper_time is not None and self.settings.profile:
