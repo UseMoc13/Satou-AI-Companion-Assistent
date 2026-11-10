@@ -249,12 +249,20 @@ class VoiceEngine:
             # as execution approval. Confirmation above still takes priority.
             if getattr(self.settings, "voice_tool_preview", False):
                 from satou.tools.registry import SafeToolRegistry
-                from satou.voice.action_preview import preview_voice_tool, preview_message
+                from satou.voice.action_preview import (
+                    preview_voice_tool, preview_message,
+                    needs_voice_tool_retry, retry_voice_tool_message,
+                )
                 registry = SafeToolRegistry(self.settings.workspace)
                 planned = preview_voice_tool(transcript, registry)
                 if planned is not None:
                     if not cancel.is_set():
                         print(preview_message(planned))
+                    return
+                if needs_voice_tool_retry(transcript):
+                    # Never let the LLM claim an unperformed system check succeeded.
+                    if not cancel.is_set():
+                        print(retry_voice_tool_message())
                     return
             # Transcribed audio remains chat input, never executable CLI.
             from satou.voice.tts import tts_backend
