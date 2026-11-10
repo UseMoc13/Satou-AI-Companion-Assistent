@@ -135,5 +135,30 @@ class VoiceLearningGateTests(unittest.TestCase):
         assistant.reply.assert_called_once_with("Aku main Arknights.")
 
 
+
+class VocabularyCommandTests(unittest.TestCase):
+    def test_manual_add_invokes_explicit_store_only(self):
+        from satou.cli import handle_command
+        ai = SimpleNamespace(settings=SimpleNamespace())
+        with patch("satou.voice.vocabulary_learning.save_approved_alias", return_value=True) as save:
+            handle_command("/vocab-add ark nites | Arknights", ai)
+        save.assert_called_once()
+        self.assertEqual(save.call_args.args[:2], ("ark nites", "Arknights"))
+
+    def test_invalid_manual_add_does_not_store(self):
+        from satou.cli import handle_command
+        ai = SimpleNamespace(settings=SimpleNamespace())
+        with patch("satou.voice.vocabulary_learning.save_approved_alias") as save:
+            handle_command("/vocab-add missing_separator", ai)
+            save.assert_not_called()
+
+    def test_manual_forget_requires_numeric_index(self):
+        from satou.cli import handle_command
+        ai = SimpleNamespace(settings=SimpleNamespace())
+        with patch("satou.voice.vocabulary_learning.forget_learned_alias", return_value=False) as forget:
+            handle_command("/vocab-forget abc", ai)
+            forget.assert_called_once_with(0)
+
+
 if __name__ == "__main__":
     unittest.main()
