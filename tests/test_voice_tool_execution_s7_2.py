@@ -91,6 +91,13 @@ class VoiceToolExecutionTests(unittest.TestCase):
                 self.assertEqual(self.request(phrase), [])
         self.assistant.reply.assert_not_called()
 
+    def test_observed_jack_status_stt_typo_never_executes_or_calls_llm(self):
+        with patch.object(SafeToolRegistry, "execute") as execute:
+            proposals = self.request("Jack Status Computer")
+        self.assertEqual(proposals, [])
+        self.assistant.reply.assert_not_called()
+        execute.assert_not_called()
+
     def test_stale_cancelled_approval_does_not_prompt_or_execute(self):
         proposals = self.request("Cek status komputer.")
         self.engine._cancel.set()
