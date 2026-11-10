@@ -27,8 +27,11 @@ class PreviewRulesTests(unittest.TestCase):
             ("Cek status komputer.", "system_status"),
             ("Cek status, computer.", "system_status"),
             ("Cek status computer.", "system_status"),
+            ("Check status computer.", "system_status"),
+            ("Check status komputer.", "system_status"),
             ("Tolong lihat informasi sistem", "system_status"),
             ("Lihat daftar file di workspace", "workspace_files"),
+            ("Lihat daftar files di workspace.", "workspace_files"),
             ("Tampilkan berkas dalam workspace!", "workspace_files"),
         ):
             with self.subTest(utterance=utterance):
@@ -55,6 +58,10 @@ class PreviewRulesTests(unittest.TestCase):
         self.assertTrue(needs_voice_tool_retry("Cek status, computerr."))
         self.assertFalse(needs_voice_tool_retry("Halo Satou"))
         self.assertFalse(needs_voice_tool_retry("Apa itu JavaScript?"))
+        self.assertTrue(needs_voice_tool_retry("Di harddafter file di workspace."))
+        self.assertTrue(needs_voice_tool_retry("Cek Satou, Computer, Ralu, Hapus While."))
+        self.assertTrue(needs_voice_tool_retry("Lihat daftar fail di workspace."))
+        self.assertFalse(needs_voice_tool_retry("Lihat video JavaScript"))
 
     def test_preview_never_reads_files_or_runs_tool(self):
         with patch.object(SafeToolRegistry, "execute") as run:
@@ -104,9 +111,41 @@ class VoicePreviewFlowTests(unittest.TestCase):
              patch.object(SafeToolRegistry, "execute") as execute, \
              redirect_stdout(io.StringIO()) as output:
             self.engine._process_turn(b"mock", self.engine._cancel)
-        self.assertIn("Belum ada pemeriksaan komputer", output.getvalue())
+        self.assertIn("Belum ada pemeriksaan", output.getvalue())
         self.assistant.reply.assert_not_called()
         execute.assert_not_called()
+
+    def test_observed_english_and_plural_spoken_variants(self):
+        for transcript, expected in (
+            ("Check status computer.", "system_status"),
+            ("Lihat daftar files di workspace.", "workspace_files"),
+        ):
+            with self.subTest(transcript=transcript):
+                self.assistant.reply.reset_mock()
+                with patch.object(self.engine, "_transcribe", return_value=transcript), \
+                     patch.object(SafeToolRegistry, "execute") as execute, \
+                     redirect_stdout(io.StringIO()) as output:
+                    self.engine._process_turn(b"mock", self.engine._cancel)
+                self.assertIn("pratinjau saja: " + expected, output.getvalue())
+                self.assistant.reply.assert_not_called()
+                execute.assert_not_called()
+
+    def test_unreadable_workspace_and_mixed_delete_fail_closed(self):
+        for transcript in (
+            "Di harddafter file di workspace.",
+            "Cek Satou, Computer, Ralu, Hapus While.",
+            "Cek status komputer, lalu hapus file.",
+        ):
+            with self.subTest(transcript=transcript):
+                self.assistant.reply.reset_mock()
+                with patch.object(self.engine, "_transcribe", return_value=transcript), \
+                     patch.object(SafeToolRegistry, "execute") as execute, \
+                     redirect_stdout(io.StringIO()) as output:
+                    self.engine._process_turn(b"mock", self.engine._cancel)
+                self.assertIn("Belum ada pemeriksaan", output.getvalue())
+                self.assertNotIn("pratinjau saja", output.getvalue())
+                self.assistant.reply.assert_not_called()
+                execute.assert_not_called()
 
     def test_uncertain_transcript_requires_f8_before_preview(self):
         def transcribe(_):
