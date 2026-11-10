@@ -46,8 +46,8 @@ class RecorderTests(unittest.TestCase):
         stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict", write_through=True)
         with patch("sys.stdout", stream):
             _write_console_line("Halo 😊 中文\n")
-        self.assertIn(b"\\\\U0001f60a", stream.buffer.getvalue())
-        self.assertIn(b"\\\\u4e2d", stream.buffer.getvalue())
+        self.assertIn(b"\\U0001f60a", stream.buffer.getvalue())
+        self.assertIn(b"\\u4e2d", stream.buffer.getvalue())
 
     def test_existing_private_log_never_overwritten(self):
         with tempfile.TemporaryDirectory() as folder:
