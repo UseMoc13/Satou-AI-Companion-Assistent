@@ -1,15 +1,14 @@
-"""S6c regression: F7 editor cannot block the main voice hotkey loop."""
-import threading
+"""S6c terminal F7: synchronous correction, no Tk/GUI, explicit F8 approval."""
 import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from satou.voice.engine import VoiceEngine, VoicePhase
-from satou.voice.transcript_editor import validate_edited_transcript
+from satou.voice.transcript_editor import edit_pending_transcript, validate_edited_transcript
 
 
-class EditorValidationTests(unittest.TestCase):
-    def test_strips_spaces_and_preserves_unicode(self):
+class TerminalEditorTests(unittest.TestCase):
+    def test_strips_whitespace_and_preserves_unicode(self):
         self.assertEqual(validate_edited_transcript("  Jelaskan   manfaat\nPython  "),
                          "Jelaskan manfaat Python")
         self.assertEqual(validate_edited_transcript("Aku suka Pokémon."), "Aku suka Pokémon.")
@@ -18,8 +17,31 @@ class EditorValidationTests(unittest.TestCase):
         for value in ("", " \n ", "x" * 3001, None, 123):
             self.assertIsNone(validate_edited_transcript(value))
 
+    def test_edit_from_terminal_returns_replacement(self):
+        with patch("builtins.input", return_value="  Jelaskan tiga manfaat Python. "):
+            self.assertEqual(edit_pending_transcript("Jelaskan tiga mankuat Python."),
+                             "Jelaskan tiga manfaat Python.")
 
-class F7FlowTests(unittest.TestCase):
+    def test_blank_and_eof_cancel_edit(self):
+        with patch("builtins.input", return_value="  "):
+            self.assertIsNone(edit_pending_transcript("Teks lama"))
+        with patch("builtins.input", side_effect=EOFError):
+            self.assertIsNone(edit_pending_transcript("Teks lama"))
+
+    def test_keyboard_interrupt_not_swallowed(self):
+        with patch("builtins.input", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                edit_pending_transcript("Teks lama")
+
+    def test_terminal_editor_never_imports_tk(self):
+        import inspect
+        import satou.voice.transcript_editor as module
+        source = inspect.getsource(module)
+        self.assertNotIn("tkinter", source)
+        self.assertNotIn("tk.Tk(", source)
+
+
+class F7TerminalFlowTests(unittest.TestCase):
     def engine(self, *, review_all=False):
         settings = SimpleNamespace(
             name="Satou", profile=False, voice_confirmation=True,
@@ -34,108 +56,81 @@ class F7FlowTests(unittest.TestCase):
         engine._pending_transcript = "Jelaskan tiga mankuat Python."
         return engine, assistant
 
-    def finish_editor(self, engine):
-        engine._editor_worker.join(timeout=2)
-        self.assertFalse(engine._editor_worker.is_alive(), "Mock editor worker did not finish")
-        queued = list(engine.events.queue)
-        for name, payload in queued:
-            if name == "editor_result":
-                engine._handle(name, payload)
-        self.assertFalse(engine._editor_open)
-
     def test_f7_edits_without_sending_to_ai(self):
         engine, assistant = self.engine()
-        with patch("satou.voice.transcript_editor.edit_pending_transcript", return_value="Jelaskan tiga manfaat Python.") as editor:
+        with patch("builtins.input", return_value="Jelaskan tiga manfaat Python.") as typed:
             engine._handle("f7")
-            self.finish_editor(engine)
-        editor.assert_called_once_with("Jelaskan tiga mankuat Python.", engine._editor_cancel)
+        typed.assert_called_once_with("Koreksi > ")
         self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
         self.assertEqual(engine._pending_transcript, "Jelaskan tiga manfaat Python.")
+        self.assertFalse(engine._terminal_editing)
         assistant.reply.assert_not_called()
 
-    def test_f8_after_f7_sends_only_corrected_text(self):
+    def test_f8_after_edit_sends_only_corrected_text(self):
         engine, assistant = self.engine()
-        with patch("satou.voice.transcript_editor.edit_pending_transcript", return_value="Jelaskan tiga manfaat Python."), \
+        with patch("builtins.input", return_value="Jelaskan tiga manfaat Python."), \
              patch.object(engine, "_speak"), \
              patch("satou.voice.vocabulary_learning.save_approved_alias") as learn:
             engine._handle("f7")
-            self.finish_editor(engine)
             engine._handle("f8")
             engine._worker.join(timeout=2)
         assistant.reply.assert_called_once_with("Jelaskan tiga manfaat Python.")
         learn.assert_not_called()
 
-    def test_f8_while_editor_open_is_ignored(self):
+    def test_input_does_not_execute_a_cli_command(self):
         engine, assistant = self.engine()
-        entered = threading.Event()
-        release = threading.Event()
-        def waiting(_initial, _cancel):
-            entered.set()
-            release.wait(timeout=2)
-            return "Corrected"
-        with patch("satou.voice.transcript_editor.edit_pending_transcript", side_effect=waiting):
+        with patch("builtins.input", return_value="/tool-run dangerous"):
             engine._handle("f7")
-            self.assertTrue(entered.wait(timeout=1))
-            self.assertTrue(engine._editor_open)
-            engine._handle("f8")
-            assistant.reply.assert_not_called()
-            self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
-            release.set()
-            self.finish_editor(engine)
+        assistant.reply.assert_not_called()
+        self.assertEqual(engine._pending_transcript, "/tool-run dangerous")
 
-    def test_escape_while_editor_open_cancels_and_ignores_stale_result(self):
+    def test_f7_guard_while_typing(self):
         engine, assistant = self.engine()
-        entered = threading.Event()
-        def waiting(_initial, cancel):
-            entered.set()
-            cancel.wait(timeout=2)
-            return "Should never be sent"
-        with patch("satou.voice.transcript_editor.edit_pending_transcript", side_effect=waiting):
+        def during_input(_prompt):
+            self.assertTrue(engine._terminal_editing)
+            self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
+            assistant.reply.assert_not_called()
+            return "Kalimat baru"
+        with patch("builtins.input", side_effect=during_input):
             engine._handle("f7")
-            self.assertTrue(entered.wait(timeout=1))
-            engine._handle("esc")
-            self.assertEqual(engine.phase, VoicePhase.IDLE)
-            self.assertIsNone(engine._pending_transcript)
-            engine._editor_worker.join(timeout=2)
-            for action, payload in list(engine.events.queue):
-                if action == "editor_result":
-                    engine._handle(action, payload)
+        self.assertFalse(engine._terminal_editing)
+        self.assertEqual(engine._pending_transcript, "Kalimat baru")
+
+    def test_cancel_and_bad_edit_preserve_original(self):
+        engine, assistant = self.engine()
+        with patch("builtins.input", return_value=""):
+            engine._handle("f7")
+        self.assertEqual(engine._pending_transcript, "Jelaskan tiga mankuat Python.")
+        with patch("builtins.input", return_value="x" * 3001):
+            engine._handle("f7")
+        self.assertEqual(engine._pending_transcript, "Jelaskan tiga mankuat Python.")
         assistant.reply.assert_not_called()
 
-    def test_cancel_editor_keeps_original_and_does_not_send(self):
+    def test_terminal_failure_preserves_confirmation(self):
         engine, assistant = self.engine()
-        with patch("satou.voice.transcript_editor.edit_pending_transcript", return_value=None):
+        with patch("builtins.input", side_effect=OSError("stdin unavailable")):
             engine._handle("f7")
-            self.finish_editor(engine)
+        self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
         self.assertEqual(engine._pending_transcript, "Jelaskan tiga mankuat Python.")
+        self.assertFalse(engine._terminal_editing)
         assistant.reply.assert_not_called()
 
     def test_f7_ignored_during_speaking_and_processing(self):
         engine, assistant = self.engine()
-        with patch("satou.voice.transcript_editor.edit_pending_transcript") as editor:
+        with patch("builtins.input") as typed:
             for phase in (VoicePhase.IDLE, VoicePhase.SPEAKING, VoicePhase.PROCESSING):
                 engine.phase = phase
                 engine._handle("f7")
-        editor.assert_not_called()
+        typed.assert_not_called()
         assistant.reply.assert_not_called()
 
-    def test_editor_failure_preserves_confirmation_state(self):
-        engine, assistant = self.engine()
-        with patch("satou.voice.transcript_editor.edit_pending_transcript", side_effect=RuntimeError("headless")):
-            engine._handle("f7")
-            self.finish_editor(engine)
-        self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
-        self.assertEqual(engine._pending_transcript, "Jelaskan tiga mankuat Python.")
-        assistant.reply.assert_not_called()
-
-    def test_manual_edit_does_not_approve_auto_alias_learning(self):
+    def test_manual_edit_does_not_approve_automatic_alias_learning(self):
         engine, assistant = self.engine()
         engine._pending_correction = Mock()
-        with patch("satou.voice.transcript_editor.edit_pending_transcript", return_value="Aku bermain Arknights."), \
+        with patch("builtins.input", return_value="Aku bermain Arknights."), \
              patch.object(engine, "_speak"), \
              patch("satou.voice.vocabulary_learning.save_approved_alias") as learn:
             engine._handle("f7")
-            self.finish_editor(engine)
             self.assertIsNone(engine._pending_correction)
             engine._handle("f8")
             engine._worker.join(timeout=2)
