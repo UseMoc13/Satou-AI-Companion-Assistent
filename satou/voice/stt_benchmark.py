@@ -20,7 +20,7 @@ from satou.voice.contextual_stt import (
     MAX_PROMPT_CHARS, append_topic_hints,
 )
 from satou.voice.engine import SAMPLE_RATE, join_segments
-from satou.voice.audio_quality import confidence_score
+from satou.voice.audio_quality import confidence_score, prepare_pcm
 
 MAX_SECONDS = 15
 MAX_TERMS = 6
@@ -230,6 +230,13 @@ def main(argv: list[str] | None = None) -> int:
             pcm = load_pcm_wav(args.audio)
         else:
             pcm = record_pcm(args.record_seconds)
+        # Match ordinary voice preprocessing ONCE before comparing arms.
+        # All prompts still receive the same bounded, prepared waveform.
+        pcm, quality = prepare_pcm(pcm, enabled=True)
+        if quality["rms"] < 0.003:
+            raise ValueError("Mikrofon terlalu pelan / rekaman hening")
+        print(f"[Benchmark] Audio RMS={quality['rms']:.3f}, "
+              f"peak={quality['peak']:.3f}, gain={quality['gain']:.2f}x")
         import numpy as np
         waveform = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / 32768.0
         # Import only AFTER explicit manual invocation; cached files only.
@@ -258,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
         print("[Benchmark] Urutan arm tetap; waktu pertama bisa dipengaruhi warmup. "
               "Satu sampel belum cukup untuk menyatakan peningkatan.")
         return 0
-    except (ValueError, ImportError, RuntimeError, OSError) as exc:
+    except Exception as exc:
         # Avoid leaking sensitive path, microphone device metadata or model
         # internals in an exception that might be copied into a shared log.
         if isinstance(exc, ValueError):
