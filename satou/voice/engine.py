@@ -238,7 +238,8 @@ class VoiceEngine:
                     return
             if confirmed_text is None:
                 from satou.voice.confirmation import needs_confirmation
-                if self._last_stt_language_uncertain or needs_confirmation(transcript, self._last_stt_score,
+                if (getattr(self.settings, "voice_review_all", False) and
+                        getattr(self.settings, "voice_confirmation", True)) or self._last_stt_language_uncertain or needs_confirmation(transcript, self._last_stt_score,
                         enabled=getattr(self.settings, "voice_confirmation", True),
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
@@ -346,6 +347,28 @@ class VoiceEngine:
                 self.phase = VoicePhase.CONFIRMING
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
                 self._start_confirmation_audio(self._pending_transcript)
+        elif action == "f7":
+            if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
+                from satou.voice.transcript_editor import edit_pending_transcript
+                try:
+                    edited = edit_pending_transcript(self._pending_transcript)
+                except Exception as exc:
+                    print(f"[Satou] Editor F7 tidak tersedia: {type(exc).__name__}. Gunakan F9 untuk merekam ulang.")
+                    return True
+                if edited is not None:
+                    from satou.voice.transcript_editor import validate_edited_transcript
+                    validated = validate_edited_transcript(edited)
+                    if validated is None:
+                        print("[Satou] Koreksi tidak valid; transkrip sebelumnya dipertahankan.")
+                        return True
+                    if validated != self._pending_transcript:
+                        self._stop_confirmation_audio()
+                        self._pending_transcript = validated
+                        # A manual edit is NOT an approval for an automatically proposed alias.
+                        self._pending_correction = None
+                    print(f"[Satou] Hasil koreksi: {self._pending_transcript!r}. Tekan F8 untuk mengirim, F9 untuk merekam ulang, atau ESC membatalkan.")
+                else:
+                    print("[Satou] Editor dibatalkan; transkrip sebelumnya dipertahankan.")
         elif action == "f8":
             if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
                 confirmed = self._pending_transcript
@@ -471,6 +494,8 @@ class VoiceEngine:
                 return "f9"
             if key == keyboard.Key.f8:
                 return "f8"
+            if key == keyboard.Key.f7:
+                return "f7"
             if key == keyboard.Key.esc:
                 return "esc"
             return None
@@ -487,7 +512,7 @@ class VoiceEngine:
                 self._pressed.discard(name)
 
         self.warmup()
-        print("Satou Voice v4.3 | F9: rekam / ulang | F8: konfirmasi | ESC: batal / stop | Ctrl+C: keluar")
+        print("Satou Voice v6 S6c | F9: rekam / ulang | F8: konfirmasi | F7: edit transkrip | ESC: batal / stop | Ctrl+C: keluar")
         print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.start()
