@@ -54,6 +54,13 @@ class LocalLearningStoreTests(unittest.TestCase):
         self.assertTrue(forget_learned_alias(1, self.path))
         self.assertEqual(read_learned_aliases(self.path)[0]["heard"], "holo night")
 
+    def test_learning_after_forgetting_every_alias(self):
+        self.assertTrue(save_approved_alias("arc night", "Arknights", catalog=self.catalog, path=self.path))
+        self.assertTrue(forget_learned_alias(1, self.path))
+        self.assertEqual(read_learned_aliases(self.path), [])
+        self.assertTrue(save_approved_alias("holo night", "Hollow Knight", catalog=self.catalog, path=self.path))
+        self.assertEqual(read_learned_aliases(self.path)[0]["canonical"], "Hollow Knight")
+
     def test_private_overlay_merges_without_mutating_catalog(self):
         self.assertTrue(save_approved_alias("arc night", "Arknights", catalog=self.catalog, path=self.path))
         catalog_path = Path(self.tmp.name) / "catalog.json"
