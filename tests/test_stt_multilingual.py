@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from satou.voice.stt_language import language_plan, detection_summary
 from scripts.benchmark_stt_language import counts, aggregate, benchmark, load_manifest
@@ -50,6 +50,25 @@ class BenchmarkTests(unittest.TestCase):
         self.assertAlmostEqual(result["wer"], 0.2)
         self.assertAlmostEqual(result["cer"], 0.05)
         self.assertEqual(result["median_seconds"], 3)
+
+    def test_missing_manifest_has_actionable_message(self):
+        with tempfile.TemporaryDirectory() as temp:
+            missing = Path(temp) / "missing.json"
+            with self.assertRaisesRegex(ValueError, "--init-manifest"):
+                load_manifest(missing)
+
+    def test_init_manifest_creates_valid_template_without_audio(self):
+        from scripts.benchmark_stt_language import main
+        with tempfile.TemporaryDirectory() as temp:
+            manifest = Path(temp) / "benchmark" / "manifest.json"
+            with patch("sys.argv", ["benchmark", "--manifest", str(manifest), "--init-manifest"]):
+                main()
+            data = json.loads(manifest.read_text(encoding="utf-8"))
+            self.assertEqual([entry["category"] for entry in data], ["id", "en", "mixed"])
+            self.assertFalse((manifest.parent / "id_01.wav").exists())
+            with patch("sys.argv", ["benchmark", "--manifest", str(manifest), "--init-manifest"]):
+                with self.assertRaises(SystemExit):
+                    main()
 
     def test_manifest_validates_audio_and_category(self):
         with tempfile.TemporaryDirectory() as temp:
