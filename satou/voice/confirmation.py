@@ -39,12 +39,14 @@ def confirmation_prompt(text: str) -> str:
     )
 
 
-def spoken_confirmation_prompt(text: str) -> str:
+def spoken_confirmation_prompt(text: str, *, compact: bool = False) -> str:
     """Speak a short clarification and keys; never let untrusted text act as commands.
 
     The transcript is shown in full in the terminal. The speech preview is
     bounded so malformed Whisper output cannot force a long spoken monologue.
     """
+    if compact:
+        return "Cek transkrip di terminal. F delapan lanjut, F tujuh edit, F sembilan ulang, Escape batal."
     preview = " ".join(text.split())
     if len(preview) > 100:
         preview = preview[:97].rstrip() + "..."
