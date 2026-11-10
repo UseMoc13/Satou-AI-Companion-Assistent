@@ -60,6 +60,10 @@ class VoiceEngine:
         self._last_stt_language_uncertain: bool = False
         self._confirmation_cancel = threading.Event()
         self._confirmation_worker: threading.Thread | None = None
+        self._editor_worker: threading.Thread | None = None
+        self._editor_cancel = threading.Event()
+        self._editor_open = False
+        self._editor_serial = 0
 
     def _record_callback(self, indata, frames, _time_info, status) -> None:
         if status:
@@ -317,6 +321,8 @@ class VoiceEngine:
 
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
+            self._editor_cancel.set()
+            self._editor_serial += 1
             self._stop_confirmation_audio()
             self._pending_transcript = None
             self._pending_correction = None
@@ -348,28 +354,56 @@ class VoiceEngine:
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
                 self._start_confirmation_audio(self._pending_transcript)
         elif action == "f7":
-            if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
+            if self.phase != VoicePhase.CONFIRMING or not self._pending_transcript:
+                print("[Satou] F7 hanya tersedia saat menunggu konfirmasi transkrip. Ketika suara diputar, gunakan ESC untuk menghentikannya.")
+            elif self._editor_open:
+                print("[Satou] Editor F7 sudah terbuka.")
+            else:
                 from satou.voice.transcript_editor import edit_pending_transcript
-                try:
-                    edited = edit_pending_transcript(self._pending_transcript)
-                except Exception as exc:
-                    print(f"[Satou] Editor F7 tidak tersedia: {type(exc).__name__}. Gunakan F9 untuk merekam ulang.")
-                    return True
-                if edited is not None:
-                    from satou.voice.transcript_editor import validate_edited_transcript
-                    validated = validate_edited_transcript(edited)
-                    if validated is None:
-                        print("[Satou] Koreksi tidak valid; transkrip sebelumnya dipertahankan.")
-                        return True
+                self._stop_confirmation_audio()
+                self._editor_cancel = threading.Event()
+                self._editor_open = True
+                self._editor_serial += 1
+                serial = self._editor_serial
+                original = self._pending_transcript
+
+                def run_editor():
+                    try:
+                        edited = edit_pending_transcript(original, self._editor_cancel)
+                        self.events.put(("editor_result", (serial, edited, None)))
+                    except Exception as exc:
+                        self.events.put(("editor_result", (serial, None, type(exc).__name__)))
+
+                self._editor_worker = threading.Thread(
+                    target=run_editor, name="satou-transcript-editor", daemon=True
+                )
+                self._editor_worker.start()
+                print("[Satou] Editor F7 dibuka. Simpan atau batal di jendela editor; ESC di Satou membatalkan transkrip.")
+        elif action == "editor_result":
+            serial, edited, error = payload
+            if serial != self._editor_serial:
+                return True
+            self._editor_open = False
+            if self.phase != VoicePhase.CONFIRMING:
+                return True
+            if error:
+                print(f"[Satou] Editor F7 tidak tersedia: {error}. Gunakan F9 untuk merekam ulang.")
+            elif edited is None:
+                print("[Satou] Editor dibatalkan; transkrip sebelumnya dipertahankan.")
+            else:
+                from satou.voice.transcript_editor import validate_edited_transcript
+                validated = validate_edited_transcript(edited)
+                if validated is None:
+                    print("[Satou] Koreksi tidak valid; transkrip sebelumnya dipertahankan.")
+                else:
                     if validated != self._pending_transcript:
-                        self._stop_confirmation_audio()
                         self._pending_transcript = validated
-                        # A manual edit is NOT an approval for an automatically proposed alias.
                         self._pending_correction = None
                     print(f"[Satou] Hasil koreksi: {self._pending_transcript!r}. Tekan F8 untuk mengirim, F9 untuk merekam ulang, atau ESC membatalkan.")
-                else:
-                    print("[Satou] Editor dibatalkan; transkrip sebelumnya dipertahankan.")
         elif action == "f8":
+            if self._editor_open:
+                print("[Satou] Tutup editor F7 dulu; F8 belum mengirim apa pun.")
+                return True
             if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
                 confirmed = self._pending_transcript
                 proposal = self._pending_correction
@@ -399,6 +433,9 @@ class VoiceEngine:
                 self._worker.start()
                 print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
         elif action == "f9":
+            if self._editor_open:
+                print("[Satou] Tutup editor F7 dulu, atau tekan ESC untuk membatalkan.")
+                return True
             if self.phase == VoicePhase.CONFIRMING:
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
@@ -411,6 +448,10 @@ class VoiceEngine:
             else:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
+            if self._editor_open:
+                self._editor_cancel.set()
+                self._editor_open = False
+                self._editor_serial += 1
             if self.phase == VoicePhase.CONFIRMING:
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
@@ -527,6 +568,7 @@ class VoiceEngine:
         except KeyboardInterrupt:
             print("\n[Satou] Menutup voice mode...")
         finally:
+            self._editor_cancel.set()
             self._stop_confirmation_audio()
             self._cancel.set()
             if self.phase == VoicePhase.RECORDING:
