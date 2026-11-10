@@ -108,11 +108,14 @@ class Assistant:
                 return
 
         from satou.voice.response_budget import (
-            CONCISE_VOICE_RULE, is_explicit_detailed_request,
+            CONCISE_VOICE_RULE, VOICE_NATURALNESS_RULE, is_explicit_detailed_request,
         )
         concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
         context = self._memory_context(prompt)
-        msgs = [{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
+        msgs = [
+            {'role': 'system', 'content': system_prompt(self.settings.name, context)},
+            {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
+        ]
         if voice_concise:
             from satou.voice.response_budget import voice_list_guidance
             msgs.append({'role': 'system', 'content': CONCISE_VOICE_RULE})
