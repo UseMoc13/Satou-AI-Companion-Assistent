@@ -158,16 +158,23 @@ class VoiceEngine:
                 if getattr(self.settings, "stt_vocabulary_enabled", True)
                 else ""
             )
-            segments, _ = self._model.transcribe(
+            from satou.voice.stt_language import language_plan, detection_summary
+            plan = language_plan(
+                getattr(self.settings, "stt_language_mode", "fixed"),
+                self.settings.language,
+            )
+            segments, info = self._model.transcribe(
                 str(path),
                 hotwords=hotwords or None,
-                language=self.settings.language,
+                language=plan.whisper_language,
                 vad_filter=True,
                 beam_size=self.settings.stt_beam,
                 condition_on_previous_text=False,
                 initial_prompt=self.settings.stt_prompt or None,
             )
             segments = list(segments)
+            if getattr(self.settings, "profile", False):
+                print("[Profile] STT " + detection_summary(info, mode=plan.mode))
             score = confidence_score(segments)
             self._last_stt_score = score
             if getattr(self.settings, "profile", False) and score is not None:
