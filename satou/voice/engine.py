@@ -330,7 +330,7 @@ class VoiceEngine:
                 proposal = self._pending_correction
                 self._pending_correction = None
                 self._stop_confirmation_audio()
-                if proposal is not None and getattr(self.settings, "stt_vocabulary_learning", True):
+                if proposal is not None and getattr(self.settings, "stt_vocabulary_learning", False):
                     from satou.voice.contextual_corrector import CorrectionProposal
                     if isinstance(proposal, CorrectionProposal):
                         from satou.voice.vocabulary import load_vocabulary
