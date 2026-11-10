@@ -8,9 +8,25 @@ Keep it private. Use scripts.analyze_voice_profile to share metrics only.
 from __future__ import annotations
 
 import argparse
+import os
 from pathlib import Path
 import subprocess
 import sys
+
+
+def _write_console_line(line: str) -> None:
+    """Show output without dropping Unicode from the UTF-8 private log.
+
+    Windows consoles or redirected stdout can use legacy code pages. Only
+    the display falls back to escaped Unicode; the log retains exact text.
+    """
+    try:
+        sys.stdout.write(line)
+    except UnicodeEncodeError:
+        encoding = getattr(sys.stdout, "encoding", None) or "ascii"
+        safe = line.encode(encoding, errors="backslashreplace").decode(encoding)
+        sys.stdout.write(safe)
+    sys.stdout.flush()
 
 
 def run_recording(output: Path, *, python: str | None = None) -> int:
@@ -23,20 +39,23 @@ def run_recording(output: Path, *, python: str | None = None) -> int:
         raise FileExistsError(f"File log sudah ada: {output}. Pilih nama baru.")
     root = Path(__file__).resolve().parents[1]
     command = [python or sys.executable, "-u", str(root / "main.py"), "--voice"]
+    child_env = os.environ.copy()
+    # Child stdout is a PIPE, not the normal Windows console. Force UTF-8
+    # so printing emoji/Thai/Chinese text cannot raise charmap errors.
+    child_env["PYTHONIOENCODING"] = "utf-8:backslashreplace"
     # x ensures we never silently overwrite an earlier private recording.
     with output.open("x", encoding="utf-8") as logfile:
         child = subprocess.Popen(
             command, cwd=root, stdin=None, stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-            errors="replace", bufsize=1,
+            errors="replace", bufsize=1, env=child_env,
         )
         try:
             assert child.stdout is not None
             for line in child.stdout:
                 logfile.write(line)
                 logfile.flush()
-                sys.stdout.write(line)
-                sys.stdout.flush()
+                _write_console_line(line)
             return child.wait()
         except KeyboardInterrupt:
             # On Windows the child may already have received Ctrl+C from

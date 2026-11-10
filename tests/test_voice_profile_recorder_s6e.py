@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from unittest.mock import MagicMock, patch
 
-from scripts.record_voice_profile import run_recording
+from scripts.record_voice_profile import run_recording, _write_console_line
 
 
 class RecorderTests(unittest.TestCase):
@@ -27,6 +27,27 @@ class RecorderTests(unittest.TestCase):
             self.assertEqual(popen.call_args.kwargs["stderr"], __import__("subprocess").STDOUT)
             self.assertIsNone(popen.call_args.kwargs["stdin"])
             self.assertEqual(popen.call_args.kwargs["encoding"], "utf-8")
+            self.assertEqual(popen.call_args.kwargs["env"]["PYTHONIOENCODING"], "utf-8:backslashreplace")
+
+    def test_unicode_output_is_preserved_in_raw_log(self):
+        child = MagicMock()
+        response = "Satou [stream] > Halo 😊 ภาษาไทย 中文\n"
+        child.stdout = io.StringIO(response)
+        child.wait.return_value = 0
+        child.poll.return_value = 0
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / "unicode.log"
+            with patch("scripts.record_voice_profile.subprocess.Popen", return_value=child), \
+                 patch("sys.stdout", io.StringIO()):
+                self.assertEqual(run_recording(target), 0)
+            self.assertEqual(target.read_text(encoding="utf-8"), response)
+
+    def test_console_fallback_does_not_abort_voice_output(self):
+        stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252", errors="strict", write_through=True)
+        with patch("sys.stdout", stream):
+            _write_console_line("Halo 😊 中文\n")
+        self.assertIn(b"\\U0001f60a", stream.buffer.getvalue())
+        self.assertIn(b"\\u4e2d", stream.buffer.getvalue())
 
     def test_existing_private_log_never_overwritten(self):
         with tempfile.TemporaryDirectory() as folder:
