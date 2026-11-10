@@ -11,7 +11,7 @@ are suggestions for vocabulary recognition, **not verified personal facts**.
 only a small `pinned_hotwords` allowlist to faster-whisper. Limits: at most
 16 terms and 320 characters. The full set of 591 terms is **not** passed to
 Whisper in every turn, because too much bias can harm ordinary transcription.
-The existing `SATOU_STT_PROMPT` is retained.
+The existing `SATOU_STT_PROMPT` is retained. Set `SATOU_STT_VOCAB_ENABLED=false` in `.env` to disable the hotword hints without altering any code; restart Satou for environment changes.
 
 `suggested_aliases` contains a few **unverified** likely mishearings.
 `alias_candidates()` can identify candidate replacements but **does not
