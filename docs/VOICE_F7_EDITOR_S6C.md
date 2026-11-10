@@ -11,6 +11,27 @@ reliable text entry field while the keyboard hotkey listener is active.
 F7 opens an independent focused Tkinter dialog instead of reading
 `input()` from the same terminal.
 
+## S6c.1 hotfix — editor can no longer block hotkey processing
+
+The user's Windows run completed 574/574 tests, but pressing F7 around
+the end of spoken confirmation left Satou apparently stuck. The previous
+implementation opened a Tk `wait_window` modal **on the same thread**
+as Satou's event queue. While the window was open, F8/F9/ESC events
+could not be handled, which looked like a hang if the GUI was behind
+another window.
+
+F7 now starts a cancellable GUI **worker** and returns to the voice
+event loop immediately. Pressing F7 while Satou is speaking/processing
+prints a diagnostic and does not open an editor. While the editor is
+open F8 and F9 cannot submit a stale transcript. ESC cancels the
+transcript and signals the editor to close; any old result is ignored.
+F7 also stops an active spoken confirmation prompt before showing the
+editor. The GUI is still a desktop window, not terminal stdin.
+
+If Windows still shows no window after F7, check the taskbar/Alt+Tab
+for "Satou — Koreksi Transkrip (F7)". ESC should recover; as a last
+resort use Ctrl+C in Satou's terminal.
+
 ## Usage and configuration
 
 ```dotenv
