@@ -64,6 +64,48 @@ The benchmark constructs `WhisperModel(..., local_files_only=True)`; it refuses 
 
 Only the runtime output is shown in terminal. The script does not save audio, transcriptions, prompts, or metrics; it does not permanently clear shell command history, Python process memory, third-party caches, or logs external to Satou.
 
+## Owner Windows acceptance log and E5g-d3 benchmark diagnosis (2026-11-10)
+
+**Passed tests:** 24/24 E5g-d3 focused tests, and the full **1,737 tests in 62.913 seconds, OK (skipped=6)**. The six skip conditions are pre-existing Windows symlink-permission cases. No failed unit tests. This proves software contracts, **not** actual Whisper entity accuracy.
+
+**Critical benchmark failure:** The owner ran the three-arm Arknights/BlazBlue comparison with one 6-second capture. Measured **RMS 0.049, peak 0.694, gain 1.41x**, but **ALL** arms returned `(tidak terdeteksi)`, approximately **0.11, 0.01, 0.01 seconds**, WER 1.00. This is **NOT** an accurate comparison of prompts; nonzero RMS can be background/other audio rather than intelligible speech, or Whisper VAD can discard all speech. The benchmark must explicitly mark this situation invalid instead of a normal result.
+
+**Root cause not proven:** Live Satou voice in the same log recognized seven phrases in **0.59–0.68s** each, but benchmark uses `sounddevice.rec` while the live engine explicitly uses `sounddevice.InputStream(device=SATOU_MIC_DEVICE...)` when configured. A mismatched microphone device, user speaking too late/at the wrong input, or VAD dropping speech are hypotheses to diagnose, not confirmed bugs in model accuracy.
+
+**Additional live context:** With entity review ON, the transcript contained `arkenek` without an explicit game anchor, `game art kenai`, `game bless Blue`, and `game holonai`. The narrow original rules did not catch these. The answer model **incorrectly guessed Hollow Knight from 'art kenai'**, and asserted that 'Blue' was a popular visual novel without evidence. This is a separate factual-grounding risk; do not persist these guesses as recognized names or facts. `Hollow Knight` and `PostgreSQL` were recognized accurately in later turns. One ESC during completed model generation did not print preview because this session did **not explicitly enable** `SATOU_VOICE_SHOW_INTERRUPTED_TEXT=true`; this is not proof of an ESC feature regression.
+
+### Draft amendments made in response
+
+- Same-audio tool now supports `--mic-device` (or `SATOU_MIC_DEVICE`) to match the live voice mic. Without either, it explicitly explains that sounddevice's default input is in use. It remains manual-only; no new capture on ordinary Satou voice.
+- If **all** benchmark arm transcripts are empty, the command prints a **TIDAK VALID** diagnostic and exits **status 3**. Do not claim WER=1.00 constitutes meaningful comparative evidence when every arm is blank.
+- `--disable-vad` is an **explicit diagnostic** applied consistently across all comparison arms, never auto-used, and **NOT comparable to the normal live voice decoding**. With VAD off, Whisper can hallucinate words from silence/noise; use it only to differentiate VAD issues, never accept those words as ground truth.
+- Live optional entity-review rule now recognizes additional observed errors `game art kenai`, `game bless Blue`, `game holonai` as **possible** ambiguities (F7/F8 only, never automatically fixes names). `arkenek` without game context and unknown user names such as `ZELE` remain unforced; false confirmations must be measured.
+- **Five additional offline tests authored**; after owner sync, expected **29 new focused** and approximately **1,742 full regression** tests. **This amended revision is not yet owner Windows-tested.**
+
+### Specific Windows re-test (after updating PR #50 branch)
+
+```powershell
+git fetch origin
+git switch feature/v5-17-e5gd3-entity-review-stt-benchmark
+git pull --ff-only
+python -m unittest discover -s tests -p "test_v517_e5gd3_entity_stt_benchmark.py" -v
+python -m unittest discover -s tests -v
+```
+
+```powershell
+# Optional: inspect valid input-device IDs; local command, no cloud
+python -c "import sounddevice as sd; print(sd.query_devices())"
+
+# If Satou uses a particular mic, use the same device index in benchmark:
+$env:SATOU_MIC_DEVICE="1"  # change 1 to your actual input-device index
+
+python -m satou.voice.stt_benchmark --record-seconds 8 --topic games --terms "Arknights, BlazBlue" --reference "Apakah kamu tahu game Arknights?" --entity "Arknights"
+```
+
+**Speak immediately when the 8-second capture starts**; do not wait until it ends. Use a harmless sentence and a quiet room. Device indices are machine-specific; `1` above is only an **example**, not a claim about the owner's actual device. If all transcriptions are still blank, repeat once with **explicit diagnostic** `--disable-vad`, with the same input device and spoken sentence. This requires a *new* recording and is not a controlled paired test of VAD; the result only guides troubleshooting. Do not blindly conclude that VAD is the cause. Alternatively pass a known usable existing local mono 16k PCM16 WAV to both settings.
+
+Only after real spoken text is obtained should WER and entity-hit differences across prompts be interpreted.
+
 ## 3. Windows validation commands
 
 ```powershell
