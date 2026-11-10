@@ -1,74 +1,52 @@
-# Satou v6 S6c — F7 keyboard transcript editor
+# Satou v6 — S6c Terminal-Only F7 Correction
 
-S6b.2 local Windows regression: 565/565 tests passed. The spoken
-three-item short list now has all requested items, but playback remains
-~24–27 seconds; detailed speech reached ~75 seconds. These are duration
-measurements, not evidence of Piper synthesis failure.
+## Decision (2026-11-10)
 
-S6c targets a different reliability gap: editing incorrect Whisper
-words before they reach the AI. The voice terminal itself is NOT a
-reliable text entry field while the keyboard hotkey listener is active.
-F7 opens an independent focused Tkinter dialog instead of reading
-`input()` from the same terminal.
+User preference: **F7 edits in the existing PowerShell/terminal only**.
+No Tkinter popup, separate GUI, or desktop subtitle overlay in this stage.
+Defer subtitle and interactive correction controls to the future **visual
+avatar/model milestone** (backlog item; no visual implementation now).
 
-## S6c.1 hotfix — editor can no longer block hotkey processing
+The user reported `Tcl_AsyncDelete: async handler deleted by the wrong
+thread` after using the S6c GUI. The terminal implementation avoids
+Tkinter entirely. The last Windows regression before changing the test
+suite was **576/576 passing**; new terminal-specific tests still need
+to be run on Windows.
 
-The user's Windows run completed 574/574 tests, but pressing F7 around
-the end of spoken confirmation left Satou apparently stuck. The previous
-implementation opened a Tk `wait_window` modal **on the same thread**
-as Satou's event queue. While the window was open, F8/F9/ESC events
-could not be handled, which looked like a hang if the GUI was behind
-another window.
-
-F7 now starts a cancellable GUI **worker** and returns to the voice
-event loop immediately. Pressing F7 while Satou is speaking/processing
-prints a diagnostic and does not open an editor. While the editor is
-open F8 and F9 cannot submit a stale transcript. ESC cancels the
-transcript and signals the editor to close; any old result is ignored.
-F7 also stops an active spoken confirmation prompt before showing the
-editor. The GUI is still a desktop window, not terminal stdin.
-
-If Windows still shows no window after F7, check the taskbar/Alt+Tab
-for "Satou — Koreksi Transkrip (F7)". ESC should recover; as a last
-resort use Ctrl+C in Satou's terminal.
-
-## Usage and configuration
+## Controls
 
 ```dotenv
 SATOU_VOICE_CONFIRMATION=true
 SATOU_VOICE_REVIEW_ALL=true
 ```
 
-`SATOU_VOICE_REVIEW_ALL=false` remains the default for the existing
-fast path. With true, *every nonempty* voice transcript enters the
-confirmation phase (even if Whisper confidence is high) so you can
-edit it. This adds a required approval for each voice utterance, so it
-is recommended only for validation and users who prefer manual review.
+Review-all is optional and off by default. When enabled, all nonempty
+transcripts wait for confirmation; without it, only uncertain
+transcripts get the F7 option.
 
-When Satou displays a transcript:
+1. Speak with F9, then wait for the confirmation prompt in PowerShell.
+2. Press **F7** once.
+3. Click the **PowerShell terminal** if it is not focused, type the
+   **complete corrected sentence** at `Koreksi >`, then press Enter.
+4. Verify that Satou prints `Teks siap`.
+5. Press **F8** to send the reviewed sentence to the AI. **F9** rerecords
+   it; **ESC** cancels the pending transcript.
 
-- **F7**: opens a focused desktop text editor. Type freely, click
-  **Simpan koreksi** (or Ctrl+Enter), then return to Satou
-- **F8**: only now sends the pending corrected transcript to the assistant
-- **F9**: discards the pending transcript and records again
-- **ESC**: cancels the pending transcript, never sends to AI
+Blank input or Ctrl+Z then Enter (EOF) cancels the edit and keeps the
+previous transcript. For safety, `/...` typed into the editor is
+handled as ordinary transcribed text, not as a terminal command. Editing
+never learns aliases automatically.
 
-Canceling or closing the editor keeps the prior pending text. A
-manually edited transcript does **not** automatically train vocabulary
-aliases: automatic alias learning only applies to explicitly approved
-contextual proposals, and a changed F7 edit clears that proposal.
-Corrected text is not persisted separately by the editor.
-
-Tkinter must be installed in the Windows Python interpreter; the editor
-shows a warning and leaves the original pending text intact if GUI
-initialization fails. Avoid changing keyboard focus while opening the
-dialog. The app can still be interrupted using its existing hotkeys
-after you close the modal dialog.
+**Important limitation:** plain terminal `input()` temporarily blocks
+the voice event loop while waiting for Enter. F8/F9/ESC hotkeys are
+ignored while typing; do not press hotkeys in the middle of a correction.
+Use **Ctrl+C** to exit voice mode if editing must be abandoned
+immediately. This is intentionally a temporary console-only workflow;
+a future subtitle/visual UI can own its own event loop.
 
 ## Test
 
 ```powershell
-git fetch origin
 git switch feature/voice-f7-editor-s6c
 git pull origin feature/voice-f7-editor-s6c
 python -m unittest tests.test_voice_f7_editor_s6c -v
@@ -76,21 +54,19 @@ python -m unittest discover -s tests -v
 python main.py --voice
 ```
 
-Say `Jelaskan tiga manfaat Python secara detail`, check that you
-see the confirmation stage even when detection confidence is high,
-press **F7**, replace `mankuat` with `manfaat` if necessary, save,
-and then press **F8**. Confirm the `Kamu (confirmed)` line contains
-the edited phrase. Repeat with editor Cancel, F9 and ESC.
+Check typed correction, Enter without typing, F8 acceptance, ESC cancel,
+and F7 while Satou is speaking (should not open the editor).
 
-### Rollback
+## Future visual-model backlog (not implemented)
 
-Set `SATOU_VOICE_REVIEW_ALL=false` and restart voice mode to restore
-automatic handling of high-confidence utterances. F7 is only active
-while Satou is waiting for confirmation.
+- Real-time subtitles for user speech and Satou's spoken answer
+- Inline correction interaction over the avatar/subtitle surface
+- Focus-safe keyboard and mouse interactions
+- Synchronization of subtitles, speech chunks, and avatar animation
+- Preserve existing consent/confirmation and explicit vocabulary learning
 
-### Known limits
+## Rollback
 
-This is a desktop keyboard UI only, not a speech self-correction model,
-an STT quality improvement, or a faster TTS backend. The GUI must have
-window focus for typing. No F7 editor is offered on an already-dispatched
-high-confidence utterance if review-all is disabled.
+To avoid reviewing every sentence, set
+`SATOU_VOICE_REVIEW_ALL=false`. F7 remains available for uncertain
+transcripts.
