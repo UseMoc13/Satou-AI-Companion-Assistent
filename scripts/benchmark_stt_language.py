@@ -105,6 +105,7 @@ def benchmark(samples: list[dict[str, str]], *, settings: Settings, model) -> di
             entries.append({
                 **scores, "seconds": duration, "category": sample["category"],
                 "hypothesis": hypothesis, "detected_language": getattr(info, "language", None),
+                "detected_probability": getattr(info, "language_probability", None),
             })
         results[mode] = entries
     return results
@@ -118,6 +119,43 @@ def aggregate(entries: list[dict]) -> dict[str, float]:
         "cer": sum(row["char_errors"] for row in entries) / char_total if char_total else 0.0,
         "median_seconds": statistics.median(row["seconds"] for row in entries),
     }
+
+
+
+def auto_language_diagnostics(entries: list[dict]) -> dict[str, int]:
+    """Descriptive Whisper detection counts, not a transcript correctness metric.
+
+    The mixed category has no single correct language label, so do not
+    count it as language-detection mismatch. WER/CER use reference text.
+    """
+    result = {
+        "total": len(entries),
+        "unsupported": 0,
+        "missing": 0,
+        "low_score": 0,
+        "id_en_mismatch": 0,
+        "id_en_evaluated": 0,
+        "mixed": 0,
+    }
+    for row in entries:
+        detected = row.get("detected_language")
+        category = row.get("category")
+        probability = row.get("detected_probability")
+        if not isinstance(detected, str) or not detected:
+            result["missing"] += 1
+        elif detected.lower() not in {"id", "en"}:
+            result["unsupported"] += 1
+        if (not isinstance(probability, bool) and isinstance(probability, (int, float))
+                and 0 <= probability < 0.45):
+            result["low_score"] += 1
+        if category == "mixed":
+            result["mixed"] += 1
+        elif category in ("id", "en"):
+            result["id_en_evaluated"] += 1
+            if isinstance(detected, str) and detected.lower() in ("id", "en"):
+                if detected.lower() != category:
+                    result["id_en_mismatch"] += 1
+    return result
 
 
 def main() -> None:
@@ -167,6 +205,13 @@ def main() -> None:
         overall = aggregate(entries)
         print(f"  OVERALL: WER={overall['wer']:.1%} CER={overall['cer']:.1%} "
               f"median={overall['median_seconds']:.2f}s")
+        if mode == "auto":
+            diag = auto_language_diagnostics(entries)
+            print(f"  Auto detection diagnostics: unsupported={diag['unsupported']}, "
+                  f"missing={diag['missing']}, low-score(<0.45)={diag['low_score']}, "
+                  f"id/en mismatch={diag['id_en_mismatch']}/{diag['id_en_evaluated']}, "
+                  f"mixed/unscored={diag['mixed']}")
+            print("  Detection labels and scores are diagnostics, NOT transcription correctness.")
         if args.show_examples:
             for index, entry in enumerate(entries, 1):
                 print(f"  {index}. {entry['category']} detected={entry['detected_language']} "
