@@ -26,6 +26,38 @@ def load_vocabulary(path: Path | str = DEFAULT_PATH) -> dict[str, Any]:
         return {"groups": {}, "pinned_hotwords": [], "confirmed_aliases": [], "suggested_aliases": []}
 
 
+def load_personal_vocabulary(
+    path: Path | str = DEFAULT_PATH,
+    learned_path: Path | str | None = None,
+) -> dict[str, Any]:
+    """Combine bundled terms with approved local aliases, without editing git data."""
+    from satou.voice.vocabulary_learning import DEFAULT_PATH as LEARNED_PATH, read_learned_aliases
+
+    data = load_vocabulary(path)
+    overlay = read_learned_aliases(LEARNED_PATH if learned_path is None else learned_path)
+    if not overlay:
+        return data
+
+    known = {
+        term.casefold()
+        for group in data.get("groups", {}).values()
+        if isinstance(group, list)
+        for term in group
+        if isinstance(term, str)
+    }
+    original = [
+        item for item in data.get("confirmed_aliases", [])
+        if isinstance(item, dict)
+    ]
+    taken = {item.get("heard", "").casefold() for item in original if isinstance(item.get("heard"), str)}
+    for item in overlay:
+        if item["canonical"].casefold() in known and item["heard"].casefold() not in taken:
+            original.append(item)
+            taken.add(item["heard"].casefold())
+    data["confirmed_aliases"] = original
+    return data
+
+
 def vocabulary_stats(data: dict[str, Any]) -> dict[str, int]:
     groups = data.get("groups", {})
     return {
