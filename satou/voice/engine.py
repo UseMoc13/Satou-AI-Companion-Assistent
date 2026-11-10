@@ -15,6 +15,7 @@ import wave
 
 from satou.voice.nro_progress import VoiceProgressGate
 from satou.voice.contextual_stt import SessionSTTHints, selective_review_reason
+from satou.voice.entity_review import entity_review_reason
 from satou.voice.typed_correction import TypedCorrectionBuffer, validate_typed_correction
 
 
@@ -256,6 +257,9 @@ class VoiceEngine:
                          ) or (
                              getattr(self.settings, "stt_selective_review_enabled", False)
                              and selective_review_reason(transcript) is not None
+                         ) or (
+                             getattr(self.settings, "stt_entity_review_enabled", False)
+                             and entity_review_reason(transcript) is not None
                          ))):
                     self.events.put(("confirm_required", transcript))
                     return

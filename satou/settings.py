@@ -61,6 +61,9 @@ class Settings:
     # Separate opt-in: small, audited patterns ask for F7/F8 review rather
     # than guessing replacement words. Still requires voice_confirmation.
     stt_selective_review_enabled: bool = _flag("SATOU_STT_SELECTIVE_REVIEW_ENABLED", False)
+    # E5g-d3: deliberately small observed named-entity near-miss review.
+    # Never rewrite unknown terms; only ask existing F7/F8/F9/ESC.
+    stt_entity_review_enabled: bool = _flag("SATOU_STT_ENTITY_REVIEW_ENABLED", False)
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     piper_speed: float = float(os.getenv("SATOU_PIPER_SPEED", "1.0"))
