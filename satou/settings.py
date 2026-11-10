@@ -37,6 +37,7 @@ class Settings:
     stt_beam: int = int(os.getenv("SATOU_STT_BEAM", "5"))
     stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_contextual_correction: bool = _flag("SATOU_STT_CONTEXTUAL_CORRECTION", True)
+    stt_vocabulary_learning: bool = _flag("SATOU_STT_VOCAB_LEARNING", False)
     stt_normalize: bool = _flag("SATOU_STT_NORMALIZE", True)
     stt_min_logprob: float = float(os.getenv("SATOU_STT_MIN_LOGPROB", "-1.2"))
     stt_phrase_correction: bool = _flag("SATOU_STT_PHRASE_CORRECTION", True)
