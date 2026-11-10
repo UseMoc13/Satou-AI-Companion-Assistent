@@ -150,8 +150,16 @@ class VoiceEngine:
                 writer.setsampwidth(2)
                 writer.setframerate(SAMPLE_RATE)
                 writer.writeframes(audio)
+            from satou.voice.vocabulary import load_vocabulary, whisper_hotwords
+
+            hotwords = (
+                whisper_hotwords(load_vocabulary())
+                if getattr(self.settings, "stt_vocabulary_enabled", True)
+                else ""
+            )
             segments, _ = self._model.transcribe(
                 str(path),
+                hotwords=hotwords or None,
                 language=self.settings.language,
                 vad_filter=True,
                 beam_size=self.settings.stt_beam,
