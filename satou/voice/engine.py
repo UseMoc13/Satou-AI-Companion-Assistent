@@ -152,7 +152,11 @@ class VoiceEngine:
                 writer.writeframes(audio)
             from satou.voice.vocabulary import load_vocabulary, whisper_hotwords
 
-            hotwords = whisper_hotwords(load_vocabulary())
+            hotwords = (
+                whisper_hotwords(load_vocabulary())
+                if getattr(self.settings, "stt_vocabulary_enabled", True)
+                else ""
+            )
             segments, _ = self._model.transcribe(
                 str(path),
                 hotwords=hotwords or None,
