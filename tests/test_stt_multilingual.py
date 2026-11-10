@@ -7,7 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from satou.voice.stt_language import language_plan, detection_summary
-from scripts.benchmark_stt_language import counts, aggregate, benchmark, load_manifest
+from scripts.benchmark_stt_language import counts, aggregate, benchmark, load_manifest, auto_language_diagnostics
 
 
 class LanguageRoutingTests(unittest.TestCase):
@@ -50,6 +50,32 @@ class BenchmarkTests(unittest.TestCase):
         self.assertAlmostEqual(result["wer"], 0.2)
         self.assertAlmostEqual(result["cer"], 0.05)
         self.assertEqual(result["median_seconds"], 3)
+
+    def test_auto_language_diagnostics_separates_errors_from_wer(self):
+        rows = [
+            {"category": "id", "detected_language": "id", "detected_probability": 0.95},
+            {"category": "en", "detected_language": "th", "detected_probability": 0.28},
+            {"category": "en", "detected_language": "id", "detected_probability": 0.35},
+            {"category": "mixed", "detected_language": "ms", "detected_probability": 0.8},
+            {"category": "mixed", "detected_language": None, "detected_probability": None},
+        ]
+        result = auto_language_diagnostics(rows)
+        self.assertEqual(result["total"], 5)
+        self.assertEqual(result["unsupported"], 2)
+        self.assertEqual(result["missing"], 1)
+        self.assertEqual(result["low_score"], 2)
+        self.assertEqual(result["id_en_mismatch"], 1)
+        self.assertEqual(result["id_en_evaluated"], 3)
+        self.assertEqual(result["mixed"], 2)
+
+    def test_auto_language_diagnostics_handles_invalid_scores(self):
+        rows = [
+            {"category": "id", "detected_language": "EN", "detected_probability": True},
+            {"category": "en", "detected_language": "en", "detected_probability": "0.2"},
+        ]
+        result = auto_language_diagnostics(rows)
+        self.assertEqual(result["low_score"], 0)
+        self.assertEqual(result["id_en_mismatch"], 1)
 
     def test_missing_manifest_has_actionable_message(self):
         with tempfile.TemporaryDirectory() as temp:
