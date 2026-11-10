@@ -18,6 +18,21 @@ CONCISE_VOICE_RULE = (
 )
 
 
+# S6g.3: applied only by the voice streaming path, including when concise
+# mode is off. This is prompt guidance, not a text rewrite or fact checker.
+VOICE_NATURALNESS_RULE = (
+    "Jawaban ini akan dibacakan sebagai audio. Gunakan bahasa Indonesia "
+    "yang natural, ringkas, dan mudah didengar. Pilih frasa sehari-hari "
+    "yang jelas; hindari ungkapan janggal atau terjemahan harfiah. "
+    "Jawab inti pertanyaan terlebih dahulu, tanpa pertanyaan penutup otomatis. "
+    "Untuk pertanyaan tentang rutinitas atau waktu ideal (misalnya jam tidur), "
+    "jangan menetapkan jam tertentu sebagai aturan universal tanpa konteks. "
+    "Jelaskan faktor yang relevan seperti durasi kebutuhan dan waktu bangun, "
+    "serta akui variasi antarorang. Jangan mengarang angka, fakta atau "
+    "pengalaman pengguna. Jangan mengubah atau menebak kata-kata dari STT."
+)
+
+
 def voice_budget(configured: int, concise: int, *, enabled: bool) -> int:
     """Conservative finite token budget; no silent streaming truncation."""
     if not isinstance(configured, int) or isinstance(configured, bool) or configured < 1:
