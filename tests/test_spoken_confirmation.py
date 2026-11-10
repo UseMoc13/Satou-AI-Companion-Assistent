@@ -33,6 +33,31 @@ class SpokenConfirmationTests(unittest.TestCase):
         self.assertIn("F sembilan", phrase)
         self.assertIn("Escape", phrase)
 
+    def test_compact_confirmation_is_short_and_omits_private_transcript(self):
+        text = "Topik pribadi yang tidak perlu dibaca"
+        verbose = spoken_confirmation_prompt(text)
+        compact = spoken_confirmation_prompt(text, compact=True)
+        self.assertIn(text, verbose)
+        self.assertNotIn(text, compact)
+        self.assertLess(len(compact), len(verbose))
+        self.assertIn("F delapan", compact)
+        self.assertIn("F tujuh", compact)
+        self.assertIn("F sembilan", compact)
+        self.assertIn("Escape", compact)
+
+    def test_compact_tts_uses_only_short_prompt(self):
+        engine, assistant = self.engine()
+        engine.settings.voice_compact_confirmation = True
+        spoken = []
+        with patch("satou.voice.tts.speak", side_effect=lambda text, *_: spoken.append(text)):
+            engine._handle("confirm_required", "Ini teks panjang dari mikrofon.")
+            engine._confirmation_worker.join(timeout=2)
+        self.assertEqual(len(spoken), 1)
+        self.assertNotIn("Ini teks panjang", spoken[0])
+        self.assertIn("terminal", spoken[0])
+        self.assertEqual(engine._pending_transcript, "Ini teks panjang dari mikrofon.")
+        assistant.reply.assert_not_called()
+
     def test_confirmation_uses_tts_not_llm(self):
         engine, assistant = self.engine()
         called = []
