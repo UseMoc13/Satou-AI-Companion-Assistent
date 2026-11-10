@@ -55,7 +55,7 @@ _FILE_REQUEST = re.compile(
 # remains an unrecognized tool request, never proof that listing occurred.
 _FILE_WORKSPACE_REFERENCE = re.compile(r"\b(?:file|files|berkas)\b.*\bworkspace\b", re.I)
 _STATUS_STT_DISTORTION = re.compile(
-    r"^(?:tolong )?cek\b.*\b(?:komputer|computer|hapus|delete)\b",
+    r"^(?:tolong )?(?:cek|jack)\b.*\b(?:komputer|computer|hapus|delete)\b",
     re.I,
 )
 
