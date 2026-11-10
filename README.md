@@ -19,6 +19,50 @@ python main.py
 
 Text commands: `/help`, `/models`, `/remember TEKS`, `/memories`, `/forget ID`, `/reset`, `/open https://...`, `/app notepad`, `/read notes.txt`, `/voice` (old five-second demo), `/exit`. Normal chat remains local, with `!fast` and `!local` overrides. `!cloud` requires explicit opt-in.
 
+## SATOU v5.17-E5g-d3 — optional entity review + same-audio STT benchmark (DRAFT)
+
+After owner Windows validation of E5g-d2b (**9/9 F7 reliability,
+23/23 prior F7 tests, full 1,713 OK with six Windows symlink skips**),
+we still need to test Whisper **accuracy**, not just functionality.
+Names such as Arknights, BlazBlue, and PostgreSQL can be transcribed
+incorrectly while avg logprob looks acceptable. Previous tests spoke
+different takes, so they did not prove whether topical prompts help.
+
+**Two separately controlled changes:**
+
+1. `SATOU_STT_ENTITY_REVIEW_ENABLED=false` (default OFF).
+   With `SATOU_VOICE_CONFIRMATION=true`, a handful of ambiguous,
+   owner-observed title patterns (e.g. `game arknight`,
+   `game Blas buk`, `Hollow Night`, `database post 3 SKL`)
+   request the normal F7/F8/F9/ESC confirmation. **No replacement,
+   no guessing, no auto-save, no extra decode**, and unfamiliar names
+   like `ZELE` aren't automatically flagged.
+2. New **separate manual read-only, offline** command
+   `python -m satou.voice.stt_benchmark` uses ONE user-authorized
+   input waveform, compared under baseline, curated topic, and
+   explicitly provided candidate vocabulary prompts. It never runs
+   during ordinary voice mode, downloads no model
+   (`local_files_only=True`), writes no WAV/transcripts/benchmarks,
+   and does not teach a permanent lexicon. WER vs user-supplied
+   transcript and exact title presence are **lexical diagnostics,
+   not verified truth or word-level calibrated confidence**.
+
+```powershell
+git fetch origin
+git switch feature/v5-17-e5gd3-entity-review-stt-benchmark
+python -m unittest discover -s tests -p "test_v517_e5gd3_entity_stt_benchmark.py" -v
+python -m unittest discover -s tests -v
+
+# Deliberately capture one short benign utterance in RAM, then compare
+# the IDENTICAL audio against multiple prompts without saving a WAV.
+python -m satou.voice.stt_benchmark --record-seconds 6 --topic games --terms "Arknights, BlazBlue" --reference "Apakah kamu tahu game Arknights?" --entity "Arknights"
+```
+
+Full details: [E5g-d3 named-entity review & same-audio benchmark](docs/SATOU_V517_E5GD3_ENTITY_REVIEW_SAME_AUDIO_BENCHMARK.md).
+**24 new offline tests authored; owner Windows results pending.**
+Stacked Draft, no merge into `develop`; future E5g-e verified
+speech lexicon still requires a separate explicit Save approval.
+
 ## SATOU v5.17-E5g-d2b — F7 terminal input reliability (DRAFT)
 
 On owner Windows, F7 typed correction succeeded for BlazBlue once but two
