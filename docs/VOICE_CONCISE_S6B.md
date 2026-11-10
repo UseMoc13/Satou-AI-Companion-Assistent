@@ -18,6 +18,14 @@ SATOU_VOICE_CONCISE_MAX_TOKENS=160
 SATOU_VOICE_MAX_TOKENS=256
 ```
 
+S6b.1 safeguard after the first real-world run: when the user explicitly
+asks for details (for example `secara detail`, `secara lengkap`,
+`step by step`), keep the **normal**
+`SATOU_VOICE_MAX_TOKENS` budget instead of applying the 160-token
+concise cap. This reduces one source of premature length errors but does
+not guarantee completion, and detailed speech may still take many seconds.
+The sentence-length guidance remains advisory, not a post-hoc truncation.
+
 The default remains `SATOU_VOICE_CONCISE=false`, so existing behavior
 remains unchanged until explicitly enabled. A dedicated instruction
 encourages one or two short sentences for casual responses, removes
