@@ -245,9 +245,10 @@ class VoiceEngine:
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
                     return
-            # S7.1: opt-in DRY RUN only. Never call a tool or treat speech/F8
-            # as execution approval. Confirmation above still takes priority.
-            if getattr(self.settings, "voice_tool_preview", False):
+            # S7.2: two explicit read-only intents. Preview remains non-executing.
+            # Voice/F8 are NEVER approval; actual execution requires typed YA.
+            tool_execution = bool(getattr(self.settings, "voice_tool_execute", False))
+            if getattr(self.settings, "voice_tool_preview", False) or tool_execution:
                 from satou.tools.registry import SafeToolRegistry
                 from satou.voice.action_preview import (
                     preview_voice_tool, preview_message,
@@ -257,7 +258,10 @@ class VoiceEngine:
                 planned = preview_voice_tool(transcript, registry)
                 if planned is not None:
                     if not cancel.is_set():
-                        print(preview_message(planned))
+                        if tool_execution:
+                            self.events.put(("voice_tool_approval", (cancel, planned)))
+                        else:
+                            print(preview_message(planned))
                     return
                 if needs_voice_tool_retry(transcript):
                     # Never let the LLM claim an unperformed system check succeeded.
@@ -337,6 +341,76 @@ class VoiceEngine:
         )
         self._confirmation_worker.start()
 
+    def _approve_voice_readonly_tool(self, cancel: threading.Event, plan) -> None:
+        """Request terminal-only approval for a single read-only tool.
+
+        Never accept a voice utterance or F8 as execution authorization.
+        Keep approval on the main input thread; the microphone listener is
+        ignored while terminal typing is active.
+        """
+        from satou.tools.registry import SafeToolRegistry, ToolValidationError
+        from satou.voice.action_preview import preview_message
+
+        if cancel is not self._cancel or cancel.is_set():
+            return
+        if not getattr(self.settings, "voice_tool_execute", False):
+            return
+        registry = SafeToolRegistry(self.settings.workspace)
+        # Defense in depth: only the two original no-argument read-only tools.
+        if plan.tool not in ("system_status", "workspace_files") or plan.arguments != {}:
+            print("[Satou] Perintah tool tidak diizinkan pada S7.2.")
+            return
+        try:
+            registry.validate(plan.tool, {})
+        except ToolValidationError:
+            print("[Satou] Parameter tool ditolak.")
+            return
+        print(preview_message(plan))
+        print("[Satou] S7.2 persetujuan eksekusi baca-saja: ketik YA lalu Enter.")
+        print("[Satou] F8, ucapan 'ya', dan gestur BUKAN persetujuan tool.")
+        self._terminal_editing = True
+        try:
+            answer = input("[Satou] Eksekusi tool ini? YA / lainnya untuk batal > ")
+        except (EOFError, OSError, KeyboardInterrupt):
+            answer = ""
+        finally:
+            self._terminal_editing = False
+        memory = getattr(self.assistant, "memory", None)
+        def audit(decision: str) -> None:
+            if memory is not None and hasattr(memory, "audit_tool"):
+                try:
+                    memory.audit_tool(plan.tool, decision)
+                except Exception:
+                    pass  # Audit errors must not change approval decisions.
+        if cancel.is_set() or cancel is not self._cancel or answer != "YA":
+            audit("denied")
+            print("[Satou] Eksekusi tool dibatalkan; tidak ada tindakan.")
+            return
+        audit("approved")
+        try:
+            # Recheck after consent; never pass untrusted extra arguments.
+            result = registry.execute(plan.tool, {})
+        except Exception as exc:
+            audit("failed")
+            print(f"[Satou] Tool gagal: {type(exc).__name__}.")
+            return
+        audit("completed")
+        if plan.tool == "system_status":
+            print("[Satou] Status komputer (hasil tool nyata):")
+            for field in ("os", "release", "python", "architecture"):
+                value = result.get(field, "-")
+                print(f"  {field}: {value}")
+        else:
+            print("[Satou] File workspace yang diizinkan:")
+            names = result.get("files", [])
+            for name in names:
+                print(f"  - {name}")
+            if not names:
+                print("  (tidak ada file yang sesuai)")
+            if result.get("truncated"):
+                print("  (daftar dibatasi 100 file)")
+        print("[Satou] S7.2 selesai: tool baca-saja dijalankan.")
+
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
             self._stop_confirmation_audio()
@@ -348,6 +422,11 @@ class VoiceEngine:
             return False
         if action == "warning":
             print(f"[Satou] {payload}")
+        elif action == "voice_tool_approval":
+            if (self.phase == VoicePhase.PROCESSING and
+                    isinstance(payload, tuple) and len(payload) == 2 and
+                    payload[0] is self._cancel and not self._cancel.is_set()):
+                self._approve_voice_readonly_tool(payload[0], payload[1])
         elif action == "max_recording":
             if self.phase == VoicePhase.RECORDING:
                 print("[Satou] Durasi maksimum tercapai.")
