@@ -41,9 +41,24 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /research-enqueue ID, /research-local JOB_ID, /research-cancel JOB_ID,')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
-        print('         /voice (demo rekam 5 detik), /exit')
+        print('         /vocab-learned, /vocab-forget NOMOR, /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
+    elif command == '/vocab-learned':
+        from satou.voice.vocabulary_learning import read_learned_aliases
+        items = read_learned_aliases()
+        print(f"[Satou] Alias kosakata lokal terkonfirmasi: {len(items)}")
+        for index, entry in enumerate(items, start=1):
+            print(f'  {index}. {entry["heard"]} -> {entry["canonical"]}')
+        print("Gunakan /vocab-forget NOMOR untuk menghapus alias.")
+    elif command.startswith('/vocab-forget '):
+        from satou.voice.vocabulary_learning import forget_learned_alias
+        value = command[len('/vocab-forget '):].strip()
+        index = int(value) if value.isascii() and value.isdecimal() else 0
+        if forget_learned_alias(index):
+            print("[Satou] Alias lokal berhasil dihapus.")
+        else:
+            print("[Satou] Nomor alias tidak valid atau tidak dapat dihapus.")
     elif command == '/search-usage':
         for line in usage_report(s):
             print(line)
