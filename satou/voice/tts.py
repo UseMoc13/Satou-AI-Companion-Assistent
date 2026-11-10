@@ -87,7 +87,8 @@ async def _edge_generate(text: str, voice: str, path: Path):
 
 def warmup_piper(settings) -> float | None:
     """Load configured Piper once at Satou startup, without any audio playback."""
-    model = getattr(settings, "piper_model", "")
+    from satou.voice.voice_profiles import selected_piper_model
+    model = selected_piper_model(settings)
     backend = tts_backend(getattr(settings, "tts_backend", "auto"), model)
     if backend != "piper":
         return None
@@ -102,7 +103,8 @@ def speak(text: str, settings, cancel, on_speaking=None) -> str:
     if not text or cancel.is_set():
         return "none"
 
-    model = getattr(settings, "piper_model", "")
+    from satou.voice.voice_profiles import selected_piper_model
+    model = selected_piper_model(settings)
     preference = getattr(settings, "tts_backend", "auto")
     backend = tts_backend(preference, model)
     profile = getattr(settings, "profile", False)
