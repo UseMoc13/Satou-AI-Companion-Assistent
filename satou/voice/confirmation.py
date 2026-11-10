@@ -34,7 +34,7 @@ def confirmation_prompt(text: str) -> str:
         preview = preview[:197].rstrip() + "..."
     return (
         f'Aku menangkap: "{preview}". Apakah benar? '
-        "Tekan F8 untuk mengonfirmasi, F9 untuk merekam ulang, "
+        "Tekan F7 untuk mengedit, F8 untuk mengonfirmasi, F9 untuk merekam ulang, "
         "atau ESC untuk membatalkan."
     )
 
