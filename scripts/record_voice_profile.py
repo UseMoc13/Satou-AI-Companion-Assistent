@@ -55,7 +55,9 @@ def run_recording(output: Path, *, python: str | None = None) -> int:
             return 130
         finally:
             if child.stdout is not None:
-                child.stdout.close()
+                close_stdout = getattr(child.stdout, "close", None)
+                if callable(close_stdout):
+                    close_stdout()
             if child.poll() is None:
                 child.terminate()
                 child.wait()
