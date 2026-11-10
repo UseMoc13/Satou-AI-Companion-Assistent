@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from satou.voice.response_budget import voice_budget, CONCISE_VOICE_RULE, is_explicit_detailed_request
+from satou.voice.response_budget import voice_budget, CONCISE_VOICE_RULE, is_explicit_detailed_request, voice_list_guidance
 from satou.core.assistant import Assistant
 from satou.voice.engine import VoiceEngine
 
@@ -29,6 +29,14 @@ class VoiceBudgetRulesTests(unittest.TestCase):
         self.assertTrue(is_explicit_detailed_request("Tolong jelaskan secara lengkap"))
         self.assertFalse(is_explicit_detailed_request("Aku sedang bermain Hollow Knight"))
         self.assertFalse(is_explicit_detailed_request("Halo, Satou"))
+
+    def test_counted_list_guidance_respects_number(self):
+        hint = voice_list_guidance("Jelaskan 3 manfaat Python secara singkat.")
+        self.assertIn("tepat 3 manfaat", hint)
+        self.assertIn("butir terpisah", hint)
+        self.assertIn("tepat 2 contoh", voice_list_guidance("Berikan dua contoh database"))
+        self.assertEqual(voice_list_guidance("Halo Satou"), "")
+        self.assertEqual(voice_list_guidance("Jelaskan manfaat Python"), "")
 
     def test_prompt_does_not_demand_truncation_of_explicit_details(self):
         self.assertIn("mendetail", CONCISE_VOICE_RULE)
@@ -64,6 +72,17 @@ class ConciseAssistantStreamTests(unittest.TestCase):
         self.assertEqual(kw["max_tokens"], 160)
         self.assertTrue(any("Mode respons suara singkat" in m["content"] for m in args[1]))
         obj._save_stream_turn.assert_called_once_with("Tolong sapa aku", "Halo teman.")
+
+    def test_counted_voice_prompt_adds_list_instruction(self):
+        obj = self.assistant()
+        request = "Jelaskan 3 manfaat Python secara singkat."
+        with patch("satou.core.assistant.route", return_value=("chat", request)), \
+             patch("satou.core.assistant.system_prompt", return_value="Persona"):
+            output = "".join(obj.reply_stream(request, voice_concise=True))
+        self.assertEqual(output, "Halo teman.")
+        args, kw = obj.local.chat_stream.call_args
+        self.assertEqual(kw["max_tokens"], 160)
+        self.assertTrue(any("tepat 3 manfaat" in m["content"] for m in args[1]))
 
     def test_explicit_detail_uses_original_voice_budget(self):
         obj = self.assistant()
