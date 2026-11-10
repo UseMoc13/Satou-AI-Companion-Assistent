@@ -65,7 +65,7 @@ def load_manifest(path: Path) -> list[dict[str, str]]:
             "lalu ikuti docs/SPEECH_MULTILINGUAL_S5.md."
         )
     try:
-        content = json.loads(path.read_text(encoding="utf-8"))
+        content = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"Manifest tidak dapat dibaca atau JSON tidak valid: {path}") from exc
     if not isinstance(content, list) or not content or len(content) > 100:

@@ -3,9 +3,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
-from scripts.record_stt_sample import save_sample
+from scripts.record_stt_sample import save_sample, validate_recording_request, main
 from scripts.benchmark_stt_language import load_manifest
 
 
@@ -63,6 +64,30 @@ class LabeledCaptureTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 save_sample(manifest=manifest, audio_name="id_02.wav", reference="Halo",
                             category="id", samples=self.PCM)
+            self.assertFalse((Path(root) / "id_02.wav").exists())
+
+    def test_windows_bom_manifest_can_be_appended(self):
+        with tempfile.TemporaryDirectory() as root:
+            manifest = Path(root) / "manifest.json"
+            manifest.write_text(json.dumps([
+                {"audio": "id_01.wav", "reference": "Halo", "category": "id"},
+            ]), encoding="utf-8-sig")
+            save_sample(manifest=manifest, audio_name="id_02.wav", reference="Aku belajar Python",
+                        category="id", samples=self.PCM)
+            self.assertEqual(len(json.loads(manifest.read_text(encoding="utf-8"))), 2)
+            self.assertFalse(manifest.read_bytes().startswith(b"\xef\xbb\xbf"))
+
+    def test_duplicate_manifest_is_rejected_before_microphone(self):
+        with tempfile.TemporaryDirectory() as root:
+            manifest = Path(root) / "manifest.json"
+            manifest.write_text(json.dumps([
+                {"audio": "id_02.wav", "reference": "Halo", "category": "id"},
+            ]), encoding="utf-8-sig")
+            with patch("scripts.record_stt_sample.record_pcm") as record:
+                with self.assertRaises(SystemExit):
+                    main(["--manifest", str(manifest), "--audio", "id_02.wav",
+                          "--category", "id", "--reference", "Halo"])
+                record.assert_not_called()
             self.assertFalse((Path(root) / "id_02.wav").exists())
 
     def test_preserves_existing_template_entries(self):

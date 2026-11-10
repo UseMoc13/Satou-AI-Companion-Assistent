@@ -16,19 +16,14 @@ SAMPLE_RATE = 16000
 CATEGORIES = ("id", "en", "mixed")
 
 
-def save_sample(
-    *,
-    manifest: Path,
-    audio_name: str,
-    reference: str,
-    category: str,
-    samples: bytes,
-    sample_rate: int = SAMPLE_RATE,
-) -> None:
-    """Write a unique WAV and update the local manifest without overwriting.
+def validate_recording_request(
+    *, manifest: Path, audio_name: str, reference: str,
+    category: str, samples: bytes = b"\x00\x00", sample_rate: int = SAMPLE_RATE,
+) -> list[dict]:
+    """Validate inputs and existing manifest before starting the microphone.
 
-    Reject bad arguments before creating any file. If a manifest already
-    exists, require it to be valid; never silently overwrite corrupt data.
+    Read UTF-8 with or without BOM, common in Windows PowerShell output.
+    This is intentionally read-only, even for a malformed manifest.
     """
     if category not in CATEGORIES:
         raise ValueError("category must be id, en, or mixed")
@@ -49,7 +44,7 @@ def save_sample(
     if target.exists():
         raise FileExistsError(f"Audio sudah ada; tidak ditimpa: {audio_name}")
     if manifest.exists():
-        entries = json.loads(manifest.read_text(encoding="utf-8"))
+        entries = json.loads(manifest.read_text(encoding="utf-8-sig"))
         if not isinstance(entries, list) or len(entries) >= 100:
             raise ValueError("Manifest must be a list with fewer than 100 entries")
         # Existing example manifests may refer to recordings not yet made.
@@ -64,6 +59,28 @@ def save_sample(
             raise ValueError("Audio name is already referenced in manifest")
     else:
         entries = []
+    return entries
+
+
+def save_sample(
+    *,
+    manifest: Path,
+    audio_name: str,
+    reference: str,
+    category: str,
+    samples: bytes,
+    sample_rate: int = SAMPLE_RATE,
+) -> None:
+    """Write a unique WAV and update the local manifest without overwriting.
+
+    Reject bad arguments before creating any file. If a manifest already
+    exists, require it to be valid; never silently overwrite corrupt data.
+    """
+    entries = validate_recording_request(
+        manifest=manifest, audio_name=audio_name, reference=reference,
+        category=category, samples=samples, sample_rate=sample_rate,
+    )
+    target = manifest.parent / audio_name
     manifest.parent.mkdir(parents=True, exist_ok=True)
     entry = {"audio": audio_name, "reference": reference.strip(), "category": category}
     # Use exclusive-create to preserve audio, even if another recording
@@ -111,6 +128,13 @@ def main(argv=None):
         parser.error("manifest must be a JSON file")
     if (args.manifest.parent / args.audio).exists():
         parser.error("audio already exists; choose a new name")
+    try:
+        validate_recording_request(
+            manifest=args.manifest, audio_name=args.audio,
+            reference=args.reference, category=args.category,
+        )
+    except (ValueError, FileExistsError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+        parser.error(str(exc))
     print("[Satou STT] Rekaman lokal. Jangan mengucapkan informasi pribadi.")
     samples = record_pcm(args.duration)
     try:
