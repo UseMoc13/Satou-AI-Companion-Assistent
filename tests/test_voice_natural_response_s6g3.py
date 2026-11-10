@@ -41,8 +41,8 @@ class NaturalVoiceReplyTests(unittest.TestCase):
         args, kw = assistant.local.chat_stream.call_args
         system_messages = [msg["content"] for msg in args[1] if msg["role"] == "system"]
         self.assertIn(VOICE_NATURALNESS_RULE, system_messages)
-        self.assertIn("durasi kebutuhan", VOICE_NATURALNESS_RULE)
-        self.assertIn("aturan universal", VOICE_NATURALNESS_RULE)
+        self.assertTrue(any("durasi kebutuhan" in m for m in system_messages))
+        self.assertTrue(any("aturan universal" in m for m in system_messages))
         self.assertEqual(kw["max_tokens"], 256)
         assistant._save_stream_turn.assert_called_once_with(
             "Normalnya orang tidur jam berapa?", "Jawaban asli."

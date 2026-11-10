@@ -10,9 +10,9 @@ import re
 
 
 _CLOCK = re.compile(
-    r"^(?:(?:sekarang|saat ini)[, ]*)?(?:jam berapa (?:sekarang|saat ini)?|"
+    r"^(?:(?:sekarang|saat ini)[, ]*)?(?:jam (?:berapa|terapa)(?: (?:sekarang|saat ini))?|"
     r"sekarang jam berapa|pukul berapa (?:sekarang|saat ini)?|"
-    r"berapa jam sekarang)(?:[?!. ]*)$",
+    r"berapa jam sekarang)(?:\s+ya)?(?:[?!. ]*)$",
     re.IGNORECASE,
 )
 _DATE = re.compile(
