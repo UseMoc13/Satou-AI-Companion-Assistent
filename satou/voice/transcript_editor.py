@@ -1,10 +1,13 @@
-"""Focused F7 editor, run on a dedicated GUI thread, not on voice event loop."""
-from __future__ import annotations
+"""S6c terminal-only transcript correction.
 
-import threading
+This intentionally has no desktop GUI. A visual subtitle editor belongs to a
+future avatar/model-visual milestone, not this terminal voice workflow.
+"""
+from __future__ import annotations
 
 
 def validate_edited_transcript(value: object, *, limit: int = 3000) -> str | None:
+    """Normalize a replacement chat utterance, or reject invalid input."""
     if not isinstance(value, str):
         return None
     clean = " ".join(value.split())
@@ -13,69 +16,24 @@ def validate_edited_transcript(value: object, *, limit: int = 3000) -> str | Non
     return clean
 
 
-def edit_pending_transcript(initial: str, cancel: threading.Event | None = None) -> str | None:
-    """Own all Tk operations on the caller's GUI worker thread.
+def edit_pending_transcript(initial: str) -> str | None:
+    """Ask for a complete replacement line in the existing voice terminal.
 
-    Close promptly when `cancel` is set. None means cancelled/closed.
-    No LLM or vocabulary mutation occurs here.
+    Empty input or EOF cancels without changing the pending transcript.
+    Confirmation with F8 is still required after this returns. Avoid hiding
+    unexpected errors and do not treat typed text as a CLI command.
     """
-    import tkinter as tk
-    from tkinter import messagebox
-
-    root = tk.Tk()
-    result: list[str | None] = [None]
+    print("\n[Satou] Mode koreksi F7 (terminal).")
+    print(f"[Satou] Transkrip saat ini: {initial}")
+    print("[Satou] Ketik ulang SELURUH kalimat yang benar lalu Enter.")
+    print("[Satou] Enter tanpa mengetik = batal. Ctrl+C = keluar voice mode.")
     try:
-        root.title("Satou — Koreksi Transkrip (F7)")
-        root.geometry("690x260")
-        root.minsize(440, 210)
-        root.attributes("-topmost", True)
-        frame = tk.Frame(root, padx=14, pady=12)
-        frame.pack(fill="both", expand=True)
-        tk.Label(frame, text="Perbaiki transkrip sebelum dikirim ke AI:", anchor="w").pack(fill="x")
-        editor = tk.Text(frame, height=5, wrap="word", undo=True, font=("Segoe UI", 11))
-        editor.pack(fill="both", expand=True, pady=(8, 8))
-        editor.insert("1.0", initial)
-        tk.Label(frame, text="Simpan, lalu F8 di Satou untuk mengirim. Batal menjaga teks lama.",
-                 anchor="w").pack(fill="x")
-
-        def save():
-            edited = validate_edited_transcript(editor.get("1.0", "end-1c"))
-            if edited is None:
-                messagebox.showwarning("Teks tidak valid",
-                                       "Transkrip harus berisi 1–3000 karakter.", parent=root)
-                return
-            result[0] = edited
-            root.destroy()
-
-        buttons = tk.Frame(frame)
-        buttons.pack(fill="x", pady=(10, 0))
-        tk.Button(buttons, text="Simpan koreksi", command=save).pack(side="right")
-        tk.Button(buttons, text="Batal", command=root.destroy).pack(side="right", padx=8)
-        root.protocol("WM_DELETE_WINDOW", root.destroy)
-        root.bind("<Control-Return>", lambda _event: save())
-        root.bind("<Escape>", lambda _event: root.destroy())
-
-        def check_cancel():
-            if cancel is not None and cancel.is_set():
-                root.destroy()
-            else:
-                root.after(75, check_cancel)
-
-        def focus_editor():
-            try:
-                root.lift()
-                root.focus_force()
-                editor.focus_set()
-                editor.tag_add("sel", "1.0", "end-1c")
-            except tk.TclError:
-                pass
-
-        root.after(75, check_cancel)
-        root.after(100, focus_editor)
-        root.mainloop()
-        return None if cancel is not None and cancel.is_set() else result[0]
-    finally:
-        try:
-            root.destroy()
-        except tk.TclError:
-            pass
+        text = input("Koreksi > ")
+    except EOFError:
+        return None
+    if not text.strip():
+        return None
+    corrected = validate_edited_transcript(text)
+    if corrected is None:
+        print("[Satou] Koreksi ditolak: masukkan 1–3000 karakter yang valid.")
+    return corrected
