@@ -11,8 +11,9 @@ import re
 MAX_REVIEW_TEXT = 500
 _GAME_CONTEXT = re.compile(r"\b(?:game|games|permainan|seri)\b", re.IGNORECASE)
 _GAME_NEAR_MISSES = (
-    re.compile(r"\b(?:arknight|arc\s+knight|art\s+knights?|arkenai|arcernay)\b", re.IGNORECASE),
-    re.compile(r"\b(?:blas\s+blue|blast\s+blue|blas\s+buk)\b", re.IGNORECASE),
+    re.compile(r"\b(?:arknight|arc\s+knight|art\s+knights?|arkenai|arcernay|art\s+kenai)\b", re.IGNORECASE),
+    re.compile(r"\b(?:blas\s+blue|blast\s+blue|blas\s+buk|bless\s+blue)\b", re.IGNORECASE),
+    re.compile(r"\bholonai\b", re.IGNORECASE),
 )
 _HOLLOW_NIGHT = re.compile(r"\bhollow\s+night\b", re.IGNORECASE)
 _DATABASE_CONTEXT = re.compile(r"\b(?:database|basis\s+data)\b", re.IGNORECASE)
