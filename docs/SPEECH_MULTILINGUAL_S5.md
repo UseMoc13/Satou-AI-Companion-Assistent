@@ -50,8 +50,18 @@ and record a minimum of ~30 audio clips: 10 Indonesian, 10 English, and
 10 genuinely mixed; include vocabulary such as Arknights, Laravel,
 Hollow Knight, Wuthering Waves, PostgreSQL.
 
-Provide a *human-verified* transcript for each clip. Example
-`data/stt_benchmark/manifest.json`:
+Initialize a local manifest template first (this creates only JSON, not audio):
+
+```powershell
+python -m scripts.benchmark_stt_language --manifest data/stt_benchmark/manifest.json --init-manifest
+```
+
+Record audio files that match the manifest filenames, then replace each
+placeholder reference with a *human-verified transcript of what was actually
+spoken*. The default examples are only starter placeholders; no fake audio is
+generated. For accurate scoring, record at least 10 clips per category.
+
+Example `data/stt_benchmark/manifest.json`:
 
 ```json
 [
