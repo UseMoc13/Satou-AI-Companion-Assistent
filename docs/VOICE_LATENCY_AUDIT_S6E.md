@@ -28,16 +28,25 @@ No changes to the live inference or audio pipeline in S6e.
 git fetch origin
 git switch feature/voice-latency-audit-s6e
 git pull origin feature/voice-latency-audit-s6e
-python -m unittest tests.test_voice_latency_audit_s6e -v
+python -m unittest tests.test_voice_latency_audit_s6e tests.test_voice_profile_recorder_s6e -v
 python -m unittest discover -s tests -v
 ```
 
 In the project's PowerShell terminal:
 
 ```powershell
-# Saves the full console output LOCALLY. Keep this file private.
-python main.py --voice 2>&1 | Tee-Object -FilePath .\voice-local-test.log
+# S6e.1: capture stdout+warnings within Python (instead of PowerShell stderr pipeline).
+# This RAW log includes conversations; keep it private.
+python -m scripts.record_voice_profile --output .\voice-local-test.log
 ```
+
+**Windows PowerShell fix:** The previous `python main.py --voice 2>&1 | Tee-Object`
+could report a Python `RequestsDependencyWarning` as a red `NativeCommandError`.
+The new Python recorder merges stderr internally, preserving the warning
+as readable text without PowerShell reclassifying it as an error.
+This does not fix the underlying package mismatch or silence other warnings.
+The recorder refuses to overwrite an existing log. Use a new output name.
+Stdin is inherited for terminal F7 editing; keyboard hotkeys are unchanged.
 
 Speak approximately **five casual requests** and **five distinct short
 technical questions**; approve or edit with F7/F8 as appropriate.
