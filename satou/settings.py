@@ -35,6 +35,7 @@ class Settings:
     stt_device: str = os.getenv("SATOU_STT_DEVICE", "cpu")
     stt_compute: str = os.getenv("SATOU_STT_COMPUTE", "int8")
     stt_beam: int = int(os.getenv("SATOU_STT_BEAM", "5"))
+    stt_vocabulary_enabled: bool = _flag("SATOU_STT_VOCAB_ENABLED", True)
     stt_normalize: bool = _flag("SATOU_STT_NORMALIZE", True)
     stt_min_logprob: float = float(os.getenv("SATOU_STT_MIN_LOGPROB", "-1.2"))
     stt_phrase_correction: bool = _flag("SATOU_STT_PHRASE_CORRECTION", True)
