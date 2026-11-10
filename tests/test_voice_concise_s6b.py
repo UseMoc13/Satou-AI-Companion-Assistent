@@ -68,7 +68,7 @@ class ConciseAssistantStreamTests(unittest.TestCase):
     def test_explicit_detail_uses_original_voice_budget(self):
         obj = self.assistant()
         request = "Jelaskan 3 manfaat Python secara detail."
-        with patch("satou.core.assistant.route", return_value=("chat", request)), \\
+        with patch("satou.core.assistant.route", return_value=("chat", request)), \
              patch("satou.core.assistant.system_prompt", return_value="Persona"):
             output = "".join(obj.reply_stream(request, voice_concise=True))
         self.assertEqual(output, "Halo teman.")
