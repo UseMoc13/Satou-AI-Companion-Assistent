@@ -30,9 +30,9 @@ def voice_budget(configured: int, concise: int, *, enabled: bool) -> int:
 
 
 _DETAIL_REQUEST = re.compile(
-    r"\\b(?:secara\\s+(?:detail|rinci|lengkap)|mendetail|terperinci|"
-    r"langkah\\s+demi\\s+langkah|step\\s+by\\s+step|in\\s+detail|"
-    r"explain\\s+in\\s+detail)\\b",
+    r"\b(?:secara\s+(?:detail|rinci|lengkap)|mendetail|terperinci|"
+    r"langkah\s+demi\s+langkah|step\s+by\s+step|in\s+detail|"
+    r"explain\s+in\s+detail)\b",
     flags=re.IGNORECASE,
 )
 
