@@ -27,7 +27,7 @@ Unknown titles such as `ZELE` are **not** classified as errors merely for being 
 
 New command: `python -m satou.voice.stt_benchmark`. This is a **separate manual command**, not invoked by normal Satou voice conversation. It does not change any voice mode switches, user model routing, history, memory or the pending speech lexicon.
 
-Default model is local `base` (or `SATOU_STT_MODEL`), CPU int8. Uses the same microphone waveform object for each prompt arm and exactly the same `language`, `beam_size`, VAD, and `condition_on_previous_text=False` settings as the existing voice transcriber. Each arm is sequential and decoded independently; benchmark mode intentionally makes **2–3 STT passes** on the same input and is **not** representative of one-turn live latency. No new Ollama inference.
+Default model is local `base` (or `SATOU_STT_MODEL`), CPU int8. Uses the same microphone waveform object for each prompt arm and exactly the same `language`, `beam_size`, VAD, and `condition_on_previous_text=False` settings as the existing voice transcriber. The ordinary voice **PCM normalization pass** is applied once to the recorded/read audio before benchmarking, with a too-quiet capture rejected before model initialization. Each arm is sequential and decoded independently; benchmark mode intentionally makes **2–3 STT passes** on the same prepared input and is **not** representative of one-turn live latency. No new Ollama inference.
 
 **Recommended test: one manually authorized mic capture in RAM**
 
