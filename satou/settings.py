@@ -54,6 +54,8 @@ class Settings:
     stt_prompt: str = os.getenv("SATOU_STT_PROMPT", "Satou, Ollama, Python, Windows, laptop, jam, cuaca, aplikasi.")
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
+    voice_profile: str = os.getenv("SATOU_VOICE_PROFILE", "default").strip().lower()
+    piper_custom_model: str = os.getenv("SATOU_PIPER_CUSTOM_MODEL", "").strip()
     piper_speed: float = float(os.getenv("SATOU_PIPER_SPEED", "1.0"))
     tts_chunked: bool = _flag("SATOU_TTS_CHUNKED", True)
     llm_streaming: bool = _flag("SATOU_LLM_STREAMING", True)
