@@ -95,10 +95,29 @@ class BenchmarkTests(unittest.TestCase):
         )
         samples = [{"audio": "/private/sample.wav", "reference": "Halo Satou", "category": "id"}]
         result = benchmark(samples, settings=settings, model=fake)
-        self.assertEqual(fake.transcribe.call_count, 2)
-        self.assertEqual(fake.transcribe.call_args_list[0].kwargs["language"], "id")
-        self.assertIsNone(fake.transcribe.call_args_list[1].kwargs["language"])
-        self.assertEqual(aggregate(result["auto"])["wer"], 0)
+        self.assertEqual(set(result), {"fixed_id", "fixed_en", "auto"})
+        self.assertEqual(fake.transcribe.call_count, 3)
+        self.assertEqual([call.args[0] for call in fake.transcribe.call_args_list],
+                         [samples[0]["audio"]] * 3)
+        self.assertEqual(
+            [call.kwargs["language"] for call in fake.transcribe.call_args_list],
+            ["id", "en", None],
+        )
+        self.assertTrue(all(aggregate(result[name])["wer"] == 0 for name in result))
+
+    def test_benchmark_ignores_env_language_override(self):
+        fake = Mock()
+        fake.transcribe.side_effect = lambda audio, **kw: (
+            iter([SimpleNamespace(text="Hello")]), SimpleNamespace(language=kw["language"]))
+        settings = SimpleNamespace(
+            stt_vocabulary_enabled=False, language="en", stt_beam=5, stt_prompt="",
+        )
+        samples = [{"audio": "/private/en.wav", "reference": "Hello", "category": "en"}]
+        benchmark(samples, settings=settings, model=fake)
+        self.assertEqual(
+            [call.kwargs["language"] for call in fake.transcribe.call_args_list],
+            ["id", "en", None],
+        )
 
 
 if __name__ == "__main__":
