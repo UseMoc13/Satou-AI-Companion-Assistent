@@ -57,7 +57,17 @@ def counts(reference: str, hypothesis: str) -> dict[str, int]:
 
 
 def load_manifest(path: Path) -> list[dict[str, str]]:
-    content = json.loads(path.read_text(encoding="utf-8"))
+    if not path.is_file():
+        raise ValueError(
+            f"Manifest belum ditemukan: {path}. "
+            "Buat file JSON dan rekaman audio lokal terlebih dahulu. "
+            "Gunakan --init-manifest untuk membuat contoh, "
+            "lalu ikuti docs/SPEECH_MULTILINGUAL_S5.md."
+        )
+    try:
+        content = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"Manifest tidak dapat dibaca atau JSON tidak valid: {path}") from exc
     if not isinstance(content, list) or not content or len(content) > 100:
         raise ValueError("Manifest must contain 1–100 examples.")
     samples = []
@@ -113,9 +123,34 @@ def aggregate(entries: list[dict]) -> dict[str, float]:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Compare fixed and auto STT on the same local recordings.")
     parser.add_argument("--manifest", required=True, type=Path)
+    parser.add_argument("--init-manifest", action="store_true",
+                        help="Create a JSON example (does not create audio)")
     parser.add_argument("--show-examples", action="store_true", help="Print potentially private transcripts")
     args = parser.parse_args()
-    samples = load_manifest(args.manifest.resolve())
+    manifest_path = args.manifest.resolve()
+    if args.init_manifest:
+        if manifest_path.exists():
+            parser.error("Manifest sudah ada; tidak akan ditimpa.")
+        try:
+            manifest_path.parent.mkdir(parents=True, exist_ok=True)
+            template = [
+                {"audio": "id_01.wav", "reference": "Satou, buka Visual Studio Code.", "category": "id"},
+                {"audio": "en_01.wav", "reference": "Can you explain how PostgreSQL works?", "category": "en"},
+                {"audio": "mixed_01.wav", "reference": "Aku ingin deploy Laravel ke Railway.", "category": "mixed"},
+            ]
+            with manifest_path.open("x", encoding="utf-8") as out:
+                json.dump(template, out, ensure_ascii=False, indent=2)
+                out.write("\\n")
+        except OSError as exc:
+            parser.error(f"Tidak dapat membuat manifest: {exc}")
+        print(f"Contoh manifest dibuat: {manifest_path}")
+        print("Rekam audio .wav yang sesuai, lalu sesuaikan transkrip acuan dengan ucapan aktual.")
+        print("File audio TIDAK dibuat secara otomatis. Jalankan lagi tanpa --init-manifest.")
+        return
+    try:
+        samples = load_manifest(manifest_path)
+    except ValueError as exc:
+        parser.error(str(exc))
     settings = Settings()
     from faster_whisper import WhisperModel
     model = WhisperModel(settings.stt_model, device=settings.stt_device, compute_type=settings.stt_compute)
