@@ -1,13 +1,10 @@
-"""S6c: explicit desktop text edit for a pending speech transcript.
-
-Tkinter owns the keyboard focus and editing (not terminal stdin).
-No LLM, persistence or network requests are made here.
-"""
+"""Focused F7 editor, run on a dedicated GUI thread, not on voice event loop."""
 from __future__ import annotations
+
+import threading
 
 
 def validate_edited_transcript(value: object, *, limit: int = 3000) -> str | None:
-    """Return safe, non-empty one-line chat input or None."""
     if not isinstance(value, str):
         return None
     clean = " ".join(value.split())
@@ -16,66 +13,67 @@ def validate_edited_transcript(value: object, *, limit: int = 3000) -> str | Non
     return clean
 
 
-def edit_pending_transcript(initial: str) -> str | None:
-    """Open a focused modal editor on the voice engine's main thread.
+def edit_pending_transcript(initial: str, cancel: threading.Event | None = None) -> str | None:
+    """Own all Tk operations on the caller's GUI worker thread.
 
-    Return None on Cancel/close/unavailable UI. A saved edit must still be
-    approved with F8 in the voice confirmation state.
+    Close promptly when `cancel` is set. None means cancelled/closed.
+    No LLM or vocabulary mutation occurs here.
     """
     import tkinter as tk
     from tkinter import messagebox
 
     root = tk.Tk()
-    root.withdraw()
-    root.title("Satou — Koreksi Transkrip")
-    dialog = None
     result: list[str | None] = [None]
     try:
-        dialog = tk.Toplevel(root)
-        dialog.title("Satou — Koreksi Transkrip (F7)")
-        dialog.geometry("690x260")
-        dialog.minsize(440, 210)
-        dialog.attributes("-topmost", True)
-        dialog.transient(root)
-        frame = tk.Frame(dialog, padx=14, pady=12)
+        root.title("Satou — Koreksi Transkrip (F7)")
+        root.geometry("690x260")
+        root.minsize(440, 210)
+        root.attributes("-topmost", True)
+        frame = tk.Frame(root, padx=14, pady=12)
         frame.pack(fill="both", expand=True)
         tk.Label(frame, text="Perbaiki transkrip sebelum dikirim ke AI:", anchor="w").pack(fill="x")
         editor = tk.Text(frame, height=5, wrap="word", undo=True, font=("Segoe UI", 11))
         editor.pack(fill="both", expand=True, pady=(8, 8))
         editor.insert("1.0", initial)
-        tk.Label(frame, text="Simpan → kembali ke Satou, lalu F8 untuk mengirim.  |  Batal → teks lama tetap.",
+        tk.Label(frame, text="Simpan, lalu F8 di Satou untuk mengirim. Batal menjaga teks lama.",
                  anchor="w").pack(fill="x")
 
         def save():
             edited = validate_edited_transcript(editor.get("1.0", "end-1c"))
             if edited is None:
                 messagebox.showwarning("Teks tidak valid",
-                                       "Transkrip harus berisi 1–3000 karakter.", parent=dialog)
+                                       "Transkrip harus berisi 1–3000 karakter.", parent=root)
                 return
             result[0] = edited
-            dialog.destroy()
+            root.destroy()
 
         buttons = tk.Frame(frame)
         buttons.pack(fill="x", pady=(10, 0))
         tk.Button(buttons, text="Simpan koreksi", command=save).pack(side="right")
-        tk.Button(buttons, text="Batal", command=dialog.destroy).pack(side="right", padx=8)
-        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
-        dialog.bind("<Control-Return>", lambda _event: save())
-        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        tk.Button(buttons, text="Batal", command=root.destroy).pack(side="right", padx=8)
+        root.protocol("WM_DELETE_WINDOW", root.destroy)
+        root.bind("<Control-Return>", lambda _event: save())
+        root.bind("<Escape>", lambda _event: root.destroy())
+
+        def check_cancel():
+            if cancel is not None and cancel.is_set():
+                root.destroy()
+            else:
+                root.after(75, check_cancel)
 
         def focus_editor():
             try:
-                dialog.lift()
-                dialog.focus_force()
+                root.lift()
+                root.focus_force()
                 editor.focus_set()
                 editor.tag_add("sel", "1.0", "end-1c")
             except tk.TclError:
                 pass
 
-        dialog.grab_set()
-        dialog.after(100, focus_editor)
-        root.wait_window(dialog)
-        return result[0]
+        root.after(75, check_cancel)
+        root.after(100, focus_editor)
+        root.mainloop()
+        return None if cancel is not None and cancel.is_set() else result[0]
     finally:
         try:
             root.destroy()
