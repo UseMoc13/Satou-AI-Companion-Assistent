@@ -5,6 +5,8 @@ not by trimming raw streamed text/audio after synthesis.
 """
 from __future__ import annotations
 
+import re
+
 
 CONCISE_VOICE_RULE = (
     "Mode respons suara singkat: jawab langsung dalam bahasa yang sesuai. "
@@ -25,3 +27,16 @@ def voice_budget(configured: int, concise: int, *, enabled: bool) -> int:
     if not isinstance(concise, int) or isinstance(concise, bool) or concise < 32:
         raise ValueError("voice_concise_max_tokens must be >= 32")
     return min(configured, concise)
+
+
+_DETAIL_REQUEST = re.compile(
+    r"\\b(?:secara\\s+(?:detail|rinci|lengkap)|mendetail|terperinci|"
+    r"langkah\\s+demi\\s+langkah|step\\s+by\\s+step|in\\s+detail|"
+    r"explain\\s+in\\s+detail)\\b",
+    flags=re.IGNORECASE,
+)
+
+
+def is_explicit_detailed_request(text: str) -> bool:
+    """Preserve the normal voice token budget on explicit long-form requests."""
+    return bool(_DETAIL_REQUEST.search(text)) if isinstance(text, str) else False
