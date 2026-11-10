@@ -11,7 +11,6 @@ import os
 from pathlib import Path
 import wave
 
-from scripts.benchmark_stt_language import load_manifest
 
 SAMPLE_RATE = 16000
 CATEGORIES = ("id", "en", "mixed")
