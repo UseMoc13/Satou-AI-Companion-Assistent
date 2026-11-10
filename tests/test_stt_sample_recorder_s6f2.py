@@ -75,7 +75,7 @@ class LabeledCaptureTests(unittest.TestCase):
             save_sample(manifest=manifest, audio_name="id_02.wav", reference="Aku belajar Python",
                         category="id", samples=self.PCM)
             self.assertEqual(len(json.loads(manifest.read_text(encoding="utf-8"))), 2)
-            self.assertFalse(manifest.read_bytes().startswith(b"\\xef\\xbb\\xbf"))
+            self.assertFalse(manifest.read_bytes().startswith(b"\xef\xbb\xbf"))
 
     def test_duplicate_manifest_is_rejected_before_microphone(self):
         with tempfile.TemporaryDirectory() as root:
