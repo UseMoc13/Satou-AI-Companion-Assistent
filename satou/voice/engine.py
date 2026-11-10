@@ -301,7 +301,9 @@ class VoiceEngine:
         from satou.voice.confirmation import spoken_confirmation_prompt
         cancel = threading.Event()
         self._confirmation_cancel = cancel
-        prompt = spoken_confirmation_prompt(transcript)
+        prompt = spoken_confirmation_prompt(
+            transcript, compact=getattr(self.settings, "voice_compact_confirmation", False)
+        )
 
         def play_prompt() -> None:
             try:
