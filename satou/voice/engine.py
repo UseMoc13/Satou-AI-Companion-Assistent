@@ -349,8 +349,6 @@ class VoiceEngine:
         ignored while terminal typing is active.
         """
         from satou.tools.registry import SafeToolRegistry, ToolValidationError
-        from satou.voice.action_preview import preview_message
-
         if cancel is not self._cancel or cancel.is_set():
             return
         if not getattr(self.settings, "voice_tool_execute", False):
@@ -365,7 +363,8 @@ class VoiceEngine:
         except ToolValidationError:
             print("[Satou] Parameter tool ditolak.")
             return
-        print(preview_message(plan))
+        print(f"[Satou] S7.2 rencana tool: {plan.tool} — {plan.description}")
+        print("[Satou] BELUM dijalankan. Persetujuan hanya berlaku untuk permintaan ini.")
         print("[Satou] S7.2 persetujuan eksekusi baca-saja: ketik YA lalu Enter.")
         print("[Satou] F8, ucapan 'ya', dan gestur BUKAN persetujuan tool.")
         self._terminal_editing = True
