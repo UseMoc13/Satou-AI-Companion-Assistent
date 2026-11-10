@@ -98,8 +98,8 @@ class VoicePreviewFlowTests(unittest.TestCase):
         def transcribe(_):
             self.engine._last_stt_score = -0.99
             return "Cek status komputer."
-        with patch.object(self.engine, "_transcribe", side_effect=transcribe), \\
-             patch.object(SafeToolRegistry, "execute") as run, \\
+        with patch.object(self.engine, "_transcribe", side_effect=transcribe), \
+             patch.object(SafeToolRegistry, "execute") as run, \
              redirect_stdout(io.StringIO()) as output:
             self.engine._process_turn(b"mock", self.engine._cancel)
             self.engine._handle("confirm_required", "Cek status komputer.")
