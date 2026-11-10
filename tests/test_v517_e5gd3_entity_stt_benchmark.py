@@ -333,7 +333,7 @@ class BenchmarkAlgorithmsTests(unittest.TestCase):
                 seen.append((waveform, kwargs))
                 return iter([SimpleNamespace(text="Arknights", avg_logprob=-0.4)]), None
         with patch("satou.voice.stt_benchmark.record_pcm",
-                   return_value=b"\\xe8\\x03" * 16000), patch.dict(
+                   return_value=b"\xe8\x03" * 16000), patch.dict(
                        sys.modules,
                        {"faster_whisper": SimpleNamespace(WhisperModel=FakeWhisper)}
                    ), redirect_stdout(io.StringIO()) as output:
@@ -352,7 +352,7 @@ class BenchmarkAlgorithmsTests(unittest.TestCase):
             def transcribe(self, waveform, **kwargs):
                 return iter([]), None
         with patch("satou.voice.stt_benchmark.record_pcm",
-                   return_value=b"\\xe8\\x03" * 16000), patch.dict(
+                   return_value=b"\xe8\x03" * 16000), patch.dict(
                        sys.modules,
                        {"faster_whisper": SimpleNamespace(WhisperModel=EmptyWhisper)}
                    ), redirect_stdout(io.StringIO()) as output:
@@ -369,7 +369,7 @@ class BenchmarkAlgorithmsTests(unittest.TestCase):
             def transcribe(self, waveform, **kwargs):
                 return iter([SimpleNamespace(text="Halo", avg_logprob=-0.5)]), None
         with patch("satou.voice.stt_benchmark.record_pcm",
-                   return_value=b"\\xe8\\x03" * 16000) as record, patch.dict(
+                   return_value=b"\xe8\x03" * 16000) as record, patch.dict(
                        sys.modules,
                        {"faster_whisper": SimpleNamespace(WhisperModel=FakeWhisper)}
                    ), redirect_stdout(io.StringIO()):
