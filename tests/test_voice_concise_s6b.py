@@ -4,7 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
-from satou.voice.response_budget import voice_budget, CONCISE_VOICE_RULE
+from satou.voice.response_budget import voice_budget, CONCISE_VOICE_RULE, is_explicit_detailed_request
 from satou.core.assistant import Assistant
 from satou.voice.engine import VoiceEngine
 
@@ -22,6 +22,13 @@ class VoiceBudgetRulesTests(unittest.TestCase):
             voice_budget(0, 160, enabled=True)
         with self.assertRaises(ValueError):
             voice_budget(256, 10, enabled=True)
+
+    def test_explicit_detail_detection_is_narrow(self):
+        self.assertTrue(is_explicit_detailed_request("Jelaskan 3 manfaat Python secara detail."))
+        self.assertTrue(is_explicit_detailed_request("Explain this step by step"))
+        self.assertTrue(is_explicit_detailed_request("Tolong jelaskan secara lengkap"))
+        self.assertFalse(is_explicit_detailed_request("Aku sedang bermain Hollow Knight"))
+        self.assertFalse(is_explicit_detailed_request("Halo, Satou"))
 
     def test_prompt_does_not_demand_truncation_of_explicit_details(self):
         self.assertIn("mendetail", CONCISE_VOICE_RULE)
@@ -57,6 +64,17 @@ class ConciseAssistantStreamTests(unittest.TestCase):
         self.assertEqual(kw["max_tokens"], 160)
         self.assertTrue(any("Mode respons suara singkat" in m["content"] for m in args[1]))
         obj._save_stream_turn.assert_called_once_with("Tolong sapa aku", "Halo teman.")
+
+    def test_explicit_detail_uses_original_voice_budget(self):
+        obj = self.assistant()
+        request = "Jelaskan 3 manfaat Python secara detail."
+        with patch("satou.core.assistant.route", return_value=("chat", request)), \\
+             patch("satou.core.assistant.system_prompt", return_value="Persona"):
+            output = "".join(obj.reply_stream(request, voice_concise=True))
+        self.assertEqual(output, "Halo teman.")
+        args, kw = obj.local.chat_stream.call_args
+        self.assertEqual(kw["max_tokens"], 256)
+        self.assertTrue(any("Mode respons suara singkat" in m["content"] for m in args[1]))
 
     def test_default_stream_retains_256_and_no_extra_prompt(self):
         obj = self.assistant()
