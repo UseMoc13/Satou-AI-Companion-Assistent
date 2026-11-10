@@ -1,4 +1,4 @@
-"""Offline S5 benchmark for fixed-id versus Whisper auto language detection.
+"""Offline S5 benchmark: fixed-id, fixed-en, and Whisper auto language detection.
 
 Usage:
     python -m scripts.benchmark_stt_language --manifest tests/audio_manifest.local.json
@@ -89,8 +89,8 @@ def load_manifest(path: Path) -> list[dict[str, str]]:
 def benchmark(samples: list[dict[str, str]], *, settings: Settings, model) -> dict:
     hotwords = whisper_hotwords(load_vocabulary()) if settings.stt_vocabulary_enabled else ""
     results = {}
-    for mode in ("fixed", "auto"):
-        plan = language_plan(mode, settings.language)
+    for mode, forced_language in (("fixed_id", "id"), ("fixed_en", "en"), ("auto", None)):
+        plan = language_plan("auto" if forced_language is None else "fixed", forced_language or "id")
         entries = []
         for sample in samples:
             start = time.perf_counter()
@@ -121,7 +121,7 @@ def aggregate(entries: list[dict]) -> dict[str, float]:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compare fixed and auto STT on the same local recordings.")
+    parser = argparse.ArgumentParser(description="Compare fixed ID, fixed EN and auto STT on identical local recordings.")
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--init-manifest", action="store_true",
                         help="Create a JSON example (does not create audio)")
@@ -172,6 +172,7 @@ def main() -> None:
                 print(f"  {index}. {entry['category']} detected={entry['detected_language']} "
                       f"transcript={entry['hypothesis']!r}")
     print("Numbers describe only this labeled local sample, not general STT accuracy.")
+    print("Timing is order-dependent; rerun with more samples before selecting a voice default.")
 
 
 if __name__ == "__main__":
