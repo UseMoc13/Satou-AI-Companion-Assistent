@@ -140,7 +140,7 @@ def main() -> None:
             ]
             with manifest_path.open("x", encoding="utf-8") as out:
                 json.dump(template, out, ensure_ascii=False, indent=2)
-                out.write("\\n")
+                out.write("\n")
         except OSError as exc:
             parser.error(f"Tidak dapat membuat manifest: {exc}")
         print(f"Contoh manifest dibuat: {manifest_path}")
