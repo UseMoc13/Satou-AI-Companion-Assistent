@@ -107,10 +107,13 @@ class Assistant:
                 self._save_stream_turn(prompt, quick_answer)
                 return
 
+        from satou.voice.response_budget import (
+            CONCISE_VOICE_RULE, is_explicit_detailed_request,
+        )
+        concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
         context = self._memory_context(prompt)
         msgs = [{'role': 'system', 'content': system_prompt(self.settings.name, context)}]
         if voice_concise:
-            from satou.voice.response_budget import CONCISE_VOICE_RULE
             msgs.append({'role': 'system', 'content': CONCISE_VOICE_RULE})
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
@@ -137,7 +140,7 @@ class Assistant:
                     voice_budget(
                         getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
                         getattr(self.settings, "voice_concise_max_tokens", 160),
-                        enabled=voice_concise,
+                        enabled=concise_budget,
                     )
                 ),
                 keep_alive=self.settings.keep_alive, cancel=cancel
