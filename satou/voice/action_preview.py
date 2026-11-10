@@ -48,7 +48,7 @@ _STATUS_REQUEST = re.compile(
     re.I,
 )
 _FILE_REQUEST = re.compile(
-    r"(?:tolong )?(?:lihat|daftar|tampilkan) (?:daftar )?(?:file|files|berkas)\b",
+    r"(?:tolong )?(?:lihat|daftar|tampilkan) (?:daftar )?(?:file|files|berkas|fail)\b",
     re.I,
 )
 # STT may heavily distort the opening words. A workspace + file reference
