@@ -116,6 +116,10 @@ class Assistant:
             {'role': 'system', 'content': system_prompt(self.settings.name, context)},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
+        from satou.voice.response_budget import voice_sleep_guidance
+        sleep_hint = voice_sleep_guidance(prompt)
+        if sleep_hint:
+            msgs.append({'role': 'system', 'content': sleep_hint})
         if voice_concise:
             from satou.voice.response_budget import voice_list_guidance
             msgs.append({'role': 'system', 'content': CONCISE_VOICE_RULE})
