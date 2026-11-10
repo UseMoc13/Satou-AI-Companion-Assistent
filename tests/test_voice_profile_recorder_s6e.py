@@ -11,7 +11,7 @@ from scripts.record_voice_profile import run_recording
 class RecorderTests(unittest.TestCase):
     def test_merged_stderr_keeps_warning_as_plain_output(self):
         child = MagicMock()
-        child.stdout = iter(["[Satou] Siap\n", "RequestsDependencyWarning: incompatible\n"])
+        child.stdout = io.StringIO("[Satou] Siap\nRequestsDependencyWarning: incompatible\n")
         child.wait.return_value = 0
         child.poll.return_value = 0
         with tempfile.TemporaryDirectory() as folder:
@@ -21,6 +21,7 @@ class RecorderTests(unittest.TestCase):
                  patch("sys.stdout", display):
                 status = run_recording(target)
             self.assertEqual(status, 0)
+            self.assertTrue(child.stdout.closed)
             self.assertEqual(display.getvalue(), target.read_text(encoding="utf-8"))
             self.assertIn("RequestsDependencyWarning:", display.getvalue())
             self.assertEqual(popen.call_args.kwargs["stderr"], __import__("subprocess").STDOUT)
