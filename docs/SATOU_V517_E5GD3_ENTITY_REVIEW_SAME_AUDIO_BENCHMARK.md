@@ -116,7 +116,7 @@ python -m unittest discover -s tests -p "test_v517_e5gd2b_f7_console_reliability
 python -m unittest discover -s tests -v
 ```
 
-**24 new offline tests authored**. Expected totals based on 1,713 owner-passed previous tests: 24 focused and ~1,737 total (approximately six skips). Owner Windows tests have NOT yet been reported, and there is no accuracy result yet.
+**Owner Windows initial revision PASS:** 24 focused and 1,737 total (six skips). The subsequently amended benchmark and entity detector add **five more offline tests**, so **29 focused / approximately 1,742 total** must still be retested on Windows. The initial three-arm benchmark had no decoded text, so **no valid prompt-accuracy comparison exists yet**.
 
 **Optional live review test AFTER focused tests pass:**
 
