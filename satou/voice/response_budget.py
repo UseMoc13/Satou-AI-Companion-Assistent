@@ -25,12 +25,23 @@ VOICE_NATURALNESS_RULE = (
     "yang natural, ringkas, dan mudah didengar. Pilih frasa sehari-hari "
     "yang jelas; hindari ungkapan janggal atau terjemahan harfiah. "
     "Jawab inti pertanyaan terlebih dahulu, tanpa pertanyaan penutup otomatis. "
-    "Untuk pertanyaan tentang rutinitas atau waktu ideal (misalnya jam tidur), "
-    "jangan menetapkan jam tertentu sebagai aturan universal tanpa konteks. "
-    "Jelaskan faktor yang relevan seperti durasi kebutuhan dan waktu bangun, "
-    "serta akui variasi antarorang. Jangan mengarang angka, fakta atau "
-    "pengalaman pengguna. Jangan mengubah atau menebak kata-kata dari STT."
+    "Jangan mengarang angka, fakta atau pengalaman pengguna. "
+    "Jangan mengubah atau menebak kata-kata dari STT."
 )
+
+VOICE_SLEEP_GUIDANCE = (
+    "Khusus pertanyaan waktu tidur: jangan menetapkan jam tidur sebagai "
+    "aturan universal. Jelaskan bahwa durasi kebutuhan tidur dan waktu "
+    "bangun memengaruhi jam tidur yang sesuai; akui variasi antarorang. "
+    "Jangan menyebutkan data tidur pribadi pengguna tanpa bukti."
+)
+
+
+def voice_sleep_guidance(text: str) -> str:
+    """Prevent topic contamination: sleep advice only on explicit sleep questions."""
+    if not isinstance(text, str):
+        return ""
+    return VOICE_SLEEP_GUIDANCE if re.search(r"\b(?:tidur|bedtime|sleep)\b", text, re.I) else ""
 
 
 def voice_budget(configured: int, concise: int, *, enabled: bool) -> int:
