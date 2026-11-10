@@ -94,6 +94,22 @@ class VoicePreviewFlowTests(unittest.TestCase):
         run.assert_not_called()
         self.assistant.reply.assert_not_called()
 
+    def test_f8_confirms_text_but_still_never_approves_tool(self):
+        def transcribe(_):
+            self.engine._last_stt_score = -0.99
+            return "Cek status komputer."
+        with patch.object(self.engine, "_transcribe", side_effect=transcribe), \\
+             patch.object(SafeToolRegistry, "execute") as run, \\
+             redirect_stdout(io.StringIO()) as output:
+            self.engine._process_turn(b"mock", self.engine._cancel)
+            self.engine._handle("confirm_required", "Cek status komputer.")
+            self.assertEqual(self.engine.phase, VoicePhase.CONFIRMING)
+            self.engine._handle("f8")
+            self.engine._worker.join(timeout=3)
+        self.assertIn("BELUM dijalankan", output.getvalue())
+        run.assert_not_called()
+        self.assistant.reply.assert_not_called()
+
     def test_disabled_preview_keeps_ordinary_conversation(self):
         self.settings.voice_tool_preview = False
         with patch.object(self.engine, "_transcribe", return_value="Cek status komputer."), \
