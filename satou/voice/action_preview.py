@@ -20,9 +20,9 @@ class VoiceToolPreview:
 
 
 _INTENTS: tuple[tuple[re.Pattern[str], str, str], ...] = (
-    (re.compile(r"(?:tolong )?(?:cek|lihat|tampilkan) (?:status|informasi),? (?:komputer|computer|sistem)(?: (?:saya|ini))?", re.I),
+    (re.compile(r"(?:tolong )?(?:cek|check|lihat|tampilkan) (?:status|informasi),? (?:komputer|computer|sistem)(?: (?:saya|ini))?", re.I),
      "system_status", "Membaca informasi sistem operasi dan Python."),
-    (re.compile(r"(?:tolong )?(?:lihat|daftar|tampilkan) (?:daftar )?(?:file|berkas) (?:di |dalam )?workspace", re.I),
+    (re.compile(r"(?:tolong )?(?:lihat|daftar|tampilkan) (?:daftar )?(?:file|files|berkas) (?:di |dalam )?workspace", re.I),
      "workspace_files", "Menampilkan nama berkas yang diizinkan dalam workspace."),
 )
 
@@ -44,24 +44,41 @@ def preview_voice_tool(transcript: str, registry: SafeToolRegistry) -> VoiceTool
 # mistakenly assert that a health check ran when the matcher actually missed.
 # This gate never executes anything and is active only in opted-in preview mode.
 _STATUS_REQUEST = re.compile(
-    r"(?:tolong )?(?:cek|lihat|tampilkan) (?:status|informasi)\b",
+    r"(?:tolong )?(?:cek|check|lihat|tampilkan) (?:status|informasi)\b",
+    re.I,
+)
+_FILE_REQUEST = re.compile(
+    r"(?:tolong )?(?:lihat|daftar|tampilkan) (?:daftar )?(?:file|files|berkas|fail)\b",
+    re.I,
+)
+# STT may heavily distort the opening words. A workspace + file reference
+# remains an unrecognized tool request, never proof that listing occurred.
+_FILE_WORKSPACE_REFERENCE = re.compile(r"\b(?:file|files|berkas)\b.*\bworkspace\b", re.I)
+_STATUS_STT_DISTORTION = re.compile(
+    r"^(?:tolong )?cek\b.*\b(?:komputer|computer|hapus|delete)\b",
     re.I,
 )
 
 
 def needs_voice_tool_retry(transcript: str) -> bool:
-    """An apparent status-check request that should not go to a chat model."""
+    """Conservatively quarantine ambiguous tool requests before free-form LLM."""
     if not isinstance(transcript, str) or not 1 <= len(transcript) <= 200:
         return False
     text = " ".join(transcript.split()).strip().rstrip(".?!").strip()
-    return bool(_STATUS_REQUEST.match(text))
+    return bool(
+        _STATUS_REQUEST.match(text)
+        or _FILE_REQUEST.match(text)
+        or _FILE_WORKSPACE_REFERENCE.search(text)
+        or _STATUS_STT_DISTORTION.match(text)
+    )
 
 
 def retry_voice_tool_message() -> str:
     return (
-        "[Satou] Perintah pemeriksaan sistem belum dikenali secara tepat. "
-        "Belum ada pemeriksaan komputer yang dilakukan. "
-        "Coba ucapkan 'Cek status komputer' atau gunakan F9 untuk merekam ulang."
+        "[Satou] Perintah komputer belum dikenali secara tepat. "
+        "Belum ada pemeriksaan, pembacaan file, atau tindakan komputer "
+        "yang dilakukan. Coba 'Cek status komputer' atau "
+        "'Lihat daftar file di workspace', lalu rekam ulang dengan F9."
     )
 
 
