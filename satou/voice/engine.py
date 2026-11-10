@@ -211,6 +211,13 @@ class VoiceEngine:
             if changed:
                 print(f"[Satou] Koreksi transkrip: {transcript!r} -> {corrected!r}")
                 transcript = corrected
+            if confirmed_text is None and getattr(self.settings, "stt_contextual_correction", True):
+                from satou.voice.contextual_corrector import propose_correction
+                from satou.voice.vocabulary import load_vocabulary
+                proposal = propose_correction(transcript, load_vocabulary())
+                if proposal is not None and getattr(self.settings, "voice_confirmation", True):
+                    self.events.put(("correction_required", proposal))
+                    return
             if confirmed_text is None:
                 from satou.voice.confirmation import needs_confirmation
                 if needs_confirmation(transcript, self._last_stt_score,
@@ -298,6 +305,14 @@ class VoiceEngine:
             if self.phase == VoicePhase.RECORDING:
                 print("[Satou] Durasi maksimum tercapai.")
                 self._stop_recording(discard=False)
+        elif action == "correction_required":
+            if self.phase == VoicePhase.PROCESSING and not self._cancel.is_set():
+                from satou.voice.contextual_corrector import CorrectionProposal, proposal_prompt
+                if isinstance(payload, CorrectionProposal):
+                    self._pending_transcript = payload.proposed
+                    self.phase = VoicePhase.CONFIRMING
+                    print("[Satou] " + proposal_prompt(payload))
+                    self._start_confirmation_audio(payload.proposed)
         elif action == "confirm_required":
             if self.phase == VoicePhase.PROCESSING and not self._cancel.is_set():
                 from satou.voice.confirmation import confirmation_prompt
