@@ -50,6 +50,7 @@ different takes, so they did not prove whether topical prompts help.
 ```powershell
 git fetch origin
 git switch feature/v5-17-e5gd3-entity-review-stt-benchmark
+git pull --ff-only
 python -m unittest discover -s tests -p "test_v517_e5gd3_entity_stt_benchmark.py" -v
 python -m unittest discover -s tests -v
 
@@ -59,7 +60,16 @@ python -m satou.voice.stt_benchmark --record-seconds 6 --topic games --terms "Ar
 ```
 
 Full details: [E5g-d3 named-entity review & same-audio benchmark](docs/SATOU_V517_E5GD3_ENTITY_REVIEW_SAME_AUDIO_BENCHMARK.md).
-**24 new offline tests authored; owner Windows results pending.**
+**Owner Windows: 24/24 new tests and 1,737 total passed (6 skipped).**
+The first 6-second benchmark produced **empty transcripts in all 3 arms**,
+so prompt accuracy comparison is **INVALID**, not a 1.00-WER outcome
+that can be interpreted as a model comparison. The amended Draft supports
+`SATOU_MIC_DEVICE` / `--mic-device` to match normal voice input,
+one explicit `--disable-vad` diagnostic (can hallucinate on silence),
+and a clear nonzero exit status when every arm is empty. Additional
+observed `game art kenai`, `game bless Blue`, and `game holonai`
+near-misses can request F7/F8 review without automatic name guesses.
+**Five additional tests (29 focused; ~1,742 overall) await Windows re-test.**
 Stacked Draft, no merge into `develop`; future E5g-e verified
 speech lexicon still requires a separate explicit Save approval.
 
