@@ -355,7 +355,9 @@ class VoiceEngine:
             return
         registry = SafeToolRegistry(self.settings.workspace)
         # Defense in depth: only the two original no-argument read-only tools.
-        if plan.tool not in ("system_status", "workspace_files") or plan.arguments != {}:
+        if (getattr(plan, "tool", None) not in ("system_status", "workspace_files") or
+                getattr(plan, "arguments", None) != {} or
+                not isinstance(getattr(plan, "description", None), str)):
             print("[Satou] Perintah tool tidak diizinkan pada S7.2.")
             return
         try:
