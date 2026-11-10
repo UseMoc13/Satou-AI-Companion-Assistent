@@ -40,8 +40,8 @@ class CorrectionProposalTests(unittest.TestCase):
 
     def test_confirmed_alias_still_requires_confirmation(self):
         data = {"groups": {}, "suggested_aliases": [],
-                "confirmed_aliases": [{"heard": "my game", "canonical": "My Game"}]}
-        proposal = propose_correction("Please open my game.", data)
+                "confirmed_aliases": [{"heard": "mai geim", "canonical": "My Game"}]}
+        proposal = propose_correction("Please open mai geim.", data)
         self.assertEqual(proposal.proposed, "Please open My Game.")
         self.assertEqual(proposal.source, "confirmed_aliases")
 
