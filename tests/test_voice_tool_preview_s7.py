@@ -60,6 +60,8 @@ class PreviewRulesTests(unittest.TestCase):
         self.assertFalse(needs_voice_tool_retry("Apa itu JavaScript?"))
         self.assertTrue(needs_voice_tool_retry("Di harddafter file di workspace."))
         self.assertTrue(needs_voice_tool_retry("Cek Satou, Computer, Ralu, Hapus While."))
+        self.assertTrue(needs_voice_tool_retry("Jack Status Computer"))
+        self.assertFalse(needs_voice_tool_retry("Jack sedang bermain game"))
         self.assertTrue(needs_voice_tool_retry("Lihat daftar fail di workspace."))
         self.assertFalse(needs_voice_tool_retry("Lihat video JavaScript"))
 
