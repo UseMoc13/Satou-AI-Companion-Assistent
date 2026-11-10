@@ -55,6 +55,7 @@ class VoiceEngine:
         self._worker: threading.Thread | None = None
         self._pressed: set[str] = set()
         self._pending_transcript: str | None = None
+        self._pending_correction = None
         self._last_stt_score: float | None = None
         self._confirmation_cancel = threading.Event()
         self._confirmation_worker: threading.Thread | None = None
@@ -213,8 +214,8 @@ class VoiceEngine:
                 transcript = corrected
             if confirmed_text is None and getattr(self.settings, "stt_contextual_correction", True):
                 from satou.voice.contextual_corrector import propose_correction
-                from satou.voice.vocabulary import load_vocabulary
-                proposal = propose_correction(transcript, load_vocabulary())
+                from satou.voice.vocabulary import load_personal_vocabulary
+                proposal = propose_correction(transcript, load_personal_vocabulary())
                 if proposal is not None and getattr(self.settings, "voice_confirmation", True):
                     self.events.put(("correction_required", proposal))
                     return
@@ -295,6 +296,7 @@ class VoiceEngine:
         if action == "quit":
             self._stop_confirmation_audio()
             self._pending_transcript = None
+            self._pending_correction = None
             if self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
             self._cancel.set()
@@ -310,12 +312,14 @@ class VoiceEngine:
                 from satou.voice.contextual_corrector import CorrectionProposal, proposal_prompt
                 if isinstance(payload, CorrectionProposal):
                     self._pending_transcript = payload.proposed
+                    self._pending_correction = payload
                     self.phase = VoicePhase.CONFIRMING
                     print("[Satou] " + proposal_prompt(payload))
                     self._start_confirmation_audio(payload.proposed)
         elif action == "confirm_required":
             if self.phase == VoicePhase.PROCESSING and not self._cancel.is_set():
                 from satou.voice.confirmation import confirmation_prompt
+                self._pending_correction = None
                 self._pending_transcript = str(payload)
                 self.phase = VoicePhase.CONFIRMING
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
@@ -323,7 +327,22 @@ class VoiceEngine:
         elif action == "f8":
             if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
                 confirmed = self._pending_transcript
+                proposal = self._pending_correction
+                self._pending_correction = None
                 self._stop_confirmation_audio()
+                if proposal is not None and getattr(self.settings, "stt_vocabulary_learning", True):
+                    from satou.voice.contextual_corrector import CorrectionProposal
+                    if isinstance(proposal, CorrectionProposal):
+                        from satou.voice.vocabulary import load_vocabulary
+                        from satou.voice.vocabulary_learning import save_approved_alias
+                        stored = save_approved_alias(
+                            proposal.heard, proposal.canonical,
+                            catalog=load_vocabulary(),
+                        )
+                        if stored:
+                            print("[Satou] Alias koreksi disimpan secara lokal.")
+                        else:
+                            print("[Satou] Alias tidak tersimpan; koreksi F8 tetap digunakan.")
                 self._pending_transcript = None
                 self._cancel = threading.Event()
                 self.phase = VoicePhase.PROCESSING
@@ -338,6 +357,7 @@ class VoiceEngine:
             if self.phase == VoicePhase.CONFIRMING:
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
+                self._pending_correction = None
                 self._start_recording()
             elif self.phase == VoicePhase.IDLE:
                 self._start_recording()
@@ -349,6 +369,7 @@ class VoiceEngine:
             if self.phase == VoicePhase.CONFIRMING:
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
+                self._pending_correction = None
                 self.phase = VoicePhase.IDLE
                 print("[Satou] Transkripsi dibatalkan; tidak dikirim ke AI.")
             elif self.phase == VoicePhase.RECORDING:
