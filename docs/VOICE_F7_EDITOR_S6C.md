@@ -57,6 +57,30 @@ python main.py --voice
 Check typed correction, Enter without typing, F8 acceptance, ESC cancel,
 and F7 while Satou is speaking (should not open the editor).
 
+## S6d experiment — shorter spoken confirmation
+
+In the latest microphone log, reading the confirmation prompt alone took
+approximately 8–11 seconds. To reduce repeated voice overhead, an **opt-in**
+compact prompt speaks only the control keys; the full transcript stays
+visible in PowerShell for review.
+
+```dotenv
+SATOU_VOICE_SPOKEN_CONFIRMATION=true
+SATOU_VOICE_COMPACT_CONFIRMATION=true
+```
+
+With this setting, Piper says a short reminder equivalent to
+"Check the transcript in the terminal; F8 continue, F7 edit, F9 redo,
+Escape cancel." The spoken prompt **does not repeat the captured text**,
+which can help privacy when speakers are nearby. Existing F8/F9/ESC
+behavior is unchanged. The mode remains disabled by default pending
+real-world timing tests. To eliminate spoken confirmation entirely,
+set `SATOU_VOICE_SPOKEN_CONFIRMATION=false`.
+
+This does not change the length of Satou's eventual answer; it only
+optimizes the extra confirmation prompt. The shorter prompt still
+contains four controls and may take several seconds to speak.
+
 ## Future visual-model backlog (not implemented)
 
 - Real-time subtitles for user speech and Satou's spoken answer
