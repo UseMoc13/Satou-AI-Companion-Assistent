@@ -111,12 +111,15 @@ def alias_candidates(text: str, data: dict[str, Any]) -> list[dict[str, str]]:
     import re
 
     found: list[dict[str, str]] = []
+    seen_aliases: set[str] = set()
     for source, confirmed in (("confirmed_aliases", True), ("suggested_aliases", False)):
         for item in data.get(source, []):
             if not isinstance(item, dict):
                 continue
             heard, canonical = item.get("heard"), item.get("canonical")
             if not isinstance(heard, str) or not isinstance(canonical, str) or not heard.strip():
+                continue
+            if heard.strip().casefold() in seen_aliases:
                 continue
             pattern = r"(?<!\w)" + re.escape(heard.strip()) + r"(?!\w)"
             if not re.search(pattern, text, flags=re.IGNORECASE):
@@ -132,5 +135,6 @@ def alias_candidates(text: str, data: dict[str, Any]) -> list[dict[str, str]]:
                 )
             ):
                 continue
+            seen_aliases.add(heard.strip().casefold())
             found.append({"heard": heard, "canonical": canonical, "source": source})
     return found
