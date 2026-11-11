@@ -47,6 +47,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
+        print('Natural Screen Find (opsional): SATOU_SCREEN_NATURAL_LANGUAGE_ENABLED=true;')
+        print('  contoh: Satou, cari tombol Save di layar (teks terminal saja, tetap perlu YA).')
     elif command == '/screen status':
         state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
         print(f"[Satou] S9.1 screen capture: {state}.")
@@ -660,6 +662,26 @@ def handle_command(command: str, ai: Assistant) -> bool:
     return True
 
 
+def maybe_handle_natural_screen_text(text: str, ai: Assistant) -> bool:
+    """Typed CLI only. No LLM inference and no screen access without YA.
+
+    A matched utterance follows the exact same /screen find code path.
+    A failed/ambiguous parse leaves normal chat behavior unchanged.
+    """
+    if not getattr(ai.settings, "screen_natural_language_enabled", False):
+        return False
+    from satou.tools.natural_screen_intent import natural_screen_query
+    query = natural_screen_query(text)
+    if query is None:
+        return False
+    print("[Satou] Perintah pencarian layar dikenali (teks yang diketik).")
+    print(f"[Satou] Target: {query!r}. Persetujuan YA masih diperlukan.")
+    # Serialize a quoted command, preserving double quotes inside the
+    # query: handle_command strips only the outer quote pair.
+    handle_command('/screen find "' + query + '"', ai)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description='Satou AI Assistant & Companion v0.2')
     parser.add_argument('--doctor', action='store_true', help='Check runtime and model installation')
@@ -694,6 +716,10 @@ def main():
                 if not handle_command(text, ai):
                     break
             else:
+                # Explicit opt-in: typed screen requests bypass the LLM but
+                # still require the regular /screen find approval.
+                if maybe_handle_natural_screen_text(text, ai):
+                    continue
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
                 # approval; the model NEVER authorizes network traffic.
