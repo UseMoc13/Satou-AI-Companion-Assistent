@@ -67,6 +67,9 @@ class Settings:
     supertonic_volume_gain: float = float(os.getenv("SATOU_SUPERTONIC_VOLUME_GAIN", "1.0"))
     # S8.3-E opt-in: Ollama token streaming with queued Supertonic WAVs.
     supertonic_live_stream: bool = _flag("SATOU_SUPERTONIC_LIVE_STREAM", False)
+    # S8.3-F opt-in only: avoid tiny chunks and repeated mixer initialization.
+    supertonic_min_chunk_chars: int = int(os.getenv("SATOU_SUPERTONIC_MIN_CHUNK_CHARS", "0"))
+    supertonic_reuse_audio_device: bool = _flag("SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE", False)
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     voice_profile: str = os.getenv("SATOU_VOICE_PROFILE", "default").strip().lower()
     piper_custom_model: str = os.getenv("SATOU_PIPER_CUSTOM_MODEL", "").strip()
