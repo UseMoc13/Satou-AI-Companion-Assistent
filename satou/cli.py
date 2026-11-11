@@ -29,7 +29,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /ask PERMINTAAN, /tool-audit, /screen status|capture|crop|crop-ocr,')
         print('         /screen find-text KATA_ATAU_FRASE, /screen find-crop FRASE, /screen windows,')
-        print('         /screen ui-find TEKS, /screen ui-inspect (read-only),')
+        print('         /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
@@ -50,12 +50,53 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/screen status':
         state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
         print(f"[Satou] S9.1 screen capture: {state}.")
-        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen find-crop TEKS, /screen windows, /screen windows titles, /screen ui-find TEKS, /screen ui-inspect.")
+        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen find-crop TEKS, /screen windows, /screen windows titles, /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS.")
         ocr_state = "enabled" if getattr(s, "screen_ocr_enabled", False) else "disabled"
         print(f"[Satou] Screen OCR: {ocr_state}; crop membutuhkan mouse dan persetujuan YA.")
         windows_state = "enabled" if getattr(s, "window_inspection_enabled", False) else "disabled"
         print(f"[Satou] S9.3-A window inspection: {windows_state}.")
         print("[Satou] Screenshot tersimpan lokal di workspace/screenshots; hapus manual saat tidak dibutuhkan.")
+    elif command == '/screen ui-highlight' or command.startswith('/screen ui-highlight '):
+        from satou.tools.ui_accessibility import UIAccessibilityError, validate_ui_query
+        from satou.tools.ui_highlight import find_and_highlight_ui
+        raw = command[len('/screen ui-highlight'):].strip()
+        query = raw[1:-1] if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_ui_query(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not (getattr(s, "window_inspection_enabled", False)
+                and getattr(s, "screen_capture_enabled", False)):
+            print("[Satou] UI Highlight memerlukan SATOU_WINDOW_INSPECTION_ENABLED=true "
+                  "dan SATOU_SCREEN_CAPTURE_ENABLED=true.")
+            return True
+        print("[Satou] UI Highlight membaca label UIA jendela di bawah kursor dan "
+              "mengambil screenshot monitor utama sementara di RAM jika ada hasil.")
+        print("[Satou] Preview berisi gambar layar beku; Esc menutupnya. "
+              "Tidak ada klik, ketik, AI/cloud, atau penyimpanan gambar.")
+        print("[Satou] Pastikan aplikasi target di bawah mouse; screenshot mungkin "
+              "mengandung informasi pribadi.")
+        if input("Izinkan UIA + screenshot preview sekali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] UI Highlight dibatalkan tanpa membaca UI/layar.")
+            return True
+        try:
+            matches, stats = find_and_highlight_ui(
+                query, ui_enabled=True, capture_enabled=True
+            )
+        except (UIAccessibilityError, ValueError) as exc:
+            print(f"[Satou] UI Highlight gagal: {exc}")
+        else:
+            print(f"[Satou] {len(matches)} elemen pada monitor utama, "
+                  f"dari {stats['nodes']} node UIA (maks. 15 hasil).")
+            for idx, match in enumerate(matches, 1):
+                print(f"  #{idx} [{match.role}] {match.name!r} posisi={match.rectangle}")
+            if not matches:
+                print("[Satou] Tidak ada hasil terlihat; coba /screen ui-inspect "
+                      "atau /screen find-crop.")
+            if stats["truncated"]:
+                print("[Satou] UIA mencapai batas pemindaian; hasil mungkin tidak lengkap.")
+            print("[Satou] Hanya membaca layar; tidak melakukan aksi pada aplikasi.")
     elif command == '/screen ui-inspect':
         from satou.tools.ui_accessibility import UIAccessibilityError, inspect_ui_under_cursor
         if not getattr(s, "window_inspection_enabled", False):
