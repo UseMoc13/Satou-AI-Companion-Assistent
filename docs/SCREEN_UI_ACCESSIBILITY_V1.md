@@ -584,3 +584,77 @@ The new tests simulate the consent boundary; actual Windows highlight
 alignment still depends on the earlier S9 functionality and local DPI
 settings. Keep `SATOU_SCREEN_MULTI_MONITOR_ENABLED=false` unless
 you intentionally want to experiment with the unverified S9 v1.9 mode.
+
+
+## S10.2 — Opt-in local-LLM screen intent proposals (typed terminal only)
+
+The original S10.1 deterministic parser remains fast and takes precedence.
+S10.2 additionally handles *some* natural-language requests outside S10.1
+(e.g. `Satou, di mana tombol Save?`) using an **explicitly enabled**
+local-only Qwen model. It uses **one bounded Ollama /api/chat request**
+with `think=false`, `stream=false`, `temperature=0`, and an exact
+JSON schema `{intent,target,reason}`.
+
+Configure in your LOCAL `.env` and restart Satou:
+
+```dotenv
+SATOU_SCREEN_NATURAL_LANGUAGE_ENABLED=true
+SATOU_SCREEN_LOCAL_INTENT_ENABLED=true
+SATOU_SCREEN_INTENT_MODEL=qwen3.5:2b
+SATOU_SCREEN_SEARCH_MODE=fallback
+SATOU_SCREEN_SEARCH_SCOPE=window
+```
+
+Also leave the three independent existing screen capability flags on if
+you want actual search. `SATOU_SCREEN_MULTI_MONITOR_ENABLED` is separate
+and remains experimental.
+
+**Approval design:** S10.2 starts with a strict deterministic screen-intent
+candidate gate, so general chat, web queries, slash commands and compound
+actions do not normally invoke the local classifier. The model can only
+suggest `screen_search` and a short search target, or `none`. The
+parser validates output JSON keys/types/target bounds and disallows
+action verbs. No model response can authorize access.
+
+After a valid proposal, Satou prints the target and any inference warning,
+then requires the user to type the exact uppercase word **`TARGET`**
+to accept the interpretation. Only then does the EXISTING
+`/screen find` code request a fresh, separate uppercase **`YA`** for
+local UIA/screenshot/OCR. Either denial means no screen reading.
+No click, typing into apps, file write, cloud dispatch, or model access
+to screenshot pixels occurs. Classification is not evidence that the
+target exists on the display.
+
+Examples of candidate utterances:
+
+- `Satou, di mana tombol Save?`
+- `Aku nggak bisa menemukan tombol Save.`
+- `Tunjukkan letak tombol Refresh di aplikasi ini.`
+- `Where is the Save button on screen?`
+
+This is a conservative v1 classifier, **not** unrestricted natural tool
+use: unknown or ambiguous phrasing may remain ordinary chat or fail
+without a search. Intent is never routed from microphone transcripts in
+S10.2. It deliberately does not solve multimodal visual finding, screen
+content interpretation, or multi-step task planning.
+
+### Windows/local regression
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/local_screen_intent.py satou/cli.py satou/settings.py
+python -m unittest tests.test_local_screen_intent_s10 tests.test_natural_screen_intent_s10 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Test an S10.1 exact phrase first; it should ask for `YA` directly.
+Then use `Satou, di mana tombol Save?`, inspect the **model proposed**
+target and type `TARGET` to accept, followed by `YA` to permit the
+separate screen read. Try `tidak` at either prompt to verify that
+no screenshot, UIA or OCR is invoked. If local Qwen is unavailable or
+returns malformed JSON, only a sanitized error is shown. No second
+model request is attempted for a malformed answer.
+
+The new tests are mocked; natural-language accuracy has not yet been
+benchmarked against a real local model and must not be assumed.
