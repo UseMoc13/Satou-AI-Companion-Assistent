@@ -49,6 +49,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
         print('Natural Screen Find (opsional): SATOU_SCREEN_NATURAL_LANGUAGE_ENABLED=true;')
         print('  contoh: Satou, cari tombol Save di layar (teks terminal saja, tetap perlu YA).')
+        print('S10.2 local LLM intent (opsional): SATOU_SCREEN_LOCAL_INTENT_ENABLED=true')
+        print('  usulan target meminta TARGET, lalu izin screenshot meminta YA terpisah.')
     elif command == '/screen status':
         state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
         print(f"[Satou] S9.1 screen capture: {state}.")
@@ -682,6 +684,48 @@ def maybe_handle_natural_screen_text(text: str, ai: Assistant) -> bool:
     return True
 
 
+def maybe_handle_local_screen_intent(text: str, ai: Assistant) -> bool:
+    """S10.2: model may propose; humans authorize target and screenshot.
+
+    Applies only to typed text after the S10.1 direct fast path.
+    Ambiguous, invalid or failed LLM proposals never reach screen tools.
+    """
+    if not getattr(ai.settings, "screen_local_intent_enabled", False):
+        return False
+    from satou.tools.local_screen_intent import (
+        may_request_screen_search, propose_screen_intent,
+    )
+    if not may_request_screen_search(text):
+        return False
+    print("[Satou] Memeriksa maksud permintaan menggunakan model lokal saja.")
+    try:
+        proposal = propose_screen_intent(
+            ai.local, getattr(ai.settings, "screen_intent_model", "qwen3.5:2b"),
+            text, num_ctx=getattr(ai.settings, "num_ctx", 4096),
+            keep_alive=getattr(ai.settings, "keep_alive", "30m"),
+        )
+    except (ProviderError, RuntimeError, OSError, ValueError):
+        print("[Satou] Klasifikasi lokal tidak tersedia; tidak ada akses layar.")
+        return True
+    if proposal is None:
+        print("[Satou] Tidak ada target pencarian layar yang dapat divalidasi.")
+        print("[Satou] Gunakan /screen find TEKS untuk menentukan target secara langsung.")
+        return True
+    print(f"[Satou] Usulan target layar (belum diverifikasi): {proposal.target!r}")
+    if proposal.inferred:
+        print("[Satou] Target ini adalah interpretasi model, bukan teks persis "
+              "yang kamu sebutkan. Periksa sebelum melanjutkan.")
+    # A model response can NEVER supply or simulate this terminal-only input.
+    if input("Setujui target usulan? ketik TARGET: ").strip() != "TARGET":
+        print("[Satou] Target ditolak; tidak ada akses layar.")
+        return True
+    print("[Satou] Target diterima. Persetujuan YA untuk UIA/screenshot/OCR "
+          "tetap diminta terpisah.")
+    # Reuse existing, carefully tested consent and permission gates.
+    handle_command('/screen find "' + proposal.target + '"', ai)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description='Satou AI Assistant & Companion v0.2')
     parser.add_argument('--doctor', action='store_true', help='Check runtime and model installation')
@@ -719,6 +763,8 @@ def main():
                 # Explicit opt-in: typed screen requests bypass the LLM but
                 # still require the regular /screen find approval.
                 if maybe_handle_natural_screen_text(text, ai):
+                    continue
+                if maybe_handle_local_screen_intent(text, ai):
                     continue
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
