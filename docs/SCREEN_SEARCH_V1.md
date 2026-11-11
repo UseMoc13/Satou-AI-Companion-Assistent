@@ -50,7 +50,7 @@ python -m unittest tests.test_screen_find_text_v1 -v
 python -m unittest discover -s tests -v
 ```
 
-Expect 14 added tests compared with the previous 785; 799 total, with one possible existing skipped test. This count is a target, not a claim of execution.
+Expect 15 added tests compared with the previous 785; 800 total, with one possible existing skipped test. This count is a target, not a claim of execution.
 
 ## Manual acceptance tests
 
