@@ -106,6 +106,9 @@ class Settings:
     screen_multi_monitor_enabled: bool = _flag("SATOU_SCREEN_MULTI_MONITOR_ENABLED", False)
     # S10.1: typed conversational screen-find routing; requires fresh YA.
     screen_natural_language_enabled: bool = _flag("SATOU_SCREEN_NATURAL_LANGUAGE_ENABLED", False)
+    # S10.2: optional local-only LLM proposal for varied typed screen requests.
+    screen_local_intent_enabled: bool = _flag("SATOU_SCREEN_LOCAL_INTENT_ENABLED", False)
+    screen_intent_model: str = os.getenv("SATOU_SCREEN_INTENT_MODEL", "qwen3.5:2b").strip()
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
