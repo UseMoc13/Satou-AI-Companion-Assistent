@@ -25,7 +25,8 @@ class UIElement:
 
 _ALLOWED_ROLES = {
     "button", "edit", "text", "menuitem", "checkbox", "radiobutton",
-    "combobox", "listitem", "tabitem", "hyperlink", "document",
+    "combobox", "listitem", "treeitem", "dataitem", "tabitem",
+    "hyperlink", "document", "toolbar", "splitbutton",
 }
 
 
@@ -72,8 +73,8 @@ def _cursor_root_handle() -> int:
     return int(root)
 
 
-def inspect_ui_under_cursor(query: str, *, enabled: bool,
-                            max_nodes: int = 180, max_depth: int = 5,
+def inspect_ui_under_cursor(query: str | None, *, enabled: bool,
+                            max_nodes: int = 240, max_depth: int = 7,
                             max_results: int = 15) -> tuple[list[UIElement], dict]:
     """Read bounded UIA metadata of a user-selected window; no side effects.
 
@@ -84,7 +85,8 @@ def inspect_ui_under_cursor(query: str, *, enabled: bool,
         raise UIAccessibilityError("UI Accessibility nonaktif.")
     if sys.platform != "win32":
         raise UIAccessibilityError("UI Accessibility hanya tersedia di Windows.")
-    query = validate_ui_query(query)
+    if query is not None:
+        query = validate_ui_query(query)
     if not 1 <= max_nodes <= 300 or not 1 <= max_depth <= 7 or not 1 <= max_results <= 20:
         raise ValueError("Batas pemindaian UI tidak valid.")
 
@@ -126,9 +128,12 @@ def inspect_ui_under_cursor(query: str, *, enabled: bool,
         # COM/accessibility exceptions can include private window text or paths.
         raise UIAccessibilityError("Gagal membaca struktur UI target.") from exc
 
-    result = _match(labels, query, max_results=max_results)
+    # When query is omitted, explicitly authorized inspection shows a small
+    # sample of accessible labels to help choose a meaningful search term.
+    result = _match(labels, query, max_results=max_results) if query is not None else labels[:max_results]
     return result, {
         "nodes": nodes,
+        "labeled": len(labels),
         "results": len(result),
         "truncated": bool(stack),
         "elapsed": round(time.perf_counter() - started, 2),
