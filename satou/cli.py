@@ -29,7 +29,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /ask PERMINTAAN, /tool-audit, /screen status|capture|crop|crop-ocr,')
         print('         /screen find-text KATA_ATAU_FRASE, /screen find-crop FRASE, /screen windows,')
-        print('         /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS,')
+        print('         /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS, /screen find TEKS,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
@@ -50,12 +50,61 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/screen status':
         state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
         print(f"[Satou] S9.1 screen capture: {state}.")
-        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen find-crop TEKS, /screen windows, /screen windows titles, /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS.")
+        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen find-crop TEKS, /screen windows, /screen windows titles, /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS, /screen find TEKS.")
         ocr_state = "enabled" if getattr(s, "screen_ocr_enabled", False) else "disabled"
         print(f"[Satou] Screen OCR: {ocr_state}; crop membutuhkan mouse dan persetujuan YA.")
         windows_state = "enabled" if getattr(s, "window_inspection_enabled", False) else "disabled"
         print(f"[Satou] S9.3-A window inspection: {windows_state}.")
         print("[Satou] Screenshot tersimpan lokal di workspace/screenshots; hapus manual saat tidak dibutuhkan.")
+    elif command == '/screen find' or command.startswith('/screen find '):
+        from satou.tools.ui_accessibility import validate_ui_query
+        from satou.tools.unified_screen_search import (
+            UnifiedScreenSearchError, unified_screen_search,
+        )
+        raw = command[len('/screen find'):].strip()
+        query = raw[1:-1] if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_ui_query(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not (getattr(s, "window_inspection_enabled", False)
+                and getattr(s, "screen_capture_enabled", False)
+                and getattr(s, "screen_ocr_enabled", False)):
+            print("[Satou] Unified Search memerlukan SATOU_WINDOW_INSPECTION_ENABLED=true, "
+                  "SATOU_SCREEN_CAPTURE_ENABLED=true dan SATOU_SCREEN_OCR_ENABLED=true.")
+            return True
+        print("[Satou] Unified Find: periksa label UIA jendela di bawah mouse; "
+              "jika tidak ditemukan di monitor utama, gunakan OCR Tesseract lokal.")
+        print("[Satou] Satou dapat mengambil screenshot monitor utama sekali di RAM. "
+              "Highlight muncul pada gambar beku, Esc menutup preview.")
+        print("[Satou] Tidak ada klik, mengetik, AI/cloud, file gambar, atau memori yang disimpan.")
+        print("[Satou] Posisikan kursor di atas aplikasi target sebelum konfirmasi; "
+              "layar dan label UI dapat berisi informasi pribadi.")
+        if input("Izinkan UIA + screenshot + OCR lokal sekali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Unified Find dibatalkan tanpa membaca layar/UI.")
+            return True
+        try:
+            result = unified_screen_search(
+                query, ui_enabled=True, capture_enabled=True, ocr_enabled=True
+            )
+        except (UnifiedScreenSearchError, ValueError) as exc:
+            print(f"[Satou] Unified Find gagal: {exc}")
+        else:
+            method = "UI Automation" if result.source == "uia" else "OCR Tesseract"
+            print(f"[Satou] Metode: {method} | {len(result.matches)} kecocokan "
+                  f"| {result.elapsed:.2f}s | {result.nodes} node UIA.")
+            if not result.uia_available:
+                print("[Satou] UI Automation tidak tersedia untuk target; OCR fallback dipakai.")
+            for idx, match in enumerate(result.matches, 1):
+                # For OCR results, print only the user-entered query, not
+                # surrounding screenshot transcription.
+                print(f"  #{idx} [{match.role}] {match.name!r} posisi={match.rectangle}")
+            if result.truncated:
+                print("[Satou] Batas 240 node UIA tercapai; beberapa elemen mungkin terlewat.")
+            if not result.matches:
+                print("[Satou] Tidak ditemukan. Coba /screen find-crop untuk area lebih kecil.")
+            print("[Satou] Selesai tanpa mengubah aplikasi.")
     elif command == '/screen ui-highlight' or command.startswith('/screen ui-highlight '):
         from satou.tools.ui_accessibility import UIAccessibilityError, validate_ui_query
         from satou.tools.ui_highlight import find_and_highlight_ui
