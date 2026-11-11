@@ -5,13 +5,14 @@ playback. The original non-streaming and Piper paths remain untouched.
 """
 from __future__ import annotations
 
+from contextlib import nullcontext
 from pathlib import Path
 import queue
 import tempfile
 import threading
 import time
 
-from satou.voice.live_stream import SentenceAccumulator
+from satou.voice.supertonic_audio import CoalescingAccumulator, persistent_wav_player
 from satou.voice.supertonic_backend import WORKER, _boost_wav
 from satou.voice.supertonic_languages import segment_languages
 
@@ -29,11 +30,18 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     production_worker = synth is None
     if production_worker:
         synth = WORKER.synthesize
-    if player is None:
-        from satou.voice.tts import _play_file
-        player = _play_file
+    reuse_device = bool(getattr(settings, "supertonic_reuse_audio_device", False))
+    # Injected players bypass mixer management for deterministic unit tests.
+    if player is None and reuse_device:
+        playback_context = persistent_wav_player()
+    else:
+        if player is None:
+            from satou.voice.tts import _play_file
+            player = _play_file
+        playback_context = nullcontext(player)
     max_chars = min(280, max(30, int(getattr(settings, "tts_chunk_chars", 145))))
-    accumulator = SentenceAccumulator(max_chars)
+    min_chars = int(getattr(settings, "supertonic_min_chunk_chars", 0))
+    accumulator = CoalescingAccumulator(max_chars, min_chars)
     language = getattr(settings, "supertonic_language", "auto")
     default = getattr(settings, "language", "id")
     if default not in {"id", "en"}:
@@ -61,7 +69,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                 pass
         return False
 
-    with tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
+    with playback_context as play_audio, tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
         def producer():
             nonlocal produced, completed
             previous = default
@@ -134,7 +142,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                     if profile:
                         print(f"[Profile] Ollama-to-Supertonic first audio: {first_audio:.2f}s")
                 t0 = time.perf_counter()
-                player(wav, cancel, on_speaking if index == 0 else None)
+                play_audio(wav, cancel, on_speaking if index == 0 else None)
                 stats["playback"] += time.perf_counter() - t0
                 played += 1
                 if profile:
