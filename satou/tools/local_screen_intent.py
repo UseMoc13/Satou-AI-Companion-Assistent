@@ -31,6 +31,46 @@ _RISK = re.compile(
     r"setelah\s+itu)\b", re.I
 )
 
+# Prefer a literal UI label supplied by the user over model paraphrases.
+# This is a grounding rule, NOT authorization and NOT a model prediction.
+_EXPLICIT_AFTER = re.compile(
+    r"\\b(?:tombol|button|menu|label|teks|text|tulisan)\\s+"
+    r"(?P<label>.+?)(?=\\s+(?:di|pada|dalam|on|in)\\s+"
+    r"(?:layar|screen|aplikasi|jendela|window)\\b|[?.!,;]|$)", re.I
+)
+_EXPLICIT_BEFORE = re.compile(
+    r"\\b(?P<label>[A-Za-z][A-Za-z0-9_-]{1,39})\\s+button\\b", re.I
+)
+_META_LABEL = re.compile(
+    r"\\b(?:untuk|yang|ini|itu|tersebut|lokasi|location|where|"
+    r"di\\s+mana|on\\s+screen|find|cari|tolong|bantu)\\b", re.I
+)
+
+
+def explicit_user_label(text: str) -> str | None:
+    """Extract only a short, clearly named UI label from the user message.
+
+    Does not guess translations or recover semantic labels from long prose.
+    Conservative extraction prevents accidental search for whole instructions.
+    """
+    if not may_request_screen_search(text):
+        return None
+    for pattern in (_EXPLICIT_BEFORE, _EXPLICIT_AFTER):
+        match = pattern.search(text)
+        if not match:
+            continue
+        candidate = match.group("label").strip().strip(" '")
+        if (not candidate or len(candidate.split()) > 4
+                or _META_LABEL.search(candidate)
+                or _RISK.search(candidate) or _COMPOUND.search(candidate)):
+            continue
+        try:
+            return validate_ui_query(candidate)
+        except ValueError:
+            continue
+    return None
+
+
 _INTENT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -81,6 +121,15 @@ def validate_screen_intent(payload, original: str) -> ScreenIntentProposal | Non
             or target.casefold() in {"itu", "ini", "di sana", "yang itu"}
             or "\n" in target or '"' in target):
         raise ValueError("Usulan target tidak aman.")
+    # Ground explicit user labels in their actual words, not an LLM
+    # interpretation such as "Save button location on screen".
+    literal = explicit_user_label(original)
+    if literal is not None:
+        return ScreenIntentProposal(literal, False, reason)
+    # In inferred-target cases reject generic instructions rather than
+    # treating them as literal text that must exist on the screen.
+    if _META_LABEL.search(target) or len(target.split()) > 4:
+        raise ValueError("Model tidak mengusulkan label layar yang spesifik.")
     inferred = target.casefold() not in original.casefold()
     return ScreenIntentProposal(target, inferred, reason)
 
@@ -100,7 +149,10 @@ def propose_screen_intent(local, model: str, text: str, *,
             "Jika pengguna sungguh ingin MENEMUKAN teks/tombol/menu di layar, "
             "jawab screen_search dan target berupa teks singkat yang akan dicari. "
             "Jangan mengarang konten layar. Tebakan/terjemahan target harus "
-            "dikonfirmasi manusia. Jawab JSON persis intent,target,reason."
+            "dikonfirmasi manusia. Untuk kalimat di mana tombol Save, "
+            "target harus persis Save (BUKAN Save button location on screen). "
+            "Target bukan instruksi, kalimat penjelasan atau lokasi. "
+            "Jawab JSON persis intent,target,reason."
         )},
         {"role": "user", "content": text},
     ]
