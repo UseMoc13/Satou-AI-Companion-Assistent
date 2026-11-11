@@ -87,12 +87,20 @@ def handle_command(command: str, ai: Assistant) -> bool:
                   "jendela di bawah kursor yang terlihat di monitor utama.")
             print("[Satou] Jendela tertutup sebagian dapat memuat tampilan aplikasi lain "
                   "pada area yang tertutup; pastikan jendela target terlihat.")
+        multi_monitor = getattr(s, "screen_multi_monitor_enabled", False)
+        if multi_monitor and scope != "window":
+            print("[Satou] Multi-monitor memerlukan SATOU_SCREEN_SEARCH_SCOPE=window.")
+            return True
+        if multi_monitor:
+            print("[Satou] Mode multi-monitor eksperimental: screenshot hanya monitor "
+                  "target; posisi dapat mencakup koordinat negatif.")
+            print("[Satou] Jika geometri DPI/screenshot berbeda, pencarian dibatalkan.")
         if mode == "combined":
             print("[Satou] Mode combined: UIA dan OCR Tesseract lokal selalu "
                   "dijalankan setelah izin, meskipun UIA sudah menemukan hasil.")
         print("[Satou] Unified Find: periksa label UIA jendela di bawah mouse; "
               "jika tidak ditemukan di monitor utama, gunakan OCR Tesseract lokal.")
-        print("[Satou] Satou dapat mengambil screenshot monitor utama sekali di RAM. "
+        print("[Satou] Satou dapat mengambil screenshot monitor target sekali di RAM. "
               "Highlight muncul pada gambar beku, Esc menutup preview.")
         print("[Satou] Tidak ada klik, mengetik, AI/cloud, file gambar, atau memori yang disimpan.")
         print("[Satou] Posisikan kursor di atas aplikasi target sebelum konfirmasi; "
@@ -104,7 +112,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
             result = unified_screen_search(
                 query, ui_enabled=True, capture_enabled=True, ocr_enabled=True,
                 **({"mode": "combined"} if mode == "combined" else {}),
-                **({"scope": "window"} if scope == "window" else {})
+                **({"scope": "window"} if scope == "window" else {}),
+                **({"multi_monitor": True} if multi_monitor else {})
             )
         except (UnifiedScreenSearchError, ValueError) as exc:
             print(f"[Satou] Unified Find gagal: {exc}")
@@ -113,9 +122,12 @@ def handle_command(command: str, ai: Assistant) -> bool:
                       "hybrid": "UIA + OCR (hybrid)"}.get(result.source, "Unknown")
             print(f"[Satou] Metode: {method} | {len(result.matches)} kecocokan "
                   f"| {result.elapsed:.2f}s | {result.nodes} node UIA.")
+            if result.monitor_bounds is not None:
+                print(f"[Satou] Monitor terpilih: {result.monitor_bounds} "
+                      "(koordinat global Windows).")
             if result.scope == "window":
                 print(f"[Satou] Area jendela yang dipindai: {result.scan_region}. "
-                      "Koordinat highlight tetap relatif ke layar utama.")
+                      "Koordinat highlight dalam ruang desktop Windows.")
             print(f"[Satou] Profil durasi: UIA={result.uia_seconds:.3f}s | "
                   f"capture={result.capture_seconds:.3f}s | "
                   f"OCR={result.ocr_seconds:.3f}s | "
