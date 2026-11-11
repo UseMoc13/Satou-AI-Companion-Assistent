@@ -8,6 +8,7 @@ python -m scripts.rvc_offline_audition --rvc-python .venv-rvc/Scripts/python.exe
 from __future__ import annotations
 
 import argparse
+import shutil
 from pathlib import Path
 import threading
 import time
@@ -28,6 +29,9 @@ def main(argv=None) -> int:
     parser.add_argument("--rvc-source", required=True)
     parser.add_argument("--rvc-model", required=True)
     parser.add_argument("--output-dir", required=True)
+    parser.add_argument("--input-wav", help="Reuse an existing trusted WAV for fair A/B comparisons")
+    parser.add_argument("--rvc-index", help="Explicit .index file; required when index-rate > 0")
+    parser.add_argument("--speaker-id", type=int, help="Explicit speaker ID; default uses RVC selection")
     parser.add_argument("--pitch", type=int, default=0)
     parser.add_argument("--f0-method", choices=("pm", "rmvpe"), default="pm")
     parser.add_argument("--index-rate", type=float, default=0)
@@ -42,6 +46,8 @@ def main(argv=None) -> int:
         model=resolve_project_path(args.rvc_model),
         pitch=args.pitch, f0_method=args.f0_method,
         index_rate=args.index_rate,
+        index=resolve_project_path(args.rvc_index) if args.rvc_index else None,
+        speaker_id=args.speaker_id,
     )
     config.validate()
     if original.exists() or converted.exists():
@@ -50,15 +56,27 @@ def main(argv=None) -> int:
     cancel = threading.Event()
     settings = Settings()
     try:
-        started = time.perf_counter()
-        if not WORKER.synthesize(
-            "Halo, aku Satou. Senang bisa berbicara denganmu.",
-            "id", original, settings, cancel
-        ):
-            raise RuntimeError("Supertonic audition cancelled")
-        tts_duration = time.perf_counter() - started
+        if args.input_wav:
+            existing = resolve_project_path(args.input_wav)
+            if not existing.is_file() or existing.suffix.lower() != ".wav":
+                parser.error("--input-wav must refer to an existing WAV file")
+            if existing == original or existing == converted:
+                parser.error("--input-wav cannot be inside the selected output filenames")
+            shutil.copy2(existing, original)
+            tts_duration = None
+        else:
+            started = time.perf_counter()
+            if not WORKER.synthesize(
+                "Halo, aku Satou. Senang bisa berbicara denganmu.",
+                "id", original, settings, cancel
+            ):
+                raise RuntimeError("Supertonic audition cancelled")
+            tts_duration = time.perf_counter() - started
         conversion_duration = convert_offline(original, converted, config, cancel)
-        print(f"Supertonic synthesis: {tts_duration:.2f}s")
+        if tts_duration is None:
+            print("Supertonic synthesis: reused existing WAV (not timed)")
+        else:
+            print(f"Supertonic synthesis: {tts_duration:.2f}s")
         print(f"RVC offline conversion: {conversion_duration:.2f}s")
         print(f"Original WAV: {original}")
         print(f"Converted WAV: {converted}")
