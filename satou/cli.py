@@ -29,6 +29,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /ask PERMINTAAN, /tool-audit, /screen status|capture|crop|crop-ocr,')
         print('         /screen find-text KATA_ATAU_FRASE, /screen find-crop FRASE, /screen windows,')
+        print('         /screen ui-find TEKS (struktur UI lokal di bawah kursor; read-only),')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
@@ -49,12 +50,47 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/screen status':
         state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
         print(f"[Satou] S9.1 screen capture: {state}.")
-        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen find-crop TEKS, /screen windows, /screen windows titles.")
+        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen find-crop TEKS, /screen windows, /screen windows titles, /screen ui-find TEKS.")
         ocr_state = "enabled" if getattr(s, "screen_ocr_enabled", False) else "disabled"
         print(f"[Satou] Screen OCR: {ocr_state}; crop membutuhkan mouse dan persetujuan YA.")
         windows_state = "enabled" if getattr(s, "window_inspection_enabled", False) else "disabled"
         print(f"[Satou] S9.3-A window inspection: {windows_state}.")
         print("[Satou] Screenshot tersimpan lokal di workspace/screenshots; hapus manual saat tidak dibutuhkan.")
+    elif command == '/screen ui-find' or command.startswith('/screen ui-find '):
+        from satou.tools.ui_accessibility import (
+            UIAccessibilityError, inspect_ui_under_cursor, validate_ui_query,
+        )
+        raw = command[len('/screen ui-find'):].strip()
+        query = raw[1:-1] if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_ui_query(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not getattr(s, "window_inspection_enabled", False):
+            print("[Satou] UI Accessibility memerlukan SATOU_WINDOW_INSPECTION_ENABLED=true.")
+            return True
+        print("[Satou] UI Find akan membaca label dan posisi kontrol UI di jendela di bawah kursor.")
+        print("[Satou] Tempatkan mouse di atas aplikasi target sebelum menekan Enter untuk persetujuan.")
+        print("[Satou] Hanya metadata UIA lokal; tidak klik, ketik, fokus, screenshot, AI atau internet.")
+        print("[Satou] Label UI dapat memuat informasi pribadi. Jangan bagikan output mentah sembarangan.")
+        if input("Izinkan pemeriksaan UI sekali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Pemeriksaan UI dibatalkan; tidak ada metadata dibaca.")
+            return True
+        try:
+            found, stats = inspect_ui_under_cursor(query, enabled=True)
+        except (UIAccessibilityError, ValueError) as exc:
+            print(f"[Satou] UI Find gagal: {exc}")
+        else:
+            print(f"[Satou] {len(found)} elemen cocok (maks. 15) dari {stats['nodes']} node "
+                  f"dalam {stats['elapsed']:.2f}s.")
+            for idx, element in enumerate(found, 1):
+                print(f"  #{idx} [{element.role}] {element.name!r} posisi={element.rectangle}")
+            if stats['truncated']:
+                print("[Satou] Pemindaian dibatasi; hasil mungkin belum lengkap.")
+            if not found:
+                print("[Satou] Tidak ada label yang cocok; aplikasi dapat membatasi akses UI Automation.")
+            print("[Satou] Hasil baca-saja, tidak disimpan dan tidak mengubah aplikasi.")
     elif command == '/screen find-crop' or command.startswith('/screen find-crop '):
         from satou.tools.screen_find_text import (
             ScreenSearchError, find_text_in_selected_crop, validate_search_term,
