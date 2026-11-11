@@ -315,3 +315,64 @@ python main.py
    highlights are shown alongside distinct UIA highlights if present.
 4. Repeat with `tidak` instead of `YA`: no screen/UI access.
 5. Close frozen preview with Esc. Return to `fallback` for daily use.
+
+
+## S9 v1.6 — Window-Aware Screen Search (opt-in)
+
+The previous full-monitor behavior is unchanged and remains the default.
+Select `SATOU_SCREEN_SEARCH_SCOPE=screen` for the **entire primary monitor**,
+or set `SATOU_SCREEN_SEARCH_SCOPE=window` in local `.env` to OCR only the
+**visible portion of the top-level window under the cursor**. Restart Satou
+after editing. This setting works with both existing modes:
+
+- `mode=fallback, scope=window`: inspect UIA; if a matching accessible
+  control is inside the selected window, highlight it without OCR. Otherwise
+  crop the screenshot to that window and run local Tesseract.
+- `mode=combined, scope=window`: run UIA and cropped OCR and merge distinct
+  results (maximum 15). UIA rectangles extending beyond the selected window
+  are clipped; elements outside that window are excluded.
+- The screenshot is captured once into memory from the primary monitor; the
+  temporary crop is never saved. OCR's crop-relative rectangles are converted
+  back into full-screen coordinates, and the existing fullscreen frozen
+  preview shows the correct numbered highlights.
+
+`WindowFromPoint` / `GA_ROOT` / `GetWindowRect` read the geometry of
+the target selected **by mouse pointer at the consent prompt**; no focus,
+activation, click, typing, clipboard, network, model, or persistent files.
+If the window is fully outside the primary monitor, too small, or invalid,
+the request **fails closed** rather than searching the entire monitor.
+
+**Important limitation:** a screenshot contains the pixels actually visible
+at that position, not the hidden contents of the selected window. If the
+selected window is partially covered by another window, the covered pixels
+may be OCR-scanned as part of its rectangular region. For reliable results,
+place the target window above other windows and leave it visible. A window
+with nonrectangular edges is approximated using its Win32 rectangle.
+Windows DPI scaling can affect UIA/screenshot coordinate alignment and
+requires verification on the user's actual display. Other monitors remain
+outside the supported OCR region.
+
+### User test: full vs window
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/window_ocr_region.py satou/tools/unified_screen_search.py satou/settings.py satou/cli.py
+python -m unittest tests.test_window_scope_s9 tests.test_unified_screen_search_s9 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+First keep `SATOU_SCREEN_SEARCH_MODE=fallback` and
+`SATOU_SCREEN_SEARCH_SCOPE=screen` and confirm existing search remains
+unchanged. Next use `SATOU_SCREEN_SEARCH_SCOPE=window`, restart Satou,
+and run `/screen find "Satou-AI"` after placing the cursor over File
+Explorer. Confirm `Area jendela yang dipindai` shows a valid rectangle,
+and that highlights do not mark text in other windows on the monitor.
+Repeat with a smaller, not-maximized Explorer window, with both `fallback`
+and `combined`. Try `tidak` instead of `YA` to verify that no
+inspection/capture occurs. If the window is mostly outside the primary
+monitor, expect a clear error (never a full-screen OCR fallback).
+
+The primary objective of this stage is correctness and privacy *scope*.
+The potential OCR speed improvement depends on target window size. Any
+window that nearly fills the display may be no faster than full-screen OCR.
