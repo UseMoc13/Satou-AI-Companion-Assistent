@@ -17,8 +17,8 @@ import time
 def tts_backend(preference: str, piper_model: str | Path | None, platform: str | None = None) -> str:
     platform = platform or os.name
     choice = (preference or "auto").strip().lower()
-    if choice not in {"auto", "piper", "windows", "edge"}:
-        raise ValueError("SATOU_TTS_BACKEND must be auto, piper, windows, or edge")
+    if choice not in {"auto", "piper", "windows", "edge", "supertonic"}:
+        raise ValueError("SATOU_TTS_BACKEND must be auto, piper, windows, edge, or supertonic")
     if choice != "auto":
         return choice
     if piper_model and Path(piper_model).is_file() and Path(str(piper_model) + ".json").is_file():
@@ -108,6 +108,14 @@ def speak(text: str, settings, cancel, on_speaking=None) -> str:
     preference = getattr(settings, "tts_backend", "auto")
     backend = tts_backend(preference, model)
     profile = getattr(settings, "profile", False)
+
+    if backend == "supertonic":
+        from satou.voice.supertonic_backend import speak_supertonic
+        started = time.perf_counter()
+        speak_supertonic(text, settings, cancel, on_speaking=on_speaking, player=_play_file)
+        if profile:
+            print(f"[Profile] Supertonic synthesis + playback: {time.perf_counter()-started:.2f}s")
+        return backend
 
     if backend == "windows":
         if os.name != "nt":
