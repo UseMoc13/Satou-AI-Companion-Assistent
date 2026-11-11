@@ -14,7 +14,7 @@ import time
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from satou.settings import ROOT
+from satou.settings import ROOT, Settings
 
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 MAX_ANSWER_CHARS = 3000
@@ -100,7 +100,6 @@ def main(argv=None) -> int:
     parser.add_argument("--timeout", type=int, default=120)
     args = parser.parse_args(argv)
 
-    from satou.settings import Settings
     if not Settings().screen_capture_enabled:
         parser.error("Screen capture is disabled; set SATOU_SCREEN_CAPTURE_ENABLED=true to opt in")
     try:
