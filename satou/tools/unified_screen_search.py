@@ -38,15 +38,50 @@ class UnifiedSearchResult:
     processing_seconds: float = 0.0
 
 
+def merge_visible_matches(
+    ui_hits: list[UIElement], ocr_hits: list[UIElement], *, limit: int = 15
+) -> list[UIElement]:
+    """Prefer UIA when OCR box substantially overlaps an existing UIA box.
+
+    Geometry is only a heuristic: no semantic claim is inferred. Keep
+    disjoint OCR hits and bound visual output to 15 elements.
+    """
+    if not 1 <= limit <= 20:
+        raise ValueError("Batas hasil gabungan tidak valid.")
+    combined = list(ui_hits[:limit])
+    for hit in ocr_hits:
+        if len(combined) >= limit:
+            break
+        hx0, hy0, hx1, hy1 = hit.rectangle
+        harea = (hx1 - hx0) * (hy1 - hy0)
+        if harea <= 0:
+            continue
+        duplicate = False
+        for saved in combined:
+            x0, y0, x1, y1 = saved.rectangle
+            intersection = max(0, min(hx1, x1) - max(hx0, x0)) * max(
+                0, min(hy1, y1) - max(hy0, y0)
+            )
+            sarea = (x1 - x0) * (y1 - y0)
+            if sarea > 0 and intersection / min(harea, sarea) >= 0.65:
+                duplicate = True
+                break
+        if not duplicate:
+            combined.append(hit)
+    return combined
+
+
 def unified_screen_search(query: str, *, ui_enabled: bool,
                           capture_enabled: bool, ocr_enabled: bool,
-                          show_preview: bool = True) -> UnifiedSearchResult:
+                          show_preview: bool = True, mode: str = "fallback") -> UnifiedSearchResult:
     """Use UIA for accessible labels, otherwise OCR of one frozen screenshot.
 
     UIA is collected before capture. Screenshot is required even for UIA
     matches when a preview is requested; it stays in RAM. OCR is not invoked
     when UIA has a visible hit. The user must consent to both before calling.
     """
+    if mode not in {"fallback", "combined"}:
+        raise UnifiedScreenSearchError("Mode Screen Search tidak valid.")
     if not (ui_enabled and capture_enabled and ocr_enabled):
         raise UnifiedScreenSearchError(
             "Unified Search membutuhkan izin UIA, screenshot, dan OCR lokal."
@@ -86,7 +121,7 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
             if image.width <= 0 or image.height <= 0 or image.width * image.height > 20_000_000:
                 raise UnifiedScreenSearchError("Resolusi screenshot tidak valid.")
             visible = visible_primary_boxes(ui_matches, image.width, image.height)
-            if visible:
+            if visible and mode == "fallback":
                 processing_seconds = time.perf_counter() - started
                 if show_preview:
                     preview_started = time.perf_counter()
@@ -109,22 +144,30 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
             try:
                 text_hits, seconds = ocr_search_image(image, query, psm=11)
             except ScreenSearchError as exc:
-                raise UnifiedScreenSearchError(
-                    "OCR lokal tidak dapat menyelesaikan pencarian."
-                ) from exc
+                if not visible:
+                    raise UnifiedScreenSearchError(
+                        "OCR lokal tidak dapat menyelesaikan pencarian."
+                    ) from exc
+                # In combined mode retain verified UIA positions if OCR fails.
+                text_hits, seconds = [], 0.0
             ocr_elements = [
                 UIElement("ocr", query, hit.box) for hit in text_hits
             ]
             visible_ocr = visible_primary_boxes(ocr_elements, image.width, image.height)
+            combined = (
+                merge_visible_matches(visible, visible_ocr)
+                if mode == "combined" else visible_ocr
+            )
+            source = "hybrid" if mode == "combined" else "ocr"
             processing_seconds = time.perf_counter() - started
-            if show_preview and visible_ocr:
+            if show_preview and combined:
                 preview_started = time.perf_counter()
                 try:
-                    show_ui_preview(image, visible_ocr)
+                    show_ui_preview(image, combined)
                 finally:
                     preview_seconds = time.perf_counter() - preview_started
             return UnifiedSearchResult(
-                "ocr", visible_ocr, int(stats["nodes"]), bool(stats["truncated"]),
+                source, combined, int(stats["nodes"]), bool(stats["truncated"]),
                 round(seconds, 2), round(time.perf_counter() - started, 2),
                 uia_available,
                 round(uia_seconds, 3), round(capture_seconds, 3),
