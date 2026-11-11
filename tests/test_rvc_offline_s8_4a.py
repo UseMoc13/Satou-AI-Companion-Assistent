@@ -109,6 +109,24 @@ class RvcOfflineTests(unittest.TestCase):
         self.assertEqual(self.input.read_bytes(), original_bytes)
         self.assertFalse(self.output.exists())
 
+    def test_windows_rvc_child_forces_utf8_output(self):
+        class FakeProcess:
+            returncode = 1
+            def poll(self):
+                return self.returncode
+
+        captured = {}
+
+        def fake_launch(*args, **kwargs):
+            captured.update(kwargs)
+            return FakeProcess()
+
+        with patch("satou.voice.rvc_offline.subprocess.Popen", side_effect=fake_launch):
+            with self.assertRaisesRegex(RuntimeError, "exit 1"):
+                convert_offline(self.input, self.output, self.config)
+        self.assertEqual(captured["env"]["PYTHONIOENCODING"], "utf-8")
+        self.assertEqual(captured["cwd"], str(self.source.resolve()))
+
     def test_invalid_success_output_is_removed(self):
         class FakeProcess:
             returncode = 0
