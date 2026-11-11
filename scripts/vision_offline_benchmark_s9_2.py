@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 import time
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from satou.settings import ROOT
 
@@ -72,7 +72,10 @@ def ask_local_vision(image: Path, model: str, url: str, *, timeout: int = 120) -
     data = json.dumps(payload).encode("utf-8")
     request = Request(url + "/api/chat", data=data, headers={"Content-Type": "application/json"}, method="POST")
     started = time.perf_counter()
-    with urlopen(request, timeout=timeout) as response:
+    class NoRedirects(HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            raise RuntimeError("Redirect HTTP diblokir untuk menjaga screenshot tetap lokal.")
+    with build_opener(NoRedirects()).open(request, timeout=timeout) as response:
         body = response.read(2_000_001)
     if len(body) > 2_000_000:
         raise RuntimeError("Respons Ollama melebihi batas.")
