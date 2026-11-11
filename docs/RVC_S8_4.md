@@ -59,3 +59,29 @@ If you have not installed RVC, stop after the unit tests. Supertonic voice mode 
 ## Rollback
 
 RVC is completely opt-in and not linked to streaming or microphone processing in this stage. No .env changes are required. Existing Piper, Supertonic, memory and tool confirmation behavior are retained.
+
+## S8.4-B — Read-only RVC installation compatibility check
+
+Windows verification of S8.4-A: **720/720 tests passed**, including 10 standalone offline RVC adapter tests. The external RVC runtime and an actual speaker checkpoint have NOT been tested yet.
+
+Official upstream `infer/cli.py` supports Satou's planned flags (`--model`, `--input`, `--output`, `--pitch`, `--f0-method`, `--index-rate`). Satou's `scripts.rvc_preflight` performs a bounded `--help` invocation against an explicitly chosen local Python interpreter and checkout. It checks expected flags but never opens a speaker model, loads torch itself, downloads anything or modifies the Satou settings.
+
+First, update and run five new isolated tests:
+
+```powershell
+git pull --ff-only
+python -m unittest tests.test_rvc_preflight_s8_4b -v
+python -m unittest discover -s tests -v
+```
+
+Expected: **725/725 tests** if only these five are newly added.
+
+Only **after installing** a trusted, official RVC checkout and isolated runtime, use the actual local paths:
+
+```powershell
+python -m scripts.rvc_preflight --rvc-python "models/rvc-runtime/.venv/Scripts/python.exe" --rvc-source "models/rvc-runtime"
+```
+
+This is a local compatibility check only, not an inference benchmark. `--help` does not demonstrate that dependencies, the model architecture, pitch extraction or output quality work. For verification of the speaker model and resulting WAV, use `scripts.rvc_offline_audition` with a checkpoint that you have rights to use. The RVC backend remains fully optional and is NOT connected to live voice mode.
+
+Source verification: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/infer/cli.py and https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/docs/en/cli.md
