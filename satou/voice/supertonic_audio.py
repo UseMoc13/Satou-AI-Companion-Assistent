@@ -78,8 +78,10 @@ def add_wav_edge_padding(path: Path, *, lead_ms: int = 0, tail_ms: int = 0) -> N
             raise ValueError("Only uncompressed PCM WAV is supported")
         data = source.readframes(params.nframes)
     frame_bytes = params.nchannels * params.sampwidth
-    start = b"\\x00" * (round(params.framerate * lead_ms / 1000) * frame_bytes)
-    end = b"\\x00" * (round(params.framerate * tail_ms / 1000) * frame_bytes)
+    # bytes(n) creates n actual zero bytes. The earlier b"\\\\x00" was
+    # four ASCII bytes per sample and produced loud clicks and oversized WAVs.
+    start = bytes(round(params.framerate * lead_ms / 1000) * frame_bytes)
+    end = bytes(round(params.framerate * tail_ms / 1000) * frame_bytes)
     with wave.open(str(path), "wb") as destination:
         destination.setparams(params)
         destination.writeframes(start + data + end)
