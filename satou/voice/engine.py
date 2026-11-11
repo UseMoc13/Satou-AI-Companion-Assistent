@@ -298,6 +298,32 @@ class VoiceEngine:
                     print(f"[Profile] Live response + TTS: {time.perf_counter()-started:.2f}s")
                 return
 
+            # S8.3-E: opt-in streaming for Supertonic (leave Piper unchanged).
+            backend_name = tts_backend(self.settings.tts_backend, active_piper_model)
+            if (streaming and backend_name == "supertonic"
+                    and bool(getattr(self.settings, "supertonic_live_stream", False))):
+                from satou.voice.supertonic_live import speak_supertonic_stream
+
+                def on_speaking():
+                    self.events.put(("speaking", None))
+
+                started = time.perf_counter()
+                concise = bool(getattr(self.settings, "voice_concise", False))
+                tokens = (
+                    self.assistant.reply_stream(
+                        transcript, cancel=cancel, voice_concise=True,
+                    ) if concise else self.assistant.reply_stream(transcript, cancel=cancel)
+                )
+                result = speak_supertonic_stream(
+                    tokens, self.settings, cancel, on_speaking=on_speaking,
+                )
+                if result["complete"] and result["answer"]:
+                    print(f"\\n{self.settings.name} [supertonic-stream] > {result['answer']}")
+                if self.settings.profile:
+                    print(f"[Profile] Live Supertonic response + TTS: "
+                          f"{time.perf_counter()-started:.2f}s")
+                return
+
             # v3 fallback for non-Piper backends or disabled streaming.
             started = time.perf_counter()
             reply, backend = self.assistant.reply(transcript)
