@@ -54,6 +54,14 @@ class GeometryTests(unittest.TestCase):
 
 class WindowRoutingTests(unittest.TestCase):
     def setUp(self):
+        # All routing tests run against a deterministic pinned window,
+        # never the machine's real cursor or whatever application is active.
+        cursor = patch(
+            "satou.tools.ui_accessibility._cursor_root_handle",
+            return_value=12345,
+        )
+        self.cursor = cursor.start()
+        self.addCleanup(cursor.stop)
         self.screen = MagicMock()
         self.screen.width = 1920
         self.screen.height = 1080
@@ -65,7 +73,7 @@ class WindowRoutingTests(unittest.TestCase):
              patch("satou.tools.window_ocr_region.window_rect_under_cursor",
                    return_value=(500, 200, 1100, 750)), \
              patch("satou.tools.unified_screen_search.inspect_ui_under_cursor",
-                   return_value=([], {"nodes": 20, "truncated": False})), \
+                   return_value=([], {"nodes": 20, "truncated": False})) as scan, \
              patch("PIL.ImageGrab.grab", return_value=self.screen) as grab, \
              patch("satou.tools.screen_find_text.ocr_search_image",
                    return_value=([TextMatch("Secret OCR excerpt",
@@ -83,6 +91,12 @@ class WindowRoutingTests(unittest.TestCase):
         ])
         self.assertNotIn("Secret OCR excerpt", str(result))
         self.screen.crop.assert_called_once_with((500, 200, 1100, 750))
+        self.cursor.assert_called_once_with()
+        scan.assert_called_once_with(
+            None, enabled=True, max_nodes=240, max_depth=7,
+            max_results=240, root_handle=12345
+        )
+
         ocr.assert_called_once_with(self.crop, "Target text", psm=11)
         grab.assert_called_once_with(all_screens=False)
         preview.assert_called_once_with(self.screen, result.matches)
@@ -108,6 +122,27 @@ class WindowRoutingTests(unittest.TestCase):
             )
         self.assertEqual([e.role for e in result.matches], ["button", "ocr"])
         self.assertEqual(result.matches[1].rectangle, (440, 450, 510, 480))
+
+    def test_single_pinned_handle_is_shared_by_geometry_and_uia(self):
+        with patch("satou.tools.unified_screen_search.sys.platform", "win32"), \
+             patch("satou.tools.window_ocr_region.window_rect_under_cursor",
+                   return_value=(200, 100, 700, 500)) as window, \
+             patch("satou.tools.unified_screen_search.inspect_ui_under_cursor",
+                   return_value=([], {"nodes": 0, "truncated": False})) as scan, \
+             patch("PIL.ImageGrab.grab", return_value=self.screen), \
+             patch("satou.tools.screen_find_text.ocr_search_image",
+                   return_value=([], 0.01)):
+            result = unified_screen_search(
+                "Target", ui_enabled=True, capture_enabled=True,
+                ocr_enabled=True, show_preview=False, scope="window"
+            )
+        self.assertEqual(result.scan_region, (200, 100, 700, 500))
+        self.cursor.assert_called_once()
+        window.assert_called_once_with(root_handle=12345)
+        scan.assert_called_once_with(
+            None, enabled=True, max_nodes=240, max_depth=7,
+            max_results=240, root_handle=12345
+        )
 
     def test_window_uia_hit_skips_ocr_in_default_fallback(self):
         ui = [UIElement("listitem", "Folder", (200, 180, 300, 210))]
