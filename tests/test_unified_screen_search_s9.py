@@ -45,6 +45,12 @@ class UnifiedRoutingTests(unittest.TestCase):
         self.assertEqual(result.source, "uia")
         self.assertEqual(result.matches[0].role, "listitem")
         self.assertEqual(len(result.matches), 2)
+        self.assertGreaterEqual(result.processing_seconds, 0)
+        self.assertGreaterEqual(result.uia_seconds, 0)
+        self.assertGreaterEqual(result.capture_seconds, 0)
+        self.assertEqual(result.ocr_seconds, 0)
+        self.assertGreaterEqual(result.preview_seconds, 0)
+        self.assertGreaterEqual(result.elapsed, result.processing_seconds - 0.02)
         scan.assert_called_once()
         grab.assert_called_once_with(all_screens=False)
         ocr.assert_not_called()
@@ -69,6 +75,9 @@ class UnifiedRoutingTests(unittest.TestCase):
         self.assertEqual(result.matches[0].role, "ocr")
         # The OCR excerpt must never escape into output/result text.
         self.assertEqual(result.matches[0].name, "Permission denied")
+        self.assertEqual(result.ocr_seconds, 0.5)
+        self.assertGreaterEqual(result.processing_seconds, 0)
+        self.assertGreaterEqual(result.elapsed, result.processing_seconds - 0.02)
         self.assertNotIn("PRIVATE", str(result))
         ocr.assert_called_once_with(self.screen, "Permission denied", psm=11)
         grab.assert_called_once_with(all_screens=False)
@@ -103,6 +112,24 @@ class UnifiedRoutingTests(unittest.TestCase):
             )
         self.assertEqual(result.source, "ocr")
         ocr.assert_called_once()
+
+    def test_preview_time_is_not_counted_as_processing_time(self):
+        elements = [UIElement("button", "Save", (20, 30, 100, 60))]
+        with patch("satou.tools.unified_screen_search.sys.platform", "win32"), \
+             patch("satou.tools.unified_screen_search.inspect_ui_under_cursor",
+                   return_value=(elements, {"nodes": 2, "truncated": False})), \
+             patch("PIL.ImageGrab.grab", return_value=self.screen), \
+             patch("satou.tools.unified_screen_search.show_ui_preview") as preview:
+            def slow_preview(_image, _boxes):
+                import time
+                time.sleep(0.03)
+            preview.side_effect = slow_preview
+            result = unified_screen_search(
+                "Save", ui_enabled=True, capture_enabled=True, ocr_enabled=True
+            )
+        self.assertGreaterEqual(result.preview_seconds, 0.025)
+        self.assertGreater(result.elapsed, result.processing_seconds)
+        self.assertGreaterEqual(result.elapsed - result.processing_seconds, 0.02)
 
     def test_preview_false_does_not_create_tk_window(self):
         items = [UIElement("button", "Save", (10, 10, 80, 40))]
