@@ -123,4 +123,3 @@ def convert_offline(input_wav: Path, output_wav: Path, config: RvcOfflineConfig,
                 proc.wait()
             if not succeeded:
                 output_wav.unlink(missing_ok=True)
-            output_wav.unlink(missing_ok=True)
