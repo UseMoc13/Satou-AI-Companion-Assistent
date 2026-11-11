@@ -75,6 +75,8 @@ class Settings:
     supertonic_tail_pad_ms: int = int(os.getenv("SATOU_SUPERTONIC_TAIL_PAD_MS", "0"))
     # S8.3-I opt-in: normalize only speech text, never displayed LLM text.
     supertonic_speak_code_symbols: bool = _flag("SATOU_SUPERTONIC_SPEAK_CODE_SYMBOLS", False)
+    # S8.3-J: 0 = diagnostics only; otherwise retain this much raw edge silence.
+    supertonic_trim_edge_silence_ms: int = int(os.getenv("SATOU_SUPERTONIC_TRIM_EDGE_SILENCE_MS", "0"))
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     voice_profile: str = os.getenv("SATOU_VOICE_PROFILE", "default").strip().lower()
     piper_custom_model: str = os.getenv("SATOU_PIPER_CUSTOM_MODEL", "").strip()
