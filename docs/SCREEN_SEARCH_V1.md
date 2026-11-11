@@ -71,3 +71,38 @@ Expect 15 added tests compared with the previous 785; 800 total, with one possib
 - No automatic repeat/background monitoring, no application interaction, and no persistent logs.
 
 Future: selected-window OCR, Search in Crop, UI Automation text and accessible controls, then AI analysis of trusted evidence with clear source labels. Semantic image/object finding remains deferred.
+
+
+## S9 Screen Search v1.1 — Find Text in Selected Crop
+
+An additional manual command is available:
+
+```text
+/screen find-crop "Permission denied"
+/screen find-crop "AssertionError"
+```
+
+It uses the same configuration flags as Find Text. Each request requires fresh uppercase `YA` approval **before** grabbing the primary screen. Drag a rectangle with the mouse on the frozen screen, or press Esc to cancel. Only the selected area is OCR-scanned; matched rectangles are translated to full-screen screenshot pixel coordinates for preview. After OCR, the full frozen screenshot preview is shown **only when matches exist**, and it can be closed with Esc. This can reveal content outside the crop visually, but no content outside the crop is OCR-scanned.
+
+**Privacy:** In this command no PNG or OCR text is saved; no LLM, network, clicking, mouse movement, memory capture, or continuous monitoring. Other Screen Tools commands such as `/screen crop` still save their chosen image by design.
+
+### Validation on Windows
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/screen_find_text.py satou/cli.py tests/test_screen_find_crop_v1.py
+python -m unittest tests.test_screen_find_crop_v1 tests.test_screen_find_text_v1 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Manual checklist:
+
+1. Open a harmless local Notepad with `Permission denied` and another occurrence elsewhere.
+2. Enter `/screen find-crop "Permission denied"`, approve `YA`, and select only one occurrence. Verify that only the selected occurrence is highlighted.
+3. Repeat, press Esc during region selection, and check no OCR output or file is created.
+4. Deny with `tidak` and verify no capture happens.
+5. Try an absent string and verify zero results. Confirm `/screen find-text` still works unchanged.
+6. Check `workspace/screenshots` before and after: this command should not add files.
+
+This remains a text OCR utility, not object identification, visual search, or accessibility-tree inspection.
