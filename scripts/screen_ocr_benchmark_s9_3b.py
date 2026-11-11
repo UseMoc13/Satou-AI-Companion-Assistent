@@ -20,6 +20,10 @@ def main(argv=None) -> int:
     parser.add_argument("--lang", default="eng", help="Installed Tesseract languages, e.g. eng or eng+ind")
     parser.add_argument("--psm", type=int, choices=[3, 6, 11], default=11)
     parser.add_argument("--timeout", type=int, default=60)
+    parser.add_argument("--region", choices=["full", "left", "right"], default="full",
+                        help="Crop region: full screen or half of the existing screenshot")
+    parser.add_argument("--scale", type=int, choices=[1, 2], default=1,
+                        help="Upscale OCR image in memory (1x or 2x)")
     args = parser.parse_args(argv)
 
     settings = Settings()
@@ -34,6 +38,7 @@ def main(argv=None) -> int:
         parser.error(str(exc))
 
     print("[Satou] File screenshot yang dipilih:", image.name)
+    print(f"[Satou] Region: {args.region} | scale: {args.scale}x (crop tidak disimpan).")
     print("[Satou] OCR akan berjalan menggunakan Tesseract lokal tanpa menghubungi Ollama/cloud.")
     print("[Satou] Output OCR dapat memuat informasi sensitif dari gambar dan hanya dicetak di terminal.")
     if input("Izinkan OCR screenshot ini sekali saja? ketik YA: ").strip() != "YA":
@@ -41,7 +46,9 @@ def main(argv=None) -> int:
         return 0
     try:
         text, duration = extract_text(
-            image, executable, language=args.lang, psm=args.psm, timeout=args.timeout
+            image, executable, language=args.lang, psm=args.psm, timeout=args.timeout,
+            **({"region": args.region, "scale": args.scale}
+               if args.region != "full" or args.scale != 1 else {}),
         )
     except (LocalOCRError, ValueError) as exc:
         print("[Satou] OCR gagal:", exc)
