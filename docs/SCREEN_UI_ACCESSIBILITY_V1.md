@@ -424,3 +424,44 @@ Repeat with `combined` to inspect the window-limited OCR path and
 coordinate overlay. If anything fails, compare the new focused test
 output and total test summary; do not share private window titles or
 screenshot content. There is no new environment setting in v1.7.
+
+
+## S9 v1.8 — Window movement / resize consistency
+
+For `SATOU_SCREEN_SEARCH_SCOPE=window`, after the one-time uppercase
+`YA` Satou now reads the same pinned HWND bounds **twice**: once at target
+selection and again immediately after the primary-monitor screenshot.
+If the rectangle changed or the original handle no longer refers to a
+valid window, Satou aborts the search with a sanitized retry message.
+It **never** performs OCR on the full monitor as a fallback, and does
+not show stale UIA highlight boxes.
+
+The added read only uses `GetWindowRect` + `IsWindow` for the same
+pinned HWND; the cursor is sampled **once**, as in v1.7. OCR still
+runs locally on an in-memory crop for stable windows. The existing
+`screen` scope and permissions are unchanged, as are highlight colors
+and the `fallback`/`combined` modes.
+
+**Important:** the check catches window movement/resize between target
+selection and screenshot completion, not changes afterward. It cannot
+guarantee identity against extremely rare HWND reuse, occlusion by other
+apps, or DPI coordinate mismatches. Do not deliberately move the target
+window in the middle of a search to trigger a failure; the unit tests
+simulate that state deterministically.
+
+### Tests
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/unified_screen_search.py tests/test_window_scope_s9.py
+python -m unittest tests.test_window_scope_s9 tests.test_unified_screen_search_s9 tests.test_ui_accessibility_s9 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Use `SATOU_SCREEN_SEARCH_SCOPE=window`, first with `fallback`
+then `combined` (restart after editing local `.env`).
+Run `/screen find "Satou-AI"` over a *stationary*, fully visible
+Explorer window and approve with `YA`. Both should return their
+previous valid results. Denying with `tidak` must still read nothing.
+If the window was genuinely moved during the scan, retry after it stops.
