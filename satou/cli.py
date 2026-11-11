@@ -27,7 +27,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
-        print('         /tools, /ask PERMINTAAN, /tool-audit,')
+        print('         /tools, /ask PERMINTAAN, /tool-audit, /screen status|capture,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
@@ -45,6 +45,28 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
+    elif command == '/screen status':
+        state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
+        print(f"[Satou] S9.1 screen capture: {state}.")
+        print("[Satou] Perintah: /screen capture (memerlukan persetujuan YA).")
+        print("[Satou] Screenshot tersimpan lokal di workspace/screenshots; hapus manual saat tidak dibutuhkan.")
+    elif command == '/screen capture':
+        if not getattr(s, "screen_capture_enabled", False):
+            print("[Satou] Screenshot nonaktif. Set SATOU_SCREEN_CAPTURE_ENABLED=true di .env.")
+            return True
+        print("[Satou] Screenshot akan menyimpan tampilan monitor utama ke workspace/screenshots.")
+        print("[Satou] Periksa data pribadi di layar. Gambar tidak dikirim ke model atau internet.")
+        if input("Izinkan screenshot kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Screenshot dibatalkan; layar tidak diambil.")
+            return True
+        from satou.tools.screen_capture import ScreenCaptureError, capture_primary_screen
+        try:
+            output = capture_primary_screen(s.workspace, enabled=True)
+        except ScreenCaptureError as exc:
+            print(f"[Satou] {exc}")
+        else:
+            print(f"[Satou] Screenshot tersimpan lokal: {output}")
+            print("[Satou] Hapus file secara manual jika sudah tidak diperlukan.")
     elif command.startswith('/vocab-add '):
         from satou.voice.vocabulary import load_vocabulary
         from satou.voice.vocabulary_learning import save_approved_alias
