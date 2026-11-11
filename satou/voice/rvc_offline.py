@@ -82,6 +82,7 @@ def convert_offline(input_wav: Path, output_wav: Path, config: RvcOfflineConfig,
         return 0.0
     cmd = build_rvc_command(config, input_wav, output_wav)
     started = time.perf_counter()
+    succeeded = False
     proc = subprocess.Popen(cmd, cwd=str(config.source.resolve()),
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                             stderr=subprocess.DEVNULL)
@@ -103,10 +104,11 @@ def convert_offline(input_wav: Path, output_wav: Path, config: RvcOfflineConfig,
         if proc.returncode != 0:
             raise RuntimeError(f"RVC offline CLI failed (exit {proc.returncode})")
         _verify_wav(output_wav)
+        succeeded = True
         return time.perf_counter() - started
     finally:
         if proc.poll() is None:
             proc.kill()
             proc.wait()
-        if cancel.is_set() or proc.returncode != 0:
+        if not succeeded:
             output_wav.unlink(missing_ok=True)
