@@ -63,6 +63,50 @@ class OCRTests(unittest.TestCase):
                         extract_text(self.image, self.exe, **args)
                     run.assert_not_called()
 
+    def test_region_crop_and_scale_stays_in_memory(self):
+        from io import BytesIO
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Optional Pillow not installed")
+        Image.new("RGB", (240, 100), color="white").save(self.image)
+        response = SimpleNamespace(returncode=0, stdout=b"test", stderr=b"")
+        with patch("satou.tools.screen_ocr.subprocess.run", return_value=response) as run:
+            text, elapsed = extract_text(self.image, self.exe, region="right", scale=2)
+        self.assertEqual(text, "test")
+        self.assertGreaterEqual(elapsed, 0)
+        self.assertEqual(run.call_args.args[0][1], "stdin")
+        self.assertFalse(run.call_args.kwargs["shell"])
+        raw = run.call_args.kwargs["input"]
+        with Image.open(BytesIO(raw)) as crop:
+            self.assertEqual(crop.size, (240, 200))
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), ["test.png"])
+
+    def test_invalid_region_and_scale_rejected_before_tesseract(self):
+        with patch("satou.tools.screen_ocr.subprocess.run") as runner:
+            for values in ({"region": "other"}, {"scale": 8}):
+                with self.subTest(values=values), self.assertRaises(ValueError):
+                    extract_text(self.image, self.exe, **values)
+        runner.assert_not_called()
+
+    def test_invalid_png_crop_returns_clean_error(self):
+        with self.assertRaises(LocalOCRError):
+            extract_text(self.image, self.exe, region="left", scale=2)
+
+    def test_approved_region_forwards_options_once(self):
+        with patch("scripts.screen_ocr_benchmark_s9_3b.Settings") as settings:
+            settings.return_value.screen_ocr_enabled = True
+            settings.return_value.workspace = self.workspace
+            with patch("scripts.screen_ocr_benchmark_s9_3b.resolve_tesseract", return_value=self.exe):
+                with patch("builtins.input", return_value="YA"):
+                    with patch("scripts.screen_ocr_benchmark_s9_3b.extract_text",
+                               return_value=("ok", 0.01)) as ocr:
+                        self.assertEqual(main(["--image", str(self.image),
+                                               "--region", "right", "--scale", "2"]), 0)
+        self.assertEqual(ocr.call_count, 1)
+        self.assertEqual(ocr.call_args.kwargs["region"], "right")
+        self.assertEqual(ocr.call_args.kwargs["scale"], 2)
+
     def test_disabled_ocr_never_prompts(self):
         with patch("scripts.screen_ocr_benchmark_s9_3b.Settings") as settings:
             settings.return_value.screen_ocr_enabled = False
