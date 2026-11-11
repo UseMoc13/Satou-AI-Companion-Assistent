@@ -1,0 +1,164 @@
+"""Experimental S8.3-E: token streaming -> bilingual Supertonic -> queued WAV playback.
+
+The bounded queue overlaps the single persistent CPU synthesis worker with
+playback. The original non-streaming and Piper paths remain untouched.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+import queue
+import tempfile
+import threading
+import time
+
+from satou.voice.live_stream import SentenceAccumulator
+from satou.voice.supertonic_backend import WORKER, _boost_wav
+from satou.voice.supertonic_languages import segment_languages
+
+
+_END = object()
+
+
+def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
+                            on_speaking=None, *, synth=None, player=None):
+    """Stream text and audio without saving a partial cancelled LLM turn.
+
+    `synth` is injectable for offline tests; production uses the persistent
+    Supertonic worker. Only one synthesis request runs at a time.
+    """
+    if synth is None:
+        synth = WORKER.synthesize
+    if player is None:
+        from satou.voice.tts import _play_file
+        player = _play_file
+    max_chars = min(280, max(30, int(getattr(settings, "tts_chunk_chars", 145))))
+    accumulator = SentenceAccumulator(max_chars)
+    language = getattr(settings, "supertonic_language", "auto")
+    default = getattr(settings, "language", "id")
+    if default not in {"id", "en"}:
+        default = "id"
+    gain = float(getattr(settings, "supertonic_volume_gain", 1.0))
+    if not 1.0 <= gain <= 3.0:
+        raise ValueError("Supertonic gain must be 1..3")
+    profile = bool(getattr(settings, "profile", False))
+    pending = queue.Queue(maxsize=2)
+    errors = []
+    answer_parts = []
+    stats = {"synthesis": 0.0, "playback": 0.0}
+    produced = 0
+    played = 0
+    completed = False
+    first_audio = None
+    started = time.perf_counter()
+
+    def offer(item):
+        while not cancel.is_set():
+            try:
+                pending.put(item, timeout=0.05)
+                return True
+            except queue.Full:
+                pass
+        return False
+
+    with tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
+        def producer():
+            nonlocal produced, completed
+            previous = default
+            try:
+                def synth_phrase(text):
+                    nonlocal produced, previous
+                    if cancel.is_set() or not text:
+                        return
+                    for lang, piece in segment_languages(text, mode=language, default=previous):
+                        if cancel.is_set():
+                            return
+                        # Each text segment is limited by SentenceAccumulator.
+                        if len(piece) > 300:
+                            raise ValueError("Supertonic streaming phrase too long")
+                        path = Path(folder) / f"chunk_{produced:04d}.wav"
+                        t0 = time.perf_counter()
+                        success = synth(piece, lang, path, settings, cancel)
+                        stats["synthesis"] += time.perf_counter() - t0
+                        if cancel.is_set() or success is False:
+                            return
+                        if not path.is_file() or path.stat().st_size <= 44:
+                            raise RuntimeError("Supertonic streaming generated empty WAV")
+                        _boost_wav(path, gain)
+                        previous = lang if lang in ("id", "en") else previous
+                        index = produced
+                        produced += 1
+                        if not offer((index, path, lang)):
+                            return
+
+                for token in tokens:
+                    if cancel.is_set():
+                        break
+                    answer_parts.append(token)
+                    for phrase in accumulator.feed(token):
+                        if cancel.is_set():
+                            break
+                        synth_phrase(phrase)
+                else:
+                    if not cancel.is_set():
+                        for phrase in accumulator.finish():
+                            synth_phrase(phrase)
+                        completed = not cancel.is_set()
+            except Exception as exc:
+                errors.append(exc)
+            finally:
+                close = getattr(tokens, "close", None)
+                if close is not None:
+                    try:
+                        close()
+                    except Exception as exc:
+                        if not cancel.is_set():
+                            errors.append(exc)
+                offer(_END)
+
+        thread = threading.Thread(target=producer, name="satou-ollama-supertonic", daemon=True)
+        thread.start()
+        try:
+            while not cancel.is_set():
+                try:
+                    item = pending.get(timeout=0.05)
+                except queue.Empty:
+                    if not thread.is_alive() and pending.empty():
+                        break
+                    continue
+                if item is _END:
+                    break
+                index, wav, lang = item
+                if first_audio is None:
+                    first_audio = time.perf_counter() - started
+                    if profile:
+                        print(f"[Profile] Ollama-to-Supertonic first audio: {first_audio:.2f}s")
+                t0 = time.perf_counter()
+                player(wav, cancel, on_speaking if index == 0 else None)
+                stats["playback"] += time.perf_counter() - t0
+                played += 1
+                if profile:
+                    print(f"[Profile] Supertonic live chunk {index + 1}: lang={lang}")
+        except BaseException:
+            cancel.set()
+            raise
+        finally:
+            if cancel.is_set():
+                # Unblock producer's bounded queue without playing stale audio.
+                while thread.is_alive():
+                    try:
+                        pending.get(timeout=0.05)
+                    except queue.Empty:
+                        pass
+            thread.join()
+            if cancel.is_set() and synth is WORKER.synthesize:
+                WORKER.close()
+
+    if errors and not cancel.is_set():
+        raise RuntimeError(f"Supertonic live streaming failed: {type(errors[0]).__name__}: {errors[0]}") from errors[0]
+    if profile:
+        print(f"[Profile] Supertonic stream chunks: {played}/{produced}; "
+              f"synth={stats['synthesis']:.2f}s; playback={stats['playback']:.2f}s; "
+              f"elapsed={time.perf_counter()-started:.2f}s")
+    return {"answer": "".join(answer_parts),
+            "complete": completed and not cancel.is_set(),
+            "chunks": played, "first_audio": first_audio, **stats}
