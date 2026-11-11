@@ -1,9 +1,10 @@
-"""S9 v1.3 — explicit, local, read-only unified UIA/OCR screen search.
+"""S9 v1.6 — explicitly consented UIA/OCR screen search.
 
-One caller-provided uppercase YA authorizes one UIA inventory of the window
-beneath the cursor and, if needed, one primary-monitor screenshot. OCR is
-strictly fallback when *no visible UIA match* exists. No uploads, file writes,
-clicks, typing, stored transcript, or model calls.
+One uppercase YA permits one bounded UIA inspection and one in-memory
+primary-monitor screenshot. With the default fallback mode OCR runs only
+when UIA finds no visible match; combined mode runs both. Optional window
+scope uses a temporary crop of the selected top-level window.
+No uploads, files, clicks, typing, stored transcript, or model calls.
 """
 from __future__ import annotations
 
@@ -25,7 +26,7 @@ class UnifiedScreenSearchError(RuntimeError):
 
 @dataclass(frozen=True)
 class UnifiedSearchResult:
-    source: str  # 'uia' or 'ocr'; never infer OCR from UIA
+    source: str  # "uia", "ocr", or "hybrid"; always report actual routing
     matches: list[UIElement]
     nodes: int
     truncated: bool
@@ -77,11 +78,11 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                           capture_enabled: bool, ocr_enabled: bool,
                           show_preview: bool = True, mode: str = "fallback",
                           scope: str = "screen") -> UnifiedSearchResult:
-    """Use UIA for accessible labels, otherwise OCR of one frozen screenshot.
+    """Scan once with UIA; run OCR on the approved scope when required.
 
-    UIA is collected before capture. Screenshot is required even for UIA
-    matches when a preview is requested; it stays in RAM. OCR is not invoked
-    when UIA has a visible hit. The user must consent to both before calling.
+    UIA is read before screenshot. A single primary-monitor image is held
+    only in memory, even for window cropping. The caller must collect fresh
+    authorization for UIA, screenshot, and possible local OCR.
     """
     if scope not in {"screen", "window"}:
         raise UnifiedScreenSearchError("Scope Screen Search tidak valid.")
@@ -171,8 +172,8 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                     scope, region
                 )
 
-            # No visible UIA result: OCR the same frozen image. Reuse the
-            # existing Tesseract TSV parsing and coordinates (1× primary).
+            # Fallback without UIA hit, or combined mode regardless of UIA.
+            # In window mode OCR boxes are local to crop and offset below.
             from satou.tools.screen_find_text import (
                 ScreenSearchError, ocr_search_image,
             )
