@@ -7,6 +7,7 @@ from satou.tools.ui_accessibility import UIAccessibilityError, UIElement
 from satou.tools.screen_find_text import TextMatch
 from satou.tools.unified_screen_search import (
     UnifiedSearchResult, UnifiedScreenSearchError, unified_screen_search,
+    merge_visible_matches,
 )
 
 
@@ -131,6 +132,57 @@ class UnifiedRoutingTests(unittest.TestCase):
         self.assertGreater(result.elapsed, result.processing_seconds)
         self.assertGreaterEqual(result.elapsed - result.processing_seconds, 0.02)
 
+    def test_combined_uses_ocr_even_after_uia_hit(self):
+        ui = UIElement("button", "Save", (10, 10, 110, 40))
+        with patch("satou.tools.unified_screen_search.sys.platform", "win32"), \
+             patch("satou.tools.unified_screen_search.inspect_ui_under_cursor",
+                   return_value=([ui], {"nodes": 20, "truncated": False})), \
+             patch("PIL.ImageGrab.grab", return_value=self.screen) as grab, \
+             patch("satou.tools.screen_find_text.ocr_search_image",
+                   return_value=([TextMatch("Save", (450, 400, 500, 425))], 0.35)) as ocr, \
+             patch("satou.tools.unified_screen_search.show_ui_preview") as preview:
+            result = unified_screen_search(
+                "Save", ui_enabled=True, capture_enabled=True,
+                ocr_enabled=True, mode="combined"
+            )
+        self.assertEqual(result.source, "hybrid")
+        self.assertEqual([e.role for e in result.matches], ["button", "ocr"])
+        self.assertEqual(result.ocr_seconds, 0.35)
+        ocr.assert_called_once_with(self.screen, "Save", psm=11)
+        grab.assert_called_once_with(all_screens=False)
+        preview.assert_called_once()
+
+    def test_overlap_ocr_is_deduplicated_against_uia(self):
+        ui = UIElement("button", "Save", (100, 100, 200, 140))
+        ocr = UIElement("ocr", "Save", (120, 108, 175, 130))
+        far = UIElement("ocr", "Save", (400, 300, 500, 320))
+        self.assertEqual(merge_visible_matches([ui], [ocr, far]), [ui, far])
+
+    def test_combined_ocr_failure_keeps_uia_results(self):
+        from satou.tools.screen_find_text import ScreenSearchError
+        ui = UIElement("listitem", "Folder", (20, 40, 200, 60))
+        with patch("satou.tools.unified_screen_search.sys.platform", "win32"), \
+             patch("satou.tools.unified_screen_search.inspect_ui_under_cursor",
+                   return_value=([ui], {"nodes": 10, "truncated": False})), \
+             patch("PIL.ImageGrab.grab", return_value=self.screen), \
+             patch("satou.tools.screen_find_text.ocr_search_image",
+                   side_effect=ScreenSearchError("failed")):
+            result = unified_screen_search(
+                "Folder", ui_enabled=True, capture_enabled=True,
+                ocr_enabled=True, mode="combined", show_preview=False
+            )
+        self.assertEqual(result.matches, [ui])
+        self.assertEqual(result.ocr_seconds, 0.0)
+
+    def test_invalid_mode_rejected_without_inspection(self):
+        with patch("satou.tools.unified_screen_search.inspect_ui_under_cursor") as scan:
+            with self.assertRaises(UnifiedScreenSearchError):
+                unified_screen_search(
+                    "Save", ui_enabled=True, capture_enabled=True,
+                    ocr_enabled=True, mode="not-valid"
+                )
+            scan.assert_not_called()
+
     def test_preview_false_does_not_create_tk_window(self):
         items = [UIElement("button", "Save", (10, 10, 80, 40))]
         with patch("satou.tools.unified_screen_search.sys.platform", "win32"), \
@@ -178,6 +230,23 @@ class UnifiedCliTests(unittest.TestCase):
         from satou.cli import handle_command
         with patch("builtins.input", side_effect=AssertionError("unexpected")):
             self.assertTrue(handle_command('/screen find x', self.ai))
+
+    def test_combined_approved_once_and_denied_never_runs(self):
+        from satou.cli import handle_command
+        self.ai.settings.screen_search_mode = "combined"
+        result = UnifiedSearchResult("hybrid", [], 10, False, 0.2, 0.4, True)
+        with patch("builtins.input", return_value="YA"), \
+             patch("satou.tools.unified_screen_search.unified_screen_search",
+                   return_value=result) as run:
+            self.assertTrue(handle_command('/screen find "Save"', self.ai))
+            run.assert_called_once_with(
+                "Save", ui_enabled=True, capture_enabled=True,
+                ocr_enabled=True, mode="combined"
+            )
+        with patch("builtins.input", return_value="tidak"), \
+             patch("satou.tools.unified_screen_search.unified_screen_search") as run:
+            self.assertTrue(handle_command('/screen find "Save"', self.ai))
+            run.assert_not_called()
 
     def test_approval_calls_unified_once(self):
         from satou.cli import handle_command
