@@ -25,7 +25,7 @@ def _normal(word: str) -> str:
 def summarize_tsv(tsv: str, term: str) -> dict[str, int]:
     """Counts only; no OCR transcript or extra vocabulary escapes."""
     words = []
-    for row in csv.DictReader(StringIO(tsv), delimiter="\t"):
+    for row in csv.DictReader(StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE):
         if row.get("level") == "5" and row.get("text", "").strip():
             words.append(row["text"])
     targets = [_normal(w) for w in term.split()]
@@ -79,7 +79,7 @@ def diagnose(image_path: Path, term: str, *, show_text: bool = False):
                           f"last={summary['last_word']} | matched={summary['phrase_matches']}")
                     if show_text:
                         # Explicit opt-in: may reveal sensitive screen content.
-                        for row in list(csv.DictReader(StringIO(tsv), delimiter="\t"))[:1000]:
+                        for row in list(csv.DictReader(StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE))[:1000]:
                             if row.get("level") == "5" and row.get("text", "").strip():
                                 print(f"    {row['text'][:100]}")
                 finally:
