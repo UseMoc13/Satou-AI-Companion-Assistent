@@ -98,6 +98,8 @@ class Settings:
     window_inspection_enabled: bool = _flag("SATOU_WINDOW_INSPECTION_ENABLED", False)
     # S9.3-B: independent permission gate for manual local OCR.
     screen_ocr_enabled: bool = _flag("SATOU_SCREEN_OCR_ENABLED", False)
+    # S9 v1.5: fallback stays fast; combined explicitly also runs OCR after UIA hits.
+    screen_search_mode: str = os.getenv("SATOU_SCREEN_SEARCH_MODE", "fallback").strip().lower()
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
