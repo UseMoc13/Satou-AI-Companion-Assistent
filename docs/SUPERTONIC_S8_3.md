@@ -174,3 +174,40 @@ python main.py --voice
 The expected full test count increases from 663 to 668 (if unchanged otherwise). Never delete the original Downloads runtime until all tests and real audio playback have succeeded twice. After validating you may delete the old directory manually. Files under `models/` and `.venv-supertonic/` are intentionally ignored by Git; downloading and relocating them do not make them part of the GitHub repository.
 
 If the rebuilt environment fails to load, revert the three `SATOU_SUPERTONIC_*PATH` values to known good absolute paths and restore `SATOU_SUPERTONIC_SPEED=1.05`, `SATOU_SUPERTONIC_VOLUME_GAIN=1.0`. No Piper modifications are required.
+
+## S8.3-E — Experimental Ollama token streaming into Supertonic
+
+User validation: runtime moved into Satou, 668/668 tests passed, gain 1.5x confirmed in live voice logs. The longest recorded test synthesized for 9.60 sec before playback and spent 38.31 sec in synthesis + playback. This motivates early playback and overlap rather than just faster sample rate.
+
+**Opt-in:** `SATOU_SUPERTONIC_LIVE_STREAM=true`, with `SATOU_LLM_STREAMING=true`. The default remains **false**. Keep `SATOU_SUPERTONIC_PROGRESSIVE=false` while evaluating the new streaming route (this older option affects only the non-streaming path).
+
+Pipeline: `Assistant.reply_stream` tokens → `SentenceAccumulator` (max `min(280,SATOU_TTS_CHUNK_CHARS)`) → conservative ID/EN language routing → one persistent external ONNX CPU worker → bounded queue (2 WAV files max) → pygame playback. The producer can synthesize the *next* chunk while the previous chunk plays. Worker speech text is cleaned; original token text is retained for the assistant's completed streamed answer, subject to the existing reply-stream lifecycle. Partial cancelled replies are never reported as completed.
+
+Known limitations: extra per-chunk joins can add pauses; languages within a punctuation-free clause can be missed; the first full sentence must arrive before synthesis starts; the streamer is not phoneme-level streaming. This does **not** shorten spoken audio content itself. Existing prompt/response quality and tool-approval paths remain outside the TTS stream.
+
+### Test steps
+
+```powershell
+cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
+git pull --ff-only
+python -m unittest tests.test_supertonic_live_s8_3e -v
+python -m unittest discover -s tests -v
+```
+
+If other tests remain unchanged, expect **674** tests (668 previous + 6 streaming tests).
+
+Then update *only* these local `.env` flags:
+
+```ini
+SATOU_TTS_BACKEND=supertonic
+SATOU_LLM_STREAMING=true
+SATOU_SUPERTONIC_LIVE_STREAM=true
+SATOU_SUPERTONIC_PROGRESSIVE=false
+SATOU_TTS_CHUNK_CHARS=145
+SATOU_SUPERTONIC_VOLUME_GAIN=1.5
+SATOU_SUPERTONIC_SPEED=1.15
+```
+
+Start voice mode with `python main.py --voice`. Ask for a 3-sentence short answer and a bilingual reply. Log `Ollama-to-Supertonic first audio`, streamed chunk count and total elapsed, and compare against the same questions with live streaming disabled. Test ESC during synthesis and while a chunk is playing, then start another successful turn. This mode is experimental until validated on the actual Windows machine.
+
+**Immediate rollback**: set `SATOU_SUPERTONIC_LIVE_STREAM=false` and restart voice mode. This restores the previously validated non-streaming Supertonic path; Piper remains available as `SATOU_TTS_BACKEND=piper`.
