@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 import time
+import wave
+from pathlib import Path
 
 from satou.voice.live_stream import SentenceAccumulator
 
@@ -57,6 +59,30 @@ class CoalescingAccumulator:
             result.append(self.pending)
             self.pending = ""
         return result
+
+
+
+def add_wav_edge_padding(path: Path, *, lead_ms: int = 0, tail_ms: int = 0) -> None:
+    """Add silence without altering or trimming any generated speech samples.
+
+    Guards playback start/stop at chunk boundaries. It cannot recreate phonemes
+    missing from the synthesis output itself.
+    """
+    if not (0 <= lead_ms <= 500 and 0 <= tail_ms <= 500):
+        raise ValueError("Audio edge padding must be between 0 and 500 ms")
+    if not (lead_ms or tail_ms):
+        return
+    with wave.open(str(path), "rb") as source:
+        params = source.getparams()
+        if params.comptype != "NONE":
+            raise ValueError("Only uncompressed PCM WAV is supported")
+        data = source.readframes(params.nframes)
+    frame_bytes = params.nchannels * params.sampwidth
+    start = b"\\x00" * (round(params.framerate * lead_ms / 1000) * frame_bytes)
+    end = b"\\x00" * (round(params.framerate * tail_ms / 1000) * frame_bytes)
+    with wave.open(str(path), "wb") as destination:
+        destination.setparams(params)
+        destination.writeframes(start + data + end)
 
 
 @contextmanager
