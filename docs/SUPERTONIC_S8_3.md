@@ -30,7 +30,7 @@ git switch feature/s8-3-supertonic-local-backend
 # Keep your existing voice environment, do NOT install Supertonic dependencies into it.
 ```
 
-Supertonic is assumed to be already downloaded and audited at `C:\Users\<user>\Downloads\TTS\Supertonic-Source`. Its own venv `.venv-supertonic` must have `onnxruntime`, `numpy`, `soundfile`, etc. The `assets/onnx` and `assets/voice_styles` folders remain outside the Satou repository.
+Supertonic is assumed to be already downloaded and audited at `C:\Users\<user>\Downloads\TTS\Supertonic-Source`. Its own venv `.venv-supertonic` must have `onnxruntime`, `numpy`, `soundfile`, etc. The `assets/onnx` and `assets/voice_styles` folders may stay external, **or be copied into Satou's ignored `models/supertonic3` directory**. Do NOT copy the external Supertonic venv into Satou's `.venv` or commit model files. Keep `SATOU_SUPERTONIC_SOURCE` and `SATOU_SUPERTONIC_PYTHON` pointing to the separate Supertonic-Source runtime.
 
 In Satou's **local untracked** `.env`:
 
@@ -45,6 +45,20 @@ SATOU_SUPERTONIC_STEPS=8
 SATOU_SUPERTONIC_SPEED=1.05
 SATOU_SUPERTONIC_TIMEOUT=90
 ```
+
+To keep the model assets next to Satou locally, from the Satou repository root run:
+
+```powershell
+$src = "$HOME\Downloads\TTS\Supertonic-Source\assets"
+$dest = Join-Path (Get-Location) "models\supertonic3"
+New-Item -ItemType Directory -Path $dest -Force | Out-Null
+Copy-Item -Path "$src\*" -Destination $dest -Recurse -Force
+Test-Path "$dest\onnx\vector_estimator.onnx"
+Test-Path "$dest\voice_styles\F1.json"
+git status --short --ignored models/supertonic3
+```
+
+Then set `SATOU_SUPERTONIC_ASSETS` to the full path of `models\supertonic3`. The existing `.gitignore` ignores `models/`. ONNX and preset JSON should stay on disk but not in commits. Do not move/delete original assets before confirming successful inference. No package reinstallation is necessary.
 
 Never place model weights or private files in Git. To restore the original TTS, set `SATOU_TTS_BACKEND=piper` or `auto`, then restart Satou. If it fails, there is **no silent fallback** to the wrong backend; opt out explicitly. A blank required path, missing ONNX file, or invalid voice causes a clear error.
 
