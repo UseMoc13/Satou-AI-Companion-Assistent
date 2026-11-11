@@ -126,6 +126,12 @@ class Assistant:
             list_hint = voice_list_guidance(prompt)
             if list_hint:
                 msgs.append({'role': 'system', 'content': list_hint})
+        # S8.3-G: prevent needlessly verbose ID/EN voice replies from
+        # exhausting the token budget; explicit detailed requests are exempt.
+        from satou.voice.response_budget import voice_bilingual_guidance
+        bilingual_hint = voice_bilingual_guidance(prompt)
+        if bilingual_hint:
+            msgs.append({'role': 'system', 'content': bilingual_hint})
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
