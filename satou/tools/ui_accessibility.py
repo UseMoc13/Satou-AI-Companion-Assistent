@@ -107,18 +107,15 @@ def inspect_ui_under_cursor(query: str, *, enabled: bool,
             nodes += 1
             info = element.element_info
             role = str(getattr(info, "control_type", "") or "").replace(" ", "").casefold()
-            if role in _ALLOWED_ROLES:
-                # UIA Name is a label, not the editable field ValuePattern.
+            if role in _ALLOWED_ROLES and role != "edit":
+                # Read UIA Name only for non-edit controls; never read Edit
+                # Name or ValuePattern, which may reveal typed content.
                 name = " ".join(str(getattr(info, "name", "") or "").split())[:120]
-                if name and role != "edit":
+                if name:
                     rect = element.rectangle()
                     box = (int(rect.left), int(rect.top), int(rect.right), int(rect.bottom))
                     if box[2] > box[0] and box[3] > box[1]:
                         labels.append(UIElement(role, name, box))
-                elif role == "edit":
-                    # Hide Edit's accessible name as it may contain entered text.
-                    # The role itself is counted but not exposed to results.
-                    pass
             if depth < max_depth:
                 children = element.children()
                 for child in reversed(children[:max_nodes]):
