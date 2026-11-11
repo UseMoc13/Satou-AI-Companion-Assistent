@@ -58,6 +58,7 @@ def find_matches_in_tsv(tsv: str, query: str, *, max_matches: int = 15) -> list[
         raise ScreenSearchError("Format koordinat Tesseract tidak valid.")
 
     groups: dict[tuple[str, str, str, str], list[tuple[str, tuple[int, int, int, int]]]] = {}
+    tokens: list[tuple[str, tuple[int, int, int, int], str]] = []
     for index, row in enumerate(reader):
         if index >= 12000:
             break
@@ -72,9 +73,10 @@ def find_matches_in_tsv(tsv: str, query: str, *, max_matches: int = 15) -> list[
                 and 0 < width <= 50000 and 0 < height <= 50000):
             continue
         key = tuple(row[k] for k in ("page_num", "block_num", "par_num", "line_num"))
-        groups.setdefault(key, []).append(
-            (row["text"][:200], (left, top, left + width, top + height))
-        )
+        box = (left, top, left + width, top + height)
+        word = row["text"][:200]
+        groups.setdefault(key, []).append((word, box))
+        tokens.append((word, box, row["page_num"]))
 
     needle = _norm(query)
     hits: list[TextMatch] = []
@@ -104,6 +106,59 @@ def find_matches_in_tsv(tsv: str, query: str, *, max_matches: int = 15) -> list[
                 if len(hits) >= max_matches:
                     return hits
             pos = at + max(1, len(needle))
+    # Tesseract may assign adjacent large-font words to distinct blocks or
+    # lines even when they belong to the same visible phrase. For multi-word
+    # queries only, use a strict, geometry-bounded fallback on *actual* OCR
+    # word boxes (no invented coordinates or cross-page associations).
+    words_in_query = [_norm(piece) for piece in query.split()]
+    if len(words_in_query) >= 2 and len(words_in_query) <= 8:
+        def clean(word: str) -> str:
+            return _norm(word).strip(".,:;!?\"'“”‘’")
+
+        def adjacent(first, second) -> bool:
+            _, a, page_a = first
+            _, b, page_b = second
+            if page_a != page_b:
+                return False
+            ah = a[3] - a[1]
+            bh = b[3] - b[1]
+            vertical = max(0, min(a[3], b[3]) - max(a[1], b[1]))
+            if vertical < 0.55 * min(ah, bh):
+                return False
+            if abs((a[1] + a[3]) - (b[1] + b[3])) > 0.7 * max(ah, bh):
+                return False
+            gap = b[0] - a[2]
+            return -3 <= gap <= max(12, 1.4 * max(ah, bh))
+
+        for first in tokens:
+            if clean(first[0]) != words_in_query[0]:
+                continue
+            chain = [first]
+            used = {id(first)}
+            for wanted in words_in_query[1:]:
+                options = [
+                    token for token in tokens
+                    if id(token) not in used and clean(token[0]) == wanted
+                    and adjacent(chain[-1], token)
+                ]
+                if not options:
+                    break
+                options.sort(key=lambda token: (
+                    max(0, token[1][0] - chain[-1][1][2]),
+                    abs(token[1][1] - chain[-1][1][1]),
+                ))
+                next_token = options[0]
+                chain.append(next_token)
+                used.add(id(next_token))
+            if len(chain) != len(words_in_query):
+                continue
+            rectangles = [token[1] for token in chain]
+            box = (min(b[0] for b in rectangles), min(b[1] for b in rectangles),
+                   max(b[2] for b in rectangles), max(b[3] for b in rectangles))
+            if not _overlaps_existing(box, hits):
+                hits.append(TextMatch(" ".join(token[0] for token in chain), box))
+                if len(hits) >= max_matches:
+                    return hits
     return hits
 
 
