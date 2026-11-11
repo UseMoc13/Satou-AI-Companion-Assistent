@@ -75,7 +75,8 @@ def _cursor_root_handle() -> int:
 
 def inspect_ui_under_cursor(query: str | None, *, enabled: bool,
                             max_nodes: int = 240, max_depth: int = 7,
-                            max_results: int = 15) -> tuple[list[UIElement], dict]:
+                            max_results: int = 15,
+                            root_handle: int | None = None) -> tuple[list[UIElement], dict]:
     """Read bounded UIA metadata of a user-selected window; no side effects.
 
     Some applications do not expose UIA labels. Password text and editable
@@ -91,7 +92,13 @@ def inspect_ui_under_cursor(query: str | None, *, enabled: bool,
             or not 1 <= max_results <= (300 if query is None else 20)):
         raise ValueError("Batas pemindaian UI tidak valid.")
 
-    handle = _cursor_root_handle()
+    # Optional explicit HWND is used only by the consented window-scoped
+    # search. Reusing it prevents OCR and UIA from targeting different
+    # windows if the mouse moves between independent cursor samples.
+    if root_handle is not None and (type(root_handle) is not int
+                                    or root_handle <= 0):
+        raise ValueError("Handle jendela tidak valid.")
+    handle = root_handle if root_handle is not None else _cursor_root_handle()
     try:
         from pywinauto import Desktop
     except ImportError as exc:
