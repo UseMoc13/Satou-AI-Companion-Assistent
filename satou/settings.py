@@ -104,6 +104,8 @@ class Settings:
     screen_search_scope: str = os.getenv("SATOU_SCREEN_SEARCH_SCOPE", "screen").strip().lower()
     # S9 v1.9: experimental per-monitor screenshot & coordinates; OFF by default.
     screen_multi_monitor_enabled: bool = _flag("SATOU_SCREEN_MULTI_MONITOR_ENABLED", False)
+    # S10.1: typed conversational screen-find routing; requires fresh YA.
+    screen_natural_language_enabled: bool = _flag("SATOU_SCREEN_NATURAL_LANGUAGE_ENABLED", False)
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
