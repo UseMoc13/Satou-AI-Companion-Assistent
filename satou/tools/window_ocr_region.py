@@ -13,8 +13,13 @@ class WindowRegionError(RuntimeError):
     """Local window-scoping validation failed; no screenshot should be scanned."""
 
 
-def window_rect_under_cursor() -> tuple[int, int, int, int]:
-    """Read GetWindowRect of the same GA_ROOT kind of HWND used by UIA."""
+def window_rect_under_cursor(*, root_handle: int | None = None) -> tuple[int, int, int, int]:
+    """Read GetWindowRect of one pinned top-level HWND.
+
+    The original cursor-selected behavior remains for legacy callers.
+    Window-scoped unified search explicitly supplies the *same* handle
+    to UIA and GetWindowRect, preventing cross-window target drift.
+    """
     import ctypes
     from ctypes import wintypes
 
@@ -25,8 +30,14 @@ def window_rect_under_cursor() -> tuple[int, int, int, int]:
         ]
 
     try:
-        handle = _cursor_root_handle()
+        if root_handle is not None and (type(root_handle) is not int or root_handle <= 0):
+            raise WindowRegionError("Handle jendela tidak valid.")
+        handle = root_handle if root_handle is not None else _cursor_root_handle()
         user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.IsWindow.argtypes = [wintypes.HWND]
+        user32.IsWindow.restype = wintypes.BOOL
+        if not user32.IsWindow(handle):
+            raise WindowRegionError("Jendela target sudah tidak tersedia.")
         user32.GetWindowRect.argtypes = [wintypes.HWND, ctypes.POINTER(RECT)]
         user32.GetWindowRect.restype = wintypes.BOOL
         rect = RECT()
