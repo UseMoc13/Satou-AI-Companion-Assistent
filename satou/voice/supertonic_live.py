@@ -16,6 +16,7 @@ from satou.voice.supertonic_audio import CoalescingAccumulator, persistent_wav_p
 from satou.voice.supertonic_backend import WORKER, _boost_wav
 from satou.voice.supertonic_languages import segment_languages
 from satou.voice.supertonic_speech_normalizer import speakable_code_symbols
+from satou.voice.supertonic_silence import trim_excess_wav_silence
 
 
 _END = object()
@@ -52,6 +53,9 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
         raise ValueError("Supertonic gain must be 1..3")
     profile = bool(getattr(settings, "profile", False))
     normalize_symbols = bool(getattr(settings, "supertonic_speak_code_symbols", False))
+    trim_edge_ms = int(getattr(settings, "supertonic_trim_edge_silence_ms", 0))
+    if not 0 <= trim_edge_ms <= 250:
+        raise ValueError("Invalid Supertonic silence trim target (0..250 ms)")
     lead_ms = int(getattr(settings, "supertonic_lead_pad_ms", 0))
     tail_ms = int(getattr(settings, "supertonic_tail_pad_ms", 0))
     if not (0 <= lead_ms <= 500 and 0 <= tail_ms <= 500):
@@ -100,6 +104,17 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                             return
                         if not path.is_file() or path.stat().st_size <= 44:
                             raise RuntimeError("Supertonic streaming generated empty WAV")
+                        # Inspect raw ONNX WAV before gain and deliberate edge padding.
+                        # Trim is opt-in and cannot affect the original response text.
+                        if profile or trim_edge_ms:
+                            metric = trim_excess_wav_silence(path, trim_edge_ms)
+                            if profile:
+                                print(f"[Profile] Supertonic raw WAV {produced + 1}: "
+                                      f"duration={metric['duration_ms']}ms "
+                                      f"lead={metric['lead_ms']}ms "
+                                      f"tail={metric['tail_ms']}ms "
+                                      f"trimmed={metric['removed_lead_ms']}/"
+                                      f"{metric['removed_tail_ms']}ms")
                         _boost_wav(path, gain)
                         add_wav_edge_padding(path, lead_ms=lead_ms, tail_ms=tail_ms)
                         previous = lang if lang in ("id", "en") else previous
