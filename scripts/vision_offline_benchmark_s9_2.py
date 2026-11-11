@@ -47,13 +47,12 @@ def validate_local_url(value: str) -> str:
     return value.rstrip("/")
 
 
-def ask_local_vision(image: Path, model: str, url: str, *, timeout: int = 120) -> tuple[str, float, dict]:
+def ask_local_vision(image: Path, model: str, url: str, *, timeout: int = 120,\n                     num_predict: int = 400, keep_alive: str = "0") -> tuple[str, float, dict]:
     if not model or len(model) > 120 or not all(c.isalnum() or c in "._:-" for c in model):
         raise ValueError("Nama model Ollama tidak valid.")
     if not 1 <= timeout <= 600:
         raise ValueError("Timeout harus 1..600 detik.")
-    url = validate_local_url(url)
-    payload = {
+    if not 64 <= num_predict <= 768:\n        raise ValueError("num_predict harus 64..768 token.")\n    if keep_alive not in {"0", "5m"}:\n        raise ValueError("keep_alive hanya boleh 0 atau 5m.")\n    url = validate_local_url(url)\n    payload = {
         "model": model,
         "stream": False,
         "messages": [{
@@ -87,7 +86,7 @@ def ask_local_vision(image: Path, model: str, url: str, *, timeout: int = 120) -
         "load_seconds": round(response_json.get("load_duration", 0) / 1e9, 2),
         "prompt_seconds": round(response_json.get("prompt_eval_duration", 0) / 1e9, 2),
         "generation_seconds": round(response_json.get("eval_duration", 0) / 1e9, 2),
-        "generated_tokens": response_json.get("eval_count", 0),
+        "generated_tokens": response_json.get("eval_count", 0),\n        "done_reason": response_json.get("done_reason", "unknown"),\n        "may_be_truncated": response_json.get("done_reason") == "length" or response_json.get("eval_count", 0) >= num_predict,
     }
     return text[:MAX_ANSWER_CHARS], time.perf_counter() - started, metrics
 
@@ -97,7 +96,7 @@ def main(argv=None) -> int:
     parser.add_argument("--image", required=True, help="Existing PNG under workspace/screenshots")
     parser.add_argument("--model", default="gemma3:4b")
     parser.add_argument("--ollama-url", default="http://127.0.0.1:11434")
-    parser.add_argument("--timeout", type=int, default=120)
+    parser.add_argument("--timeout", type=int, default=120)\n    parser.add_argument("--num-predict", type=int, default=400)\n    parser.add_argument("--keep-alive", choices=["0", "5m"], default="0",\n                        help="Keep vision model loaded for 5m only if explicitly requested")
     args = parser.parse_args(argv)
 
     if not Settings().screen_capture_enabled:
@@ -114,13 +113,13 @@ def main(argv=None) -> int:
         print("[Satou] Dibatalkan tanpa permintaan model.")
         return 0
     try:
-        answer, elapsed, metrics = ask_local_vision(image, args.model, url, timeout=args.timeout)
+        answer, elapsed, metrics = ask_local_vision(image, args.model, url, timeout=args.timeout,\n                                                  num_predict=args.num_predict, keep_alive=args.keep_alive)
     except (OSError, ValueError, RuntimeError, json.JSONDecodeError) as exc:
         print("[Satou] Vision gagal:", type(exc).__name__)
         return 1
     print("\n[Satou] Vision output (unverified):\n" + answer)
     print("[Satou] Total:", round(elapsed, 2), "s | Metrics:", metrics)
-    print("[Satou] Tidak ada gambar atau jawaban disimpan oleh script ini.")
+    if metrics.get("may_be_truncated"):\n        print("[Satou] Peringatan: output mungkin terpotong karena batas token.")\n    print("[Satou] Tidak ada gambar atau jawaban disimpan oleh script ini.")
     return 0
 
 
