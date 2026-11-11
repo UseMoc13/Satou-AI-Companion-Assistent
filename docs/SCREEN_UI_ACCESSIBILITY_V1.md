@@ -58,3 +58,26 @@ Open Windows Notepad, Calculator, File Explorer, or a browser toolbar. Try
 accessible labels. Verify denial first; then approved detection. Test an
 unsupported app to check clean no-match behavior. Report terminal results
 after reviewing them for private information.
+
+## v1.1 — Explorer label diagnosis
+
+Previous testing scanned 27 or 99 UIA nodes and returned no matches for
+`/screen ui-find "File"`. This is expected if the app contains no accessible
+label with the literal substring `File`. Pointing at a **folder icon** does
+not search the folder automatically: the query must match its accessible name.
+
+For Windows File Explorer:
+1. Open a folder with known, non-sensitive item names.
+2. In Satou, run `/screen ui-inspect`. Place the pointer above Explorer before
+   typing uppercase `YA` and pressing Enter. This prints at most 15 accessible
+   labels and their roles/positions; inspect before sharing.
+3. If e.g. `Satou-AI-Companion-Assistent` appears, try
+   `/screen ui-find "Satou-AI"` under the same cursor position.
+4. If UI Inspect shows labels but your desired icon is not among the first 15,
+   search its exact visible name with ui-find. If it shows few/no labels, use
+   `/screen find-crop` as OCR fallback.
+
+Explorer roles `treeitem`, `dataitem`, and `listitem` are now supported,
+and the bounded search explores up to 240 nodes and depth 7. This still does
+not guarantee that Explorer exposes every folder name. Output is **terminal
+text only**, not a highlight; no image, mouse or UI operations are performed.
