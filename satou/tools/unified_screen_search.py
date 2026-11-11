@@ -32,6 +32,10 @@ class UnifiedSearchResult:
     ocr_seconds: float
     elapsed: float
     uia_available: bool
+    uia_seconds: float = 0.0
+    capture_seconds: float = 0.0
+    preview_seconds: float = 0.0
+    processing_seconds: float = 0.0
 
 
 def unified_screen_search(query: str, *, ui_enabled: bool,
@@ -52,6 +56,10 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
     query = validate_ui_query(query)
     started = time.perf_counter()
     uia_available = True
+    ui_started = time.perf_counter()
+    uia_seconds = 0.0
+    capture_seconds = 0.0
+    preview_seconds = 0.0
     stats = {"nodes": 0, "truncated": False}
     try:
         candidates, stats = inspect_ui_under_cursor(
@@ -63,6 +71,8 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
         # included OCR fallback. Never expose COM exception details.
         uia_available = False
         ui_matches = []
+    finally:
+        uia_seconds = time.perf_counter() - ui_started
 
     try:
         from PIL import ImageGrab
@@ -70,16 +80,25 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
         raise UnifiedScreenSearchError("Pillow belum tersedia.") from exc
 
     try:
+        capture_started = time.perf_counter()
         with ImageGrab.grab(all_screens=False) as image:
+            capture_seconds = time.perf_counter() - capture_started
             if image.width <= 0 or image.height <= 0 or image.width * image.height > 20_000_000:
                 raise UnifiedScreenSearchError("Resolusi screenshot tidak valid.")
             visible = visible_primary_boxes(ui_matches, image.width, image.height)
             if visible:
+                processing_seconds = time.perf_counter() - started
                 if show_preview:
-                    show_ui_preview(image, visible)
+                    preview_started = time.perf_counter()
+                    try:
+                        show_ui_preview(image, visible)
+                    finally:
+                        preview_seconds = time.perf_counter() - preview_started
                 return UnifiedSearchResult(
                     "uia", visible, int(stats["nodes"]), bool(stats["truncated"]),
-                    0.0, round(time.perf_counter() - started, 2), uia_available
+                    0.0, round(time.perf_counter() - started, 2), uia_available,
+                    round(uia_seconds, 3), round(capture_seconds, 3),
+                    round(preview_seconds, 3), round(processing_seconds, 3)
                 )
 
             # No visible UIA result: OCR the same frozen image. Reuse the
@@ -97,12 +116,19 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                 UIElement("ocr", query, hit.box) for hit in text_hits
             ]
             visible_ocr = visible_primary_boxes(ocr_elements, image.width, image.height)
+            processing_seconds = time.perf_counter() - started
             if show_preview and visible_ocr:
-                show_ui_preview(image, visible_ocr)
+                preview_started = time.perf_counter()
+                try:
+                    show_ui_preview(image, visible_ocr)
+                finally:
+                    preview_seconds = time.perf_counter() - preview_started
             return UnifiedSearchResult(
                 "ocr", visible_ocr, int(stats["nodes"]), bool(stats["truncated"]),
                 round(seconds, 2), round(time.perf_counter() - started, 2),
-                uia_available
+                uia_available,
+                round(uia_seconds, 3), round(capture_seconds, 3),
+                round(preview_seconds, 3), round(processing_seconds, 3)
             )
     except (OSError, ValueError) as exc:
         raise UnifiedScreenSearchError("Tidak dapat membaca layar utama.") from exc
