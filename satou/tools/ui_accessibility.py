@@ -87,7 +87,7 @@ def inspect_ui_under_cursor(query: str | None, *, enabled: bool,
         raise UIAccessibilityError("UI Accessibility hanya tersedia di Windows.")
     if query is not None:
         query = validate_ui_query(query)
-    if not 1 <= max_nodes <= 300 or not 1 <= max_depth <= 7 or not 1 <= max_results <= 20:
+    if (not 1 <= max_nodes <= 300 or not 1 <= max_depth <= 7\n            or not 1 <= max_results <= (300 if query is None else 20)):
         raise ValueError("Batas pemindaian UI tidak valid.")
 
     handle = _cursor_root_handle()
