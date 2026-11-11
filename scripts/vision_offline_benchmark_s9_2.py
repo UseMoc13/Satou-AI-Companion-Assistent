@@ -12,7 +12,7 @@ from pathlib import Path
 import sys
 import time
 from urllib.parse import urlsplit
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 from satou.settings import ROOT, Settings
 
@@ -75,7 +75,7 @@ def ask_local_vision(image: Path, model: str, url: str, *, timeout: int = 120) -
     class NoRedirects(HTTPRedirectHandler):
         def redirect_request(self, req, fp, code, msg, headers, newurl):
             raise RuntimeError("Redirect HTTP diblokir untuk menjaga screenshot tetap lokal.")
-    with build_opener(NoRedirects()).open(request, timeout=timeout) as response:
+    with build_opener(ProxyHandler({}), NoRedirects()).open(request, timeout=timeout) as response:
         body = response.read(2_000_001)
     if len(body) > 2_000_000:
         raise RuntimeError("Respons Ollama melebihi batas.")
