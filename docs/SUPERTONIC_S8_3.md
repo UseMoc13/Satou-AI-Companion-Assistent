@@ -211,3 +211,44 @@ SATOU_SUPERTONIC_SPEED=1.15
 Start voice mode with `python main.py --voice`. Ask for a 3-sentence short answer and a bilingual reply. Log `Ollama-to-Supertonic first audio`, streamed chunk count and total elapsed, and compare against the same questions with live streaming disabled. Test ESC during synthesis and while a chunk is playing, then start another successful turn. This mode is experimental until validated on the actual Windows machine.
 
 **Immediate rollback**: set `SATOU_SUPERTONIC_LIVE_STREAM=false` and restart voice mode. This restores the previously validated non-streaming Supertonic path; Piper remains available as `SATOU_TTS_BACKEND=piper`.
+
+## S8.3-F — Optional short-chunk coalescing and persistent mixer
+
+The user's prior S8.3-E run passed all **674** tests and produced real Supertonic audio. Example: first audio in 3.91s (greeting) and 7.05s (longer Java answer). This update targets avoidable overhead rather than claiming that a 10-second spoken answer can play in less than 10 seconds.
+
+This release adds two **independent, opt-in** settings:
+
+```ini
+SATOU_SUPERTONIC_MIN_CHUNK_CHARS=35
+SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE=true
+```
+
+- `MIN_CHUNK_CHARS=35`: holds very short completed clauses until more text arrives or the stream ends, reducing one-word WAV fragments. It may **increase** first-sound latency for short greetings while reducing synthesis calls and awkward tiny pauses. `0` disables coalescing.
+- `REUSE_AUDIO_DEVICE=true`: initializes the `pygame` mixer once for the streaming response, and unloads WAVs while keeping the mixer alive. The mixer is released after the response, even on an exception. Only activate if no other concurrent audio session is using the same mixer.
+- Neither flag changes Ollama content, Whisper, Piper, ONNX steps, accent selection, or the existing typed approval boundary.
+- The audio output remains sequential (one WAV played at a time), with the next WAV synthesized concurrently by the CPU worker. Fully gapless sample-accurate crossfades and RVC are outside this stage.
+- Defaults are `0` and `false` to retain the validated S8.3-E behavior.
+
+### Validate Windows
+
+Stop voice mode before pulling changes.
+
+```powershell
+cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
+git pull --ff-only
+python -m unittest tests.test_supertonic_audio_s8_3f -v
+python -m unittest discover -s tests -v
+```
+
+Expected if unchanged: **681 total tests** (674 prior + seven new tests). Then use the two new `.env` flags above, keeping `SATOU_SUPERTONIC_LIVE_STREAM=true` and existing source/venv paths. Run `python main.py --voice`.
+
+Audition one short greeting, three-sentence Indonesian explanation, bilingual sentence, and interrupted speech (ESC). Compare first-audio times, synthesis/chunk counts, intelligibility, and audible gaps against the same prompts with `MIN_CHUNK_CHARS=0` and `REUSE_AUDIO_DEVICE=false`.
+
+To roll back audio tuning without reverting any code:
+
+```ini
+SATOU_SUPERTONIC_MIN_CHUNK_CHARS=0
+SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE=false
+```
+
+If a microphone or another prompt tries to use pygame mixer during synthesis, keep device reuse disabled until serialized audio ownership is introduced. PR #72 remains a draft until verified on Windows.
