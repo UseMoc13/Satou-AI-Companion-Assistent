@@ -23,21 +23,25 @@ class CoalescingAccumulator:
         if not 0 <= min_chars <= max_chars:
             raise ValueError("Invalid minimum Supertonic streaming chunk size")
         self.sentences = SentenceAccumulator(max_chars)
+        self.max_chars = max_chars
         self.min_chars = min_chars
         self.pending = ""
 
     def _collect(self, phrase: str) -> list[str]:
         if not phrase:
             return []
+        ready = []
+        if self.pending and len(self.pending) + 1 + len(phrase) > self.max_chars:
+            ready.append(self.pending)
+            self.pending = ""
         if not self.pending:
             self.pending = phrase
         else:
             self.pending += " " + phrase
         if len(self.pending) >= self.min_chars:
-            ready = self.pending
+            ready.append(self.pending)
             self.pending = ""
-            return [ready]
-        return []
+        return ready
 
     def feed(self, token: str) -> list[str]:
         result = []
