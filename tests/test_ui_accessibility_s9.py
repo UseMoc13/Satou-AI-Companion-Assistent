@@ -1,0 +1,89 @@
+"""S9 UI Accessibility: exact consent gates, validation and read-only results."""
+import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from satou.tools.ui_accessibility import (
+    UIElement, UIAccessibilityError, inspect_ui_under_cursor,
+    validate_ui_query, _match,
+)
+
+
+class UISearchTests(unittest.TestCase):
+    def test_query_bounds(self):
+        for query in ("", "x", "a" * 81, "bad\x00query"):
+            with self.subTest(query=query), self.assertRaises(ValueError):
+                validate_ui_query(query)
+
+    def test_disabled_does_not_access_mouse_or_windows(self):
+        with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \
+             patch("satou.tools.ui_accessibility._cursor_root_handle") as target:
+            with self.assertRaises(UIAccessibilityError):
+                inspect_ui_under_cursor("Save", enabled=False)
+            target.assert_not_called()
+
+    def test_other_operating_system_is_rejected(self):
+        with patch("satou.tools.ui_accessibility.sys.platform", "linux"), \
+             patch("satou.tools.ui_accessibility._cursor_root_handle") as target:
+            with self.assertRaises(UIAccessibilityError):
+                inspect_ui_under_cursor("Save", enabled=True)
+            target.assert_not_called()
+
+    def test_search_case_insensitive_with_bounded_output(self):
+        elements = [
+            UIElement("button", "Save As", (10, 20, 90, 44)),
+            UIElement("text", "Saving", (10, 60, 90, 90)),
+            UIElement("button", "Save", (10, 100, 90, 140)),
+        ]
+        found = _match(elements, "save", max_results=1)
+        self.assertEqual(found, [elements[0]])
+
+    def test_invalid_limits_do_not_inspect_target(self):
+        with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \
+             patch("satou.tools.ui_accessibility._cursor_root_handle") as target:
+            with self.assertRaises(ValueError):
+                inspect_ui_under_cursor("Save", enabled=True, max_nodes=9999)
+            target.assert_not_called()
+
+
+class UICliTests(unittest.TestCase):
+    def setUp(self):
+        self.ai = SimpleNamespace(settings=SimpleNamespace(window_inspection_enabled=True))
+
+    def test_disabled_skips_approval_and_scanning(self):
+        from satou.cli import handle_command
+        self.ai.settings.window_inspection_enabled = False
+        with patch("builtins.input", side_effect=AssertionError("no prompt")), \
+             patch("satou.tools.ui_accessibility.inspect_ui_under_cursor") as scan:
+            self.assertTrue(handle_command('/screen ui-find "Save"', self.ai))
+            scan.assert_not_called()
+
+    def test_denials_never_scan(self):
+        from satou.cli import handle_command
+        for answer in ("", "ya", "tidak"):
+            with self.subTest(answer=answer), \
+                 patch("builtins.input", return_value=answer), \
+                 patch("satou.tools.ui_accessibility.inspect_ui_under_cursor") as scan:
+                self.assertTrue(handle_command("/screen ui-find Save", self.ai))
+                scan.assert_not_called()
+
+    def test_invalid_term_never_requests_approval(self):
+        from satou.cli import handle_command
+        with patch("builtins.input", side_effect=AssertionError("no prompt")), \
+             patch("satou.tools.ui_accessibility.inspect_ui_under_cursor") as scan:
+            self.assertTrue(handle_command("/screen ui-find x", self.ai))
+            scan.assert_not_called()
+
+    def test_approved_scan_only_once(self):
+        from satou.cli import handle_command
+        results = [UIElement("button", "Save", (10, 20, 90, 44))]
+        stats = {"nodes": 12, "results": 1, "truncated": False, "elapsed": 0.2}
+        with patch("builtins.input", return_value="YA"), \
+             patch("satou.tools.ui_accessibility.inspect_ui_under_cursor",
+                   return_value=(results, stats)) as scan:
+            self.assertTrue(handle_command('/screen ui-find "Save"', self.ai))
+            scan.assert_called_once_with("Save", enabled=True)
+
+
+if __name__ == "__main__":
+    unittest.main()
