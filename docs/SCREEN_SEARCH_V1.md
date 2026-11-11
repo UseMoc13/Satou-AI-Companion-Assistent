@@ -157,3 +157,18 @@ python -m scripts.diagnose_screen_search --image "workspace/screenshots/satou-cr
 This tool does **not** capture the screen again or save outputs. It checks Tesseract PSM 11/6/3 at original scale and PSM 11 at 2x (when the crop is small enough), printing only the counts: recognized word tokens, first target word count, last target word count, and exact phrase matches. The PNG stays local. If the user explicitly wants to inspect the word recognition on a non-sensitive fixture, rerun with `--show-text`; it may reveal OCR text and must not be shared blindly. Delete existing diagnostic screenshots manually after testing.
 
 Interpretation: if first/last word counts are >=7 but phrase matches <7, look at TSV grouping/matcher. If one of those counts <7 in all PSMs, Tesseract failed to recognize at least part of the phrase; request a sanitized cropped PNG for a reproducible image-level investigation. Unit tests on hand-crafted TSV alone cannot prove OCR works on that font.
+
+
+## v1.6: Root-cause fix — literal quotes in Tesseract TSV
+
+Actual user image: seven visible instances of `/screen find-crop "Permission denied"` at different font sizes. The problem was Python `csv.DictReader` with default quote handling: Tesseract TSV does **not** CSV-escape literal quote characters inside the OCR text column. When a word begins with `"Permission`, the default parser treats it as an opening CSV quote and swallows subsequent TSV rows. This made OCR word counts falsely low and phrase matches fail.
+
+Both `satou/tools/screen_find_text.py` and `scripts/diagnose_screen_search.py` now use `csv.DictReader(..., delimiter="\\t", quoting=csv.QUOTE_NONE)` (in actual Python, the delimiter is one tab). Tests exercise seven quoted phrases and the regression where words starting with quotes incorrectly consume the next lines.
+
+**Reproduction against user's uploaded 417×499 PNG in a separate local Linux Tesseract environment** using TSV-level parsing, not a live Windows screenshot:
+- PSM 11, 1×: 6 phrase matches; 24 word rows.
+- PSM 6, 1×: 6 phrase matches; 24 word rows.
+- PSM 11, 2×: 7 phrase matches; 28 word rows.
+- PSM 6, 2×: 7 phrase matches; 28 word rows.
+
+The output indicates the existing dual-scale crop search should be able to combine the 7 matches, but the Windows application itself still requires user regression after pulling. No OCR content is stored/sent online by the application.
