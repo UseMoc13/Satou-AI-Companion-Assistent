@@ -69,6 +69,25 @@ class UISearchTests(unittest.TestCase):
         button.click_input.assert_not_called()
         button.invoke.assert_not_called()
 
+    def test_inspect_searchless_returns_bounded_labels(self):
+        import sys
+        from unittest.mock import MagicMock
+        root = MagicMock()
+        root.element_info.control_type = "ListItem"
+        root.element_info.name = "Project Folder"
+        root.children.return_value = []
+        root.rectangle.return_value = SimpleNamespace(
+            left=10, top=20, right=90, bottom=60
+        )
+        fake = MagicMock()
+        fake.Desktop.return_value.window.return_value.wrapper_object.return_value = root
+        with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \
+             patch("satou.tools.ui_accessibility._cursor_root_handle", return_value=123), \
+             patch.dict(sys.modules, {"pywinauto": fake}):
+            found, stats = inspect_ui_under_cursor(None, enabled=True)
+        self.assertEqual([x.name for x in found], ["Project Folder"])
+        self.assertEqual(stats["labeled"], 1)
+
     def test_invalid_limits_do_not_inspect_target(self):
         with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \
              patch("satou.tools.ui_accessibility._cursor_root_handle") as target:
@@ -104,6 +123,31 @@ class UICliTests(unittest.TestCase):
              patch("satou.tools.ui_accessibility.inspect_ui_under_cursor") as scan:
             self.assertTrue(handle_command("/screen ui-find x", self.ai))
             scan.assert_not_called()
+
+    def test_inspect_denied_never_reads_ui(self):
+        from satou.cli import handle_command
+        with patch("builtins.input", return_value="tidak"), \
+             patch("satou.tools.ui_accessibility.inspect_ui_under_cursor") as scan:
+            self.assertTrue(handle_command("/screen ui-inspect", self.ai))
+            scan.assert_not_called()
+
+    def test_inspect_disabled_never_prompts(self):
+        from satou.cli import handle_command
+        self.ai.settings.window_inspection_enabled = False
+        with patch("builtins.input", side_effect=AssertionError("no prompt")), \
+             patch("satou.tools.ui_accessibility.inspect_ui_under_cursor") as scan:
+            self.assertTrue(handle_command("/screen ui-inspect", self.ai))
+            scan.assert_not_called()
+
+    def test_inspect_authorized_reads_labels_once(self):
+        from satou.cli import handle_command
+        elements = [UIElement("listitem", "Satou-AI-Companion-Assistent", (5, 5, 90, 30))]
+        stats = {"nodes": 30, "labeled": 15, "truncated": False, "elapsed": 0.1}
+        with patch("builtins.input", return_value="YA"), \
+             patch("satou.tools.ui_accessibility.inspect_ui_under_cursor",
+                   return_value=(elements, stats)) as scan:
+            self.assertTrue(handle_command("/screen ui-inspect", self.ai))
+            scan.assert_called_once_with(None, enabled=True)
 
     def test_approved_scan_only_once(self):
         from satou.cli import handle_command
