@@ -81,3 +81,52 @@ Explorer roles `treeitem`, `dataitem`, and `listitem` are now supported,
 and the bounded search explores up to 240 nodes and depth 7. This still does
 not guarantee that Explorer exposes every folder name. Output is **terminal
 text only**, not a highlight; no image, mouse or UI operations are performed.
+
+
+## v1.2 — Visual Highlight & ranked UI search (Windows)
+
+The new explicit command `/screen ui-highlight "Satou-AI"` searches the
+Windows UI Automation **labels** of the window under the cursor and displays
+the matching UI elements on one temporary **frozen screenshot**. The preview
+draws green rectangles and numbered markers and closes with Escape. There
+are no clicks, key presses, UI actions, files or network/model requests.
+
+Unlike `/screen ui-find`, this command also requires
+`SATOU_SCREEN_CAPTURE_ENABLED=true` as well as
+`SATOU_WINDOW_INSPECTION_ENABLED=true`, and describes both UIA inspection
+and screenshot capture **before** asking for fresh uppercase `YA`.
+Screenshots are in memory only. Avoid displaying private information.
+
+The search reads up to 240 UIA nodes/labels and ranks matches in the order
+exact accessible label, prefix, substring, with interactive controls preferred
+and exact duplicate role/name/coordinate results removed. At most 15
+highlight rectangles are drawn, clipped to primary-screen dimensions. A
+window on another monitor may have no visible results. If no UIA labels match,
+no screenshot is taken.
+
+### Regression commands
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m unittest tests.test_ui_accessibility_s9 tests.test_ui_highlight_s9 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Then open File Explorer with a folder named `Satou-AI-Companion-Assistent`:
+
+1. `/screen ui-highlight "Satou-AI"`
+2. Position mouse over **File Explorer** during approval, type `YA` and
+   press Enter without moving mouse back to terminal.
+3. Confirm the frozen screen shows green rectangles around matching controls
+   and pressing Escape closes it.
+4. Repeat for a distinct visible folder/file and verify the coordinates.
+5. Test denial with `tidak` and verify no UI/screen read.
+6. Test a random missing label; should return no results and never capture.
+7. Check that `/screen ui-find` and `/screen find-crop` still function.
+
+**Known limitations:** The preview shows a frozen screenshot, not a live
+transparent overlay, and it may include the whole primary monitor even if
+the selected UIA window occupies only a part of it. UIA may expose inaccessible,
+off-screen or custom widgets inconsistently. There is no automatic OCR fallback
+in this version; users can run `/screen find-crop` separately for visual text.
