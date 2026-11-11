@@ -36,6 +36,36 @@ class OCRMatchTests(unittest.TestCase):
         tsv = HEADER + row(1, 1, 10, "Permission") + row(1, 1, 70, "denied", block=2)
         self.assertEqual(find_matches_in_tsv(tsv, "permission denied"), [])
 
+    def test_large_phrase_split_into_adjacent_tesseract_blocks(self):
+        # Each word is recognised, but Tesseract assigns different blocks.
+        text = HEADER
+        text += "5\t1\t1\t1\t1\t1\t40\t30\t240\t68\t95\tPermission\n"
+        text += "5\t1\t2\t1\t1\t1\t297\t31\t170\t66\t95\tdenied\n"
+        matches = find_matches_in_tsv(text, "Permission denied")
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0].box, (40, 30, 467, 98))
+
+    def test_seven_sizes_can_match_separate_ocr_blocks(self):
+        text = HEADER
+        for size, top in ((10, 5), (14, 45), (20, 90), (28, 140),
+                          (38, 210), (50, 300), (70, 420)):
+            text += (f"5\t1\t{size}\t1\t1\t1\t20\t{top}\t{size * 5}\t{size}\t90\tPermission\n")
+            text += (f"5\t1\t{size + 100}\t1\t1\t1\t{26 + size * 5}\t{top}\t{size * 4}\t{size}\t90\tdenied\n")
+        matches = find_matches_in_tsv(text, "Permission denied")
+        self.assertEqual(len(matches), 7)
+
+    def test_spatial_fallback_does_not_merge_distant_columns(self):
+        text = HEADER
+        text += "5\t1\t1\t1\t1\t1\t10\t20\t100\t40\t90\tPermission\n"
+        text += "5\t1\t2\t1\t1\t1\t400\t20\t100\t40\t90\tdenied\n"
+        self.assertEqual(find_matches_in_tsv(text, "Permission denied"), [])
+
+    def test_spatial_fallback_does_not_merge_different_rows(self):
+        text = HEADER
+        text += "5\t1\t1\t1\t1\t1\t10\t20\t100\t50\t90\tPermission\n"
+        text += "5\t1\t2\t1\t1\t1\t116\t100\t100\t50\t90\tdenied\n"
+        self.assertEqual(find_matches_in_tsv(text, "Permission denied"), [])
+
     def test_multiple_matches_limited(self):
         tsv = HEADER + "".join(row(i, 1, 10, "error", top=20+i*15) for i in range(1, 25))
         self.assertEqual(len(find_matches_in_tsv(tsv, "error", max_matches=3)), 3)
