@@ -85,3 +85,17 @@ python -m scripts.rvc_preflight --rvc-python "models/rvc-runtime/.venv/Scripts/p
 This is a local compatibility check only, not an inference benchmark. `--help` does not demonstrate that dependencies, the model architecture, pitch extraction or output quality work. For verification of the speaker model and resulting WAV, use `scripts.rvc_offline_audition` with a checkpoint that you have rights to use. The RVC backend remains fully optional and is NOT connected to live voice mode.
 
 Source verification: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/infer/cli.py and https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/docs/en/cli.md
+
+## S8.4-C — Quality comparison after successful Zeta offline inference
+
+Observed user benchmark: Supertonic 7.81s; cold RVC conversion 17.78s using PM, index-rate=0. These are offline sequential timings, **not** warmed live chunk latency. User judged Zeta output unlike web demo. The CLI printed speaker embedding range 0-108; this is an embedding capacity, not proof of 109 independently trained voices.
+
+For apples-to-apples testing, reuse the exact same baseline WAV with `--input-wav`. The adapter now accepts explicit `--rvc-index` and `--speaker-id`, validates supplied local paths, and passes them to upstream CLI. If `--index-rate` is positive, `--rvc-index` is required. No auto-discovery of untrusted index files.
+
+```powershell
+python -m scripts.rvc_offline_audition --rvc-python "models/rvc-runtime/.venv/Scripts/python.exe" --rvc-source "models/rvc-runtime" --rvc-model "models/rvc-voices/zetaTest.pth" --input-wav "models/rvc-benchmark-zeta-04/satou-original.wav" --output-dir "models/rvc-zeta-rmvpe-noindex" --f0-method rmvpe --index-rate 0 --speaker-id 0
+
+python -m scripts.rvc_offline_audition --rvc-python "models/rvc-runtime/.venv/Scripts/python.exe" --rvc-source "models/rvc-runtime" --rvc-model "models/rvc-voices/zetaTest.pth" --input-wav "models/rvc-benchmark-zeta-04/satou-original.wav" --output-dir "models/rvc-zeta-rmvpe-index" --f0-method rmvpe --rvc-index "models/rvc-voices/added_IVF462_Flat_nprobe_1_zetaTest_v2.index" --index-rate 0.5 --speaker-id 0
+```
+
+Do not evaluate speaker resemblance from a single short utterance alone. Compare clarity, F0, pitch, formants, noise and latency, respecting voice/model usage rights. Keep RVC disabled in live Satou until warmed worker and GPU-memory benchmarks demonstrate viability.
