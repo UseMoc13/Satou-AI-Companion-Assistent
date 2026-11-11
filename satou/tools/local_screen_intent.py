@@ -21,7 +21,7 @@ _SCREEN = re.compile(
 _FIND = re.compile(
     r"\b(?:cari|carikan|temukan|menemukan|mencari|find|locate|"
     r"tunjuk(?:kan)?|tunjukin|lihat|letak|posisi|where|"
-    r"ada\s+di\s+mana|nggak\s+(?:bisa|ketemu))\b", re.I
+    r"ada\s+di\s+mana|di\s+mana|dimana|nggak\s+(?:bisa|ketemu))\b", re.I
 )
 _QUESTION = re.compile(r"\b(?:apa\s+itu|jelaskan|mengapa|kenapa|bagaimana\s+cara|tutorial|cara\s+membuat)\b", re.I)
 _RISK = re.compile(
