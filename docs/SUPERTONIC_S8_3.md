@@ -320,3 +320,17 @@ python -m unittest discover -s tests -v
 Expected total **694** if only four tests are newly added (690 previously). Test a short opening word, a sentence with a quiet final consonant, two language chunks, ESC interruption, and one turn after 30+ minutes idle. If ESC is pressed during speech, cutting audio is expected and must take priority over any padding.
 
 The existing Piper path and voice model weights are unchanged. PR #72 remains in draft until this experiment has been verified on the target Windows machine.
+
+## S8.3-H hotfix — PCM padding clicks and 2 test failures (2026-11-11)
+
+The Windows run after enabling 60/120ms padding reported 2 failures: expected 4,560 samples but got 17,520; expected 3,840 but got 14,640. **Confirmed root cause:** the original padding helper wrote the four ASCII bytes `\\x00` repeatedly instead of a single zero byte. That added nonzero wave data (audible ticks/crackles) and multiplied the padding size by four. The code now uses `bytes(count)` for actual digital silence; the original TTS samples and WAV header are preserved. A fifth targeted test guards against recurrence.
+
+```powershell
+git pull --ff-only
+python -m unittest tests.test_supertonic_edges_s8_3h -v
+python -m unittest discover -s tests -v
+```
+
+Expect **695 total** tests (690 previous + five new), provided all other tests unchanged. Do not treat test success as an acoustic quality guarantee. For voice audition, use *less* padding first: `SATOU_SUPERTONIC_LEAD_PAD_MS=20`, `SATOU_SUPERTONIC_TAIL_PAD_MS=40`. This reduces the audible pause from 180ms to 60ms per chunk. Compare against both zero padding and 60/120. Restart `python main.py --voice` after editing .env. At each phrase boundary, listen for a click and any truncated onset/offset; check long code-related speech such as the user's Python/JavaScript comparison with curly braces. Do not attempt RVC until audio quality is clean.
+
+A short silence at `{ }` may instead come from literal symbol pronunciation or chunking and is distinct from the binary-padding bug. If it persists after the fix, compare non-streaming mode against live mode (change only `SATOU_SUPERTONIC_LIVE_STREAM=false`) to determine whether it is a streaming boundary or Supertonic synthesis behaviour.
