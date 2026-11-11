@@ -103,19 +103,24 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
     preview_seconds = 0.0
     stats = {"nodes": 0, "truncated": False}
     window_rect = None
+    pinned_handle = None
     if scope == "window":
         from satou.tools.window_ocr_region import (
             WindowRegionError, window_rect_under_cursor,
         )
+        from satou.tools.ui_accessibility import _cursor_root_handle
         try:
-            window_rect = window_rect_under_cursor()
-        except WindowRegionError as exc:
+            pinned_handle = _cursor_root_handle()
+            window_rect = window_rect_under_cursor(root_handle=pinned_handle)
+        except (WindowRegionError, UIAccessibilityError) as exc:
             raise UnifiedScreenSearchError(
                 "Batas jendela tidak tersedia; pencarian dibatalkan tanpa fallback layar penuh."
             ) from exc
     try:
+        scan_options = {"root_handle": pinned_handle} if pinned_handle is not None else {}
         candidates, stats = inspect_ui_under_cursor(
-            None, enabled=True, max_nodes=240, max_depth=7, max_results=240
+            None, enabled=True, max_nodes=240, max_depth=7, max_results=240,
+            **scan_options
         )
         ui_matches = rank_ui_matches(candidates, query)
     except UIAccessibilityError:
