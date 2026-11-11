@@ -99,3 +99,9 @@ python -m scripts.rvc_offline_audition --rvc-python "models/rvc-runtime/.venv/Sc
 ```
 
 Do not evaluate speaker resemblance from a single short utterance alone. Compare clarity, F0, pitch, formants, noise and latency, respecting voice/model usage rights. Keep RVC disabled in live Satou until warmed worker and GPU-memory benchmarks demonstrate viability.
+
+## Decision — RVC deferred after S8.4-C (2026-11-11)
+
+User chose to **pause RVC work until the core Satou companion goals are complete**. Latest Windows checks: 14/14 RVC unit tests passed, CUDA active. Successful cold offline conversions: PM/no index 17.78s, RMVPE/no index 29.34s, RMVPE/index 0.5 16.62s, RMVPE/index 0.5/pitch +3 15.09s. The user judged the converted voice robotic and unlike the downloaded demo. These durations include model startup and cannot be equated to streaming latency. No live RVC integration or change to default Supertonic voice was made.
+
+Preserve standalone RVC adapter and documentation for future revisit, but do not add RVC runtime requirements or enable RVC by default. The proposed next major milestone is **screen awareness and vision**, initially explicit, user-triggered, local, read-only screenshot capture with permission boundaries and tests before any model-driven computer control. Re-evaluate this plan against available repository components and regression tests at implementation time.
