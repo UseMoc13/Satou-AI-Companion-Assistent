@@ -106,3 +106,18 @@ Manual checklist:
 6. Check `workspace/screenshots` before and after: this command should not add files.
 
 This remains a text OCR utility, not object identification, visual search, or accessibility-tree inspection.
+
+
+## Small-font recognition improvement (v1.2)
+
+`/screen find-crop` now runs original-resolution OCR and, for selected regions up to 2,000,000 pixels, a second 2× LANCZOS-upscaled OCR pass. Coordinates from the enhanced pass are mapped back to the frozen original screenshot and overlapping rectangles are deduplicated. Both passes run locally and in memory, without saving images or using cloud/LLMs. Large selected regions keep the original-only behavior to bound memory/time. The extra pass may increase latency and cannot reconstruct text pixels that were never captured.
+
+Verify with a small-font phrase and a normal-font phrase in Notepad or a browser, including two separate occurrences in the same selected region. Compare with the previous version and confirm highlighting remains aligned. Use Esc to cancel, and check no extra screenshot files appear.
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/screen_find_text.py tests/test_screen_find_crop_v1.py
+python -m unittest tests.test_screen_find_crop_v1 tests.test_screen_find_text_v1 -v
+python -m unittest discover -s tests -v
+python main.py
+```
