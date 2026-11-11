@@ -133,3 +133,12 @@ The selected-crop command now combines three bounded local OCR attempts:
 Matches retain their screenshot-pixel coordinates and are de-duplicated across OCR passes. Elapsed time is the sum of attempted OCR times. Secondary pass failures preserve earlier successful matches. No image/text files are created, no cloud/network/LLM use, no clicks. This is a heuristic OCR improvement, not a guarantee of all fonts.
 
 Regression: create seven instances of the exact phrase `Permission denied` at different sizes in the same document, ensuring all text is visible. Select all seven with `/screen find-crop "Permission denied"`, then select the largest phrase alone, then the smallest alone. Check the number of matches and whether green highlights are positioned correctly. The old stale 0.25s mock timing assertion has been updated for multiple OCR passes.
+
+
+## v1.4: Cross-block phrase matching and diagnosis
+
+Tesseract sometimes identifies visually adjacent large-font words as different blocks or lines. Previously `find_matches_in_tsv` required the phrase to be inside exactly one OCR line. v1.4 adds a bounded fallback that joins actual OCR word rectangles only when words match the query in order, lie on the same horizontal baseline, belong to the same page and have a small gap relative to glyph height. It does not join remote columns or separate vertical lines.
+
+To distinguish OCR recognition errors from search-matching errors, run the existing explicit `/screen crop-ocr` tool on the **same problematic large-font phrase**. It prints raw OCR text in the terminal; compare it locally against the expected phrase. This diagnostic crop is saved in `workspace/screenshots`; remove it manually afterward. Do not share private screenshot contents or transcript. If `crop-ocr` does not read the two words correctly, the remaining issue is OCR recognition/capture, not phrase grouping; do not assume the matcher is fixed merely because unit tests pass.
+
+Regression tests: `python -m unittest tests.test_screen_find_text_v1 tests.test_screen_find_crop_v1 -v`, then `python -m unittest discover -s tests -v`. Manually test one very large and seven different font sizes in one crop.
