@@ -1,0 +1,61 @@
+# Satou S8.4-A — Offline RVC audition
+
+## Baseline
+
+The latest Windows result passed 710/710 tests. The user reported no distracting pauses in either S8.3-J listening comparison. Do not make aggressive edge-silence trimming the default.
+
+Recommended Supertonic .env baseline:
+
+    SATOU_TTS_BACKEND=supertonic
+    SATOU_LLM_STREAMING=true
+    SATOU_SUPERTONIC_LIVE_STREAM=true
+    SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE=true
+    SATOU_SUPERTONIC_MIN_CHUNK_CHARS=35
+    SATOU_SUPERTONIC_SPEAK_CODE_SYMBOLS=true
+    SATOU_SUPERTONIC_VOLUME_GAIN=1.5
+    SATOU_SUPERTONIC_SPEED=1.15
+    SATOU_SUPERTONIC_STEPS=8
+    SATOU_SUPERTONIC_LEAD_PAD_MS=20
+    SATOU_SUPERTONIC_TAIL_PAD_MS=40
+    SATOU_SUPERTONIC_TRIM_EDGE_SILENCE_MS=0
+
+## Architecture and safeguards
+
+Long-term pipeline: Supertonic 3 -> optional RVC converter -> playback.
+
+S8.4-A does NOT enable RVC in live voice mode. It provides an explicit offline adapter in satou/voice/rvc_offline.py and a standalone audition command, so the 4GB RTX 3050 and the Ollama model are not forced to compete for VRAM during voice streaming.
+
+The adapter calls the official RVC-Project offline CLI with fixed arguments, no shell, no automatic model downloads, bounded timeout, and cancellation. It refuses to overwrite original WAV audio. It requires a separate trusted RVC environment and locally provided model. PyTorch model checkpoints (.pth) are not safe to load from untrusted parties: use a model you own or have permission to use, from a source you trust. Do not commit models, datasets, WAVs or virtual environments.
+
+Official CLI guide:
+https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/docs/en/cli.md
+
+## First tests
+
+Stop voice mode and run:
+
+    cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
+    git pull --ff-only
+    python -m unittest tests.test_rvc_offline_s8_4a -v
+    python -m unittest discover -s tests -v
+
+Expected total: 719 (710 previously + 9 new tests), if unchanged.
+
+## Optional offline audition after installing an RVC runtime
+
+Install RVC in a separate environment, not Satou's main .venv. Place the RVC checkout, its isolated Python environment, and a trusted inference-ready .pth model inside Git-ignored models/ locations. These are example paths, not guaranteed installed files.
+
+    python -m scripts.rvc_offline_audition --rvc-python "models/rvc-runtime/.venv/Scripts/python.exe" --rvc-source "models/rvc-runtime" --rvc-model "models/rvc-voices/myvoice.pth" --output-dir "workspace/rvc-audition-01" --f0-method pm --index-rate 0
+
+The command synthesizes a fixed Indonesian Satou voice test sentence then converts it through RVC, saving two WAVs under the chosen output directory:
+
+    satou-original.wav
+    satou-rvc.wav
+
+Listen locally and compare articulation, voice quality, latency, and conversion duration. Run with a NEW output directory for each audition. PM is an initial relatively CPU-friendly F0 choice; zero index-rate avoids requiring a retrieval index. This is NOT a warmed persistent RVC worker or an indicator of live latency.
+
+If you have not installed RVC, stop after the unit tests. Supertonic voice mode remains unchanged. Only design S8.4-B persistent conversion after evaluating voice quality, GPU contention, and end-to-end latency.
+
+## Rollback
+
+RVC is completely opt-in and not linked to streaming or microphone processing in this stage. No .env changes are required. Existing Piper, Supertonic, memory and tool confirmation behavior are retained.
