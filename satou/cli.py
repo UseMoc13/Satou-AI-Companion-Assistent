@@ -78,6 +78,15 @@ def handle_command(command: str, ai: Assistant) -> bool:
         if mode not in {"fallback", "combined"}:
             print("[Satou] SATOU_SCREEN_SEARCH_MODE harus fallback atau combined.")
             return True
+        scope = getattr(s, "screen_search_scope", "screen")
+        if scope not in {"screen", "window"}:
+            print("[Satou] SATOU_SCREEN_SEARCH_SCOPE harus screen atau window.")
+            return True
+        if scope == "window":
+            print("[Satou] Scope window: hasil UIA dan OCR dibatasi pada "
+                  "jendela di bawah kursor yang terlihat di monitor utama.")
+            print("[Satou] Jendela tertutup sebagian dapat memuat tampilan aplikasi lain "
+                  "pada area yang tertutup; pastikan jendela target terlihat.")
         if mode == "combined":
             print("[Satou] Mode combined: UIA dan OCR Tesseract lokal selalu "
                   "dijalankan setelah izin, meskipun UIA sudah menemukan hasil.")
@@ -94,7 +103,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         try:
             result = unified_screen_search(
                 query, ui_enabled=True, capture_enabled=True, ocr_enabled=True,
-                **({"mode": "combined"} if mode == "combined" else {})
+                **({"mode": "combined"} if mode == "combined" else {}),
+                **({"scope": "window"} if scope == "window" else {})
             )
         except (UnifiedScreenSearchError, ValueError) as exc:
             print(f"[Satou] Unified Find gagal: {exc}")
@@ -103,6 +113,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
                       "hybrid": "UIA + OCR (hybrid)"}.get(result.source, "Unknown")
             print(f"[Satou] Metode: {method} | {len(result.matches)} kecocokan "
                   f"| {result.elapsed:.2f}s | {result.nodes} node UIA.")
+            if result.scope == "window":
+                print(f"[Satou] Area jendela yang dipindai: {result.scan_region}. "
+                      "Koordinat highlight tetap relatif ke layar utama.")
             print(f"[Satou] Profil durasi: UIA={result.uia_seconds:.3f}s | "
                   f"capture={result.capture_seconds:.3f}s | "
                   f"OCR={result.ocr_seconds:.3f}s | "
