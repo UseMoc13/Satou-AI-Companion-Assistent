@@ -130,3 +130,56 @@ transparent overlay, and it may include the whole primary monitor even if
 the selected UIA window occupies only a part of it. UIA may expose inaccessible,
 off-screen or custom widgets inconsistently. There is no automatic OCR fallback
 in this version; users can run `/screen find-crop` separately for visual text.
+
+
+## v1.3 — Unified Screen Search: UIA first, OCR fallback
+
+Run `/screen find "Satou-AI"` while File Explorer is visible, or
+`/screen find "Permission denied"` for plain text. The single command:
+
+- Requires `SATOU_WINDOW_INSPECTION_ENABLED=true`,
+  `SATOU_SCREEN_CAPTURE_ENABLED=true`, and
+  `SATOU_SCREEN_OCR_ENABLED=true`. It never runs when a flag is disabled.
+- Explains the UIA + screenshot + possible local OCR scan before requesting
+  uppercase `YA` **every time**. Move the mouse over the target window
+  before confirming in the terminal.
+- Inspects up to 240 UIA nodes in the root window **under the pointer** and
+  ranks accessible labels (excluding Edit names/values).
+- Captures the **primary monitor** once into RAM for a frozen preview.
+  If a UIA match is actually visible on that monitor, skip OCR completely.
+- If no visible UIA match exists, run Tesseract PSM 11 on that same in-RAM
+  screenshot; print `Metode: OCR Tesseract`. OCR is a fallback for visual
+  *text*, not general image or object recognition.
+- Display up to 15 green highlighted rectangles. Press Esc to close.
+  No file, clipboard, network, LLM, clicking or typing is involved.
+- If UIA access is unavailable, the one-time approval already covers
+  the local screenshot/OCR fallback. No raw COM exception or surrounding
+  OCR text is echoed. If OCR itself fails, the command reports a sanitized
+  error rather than guessing.
+
+### Test plan
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/unified_screen_search.py satou/cli.py
+python -m unittest tests.test_unified_screen_search_s9 tests.test_ui_highlight_s9 tests.test_ui_accessibility_s9 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+1. `/screen find "Satou-AI"` over Explorer. Expect `Metode: UI Automation`,
+   green highlight, and *no Tesseract execution*.
+2. `/screen find "Permission denied"` over a readable text page with that
+   phrase, not exposed as an accessibility label. Expect
+   `Metode: OCR Tesseract` and highlighted text.
+3. Deny with `tidak`; no UI or screenshot is read.
+4. Search an absent phrase; expect 0 matches, no crash.
+5. Ensure `/screen ui-find`, `/screen ui-highlight` and
+   `/screen find-crop` still work.
+
+**Boundaries:** v1.3 does not combine UIA and OCR results when UIA already
+matches; its precedence is intentional to avoid redundant OCR. It does not
+highlight off-primary-monitor controls. OCR is full primary-monitor PSM 11
+only, so small/large stylized text may still require the existing
+`/screen find-crop` multi-pass processing. This is not a live transparent
+overlay; the preview temporarily covers the desktop with a frozen screenshot.
