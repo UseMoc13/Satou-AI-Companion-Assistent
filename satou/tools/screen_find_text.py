@@ -261,30 +261,42 @@ def find_text_in_selected_crop(term: str, *, enabled: bool, show_preview: bool =
                     and right - left >= 20 and bottom - top >= 20):
                 raise ScreenSearchError("Area crop tidak valid.")
             with screenshot.crop(rectangle) as cropped:
-                native, elapsed = ocr_search_image(cropped, term, psm=11)
-                hits = _remap_crop_matches(
-                    native, left=left, top=top, scale=1,
-                    crop_width=cropped.width, crop_height=cropped.height,
-                )
-                # A second, bounded OCR pass helps small UI fonts without a vision model.
-                # Keep original-size results as the baseline; extra passes remain RAM-only.
+                hits: list[TextMatch] = []
+                elapsed = 0.0
+
+                def merge_pass(image, *, psm: int, scale: int) -> None:
+                    nonlocal elapsed
+                    try:
+                        found, duration = ocr_search_image(image, term, psm=psm)
+                    except ScreenSearchError:
+                        # Keep a successful pass if a secondary OCR mode fails.
+                        if not completed_passes:
+                            raise
+                        return
+                    completed_passes.append((psm, scale))
+                    elapsed += duration
+                    for match in _remap_crop_matches(
+                        found, left=left, top=top, scale=scale,
+                        crop_width=cropped.width, crop_height=cropped.height,
+                    ):
+                        if len(hits) >= 15:
+                            break
+                        if not _overlaps_existing(match.box, hits):
+                            hits.append(match)
+
+                completed_passes: list[tuple[int, int]] = []
+                # Sparse-text mode for general UI and uniform-block mode for
+                # large type / single-line or mixed-font text layouts.
+                merge_pass(cropped, psm=11, scale=1)
+                merge_pass(cropped, psm=6, scale=1)
+
+                # Upscaled sparse OCR recovers small characters where possible.
+                # Bound the extra memory/cost; do not enlarge the full screen.
                 if cropped.width * cropped.height <= 2_000_000:
                     from PIL import Image
                     with cropped.resize((cropped.width * 2, cropped.height * 2),
                                         resample=Image.Resampling.LANCZOS) as enlarged:
-                        try:
-                            enhanced, extra_seconds = ocr_search_image(
-                                enlarged, term, psm=11,
-                            )
-                        except ScreenSearchError:
-                            enhanced, extra_seconds = [], 0.0
-                    elapsed += extra_seconds
-                    for hit in _remap_crop_matches(
-                        enhanced, left=left, top=top, scale=2,
-                        crop_width=cropped.width, crop_height=cropped.height,
-                    ):
-                        if not _overlaps_existing(hit.box, hits) and len(hits) < 15:
-                            hits.append(hit)
+                        merge_pass(enlarged, psm=11, scale=2)
             if show_preview and hits:
                 show_highlights(screenshot, hits)
             return hits, elapsed
