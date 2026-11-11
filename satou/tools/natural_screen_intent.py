@@ -20,7 +20,7 @@ _PREFIX = re.compile(
     re.IGNORECASE,
 )
 _SUFFIX = re.compile(
-    r"\s+(?:(?:di|pada|dalam)\s+)?"
+    r"\s+(?:(?:di|pada|dalam|on|in)\s+)?"
     r"(?:layar(?:\s+(?:ini|saya))?|screen|"
     r"aplikasi\s+ini|jendela\s+ini|window\s+ini)\s*[.!?]*$",
     re.IGNORECASE,
