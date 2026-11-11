@@ -28,7 +28,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /ask PERMINTAAN, /tool-audit, /screen status|capture|crop|crop-ocr,')
-        print('         /screen find-text KATA_ATAU_FRASE, /screen windows,')
+        print('         /screen find-text KATA_ATAU_FRASE, /screen find-crop FRASE, /screen windows,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
@@ -49,12 +49,50 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/screen status':
         state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
         print(f"[Satou] S9.1 screen capture: {state}.")
-        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen windows, /screen windows titles.")
+        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen find-crop TEKS, /screen windows, /screen windows titles.")
         ocr_state = "enabled" if getattr(s, "screen_ocr_enabled", False) else "disabled"
         print(f"[Satou] Screen OCR: {ocr_state}; crop membutuhkan mouse dan persetujuan YA.")
         windows_state = "enabled" if getattr(s, "window_inspection_enabled", False) else "disabled"
         print(f"[Satou] S9.3-A window inspection: {windows_state}.")
         print("[Satou] Screenshot tersimpan lokal di workspace/screenshots; hapus manual saat tidak dibutuhkan.")
+    elif command == '/screen find-crop' or command.startswith('/screen find-crop '):
+        from satou.tools.screen_find_text import (
+            ScreenSearchError, find_text_in_selected_crop, validate_search_term,
+        )
+        raw = command[len('/screen find-crop'):].strip()
+        if not raw:
+            print('[Satou] Format: /screen find-crop "KATA ATAU FRASE"')
+            return True
+        query = raw[1:-1] if raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_search_term(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not getattr(s, "screen_capture_enabled", False) or not getattr(s, "screen_ocr_enabled", False):
+            print("[Satou] Find Crop memerlukan SATOU_SCREEN_CAPTURE_ENABLED=true dan SATOU_SCREEN_OCR_ENABLED=true.")
+            return True
+        print("[Satou] Find Crop mengambil satu screenshot sementara di memori.")
+        print("[Satou] Setelah izin, klik-tarik untuk memilih area; Esc membatalkan.")
+        print("[Satou] OCR hanya pada area tersebut. Tidak menyimpan gambar/teks atau menghubungi AI/cloud.")
+        if input("Izinkan pencarian teks di area layar kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Pencarian dibatalkan tanpa membaca layar.")
+            return True
+        try:
+            result = find_text_in_selected_crop(query, enabled=True)
+        except (ScreenSearchError, ValueError) as exc:
+            print(f"[Satou] Find Crop gagal: {exc}")
+        else:
+            if result is None:
+                print("[Satou] Seleksi dibatalkan; tidak ada OCR yang dijalankan.")
+            else:
+                matches, elapsed = result
+                print(f"[Satou] Ditemukan {len(matches)} kecocokan OCR dalam area pilihan (maks. 15) dalam {elapsed:.2f}s.")
+                for i, match in enumerate(matches, 1):
+                    print(f"  #{i} koordinat layar (left, top, right, bottom): {match.box}")
+                if not matches:
+                    print("[Satou] Tidak ditemukan; OCR tidak menjamin semua teks dapat terbaca.")
+                print("[Satou] Highlight hanya pada screenshot beku, tidak mengklik aplikasi.")
     elif command.startswith('/screen find-text'):
         from satou.tools.screen_find_text import (
             ScreenSearchError, find_text_on_primary_screen, validate_search_term,
