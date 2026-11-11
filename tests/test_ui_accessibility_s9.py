@@ -38,6 +38,37 @@ class UISearchTests(unittest.TestCase):
         found = _match(elements, "save", max_results=1)
         self.assertEqual(found, [elements[0]])
 
+    def test_uia_traversal_never_reads_edit_value_or_invokes_controls(self):
+        import sys
+        from unittest.mock import MagicMock
+        from satou.tools.ui_accessibility import inspect_ui_under_cursor
+
+        def node(role, name, children=()):
+            obj = MagicMock()
+            obj.element_info.control_type = role
+            obj.element_info.name = name
+            obj.children.return_value = list(children)
+            obj.rectangle.return_value = SimpleNamespace(
+                left=10, top=20, right=80, bottom=50
+            )
+            return obj
+
+        edit = node("Edit", "private typed content")
+        button = node("Button", "Save")
+        root = node("Window", "Example", [edit, button])
+        fake = MagicMock()
+        fake.Desktop.return_value.window.return_value.wrapper_object.return_value = root
+        with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \\
+             patch("satou.tools.ui_accessibility._cursor_root_handle", return_value=123), \\
+             patch.dict(sys.modules, {"pywinauto": fake}):
+            matches, stats = inspect_ui_under_cursor("Save", enabled=True)
+        self.assertEqual([m.name for m in matches], ["Save"])
+        self.assertEqual(stats["nodes"], 3)
+        self.assertNotIn("private", str(matches))
+        edit.get_value.assert_not_called()
+        button.click_input.assert_not_called()
+        button.invoke.assert_not_called()
+
     def test_invalid_limits_do_not_inspect_target(self):
         with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \
              patch("satou.tools.ui_accessibility._cursor_root_handle") as target:
