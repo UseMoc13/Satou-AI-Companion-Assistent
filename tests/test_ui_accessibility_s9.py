@@ -77,6 +77,36 @@ class UISearchTests(unittest.TestCase):
         button.click_input.assert_not_called()
         button.invoke.assert_not_called()
 
+    def test_pinned_handle_never_resamples_cursor(self):
+        import sys
+        from unittest.mock import MagicMock
+        node = MagicMock()
+        node.element_info.control_type = "Button"
+        node.element_info.name = "Save"
+        node.children.return_value = []
+        node.rectangle.return_value = SimpleNamespace(
+            left=10, top=20, right=100, bottom=50
+        )
+        fake = MagicMock()
+        fake.Desktop.return_value.window.return_value.wrapper_object.return_value = node
+        with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \
+             patch("satou.tools.ui_accessibility._cursor_root_handle") as cursor, \
+             patch.dict(sys.modules, {"pywinauto": fake}):
+            found, stats = inspect_ui_under_cursor(
+                "Save", enabled=True, root_handle=987
+            )
+        cursor.assert_not_called()
+        fake.Desktop.return_value.window.assert_called_once_with(handle=987)
+        self.assertEqual(len(found), 1)
+
+    def test_invalid_pinned_handle_fails_without_any_cursor_read(self):
+        with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \
+             patch("satou.tools.ui_accessibility._cursor_root_handle") as cursor:
+            for bad in (0, -12, True, "123"):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    inspect_ui_under_cursor("Save", enabled=True, root_handle=bad)
+        cursor.assert_not_called()
+
     def test_inspect_searchless_returns_bounded_labels(self):
         import sys
         from unittest.mock import MagicMock
