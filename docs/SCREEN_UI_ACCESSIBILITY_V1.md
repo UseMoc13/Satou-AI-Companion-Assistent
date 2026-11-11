@@ -529,3 +529,58 @@ screenshot size, and denied approval. It can be run on a single-monitor
 Windows laptop and cannot prove real dual-display alignment.
 If secondary-monitor placement is wrong or the preview is scaled,
 turn `SATOU_SCREEN_MULTI_MONITOR_ENABLED=false` and restart Satou.
+
+
+## S10.1 — Typed natural-language search bridge (opt-in)
+
+Satou can now recognize a **narrow, deterministic** set of typed messages
+in the ordinary terminal chat loop and route them to the pre-existing
+`/screen find` flow, with its own fresh uppercase `YA` permission.
+No local/cloud LLM is trusted to decide or authorize the action.
+
+In local `.env` (restart Satou after editing):
+
+```dotenv
+SATOU_SCREEN_NATURAL_LANGUAGE_ENABLED=true
+SATOU_WINDOW_INSPECTION_ENABLED=true
+SATOU_SCREEN_CAPTURE_ENABLED=true
+SATOU_SCREEN_OCR_ENABLED=true
+SATOU_SCREEN_SEARCH_MODE=fallback
+SATOU_SCREEN_SEARCH_SCOPE=window
+```
+
+Examples for **typed terminal input**, not microphone voice:
+
+- `Satou, cari tombol Save di layar`
+- `Tolong temukan teks 'Permission denied' di layar.`
+- `Find button Refresh on screen`
+- `Carikan tulisan Satou-AI di aplikasi ini`
+
+When a typed phrase matches this limited grammar, the terminal prints
+the extracted search target and invokes the same `/screen find "TEXT"`
+handler, which **still requires a separate `YA`** for each request.
+Typing `tidak` cancels without screenshot, OCR or UIA. A nonmatching
+phrase continues as regular chat, and no screenshot data is forwarded
+to a language model. Screen access is never implied by chat history.
+
+This bridge explicitly rejects combined actions such as "cari tombol
+Save lalu klik" and ambiguous targets such as "cari tombol itu di layar".
+It does not automate clicks, operate desktop applications, or perform
+Find Object/Find Image. In voice mode, STT text is **not routed** to this
+typed-only bridge. The existing explicit slash command remains available
+when this opt-in is disabled.
+
+### Test commands
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/natural_screen_intent.py satou/cli.py satou/settings.py
+python -m unittest tests.test_natural_screen_intent_s10 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+The new tests simulate the consent boundary; actual Windows highlight
+alignment still depends on the earlier S9 functionality and local DPI
+settings. Keep `SATOU_SCREEN_MULTI_MONITOR_ENABLED=false` unless
+you intentionally want to experiment with the unverified S9 v1.9 mode.
