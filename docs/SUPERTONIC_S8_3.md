@@ -291,3 +291,32 @@ SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE=true
 Ask `Jelaskan Python dalam bahasa Indonesia, then explain it in English, masing-masing satu kalimat.`, then a longer explicit detailed request. Confirm complete sentences, no `StreamProviderError`, accent switches, cancellation still works, and no unapproved PC tool operation occurs. If the detailed request still hits the limit, ask for a shorter reply or raise the cap deliberately and retest.
 
 Do not merge PR #72 before all unit tests and real streaming voice tests pass. Piper remains the fallback via `SATOU_TTS_BACKEND=piper`.
+
+## S8.3-H — Audio word-boundary preservation & AFK reload investigation
+
+Windows observation: 690/690 tests passed. English + Indonesian bilingual response used `lang=id` then `lang=en`; a request after the user's AFK returned a very slow Ollama first token (16.90 sec) while Supertonic preload took 1.74 sec at initial startup. This is consistent with the LLM having to reload after `SATOU_OLLAMA_KEEP_ALIVE` expires (default `30m`), **not evidence that Supertonic unloaded**. To check, run `ollama ps` before and after idle. With sufficient headroom, try `SATOU_OLLAMA_KEEP_ALIVE=1h`; avoid indefinite retention without monitoring GPU memory, particularly on 4 GB VRAM.
+
+A separate audio issue reported by the user is *sometimes a clipped first or last spoken syllable*. The present pygame live player loads/starts/stops/unloads a separate WAV for every TTS chunk. The new optional `SATOU_SUPERTONIC_LEAD_PAD_MS` and `SATOU_SUPERTONIC_TAIL_PAD_MS` prepend/append exact digital silence **without trimming, resampling, or modifying synthesized samples**. They are disabled by default so existing behavior is unchanged.
+
+Try locally:
+
+```ini
+SATOU_SUPERTONIC_LEAD_PAD_MS=60
+SATOU_SUPERTONIC_TAIL_PAD_MS=120
+SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE=true
+SATOU_OLLAMA_KEEP_ALIVE=1h
+```
+
+Use `SATOU_SUPERTONIC_MIN_CHUNK_CHARS=35` initially, keeping other TTS settings unchanged. The padding adds about 180ms between adjacent chunks and may make some transitions feel slower; compare 60/120 against 0/0 and reduce if pauses become distracting. It cannot restore a phoneme that the ONNX model never synthesized. If clipping persists, export raw pre-padding WAVs for a short *private, local* A/B diagnostic or disable live streaming temporarily to compare synthesized content. Avoid uploading speech files with personal content.
+
+Unit test commands:
+
+```powershell
+git pull --ff-only
+python -m unittest tests.test_supertonic_edges_s8_3h -v
+python -m unittest discover -s tests -v
+```
+
+Expected total **694** if only four tests are newly added (690 previously). Test a short opening word, a sentence with a quiet final consonant, two language chunks, ESC interruption, and one turn after 30+ minutes idle. If ESC is pressed during speech, cutting audio is expected and must take priority over any padding.
+
+The existing Piper path and voice model weights are unchanged. PR #72 remains in draft until this experiment has been verified on the target Windows machine.
