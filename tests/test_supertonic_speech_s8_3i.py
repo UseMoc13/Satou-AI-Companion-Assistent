@@ -48,6 +48,12 @@ class CodeSpeechTests(unittest.TestCase):
             "Gunakan kurung kurawal buka dan tutup untuk block, then continue.",
         )
 
+    def test_english_symbol_narration(self):
+        self.assertEqual(
+            speakable_code_symbols("Use {} and [] here.", "en"),
+            "Use opening and closing curly braces and opening and closing square brackets here.",
+        )
+
     def test_non_pair_code_untouched(self):
         expression = "const value = {a: 1}; myList[0]; print('Hello')"
         self.assertEqual(speakable_code_symbols(expression), expression)
