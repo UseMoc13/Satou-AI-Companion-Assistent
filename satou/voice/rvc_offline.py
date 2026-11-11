@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 import subprocess
+import tempfile
 import threading
 import time
 import wave
@@ -83,32 +84,43 @@ def convert_offline(input_wav: Path, output_wav: Path, config: RvcOfflineConfig,
     cmd = build_rvc_command(config, input_wav, output_wav)
     started = time.perf_counter()
     succeeded = False
-    proc = subprocess.Popen(cmd, cwd=str(config.source.resolve()),
-                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL)
-    try:
-        while proc.poll() is None:
-            if cancel.is_set() or time.perf_counter() - started > config.timeout:
-                proc.terminate()
-                try:
-                    proc.wait(timeout=1)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                    proc.wait()
-                if cancel.is_set():
-                    return 0.0
-                raise TimeoutError("RVC offline conversion timed out")
-            time.sleep(0.05)
-        if cancel.is_set():
-            return 0.0
-        if proc.returncode != 0:
-            raise RuntimeError(f"RVC offline CLI failed (exit {proc.returncode})")
-        _verify_wav(output_wav)
-        succeeded = True
-        return time.perf_counter() - started
-    finally:
-        if proc.poll() is None:
-            proc.kill()
-            proc.wait()
-        if not succeeded:
+    # Spool diagnostics to disk rather than PIPE: CLI may log extensively and
+    # unconsumed pipes can deadlock long conversions. Never persist raw logs.
+    with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as log:
+        proc = subprocess.Popen(
+            cmd, cwd=str(config.source.resolve()), stdin=subprocess.DEVNULL,
+            stdout=log, stderr=subprocess.STDOUT,
+        )
+        try:
+            while proc.poll() is None:
+                if cancel.is_set() or time.perf_counter() - started > config.timeout:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=1)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait()
+                    if cancel.is_set():
+                        return 0.0
+                    raise TimeoutError("RVC offline conversion timed out")
+                time.sleep(0.05)
+            if cancel.is_set():
+                return 0.0
+            if proc.returncode != 0:
+                log.flush()
+                log.seek(0, 2)
+                log.seek(max(0, log.tell() - 12000))
+                excerpt = log.read().strip()
+                # Show only a bounded trailing excerpt, never the entire process log.
+                detail = excerpt[-2000:] if excerpt else "No CLI diagnostics were emitted."
+                raise RuntimeError(f"RVC offline CLI failed (exit {proc.returncode}):\\n{detail}")
+            _verify_wav(output_wav)
+            succeeded = True
+            return time.perf_counter() - started
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+            if not succeeded:
+                output_wav.unlink(missing_ok=True)
             output_wav.unlink(missing_ok=True)
