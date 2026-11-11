@@ -94,6 +94,8 @@ class Settings:
     tts_voice: str = os.getenv("SATOU_TTS_VOICE", "id-ID-GadisNeural")
     # S9.1: screenshots are opt-in and require explicit per-capture terminal approval.
     screen_capture_enabled: bool = _flag("SATOU_SCREEN_CAPTURE_ENABLED", False)
+    # S9.3-A: separate opt-in; never enumerate windows during ordinary chat.
+    window_inspection_enabled: bool = _flag("SATOU_WINDOW_INSPECTION_ENABLED", False)
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
