@@ -21,8 +21,8 @@ class DiagnosticTests(unittest.TestCase):
     def test_quoted_rows_preserved_across_seven_font_sizes(self):
         tsv = HEADER
         for line in range(1, 8):
-            tsv += (f'5\\t1\\t{line}\\t1\\t1\\t1\\t10\\t{line * 50}\\t90\\t20\\t90\\t"Permission\\n')
-            tsv += (f'5\\t1\\t{line}\\t1\\t1\\t2\\t110\\t{line * 50}\\t70\\t20\\t90\\tdenied”\\n')
+            tsv += (f'5\t1\t{line}\t1\t1\t1\t10\t{line * 50}\t90\t20\t90\t"Permission\n')
+            tsv += (f'5\t1\t{line}\t1\t1\t2\t110\t{line * 50}\t70\t20\t90\tdenied”\n')
         result = summarize_tsv(tsv, "Permission denied")
         self.assertEqual(result["words"], 14)
         self.assertEqual(result["first_word"], 7)
