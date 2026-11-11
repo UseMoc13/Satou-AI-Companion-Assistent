@@ -8,6 +8,7 @@ with Escape. Multi-monitor matches outside primary monitor are excluded.
 from __future__ import annotations
 
 import sys
+from satou.tools.highlight_style import load_highlight_style, draw_numbered_highlight
 from satou.tools.ui_accessibility import (
     UIAccessibilityError, UIElement, inspect_ui_under_cursor, validate_ui_query,
 )
@@ -83,6 +84,7 @@ def show_ui_preview(image, elements: list[UIElement]) -> None:
                 canvas = tk.Canvas(root, width=width, height=height, highlightthickness=0)
                 canvas.pack(fill="both", expand=True)
                 canvas.create_image(0, 0, anchor="nw", image=photo)
+                style = load_highlight_style()
                 for i, item in enumerate(elements, 1):
                     x0, y0, x1, y1 = item.rectangle
                     bounds = (
@@ -91,12 +93,9 @@ def show_ui_preview(image, elements: list[UIElement]) -> None:
                         round(x1 * width / image.width),
                         round(y1 * height / image.height),
                     )
-                    canvas.create_rectangle(*bounds, outline="#22c55e", width=3)
-                    canvas.create_text(
-                        min(width - 15, max(15, bounds[0] + 3)),
-                        min(height - 15, max(15, bounds[1] - 4)),
-                        text=f"#{i}", fill="#22c55e", anchor="sw",
-                        font=("Segoe UI", 11, "bold"),
+                    draw_numbered_highlight(
+                        canvas, bounds, i, screen_width=width,
+                        screen_height=height, style=style,
                     )
                 canvas.create_rectangle(
                     5, 5, min(width - 5, 535), 40, fill="#111827", outline=""
