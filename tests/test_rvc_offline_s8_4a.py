@@ -108,6 +108,22 @@ class RvcOfflineTests(unittest.TestCase):
         self.assertEqual(self.input.read_bytes(), original_bytes)
         self.assertFalse(self.output.exists())
 
+    def test_invalid_success_output_is_removed(self):
+        class FakeProcess:
+            returncode = 0
+            def poll(self):
+                return self.returncode
+
+        def fake_launch(*args, **kwargs):
+            self.output.write_bytes(b"not-a-wav")
+            return FakeProcess()
+
+        with patch("satou.voice.rvc_offline.subprocess.Popen", side_effect=fake_launch):
+            with self.assertRaises((ValueError, EOFError, wave.Error)):
+                convert_offline(self.input, self.output, self.config)
+        self.assertFalse(self.output.exists())
+        self.assertTrue(self.input.exists())
+
     def test_successful_conversion_has_valid_wav(self):
         class FakeProcess:
             returncode = 0
