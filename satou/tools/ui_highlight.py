@@ -64,8 +64,9 @@ def visible_primary_boxes(elements: list[UIElement], width: int, height: int
     return visible
 
 
-def show_ui_preview(image, elements: list[UIElement]) -> None:
-    """Show frozen screenshot with non-interactive highlighted UIA rectangles."""
+def show_ui_preview(image, elements: list[UIElement], *,
+                    monitor_origin: tuple[int, int] | None = None) -> None:
+    """Show frozen screenshot; optional virtual-desktop origin for secondary displays."""
     if not elements:
         return
     try:
@@ -75,8 +76,25 @@ def show_ui_preview(image, elements: list[UIElement]) -> None:
         try:
             root.title("Satou UI Find — Esc untuk tutup")
             root.attributes("-topmost", True)
-            root.attributes("-fullscreen", True)
-            width, height = root.winfo_screenwidth(), root.winfo_screenheight()
+            if monitor_origin is None:
+                root.attributes("-fullscreen", True)
+                width, height = root.winfo_screenwidth(), root.winfo_screenheight()
+            else:
+                # Per-monitor placement (including negative desktop offsets).
+                # Do not use -fullscreen: tkinter would use the PRIMARY display.
+                from satou.tools.monitor_geometry_s9 import (
+                    MonitorGeometryError, validate_monitor_rect,
+                    validate_captured_pixels,
+                )
+                ox, oy = monitor_origin
+                monitor = validate_monitor_rect(
+                    (ox, oy, ox + image.width, oy + image.height)
+                )
+                validate_captured_pixels(image, monitor)
+                width, height = image.width, image.height
+                root.overrideredirect(True)
+                root.geometry(f"{width}x{height}{ox:+d}{oy:+d}")
+                root.update_idletasks()
             if width < 2 or height < 2:
                 raise UIAccessibilityError("Ukuran layar tidak valid.")
             with image.resize((width, height), Image.Resampling.LANCZOS) as display:
@@ -87,11 +105,12 @@ def show_ui_preview(image, elements: list[UIElement]) -> None:
                 style = load_highlight_style()
                 for i, item in enumerate(elements, 1):
                     x0, y0, x1, y1 = item.rectangle
+                    ox, oy = monitor_origin if monitor_origin is not None else (0, 0)
                     bounds = (
-                        round(x0 * width / image.width),
-                        round(y0 * height / image.height),
-                        round(x1 * width / image.width),
-                        round(y1 * height / image.height),
+                        round((x0 - ox) * width / image.width),
+                        round((y0 - oy) * height / image.height),
+                        round((x1 - ox) * width / image.width),
+                        round((y1 - oy) * height / image.height),
                     )
                     draw_numbered_highlight(
                         canvas, bounds, i, screen_width=width,
