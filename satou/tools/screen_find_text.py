@@ -200,3 +200,49 @@ def find_text_on_primary_screen(term: str, *, enabled: bool, show_preview: bool 
             return hits, seconds
     except OSError as exc:
         raise ScreenSearchError("Gagal membaca screenshot lokal.") from exc
+
+
+def find_text_in_selected_crop(term: str, *, enabled: bool, show_preview: bool = True):
+    """Ask user to select a region of one frozen primary-screen image.
+
+    No screenshot or OCR output is written to disk. Returned match rectangles
+    refer to full screenshot pixels, not crop-relative coordinates.
+    None means the user cancelled selecting a region.
+    The CLI must obtain fresh terminal approval *before* calling this function.
+    """
+    if not enabled:
+        raise ScreenSearchError("Screen Search nonaktif.")
+    if sys.platform != "win32":
+        raise ScreenSearchError("Screen Search hanya tersedia di Windows.")
+    term = validate_search_term(term)
+    try:
+        from PIL import ImageGrab
+        from satou.tools.screen_crop import select_crop_rectangle, ScreenCropError
+    except ImportError as exc:
+        raise ScreenSearchError("Pillow atau pemilih crop belum tersedia.") from exc
+    try:
+        with ImageGrab.grab(all_screens=False) as screenshot:
+            if screenshot.width * screenshot.height > 20_000_000:
+                raise ScreenSearchError("Resolusi screenshot terlalu besar.")
+            rectangle = select_crop_rectangle(screenshot)
+            if rectangle is None:
+                return None
+            left, top, right, bottom = rectangle
+            if not (0 <= left < right <= screenshot.width
+                    and 0 <= top < bottom <= screenshot.height
+                    and right - left >= 20 and bottom - top >= 20):
+                raise ScreenSearchError("Area crop tidak valid.")
+            with screenshot.crop(rectangle) as cropped:
+                matches, elapsed = ocr_search_image(cropped, term, psm=11)
+            hits = [
+                TextMatch(m.text, (m.box[0] + left, m.box[1] + top,
+                                   m.box[2] + left, m.box[3] + top))
+                for m in matches
+            ]
+            if show_preview and hits:
+                show_highlights(screenshot, hits)
+            return hits, elapsed
+    except ScreenCropError as exc:
+        raise ScreenSearchError("Pemilihan area layar gagal.") from exc
+    except OSError as exc:
+        raise ScreenSearchError("Gagal membaca screenshot lokal.") from exc
