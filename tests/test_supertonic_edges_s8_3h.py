@@ -32,6 +32,20 @@ class EdgePaddingTests(unittest.TestCase):
             self.assertEqual(samples[1440 * 2: (1440 + 240) * 2], b"\x11\x22" * 240)
             self.assertEqual(samples[-2880 * 2:], b"\x00" * (2880 * 2))
 
+    def test_padding_is_real_zero_pcm_not_ascii_escaped_text(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "speech.wav"
+            create_wav(path, frames=1)
+            add_wav_edge_padding(path, lead_ms=1, tail_ms=1)
+            with wave.open(str(path), "rb") as audio:
+                raw = audio.readframes(audio.getnframes())
+                # 24 zero-valued PCM16 samples before and after the speech sample.
+                self.assertEqual(audio.getnframes(), 49)
+            self.assertEqual(raw[:48], bytes(48))
+            self.assertEqual(raw[-48:], bytes(48))
+            self.assertEqual(raw[48:50], bytes((0x11, 0x22)))
+            self.assertNotIn(bytes((0x5c, 0x78, 0x30, 0x30)), raw[:48])
+
     def test_zero_padding_does_not_rewrite(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "speech.wav"
