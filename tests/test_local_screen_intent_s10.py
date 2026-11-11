@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 from satou.tools.local_screen_intent import (
     ScreenIntentProposal, may_request_screen_search,
-    validate_screen_intent, propose_screen_intent,
+    validate_screen_intent, propose_screen_intent, explicit_user_label,
 )
 from satou.cli import maybe_handle_local_screen_intent
 
@@ -53,9 +53,41 @@ class LocalScreenIntentRulesTests(unittest.TestCase):
         self.assertEqual(proposal, ScreenIntentProposal("Save", False, "cari UI"))
         inferred = validate_screen_intent(
             {"intent": "screen_search", "target": "Save", "reason": "terjemahan"},
-            "Di mana tombol simpan dokumen?"
+            "Di mana tombol untuk menyimpan dokumen?"
         )
         self.assertTrue(inferred.inferred)
+
+    def test_exact_observed_qwen_proposal_is_grounded_to_save(self):
+        # Regression from Windows: Qwen3.5:2b returned full prose as target.
+        proposal = validate_screen_intent(
+            {"intent": "screen_search",
+             "target": "Save button location on screen",
+             "reason": "search button"},
+            "Satou, di mana tombol Save?"
+        )
+        self.assertEqual(proposal.target, "Save")
+        self.assertFalse(proposal.inferred)
+
+    def test_explicit_labels_are_extracted_from_varied_phrases(self):
+        examples = {
+            "Satou, di mana tombol Save?": "Save",
+            "Aku nggak bisa menemukan tombol Save.": "Save",
+            "Tunjukkan letak tombol Refresh di aplikasi ini.": "Refresh",
+            "Bantu cari label Permission denied di layar": "Permission denied",
+            "Where is the Save button on screen?": "Save",
+            "Di mana tombol untuk menyimpan dokumen?": None,
+        }
+        for utterance, expected in examples.items():
+            with self.subTest(utterance=utterance):
+                self.assertEqual(explicit_user_label(utterance), expected)
+
+    def test_inferred_instruction_like_targets_are_rejected(self):
+        for target in ("Save button location on screen", "find the save button"):
+            with self.subTest(target=target), self.assertRaises(ValueError):
+                validate_screen_intent(
+                    {"intent": "screen_search", "target": target, "reason": "guess"},
+                    "Di mana tombol untuk menyimpan dokumen?"
+                )
 
     def test_malformed_or_unsafe_proposal_rejected(self):
         base = {"intent": "screen_search", "target": "Save", "reason": "x"}
