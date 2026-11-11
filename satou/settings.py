@@ -70,6 +70,9 @@ class Settings:
     # S8.3-F opt-in only: avoid tiny chunks and repeated mixer initialization.
     supertonic_min_chunk_chars: int = int(os.getenv("SATOU_SUPERTONIC_MIN_CHUNK_CHARS", "0"))
     supertonic_reuse_audio_device: bool = _flag("SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE", False)
+    # S8.3-H: preserve transient speech onset / ending at chunk boundaries.
+    supertonic_lead_pad_ms: int = int(os.getenv("SATOU_SUPERTONIC_LEAD_PAD_MS", "0"))
+    supertonic_tail_pad_ms: int = int(os.getenv("SATOU_SUPERTONIC_TAIL_PAD_MS", "0"))
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     voice_profile: str = os.getenv("SATOU_VOICE_PROFILE", "default").strip().lower()
     piper_custom_model: str = os.getenv("SATOU_PIPER_CUSTOM_MODEL", "").strip()
