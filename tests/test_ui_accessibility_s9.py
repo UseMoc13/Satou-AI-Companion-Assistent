@@ -10,6 +10,14 @@ from satou.tools.ui_accessibility import (
 
 
 class UISearchTests(unittest.TestCase):
+    def test_ui_module_source_compiles_without_literal_escape_errors(self):
+        # Regression: a literal backslash-n used in the bounds condition
+        # caused SyntaxError and prevented both CLI and tests from loading.
+        import ast
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[1] / "satou" / "tools" / "ui_accessibility.py"
+        ast.parse(source.read_text(encoding="utf-8"), filename=str(source))
+
     def test_query_bounds(self):
         for query in ("", "x", "a" * 81, "bad\x00query"):
             with self.subTest(query=query), self.assertRaises(ValueError):
