@@ -7,6 +7,7 @@ Only trusted locally provided RVC weights should be used (PyTorch .pth).
 from __future__ import annotations
 
 from dataclasses import dataclass
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -87,9 +88,11 @@ def convert_offline(input_wav: Path, output_wav: Path, config: RvcOfflineConfig,
     # Spool diagnostics to disk rather than PIPE: CLI may log extensively and
     # unconsumed pipes can deadlock long conversions. Never persist raw logs.
     with tempfile.TemporaryFile(mode="w+t", encoding="utf-8", errors="replace") as log:
+        child_env = os.environ.copy()
+        child_env["PYTHONIOENCODING"] = "utf-8"
         proc = subprocess.Popen(
             cmd, cwd=str(config.source.resolve()), stdin=subprocess.DEVNULL,
-            stdout=log, stderr=subprocess.STDOUT,
+            stdout=log, stderr=subprocess.STDOUT, env=child_env,
         )
         try:
             while proc.poll() is None:
