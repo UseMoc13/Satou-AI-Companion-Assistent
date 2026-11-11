@@ -658,3 +658,39 @@ model request is attempted for a malformed answer.
 
 The new tests are mocked; natural-language accuracy has not yet been
 benchmarked against a real local model and must not be assumed.
+
+
+### S10.2 hotfix: user-literal target grounding (Windows observation)
+
+A real test with local Qwen3.5:2b interpreted
+`Satou, di mana tombol Save?` as the OCR search phrase
+`Save button location on screen`, which generated zero matches.
+The screen search algorithm was operating on the wrong target.
+
+The validator now extracts **explicit, short UI labels from the user's
+original request** (e.g. `Save`, `Refresh`, `Permission denied`)
+and uses that literal label rather than an embellished model phrase.
+The model still proposes the `screen_search` intent, but it cannot
+replace a clearly mentioned label with generated prose. In requests
+without a clear literal label, inferred targets remain possible and
+require explicit `TARGET` approval; generic instructions such as
+`Save button location on screen` are rejected as targets.
+
+**Safety unchanged:** neither the new extraction nor the model
+runs UIA/OCR. User still types `TARGET` and then separately `YA`.
+No voice integration, autonomous clicks or unapproved screenshot.
+
+Regression:
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m unittest tests.test_local_screen_intent_s10 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Re-test `Satou, di mana tombol Save?`: proposed target should be
+exactly `Save`, NOT `Save button location on screen`. Approve
+`TARGET`, then `YA` only when you intend a screenshot. Position
+cursor over the desired app before permission; whether any actual
+matching UI label exists depends on the foreground app.
