@@ -183,3 +183,44 @@ highlight off-primary-monitor controls. OCR is full primary-monitor PSM 11
 only, so small/large stylized text may still require the existing
 `/screen find-crop` multi-pass processing. This is not a live transparent
 overlay; the preview temporarily covers the desktop with a frozen screenshot.
+
+
+## v1.4 — Performance profile & safe baseline
+
+`/screen find "QUERY"` now prints five separate **aggregate timings**:
+`UIA`, `capture`, `OCR`, `preview`, and `processing`, plus the
+existing `total`. All timings are seconds, do not include screenshot pixels
+or recognized text, and are not saved to disk.
+
+- `UIA`: scanning accessible labels under cursor (up to 240 nodes).
+- `capture`: one primary-monitor screenshot in RAM.
+- `OCR`: only when UIA returned no visible match; measured by the existing
+  Tesseract pipeline (includes image encoding and subprocess).
+- `processing`: wall-clock time from starting the scan until matches are
+  **ready to display**, excluding the time spent looking at the preview.
+- `preview`: time that the frozen screenshot window stays open until Esc.
+- `total`: complete duration, including preview. The sum of stages may not
+  equal the total exactly due to rendering, bookkeeping and rounding.
+
+### Windows test protocol
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/unified_screen_search.py satou/cli.py tests/test_unified_screen_search_s9.py
+python -m unittest tests.test_unified_screen_search_s9 tests.test_ui_highlight_s9 tests.test_ui_accessibility_s9 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Test both UIA and OCR paths with the **same primary monitor and resolution**.
+For each trial close the visual preview with Esc immediately, then record
+the `Profil durasi` line and `Metode` line. Repeat twice to separate
+cold-start from warmed performance. Avoid private filenames or screenshot
+contents in logs shared elsewhere.
+
+**No risky optimization is switched on yet.** Performance measurements are
+needed first. We specifically do not shrink the screenshot, skip UIA checks,
+cache sensitive OCR, or crop based on a guessed window. Those changes could
+miss small text, search the wrong area, or undermine consent. Full-monitor
+Tesseract remains the safe functional baseline until measurements show the
+dominant cost and justify an accuracy-controlled optimization.
