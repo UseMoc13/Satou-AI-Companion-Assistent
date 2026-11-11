@@ -112,7 +112,10 @@ def ocr_search_image(image, term: str, *, psm: int = 11, timeout: int = 45):
     term = validate_search_term(term)
     if psm not in (6, 11) or not 1 <= timeout <= 120:
         raise ValueError("Opsi OCR tidak valid.")
-    exe = resolve_tesseract()
+    try:
+        exe = resolve_tesseract()
+    except LocalOCRError as exc:
+        raise ScreenSearchError("Tesseract lokal tidak ditemukan; periksa PATH.") from exc
     with BytesIO() as output:
         image.save(output, format="PNG")
         raw_png = output.getvalue()
