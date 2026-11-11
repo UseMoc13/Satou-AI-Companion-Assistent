@@ -33,3 +33,17 @@ Screenshot must reside in `workspace/screenshots`, must be PNG, and cannot excee
 Record evaluation manually: readable error text, UI comprehension, hallucinated items, cold total time, model load time and inference time. The first run may be slow. A fast but inaccurate result is not acceptable. S9.3 may later add local image preprocessing/cropping under fresh approval, and S9.4 may join voice only after an explicit privacy review.
 
 `--ollama-url` accepts only HTTP loopback hosts with an explicit port. No automatic download, model change, multi-model scheduling, or tool execution in S9.2.
+
+## S9.2 quality follow-up: first user screenshot benchmark (2026-11-11)
+
+User Windows full tests: 746 tests OK, 1 skipped; Gemma 3 4B downloaded successfully. First manual local screenshot evaluation took **45.38s** total: 25.95s model load, 5.8s prompt, 13.45s generation, 240 tokens. Screenshot shows Firefox/ChatGPT and Windows PowerShell; model incorrectly named Google Chrome, inferred opened VS Code, Notepad++, Slack and Teams from insufficient evidence, and stopped at configured 240-token limit. Therefore **vision quality is not accepted yet** even though pipeline is functional.
+
+New controlled benchmark: prompt explicitly distinguishes open windows from taskbar icons, limits verbatim text to three lines, and forbids speculative apps; default output budget 400 tokens (user-adjustable 64–768); prints potential truncation based on Ollama `done_reason`; an explicit `--keep-alive 5m` option permits a warm second run, while default `0` unloads the model to protect limited VRAM. Run only on a non-sensitive screenshot:
+
+```powershell
+python -m unittest tests.test_vision_offline_s9_2 -v
+python -m scripts.vision_offline_benchmark_s9_2 --image "workspace/screenshots/YOUR_FILE.png" --model gemma3:4b --num-predict 400 --keep-alive 5m
+# Repeat once (fresh uppercase YA) to measure warm-vs-cold loading; then allow unload or use ollama stop gemma3:4b.
+```
+
+Do not infer improved accuracy from prompt changes alone; score against the visible screenshot. Other GPU-using tasks may suffer while a 3.4GB model remains loaded in a 4GB VRAM budget.
