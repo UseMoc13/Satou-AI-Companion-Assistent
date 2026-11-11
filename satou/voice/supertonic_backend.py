@@ -6,6 +6,8 @@ onnxruntime or Supertonic dependencies. No network, shell, or global installs.
 from __future__ import annotations
 
 import json
+from array import array
+import sys
 from pathlib import Path
 import queue
 import subprocess
@@ -24,9 +26,13 @@ REQUIRED_ONNX = (
 
 
 def configuration(settings) -> tuple[Path, Path, Path, str]:
-    python = Path(getattr(settings, "supertonic_python", "") or "").expanduser()
-    source = Path(getattr(settings, "supertonic_source", "") or "").expanduser()
-    assets = Path(getattr(settings, "supertonic_assets", "") or "").expanduser()
+    from satou.settings import ROOT
+    def local_path(key):
+        candidate = Path(getattr(settings, key, "") or "").expanduser()
+        return candidate if candidate.is_absolute() else ROOT / candidate
+    python = local_path("supertonic_python")
+    source = local_path("supertonic_source")
+    assets = local_path("supertonic_assets")
     voice = getattr(settings, "supertonic_voice", "F1")
     if not all(str(getattr(settings, n, "")).strip() for n in ("supertonic_python", "supertonic_source", "supertonic_assets")):
         raise ValueError("Set SATOU_SUPERTONIC_PYTHON, SATOU_SUPERTONIC_SOURCE, SATOU_SUPERTONIC_ASSETS.")
@@ -189,6 +195,41 @@ def _assemble_wav(paths, destination, pause_ms=90):
         out.writeframes(silence.join(pieces))
 
 
+def _boost_wav(path: Path, gain: float) -> float:
+    """Safely amplify PCM16 speech, limiting gain to avoid clipping.
+
+    Returns effective gain. No change to sample rate, pitch or duration.
+    """
+    if not 1.0 <= gain <= 3.0:
+        raise ValueError("Supertonic volume gain must be 1.0 to 3.0")
+    if gain == 1.0:
+        return 1.0
+    with wave.open(str(path), "rb") as audio:
+        params = audio.getparams()
+        if params.nchannels != 1 or params.sampwidth != 2 or params.comptype != "NONE":
+            raise ValueError("Supertonic boost requires mono PCM16")
+        samples = array("h")
+        samples.frombytes(audio.readframes(params.nframes))
+    if sys.byteorder != "little":
+        samples.byteswap()
+    if not samples:
+        return 1.0
+    peak = max(abs(value) for value in samples)
+    if peak <= 0:
+        return 1.0
+    applied = min(gain, (0.95 * 32767) / peak)
+    if applied <= 1.0:
+        return 1.0
+    for index, value in enumerate(samples):
+        samples[index] = max(-32768, min(32767, round(value * applied)))
+    if sys.byteorder != "little":
+        samples.byteswap()
+    with wave.open(str(path), "wb") as output:
+        output.setparams(params)
+        output.writeframes(samples.tobytes())
+    return applied
+
+
 def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
     """Local synthesis with optional progressive per-language-segment playback.
 
@@ -211,6 +252,9 @@ def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
         from satou.voice.tts import _play_file
         player = _play_file
     progressive = bool(getattr(settings, "supertonic_progressive", False))
+    volume_gain = float(getattr(settings, "supertonic_volume_gain", 1.0))
+    if not 1.0 <= volume_gain <= 3.0:
+        raise ValueError("Supertonic volume gain must be 1.0..3.0")
     profile = bool(getattr(settings, "profile", False))
     start = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="satou-supertonic-") as folder:
@@ -236,9 +280,11 @@ def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
                 return
             if not path.is_file() or path.stat().st_size <= 44:
                 raise RuntimeError("Supertonic produced no audio file")
+            applied_gain = _boost_wav(path, volume_gain)
             if profile:
                 print(f"[Profile] Supertonic segment {index + 1}/{len(segments)} "
-                      f"lang={lang} synth={time.perf_counter()-synth_started:.2f}s")
+                      f"lang={lang} synth={time.perf_counter()-synth_started:.2f}s "
+                      f"gain={applied_gain:.2f}x")
             paths.append(path)
             if progressive:
                 play(path, index == 0)
