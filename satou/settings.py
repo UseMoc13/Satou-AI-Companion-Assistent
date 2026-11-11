@@ -64,6 +64,7 @@ class Settings:
     supertonic_timeout: int = int(os.getenv("SATOU_SUPERTONIC_TIMEOUT", "90"))
     # S8.3-C experimental: play each language segment immediately, default OFF.
     supertonic_progressive: bool = _flag("SATOU_SUPERTONIC_PROGRESSIVE", False)
+    supertonic_volume_gain: float = float(os.getenv("SATOU_SUPERTONIC_VOLUME_GAIN", "1.0"))
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     voice_profile: str = os.getenv("SATOU_VOICE_PROFILE", "default").strip().lower()
     piper_custom_model: str = os.getenv("SATOU_PIPER_CUSTOM_MODEL", "").strip()
