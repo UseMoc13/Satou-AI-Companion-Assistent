@@ -224,3 +224,46 @@ cache sensitive OCR, or crop based on a guessed window. Those changes could
 miss small text, search the wrong area, or undermine consent. Full-monitor
 Tesseract remains the safe functional baseline until measurements show the
 dominant cost and justify an accuracy-controlled optimization.
+
+
+## v1.4 visual polish — numbered badges and configurable colors
+
+UIA and OCR previews now share numbered badges with **solid backgrounds**
+instead of unbacked green numbers. Settings live in your **local** `.env`
+(not the committed `.env.example`). The following are the defaults:
+
+```dotenv
+SATOU_SCREEN_HIGHLIGHT_COLOR=#22C55E
+SATOU_SCREEN_HIGHLIGHT_BADGE_BG=#166534
+SATOU_SCREEN_HIGHLIGHT_BADGE_TEXT=#FFFFFF
+SATOU_SCREEN_HIGHLIGHT_WIDTH=3
+```
+
+- `COLOR` is the border around matched UI/OCR rectangles.
+- `BADGE_BG` is the solid background behind each `#1`, `#2`, etc.
+- `BADGE_TEXT` is the badge number's foreground.
+- `WIDTH` is an integer from 1–8 pixels.
+- Only full `#RRGGBB` colors are accepted; invalid or missing values
+  safely fall back to the defaults. Restart Satou after editing `.env`.
+
+This style is shared by `/screen find` (either UIA or OCR routing),
+`/screen ui-highlight`, `/screen find-text`, and
+`/screen find-crop`. It never affects coordinates, OCR accuracy, tool
+permissions, networking, or saved artifacts. Badges are positioned near
+the top-left of each match and clamped to screenshot bounds.
+
+### Regression and Windows visual test
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/highlight_style.py satou/tools/ui_highlight.py satou/tools/screen_find_text.py
+python -m unittest tests.test_highlight_style_s9 tests.test_ui_highlight_s9 tests.test_unified_screen_search_s9 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Try `/screen find "Satou-AI"` over File Explorer and
+`/screen find "Permission denied"` on a screen containing that text.
+After uppercase `YA`, verify matching numbers appear on solid badges
+and Escape dismisses the preview. Change the four values in your local
+`.env`, restart, and verify that the new colors are applied.
