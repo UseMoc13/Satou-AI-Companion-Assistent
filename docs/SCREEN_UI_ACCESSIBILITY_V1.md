@@ -465,3 +465,67 @@ Run `/screen find "Satou-AI"` over a *stationary*, fully visible
 Explorer window and approve with `YA`. Both should return their
 previous valid results. Denying with `tidak` must still read nothing.
 If the window was genuinely moved during the scan, retry after it stops.
+
+
+## S9 v1.9 — DPI / Secondary Monitor Coordinates (experimental)
+
+This opt-in upgrade extends **only** the unified command
+`/screen find "TEXT"` when `SATOU_SCREEN_SEARCH_SCOPE=window`.
+Previously the command captured only the primary monitor. With the
+additional `SATOU_SCREEN_MULTI_MONITOR_ENABLED=true`, it:
+
+1. Pins the window under the cursor after a fresh uppercase `YA`.
+2. Obtains the nearest/overlapping Win32 monitor via `MonitorFromWindow`,
+   reading `GetMonitorInfoW.rcMonitor` (virtual-desktop coordinates).
+3. Captures only that monitor using Pillow `ImageGrab.grab(bbox=..., all_screens=True)`
+   into RAM, never saves it, and validates pixel size against monitor bounds.
+4. Clips OCR to the intersecting window on that monitor; maps OCR crop
+   coordinates back into **global Windows coordinates** (including negative
+   X/Y positions).
+5. Clips UIA coordinates to the same window/monitor and shows the existing
+   numbered highlight preview positioned on that monitor. The preview is
+   a frozen screenshot, not an overlay that can interact with the app.
+6. Cancels if monitor detection, intersection, DPI geometry, or window
+   movement checks fail rather than silently scanning the primary monitor.
+
+The previous `fallback` / `combined` routing, visual badge colors,
+privacy prompts and window movement guard are unchanged. The entire
+feature is **disabled by default**: existing primary-monitor searches
+continue to use their known stable path.
+
+Example local `.env` opt-in:
+
+```dotenv
+SATOU_SCREEN_SEARCH_MODE=fallback
+SATOU_SCREEN_SEARCH_SCOPE=window
+SATOU_SCREEN_MULTI_MONITOR_ENABLED=true
+```
+
+**Honest limitations:** This change does not automatically make all
+Windows DPI modes per-monitor-v2 aware or reconfigure process DPI
+awareness. It verifies that Pillow captured the number of pixels
+advertised by Win32; that check catches some DPI virtualization
+mismatches but does not prove UIA, Win32, Pillow and Tk use the same
+pixel convention in every mixed-scaling setup. Avoid relying on the
+results for automated interaction (Satou only highlights). A window
+spanning two monitors is searched only on the monitor selected by
+Windows, not both simultaneously. A covered window may still contain
+pixels from covering apps in its visible rectangle. Multi-monitor
+preview placement on unusual Windows scaling setups still needs real
+hardware testing.
+
+### Regression commands (second physical monitor optional)
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/monitor_geometry_s9.py satou/tools/ui_highlight.py satou/tools/unified_screen_search.py satou/cli.py
+python -m unittest tests.test_multi_monitor_s9 tests.test_window_scope_s9 tests.test_unified_screen_search_s9 -v
+python -m unittest discover -s tests -v
+```
+
+The new `test_multi_monitor_s9.py` uses fake monitor geometry,
+including left-side/negative-X monitors, simulated mismatched
+screenshot size, and denied approval. It can be run on a single-monitor
+Windows laptop and cannot prove real dual-display alignment.
+If secondary-monitor placement is wrong or the preview is scaled,
+turn `SATOU_SCREEN_MULTI_MONITOR_ENABLED=false` and restart Satou.
