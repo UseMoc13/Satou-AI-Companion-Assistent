@@ -100,8 +100,8 @@ def voice_list_guidance(text: str) -> str:
 
 # S8.3-G: apply only when the user explicitly requests bilingual speech.
 # Do not infer a desired language from incidental code/product names.
-_BILINGUAL_ID = re.compile(r"\\b(?:bahasa\\s+indonesia|in\\s+indonesian)\\b", re.I)
-_BILINGUAL_EN = re.compile(r"\\b(?:bahasa\\s+inggris|in\\s+english)\\b", re.I)
+_BILINGUAL_ID = re.compile(r"\b(?:bahasa\s+indonesia|in\s+indonesian)\b", re.I)
+_BILINGUAL_EN = re.compile(r"\b(?:bahasa\s+inggris|in\s+english)\b", re.I)
 
 VOICE_BILINGUAL_GUIDANCE = (
     "Pengguna meminta jawaban dalam dua bahasa. Jawab bagian Indonesia "
