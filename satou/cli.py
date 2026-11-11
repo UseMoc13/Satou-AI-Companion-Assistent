@@ -27,7 +27,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
-        print('         /tools, /ask PERMINTAAN, /tool-audit, /screen status|capture,')
+        print('         /tools, /ask PERMINTAAN, /tool-audit, /screen status|capture|windows,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
@@ -48,8 +48,34 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/screen status':
         state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
         print(f"[Satou] S9.1 screen capture: {state}.")
-        print("[Satou] Perintah: /screen capture (memerlukan persetujuan YA).")
+        print("[Satou] Perintah: /screen capture, /screen windows, /screen windows titles (setiap aksi perlu YA).")
+        windows_state = "enabled" if getattr(s, "window_inspection_enabled", False) else "disabled"
+        print(f"[Satou] S9.3-A window inspection: {windows_state}.")
         print("[Satou] Screenshot tersimpan lokal di workspace/screenshots; hapus manual saat tidak dibutuhkan.")
+    elif command in ('/screen windows', '/screen windows titles'):
+        if not getattr(s, "window_inspection_enabled", False):
+            print("[Satou] Pemeriksaan jendela nonaktif. Set SATOU_WINDOW_INSPECTION_ENABLED=true di .env.")
+            return True
+        show_titles = command == '/screen windows titles'
+        print("[Satou] S9.3-A akan membaca metadata jendela lokal sekali ini; tidak mengambil screenshot.")
+        if show_titles:
+            print("[Satou] Judul jendela dapat memuat nama file, halaman, atau informasi pribadi.")
+        print("[Satou] Data hanya ditampilkan di terminal, tidak dikirim ke AI atau internet.")
+        if input("Izinkan pemeriksaan jendela kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Pemeriksaan dibatalkan; metadata jendela tidak dibaca.")
+            return True
+        from satou.tools.window_inventory import (
+            WindowInventoryError, enumerate_desktop_windows, format_window_report,
+        )
+        try:
+            windows = enumerate_desktop_windows(enabled=True, include_titles=show_titles)
+        except WindowInventoryError as exc:
+            print(f"[Satou] {exc}")
+        else:
+            print(f"[Satou] {len(windows)} jendela terdeteksi (maks. 40; termasuk yang diminimalkan).")
+            for line in format_window_report(windows, include_titles=show_titles):
+                print("  " + line)
+            print("[Satou] Hasil tidak disimpan. Windows lain/virtual desktop mungkin ikut terdeteksi.")
     elif command == '/screen capture':
         if not getattr(s, "screen_capture_enabled", False):
             print("[Satou] Screenshot nonaktif. Set SATOU_SCREEN_CAPTURE_ENABLED=true di .env.")
