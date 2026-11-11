@@ -106,3 +106,71 @@ python -m unittest discover -s tests -v
 Switch `.env` explicitly to `SATOU_SUPERTONIC_PROGRESSIVE=true` and launch voice mode using your usual command. Test two full voice conversations and listen for gaps in mixed-language speech. Compare this against `false` while leaving other settings unchanged. In voice mode, the first `Supertonic preload` is expected before `F9`; the first response should not reload the worker. Model inference latency and full playback time remain separate metrics.
 
 **Do not merge PR #72** until Windows integration confirms startup preload, cancellation, and progressive response stability.
+
+## S8.3-D — Louder speech, playback length, and fully local runtime
+
+The user measured ~1.8 sec ONNX preload, ~2-4 sec inference per full response, and several seconds of **actual speech playback**. These are separate costs: playing a 5-second audio clip lasts approximately 5 seconds even when model inference is instant.
+
+New `SATOU_SUPERTONIC_VOLUME_GAIN` (default `1.0`, permitted `1.0..3.0`) amplifies PCM16 segments but clamps the resulting peak to 95% of full scale. This avoids clipping; it is **not** a compressor/loudness normalizer, so a file with high peaks may not get much louder. Start at 1.5. Gain applies only to Supertonic output; Piper remains unchanged.
+
+`SATOU_SUPERTONIC_SPEED` is the synthesis speed setting already supported by Supertonic, not audio playback resampling. To make spoken replies shorter, audition 1.15 and compare against 1.05 for intelligibility, with `SATOU_SUPERTONIC_STEPS=8` unchanged. Raising speed can alter prosody, and lowering steps (e.g., 6) can affect quality. Do not over-optimize by blindly decreasing steps.
+
+### Place the *entire offline runtime* inside Satou
+
+The assets are already at `models/supertonic3`. **Do not move the old venv** between paths on Windows: rebuild it. The backend only imports the upstream `py/helper.py`, not the entire Git checkout, so copying a small audited runtime component is enough. Preserve the MIT license notice alongside any copied code.
+
+Run from Satou's root **with voice mode stopped**:
+
+```powershell
+cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
+$old = "$HOME\Downloads\TTS\Supertonic-Source"
+
+New-Item -ItemType Directory -Force -Path ".\models\supertonic3\runtime\py" | Out-Null
+Copy-Item "$old\py\helper.py" ".\models\supertonic3\runtime\py\helper.py" -Force
+Copy-Item "$old\LICENSE" ".\models\supertonic3\runtime\LICENSE" -Force
+
+py -3.12 -m venv .venv-supertonic
+.\.venv-supertonic\Scripts\python.exe -m pip install "onnxruntime==1.23.1" "numpy>=1.26" "soundfile>=0.12.1"
+.\.venv-supertonic\Scripts\python.exe -m pip check
+
+Test-Path ".\models\supertonic3\runtime\py\helper.py"
+Test-Path ".\.venv-supertonic\Scripts\python.exe"
+git check-ignore .venv-supertonic/Scripts/python.exe
+git check-ignore models/supertonic3/runtime/py/helper.py
+```
+
+In local `.env`, replace **only** Supertonic settings with these project-root-relative values; the other Ollama, Whisper, Piper, and permission flags remain unchanged:
+
+```ini
+SATOU_TTS_BACKEND=supertonic
+SATOU_SUPERTONIC_PYTHON=.venv-supertonic/Scripts/python.exe
+SATOU_SUPERTONIC_SOURCE=models/supertonic3/runtime
+SATOU_SUPERTONIC_ASSETS=models/supertonic3
+SATOU_SUPERTONIC_VOICE=F1
+SATOU_SUPERTONIC_LANGUAGE=auto
+SATOU_SUPERTONIC_STEPS=8
+SATOU_SUPERTONIC_SPEED=1.15
+SATOU_SUPERTONIC_TIMEOUT=90
+SATOU_SUPERTONIC_PROGRESSIVE=false
+SATOU_SUPERTONIC_VOLUME_GAIN=1.5
+```
+
+The paths above resolve relative to `satou.settings.ROOT`, **not** the terminal's current working directory. This allows moving the Satou project as a directory, but an isolated venv is machine-specific and must be recreated when moving to a different Windows machine.
+
+**Validation**:
+```powershell
+python -m unittest tests.test_supertonic_volume_s8_3d -v
+python -m unittest discover -s tests -v
+
+@'
+from satou.settings import Settings
+from satou.voice.supertonic_backend import configuration
+print(configuration(Settings()))
+'@ | python -
+
+python main.py --voice
+```
+
+The expected full test count increases from 663 to 668 (if unchanged otherwise). Never delete the original Downloads runtime until all tests and real audio playback have succeeded twice. After validating you may delete the old directory manually. Files under `models/` and `.venv-supertonic/` are intentionally ignored by Git; downloading and relocating them do not make them part of the GitHub repository.
+
+If the rebuilt environment fails to load, revert the three `SATOU_SUPERTONIC_*PATH` values to known good absolute paths and restore `SATOU_SUPERTONIC_SPEED=1.05`, `SATOU_SUPERTONIC_VOLUME_GAIN=1.0`. No Piper modifications are required.
