@@ -138,11 +138,74 @@ class WindowRoutingTests(unittest.TestCase):
             )
         self.assertEqual(result.scan_region, (200, 100, 700, 500))
         self.cursor.assert_called_once()
-        window.assert_called_once_with(root_handle=12345)
+        self.assertEqual(window.call_count, 2)
+        window.assert_any_call(root_handle=12345)
         scan.assert_called_once_with(
             None, enabled=True, max_nodes=240, max_depth=7,
             max_results=240, root_handle=12345
         )
+
+    def test_moving_window_aborts_before_ocr_and_preview(self):
+        original = (200, 100, 800, 600)
+        moved = (230, 110, 830, 610)
+        with patch("satou.tools.unified_screen_search.sys.platform", "win32"), \
+             patch("satou.tools.window_ocr_region.window_rect_under_cursor",
+                   side_effect=[original, moved]) as window, \
+             patch("satou.tools.unified_screen_search.inspect_ui_under_cursor",
+                   return_value=([UIElement("button", "Folder", (250, 120, 320, 160))],
+                                 {"nodes": 2, "truncated": False})), \
+             patch("PIL.ImageGrab.grab", return_value=self.screen) as grab, \
+             patch("satou.tools.screen_find_text.ocr_search_image") as ocr, \
+             patch("satou.tools.unified_screen_search.show_ui_preview") as preview:
+            with self.assertRaisesRegex(
+                UnifiedScreenSearchError, "berpindah atau berubah ukuran"
+            ):
+                unified_screen_search(
+                    "Folder", ui_enabled=True, capture_enabled=True,
+                    ocr_enabled=True, scope="window"
+                )
+        self.cursor.assert_called_once()
+        self.assertEqual(window.call_count, 2)
+        grab.assert_called_once()
+        ocr.assert_not_called()
+        preview.assert_not_called()
+        self.screen.crop.assert_not_called()
+
+    def test_target_disappears_after_capture_fails_closed(self):
+        with patch("satou.tools.unified_screen_search.sys.platform", "win32"), \
+             patch("satou.tools.window_ocr_region.window_rect_under_cursor",
+                   side_effect=[
+                       (200, 100, 800, 600), WindowRegionError("gone")
+                   ]) as window, \
+             patch("satou.tools.unified_screen_search.inspect_ui_under_cursor",
+                   return_value=([], {"nodes": 1, "truncated": False})), \
+             patch("PIL.ImageGrab.grab", return_value=self.screen), \
+             patch("satou.tools.screen_find_text.ocr_search_image") as ocr:
+            with self.assertRaisesRegex(UnifiedScreenSearchError,
+                                        "berubah atau tidak tersedia"):
+                unified_screen_search(
+                    "Folder", ui_enabled=True, capture_enabled=True,
+                    ocr_enabled=True, scope="window", show_preview=False
+                )
+        self.assertEqual(window.call_count, 2)
+        ocr.assert_not_called()
+
+    def test_stable_window_retains_existing_ocr_coordinates(self):
+        with patch("satou.tools.unified_screen_search.sys.platform", "win32"), \
+             patch("satou.tools.window_ocr_region.window_rect_under_cursor",
+                   return_value=(120, 80, 800, 600)) as window, \
+             patch("satou.tools.unified_screen_search.inspect_ui_under_cursor",
+                   return_value=([], {"nodes": 3, "truncated": False})), \
+             patch("PIL.ImageGrab.grab", return_value=self.screen), \
+             patch("satou.tools.screen_find_text.ocr_search_image",
+                   return_value=([TextMatch("Folder", (20, 30, 100, 50))], 0.1)):
+            result = unified_screen_search(
+                "Folder", ui_enabled=True, capture_enabled=True,
+                ocr_enabled=True, scope="window", show_preview=False
+            )
+        self.assertEqual(result.matches[0].rectangle, (140, 110, 220, 130))
+        self.assertEqual(window.call_count, 2)
+        self.cursor.assert_called_once()
 
     def test_window_uia_hit_skips_ocr_in_default_fallback(self):
         ui = [UIElement("listitem", "Folder", (200, 180, 300, 210))]
