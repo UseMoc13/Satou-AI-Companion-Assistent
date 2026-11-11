@@ -19,13 +19,13 @@ from satou.tools.screen_ocr import resolve_tesseract
 
 
 def _normal(word: str) -> str:
-    return unicodedata.normalize("NFKC", word).casefold().strip(".,:;!?\\\"'“”‘’")
+    return unicodedata.normalize("NFKC", word).casefold().strip('.,:;!?"“”‘’')
 
 
 def summarize_tsv(tsv: str, term: str) -> dict[str, int]:
     """Counts only; no OCR transcript or extra vocabulary escapes."""
     words = []
-    for row in csv.DictReader(StringIO(tsv), delimiter="\\t"):
+    for row in csv.DictReader(StringIO(tsv), delimiter="\t"):
         if row.get("level") == "5" and row.get("text", "").strip():
             words.append(row["text"])
     targets = [_normal(w) for w in term.split()]
@@ -41,7 +41,7 @@ def diagnose(image_path: Path, term: str, *, show_text: bool = False):
     term = validate_search_term(term)
     root = (Path.cwd() / "workspace" / "screenshots").resolve()
     file_path = image_path.expanduser().resolve(strict=True)
-    if (file_path.parent != root or file_path.suffix.lower() != ".png"
+    if (image_path.expanduser().is_symlink() or file_path.parent != root or file_path.suffix.lower() != ".png"
             or file_path.is_symlink() or file_path.stat().st_size > 12_000_000):
         raise ValueError("Pilih PNG yang sudah tersimpan di workspace/screenshots (maks. 12 MB).")
 
@@ -79,7 +79,7 @@ def diagnose(image_path: Path, term: str, *, show_text: bool = False):
                           f"last={summary['last_word']} | matched={summary['phrase_matches']}")
                     if show_text:
                         # Explicit opt-in: may reveal sensitive screen content.
-                        for row in list(csv.DictReader(StringIO(tsv), delimiter="\\t"))[:1000]:
+                        for row in list(csv.DictReader(StringIO(tsv), delimiter="\t"))[:1000]:
                             if row.get("level") == "5" and row.get("text", "").strip():
                                 print(f"    {row['text'][:100]}")
                 finally:
