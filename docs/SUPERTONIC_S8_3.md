@@ -85,3 +85,24 @@ Add a separate `VoiceConversionBackend` with a *single explicit output WAV path*
 ### License
 
 Respect the Supertonic model's terms and any third-party voice/RVC model conditions. Only use speaker/voice models you have rights to use. Avoid shipping the downloaded ONNX weights inside the GitHub repository by default.
+
+## S8.3-C — preloading, progressive playback, and latency profile (experimental)
+
+- With `SATOU_VOICE_WARMUP=true` and `SATOU_TTS_BACKEND=supertonic`, the external ONNX worker is loaded before the microphone loop starts. An external worker is closed on normal voice shutdown.
+- `SATOU_SUPERTONIC_PROGRESSIVE=false` is the **default** and retains the original single assembled WAV with 90ms joins.
+- `SATOU_SUPERTONIC_PROGRESSIVE=true` plays each language segment once available. The first segment may start before later segments are synthesized, but gaps can occur because playback and next synthesis are sequential.
+- The console prints `Supertonic preload`, per-segment `synth`, and `time-to-first-playback`. These numbers exclude prior LLM inference; overall text-to-playback measures must be collected separately.
+- This is **not yet** Ollama token streaming and **not yet** pipelined synthesis/playback. Keep the option off if voice joins sound worse.
+
+### Windows validation
+
+```powershell
+cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
+git pull --ff-only
+python -m unittest tests.test_supertonic_latency_s8_3c -v
+python -m unittest discover -s tests -v
+```
+
+Switch `.env` explicitly to `SATOU_SUPERTONIC_PROGRESSIVE=true` and launch voice mode using your usual command. Test two full voice conversations and listen for gaps in mixed-language speech. Compare this against `false` while leaving other settings unchanged. In voice mode, the first `Supertonic preload` is expected before `F9`; the first response should not reload the worker. Model inference latency and full playback time remain separate metrics.
+
+**Do not merge PR #72** until Windows integration confirms startup preload, cancellation, and progressive response stability.
