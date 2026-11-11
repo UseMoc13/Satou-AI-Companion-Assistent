@@ -62,7 +62,7 @@ def build_rvc_command(config: RvcOfflineConfig, input_wav: Path, output_wav: Pat
     if output_wav.exists():
         raise FileExistsError("RVC destination exists; choose a fresh output path")
     return [
-        str(config.python.resolve()), str((config.source / "infer" / "cli.py").resolve()),
+        str(config.python.resolve()), "-m", "infer.cli",
         "--model", str(config.model.resolve()),
         "--input", str(input_wav.resolve()), "--output", str(output_wav.resolve()),
         "--pitch", str(config.pitch),
