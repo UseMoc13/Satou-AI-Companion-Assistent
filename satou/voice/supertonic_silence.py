@@ -69,7 +69,7 @@ def trim_excess_wav_silence(path: Path, keep_ms: int = 0) -> dict:
         return {**before, "removed_lead_ms": 0, "removed_tail_ms": 0}
     params, samples = _load_pcm16(path)
     lead, tail = _edges(samples, params.framerate)
-    if not samples or (lead + tail >= len(samples)):
+    if not samples or not any(abs(value) > _PEAK_FLOOR for value in samples):
         return {**before, "removed_lead_ms": 0, "removed_tail_ms": 0}
     rate = params.framerate
     # At least 80ms before and after the first/last reliably audible sample.
