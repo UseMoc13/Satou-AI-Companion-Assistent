@@ -127,13 +127,11 @@ def find_and_highlight_ui(query: str, *, ui_enabled: bool,
         raise UIAccessibilityError("UI highlight hanya tersedia di Windows.")
     query = validate_ui_query(query)
 
-    # Inspect up to 240 nodes, not merely 15 results, so exact controls can
-    # be preferred over incidental text labels before applying the limit.
+    # Inspect up to 240 nodes / 240 labels, then rank, avoiding truncation
+    # at the first 15 labels from Explorer navigation.
     candidates, stats = inspect_ui_under_cursor(
-        None, enabled=True, max_nodes=240, max_depth=7, max_results=20
+        None, enabled=True, max_nodes=240, max_depth=7, max_results=240
     )
-    # UI inspect returns at most 20 labels, which is not enough to rank entire
-    # Explorer. A dedicated ranked backend is introduced in v1.2 below.
     matches = rank_ui_matches(candidates, query)
     if not preview or not matches:
         return matches, stats
