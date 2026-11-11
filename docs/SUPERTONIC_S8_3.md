@@ -373,3 +373,34 @@ Keep \`SATOU_SUPERTONIC_LEAD_PAD_MS=20\` and \`SATOU_SUPERTONIC_TAIL_PAD_MS=40\`
 
 PR #72 remains draft until acoustic A/B checks pass. Do not start RVC before voice clipping/clicks have been ruled out.
 
+
+## S8.3-J — Near-end pauses: inspect WAV silence, opt-in conservative trim
+
+Latest Windows result: **703/703 unit tests passed**. User hears an occasional pause with only a few words left. The profile shows inter-chunk **queue wait** of 0ms in most joins, 4ms in one, and 94ms in one, across 2–5 audio chunks per turn. Therefore large pauses are **not established to be queue starvation**. Speech onset is still 8–10.5s for longer replies. Alternative explanations include acoustic silence embedded in the model's WAVs, stop/start of separate pygame WAV tracks, and short leftover synthesis chunks.
+
+New diagnostic in \`satou.voice.supertonic_silence\`:
+- \`wav_edge_metrics(path)\` reads local mono PCM16 audio and returns duration, leading and trailing near-silence in **milliseconds** (threshold approx -46 dBFS, inspected up to 700ms per side).
+- With \`SATOU_PROFILE=true\`, the live Supertonic stream prints one \`Supertonic raw WAV N:\` line per chunk, before gain and before configured lead/tail padding. No audio or spoken transcript is saved by these measurements.
+- \`SATOU_SUPERTONIC_TRIM_EDGE_SILENCE_MS=0\` is the default and performs **no trimming**.
+- To compare, \`SATOU_SUPERTONIC_TRIM_EDGE_SILENCE_MS=80\` removes only raw edge near-silence beyond an 80ms guard, at most **400ms per edge**. It never edits audio interior, and does not apply to Piper or non-streaming Supertonic. All-silent WAVs are not trimmed. The user-configured \`LEAD_PAD_MS\` and \`TAIL_PAD_MS\` are appended **after** trimming, preserving their safety role.
+
+### Targeted Windows tests
+
+\`\`\`powershell
+cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
+git pull --ff-only
+python -m unittest tests.test_supertonic_silence_s8_3j -v
+python -m unittest discover -s tests -v
+\`\`\`
+
+Expected **710 total tests** (703 previous + 7 new tests), assuming no other changes. This is a code-level target, not confirmation of acoustic behavior.
+
+First run A/B with \`SATOU_SUPERTONIC_TRIM_EDGE_SILENCE_MS=0\` and \`SATOU_PROFILE=true\`. Keep the current volume, speed, mixer and 20/40ms padding constant. Ask:
+- \`Jelaskan dua perbedaan Python dan Java, singkat saja.\`
+- \`Apa manfaat PostgreSQL untuk aplikasi Python?\`
+
+Inspect the \`Supertonic raw WAV\` lines and \`Supertonic inter-chunk queue wait\`. Only enable \`SATOU_SUPERTONIC_TRIM_EDGE_SILENCE_MS=80\` in a second run. If audible speech gets cut or clicking occurs, switch back to **0 immediately**. Do not raise the trim aggressively. An internal or punctuation-driven pause within a WAV is not fixed by this option; avoid trying to solve it by deleting interior samples. When reporting findings, share the profile numbers and subjective listening outcome, not private voice audio.
+
+Future options if long near-final pauses persist despite low edge silence: improve streaming phrase segmentation to avoid orphan final chunks and/or refactor pygame playback with a prebuffered output queue. Neither is implemented here, and no performance gain should be claimed until tested.
+
+PR #72 remains draft; no RVC yet.
