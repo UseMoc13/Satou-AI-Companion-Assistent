@@ -24,6 +24,8 @@ class RvcOfflineConfig:
     f0_method: str = "pm"
     pitch: int = 0
     index_rate: float = 0.0
+    index: Path | None = None
+    speaker_id: int | None = None
     timeout: float = 180.0
 
     def validate(self) -> None:
@@ -39,6 +41,12 @@ class RvcOfflineConfig:
             raise ValueError("RVC pitch must be -12..12 semitones")
         if not 0 <= self.index_rate <= 1:
             raise ValueError("RVC index rate must be 0..1")
+        if self.index is not None and (not self.index.is_file() or self.index.suffix.lower() != ".index"):
+            raise ValueError("RVC index file is missing or invalid")
+        if self.index_rate > 0 and self.index is None:
+            raise ValueError("RVC index path is required when index rate is positive")
+        if self.speaker_id is not None and self.speaker_id < 0:
+            raise ValueError("RVC speaker ID must be nonnegative")
         if not 1 <= self.timeout <= 600:
             raise ValueError("RVC timeout must be 1..600s")
 
@@ -62,7 +70,7 @@ def build_rvc_command(config: RvcOfflineConfig, input_wav: Path, output_wav: Pat
     _verify_wav(input_wav)
     if output_wav.exists():
         raise FileExistsError("RVC destination exists; choose a fresh output path")
-    return [
+    command = [
         str(config.python.resolve()), "-m", "infer.cli",
         "--model", str(config.model.resolve()),
         "--input", str(input_wav.resolve()), "--output", str(output_wav.resolve()),
@@ -70,6 +78,11 @@ def build_rvc_command(config: RvcOfflineConfig, input_wav: Path, output_wav: Pat
         "--f0-method", config.f0_method,
         "--index-rate", str(config.index_rate),
     ]
+    if config.index is not None and config.index_rate > 0:
+        command.extend(["--index", str(config.index.resolve())])
+    if config.speaker_id is not None:
+        command.extend(["--speaker-id", str(config.speaker_id)])
+    return command
 
 
 def convert_offline(input_wav: Path, output_wav: Path, config: RvcOfflineConfig,
