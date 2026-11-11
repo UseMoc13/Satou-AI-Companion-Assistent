@@ -258,3 +258,36 @@ If a microphone or another prompt tries to use pygame mixer during synthesis, ke
 The S8.3-E live transcript revealed a genuine LLM prompt issue: after `Can you speak English right now?`, the Qwen model replied it could only use Indonesian. The core persona default has now been clarified: Indonesian is the *default*, but explicit English or requested ID/EN mixing is allowed. This changes prompt behavior across voice and text, **not** Supertonic routing weights. The new tests verify prompt wording, not actual LLM compliance.
 
 After tests, say `Can you answer in English for this conversation?` and `Jelaskan satu manfaat Python dalam Indonesia, then say it in English.`. Check both the **text** and TTS language labels. If the model still refuses, record full prompt and model settings separately; do not hardcode a fabricated English response at the TTS layer.
+
+## S8.3-G — Stabilization after S8.3-F Windows test
+
+Observations from the actual Windows run:
+- 10 targeted S8.3-F tests passed, but full suite had **683/684 pass; one fail** in `tests/test_transcript_correction.py`, which required the legacy short-greeting language instruction. The persona now retains the legacy sentence while still allowing explicit English and bilingual requests.
+- English request successfully yielded `lang=en` speech chunks. A bilingual response switched from `lang=id` to `lang=en`.
+- A longer bilingual request reached the Ollama streaming token cap and raised `StreamProviderError`. This is a model output budget issue, **not a Supertonic ONNX inference failure**. An incomplete generated turn is not committed to Satou's history; some earlier chunks may already have been played.
+- New `voice_bilingual_guidance` applies only to explicitly requested Indonesian + English voice replies and asks for a concise, completed bilingual answer unless details were explicitly requested. It does **not** silently truncate, fabricate missing endings, or increase user token limits.
+
+### Windows validation and voice token budget
+
+```powershell
+cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
+git pull --ff-only
+python -m unittest tests.test_transcript_correction tests.test_voice_bilingual_budget_s8_3g tests.test_persona_multilingual_s8_3f -v
+python -m unittest discover -s tests -v
+```
+
+Expected: **688 tests** (684 previous + four new tests), with no failures, assuming no additional test changes.
+
+For the longer bilingual speech experiment only, consider changing local `.env`:
+
+```ini
+SATOU_VOICE_MAX_TOKENS=384
+SATOU_SUPERTONIC_MIN_CHUNK_CHARS=35
+SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE=true
+```
+
+`SATOU_VOICE_MAX_TOKENS` affects *voice streaming* Ollama responses, not the Supertonic model and not ordinary text chat `SATOU_MAX_TOKENS`. Increasing the cap allows longer answers but can increase generation and actual playback time; this is **not a speed optimization**. Start with 384 rather than a very high limit. Test once with and once without the change; restart voice mode for settings to load.
+
+Ask `Jelaskan Python dalam bahasa Indonesia, then explain it in English, masing-masing satu kalimat.`, then a longer explicit detailed request. Confirm complete sentences, no `StreamProviderError`, accent switches, cancellation still works, and no unapproved PC tool operation occurs. If the detailed request still hits the limit, ask for a shorter reply or raise the cap deliberately and retest.
+
+Do not merge PR #72 before all unit tests and real streaming voice tests pass. Piper remains the fallback via `SATOU_TTS_BACKEND=piper`.
