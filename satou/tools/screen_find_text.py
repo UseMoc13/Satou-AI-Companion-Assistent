@@ -202,6 +202,34 @@ def find_text_on_primary_screen(term: str, *, enabled: bool, show_preview: bool 
         raise ScreenSearchError("Gagal membaca screenshot lokal.") from exc
 
 
+def _overlaps_existing(box: tuple[int, int, int, int],
+                       existing: list[TextMatch]) -> bool:
+    """Deduplicate boxes representing one text occurrence at different OCR scales."""
+    ax, ay, bx, by = box
+    for hit in existing:
+        cx, cy, dx, dy = hit.box
+        overlap = max(0, min(bx, dx) - max(ax, cx)) * max(0, min(by, dy) - max(ay, cy))
+        smaller = min((bx - ax) * (by - ay), (dx - cx) * (dy - cy))
+        if smaller > 0 and overlap / smaller >= 0.45:
+            return True
+    return False
+
+
+def _remap_crop_matches(matches: list[TextMatch], *, left: int, top: int,
+                        scale: int, crop_width: int, crop_height: int) -> list[TextMatch]:
+    """Convert scaled OCR rectangles into screenshot-pixel rectangles."""
+    out = []
+    for match in matches:
+        x0, y0, x1, y1 = match.box
+        box = (left + max(0, x0 // scale),
+               top + max(0, y0 // scale),
+               left + min(crop_width, (x1 + scale - 1) // scale),
+               top + min(crop_height, (y1 + scale - 1) // scale))
+        if box[2] > box[0] and box[3] > box[1]:
+            out.append(TextMatch(match.text, box))
+    return out
+
+
 def find_text_in_selected_crop(term: str, *, enabled: bool, show_preview: bool = True):
     """Ask user to select a region of one frozen primary-screen image.
 
@@ -233,12 +261,30 @@ def find_text_in_selected_crop(term: str, *, enabled: bool, show_preview: bool =
                     and right - left >= 20 and bottom - top >= 20):
                 raise ScreenSearchError("Area crop tidak valid.")
             with screenshot.crop(rectangle) as cropped:
-                matches, elapsed = ocr_search_image(cropped, term, psm=11)
-            hits = [
-                TextMatch(m.text, (m.box[0] + left, m.box[1] + top,
-                                   m.box[2] + left, m.box[3] + top))
-                for m in matches
-            ]
+                native, elapsed = ocr_search_image(cropped, term, psm=11)
+                hits = _remap_crop_matches(
+                    native, left=left, top=top, scale=1,
+                    crop_width=cropped.width, crop_height=cropped.height,
+                )
+                # A second, bounded OCR pass helps small UI fonts without a vision model.
+                # Keep original-size results as the baseline; extra passes remain RAM-only.
+                if cropped.width * cropped.height <= 2_000_000:
+                    from PIL import Image
+                    with cropped.resize((cropped.width * 2, cropped.height * 2),
+                                        resample=Image.Resampling.LANCZOS) as enlarged:
+                        try:
+                            enhanced, extra_seconds = ocr_search_image(
+                                enlarged, term, psm=11,
+                            )
+                        except ScreenSearchError:
+                            enhanced, extra_seconds = [], 0.0
+                    elapsed += extra_seconds
+                    for hit in _remap_crop_matches(
+                        enhanced, left=left, top=top, scale=2,
+                        crop_width=cropped.width, crop_height=cropped.height,
+                    ):
+                        if not _overlaps_existing(hit.box, hits) and len(hits) < 15:
+                            hits.append(hit)
             if show_preview and hits:
                 show_highlights(screenshot, hits)
             return hits, elapsed
