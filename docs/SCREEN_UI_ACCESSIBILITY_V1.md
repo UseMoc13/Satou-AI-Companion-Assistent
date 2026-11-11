@@ -267,3 +267,51 @@ Try `/screen find "Satou-AI"` over File Explorer and
 After uppercase `YA`, verify matching numbers appear on solid badges
 and Escape dismisses the preview. Change the four values in your local
 `.env`, restart, and verify that the new colors are applied.
+
+
+## S9 v1.5 — Optional hybrid UIA + OCR
+
+Default mode remains the fast, previously tested UIA-first fallback path:
+`SATOU_SCREEN_SEARCH_MODE=fallback`. With `fallback`, matching UIA
+labels skip OCR, so the old latency and behavior remain unchanged.
+
+For an **explicit opt-in** use `SATOU_SCREEN_SEARCH_MODE=combined` in
+your local `.env` and restart Satou. The same
+`/screen find "Satou-AI"` command then runs both UIA and local Tesseract
+on **one primary-monitor screenshot** after a fresh uppercase `YA`.
+This is useful when the same text appears both in accessible controls and
+in an application image/other visual text. The output says
+`Metode: UIA + OCR (hybrid)` and the green numbered rectangles cover the
+merged positions.
+
+Results are bounded to 15 (UIA-ranked first, then OCR). OCR boxes that
+overlap a UIA result by >=65% of the smaller rectangle are treated as likely
+duplicates; it is a geometry heuristic, not proof of semantic equivalence.
+Non-overlapping OCR hits are retained. A Tesseract failure with UIA matches
+keeps those matches; without UIA results it still reports a safe error.
+If UIA fails, the already approved OCR path remains usable.
+
+**Privacy unchanged:** every search requires a fresh terminal `YA`;
+screenshot is RAM-only; no network, LLM, click, file write or clipboard.
+The combined setting does **not** grant permission or automate screen scans.
+It costs an extra OCR pass, typically seconds, even when UIA succeeds.
+The `fallback` default is recommended for everyday use.
+
+### Windows tests
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/unified_screen_search.py satou/cli.py satou/settings.py
+python -m unittest tests.test_unified_screen_search_s9 tests.test_highlight_style_s9 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+1. Leave `SATOU_SCREEN_SEARCH_MODE=fallback` and search an accessible
+   Explorer folder: expect `Metode: UI Automation`, `OCR=0.000s`.
+2. Switch to `combined`, restart, and repeat: expect
+   `Metode: UIA + OCR (hybrid)`, with a nonzero OCR time.
+3. Find text visible outside the Explorer UIA labels: verify new OCR
+   highlights are shown alongside distinct UIA highlights if present.
+4. Repeat with `tidak` instead of `YA`: no screen/UI access.
+5. Close frozen preview with Esc. Return to `fallback` for daily use.
