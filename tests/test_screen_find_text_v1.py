@@ -66,6 +66,27 @@ class OCRMatchTests(unittest.TestCase):
         text += "5\t1\t2\t1\t1\t1\t116\t100\t100\t50\t90\tdenied\n"
         self.assertEqual(find_matches_in_tsv(text, "Permission denied"), [])
 
+    def test_tesseract_literal_quotes_do_not_merge_tsv_rows(self):
+        # Regression from actual Windows crop: CSV quote parsing swallowed
+        # several TSV lines whenever an OCR word started with a quote.
+        sample = HEADER
+        for i in range(1, 8):
+            sample += row(i, 1, 10, "/screen", top=i * 45, block=i)
+            sample += row(i, 2, 60, "find-crop", top=i * 45, block=i)
+            sample += row(i, 3, 145, '"Permission', top=i * 45, block=i)
+            sample += row(i, 4, 250, 'denied”' if i % 2 else 'denied"', top=i * 45, block=i)
+        matches = find_matches_in_tsv(sample, "Permission denied")
+        self.assertEqual(len(matches), 7)
+        self.assertEqual(len({m.box[1] for m in matches}), 7)
+
+    def test_quoted_ocr_token_does_not_consume_following_rows(self):
+        sample = HEADER
+        sample += row(1, 1, 10, '"Permission', top=20)
+        sample += row(1, 2, 100, 'denied"', top=20)
+        sample += row(2, 1, 10, '"Permission', top=60)
+        sample += row(2, 2, 100, 'denied"', top=60)
+        self.assertEqual(len(find_matches_in_tsv(sample, "Permission denied")), 2)
+
     def test_multiple_matches_limited(self):
         tsv = HEADER + "".join(row(i, 1, 10, "error", top=20+i*15) for i in range(1, 25))
         self.assertEqual(len(find_matches_in_tsv(tsv, "error", max_matches=3)), 3)
