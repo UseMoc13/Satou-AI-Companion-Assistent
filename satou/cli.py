@@ -74,6 +74,13 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("[Satou] Unified Search memerlukan SATOU_WINDOW_INSPECTION_ENABLED=true, "
                   "SATOU_SCREEN_CAPTURE_ENABLED=true dan SATOU_SCREEN_OCR_ENABLED=true.")
             return True
+        mode = getattr(s, "screen_search_mode", "fallback")
+        if mode not in {"fallback", "combined"}:
+            print("[Satou] SATOU_SCREEN_SEARCH_MODE harus fallback atau combined.")
+            return True
+        if mode == "combined":
+            print("[Satou] Mode combined: UIA dan OCR Tesseract lokal selalu "
+                  "dijalankan setelah izin, meskipun UIA sudah menemukan hasil.")
         print("[Satou] Unified Find: periksa label UIA jendela di bawah mouse; "
               "jika tidak ditemukan di monitor utama, gunakan OCR Tesseract lokal.")
         print("[Satou] Satou dapat mengambil screenshot monitor utama sekali di RAM. "
@@ -86,12 +93,14 @@ def handle_command(command: str, ai: Assistant) -> bool:
             return True
         try:
             result = unified_screen_search(
-                query, ui_enabled=True, capture_enabled=True, ocr_enabled=True
+                query, ui_enabled=True, capture_enabled=True, ocr_enabled=True,
+                **({"mode": "combined"} if mode == "combined" else {})
             )
         except (UnifiedScreenSearchError, ValueError) as exc:
             print(f"[Satou] Unified Find gagal: {exc}")
         else:
-            method = "UI Automation" if result.source == "uia" else "OCR Tesseract"
+            method = {"uia": "UI Automation", "ocr": "OCR Tesseract",
+                      "hybrid": "UIA + OCR (hybrid)"}.get(result.source, "Unknown")
             print(f"[Satou] Metode: {method} | {len(result.matches)} kecocokan "
                   f"| {result.elapsed:.2f}s | {result.nodes} node UIA.")
             print(f"[Satou] Profil durasi: UIA={result.uia_seconds:.3f}s | "
