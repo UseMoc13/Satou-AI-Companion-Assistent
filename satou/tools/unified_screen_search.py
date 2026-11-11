@@ -39,6 +39,7 @@ class UnifiedSearchResult:
     processing_seconds: float = 0.0
     scope: str = "screen"
     scan_region: tuple[int, int, int, int] | None = None
+    monitor_bounds: tuple[int, int, int, int] | None = None
 
 
 def merge_visible_matches(
@@ -77,13 +78,18 @@ def merge_visible_matches(
 def unified_screen_search(query: str, *, ui_enabled: bool,
                           capture_enabled: bool, ocr_enabled: bool,
                           show_preview: bool = True, mode: str = "fallback",
-                          scope: str = "screen") -> UnifiedSearchResult:
+                          scope: str = "screen",
+                          multi_monitor: bool = False) -> UnifiedSearchResult:
     """Scan once with UIA; run OCR on the approved scope when required.
 
     UIA is read before screenshot. A single primary-monitor image is held
     only in memory, even for window cropping. The caller must collect fresh
     authorization for UIA, screenshot, and possible local OCR.
     """
+    if multi_monitor and scope != "window":
+        raise UnifiedScreenSearchError(
+            "Mode multi-monitor hanya tersedia dengan scope window."
+        )
     if scope not in {"screen", "window"}:
         raise UnifiedScreenSearchError("Scope Screen Search tidak valid.")
     if mode not in {"fallback", "combined"}:
@@ -104,6 +110,7 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
     stats = {"nodes": 0, "truncated": False}
     window_rect = None
     pinned_handle = None
+    selected_monitor = None
     if scope == "window":
         from satou.tools.window_ocr_region import (
             WindowRegionError, window_rect_under_cursor,
@@ -112,6 +119,16 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
         try:
             pinned_handle = _cursor_root_handle()
             window_rect = window_rect_under_cursor(root_handle=pinned_handle)
+            if multi_monitor:
+                from satou.tools.monitor_geometry_s9 import (
+                    MonitorGeometryError, monitor_for_window,
+                )
+                try:
+                    selected_monitor = monitor_for_window(pinned_handle)
+                except MonitorGeometryError as exc:
+                    raise UnifiedScreenSearchError(
+                        "Monitor target tidak dapat ditentukan dengan aman."
+                    ) from exc
         except (WindowRegionError, UIAccessibilityError) as exc:
             raise UnifiedScreenSearchError(
                 "Batas jendela tidak tersedia; pencarian dibatalkan tanpa fallback layar penuh."
@@ -138,10 +155,30 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
 
     try:
         capture_started = time.perf_counter()
-        with ImageGrab.grab(all_screens=False) as image:
+        # In opt-in mode capture only the selected monitor, not the
+        # entire virtual desktop. Pillow bbox is in global coordinates.
+        grab_args = (
+            {"bbox": selected_monitor.bounds, "all_screens": True}
+            if selected_monitor is not None else {"all_screens": False}
+        )
+        with ImageGrab.grab(**grab_args) as image:
             capture_seconds = time.perf_counter() - capture_started
             if image.width <= 0 or image.height <= 0 or image.width * image.height > 20_000_000:
                 raise UnifiedScreenSearchError("Resolusi screenshot tidak valid.")
+            monitor_bounds = None
+            if selected_monitor is not None:
+                from satou.tools.monitor_geometry_s9 import (
+                    MonitorGeometryError, validate_captured_pixels,
+                    clipped_window_region, to_image_box,
+                )
+                try:
+                    validate_captured_pixels(image, selected_monitor)
+                except MonitorGeometryError as exc:
+                    raise UnifiedScreenSearchError(
+                        "Koordinat screenshot tidak cocok dengan DPI monitor; "
+                        "pencarian dibatalkan."
+                    ) from exc
+                monitor_bounds = selected_monitor.bounds
             region = (0, 0, image.width, image.height)
             if scope == "window":
                 from satou.tools.window_ocr_region import (
@@ -162,25 +199,61 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                     raise UnifiedScreenSearchError(
                         "Jendela target berpindah atau berubah ukuran; ulangi pencarian."
                     )
-                try:
-                    region = primary_window_region(window_rect, image.width, image.height)
-                except WindowRegionError as exc:
-                    raise UnifiedScreenSearchError(
-                        "Jendela target tidak cukup terlihat; tidak menjalankan OCR layar penuh."
-                    ) from exc
+                if selected_monitor is not None:
+                    try:
+                        global_region = clipped_window_region(window_rect, selected_monitor)
+                        region = to_image_box(global_region, selected_monitor)
+                    except MonitorGeometryError as exc:
+                        raise UnifiedScreenSearchError(
+                            "Jendela tidak terlihat pada monitor yang dipilih."
+                        ) from exc
+                else:
+                    try:
+                        region = primary_window_region(window_rect, image.width, image.height)
+                    except WindowRegionError as exc:
+                        raise UnifiedScreenSearchError(
+                            "Jendela target tidak cukup terlihat; tidak menjalankan OCR layar penuh."
+                        ) from exc
+                    global_region = region
                 scoped_hits = [
                     clipped for e in ui_matches
-                    if (clipped := clip_element_to_region(e, region)) is not None
+                    if (clipped := clip_element_to_region(e, global_region)) is not None
                 ]
             else:
                 scoped_hits = ui_matches
-            visible = visible_primary_boxes(scoped_hits, image.width, image.height)
+            # UIA locations remain GLOBAL for printing. Rendering helper
+            # only sees image-local rectangles; convert temporarily.
+            origin_x = selected_monitor.left if selected_monitor else 0
+            origin_y = selected_monitor.top if selected_monitor else 0
+            localized_hits = [
+                UIElement(e.role, e.name, (
+                    e.rectangle[0] - origin_x, e.rectangle[1] - origin_y,
+                    e.rectangle[2] - origin_x, e.rectangle[3] - origin_y,
+                ))
+                for e in scoped_hits
+            ]
+            localized_visible = visible_primary_boxes(
+                localized_hits, image.width, image.height
+            )
+            visible = [
+                UIElement(e.role, e.name, (
+                    e.rectangle[0] + origin_x, e.rectangle[1] + origin_y,
+                    e.rectangle[2] + origin_x, e.rectangle[3] + origin_y,
+                ))
+                for e in localized_visible
+            ]
             if visible and mode == "fallback":
                 processing_seconds = time.perf_counter() - started
                 if show_preview:
                     preview_started = time.perf_counter()
                     try:
-                        show_ui_preview(image, visible)
+                        if selected_monitor is None:
+                            show_ui_preview(image, visible)
+                        else:
+                            show_ui_preview(
+                                image, visible,
+                                monitor_origin=(origin_x, origin_y)
+                            )
                     finally:
                         preview_seconds = time.perf_counter() - preview_started
                 return UnifiedSearchResult(
@@ -188,7 +261,9 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                     0.0, round(time.perf_counter() - started, 2), uia_available,
                     round(uia_seconds, 3), round(capture_seconds, 3),
                     round(preview_seconds, 3), round(processing_seconds, 3),
-                    scope, region
+                    scope, (
+                        global_region if selected_monitor is not None else region
+                    ), monitor_bounds
                 )
 
             # Fallback without UIA hit, or combined mode regardless of UIA.
@@ -209,7 +284,7 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                     ) from exc
                 # In combined mode retain verified UIA positions if OCR fails.
                 text_hits, seconds = [], 0.0
-            xoff, yoff = region[0], region[1]
+            xoff, yoff = region[0] + origin_x, region[1] + origin_y
             ocr_elements = [
                 UIElement(
                     "ocr", query,
@@ -218,7 +293,22 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                 )
                 for hit in text_hits
             ]
-            visible_ocr = visible_primary_boxes(ocr_elements, image.width, image.height)
+            local_ocr = [
+                UIElement(e.role, e.name, (
+                    e.rectangle[0] - origin_x, e.rectangle[1] - origin_y,
+                    e.rectangle[2] - origin_x, e.rectangle[3] - origin_y,
+                ))
+                for e in ocr_elements
+            ]
+            visible_ocr = [
+                UIElement(e.role, e.name, (
+                    e.rectangle[0] + origin_x, e.rectangle[1] + origin_y,
+                    e.rectangle[2] + origin_x, e.rectangle[3] + origin_y,
+                ))
+                for e in visible_primary_boxes(
+                    local_ocr, image.width, image.height
+                )
+            ]
             combined = (
                 merge_visible_matches(visible, visible_ocr)
                 if mode == "combined" else visible_ocr
@@ -228,7 +318,13 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
             if show_preview and combined:
                 preview_started = time.perf_counter()
                 try:
-                    show_ui_preview(image, combined)
+                    if selected_monitor is None:
+                        show_ui_preview(image, combined)
+                    else:
+                        show_ui_preview(
+                            image, combined,
+                            monitor_origin=(origin_x, origin_y)
+                        )
                 finally:
                     preview_seconds = time.perf_counter() - preview_started
             return UnifiedSearchResult(
@@ -237,7 +333,9 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                 uia_available,
                 round(uia_seconds, 3), round(capture_seconds, 3),
                 round(preview_seconds, 3), round(processing_seconds, 3),
-                scope, region
+                scope, (
+                    global_region if selected_monitor is not None else region
+                ), monitor_bounds
             )
     except (OSError, ValueError) as exc:
         raise UnifiedScreenSearchError("Tidak dapat membaca layar utama.") from exc
