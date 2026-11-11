@@ -110,7 +110,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                             metric = trim_excess_wav_silence(path, trim_edge_ms)
                             if profile:
                                 print(f"[Profile] Supertonic raw WAV {produced + 1}: "
-                                      f"duration={metric['duration_ms']}ms "
+                                      f"chars={len(piece)} duration={metric['duration_ms']}ms "
                                       f"lead={metric['lead_ms']}ms "
                                       f"tail={metric['tail_ms']}ms "
                                       f"trimmed={metric['removed_lead_ms']}/"
