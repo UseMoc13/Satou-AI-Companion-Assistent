@@ -236,11 +236,11 @@ Stop voice mode before pulling changes.
 ```powershell
 cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
 git pull --ff-only
-python -m unittest tests.test_supertonic_audio_s8_3f -v
+python -m unittest tests.test_supertonic_audio_s8_3f tests.test_persona_multilingual_s8_3f -v
 python -m unittest discover -s tests -v
 ```
 
-Expected if unchanged: **681 total tests** (674 prior + seven new tests). Then use the two new `.env` flags above, keeping `SATOU_SUPERTONIC_LIVE_STREAM=true` and existing source/venv paths. Run `python main.py --voice`.
+Expected if unchanged: **684 total tests** (674 prior + seven audio tests + three persona tests). Then use the two new `.env` flags above, keeping `SATOU_SUPERTONIC_LIVE_STREAM=true` and existing source/venv paths. Run `python main.py --voice`.
 
 Audition one short greeting, three-sentence Indonesian explanation, bilingual sentence, and interrupted speech (ESC). Compare first-audio times, synthesis/chunk counts, intelligibility, and audible gaps against the same prompts with `MIN_CHUNK_CHARS=0` and `REUSE_AUDIO_DEVICE=false`.
 
@@ -252,3 +252,9 @@ SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE=false
 ```
 
 If a microphone or another prompt tries to use pygame mixer during synthesis, keep device reuse disabled until serialized audio ownership is introduced. PR #72 remains a draft until verified on Windows.
+
+### Explicit language request regression
+
+The S8.3-E live transcript revealed a genuine LLM prompt issue: after `Can you speak English right now?`, the Qwen model replied it could only use Indonesian. The core persona default has now been clarified: Indonesian is the *default*, but explicit English or requested ID/EN mixing is allowed. This changes prompt behavior across voice and text, **not** Supertonic routing weights. The new tests verify prompt wording, not actual LLM compliance.
+
+After tests, say `Can you answer in English for this conversation?` and `Jelaskan satu manfaat Python dalam Indonesia, then say it in English.`. Check both the **text** and TTS language labels. If the model still refuses, record full prompt and model settings separately; do not hardcode a fabricated English response at the TTS layer.
