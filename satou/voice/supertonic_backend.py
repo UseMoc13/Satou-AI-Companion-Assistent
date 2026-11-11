@@ -154,6 +154,18 @@ class _Worker:
 WORKER = _Worker()
 
 
+def warmup_supertonic(settings, cancel=None) -> float:
+    """Preload Supertonic once, no synthesis or playback; caller controls startup."""
+    if cancel is None:
+        cancel = threading.Event()
+    start = time.perf_counter()
+    with WORKER._lock:
+        if cancel.is_set():
+            return 0.0
+        WORKER._start(settings, cancel, int(getattr(settings, "supertonic_timeout", 90)))
+    return time.perf_counter() - start
+
+
 def _assemble_wav(paths, destination, pause_ms=90):
     """Join mono PCM16 WAV segments, preserving original samples."""
     fmt = None
@@ -178,7 +190,11 @@ def _assemble_wav(paths, destination, pause_ms=90):
 
 
 def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
-    """Synthesize local audio without changing Satou's LLM/STT pipeline."""
+    """Local synthesis with optional progressive per-language-segment playback.
+
+    In progressive mode the first segment can play before later segments are
+    synthesized, but this version still waits for the full LLM text response.
+    """
     mode = getattr(settings, "supertonic_language", "auto")
     default = getattr(settings, "language", "id")
     if default not in ("id", "en"):
@@ -188,28 +204,49 @@ def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
         return
     if len(segments) > 10:
         raise ValueError("Too many multilingual TTS segments")
-    # Fail closed when a too-long clause needs a real text chunker.
     for lang, phrase in segments:
         if len(phrase) > 500:
             raise ValueError("Supertonic segment exceeds 500 characters")
     if player is None:
         from satou.voice.tts import _play_file
         player = _play_file
+    progressive = bool(getattr(settings, "supertonic_progressive", False))
+    profile = bool(getattr(settings, "profile", False))
+    start = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="satou-supertonic-") as folder:
         paths = []
+        first_audio = None
+        def play(path, first):
+            nonlocal first_audio
+            if cancel.is_set():
+                return
+            if first_audio is None:
+                first_audio = time.perf_counter() - start
+                if profile:
+                    print(f"[Profile] Supertonic time-to-first-playback: {first_audio:.2f}s")
+            player(path, cancel, on_speaking if first else None)
+
         for index, (lang, phrase) in enumerate(segments):
             if cancel.is_set():
                 WORKER.close()
                 return
             path = Path(folder) / f"segment-{index}.wav"
+            synth_started = time.perf_counter()
             if not WORKER.synthesize(phrase, lang, path, settings, cancel):
                 return
-            if not path.is_file():
+            if not path.is_file() or path.stat().st_size <= 44:
                 raise RuntimeError("Supertonic produced no audio file")
+            if profile:
+                print(f"[Profile] Supertonic segment {index + 1}/{len(segments)} "
+                      f"lang={lang} synth={time.perf_counter()-synth_started:.2f}s")
             paths.append(path)
+            if progressive:
+                play(path, index == 0)
+                if cancel.is_set():
+                    return
         if cancel.is_set():
             return
-        merged = Path(folder) / "speech.wav"
-        _assemble_wav(paths, merged)
-        if not cancel.is_set():
-            player(merged, cancel, on_speaking)
+        if not progressive:
+            merged = Path(folder) / "speech.wav"
+            _assemble_wav(paths, merged)
+            play(merged, True)
