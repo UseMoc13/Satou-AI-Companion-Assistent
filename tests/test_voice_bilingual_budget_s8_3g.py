@@ -12,6 +12,25 @@ class BilingualGuidanceTests(unittest.TestCase):
         text = "Jelaskan Python dalam bahasa Indonesia, then explain it in English."
         self.assertIn("dua bahasa", voice_bilingual_guidance(text))
 
+    def test_indonesian_english_wording_variants(self):
+        self.assertIn("dua bahasa", voice_bilingual_guidance(
+            "Beri jawaban dalam bahasa Indonesia dan bahasa Inggris."
+        ))
+        self.assertIn("dua bahasa", voice_bilingual_guidance(
+            "Explain first in Indonesian, then in English."
+        ))
+        self.assertIn("dua bahasa", voice_bilingual_guidance(
+            "Jelaskan dalam BAHASA INDONESIA, kemudian in ENGLISH."
+        ))
+
+    def test_single_language_requests_do_not_trigger_bilingual(self):
+        self.assertEqual(
+            voice_bilingual_guidance("Please answer in English."), ""
+        )
+        self.assertEqual(
+            voice_bilingual_guidance("Jawab dalam bahasa Indonesia."), ""
+        )
+
     def test_unrequested_english_terms_are_ignored(self):
         self.assertEqual(voice_bilingual_guidance("Jelaskan Python dan JavaScript."), "")
         self.assertEqual(voice_bilingual_guidance("I can use English in coding."), "")
