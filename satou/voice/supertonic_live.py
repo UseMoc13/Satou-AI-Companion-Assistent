@@ -26,7 +26,8 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     `synth` is injectable for offline tests; production uses the persistent
     Supertonic worker. Only one synthesis request runs at a time.
     """
-    if synth is None:
+    production_worker = synth is None
+    if production_worker:
         synth = WORKER.synthesize
     if player is None:
         from satou.voice.tts import _play_file
@@ -150,7 +151,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                     except queue.Empty:
                         pass
             thread.join()
-            if cancel.is_set() and synth is WORKER.synthesize:
+            if cancel.is_set() and production_worker:
                 WORKER.close()
 
     if errors and not cancel.is_set():
