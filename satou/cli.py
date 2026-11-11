@@ -48,7 +48,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/screen status':
         state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
         print(f"[Satou] S9.1 screen capture: {state}.")
-        print("[Satou] Perintah: /screen capture, /screen windows, /screen windows titles (setiap aksi perlu YA).")
+        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen windows, /screen windows titles.")
+        ocr_state = "enabled" if getattr(s, "screen_ocr_enabled", False) else "disabled"
+        print(f"[Satou] Screen OCR: {ocr_state}; crop membutuhkan mouse dan persetujuan YA.")
         windows_state = "enabled" if getattr(s, "window_inspection_enabled", False) else "disabled"
         print(f"[Satou] S9.3-A window inspection: {windows_state}.")
         print("[Satou] Screenshot tersimpan lokal di workspace/screenshots; hapus manual saat tidak dibutuhkan.")
@@ -76,6 +78,46 @@ def handle_command(command: str, ai: Assistant) -> bool:
             for line in format_window_report(windows, include_titles=show_titles):
                 print("  " + line)
             print("[Satou] Hasil tidak disimpan. Windows lain/virtual desktop mungkin ikut terdeteksi.")
+    elif command in ('/screen crop', '/screen crop-ocr'):
+        if not getattr(s, "screen_capture_enabled", False):
+            print("[Satou] Screenshot nonaktif. Set SATOU_SCREEN_CAPTURE_ENABLED=true di .env.")
+            return True
+        use_ocr = command == '/screen crop-ocr'
+        if use_ocr and not getattr(s, "screen_ocr_enabled", False):
+            print("[Satou] OCR nonaktif. Set SATOU_SCREEN_OCR_ENABLED=true di .env.")
+            return True
+        print("[Satou] Screen Tools: screenshot sementara dipakai untuk overlay pemilihan area.")
+        print("[Satou] Klik-tarik dengan mouse untuk memilih crop; ESC untuk membatalkan.")
+        if use_ocr:
+            print("[Satou] Crop akan disimpan ke workspace/screenshots; OCR lokal dapat menampilkan teks sensitif.")
+        else:
+            print("[Satou] Hanya crop yang dipilih akan disimpan, bukan screenshot penuh.")
+        print("[Satou] Tidak ada gambar/teks dikirim ke AI atau internet.")
+        if input("Izinkan screenshot crop kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Screenshot crop dibatalkan tanpa membaca layar.")
+            return True
+        from satou.tools.screen_crop import ScreenCropError, capture_screen_crop
+        try:
+            output = capture_screen_crop(s.workspace, enabled=True)
+        except ScreenCropError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if output is None:
+            print("[Satou] Seleksi dibatalkan; tidak ada screenshot yang disimpan.")
+            return True
+        print(f"[Satou] Crop tersimpan lokal: {output}")
+        if use_ocr:
+            from satou.tools.screen_ocr import LocalOCRError, extract_text, resolve_tesseract
+            try:
+                binary = resolve_tesseract()
+                ocr_text, elapsed = extract_text(output, binary, language="eng", psm=6)
+            except (LocalOCRError, ValueError) as exc:
+                print(f"[Satou] OCR tidak berhasil: {exc}. Crop tetap tersimpan.")
+            else:
+                print("[Satou] OCR lokal (belum diverifikasi):")
+                print(ocr_text or "(Tidak ada teks yang terbaca)")
+                print(f"[Satou] OCR time: {elapsed:.2f}s.")
+        print("[Satou] File crop dapat dihapus manual dari workspace/screenshots.")
     elif command == '/screen capture':
         if not getattr(s, "screen_capture_enabled", False):
             print("[Satou] Screenshot nonaktif. Set SATOU_SCREEN_CAPTURE_ENABLED=true di .env.")
