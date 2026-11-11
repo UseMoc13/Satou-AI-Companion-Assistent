@@ -58,3 +58,20 @@ Type **YA** if the screenshot contains no information you do not want printed in
 - User confirms accuracy of literal words and code error snippets on an innocuous screenshot.
 - Compare `--psm 6` and `--psm 11` on the **same screenshot**; optionally compare the same text against Gemma 3’s invented application and error claims.
 - Keep S9.3-C metadata/OCR/vision fusion separate until source provenance, relevance and privacy are validated.
+
+## S9.3-B2 — Local crop and 2× preprocessing (2026-11-11)
+
+Real first OCR on a dense desktop screenshot used **Tesseract 5.4**, `eng`, PSM 11, took **2.42s** and produced **3,626 characters**. It successfully extracted some terminal test names and ChatGPT UI text but intermixed the browser and terminal columns, misspelled symbols and made navigation clutter. The installation and OCR pipeline worked; text precision needs improvement before AI integration.
+
+The benchmark now optionally crops the **left** or **right** half and enlarges by **2×** entirely in memory before passing encoded PNG bytes to Tesseract via standard input. Default remains `--region full --scale 1`, preserving baseline. Each invocation still requires a fresh exact `YA`. No crop file, OCR log, or model context is written. Only use screenshots already captured and approved.
+
+Sample comparisons using the same non-sensitive screenshot (replace the filename):
+
+```powershell
+python -m unittest tests.test_screen_ocr_s9_3b -v
+python -m unittest discover -s tests -v
+python -m scripts.screen_ocr_benchmark_s9_3b --image "workspace/screenshots/YOUR_FILE.png" --lang eng --region right --scale 2 --psm 6
+python -m scripts.screen_ocr_benchmark_s9_3b --image "workspace/screenshots/YOUR_FILE.png" --lang eng --region right --scale 2 --psm 11
+```
+
+On the reference desktop screenshot, the right half holds PowerShell, while the left half holds Firefox/ChatGPT. These are geometrical crops only; do not infer current window locations for later screenshots. PSM 6 may improve coherent terminal text, whereas PSM 11 may find scattered UI labels. Compare **exactly transcribed text and elapsed time**, not character count alone. Text extracted from screenshots remains untrusted and potentially sensitive.
