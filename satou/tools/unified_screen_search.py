@@ -36,6 +36,8 @@ class UnifiedSearchResult:
     capture_seconds: float = 0.0
     preview_seconds: float = 0.0
     processing_seconds: float = 0.0
+    scope: str = "screen"
+    scan_region: tuple[int, int, int, int] | None = None
 
 
 def merge_visible_matches(
@@ -73,13 +75,16 @@ def merge_visible_matches(
 
 def unified_screen_search(query: str, *, ui_enabled: bool,
                           capture_enabled: bool, ocr_enabled: bool,
-                          show_preview: bool = True, mode: str = "fallback") -> UnifiedSearchResult:
+                          show_preview: bool = True, mode: str = "fallback",
+                          scope: str = "screen") -> UnifiedSearchResult:
     """Use UIA for accessible labels, otherwise OCR of one frozen screenshot.
 
     UIA is collected before capture. Screenshot is required even for UIA
     matches when a preview is requested; it stays in RAM. OCR is not invoked
     when UIA has a visible hit. The user must consent to both before calling.
     """
+    if scope not in {"screen", "window"}:
+        raise UnifiedScreenSearchError("Scope Screen Search tidak valid.")
     if mode not in {"fallback", "combined"}:
         raise UnifiedScreenSearchError("Mode Screen Search tidak valid.")
     if not (ui_enabled and capture_enabled and ocr_enabled):
@@ -96,6 +101,17 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
     capture_seconds = 0.0
     preview_seconds = 0.0
     stats = {"nodes": 0, "truncated": False}
+    window_rect = None
+    if scope == "window":
+        from satou.tools.window_ocr_region import (
+            WindowRegionError, window_rect_under_cursor,
+        )
+        try:
+            window_rect = window_rect_under_cursor()
+        except WindowRegionError as exc:
+            raise UnifiedScreenSearchError(
+                "Batas jendela tidak tersedia; pencarian dibatalkan tanpa fallback layar penuh."
+            ) from exc
     try:
         candidates, stats = inspect_ui_under_cursor(
             None, enabled=True, max_nodes=240, max_depth=7, max_results=240
@@ -120,7 +136,25 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
             capture_seconds = time.perf_counter() - capture_started
             if image.width <= 0 or image.height <= 0 or image.width * image.height > 20_000_000:
                 raise UnifiedScreenSearchError("Resolusi screenshot tidak valid.")
-            visible = visible_primary_boxes(ui_matches, image.width, image.height)
+            region = (0, 0, image.width, image.height)
+            if scope == "window":
+                from satou.tools.window_ocr_region import (
+                    WindowRegionError, clip_element_to_region,
+                    primary_window_region,
+                )
+                try:
+                    region = primary_window_region(window_rect, image.width, image.height)
+                except WindowRegionError as exc:
+                    raise UnifiedScreenSearchError(
+                        "Jendela target tidak cukup terlihat; tidak menjalankan OCR layar penuh."
+                    ) from exc
+                scoped_hits = [
+                    clipped for e in ui_matches
+                    if (clipped := clip_element_to_region(e, region)) is not None
+                ]
+            else:
+                scoped_hits = ui_matches
+            visible = visible_primary_boxes(scoped_hits, image.width, image.height)
             if visible and mode == "fallback":
                 processing_seconds = time.perf_counter() - started
                 if show_preview:
@@ -133,7 +167,8 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                     "uia", visible, int(stats["nodes"]), bool(stats["truncated"]),
                     0.0, round(time.perf_counter() - started, 2), uia_available,
                     round(uia_seconds, 3), round(capture_seconds, 3),
-                    round(preview_seconds, 3), round(processing_seconds, 3)
+                    round(preview_seconds, 3), round(processing_seconds, 3),
+                    scope, region
                 )
 
             # No visible UIA result: OCR the same frozen image. Reuse the
@@ -142,7 +177,11 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                 ScreenSearchError, ocr_search_image,
             )
             try:
-                text_hits, seconds = ocr_search_image(image, query, psm=11)
+                if scope == "window":
+                    with image.crop(region) as cropped:
+                        text_hits, seconds = ocr_search_image(cropped, query, psm=11)
+                else:
+                    text_hits, seconds = ocr_search_image(image, query, psm=11)
             except ScreenSearchError as exc:
                 if not visible:
                     raise UnifiedScreenSearchError(
@@ -150,8 +189,14 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                     ) from exc
                 # In combined mode retain verified UIA positions if OCR fails.
                 text_hits, seconds = [], 0.0
+            xoff, yoff = region[0], region[1]
             ocr_elements = [
-                UIElement("ocr", query, hit.box) for hit in text_hits
+                UIElement(
+                    "ocr", query,
+                    (hit.box[0] + xoff, hit.box[1] + yoff,
+                     hit.box[2] + xoff, hit.box[3] + yoff),
+                )
+                for hit in text_hits
             ]
             visible_ocr = visible_primary_boxes(ocr_elements, image.width, image.height)
             combined = (
@@ -171,7 +216,8 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                 round(seconds, 2), round(time.perf_counter() - started, 2),
                 uia_available,
                 round(uia_seconds, 3), round(capture_seconds, 3),
-                round(preview_seconds, 3), round(processing_seconds, 3)
+                round(preview_seconds, 3), round(processing_seconds, 3),
+                scope, region
             )
     except (OSError, ValueError) as exc:
         raise UnifiedScreenSearchError("Tidak dapat membaca layar utama.") from exc
