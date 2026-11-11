@@ -94,6 +94,13 @@ def handle_command(command: str, ai: Assistant) -> bool:
             method = "UI Automation" if result.source == "uia" else "OCR Tesseract"
             print(f"[Satou] Metode: {method} | {len(result.matches)} kecocokan "
                   f"| {result.elapsed:.2f}s | {result.nodes} node UIA.")
+            print(f"[Satou] Profil durasi: UIA={result.uia_seconds:.3f}s | "
+                  f"capture={result.capture_seconds:.3f}s | "
+                  f"OCR={result.ocr_seconds:.3f}s | "
+                  f"preview={result.preview_seconds:.3f}s | "
+                  f"processing={result.processing_seconds:.3f}s.")
+            print("[Satou] Total mencakup waktu preview hingga ditutup; "
+                  "processing mengukur waktu sampai hasil siap.")
             if not result.uia_available:
                 print("[Satou] UI Automation tidak tersedia untuk target; OCR fallback dipakai.")
             for idx, match in enumerate(result.matches, 1):
