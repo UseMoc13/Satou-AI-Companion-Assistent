@@ -334,3 +334,42 @@ python -m unittest discover -s tests -v
 Expect **695 total** tests (690 previous + five new), provided all other tests unchanged. Do not treat test success as an acoustic quality guarantee. For voice audition, use *less* padding first: `SATOU_SUPERTONIC_LEAD_PAD_MS=20`, `SATOU_SUPERTONIC_TAIL_PAD_MS=40`. This reduces the audible pause from 180ms to 60ms per chunk. Compare against both zero padding and 60/120. Restart `python main.py --voice` after editing .env. At each phrase boundary, listen for a click and any truncated onset/offset; check long code-related speech such as the user's Python/JavaScript comparison with curly braces. Do not attempt RVC until audio quality is clean.
 
 A short silence at `{ }` may instead come from literal symbol pronunciation or chunking and is distinct from the binary-padding bug. If it persists after the fix, compare non-streaming mode against live mode (change only `SATOU_SUPERTONIC_LIVE_STREAM=false`) to determine whether it is a streaming boundary or Supertonic synthesis behaviour.
+
+## S8.3-I — Natural spoken code symbols and inter-chunk wait diagnostics
+
+Windows confirmation of S8.3-H: five targeted PCM tests pass and **695/695** full tests pass. Full streaming voice works, but first audio for longer replies is still 8.50–8.86 seconds. The user also reported awkward silence when Supertonic says literal coding punctuation like \`{}\`. The log cannot establish the audible click status without the listener's confirmation.
+
+S8.3-I adds an **opt-in, Supertonic-live-only** speech normalization setting:
+
+\`\`\`ini
+SATOU_SUPERTONIC_SPEAK_CODE_SYMBOLS=true
+\`\`\`
+
+When enabled, only isolated brace pairs (\`{}\`, \`{ }\`) and bracket pairs (\`[]\`, \`[ ]\`) are spoken as words: "kurung kurawal buka dan tutup" / "kurung siku buka dan tutup" for Indonesian-accent chunks, and "opening and closing curly braces" / "opening and closing square brackets" for English-accent chunks. Actual source code (e.g. dictionaries containing keys, index operations, unmatched braces) stays unchanged. Importantly, **the visible answer and memory history still keep the LLM's original symbols**; only the synthesized phrase is normalized. Default **false** preserves validated behavior.
+
+When \`SATOU_PROFILE=true\`, live audio logs now report **inter-chunk queue wait** in milliseconds, measured from the previous \`play_audio\` return to the beginning of the next \`play_audio\` invocation. It does **not** include the leading or trailing silence already within WAV files. A large wait suggests synthesis/queue starvation, not the silence-padding bug. This is not sample-accurate or a measurement of all acoustic gaps.
+
+### Local tests
+
+\`\`\`powershell
+cd "$HOME\Desktop\Satou-AI-Companion-Assistent"
+git pull --ff-only
+python -m unittest tests.test_supertonic_speech_s8_3i -v
+python -m unittest discover -s tests -v
+\`\`\`
+
+Expect 8 new tests, or **703** total if the previous 695 remain unchanged. These are isolated unit tests; they do not run the ONNX voice model.
+
+Then update only the local \`.env\` parameter, leaving S8.3-H settings unchanged:
+
+\`\`\`ini
+SATOU_SUPERTONIC_SPEAK_CODE_SYMBOLS=true
+SATOU_PROFILE=true
+\`\`\`
+
+Run \`python main.py --voice\`. Compare \`Apa perbedaan sintaks Python dan JavaScript? Jelaskan kurung kurawal.\` and \`Explain what curly braces {} mean in JavaScript, in English.\` with the setting enabled and disabled. Observe whether the audio actually reads symbols smoothly, and compare recorded queue-wait timings. A \`0ms\` queue wait does **not** prove sound is gapless: any WAV padding is counted inside playback and playback devices can have their own latency.
+
+Keep \`SATOU_SUPERTONIC_LEAD_PAD_MS=20\` and \`SATOU_SUPERTONIC_TAIL_PAD_MS=40\` initially, only after confirming these values feel natural. For very noticeable pauses, compare against 0/0 **without changing other variables**. This stage does not implement crossfade or modify ONNX. ESC should continue to cancel immediately, regardless of normalization.
+
+PR #72 remains draft until acoustic A/B checks pass. Do not start RVC before voice clipping/clicks have been ruled out.
+
