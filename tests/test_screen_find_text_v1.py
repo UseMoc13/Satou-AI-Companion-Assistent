@@ -52,6 +52,20 @@ class OCRMatchTests(unittest.TestCase):
             with self.subTest(value=value), self.assertRaises(ValueError):
                 validate_search_term(value)
 
+    def test_missing_tesseract_yields_safe_error(self):
+        from satou.tools.screen_find_text import ocr_search_image
+        from satou.tools.screen_ocr import LocalOCRError
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest("Pillow not installed")
+        with Image.new("RGB", (80, 60)) as screenshot:
+            with patch("satou.tools.screen_find_text.resolve_tesseract",
+                       side_effect=LocalOCRError("private path")):
+                with self.assertRaises(ScreenSearchError) as error:
+                    ocr_search_image(screenshot, "error")
+        self.assertNotIn("private", str(error.exception))
+
     def test_disabled_search_never_grabs_screen(self):
         with patch("satou.tools.screen_find_text.sys.platform", "win32"):
             with self.assertRaises(ScreenSearchError):
