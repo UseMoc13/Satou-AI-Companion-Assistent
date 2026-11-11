@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 
-from satou.voice.supertonic_audio import CoalescingAccumulator, persistent_wav_player
+from satou.voice.supertonic_audio import CoalescingAccumulator, persistent_wav_player, add_wav_edge_padding
 from satou.voice.supertonic_backend import WORKER, _boost_wav
 from satou.voice.supertonic_languages import segment_languages
 
@@ -50,6 +50,10 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     if not 1.0 <= gain <= 3.0:
         raise ValueError("Supertonic gain must be 1..3")
     profile = bool(getattr(settings, "profile", False))
+    lead_ms = int(getattr(settings, "supertonic_lead_pad_ms", 0))
+    tail_ms = int(getattr(settings, "supertonic_tail_pad_ms", 0))
+    if not (0 <= lead_ms <= 500 and 0 <= tail_ms <= 500):
+        raise ValueError("Invalid Supertonic audio edge padding")
     pending = queue.Queue(maxsize=2)
     errors = []
     answer_parts = []
@@ -93,6 +97,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         if not path.is_file() or path.stat().st_size <= 44:
                             raise RuntimeError("Supertonic streaming generated empty WAV")
                         _boost_wav(path, gain)
+                        add_wav_edge_padding(path, lead_ms=lead_ms, tail_ms=tail_ms)
                         previous = lang if lang in ("id", "en") else previous
                         index = produced
                         produced += 1
