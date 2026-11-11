@@ -74,6 +74,8 @@ def validate_screen_intent(payload, original: str) -> ScreenIntentProposal | Non
         if target:
             raise ValueError("Intent none tidak boleh mengusulkan target.")
         return None
+    if any(ord(ch) < 32 for ch in target):
+        raise ValueError("Usulan target berisi karakter kontrol.")
     target = validate_ui_query(target)
     if (_RISK.search(target) or _COMPOUND.search(target)
             or target.casefold() in {"itu", "ini", "di sana", "yang itu"}
