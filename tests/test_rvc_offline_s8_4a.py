@@ -40,10 +40,11 @@ class RvcOfflineTests(unittest.TestCase):
     def test_builds_shell_free_explicit_cli(self):
         cmd = build_rvc_command(self.config, self.input, self.output)
         self.assertEqual(cmd[0], str(self.runtime.resolve()))
-        self.assertEqual(cmd[1], str((self.source / "infer" / "cli.py").resolve()))
+        self.assertEqual(cmd[1:3], ["-m", "infer.cli"])
         self.assertEqual(cmd[cmd.index("--index-rate") + 1], "0.0")
         self.assertEqual(cmd[cmd.index("--f0-method") + 1], "pm")
         self.assertEqual(cmd[cmd.index("--model") + 1], str(self.model.resolve()))
+        self.assertNotIn("cli.py", cmd)
 
     def test_missing_runtime_and_model_fail_closed(self):
         self.runtime.unlink()
