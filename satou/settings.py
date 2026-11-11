@@ -96,6 +96,8 @@ class Settings:
     screen_capture_enabled: bool = _flag("SATOU_SCREEN_CAPTURE_ENABLED", False)
     # S9.3-A: separate opt-in; never enumerate windows during ordinary chat.
     window_inspection_enabled: bool = _flag("SATOU_WINDOW_INSPECTION_ENABLED", False)
+    # S9.3-B: independent permission gate for manual local OCR.
+    screen_ocr_enabled: bool = _flag("SATOU_SCREEN_OCR_ENABLED", False)
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
