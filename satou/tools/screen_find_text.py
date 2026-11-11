@@ -170,7 +170,9 @@ def show_highlights(image, matches: list[TextMatch]) -> None:
         finally:
             display.close()
             root.destroy()
-    except (ImportError, OSError, RuntimeError, ValueError) as exc:
+    except Exception as exc:
+        # Tk may raise TclError during window creation or GUI event processing.
+        # Do not reveal the underlying screenshot or OS error message.
         raise ScreenSearchError("Tidak dapat membuka preview hasil pencarian.") from exc
 
 
