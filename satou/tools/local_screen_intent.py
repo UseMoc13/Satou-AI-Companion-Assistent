@@ -34,16 +34,16 @@ _RISK = re.compile(
 # Prefer a literal UI label supplied by the user over model paraphrases.
 # This is a grounding rule, NOT authorization and NOT a model prediction.
 _EXPLICIT_AFTER = re.compile(
-    r"\\b(?:tombol|button|menu|label|teks|text|tulisan)\\s+"
-    r"(?P<label>.+?)(?=\\s+(?:di|pada|dalam|on|in)\\s+"
-    r"(?:layar|screen|aplikasi|jendela|window)\\b|[?.!,;]|$)", re.I
+    r"\b(?:tombol|button|menu|label|teks|text|tulisan)\s+"
+    r"(?P<label>.+?)(?=\s+(?:di|pada|dalam|on|in)\s+"
+    r"(?:layar|screen|aplikasi|jendela|window)\b|[?.!,;]|$)", re.I
 )
 _EXPLICIT_BEFORE = re.compile(
-    r"\\b(?P<label>[A-Za-z][A-Za-z0-9_-]{1,39})\\s+button\\b", re.I
+    r"\b(?P<label>[A-Za-z][A-Za-z0-9_-]{1,39})\s+button\b", re.I
 )
 _META_LABEL = re.compile(
-    r"\\b(?:untuk|yang|ini|itu|tersebut|lokasi|location|where|"
-    r"di\\s+mana|on\\s+screen|find|cari|tolong|bantu)\\b", re.I
+    r"\b(?:untuk|yang|ini|itu|tersebut|lokasi|location|where|"
+    r"di\s+mana|on\s+screen|find|cari|tolong|bantu)\b", re.I
 )
 
 
