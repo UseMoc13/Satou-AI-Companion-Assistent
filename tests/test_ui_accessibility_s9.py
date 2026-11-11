@@ -58,8 +58,8 @@ class UISearchTests(unittest.TestCase):
         root = node("Window", "Example", [edit, button])
         fake = MagicMock()
         fake.Desktop.return_value.window.return_value.wrapper_object.return_value = root
-        with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \\
-             patch("satou.tools.ui_accessibility._cursor_root_handle", return_value=123), \\
+        with patch("satou.tools.ui_accessibility.sys.platform", "win32"), \
+             patch("satou.tools.ui_accessibility._cursor_root_handle", return_value=123), \
              patch.dict(sys.modules, {"pywinauto": fake}):
             matches, stats = inspect_ui_under_cursor("Save", enabled=True)
         self.assertEqual([m.name for m in matches], ["Save"])
