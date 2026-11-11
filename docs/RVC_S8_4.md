@@ -39,7 +39,7 @@ Stop voice mode and run:
     python -m unittest tests.test_rvc_offline_s8_4a -v
     python -m unittest discover -s tests -v
 
-Expected total: 719 (710 previously + 9 new tests), if unchanged.
+Expected total: 720 (710 previously + 10 new tests), if unchanged.
 
 ## Optional offline audition after installing an RVC runtime
 
