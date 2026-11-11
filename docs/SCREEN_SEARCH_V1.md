@@ -121,3 +121,15 @@ python -m unittest tests.test_screen_find_crop_v1 tests.test_screen_find_text_v1
 python -m unittest discover -s tests -v
 python main.py
 ```
+
+
+## Mixed font regression fix (v1.3)
+
+The selected-crop command now combines three bounded local OCR attempts:
+1. Original crop with Tesseract PSM 11 (sparse text).
+2. Original crop with PSM 6 (uniform text block, useful for large fonts and single-line text).
+3. 2× crop with PSM 11, only when the selected area is no larger than 2,000,000 original pixels (small-font recovery).
+
+Matches retain their screenshot-pixel coordinates and are de-duplicated across OCR passes. Elapsed time is the sum of attempted OCR times. Secondary pass failures preserve earlier successful matches. No image/text files are created, no cloud/network/LLM use, no clicks. This is a heuristic OCR improvement, not a guarantee of all fonts.
+
+Regression: create seven instances of the exact phrase `Permission denied` at different sizes in the same document, ensuring all text is visible. Select all seven with `/screen find-crop "Permission denied"`, then select the largest phrase alone, then the smallest alone. Check the number of matches and whether green highlights are positioned correctly. The old stale 0.25s mock timing assertion has been updated for multiple OCR passes.
