@@ -93,7 +93,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                             raise ValueError("Supertonic streaming phrase too long")
                         path = Path(folder) / f"chunk_{produced:04d}.wav"
                         t0 = time.perf_counter()
-                        spoken_piece = speakable_code_symbols(piece) if normalize_symbols else piece
+                        spoken_piece = speakable_code_symbols(piece, lang) if normalize_symbols else piece
                         success = synth(spoken_piece, lang, path, settings, cancel)
                         stats["synthesis"] += time.perf_counter() - t0
                         if cancel.is_set() or success is False:
