@@ -51,7 +51,7 @@ def find_matches_in_tsv(tsv: str, query: str, *, max_matches: int = 15) -> list[
         raise ValueError("Batas hasil harus 1..30.")
     if len(tsv) > 1_500_000:
         raise ScreenSearchError("Hasil OCR terlalu besar.")
-    reader = csv.DictReader(StringIO(tsv), delimiter="\t")
+    reader = csv.DictReader(StringIO(tsv), delimiter="\t", quoting=csv.QUOTE_NONE)
     expected = {"level", "page_num", "block_num", "par_num", "line_num",
                 "left", "top", "width", "height", "text"}
     if not reader.fieldnames or not expected.issubset(reader.fieldnames):
