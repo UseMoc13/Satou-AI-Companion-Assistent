@@ -1,4 +1,4 @@
-"""S9 v1.6 — explicitly consented UIA/OCR screen search.
+"""S9 v1.8 — explicitly consented UIA/OCR screen search.
 
 One uppercase YA permits one bounded UIA inspection and one in-memory
 primary-monitor screenshot. With the default fallback mode OCR runs only
@@ -148,6 +148,20 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
                     WindowRegionError, clip_element_to_region,
                     primary_window_region,
                 )
+                # UIA labels were collected before the screenshot. If the
+                # pinned window moved/resized meanwhile, those rectangles
+                # cannot be trusted against frozen screenshot pixels.
+                # Read the same HWND again (never resample the cursor).
+                try:
+                    latest_rect = window_rect_under_cursor(root_handle=pinned_handle)
+                except WindowRegionError as exc:
+                    raise UnifiedScreenSearchError(
+                        "Jendela target berubah atau tidak tersedia; ulangi pencarian."
+                    ) from exc
+                if latest_rect != window_rect:
+                    raise UnifiedScreenSearchError(
+                        "Jendela target berpindah atau berubah ukuran; ulangi pencarian."
+                    )
                 try:
                     region = primary_window_region(window_rect, image.width, image.height)
                 except WindowRegionError as exc:
