@@ -15,6 +15,7 @@ import time
 import unicodedata
 
 from satou.tools.screen_ocr import LocalOCRError, resolve_tesseract
+from satou.tools.highlight_style import load_highlight_style, draw_numbered_highlight
 
 
 @dataclass(frozen=True)
@@ -208,14 +209,18 @@ def show_highlights(image, matches: list[TextMatch]) -> None:
             canvas = tk.Canvas(root, width=width, height=height, highlightthickness=0)
             canvas.pack(fill="both", expand=True)
             canvas.create_image(0, 0, anchor="nw", image=photo)
-            for match in matches:
+            style = load_highlight_style()
+            for number, match in enumerate(matches, 1):
                 left, top, right, bottom = match.box
-                canvas.create_rectangle(
+                bounds = (
                     round(left * width / image.width),
                     round(top * height / image.height),
                     round(right * width / image.width),
                     round(bottom * height / image.height),
-                    outline="#22c55e", width=3,
+                )
+                draw_numbered_highlight(
+                    canvas, bounds, number, screen_width=width,
+                    screen_height=height, style=style,
                 )
             canvas.create_rectangle(5, 5, min(width - 5, 440), 40,
                                     fill="#111827", outline="")
