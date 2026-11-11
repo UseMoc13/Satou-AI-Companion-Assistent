@@ -100,6 +100,8 @@ class Settings:
     screen_ocr_enabled: bool = _flag("SATOU_SCREEN_OCR_ENABLED", False)
     # S9 v1.5: fallback stays fast; combined explicitly also runs OCR after UIA hits.
     screen_search_mode: str = os.getenv("SATOU_SCREEN_SEARCH_MODE", "fallback").strip().lower()
+    # S9 v1.6 opt-in: restrict UIA results and local OCR to selected window.
+    screen_search_scope: str = os.getenv("SATOU_SCREEN_SEARCH_SCOPE", "screen").strip().lower()
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
