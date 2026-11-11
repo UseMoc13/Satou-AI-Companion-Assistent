@@ -43,8 +43,56 @@ class FindCropTests(unittest.TestCase):
                 self.assertEqual(hits[0].box, (70, 60, 110, 75))
                 self.assertEqual(elapsed, 0.25)
                 self.assertEqual(ocr.call_args.kwargs["psm"], 11)
-                self.assertEqual(ocr.call_args.args[0].size, (160, 100))
+                self.assertEqual(ocr.call_count, 2)
+                self.assertEqual(ocr.call_args.args[0].size, (320, 200))
                 preview.assert_called_once_with(sample, hits)
+
+    def test_small_text_only_detected_on_enlarged_pass(self):
+        from PIL import Image
+        with Image.new("RGB", (300, 200)) as sample:
+            with patch("satou.tools.screen_find_text.sys.platform", "win32"), \
+                 patch("PIL.ImageGrab.grab", return_value=sample), \
+                 patch("satou.tools.screen_crop.select_crop_rectangle",
+                       return_value=(60, 40, 220, 140)), \
+                 patch("satou.tools.screen_find_text.ocr_search_image",
+                       side_effect=[([], 0.2), ([TextMatch("tiny", (20, 40, 100, 70))], 0.3)]) as ocr, \
+                 patch("satou.tools.screen_find_text.show_highlights") as preview:
+                hits, elapsed = find_text_in_selected_crop("tiny", enabled=True)
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0].box, (70, 60, 110, 75))
+                self.assertAlmostEqual(elapsed, 0.5)
+                self.assertEqual(ocr.call_count, 2)
+                preview.assert_called_once_with(sample, hits)
+
+    def test_same_text_across_two_passes_is_deduplicated(self):
+        from PIL import Image
+        with Image.new("RGB", (300, 200)) as sample:
+            with patch("satou.tools.screen_find_text.sys.platform", "win32"), \
+                 patch("PIL.ImageGrab.grab", return_value=sample), \
+                 patch("satou.tools.screen_crop.select_crop_rectangle",
+                       return_value=(60, 40, 220, 140)), \
+                 patch("satou.tools.screen_find_text.ocr_search_image",
+                       side_effect=[
+                           ([TextMatch("same", (10, 20, 50, 35))], 0.2),
+                           ([TextMatch("same", (20, 40, 100, 70))], 0.3),
+                       ]), \
+                 patch("satou.tools.screen_find_text.show_highlights"):
+                hits, _ = find_text_in_selected_crop("same", enabled=True)
+                self.assertEqual(len(hits), 1)
+                self.assertEqual(hits[0].box, (70, 60, 110, 75))
+
+    def test_large_crop_skips_expensive_enlargement(self):
+        from PIL import Image
+        with Image.new("RGB", (1700, 1500)) as sample:
+            with patch("satou.tools.screen_find_text.sys.platform", "win32"), \
+                 patch("PIL.ImageGrab.grab", return_value=sample), \
+                 patch("satou.tools.screen_crop.select_crop_rectangle",
+                       return_value=(0, 0, 1600, 1400)), \
+                 patch("satou.tools.screen_find_text.ocr_search_image",
+                       return_value=([], 0.2)) as ocr:
+                result = find_text_in_selected_crop("tiny", enabled=True, show_preview=False)
+                self.assertEqual(result, ([], 0.2))
+                ocr.assert_called_once()
 
     def test_invalid_selection_does_not_run_ocr(self):
         from PIL import Image
