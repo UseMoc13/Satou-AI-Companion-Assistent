@@ -55,6 +55,26 @@ class VisionBenchmarkTests(unittest.TestCase):
                 ask_local_vision(self.image, "../model", "http://127.0.0.1:11434")
         opener.assert_not_called()
 
+    def test_rejects_invalid_vision_runtime_options_before_network(self):
+        with patch("scripts.vision_offline_benchmark_s9_2.build_opener") as opener:
+            with self.assertRaisesRegex(ValueError, "num_predict"):
+                ask_local_vision(self.image, "gemma3:4b", "http://127.0.0.1:11434",
+                                 num_predict=1000)
+            with self.assertRaisesRegex(ValueError, "keep_alive"):
+                ask_local_vision(self.image, "gemma3:4b", "http://127.0.0.1:11434",
+                                 keep_alive="999h")
+        opener.assert_not_called()
+
+    def test_lowercase_approval_does_not_invoke_model(self):
+        from scripts.vision_offline_benchmark_s9_2 import main
+        with patch("scripts.vision_offline_benchmark_s9_2.Settings") as settings:
+            settings.return_value.screen_capture_enabled = True
+            settings.return_value.workspace = self.root
+            with patch("builtins.input", return_value="ya"):
+                with patch("scripts.vision_offline_benchmark_s9_2.ask_local_vision") as model:
+                    self.assertEqual(main(["--image", str(self.image)]), 0)
+        model.assert_not_called()
+
     def test_denial_does_not_invoke_model(self):
         from scripts.vision_offline_benchmark_s9_2 import main
         with patch("scripts.vision_offline_benchmark_s9_2.Settings") as settings:
