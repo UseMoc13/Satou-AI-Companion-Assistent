@@ -589,11 +589,16 @@ class VoiceEngine:
             piper_time = warmup_piper(self.settings)
             if piper_time is not None and self.settings.profile:
                 print(f"[Profile] Piper preload: {piper_time:.2f}s (CPU)")
+            elif backend == "supertonic":
+                from satou.voice.supertonic_backend import warmup_supertonic
+                load_seconds = warmup_supertonic(self.settings)
+                if self.settings.profile:
+                    print(f"[Profile] Supertonic preload: {load_seconds:.2f}s (CPU)")
             elif backend == "windows":
                 print("[Satou] Piper belum dikonfigurasi. Memakai Windows Speech.")
         except Exception as exc:
             print(f"[Satou] Peringatan TTS: {exc}")
-            print("[Satou] Periksa SATOU_PIPER_MODEL atau ubah SATOU_TTS_BACKEND=windows")
+            print("[Satou] Periksa konfigurasi backend TTS dan jalur model pada .env")
         print("[Satou] Persiapan selesai. Siap menerima input F9.")
 
     def run(self) -> None:
@@ -649,3 +654,7 @@ class VoiceEngine:
             listener.stop()
             if self._worker is not None:
                 self._worker.join(timeout=2.0)
+            # Release the external ONNX process on voice mode shutdown.
+            if getattr(self.settings, "tts_backend", "").strip().lower() == "supertonic":
+                from satou.voice.supertonic_backend import WORKER
+                WORKER.close()
