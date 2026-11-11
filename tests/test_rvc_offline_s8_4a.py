@@ -46,6 +46,36 @@ class RvcOfflineTests(unittest.TestCase):
         self.assertEqual(cmd[cmd.index("--model") + 1], str(self.model.resolve()))
         self.assertNotIn("cli.py", cmd)
 
+    def test_explicit_retrieval_index_and_speaker(self):
+        index = Path(self.tmp.name) / "voice.index"
+        index.write_bytes(b"index")
+        config = RvcOfflineConfig(
+            python=self.runtime, source=self.source, model=self.model,
+            index_rate=0.5, index=index, speaker_id=0,
+        )
+        cmd = build_rvc_command(config, self.input, self.output)
+        self.assertEqual(cmd[cmd.index("--index") + 1], str(index.resolve()))
+        self.assertEqual(cmd[cmd.index("--speaker-id") + 1], "0")
+
+    def test_positive_index_rate_requires_index_file(self):
+        with self.assertRaisesRegex(ValueError, "index path"):
+            RvcOfflineConfig(
+                python=self.runtime, source=self.source, model=self.model,
+                index_rate=0.5,
+            ).validate()
+
+    def test_invalid_explicit_index_or_speaker_rejected(self):
+        with self.assertRaisesRegex(ValueError, "index file"):
+            RvcOfflineConfig(
+                python=self.runtime, source=self.source, model=self.model,
+                index_rate=0.5, index=Path(self.tmp.name) / "missing.index",
+            ).validate()
+        with self.assertRaisesRegex(ValueError, "speaker ID"):
+            RvcOfflineConfig(
+                python=self.runtime, source=self.source, model=self.model,
+                speaker_id=-1,
+            ).validate()
+
     def test_missing_runtime_and_model_fail_closed(self):
         self.runtime.unlink()
         with self.assertRaisesRegex(ValueError, "runtime"):
