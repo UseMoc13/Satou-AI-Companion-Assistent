@@ -142,3 +142,18 @@ Tesseract sometimes identifies visually adjacent large-font words as different b
 To distinguish OCR recognition errors from search-matching errors, run the existing explicit `/screen crop-ocr` tool on the **same problematic large-font phrase**. It prints raw OCR text in the terminal; compare it locally against the expected phrase. This diagnostic crop is saved in `workspace/screenshots`; remove it manually afterward. Do not share private screenshot contents or transcript. If `crop-ocr` does not read the two words correctly, the remaining issue is OCR recognition/capture, not phrase grouping; do not assume the matcher is fixed merely because unit tests pass.
 
 Regression tests: `python -m unittest tests.test_screen_find_text_v1 tests.test_screen_find_crop_v1 -v`, then `python -m unittest discover -s tests -v`. Manually test one very large and seven different font sizes in one crop.
+
+
+## v1.5: Diagnose with one identical saved crop before further heuristics
+
+The user's real test showed `/screen crop-ocr` reading six of seven visible example lines, while `/screen find-crop` found only one or zero. That is **not evidence that more rescaling alone will help**; the raw-text OCR and geometry-based TSV matcher must be compared on the same exact bitmap.
+
+First make a fresh crop with `/screen crop-ocr` on the test fixture (non-sensitive). Take the exact PNG location printed by Satou. Then, from the repository root, run:
+
+```powershell
+python -m scripts.diagnose_screen_search --image "workspace/screenshots/satou-crop-YOUR-ID.png" --term "Permission denied"
+```
+
+This tool does **not** capture the screen again or save outputs. It checks Tesseract PSM 11/6/3 at original scale and PSM 11 at 2x (when the crop is small enough), printing only the counts: recognized word tokens, first target word count, last target word count, and exact phrase matches. The PNG stays local. If the user explicitly wants to inspect the word recognition on a non-sensitive fixture, rerun with `--show-text`; it may reveal OCR text and must not be shared blindly. Delete existing diagnostic screenshots manually after testing.
+
+Interpretation: if first/last word counts are >=7 but phrase matches <7, look at TSV grouping/matcher. If one of those counts <7 in all PSMs, Tesseract failed to recognize at least part of the phrase; request a sanitized cropped PNG for a reproducible image-level investigation. Unit tests on hand-crafted TSV alone cannot prove OCR works on that font.
