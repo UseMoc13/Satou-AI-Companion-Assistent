@@ -376,3 +376,51 @@ monitor, expect a clear error (never a full-screen OCR fallback).
 The primary objective of this stage is correctness and privacy *scope*.
 The potential OCR speed improvement depends on target window size. Any
 window that nearly fills the display may be no faster than full-screen OCR.
+
+
+## S9 v1.7 — Single-window target consistency
+
+**Why:** v1.6 sampled the mouse twice: once when reading the Win32
+rectangle, and again during UI Automation. If the mouse moved between
+samples, OCR could be clipped to window A while UIA scanned window B.
+
+**Change:** in `SATOU_SCREEN_SEARCH_SCOPE=window`, immediately after
+the command's fresh `YA`, Satou now samples the top-level window HWND
+**once**. The very same pinned HWND is passed to
+`GetWindowRect` (with `IsWindow` validation) and to pywinauto's
+UIA wrapper. No new cursor sampling occurs during the UIA scan.
+Legacy `/screen ui-inspect`, `/screen ui-find`, and
+`SATOU_SCREEN_SEARCH_SCOPE=screen` still resolve their own cursor
+target as before; no default behavior change.
+
+If the pinned HWND is invalid, target discovery fails safely rather than
+scanning a different window. This fixes *identity drift* between window
+geometry and UIA; it does not guarantee that the window stays stationary
+or unobstructed after capture. In particular, moving/resizing the target
+during search, a foreground overlay, DPI mismatch, or an HWND recycled by
+Windows can affect pixels/positions. For the next test, leave the target
+stationary and unobstructed.
+
+### Windows regression test
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/ui_accessibility.py satou/tools/window_ocr_region.py satou/tools/unified_screen_search.py
+python -m unittest tests.test_window_scope_s9 tests.test_ui_accessibility_s9 tests.test_unified_screen_search_s9 -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Use these existing local settings:
+
+```dotenv
+SATOU_SCREEN_SEARCH_SCOPE=window
+SATOU_SCREEN_SEARCH_MODE=fallback
+```
+
+Run `/screen find "Satou-AI"` with the cursor over Explorer,
+consent `YA`, and check for 7 UIA results in the correct target window.
+Repeat with `combined` to inspect the window-limited OCR path and
+coordinate overlay. If anything fails, compare the new focused test
+output and total test summary; do not share private window titles or
+screenshot content. There is no new environment setting in v1.7.
