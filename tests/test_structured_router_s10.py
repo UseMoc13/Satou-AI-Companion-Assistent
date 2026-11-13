@@ -1,0 +1,184 @@
+"""S10.3: explicit structured router, narrow allowlist, and consent tests."""
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
+
+from satou.cli import handle_command
+from satou.tools.structured_router_s10 import (
+    StructuredRoute, route_candidate, propose_structured_route,
+)
+from satou.tools.registry import SafeToolRegistry, ToolValidationError
+from satou.tools.planner import ToolProposal
+from satou.tools.local_screen_intent import ScreenIntentProposal
+
+
+class RouterPlanTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.registry = SafeToolRegistry(Path(self.tmp.name))
+        self.local = MagicMock()
+
+    def test_screen_and_status_domains(self):
+        self.assertEqual(route_candidate("Satou, di mana tombol Save?"), "screen")
+        self.assertEqual(route_candidate("Cari teks Error di layar"), "screen")
+        self.assertEqual(route_candidate("Cek status komputer"), "local_read")
+        self.assertEqual(route_candidate("Lihat daftar file di workspace"), "local_read")
+
+    def test_compound_external_and_chitchat_are_not_planned(self):
+        for phrase in (
+            "Cari tombol Save lalu klik",
+            "Cek status komputer dan hapus file",
+            "Buka Chrome lalu cek file",
+            "Cari berita terbaru di internet",
+            "Halo Satou",
+            "Apa yang kamu pikirkan?",
+            "/open https://example.com",
+            "!cloud cek status komputer",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(route_candidate(phrase))
+                self.assertIsNone(propose_structured_route(
+                    self.local, "qwen3.5:2b", phrase, self.registry
+                ))
+        self.local._post.assert_not_called()
+
+    def test_literal_screen_route_needs_no_model(self):
+        result = propose_structured_route(
+            self.local, "qwen3.5:2b",
+            "Cari teks Error di layar", self.registry
+        )
+        self.assertEqual(result.tool, "screen_find")
+        self.assertEqual(result.arguments, {"query": "Error"})
+        self.local._post.assert_not_called()
+
+    def test_screen_proposal_reuses_grounded_model_intent(self):
+        with patch("satou.tools.structured_router_s10.propose_screen_intent",
+                   return_value=ScreenIntentProposal("Save", False, "UI")) as planner:
+            result = propose_structured_route(
+                self.local, "qwen3.5:2b",
+                "Satou, di mana tombol Save?", self.registry
+            )
+        self.assertEqual(result, StructuredRoute(
+            "screen_find", {"query": "Save"}, "UI", False
+        ))
+        planner.assert_called_once()
+
+    def test_local_tool_comes_from_strict_existing_planner(self):
+        with patch("satou.tools.structured_router_s10.propose_tool",
+                   return_value=ToolProposal("system_status", {}, "status")) as planner:
+            result = propose_structured_route(
+                self.local, "qwen3.5:2b",
+                "Cek status komputer", self.registry
+            )
+        self.assertEqual(result.tool, "system_status")
+        self.assertEqual(result.arguments, {})
+        planner.assert_called_once()
+
+    def test_forged_tool_is_rejected_even_if_planner_returns_it(self):
+        with patch("satou.tools.structured_router_s10.propose_tool",
+                   return_value=ToolProposal("delete_file", {}, "unsafe")):
+            with self.assertRaises(ToolValidationError):
+                propose_structured_route(
+                    self.local, "qwen3.5:2b", "Cek status komputer", self.registry
+                )
+
+
+class RouterCliTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.ai = SimpleNamespace(
+            settings=SimpleNamespace(
+                structured_tool_router_enabled=True,
+                workspace=Path(self.tmp.name),
+                screen_intent_model="qwen3.5:2b", chat_model="qwen3.5:2b",
+                num_ctx=4096, keep_alive="30m",
+                window_inspection_enabled=True, screen_capture_enabled=True,
+                screen_ocr_enabled=True, screen_search_mode="fallback",
+                screen_search_scope="screen", screen_multi_monitor_enabled=False,
+            ),
+            local=MagicMock(),
+            memory=MagicMock(),
+        )
+
+    def test_optout_does_not_plan_or_prompt(self):
+        self.ai.settings.structured_tool_router_enabled = False
+        with patch("satou.tools.structured_router_s10.propose_structured_route") as plan, \
+             patch("builtins.input") as user_input, redirect_stdout(io.StringIO()):
+            self.assertTrue(handle_command("/route Cek status komputer", self.ai))
+        plan.assert_not_called()
+        user_input.assert_not_called()
+
+    def test_read_tool_denial_never_executes(self):
+        route = StructuredRoute("system_status", {}, "status")
+        with patch("satou.tools.structured_router_s10.propose_structured_route",
+                   return_value=route), \
+             patch("builtins.input", return_value="tidak"), \
+             patch("satou.cli.SafeToolRegistry.execute") as execute, \
+             redirect_stdout(io.StringIO()):
+            self.assertTrue(handle_command("/route Cek status komputer", self.ai))
+        execute.assert_not_called()
+        self.ai.memory.audit_tool.assert_any_call("system_status", "denied")
+
+    def test_read_tool_requires_exact_ya(self):
+        route = StructuredRoute("workspace_files", {}, "files")
+        with patch("satou.tools.structured_router_s10.propose_structured_route",
+                   return_value=route), \
+             patch("builtins.input", return_value="ya"), \
+             patch("satou.cli.SafeToolRegistry.execute") as execute, \
+             redirect_stdout(io.StringIO()):
+            handle_command("/route Lihat daftar file di workspace", self.ai)
+        execute.assert_not_called()
+
+    def test_approved_read_tool_executes_once(self):
+        route = StructuredRoute("system_status", {}, "status")
+        with patch("satou.tools.structured_router_s10.propose_structured_route",
+                   return_value=route), \
+             patch("builtins.input", return_value="YA"), \
+             patch("satou.cli.SafeToolRegistry.execute",
+                   return_value={"os": "Windows"}) as execute, \
+             redirect_stdout(io.StringIO()):
+            handle_command("/route Cek status komputer", self.ai)
+        execute.assert_called_once_with("system_status", {})
+        self.ai.memory.audit_tool.assert_any_call("system_status", "completed")
+
+    def test_screen_target_denial_never_enters_screen_command(self):
+        route = StructuredRoute("screen_find", {"query": "Save"}, "UI")
+        with patch("satou.tools.structured_router_s10.propose_structured_route",
+                   return_value=route), \
+             patch("builtins.input", return_value="tidak"), \
+             patch("satou.tools.unified_screen_search.unified_screen_search") as scan, \
+             redirect_stdout(io.StringIO()):
+            handle_command("/route Di mana tombol Save?", self.ai)
+        scan.assert_not_called()
+
+    def test_screen_accepted_target_still_needs_new_ya(self):
+        route = StructuredRoute("screen_find", {"query": "Save"}, "UI")
+        with patch("satou.tools.structured_router_s10.propose_structured_route",
+                   return_value=route), \
+             patch("builtins.input", side_effect=["TARGET", "tidak"]), \
+             patch("satou.tools.unified_screen_search.unified_screen_search") as scan, \
+             redirect_stdout(io.StringIO()):
+            handle_command("/route Di mana tombol Save?", self.ai)
+        scan.assert_not_called()
+
+    def test_model_forgery_never_reaches_execute(self):
+        route = StructuredRoute("delete_file", {"path": "secret"}, "fake")
+        with patch("satou.tools.structured_router_s10.propose_structured_route",
+                   return_value=route), \
+             patch("builtins.input") as user_input, \
+             patch("satou.cli.SafeToolRegistry.execute") as execute, \
+             redirect_stdout(io.StringIO()):
+            handle_command("/route Cek status komputer", self.ai)
+        execute.assert_not_called()
+        user_input.assert_not_called()
+
+
+if __name__ == "__main__":
+    unittest.main()
