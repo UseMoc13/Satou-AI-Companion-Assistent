@@ -65,6 +65,29 @@ class StructuredVoiceTests(unittest.TestCase):
         planner.assert_not_called()
         execute.assert_not_called()
 
+    def test_f8_event_confirms_transcript_without_authorizing_tool(self):
+        # Exercise the real F8 state transition, suppress only thread startup.
+        self.engine._pending_transcript = "Cek status komputer"
+        self.engine.phase = VoicePhase.CONFIRMING
+        with patch("threading.Thread.start") as start, \
+             patch("builtins.input") as typed, \
+             patch.object(SafeToolRegistry, "execute") as execute:
+            self.engine._handle("f8")
+        start.assert_called_once()
+        typed.assert_not_called()
+        execute.assert_not_called()
+        self.assertEqual(self.engine.phase, VoicePhase.PROCESSING)
+
+    def test_esc_cancels_pending_transcript_without_tool(self):
+        self.engine._pending_transcript = "Cek status komputer"
+        self.engine.phase = VoicePhase.CONFIRMING
+        with patch("builtins.input") as typed, \
+             patch.object(SafeToolRegistry, "execute") as execute:
+            self.engine._handle("esc")
+        self.assertIsNone(self.engine._pending_transcript)
+        typed.assert_not_called()
+        execute.assert_not_called()
+
     def test_f8_confirmed_screen_request_only_queues_proposal(self):
         proposal = StructuredRoute("screen_find", {"query": "Save"}, "UI")
         with patch("satou.tools.structured_router_s10.propose_structured_route",
