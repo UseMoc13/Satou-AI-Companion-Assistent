@@ -263,5 +263,28 @@ class UnifiedCliTests(unittest.TestCase):
         )
 
 
+
+class OCRFailureDiagnosticTests(unittest.TestCase):
+    def test_classifies_only_known_safe_error_categories(self):
+        from satou.tools.unified_screen_search import _safe_ocr_failure_message
+        from satou.tools.screen_find_text import ScreenSearchError
+        samples = (
+            ("Tesseract lokal tidak ditemukan; periksa PATH.", "tidak ditemukan"),
+            ("Tesseract tidak tersedia atau timeout.", "batas waktu"),
+            ("Screenshot terlalu besar untuk diproses.", "terlalu besar"),
+            ("Tesseract gagal (kode 1).", "kode kegagalan"),
+            ("Koordinat OCR tidak valid.", "koordinat"),
+        )
+        for source, expected in samples:
+            with self.subTest(source=source):
+                result = _safe_ocr_failure_message(ScreenSearchError(source))
+                self.assertIn(expected.lower(), result.lower())
+        message = _safe_ocr_failure_message(
+            ScreenSearchError("password:secret /Users/private/screen.pdf")
+        )
+        self.assertNotIn("secret", message)
+        self.assertNotIn("screen.pdf", message)
+
+
 if __name__ == "__main__":
     unittest.main()
