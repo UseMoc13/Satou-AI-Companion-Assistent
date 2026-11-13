@@ -47,6 +47,30 @@ _WEB = re.compile(
 )
 
 
+# Explicit, narrowly bounded read-only requests do not need Qwen to choose
+# between known tools. Do not guess a path for read_workspace_file.
+_EXACT_READONLY = (
+    (re.compile(r"^(?:(?:satou|tolong|coba)\\s*[,!]??\\s*)?"
+                r"(?:lihat|tampilkan|cek|periksa|list|show)\\s+"
+                r"(?:daftar\\s+)?(?:file|files|berkas)\\s+"
+                r"(?:di|dalam|pada|in)\\s+workspace\\s*[.!?]*$", re.I),
+     "workspace_files"),
+    (re.compile(r"^(?:(?:satou|tolong|coba)\\s*[,!]??\\s*)?"
+                r"(?:cek|periksa|lihat|tampilkan|check|show)\\s+"
+                r"(?:status\\s+(?:komputer|pc|sistem)|system\\s+status)"
+                r"\\s*[.!?]*$", re.I),
+     "system_status"),
+)
+
+
+def explicit_readonly_route(text: str) -> StructuredRoute | None:
+    """High-confidence literal command, no file contents, no model call."""
+    for pattern, name in _EXACT_READONLY:
+        if pattern.fullmatch(text.strip()):
+            return StructuredRoute(name, {}, "Permintaan baca-saja eksplisit")
+    return None
+
+
 def route_candidate(text: str) -> str | None:
     """Conservative domain decision; no model, tools, I/O or permissions."""
     if not isinstance(text, str) or not 4 <= len(text) <= 220:
@@ -81,6 +105,10 @@ def propose_structured_route(
         return StructuredRoute("screen_find", {"query": proposal.target},
                                proposal.reason, proposal.inferred)
     if category == "local_read":
+        direct = explicit_readonly_route(request)
+        if direct is not None:
+            registry.validate(direct.tool, direct.arguments)
+            return direct
         plan = propose_tool(
             local, model, request, registry,
             num_ctx=num_ctx, keep_alive=keep_alive,
