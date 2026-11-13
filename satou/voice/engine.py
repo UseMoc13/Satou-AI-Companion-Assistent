@@ -245,6 +245,42 @@ class VoiceEngine:
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
                     return
+            # S10.4: microphone text MUST be confirmed with F8 before
+            # requesting even a local model tool proposal. All permissions
+            # are separately typed on the main voice event thread.
+            voice_router = bool(
+                getattr(self.settings, "voice_structured_router_enabled", False)
+                and getattr(self.settings, "structured_tool_router_enabled", False)
+                and getattr(self.settings, "voice_confirmation", True)
+            )
+            if voice_router:
+                from satou.tools.structured_router_s10 import (
+                    route_candidate, propose_structured_route,
+                )
+                route_kind = route_candidate(transcript)
+                if route_kind is not None:
+                    if confirmed_text is None:
+                        if not cancel.is_set():
+                            self.events.put(("confirm_required", transcript))
+                        return
+                    from satou.tools.registry import SafeToolRegistry
+                    try:
+                        plan = propose_structured_route(
+                            self.assistant.local,
+                            getattr(self.settings, "screen_intent_model", "qwen3.5:2b"),
+                            transcript, SafeToolRegistry(self.settings.workspace),
+                            num_ctx=getattr(self.settings, "num_ctx", 4096),
+                            keep_alive=getattr(self.settings, "keep_alive", "30m"),
+                        )
+                    except (ValueError, RuntimeError, OSError):
+                        plan = None
+                    if not cancel.is_set():
+                        if plan is not None:
+                            self.events.put(("voice_structured_approval", (cancel, plan)))
+                        else:
+                            print("[Satou] S10.4 tidak menemukan proposal tool aman; "
+                                  "tidak ada tindakan komputer dijalankan.")
+                    return
             # S7.2: two explicit read-only intents. Preview remains non-executing.
             # Voice/F8 are NEVER approval; actual execution requires typed YA.
             tool_execution = bool(getattr(self.settings, "voice_tool_execute", False))
@@ -369,6 +405,96 @@ class VoiceEngine:
         )
         self._confirmation_worker.start()
 
+    def _approve_voice_structured_tool(self, cancel: threading.Event, plan) -> None:
+        """S10.4: F8 confirms words, never tool permissions.
+
+        Runs only from the main event thread and revalidates all parameters.
+        A screen route requires a separate TARGET followed by the existing
+        /screen find YA. Other allowed read-only routes require typed YA.
+        """
+        from satou.tools.structured_router_s10 import StructuredRoute
+        from satou.tools.registry import SafeToolRegistry, ToolValidationError
+        if (cancel is not self._cancel or cancel.is_set()
+                or not getattr(self.settings, "voice_structured_router_enabled", False)
+                or not getattr(self.settings, "structured_tool_router_enabled", False)):
+            return
+        if type(plan) is not StructuredRoute:
+            print("[Satou] Proposal suara tidak valid.")
+            return
+        registry = SafeToolRegistry(self.settings.workspace)
+        if plan.tool == "screen_find":
+            from satou.tools.ui_accessibility import validate_ui_query
+            try:
+                if type(plan.arguments) is not dict or set(plan.arguments) != {"query"}:
+                    raise ValueError("bad query arguments")
+                raw = plan.arguments["query"]
+                if (type(raw) is not str or any(ord(c) < 32 for c in raw)
+                        or '"' in raw or "\\" in raw):
+                    raise ValueError("bad query")
+                query = validate_ui_query(raw)
+            except (ValueError, TypeError):
+                print("[Satou] Target layar ditolak.")
+                return
+            print(f"[Satou] S10.4 usulan dari suara: screen_find, target={query!r}")
+            if plan.inferred:
+                print("[Satou] Target disimpulkan model; periksa sebelum menyetujui.")
+            print("[Satou] F8 bukan izin layar. Ketik TARGET untuk menerima target.")
+            self._terminal_editing = True
+            try:
+                answer = input("[Satou] Setujui target? ketik TARGET > ")
+            except (EOFError, OSError, KeyboardInterrupt):
+                answer = ""
+            finally:
+                self._terminal_editing = False
+            if answer != "TARGET" or cancel.is_set():
+                print("[Satou] Dibatalkan, tidak membaca layar.")
+                return
+            # Do not feed untrusted speech into arbitrary slash command.
+            # This exact, validated command invokes its own independent YA.
+            from satou.cli import handle_command
+            self._terminal_editing = True
+            try:
+                handle_command('/screen find "' + query + '"', self.assistant)
+            finally:
+                self._terminal_editing = False
+            return
+        if plan.tool not in ("system_status", "workspace_files", "read_workspace_file"):
+            print("[Satou] Tool suara di luar allowlist.")
+            return
+        try:
+            if type(plan.arguments) is not dict:
+                raise ToolValidationError("Invalid arguments")
+            registry.validate(plan.tool, plan.arguments)
+        except (ToolValidationError, ValueError, TypeError):
+            print("[Satou] Parameter tool tidak diizinkan.")
+            return
+        print(f"[Satou] S10.4 usulan tool baca-saja: {plan.tool}")
+        print(f"[Satou] Parameter: {plan.arguments!r}")
+        print("[Satou] F8 atau ucapan YA tidak memberikan izin eksekusi.")
+        self._terminal_editing = True
+        try:
+            answer = input("[Satou] Izinkan satu eksekusi? ketik YA > ")
+        except (EOFError, OSError, KeyboardInterrupt):
+            answer = ""
+        finally:
+            self._terminal_editing = False
+        if answer != "YA" or cancel.is_set():
+            self.assistant.memory.audit_tool(plan.tool, "denied")
+            print("[Satou] Tool dibatalkan.")
+            return
+        # Validate again inside registry.execute; no model text used as code.
+        self.assistant.memory.audit_tool(plan.tool, "approved")
+        try:
+            result = registry.execute(plan.tool, plan.arguments)
+        except (ToolValidationError, ValueError, OSError, UnicodeError):
+            self.assistant.memory.audit_tool(plan.tool, "failed")
+            print("[Satou] Tool gagal dijalankan.")
+            return
+        self.assistant.memory.audit_tool(plan.tool, "completed")
+        import json
+        print("[Satou] Hasil tool nyata:")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+
     def _approve_voice_readonly_tool(self, cancel: threading.Event, plan) -> None:
         """Request terminal-only approval for a single read-only tool.
 
@@ -451,6 +577,12 @@ class VoiceEngine:
             return False
         if action == "warning":
             print(f"[Satou] {payload}")
+        elif action == "voice_structured_approval":
+            if (self.phase == VoicePhase.PROCESSING
+                    and getattr(self.settings, "voice_structured_router_enabled", False)
+                    and isinstance(payload, tuple) and len(payload) == 2
+                    and payload[0] is self._cancel and not self._cancel.is_set()):
+                self._approve_voice_structured_tool(payload[0], payload[1])
         elif action == "voice_tool_approval":
             if (self.phase == VoicePhase.PROCESSING and
                     isinstance(payload, tuple) and len(payload) == 2 and
