@@ -42,6 +42,22 @@ class UnifiedSearchResult:
     monitor_bounds: tuple[int, int, int, int] | None = None
 
 
+def _safe_ocr_failure_message(exc: Exception) -> str:
+    """Classify only known backend errors, never echo OCR/OS stderr or text."""
+    message = str(exc)
+    if message.startswith("Tesseract lokal tidak ditemukan"):
+        return "Tesseract lokal tidak ditemukan. Periksa executable/PATH."
+    if message.startswith("Tesseract tidak tersedia atau timeout"):
+        return "Tesseract tidak dapat dijalankan atau melampaui batas waktu."
+    if message.startswith("Screenshot terlalu besar"):
+        return "Gambar hasil crop terlalu besar untuk OCR lokal."
+    if message.startswith("Tesseract gagal (kode "):
+        return "Proses Tesseract selesai dengan kode kegagalan."
+    if message.startswith("Koordinat OCR tidak valid"):
+        return "Format koordinat OCR tidak valid."
+    return "OCR lokal gagal; periksa instalasi dan konfigurasi Tesseract."
+
+
 def merge_visible_matches(
     ui_hits: list[UIElement], ocr_hits: list[UIElement], *, limit: int = 15
 ) -> list[UIElement]:
@@ -280,7 +296,7 @@ def unified_screen_search(query: str, *, ui_enabled: bool,
             except ScreenSearchError as exc:
                 if not visible:
                     raise UnifiedScreenSearchError(
-                        "OCR lokal tidak dapat menyelesaikan pencarian."
+                        _safe_ocr_failure_message(exc)
                     ) from exc
                 # In combined mode retain verified UIA positions if OCR fails.
                 text_hits, seconds = [], 0.0
