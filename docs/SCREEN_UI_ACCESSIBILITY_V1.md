@@ -763,3 +763,45 @@ This is an implementation with mocked unit tests; it is **not verified
 against the user's live local Qwen installation or Windows UI** until
 the user runs the commands. Any nonmatching request should be treated
 as unsupported rather than a promise of unrestricted intent recognition.
+
+
+### S10.3 Windows runtime follow-up (2026-11-13)
+
+Observed Windows tests: 45/45 focused tests passed, and 939 full
+tests ran successfully (1 skipped). Live `/route Cek status komputer`
+correctly produced `system_status`. The real local Qwen response for
+`/route Lihat daftar file di workspace` returned no proposal despite
+the supported read-only tool. An exact, validated deterministic route
+now maps this literal request to `workspace_files`, without asking
+Qwen. Broad or ambiguous requests still use the existing local planner.
+
+Screen routes correctly selected targets `Error` and `Save` and
+required separate `TARGET` and `YA`. Both then failed with a
+generic OCR error. The full cause CANNOT be diagnosed from that message.
+S9 now maps only known OCR error classes to sanitized hints
+(Tesseract PATH missing, runtime timeout, nonzero exit, oversized
+screenshot, or invalid OCR geometry), without exposing OCR content,
+stderr, filesystem paths, or other private data.
+
+Suggested diagnostic sequence: first check `where.exe tesseract` and
+`tesseract --version` in PowerShell. If installed, set
+`SATOU_SCREEN_MULTI_MONITOR_ENABLED=false` temporarily and restart Satou:
+its experimental setting had been enabled during the failure.
+Re-run `/route Cari teks Error di layar` with the correct, visible
+window under the pointer. This is a controlled comparison, NOT evidence
+that the multi-monitor feature caused the failure. The diagnostic hint
+after approval can determine the next fix. The OCR command still never
+proceeds without fresh consent.
+
+Regression:
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/structured_router_s10.py satou/tools/unified_screen_search.py
+python -m unittest tests.test_structured_router_s10 tests.test_unified_screen_search_s9 -v
+python -m unittest discover -s tests -v
+```
+
+Tests added for deterministic workspace listing, status, and
+sanitized OCR categories; the live Windows fix remains unverified
+until these are run.
