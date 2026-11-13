@@ -50,15 +50,15 @@ _WEB = re.compile(
 # Explicit, narrowly bounded read-only requests do not need Qwen to choose
 # between known tools. Do not guess a path for read_workspace_file.
 _EXACT_READONLY = (
-    (re.compile(r"^(?:(?:satou|tolong|coba)\\s*[,!]??\\s*)?"
-                r"(?:lihat|tampilkan|cek|periksa|list|show)\\s+"
-                r"(?:daftar\\s+)?(?:file|files|berkas)\\s+"
-                r"(?:di|dalam|pada|in)\\s+workspace\\s*[.!?]*$", re.I),
+    (re.compile(r"^(?:(?:satou|tolong|coba)\s*[,!]?\s*)?"
+                r"(?:lihat|tampilkan|cek|periksa|list|show)\s+"
+                r"(?:daftar\s+)?(?:file|files|berkas)\s+"
+                r"(?:di|dalam|pada|in)\s+workspace\s*[.!?]*$", re.I),
      "workspace_files"),
-    (re.compile(r"^(?:(?:satou|tolong|coba)\\s*[,!]??\\s*)?"
-                r"(?:cek|periksa|lihat|tampilkan|check|show)\\s+"
-                r"(?:status\\s+(?:komputer|pc|sistem)|system\\s+status)"
-                r"\\s*[.!?]*$", re.I),
+    (re.compile(r"^(?:(?:satou|tolong|coba)\s*[,!]?\s*)?"
+                r"(?:cek|periksa|lihat|tampilkan|check|show)\s+"
+                r"(?:status\s+(?:komputer|pc|sistem)|system\s+status)"
+                r"\s*[.!?]*$", re.I),
      "system_status"),
 )
 
