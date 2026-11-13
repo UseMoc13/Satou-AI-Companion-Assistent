@@ -98,23 +98,27 @@ class RouterPlanTests(unittest.TestCase):
         planner.assert_called_once()
 
     def test_local_tool_comes_from_strict_existing_planner(self):
+        # Non-literal request must still use the validated local planner.
         with patch("satou.tools.structured_router_s10.propose_tool",
                    return_value=ToolProposal("system_status", {}, "status")) as planner:
             result = propose_structured_route(
                 self.local, "qwen3.5:2b",
-                "Cek status komputer", self.registry
+                "Periksa status sistem secara singkat", self.registry
             )
         self.assertEqual(result.tool, "system_status")
         self.assertEqual(result.arguments, {})
         planner.assert_called_once()
 
     def test_forged_tool_is_rejected_even_if_planner_returns_it(self):
+        # Use a non-deterministic candidate so the mock planner is reached.
         with patch("satou.tools.structured_router_s10.propose_tool",
-                   return_value=ToolProposal("delete_file", {}, "unsafe")):
+                   return_value=ToolProposal("delete_file", {}, "unsafe")) as planner:
             with self.assertRaises(ToolValidationError):
                 propose_structured_route(
-                    self.local, "qwen3.5:2b", "Cek status komputer", self.registry
+                    self.local, "qwen3.5:2b",
+                    "Periksa status sistem secara singkat", self.registry
                 )
+        planner.assert_called_once()
 
 
 class RouterCliTests(unittest.TestCase):
