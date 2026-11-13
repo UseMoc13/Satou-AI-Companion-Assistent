@@ -805,3 +805,79 @@ python -m unittest discover -s tests -v
 Tests added for deterministic workspace listing, status, and
 sanitized OCR categories; the live Windows fix remains unverified
 until these are run.
+
+
+## S10.4 — Voice Intent Integration (experimental, default OFF)
+
+Voice mode now has a separately enabled path to reuse the S10.3
+structured router on **confirmed Whisper transcripts**. Audio and STT
+remain local. This feature does not convert spoken text into arbitrary
+slash commands, and does not permit speaking `YA` to authorize any tool.
+
+Local `.env`, then restart voice mode:
+
+```dotenv
+SATOU_VOICE_STRUCTURED_ROUTER_ENABLED=true
+SATOU_STRUCTURED_TOOL_ROUTER_ENABLED=true
+SATOU_VOICE_CONFIRMATION=true
+SATOU_SCREEN_INTENT_MODEL=qwen3.5:2b
+SATOU_SCREEN_SEARCH_MODE=fallback
+SATOU_SCREEN_SEARCH_SCOPE=window
+```
+
+The existing three independent screen capability flags must also be
+enabled for any screen search. S10.4 is **inactive** unless all three
+router/confirmation flags above are enabled. Other S7.2 voice preview
+and execution modes are preserved when the new flag is disabled.
+
+**Voice interaction contract:**
+
+1. Speak a candidate request via F9, such as
+   `Satou, di mana tombol Save?`, `Cari teks Error di layar`,
+   `Cek status komputer`, or `Lihat daftar file di workspace`.
+2. Satou **always** shows the transcript and requires **F8**
+   (or F7 edit, F9 retry, ESC cancel) before planning a tool. F8 only
+   approves the transcript. Until F8 no LLM tool planner is invoked.
+3. S10.3 validates a single proposal. An unsupported request fails
+   closed and never executes.
+4. For `screen_find`, the terminal displays the proposed search
+   target and asks for exact **`TARGET`** (typed).
+   The existing screen command then separately requests **`YA`**
+   before UIA, capture or OCR.
+5. For allowlisted read-only `system_status`, `workspace_files`,
+   and `read_workspace_file`, the terminal displays the tool and
+   parameters, then requests exact **`YA`** (typed) before execution.
+
+F8, voice transcript content, and local-model output are NEVER tool
+authorization. Stale and cancelled events cannot request a new
+approval. The keyboard listener ignores hotkeys while the operator
+is typing terminal approval. Compound requests and commands outside
+the conservative router are not converted to executable tool calls.
+
+**Limitations:** This is a first voice integration. It does not
+automatically find visual objects, understand unbounded spoken commands,
+or click/operate apps. It may require the user to correct Whisper text
+with F7 before the router recognizes it. Do not expect arbitrary
+voice conversations to trigger tool use. The actual screen target
+still needs to be under the mouse before permission.
+
+### Tests on Windows
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/voice/engine.py satou/settings.py
+python -m unittest tests.test_voice_structured_router_s10_4 tests.test_voice_tool_execution_s7_2 tests.test_voice_confirmation -v
+python -m unittest discover -s tests -v
+python main.py --voice
+```
+
+Test with a clear microphone transcript. First press ESC at the
+transcript confirmation to verify no proposal is generated; repeat
+and use F8, then reject the typed target or tool permission. Finally
+approve a harmless read-only `Cek status komputer` using F8 then typed
+YA. With a visible known text, use F8 then typed TARGET then typed YA
+for Screen Search. Avoid sharing logs containing sensitive labels
+or contents.
+
+The added tests are mocked and the voice/microphone loop has not yet
+been exercised on a live Windows runtime after this change.
