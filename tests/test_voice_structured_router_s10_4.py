@@ -48,7 +48,7 @@ class StructuredVoiceTests(unittest.TestCase):
         return [payload for kind, payload in list(self.engine.events.queue) if kind == name]
 
     def listen(self, text):
-        with patch.object(self.engine, "_transcribe", return_value=text), \\
+        with patch.object(self.engine, "_transcribe", return_value=text), \
              redirect_stdout(io.StringIO()):
             self.engine._process_turn(b"audio", self.engine._cancel)
 
@@ -57,7 +57,7 @@ class StructuredVoiceTests(unittest.TestCase):
             self.engine._process_turn(None, self.engine._cancel, text)
 
     def test_microphone_intent_must_get_f8_before_model_or_tools(self):
-        with patch("satou.tools.structured_router_s10.propose_structured_route") as planner, \\
+        with patch("satou.tools.structured_router_s10.propose_structured_route") as planner, \
              patch.object(SafeToolRegistry, "execute") as execute:
             self.listen("Satou, di mana tombol Save?")
         self.assertEqual(self.events_of("confirm_required"), ["Satou, di mana tombol Save?"])
@@ -68,8 +68,8 @@ class StructuredVoiceTests(unittest.TestCase):
     def test_f8_confirmed_screen_request_only_queues_proposal(self):
         proposal = StructuredRoute("screen_find", {"query": "Save"}, "UI")
         with patch("satou.tools.structured_router_s10.propose_structured_route",
-                   return_value=proposal), \\
-             patch.object(SafeToolRegistry, "execute") as execute, \\
+                   return_value=proposal), \
+             patch.object(SafeToolRegistry, "execute") as execute, \
              patch("satou.tools.unified_screen_search.unified_screen_search") as scan:
             self.confirmed("Satou, di mana tombol Save?")
         self.assertEqual(len(self.events_of("voice_structured_approval")), 1)
@@ -78,8 +78,8 @@ class StructuredVoiceTests(unittest.TestCase):
 
     def test_rejected_screen_target_never_reads_ui(self):
         proposal = StructuredRoute("screen_find", {"query": "Save"}, "UI")
-        with patch("builtins.input", return_value="tidak"), \\
-             patch("satou.cli.handle_command") as cli, \\
+        with patch("builtins.input", return_value="tidak"), \
+             patch("satou.cli.handle_command") as cli, \
              redirect_stdout(io.StringIO()):
             self.engine._handle(
                 "voice_structured_approval", (self.engine._cancel, proposal)
@@ -88,8 +88,8 @@ class StructuredVoiceTests(unittest.TestCase):
 
     def test_accepted_target_still_requires_separate_screen_ya(self):
         proposal = StructuredRoute("screen_find", {"query": "Save"}, "UI")
-        with patch("builtins.input", side_effect=["TARGET", "tidak"]), \\
-             patch("satou.tools.unified_screen_search.unified_screen_search") as scan, \\
+        with patch("builtins.input", side_effect=["TARGET", "tidak"]), \
+             patch("satou.tools.unified_screen_search.unified_screen_search") as scan, \
              redirect_stdout(io.StringIO()):
             self.engine._handle(
                 "voice_structured_approval", (self.engine._cancel, proposal)
@@ -99,17 +99,17 @@ class StructuredVoiceTests(unittest.TestCase):
     def test_only_exact_ya_runs_read_tool(self):
         proposal = StructuredRoute("system_status", {}, "status")
         for value in ("ya", "YA ", "", "F8", "tidak"):
-            with self.subTest(value=value), \\
-                 patch("builtins.input", return_value=value), \\
-                 patch.object(SafeToolRegistry, "execute") as execute, \\
+            with self.subTest(value=value), \
+                 patch("builtins.input", return_value=value), \
+                 patch.object(SafeToolRegistry, "execute") as execute, \
                  redirect_stdout(io.StringIO()):
                 self.engine._handle(
                     "voice_structured_approval", (self.engine._cancel, proposal)
                 )
             execute.assert_not_called()
-        with patch("builtins.input", return_value="YA"), \\
+        with patch("builtins.input", return_value="YA"), \
              patch.object(SafeToolRegistry, "execute",
-                          return_value={"os": "Windows"}) as execute, \\
+                          return_value={"os": "Windows"}) as execute, \
              redirect_stdout(io.StringIO()):
             self.engine._handle(
                 "voice_structured_approval", (self.engine._cancel, proposal)
@@ -119,8 +119,8 @@ class StructuredVoiceTests(unittest.TestCase):
     def test_forged_screen_payload_cannot_turn_into_cli_command(self):
         bad = StructuredRoute("screen_find", {
             "query": 'Save" /open https://example.com'}, "fake")
-        with patch("builtins.input") as typed, \\
-             patch("satou.cli.handle_command") as cli, \\
+        with patch("builtins.input") as typed, \
+             patch("satou.cli.handle_command") as cli, \
              redirect_stdout(io.StringIO()):
             self.engine._handle(
                 "voice_structured_approval", (self.engine._cancel, bad)
@@ -129,7 +129,7 @@ class StructuredVoiceTests(unittest.TestCase):
         cli.assert_not_called()
 
     def test_unsafe_compound_does_not_call_planner_or_execute(self):
-        with patch("satou.tools.structured_router_s10.propose_structured_route") as planner, \\
+        with patch("satou.tools.structured_router_s10.propose_structured_route") as planner, \
              patch.object(SafeToolRegistry, "execute") as execute:
             self.listen("Cari tombol Save lalu klik di layar")
         self.assertEqual(self.events_of("voice_structured_approval"), [])
@@ -140,13 +140,13 @@ class StructuredVoiceTests(unittest.TestCase):
         proposal = StructuredRoute("system_status", {}, "status")
         previous = self.engine._cancel
         self.engine._cancel.set()
-        with patch("builtins.input") as typed, \\
+        with patch("builtins.input") as typed, \
              patch.object(SafeToolRegistry, "execute") as execute:
             self.engine._handle("voice_structured_approval", (previous, proposal))
         typed.assert_not_called()
         execute.assert_not_called()
         self.engine._cancel.clear()
-        with patch("builtins.input") as typed, \\
+        with patch("builtins.input") as typed, \
              patch.object(SafeToolRegistry, "execute") as execute:
             self.engine._handle("voice_structured_approval", (self.engine._cancel, {"tool": "system_status"}))
         typed.assert_not_called()
@@ -154,7 +154,7 @@ class StructuredVoiceTests(unittest.TestCase):
 
     def test_opt_out_does_not_intercept_original_voice_chat(self):
         self.settings.voice_structured_router_enabled = False
-        with patch.object(self.engine, "_speak"), \\
+        with patch.object(self.engine, "_speak"), \
              redirect_stdout(io.StringIO()):
             self.listen("Halo Satou")
         self.ai.reply.assert_called_once_with("Halo Satou")
