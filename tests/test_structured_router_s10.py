@@ -48,6 +48,34 @@ class RouterPlanTests(unittest.TestCase):
                 ))
         self.local._post.assert_not_called()
 
+    def test_observed_workspace_listing_is_deterministic(self):
+        # Windows runtime previously got LLM 'none' for this explicit request.
+        route = propose_structured_route(
+            self.local, "qwen3.5:2b",
+            "Lihat daftar file di workspace", self.registry
+        )
+        self.assertEqual(route.tool, "workspace_files")
+        self.assertEqual(route.arguments, {})
+        self.local._post.assert_not_called()
+
+    def test_observed_status_request_requires_no_model(self):
+        route = propose_structured_route(
+            self.local, "qwen3.5:2b",
+            "Cek status komputer", self.registry
+        )
+        self.assertEqual(route.tool, "system_status")
+        self.local._post.assert_not_called()
+
+    def test_ambiguous_workspace_read_still_uses_validated_planner(self):
+        with patch("satou.tools.structured_router_s10.propose_tool",
+                   return_value=ToolProposal("workspace_files", {}, "read")) as planner:
+            route = propose_structured_route(
+                self.local, "qwen3.5:2b",
+                "Periksa file yang ada di workspace", self.registry
+            )
+        self.assertEqual(route.tool, "workspace_files")
+        planner.assert_called_once()
+
     def test_literal_screen_route_needs_no_model(self):
         result = propose_structured_route(
             self.local, "qwen3.5:2b",
