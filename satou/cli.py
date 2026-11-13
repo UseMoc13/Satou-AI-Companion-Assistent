@@ -605,7 +605,21 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print(f"[Satou] Usulan tool: {route.tool}")
         print("Parameter:", json.dumps(route.arguments, ensure_ascii=False))
         if route.tool == "screen_find":
-            query = route.arguments["query"]
+            from satou.tools.ui_accessibility import validate_ui_query
+            # Final boundary: even if a future planner accidentally returns
+            # an unsafe query, do not interpolate it into a slash command.
+            try:
+                if set(route.arguments) != {"query"}:
+                    raise ValueError("Unexpected screen parameters")
+                raw_query = route.arguments["query"]
+                if (type(raw_query) is not str
+                        or any(ord(ch) < 32 for ch in raw_query)
+                        or '"' in raw_query or "\\" in raw_query):
+                    raise ValueError("Invalid screen query")
+                query = validate_ui_query(raw_query)
+            except (TypeError, ValueError):
+                print("[Satou] Parameter pencarian tidak valid; dibatalkan.")
+                return True
             print("[Satou] Usulan ini belum membaca layar. "
                   "Pastikan target pencarian sesuai.")
             if route.inferred:
