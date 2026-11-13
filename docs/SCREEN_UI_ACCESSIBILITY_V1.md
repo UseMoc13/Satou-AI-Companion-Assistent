@@ -694,3 +694,72 @@ exactly `Save`, NOT `Save button location on screen`. Approve
 `TARGET`, then `YA` only when you intend a screenshot. Position
 cursor over the desired app before permission; whether any actual
 matching UI label exists depends on the foreground app.
+
+
+## S10.3 — Structured Tool Router (explicit terminal preview)
+
+**Scope:** An opt-in single-tool router, invoked only via typed
+`/route PERMINTAAN`. It DOES NOT automatically intercept ordinary chat
+and is not connected to microphone transcripts. This is a conservative
+foundation for a future, broader AI tool router.
+
+Local `.env` (restart Satou):
+
+```dotenv
+SATOU_STRUCTURED_TOOL_ROUTER_ENABLED=true
+SATOU_SCREEN_INTENT_MODEL=qwen3.5:2b
+SATOU_SCREEN_SEARCH_SCOPE=window
+SATOU_SCREEN_SEARCH_MODE=fallback
+```
+
+Keep the three existing independent UIA/capture/OCR flags enabled if
+you plan to use screen search. Otherwise the existing screen command
+will refuse to run. Multi-monitor remains optional and experimental.
+
+S10.3 routes to **one** of four allowlisted read-only operations:
+
+- `screen_find` — validated target text, then typed `TARGET` and
+  separate uppercase `YA` via the existing unified screen command.
+- `system_status` — local computer status; explicit uppercase `YA`.
+- `workspace_files` — list permitted workspace file names; `YA`.
+- `read_workspace_file` — read one validated workspace-relative
+  file name; `YA`.
+
+The deterministic domain gate rejects web queries, shell/desktop actions,
+multi-action commands and unrecognized chat before any classifier request.
+Direct S10.1 screen labels are handled without an extra model call;
+other screen candidates reuse the S10.2 local Qwen validator, including
+the regression fix that grounds explicit labels like `Save` to the
+user's exact words. Existing `/ask` read-only proposals continue
+to work unchanged, and the separate `SafeToolRegistry` validates the
+selected local-read tool a second time at execution.
+
+Neither Qwen output nor cached chat history can grant permission or
+trigger an unapproved tool. All model results are untrusted proposals.
+Read-only tool audit records store tool names/statuses, not the request,
+file contents, or search target. No unrestricted file access, external
+network, clipboard, typing, process launch, object/image detection, or
+autonomous click is added in this stage.
+
+### Regression and Windows smoke test
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/structured_router_s10.py satou/cli.py satou/settings.py
+python -m unittest tests.test_structured_router_s10 tests.test_local_screen_intent_s10 tests.test_tool_planner -v
+python -m unittest discover -s tests -v
+python main.py
+```
+
+Try `/route Cek status komputer`, inspecting proposal and approving
+once with `YA`. Try `/route Lihat daftar file di workspace`, then
+`/route Cari teks Error di layar` (separate `TARGET` and `YA`).
+Reject at either permission prompt to verify no work is performed.
+`/route Cari tombol Save lalu klik` should fail closed before any
+model or screen access. If any result is ambiguous, use the existing
+explicit slash command rather than guessing.
+
+This is an implementation with mocked unit tests; it is **not verified
+against the user's live local Qwen installation or Windows UI** until
+the user runs the commands. Any nonmatching request should be treated
+as unsupported rather than a promise of unrestricted intent recognition.
