@@ -111,6 +111,8 @@ class Settings:
     screen_intent_model: str = os.getenv("SATOU_SCREEN_INTENT_MODEL", "qwen3.5:2b").strip()
     # S10.3 explicit /route preview, OFF by default; no autonomous routing.
     structured_tool_router_enabled: bool = _flag("SATOU_STRUCTURED_TOOL_ROUTER_ENABLED", False)
+    # S10.4: opt-in microphone -> confirmed transcript -> structured proposal.
+    voice_structured_router_enabled: bool = _flag("SATOU_VOICE_STRUCTURED_ROUTER_ENABLED", False)
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
