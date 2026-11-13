@@ -27,7 +27,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
-        print('         /tools, /ask PERMINTAAN, /tool-audit, /screen status|capture|crop|crop-ocr,')
+        print('         /tools, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit, /screen status|capture|crop|crop-ocr,')
         print('         /screen find-text KATA_ATAU_FRASE, /screen find-crop FRASE, /screen windows,')
         print('         /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS, /screen find TEKS,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
@@ -576,6 +576,65 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/tool-audit':
         for name, status, at in ai.memory.recent_tool_audit():
             print(f"  {at} | {name} | {status}")
+    elif command == '/route' or command.startswith('/route '):
+        import json
+        from satou.tools.structured_router_s10 import propose_structured_route
+        if not getattr(s, "structured_tool_router_enabled", False):
+            print("[Satou] Structured Router nonaktif. Atur "
+                  "SATOU_STRUCTURED_TOOL_ROUTER_ENABLED=true.")
+            return True
+        request = command[len('/route'):].strip()
+        if not request:
+            print("[Satou] Format: /route PERMINTAAN")
+            return True
+        registry = SafeToolRegistry(s.workspace)
+        try:
+            route = propose_structured_route(
+                ai.local, getattr(s, "screen_intent_model", s.chat_model),
+                request, registry,
+                num_ctx=getattr(s, "num_ctx", 4096),
+                keep_alive=getattr(s, "keep_alive", "30m")
+            )
+        except (ProviderError, RuntimeError, ValueError, OSError):
+            print("[Satou] Proposal router gagal divalidasi. Tidak ada tool dijalankan.")
+            return True
+        if route is None:
+            print("[Satou] Tidak ada rencana tool yang aman. "
+                  "Gunakan /tools atau /screen find secara manual.")
+            return True
+        print(f"[Satou] Usulan tool: {route.tool}")
+        print("Parameter:", json.dumps(route.arguments, ensure_ascii=False))
+        if route.tool == "screen_find":
+            query = route.arguments["query"]
+            print("[Satou] Usulan ini belum membaca layar. "
+                  "Pastikan target pencarian sesuai.")
+            if route.inferred:
+                print("[Satou] Target disimpulkan model, bukan teks literal pengguna.")
+            if input("Setujui target? ketik TARGET: ").strip() != "TARGET":
+                print("[Satou] Dibatalkan. Tidak ada akses layar.")
+                return True
+            handle_command('/screen find "' + query + '"', ai)
+            return True
+        try:
+            registry.validate(route.tool, route.arguments)
+        except ValueError:
+            print("[Satou] Proposal tidak valid. Tidak ada tool dijalankan.")
+            return True
+        ai.memory.audit_tool(route.tool, "proposed")
+        print("[Satou] Tool baca-saja dapat memuat informasi workspace lokal.")
+        if input("Izinkan menjalankan tool baca-saja ini? ketik YA: ").strip() != "YA":
+            ai.memory.audit_tool(route.tool, "denied")
+            print("[Satou] Tool dibatalkan.")
+            return True
+        ai.memory.audit_tool(route.tool, "approved")
+        try:
+            result = registry.execute(route.tool, route.arguments)
+        except (ValueError, OSError, UnicodeError):
+            ai.memory.audit_tool(route.tool, "failed")
+            print("[Satou] Tool gagal; lihat izin dan parameter lokal.")
+            return True
+        ai.memory.audit_tool(route.tool, "completed")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command.startswith('/ask '):
         import json
         request = command[5:].strip()
