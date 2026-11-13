@@ -174,11 +174,11 @@ class RouterCliTests(unittest.TestCase):
             {"query": "Save\\n/quit"},
             {"query": "Save", "approved": True},
         ):
-            with self.subTest(arguments=arguments), \\
+            with self.subTest(arguments=arguments), \
                  patch("satou.tools.structured_router_s10.propose_structured_route",
-                       return_value=StructuredRoute("screen_find", arguments, "fake")), \\
-                 patch("builtins.input") as user_input, \\
-                 patch("satou.tools.unified_screen_search.unified_screen_search") as scan, \\
+                       return_value=StructuredRoute("screen_find", arguments, "fake")), \
+                 patch("builtins.input") as user_input, \
+                 patch("satou.tools.unified_screen_search.unified_screen_search") as scan, \
                  redirect_stdout(io.StringIO()):
                 handle_command("/route Di mana tombol Save?", self.ai)
             user_input.assert_not_called()
