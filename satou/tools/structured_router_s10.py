@@ -1,0 +1,99 @@
+"""S10.3: one validated, read-only route proposal; NEVER executes anything.
+
+Deliberately separate from the legacy /ask and S10.2 paths. Explicit /route
+is opt-in and terminal-only. The model cannot choose actions outside the
+existing SafeToolRegistry and consent-gated screen-find command.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import re
+
+from satou.tools.registry import SafeToolRegistry, ToolValidationError
+from satou.tools.planner import propose_tool
+from satou.tools.local_screen_intent import (
+    may_request_screen_search, propose_screen_intent,
+)
+from satou.tools.natural_screen_intent import natural_screen_query
+
+
+@dataclass(frozen=True)
+class StructuredRoute:
+    tool: str
+    arguments: dict
+    reason: str
+    inferred: bool = False
+
+
+# Reject multiple actions and modifications BEFORE asking a model.
+_UNSAFE = re.compile(
+    r"\b(?:lalu|kemudian|setelah\s+itu|dan\s+(?:klik|hapus|kirim|"
+    r"buka|jalankan|simpan|ubah)|klik|click|hapus|delete|"
+    r"kirim|send|upload|jalankan|execute|ketik|type|"
+    r"edit|ubah|pindahkan|paste|salin|copy|"
+    r"buka\s+(?:chrome|aplikasi|browser))\b", re.I
+)
+_LOCAL_READ = re.compile(
+    r"\b(?:status\s+(?:komputer|pc|sistem)|"
+    r"(?:cek|periksa|lihat|tampilkan)\s+(?:status|sistem|os|"
+    r"file|berkas|daftar|isi)|"
+    r"(?:file|berkas|workspace)\s+(?:apa|yang|di)|"
+    r"python\s+version|system\s+status|list\s+files|"
+    r"read\s+file|operating\s+system)\b", re.I
+)
+_WEB = re.compile(
+    r"\b(?:internet|web|online|berita|cuaca|harga\s+terbaru|"
+    r"google|search\s+the\s+web)\b", re.I
+)
+
+
+def route_candidate(text: str) -> str | None:
+    """Conservative domain decision; no model, tools, I/O or permissions."""
+    if not isinstance(text, str) or not 4 <= len(text) <= 220:
+        return None
+    if text.lstrip().startswith(("/", "!")) or "\n" in text or "\r" in text:
+        return None
+    if _UNSAFE.search(text) or _WEB.search(text):
+        return None
+    if may_request_screen_search(text) or natural_screen_query(text) is not None:
+        return "screen"
+    if _LOCAL_READ.search(text):
+        return "local_read"
+    return None
+
+
+def propose_structured_route(
+    local, model: str, request: str, registry: SafeToolRegistry,
+    *, num_ctx: int = 4096, keep_alive: str = "30m",
+) -> StructuredRoute | None:
+    """Return at most one typed proposal. Never call a tool or authorize it."""
+    category = route_candidate(request)
+    if category == "screen":
+        literal = natural_screen_query(request)
+        if literal is not None:
+            return StructuredRoute("screen_find", {"query": literal},
+                                   "Label layar eksplisit", False)
+        proposal = propose_screen_intent(
+            local, model, request, num_ctx=num_ctx, keep_alive=keep_alive
+        )
+        if proposal is None:
+            return None
+        return StructuredRoute("screen_find", {"query": proposal.target},
+                               proposal.reason, proposal.inferred)
+    if category == "local_read":
+        plan = propose_tool(
+            local, model, request, registry,
+            num_ctx=num_ctx, keep_alive=keep_alive,
+        )
+        if plan is None:
+            return None
+        # Validate again, independent of the model's JSON parsing.
+        registry.validate(plan.name, plan.arguments)
+        if plan.name not in {
+            "system_status", "workspace_files", "read_workspace_file"
+        }:
+            raise ToolValidationError("Tool di luar allowlist S10.3.")
+        return StructuredRoute(
+            plan.name, dict(plan.arguments), plan.reason, False
+        )
+    return None
