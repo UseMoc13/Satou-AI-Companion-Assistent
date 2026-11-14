@@ -125,6 +125,29 @@ class LiveVoiceGuardTests(unittest.TestCase):
         self.ai.reply.assert_not_called()
         self.assertEqual(self.events("voice_structured_approval"), [])
 
+    def test_live_windows_pack_error_does_not_issue_model_proposal(self):
+        text = "Cari pack error di layar."
+        with patch("satou.tools.structured_router_s10.propose_structured_route") as planner, \
+             patch.object(SafeToolRegistry, "execute") as execute:
+            self.utter(text)
+            self.assertEqual(self.events("confirm_required"), [text])
+            self.confirm(text)
+        planner.assert_not_called()
+        execute.assert_not_called()
+        self.ai.reply.assert_not_called()
+        self.assertEqual(self.events("voice_structured_approval"), [])
+
+    def test_observed_text_error_still_enters_separate_screen_approval(self):
+        text = "Cari text error di layar."
+        self.utter(text)
+        self.assertEqual(self.events("confirm_required"), [text])
+        with patch.object(SafeToolRegistry, "execute") as execute:
+            self.confirm(text)
+        routes = self.events("voice_structured_approval")
+        self.assertEqual(len(routes), 1)
+        self.assertEqual(routes[0][1].arguments, {"query": "error"})
+        execute.assert_not_called()
+
     def test_f7_manual_repair_allows_f8_plan_but_no_execution(self):
         self.utter("Cari pegs error di layar")
         self.engine.phase = VoicePhase.CONFIRMING
