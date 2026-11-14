@@ -262,6 +262,24 @@ class VoiceEngine:
                 route_kind = route_candidate(
                     transcript, allow_followup=screen_context is not None
                 )
+                # S10.5-C optional: an ungrounded screen target must be
+                # corrected by the human, not guessed from noisy Whisper.
+                clarity_guard = bool(getattr(
+                    self.settings, "voice_intent_clarity_guard_enabled", False
+                ))
+                if clarity_guard and route_kind == "screen":
+                    from satou.voice.intent_clarity_s10 import (
+                        needs_screen_target_review, target_named_in_transcript,
+                    )
+                    if needs_screen_target_review(transcript):
+                        if confirmed_text is None and not cancel.is_set():
+                            self.events.put(("confirm_required", transcript))
+                        elif not cancel.is_set():
+                            print("[Satou] S10.5-C: label layar belum cukup jelas "
+                                  "dalam transkripsi. Tidak mengusulkan tool. "
+                                  "Rekam ulang dengan F9 dan sebutkan target "
+                                  "teks secara eksplisit.")
+                        return
                 # Referent may be expired/missing: still confirm transcript
                 # before failing closed, never give it to ordinary chat.
                 if route_kind is not None:
@@ -284,6 +302,16 @@ class VoiceEngine:
                         plan = None
                     if not cancel.is_set():
                         if plan is not None:
+                            if (clarity_guard and route_kind == "screen"
+                                    and plan.tool == "screen_find"
+                                    and not target_named_in_transcript(
+                                        transcript, plan.arguments.get("query")
+                                    )):
+                                print("[Satou] S10.5-C: target usulan model tidak "
+                                      "disebutkan dalam transkripsi. Tidak ada "
+                                      "akses layar. Rekam ulang atau koreksi "
+                                      "transkripsi sebelum F8.")
+                                return
                             self.events.put(("voice_structured_approval", (cancel, plan)))
                         else:
                             if route_kind == "screen_followup":
@@ -648,6 +676,12 @@ class VoiceEngine:
                 self._pending_transcript = str(payload)
                 self.phase = VoicePhase.CONFIRMING
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
+                if getattr(self.settings, "voice_intent_clarity_guard_enabled", False):
+                    from satou.voice.intent_clarity_s10 import needs_screen_target_review
+                    if needs_screen_target_review(self._pending_transcript):
+                        print("[Satou] S10.5-C: label pencarian layar tidak jelas. "
+                              "Gunakan F7 untuk memperbaiki kalimat atau F9 untuk "
+                              "rekam ulang. F8 saja tidak menjalankan pencarian.")
                 self._start_confirmation_audio(self._pending_transcript)
         elif action == "f7":
             if self.phase != VoicePhase.CONFIRMING or not self._pending_transcript:
