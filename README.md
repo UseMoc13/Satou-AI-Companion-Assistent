@@ -2,6 +2,23 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S10.5-B — Intent quality scorecard (experimental)
+
+Satou now includes a curated, **offline-first 64-case** Indonesian/
+English intent benchmark (screen find, contextual followups, read-only
+status/files, unsafe commands, chat, and noisy STT-like transcripts).
+This evaluates classifier proposals only, never executes tools or
+reads the display:
+
+```powershell
+python -m scripts.benchmark_intents_s10_5 --show-misses
+# Optional: local Ollama comparison, no cloud or screen access:
+python -m scripts.benchmark_intents_s10_5 --local --model qwen3.5:2b
+```
+
+The original voice F8, screen TARGET/YA, and system-tool YA permissions
+are unchanged. [Full benchmark and Windows validation guide](docs/INTENT_QUALITY_S10_5_B.md).
+
 ## Start (Windows PowerShell)
 
 Install Python 3.11/3.12, Git and Ollama, then:
