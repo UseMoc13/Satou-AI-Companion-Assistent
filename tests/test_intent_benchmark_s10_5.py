@@ -68,6 +68,29 @@ class IntentBenchmarkTests(unittest.TestCase):
         local._post.assert_called_once()
         execute.assert_not_called()
 
+    def test_s10_5_b_settings_menu_is_grounded_to_user_label(self):
+        from satou.tools.local_screen_intent import (
+            explicit_user_label, validate_screen_intent,
+        )
+        phrase = "Where is the Settings menu?"
+        self.assertEqual(explicit_user_label(phrase), "Settings")
+        # A Qwen-style paraphrase is not used as the OCR target.
+        proposal = validate_screen_intent({
+            "intent": "screen_search",
+            "target": "Settings menu",
+            "reason": "Find the named menu",
+        }, phrase)
+        self.assertEqual(proposal.target, "Settings")
+        self.assertFalse(proposal.inferred)
+
+    def test_no_auto_f7_rewrite_of_noisy_utterance(self):
+        from satou.tools.local_screen_intent import explicit_user_label
+        from satou.tools.natural_screen_intent import natural_screen_query
+        phrase = "Cari pegs error di layar"
+        # It is not safe to assume pegs means teks; user may edit via F7.
+        self.assertIsNone(explicit_user_label(phrase))
+        self.assertIsNone(natural_screen_query(phrase))
+
     def test_invalid_dataset_is_rejected(self):
         with tempfile.TemporaryDirectory() as folder:
             data = Path(folder) / "case.json"
