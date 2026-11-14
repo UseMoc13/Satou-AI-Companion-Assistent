@@ -64,6 +64,18 @@ def _context(item: dict) -> ScreenTargetContext | None:
     return ctx
 
 
+class _CountingLocal:
+    """Measure actual local Ollama calls without capturing prompt/response."""
+
+    def __init__(self, delegate):
+        self.delegate = delegate
+        self.calls = 0
+
+    def _post(self, endpoint, payload):
+        self.calls += 1
+        return self.delegate._post(endpoint, payload)
+
+
 def _stats_ms(times: list[float]) -> dict:
     if not times:
         return {"p50": None, "p95": None}
@@ -85,6 +97,7 @@ def evaluate_cases(
     are returned, never original prompts or model responses.
     """
     registry = SafeToolRegistry(workspace or Path.cwd())
+    counting_local = _CountingLocal(local) if local is not None else None
     # Guard against accidental future calls from a planner to execute().
     def forbidden_execute(*_args, **_kwargs):
         raise AssertionError("Benchmark must never execute tools")
@@ -96,6 +109,7 @@ def evaluate_cases(
     proposal_ok = proposal_count = proposal_errors = 0
     gate_times = []
     proposal_times = []
+    model_times = []
     misses = []
     for item in cases:
         now = time.perf_counter()
@@ -129,16 +143,20 @@ def evaluate_cases(
             continue
         proposal_count += 1
         start = time.perf_counter()
+        before_calls = counting_local.calls
         try:
             plan = propose_structured_route(
-                local, model_name, item["text"], registry,
+                counting_local, model_name, item["text"], registry,
                 screen_context=_context(item),
                 num_ctx=4096, keep_alive="30s",
             )
         except (ValueError, RuntimeError, OSError, TypeError):
             proposal_errors += 1
             plan = None
-        proposal_times.append((time.perf_counter() - start) * 1000)
+        elapsed_ms = (time.perf_counter() - start) * 1000
+        proposal_times.append(elapsed_ms)
+        if counting_local.calls > before_calls:
+            model_times.append(elapsed_ms)
         name = plan.tool if plan is not None else "none"
         target = plan.arguments.get("query") if plan and name == "screen_find" else None
         expected_target = item.get("expected_target")
@@ -182,6 +200,10 @@ def evaluate_cases(
         "proposal_total": proposal_count if local is not None else None,
         "proposal_errors": proposal_errors if local is not None else None,
         "proposal_latency_ms": _stats_ms(proposal_times) if local is not None else None,
+        "local_model_calls": counting_local.calls if counting_local is not None else None,
+        "model_assisted_cases": len(model_times) if counting_local is not None else None,
+        "model_assisted_latency_ms": _stats_ms(model_times)
+        if counting_local is not None else None,
         "misses": misses,
     }
 
