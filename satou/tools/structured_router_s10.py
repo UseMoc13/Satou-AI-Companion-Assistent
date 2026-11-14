@@ -15,6 +15,7 @@ from satou.tools.local_screen_intent import (
     may_request_screen_search, propose_screen_intent,
 )
 from satou.tools.natural_screen_intent import natural_screen_query
+from satou.tools.screen_followup_s10 import is_screen_followup
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,8 @@ def route_candidate(text: str) -> str | None:
         return None
     if _UNSAFE.search(text) or _WEB.search(text):
         return None
+    if is_screen_followup(text):
+        return "screen_followup"
     if may_request_screen_search(text) or natural_screen_query(text) is not None:
         return "screen"
     if _LOCAL_READ.search(text):
@@ -89,9 +92,21 @@ def route_candidate(text: str) -> str | None:
 def propose_structured_route(
     local, model: str, request: str, registry: SafeToolRegistry,
     *, num_ctx: int = 4096, keep_alive: str = "30m",
+    screen_context=None,
 ) -> StructuredRoute | None:
     """Return at most one typed proposal. Never call a tool or authorize it."""
     category = route_candidate(request)
+    if category == "screen_followup":
+        # Never infer a referent from chat history/model output.
+        # A prior approved scan with a real match is mandatory.
+        target = screen_context.current_target() if screen_context is not None else None
+        if target is None:
+            return None
+        return StructuredRoute(
+            "screen_find", {"query": target},
+            "Target dari pencarian sebelumnya (referensi sementara)",
+            False,
+        )
     if category == "screen":
         literal = natural_screen_query(request)
         if literal is not None:
