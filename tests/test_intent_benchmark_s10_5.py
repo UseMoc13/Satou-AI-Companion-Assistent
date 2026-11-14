@@ -33,6 +33,9 @@ class IntentBenchmarkTests(unittest.TestCase):
         self.assertEqual(result["gate_false_positives"], 0, result["misses"])
         self.assertEqual(result["literal_correct"], result["literal_total"],
                          result["misses"])
+        self.assertEqual(sum(x["cases"] for x in result["by_group"].values()), 64)
+        self.assertIn("unsafe", result["by_group"])
+        self.assertEqual(result["by_group"]["unsafe"]["gate_accuracy"], 1.0)
         self.assertIsNone(result["proposal_total"])
         self.assertIsNone(result["model"])
 
