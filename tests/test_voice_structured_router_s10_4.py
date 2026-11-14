@@ -99,6 +99,41 @@ class StructuredVoiceTests(unittest.TestCase):
         scan.assert_not_called()
         execute.assert_not_called()
 
+    def test_audio_confirmation_finishes_before_terminal_target_prompt(self):
+        proposal = StructuredRoute("screen_find", {"query": "Error"}, "UI")
+        # A real F8 cancels speech, but the synthesizer may still be alive.
+        spoken_worker = Mock()
+        spoken_worker.is_alive.side_effect = [True, False]
+        self.engine._confirmation_worker = spoken_worker
+        self.engine._confirmation_cancel.clear()
+        with patch("builtins.input", return_value="tidak") as typed, \
+             patch("satou.cli.handle_command") as cli, \
+             redirect_stdout(io.StringIO()):
+            self.engine._handle(
+                "voice_structured_approval", (self.engine._cancel, proposal)
+            )
+        spoken_worker.join.assert_called_once_with(timeout=12.0)
+        self.assertTrue(self.engine._confirmation_cancel.is_set())
+        typed.assert_called_once()
+        cli.assert_not_called()
+
+    def test_stuck_confirmation_audio_blocks_all_terminal_approvals(self):
+        proposal = StructuredRoute("screen_find", {"query": "Error"}, "UI")
+        spoken_worker = Mock()
+        spoken_worker.is_alive.return_value = True
+        self.engine._confirmation_worker = spoken_worker
+        with patch("builtins.input") as typed, \
+             patch("satou.cli.handle_command") as cli, \
+             patch.object(SafeToolRegistry, "execute") as execute, \
+             redirect_stdout(io.StringIO()):
+            self.engine._handle(
+                "voice_structured_approval", (self.engine._cancel, proposal)
+            )
+        spoken_worker.join.assert_called_once_with(timeout=12.0)
+        typed.assert_not_called()
+        cli.assert_not_called()
+        execute.assert_not_called()
+
     def test_rejected_screen_target_never_reads_ui(self):
         proposal = StructuredRoute("screen_find", {"query": "Save"}, "UI")
         with patch("builtins.input", return_value="tidak"), \
