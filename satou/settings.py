@@ -113,6 +113,8 @@ class Settings:
     structured_tool_router_enabled: bool = _flag("SATOU_STRUCTURED_TOOL_ROUTER_ENABLED", False)
     # S10.4: opt-in microphone -> confirmed transcript -> structured proposal.
     voice_structured_router_enabled: bool = _flag("SATOU_VOICE_STRUCTURED_ROUTER_ENABLED", False)
+    # S10.5-A: volatile 120s target reference, never grants screen access.
+    contextual_screen_followups_enabled: bool = _flag("SATOU_CONTEXTUAL_SCREEN_FOLLOWUPS_ENABLED", False)
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)
