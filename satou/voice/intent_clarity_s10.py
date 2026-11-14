@@ -43,3 +43,25 @@ def target_named_in_transcript(text: object, target: object) -> bool:
         r"(?<!\w)" + re.escape(query) + r"(?!\w)",
         " ".join(text.split()), re.IGNORECASE,
     ))
+
+
+def voice_clarity_status(settings: object) -> str:
+    """Explain whether S10.5-C actually runs in this voice session.
+
+    A configured flag alone is not enough: voice routing, structured
+    routing and transcript confirmation must all be enabled. This emits
+    only feature flags, not environment values, secrets or transcripts.
+    """
+    if not getattr(settings, "voice_intent_clarity_guard_enabled", False):
+        return "[Satou] S10.5-C Clarity Guard: NONAKTIF (opt-in .env)."
+    required = (
+        ("SATOU_STRUCTURED_TOOL_ROUTER_ENABLED", "structured_tool_router_enabled"),
+        ("SATOU_VOICE_STRUCTURED_ROUTER_ENABLED", "voice_structured_router_enabled"),
+        ("SATOU_VOICE_CONFIRMATION", "voice_confirmation"),
+    )
+    missing = [name for name, field in required if not getattr(settings, field, False)]
+    if missing:
+        return ("[Satou] S10.5-C Clarity Guard: BELUM AKTIF; aktifkan " +
+                ", ".join(missing) + " agar review target suara berlaku.")
+    return ("[Satou] S10.5-C Clarity Guard: AKTIF. Target layar ambigu "
+            "memerlukan koreksi F7/F9; F8 bukan izin tool.")
