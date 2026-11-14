@@ -149,6 +149,15 @@ def handle_command(command: str, ai: Assistant) -> bool:
                 print("[Satou] Batas 240 node UIA tercapai; beberapa elemen mungkin terlewat.")
             if not result.matches:
                 print("[Satou] Tidak ditemukan. Coba /screen find-crop untuk area lebih kecil.")
+            else:
+                from satou.tools.screen_followup_s10 import assistant_screen_context
+                context = assistant_screen_context(ai)
+                if context is not None:
+                    # Only remember a searched label after actual permitted
+                    # UIA/OCR execution produced at least one match.
+                    context.remember_found_target(query)
+                    print("[Satou] S10.5: label pencarian tersedia sementara "
+                          "di RAM (maksimum 120 detik); tidak menyimpan hasil OCR.")
             print("[Satou] Selesai tanpa mengubah aplikasi.")
     elif command == '/screen ui-highlight' or command.startswith('/screen ui-highlight '):
         from satou.tools.ui_accessibility import UIAccessibilityError, validate_ui_query
@@ -588,12 +597,15 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("[Satou] Format: /route PERMINTAAN")
             return True
         registry = SafeToolRegistry(s.workspace)
+        from satou.tools.screen_followup_s10 import assistant_screen_context
+        context = assistant_screen_context(ai)
         try:
             route = propose_structured_route(
                 ai.local, getattr(s, "screen_intent_model", s.chat_model),
                 request, registry,
                 num_ctx=getattr(s, "num_ctx", 4096),
-                keep_alive=getattr(s, "keep_alive", "30m")
+                keep_alive=getattr(s, "keep_alive", "30m"),
+                **({"screen_context": context} if context is not None else {}),
             )
         except (ProviderError, RuntimeError, ValueError, OSError):
             print("[Satou] Proposal router gagal divalidasi. Tidak ada tool dijalankan.")
