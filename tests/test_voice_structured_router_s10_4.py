@@ -88,6 +88,41 @@ class StructuredVoiceTests(unittest.TestCase):
         typed.assert_not_called()
         execute.assert_not_called()
 
+    def test_observed_cek_error_voice_requires_f8(self):
+        from satou.tools.structured_router_s10 import route_candidate
+        self.assertEqual(route_candidate("Cek error di layar."), "screen")
+        with patch("satou.tools.structured_router_s10.propose_structured_route") as planner, \
+             patch.object(SafeToolRegistry, "execute") as execute:
+            self.listen("Cek error di layar.")
+        self.assertEqual(self.events_of("confirm_required"), ["Cek error di layar."])
+        planner.assert_not_called()
+        execute.assert_not_called()
+
+    def test_f7_waits_for_spoken_confirmation_before_terminal_input(self):
+        self.engine.phase = VoicePhase.CONFIRMING
+        self.engine._pending_transcript = "Cari pegs error di layar."
+        self.engine._confirmation_worker = Mock()
+        self.engine._confirmation_worker.is_alive.side_effect = [True, False]
+        with patch("satou.voice.transcript_editor.edit_pending_transcript",
+                   return_value="Cari teks error di layar.") as editor, \
+             redirect_stdout(io.StringIO()):
+            self.engine._handle("f7")
+        self.engine._confirmation_worker.join.assert_called_once_with(timeout=12.0)
+        editor.assert_called_once()
+        self.assertEqual(self.engine._pending_transcript, "Cari teks error di layar.")
+
+    def test_f7_stuck_audio_keeps_confirmation_without_editor(self):
+        self.engine.phase = VoicePhase.CONFIRMING
+        self.engine._pending_transcript = "Cari pegs error di layar."
+        self.engine._confirmation_worker = Mock()
+        self.engine._confirmation_worker.is_alive.return_value = True
+        with patch("satou.voice.transcript_editor.edit_pending_transcript") as editor, \
+             redirect_stdout(io.StringIO()):
+            self.engine._handle("f7")
+        editor.assert_not_called()
+        self.assertEqual(self.engine._pending_transcript, "Cari pegs error di layar.")
+        self.assertEqual(self.engine.phase, VoicePhase.CONFIRMING)
+
     def test_f8_confirmed_screen_request_only_queues_proposal(self):
         proposal = StructuredRoute("screen_find", {"query": "Save"}, "UI")
         with patch("satou.tools.structured_router_s10.propose_structured_route",
