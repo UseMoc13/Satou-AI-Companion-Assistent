@@ -18,6 +18,24 @@ class NaturalScreenParserTests(unittest.TestCase):
             "Permission denied",
         )
 
+    def test_observed_voice_cek_error_routes_only_literal_error(self):
+        for phrase in (
+            "Cek error di layar.",
+            "Satou, cek error di layar",
+            "Tolong periksa pesan error di layar ini",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertEqual(natural_screen_query(phrase).lower(), "error")
+        for phrase in (
+            "Cek error di kode ini",
+            "Cek error di layar lalu klik",
+            "Jelaskan error di layar",
+            "Cek pesan password di layar",
+            "Apa itu error di layar?",
+        ):
+            with self.subTest(rejected=phrase):
+                self.assertIsNone(natural_screen_query(phrase))
+
     def test_english_screen_search(self):
         self.assertEqual(
             natural_screen_query("Find button Refresh on screen"),
