@@ -44,6 +44,7 @@ def read_manifest(path: Path) -> list[dict]:
                 or type(sample["id"]) is not str
                 or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,39}", sample["id"])
                 or sample["id"] in seen
+                or type(sample["language"]) is not str
                 or sample["language"] not in LANGUAGES
                 or type(sample["reference"]) is not str
                 or type(sample["hypothesis"]) is not str
