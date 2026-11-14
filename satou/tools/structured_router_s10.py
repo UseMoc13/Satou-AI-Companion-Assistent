@@ -80,8 +80,10 @@ def route_candidate(text: str, *, allow_followup: bool = False) -> str | None:
         return None
     if _UNSAFE.search(text) or _WEB.search(text):
         return None
-    if allow_followup and is_screen_followup(text):
-        return "screen_followup"
+    if is_screen_followup(text):
+        # Deictic phrases must never fall through to the local LLM as
+        # a guessed screen target when contextual memory is disabled.
+        return "screen_followup" if allow_followup else None
     if may_request_screen_search(text) or natural_screen_query(text) is not None:
         return "screen"
     if _LOCAL_READ.search(text):
