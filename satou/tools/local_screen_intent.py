@@ -39,7 +39,7 @@ _EXPLICIT_AFTER = re.compile(
     r"(?:layar|screen|aplikasi|jendela|window)\b|[?.!,;]|$)", re.I
 )
 _EXPLICIT_BEFORE = re.compile(
-    r"\b(?P<label>[A-Za-z][A-Za-z0-9_-]{1,39})\s+button\b", re.I
+    r"\b(?P<label>[A-Za-z][A-Za-z0-9_-]{1,39})\s+(?:button|menu)\b", re.I
 )
 _META_LABEL = re.compile(
     r"\b(?:untuk|yang|ini|itu|tersebut|lokasi|location|where|"
