@@ -14,6 +14,8 @@ transcription only; fresh typed TARGET and YA remain mandatory.
 ```powershell
 # Safe, synthetic-only example. No mic, OCR, Ollama or tool execution:
 python -m scripts.benchmark_stt_intents_s10_5 --demo
+# Untuk evaluasi pribadi: --init-template sekali, lalu --append-pair
+# Lihat docs/VOICE_INTENT_RELIABILITY_S10_5_C.md
 ```
 
 For real, manually checked Whisper transcript pairs and Windows
