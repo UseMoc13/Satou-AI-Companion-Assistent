@@ -106,7 +106,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
               "jika tidak ditemukan di monitor utama, gunakan OCR Tesseract lokal.")
         print("[Satou] Satou dapat mengambil screenshot monitor target sekali di RAM. "
               "Highlight muncul pada gambar beku, Esc menutup preview.")
-        print("[Satou] Tidak ada klik, mengetik, AI/cloud, file gambar, atau memori yang disimpan.")
+        print("[Satou] Tidak ada klik, mengetik, AI/cloud, file gambar, atau memori permanen yang disimpan.")
         print("[Satou] Posisikan kursor di atas aplikasi target sebelum konfirmasi; "
               "layar dan label UI dapat berisi informasi pribadi.")
         if input("Izinkan UIA + screenshot + OCR lokal sekali ini? ketik YA: ").strip() != "YA":
