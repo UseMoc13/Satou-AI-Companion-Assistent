@@ -308,6 +308,18 @@ class VoiceEngine:
                               f"{time.perf_counter()-route_started:.3f}s")
                     if not cancel.is_set():
                         if plan is not None:
+                            # Never let a model or malformed planner change
+                            # the requested category of tool after F8.
+                            if ((route_kind in ("screen", "screen_followup")
+                                 and plan.tool != "screen_find")
+                                    or (route_kind == "local_read"
+                                        and plan.tool not in (
+                                            "system_status", "workspace_files",
+                                            "read_workspace_file",
+                                        ))):
+                                print("[Satou] S10.5-C: kategori tool tidak "
+                                      "sesuai intent. Tidak ada tindakan.")
+                                return
                             if (clarity_guard and route_kind == "screen"
                                     and plan.tool == "screen_find"
                                     and not target_named_in_transcript(
