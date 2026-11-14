@@ -24,7 +24,7 @@ from scripts.benchmark_stt_intents_s10_5 import (
 class ClarityGateTests(unittest.TestCase):
     def test_ambiguous_screen_but_not_chat_or_followup(self):
         self.assertTrue(needs_screen_target_review("Cari pegs error di layar"))
-        self.assertTrue(needs_screen_target_review("Cari tombol Save dan klik") is False)
+        self.assertFalse(needs_screen_target_review("Cari tombol Save dan klik"))
         self.assertFalse(needs_screen_target_review("Cari teks Error di layar"))
         self.assertFalse(needs_screen_target_review("Where is the Settings menu?"))
         self.assertFalse(needs_screen_target_review("Satou, di mana tombol Save?"))
@@ -131,6 +131,19 @@ class LiveVoiceGuardTests(unittest.TestCase):
              patch.object(SafeToolRegistry, "execute") as execute:
             self.confirm("Where is the Save button?")
         plan.assert_called_once()
+        typed.assert_not_called()
+        execute.assert_not_called()
+        self.assertEqual(self.events("voice_structured_approval"), [])
+
+    def test_forged_cross_category_model_plan_cannot_be_approved(self):
+        wrong_tool = StructuredRoute(
+            "system_status", {}, "forged screen intent", inferred=False
+        )
+        with patch("satou.tools.structured_router_s10.propose_structured_route",
+                   return_value=wrong_tool), \
+             patch("builtins.input") as typed, \
+             patch.object(SafeToolRegistry, "execute") as execute:
+            self.confirm("Cari teks Error di layar")
         typed.assert_not_called()
         execute.assert_not_called()
         self.assertEqual(self.events("voice_structured_approval"), [])
