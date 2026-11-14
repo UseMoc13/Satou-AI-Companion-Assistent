@@ -123,6 +123,45 @@ class StructuredVoiceTests(unittest.TestCase):
         self.assertEqual(self.engine._pending_transcript, "Cari pegs error di layar.")
         self.assertEqual(self.engine.phase, VoicePhase.CONFIRMING)
 
+    def test_s10_5_voice_reference_requires_f8_then_consent(self):
+        from satou.tools.screen_followup_s10 import assistant_screen_context
+        self.settings.contextual_screen_followups_enabled = True
+        assistant_screen_context(self.ai).remember_found_target("Error")
+        text = "Cari teks yang sama di jendela ini"
+        with patch("satou.tools.structured_router_s10.propose_structured_route") as planner, \
+             patch.object(SafeToolRegistry, "execute") as execute:
+            self.listen(text)
+        self.assertEqual(self.events_of("confirm_required"), [text])
+        planner.assert_not_called()
+        execute.assert_not_called()
+        self.confirmed(text)
+        queued = self.events_of("voice_structured_approval")
+        self.assertEqual(len(queued), 1)
+        self.assertEqual(queued[0][1].arguments, {"query": "Error"})
+        with patch("builtins.input", return_value="tidak"), \
+             patch("satou.cli.handle_command") as screen_cmd, \
+             redirect_stdout(io.StringIO()):
+            self.engine._handle("voice_structured_approval", queued[0])
+        screen_cmd.assert_not_called()
+
+    def test_s10_5_missing_reference_fails_closed_not_chat(self):
+        self.settings.contextual_screen_followups_enabled = True
+        text = "Cari yang sama di jendela ini"
+        self.listen(text)
+        self.assertEqual(self.events_of("confirm_required"), [text])
+        self.confirmed(text)
+        self.assertEqual(self.events_of("voice_structured_approval"), [])
+        self.ai.reply.assert_not_called()
+
+    def test_s10_5_opt_out_keeps_followup_as_chat(self):
+        self.settings.contextual_screen_followups_enabled = False
+        text = "Cari yang sama di jendela ini"
+        with patch.object(self.engine, "_speak"), redirect_stdout(io.StringIO()):
+            self.listen(text)
+        self.assertEqual(self.events_of("voice_structured_approval"), [])
+        # With S10.5 disabled the usual voice/chat path is unchanged.
+        self.ai.reply.assert_called_once_with(text)
+
     def test_f8_confirmed_screen_request_only_queues_proposal(self):
         proposal = StructuredRoute("screen_find", {"query": "Save"}, "UI")
         with patch("satou.tools.structured_router_s10.propose_structured_route",
