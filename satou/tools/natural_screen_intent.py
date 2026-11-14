@@ -19,6 +19,18 @@ _PREFIX = re.compile(
     r"(?:(?:tulisan|teks|text|kata|frasa|tombol|button|menu|label)\s+)",
     re.IGNORECASE,
 )
+# Observed S10.4 Windows utterance: "Cek error di layar" means locate
+# the literal word Error, not perform a general error diagnosis.
+# Keep this exception narrow; don't infer unseen screen content.
+_OBSERVED_ERROR_FIND = re.compile(
+    r"^(?:(?:hei|hey|halo)\\s+)?(?:satou\\s*[,!:]?\\s*)?"
+    r"(?:(?:tolong|coba|bisa(?:kah)?|boleh)\\s+)?"
+    r"(?:cek|periksa)\\s+(?:(?:teks|text|tulisan|kata|pesan)\\s+)?"
+    r"(?P<label>error)\\s+(?:di|pada|dalam|on)\\s+"
+    r"(?:layar|screen)(?:\\s+(?:ini|saya))?\\s*[.!?]*$",
+    re.IGNORECASE,
+)
+
 _SUFFIX = re.compile(
     r"\s+(?:(?:di|pada|dalam|on|in)\s+)?"
     r"(?:layar(?:\s+(?:ini|saya))?|screen|"
@@ -47,6 +59,11 @@ def natural_screen_query(text: str) -> str | None:
     phrase = " ".join(text.split()).strip()
     if not phrase or phrase.startswith(("/", "!")):
         return None
+    # Only literal, bounded observed wording gets deterministic routing.
+    # The caller still requests TARGET and separate YA; no screen read here.
+    observed = _OBSERVED_ERROR_FIND.fullmatch(phrase)
+    if observed is not None:
+        return validate_ui_query(observed.group("label"))
     prefix = _PREFIX.match(phrase)
     if prefix is None:
         return None
