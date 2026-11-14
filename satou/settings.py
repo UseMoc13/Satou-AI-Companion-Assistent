@@ -113,6 +113,8 @@ class Settings:
     structured_tool_router_enabled: bool = _flag("SATOU_STRUCTURED_TOOL_ROUTER_ENABLED", False)
     # S10.4: opt-in microphone -> confirmed transcript -> structured proposal.
     voice_structured_router_enabled: bool = _flag("SATOU_VOICE_STRUCTURED_ROUTER_ENABLED", False)
+    # S10.5-C: require a literal named UI target before model-assisted voice screen routing.
+    voice_intent_clarity_guard_enabled: bool = _flag("SATOU_VOICE_INTENT_CLARITY_GUARD_ENABLED", False)
     # S10.5-A: volatile 120s target reference, never grants screen access.
     contextual_screen_followups_enabled: bool = _flag("SATOU_CONTEXTUAL_SCREEN_FOLLOWUPS_ENABLED", False)
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
