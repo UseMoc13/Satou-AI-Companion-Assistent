@@ -37,6 +37,8 @@ class IntentBenchmarkTests(unittest.TestCase):
         self.assertIn("unsafe", result["by_group"])
         self.assertEqual(result["by_group"]["unsafe"]["gate_accuracy"], 1.0)
         self.assertIsNone(result["proposal_total"])
+        self.assertIsNone(result["local_model_calls"])
+        self.assertIsNone(result["model_assisted_latency_ms"])
         self.assertIsNone(result["model"])
 
     def test_benchmark_never_executes_tools_or_talks_to_llm_by_default(self):
@@ -66,6 +68,9 @@ class IntentBenchmarkTests(unittest.TestCase):
         self.assertEqual(result["proposal_correct"], 2, result["misses"])
         self.assertEqual(result["proposal_total"], 2)
         local._post.assert_called_once()
+        self.assertEqual(result["local_model_calls"], 1)
+        self.assertEqual(result["model_assisted_cases"], 1)
+        self.assertIsNotNone(result["model_assisted_latency_ms"]["p95"])
         execute.assert_not_called()
 
     def test_s10_5_b_settings_menu_is_grounded_to_user_label(self):
