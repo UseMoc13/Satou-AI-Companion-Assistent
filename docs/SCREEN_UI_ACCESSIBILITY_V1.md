@@ -881,3 +881,44 @@ or contents.
 
 The added tests are mocked and the voice/microphone loop has not yet
 been exercised on a live Windows runtime after this change.
+
+
+### S10.4 Hotfix: competing voice confirmation audio during terminal approval
+
+Windows 2026-11-14 live log: a recognized and F8-confirmed
+`Cari text error di layar` correctly proposed `screen_find` target
+`error`. However, the typed `TARGET` prompt was interleaved with
+`Enter command number:` and late `[Profile] Supertonic synthesis +
+playback` output; screen access was safely cancelled. The same
+session successfully executed `system_status` with separately typed
+`YA`. 955 unit tests ran with 1 skipped before this hotfix.
+
+Cause of literal `Enter command number:` is **not yet confirmed**. It
+is not a documented S10.4 approval token and should never be entered.
+A demonstrated contributing race is that F8 cancels spoken transcript
+confirmation asynchronously, while its Supertonic worker may still be
+synthesizing or playing audio when the typed permission prompt starts.
+
+S10.4 now stops confirmation audio and waits for its thread to exit
+(up to 12 seconds) BEFORE displaying any typed tool approval. If that
+thread remains alive, the tool request fails closed without accepting
+terminal input, accessing the UI, or running a tool. F8 remains
+transcript confirmation only.
+
+Re-test:
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/voice/engine.py
+python -m unittest tests.test_voice_structured_router_s10_4 tests.test_voice_tool_execution_s7_2 -v
+python -m unittest discover -s tests -q
+python main.py --voice
+```
+
+Speak `Cari teks Error di layar`, confirm F8, then **type
+`TARGET`** at the target prompt; `YA` belongs only at the next
+screen-capture permission prompt. If `Enter command number:` still
+appears after the audio has finished, investigate an external process,
+terminal command palette/Voice Access, or any other program interacting
+with console stdin. Do not disable consent checks to work around this.
+The actual Windows voice run after this hotfix is pending.
