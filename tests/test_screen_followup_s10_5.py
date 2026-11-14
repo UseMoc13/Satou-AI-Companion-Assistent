@@ -23,6 +23,8 @@ class ScreenContextTests(unittest.TestCase):
             "Cari yang sama di jendela ini",
             "Satou, cari teks yang sama di layar lain.",
             "Cari tulisan tadi di layar",
+            "Cari yang tadi di jendela ini",
+            "Cari yang sebelumnya di layar",
             "Find same text on screen",
         ):
             with self.subTest(phrase=phrase):
