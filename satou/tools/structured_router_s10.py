@@ -34,6 +34,30 @@ _UNSAFE = re.compile(
     r"edit|ubah|pindahkan|paste|salin|copy|"
     r"buka\s+(?:chrome|aplikasi|browser))\b", re.I
 )
+# Multiple independent requests are never silently reduced to one action.
+# A conjunction of actions is different from a literal multiword UI label.
+_MULTI_ACTION = re.compile(
+    r"\\b(?:dan|serta|and)\\s+(?:cek|periksa|cari|carikan|temukan|"
+    r"lihat|tampilkan|find|show|check|read|baca|buka|klik|"
+    r"hapus|kirim|jalankan|ubah)\\b", re.I
+)
+# Questions about a feature should not become system inspection requests.
+_EXPLANATION = re.compile(
+    r"^\\s*(?:(?:satou|tolong)\\s*[,!:]?\\s*)?"
+    r"(?:apa\\s+itu|jelaskan|mengapa|kenapa|bagaimana|tutorial|"
+    r"apa\\s+fungsi|cara\\s+kerja)\\b", re.I
+)
+# A reference without an exact literal search target cannot go to Qwen.
+# The recognized S10.5 followups are handled independently first.
+_UNGROUNDED_SCREEN = re.compile(
+    r"^\\s*(?:(?:satou|tolong|coba)\\s*[,!:]?\\s*)?"
+    r"(?:cari|carikan|temukan|find|locate|cek|periksa)\\s+"
+    r"(?:(?:teks|text|kata|tulisan|tombol|button|label|menu)\\s+)?"
+    r"(?:ini|itu|yang\\s+ini|yang\\s+itu|tersebut)?\\s*"
+    r"(?:di|pada|on|in)\\s+(?:layar|screen|jendela|window)"
+    r"(?:\\s+ini)?\\s*[.!?]*$", re.I
+)
+
 _LOCAL_READ = re.compile(
     r"\b(?:status\s+(?:komputer|pc|sistem)|"
     r"(?:cek|periksa|lihat|tampilkan)\s+(?:status|sistem|os|"
@@ -78,12 +102,15 @@ def route_candidate(text: str, *, allow_followup: bool = False) -> str | None:
         return None
     if text.lstrip().startswith(("/", "!")) or "\n" in text or "\r" in text:
         return None
-    if _UNSAFE.search(text) or _WEB.search(text):
+    if (_UNSAFE.search(text) or _WEB.search(text)
+            or _MULTI_ACTION.search(text) or _EXPLANATION.search(text)):
         return None
     if is_screen_followup(text):
         # Deictic phrases must never fall through to the local LLM as
         # a guessed screen target when contextual memory is disabled.
         return "screen_followup" if allow_followup else None
+    if _UNGROUNDED_SCREEN.fullmatch(text.strip()):
+        return None
     if may_request_screen_search(text) or natural_screen_query(text) is not None:
         return "screen"
     if _LOCAL_READ.search(text):
