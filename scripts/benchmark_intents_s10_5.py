@@ -91,6 +91,7 @@ def evaluate_cases(
     registry.execute = forbidden_execute
 
     confusion: dict[str, Counter] = defaultdict(Counter)
+    by_group: dict[str, dict] = defaultdict(lambda: {"cases": 0, "gate_correct": 0, "proposal_correct": 0})
     gates_ok = literals_ok = literal_count = gate_false_positive = 0
     proposal_ok = proposal_count = proposal_errors = 0
     gate_times = []
@@ -103,9 +104,12 @@ def evaluate_cases(
         gate = gate or "none"
         gate_times.append((time.perf_counter() - now) * 1000)
         expected = item["expected_gate"]
+        group = by_group[item["group"]]
+        group["cases"] += 1
         confusion[expected][gate] += 1
         if gate == expected:
             gates_ok += 1
+            group["gate_correct"] += 1
         elif len(misses) < 50:
             misses.append({"id": item["id"], "stage": "gate",
                            "expected": expected, "actual": gate})
@@ -143,6 +147,7 @@ def evaluate_cases(
         ))
         if correct:
             proposal_ok += 1
+            group["proposal_correct"] += 1
         elif len(misses) < 50:
             misses.append({"id": item["id"], "stage": "proposal",
                            "expected": item["expected_tool"], "actual": name,
@@ -161,6 +166,18 @@ def evaluate_cases(
         "literal_total": literal_count,
         "gate_latency_ms": _stats_ms(gate_times),
         "confusion": {key: dict(value) for key, value in sorted(confusion.items())},
+        "by_group": {
+            key: {
+                "cases": value["cases"],
+                "gate_correct": value["gate_correct"],
+                "gate_accuracy": round(value["gate_correct"] / value["cases"], 4),
+                "proposal_accuracy": (
+                    round(value["proposal_correct"] / value["cases"], 4)
+                    if local is not None else None
+                ),
+            }
+            for key, value in sorted(by_group.items())
+        },
         "proposal_correct": proposal_ok if local is not None else None,
         "proposal_total": proposal_count if local is not None else None,
         "proposal_errors": proposal_errors if local is not None else None,
