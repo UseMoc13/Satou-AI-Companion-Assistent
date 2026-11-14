@@ -17,7 +17,7 @@ _FOLLOWUP = re.compile(
     r"^(?:(?:satou|tolong|coba)\s*[,!:]?\s*)?"
     r"(?:cari|carikan|temukan|find|locate|cek|periksa)\s+"
     r"(?:(?:teks|text|tulisan|kata|label)\s+)?"
-    r"(?:yang\s+sama|tadi|sebelumnya|same\s+text|same\s+label)\s+"
+    r"(?:yang\s+sama|yang\s+tadi|yang\s+sebelumnya|tadi|sebelumnya|same\s+text|same\s+label)\s+"
     r"(?:di|pada|dalam|on|in)\s+"
     r"(?:layar(?:\s+(?:ini|lain))?|jendela(?:\s+(?:ini|lain))?|"
     r"aplikasi\s+ini|screen|window)(?:\s+(?:ini|lain))?\s*[.!?]*$",
