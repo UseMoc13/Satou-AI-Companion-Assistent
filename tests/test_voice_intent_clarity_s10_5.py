@@ -329,8 +329,11 @@ class SttPairBenchmarkTests(unittest.TestCase):
                 self.assertEqual(main(["--init-template", str(path)]), 0)
             root = json.loads(path.read_text(encoding="utf-8"))
             self.assertEqual(root["samples"], [])
-            with self.assertRaises(FileExistsError):
+            stderr = io.StringIO()
+            with redirect_stderr(stderr), self.assertRaises(SystemExit) as raised:
                 main(["--init-template", str(path)])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("--append-pair", stderr.getvalue())
             with self.assertRaises(ValueError):
                 read_manifest(path)
             root["samples"] = [
