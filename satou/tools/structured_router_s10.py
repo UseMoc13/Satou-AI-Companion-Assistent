@@ -72,7 +72,7 @@ def explicit_readonly_route(text: str) -> StructuredRoute | None:
     return None
 
 
-def route_candidate(text: str) -> str | None:
+def route_candidate(text: str, *, allow_followup: bool = False) -> str | None:
     """Conservative domain decision; no model, tools, I/O or permissions."""
     if not isinstance(text, str) or not 4 <= len(text) <= 220:
         return None
@@ -80,7 +80,7 @@ def route_candidate(text: str) -> str | None:
         return None
     if _UNSAFE.search(text) or _WEB.search(text):
         return None
-    if is_screen_followup(text):
+    if allow_followup and is_screen_followup(text):
         return "screen_followup"
     if may_request_screen_search(text) or natural_screen_query(text) is not None:
         return "screen"
@@ -95,7 +95,7 @@ def propose_structured_route(
     screen_context=None,
 ) -> StructuredRoute | None:
     """Return at most one typed proposal. Never call a tool or authorize it."""
-    category = route_candidate(request)
+    category = route_candidate(request, allow_followup=screen_context is not None)
     if category == "screen_followup":
         # Never infer a referent from chat history/model output.
         # A prior approved scan with a real match is mandatory.
