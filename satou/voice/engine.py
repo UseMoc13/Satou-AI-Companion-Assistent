@@ -257,7 +257,11 @@ class VoiceEngine:
                 from satou.tools.structured_router_s10 import (
                     route_candidate, propose_structured_route,
                 )
+                from satou.tools.screen_followup_s10 import assistant_screen_context
+                screen_context = assistant_screen_context(self.assistant)
                 route_kind = route_candidate(transcript)
+                # Referent may be expired/missing: still confirm transcript
+                # before failing closed, never give it to ordinary chat.
                 if route_kind is not None:
                     if confirmed_text is None:
                         if not cancel.is_set():
@@ -271,6 +275,8 @@ class VoiceEngine:
                             transcript, SafeToolRegistry(self.settings.workspace),
                             num_ctx=getattr(self.settings, "num_ctx", 4096),
                             keep_alive=getattr(self.settings, "keep_alive", "30m"),
+                            **({"screen_context": screen_context}
+                               if screen_context is not None else {}),
                         )
                     except (ValueError, RuntimeError, OSError):
                         plan = None
@@ -278,8 +284,13 @@ class VoiceEngine:
                         if plan is not None:
                             self.events.put(("voice_structured_approval", (cancel, plan)))
                         else:
-                            print("[Satou] S10.4 tidak menemukan proposal tool aman; "
-                                  "tidak ada tindakan komputer dijalankan.")
+                            if route_kind == "screen_followup":
+                                print("[Satou] S10.5: tidak ada target pencarian "
+                                      "terbaru yang masih berlaku. Sebutkan teks "
+                                      "secara eksplisit; layar tidak dibaca.")
+                            else:
+                                print("[Satou] S10.4 tidak menemukan proposal tool aman; "
+                                      "tidak ada tindakan komputer dijalankan.")
                     return
             # S7.2: two explicit read-only intents. Preview remains non-executing.
             # Voice/F8 are NEVER approval; actual execution requires typed YA.
