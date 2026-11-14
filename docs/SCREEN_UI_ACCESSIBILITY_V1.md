@@ -964,3 +964,74 @@ planning, rather than triggering a chat answer. Once the target is
 shown, reject either TARGET or YA to verify fail-closed behavior
 before testing an approved scan. The user should inspect any private
 text appearing in OCR logs before sharing.
+
+
+## S10.5-A — Short-lived contextual screen followups (experimental)
+
+This phase deliberately implements **one narrow kind of context**, not
+free-form conversation memory: the literal search target from the **last
+permitted screen find that produced at least one actual UIA/OCR match**.
+Only the search label (e.g. `Error`) is kept in Python process memory,
+never a screenshot, OCR transcription, window title, file, result list,
+or screen coordinates. It expires after **120 seconds** and disappears
+when Satou exits. No context is saved to SQLite, logs, or cloud.
+A zero-match, denied, failed or interrupted search does not create a
+new context label. If the optional feature is off, old chat behavior is
+preserved.
+
+Local `.env`:
+
+```dotenv
+SATOU_STRUCTURED_TOOL_ROUTER_ENABLED=true
+SATOU_VOICE_STRUCTURED_ROUTER_ENABLED=true
+SATOU_VOICE_CONFIRMATION=true
+SATOU_CONTEXTUAL_SCREEN_FOLLOWUPS_ENABLED=true
+SATOU_SCREEN_SEARCH_SCOPE=window
+```
+
+The original three screen capability flags must remain enabled.
+Restart Satou to apply `.env` changes.
+
+### Live workflow
+
+1. First search normally: say `Cari teks Error di layar`; accept the
+   transcript with F8, then type **TARGET** and a fresh **YA**. The
+   scan must actually find the word, and the context will show
+   `S10.5: label pencarian tersedia sementara di RAM`.
+2. Within two minutes, point the cursor at a new desired window and
+   say `Cari teks yang sama di jendela ini`, `Cari yang tadi di
+   jendela ini`, or `Cari tulisan tadi di layar`.
+3. **F8** accepts the new transcript only. Satou proposes a new
+   `screen_find` of the prior label and again requests a typed
+   **TARGET**, followed by a completely separate **YA** for a new
+   UIA/screenshot/OCR scan. There is no permission inheritance.
+4. If no recent successful search exists, the followup has **no
+   target**; it must not ask for terminal approval, call a tool, or
+   guess a referent from the LLM. The user should say the exact label.
+
+Explicit typed CLI users may use
+`/route Cari teks yang sama di jendela ini` with the same safeguards.
+The context is optional, local, ephemeral and intentionally scoped to
+a single label, **not** implicit window selection or recognition of
+objects/images. The current application always depends on the
+mouse-selected window at the moment of permission, NOT on the window
+used for the previous search. A different monitor is still covered
+only by the existing experimental multi-monitor configuration.
+
+### Unit and real Windows verification
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/screen_followup_s10.py satou/tools/structured_router_s10.py satou/voice/engine.py satou/cli.py satou/settings.py
+python -m unittest tests.test_screen_followup_s10_5 tests.test_structured_router_s10 tests.test_voice_structured_router_s10_4 -v
+python -m unittest discover -s tests -q
+python main.py --voice
+```
+
+Verify the following cases separately: an initial approved search
+with hits; F8-approved followup with TARGET then YA; denied TARGET;
+denied YA; followup when no prior success exists; followup after
+120 seconds; and feature-disabled behavior. Tests added cover
+expiration, arbitrary/compound phrasing, opt-out, non-matching scans,
+F8 separation and repeat consent. The user has **not yet reported a
+live Windows test for S10.5-A**.
