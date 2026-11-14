@@ -259,7 +259,9 @@ class VoiceEngine:
                 )
                 from satou.tools.screen_followup_s10 import assistant_screen_context
                 screen_context = assistant_screen_context(self.assistant)
-                route_kind = route_candidate(transcript)
+                route_kind = route_candidate(
+                    transcript, allow_followup=screen_context is not None
+                )
                 # Referent may be expired/missing: still confirm transcript
                 # before failing closed, never give it to ordinary chat.
                 if route_kind is not None:
