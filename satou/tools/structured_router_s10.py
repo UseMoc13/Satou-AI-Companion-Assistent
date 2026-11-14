@@ -113,7 +113,7 @@ def route_candidate(text: str, *, allow_followup: bool = False) -> str | None:
         return None
     if may_request_screen_search(text) or natural_screen_query(text) is not None:
         return "screen"
-    if _LOCAL_READ.search(text):
+    if explicit_readonly_route(text) is not None or _LOCAL_READ.search(text):
         return "local_read"
     return None
 
