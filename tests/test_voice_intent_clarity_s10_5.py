@@ -262,9 +262,9 @@ class SttPairBenchmarkTests(unittest.TestCase):
                 main(["--init-template", str(path)])
             with patch("builtins.input",
                        side_effect=["mic-01", "id", "Cari teks Error di layar",
-                                    "Cari pack error di layar"]) as read, \\
-                 patch("satou.providers.ollama.Ollama._post") as model, \\
-                 patch.object(SafeToolRegistry, "execute") as execute, \\
+                                    "Cari pack error di layar"]) as read, \
+                 patch("satou.providers.ollama.Ollama._post") as model, \
+                 patch.object(SafeToolRegistry, "execute") as execute, \
                  redirect_stdout(io.StringIO()) as output:
                 self.assertEqual(main(["--append-pair", str(path)]), 0)
             self.assertEqual(read.call_count, 4)
@@ -279,8 +279,8 @@ class SttPairBenchmarkTests(unittest.TestCase):
             error = io.StringIO()
             with patch("builtins.input", side_effect=[
                     "mic-01", "en", "Find text Save on screen",
-                    "Find text Safe on screen"]), \\
-                 redirect_stderr(error), \\
+                    "Find text Safe on screen"]), \
+                 redirect_stderr(error), \
                  self.assertRaises(SystemExit) as raised:
                 main(["--append-pair", str(path)])
             self.assertEqual(raised.exception.code, 2)
