@@ -377,6 +377,23 @@ class VoiceEngine:
         finally:
             self.events.put(("done", cancel))
 
+    def _await_confirmation_audio_idle(self, timeout: float = 12.0) -> bool:
+        """Make terminal approval exclusive of an old spoken confirmation.
+
+        F8 only sets the cancellation flag; the Supertonic synthesizer can
+        still be winding down on its separate thread. Do not display an
+        interactive permission prompt while that thread is alive: it may
+        interleave console output and confuse the operator.
+        """
+        worker = self._confirmation_worker
+        if worker is None:
+            return True
+        if worker is threading.current_thread():
+            return False
+        if worker.is_alive():
+            worker.join(timeout=timeout)
+        return not worker.is_alive()
+
     def _stop_confirmation_audio(self) -> None:
         """Cancel the separate confirmation prompt without touching the AI turn."""
         self._confirmation_cancel.set()
@@ -420,6 +437,16 @@ class VoiceEngine:
             return
         if type(plan) is not StructuredRoute:
             print("[Satou] Proposal suara tidak valid.")
+            return
+        # Voice confirmation audio runs on another thread. F8 cancels it,
+        # but cancellation is not instant during synthesis/playback.
+        # No terminal input (and therefore no tool access) while TTS is alive.
+        self._stop_confirmation_audio()
+        if not self._await_confirmation_audio_idle():
+            print("[Satou] Audio konfirmasi belum berhenti. "
+                  "Permintaan tool dibatalkan; coba rekam ulang.")
+            return
+        if cancel.is_set():
             return
         registry = SafeToolRegistry(self.settings.workspace)
         if plan.tool == "screen_find":
