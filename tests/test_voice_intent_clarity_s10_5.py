@@ -5,7 +5,7 @@ import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
@@ -17,7 +17,7 @@ from satou.voice.intent_clarity_s10 import (
     needs_screen_target_review, target_named_in_transcript,
 )
 from scripts.benchmark_stt_intents_s10_5 import (
-    DEMO, evaluate_pairs, main, read_manifest,
+    DEMO, append_pair_interactively, evaluate_pairs, main, read_manifest,
 )
 
 
@@ -33,6 +33,27 @@ class ClarityGateTests(unittest.TestCase):
         self.assertFalse(needs_screen_target_review(
             "Cari yang tadi di jendela ini", allow_followup=True
         ))
+
+    def test_realistic_pack_error_requires_human_review(self):
+        self.assertTrue(needs_screen_target_review("Cari pack error di layar."))
+        self.assertTrue(needs_screen_target_review("Cari pegs error di layar"))
+        self.assertFalse(needs_screen_target_review("Cari text error di layar."))
+
+    def test_effective_guard_status_is_visible_and_checks_prerequisites(self):
+        from satou.voice.intent_clarity_s10 import voice_clarity_status
+        opts = SimpleNamespace(
+            voice_intent_clarity_guard_enabled=False,
+            structured_tool_router_enabled=True,
+            voice_structured_router_enabled=True,
+            voice_confirmation=True,
+        )
+        self.assertIn("NONAKTIF", voice_clarity_status(opts))
+        opts.voice_intent_clarity_guard_enabled = True
+        self.assertIn("AKTIF", voice_clarity_status(opts))
+        opts.voice_confirmation = False
+        result = voice_clarity_status(opts)
+        self.assertIn("BELUM AKTIF", result)
+        self.assertIn("SATOU_VOICE_CONFIRMATION", result)
 
     def test_model_target_must_appear_as_whole_label(self):
         self.assertTrue(target_named_in_transcript(
@@ -221,6 +242,62 @@ class SttPairBenchmarkTests(unittest.TestCase):
         self.assertEqual(json.loads(out.getvalue())["data_kind"], "SYNTHETIC_DEMO")
         model.assert_not_called()
         tool.assert_not_called()
+
+    def test_empty_manifest_has_actionable_cli_error_not_traceback(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "pairs.json"
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--init-template", str(path)]), 0)
+            err = io.StringIO()
+            with redirect_stderr(err), self.assertRaises(SystemExit) as raised:
+                main(["--manifest", str(path)])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertIn("--append-pair", err.getvalue())
+            self.assertNotIn("Traceback", err.getvalue())
+
+    def test_interactive_pair_append_is_local_and_atomic(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "pairs.json"
+            with redirect_stdout(io.StringIO()):
+                main(["--init-template", str(path)])
+            with patch("builtins.input",
+                       side_effect=["mic-01", "id", "Cari teks Error di layar",
+                                    "Cari pack error di layar"]) as read, \\
+                 patch("satou.providers.ollama.Ollama._post") as model, \\
+                 patch.object(SafeToolRegistry, "execute") as execute, \\
+                 redirect_stdout(io.StringIO()) as output:
+                self.assertEqual(main(["--append-pair", str(path)]), 0)
+            self.assertEqual(read.call_count, 4)
+            rows = read_manifest(path)
+            self.assertEqual(len(rows), 1)
+            self.assertEqual(rows[0]["hypothesis"], "Cari pack error di layar")
+            self.assertNotIn("Cari pack error", output.getvalue())
+            model.assert_not_called()
+            execute.assert_not_called()
+            self.assertEqual(evaluate_pairs(rows)["samples"], 1)
+            before = path.read_bytes()
+            error = io.StringIO()
+            with patch("builtins.input", side_effect=[
+                    "mic-01", "en", "Find text Save on screen",
+                    "Find text Safe on screen"]), \\
+                 redirect_stderr(error), \\
+                 self.assertRaises(SystemExit) as raised:
+                main(["--append-pair", str(path)])
+            self.assertEqual(raised.exception.code, 2)
+            self.assertEqual(path.read_bytes(), before)
+            self.assertNotIn("Save", error.getvalue())
+            self.assertEqual(list(Path(folder).glob(".satou-stt-pair-*.json")), [])
+
+    def test_interactive_pair_allows_blank_whisper_hypothesis(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "pairs.json"
+            with redirect_stdout(io.StringIO()):
+                main(["--init-template", str(path)])
+            with patch("builtins.input", side_effect=[
+                    "mic-02", "id", "Cek status komputer", "",
+            ]), redirect_stdout(io.StringIO()):
+                self.assertEqual(main(["--append-pair", str(path)]), 0)
+            self.assertEqual(read_manifest(path)[0]["hypothesis"], "")
 
     def test_reject_duplicates_and_template_does_not_overwrite(self):
         with tempfile.TemporaryDirectory() as folder:
