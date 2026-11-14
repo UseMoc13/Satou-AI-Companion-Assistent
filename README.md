@@ -2,6 +2,23 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S10.5-C — STT-aware voice intent reliability (experimental)
+
+The final S10.5-B Windows scorecard was **63/64 validated proposals**
+with **983 tests, 1 skipped**. The remaining noisy utterance
+`Cari pegs error di layar` motivates an **OFF-by-default** speech
+clarity guard: ambiguous screen labels require F7 correction or F9
+retry instead of accepting a guessed OCR search target. F8 confirms
+transcription only; fresh typed TARGET and YA remain mandatory.
+
+```powershell
+# Safe, synthetic-only example. No mic, OCR, Ollama or tool execution:
+python -m scripts.benchmark_stt_intents_s10_5 --demo
+```
+
+For real, manually checked Whisper transcript pairs and Windows
+verification, see [S10.5-C STT reliability guide](docs/VOICE_INTENT_RELIABILITY_S10_5_C.md).
+
 ## S10.5-B — Intent quality scorecard (experimental)
 
 Satou now includes a curated, **offline-first 64-case** Indonesian/
