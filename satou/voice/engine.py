@@ -61,6 +61,7 @@ class VoiceEngine:
         self._confirmation_cancel = threading.Event()
         self._confirmation_worker: threading.Thread | None = None
         self._terminal_editing = False
+        self._confirmation_prompt_started: float | None = None
 
     def _record_callback(self, indata, frames, _time_info, status) -> None:
         if status:
@@ -288,6 +289,7 @@ class VoiceEngine:
                             self.events.put(("confirm_required", transcript))
                         return
                     from satou.tools.registry import SafeToolRegistry
+                    route_started = time.perf_counter()
                     try:
                         plan = propose_structured_route(
                             self.assistant.local,
@@ -300,6 +302,10 @@ class VoiceEngine:
                         )
                     except (ValueError, RuntimeError, OSError):
                         plan = None
+                    if (clarity_guard and getattr(self.settings, "profile", False)
+                            and not cancel.is_set()):
+                        print(f"[Profile] S10.5-C route proposal: "
+                              f"{time.perf_counter()-route_started:.3f}s")
                     if not cancel.is_set():
                         if plan is not None:
                             if (clarity_guard and route_kind == "screen"
@@ -636,6 +642,7 @@ class VoiceEngine:
 
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
+            self._confirmation_prompt_started = None
             self._stop_confirmation_audio()
             self._pending_transcript = None
             self._pending_correction = None
@@ -667,6 +674,7 @@ class VoiceEngine:
                     self._pending_transcript = payload.proposed
                     self._pending_correction = payload
                     self.phase = VoicePhase.CONFIRMING
+                    self._confirmation_prompt_started = time.perf_counter()
                     print("[Satou] " + proposal_prompt(payload))
                     self._start_confirmation_audio(payload.proposed)
         elif action == "confirm_required":
@@ -675,6 +683,7 @@ class VoiceEngine:
                 self._pending_correction = None
                 self._pending_transcript = str(payload)
                 self.phase = VoicePhase.CONFIRMING
+                self._confirmation_prompt_started = time.perf_counter()
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
                 if getattr(self.settings, "voice_intent_clarity_guard_enabled", False):
                     from satou.voice.intent_clarity_s10 import needs_screen_target_review
@@ -723,6 +732,12 @@ class VoiceEngine:
             if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
                 confirmed = self._pending_transcript
                 proposal = self._pending_correction
+                if (getattr(self.settings, "voice_intent_clarity_guard_enabled", False)
+                        and getattr(self.settings, "profile", False)
+                        and self._confirmation_prompt_started is not None):
+                    print("[Profile] S10.5-C transcript review (incl. F7): "
+                          f"{time.perf_counter()-self._confirmation_prompt_started:.3f}s")
+                self._confirmation_prompt_started = None
                 self._pending_correction = None
                 self._stop_confirmation_audio()
                 if proposal is not None and getattr(self.settings, "stt_vocabulary_learning", False):
@@ -750,6 +765,7 @@ class VoiceEngine:
                 print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
         elif action == "f9":
             if self.phase == VoicePhase.CONFIRMING:
+                self._confirmation_prompt_started = None
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
                 self._pending_correction = None
@@ -762,6 +778,7 @@ class VoiceEngine:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
             if self.phase == VoicePhase.CONFIRMING:
+                self._confirmation_prompt_started = None
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
                 self._pending_correction = None
