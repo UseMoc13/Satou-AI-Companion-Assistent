@@ -38,7 +38,7 @@ read files in the workspace, execute a registry tool, use the
 microphone, inspect UIA, take a screenshot or run Tesseract. It reports
 `gate_accuracy`, `gate_false_positives`, `literal_correct`,
 `literal_total`, confusion counts, and in-process p50/p95 gate
-latency in milliseconds. `--show-misses` includes only fixture IDs,
+latency in milliseconds. `by_group` separates error rates by literal search, model-dependent wording, read-only tools, context followups, chat, STT-like noise and unsafe instructions. `--show-misses` includes only fixture IDs,
 stages and class labels, never model output or user screen contents.
 A nonzero exit code indicates a **reproducible gate/literal regression**.
 
