@@ -10,7 +10,9 @@ import argparse
 from collections import defaultdict
 import json
 import math
+import os
 from pathlib import Path
+import tempfile
 import re
 import statistics
 
@@ -167,6 +169,55 @@ def evaluate_pairs(samples: list[dict]) -> dict:
     }
 
 
+def append_pair_interactively(path: Path, *, read_line=None) -> int:
+    """Add an explicitly typed pair without retaining audio or calling models.
+
+    Existing manifest content is validated before modification. A candidate
+    is written to a temporary file in the same directory, validated again,
+    then atomically replaces the manifest on successful validation only.
+    """
+    if read_line is None:
+        read_line = input
+    path = Path(path)
+    root = json.loads(path.read_text(encoding="utf-8"))
+    if (type(root) is not dict or set(root) != {"schema", "samples"}
+            or root["schema"] != SCHEMA or type(root["samples"]) is not list):
+        raise ValueError("Format manifest tidak valid.")
+    if root["samples"]:
+        read_manifest(path)
+    if len(root["samples"]) >= 100:
+        raise ValueError("Manifest sudah mencapai batas 100 sampel.")
+
+    print("[Satou] Tambahkan pasangan transkrip secara manual (tanpa merekam audio).")
+    print("[Satou] Gunakan teks dummy; hindari nama, sandi dan data pribadi.")
+    sample = {
+        "id": read_line("ID unik (mis. mic-01) > ").strip(),
+        "language": read_line("Bahasa (id/en/mixed) > ").strip().lower(),
+        "reference": read_line("Kalimat yang BENAR-BENAR kamu ucapkan > ").strip(),
+        "hypothesis": read_line("Kalimat yang ditampilkan Whisper > ").strip(),
+    }
+    if not all(sample.values()):
+        raise ValueError("Semua field wajib diisi; tidak ada perubahan disimpan.")
+    candidate = {"schema": SCHEMA, "samples": root["samples"] + [sample]}
+    tmp_path = None
+    try:
+        handle, filename = tempfile.mkstemp(
+            prefix=".satou-stt-pair-", suffix=".json", dir=path.parent
+        )
+        tmp_path = Path(filename)
+        with os.fdopen(handle, "w", encoding="utf-8") as out:
+            json.dump(candidate, out, ensure_ascii=False, indent=2)
+            out.write("\n")
+        read_manifest(tmp_path)
+        os.replace(tmp_path, path)
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink()
+    print(f"[Satou] 1 pasangan disimpan lokal. Total: {len(candidate['samples'])}. "
+          "Tidak ada audio yang direkam.")
+    return len(candidate["samples"])
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(
         description="S10.5-C offline STT-pair intent drift benchmark"
@@ -178,6 +229,8 @@ def main(argv=None) -> int:
                          help="Manually curated, private JSON reference/hypothesis file")
     options.add_argument("--init-template", type=Path,
                          help="Write empty private manifest template (will not overwrite)")
+    options.add_argument("--append-pair", type=Path,
+                         help="Interactively append one manually verified pair to a private manifest")
     args = parser.parse_args(argv)
     if args.init_template is not None:
         # Only this explicit command writes any file.
@@ -188,7 +241,20 @@ def main(argv=None) -> int:
         print("Template dibuat tanpa audio atau transkrip. Tambahkan pasangan "
               "reference/hypothesis secara manual lalu jalankan --manifest.")
         return 0
-    samples = read_manifest(DEMO if args.demo else args.manifest)
+    if args.append_pair is not None:
+        try:
+            append_pair_interactively(args.append_pair)
+        except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+            parser.error(f"Gagal menambahkan pasangan STT: {exc}")
+        return 0
+    try:
+        samples = read_manifest(DEMO if args.demo else args.manifest)
+    except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
+        parser.error(
+            "Manifest kosong/tidak valid atau gagal dibaca. "
+            "Tambahkan setidaknya satu pasangan reference/hypothesis melalui "
+            f"--append-pair PATH atau edit JSON. Detail: {exc.__class__.__name__}"
+        )
     result = evaluate_pairs(samples)
     result["data_kind"] = "SYNTHETIC_DEMO" if args.demo else "USER_CURATED_PAIRS"
     print(json.dumps(result, ensure_ascii=False, indent=2))
