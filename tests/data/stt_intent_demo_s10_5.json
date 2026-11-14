@@ -20,8 +20,8 @@
     {
       "id": "SC-003",
       "language": "en",
-      "reference": "Cari teks Save di layar",
-      "hypothesis": "Cari teks Safe di layar",
+      "reference": "Find text Save on screen",
+      "hypothesis": "Find text Safe on screen",
       "avg_logprob": -0.38,
       "stt_seconds": 1.3
     },
