@@ -23,11 +23,11 @@ _PREFIX = re.compile(
 # the literal word Error, not perform a general error diagnosis.
 # Keep this exception narrow; don't infer unseen screen content.
 _OBSERVED_ERROR_FIND = re.compile(
-    r"^(?:(?:hei|hey|halo)\\s+)?(?:satou\\s*[,!:]?\\s*)?"
-    r"(?:(?:tolong|coba|bisa(?:kah)?|boleh)\\s+)?"
-    r"(?:cek|periksa)\\s+(?:(?:teks|text|tulisan|kata|pesan)\\s+)?"
-    r"(?P<label>error)\\s+(?:di|pada|dalam|on)\\s+"
-    r"(?:layar|screen)(?:\\s+(?:ini|saya))?\\s*[.!?]*$",
+    r"^(?:(?:hei|hey|halo)\s+)?(?:satou\s*[,!:]?\s*)?"
+    r"(?:(?:tolong|coba|bisa(?:kah)?|boleh)\s+)?"
+    r"(?:cek|periksa)\s+(?:(?:teks|text|tulisan|kata|pesan)\s+)?"
+    r"(?P<label>error)\s+(?:di|pada|dalam|on)\s+"
+    r"(?:layar|screen)(?:\s+(?:ini|saya))?\s*[.!?]*$",
     re.IGNORECASE,
 )
 
