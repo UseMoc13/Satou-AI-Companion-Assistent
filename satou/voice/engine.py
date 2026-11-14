@@ -642,6 +642,12 @@ class VoiceEngine:
             else:
                 from satou.voice.transcript_editor import edit_pending_transcript
                 self._stop_confirmation_audio()
+                # TTS is asynchronous; never show F7 input while the
+                # confirmation voice is still printing/playback-running.
+                if not self._await_confirmation_audio_idle():
+                    print("[Satou] Audio konfirmasi masih aktif; "
+                          "koreksi terminal belum dibuka. Coba F7 lagi.")
+                    return True
                 self._terminal_editing = True
                 try:
                     edited = edit_pending_transcript(self._pending_transcript)
