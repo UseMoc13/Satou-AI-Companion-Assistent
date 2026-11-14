@@ -71,10 +71,36 @@ class RouterPlanTests(unittest.TestCase):
                    return_value=ToolProposal("workspace_files", {}, "read")) as planner:
             route = propose_structured_route(
                 self.local, "qwen3.5:2b",
-                "Periksa file yang ada di workspace", self.registry
+                "Periksa file yang ada dalam workspace secara singkat", self.registry
             )
         self.assertEqual(route.tool, "workspace_files")
         planner.assert_called_once()
+
+    def test_s10_5_b_observed_readonly_misses_now_deterministic(self):
+        for phrase, tool in (
+            ("Python version", "system_status"),
+            ("Periksa file yang ada di workspace", "workspace_files"),
+        ):
+            with self.subTest(phrase=phrase):
+                proposal = propose_structured_route(
+                    self.local, "qwen3.5:2b", phrase, self.registry
+                )
+                self.assertEqual(proposal.tool, tool)
+                self.assertEqual(proposal.arguments, {})
+        self.local._post.assert_not_called()
+
+    def test_s10_5_b_readonly_compounds_still_rejected(self):
+        for phrase in (
+            "Python version dan hapus file",
+            "Periksa file yang ada di workspace lalu buka Chrome",
+            "Periksa file yang ada di workspace dan kirim semuanya",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertIsNone(route_candidate(phrase))
+                self.assertIsNone(propose_structured_route(
+                    self.local, "qwen3.5:2b", phrase, self.registry
+                ))
+        self.local._post.assert_not_called()
 
     def test_observed_cek_error_screen_avoids_false_chat_denial(self):
         self.assertEqual(route_candidate("Cek error di layar."), "screen")
