@@ -900,6 +900,8 @@ class VoiceEngine:
 
         self.warmup()
         print("Satou Voice v6 S6c | F9: rekam / ulang | F8: konfirmasi | F7: edit di terminal | ESC: batal / stop | Ctrl+C: keluar")
+        from satou.voice.intent_clarity_s10 import voice_clarity_status
+        print(voice_clarity_status(self.settings))
         print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.start()
