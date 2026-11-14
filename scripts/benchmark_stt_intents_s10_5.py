@@ -196,8 +196,8 @@ def append_pair_interactively(path: Path, *, read_line=None) -> int:
         "reference": read_line("Kalimat yang BENAR-BENAR kamu ucapkan > ").strip(),
         "hypothesis": read_line("Kalimat yang ditampilkan Whisper > ").strip(),
     }
-    if not all(sample.values()):
-        raise ValueError("Semua field wajib diisi; tidak ada perubahan disimpan.")
+    if not sample["id"] or not sample["language"] or not sample["reference"]:
+        raise ValueError("ID, bahasa dan reference wajib diisi; tidak ada perubahan disimpan.")
     candidate = {"schema": SCHEMA, "samples": root["samples"] + [sample]}
     tmp_path = None
     try:
@@ -244,8 +244,9 @@ def main(argv=None) -> int:
     if args.append_pair is not None:
         try:
             append_pair_interactively(args.append_pair)
-        except (OSError, UnicodeError, ValueError, json.JSONDecodeError) as exc:
-            parser.error(f"Gagal menambahkan pasangan STT: {exc}")
+        except (OSError, UnicodeError, ValueError, json.JSONDecodeError,
+                EOFError, KeyboardInterrupt) as exc:
+            parser.error(f"Gagal menambahkan pasangan STT: {type(exc).__name__}")
         return 0
     try:
         samples = read_manifest(DEMO if args.demo else args.manifest)
