@@ -922,3 +922,45 @@ appears after the audio has finished, investigate an external process,
 terminal command palette/Voice Access, or any other program interacting
 with console stdin. Do not disable consent checks to work around this.
 The actual Windows voice run after this hotfix is pending.
+
+
+### S10.4 live Windows validation and natural-phrase reliability update
+
+Observed after terminal-audio synchronization (2026-11-14):
+focused tests 25/25 passed; full suite 957 tests, 1 skipped.
+In live voice mode the user corrected a Whisper transcript from
+`Cari pegs error di layar` to `Cari teks error di layar` via F7.
+After F8, Satou requested typed `TARGET`, then the existing typed
+`YA`, and performed local Tesseract OCR successfully: **6** `error`
+matches in the selected window. No UI changes were performed.
+The interfering `Enter command number:` prompt did not recur in
+the captured successful run. The initial `Cek error di layar` speech
+went to chat rather than the screen router, causing a false statement
+about lacking screen access.
+
+This hotfix adds a narrow deterministic match for the exact observed
+phrasing `Cek error di layar` and close literal variants (e.g. `Tolong
+periksa pesan error di layar ini`). No inference of arbitrary screen
+content and no approval bypass: tool intents always require F8
+confirmation followed by TARGET and separate YA. Other diagnostics
+or general error questions retain normal chat handling.
+It also waits for the spoken confirmation audio thread to stop before
+opening the F7 terminal transcript editor, preventing audio/profile
+output from interleaving with the input prompt. If the audio does not
+stop, editing is deferred and the transcript remains pending.
+
+Regression:
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/tools/natural_screen_intent.py satou/voice/engine.py
+python -m unittest tests.test_natural_screen_intent_s10 tests.test_structured_router_s10 tests.test_voice_structured_router_s10_4 tests.test_voice_f7_editor_s6c -v
+python -m unittest discover -s tests -q
+python main.py --voice
+```
+
+Speak `Cek error di layar`; it should prompt for F8 before tool
+planning, rather than triggering a chat answer. Once the target is
+shown, reject either TARGET or YA to verify fail-closed behavior
+before testing an approved scan. The user should inspect any private
+text appearing in OCR logs before sharing.
