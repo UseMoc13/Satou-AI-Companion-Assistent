@@ -155,3 +155,98 @@ Suggested live checks (after enabling the flag):
 
 The new tests are mocked; the complete updated S10.5-C branch has
 **not yet received a live Windows test** from the user.
+
+
+## S10.5-C2 Hardening — Observed Windows 2026-11-14
+
+The user's latest Windows run after S10.5-C:
+- focused unit tests **40/40**, full regression **996 tests, 1 skipped**,
+  no failures before these C2 changes;
+- synthetic-only STT demonstration **8 pairs**, WER **20%**, CER
+  **10.44%**; these are **NOT microphone accuracy**;
+- Whisper heard "Cari pack error di layar" and after F8 the program
+  printed the generic S10.4 no-proposal message, not the S10.5-C
+  guidance. The precise status of the opt-in flag was not printed,
+  so a disabled flag is a plausible explanation, **not confirmed**;
+- "Cari text error di layar" successfully requested TARGET and YA
+  and found four local Tesseract matches. This path must remain intact;
+- --init-template created an empty manifest, and immediate --manifest
+  execution produced a ValueError traceback because it requires at
+  least one manually entered pair.
+
+### New startup clarity status
+
+```text
+[Satou] S10.5-C Clarity Guard: AKTIF. Target layar ambigu memerlukan koreksi F7/F9; F8 bukan izin tool.
+```
+
+If disabled, voice startup prints NONAKTIF. If the opt-in flag is
+true but S10.3/S10.4/F8 prerequisites are false, it prints BELUM AKTIF
+and names missing config flag(s). This helps distinguish a disabled
+feature from a bad transcript, not automatically infer that code is
+broken.
+
+To test without scanning the screen:
+
+1. Edit the private .env, setting
+   `SATOU_VOICE_INTENT_CLARITY_GUARD_ENABLED=true` (alongside
+   the existing router/confirmation flags), then restart voice mode.
+2. **Verify the AKTIF banner.**
+3. Speak a harmless sentence, or use F7 to replace it with
+   "Cari pack error di layar". Before F8, the transcript review should
+   warn about missing/unclear screen labels.
+4. Press F8 on that still-ambiguous phrase: **no target proposal**,
+   no TARGET/YA prompt, and no screen scan.
+5. Repeat and use F7 to enter "Cari text error di layar".
+   F8 may propose the literal target "error"; deny TARGET on the
+   first pass. Only type both TARGET then YA if a real, local scan is
+   specifically desired.
+
+An STT error that becomes a *different, valid-looking word* (Save ->
+Safe) is not reliably catchable from the transcript alone. F8 review
+is mandatory; **do not claim calibrated voice accuracy** from the guard.
+
+### Guided private transcript-pair entry
+
+To avoid manual JSON edits, the benchmark now accepts
+`--append-pair`.
+It prompts for an ID, language and **actual words spoken** versus
+**Whisper's displayed text**, then validates the manifest and writes
+the new sample atomically. It never records audio or calls a model.
+
+```powershell
+$manifest = Join-Path $env:TEMP "satou-stt-intent-private.json"
+
+# If the template already exists, SKIP this:
+# python -m scripts.benchmark_stt_intents_s10_5 --init-template "$manifest"
+
+python -m scripts.benchmark_stt_intents_s10_5 --append-pair "$manifest"
+python -m scripts.benchmark_stt_intents_s10_5 --manifest "$manifest"
+```
+
+During --append-pair, type e.g. `mic-01`, `id`,
+your own ground-truth sentence and Whisper's exact transcript.
+Use safe dummy labels, not private screen contents. The command
+does **not** infer/reference the waveform. An empty hypothesis is
+permitted when Whisper recognized nothing. IDs must be unique.
+Any failed validation leaves the old manifest unchanged. Pressing
+Ctrl+C/EOF before saving aborts; no collected data is committed.
+
+Running --manifest on an **empty** template now shows a short,
+actionable usage error explaining --append-pair instead of a Python
+traceback. The output contains aggregates and sample IDs, not the
+raw sentence pairs.
+
+C2 testing:
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m py_compile satou/voice/engine.py satou/voice/intent_clarity_s10.py scripts/benchmark_stt_intents_s10_5.py
+python -m unittest tests.test_voice_intent_clarity_s10_5 tests.test_voice_structured_router_s10_4 -v
+python -m unittest discover -s tests -q
+python -m scripts.benchmark_stt_intents_s10_5 --demo
+python main.py --voice
+```
+
+New code and unit regression changes have been committed, but **not
+yet tested on the user's Windows installation** at documentation time.
