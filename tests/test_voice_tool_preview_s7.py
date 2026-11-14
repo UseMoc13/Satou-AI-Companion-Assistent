@@ -11,7 +11,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from satou.tools.registry import SafeToolRegistry
-from satou.voice.action_preview import preview_voice_tool, preview_message
+from satou.voice.action_preview import (preview_voice_tool, preview_message,
+                                        needs_voice_tool_retry)
 from satou.voice.engine import VoiceEngine, VoicePhase
 
 
@@ -24,6 +25,8 @@ class PreviewRulesTests(unittest.TestCase):
     def test_two_exact_readonly_intents(self):
         for utterance, tool in (
             ("Cek status komputer.", "system_status"),
+            ("Cek status, computer.", "system_status"),
+            ("Cek status computer.", "system_status"),
             ("Tolong lihat informasi sistem", "system_status"),
             ("Lihat daftar file di workspace", "workspace_files"),
             ("Tampilkan berkas dalam workspace!", "workspace_files"),
@@ -46,6 +49,12 @@ class PreviewRulesTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertIsNone(preview_voice_tool(phrase, self.registry))
+
+    def test_missed_system_status_request_requires_retry_not_llm(self):
+        self.assertTrue(needs_voice_tool_retry("Cek status komputar."))
+        self.assertTrue(needs_voice_tool_retry("Cek status, computerr."))
+        self.assertFalse(needs_voice_tool_retry("Halo Satou"))
+        self.assertFalse(needs_voice_tool_retry("Apa itu JavaScript?"))
 
     def test_preview_never_reads_files_or_runs_tool(self):
         with patch.object(SafeToolRegistry, "execute") as run:
@@ -80,6 +89,24 @@ class VoicePreviewFlowTests(unittest.TestCase):
         self.assistant.reply.assert_not_called()
         run.assert_not_called()
         self.assertIn("done", [event for event, _ in self.engine.events.queue])
+
+    def test_bilingual_mic_transcript_previews_instead_of_chat(self):
+        with patch.object(self.engine, "_transcribe", return_value="Cek status, computer."), \
+             patch.object(SafeToolRegistry, "execute") as execute, \
+             redirect_stdout(io.StringIO()) as output:
+            self.engine._process_turn(b"mock", self.engine._cancel)
+        self.assertIn("pratinjau saja: system_status", output.getvalue())
+        self.assistant.reply.assert_not_called()
+        execute.assert_not_called()
+
+    def test_unrecognized_status_request_fails_closed_without_chat(self):
+        with patch.object(self.engine, "_transcribe", return_value="Cek status computerr."), \
+             patch.object(SafeToolRegistry, "execute") as execute, \
+             redirect_stdout(io.StringIO()) as output:
+            self.engine._process_turn(b"mock", self.engine._cancel)
+        self.assertIn("Belum ada pemeriksaan komputer", output.getvalue())
+        self.assistant.reply.assert_not_called()
+        execute.assert_not_called()
 
     def test_uncertain_transcript_requires_f8_before_preview(self):
         def transcribe(_):
