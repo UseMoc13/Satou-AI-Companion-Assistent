@@ -76,6 +76,15 @@ class RouterPlanTests(unittest.TestCase):
         self.assertEqual(route.tool, "workspace_files")
         planner.assert_called_once()
 
+    def test_observed_cek_error_screen_avoids_false_chat_denial(self):
+        self.assertEqual(route_candidate("Cek error di layar."), "screen")
+        route = propose_structured_route(
+            self.local, "qwen3.5:2b", "Cek error di layar.", self.registry
+        )
+        self.assertEqual(route.tool, "screen_find")
+        self.assertEqual(route.arguments["query"].lower(), "error")
+        self.local._post.assert_not_called()
+
     def test_literal_screen_route_needs_no_model(self):
         result = propose_structured_route(
             self.local, "qwen3.5:2b",
