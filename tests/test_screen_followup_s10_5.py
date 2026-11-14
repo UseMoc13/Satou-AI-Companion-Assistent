@@ -27,7 +27,8 @@ class ScreenContextTests(unittest.TestCase):
         ):
             with self.subTest(phrase=phrase):
                 self.assertTrue(is_screen_followup(phrase))
-                self.assertEqual(route_candidate(phrase), "screen_followup")
+                self.assertIsNone(route_candidate(phrase))
+                self.assertEqual(route_candidate(phrase, allow_followup=True), "screen_followup")
         for phrase in (
             "Cari yang sama",
             "Apa itu yang sama?",
