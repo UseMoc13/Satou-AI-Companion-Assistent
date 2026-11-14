@@ -234,12 +234,19 @@ def main(argv=None) -> int:
     args = parser.parse_args(argv)
     if args.init_template is not None:
         # Only this explicit command writes any file.
-        with args.init_template.open("x", encoding="utf-8") as handle:
-            json.dump({"schema": SCHEMA, "samples": []}, handle,
-                      ensure_ascii=False, indent=2)
-            handle.write("\n")
-        print("Template dibuat tanpa audio atau transkrip. Tambahkan pasangan "
-              "reference/hypothesis secara manual lalu jalankan --manifest.")
+        try:
+            with args.init_template.open("x", encoding="utf-8") as handle:
+                json.dump({"schema": SCHEMA, "samples": []}, handle,
+                          ensure_ascii=False, indent=2)
+                handle.write("\n")
+        except FileExistsError:
+            parser.error("Template sudah ada. Jangan ulang --init-template; "
+                         "gunakan --append-pair PATH untuk mengisi sampel.")
+        except (OSError, UnicodeError) as exc:
+            parser.error(f"Gagal membuat template: {type(exc).__name__}")
+        print("Template dibuat tanpa audio atau transkrip. "
+              "Tambahkan satu pasangan lewat --append-pair PATH, "
+              "lalu jalankan --manifest PATH.")
         return 0
     if args.append_pair is not None:
         try:
