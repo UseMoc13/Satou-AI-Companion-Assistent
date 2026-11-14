@@ -85,6 +85,19 @@ _EXACT_READONLY = (
                 r"(?:status\s+(?:komputer|pc|sistem)|system\s+status)"
                 r"\s*[.!?]*$", re.I),
      "system_status"),
+    # S10.5-B: only tightly grounded, standalone requests; never
+    # let Qwen's 'none' override a clear safe read-only command.
+    (re.compile(r"^(?:(?:satou|tolong|coba)\s*[,!]?\s*)?"
+                r"(?:python\s+version|"
+                r"(?:cek|periksa|lihat|tampilkan|check|show)\s+"
+                r"(?:versi\s+python|python\s+version))"
+                r"\s*[.!?]*$", re.I),
+     "system_status"),
+    (re.compile(r"^(?:(?:satou|tolong|coba)\s*[,!]?\s*)?"
+                r"(?:cek|periksa|lihat|tampilkan)\s+"
+                r"(?:daftar\s+)?(?:file|berkas)\s+yang\s+ada\s+"
+                r"(?:di|dalam)\s+workspace\s*[.!?]*$", re.I),
+     "workspace_files"),
 )
 
 
