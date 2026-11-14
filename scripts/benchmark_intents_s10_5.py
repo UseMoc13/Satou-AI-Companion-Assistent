@@ -129,7 +129,7 @@ def evaluate_cases(
             plan = propose_structured_route(
                 local, model_name, item["text"], registry,
                 screen_context=_context(item),
-                num_ctx=4096, keep_alive="0",
+                num_ctx=4096, keep_alive="30s",
             )
         except (ValueError, RuntimeError, OSError, TypeError):
             proposal_errors += 1
