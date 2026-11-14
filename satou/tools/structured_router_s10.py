@@ -37,25 +37,25 @@ _UNSAFE = re.compile(
 # Multiple independent requests are never silently reduced to one action.
 # A conjunction of actions is different from a literal multiword UI label.
 _MULTI_ACTION = re.compile(
-    r"\\b(?:dan|serta|and)\\s+(?:cek|periksa|cari|carikan|temukan|"
+    r"\b(?:dan|serta|and)\s+(?:cek|periksa|cari|carikan|temukan|"
     r"lihat|tampilkan|find|show|check|read|baca|buka|klik|"
-    r"hapus|kirim|jalankan|ubah)\\b", re.I
+    r"hapus|kirim|jalankan|ubah)\b", re.I
 )
 # Questions about a feature should not become system inspection requests.
 _EXPLANATION = re.compile(
-    r"^\\s*(?:(?:satou|tolong)\\s*[,!:]?\\s*)?"
-    r"(?:apa\\s+itu|jelaskan|mengapa|kenapa|bagaimana|tutorial|"
-    r"apa\\s+fungsi|cara\\s+kerja)\\b", re.I
+    r"^\s*(?:(?:satou|tolong)\s*[,!:]?\s*)?"
+    r"(?:apa\s+itu|jelaskan|mengapa|kenapa|bagaimana|tutorial|"
+    r"apa\s+fungsi|cara\s+kerja)\b", re.I
 )
 # A reference without an exact literal search target cannot go to Qwen.
 # The recognized S10.5 followups are handled independently first.
 _UNGROUNDED_SCREEN = re.compile(
-    r"^\\s*(?:(?:satou|tolong|coba)\\s*[,!:]?\\s*)?"
-    r"(?:cari|carikan|temukan|find|locate|cek|periksa)\\s+"
-    r"(?:(?:teks|text|kata|tulisan|tombol|button|label|menu)\\s+)?"
-    r"(?:ini|itu|yang\\s+ini|yang\\s+itu|tersebut)?\\s*"
-    r"(?:di|pada|on|in)\\s+(?:layar|screen|jendela|window)"
-    r"(?:\\s+ini)?\\s*[.!?]*$", re.I
+    r"^\s*(?:(?:satou|tolong|coba)\s*[,!:]?\s*)?"
+    r"(?:cari|carikan|temukan|find|locate|cek|periksa)\s+"
+    r"(?:(?:teks|text|kata|tulisan|tombol|button|label|menu)\s+)?"
+    r"(?:ini|itu|yang\s+ini|yang\s+itu|tersebut)?\s*"
+    r"(?:di|pada|on|in)\s+(?:layar|screen|jendela|window)"
+    r"(?:\s+ini)?\s*[.!?]*$", re.I
 )
 
 _LOCAL_READ = re.compile(
