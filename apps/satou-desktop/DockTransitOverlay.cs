@@ -123,7 +123,8 @@ internal sealed class DockTransitOverlay : Form
 
         // A large offscreen/remote multi-monitor path must not allocate a
         // huge GDI surface. Invalid bounds cause the optional FX to be skipped.
-        var bounds = DockTransitPolicy.BoundsFor(from, to, virtualScreen, 70);
+        var bounds = DockTransitPolicy.BoundsFor(from, to, virtualScreen,
+            effectStyle == "capri-glitch" ? 118 : 70);
         if (bounds.IsEmpty)
             throw new ArgumentException("FX path is outside virtual screen");
         Bounds = bounds;
@@ -131,7 +132,18 @@ internal sealed class DockTransitOverlay : Form
         end = new Point(to.X - bounds.X, to.Y - bounds.Y);
         style = effectStyle;
         preferences = effectPreferences;
-        (primary, secondary) = DockTransitPolicy.Palette(characterId, preferences);
+        var packPalette = DockTransitPolicy.Palette(characterId);
+        if (effectStyle == "capri-glitch")
+        {
+            // Artistically distinct Capri Glitch auto palette: bold neon pink
+            // and acid green. Explicit user RGB overrides remain respected.
+            primary = DockTransitPolicy.ResolveColor(preferences.TransitPrimaryColor,
+                Color.FromArgb(255, 35, 106));
+            secondary = DockTransitPolicy.ResolveColor(preferences.TransitSecondaryColor,
+                Color.FromArgb(48, 250, 153));
+        }
+        else
+            (primary, secondary) = DockTransitPolicy.Palette(characterId, preferences);
 
         SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint |
             ControlStyles.UserPaint, true);
