@@ -657,10 +657,20 @@ internal sealed class SettingsForm : Form
             "Kiri, kanan, naik, turun; arah, jarak, dan kecepatan dipilih dalam rentang di bawah.",
             current.SceneRandomMovement,
             (p, v) => p with { SceneRandomMovement = v });
-        Number("Interval gerakan (detik)",
-            "15–360 detik; tidak mengganggu voice atau sedang tidur/duduk.",
+        var minMoveInterval = Number("Jeda gerakan minimum (detik)",
+            "Awal rentang waktu acak (15–360 detik).",
+            15, 360, 5, current.SceneMoveMinIntervalSeconds,
+            (p, v) => p with {
+                SceneMoveMinIntervalSeconds = v,
+                SceneMoveIntervalSeconds = Math.Max(v, p.SceneMoveIntervalSeconds)
+            });
+        var maxMoveInterval = Number("Jeda gerakan maksimum (detik)",
+            "Waktu aktual diacak antara minimum dan maksimum.",
             15, 360, 5, current.SceneMoveIntervalSeconds,
-            (p, v) => p with { SceneMoveIntervalSeconds = v });
+            (p, v) => p with {
+                SceneMoveIntervalSeconds = v,
+                SceneMoveMinIntervalSeconds = Math.Min(v, p.SceneMoveMinIntervalSeconds)
+            });
 
         // Keep low/high paired ranges valid even when the user edits one
         // bound before the other. Never silently discard a valid setting.
@@ -700,6 +710,8 @@ internal sealed class SettingsForm : Form
             try
             {
                 var p = getBehavior();
+                minMoveInterval.Value = p.SceneMoveMinIntervalSeconds;
+                maxMoveInterval.Value = p.SceneMoveIntervalSeconds;
                 minDistance.Value = p.SceneMoveMinDistance;
                 maxDistance.Value = p.SceneMoveMaxDistance;
                 minSpeed.Value = p.SceneMoveMinSpeed;
@@ -707,6 +719,8 @@ internal sealed class SettingsForm : Form
             }
             finally { syncingRanges = false; }
         }
+        minMoveInterval.ValueChanged += SyncRanges;
+        maxMoveInterval.ValueChanged += SyncRanges;
         minDistance.ValueChanged += SyncRanges;
         maxDistance.ValueChanged += SyncRanges;
         minSpeed.ValueChanged += SyncRanges;
@@ -724,6 +738,19 @@ internal sealed class SettingsForm : Form
             "Default OFF. Hanya membaca posisi/batas jendela, bukan layar atau teks.",
             current.SceneWindowPerch,
             (p, v) => p with { SceneWindowPerch = v });
+        panel.Controls.Add(TextLine("DURASI POSE", 30, true));
+        Number("Tidur / Sleep (detik)",
+            "5–600 detik. Berlaku untuk emote manual dan event acak.",
+            5, 600, 5, current.SceneSleepSeconds,
+            (p, v) => p with { SceneSleepSeconds = v });
+        Number("Duduk / Perch (detik)",
+            "5–600 detik; berlaku juga untuk duduk di atas jendela dan taskbar.",
+            5, 600, 5, current.ScenePerchSeconds,
+            (p, v) => p with { ScenePerchSeconds = v });
+        Number("Berbaring / Laydown (detik)",
+            "5–600 detik. Sesudah selesai kembali ke pose biasa.",
+            5, 600, 5, current.SceneLaydownSeconds,
+            (p, v) => p with { SceneLaydownSeconds = v });
         panel.Controls.Add(TextLine(
             "Event otomatis melewati kesempatan jika sedang voice, drag, recall, chat/settings terbuka atau sedang beremote. Model selain Capri Desktop tidak menerima random event ini.", 98));
         return page;
