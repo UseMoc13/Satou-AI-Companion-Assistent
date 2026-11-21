@@ -611,7 +611,20 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Khusus Capri Desktop. Uji pose melalui tombol Preview, lalu ubah angka untuk melihat hasil langsung. Pengaturan otomatis tersimpan. X positif ke kanan, Y positif ke bawah; satuan piksel desktop.", 104));
         var controls = new List<(NumericUpDown Editor, Func<BehaviorPreferences, int> Read)>();
+        var facingControls = new List<(ComboBox Editor, Func<BehaviorPreferences, int> Read)>();
         bool syncing = false;
+        void Facing(string title, Func<BehaviorPreferences, int> read,
+            Func<BehaviorPreferences, int, BehaviorPreferences> write)
+        {
+            var choice = MakeChoice(new[] { "Acak", "Ke tengah jendela", "Ke luar jendela",
+                "Selalu kiri", "Selalu kanan", "Pertahankan arah" }, read(getBehavior()));
+            choice.SelectedIndexChanged += (_, _) => {
+                if (!syncing && choice.SelectedIndex >= 0)
+                    setBehavior(write(getBehavior(), choice.SelectedIndex));
+            };
+            facingControls.Add((choice, read));
+            panel.Controls.Add(SettingRow(title, "Arah hadap menurut sisi tempat avatar mendarat.", choice, 82));
+        }
         void Number(string title, string detail, int min, int max,
             Func<BehaviorPreferences, int> read,
             Func<BehaviorPreferences, int, BehaviorPreferences> write)
@@ -667,8 +680,8 @@ internal sealed class SettingsForm : Form
             -200, 200, p => p.CapriPerchWindowY, (p, v) => p with { CapriPerchWindowY = v });
         Number("Jarak dari ujung (px)", "Batas minimum pusat pose dari ujung kiri/kanan; otomatis diperkecil pada jendela sempit.",
             0, 400, p => p.CapriPerchWindowInset, (p, v) => p with { CapriPerchWindowInset = v });
-        Number("Arah hadap", "0 Acak · 1 Ke tengah · 2 Ke luar · 3 Kiri · 4 Kanan · 5 Pertahankan.",
-            0, 5, p => p.CapriPerchWindowFacing, (p, v) => p with { CapriPerchWindowFacing = v });
+        Facing("Arah hadap", p => p.CapriPerchWindowFacing,
+            (p, v) => p with { CapriPerchWindowFacing = v });
         Preview("perch-window", "Uji pose acak");
         panel.Controls.Add(TextLine("BERBARING · JENDELA", 30, true));
         Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
@@ -677,8 +690,8 @@ internal sealed class SettingsForm : Form
             -200, 200, p => p.CapriLaydownWindowY, (p, v) => p with { CapriLaydownWindowY = v });
         Number("Jarak dari ujung (px)", "Batas minimum pusat pose dari ujung kiri/kanan; otomatis diperkecil pada jendela sempit.",
             0, 400, p => p.CapriLaydownWindowInset, (p, v) => p with { CapriLaydownWindowInset = v });
-        Number("Arah hadap", "0 Acak · 1 Ke tengah · 2 Ke luar · 3 Kiri · 4 Kanan · 5 Pertahankan.",
-            0, 5, p => p.CapriLaydownWindowFacing, (p, v) => p with { CapriLaydownWindowFacing = v });
+        Facing("Arah hadap", p => p.CapriLaydownWindowFacing,
+            (p, v) => p with { CapriLaydownWindowFacing = v });
         Preview("lay-window", "Uji pose acak");
         var reset = new Button {
             Text = "Reset pose", Width = 118, Height = 32,
@@ -697,6 +710,7 @@ internal sealed class SettingsForm : Form
             syncing = true;
             try {
                 foreach (var item in controls) item.Editor.Value = item.Read(getBehavior());
+                foreach (var item in facingControls) item.Editor.SelectedIndex = item.Read(getBehavior());
             }
             finally { syncing = false; }
         };
