@@ -49,7 +49,7 @@ internal static class SafeEnvSettings
 
     public static Dictionary<string, string> Read(string? root)
     {
-        var result = new Dictionary<string, string>(Defaults, StringComparer.Ordinal);
+        var result = Defaults.ToDictionary(x => x.Key, x => x.Value, StringComparer.Ordinal);
         if (string.IsNullOrWhiteSpace(root)) return result;
         try
         {
