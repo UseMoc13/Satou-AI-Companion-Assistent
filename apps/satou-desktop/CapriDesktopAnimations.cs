@@ -14,7 +14,8 @@ namespace Satou.Desktop;
 internal sealed class CapriDesktopAnimations : IDisposable
 {
     internal sealed record Clip(string File, int Frames, int Fps, bool Loop,
-        int CellWidth = 240, int Columns = 0, int Rows = 1);
+        int CellWidth = 240, int Columns = 0, int Rows = 1,
+        int CellHeight = 384);
     internal static readonly IReadOnlyDictionary<string, Clip> Clips =
         new Dictionary<string, Clip>(StringComparer.Ordinal)
         {
@@ -30,21 +31,20 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["idle_mouth"] = new("idle_mouth.png", 5, 12, true, 116),
             ["idle_legacy"] = new("idle_legacy.png", 16, 8, true),
             ["mouth"] = new("mouth.png", 5, 12, true),
-            // Optional original Capri Desktop emotes. Rows/columns follow
-            // the source repository's published sprite metadata. Laydown
-            // sheets can be different widths, so their cell width is derived
-            // from validated PNG dimensions when CellWidth == 0.
-            ["perch"] = new("perch.png", 60, 30, true, 196, 20, 3),
+            // Use shipped desktop assets' real grid, not Quest demo
+            // metadata: desktop perch 60x(196x384) is one row,
+            // laydown 60x(372x250); laydown_glitch 10x(440x250).
+            ["perch"] = new("perch.png", 60, 30, true, 196, 60, 1),
             ["perch_blink"] = new("perch_blink.png", 8, 30, false, 196),
-            ["perch_talk"] = new("perch_talk.png", 60, 30, true, 196, 20, 3),
+            ["perch_talk"] = new("perch_talk.png", 60, 30, true, 196, 60, 1),
             ["perch_arrive"] = new("perch_arrive.png", 14, 15, false, 288),
             ["perch_leave"] = new("perch_leave.png", 12, 15, false, 288),
             ["perch_glitch"] = new("perch_glitch.png", 10, 15, false, 288),
-            ["perch_music"] = new("perch_music.png", 60, 30, true, 196, 20, 3),
+            ["perch_music"] = new("perch_music.png", 60, 30, true, 196, 60, 1),
             ["glitch"] = new("glitch.png", 10, 15, false),
-            ["laydown"] = new("laydown.png", 60, 30, true, 0, 0, 0),
-            ["laydown_talk"] = new("laydown_talk.png", 60, 30, true, 0, 0, 0),
-            ["laydown_glitch"] = new("laydown_glitch.png", 10, 15, false, 0, 0, 0),
+            ["laydown"] = new("laydown.png", 60, 30, true, 372, 60, 1, 250),
+            ["laydown_talk"] = new("laydown_talk.png", 60, 30, true, 372, 60, 1, 250),
+            ["laydown_glitch"] = new("laydown_glitch.png", 10, 15, false, 440, 10, 1, 250),
             ["sleep"] = new("sleep.png", 16, 6, true),
             ["wake"] = new("wake.png", 13, 15, false),
             ["dance"] = new("dance.png", 16, 16, true),
@@ -270,18 +270,20 @@ internal sealed class CapriDesktopAnimations : IDisposable
         out int columns, out int rows, out int cellWidth)
     {
         columns = rows = cellWidth = 0;
-        if (height < 384 || height > 384 * 4 || height % 384 != 0 ||
-            width < 60 || width > 16000)
+        if (clip.CellHeight is < 120 or > 600 ||
+            height < clip.CellHeight || height > clip.CellHeight * 4 ||
+            height % clip.CellHeight != 0 ||
+            width < 60 || width > 30000)
             return false;
-        rows = clip.Rows <= 0 ? height / 384 : clip.Rows;
-        if (height != rows * 384 || rows > 4) return false;
+        rows = clip.Rows <= 0 ? height / clip.CellHeight : clip.Rows;
+        if (height != rows * clip.CellHeight || rows > 4) return false;
         columns = clip.Columns > 0 ? clip.Columns :
             (int)Math.Ceiling(clip.Frames / (double)rows);
         if (columns < 1 || columns > 60 || rows * columns < clip.Frames ||
             width % columns != 0)
             return false;
         cellWidth = width / columns;
-        return cellWidth >= 64 && cellWidth <= 400 &&
+        return cellWidth >= 64 && cellWidth <= 500 &&
             (clip.CellWidth == 0 || cellWidth == clip.CellWidth);
     }
 
@@ -307,18 +309,25 @@ internal sealed class CapriDesktopAnimations : IDisposable
             return false;
 
         float scale = displayHeight / 384f;
-        // Perch's artist pivot is 26px left of Classic's center. Keep
-        // every optional pose inside the same bounded transparent form.
+        bool lying = clipName.StartsWith("laydown", StringComparison.Ordinal);
+        // Original lie sprites are 250px high and scaled to 85% in Capri's
+        // Moves.cs. Keep their feet at the perch baseline rather than
+        // stretching the sprite into an upright 384px standing pose.
+        float artScale = lying ? scale * .85f : scale;
         float offsetX = clipName.StartsWith("perch", StringComparison.Ordinal)
             ? 26f : 0f;
+        float bottom = lying
+            ? windowHeight - 7f + 21f * scale
+            : windowHeight - 7f + 21f * scale;
         var dest = new Rectangle(
             (int)Math.Round(windowWidth / 2f -
-                (cellWidth / 2f + offsetX) * scale),
-            (int)Math.Round(windowHeight - 7f - 363f * scale),
-            Math.Max(1, (int)Math.Round(cellWidth * scale)),
-            Math.Max(1, (int)Math.Round(384f * scale)));
+                (cellWidth / 2f + offsetX) * artScale),
+            (int)Math.Round(bottom - clip.CellHeight * artScale),
+            Math.Max(1, (int)Math.Round(cellWidth * artScale)),
+            Math.Max(1, (int)Math.Round(clip.CellHeight * artScale)));
         var source = new Rectangle((int)(index % columns) * cellWidth,
-            (int)(index / columns) * 384, cellWidth, 384);
+            (int)(index / columns) * clip.CellHeight,
+            cellWidth, clip.CellHeight);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
         DrawOpacity(g, image, dest, source, opacity, flipHorizontal);
         return true;
