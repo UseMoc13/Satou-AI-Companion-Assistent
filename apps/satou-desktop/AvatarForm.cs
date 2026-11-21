@@ -30,7 +30,9 @@ public sealed class AvatarForm : Form
     private void EnsureTopmost(bool force = false)
     {
         if (!TopMost || !Visible || closing || !IsHandleCreated ||
-            sceneTeleportStartedAt >= 0 || transit.Active) return;
+            sceneTeleportStartedAt >= 0 || transit.Active ||
+            dockExit.Active || settingsPanel?.Visible == true ||
+            chatPanel?.Visible == true) return;
         long now = Environment.TickCount64;
         if (!force && now - lastTopmostCheck < 1800) return;
         lastTopmostCheck = now;
@@ -1087,7 +1089,7 @@ public sealed class AvatarForm : Form
                 StopScene(true);
             else if (Location != next) Location = next;
         }
-        if (scenePose != "idle")
+        if (scenePose != "idle" && !dragging)
         {
             if (scenePoseUntil >= 0 && now >= scenePoseUntil)
                 StopScene(true);
