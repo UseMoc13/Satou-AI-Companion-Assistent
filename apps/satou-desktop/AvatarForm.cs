@@ -497,19 +497,22 @@ public sealed class AvatarForm : Form
         RefreshDock();
     }
 
-    // Dock recall right-click: hide first, relocate while invisible, and
-    // leave the dock visible. No intermediate idle flash at a moved location.
+    // Right-click uses the *same recall-out FX* as ordinary recall but
+    // finishes hidden at dock home rather than showing RecallIn again.
+    // The dock remains present and voice/AI are entirely unaffected.
     private void QuickRecallHide()
     {
         if (closing) return;
         StopScene();
         CancelDockHide();
-        Opacity = 0;
-        Hide();
-        Location = HomeLocation();
-        Opacity = 1;
-        SaveVisualPreferences();
-        RefreshDock();
+        if (!Visible)
+        {
+            Location = HomeLocation();
+            RefreshDock();
+            return;
+        }
+        quickRecallHidePending = true;
+        BeginDockHide(recall: true);
     }
 
     private void OpenEmoteMenu(Point point)
@@ -965,7 +968,18 @@ public sealed class AvatarForm : Form
             (packId != "capri-desktop" || behaviorPreferences.AnimateDockExit);
         if (!enabled)
         {
-            if (recall) RecallAvatar(); // still relocate without idle flash
+            if (recall && quickRecallHidePending)
+            {
+                // Same action, but Static/off/active voice cannot animate.
+                Hide();
+                Opacity = 0;
+                Location = HomeLocation();
+                Opacity = 1;
+                quickRecallHidePending = false;
+                SaveVisualPreferences();
+                RefreshDock();
+            }
+            else if (recall) RecallAvatar(); // relocate without idle flash
             else
             {
                 Hide();
@@ -1020,11 +1034,23 @@ public sealed class AvatarForm : Form
         }
         else if (stage == DockTransitSequence.Stage.RecallOut)
         {
-            // Hide BEFORE relocating. RecallAvatar installs summon artwork
-            // while transparent, then begins the return-to-dock FX.
             Hide();
             Opacity = 1.0;
-            RecallAvatar();
+            if (quickRecallHidePending)
+            {
+                // Right-click recall ends hidden. Never repaint an old
+                // idle pose while jumping back to the hidden dock home.
+                Opacity = 0;
+                Location = HomeLocation();
+                Opacity = 1;
+                quickRecallHidePending = false;
+                SaveVisualPreferences();
+            }
+            else
+            {
+                // Left recall retains its full RecallOut→RecallIn sequence.
+                RecallAvatar();
+            }
         }
         else
             Opacity = 1.0;
@@ -1127,6 +1153,7 @@ public sealed class AvatarForm : Form
 
     private void CancelDockHide()
     {
+        quickRecallHidePending = false;
         StopWalk();
         if (!transit.Active && !dockExit.Active &&
             transitOverlay == null) return;
