@@ -203,7 +203,13 @@ internal static class DockTransitFx
             2, 6);
         float baseHalfWidth = Math.Clamp(
             6f + p.TransitLineWidth * 2.4f + chaos * 8f, 7f, 28f);
-        float jitterRange = 5f + jitter * 13f + chaos * 9f;
+        float patternScale = p.TransitLinePattern switch {
+            "clean" => 0.30f, "jagged" => 0.80f,
+            "fractured" => 1.12f, "chaotic" => 1.38f,
+            _ => 0.80f
+        };
+        float jitterRange = (5f + jitter * 13f + chaos * 9f) *
+            patternScale;
         int alpha = Math.Clamp((int)(45 + 145 * (0.38f + 0.62f * pulse)),
             0, 195);
         const int segments = 9;
