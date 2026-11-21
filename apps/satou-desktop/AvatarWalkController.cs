@@ -12,6 +12,17 @@ internal sealed class AvatarWalkController
     internal const int MaxSpeed = 480;
     internal const int MinDistance = 40;
     internal const int MaxDistance = 400;
+    internal const int SettleMs = 260;
+
+    // Native sprite facing is user-selectable because source walk.png art
+    // may arrive from different imports. Invalid values are inert.
+    internal static bool FlipSprite(int direction, string? nativeFacing) =>
+        direction is (-1 or 1) &&
+        nativeFacing is ("right" or "left") &&
+        (direction > 0) != (nativeFacing == "right");
+
+    internal static float SettleOpacity(long elapsedMs) =>
+        Math.Clamp(1f - Math.Max(0L, elapsedMs) / (float)SettleMs, 0f, 1f);
 
     internal bool Active { get; private set; }
     internal Point Origin { get; private set; }
