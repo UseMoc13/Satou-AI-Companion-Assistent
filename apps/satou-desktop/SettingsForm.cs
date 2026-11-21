@@ -652,6 +652,22 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow(title,
                 "Pilih permukaan yang valid; nonaktifkan Jangan Teleport untuk berpindah.", button, 76));
         }
+        panel.Controls.Add(TextLine("DRAG & DROP OTOMATIS", 30, true));
+        var autoRest = new CheckBox { Text = "Aktif", Checked = getBehavior().CapriDropRestEnabled,
+            AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        autoRest.CheckedChanged += (_, _) => setBehavior(getBehavior() with {
+            CapriDropRestEnabled = autoRest.Checked });
+        panel.Controls.Add(SettingRow("Auto duduk / berbaring", "Lepas avatar di dekat sisi atas jendela atau taskbar untuk memulai pose otomatis.", autoRest, 90));
+        Number("Jeda setelah dilepas (detik)", "Avatar harus tetap berada di posisi drop.", 1, 10,
+            p => p.CapriDropRestDelay, (p, v) => p with { CapriDropRestDelay = v });
+        var restMode = MakeChoice(new[] { "Acak duduk / berbaring", "Duduk saja", "Berbaring saja" },
+            getBehavior().CapriDropRestMode);
+        restMode.SelectedIndexChanged += (_, _) => {
+            if (restMode.SelectedIndex >= 0) setBehavior(getBehavior() with {
+                CapriDropRestMode = restMode.SelectedIndex });
+        };
+        panel.Controls.Add(SettingRow("Pose setelah drag", "Tidak memakai peluang event ambient; ini merupakan aksi drag yang eksplisit.", restMode, 90));
+        panel.Controls.Add(TextLine("Saat istirahat di jendela, Always on Top avatar dinonaktifkan sementara. Taskbar dan dock tidak terpengaruh.", 70));
         panel.Controls.Add(TextLine("UKURAN SPRITE EVENT", 30, true));
         Number("Duduk (%)", "50–150%; 100% = skala asli dari ukuran avatar global.",
             50, 150, p => p.CapriPerchScale, (p, v) => p with { CapriPerchScale = v });
