@@ -76,7 +76,8 @@ internal static class CompanionWindowSurfaces
                 if (pid == (uint)Environment.ProcessId) return true;
                 if (CompanionScenePolicy.TryPlaceOnTop(bounds,
                         screen.Bounds, actor, displayHeight,
-                        out var position, target.X + actor.Width / 2 - offset.X))
+                        out var position, target.X + actor.Width / 2 - offset.X,
+                        anchorOnly: true))
                 {
                     position.Offset(offset);
                     choices.Add((candidate, position));
@@ -111,7 +112,7 @@ internal static class CompanionWindowSurfaces
                     bounds, screen.Bounds, IsZoomed(handle))) return false;
             if (!CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds,
                 actor, displayHeight, out position,
-                previous?.X + actor.Width / 2 - offset.X)) return false;
+                previous?.X + actor.Width / 2 - offset.X, anchorOnly: true)) return false;
             position.Offset(offset);
             return true;
         }
