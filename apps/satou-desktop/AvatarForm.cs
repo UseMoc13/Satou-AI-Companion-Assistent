@@ -59,7 +59,6 @@ public sealed class AvatarForm : Form
     private readonly AvatarWalkController walk = new();
     // Short same-family blend from Classic walk.png back to Classic standing.
     // No extra timers, no cross-family overlays, and no voice-controlled motion.
-    private const int WalkSettleMs = 260;
     private long walkSettleStartedAt = -1;
     private long walkLastFrameAge;
     private bool walkSettleFlipped;
@@ -125,7 +124,7 @@ public sealed class AvatarForm : Form
                 }
             }
             if (walkSettleStartedAt >= 0 &&
-                now - walkSettleStartedAt >= WalkSettleMs)
+                now - walkSettleStartedAt >= AvatarWalkController.SettleMs)
             {
                 walkSettleStartedAt = -1;
                 UpdateAnimationCadence();
@@ -538,7 +537,8 @@ public sealed class AvatarForm : Form
     // Let the user set its native direction; mirror only Classic's walk clip
     // when the requested direction differs, never the full avatar window.
     private bool FlipWalkSprite(int direction) =>
-        (direction > 0) != (behaviorPreferences.WalkNativeFacing == "right");
+        AvatarWalkController.FlipSprite(direction,
+            behaviorPreferences.WalkNativeFacing);
 
     // Walking is explicit local GUI input only, not a voice/tool action.
     private string RequestWalk(int direction)
@@ -1369,9 +1369,8 @@ public sealed class AvatarForm : Form
                             ? dockExit.Sample(now) : null);
                     if (painted && classicWalk && walkSettleStartedAt >= 0)
                     {
-                        float remaining = 1f - Math.Clamp(
-                            (now - walkSettleStartedAt) / (float)WalkSettleMs,
-                            0f, 1f);
+                        float remaining = AvatarWalkController.SettleOpacity(
+                            now - walkSettleStartedAt);
                         if (remaining > 0.001f)
                             desktopAnimations.Draw(g, "walk",
                                 walkLastFrameAge, avatarHeight, Width, Height,
