@@ -1440,7 +1440,94 @@ try
         CompanionScenePolicy.SelectAmbient(.9, true, false) == "laydown" &&
         CompanionScenePolicy.SelectAmbient(.9, false, false) == "glitch",
         "ambient selector only chooses explicitly allowed visual events");
-    Console.WriteLine("PASS: " + checks + " S11-D3C1 desktop settings smoke checks.");
+
+    // S11-D3C2 — independent frequent glitch cadence and bounded
+    // auto-motion. Settings must remain disabled for existing users.
+    Verify(!sceneDefaults.SceneRandomEvents &&
+        !sceneDefaults.SceneRandomMovement &&
+        sceneDefaults.SceneIdleGlitchEnabled &&
+        sceneDefaults.SceneIdleGlitchSeconds == 12 &&
+        sceneDefaults.SceneMoveIntervalSeconds == 65,
+        "random motion stays opt-in, and frequent glitch has a safe default");
+    var randomConfig = sceneDefaults with {
+        SceneRandomEvents = true,
+        SceneIdleGlitchEnabled = true,
+        SceneIdleGlitchSeconds = 9,
+        SceneRandomMovement = true,
+        SceneMoveIntervalSeconds = 45,
+        SceneMoveMinDistance = 80,
+        SceneMoveMaxDistance = 300,
+        SceneMoveMinSpeed = 140,
+        SceneMoveMaxSpeed = 440
+    };
+    Verify(randomConfig.Valid &&
+        BehaviorPreferences.Save(root, randomConfig) &&
+        BehaviorPreferences.Load(root) == randomConfig,
+        "all random event settings serialize and migrate independently");
+    Verify(!BehaviorPreferences.Save(root,
+        randomConfig with { SceneIdleGlitchSeconds = 4 }) &&
+        !BehaviorPreferences.Save(root,
+        randomConfig with { SceneMoveIntervalSeconds = 9 }) &&
+        !BehaviorPreferences.Save(root,
+        randomConfig with { SceneMoveMinDistance = 350 }) &&
+        !BehaviorPreferences.Save(root,
+        randomConfig with { SceneMoveMinSpeed = 460 }) &&
+        BehaviorPreferences.Load(root) == randomConfig,
+        "out-of-range random cadence and reversed speed/distance bounds fail closed");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneRandomMovement\":\"yes\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "random movement rejects forged boolean strings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneIdleGlitchSeconds\":2}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "glitch cadence rejects unsafe intervals");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneMoveMinDistance\":300,\"SceneMoveMaxDistance\":100}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "invalid random step ranges cannot activate background movement");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneRandomEvents\":true,\"SceneRandomTeleport\":false}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (sceneDefaults with { SceneRandomEvents = true }),
+        "older random settings migrate with no unapproved roaming");
+
+    Verify(CompanionScenePolicy.NextGlitchDelayMs(12, 0) == 9600 &&
+        CompanionScenePolicy.NextGlitchDelayMs(12, .5) == 12000 &&
+        CompanionScenePolicy.NextGlitchDelayMs(12, 1) == 14400 &&
+        CompanionScenePolicy.NextMoveDelayMs(60, .5) == 60000,
+        "glitch and random move timers vary independently without negative delay");
+    var leftAuto = CompanionScenePolicy.ChooseMove(0, 0, 0,
+        60, 240, 120, 320);
+    var rightAuto = CompanionScenePolicy.ChooseMove(1, 5, 20,
+        60, 240, 120, 320);
+    var upAuto = CompanionScenePolicy.ChooseMove(2, 300, 300,
+        60, 240, 120, 320);
+    var downAuto = CompanionScenePolicy.ChooseMove(3, 200, 200,
+        60, 240, 120, 320);
+    Verify(!leftAuto.Vertical && leftAuto.Direction == -1 &&
+        leftAuto.DistancePx == 60 && leftAuto.SpeedPx == 120 &&
+        !rightAuto.Vertical && rightAuto.Direction == 1 &&
+        upAuto.Vertical && upAuto.Direction == -1 &&
+        downAuto.Vertical && downAuto.Direction == 1,
+        "random direction can choose all four axes with bounded parameters");
+    var extremeAuto = CompanionScenePolicy.ChooseMove(
+        int.MinValue, int.MinValue, int.MaxValue,
+        180, 180, 220, 220);
+    Verify(extremeAuto.DistancePx == 180 &&
+        extremeAuto.SpeedPx == 220 &&
+        extremeAuto.Direction is (-1 or 1),
+        "random step bounds are stable for extreme integer samples");
+    Verify(CompanionScenePolicy.NativeLeaveMs == 800 &&
+        CompanionScenePolicy.NativeArriveMs == 934 &&
+        CompanionScenePolicy.NativeTeleportMs == 1734 &&
+        CompanionScenePolicy.TeleportPhase(0) == "leave" &&
+        CompanionScenePolicy.TeleportPhase(799) == "leave" &&
+        CompanionScenePolicy.TeleportPhase(800) == "arrive" &&
+        CompanionScenePolicy.TeleportPhase(1733) == "arrive" &&
+        CompanionScenePolicy.TeleportPhase(1734) == "done",
+        "Capri leave/arrive use complete original frames with hidden warp between");
+    Console.WriteLine("PASS: " + checks + " S11-D3C2 desktop settings smoke checks.");
 }
 finally
 {
