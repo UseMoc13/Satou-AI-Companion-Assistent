@@ -667,7 +667,7 @@ internal sealed class SettingsForm : Form
                 CapriDropRestMode = restMode.SelectedIndex });
         };
         panel.Controls.Add(SettingRow("Pose saat tahan drag", "Tidak memakai peluang event ambient; ini merupakan aksi drag yang eksplisit.", restMode, 90));
-        panel.Controls.Add(TextLine("Saat istirahat di jendela, Always on Top avatar dinonaktifkan sementara. Taskbar dan dock tidak terpengaruh.", 70));
+        panel.Controls.Add(TextLine("Always on Top tetap mengikuti setting. Avatar mengikuti posisi jendela dan tersembunyi jika aplikasi lain yang fullscreen/maximized menutupinya.", 70));
         panel.Controls.Add(TextLine("UKURAN SPRITE EVENT", 30, true));
         Number("Duduk (%)", "50–150%; 100% = skala asli dari ukuran avatar global.",
             50, 150, p => p.CapriPerchScale, (p, v) => p with { CapriPerchScale = v });
