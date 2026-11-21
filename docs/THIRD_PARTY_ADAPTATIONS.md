@@ -26,3 +26,18 @@ experiments. That does not make third-party rights interchangeable.
 
 Source reference and conceptual reimplementation alone are **not**
 represented here as a claim that code has been copied.
+
+## S13-A voice adoption (2026-11-22)
+
+Reference snapshot: Capri Desktop commit dff1a78fc22be9fb12e630d1aad1a3120f0609a8,
+`app/Voice.cs`, `app/VoicePack.cs`, and
+`cross/bridge/voice/lachy-capri-voice-1/README.txt`. New Satou Python code
+implements the concept of two pitch-shifted delayed copies independently.
+No upstream source or binaries copied into the branch. The optional official
+Capri synthetic Kokoro voice pack is downloaded separately by the owner for
+personal noncommercial use; keep attribution and upstream licenses with it.
+Credit: Capri project (https://github.com/lachydotmcg/capri-desktop),
+Copyright 2026 Lachy. Capri art/animations by its artist (private).
+Kokoro and sherpa-onnx are Apache-2.0 upstream; ONNX Runtime MIT and
+espeak-ng data GPLv3 per pack notices. FFmpeg builds and optional Rubber Band
+have their own license obligations. Do not redistribute bundles before review.
