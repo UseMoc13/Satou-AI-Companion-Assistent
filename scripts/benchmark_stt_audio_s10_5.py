@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import json
+import math
 import os
 from pathlib import Path
 import tempfile
@@ -82,10 +83,18 @@ def _validate_audio_samples(path: Path, rows: list[dict]) -> list[dict]:
     return output
 
 def _percentile(numbers: list[float], fraction: float) -> float | None:
+    """Nearest-rank quantile; never report p95 below median for two clips.
+
+    Small-sample p95 values are descriptive only and not stable latency
+    estimates. Avoid floor((n-1)*q), which selected the minimum at n=2.
+    """
+    if not 0 <= fraction <= 1:
+        raise ValueError("Percentile must be between 0 and 1")
     if not numbers:
         return None
     values = sorted(numbers)
-    return round(values[int((len(values) - 1) * fraction)], 3)
+    index = max(0, math.ceil(len(values) * fraction) - 1)
+    return round(values[index], 3)
 
 
 def evaluate_profiles(
