@@ -94,9 +94,11 @@ internal static class DockTransitPolicy
     }
 
     internal static (Color Primary, Color Secondary) Palette(string packId,
-        BehaviorPreferences? preferences = null)
+        BehaviorPreferences? preferences = null, string? style = null)
     {
-        var defaults = packId switch {
+        var defaults = style == "capri-glitch"
+            ? (Color.FromArgb(255, 35, 106), Color.FromArgb(48, 250, 153))
+            : packId switch {
             "capri-desktop" => (Color.FromArgb(255, 44, 120),
                 Color.FromArgb(145, 94, 248)),
             "capri-core" => (Color.FromArgb(65, 245, 171),
