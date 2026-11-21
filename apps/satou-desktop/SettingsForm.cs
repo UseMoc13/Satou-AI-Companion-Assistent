@@ -340,9 +340,13 @@ internal sealed class SettingsForm : Form
         }
         var speed = Number(5, 60, pref.RevealSpeed);
         panel.Controls.Add(SettingRow("Kecepatan teks", "Karakter/detik · typewriter / estimasi.", speed));
-        var auto = new CheckBox { Text = "Aktif", Checked = pref.AutoOpenVoice,
-            ForeColor = Foreground, BackColor = Surface, FlatStyle = FlatStyle.Flat, AutoSize = false };
-        panel.Controls.Add(SettingRow("Auto-open voice", "Buka chat saat F9 tanpa mengambil fokus.", auto));
+        var auto = MakeChoice(new[] { "Saat F9 mulai merekam", "Saat model menjawab", "Manual / klik kanan" },
+            pref.EffectiveVoiceOpenMode switch { "answer" => 1, "manual" => 2, _ => 0 });
+        panel.Controls.Add(SettingRow("Buka chat voice", "Auto-open tanpa mengambil fokus.", auto));
+        var reopen = MakeChoice(new[] { "Lanjutkan tampilan terakhir", "Halaman kosong + riwayat", "Kosongkan seluruh chat" },
+            pref.ReopenMode switch { "blank" => 1, "clear" => 2, _ => 0 });
+        panel.Controls.Add(SettingRow("Saat chat ditutup", "Atur tampilan ketika dibuka lagi.", reopen, 72));
+        panel.Controls.Add(TextLine("Kosongkan chat hanya menghapus riwayat tampilan, bukan memory AI.", 36));
         panel.Controls.Add(TextLine("UKURAN JENDELA", 28, true));
         var size = MakeChoice(new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
         panel.Controls.Add(SettingRow("Mode ukuran", "Adaptive tumbuh mengikuti jawaban.", size));
@@ -359,7 +363,9 @@ internal sealed class SettingsForm : Form
             setChatPreferences(new ChatPreferences(
                 new[] { "instant", "sync", "after", "immediate", "typewriter" }[mode.SelectedIndex],
                 size.SelectedIndex == 1 ? "adaptive" : "fixed", (int)width.Value, (int)height.Value,
-                (int)speed.Value, auto.Checked, (int)minimum.Value));
+                (int)speed.Value, auto.SelectedIndex == 0, (int)minimum.Value,
+                new[] { "recording", "answer", "manual" }[auto.SelectedIndex],
+                new[] { "keep", "blank", "clear" }[reopen.SelectedIndex]));
             refreshChatEditor?.Invoke();
             note.Text = "Pengaturan diterapkan. Tidak perlu restart Satou.";
         });
@@ -383,7 +389,9 @@ internal sealed class SettingsForm : Form
             mode.SelectedIndex = value.RevealMode switch { "sync" => 1, "after" => 2, "immediate" => 3, "typewriter" => 4, _ => 0 };
             size.SelectedIndex = value.SizeMode == "adaptive" ? 1 : 0;
             width.Value = value.Width; height.Value = value.Height; minimum.Value = value.AdaptiveMinHeight;
-            speed.Value = value.RevealSpeed; auto.Checked = value.AutoOpenVoice;
+            speed.Value = value.RevealSpeed;
+            auto.SelectedIndex = value.EffectiveVoiceOpenMode switch { "answer" => 1, "manual" => 2, _ => 0 };
+            reopen.SelectedIndex = value.ReopenMode switch { "blank" => 1, "clear" => 2, _ => 0 };
         };
         return page;
     }

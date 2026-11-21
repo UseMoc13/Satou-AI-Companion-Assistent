@@ -377,7 +377,7 @@ public sealed class AvatarForm : Form
                     if (voicePhase != value) phaseStartedAt = Environment.TickCount64;
                     voicePhase = value;
                     chatPanel?.NotifyVoicePhase(value);
-                    if (value == "recording" && chatPanel?.Preferences.AutoOpenVoice == true)
+                    if (chatPanel?.TakeVoiceAutoOpen(value) == true)
                         chatPanel.ShowNear(this, activate: false);
                     status = "Voice: " + value;
                     UpdateAnimationCadence();

@@ -150,6 +150,23 @@ try
     File.WriteAllText(chatFile, "{bad");
     Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "invalid chat file recovers to defaults");
 
+    var behavior = ChatPreferences.Default with { VoiceOpenMode = "answer", ReopenMode = "blank" };
+    ChatPreferences.Save(root, behavior);
+    Verify(ChatPreferences.Load(root) == behavior, "voice open and reopen preferences persist");
+    ChatPreferences.Save(root, behavior with { VoiceOpenMode = "invalid" });
+    Verify(ChatPreferences.Load(root) == behavior, "invalid voice open mode rejected");
+    ChatPreferences.Save(root, behavior with { ReopenMode = "invalid" });
+    Verify(ChatPreferences.Load(root) == behavior, "invalid reopen mode rejected");
+    // Old preferences lack both fields; the previous checkbox remains effective.
+    File.WriteAllText(chatFile, "{\"RevealMode\":\"sync\",\"SizeMode\":\"adaptive\",\"Width\":450,\"Height\":420,\"RevealSpeed\":18,\"AutoOpenVoice\":false,\"AdaptiveMinHeight\":210}");
+    var legacy = ChatPreferences.Load(root);
+    Verify(legacy.EffectiveVoiceOpenMode == "manual" && legacy.ReopenMode == "keep" &&
+           legacy.RevealMode == "sync", "old chat preferences migrate without losing settings");
+    File.WriteAllText(chatFile, File.ReadAllText(chatFile).Replace("\"AutoOpenVoice\":false", "\"AutoOpenVoice\":true"));
+    Verify(ChatPreferences.Load(root).EffectiveVoiceOpenMode == "recording", "legacy enabled voice auto-open retained");
+    ChatPreferences.Save(root, behavior with { VoiceOpenMode = "recording", ReopenMode = "clear" });
+    Verify(ChatPreferences.Load(root).ReopenMode == "clear", "clear-display mode persists");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

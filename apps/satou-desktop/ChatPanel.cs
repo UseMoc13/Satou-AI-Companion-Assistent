@@ -70,6 +70,13 @@ internal sealed class ChatPanel : Form
     private string voicePhase = "idle";
     private bool showAll;
     private int currentPage;
+    // A blank page is a real navigation destination, not an empty chat record.
+    private bool blankPage;
+    private bool voiceAutoOpened;
+    private bool voiceDismissed;
+    private bool discardPendingVoice;
+    private bool keepBlankOnVoiceResult;
+    private string? acceptedVoiceId;
 
     public ChatPanel(Action settings, Func<string, string, bool> submit, string? root)
     {
@@ -155,7 +162,7 @@ internal sealed class ChatPanel : Form
         toolbar.Controls.Add(dragSpace, 3, 0);
         toolbar.Controls.Add(showAllButton, 4, 0);
         toolbar.Controls.Add(MakeButton("⚙", "Settings", (_, _) => openSettings()), 5, 0);
-        toolbar.Controls.Add(MakeButton("×", "Tutup chat", (_, _) => Hide()), 6, 0);
+        toolbar.Controls.Add(MakeButton("×", "Tutup chat", (_, _) => CloseChat()), 6, 0);
         layout.Controls.Add(toolbar, 0, 0);
 
         var body = new RoundedPanel(Surface)
@@ -224,7 +231,7 @@ internal sealed class ChatPanel : Form
             if (args.CloseReason == CloseReason.UserClosing)
             {
                 args.Cancel = true;
-                Hide();
+                CloseChat();
             }
         };
     }
@@ -285,11 +292,37 @@ internal sealed class ChatPanel : Form
 
     private void MovePage(int direction)
     {
-        if (showAll || turns.Count == 0) return;
-        currentPage = Math.Clamp(currentPage + direction, 0, turns.Count - 1);
+        if (showAll || turns.Count == 0 || VoiceDraftVisible) return;
+        int lastPage = blankPage ? turns.Count : turns.Count - 1;
+        currentPage = Math.Clamp(currentPage + direction, 0, lastPage);
         manualAdaptiveHold = false;
         RenderConversation();
         FitWindow();
+    }
+
+    private bool VoiceDraftVisible => voicePhase == "recording" ||
+        (voicePhase == "confirming" && !string.IsNullOrWhiteSpace(preview));
+
+    private void CloseChat()
+    {
+        Hide();
+        voiceDismissed = true; // No surprise auto-reopen during this F9 turn.
+        if (preferences.ReopenMode == "keep") return;
+        input.Clear();
+        preview = "";
+        manualAdaptiveHold = false;
+        showAll = false;
+        blankPage = true;
+        keepBlankOnVoiceResult = true;
+        if (preferences.ReopenMode == "clear")
+        {
+            // Clear only GUI history. An outstanding typed reply still owns
+            // its transport slot; ShowAnswer releases it even if its page is gone.
+            turns.Clear();
+            discardPendingVoice = true;
+        }
+        currentPage = turns.Count;
+        RenderConversation();
     }
 
     private void RenderConversation(bool preserveView = false)
@@ -304,35 +337,45 @@ internal sealed class ChatPanel : Form
         try
         {
         conversation.Clear();
-        if (turns.Count == 0)
+        var count = turns.Count;
+        if (voicePhase == "recording")
         {
-            AddLine("Mulai percakapan dengan Satou.", Muted);
+            AddLine("Sedang merekam…", Accent);
+            AddLine("F9 selesai · ESC batal", Muted);
         }
-        else if (showAll)
-        {
-            for (var i = 0; i < turns.Count; i++)
-            {
-                AddTurn(turns[i]);
-                if (i != turns.Count - 1) AddLine("", Muted);
-            }
-        }
-        else
-        {
-            currentPage = Math.Clamp(currentPage, 0, turns.Count - 1);
-            AddTurn(turns[currentPage]);
-        }
-        if (!string.IsNullOrWhiteSpace(preview))
+        else if (voicePhase == "confirming" && !string.IsNullOrWhiteSpace(preview))
         {
             AddLine(preview, Accent, question: true);
             AddLine("F7 koreksi · F8 konfirmasi · F9 ulang · ESC batal", Muted);
         }
-        else if (voicePhase == "recording")
-            AddLine("Mendengarkan… F9 untuk selesai", Muted);
-        var count = turns.Count;
-        pageIndicator.Text = count == 0 ? "0 / 0"
-            : showAll ? $"{count}" : $"{currentPage + 1} / {count}";
-        previous.Enabled = !showAll && count > 0 && currentPage > 0;
-        next.Enabled = !showAll && count > 0 && currentPage < count - 1;
+        else if (showAll && count > 0)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                AddTurn(turns[i]);
+                if (i != count - 1) AddLine("", Muted);
+            }
+        }
+        else if (count == 0 || (blankPage && currentPage == count))
+        {
+            if (voicePhase == "processing" && acceptedVoiceId == null && !voiceDismissed)
+                AddLine("Memproses suara…", Muted);
+            else if (!blankPage)
+                AddLine("Mulai percakapan dengan Satou.", Muted);
+        }
+        else
+        {
+            currentPage = Math.Clamp(currentPage, 0, count - 1);
+            AddTurn(turns[currentPage]);
+        }
+        pageIndicator.Text = VoiceDraftVisible ? "Voice"
+            : showAll ? $"{count}" : count == 0 ? "0 / 0"
+            : blankPage && currentPage == count ? "New"
+            : $"{currentPage + 1} / {count}";
+        previous.Enabled = !VoiceDraftVisible && !showAll && count > 0 && currentPage > 0;
+        next.Enabled = !VoiceDraftVisible && !showAll && count > 0 &&
+            currentPage < (blankPage ? count : count - 1);
+        showAllButton.Enabled = !VoiceDraftVisible && count > 0;
         showAllButton.Text = showAll ? "Single" : "Show All";
         showAllButton.AccessibleName = showAll ? "Tampilkan satu chat" : "Tampilkan semua chat";
         hints.SetToolTip(showAllButton, showAllButton.AccessibleName);
@@ -404,22 +447,58 @@ internal sealed class ChatPanel : Form
         AddQuestion(id, question);
     }
 
-    private void AddQuestion(string id, string question)
+    private void AddQuestion(string id, string question, bool preserveBlank = false)
     {
         if (turns.Any(x => x.Id == id)) return;
-        if (turns.Count >= MaxVisibleTurns) turns.RemoveAt(0);
+        bool onBlank = blankPage && currentPage == turns.Count;
+        if (turns.Count >= MaxVisibleTurns)
+        {
+            turns.RemoveAt(0);
+            currentPage = Math.Max(0, currentPage - 1);
+        }
         turns.Add(new ChatTurn { Id = id, Question = question });
         activeTurnId = id;
         manualAdaptiveHold = false;
-        currentPage = turns.Count - 1;
-        showAll = false;
+        if (preserveBlank && blankPage)
+        {
+            if (onBlank) currentPage = turns.Count;
+        }
+        else
+        {
+            blankPage = false;
+            currentPage = turns.Count - 1;
+            showAll = false;
+        }
         preview = "";
         elapsedRevealTicks = 0;
         RenderConversation();
         FitWindow();
     }
 
-    public void ShowVoiceQuestion(string id, string question) => AddQuestion(id, question);
+    public void ShowVoiceQuestion(string id, string question)
+    {
+        acceptedVoiceId = id;
+        if (discardPendingVoice) return;
+        AddQuestion(id, question, keepBlankOnVoiceResult);
+    }
+
+    public bool TakeVoiceAutoOpen(string phase)
+    {
+        if (voiceDismissed || voiceAutoOpened) return false;
+        var mode = preferences.EffectiveVoiceOpenMode;
+        bool shouldOpen = mode == "recording" && phase == "recording";
+        // Only an accepted microphone Q/A qualifies, never typed playback
+        // or a spoken F7/F8 confirmation. No-audio fallback opens at idle
+        // once a non-error answer actually exists.
+        if (mode == "answer" && acceptedVoiceId != null)
+        {
+            var turn = turns.FirstOrDefault(x => x.Id == acceptedVoiceId);
+            shouldOpen = turn != null && (phase == "speaking" ||
+                (phase == "idle" && turn.Final && !turn.IsError));
+        }
+        if (shouldOpen) voiceAutoOpened = true;
+        return shouldOpen;
+    }
 
     public void ShowVoicePreview(string text)
     {
@@ -486,19 +565,21 @@ internal sealed class ChatPanel : Form
     public void ShowAnswer(string requestId, string answer, bool isError)
     {
         var turn = turns.FirstOrDefault(x => x.Id == requestId);
-        if (turn == null) return;
-        turn.Answer = answer;
-        turn.Final = true;
-        turn.TextElements = StringInfo.ParseCombiningCharacters(answer);
-        turn.IsError = isError;
-        if (isError || voicePhase == "idle") turn.Finished = true;
+        if (turn != null)
+        {
+            turn.Answer = answer;
+            turn.Final = true;
+            turn.TextElements = StringInfo.ParseCombiningCharacters(answer);
+            turn.IsError = isError;
+            if (isError || voicePhase == "idle") turn.Finished = true;
+        }
         if (awaitingId == requestId)
         {
             responseWatchdog.Stop();
             awaitingId = null;
             input.Enabled = true;
             UpdateInputHint();
-            if (Visible) input.Focus();
+            if (Visible && ContainsFocus) input.Focus();
         }
         RenderConversation(true);
         FitWindow();
@@ -507,7 +588,21 @@ internal sealed class ChatPanel : Form
     public void NotifyVoicePhase(string phase)
     {
         voicePhase = phase;
-        if (phase == "recording" || phase == "idle") preview = "";
+        if (phase == "recording")
+        {
+            // Always show a clean voice draft rather than the previous Q/A.
+            blankPage = true;
+            currentPage = turns.Count;
+            showAll = false;
+            manualAdaptiveHold = false;
+            voiceAutoOpened = false;
+            voiceDismissed = false;
+            discardPendingVoice = false;
+            keepBlankOnVoiceResult = false;
+            acceptedVoiceId = null;
+            preview = "";
+        }
+        if (phase == "idle") preview = "";
         if (phase == "speaking")
         {
             elapsedRevealTicks = 0;
@@ -529,13 +624,14 @@ internal sealed class ChatPanel : Form
         }
         if (phase == "processing") preview = "";
         UpdateInputHint();
-        RenderConversation(true);
+        RenderConversation(phase != "recording");
         FitWindow();
     }
 
     private void UpdateInputHint()
     {
         input.PlaceholderText = awaitingId != null ? "Satou sedang menjawab…"
+            : voicePhase == "recording" ? "Sedang merekam…"
             : voicePhase == "speaking" ? "Satou berbicara… (ESC untuk stop)"
             : voicePhase != "idle" ? "Tunggu Satou…"
             : "Tanya Satou… (Enter)";
