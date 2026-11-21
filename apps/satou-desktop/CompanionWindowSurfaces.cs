@@ -38,6 +38,48 @@ internal static class CompanionWindowSurfaces
     private static extern uint GetWindowThreadProcessId(IntPtr handle,
         out uint processId);
 
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsWindow(IntPtr handle);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
+
+    internal static bool AttachedWindowExists(IntPtr handle) =>
+        handle != IntPtr.Zero && IsWindow(handle);
+
+    // Only inspect the foreground HWND and rectangle, not its title,
+    // content or application identity. Never activate or modify it.
+    internal static bool ForegroundCoversRest(IntPtr supportingWindow, Screen screen, Rectangle actor)
+    {
+        try
+        {
+            IntPtr foreground = GetForegroundWindow();
+            if (foreground == IntPtr.Zero || foreground == supportingWindow ||
+                !TryBounds(foreground, out var bounds)) return false;
+            GetWindowThreadProcessId(foreground, out uint pid);
+            if (pid == (uint)Environment.ProcessId) return false;
+            return CompanionScenePolicy.CoversRestingAvatar(bounds, screen.Bounds,
+                screen.WorkingArea, actor, IsZoomed(foreground));
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        { return false; }
+    }
+
+    internal static bool TryFollowRelative(IntPtr handle, Screen screen, Size actor,
+        int displayHeight, double fraction, int inset, Point offset, out Point position)
+    {
+        position = Point.Empty;
+        if (!TryBounds(handle, out var bounds) ||
+            !CompanionScenePolicy.EligibleWindow(bounds, screen.Bounds, IsZoomed(handle))) return false;
+        int center = CompanionScenePolicy.FollowLedgeCenter(bounds, screen.Bounds, fraction, inset);
+        if (!CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds, actor, displayHeight,
+            out position, center, anchorOnly: true)) return false;
+        // Fraction already represents the calibrated X. Do not apply it twice.
+        position.Offset(0, offset.Y);
+        return true;
+    }
+
     internal static bool TryBounds(IntPtr handle, out Rectangle bounds)
     {
         bounds = Rectangle.Empty;
