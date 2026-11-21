@@ -127,7 +127,30 @@ or new provider/routing behavior. See
 [S12-A validation](S12_A_MODEL_RESOURCE_INVENTORY_20261122.md).
 The original sequence and permission constraints below remain authoritative.
 
-## Roadmap — sequence and exit criteria
+## Feature-first revision — 22 Nov 2026 (supersedes sequencing below)
+
+Owner chose Qwen3.5 4B non-thinking as the temporary primary LLM and deferred
+further comparative benchmarking and automatic model scheduling. S12-C2
+owner validation: 1157 tests (2 skipped); retain all diagnostic tools. The
+original sequence below is retained as historical design and acceptance
+criteria, not a requirement to finish model benchmarking before features.
+
+New direction: Satou and Capri are two selectable characters in the same
+application; one AI runtime, separate identity/personality, avatar, voice
+preferences and character-specific memory, shared user facts under explicit
+policy. Existing consent, local-first and cancellation boundaries remain.
+Capri Desktop (not CapriCore) is the primary reference for voice, desktop
+presence, editable memory and integrated companion UX. Do not fork or
+wholesale replace the working Python/WinForms core. No two-model residency
+requirement for two characters.
+
+Current work: [S13-A dual character and voice audition](S13_A_DUAL_CHARACTER_VOICE_20261122.md).
+Next: persistent Kokoro and audio effects integration, unified conversation
+context and character selection, personality/emotion, PC and visual tools,
+natural voice and initiative, packaging. Keep original permission and privacy
+acceptance gates. Optimization resumes after key features work.
+
+## Historical roadmap — sequence and exit criteria
 
 ### S10.6A — Baseline, audit and integration boundaries — NEXT (P0)
 
