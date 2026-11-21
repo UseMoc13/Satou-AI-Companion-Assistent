@@ -106,7 +106,8 @@ internal sealed class CapriDesktopAnimations : IDisposable
         string reactionSource, bool blinkEnabled, long elapsedMs,
         long reactionElapsedMs, int displayHeight, int windowWidth, int windowHeight,
         int? mouthFrameOverride = null,
-        CapriDockTransition.Frame? exitFrame = null)
+        CapriDockTransition.Frame? exitFrame = null,
+        bool flipHorizontal = false)
     {
         if (!CapriPoseFamily.IsValid(preset)) return false;
         var selected = CapriPoseFamily.Select(preset, voicePhase,
@@ -152,7 +153,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
             int index = Math.Clamp(leaving.Index, 0, leaveClip.Frames - 1);
             DrawOpacity(g, leaveBitmap, dest, new Rectangle(
                 index * leaveClip.CellWidth, 0, leaveClip.CellWidth, 384),
-                alpha);
+                alpha, flipHorizontal);
             return true;
         }
         if (selected.BlendToIdle > 0f &&
@@ -162,17 +163,17 @@ internal sealed class CapriDesktopAnimations : IDisposable
             // Reaction settles into its native idle using a 180ms crossfade.
             // Only Classic standing uses this path: same geometry/pivot.
             DrawOpacity(g, baseBitmap, dest, baseRect,
-                (1f - selected.BlendToIdle) * alpha);
+                (1f - selected.BlendToIdle) * alpha, flipHorizontal);
             int idleFrame = (int)((Math.Max(0L, elapsedMs) *
                 idleClip.Fps / 1000L) % idleClip.Frames);
             DrawOpacity(g, idleBitmap, dest, new Rectangle(
                 idleFrame * idleClip.CellWidth, 0, idleClip.CellWidth, 384),
-                selected.BlendToIdle * alpha);
+                selected.BlendToIdle * alpha, flipHorizontal);
         }
         else if (alpha < 1f)
-            DrawOpacity(g, baseBitmap, dest, baseRect, alpha);
+            DrawOpacity(g, baseBitmap, dest, baseRect, alpha, flipHorizontal);
         else
-            g.DrawImage(baseBitmap, dest, baseRect, GraphicsUnit.Pixel);
+            DrawOpacity(g, baseBitmap, dest, baseRect, 1f, flipHorizontal);
 
         // Critical: overlay pixels refer to the *same* 116px/240px canvas
         // and destination, not a second body sprite with an unrelated pose.
@@ -188,26 +189,52 @@ internal sealed class CapriDesktopAnimations : IDisposable
                     var source = new Rectangle(selected.MouthIndex * cellWidth,
                         0, cellWidth, 384);
                     if (alpha < 1f)
-                        DrawOpacity(g, overlay, dest, source, alpha);
+                        DrawOpacity(g, overlay, dest, source, alpha, flipHorizontal);
                     else
-                        g.DrawImage(overlay, dest, source, GraphicsUnit.Pixel);
+                        DrawOpacity(g, overlay, dest, source, 1f, flipHorizontal);
                 }
             }
         }
         return true;
     }
 
+    // Same destination geometry is used for both directions: flip only the
+    // selected sprite pixels, never the form/client area, dock or chat.
+    // Body + blink + mouth + Classic leave are mirrored together to keep
+    // all layers registered during idle and voice expression changes.
     private static void DrawOpacity(Graphics g, Bitmap image,
-        Rectangle destination, Rectangle source, float opacity)
+        Rectangle destination, Rectangle source, float opacity,
+        bool flipHorizontal = false)
     {
         if (opacity <= 0f) return;
+        if (opacity >= 0.999f && !flipHorizontal)
+        {
+            g.DrawImage(image, destination, source, GraphicsUnit.Pixel);
+            return;
+        }
+
+        Point[] points = flipHorizontal
+            ? new[] {
+                new Point(destination.Right, destination.Top),
+                new Point(destination.Left, destination.Top),
+                new Point(destination.Right, destination.Bottom)
+            }
+            : new[] {
+                new Point(destination.Left, destination.Top),
+                new Point(destination.Right, destination.Top),
+                new Point(destination.Left, destination.Bottom)
+            };
+        if (opacity >= 0.999f)
+        {
+            g.DrawImage(image, points, source, GraphicsUnit.Pixel);
+            return;
+        }
+
         using var attributes = new ImageAttributes();
-        var matrix = new ColorMatrix { Matrix33 = Math.Clamp(opacity, 0f, 1f) };
-        attributes.SetColorMatrix(matrix, ColorMatrixFlag.Default,
-            ColorAdjustType.Bitmap);
-        g.DrawImage(image, destination,
-            source.X, source.Y, source.Width, source.Height,
-            GraphicsUnit.Pixel, attributes);
+        attributes.SetColorMatrix(new ColorMatrix {
+            Matrix33 = Math.Clamp(opacity, 0f, 1f)
+        }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+        g.DrawImage(image, points, source, GraphicsUnit.Pixel, attributes);
     }
 
     internal bool Draw(Graphics g, string? clipName, long elapsedMs,
