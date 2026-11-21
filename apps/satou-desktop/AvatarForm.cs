@@ -10,8 +10,9 @@ using System.Windows.Forms;
 namespace Satou.Desktop;
 
 /// <summary>
-/// S10.7 preview: tool-free avatar overlay, NOT a connected AI/voice client.
-/// Artwork is an original geometric placeholder, not a copied Capri character.
+/// S11 desktop visual client: optional voice phases and bounded local
+/// typed chat. Python remains authoritative for audio, models and tool grants.
+/// Sprite artwork loads from local user profiles; geometric fallback is original.
 /// </summary>
 public sealed class AvatarForm : Form
 {
