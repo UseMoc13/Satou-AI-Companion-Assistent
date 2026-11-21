@@ -55,7 +55,9 @@ internal sealed record BehaviorPreferences(
     int SceneMoveMinIntervalSeconds = 15,
     int SceneSleepSeconds = 90,
     int ScenePerchSeconds = 90,
-    int SceneLaydownSeconds = 75)
+    int SceneLaydownSeconds = 75,
+    bool SceneRandomTurn = false,
+    int SceneTurnIntervalSeconds = 60)
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
@@ -87,6 +89,7 @@ internal sealed record BehaviorPreferences(
         SceneSleepSeconds is >= 5 and <= 600 &&
         ScenePerchSeconds is >= 5 and <= 600 &&
         SceneLaydownSeconds is >= 5 and <= 600 &&
+        SceneTurnIntervalSeconds is >= 10 and <= 360 &&
         SceneMoveMinDistance is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
         SceneMoveMaxDistance is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
         SceneMoveMinDistance <= SceneMoveMaxDistance &&
@@ -132,7 +135,8 @@ internal sealed record BehaviorPreferences(
                 "SceneMoveMinDistance", "SceneMoveMaxDistance",
                 "SceneMoveMinSpeed", "SceneMoveMaxSpeed",
                 "SceneMoveMinIntervalSeconds", "SceneSleepSeconds",
-                "ScenePerchSeconds", "SceneLaydownSeconds"
+                "ScenePerchSeconds", "SceneLaydownSeconds",
+                "SceneRandomTurn", "SceneTurnIntervalSeconds"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -175,7 +179,7 @@ internal sealed record BehaviorPreferences(
                          "SceneMoveMaxDistance" or "SceneMoveMinSpeed" or
                          "SceneMoveMaxSpeed" or "SceneMoveMinIntervalSeconds" or
                          "SceneSleepSeconds" or "ScenePerchSeconds" or
-                         "SceneLaydownSeconds"))
+                         "SceneLaydownSeconds" or "SceneTurnIntervalSeconds"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
