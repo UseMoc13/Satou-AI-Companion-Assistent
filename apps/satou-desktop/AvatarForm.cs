@@ -42,6 +42,7 @@ public sealed class AvatarForm : Form
     private SettingsForm? settingsPanel;
     private ContextMenuStrip? avatarMenu;
     private readonly object chatOutputLock = new();
+    private Stream? chatOutput;
 
     public AvatarForm()
     {
@@ -129,6 +130,7 @@ public sealed class AvatarForm : Form
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
+            try { chatOutput?.Dispose(); } catch (IOException) { }
             chatPanel?.Dispose();
             settingsPanel?.Dispose();
             avatarMenu?.Dispose();
@@ -172,10 +174,13 @@ public sealed class AvatarForm : Form
             });
             if (System.Text.Encoding.UTF8.GetByteCount(packet) > 2048)
                 return false;
+            var stream = chatOutput;
+            if (stream == null || !stream.CanWrite) return false;
+            var bytes = System.Text.Encoding.UTF8.GetBytes(packet + "\\n");
             lock (chatOutputLock)
             {
-                Console.Out.WriteLine(packet);
-                Console.Out.Flush();
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush();
             }
             return true;
         }
@@ -310,6 +315,14 @@ public sealed class AvatarForm : Form
         // One-way status-only stdin, supplied by explicit --voice --avatar.
         // This GUI cannot send AI, tool, mic, or permission commands upstream.
         status = "Connected to voice state feed";
+        try {
+            // WinExe can lack Console.Out even when redirected by Python.
+            // The inherited standard output handle is opened explicitly.
+            chatOutput = Console.OpenStandardOutput();
+        }
+        catch (IOException) {
+            chatOutput = null;
+        }
         Invalidate();
         _ = Task.Run(ReadVoicePhaseLoopAsync);
     }
