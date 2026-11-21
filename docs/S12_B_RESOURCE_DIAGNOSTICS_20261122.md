@@ -34,3 +34,32 @@ S11 process sampler for per-process CPU/RAM and matched avatar comparison.
 No additional dependency. 13 new tests; target 1114 full tests (2 prior
 skips expected), pending actual test run. Next: S12-C workload quality and
 latency benchmark against installed candidates.
+
+## S12-B1 — NVIDIA probe compatibility (owner feedback)
+
+Owner confirmed 13 focused and 1114 full tests OK (2 skipped). First cold
+run had no resident models, median available RAM 18478.2 MiB. Warm-idle
+median 15217.6 MiB; active median 15640.8 MiB. All ten active samples
+reported 1715.8 MiB model VRAM. Device-wide NVIDIA metrics were unknown
+in every run. Root cause is not yet established. A later sample labeled
+cold already had a resident model; do not treat it as cold.
+
+B1 checks PATH and two conventional Windows paths, keeps supported
+counters when individual fields report N/A, retries a failed full query
+once using memory-only fields, and reports fixed probe status codes.
+No driver installs, model changes, network access beyond local Ollama,
+or GPU capacity guesses. Seven additional tests (20 focused, 1121 full
+expected; not yet executed).
+
+```powershell
+git pull origin feature/s12-b-resource-diagnostics
+python -m unittest discover -s tests -p "test_resource_diagnostics_s12.py" -v
+python -m scripts.audit_resources_s12 --samples 1 --label warm-idle
+Get-Command nvidia-smi -ErrorAction SilentlyContinue
+nvidia-smi --query-gpu=index,name,memory.total,memory.used,memory.free,utilization.gpu --format=csv,noheader,nounits
+```
+
+If the probe remains unavailable, inspect the fixed status and the
+manual command output before selecting any fallback. Do not treat
+unknown free VRAM as zero or as sufficient budget. S12-C benchmark
+remains the next planned milestone; model scheduling stays disabled.
