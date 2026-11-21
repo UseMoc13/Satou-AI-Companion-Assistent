@@ -36,7 +36,8 @@ Whisper, Supertonic, Ollama model weights or tool approval logic.
    separate future milestone; the existing manifest format still works.
 8. **AI Models** includes CHAT / FAST / VISION / EMBED and language.
    **Voice** includes STT model, beam, language mode, TTS backend,
-   Supertonic speed/steps/live stream, concise/max tokens.
+   Supertonic F1–F5 voice style, language mode, volume gain,
+   speed/steps/live stream, Piper speed, concise/max tokens.
    **Runtime** includes context window, max tokens, Ollama keep-alive,
    preloading, streaming, TTS chunk size and profiling.
    **Controls** shows voice hotkeys and privacy boundaries.
@@ -91,8 +92,9 @@ python main.py --voice --avatar
 4. Type a second question. Use previous/next to see exactly one Q/A
    at a time. Show All displays the bounded session history.
 5. Test minus, plus and slider. Confirm floating grip near chibi is gone.
-6. Settings headings and help text remain clearly visible in all five
-   tabs, including AI Models/Voice/Runtime after scrolling.
+6. Settings headings, tab labels and help text remain clearly visible
+   in all five dark tabs, including AI Models/Voice/Runtime after scrolling.
+   Try changing Supertonic voice F1–F5, then restart and verify.
 7. Update only a safe setting like SATOU_NUM_CTX in Settings and Save;
    fully restart Satou and confirm the value. Do not share your .env.
 8. Verify forbidden tool/cloud permission keys cannot be edited in GUI.
