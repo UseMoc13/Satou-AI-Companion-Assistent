@@ -42,10 +42,16 @@ def main():
     else:
         print("Physical RAM: unknown")
     for gpu in last["nvidia"] or []:
-        print(f"GPU {gpu['index']} {gpu['name']}: total={gpu['total_mib']} MiB | "
-              f"used={gpu['used_mib']} MiB | free={gpu['free_mib']} MiB")
+        print(f"GPU {gpu['index']} {gpu['name']}: total={fmt(gpu['total_mib'])} MiB | "
+              f"used={fmt(gpu['used_mib'])} MiB | free={fmt(gpu['free_mib'])} MiB")
+    print("NVIDIA probe:", last.get("nvidia_status", "unknown"))
     if last["nvidia"] is None:
         print("NVIDIA device metrics: unknown")
+    statuses = {}
+    for sample in samples:
+        status = sample.get("nvidia_status", "unknown")
+        statuses[status] = statuses.get(status, 0) + 1
+    print("NVIDIA probe samples:", ", ".join(f"{k}={v}" for k, v in sorted(statuses.items())))
     if last["ollama"] is None:
         print("Ollama residency: unknown")
     else:
