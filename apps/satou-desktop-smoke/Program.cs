@@ -1595,7 +1595,74 @@ try
         CompanionScenePolicy.TeleportFrame(359, 360, 14, false) == 13 &&
         CompanionScenePolicy.TeleportFrame(500, 360, 14, false) == 13,
         "native leave and arrive fit the exact configured 360ms recall FX");
-    Console.WriteLine("PASS: " + checks + " S11-D3C3 desktop settings smoke checks.");
+
+    // S11-D3C4 — face direction follows the most recent drag delta,
+    // while vertical dragging never turns the actor automatically.
+    Verify(CompanionScenePolicy.FacingAfterHorizontalDrag(-1, 20) == 1 &&
+        CompanionScenePolicy.FacingAfterHorizontalDrag(1, -20) == -1 &&
+        CompanionScenePolicy.FacingAfterHorizontalDrag(1, 0) == 1 &&
+        CompanionScenePolicy.FacingAfterHorizontalDrag(-1, 3) == -1 &&
+        CompanionScenePolicy.FacingAfterHorizontalDrag(0, 0) == -1,
+        "drag left-to-right faces right, right-to-left faces left, vertical preserves");
+    var nearest = new[] {
+        new Point(730, 220), new Point(130, 250), new Point(320, 830)
+    };
+    Verify(CompanionScenePolicy.NearestSurfaceIndex(
+        new Point(140, 240), nearest) == 1 &&
+        CompanionScenePolicy.NearestSurfaceIndex(
+            new Point(700, 240), nearest) == 0 &&
+        CompanionScenePolicy.NearestSurfaceIndex(
+            Point.Empty, Array.Empty<Point>()) == -1,
+        "window surface selection follows nearest valid destination, not Z order");
+    Verify(CompanionScenePolicy.OutsideSafeArea(
+            new Point(-1938, 100), new Size(110, 150),
+            new Rectangle(-1920, 0, 1920, 1080)) &&
+        !CompanionScenePolicy.OutsideSafeArea(
+            new Point(-1900, 100), new Size(110, 150),
+            new Rectangle(-1920, 0, 1920, 1080)) &&
+        CompanionScenePolicy.OutsideSafeArea(
+            new Point(-1900, 950), new Size(110, 150),
+            new Rectangle(-1920, 0, 1920, 1080)),
+        "dangle only triggers for a drag beyond the monitor safety tolerance");
+    Verify(CompanionScenePolicy.PoseScale("perch") < 0.75f &&
+        CompanionScenePolicy.PoseScale("perch_talk") ==
+            CompanionScenePolicy.PoseScale("perch_glitch") &&
+        CompanionScenePolicy.PoseScale("laydown") < .60f &&
+        CompanionScenePolicy.PoseScale("laydown_glitch") ==
+            CompanionScenePolicy.PoseScale("laydown") &&
+        CompanionScenePolicy.PoseScale("sleep") < .70f &&
+        CompanionScenePolicy.PoseScale("idle") == 1f,
+        "perch, laydown, sleep render compact without resizing standing sprite");
+    var nearLedge = new Rectangle(100, 410, 900, 300);
+    Verify(CompanionScenePolicy.TryPlaceOnTop(nearLedge,
+        new Rectangle(0, 0, 1920, 1080),
+        new Size(160, 220), 200, out var leftLedge, 200) &&
+        CompanionScenePolicy.TryPlaceOnTop(nearLedge,
+        new Rectangle(0, 0, 1920, 1080),
+        new Size(160, 220), 200, out var rightLedge, 900) &&
+        leftLedge.X < rightLedge.X && leftLedge.Y == rightLedge.Y,
+        "nearest window ledge anchor follows avatar X without moving off surface");
+    var turning = BehaviorPreferences.Default with {
+        SceneRandomTurn = true,
+        SceneTurnIntervalSeconds = 15
+    };
+    Verify(!BehaviorPreferences.Default.SceneRandomTurn &&
+        turning.Valid && BehaviorPreferences.Save(root, turning) &&
+        BehaviorPreferences.Load(root) == turning,
+        "random facing stays opt-in and its interval persists");
+    Verify(!BehaviorPreferences.Save(root,
+        turning with { SceneTurnIntervalSeconds = 9 }) &&
+        BehaviorPreferences.Load(root) == turning,
+        "unsafe random turn interval cannot overwrite valid settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneRandomTurn\":\"true\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "forged random turn toggle is rejected");
+    Verify(CompanionScenePolicy.NextTurnDelayMs(10, 0) == 8000 &&
+        CompanionScenePolicy.NextTurnDelayMs(60, .5) == 60000 &&
+        CompanionScenePolicy.NextTurnDelayMs(360, 1) == 432000,
+        "random turn interval is bounded with independent ±20% jitter");
+    Console.WriteLine("PASS: " + checks + " S11-D3C4 desktop settings smoke checks.");
 }
 finally
 {
