@@ -335,7 +335,34 @@ measured gains/tradeoffs and no regression in permission boundaries.
 5. Fail closed on cancellation, process crashes, stale observations,
    unsupported model capabilities and revoked permissions.
 
-## S11-A implementation — optional voice phase feed, pending Windows validation
+## S11-A verified / S11-B implemented — 21 Nov 2026
+
+**S11-A owner Windows validation PASSED:** targeted 24 tests all OK;
+full Python regression 1049 tests OK (2 skipped); WinForms .NET 10
+build succeeded; owner confirmed the full live voice/avatar interaction
+checklist (F9, F8, F7, idle/processing/speaking, resize and safe close).
+
+**S11-B new work committed but not yet accepted on Windows:**
+- `apps/satou-desktop/SpriteAssets.cs`: local-only bounded 8-bit RGBA
+  PNG sprite-strip renderer with original geometric fallback.
+- `satou/desktop_bridge/sprite_manifest.py`: strict stdlib validator.
+- `scripts/generate_avatar_demo_s11b.py`: original procedural art for
+  offline disposable chibi/full test assets, no Pillow.
+- `tests/test_avatar_sprite_s11b.py`: asset schema/path/header,
+  dimension/frame/FPS and overwrite-safety regression.
+- Two independent profiles at `workspace/avatar/chibi` and
+  `workspace/avatar/full`; each animation can use its own frame
+  count and FPS. Modes share the same voice/session/permissions.
+- A manually triggered Reload menu lets an artist replace local
+  sprites without touching the Python AI core.
+
+**Next acceptance gate:** run
+[`docs/AVATAR_SPRITES_S11_B.md`](AVATAR_SPRITES_S11_B.md)
+on Windows with generated sprite sheets, Python focused/full tests,
+WinForms compilation and live `--voice --avatar` phase transitions.
+Do not call this milestone complete until tested.
+
+## S11-A implementation record (historical; now owner-verified)
 
 The S10.7 standalone WinForms prototype has now **passed the owner's
 Windows tests**, including successful build with .NET 10.0.404 and
@@ -358,12 +385,10 @@ S11-A adds:
   while preserving chibi/full mode and mouse resize.
 - Focused regression tests for state changes and strict status payloads.
 
-**Next gate:** owner runs
-[`docs/VOICE_AVATAR_FEED_S11.md`](VOICE_AVATAR_FEED_S11.md);
-new WinForms compilation, targeted/full Python tests and live F7/F8/F9
-tests are required before accepting S11-A. Full sprite assets,
-subtitle synchronization, voice-source actions and live performance
-benchmarks remain future work.
+**S11-A acceptance completed:** the owner ran the Windows tests and
+confirmed the voice/GUI checklist. Sprite-sheet loading is now covered
+by the new S11-B gate above; custom final artwork, subtitle sync,
+GUI voice controls and performance tuning remain future work.
 
 ## Progress snapshot — 21 Nov 2026
 
