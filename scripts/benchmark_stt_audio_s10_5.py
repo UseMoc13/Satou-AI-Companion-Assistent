@@ -10,7 +10,9 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 import json
+import os
 from pathlib import Path
+import tempfile
 import re
 import statistics
 import time
@@ -200,6 +202,47 @@ def initialize_single_manifest(path: Path, *, audio: str, language: str,
         handle.write("\n")
 
 
+def append_audio_sample(path: Path, *, sample_id: str, audio: str,
+                        language: str, reference: str) -> int:
+    """Atomically append one explicitly specified local WAV to existing D1 manifest.
+
+    Existing rows and the new WAV must validate before modifying the
+    manifest. Duplicate sample IDs/audio names are refused. No audio is
+    copied, transcribed, or uploaded. Outputs report counts only.
+    """
+    path = Path(path).resolve()
+    rows = load_audio_manifest(path)
+    if len(rows) >= MAX_SAMPLES:
+        raise ValueError("Manifest sudah berisi maksimal 60 sampel.")
+    row = {"id": sample_id, "audio": audio,
+           "language": language, "reference": reference}
+    if any(existing["audio"].casefold() == audio.casefold()
+           for existing in rows):
+        raise ValueError("Nama audio sudah digunakan dalam manifest.")
+    original_rows = [
+        {k: item[k] for k in ("id", "language", "reference", "audio")}
+        for item in rows
+    ]
+    _validate_audio_samples(path, original_rows + [row])
+    # New file is fully validated before the original is replaced.
+    tmp_path = None
+    try:
+        fd, name = tempfile.mkstemp(
+            prefix=".satou-stt-audio-", suffix=".json", dir=str(path.parent)
+        )
+        tmp_path = Path(name)
+        with os.fdopen(fd, "w", encoding="utf-8") as output:
+            json.dump({"schema": SCHEMA, "samples": original_rows + [row]},
+                      output, ensure_ascii=False, indent=2)
+            output.write("\n")
+        load_audio_manifest(tmp_path)
+        os.replace(tmp_path, path)
+    finally:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink()
+    return len(original_rows) + 1
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="S10.5-D1 local Whisper audio profile comparison")
     parser.add_argument("--manifest", type=Path, required=True,
@@ -211,6 +254,10 @@ def main(argv=None) -> int:
                      help="Explicitly load cached Whisper and transcribe WAVs")
     run.add_argument("--init-manifest", action="store_true",
                      help="Create one audio D1 manifest for an existing private WAV")
+    run.add_argument("--add-sample", action="store_true",
+                     help="Atomically add one existing WAV to the private D1 manifest")
+    parser.add_argument("--id", dest="sample_id", type=str,
+                        help="Unique identifier for --add-sample")
     parser.add_argument("--audio", type=str,
                         help="WAV basename in same directory as manifest (init only)")
     parser.add_argument("--language", choices=sorted(LANGUAGES),
@@ -253,8 +300,25 @@ def main(argv=None) -> int:
         print("[Satou] Manifest S10.5-D1 dibuat untuk 1 WAV. "
               "Referensi disimpan lokal; gunakan --check untuk validasi.")
         return 0
-    if args.audio or args.language or args.reference:
-        parser.error("--audio/--language/--reference hanya untuk --init-manifest.")
+    if args.add_sample:
+        if not (args.sample_id and args.audio and args.language and args.reference):
+            parser.error("--add-sample membutuhkan --id, --audio, "
+                         "--language dan --reference dari rekaman sebenarnya.")
+        try:
+            count = append_audio_sample(
+                args.manifest, sample_id=args.sample_id, audio=args.audio,
+                language=args.language, reference=args.reference,
+            )
+        except (OSError, ValueError, EOFError, json.JSONDecodeError, wave.Error):
+            parser.error("Sampel tidak bisa ditambahkan. Periksa WAV mono PCM16, "
+                         "manifest D1 yang ada, ID unik dan nama WAV yang belum dipakai. "
+                         "Manifest lama tidak ditimpa.")
+        print(f"[Satou] Sampel WAV ditambahkan secara lokal. Total: {count}. "
+              "Isi rekaman/transkrip tidak ditampilkan.")
+        return 0
+    if args.sample_id or args.audio or args.language or args.reference:
+        parser.error("--id/--audio/--language/--reference hanya untuk "
+                     "--init-manifest (tanpa --id) atau --add-sample.")
     if not args.manifest.is_file():
         parser.error("Manifest audio S10.5-D1 belum ditemukan. Tentukan "
                      "$manifest = Join-Path $audioDir 'manifest.json', "
