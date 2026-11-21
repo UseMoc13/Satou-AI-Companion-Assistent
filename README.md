@@ -2,6 +2,52 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S11-C2 — Right-click chat, desktop settings and avatar resize controls
+
+The S11-C1 owner log shows **WinForms build and 1061 Python tests
+passing (2 skipped)**, but the standalone C# smoke test stopped
+at an uncaught `InvalidDataException: invalid_mode`. This
+regression is now fixed in `AvatarPreferences.TrySave/TryLoad`;
+fresh Windows smoke-test validation remains required.
+
+The new optional `--voice --avatar` GUI adds:
+- **Right-click avatar:** open an interactive chat panel
+  with a text field, **Kirim**, **Settings (gear)**, **−**, **+**,
+  and a **⋯** menu for legacy avatar options.
+- **Drag the bottom-right resize grip** to adjust the character
+  height; body dragging still changes window position.
+- **Settings window:** Appearance (Chibi/Full and custom
+  sprite folders), AI & Environment (strict allowlist of
+  non-secret model/STT/TTS/context options saved to `.env`
+  for the next restart), and Controls (current hotkey guide).
+- **Text chat:** sends short typed user questions to the
+  existing VoiceEngine's single-turn queue. Ordinary
+  questions default to the local model and trusted
+  local fast-paths. Tool commands, cloud overrides and
+  permission edits are **not accepted** by this GUI.
+  It waits for voice to become idle rather than allowing
+  parallel mic/model processing. This stage returns
+  complete text responses to the chat panel, no extra TTS.
+- The standalone `dotnet run` preview remains offline
+  and cannot query the model. Use `python main.py --voice --avatar`
+  to test interactive chat.
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m unittest tests.test_gui_text_chat_s11c -v
+python -m unittest discover -s tests -q
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar
+```
+
+Read [**S11-C2 Chat & Settings Windows Test Guide**](docs/S11_C2_CHAT_SETTINGS_UI.md)
+for safety boundaries and the full acceptance checklist.
+**This new UI has not yet been built and tested on Windows** and is
+not accepted until the owner verifies it. Editable global hotkeys,
+arbitrary `.env` keys, cloud credentials and GUI tool approvals
+are intentionally out of scope.
+
 ## S11-C1 — Remember avatar settings and reduce idle redraws (experimental)
 
 **Windows validation for S11-B is complete:** the owner confirmed
