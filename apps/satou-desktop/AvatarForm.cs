@@ -87,6 +87,9 @@ public sealed class AvatarForm : Form
     {
         if (value != "left" && value != "right") return;
         anchor = value;
+        var area = Screen.FromControl(this).WorkingArea;
+        Left = value == "left" ? area.Left + 24 : area.Right - Width - 24;
+        Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
         SendPreview();
         Invalidate();
     }
@@ -96,6 +99,9 @@ public sealed class AvatarForm : Form
         var minimum = mode == "chibi" ? 80 : 300;
         var maximum = mode == "chibi" ? 600 : 900;
         proposed = Math.Clamp(proposed, minimum, maximum);
+        // Do not let the demo avatar exceed its monitor's working area.
+        var usable = Screen.FromControl(this).WorkingArea;
+        proposed = Math.Min(proposed, Math.Max(minimum, usable.Height - 48));
         if (avatarHeight != proposed)
         {
             var previousBottom = Bottom;
