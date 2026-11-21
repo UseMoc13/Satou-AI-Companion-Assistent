@@ -1829,7 +1829,33 @@ try
         new Size(400, 330), 320, out var calibratedLedge, 625, anchorOnly: true) &&
         calibratedLedge.X + 200 == 625,
         "transparent canvas width no longer blocks a valid narrower ledge");
-    Console.WriteLine("PASS: " + checks + " S11-D3C8 desktop settings smoke checks.");
+    var sceneV9 = calibrated with { CapriPerchWindowInset = 120, CapriLaydownWindowFacing = 2,
+        SceneWeightSleep = 0, SceneLandingLaydown = 100, SceneMoveChance = 42 };
+    Verify(BehaviorPreferences.Save(root, sceneV9) && BehaviorPreferences.Load(root) == sceneV9,
+        "random weights, timer chance, margins and facing persist");
+    Verify(!BehaviorPreferences.Save(root, sceneV9 with { SceneLandingLaydown = 101 }) &&
+        !BehaviorPreferences.Save(root, sceneV9 with { CapriPerchWindowFacing = 6 }) &&
+        BehaviorPreferences.Load(root) == sceneV9, "invalid weights and facing fail closed");
+    Verify(CompanionScenePolicy.LedgeCenter(-800, -200, 100, 0) == -700 &&
+        CompanionScenePolicy.LedgeCenter(-800, -200, 100, 1) == -300 &&
+        CompanionScenePolicy.LedgeCenter(0, 200, 400, .5) == 100,
+        "random ledge anchor respects inset including narrow and negative-coordinate windows");
+    Verify(CompanionScenePolicy.RestFacing(1, -700, dragLedge, -1, .1) == 1 &&
+        CompanionScenePolicy.RestFacing(2, -700, dragLedge, 1, .1) == -1 &&
+        CompanionScenePolicy.RestFacing(3, -300, dragLedge, 1, .9) == -1 &&
+        CompanionScenePolicy.RestFacing(4, -700, dragLedge, -1, .1) == 1,
+        "window resting direction is independently configurable");
+    Verify(CompanionScenePolicy.Weighted(0, ("sleep", 0), ("laydown", 100)) == "laydown" &&
+        CompanionScenePolicy.Weighted(.999, ("idle", 0), ("sleep", 0)) == "idle" &&
+        CompanionScenePolicy.Weighted(.1, ("idle", 20), ("sleep", 80)) == "idle" &&
+        CompanionScenePolicy.Weighted(.2, ("idle", 20), ("sleep", 80)) == "sleep",
+        "weights normalize eligible events and all zero selects idle");
+    Verify(!CompanionScenePolicy.Chance(0, 0) && CompanionScenePolicy.Chance(100, .999) &&
+        CompanionScenePolicy.Chance(42, .419) && !CompanionScenePolicy.Chance(42, .42),
+        "independent event timer probabilities respect zero and one hundred");
+    Verify(sceneV9.PoseHeight("wake", 400) == 400 && sceneV9.PoseHeight("sleep", 400) == 320,
+        "wake uses global scale independently of sleep");
+    Console.WriteLine("PASS: " + checks + " S11-D3C9 desktop settings smoke checks.");
 }
 finally
 {
