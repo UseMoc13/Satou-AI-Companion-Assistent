@@ -29,7 +29,7 @@ public sealed class AvatarForm : Form
     // fullscreen or other topmost applications when Always On Top is off.
     private bool requestedTopmost = true;
     private bool WindowRest => packId == "capri-desktop" && sceneSeated &&
-        sceneWindow != IntPtr.Zero && !dragging;
+        sceneWindow != IntPtr.Zero && (!dragging || holdRestSettled && !dragDangle);
 
     private void EnsureTopmost(bool force = false)
     {
@@ -129,7 +129,8 @@ public sealed class AvatarForm : Form
     private bool stayWalking, stayTeleport; // session-local emote constraints
     private bool sceneOnTaskbar;
     private bool dragMoved, dragDangle;
-    private long dropRestDue = -1;
+    private long dropRestDue = -1, holdRestProbeAt = -1;
+    private bool holdRestSettled;
     private Point dropRestOrigin, dropRestPointer;
     private IntPtr dropRestWindow;
     private bool dropRestTaskbar;
@@ -258,7 +259,7 @@ public sealed class AvatarForm : Form
         };
         UpdateAnimationCadence();
         VisibleChanged += (_, _) => {
-            if (!Visible) { dropRestDue = -1; StopWalk(); }
+            if (!Visible) { CancelHoldRest(); StopWalk(); }
             UpdateAnimationCadence();
             EnsureTopmost(force: true);
         };
@@ -368,7 +369,7 @@ public sealed class AvatarForm : Form
         if (!preferences.CapriDropRestEnabled ||
             preferences.CapriDropRestDelay != behaviorPreferences.CapriDropRestDelay ||
             preferences.CapriDropRestMode != behaviorPreferences.CapriDropRestMode)
-            dropRestDue = -1;
+            CancelHoldRest();
         bool familyChanged =
             behaviorPreferences.CapriDesktopPose != preferences.CapriDesktopPose;
         bool transitConfigurationChanged =
@@ -784,7 +785,7 @@ public sealed class AvatarForm : Form
     private void RunEmoteAction(string action)
     {
         if (closing) return;
-        dropRestDue = -1;
+        CancelHoldRest();
         if (action == "hide") { QuickRecallHide(); return; }
         if (action is "face-left" or "face-right")
         {
@@ -884,7 +885,7 @@ public sealed class AvatarForm : Form
 
     private void StopScene(bool returnToDock = false)
     {
-        dropRestDue = -1;
+        CancelHoldRest();
         bool wasSeated = sceneSeated;
         scenePose = "idle";
         sceneResumePose = null;
@@ -914,7 +915,7 @@ public sealed class AvatarForm : Form
         if (closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
             return;
-        dropRestDue = -1;
+        CancelHoldRest();
         string priorPose = scenePose;
         string clip = pose switch {
             "perch" => "perch", "laydown" => "laydown",
@@ -1006,12 +1007,22 @@ public sealed class AvatarForm : Form
         EnsureTopmost(force: true);
     }
 
-    private void ArmDropRest(Point pointer)
+    private void CancelHoldRest()
     {
-        dropRestDue = -1;
-        if (!behaviorPreferences.CapriDropRestEnabled || packId != "capri-desktop" ||
-            desktopAnimations == null || voicePhase != "idle" || motionMode == "static" ||
-            !Visible || closing || scenePose != "idle") return;
+        dropRestDue = holdRestProbeAt = -1;
+    }
+
+    private bool CanHoldRest() => behaviorPreferences.CapriDropRestEnabled &&
+        packId == "capri-desktop" && desktopAnimations != null && voicePhase == "idle" &&
+        motionMode != "static" && Visible && !closing && dragging && dragMoved && dragDangle &&
+        Capture && (Control.MouseButtons & MouseButtons.Left) != 0 &&
+        !walk.Active && !transit.Active && !dockExit.Active && sceneTeleportStartedAt < 0 &&
+        settingsPanel?.Visible != true && chatPanel?.Visible != true;
+
+    private void ArmDropRest(Point pointer, long startedAt)
+    {
+        CancelHoldRest();
+        if (!CanHoldRest() || desktopAnimations == null) return;
         string pose = CompanionScenePolicy.DropRestPose(behaviorPreferences.CapriDropRestMode,
             desktopAnimations.HasClip("perch"), desktopAnimations.HasClip("laydown"),
             sceneRandom.NextDouble());
@@ -1033,25 +1044,30 @@ public sealed class AvatarForm : Form
         dropRestPose = pose;
         dropRestOrigin = Location;
         dropRestPointer = pointer;
-        dropRestDue = Environment.TickCount64 + behaviorPreferences.CapriDropRestDelay * 1000L;
+        dropRestDue = startedAt + behaviorPreferences.CapriDropRestDelay * 1000L;
         UpdateAnimationCadence();
     }
 
-    // Returns true while a manually dropped avatar is waiting. Automatic
-    // events must not interrupt that short dwell; all other interaction wins.
+    // Holding still near a ledge is the action; mouse-up never arms a rest.
+    // Debounce enumeration until movement has stopped for 120 ms so window
+    // scanning does not run once per mouse-move event.
     private bool TickDropRest(long now)
     {
+        if (holdRestProbeAt < 0 && dropRestDue < 0) return false;
+        if (!CanHoldRest())
+        { CancelHoldRest(); UpdateAnimationCadence(); return false; }
+        if (holdRestProbeAt >= 0)
+        {
+            if (now < holdRestProbeAt) return true;
+            ArmDropRest(MousePosition, holdRestProbeAt - 120);
+        }
         if (dropRestDue < 0) return false;
-        if (!behaviorPreferences.CapriDropRestEnabled || closing || !Visible ||
-            packId != "capri-desktop" || motionMode == "static" ||
-            voicePhase != "idle" || dragging || walk.Active || transit.Active ||
-            dockExit.Active || sceneTeleportStartedAt >= 0 || scenePose != "idle" ||
-            Location != dropRestOrigin || settingsPanel?.Visible == true ||
-            chatPanel?.Visible == true)
-        { dropRestDue = -1; UpdateAnimationCadence(); return false; }
-        if (!CompanionScenePolicy.DropReady(dropRestDue, now, dropRestOrigin, Location))
+        if (Location != dropRestOrigin || MousePosition != dropRestPointer)
+        { CancelHoldRest(); return false; }
+        if (!CompanionScenePolicy.DropReady(dropRestDue, now, dropRestOrigin, Location,
+                dragging && Capture && (Control.MouseButtons & MouseButtons.Left) != 0))
             return true;
-        dropRestDue = -1;
+        CancelHoldRest();
         UpdateAnimationCadence();
         var screen = Screen.FromPoint(dropRestPointer);
         int bodyX = Left + Width / 2, feetY = Top + Height - 7;
@@ -1083,7 +1099,25 @@ public sealed class AvatarForm : Form
         }
         SetScenePose(pose, seated: true, window: dropRestWindow, target: target,
             onTaskbar: dropRestTaskbar);
-        return false;
+        if (scenePose != pose || !sceneSeated) return false;
+        // Remain grabbed. Rebase the drag origin and its real ledge so
+        // releasing preserves the pose, or a subsequent move can detach.
+        dragDangle = false;
+        holdRestSettled = true;
+        dragSurfaceWindow = sceneWindow;
+        if (dropRestTaskbar)
+        {
+            var work = screen.WorkingArea;
+            dragSurface = Rectangle.FromLTRB(work.Left, work.Bottom, work.Right, screen.Bounds.Bottom);
+        }
+        else CompanionWindowSurfaces.TryBounds(sceneWindow, out dragSurface);
+        dragSurfaceAnchorY = dragSurface.Top - Top;
+        mouseStart = MousePosition;
+        windowStart = Location;
+        EnsureTopmost(force: true);
+        UpdateAnimationCadence();
+        Invalidate();
+        return true;
     }
 
     private bool TryRandomRestTarget(Screen screen, string pose,
@@ -1960,7 +1994,7 @@ public sealed class AvatarForm : Form
         // Switch the render policy BEFORE ending an exit; RecallOut can
         // immediately start a return entrance and must see Static already.
         motionMode = value;
-        if (value == "static") dropRestDue = -1;
+        if (value == "static") CancelHoldRest();
         if (value == "static" && transit.Active)
             CompleteDockTransit();
         if (value == "static")
@@ -2006,7 +2040,7 @@ public sealed class AvatarForm : Form
             fps = 20;
             cadencePhase = "speaking";
         }
-        if (dropRestDue >= 0)
+        if (dropRestDue >= 0 || holdRestProbeAt >= 0)
         {
             fps = Math.Max(fps, 6);
             cadencePhase = "speaking";
@@ -2257,7 +2291,7 @@ public sealed class AvatarForm : Form
                     }
                     lipSync.SetPhase(value, Environment.TickCount64);
                     voicePhase = value;
-                    if (value != "idle") { dropRestDue = -1; introStartedAt = -1; }
+                    if (value != "idle") { CancelHoldRest(); introStartedAt = -1; }
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
                     if (chatPanel?.TakeVoiceAutoOpen(value) == true)
@@ -2445,12 +2479,12 @@ public sealed class AvatarForm : Form
             return;
         }
         if (e.Button != MouseButtons.Left) return;
-        dropRestDue = -1;
+        CancelHoldRest();
         CancelDockHide();
         CancelSceneTeleport();
         mouseStart = MousePosition;
         windowStart = Location;
-        dragMoved = dragDangle = false;
+        dragMoved = dragDangle = holdRestSettled = false;
         dragSurface = Rectangle.Empty;
         dragSurfaceWindow = IntPtr.Zero;
         if (packId == "capri-desktop" && sceneSeated)
@@ -2482,6 +2516,7 @@ public sealed class AvatarForm : Form
         base.OnMouseMove(e);
         if (!dragging) return;
         Point pointer = MousePosition;
+        Point priorLocation = Location;
         int dx = pointer.X - mouseStart.X;
         int dy = pointer.Y - mouseStart.Y;
         if (Math.Abs(dx) + Math.Abs(dy) <= 6 && !dragMoved) return;
@@ -2523,12 +2558,20 @@ public sealed class AvatarForm : Form
                 screen, avatarHeight, false);
         if (changedDangle) UpdateAnimationCadence();
         // Preserve the actual window/taskbar anchor while sliding along it.
-        // Once lifted or moved beyond any edge, stay in dangle until release.
+        // A detached avatar can settle again during the same mouse hold.
         if (useDangle)
         {
+            holdRestSettled = false;
             sceneWindow = IntPtr.Zero;
             sceneOnTaskbar = false;
+            if (CanHoldRest() && (Location != priorLocation || changedDangle ||
+                (dropRestDue >= 0 && pointer != dropRestPointer)))
+            {
+                CancelHoldRest();
+                holdRestProbeAt = Environment.TickCount64 + 120;
+            }
         }
+        else CancelHoldRest();
         EnsureTopmost();
         Invalidate();
     }
@@ -2548,8 +2591,10 @@ public sealed class AvatarForm : Form
         if (e.Button == MouseButtons.Left)
         {
             bool clicked = dragging && !dragMoved;
-            bool exceeded = dragMoved && dragDangle;
+            bool exceeded = dragging && dragMoved && dragDangle;
+            CancelHoldRest();
             dragging = false;
+            holdRestSettled = false;
             dragDangle = false;
             dragSurface = Rectangle.Empty;
             dragSurfaceWindow = IntPtr.Zero;
@@ -2563,9 +2608,7 @@ public sealed class AvatarForm : Form
                 // Dangle exists ONLY during the hold/drag. Release must
                 // restore normal standing, not replay dangle for 1.8s.
                 StopScene(false);
-                ArmDropRest(MousePosition);
             }
-            else if (dragMoved && scenePose == "idle") ArmDropRest(MousePosition);
             EnsureTopmost(force: true);
             if (dragMoved) {
                 UpdateAnimationCadence();
@@ -2574,6 +2617,22 @@ public sealed class AvatarForm : Form
             }
         }
         Capture = false;
+    }
+
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if (!dragging || Capture) return;
+        // Capture can be lost without mouse-up (Alt-Tab or another window).
+        bool detached = dragMoved && dragDangle;
+        CancelHoldRest();
+        dragging = dragDangle = holdRestSettled = false;
+        dragSurface = Rectangle.Empty;
+        dragSurfaceWindow = IntPtr.Zero;
+        if (detached) StopScene(false);
+        EnsureTopmost(force: true);
+        UpdateAnimationCadence();
+        Invalidate();
     }
 
     protected override void OnMouseWheel(MouseEventArgs e)
