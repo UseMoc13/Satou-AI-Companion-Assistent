@@ -2,6 +2,26 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-A — Satou & Capri dual-character voice (2026-11-22)
+
+Feature-first roadmap: one shared Python AI core, one resident primary LLM
+(Qwen3.5 4B non-thinking selected by owner), selectable Satou and Capri
+character profiles. Further comparative benchmarks deferred; S12-C2 owner
+validation 1157 tests (2 skipped). No default settings changed in S13-A.
+
+First increment: isolated local Kokoro audition with Capri's licensed
+synthetic voice pack (English); Supertonic audition for Satou, and optional
+two-layer CPU audio effects. Character records are metadata only until
+live context and avatar switching integration. No voice assets committed.
+See [setup, commands and revised roadmap](docs/S13_A_DUAL_CHARACTER_VOICE_20261122.md).
+
+```powershell
+python -m unittest discover -s tests -p "test_character_voice_s13.py" -v
+python -m scripts.audition_characters --character satou
+```
+
+10 focused tests added; Windows listening and dependency setup pending.
+
 ## S12-C1 — Local model quality benchmark (2026-11-22)
 
 S12-B2 owner verified 25 focused tests and real NVIDIA cold probe.
