@@ -848,10 +848,11 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine("TRANSIT / TELEPORT FX", 30, true));
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
-        var effectStyles = new[] { "off", "fade", "electric", "glitch" };
+        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch" };
         var effectLabels = new[] {
             "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
-            "Glitch teleport · pixel distortion"
+            "Glitch teleport · pixel distortion",
+            "Electric + Glitch · hybrid"
         };
         var capriFx = MakeChoice(effectLabels,
             Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
@@ -863,7 +864,7 @@ internal sealed class SettingsForm : Form
                 });
         };
         panel.Controls.Add(SettingRow("Efek Capri Desktop",
-            "Bawaan Electric link (magenta). Dipakai saat summon, hide dan recall sesuai scope.",
+            "Bawaan Electric link. Warna dan geometri dapat dikustomisasi untuk semua model.",
             capriFx, 95));
 
         var otherFx = MakeChoice(effectLabels,
@@ -897,7 +898,7 @@ internal sealed class SettingsForm : Form
 
         var fxSpeeds = new[] { "fast", "normal", "dramatic" };
         var speedFx = MakeChoice(new[] {
-            "Fast", "Normal", "Dramatic"
+            "Fast · 140 ms", "Normal · 360 ms", "Dramatic · 800 ms"
         }, Array.IndexOf(fxSpeeds, getBehavior().TransitSpeed));
         speedFx.SelectedIndexChanged += (_, _) =>
         {
@@ -907,7 +908,7 @@ internal sealed class SettingsForm : Form
                 });
         };
         panel.Controls.Add(SettingRow("Durasi teleport",
-            "Kecepatan hanya memengaruhi FX; Classic leave tetap menyelesaikan 12 frame.",
+            "Fast memotong animasi lama menjadi fade singkat; Normal/Dramatic dapat memakai 12 frame Classic. Eco sedikit lebih lama.",
             speedFx, 92));
 
         var fxIntensities = new[] { "low", "medium", "high" };
@@ -922,9 +923,172 @@ internal sealed class SettingsForm : Form
                 });
         };
         panel.Controls.Add(SettingRow("Intensitas",
-            "Mengatur jumlah arc/partikel; Static Mode tetap mematikan animasi.",
+            "Mengatur densitas efek; Static Mode tetap mematikan animasi.",
             intensity, 90));
 
+
+        panel.Controls.Add(TextLine("DETAIL FX & WARNA", 32, true));
+        panel.Controls.Add(TextLine(
+            "Warna dan geometri berlaku pada model yang memakai Electric, Glitch atau Hybrid. Semua perubahan disimpan otomatis.", 66));
+
+        void ColorSetting(string label, string detail,
+            Func<BehaviorPreferences, string> readColor,
+            Func<BehaviorPreferences, string, BehaviorPreferences> writeColor,
+            Color fallback)
+        {
+            var area = new FlowLayoutPanel {
+                Width = 256, Height = 36, WrapContents = false,
+                BackColor = Surface, Margin = Padding.Empty
+            };
+            var pick = new Button {
+                Width = 170, Height = 32, FlatStyle = FlatStyle.Flat,
+                Margin = new Padding(0, 0, 4, 0), Cursor = Cursors.Hand
+            };
+            var auto = new Button {
+                Text = "Auto", Width = 66, Height = 32,
+                BackColor = Background, ForeColor = Foreground,
+                FlatStyle = FlatStyle.Flat, Margin = Padding.Empty,
+                Cursor = Cursors.Hand
+            };
+            pick.FlatAppearance.BorderColor = Border;
+            auto.FlatAppearance.BorderColor = Border;
+            void Refresh()
+            {
+                var setting = readColor(getBehavior());
+                var color = DockTransitPolicy.ResolveColor(setting, fallback);
+                pick.BackColor = color;
+                pick.ForeColor = (color.R * 299 + color.G * 587 +
+                    color.B * 114) / 1000 > 145 ? Color.Black : Color.White;
+                pick.Text = setting == "auto" ? "Pilih warna…" : setting;
+            }
+            pick.Click += (_, _) => {
+                using var picker = new ColorDialog {
+                    Color = DockTransitPolicy.ResolveColor(
+                        readColor(getBehavior()), fallback),
+                    FullOpen = true, AllowFullOpen = true,
+                    SolidColorOnly = true
+                };
+                if (picker.ShowDialog(this) != DialogResult.OK) return;
+                string hex = $"#{picker.Color.R:X2}{picker.Color.G:X2}{picker.Color.B:X2}";
+                setBehavior(writeColor(getBehavior(), hex));
+                Refresh();
+            };
+            auto.Click += (_, _) => {
+                setBehavior(writeColor(getBehavior(), "auto"));
+                Refresh();
+            };
+            area.Controls.Add(pick);
+            area.Controls.Add(auto);
+            Refresh();
+            panel.Controls.Add(SettingRow(label, detail, area, 82));
+        }
+
+        var capriColors = DockTransitPolicy.Palette("capri-desktop");
+        ColorSetting("Warna listrik utama",
+            "Auto memakai warna pack; pilih warna bebas atau reset Auto.",
+            p => p.TransitPrimaryColor,
+            (p, hex) => p with { TransitPrimaryColor = hex },
+            capriColors.Primary);
+        ColorSetting("Warna aksen / glitch",
+            "Warna garis inti, pixel split, dan burst. Auto sesuai pack.",
+            p => p.TransitSecondaryColor,
+            (p, hex) => p with { TransitSecondaryColor = hex },
+            capriColors.Secondary);
+
+        var patterns = new[] { "clean", "jagged", "fractured", "chaotic" };
+        var patternControl = MakeChoice(new[] {
+            "Clean · garis tenang", "Jagged · zig-zag",
+            "Fractured · cabang terputus", "Chaotic · bentuk abstrak"
+        }, Array.IndexOf(patterns, getBehavior().TransitLinePattern));
+        patternControl.SelectedIndexChanged += (_, _) => {
+            if (patternControl.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitLinePattern = patterns[patternControl.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Bentuk garis listrik",
+            "Pilih garis rapi, zig-zag, pecahan, atau abstrak.", patternControl, 90));
+
+        void FxNumber(string name, string detail, int min, int max,
+            int current, Func<BehaviorPreferences, int, BehaviorPreferences> change,
+            int step = 1)
+        {
+            var numeric = new NumericUpDown {
+                Minimum = min, Maximum = max, Value = Math.Clamp(current, min, max),
+                Increment = step, Width = 220, Height = 30,
+                BackColor = Surface, ForeColor = Foreground,
+                BorderStyle = BorderStyle.FixedSingle,
+                TextAlign = HorizontalAlignment.Center
+            };
+            DarkNative(numeric);
+            numeric.ValueChanged += (_, _) =>
+                setBehavior(change(getBehavior(), (int)numeric.Value));
+            panel.Controls.Add(SettingRow(name, detail, numeric, 78));
+        }
+
+        FxNumber("Jumlah garis", "1–6 garis. Intensitas High menambah arc.",
+            1, 6, getBehavior().TransitLineCount,
+            (p, n) => p with { TransitLineCount = n });
+        FxNumber("Ketebalan garis", "1–6 px, glow mengikuti ukuran.",
+            1, 6, getBehavior().TransitLineWidth,
+            (p, n) => p with { TransitLineWidth = n });
+        FxNumber("Abstraksi / jitter", "0–100. Makin besar, garis makin liar.",
+            0, 100, getBehavior().TransitJitter,
+            (p, n) => p with { TransitJitter = n }, 5);
+        FxNumber("Distorsi glitch", "0–100. Mengatur pecahan piksel dan scan line.",
+            0, 100, getBehavior().TransitGlitchStrength,
+            (p, n) => p with { TransitGlitchStrength = n }, 5);
+
+        var burstCheck = new CheckBox {
+            Text = "Aktifkan burst kecil", AutoSize = true,
+            Checked = getBehavior().TransitShowBurst,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        burstCheck.CheckedChanged += (_, _) =>
+            setBehavior(getBehavior() with { TransitShowBurst = burstCheck.Checked });
+        panel.Controls.Add(SettingRow("Cahaya titik awal/akhir",
+            "Halo kecil pada avatar dan tombol; tidak ada white-flash layar.",
+            burstCheck, 83));
+
+        var customEnabled = new CheckBox {
+            Text = "Custom", Width = 92, AutoSize = false, Height = 30,
+            Checked = getBehavior().TransitCustomDurationMs > 0,
+            BackColor = Surface, ForeColor = Foreground,
+            Margin = new Padding(0, 4, 4, 0)
+        };
+        var customValue = new NumericUpDown {
+            Minimum = 100, Maximum = 1800, Increment = 20,
+            Value = getBehavior().TransitCustomDurationMs > 0
+                ? getBehavior().TransitCustomDurationMs : 400,
+            Width = 110, Height = 30,
+            Enabled = customEnabled.Checked,
+            BackColor = Surface, ForeColor = Foreground,
+            TextAlign = HorizontalAlignment.Center,
+            Margin = Padding.Empty
+        };
+        DarkNative(customValue);
+        var customPanel = new FlowLayoutPanel {
+            Width = 250, Height = 36, WrapContents = false,
+            BackColor = Surface, Margin = Padding.Empty
+        };
+        customPanel.Controls.Add(customEnabled);
+        customPanel.Controls.Add(customValue);
+        customEnabled.CheckedChanged += (_, _) => {
+            customValue.Enabled = customEnabled.Checked;
+            setBehavior(getBehavior() with {
+                TransitCustomDurationMs = customEnabled.Checked
+                    ? (int)customValue.Value : 0
+            });
+        };
+        customValue.ValueChanged += (_, _) => {
+            if (customEnabled.Checked)
+                setBehavior(getBehavior() with {
+                    TransitCustomDurationMs = (int)customValue.Value
+                });
+        };
+        panel.Controls.Add(SettingRow("Durasi custom (ms)",
+            "100–1800 ms. Saat Custom aktif, preset Fast/Normal/Dramatic diabaikan.",
+            customPanel, 94));
 
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
