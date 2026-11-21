@@ -12,7 +12,8 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from scripts.benchmark_stt_audio_s10_5 import (
-    SCHEMA, evaluate_profiles, load_audio_manifest, initialize_single_manifest, main,
+    SCHEMA, evaluate_profiles, load_audio_manifest, initialize_single_manifest,
+    append_audio_sample, main,
 )
 from satou.tools.registry import SafeToolRegistry
 
@@ -50,6 +51,50 @@ class LocalSttAudioBenchmarkTests(unittest.TestCase):
         data = self.manifest.read_text(encoding="utf-8")
         self.manifest.write_text(data, encoding="utf-8-sig")
         self.assertEqual(len(load_audio_manifest(self.manifest)), 1)
+
+    def test_append_wav_adds_one_validated_sample_and_preserves_existing(self):
+        second = self.root / "mic02.wav"
+        with wave.open(str(second), "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(16000)
+            wav.writeframes(b"\x00\x00" * 16000)
+        with redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main([
+                "--manifest", str(self.manifest), "--add-sample",
+                "--id", "mic-02", "--audio", "mic02.wav",
+                "--language", "en", "--reference", "Find text Save on screen",
+            ]), 0)
+        self.assertNotIn("Find text", output.getvalue())
+        rows = load_audio_manifest(self.manifest)
+        self.assertEqual([r["id"] for r in rows], ["mic-01", "mic-02"])
+        self.assertEqual(rows[0]["reference"], "Cari teks Error di layar")
+        self.assertEqual(rows[1]["language"], "en")
+        before = self.manifest.read_bytes()
+        for supplied_id, audio in (("mic-02", "mic02.wav"),
+                                  ("mic-03", "mic02.wav"),
+                                  ("mic-03", "missing.wav")):
+            with self.subTest(supplied_id=supplied_id, audio=audio), \
+                 redirect_stderr(io.StringIO()) as error, \
+                 self.assertRaises(SystemExit) as caught:
+                main([
+                    "--manifest", str(self.manifest), "--add-sample",
+                    "--id", supplied_id, "--audio", audio,
+                    "--language", "en", "--reference", "Find text Safe",
+                ])
+            self.assertEqual(caught.exception.code, 2)
+            self.assertEqual(self.manifest.read_bytes(), before)
+            self.assertNotIn("Find text Safe", error.getvalue())
+        self.assertFalse(list(self.root.glob(".satou-stt-audio-*.json")))
+
+    def test_append_rejects_invalid_metadata_without_changing_manifest(self):
+        prior = self.manifest.read_bytes()
+        with self.assertRaises(ValueError):
+            append_audio_sample(
+                self.manifest, sample_id="../escape", audio="mic02.wav",
+                language="id", reference="Sensitive testing",
+            )
+        self.assertEqual(self.manifest.read_bytes(), prior)
 
     def test_d1_manifest_initializer_uses_existing_audio_and_never_overwrites(self):
         self.manifest.unlink()
