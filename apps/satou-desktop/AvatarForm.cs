@@ -426,10 +426,22 @@ public sealed class AvatarForm : Form
         // original geometric fallback. The UI never interprets image as a tool.
         if (spriteAssets != null)
         {
-            var elapsed = Math.Max(0L, Environment.TickCount64 - phaseStartedAt);
-            spriteAssets.Draw(g, voicePhase, avatarHeight, Width, Height, elapsed);
+            try
+            {
+                var elapsed = Math.Max(0L, Environment.TickCount64 - phaseStartedAt);
+                spriteAssets.Draw(g, voicePhase, avatarHeight, Width, Height, elapsed);
+            }
+            catch (Exception exc) when (exc is ArgumentException
+                                        or System.Runtime.InteropServices.ExternalException
+                                        or InvalidOperationException)
+            {
+                // Malformed/corrupted local artwork must never kill the avatar.
+                spriteAssets.Dispose();
+                spriteAssets = null;
+                spriteStatus = "Sprite render failed (fallback)";
+            }
         }
-        else
+        if (spriteAssets == null)
         {
         // Temporary original geometric character, always available offline.
         var eyeColor = voicePhase switch
