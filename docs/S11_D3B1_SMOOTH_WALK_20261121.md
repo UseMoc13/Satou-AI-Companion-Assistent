@@ -2,9 +2,9 @@
 
 ## Baseline
 
-Owner recorded Classic Capri walking on Windows and asked for smoother movement and walk→idle transitions. At the previous D3B gate the Windows log showed **278 smoke checks PASS**, desktop build success, and successful \`python main.py --voice --avatar\` startup. That confirms compilation and policy tests, not visual smoothness.
+Owner recorded Classic Capri walking on Windows and asked for smoother movement and walk→idle transitions. At the previous D3B gate the Windows log showed **278 smoke checks PASS**, desktop build success, and successful `python main.py --voice --avatar` startup. That confirms compilation and policy tests, not visual smoothness.
 
-This patch starts from \`feature/s11-d3b-walk-direction-settle\` on a new independent branch, and does **not** modify Python audio, model routing, tool permissions, teleport FX, or avatar artwork.
+This patch starts from `feature/s11-d3b-walk-direction-settle` on a new independent branch, and does **not** modify Python audio, model routing, tool permissions, teleport FX, or avatar artwork.
 
 ## Why the old version looked abrupt
 
@@ -16,25 +16,25 @@ This patch starts from \`feature/s11-d3b-walk-direction-settle\` on a new indepe
 
 ## S11-D3B1 changes
 
-- Window position and transitions update at **30 FPS (Balanced)** while the native \`walk.png\` artwork continues at **12 FPS**. **Eco stays capped at 6 FPS**, **Static stays disabled**. This only affects active walking or the short settling window.
+- Window position and transitions update at **30 FPS (Balanced)** while the native `walk.png` artwork continues at **12 FPS**. **Eco stays capped at 6 FPS**, **Static stays disabled**. This only affects active walking or the short settling window.
 - Position uses a bounded trapezoidal velocity curve: smooth acceleration/deceleration for up to 150 ms at each end; total distance, end time and configured average px/second remain identical.
 - Classic pose entry uses a **110ms** eased blend and natural end uses a **150ms** eased blend, replacing the longer 260ms ghosting window. Between transitions a single walk sprite is rendered.
 - Consecutive clicks in the same direction while walking maintain the original walk animation epoch rather than restarting at frame 0.
 - End-of-walk captures the actual walk opacity for short/edge-limited steps and never jumps from a partially visible sprite to full opacity at settling.
-- Only the existing Classic 240×384 \`walk.png\` is eligible; Modern and other models keep their own family artwork with no cross-family mixing.
+- Only the existing Classic 240×384 `walk.png` is eligible; Modern and other models keep their own family artwork with no cross-family mixing.
 - The same opt-in button actions, cancellation rules, monitor bounds, visual-only settings and voice/tool isolation remain unchanged.
 
 ## Windows verification
 
 Run from the Satou repository root:
 
-\`\`\`powershell
+```powershell
 git fetch origin
 git switch --track origin/feature/s11-d3b1-smooth-walk
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 python main.py --voice --avatar
-\`\`\`
+```
 
 ## Visual test checklist
 
