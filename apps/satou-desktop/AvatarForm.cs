@@ -62,6 +62,7 @@ public sealed class AvatarForm : Form
     private long walkSettleStartedAt = -1;
     private long walkLastFrameAge;
     private bool walkSettleFlipped;
+    private float walkSettleInitialOpacity = 1f;
     // Keep native walk animation phase independent of the frame-rate of
     // desktop window motion; repeated same-direction steps do not restart art.
     private long walkVisualEpoch = -1;
@@ -595,6 +596,11 @@ public sealed class AvatarForm : Form
             desktopAnimations?.HasClassicWalk == true &&
             voicePhase == "idle" && motionMode != "static";
         walkSettleFlipped = FlipWalkSprite(walk.Direction);
+        // A very short edge-limited step may end before its 110ms entrance
+        // finishes. Do not snap its last faint frame to full opacity.
+        walkSettleInitialOpacity = walkEnterStartedAt >= 0
+            ? AvatarWalkController.EnterOpacity(now - walkEnterStartedAt)
+            : 1f;
         walkLastFrameAge = Math.Max(0L,
             now - (walkVisualEpoch >= 0 ? walkVisualEpoch : walk.StartedAt));
         walkVisualEpoch = walkEnterStartedAt = -1;
@@ -1403,8 +1409,9 @@ public sealed class AvatarForm : Form
                     if (painted && !walk.Active && classicWalk &&
                         walkSettleStartedAt >= 0)
                     {
-                        float remaining = AvatarWalkController.SettleOpacity(
-                            now - walkSettleStartedAt);
+                        float remaining = walkSettleInitialOpacity *
+                            AvatarWalkController.SettleOpacity(
+                                now - walkSettleStartedAt);
                         if (remaining > 0.001f)
                             desktopAnimations.Draw(g, "walk",
                                 walkLastFrameAge, avatarHeight, Width, Height,
