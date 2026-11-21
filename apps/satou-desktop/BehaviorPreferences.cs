@@ -35,7 +35,10 @@ internal sealed record BehaviorPreferences(
     int TransitJitter = 50,
     int TransitGlitchStrength = 45,
     bool TransitShowBurst = true,
-    int TransitCustomDurationMs = 0)
+    int TransitCustomDurationMs = 0,
+    bool WalkEnabled = false,
+    int WalkSpeedPx = 220,
+    int WalkDistancePx = 180)
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
@@ -55,7 +58,9 @@ internal sealed record BehaviorPreferences(
         TransitJitter is >= 0 and <= 100 &&
         TransitGlitchStrength is >= 0 and <= 100 &&
         (TransitCustomDurationMs == 0 ||
-         TransitCustomDurationMs is >= 100 and <= 1800);
+         TransitCustomDurationMs is >= 100 and <= 1800) &&
+        WalkSpeedPx is >= AvatarWalkController.MinSpeed and <= AvatarWalkController.MaxSpeed &&
+        WalkDistancePx is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance;
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -85,7 +90,8 @@ internal sealed record BehaviorPreferences(
                 "TransitPrimaryColor", "TransitSecondaryColor",
                 "TransitLinePattern", "TransitLineCount", "TransitLineWidth",
                 "TransitJitter", "TransitGlitchStrength",
-                "TransitShowBurst", "TransitCustomDurationMs"
+                "TransitShowBurst", "TransitCustomDurationMs",
+                "WalkEnabled", "WalkSpeedPx", "WalkDistancePx"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -120,7 +126,8 @@ internal sealed record BehaviorPreferences(
                 }
                 else if (property.Name is ("TransitLineCount" or
                          "TransitLineWidth" or "TransitJitter" or
-                         "TransitGlitchStrength" or "TransitCustomDurationMs"))
+                         "TransitGlitchStrength" or "TransitCustomDurationMs" or
+                         "WalkSpeedPx" or "WalkDistancePx"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
