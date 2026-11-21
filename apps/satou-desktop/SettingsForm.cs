@@ -620,7 +620,7 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow(label, description, check, 82));
         }
 
-        void Number(string label, string description,
+        NumericUpDown Number(string label, string description,
             int min, int max, int step, int initial,
             Func<BehaviorPreferences, int, BehaviorPreferences> update)
         {
@@ -634,6 +634,7 @@ internal sealed class SettingsForm : Form
             control.ValueChanged += (_, _) =>
                 setBehavior(update(getBehavior(), (int)control.Value));
             panel.Controls.Add(SettingRow(label, description, control, 89));
+            return control;
         }
 
         Toggle("Master random events",
@@ -663,30 +664,53 @@ internal sealed class SettingsForm : Form
 
         // Keep low/high paired ranges valid even when the user edits one
         // bound before the other. Never silently discard a valid setting.
-        Number("Jarak minimum (px)", "40–400 px.",
+        var minDistance = Number("Jarak minimum (px)", "40–400 px.",
             40, 400, 10, current.SceneMoveMinDistance,
             (p, v) => p with {
                 SceneMoveMinDistance = v,
                 SceneMoveMaxDistance = Math.Max(v, p.SceneMoveMaxDistance)
             });
-        Number("Jarak maksimum (px)", "40–400 px.",
+        var maxDistance = Number("Jarak maksimum (px)", "40–400 px.",
             40, 400, 10, current.SceneMoveMaxDistance,
             (p, v) => p with {
                 SceneMoveMaxDistance = v,
                 SceneMoveMinDistance = Math.Min(v, p.SceneMoveMinDistance)
             });
-        Number("Kecepatan minimum (px/s)", "80–480 px/detik.",
+        var minSpeed = Number("Kecepatan minimum (px/s)", "80–480 px/detik.",
             80, 480, 20, current.SceneMoveMinSpeed,
             (p, v) => p with {
                 SceneMoveMinSpeed = v,
                 SceneMoveMaxSpeed = Math.Max(v, p.SceneMoveMaxSpeed)
             });
-        Number("Kecepatan maksimum (px/s)", "80–480 px/detik.",
+        var maxSpeed = Number("Kecepatan maksimum (px/s)", "80–480 px/detik.",
             80, 480, 20, current.SceneMoveMaxSpeed,
             (p, v) => p with {
                 SceneMoveMaxSpeed = v,
                 SceneMoveMinSpeed = Math.Min(v, p.SceneMoveMinSpeed)
             });
+
+        // If the minimum is raised beyond its maximum, the validated JSON
+        // increases the maximum too (and vice versa). Keep both UI values
+        // synchronized so the displayed pair always matches the real prefs.
+        bool syncingRanges = false;
+        void SyncRanges(object? _, EventArgs __)
+        {
+            if (syncingRanges) return;
+            syncingRanges = true;
+            try
+            {
+                var p = getBehavior();
+                minDistance.Value = p.SceneMoveMinDistance;
+                maxDistance.Value = p.SceneMoveMaxDistance;
+                minSpeed.Value = p.SceneMoveMinSpeed;
+                maxSpeed.Value = p.SceneMoveMaxSpeed;
+            }
+            finally { syncingRanges = false; }
+        }
+        minDistance.ValueChanged += SyncRanges;
+        maxDistance.ValueChanged += SyncRanges;
+        minSpeed.ValueChanged += SyncRanges;
+        maxSpeed.ValueChanged += SyncRanges;
 
         panel.Controls.Add(TextLine("EMOTE, PERCH & TELEPORT", 30, true));
         Number("Interval emote (detik)", "30–360 detik untuk tidur, menari, duduk atau berbaring.",
