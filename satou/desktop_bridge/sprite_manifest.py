@@ -44,6 +44,8 @@ def png_dimensions(path: Path) -> tuple[int, int]:
             or head[12:16] != b"IHDR"):
         raise SpriteManifestError("invalid_png_header")
     width, height = struct.unpack(">II", head[16:24])
+    if head[24] != 8 or head[25] != 6:
+        raise SpriteManifestError("expected_8_bit_rgba_png")
     if (width < 1 or height < 1 or width > MAX_SHEET_WIDTH
             or height > MAX_SHEET_HEIGHT or width * height > MAX_PNG_PIXELS):
         raise SpriteManifestError("invalid_png_dimensions")
@@ -58,8 +60,19 @@ def validate_sprite_manifest(folder: Path) -> dict[str, object]:
         raise SpriteManifestError("missing_manifest")
     if manifest_path.stat().st_size > MAX_MANIFEST_BYTES:
         raise SpriteManifestError("oversized_manifest")
+    def reject_duplicate_keys(pairs: list[tuple[str, object]]) -> dict[str, object]:
+        result: dict[str, object] = {}
+        for key, value in pairs:
+            if key in result:
+                raise SpriteManifestError("duplicate_manifest_property")
+            result[key] = value
+        return result
+
     try:
-        data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        data = json.loads(
+            manifest_path.read_text(encoding="utf-8"),
+            object_pairs_hook=reject_duplicate_keys,
+        )
     except (ValueError, UnicodeError) as exc:
         raise SpriteManifestError("invalid_manifest_json") from exc
     if type(data) is not dict or set(data) != {
