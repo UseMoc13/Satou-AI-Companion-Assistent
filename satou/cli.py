@@ -840,8 +840,15 @@ def main():
         if args.avatar:
             from satou.desktop_bridge.voice_feed import VisualVoiceFeed
             feed = VisualVoiceFeed.launch()
+            engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None)
+            if feed is not None:
+                feed.bind_chat_callback(
+                    lambda request_id, question: engine.events.put(
+                        ("gui_chat", (request_id, question, feed))
+                    )
+                )
             try:
-                VoiceEngine(ai, phase_listener=feed.publish if feed else None).run()
+                engine.run()
             finally:
                 if feed is not None:
                     feed.close()
