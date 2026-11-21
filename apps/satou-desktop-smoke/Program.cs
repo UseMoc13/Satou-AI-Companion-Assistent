@@ -930,7 +930,8 @@ try
     Verify(!DockTransitPolicy.UseClassicLeave("fast", "balanced", 0) &&
         DockTransitPolicy.UseClassicLeave("normal", "balanced", 0) &&
         !DockTransitPolicy.UseClassicLeave("normal", "balanced", 250) &&
-        DockTransitPolicy.UseClassicLeave("dramatic", "balanced", 1100),
+        DockTransitPolicy.UseClassicLeave("dramatic", "balanced", 1100) &&
+        DockTransitPolicy.UseClassicLeave("fast", "balanced", 1000),
         "Fast and short custom durations bypass long Classic leave sprite");
     var fxBounds = DockTransitPolicy.BoundsFor(
         new Point(-500, 300), new Point(800, 900),
