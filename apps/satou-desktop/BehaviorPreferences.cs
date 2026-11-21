@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.IO;
 using System.Text.Json;
 
@@ -57,9 +58,51 @@ internal sealed record BehaviorPreferences(
     int ScenePerchSeconds = 90,
     int SceneLaydownSeconds = 75,
     bool SceneRandomTurn = false,
-    int SceneTurnIntervalSeconds = 60)
+    int SceneTurnIntervalSeconds = 60,
+    int CapriPerchScale = 100,
+    int CapriLaydownScale = 100,
+    int CapriSleepScale = 100,
+    int CapriPerchTaskbarX = 0,
+    int CapriPerchTaskbarY = 0,
+    int CapriLaydownTaskbarX = 0,
+    int CapriLaydownTaskbarY = 0,
+    int CapriPerchWindowX = 0,
+    int CapriPerchWindowY = 0,
+    int CapriLaydownWindowX = 0,
+    int CapriLaydownWindowY = 0)
 {
     internal static BehaviorPreferences Default => new();
+
+    internal int PosePercent(string pose) => pose switch {
+        "perch" => CapriPerchScale,
+        "laydown" => CapriLaydownScale,
+        "sleep" => CapriSleepScale,
+        _ => 100
+    };
+
+    internal int PoseHeight(string pose, int globalHeight) =>
+        Math.Max(1, (int)Math.Round(globalHeight * PosePercent(pose) / 100.0));
+
+    internal Point SurfaceOffset(string pose, bool taskbar) =>
+        (pose == "laydown", taskbar) switch {
+            (true, true) => new(CapriLaydownTaskbarX, CapriLaydownTaskbarY),
+            (true, false) => new(CapriLaydownWindowX, CapriLaydownWindowY),
+            (false, true) => new(CapriPerchTaskbarX, CapriPerchTaskbarY),
+            _ => new(CapriPerchWindowX, CapriPerchWindowY)
+        };
+
+    internal bool CalibrationDiffers(BehaviorPreferences previous) =>
+        CapriPerchScale != previous.CapriPerchScale ||
+        CapriLaydownScale != previous.CapriLaydownScale ||
+        CapriSleepScale != previous.CapriSleepScale ||
+        CapriPerchTaskbarX != previous.CapriPerchTaskbarX ||
+        CapriPerchTaskbarY != previous.CapriPerchTaskbarY ||
+        CapriLaydownTaskbarX != previous.CapriLaydownTaskbarX ||
+        CapriLaydownTaskbarY != previous.CapriLaydownTaskbarY ||
+        CapriPerchWindowX != previous.CapriPerchWindowX ||
+        CapriPerchWindowY != previous.CapriPerchWindowY ||
+        CapriLaydownWindowX != previous.CapriLaydownWindowX ||
+        CapriLaydownWindowY != previous.CapriLaydownWindowY;
     internal bool Valid =>
         ExpressionMode is ("events" or "adaptive-preview") &&
         CapriPoseFamily.IsValid(CapriDesktopPose) &&
@@ -90,6 +133,17 @@ internal sealed record BehaviorPreferences(
         ScenePerchSeconds is >= 5 and <= 600 &&
         SceneLaydownSeconds is >= 5 and <= 600 &&
         SceneTurnIntervalSeconds is >= 10 and <= 360 &&
+        CapriPerchScale is >= 50 and <= 150 &&
+        CapriLaydownScale is >= 50 and <= 150 &&
+        CapriSleepScale is >= 50 and <= 150 &&
+        CapriPerchTaskbarX is >= -200 and <= 200 &&
+        CapriPerchTaskbarY is >= -200 and <= 200 &&
+        CapriLaydownTaskbarX is >= -200 and <= 200 &&
+        CapriLaydownTaskbarY is >= -200 and <= 200 &&
+        CapriPerchWindowX is >= -200 and <= 200 &&
+        CapriPerchWindowY is >= -200 and <= 200 &&
+        CapriLaydownWindowX is >= -200 and <= 200 &&
+        CapriLaydownWindowY is >= -200 and <= 200 &&
         SceneMoveMinDistance is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
         SceneMoveMaxDistance is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
         SceneMoveMinDistance <= SceneMoveMaxDistance &&
@@ -106,7 +160,7 @@ internal sealed record BehaviorPreferences(
         try
         {
             var path = PathFor(root);
-            if (!File.Exists(path) || new FileInfo(path).Length > 2048 ||
+            if (!File.Exists(path) || new FileInfo(path).Length > 4096 ||
                 (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                 return Default;
             var json = File.ReadAllText(path);
@@ -136,7 +190,18 @@ internal sealed record BehaviorPreferences(
                 "SceneMoveMinSpeed", "SceneMoveMaxSpeed",
                 "SceneMoveMinIntervalSeconds", "SceneSleepSeconds",
                 "ScenePerchSeconds", "SceneLaydownSeconds",
-                "SceneRandomTurn", "SceneTurnIntervalSeconds"
+                "SceneRandomTurn", "SceneTurnIntervalSeconds",
+                "CapriPerchScale",
+                "CapriLaydownScale",
+                "CapriSleepScale",
+                "CapriPerchTaskbarX",
+                "CapriPerchTaskbarY",
+                "CapriLaydownTaskbarX",
+                "CapriLaydownTaskbarY",
+                "CapriPerchWindowX",
+                "CapriPerchWindowY",
+                "CapriLaydownWindowX",
+                "CapriLaydownWindowY"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -179,7 +244,18 @@ internal sealed record BehaviorPreferences(
                          "SceneMoveMaxDistance" or "SceneMoveMinSpeed" or
                          "SceneMoveMaxSpeed" or "SceneMoveMinIntervalSeconds" or
                          "SceneSleepSeconds" or "ScenePerchSeconds" or
-                         "SceneLaydownSeconds" or "SceneTurnIntervalSeconds"))
+                         "SceneLaydownSeconds" or "SceneTurnIntervalSeconds" or
+                         "CapriPerchScale" or
+                         "CapriLaydownScale" or
+                         "CapriSleepScale" or
+                         "CapriPerchTaskbarX" or
+                         "CapriPerchTaskbarY" or
+                         "CapriLaydownTaskbarX" or
+                         "CapriLaydownTaskbarY" or
+                         "CapriPerchWindowX" or
+                         "CapriPerchWindowY" or
+                         "CapriLaydownWindowX" or
+                         "CapriLaydownWindowY"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
