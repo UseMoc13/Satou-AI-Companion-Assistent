@@ -706,7 +706,7 @@ public sealed class AvatarForm : Form
                     Size, avatarHeight, out chosenWindow, out target,
                     Location)
                 : CompanionWindowSurfaces.TryTaskbar(screen, Size,
-                    avatarHeight, out target, Location);
+                    avatarHeight, out target, Location, lying: lying);
             if (!found)
             {
                 ShowSurfaceHint(window
@@ -1302,7 +1302,7 @@ public sealed class AvatarForm : Form
                         Location);
                 if (!found)
                     found = CompanionWindowSurfaces.TryTaskbar(screen,
-                        Size, avatarHeight, out target, Location);
+                        Size, avatarHeight, out target, Location, lying: true);
                 if (found) BeginRandomSceneTeleport(ambient: true,
                     fixedDestination: target, fixedPose: "laydown",
                     fixedWindow: targetWindow,
@@ -1816,9 +1816,10 @@ public sealed class AvatarForm : Form
         if (packId == AvatarPackStore.CorePackId && capriVisualAssets != null)
             width = Math.Max(width, avatarHeight + 28);
         if (packId == "capri-desktop" && desktopAnimations != null)
+            // Fit the widest native event cell (laydown_glitch 440px)
+            // without cropping the mirrored body or changing width per pose.
             width = Math.Max(width, (int)Math.Ceiling(
-                avatarHeight * CapriPoseFamily.For(behaviorPreferences.CapriDesktopPose)
-                    .CellWidth / 384f + 28));
+                avatarHeight * 440f / 384f + 28));
         return new Size(width, avatarHeight + 10);
     }
 
@@ -2226,18 +2227,23 @@ public sealed class AvatarForm : Form
 
         Point proposed = new(windowStart.X + dx, windowStart.Y + dy);
         Rectangle screen = Screen.FromPoint(pointer).Bounds;
+        // Taskbar/window rest poses may already extend below the screen.
+        // Do not classify valid bottom overflow as a lifted dangle.
+        int overflow = packId == "capri-desktop"
+            ? CompanionScenePolicy.BottomOverflowAllowance(Size, avatarHeight) : 0;
+        var dragBounds = Rectangle.FromLTRB(screen.Left, screen.Top,
+            screen.Right, screen.Bottom + overflow);
         bool hanging = CompanionScenePolicy.OutsideSafeArea(
-            proposed, Size, screen);
+            proposed, Size, dragBounds);
         bool useDangle = CompanionScenePolicy.UseDangleWhileDragging(
             scenePose, dx, dy, hanging);
         if (useDangle && !dragDangle)
             dragDangleStartedAt = Environment.TickCount64;
+        bool changedDangle = dragDangle != useDangle;
         dragDangle = useDangle;
-        Location = new Point(
-            Math.Clamp(proposed.X, screen.Left,
-                Math.Max(screen.Left, screen.Right - Width)),
-            Math.Clamp(proposed.Y, screen.Top,
-                Math.Max(screen.Top, screen.Bottom - Height)));
+        Location = CompanionScenePolicy.ClampDrag(proposed, Size,
+            screen, avatarHeight, packId == "capri-desktop");
+        if (changedDangle) UpdateAnimationCadence();
         // Detach from its former app window without discarding a
         // chosen perch/laydown animation. The user controls its pose.
         if (sceneWindow != IntPtr.Zero) sceneWindow = IntPtr.Zero;
@@ -2262,6 +2268,9 @@ public sealed class AvatarForm : Form
         {
             bool clicked = dragging && !dragMoved;
             bool exceeded = dragMoved && dragDangle;
+            if (dragMoved)
+                lastFacingDirection = CompanionScenePolicy.FacingAfterHorizontalDrag(
+                    lastFacingDirection, MousePosition.X - lastDragMouseX);
             dragging = false;
             dragDangle = false;
             if (clicked)
@@ -2276,6 +2285,7 @@ public sealed class AvatarForm : Form
                 StopScene(false);
             }
             if (dragMoved) {
+                UpdateAnimationCadence();
                 SaveVisualPreferences();
                 EnsureTopmost(force: true);
                 Invalidate();
@@ -2505,7 +2515,9 @@ public sealed class AvatarForm : Form
                 // frame. During short transitions, keep the established
                 // Classic standing body behind the fading walk art so the
                 // avatar does not blink or vanish.
-                painted = movingWithArt && enterOpacity >= 0.999f &&
+                // Give walking frames priority for the actual movement.
+                // Do not let the idle-blend path conceal a short step.
+                painted = movingWithArt &&
                     desktopAnimations.Draw(g, "walk", walkAge,
                         avatarHeight, Width, Height,
                         flipHorizontal: FlipWalkSprite(walk.Direction));
