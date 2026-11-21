@@ -576,7 +576,7 @@ public sealed class AvatarForm : Form
             RequestVerticalMove(action == "up" ? -1 : 1);
             return;
         }
-        if (action == "idle") { StopScene(true); return; }
+        if (action == "idle") { StopWalk(); StopScene(true); return; }
         if (packId != "capri-desktop" || desktopAnimations == null)
             return;
         if (action == "teleport") {
@@ -785,7 +785,13 @@ public sealed class AvatarForm : Form
                         behaviorPreferences, TopMost);
                     if (sceneTeleportOverlay.SetProgress(0))
                         sceneTeleportOverlay.Show();
-                    else CancelSceneTeleport();
+                    else
+                    {
+                        // An optional overlay failure must not cancel
+                        // valid native leave/arrive or safe teleport logic.
+                        sceneTeleportOverlay.Dispose();
+                        sceneTeleportOverlay = null;
+                    }
                 }
             }
             catch (Exception ex) when (ex is ArgumentException or
