@@ -18,6 +18,8 @@ internal sealed class AvatarWalkController
     internal Point Destination { get; private set; }
     internal long StartedAt { get; private set; }
     internal int DurationMs { get; private set; }
+    internal int Direction { get; private set; }
+    internal bool EdgeLimited { get; private set; }
 
     internal bool Start(Point current, int direction, int distancePx,
         int speedPxPerSecond, Rectangle workingArea, Size window, long now)
@@ -44,6 +46,8 @@ internal sealed class AvatarWalkController
             workingArea.Left, rightBound);
         if (targetX == current.X) return false; // Already at this edge.
 
+        Direction = direction;
+        EdgeLimited = targetX != current.X + direction * distancePx;
         Origin = current;
         Destination = new Point(targetX, current.Y); // Fixed ground height.
         StartedAt = now;
@@ -72,5 +76,7 @@ internal sealed class AvatarWalkController
         Active = false;
         StartedAt = 0;
         DurationMs = 0;
+        Direction = 0;
+        EdgeLimited = false;
     }
 }
