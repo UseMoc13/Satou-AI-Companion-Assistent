@@ -502,9 +502,10 @@ internal sealed class SettingsForm : Form
         orientation.SelectedIndexChanged += (_, _) => { if (orientation.SelectedIndex >= 0) setDock(getDock() with { Orientation = orientations[orientation.SelectedIndex] }); };
         panel.Controls.Add(SettingRow("Orientasi",
             "Urutan kontrol tetap sama dalam Horizontal maupun Vertical.", orientation, 78));
-        var directions = new[] { "bottom-to-top", "top-to-bottom" };
+        var directions = new[] { "bottom-to-top", "top-to-bottom", "stacked" };
         var direction = MakeChoice(
-            new[] { "Bawah → Atas (-90°)", "Atas → Bawah (+90°)" },
+            new[] { "Bawah → Atas (-90°)", "Atas → Bawah (+90°)",
+                    "Huruf ke bawah (C / a / p / r / i)" },
             Array.IndexOf(directions, getDock().VerticalTextDirection));
         direction.SelectedIndexChanged += (_, _) =>
         {
@@ -514,8 +515,7 @@ internal sealed class SettingsForm : Form
                 });
         };
         panel.Controls.Add(SettingRow("Arah teks vertikal",
-            "Nama model ikut diputar, bukan memperlebar dock.",
-            direction, 82));
+            "Putar teks atau susun tiap huruf rapat ke bawah.", direction, 92));
         var initial = getDock().Collapsed ? 2 : getDock().Compact ? 1 : 0;
         var layoutMode = MakeChoice(new[] {
             "Normal · nama & seluruh tombol",
@@ -563,6 +563,50 @@ internal sealed class SettingsForm : Form
         }
         Toggle("Nama model", "Tampilkan nama karakter aktif di dock.", getDock().ShowName,
             v => setDock(getDock() with { ShowName = v }));
+        var nameModes = new[] { "first-word", "full", "custom" };
+        var nameChoice = MakeChoice(new[] {
+            "Kata pertama (default · Capri)", "Nama lengkap (Capri Desktop)",
+            "Nama sendiri (rename)"
+        }, Array.IndexOf(nameModes,getDock().NameMode));
+        nameChoice.SelectedIndexChanged += (_, _) =>
+        {
+            if (nameChoice.SelectedIndex >= 0)
+                setDock(getDock() with { NameMode = nameModes[nameChoice.SelectedIndex] });
+        };
+        panel.Controls.Add(SettingRow("Aturan nama dock",
+            "Hanya label visual, tidak mengubah AI, voice atau karakter.",
+            nameChoice, 94));
+        var customName = new TextBox {
+            Text = getDock().CustomName, MaxLength = 32,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle, Width = 200
+        };
+        DarkNative(customName);
+        customName.TextChanged += (_, _) =>
+        {
+            var value = customName.Text.Trim();
+            if (DockPreferences.ValidCustomName(value))
+                setDock(getDock() with { CustomName = value });
+        };
+        panel.Controls.Add(SettingRow("Rename nama dock",
+            "Untuk Nama sendiri. 1–32 huruf/angka dan spasi.",
+            customName, 82));
+        panel.Controls.Add(TextLine(
+            "Nama kosong akan menggunakan kata pertama. Nama custom tidak mengubah personality atau memory AI.",
+            64));
+        var spawnSides = new[] { "auto", "top", "bottom", "left", "right" };
+        var spawn = MakeChoice(new[] {
+            "Otomatis (horizontal atas, vertikal kiri)", "Atas dock",
+            "Bawah dock", "Kiri dock", "Kanan dock"
+        }, Array.IndexOf(spawnSides, getDock().SpawnSide));
+        spawn.SelectedIndexChanged += (_, _) =>
+        {
+            if (spawn.SelectedIndex >= 0)
+                setDock(getDock() with { SpawnSide = spawnSides[spawn.SelectedIndex] });
+        };
+        panel.Controls.Add(SettingRow("Area spawn avatar",
+            "Jika sisi pilihan tidak muat, sistem mencari sisi aman.",
+            spawn, 98));
         Toggle("Indikator status", "Tampilkan titik status voice.", getDock().ShowStatus,
             v => setDock(getDock() with { ShowStatus = v }));
         Toggle("Kunci posisi", "Mencegah dock tergeser secara tidak sengaja.", getDock().LockPosition,

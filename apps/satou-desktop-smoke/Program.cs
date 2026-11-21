@@ -335,6 +335,88 @@ try
     Verify(DockPreferences.Load(root) == DockPreferences.Default,
         "duplicate direction properties rejected");
 
+    // S11-D2A0.5: name presentation and safe, adaptive avatar spawn.
+    var displayDefault = DockPreferences.Default;
+    Verify(displayDefault.NameMode == "first-word" &&
+        displayDefault.DisplayName("Capri Desktop") == "Capri" &&
+        displayDefault.DisplayName("Satou") == "Satou",
+        "dock defaults to first word of active visual model name");
+    Verify((displayDefault with { NameMode = "full" }).DisplayName("Capri Desktop") ==
+        "Capri Desktop", "full name display remains an option");
+    var renamed = displayDefault with { NameMode = "custom", CustomName = "Neo Capri",
+        SpawnSide = "left", Orientation = "vertical",
+        VerticalTextDirection = "stacked" };
+    Verify(renamed.Valid && renamed.DisplayName("Capri Desktop") == "Neo Capri" &&
+        DockPreferences.Save(root, renamed) && DockPreferences.Load(root) == renamed,
+        "renamed dock label, stacked text and spawn side persist");
+    Verify((renamed with { CustomName = "" }).DisplayName("Capri Desktop") == "Capri",
+        "empty custom label safely falls back to first word");
+    Verify(!DockPreferences.Save(root, renamed with { CustomName = "../outside" }) &&
+        !DockPreferences.Save(root, renamed with { CustomName = new string('a',33) }) &&
+        !DockPreferences.Save(root, renamed with { CustomName = "line\nfeed" }),
+        "invalid, overlong or multiline custom labels rejected");
+    Verify(!DockPreferences.Save(root, renamed with { NameMode = "unknown" }) &&
+        !DockPreferences.Save(root, renamed with { SpawnSide = "diagonal" }),
+        "unknown name and spawn modes rejected without overwriting settings");
+    Verify(DockPreferences.Load(root) == renamed, "invalid dock naming preferences do not overwrite valid ones");
+    var stacked = DockNameText.StackedGlyphs("Capri", 9);
+    Verify(stacked.Length == 5 && stacked[0] == "C" && stacked[1] == "a" &&
+        stacked[2] == "p" && stacked[3] == "r" && stacked[4] == "i",
+        "stacked label displays Capri as close-spaced individual letters");
+    Verify(DockNameText.StackedGlyphs("e\u0301lan", 9).Length == 4,
+        "vertical letter mode preserves combining marks");
+    Verify(DockNameText.StackedGlyphs("VeryLongCustomName", 9).Length == 9 &&
+        DockNameText.StackedGlyphs("VeryLongCustomName", 9)[8] == "…",
+        "long stacked name truncates safely with ellipsis");
+    var scene = new Rectangle(0,0,1000,700);
+    var actor = new Size(100,180);
+    var dockCenter = new Rectangle(350,480,240,48);
+    var topSpawn = DockSpawn.Resolve(dockCenter, actor, scene, "auto", "horizontal");
+    Verify(topSpawn.Side == "top" && topSpawn.Position.Y == 294 &&
+        scene.Contains(new Rectangle(topSpawn.Position,actor)),
+        "horizontal auto-spawn chooses above dock");
+    var leftSpawn = DockSpawn.Resolve(new Rectangle(620,260,70,200), actor, scene,
+        "auto", "vertical");
+    Verify(leftSpawn.Side == "left" && leftSpawn.Position.X == 514,
+        "vertical auto-spawn chooses left side");
+    var bottomSpawn = DockSpawn.Resolve(new Rectangle(350,20,240,48),actor,scene,
+        "auto","horizontal");
+    Verify(bottomSpawn.Side == "bottom" && bottomSpawn.Position.Y == 74,
+        "auto-spawn falls back below when insufficient space above");
+    var rightSpawn = DockSpawn.Resolve(new Rectangle(10,260,70,200),actor,scene,
+        "left","vertical");
+    Verify(rightSpawn.Side == "right" && rightSpawn.Position.X == 86,
+        "requested left spawn falls back right near left screen edge");
+    var explicitRight = DockSpawn.Resolve(new Rectangle(920,240,70,200),actor,scene,
+        "right","horizontal");
+    Verify(explicitRight.Side == "left",
+        "requested right spawn falls back left near right screen edge");
+    var manualBottom = DockSpawn.Resolve(dockCenter,actor,scene,"bottom","horizontal");
+    Verify(manualBottom.Side == "top", "requested bottom spawn falls back above when blocked");
+    var altArea = new Rectangle(-1920,0,1920,1080);
+    var secondary = DockSpawn.Resolve(new Rectangle(-1860,900,150,50),
+        new Size(280,300),altArea,"auto","horizontal");
+    Verify(altArea.Contains(new Rectangle(secondary.Position,new Size(280,300))),
+        "spawn stays on negative-coordinate secondary monitor");
+    bool allSpawnSidesSafe = true;
+    foreach (var orientationMode in new[] { "horizontal", "vertical" })
+    foreach (var side in new[] { "auto", "top", "bottom", "left", "right" })
+    foreach (var near in new[] {
+        new Rectangle(10,10,130,50),new Rectangle(850,10,130,50),
+        new Rectangle(10,600,130,50),new Rectangle(850,600,130,50),
+        new Rectangle(425,300,130,50)
+    })
+    {
+        var candidate = DockSpawn.Resolve(near,actor,scene,side,orientationMode);
+        if (!scene.Contains(new Rectangle(candidate.Position,actor)))
+            allSpawnSidesSafe = false;
+    }
+    Verify(allSpawnSidesSafe, "all spawn sides remain within viewport near four corners");
+    File.WriteAllText(DockPreferences.PathFor(root),
+        "{\"NameMode\":\"full\",\"NameMode\":\"custom\"}");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default,
+        "duplicate dock rename fields rejected");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

@@ -1,6 +1,8 @@
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
@@ -19,6 +21,11 @@ internal sealed class CompanionDock : Form
     private bool moving, allowClose, layingOut;
     private Point startMouse, startWindow;
     private Font? scaledFont;
+    // Keep fonts alive while controls may still receive paint messages.
+    private readonly Dictionary<int, Font> fontCache = new();
+    private string sourceModel = "Satou";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal int NamePaintFailures => name.PaintFailures;
     private double fitFactor = 1;
     private DockGeometry? currentLayout;
     private DockVisualStyle visual = DockVisualStyle.ForTheme("dark");
@@ -136,7 +143,12 @@ internal sealed class CompanionDock : Form
                 if (!state.Collapsed) ChangeCollapsed();
             }
         };
-        Disposed += (_, _) => { tips.Dispose(); scaledFont?.Dispose(); };
+        Disposed += (_, _) =>
+        {
+            tips.Dispose();
+            foreach (var cached in fontCache.Values) cached.Dispose();
+            fontCache.Clear();
+        };
     }
 
     private int Px(int value) =>
@@ -160,6 +172,7 @@ internal sealed class CompanionDock : Form
         signal.ForeColor = phaseColor;
         name.Configure(visual, value.Orientation == "vertical",
             value.VerticalTextDirection);
+        name.Text = value.DisplayName(sourceModel);
         grip.Cursor = name.Cursor = signal.Cursor =
             value.LockPosition ? Cursors.Default : Cursors.SizeAll;
         tips.SetToolTip(grip, value.LockPosition ? "Posisi terkunci" : "Geser dock");
@@ -199,13 +212,21 @@ internal sealed class CompanionDock : Form
             currentLayout = geometry;
             fitFactor = geometry.FontScale * 100d / state.ScalePercent;
 
-            var font = new Font("Segoe UI", Math.Max(4.5f, 9f * geometry.FontScale));
-            var oldFont = scaledFont;
+            // Previously we disposed oldFont on every layout change. Paint
+            // messages can still refer to it, producing GDI+ "Parameter is
+            // not valid" during Graphics.DrawString. Reuse fonts until close.
+            float size = Math.Max(4.5f, 9f * geometry.FontScale);
+            int fontKey = (int)Math.Round(size * 100f);
+            if (!fontCache.TryGetValue(fontKey, out var font))
+            {
+                font = new Font("Segoe UI", size);
+                fontCache[fontKey] = font;
+            }
             scaledFont = font;
-            foreach (var control in new Control[] { grip, name, signal, menu, summon, collapse })
-                control.Font = font;
-            oldFont?.Dispose();
-            name.Configure(visual, geometry.Vertical, state.VerticalTextDirection);
+            foreach (var control in new Control[] { grip, signal, menu, summon, collapse })
+                if (!ReferenceEquals(control.Font, font)) control.Font = font;
+            name.Configure(visual, geometry.Vertical, state.VerticalTextDirection,
+                geometry.FontScale);
 
             void Place(Control control, Rectangle bounds)
             {
@@ -357,7 +378,8 @@ internal sealed class CompanionDock : Form
 
     internal void UpdateStatus(string model, string phase, bool avatarVisible)
     {
-        name.Text = model;
+        sourceModel = model;
+        name.Text = state.DisplayName(model);
         name.Invalidate();
         tips.SetToolTip(name, model);
         summon.SetExpanded(avatarVisible);
@@ -409,10 +431,22 @@ internal sealed class CompanionDock : Form
 
     // A painted data plate retains the same hit-test as the previous Label.
     // In vertical mode its text rotates; it never forces a wide horizontal row.
+    // Draw text through GDI TextRenderer, never Graphics.DrawString with a
+    // font that WinForms might have replaced during a DPI/layout change.
+    // An off-screen bitmap supplies reliable rotation for the two line modes.
     private sealed class DockNameplate : Control
     {
         private DockVisualStyle palette = DockVisualStyle.ForTheme("dark");
-        private bool vertical, clockwise;
+        private bool vertical;
+        private string direction = "bottom-to-top";
+        private float fontScale = 1f;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal int PaintFailures { get; private set; }
+        private const TextFormatFlags TextFlags =
+            TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter |
+            TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix |
+            TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+
         internal DockNameplate()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
@@ -420,11 +454,13 @@ internal sealed class CompanionDock : Form
             TabStop = false;
         }
 
-        internal void Configure(DockVisualStyle style, bool rotate, string direction)
+        internal void Configure(DockVisualStyle style, bool rotate,
+            string textDirection, float scale = 1f)
         {
             palette = style;
             vertical = rotate;
-            clockwise = direction == "top-to-bottom";
+            direction = textDirection;
+            fontScale = Math.Clamp(scale, .5f, 4f);
             BackColor = style.ShellBase;
             ForeColor = style.Text;
             Invalidate();
@@ -433,37 +469,94 @@ internal sealed class CompanionDock : Form
         protected override void OnPaint(PaintEventArgs e)
         {
             var g = e.Graphics;
+            if (Width < 4 || Height < 4) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(Parent?.BackColor ?? palette.ShellBase);
-            var rect = new Rectangle(1,1,Math.Max(1,Width-2),Math.Max(1,Height-2));
-            using var shape = Outline(rect, Math.Max(2,Math.Min(Width,Height)/8),
-                palette.Angular);
-            using var fill = new SolidBrush(palette.NamePlate);
-            g.FillPath(fill,shape);
-            using var border = new Pen(palette.Trace,Math.Max(1f,Math.Min(Width,Height)/35f));
-            g.DrawPath(border,shape);
-            using var brush = new SolidBrush(palette.Text);
-            using var format = new StringFormat
+            var rect = new Rectangle(1, 1, Math.Max(1, Width - 2),
+                Math.Max(1, Height - 2));
+            using (var shape = Outline(rect,
+                       Math.Max(2, Math.Min(Width, Height) / 8), palette.Angular))
             {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-                Trimming = StringTrimming.EllipsisCharacter,
-                FormatFlags = StringFormatFlags.NoWrap
-            };
-            if (vertical)
-            {
-                var saved = g.Save();
-                g.TranslateTransform(Width/2f,Height/2f);
-                g.RotateTransform(clockwise ? 90f : -90f);
-                g.DrawString(Text,Font,brush,new RectangleF(
-                    -Height/2f+5,-Width/2f+4,Math.Max(1,Height-10),
-                    Math.Max(1,Width-8)),format);
-                g.Restore(saved);
+                using var fill = new SolidBrush(palette.NamePlate);
+                g.FillPath(fill, shape);
+                using var border = new Pen(palette.Trace,
+                    Math.Max(1f, Math.Min(Width, Height) / 35f));
+                g.DrawPath(border, shape);
             }
-            else
+            if (string.IsNullOrWhiteSpace(Text)) return;
+
+            try
             {
-                g.DrawString(Text,Font,brush,new RectangleF(3,2,
-                    Math.Max(1,Width-6),Math.Max(1,Height-4)),format);
+                // A fresh, locally-owned font prevents the disposed-Font
+                // crash seen on the user's WinForms DrawString stack.
+                using var font = new Font("Segoe UI",
+                    Math.Max(6.5f, 9f * fontScale), FontStyle.Regular,
+                    GraphicsUnit.Point);
+                if (!vertical)
+                {
+                    TextRenderer.DrawText(g, Text, font,
+                        new Rectangle(4, 3, Math.Max(1, Width - 8),
+                            Math.Max(1, Height - 6)), palette.Text, TextFlags);
+                }
+                else if (direction == "stacked")
+                {
+                    DrawStacked(g, font);
+                }
+                else
+                {
+                    int w = Math.Max(1, Height - 8);
+                    int h = Math.Max(1, Width - 8);
+                    using var buffer = new Bitmap(w, h);
+                    using (var offscreen = Graphics.FromImage(buffer))
+                    {
+                        // Opaque plate fill prevents GDI TextRenderer from
+                        // losing alpha on off-screen 32-bit bitmaps.
+                        offscreen.Clear(palette.NamePlate);
+                        TextRenderer.DrawText(offscreen, Text, font,
+                            new Rectangle(0, 0, w, h), palette.Text, TextFlags);
+                    }
+                    var snapshot = g.Save();
+                    try
+                    {
+                        g.TranslateTransform(Width / 2f, Height / 2f);
+                        g.RotateTransform(direction == "top-to-bottom" ? 90f : -90f);
+                        g.DrawImageUnscaled(buffer, -w / 2, -h / 2);
+                    }
+                    finally { g.Restore(snapshot); }
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                // A transient GDI layout failure must not terminate Satou or
+                // display the WinForms unhandled-exception dialog.
+                PaintFailures++;
+                System.Diagnostics.Debug.WriteLine("Dock name paint: " + ex.Message);
+            }
+            catch (System.Runtime.InteropServices.ExternalException ex)
+            {
+                PaintFailures++;
+                System.Diagnostics.Debug.WriteLine("Dock name GDI paint: " + ex.Message);
+            }
+        }
+
+        private void DrawStacked(Graphics g, Font font)
+        {
+            var glyphs = DockNameText.StackedGlyphs(Text, 9);
+            if (glyphs.Length == 0) return;
+            // Tight, intentionally overlapping line boxes: no newline's
+            // default paragraph spacing, even on high-DPI displays.
+            float maxStep = Math.Min(font.GetHeight(g) * .83f,
+                (Height - 10f) / Math.Max(1, glyphs.Length));
+            float step = Math.Max(1f, maxStep);
+            float lineHeight = Math.Max(1f, font.GetHeight(g) + 2f);
+            float total = (glyphs.Length - 1) * step + lineHeight;
+            float y = Math.Max(2f, (Height - total) / 2f);
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                var region = new Rectangle(3, (int)Math.Round(y + i * step),
+                    Math.Max(1, Width - 6), Math.Max(1, (int)Math.Ceiling(lineHeight)));
+                TextRenderer.DrawText(g, glyphs[i], font, region,
+                    palette.Text, TextFlags);
             }
         }
 

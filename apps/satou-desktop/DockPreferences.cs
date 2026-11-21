@@ -1,6 +1,7 @@
 using System;
 using System.Drawing;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -12,17 +13,43 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
     string Orientation = "horizontal", int ScalePercent = 100,
     bool ShowStatus = true, int OpacityPercent = 100, string Glow = "medium",
     bool LockPosition = false, bool Compact = false,
-    string VerticalTextDirection = "bottom-to-top")
+    string VerticalTextDirection = "bottom-to-top",
+    string NameMode = "first-word", string CustomName = "",
+    string SpawnSide = "auto")
 {
     internal static DockPreferences Default => new();
     [JsonIgnore]
     internal bool Valid => Theme is ("dark" or "light" or "violet" or "glass" or "capricorn" or "cyberchip") &&
         Orientation is ("horizontal" or "vertical") &&
-        VerticalTextDirection is ("bottom-to-top" or "top-to-bottom") &&
+        VerticalTextDirection is ("bottom-to-top" or "top-to-bottom" or "stacked") &&
+        NameMode is ("first-word" or "full" or "custom") &&
+        ValidCustomName(CustomName) &&
+        SpawnSide is ("auto" or "top" or "bottom" or "left" or "right") &&
         ScalePercent is >= 70 and <= 180 &&
         OpacityPercent is >= 70 and <= 100 && Glow is ("off" or "low" or "medium" or "high") &&
         SummonMode is ("recall-hide" or "toggle") &&
         (X == null && Y == null || X is >= -100000 and <= 100000 && Y is >= -100000 and <= 100000);
+
+    // Only the visual dock label changes. AI identity, model routing,
+    // prompts, memories and character manifests remain untouched.
+    internal static bool ValidCustomName(string? value) =>
+        value != null && value.Length <= 32 &&
+        (value.Length == 0 || Regex.IsMatch(value,
+            @"\A[\p{L}\p{N}][\p{L}\p{N}\p{M} ._-]{0,31}\z",
+            RegexOptions.CultureInvariant));
+
+    internal static string FirstWord(string model)
+    {
+        if (string.IsNullOrWhiteSpace(model)) return "Satou";
+        var parts = model.Trim().Split((char[]?)null,
+            StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 0 ? "Satou" : parts[0];
+    }
+
+    internal string DisplayName(string model) =>
+        NameMode == "custom" && CustomName.Length > 0 ? CustomName :
+        NameMode == "full" ? (string.IsNullOrWhiteSpace(model) ? "Satou" : model.Trim()) :
+        FirstWord(model);
 
     internal static string PathFor(string root) => Path.Combine(root, "workspace", "avatar", "dock-preferences.json");
     internal static DockPreferences Load(string? root)

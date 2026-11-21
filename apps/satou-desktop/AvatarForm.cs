@@ -153,13 +153,16 @@ public sealed class AvatarForm : Form
             Math.Abs(Left - before.X) <= 10 && Math.Abs(Top - before.Y) <= 10;
         dockPrefs = dock?.Apply(value) ?? value;
         if (wasDocked) Location = HomeLocation();
+        RefreshDock();
         DockPreferences.Save(FindProjectRoot(), dockPrefs);
     }
 
     private Point HomeLocation()
     {
         if (dock == null) return Location;
-        return DockPreferences.Home(dock.Bounds, Size, Screen.FromControl(dock).WorkingArea);
+        return DockSpawn.Resolve(dock.Bounds, Size,
+            Screen.FromControl(dock).WorkingArea, dockPrefs.SpawnSide,
+            dockPrefs.Orientation).Position;
     }
 
     private void RecallAvatar()
