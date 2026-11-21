@@ -52,7 +52,7 @@ internal sealed record BehaviorPreferences(
     int SceneMoveMaxDistance = 240,
     int SceneMoveMinSpeed = 120,
     int SceneMoveMaxSpeed = 320,
-    int SceneMoveMinIntervalSeconds = 30,
+    int SceneMoveMinIntervalSeconds = 15,
     int SceneSleepSeconds = 90,
     int ScenePerchSeconds = 90,
     int SceneLaydownSeconds = 75)
