@@ -778,6 +778,94 @@ try
         (BehaviorPreferences.Default with { CapriDesktopPose = "classic" }),
         "old pose preferences migrate to default chunk-aware lip mode");
 
+
+    // S11-D2B5: dock hide/recall is a cancellable display-only state.
+    var exitPolicy = new CapriDockTransition();
+    Verify(!exitPolicy.Active &&
+        exitPolicy.Sample(0).Opacity == 1f &&
+        !exitPolicy.Sample(0).Finished,
+        "dismiss controller defaults to inert visible appearance");
+    Verify(!exitPolicy.Start("capri-core", "classic", "balanced", "idle",
+        true, 1000) && !exitPolicy.Active,
+        "CapriCore and other visual packs never borrow Desktop leave animation");
+    Verify(!exitPolicy.Start("capri-desktop", "modern", "static", "idle",
+        true, 1000) && !exitPolicy.Start("capri-desktop", "modern",
+        "balanced", "speaking", true, 1000),
+        "Static and active voice bypass dock exit transitions");
+    Verify(!exitPolicy.Start("capri-desktop", "classic", "balanced", "idle",
+        false, 1000) && !exitPolicy.Start("capri-desktop", "perch",
+        "balanced", "idle", true, 1000) &&
+        !exitPolicy.Start("capri-desktop", "modern", "unknown", "idle", true, 1000),
+        "disabled/unknown pose and motion settings never start a transition");
+    Verify(exitPolicy.Start("capri-desktop", "classic", "balanced", "idle",
+        true, 1000) && exitPolicy.DurationMs == CapriDockTransition.ClassicMs,
+        "Classic uses exactly 12 leave frames at 15 FPS");
+    var classicFirst = exitPolicy.Sample(1000);
+    Verify(classicFirst.Sprite == "leave.png" && classicFirst.Index == 0 &&
+        classicFirst.Opacity == 1f && !classicFirst.Finished,
+        "Classic leave starts at the first native frame");
+    Verify(exitPolicy.Sample(1067).Index == 1 &&
+        exitPolicy.Sample(1400).Index == 6 &&
+        exitPolicy.Sample(1799).Index == 11,
+        "Classic leave advances through bounded frame indices");
+    Verify(!exitPolicy.Sample(1799).Finished &&
+        exitPolicy.Sample(1800).Finished &&
+        exitPolicy.Sample(1800).Opacity == 0f,
+        "Classic hides only after finishing the final leave frame");
+    exitPolicy.Cancel();
+    Verify(!exitPolicy.Active && exitPolicy.DurationMs == 0 &&
+        exitPolicy.Sample(1850).Opacity == 1f,
+        "second dock click can cancel hide without losing avatar");
+    Verify(exitPolicy.Start("capri-desktop", "classic", "eco", "idle",
+        true, 2000) &&
+        exitPolicy.DurationMs == CapriDockTransition.ClassicEcoMs &&
+        exitPolicy.Sample(2500).Index == 6 &&
+        exitPolicy.Sample(2999).Index == 11,
+        "Eco Classic stretches leave so the limited FPS retains motion");
+    Verify(exitPolicy.Start("capri-desktop", "modern", "balanced", "idle",
+        true, 3000) && exitPolicy.DurationMs == CapriDockTransition.ModernMs,
+        "Modern uses same-family fade instead of Classic leave art");
+    var modernHalf = exitPolicy.Sample(3180);
+    Verify(modernHalf.Sprite == null &&
+        modernHalf.Opacity > 0.45f && modernHalf.Opacity < 0.55f &&
+        !modernHalf.Finished,
+        "Modern fade eases smoothly through half opacity");
+    Verify(exitPolicy.Sample(3359).Opacity > 0f &&
+        exitPolicy.Sample(3360).Finished,
+        "Modern fades out completely before being hidden");
+    Verify(exitPolicy.Start("capri-desktop", "modern", "eco", "idle",
+        true, 3400) && exitPolicy.DurationMs == CapriDockTransition.ModernEcoMs,
+        "Eco Modern transition lasts long enough for capped animation cadence");
+    exitPolicy.Cancel();
+    Verify(exitPolicy.Start("capri-desktop", "modern", "balanced", "idle",
+        true, 4200) && exitPolicy.Sample(4210).Opacity > 0.9f,
+        "re-show during leave safely resets then allows fresh hide");
+    exitPolicy.Cancel();
+    Verify(!exitPolicy.Active,
+        "model switch, voice start and manual drag can safely cancel exit state");
+    var dockExitOn = BehaviorPreferences.Default;
+    Verify(dockExitOn.AnimateDockExit &&
+        BehaviorPreferences.Save(root, dockExitOn) &&
+        BehaviorPreferences.Load(root).AnimateDockExit,
+        "dock exit animation defaults on and survives restart");
+    var dockExitOff = dockExitOn with { AnimateDockExit = false };
+    Verify(BehaviorPreferences.Save(root, dockExitOff) &&
+        BehaviorPreferences.Load(root) == dockExitOff,
+        "user can disable exit animation without changing voice settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"AnimateDockExit\":\"false\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "non-boolean dock animation preference fails closed");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"AnimateDockExit\":true,\"AnimateDockExit\":false}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate exit animation fields are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriMouthMode\":\"off\"}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { CapriMouthMode = "off" }),
+        "older lip timing preferences migrate with dock animation enabled");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

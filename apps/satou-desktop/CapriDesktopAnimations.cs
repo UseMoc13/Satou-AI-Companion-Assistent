@@ -21,6 +21,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["blink"] = new("blink.png", 4, 8, false),
             ["grin"] = new("grin.png", 16, 8, false),
             ["arrive"] = new("arrive.png", 14, 15, false),
+            ["leave"] = new("leave.png", 12, 15, false),
             ["walk"] = new("walk.png", 12, 12, true),
             // Runtime modern standing from cross/Pet.cs (not the old
             // 16-frame 240px idle metadata in quest clips.json).
@@ -75,6 +76,12 @@ internal sealed class CapriDesktopAnimations : IDisposable
     internal int StandingFps(string preset) =>
         CapriPoseFamily.For(preset).IdleFps;
 
+    // Load the native 240x384 Classic leave strip lazily before starting
+    // an exit. A missing/corrupt source falls back to immediate hide.
+    internal bool HasClassicLeave =>
+        Clips.TryGetValue("leave", out var clip) &&
+        Get("leave", clip) != null;
+
     // Render one pose family only. The previous "idle.png" from the simple
     // Satou pack is NOT used here because its relationship to the original
     // Capri Desktop art was not verified. This method uses the source PNGs
@@ -82,7 +89,8 @@ internal sealed class CapriDesktopAnimations : IDisposable
     internal bool DrawStanding(Graphics g, string preset, string voicePhase,
         string reactionSource, bool blinkEnabled, long elapsedMs,
         long reactionElapsedMs, int displayHeight, int windowWidth, int windowHeight,
-        int? mouthFrameOverride = null)
+        int? mouthFrameOverride = null,
+        CapriDockTransition.Frame? exitFrame = null)
     {
         if (!CapriPoseFamily.IsValid(preset)) return false;
         var selected = CapriPoseFamily.Select(preset, voicePhase,
@@ -119,19 +127,34 @@ internal sealed class CapriDesktopAnimations : IDisposable
         var baseRect = new Rectangle(selected.BaseIndex * cellWidth, 0,
             cellWidth, 384);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        float alpha = exitFrame?.Opacity ?? 1f;
+        if (exitFrame is { Sprite: "leave.png" } leaving &&
+            preset == CapriPoseFamily.Classic &&
+            Clips.TryGetValue("leave", out var leaveClip) &&
+            Get("leave", leaveClip) is { } leaveBitmap)
+        {
+            int index = Math.Clamp(leaving.Index, 0, leaveClip.Frames - 1);
+            DrawOpacity(g, leaveBitmap, dest, new Rectangle(
+                index * leaveClip.CellWidth, 0, leaveClip.CellWidth, 384),
+                alpha);
+            return true;
+        }
         if (selected.BlendToIdle > 0f &&
             Clips.TryGetValue("idle_legacy", out var idleClip) &&
             Get("idle_legacy", idleClip) is { } idleBitmap)
         {
             // Reaction settles into its native idle using a 180ms crossfade.
             // Only Classic standing uses this path: same geometry/pivot.
-            DrawOpacity(g, baseBitmap, dest, baseRect, 1f - selected.BlendToIdle);
+            DrawOpacity(g, baseBitmap, dest, baseRect,
+                (1f - selected.BlendToIdle) * alpha);
             int idleFrame = (int)((Math.Max(0L, elapsedMs) *
                 idleClip.Fps / 1000L) % idleClip.Frames);
             DrawOpacity(g, idleBitmap, dest, new Rectangle(
                 idleFrame * idleClip.CellWidth, 0, idleClip.CellWidth, 384),
-                selected.BlendToIdle);
+                selected.BlendToIdle * alpha);
         }
+        else if (alpha < 1f)
+            DrawOpacity(g, baseBitmap, dest, baseRect, alpha);
         else
             g.DrawImage(baseBitmap, dest, baseRect, GraphicsUnit.Pixel);
 
@@ -145,9 +168,14 @@ internal sealed class CapriDesktopAnimations : IDisposable
             {
                 var overlay = Get(key, overlayClip);
                 if (overlay != null)
-                    g.DrawImage(overlay, dest, new Rectangle(
-                        selected.MouthIndex * cellWidth, 0, cellWidth, 384),
-                        GraphicsUnit.Pixel);
+                {
+                    var source = new Rectangle(selected.MouthIndex * cellWidth,
+                        0, cellWidth, 384);
+                    if (alpha < 1f)
+                        DrawOpacity(g, overlay, dest, source, alpha);
+                    else
+                        g.DrawImage(overlay, dest, source, GraphicsUnit.Pixel);
+                }
             }
         }
         return true;

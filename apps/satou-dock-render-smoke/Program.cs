@@ -189,6 +189,34 @@ internal static class Program
                     }
                     Console.WriteLine(
                         "PASS: 2 pose-specific mouth overlays, closed lips, and Classic reaction crossfades.");
+
+                    // S11-D2B5: render actual native 12-frame leave art
+                    // independently of the dock UI and with correct pivot.
+                    if (!desktopArt.HasClassicLeave)
+                        throw new InvalidOperationException(
+                            "Original Capri Desktop leave.png unavailable or invalid");
+                    foreach (var index in new[] { 0, 5, 11 })
+                    {
+                        g.Clear(Color.Transparent);
+                        if (!desktopArt.DrawStanding(g, "classic", "idle", "idle",
+                            false, 1000, -1, 270, sample.Width, sample.Height,
+                            -1, new CapriDockTransition.Frame(
+                                "leave.png", index, 1f, false)))
+                            throw new InvalidOperationException(
+                                "Native Capri leave frame failed: " + index);
+                    }
+                    foreach (var alpha in new[] { 1f, 0.5f, 0.05f })
+                    {
+                        g.Clear(Color.Transparent);
+                        if (!desktopArt.DrawStanding(g, "modern", "idle", "idle",
+                            false, 1000, -1, 270, sample.Width, sample.Height,
+                            -1, new CapriDockTransition.Frame(
+                                null, 0, alpha, false)))
+                            throw new InvalidOperationException(
+                                "Modern pose-preserving fade failed: " + alpha);
+                    }
+                    Console.WriteLine(
+                        "PASS: Classic 12-frame leave and Modern same-body fade rendering.");
                 }
             }
             else

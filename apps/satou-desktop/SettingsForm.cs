@@ -833,6 +833,18 @@ internal sealed class SettingsForm : Form
             "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
             lipMode, 108));
 
+        var animateLeave = new CheckBox {
+            Text = "Aktif", Checked = getBehavior().AnimateDockExit,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground
+        };
+        animateLeave.CheckedChanged += (_, _) =>
+            setBehavior(getBehavior() with {
+                AnimateDockExit = animateLeave.Checked
+            });
+        panel.Controls.Add(SettingRow("Animasi sembunyikan ke dock",
+            "Classic memakai leave.png asli (12 frame). Modern fade-out tanpa mengubah sudut tubuh. Static, voice aktif, atau mode Off langsung menyembunyikan karakter.",
+            animateLeave, 110));
+
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
         avatarModeSelector = new ComboBox

@@ -53,6 +53,7 @@ public sealed class AvatarForm : Form
     private BehaviorPreferences behaviorPreferences = BehaviorPreferences.Default;
     private readonly CompanionBehavior behavior = new();
     private readonly CapriLipSync lipSync = new();
+    private readonly CapriDockTransition dockExit = new();
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -102,7 +103,22 @@ public sealed class AvatarForm : Form
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root);
 
         animation.Tick += (_, _) => {
-            if (behavior.Expire(Environment.TickCount64))
+            var now = Environment.TickCount64;
+            if (dockExit.Active)
+            {
+                var exit = dockExit.Sample(now);
+                if (exit.Finished)
+                {
+                    FinishDockHide();
+                    return;
+                }
+                // Form-level opacity is required for Windows TransparencyKey:
+                // drawing a half-alpha sprite into a color-keyed form makes a
+                // dark silhouette rather than genuinely fading to desktop.
+                if (exit.Sprite == null)
+                    Opacity = Math.Clamp(exit.Opacity, 0.03f, 1f);
+            }
+            if (behavior.Expire(now))
             {
                 RefreshDock();
                 UpdateAnimationCadence();
@@ -176,6 +192,7 @@ public sealed class AvatarForm : Form
     private void ApplyDockPreferences(DockPreferences value)
     {
         if (!value.Valid) return;
+        CancelDockHide();
         // Keep the avatar visually attached when only the dock's layout,
         // scale or orientation changes. A freely dragged avatar is untouched.
         var before = HomeLocation();
@@ -193,6 +210,8 @@ public sealed class AvatarForm : Form
         bool familyChanged =
             behaviorPreferences.CapriDesktopPose != preferences.CapriDesktopPose;
         behaviorPreferences = preferences;
+        if (dockExit.Active && !preferences.AnimateDockExit)
+            FinishDockHide();
         if (!preferences.EnableReactions) behavior.ClearReaction();
         if (!preferences.EnableReactions || !preferences.OnSummoned)
             introStartedAt = -1;
@@ -232,6 +251,7 @@ public sealed class AvatarForm : Form
 
     private void RecallAvatar()
     {
+        CancelDockHide();
         Location = HomeLocation();
         if (!Visible) Show();
         if (packId == AvatarPackStore.CorePackId &&
@@ -246,12 +266,57 @@ public sealed class AvatarForm : Form
     private void SummonAvatar()
     {
         if (closing) return;
-        if (!Visible) RecallAvatar();
+        if (dockExit.Active)
+            RecallAvatar(); // Second click cancels the leave animation.
+        else if (!Visible) RecallAvatar();
         else if (dockPrefs.SummonMode == "recall-hide" &&
             (Math.Abs(Left - HomeLocation().X) > 8 || Math.Abs(Top - HomeLocation().Y) > 8))
             RecallAvatar();
-        else Hide();
+        else
+            BeginDockHide();
         RefreshDock();
+    }
+
+    private void BeginDockHide()
+    {
+        if (!Visible || dockExit.Active || closing) return;
+        long now = Environment.TickCount64;
+        bool canAnimate = desktopAnimations != null &&
+            (behaviorPreferences.CapriDesktopPose != CapriPoseFamily.Classic ||
+             desktopAnimations.HasClassicLeave);
+        if (canAnimate && dockExit.Start(packId,
+            behaviorPreferences.CapriDesktopPose, motionMode, voicePhase,
+            behaviorPreferences.AnimateDockExit, now))
+        {
+            Opacity = 1.0;
+            behavior.ClearReaction();
+            introStartedAt = reactionStartedAt = -1;
+            UpdateAnimationCadence();
+            Invalidate();
+            return;
+        }
+        Hide(); // Other models, voice-busy, disabled and Static are instant.
+        RefreshDock();
+    }
+
+    private void FinishDockHide()
+    {
+        if (!dockExit.Active) return;
+        dockExit.Cancel();
+        Hide();
+        Opacity = 1.0; // reset while hidden; never flash at low opacity
+        RefreshDock();
+        UpdateAnimationCadence();
+    }
+
+    private void CancelDockHide()
+    {
+        if (!dockExit.Active) return;
+        dockExit.Cancel();
+        Opacity = 1.0;
+        RefreshDock();
+        UpdateAnimationCadence();
+        Invalidate();
     }
 
     private void OpenSettingsPanel()
@@ -360,6 +425,7 @@ public sealed class AvatarForm : Form
 
     private bool SelectPack(string id)
     {
+        CancelDockHide();
         var root = FindProjectRoot();
         if (root == null || !AvatarPreferences.ValidPackId(id)) return false;
         SpriteAssets? loaded = null;
@@ -409,6 +475,7 @@ public sealed class AvatarForm : Form
     private void SetMotionMode(string value)
     {
         if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
+        if (value == "static" && dockExit.Active) FinishDockHide();
         motionMode = value;
         if (value == "static")
         {
@@ -436,6 +503,12 @@ public sealed class AvatarForm : Form
             // Voice speaking/recording can still reach Eco's 6 FPS limit.
             cadencePhase = motionMode == "eco" && voicePhase == "idle"
                 ? "idle" : "speaking";
+        }
+        if (dockExit.Active)
+        {
+            fps = behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
+                ? 15 : 24;
+            cadencePhase = "speaking"; // Eco allows max 6FPS for transition.
         }
         int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
             Visible && WindowState != FormWindowState.Minimized && !closing);
@@ -643,6 +716,7 @@ public sealed class AvatarForm : Form
                         phaseStartedAt = Environment.TickCount64;
                         frame = 0;
                     }
+                    if (value != "idle") CancelDockHide();
                     lipSync.SetPhase(value, Environment.TickCount64);
                     voicePhase = value;
                     if (value != "idle") introStartedAt = -1;
@@ -824,6 +898,7 @@ public sealed class AvatarForm : Form
     {
         base.OnMouseDown(e);
         if (e.Button != MouseButtons.Left) return;
+        CancelDockHide(); // Manual interaction overrides pending disappearance.
         mouseStart = MousePosition;
         windowStart = Location;
         dragging = true;
@@ -952,7 +1027,10 @@ public sealed class AvatarForm : Form
                     behaviorPreferences.CapriDesktopPose, voicePhase,
                     visual.Source, behaviorPreferences.EnableBlink &&
                     motionMode != "static", age, reactionAge,
-                    avatarHeight, Width, Height, mouthFrame);
+                    avatarHeight, Width, Height, mouthFrame,
+                    dockExit.Active &&
+                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
+                        ? dockExit.Sample(now) : null);
             }
             catch (Exception ex) when (ex is ArgumentException
                 or InvalidOperationException or OutOfMemoryException

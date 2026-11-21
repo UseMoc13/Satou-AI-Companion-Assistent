@@ -20,7 +20,8 @@ internal sealed record BehaviorPreferences(
     bool OnConfirming = true,
     bool OnSpeaking = true,
     string CapriDesktopPose = "modern",
-    string CapriMouthMode = "chunk")
+    string CapriMouthMode = "chunk",
+    bool AnimateDockExit = true)
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
@@ -50,7 +51,7 @@ internal sealed record BehaviorPreferences(
                 "ExpressionMode", "OnSummoned", "OnChatOpened",
                 "OnModelSwitched", "OnRecording", "OnProcessing",
                 "OnConfirming", "OnSpeaking", "CapriDesktopPose",
-                "CapriMouthMode"
+                "CapriMouthMode", "AnimateDockExit"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
