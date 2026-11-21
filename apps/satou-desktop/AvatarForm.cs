@@ -224,6 +224,10 @@ public sealed class AvatarForm : Form
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
+            rightHold.Stop();
+            rightHold.Dispose();
+            emoteMenu?.Dispose();
+            CancelSceneTeleport();
             animation.Dispose();
             dock?.Dispose();
             dock = null;
@@ -637,6 +641,10 @@ public sealed class AvatarForm : Form
         };
         if (clip != "idle" && !desktopAnimations.HasClip(clip))
             return;
+        // A seated action without matching seated art must not replace
+        // the perched silhouette with an upright dance/glitch in mid-air.
+        if (sceneSeated && pose is "dance" or "glitch" &&
+            clip is "dance" or "glitch") return;
         StopWalk();
         if (sceneTeleportStartedAt >= 0) CancelSceneTeleport();
         if (!Visible)
@@ -659,7 +667,8 @@ public sealed class AvatarForm : Form
         scenePose = pose;
         scenePoseStartedAt = Environment.TickCount64;
         scenePoseUntil = ambient ? scenePoseStartedAt + 12_000 : -1;
-        sceneWindow = window;
+        if (target.HasValue || window != IntPtr.Zero || !sceneSeated)
+            sceneWindow = window;
         nextWindowCheck = scenePoseStartedAt + 350;
         UpdateAnimationCadence();
         Invalidate();
@@ -818,10 +827,16 @@ public sealed class AvatarForm : Form
                 StopScene(true);
             else if (scenePose == "wake" &&
                      now - scenePoseStartedAt >= 900)
-                StopScene(true);
+            {
+                if (sceneSeated) SetScenePose("perch", seated: true, window: sceneWindow);
+                else StopScene();
+            }
             else if (scenePose == "glitch" &&
                      now - scenePoseStartedAt >= 850)
-                StopScene(false);
+            {
+                if (sceneSeated) SetScenePose("perch", seated: true, window: sceneWindow);
+                else StopScene();
+            }
         }
 
         if (!behaviorPreferences.SceneRandomEvents)
@@ -854,6 +869,21 @@ public sealed class AvatarForm : Form
             case "glitch": SetScenePose("glitch", ambient: true); break;
             case "dance": SetScenePose("dance", ambient: true); break;
             case "sleep": SetScenePose("sleep", ambient: true); break;
+            case "perch":
+            {
+                var screen = Screen.FromControl(this);
+                IntPtr targetWindow = IntPtr.Zero;
+                Point target;
+                bool found = behaviorPreferences.SceneWindowPerch &&
+                    CompanionWindowSurfaces.TryFindVisibleWindow(screen,
+                        Size, avatarHeight, out targetWindow, out target);
+                if (!found)
+                    found = CompanionWindowSurfaces.TryTaskbar(screen,
+                        Size, avatarHeight, out target);
+                if (found) SetScenePose("perch", seated: true,
+                    window: targetWindow, target: target, ambient: true);
+                break;
+            }
             case "teleport": BeginRandomSceneTeleport(); break;
         }
     }
@@ -1706,7 +1736,7 @@ public sealed class AvatarForm : Form
             return;
         }
         if (e.Button != MouseButtons.Left) return;
-        StopScene(true);
+        StopScene(false);
         CancelDockHide(); // Manual interaction overrides pending disappearance.
         mouseStart = MousePosition;
         windowStart = Location;
