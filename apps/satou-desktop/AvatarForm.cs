@@ -27,6 +27,8 @@ public sealed class AvatarForm : Form
     private string mode = "chibi";
     private string anchor = "right";
     private int avatarHeight = 200;
+    private int chibiHeight = 200;
+    private int fullHeight = 450;
     private int frame;
     private string status = "Preview only";
     private string spriteStatus = "Geometric fallback";
@@ -49,15 +51,33 @@ public sealed class AvatarForm : Form
                  ControlStyles.UserPaint |
                  ControlStyles.OptimizedDoubleBuffer, true);
 
+        var root = FindProjectRoot();
+        var restored = AvatarPreferences.TryLoad(root, out var preference);
+        if (restored)
+        {
+            mode = preference.Mode;
+            anchor = preference.Anchor;
+            chibiHeight = preference.ChibiHeightPx;
+            fullHeight = preference.FullHeightPx;
+            TopMost = preference.AlwaysOnTop;
+        }
+        var primaryArea = Screen.PrimaryScreen?.WorkingArea
+            ?? new Rectangle(0, 0, 1280, 720);
+        avatarHeight = Math.Min(
+            mode == "chibi" ? chibiHeight : fullHeight,
+            Math.Max(mode == "chibi" ? 80 : 300, primaryArea.Height - 48));
         ReloadSpriteAssets();
         Size = ComputeSize();
-        var area = Screen.PrimaryScreen?.WorkingArea
-            ?? new Rectangle(0, 0, 1280, 720);
-        Location = new Point(area.Right - Width - 24, area.Bottom - Height - 24);
+        var suggested = restored
+            ? new Point(preference.X, preference.Y)
+            : new Point(primaryArea.Right - Width - 24,
+                        primaryArea.Bottom - Height - 24);
+        Location = AvatarPreferences.ClampToScreens(suggested, Size,
+            Screen.AllScreens.Select(screen => screen.WorkingArea).ToArray());
 
         var menu = new ContextMenuStrip();
         menu.Items.Add("Chibi mode", null, (_, _) => SetMode("chibi"));
-        menu.Items.Add("Full-size mode (placeholder)", null, (_, _) => SetMode("full"));
+        menu.Items.Add("Full-size mode", null, (_, _) => SetMode("full"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Smaller  -", null, (_, _) => SetHeight(avatarHeight - 20));
         menu.Items.Add("Larger  +", null, (_, _) => SetHeight(avatarHeight + 20));
@@ -70,18 +90,30 @@ public sealed class AvatarForm : Form
         menu.Items.Add("Anchor right", null, (_, _) => SetAnchor("right"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Always on top", null, (_, _) => TopMost = !TopMost);
+        menu.Items.Add("Reset position to primary screen", null, (_, _) => {
+            var main = Screen.PrimaryScreen?.WorkingArea
+                ?? new Rectangle(0, 0, 1280, 720);
+            Location = new Point(main.Right - Width - 24,
+                                 main.Bottom - Height - 24);
+        });
         menu.Items.Add("Exit preview", null, (_, _) => Close());
         ContextMenuStrip = menu;
 
         animation.Tick += (_, _) => { frame++; Invalidate(); };
+        UpdateAnimationCadence();
         animation.Start();
+        VisibleChanged += (_, _) => UpdateAnimationCadence();
+        Resize += (_, _) => UpdateAnimationCadence();
         Shown += (_, _) => {
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
                 StartVoicePhaseFeed();
             else
                 StartPreviewBridge();
         };
-        FormClosing += (_, _) => StopPreviewBridge();
+        FormClosing += (_, _) => {
+            SaveVisualPreferences();
+            StopPreviewBridge();
+        };
         FormClosed += (_, _) => {
             spriteAssets?.Dispose();
             spriteAssets = null;
@@ -99,7 +131,36 @@ public sealed class AvatarForm : Form
         spriteAssets = loaded;
         spriteStatus = report;
         previous?.Dispose();
+        UpdateAnimationCadence();
         Invalidate();
+    }
+
+    private void UpdateAnimationCadence()
+    {
+        // In idle and while hidden/minimized, avoid constant high-FPS redraws.
+        // All graphics remain local; no background AI model is loaded.
+        if (WindowState == FormWindowState.Minimized || (!Visible && IsHandleCreated))
+        {
+            animation.Stop();
+            return;
+        }
+        var fps = spriteAssets?.FramesPerSecond(voicePhase)
+                  ?? (voicePhase == "speaking" || voicePhase == "recording"
+                      ? 12 : voicePhase == "idle" ? 4 : 6);
+        var interval = Math.Clamp(1000 / Math.Max(fps, 1), 33, 500);
+        if (voicePhase == "idle") interval = Math.Max(interval, 165);
+        if (animation.Interval != interval) animation.Interval = interval;
+        if (IsHandleCreated && !animation.Enabled) animation.Start();
+    }
+
+    private void SaveVisualPreferences()
+    {
+        var root = FindProjectRoot();
+        var state = new AvatarPreferences(
+            1, mode, chibiHeight, fullHeight, anchor,
+            Left, Top, TopMost);
+        // Only visual UI state. Never write voice/chat/tool permissions.
+        AvatarPreferences.TrySave(root, state);
     }
 
     private Size ComputeSize()
@@ -112,9 +173,10 @@ public sealed class AvatarForm : Form
     private void SetMode(string chosen)
     {
         if (chosen != "chibi" && chosen != "full") return;
+        if (mode == chosen) return;
         mode = chosen;
         ReloadSpriteAssets();
-        SetHeight(mode == "chibi" ? 200 : 450);
+        SetHeight(mode == "chibi" ? chibiHeight : fullHeight);
     }
 
     private void SetAnchor(string value)
@@ -141,6 +203,8 @@ public sealed class AvatarForm : Form
         var previousRight = Right;
         var previousLeft = Left;
         avatarHeight = proposed;
+        if (mode == "chibi") chibiHeight = proposed;
+        else fullHeight = proposed;
         Size = ComputeSize();
         Location = new Point(anchor == "left" ? previousLeft : previousRight - Width,
                              previousBottom - Height);
@@ -215,6 +279,7 @@ public sealed class AvatarForm : Form
                     if (voicePhase != value) phaseStartedAt = Environment.TickCount64;
                     voicePhase = value;
                     status = "Voice: " + value;
+                    UpdateAnimationCadence();
                     Invalidate();
                 }));
             }
