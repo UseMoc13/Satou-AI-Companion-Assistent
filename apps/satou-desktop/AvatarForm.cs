@@ -89,6 +89,7 @@ public sealed class AvatarForm : Form
     private Point sceneTeleportDestination;
     private bool sceneTeleportMoved;
     private string sceneAfterTeleport = "idle";
+    private IntPtr sceneAfterWindow = IntPtr.Zero;
     private DockTransitOverlay? sceneTeleportOverlay;
 
     private readonly object chatOutputLock = new();
@@ -306,6 +307,11 @@ public sealed class AvatarForm : Form
             behaviorPreferences.WalkDistancePx != preferences.WalkDistancePx ||
             behaviorPreferences.WalkNativeFacing != preferences.WalkNativeFacing;
         if (walkingConfigChanged) StopWalk();
+        if (behaviorPreferences.SceneRandomEvents !=
+                preferences.SceneRandomEvents ||
+            behaviorPreferences.SceneIntervalSeconds !=
+                preferences.SceneIntervalSeconds)
+            nextSceneAt = long.MaxValue;
         behaviorPreferences = preferences;
         if (transit.Active && !preferences.AnimateDockExit &&
             packId == "capri-desktop" &&
@@ -688,11 +694,22 @@ public sealed class AvatarForm : Form
         string after = "idle";
         double roll = sceneRandom.NextDouble();
         if (roll < .32 && desktopAnimations.HasClip("perch") &&
+            behaviorPreferences.SceneWindowPerch &&
+            CompanionWindowSurfaces.TryFindVisibleWindow(screen,
+                Size, avatarHeight, out IntPtr selectedWindow,
+                out var perchWindowTarget))
+        {
+            destination = perchWindowTarget;
+            after = "perch";
+            sceneAfterWindow = selectedWindow;
+        }
+        else if (roll < .32 && desktopAnimations.HasClip("perch") &&
             CompanionWindowSurfaces.TryTaskbar(screen, Size,
                 avatarHeight, out var perchTarget))
         {
             destination = perchTarget;
             after = "perch";
+            sceneAfterWindow = IntPtr.Zero;
         }
         else
         {
@@ -779,7 +796,8 @@ public sealed class AvatarForm : Form
                 string next = sceneAfterTeleport;
                 CancelSceneTeleport();
                 if (next == "perch")
-                    SetScenePose("perch", seated: true, ambient: true);
+                    SetScenePose("perch", seated: true,
+                        window: sceneAfterWindow, ambient: true);
                 else if (next == "sleep")
                     SetScenePose("sleep", ambient: true);
             }
@@ -1078,7 +1096,7 @@ public sealed class AvatarForm : Form
                 () => dockPrefs, ApplyDockPreferences,
                 () => { dock?.ResetPosition(); RecallAvatar(); },
                 () => behaviorPreferences, ApplyBehaviorPreferences,
-                RequestWalk, StopWalk
+                RequestWalk, RequestVerticalMove, StopWalk
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
