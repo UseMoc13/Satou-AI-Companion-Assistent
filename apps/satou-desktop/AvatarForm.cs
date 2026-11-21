@@ -37,6 +37,8 @@ public sealed class AvatarForm : Form
     private string spriteStatus = "Geometric fallback";
     private SpriteAssets? spriteAssets;
     private CapriVisualAssets? capriVisualAssets;
+    private CapriDesktopAnimations? desktopAnimations;
+    private long reactionStartedAt = -1;
     private long introStartedAt = -1;
     private long phaseStartedAt = Environment.TickCount64;
     private long sequence;
@@ -96,7 +98,11 @@ public sealed class AvatarForm : Form
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root);
 
         animation.Tick += (_, _) => {
-            if (behavior.Expire(Environment.TickCount64)) RefreshDock();
+            if (behavior.Expire(Environment.TickCount64))
+            {
+                RefreshDock();
+                UpdateAnimationCadence();
+            }
             frame++;
             Invalidate();
         };
@@ -130,8 +136,10 @@ public sealed class AvatarForm : Form
             settingsPanel?.Dispose();
             spriteAssets?.Dispose();
             capriVisualAssets?.Dispose();
+            desktopAnimations?.Dispose();
             spriteAssets = null;
             capriVisualAssets = null;
+            desktopAnimations = null;
         };
     }
 
@@ -156,7 +164,8 @@ public sealed class AvatarForm : Form
     {
         var expression = behavior.Snapshot(Environment.TickCount64,
             behaviorPreferences, motionMode).Expression;
-        dock?.UpdateStatus(packId == "default" ? "Satou" : packId == "capri-desktop" ? "Capri Desktop" : packId,
+        dock?.UpdateStatus(packId == "default" ? "Satou" : packId == "capri-desktop" ? "Capri Desktop" :
+                packId == "capri-core" ? "CapriCore" : packId,
             voicePhase, Visible, expression);
     }
 
@@ -178,6 +187,8 @@ public sealed class AvatarForm : Form
     {
         behaviorPreferences = preferences;
         if (!preferences.EnableReactions) behavior.ClearReaction();
+        if (!preferences.EnableReactions || !preferences.OnSummoned)
+            introStartedAt = -1;
         BehaviorPreferences.Save(FindProjectRoot(), preferences);
         RefreshDock();
         Invalidate();
@@ -189,8 +200,10 @@ public sealed class AvatarForm : Form
         // transient expression visually stuck until an unrelated repaint.
         if (motionMode == "static") return;
         if (!behavior.TryReact(eventName, Environment.TickCount64, behaviorPreferences)) return;
+        reactionStartedAt = Environment.TickCount64;
         if (eventName != "avatar.summoned") introStartedAt = -1;
         RefreshDock();
+        UpdateAnimationCadence();
         Invalidate();
     }
 
@@ -206,7 +219,10 @@ public sealed class AvatarForm : Form
     {
         Location = HomeLocation();
         if (!Visible) Show();
-        if (capriVisualAssets?.HasIntro == true && motionMode != "static")
+        if (packId == AvatarPackStore.CorePackId &&
+            capriVisualAssets?.HasIntro == true &&
+            behaviorPreferences.EnableReactions && behaviorPreferences.OnSummoned &&
+            motionMode != "static")
             introStartedAt = Environment.TickCount64;
         TriggerVisual("avatar.summoned");
         RefreshDock();
@@ -286,34 +302,42 @@ public sealed class AvatarForm : Form
     {
         var root = FindProjectRoot();
         SpriteAssets? loaded = null;
+        CapriVisualAssets? core = null;
+        CapriDesktopAnimations? desktop = null;
         var report = "Missing Satou project root";
         if (root != null)
         {
-            if (packId != "default")
+            if (packId == AvatarPackStore.CorePackId)
             {
-                if (!AvatarPackStore.TryLoad(root, packId, out loaded, out report))
+                if (!CapriVisualAssets.TryOpen(root, out core, out report))
                     packId = "default";
             }
+            else if (packId != "default" &&
+                     !AvatarPackStore.TryLoad(root, packId, out loaded, out report))
+                packId = "default";
+
             if (packId == "default")
                 SpriteAssets.TryLoad(root, mode, out loaded, out report);
+            else if (packId == "capri-desktop")
+            {
+                if (CapriDesktopAnimations.TryOpen(root, out desktop))
+                    report += " | original Desktop animations available";
+                else
+                    report += " | optional Desktop strips unavailable";
+            }
         }
-        CapriVisualAssets? extra = null;
-        if (root != null && packId == "capri-desktop")
-        {
-            if (CapriVisualAssets.TryOpen(root, out extra, out var extraStatus))
-                report += " | " + extraStatus;
-            else
-                report += " | extras not installed";
-        }
-        var previous = spriteAssets;
-        var previousExtra = capriVisualAssets;
+        var old = spriteAssets;
+        var oldCore = capriVisualAssets;
+        var oldDesktop = desktopAnimations;
         spriteAssets = loaded;
-        capriVisualAssets = extra;
-        introStartedAt = -1;
+        capriVisualAssets = core;
+        desktopAnimations = desktop;
         spriteStatus = report;
+        introStartedAt = reactionStartedAt = -1;
         RefreshDock();
-        previous?.Dispose();
-        previousExtra?.Dispose();
+        old?.Dispose();
+        oldCore?.Dispose();
+        oldDesktop?.Dispose();
         UpdateAnimationCadence();
         Invalidate();
     }
@@ -323,30 +347,40 @@ public sealed class AvatarForm : Form
         var root = FindProjectRoot();
         if (root == null || !AvatarPreferences.ValidPackId(id)) return false;
         SpriteAssets? loaded = null;
+        CapriVisualAssets? core = null;
+        CapriDesktopAnimations? desktop = null;
         string report;
-        if (id == "default")
+        if (id == AvatarPackStore.CorePackId)
+        {
+            if (!CapriVisualAssets.TryOpen(root, out core, out report))
+                return false;
+        }
+        else if (id == "default")
             SpriteAssets.TryLoad(root, mode, out loaded, out report);
         else if (!AvatarPackStore.TryLoad(root, id, out loaded, out report))
-            return false; // Keep working avatar when selection fails.
-        CapriVisualAssets? extra = null;
+            return false;
+
         if (id == "capri-desktop")
         {
-            if (CapriVisualAssets.TryOpen(root, out extra, out var extraStatus))
-                report += " | " + extraStatus;
+            if (CapriDesktopAnimations.TryOpen(root, out desktop))
+                report += " | original Desktop animations available";
             else
-                report += " | extras not installed";
+                report += " | optional Desktop strips unavailable";
         }
         var old = spriteAssets;
-        var oldExtra = capriVisualAssets;
+        var oldCore = capriVisualAssets;
+        var oldDesktop = desktopAnimations;
         spriteAssets = loaded;
-        capriVisualAssets = extra;
-        introStartedAt = -1;
+        capriVisualAssets = core;
+        desktopAnimations = desktop;
+        introStartedAt = reactionStartedAt = -1;
         spriteStatus = report;
         packId = id;
         TriggerVisual("model.switched");
         RefreshDock();
         old?.Dispose();
-        oldExtra?.Dispose();
+        oldCore?.Dispose();
+        oldDesktop?.Dispose();
         frame = 0;
         phaseStartedAt = Environment.TickCount64;
         UpdateAnimationCadence();
@@ -362,7 +396,7 @@ public sealed class AvatarForm : Form
         if (value == "static")
         {
             behavior.ClearReaction();
-            introStartedAt = -1;
+            introStartedAt = reactionStartedAt = -1;
         }
         RefreshDock();
         frame = 0;
@@ -376,7 +410,20 @@ public sealed class AvatarForm : Form
     {
         int fps = spriteAssets?.FramesPerSecond(voicePhase)
             ?? (voicePhase is "speaking" or "recording" ? 12 : voicePhase == "idle" ? 4 : 6);
-        int interval = AnimationPolicy.Interval(motionMode, voicePhase, fps,
+        var visual = behavior.Snapshot(Environment.TickCount64,
+            behaviorPreferences, motionMode);
+        var desktopClip = packId == "capri-desktop" && desktopAnimations != null
+            ? CapriDesktopAnimations.Choose(voicePhase, visual.Source, visual.Blink)
+            : null;
+        var cadencePhase = voicePhase;
+        if (desktopClip != null && CapriDesktopAnimations.Clips.TryGetValue(desktopClip, out var clip))
+        {
+            fps = clip.Fps;
+            // A short visible reaction needs animation cadence, but does not
+            // change the real voice phase, audio or privacy settings.
+            cadencePhase = "speaking";
+        }
+        int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
             Visible && WindowState != FormWindowState.Minimized && !closing);
         if (interval == 0)
         {
@@ -403,7 +450,7 @@ public sealed class AvatarForm : Form
                     ?? Math.Max(130, (int)(avatarHeight * 0.95) + 28);
         // CapriCore expression PNGs are full-canvas. Preserve one fixed
         // window width during expression switches, with no layout jitter.
-        if (capriVisualAssets != null)
+        if (packId == AvatarPackStore.CorePackId && capriVisualAssets != null)
             width = Math.Max(width, avatarHeight + 28);
         return new Size(width, avatarHeight + 10);
     }
@@ -808,7 +855,7 @@ public sealed class AvatarForm : Form
         // supplements (never replaces) the original idle/speaking animation.
         // When the user has not imported extra art, the legacy behavior stays.
         bool painted = false;
-        if (capriVisualAssets != null && packId == "capri-desktop" &&
+        if (capriVisualAssets != null && packId == AvatarPackStore.CorePackId &&
             voicePhase == "idle" && introStartedAt >= 0 &&
             motionMode != "static")
         {
@@ -825,7 +872,7 @@ public sealed class AvatarForm : Form
             }
             if (!painted) introStartedAt = -1;
         }
-        if (!painted && capriVisualAssets != null && packId == "capri-desktop")
+        if (!painted && capriVisualAssets != null && packId == AvatarPackStore.CorePackId)
         {
             bool nearVerticalDock = false;
             string dockSide = "none";
@@ -840,6 +887,11 @@ public sealed class AvatarForm : Form
             }
             string? asset = CapriVisualPolicy.Pick(voicePhase, visual.Expression,
                 visual.Blink, nearVerticalDock, dockSide);
+            // Core has its own neutral and attentive frames. Never display
+            // Capri Desktop's original idle/speaking strips for this pack.
+            asset ??= voicePhase == "speaking" &&
+                visual.Expression == "attentive"
+                ? "capri-idle-attentive.png" : "capri-neutral.png";
             if (asset != null)
             {
                 try { painted = capriVisualAssets.TryDraw(g, asset, avatarHeight, Width, Height); }
@@ -853,8 +905,29 @@ public sealed class AvatarForm : Form
             }
         }
 
-        // S11-B: existing sprite strips remain the fallback and still animate
-        // while speaking. The GUI never interprets an image as a tool.
+        // Original Capri Desktop animated reactions (not CapriCore artwork).
+        if (!painted && packId == "capri-desktop" && desktopAnimations != null &&
+            motionMode != "static")
+        {
+            var clip = CapriDesktopAnimations.Choose(voicePhase, visual.Source, visual.Blink);
+            if (clip != null)
+            {
+                long elapsed = visual.Source == "idle"
+                    ? now % 500 : Math.Max(0, now - reactionStartedAt);
+                try
+                {
+                    painted = desktopAnimations.Draw(g, clip, elapsed,
+                        avatarHeight, Width, Height);
+                }
+                catch (Exception ex) when (AvatarPackStore.Expected(ex))
+                {
+                    painted = false; // original idle/speaking remain safe
+                }
+            }
+        }
+
+        // Original Satou / Capri Desktop sprite strips remain the fallback.
+        // The GUI never interprets an image as a tool.
         if (!painted && spriteAssets != null)
         {
             try

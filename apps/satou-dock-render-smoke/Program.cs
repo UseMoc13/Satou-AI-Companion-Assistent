@@ -49,6 +49,28 @@ internal static class Program
                 "capri", "sprites", "v1", "runtime-sprite-set.json");
             if (File.Exists(catalog))
             {
+                // Core is exposed as a separate virtual character, without
+                // copying it into a duplicate pack folder.
+                if (!AvatarPackStore.CoreAvailable(root) ||
+                    !AvatarPackStore.List(root).Contains(AvatarPackStore.CorePackId) ||
+                    !AvatarPackStore.List(root).Contains("capri-desktop"))
+                    throw new InvalidOperationException("Split Capri pack discovery failed.");
+                if (!AvatarPackStore.TryLoad(root, "capri-desktop",
+                    out var originalDesktop, out var desktopStatus) ||
+                    originalDesktop == null)
+                    throw new InvalidOperationException("Original Desktop pack is unreadable: " + desktopStatus);
+                originalDesktop.Dispose();
+                bool archiveDenied = false;
+                try { AvatarPackStore.Archive(root, AvatarPackStore.CorePackId); }
+                catch (System.IO.InvalidDataException) { archiveDenied = true; }
+                if (!archiveDenied)
+                    throw new InvalidOperationException("Virtual Core pack must not be archived.");
+                bool originalProtected = false;
+                try { AvatarPackStore.Archive(root, "capri-desktop"); }
+                catch (System.IO.InvalidDataException) { originalProtected = true; }
+                if (!originalProtected)
+                    throw new InvalidOperationException("Desktop pack must protect the imported Core library.");
+                Console.WriteLine("PASS: Capri Desktop and CapriCore discovered as separate safe models.");
                 if (!CapriVisualAssets.TryOpen(root, out var core, out var report) ||
                     core == null)
                     throw new InvalidOperationException("Imported Capri assets failed: " + report);
@@ -78,6 +100,37 @@ internal static class Program
             }
             else
                 Console.WriteLine("SKIP: optional CapriCore art not imported yet; base dock tests still apply.");
+
+            // S11-D2B2: imported Desktop animations are tested independently
+            // from the static CapriCore expression catalog.
+            if (CapriDesktopAnimations.TryOpen(root, out var desktopArt) &&
+                desktopArt != null)
+            {
+                using (desktopArt)
+                using (var sample = new Bitmap(280, 320))
+                using (var g = Graphics.FromImage(sample))
+                {
+                    foreach (var clip in new[] { "blink", "grin", "arrive", "walk" })
+                        if (!desktopArt.Draw(g, clip, 0, 270,
+                            sample.Width, sample.Height))
+                            throw new InvalidOperationException(
+                                "Cannot draw original Capri Desktop animation: " + clip);
+                    if (desktopArt.Draw(g, "arrive", 2000, 270,
+                        sample.Width, sample.Height) ||
+                        !desktopArt.Draw(g, "walk", 2000, 270,
+                        sample.Width, sample.Height) ||
+                        CapriDesktopAnimations.Choose("speaking", "avatar.clicked", false) != null ||
+                        CapriDesktopAnimations.Choose("idle", "avatar.clicked", false) != "grin" ||
+                        CapriDesktopAnimations.Choose("idle", "avatar.summoned", false) != "arrive" ||
+                        CapriDesktopAnimations.Choose("idle", "idle", true) != "blink")
+                        throw new InvalidOperationException(
+                            "Desktop clip timing or event isolation failed.");
+                    Console.WriteLine(
+                        "PASS: 4 original Capri Desktop strips, timed clips and separate event routing.");
+                }
+            }
+            else
+                Console.WriteLine("SKIP: original Capri Desktop strips not installed locally.");
 
             return 0;
         }

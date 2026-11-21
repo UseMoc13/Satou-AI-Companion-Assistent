@@ -52,7 +52,10 @@ internal sealed class CompanionBehavior
     {
         if (!preferences.EnableReactions || voicePhase != "idle" ||
             name == null || !Reactions.TryGetValue(name, out var rule) ||
-            (name == "avatar.clicked" && !preferences.EnableClickReactions))
+            (name == "avatar.clicked" && !preferences.EnableClickReactions) ||
+            (name == "avatar.summoned" && !preferences.OnSummoned) ||
+            (name == "chat.opened" && !preferences.OnChatOpened) ||
+            (name == "model.switched" && !preferences.OnModelSwitched))
             return false;
         if (lastReaction.TryGetValue(name, out var last) && now >= last &&
             now - last < rule.CooldownMs) return false;
@@ -90,10 +93,10 @@ internal sealed class CompanionBehavior
         {
             string expression = voicePhase switch
             {
-                "recording" => "attentive",
-                "processing" => "thinking",
-                "confirming" => "confused",
-                "speaking" => "attentive",
+                "recording" when preferences.OnRecording => "attentive",
+                "processing" when preferences.OnProcessing => "thinking",
+                "confirming" when preferences.OnConfirming => "confused",
+                "speaking" when preferences.OnSpeaking => "attentive",
                 _ => "neutral"
             };
             return new CompanionVisualState(voicePhase, expression,

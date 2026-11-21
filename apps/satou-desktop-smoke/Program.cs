@@ -540,6 +540,62 @@ try
         CapriVisualPolicy.Pick("idle", "tool.execute", false, false, "none") == null,
         "unknown phases and expressions never select external resources");
 
+    // S11-D2B2: per-event expression controls and adaptive-preview guardrails.
+    var eventPreferences = BehaviorPreferences.Default with {
+        OnSummoned = false, OnChatOpened = false, OnModelSwitched = false,
+        OnRecording = false, OnProcessing = false, OnConfirming = false,
+        OnSpeaking = false, EnableClickReactions = false
+    };
+    Verify(eventPreferences.Valid && BehaviorPreferences.Save(root, eventPreferences) &&
+        BehaviorPreferences.Load(root) == eventPreferences,
+        "independent voice and interaction event switches persist");
+    var eventBehavior = new CompanionBehavior();
+    Verify(!eventBehavior.TryReact("avatar.clicked", 5000, eventPreferences) &&
+        !eventBehavior.TryReact("avatar.summoned", 5000, eventPreferences) &&
+        !eventBehavior.TryReact("chat.opened", 5000, eventPreferences) &&
+        !eventBehavior.TryReact("model.switched", 5000, eventPreferences),
+        "individual disabled interaction events do not trigger expressions");
+    Verify(eventBehavior.UpdateVoicePhase("recording", 6000) &&
+        eventBehavior.Snapshot(6000, eventPreferences, "balanced").Expression == "neutral" &&
+        eventBehavior.UpdateVoicePhase("processing", 6001) &&
+        eventBehavior.Snapshot(6001, eventPreferences, "balanced").Expression == "neutral",
+        "disabled voice recording and processing expressions stay neutral");
+    Verify(eventBehavior.UpdateVoicePhase("confirming", 6002) &&
+        eventBehavior.Snapshot(6002, eventPreferences, "balanced").Expression == "neutral" &&
+        eventBehavior.UpdateVoicePhase("speaking", 6003) &&
+        eventBehavior.Snapshot(6003, eventPreferences, "balanced").Expression == "neutral",
+        "disabled confirming and speaking expressions stay neutral");
+    Verify(eventBehavior.Snapshot(6003, eventPreferences, "balanced").Priority == 100 &&
+        eventBehavior.UpdateVoicePhase("idle", 6004),
+        "disabled voice expressions do not lower voice safety priority");
+    var adaptivePreview = BehaviorPreferences.Default with {
+        ExpressionMode = "adaptive-preview", OnChatOpened = false
+    };
+    Verify(adaptivePreview.Valid && BehaviorPreferences.Save(root, adaptivePreview) &&
+        BehaviorPreferences.Load(root) == adaptivePreview,
+        "adaptive preview mode is stored without activating AI inference");
+    Verify(!eventBehavior.TryReact("chat.opened", 8000, adaptivePreview) &&
+        eventBehavior.TryReact("avatar.clicked", 8000, adaptivePreview),
+        "adaptive preview respects current event toggles exactly");
+    Verify(!BehaviorPreferences.Save(root,
+        BehaviorPreferences.Default with { ExpressionMode = "autonomous-tools" }) &&
+        BehaviorPreferences.Load(root) == adaptivePreview,
+        "unrecognized expression mode fails closed without overwriting preferences");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"ExpressionMode\":\"adaptive-preview\",\"ExpressionMode\":\"events\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate adaptive mode JSON properties are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"EnableReactions\":true,\"EnableClickReactions\":false,\"EnableBlink\":true}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { EnableClickReactions = false }),
+        "older three-field behavior JSON migrates without losing preferences");
+    Verify(CapriVisualPolicy.IsAllowed("capri-neutral.png") &&
+        CapriVisualPolicy.Pick("recording", "neutral", false, false, "none") == null &&
+        CapriVisualPolicy.Pick("processing", "neutral", false, false, "none") == null &&
+        CapriVisualPolicy.Pick("confirming", "neutral", false, false, "none") == null,
+        "disabled voice events cannot bypass core expression policy");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

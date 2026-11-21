@@ -495,9 +495,25 @@ internal sealed class SettingsForm : Form
     {
         var page = NewPage("Behavior");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Expression & Event Foundation", 42, true));
+        panel.Controls.Add(TextLine("Expression & Event Rules", 42, true));
         panel.Controls.Add(TextLine(
-            "Ekspresi visual mengikuti fase voice dan interaksi lokal. Belum memakai inferensi emosi, kamera atau pemantauan layar.", 74));
+            "Tentukan event yang boleh memicu ekspresi. Tidak mengubah mikrofon, pemrosesan AI, izin tools, maupun voice.", 82));
+
+        var modes = new[] { "events", "adaptive-preview" };
+        var current = getBehavior();
+        var mode = MakeChoice(new[] {
+            "Event Rules · stabil (direkomendasikan)",
+            "Adaptive Preview · state-aware (belum AI)"
+        }, Array.IndexOf(modes, current.ExpressionMode));
+        mode.SelectedIndexChanged += (_, _) =>
+        {
+            if (mode.SelectedIndex >= 0)
+                setBehavior(getBehavior() with { ExpressionMode = modes[mode.SelectedIndex] });
+        };
+        panel.Controls.Add(SettingRow("Mode ekspresi",
+            "Adaptive Preview saat ini tetap menggunakan aturan event; inferensi kontekstual belum aktif.",
+            mode, 98));
+
         void Toggle(string label, string description, bool value,
             Func<BehaviorPreferences, bool, BehaviorPreferences> update)
         {
@@ -505,20 +521,38 @@ internal sealed class SettingsForm : Form
                 Text = "Aktif", Checked = value, AutoSize = true,
                 ForeColor = Foreground, BackColor = Surface
             };
-            check.CheckedChanged += (_, _) => setBehavior(update(getBehavior(), check.Checked));
-            panel.Controls.Add(SettingRow(label, description, check, 90));
+            check.CheckedChanged += (_, _) =>
+                setBehavior(update(getBehavior(), check.Checked));
+            panel.Controls.Add(SettingRow(label, description, check, 86));
         }
-        Toggle("Reaksi visual", "Reaksi sementara saat summon, chat dibuka atau model diganti.",
-            getBehavior().EnableReactions,
-            (p, v) => p with { EnableReactions = v });
-        Toggle("Reaksi klik avatar", "Klik singkat memicu reaksi ringan, dengan cooldown.",
-            getBehavior().EnableClickReactions,
-            (p, v) => p with { EnableClickReactions = v });
-        Toggle("Blink mikro", "Kedipan ringan saat idle; tidak berjalan pada Static Mode.",
-            getBehavior().EnableBlink,
-            (p, v) => p with { EnableBlink = v });
-        panel.Controls.Add(TextLine("Prioritas: Voice > reaksi interaksi > idle. Reaksi otomatis tidak membuka tools maupun menghasilkan suara.", 68));
-        panel.Controls.Add(TextLine("Aset Capri saat ini tetap memakai idle dan speaking. Katalog animasi ekspresi khusus akan ditambahkan pada tahap berikutnya.", 76));
+
+        Toggle("Master reaksi", "Mengizinkan reaksi sementara karena interaksi lokal.",
+            current.EnableReactions, (p, v) => p with { EnableReactions = v });
+        panel.Controls.Add(TextLine("EVENT INTERAKSI", 30, true));
+        Toggle("Klik avatar", "Klik singkat menampilkan surprised/grin.",
+            current.EnableClickReactions, (p, v) => p with { EnableClickReactions = v });
+        Toggle("Panggil avatar", "Saat karakter dipanggil dari dock.",
+            current.OnSummoned, (p, v) => p with { OnSummoned = v });
+        Toggle("Chat dibuka", "Saat membuka panel chat.",
+            current.OnChatOpened, (p, v) => p with { OnChatOpened = v });
+        Toggle("Ganti model visual", "Setelah mengganti karakter aktif.",
+            current.OnModelSwitched, (p, v) => p with { OnModelSwitched = v });
+        panel.Controls.Add(TextLine("EVENT VOICE", 30, true));
+        Toggle("F9 · Recording", "Ekspresi attentive saat merekam.",
+            current.OnRecording, (p, v) => p with { OnRecording = v });
+        Toggle("Processing", "Ekspresi thinking saat memproses.",
+            current.OnProcessing, (p, v) => p with { OnProcessing = v });
+        Toggle("Confirmation", "Ekspresi concerned/confused saat konfirmasi.",
+            current.OnConfirming, (p, v) => p with { OnConfirming = v });
+        Toggle("Speaking", "Ekspresi attentive; audio dan mouth sprite tetap berjalan.",
+            current.OnSpeaking, (p, v) => p with { OnSpeaking = v });
+        panel.Controls.Add(TextLine("IDLE", 30, true));
+        Toggle("Blink", "Kedipan saat idle; berhenti pada Static Mode.",
+            current.EnableBlink, (p, v) => p with { EnableBlink = v });
+        panel.Controls.Add(TextLine(
+            "Prioritas Voice > event interaksi > Idle. Capri Desktop menggunakan sprite animasi asli; CapriCore menggunakan PNG ekspresi statis.", 92));
+        panel.Controls.Add(TextLine(
+            "Adaptive Preview menyiapkan pengaturan untuk AI kontekstual nanti. Saat ini belum menganalisis emosi teks atau mengaktifkan model tambahan.", 92));
         return page;
     }
 
@@ -677,9 +711,13 @@ internal sealed class SettingsForm : Form
             FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground,
         };
         DarkNative(packChoice);
-        var packNote = TextLine(getPack() == "capri-desktop"
-            ? "Credit: github.com/lachydotmcg/capri-desktop · penggunaan nonkomersial."
-            : "Pilih karakter. AI, voice dan memory tetap sama.", 64);
+        string NoteFor(string id) => id switch
+        {
+            "capri-desktop" => "Capri Desktop (utama): sprite animasi asli. Credit: lachydotmcg/capri-desktop; nonkomersial.",
+            "capri-core" => "CapriCore: model terpisah, ekspresi PNG dan pose statis. Credit: CapriChooms/CapriCore; cek hak artwork.",
+            _ => "Pilih karakter. AI, voice dan memory tetap sama."
+        };
+        var packNote = TextLine(NoteFor(getPack()), 78);
         var ids = new List<string>();
         bool filling = false;
         void RefreshPacks()
@@ -692,8 +730,12 @@ internal sealed class SettingsForm : Form
                 ids.AddRange(AvatarPackStore.List(projectRoot));
                 packChoice.Items.Clear();
                 foreach (var id in ids)
-                    packChoice.Items.Add(id == "default" ? "Satou / model lama" :
-                        id == "capri-desktop" ? "Capri Desktop (local)" : id);
+                    packChoice.Items.Add(id switch {
+                        "default" => "Satou / model lama",
+                        "capri-desktop" => "Capri Desktop ★ utama (animated)",
+                        "capri-core" => "CapriCore (expressions + poses)",
+                        _ => id
+                    });
                 packChoice.SelectedIndex = Math.Max(0, ids.IndexOf(getPack()));
             }
             finally { filling = false; }
@@ -707,9 +749,7 @@ internal sealed class SettingsForm : Form
                 packNote.Text = "Model tidak valid atau aset hilang. Model sebelumnya dipertahankan.";
                 RefreshPacks();
             }
-            else packNote.Text = getPack() == "capri-desktop"
-                ? "Credit: github.com/lachydotmcg/capri-desktop · penggunaan nonkomersial."
-                : "Model aktif: " + getPack();
+            else packNote.Text = NoteFor(getPack());
         };
         panel.Controls.Add(SettingRow("Karakter aktif", "Satu karakter dimuat pada satu waktu.", packChoice, 88));
         panel.Controls.Add(MakeButton("+ Tambah model (folder manifest)", (_, _) =>
@@ -731,6 +771,16 @@ internal sealed class SettingsForm : Form
         {
             if (projectRoot == null || packChoice.SelectedIndex <= 0) return;
             var id = ids[packChoice.SelectedIndex];
+            if (id == AvatarPackStore.CorePackId)
+            {
+                packNote.Text = "CapriCore dikelola lewat importer. Tidak dapat diarsipkan dari daftar ini; artwork Capri Desktop tetap aman.";
+                return;
+            }
+            if (id == "capri-desktop" && AvatarPackStore.CoreAvailable(projectRoot))
+            {
+                packNote.Text = "Capri Desktop dilindungi karena menyimpan aset lokal CapriCore. Hapus model custom lain melalui tombol ini; dua model Capri tetap aman.";
+                return;
+            }
             if (MessageBox.Show(this, "Keluarkan model dari daftar? File dipindahkan ke folder arsip lokal.",
                 "Satou", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
             try
@@ -960,7 +1010,9 @@ internal sealed class SettingsForm : Form
         var profile = currentMode() == "full" ? "full" : "chibi";
         var folder = getPack() == "default"
             ? Path.Combine(projectRoot, "workspace", "avatar", profile)
-            : AvatarPackStore.Folder(projectRoot, getPack());
+            : getPack() == AvatarPackStore.CorePackId
+                ? AvatarPackStore.CoreArtFolder(projectRoot)
+                : AvatarPackStore.Folder(projectRoot, getPack());
         try
         {
             Directory.CreateDirectory(folder);

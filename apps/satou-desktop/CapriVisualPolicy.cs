@@ -14,9 +14,14 @@ internal static class CapriVisualPolicy
         // Speaking remains handled by the existing animated Capri speaking
         // strip; do not freeze mouth motion on a single PNG.
         if (phase == "speaking") return null;
-        if (phase == "recording") return "capri-idle-attentive.png";
-        if (phase == "processing") return "capri-idle-thinking.png";
-        if (phase == "confirming") return "capri-idle-concerned.png";
+        // Respect per-event expression toggles. The reducer emits neutral
+        // for disabled voice reactions, even though phase still progresses.
+        if (phase == "recording" && expression == "attentive")
+            return "capri-idle-attentive.png";
+        if (phase == "processing" && expression == "thinking")
+            return "capri-idle-thinking.png";
+        if (phase == "confirming" && expression == "confused")
+            return "capri-idle-concerned.png";
         if (expression != "neutral")
         {
             string mapped = expression switch {
@@ -46,7 +51,7 @@ internal static class CapriVisualPolicy
     }
 
     internal static bool IsAllowed(string? filename) => filename is
-        "capri-idle-attentive.png" or "capri-idle-thinking.png" or
+        "capri-neutral.png" or "capri-idle-attentive.png" or "capri-idle-thinking.png" or
         "capri-idle-concerned.png" or "capri-idle-skeptical.png" or
         "capri-idle-happy.png" or "capri-idle-surprised.png" or
         "capri-idle-sad.png" or "capri-idle-excited.png" or

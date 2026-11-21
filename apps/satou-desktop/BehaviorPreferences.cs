@@ -10,9 +10,18 @@ namespace Satou.Desktop;
 internal sealed record BehaviorPreferences(
     bool EnableReactions = true,
     bool EnableClickReactions = true,
-    bool EnableBlink = true)
+    bool EnableBlink = true,
+    string ExpressionMode = "events",
+    bool OnSummoned = true,
+    bool OnChatOpened = true,
+    bool OnModelSwitched = true,
+    bool OnRecording = true,
+    bool OnProcessing = true,
+    bool OnConfirming = true,
+    bool OnSpeaking = true)
 {
     internal static BehaviorPreferences Default => new();
+    internal bool Valid => ExpressionMode is ("events" or "adaptive-preview");
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -32,15 +41,26 @@ internal sealed record BehaviorPreferences(
             if (doc.RootElement.ValueKind != JsonValueKind.Object) return Default;
             var allowed = new HashSet<string>(StringComparer.Ordinal)
             {
-                "EnableReactions", "EnableClickReactions", "EnableBlink"
+                "EnableReactions", "EnableClickReactions", "EnableBlink",
+                "ExpressionMode", "OnSummoned", "OnChatOpened",
+                "OnModelSwitched", "OnRecording", "OnProcessing",
+                "OnConfirming", "OnSpeaking"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
-                if (!allowed.Remove(property.Name) || property.Value.ValueKind
-                    is not (JsonValueKind.True or JsonValueKind.False))
+                if (!allowed.Remove(property.Name)) return Default;
+                if (property.Name == "ExpressionMode")
+                {
+                    if (property.Value.ValueKind != JsonValueKind.String ||
+                        property.Value.GetString() is not ("events" or "adaptive-preview"))
+                        return Default;
+                }
+                else if (property.Value.ValueKind is not
+                         (JsonValueKind.True or JsonValueKind.False))
                     return Default;
             }
-            return JsonSerializer.Deserialize<BehaviorPreferences>(json) ?? Default;
+            var parsed = JsonSerializer.Deserialize<BehaviorPreferences>(json);
+            return parsed is { Valid: true } ? parsed : Default;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                    or JsonException or InvalidDataException)
@@ -51,7 +71,7 @@ internal sealed record BehaviorPreferences(
 
     internal static bool Save(string? root, BehaviorPreferences value)
     {
-        if (string.IsNullOrWhiteSpace(root)) return false;
+        if (string.IsNullOrWhiteSpace(root) || !value.Valid) return false;
         string? temporary = null;
         try
         {

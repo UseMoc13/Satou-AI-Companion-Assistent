@@ -23,6 +23,32 @@ internal static class AvatarPackStore
 
     private static string Root(string root) => Path.Combine(root, "workspace", "avatar", "packs");
 
+    // CapriCore is an installed view of a read-only upstream catalog stored
+    // alongside the user's original Capri Desktop art. No extra copy of
+    // licensed artwork or second manifest is written into the workspace.
+    internal const string CorePackId = "capri-core";
+    internal static string CoreArtFolder(string root) =>
+        Path.Combine(Root(root), "capri-desktop", "third_party",
+            "CapriCore", "assets", "capri");
+    internal static bool CoreAvailable(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return false;
+        try
+        {
+            var core = CoreArtFolder(root);
+            CheckNoLinks(core);
+            var manifest = Path.Combine(core, "sprites", "v1", "runtime-sprite-set.json");
+            if (!File.Exists(manifest) ||
+                (File.GetAttributes(manifest) & FileAttributes.ReparsePoint) != 0 ||
+                new FileInfo(manifest).Length > 85_000) return false;
+            using var doc = JsonDocument.Parse(File.ReadAllText(manifest),
+                new JsonDocumentOptions { MaxDepth = 12 });
+            return doc.RootElement.GetProperty("schemaVersion").GetInt32() == 2 &&
+                File.Exists(Path.Combine(core, "sprites", "v1", "capri-neutral.png"));
+        }
+        catch (Exception e) when (Expected(e)) { return false; }
+    }
+
     internal static string Folder(string root, string id)
     {
         if (!AvatarPreferences.ValidPackId(id) || id == "default")
@@ -38,12 +64,15 @@ internal static class AvatarPackStore
             var folder = Root(root);
             CheckNoLinks(folder);
             if (!Directory.Exists(folder)) return Array.Empty<string>();
-            return Directory.EnumerateDirectories(folder)
+            var ids = Directory.EnumerateDirectories(folder)
                 .Where(p => (File.GetAttributes(p) & FileAttributes.ReparsePoint) == 0)
                 .Select(p => Path.GetFileName(p)!)
-                .Where(id => id != "default" && AvatarPreferences.ValidPackId(id))
+                .Where(id => id != "default" && id != CorePackId &&
+                    AvatarPreferences.ValidPackId(id))
                 .Where(id => File.Exists(Path.Combine(folder, id, "manifest.json")))
-                .OrderBy(id => id, StringComparer.Ordinal).Take(100).ToArray();
+                .OrderBy(id => id, StringComparer.Ordinal).Take(99).ToList();
+            if (CoreAvailable(root)) ids.Add(CorePackId);
+            return ids.OrderBy(id => id, StringComparer.Ordinal).Take(100).ToArray();
         }
         catch (Exception e) when (Expected(e)) { return Array.Empty<string>(); }
     }
@@ -61,6 +90,8 @@ internal static class AvatarPackStore
         source = Path.GetFullPath(source);
         CheckNoLinks(source);
         var id = new DirectoryInfo(source).Name.ToLowerInvariant();
+        if (id == CorePackId)
+            throw new InvalidDataException("reserved_core_pack_id");
         var target = Folder(root, id);
         CheckNoLinks(Root(root));
         if (Directory.Exists(target) || File.Exists(target)) throw new IOException("duplicate_pack");
@@ -125,6 +156,10 @@ internal static class AvatarPackStore
 
     internal static void Archive(string root, string id)
     {
+        if (id == CorePackId)
+            throw new InvalidDataException("managed_core_pack_cannot_archive");
+        if (id == "capri-desktop" && CoreAvailable(root))
+            throw new InvalidDataException("desktop_pack_contains_imported_core_art");
         var folder = Folder(root, id);
         CheckNoLinks(folder);
         var archive = Path.Combine(root, "workspace", "avatar", "removed-packs");
