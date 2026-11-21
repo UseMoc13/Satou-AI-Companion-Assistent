@@ -85,6 +85,7 @@ public sealed class AvatarForm : Form
     private long nextSceneAt = long.MaxValue;
     private long nextIdleGlitchAt = long.MaxValue;
     private long nextRandomMoveAt = long.MaxValue;
+    private bool randomStepActive;
     private bool scenePoseAmbient;
     private readonly Random sceneRandom = new();
     private const int SceneTeleportMs = 680; // fallback if native clips unavailable
@@ -333,6 +334,9 @@ public sealed class AvatarForm : Form
         if (behaviorPreferences.SceneRandomEvents && !preferences.SceneRandomEvents &&
             scenePoseAmbient)
             StopScene(true);
+        if (randomStepActive &&
+            (!preferences.SceneRandomEvents || !preferences.SceneRandomMovement))
+            StopWalk();
         behaviorPreferences = preferences;
         if (transit.Active && !preferences.AnimateDockExit &&
             packId == "capri-desktop" &&
@@ -844,6 +848,7 @@ public sealed class AvatarForm : Form
             {
                 walkVisualEpoch = walkEnterStartedAt = -1;
             }
+            randomStepActive = true;
             behavior.ClearReaction();
             reactionStartedAt = introStartedAt = -1;
             UpdateAnimationCadence();
@@ -855,6 +860,12 @@ public sealed class AvatarForm : Form
 
     private void TickScene(long now)
     {
+        if (sceneTeleportStartedAt >= 0)
+        {
+            if (voicePhase != "idle" || closing || !Visible ||
+                motionMode == "static" || transit.Active)
+                CancelSceneTeleport();
+        }
         if (sceneTeleportStartedAt >= 0)
         {
             long elapsed = Math.Max(0, now - sceneTeleportStartedAt);
@@ -1241,6 +1252,7 @@ public sealed class AvatarForm : Form
             now - (walkVisualEpoch >= 0 ? walkVisualEpoch : walk.StartedAt));
         walkVisualEpoch = walkEnterStartedAt = -1;
         walkSettleStartedAt = classic ? now : -1;
+        randomStepActive = false;
         walk.Cancel();
         // Persist the finished position once, never each animation frame.
         SaveVisualPreferences();
@@ -1252,6 +1264,7 @@ public sealed class AvatarForm : Form
     {
         if (!walk.Active && walkSettleStartedAt < 0) return;
         bool wasMoving = walk.Active;
+        randomStepActive = false;
         walk.Cancel();
         walkSettleStartedAt = -1;
         walkVisualEpoch = walkEnterStartedAt = -1;
