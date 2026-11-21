@@ -167,7 +167,7 @@ class VisualVoiceFeed:
         }, separators=(",", ":"))
         self._enqueue(line)
 
-    def _write_loop() -> None:
+    def _write_loop(self) -> None:
         stream = self._process.stdin
         if stream is None:
             return
