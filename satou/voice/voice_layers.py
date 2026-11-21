@@ -34,7 +34,7 @@ class VoiceLayers:
     def validate(self):
         self.first.validate()
         self.second.validate()
-        if self.pitch_engine not in {"builtin", "rubberband"}:
+        if self.pitch_engine not in {"builtin", "rubberband", "native"}:
             raise ValueError("Invalid pitch engine")
 
 
@@ -54,6 +54,8 @@ def layer_filter(settings, rate):
     settings.validate()
     if not settings.enabled:
         return None
+    if settings.pitch_engine == "native":
+        raise ValueError("Native DSP does not use an FFmpeg filter")
     parts = []
     for i, layer in enumerate((settings.first, settings.second), 1):
         ratio = 2 ** (layer.pitch / 12)
@@ -78,6 +80,9 @@ def apply_layers(source, output, settings, *, ffmpeg=None):
     settings.validate()
     if not settings.enabled:
         return source
+    if settings.pitch_engine == "native":
+        from satou.voice.voice_dsp import style_wav
+        return style_wav(source, output, settings)
     rate, _ = wav_info(source)
     if source.resolve() == output.resolve() or output.exists():
         raise ValueError("Choose an unused output file")
