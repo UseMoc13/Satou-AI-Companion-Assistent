@@ -200,6 +200,18 @@ try
     catch (InvalidDataException) { duplicatePack = true; }
     Verify(duplicatePack, "duplicate character selection rejected");
 
+    Verify(DockPreferences.Load(root) == DockPreferences.Default, "dock defaults");
+    var dock = DockPreferences.Default with { Theme = "violet", ShowName = false, TopMost = false, StartVisible = false, X = -480, Y = 60, Collapsed = true };
+    Verify(DockPreferences.Save(root, dock) && DockPreferences.Load(root) == dock, "dock settings and negative coordinates persist");
+    Verify(!DockPreferences.Save(root, dock with { Theme = "invalid" }), "invalid dock theme rejected");
+    Verify(!DockPreferences.Save(root, dock with { SummonMode = "invalid" }), "invalid summon mode rejected");
+    Verify(!DockPreferences.Save(root, dock with { Y = null }), "partial dock position rejected");
+    Verify(DockPreferences.Load(root) == dock, "invalid dock updates preserve saved settings");
+    Verify(DockPreferences.Home(new Rectangle(1500, 1010, 250, 42), new Size(150, 300), new Rectangle(0, 0, 1920, 1080)) == new Point(1550, 704), "avatar returns above dock");
+    Verify(DockPreferences.Home(new Rectangle(-1920, 0, 80, 42), new Size(300, 400), new Rectangle(-1920, 0, 1920, 1080)) == new Point(-1920, 0), "recall clamped on secondary monitor");
+    File.WriteAllText(DockPreferences.PathFor(root), "{bad");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default, "corrupt dock preferences recover");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

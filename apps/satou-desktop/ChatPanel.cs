@@ -752,7 +752,7 @@ internal sealed class ChatPanel : Form
         if (adaptive && !manualAdaptiveHold) FitWindow();
     }
 
-    public void ShowNear(Form avatar, bool activate = true)
+    public void ShowNear(Form avatar, bool activate = true, Form? owner = null, bool above = false)
     {
         if (Visible)
         {
@@ -765,15 +765,16 @@ internal sealed class ChatPanel : Form
             return;
         }
         var area = Screen.FromControl(avatar).WorkingArea;
-        var preferred = avatar.Left > area.Left + Width + 16
+        var preferred = above ? avatar.Right - Width : avatar.Left > area.Left + Width + 16
             ? avatar.Left - Width - 12 : avatar.Right + 12;
         var x = Math.Clamp(preferred, area.Left, Math.Max(area.Left, area.Right - Width));
-        var y = Math.Clamp(avatar.Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
+        var y = Math.Clamp(above ? avatar.Top - Height - 8 : avatar.Top,
+            area.Top, Math.Max(area.Top, area.Bottom - Height));
         Location = new Point(x, y);
         anchorBottom = Bottom;
         TopMost = avatar.TopMost;
         passiveShow = !activate;
-        try { if (!Visible) Show(avatar); }
+        try { if (!Visible) Show(owner ?? avatar); }
         finally { passiveShow = false; }
         FitWindow();
         if (activate)

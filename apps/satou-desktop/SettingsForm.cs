@@ -62,6 +62,9 @@ internal sealed class SettingsForm : Form
     private readonly Action<string> setMotionMode;
     private readonly Func<string> getPack;
     private readonly Func<string, bool> selectPack;
+    private readonly Func<DockPreferences> getDock;
+    private readonly Action<DockPreferences> setDock;
+    private readonly Action resetDock;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -79,7 +82,8 @@ internal sealed class SettingsForm : Form
                         Action onResetPosition, Action onExitAvatar,
                         Func<ChatPreferences> getChat, Action<ChatPreferences> setChat,
                         Func<string> getMotion, Action<string> setMotion,
-                        Func<string> currentPack, Func<string, bool> onPack)
+                        Func<string> currentPack, Func<string, bool> onPack,
+                        Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -99,6 +103,9 @@ internal sealed class SettingsForm : Form
         setMotionMode = setMotion;
         getPack = currentPack;
         selectPack = onPack;
+        getDock = readDock;
+        setDock = writeDock;
+        resetDock = onResetDock;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -162,6 +169,7 @@ internal sealed class SettingsForm : Form
         shell.Controls.Add(navigation, 0, 0);
         shell.Controls.Add(content, 1, 0);
         AddPage(BuildAppearance());
+        AddPage(BuildDock());
         AddPage(BuildChat());
         AddPage(BuildFields("AI Models",
             "Model AI lokal (Ollama)",
@@ -474,6 +482,37 @@ internal sealed class SettingsForm : Form
             auto.SelectedIndex = value.EffectiveVoiceOpenMode switch { "answer" => 1, "manual" => 2, _ => 0 };
             reopen.SelectedIndex = value.ReopenMode switch { "blank" => 1, "clear" => 2, _ => 0 };
         };
+        return page;
+    }
+
+    private Panel BuildDock()
+    {
+        var page = NewPage("Desktop Dock");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Desktop Dock", 38, true));
+        panel.Controls.Add(TextLine("Menu independen dari karakter. Klik kiri Menu untuk Settings, klik kanan untuk chat.", 52));
+        var themes = new[] { "dark", "light", "violet", "glass" };
+        var theme = MakeChoice(new[] { "Midnight", "Light", "Violet", "Graphite" }, Array.IndexOf(themes, getDock().Theme));
+        theme.SelectedIndexChanged += (_, _) => { if (theme.SelectedIndex >= 0) setDock(getDock() with { Theme = themes[theme.SelectedIndex] }); };
+        panel.Controls.Add(SettingRow("Tema", "Warna panel dan kontrol.", theme, 68));
+        void Toggle(string label, string detail, bool initial, Action<bool> change)
+        {
+            var box = new CheckBox { Text = "Aktif", Checked = initial, ForeColor = Foreground, BackColor = Surface, AutoSize = true };
+            box.CheckedChanged += (_, _) => change(box.Checked);
+            panel.Controls.Add(SettingRow(label, detail, box, 78));
+        }
+        Toggle("Nama model", "Tampilkan nama karakter aktif di dock.", getDock().ShowName,
+            v => setDock(getDock() with { ShowName = v }));
+        Toggle("Selalu di atas", "Khusus dock, terpisah dari avatar.", getDock().TopMost,
+            v => setDock(getDock() with { TopMost = v }));
+        Toggle("Avatar saat startup", "Jika mati, hanya dock yang terlihat saat mulai.", getDock().StartVisible,
+            v => setDock(getDock() with { StartVisible = v }));
+        var modes = new[] { "recall-hide", "toggle" };
+        var summon = MakeChoice(new[] { "Panggil dulu, lalu sembunyikan", "Langsung tampil / sembunyi" }, Array.IndexOf(modes, getDock().SummonMode));
+        summon.SelectedIndexChanged += (_, _) => { if (summon.SelectedIndex >= 0) setDock(getDock() with { SummonMode = modes[summon.SelectedIndex] }); };
+        panel.Controls.Add(SettingRow("Tombol panggil", "Panggil avatar ke atas dock atau sembunyikan.", summon, 90));
+        panel.Controls.Add(MakeButton("Reset posisi dock & panggil avatar", (_, _) => resetDock()));
+        panel.Controls.Add(TextLine("Geser bagian pegangan untuk memindahkan dock. Tombol minus menciutkan dock; tekan plus untuk membukanya lagi. Pengaturan tersimpan otomatis.", 85));
         return page;
     }
 

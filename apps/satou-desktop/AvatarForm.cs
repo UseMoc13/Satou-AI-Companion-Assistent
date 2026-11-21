@@ -41,6 +41,8 @@ public sealed class AvatarForm : Form
     private bool closing;
     private ChatPanel? chatPanel;
     private SettingsForm? settingsPanel;
+    private CompanionDock? dock;
+    private DockPreferences dockPrefs = DockPreferences.Default;
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -49,7 +51,7 @@ public sealed class AvatarForm : Form
         Text = "Satou Desktop Preview — no AI/tools";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
-        ShowInTaskbar = true;
+        ShowInTaskbar = false;
         TopMost = true;
         KeyPreview = true;
         BackColor = TransparentColor;
@@ -59,6 +61,7 @@ public sealed class AvatarForm : Form
                  ControlStyles.OptimizedDoubleBuffer, true);
 
         var root = FindProjectRoot();
+        dockPrefs = DockPreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);
         if (restored)
         {
@@ -92,17 +95,27 @@ public sealed class AvatarForm : Form
         VisibleChanged += (_, _) => UpdateAnimationCadence();
         Resize += (_, _) => UpdateAnimationCadence();
         Shown += (_, _) => {
+            dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat, SummonAvatar,
+                ApplyDockPreferences);
+            dock.Show();
+            RefreshDock();
+            RecallAvatar();
+            if (!dockPrefs.StartVisible) Hide();
+            RefreshDock();
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
                 StartVoicePhaseFeed();
             else
                 StartPreviewBridge();
         };
         FormClosing += (_, _) => {
+            dock?.AllowClose();
             SaveVisualPreferences();
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
             animation.Dispose();
+            dock?.Dispose();
+            dock = null;
             try { chatOutput?.Dispose(); } catch (IOException) { }
             chatPanel?.Dispose();
             settingsPanel?.Dispose();
@@ -115,7 +128,51 @@ public sealed class AvatarForm : Form
     {
         if (chatPanel == null || chatPanel.IsDisposed)
             return;
-        chatPanel.ShowNear(this);
+        chatPanel.ShowNear(this, owner: dock);
+    }
+
+    private void OpenDockChat()
+    {
+        if (dock != null && chatPanel != null && !chatPanel.IsDisposed)
+            chatPanel.ShowNear(dock, owner: dock, above: true);
+    }
+
+    private void RefreshDock()
+    {
+        dock?.UpdateStatus(packId == "default" ? "Satou" : packId == "capri-desktop" ? "Capri Desktop" : packId,
+            voicePhase, Visible);
+    }
+
+    private void ApplyDockPreferences(DockPreferences value)
+    {
+        if (!value.Valid) return;
+        dockPrefs = value;
+        dock?.Apply(value);
+        DockPreferences.Save(FindProjectRoot(), value);
+    }
+
+    private Point HomeLocation()
+    {
+        if (dock == null) return Location;
+        return DockPreferences.Home(dock.Bounds, Size, Screen.FromControl(dock).WorkingArea);
+    }
+
+    private void RecallAvatar()
+    {
+        Location = HomeLocation();
+        if (!Visible) Show();
+        RefreshDock();
+    }
+
+    private void SummonAvatar()
+    {
+        if (closing) return;
+        if (!Visible) RecallAvatar();
+        else if (dockPrefs.SummonMode == "recall-hide" &&
+            (Math.Abs(Left - HomeLocation().X) > 8 || Math.Abs(Top - HomeLocation().Y) > 8))
+            RecallAvatar();
+        else Hide();
+        RefreshDock();
     }
 
     private void OpenSettingsPanel()
@@ -137,9 +194,11 @@ public sealed class AvatarForm : Form
                 () => chatPanel!.Preferences,
                 value => chatPanel!.ApplyPreferences(value),
                 () => motionMode, SetMotionMode,
-                () => packId, SelectPack
+                () => packId, SelectPack,
+                () => dockPrefs, ApplyDockPreferences,
+                () => { dock?.ResetPosition(); RecallAvatar(); }
             );
-        if (!settingsPanel.Visible) settingsPanel.Show(this);
+        if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
         settingsPanel.Focus();
     }
@@ -192,6 +251,7 @@ public sealed class AvatarForm : Form
         var previous = spriteAssets;
         spriteAssets = loaded;
         spriteStatus = report;
+        RefreshDock();
         previous?.Dispose();
         UpdateAnimationCadence();
         Invalidate();
@@ -211,6 +271,7 @@ public sealed class AvatarForm : Form
         spriteAssets = loaded;
         spriteStatus = report;
         packId = id;
+        RefreshDock();
         old?.Dispose();
         frame = 0;
         phaseStartedAt = Environment.TickCount64;
@@ -260,7 +321,7 @@ public sealed class AvatarForm : Form
     {
         var width = spriteAssets?.WindowWidth(avatarHeight)
                     ?? Math.Max(130, (int)(avatarHeight * 0.95) + 28);
-        return new Size(width, avatarHeight + 35);
+        return new Size(width, avatarHeight + 10);
     }
 
     private void SetMode(string chosen)
@@ -427,7 +488,11 @@ public sealed class AvatarForm : Form
                     voicePhase = value;
                     chatPanel?.NotifyVoicePhase(value);
                     if (chatPanel?.TakeVoiceAutoOpen(value) == true)
-                        chatPanel.ShowNear(this, activate: false);
+                    {
+                        Form target = Visible || dock == null ? this : dock;
+                        chatPanel.ShowNear(target, activate: false, owner: dock, above: target == dock);
+                    }
+                    RefreshDock();
                     status = "Voice: " + value;
                     UpdateAnimationCadence();
                     Invalidate();
@@ -626,6 +691,12 @@ public sealed class AvatarForm : Form
         Capture = false;
     }
 
+    protected override void OnMouseDoubleClick(MouseEventArgs e)
+    {
+        base.OnMouseDoubleClick(e);
+        if (e.Button == MouseButtons.Left) OpenSettingsPanel();
+    }
+
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         base.OnMouseWheel(e);
@@ -642,7 +713,7 @@ public sealed class AvatarForm : Form
         var size = avatarHeight / 200f;
         var width = 180f * size;
         var left = (Width - width) / 2f;
-        var top = Height - avatarHeight - 27f;
+        var top = Height - avatarHeight - 7f;
 
         // S11-B: optional local PNG sprite sheets. No file found/invalid =
         // original geometric fallback. The UI never interprets image as a tool.
@@ -707,21 +778,6 @@ public sealed class AvatarForm : Form
             g.Restore(saved);
         }
         }
-        using var labelFont = new Font("Segoe UI", 8f, FontStyle.Bold);
-        using var labelBrush = new SolidBrush(Color.White);
-        using var background = new SolidBrush(Color.FromArgb(70, 65, 100));
-        var label = voicePhase switch
-        {
-            "recording" => "Satou · REC",
-            "processing" => "Satou · Thinking",
-            "confirming" => "Satou · F8?",
-            "speaking" => "Satou · Speaking",
-            _ => mode == "chibi" ? "Satou · Chibi" : "Satou · Full preview",
-        };
-        var textWidth = g.MeasureString(label, labelFont).Width;
-        var bubbleX = Math.Max(0f, (Width - textWidth - 14f) / 2f);
-        g.FillRoundedRectangleCompat(background, bubbleX, Height - 27, textWidth + 14f, 22f);
-        g.DrawString(label, labelFont, labelBrush, bubbleX + 7, Height - 24);
         // 'status' is intentionally available in the window title for debugging.
         var title = "Satou — " + status + " | " + spriteStatus;
         if (Text != title) Text = title;

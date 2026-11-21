@@ -203,7 +203,7 @@ internal sealed class SpriteAssets : IDisposable
         var w = Math.Max(1, (int)Math.Round(FrameWidth * scale));
         var h = Math.Max(1, (int)Math.Round(FrameHeight * scale));
         var anchorScreenX = windowWidth / 2f;
-        var anchorScreenY = windowHeight - 32f;
+        var anchorScreenY = windowHeight - 7f;
         var x = (int)Math.Round(anchorScreenX - AnchorX * scale);
         var y = (int)Math.Round(anchorScreenY - AnchorY * scale);
         var destination = new Rectangle(x, y, w, h);
