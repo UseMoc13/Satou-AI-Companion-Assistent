@@ -2,7 +2,46 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
-## S11-C2 — Right-click chat, desktop settings and avatar resize controls
+## S11-C2 UI Refinement — owner-requested hotfix (2026-11-21)
+
+**Observed Windows results before this change:** 16/16 .NET preferences/settings
+smoke checks passed, 7/7 targeted Python GUI-chat checks passed,
+1068 full Python tests passed (2 skipped), and the WinForms build
+succeeded after the prior ChatPanel naming fix. However, GUI chat
+stuck at "Memproses pertanyaan" because
+`VisualVoiceFeed._write_loop()` was missing `self`, and some Settings
+labels were nearly invisible due to mismatched colors.
+
+**Fixes committed, awaiting new Windows acceptance:**
+- Restored the Python visual feed writer method and added real
+  JSONL writer/reader regression tests plus chat cancellation feedback.
+- Right-click opens a **minimal dark chat panel** with **one Q/A
+  at a time**, **‹ / ›**, **Show All / 1 Chat** and **Settings**.
+  The full-log view covers only this GUI session's bounded typed chats.
+- Removed the floating chibi resize grip; use **− / slider / +**
+  (volume style) in both the chat panel and Appearance Settings.
+  Dragging the avatar body still moves it.
+- Rebuilt Settings with readable contrast and dedicated tabs:
+  **Appearance, AI Models, Voice, Runtime, Controls**. Extended the
+  strictly allowlisted model/STT/TTS/performance options, not API keys
+  or tool/cloud permissions. Saved .env changes require a restart.
+- Existing terminal F7/F8/F9 voice workflow remains authoritative.
+  Remapping those global hotkeys and multi-skin file picking remain
+  future work.
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m unittest tests.test_gui_text_chat_s11c -v
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m unittest discover -s tests -q
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar
+```
+
+[**S11-C2 UI refinement test guide**](docs/S11_C2_UI_REFINEMENT_20261121.md).
+The new C# UI **has not yet been compiled on the owner's Windows PC**.
+
+## S11-C2 — Initial implementation (superseded by UI Refinement above)
 
 The S11-C1 owner log shows **WinForms build and 1061 Python tests
 passing (2 skipped)**, but the standalone C# smoke test stopped
@@ -14,8 +53,8 @@ The new optional `--voice --avatar` GUI adds:
 - **Right-click avatar:** open an interactive chat panel
   with a text field, **Kirim**, **Settings (gear)**, **−**, **+**,
   and a **⋯** menu for legacy avatar options.
-- **Drag the bottom-right resize grip** to adjust the character
-  height; body dragging still changes window position.
+- **Historical:** the bottom-right resize grip was used in this first
+  implementation but has been removed in the new refinement.
 - **Settings window:** Appearance (Chibi/Full and custom
   sprite folders), AI & Environment (strict allowlist of
   non-secret model/STT/TTS/context options saved to `.env`
