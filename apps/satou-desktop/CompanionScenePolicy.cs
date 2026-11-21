@@ -10,12 +10,40 @@ internal static class CompanionScenePolicy
 {
     internal const int MinimumPerchWidth = 200;
 
-    // Pose art stays native in cache; only its output rectangle shrinks.
-    internal static float PoseScale(string? clip) =>
-        clip != null && (clip.StartsWith("laydown", StringComparison.Ordinal) ||
-                         clip.StartsWith("perch", StringComparison.Ordinal))
-            ? 0.90f :
-        clip is "sleep" or "wake" or "dangle" ? 0.90f : 1f;
+    // All Capri event clips share the same global display-height scale.
+    // Retain native cell aspect ratio; do not shrink individual poses.
+    internal static float PoseScale(string? clip) => 1f;
+
+    internal static int BottomOverflowAllowance(Size actor, int displayHeight) =>
+        Math.Clamp((int)Math.Ceiling(Math.Max(1, displayHeight) * .48),
+            0, Math.Max(0, actor.Height - 48));
+
+    // Taskbar uses the visible ledge, not the bottom of the WinForms
+    // rectangle. Legs may extend off screen, but at least 48px of the
+    // avatar remains available for dragging/recall.
+    internal static int TaskbarY(Rectangle screen, int ledgeY,
+        Size actor, int displayHeight, bool lying)
+    {
+        int pivot = lying
+            ? actor.Height - 7 - (int)Math.Round(84.0 * displayHeight / 384.0)
+            : SeatYWithinAvatar(actor, displayHeight);
+        int requested = ledgeY - pivot;
+        int maxY = Math.Max(screen.Top,
+            screen.Bottom - actor.Height + BottomOverflowAllowance(actor, displayHeight));
+        return Math.Clamp(requested, screen.Top, maxY);
+    }
+
+    internal static Point ClampDrag(Point proposed, Size actor,
+        Rectangle screen, int displayHeight, bool allowBottomOverflow)
+    {
+        int extra = allowBottomOverflow
+            ? BottomOverflowAllowance(actor, displayHeight) : 0;
+        return new Point(
+            Math.Clamp(proposed.X, screen.Left,
+                Math.Max(screen.Left, screen.Right - actor.Width)),
+            Math.Clamp(proposed.Y, screen.Top,
+                Math.Max(screen.Top, screen.Bottom - actor.Height + extra)));
+    }
 
     internal static bool EligibleWindow(Rectangle window, Rectangle screen,
         bool isMaximized)
