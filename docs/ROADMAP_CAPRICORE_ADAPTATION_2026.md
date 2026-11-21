@@ -113,6 +113,20 @@ API keys, private WAVs, screenshots, model weights and personal memories
 must remain outside tracked Git files. Keep a visible license/provenance
 ledger in the private repo.
 
+## Current checkpoint — 22 Nov 2026
+
+Owner-verified D3C12 visual baseline: 386 smoke checks PASS, build successful
+and voice/avatar startup successful. Window-aware avatar, hold-to-rest,
+random event control and configurable dock opacity implemented. No matched
+headless versus avatar resource measurements or ten-turn acceptance evidence
+provided; S11 performance exit remains open.
+
+S12-A independent read-only inventory now implemented on
+`feature/s12-a-model-resource-inventory`; no activation of model scheduling
+or new provider/routing behavior. See
+[S12-A validation](S12_A_MODEL_RESOURCE_INVENTORY_20261122.md).
+The original sequence and permission constraints below remain authoritative.
+
 ## Roadmap — sequence and exit criteria
 
 ### S10.6A — Baseline, audit and integration boundaries — NEXT (P0)
