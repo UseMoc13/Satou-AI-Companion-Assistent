@@ -335,17 +335,57 @@ measured gains/tradeoffs and no regression in permission boundaries.
 5. Fail closed on cancellation, process crashes, stale observations,
    unsupported model capabilities and revoked permissions.
 
+## S11-C2B refinement — compact paged chat / readable settings / pipe fix
+
+**Owner feedback on S11-C2 initial release (21 Nov 2026):**
+- The WinForms build succeeded; 16/16 C# smoke tests, 7/7 targeted
+  GUI chat Python tests and 1068 Python regression tests (2 skipped)
+  passed. The previous `invalid_mode` smoke crash was fixed.
+- Live text chat nevertheless hung after input because
+  `VisualVoiceFeed._write_loop` lacked `self` and the background
+  sender crashed. Voice continued to run normally.
+- Settings labels were unreadable against a light page; the chibi
+  resize grip was not the requested interaction; chat needed one
+  question/answer per page, navigation arrows and a full-log toggle.
+
+**Refinement changes now committed (pending fresh Windows tests):**
+- Fix writer bound method signature and add real Python queue/pipe
+  writer+reader regression tests, oversized input rejection and
+  explicit cancellation reply on ESC.
+- Replace the right-click chat panel with a compact dark layout:
+  per-turn Q/A, previous/next, Show All / 1 Chat (up to 50 GUI
+  turns in local UI memory), Settings, text composer and status.
+- Remove chibi's floating size grip and drag-to-resize handler.
+  Introduce volume-like minus / slider / plus in Chat and Appearance.
+  Avatar body remains draggable.
+- Make all Settings pages explicitly dark with high-contrast text.
+  Categories: Appearance, AI Models, Voice, Runtime and Controls.
+  Expand the safe non-secret .env allowlist (including embed model,
+  STT beam/language mode, Supertonic speed/steps, token limits,
+  streaming/warmup, keep-alive). Save requires a Python restart.
+  Global voice hotkey remapping, credentials, tool/screen/cloud
+  privileges and arbitrary .env editing are not provided.
+- Include avatar anchor, Always on Top and reset position in
+  Appearance. Custom chibi/full sprite profiles remain local.
+- Preserve strict policy boundaries: GUI cannot initiate tools or
+  cloud; only normal typed local chat. No persistent GUI transcript.
+
+**Next verification gate:**
+[`docs/S11_C2_UI_REFINEMENT_20261121.md`](S11_C2_UI_REFINEMENT_20261121.md)
+covers .NET build/smoke, Python full/unit tests and live chat navigation,
+voice interaction, settings text readability and resize controls.
+
 ## S11-C2 — Desktop interaction, typed chat, allowlisted settings (Windows tests pending)
 
-The S11-C1 owner log confirms WinForms build and 1061 Python tests
-(2 skipped), but .NET smoke crashed on invalid_mode. This was fixed
-by rejecting invalid visual preferences without an unhandled exception.
-Retest the .NET smoke before accepting S11-C1.
+The **initial** S11-C1 smoke had an invalid_mode error, but the owner
+has since rerun it successfully (16/16 smoke checks); this section
+describes the historical first iteration before S11-C2B.
 
 S11-C2 changes committed:
 - Right-click avatar opens ChatPanel (text entry, Kirim, gear Settings,
   minus/plus resize buttons, and menu for legacy avatar actions).
-- Bottom-right visual grip adds drag-to-resize without losing body drag.
+- Historical implementation used a bottom-right visual grip;
+  this was replaced with a slider in S11-C2B above.
 - SettingsForm: custom chibi/full asset folders and reload; AI/model,
   STT/TTS and context allowlist; current keybinds displayed read-only.
 - A local JSON Lines chat.submit from WinForms to Python, with strict
