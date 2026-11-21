@@ -211,13 +211,14 @@ internal sealed class CapriDesktopAnimations : IDisposable
     }
 
     internal bool Draw(Graphics g, string? clipName, long elapsedMs,
-        int displayHeight, int windowWidth, int windowHeight)
+        int displayHeight, int windowWidth, int windowHeight,
+        bool flipHorizontal = false, float opacity = 1f)
     {
         // Legacy one-off preview only. Standing Modern/Classic always uses
         // DrawStanding so an accidental generic clip cannot mix families.
         if (clipName is not ("blink" or "grin" or "arrive" or "walk") ||
             !Clips.TryGetValue(clipName, out var clip) ||
-            elapsedMs < 0) return false;
+            elapsedMs < 0 || opacity <= 0f) return false;
         long index = elapsedMs * clip.Fps / 1000L;
         if (!clip.Loop && index >= clip.Frames) return false;
         if (clip.Loop) index %= clip.Frames;
@@ -234,7 +235,35 @@ internal sealed class CapriDesktopAnimations : IDisposable
             Math.Max(1, (int)Math.Round(384f * scale)));
         var source = new Rectangle((int)index * 240, 0, 240, 384);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.DrawImage(image, dest, source, GraphicsUnit.Pixel);
+
+        // Flip only the selected 240px walk sprite, never the entire
+        // WinForms surface, subtitle, dock or unrelated Modern sprites.
+        // GDI+ DrawImage maps source upper-left / upper-right / lower-left
+        // into these three destination points. Reversing X mirrors safely.
+        Point[] points = flipHorizontal
+            ? new[] {
+                new Point(dest.Right, dest.Top), new Point(dest.Left, dest.Top),
+                new Point(dest.Right, dest.Bottom)
+            }
+            : new[] {
+                new Point(dest.Left, dest.Top), new Point(dest.Right, dest.Top),
+                new Point(dest.Left, dest.Bottom)
+            };
+        if (opacity >= 0.999f)
+        {
+            if (flipHorizontal)
+                g.DrawImage(image, points, source, GraphicsUnit.Pixel);
+            else
+                g.DrawImage(image, dest, source, GraphicsUnit.Pixel);
+        }
+        else
+        {
+            using var attributes = new ImageAttributes();
+            attributes.SetColorMatrix(new ColorMatrix {
+                Matrix33 = Math.Clamp(opacity, 0f, 1f)
+            }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+            g.DrawImage(image, points, source, GraphicsUnit.Pixel, attributes);
+        }
         return true;
     }
 
