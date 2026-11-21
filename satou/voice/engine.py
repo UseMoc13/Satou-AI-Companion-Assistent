@@ -689,12 +689,16 @@ class VoiceEngine:
         try:
             chunks = self.assistant.reply_stream(text, cancel=cancel)
             answer = "".join(chunks)
-            if not cancel.is_set() and answer.strip():
+            if cancel.is_set():
+                feed.publish_result(request_id, "Pertanyaan teks dibatalkan.", error=True)
+            elif answer.strip():
                 feed.publish_result(request_id, answer)
-            elif not cancel.is_set():
+            else:
                 feed.publish_result(request_id, "Respons model kosong.", error=True)
         except Exception as exc:
-            if not cancel.is_set():
+            if cancel.is_set():
+                feed.publish_result(request_id, "Pertanyaan teks dibatalkan.", error=True)
+            else:
                 feed.publish_result(request_id, "Model belum dapat menjawab: " +
                                     type(exc).__name__, error=True)
         finally:
