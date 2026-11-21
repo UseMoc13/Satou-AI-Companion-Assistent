@@ -21,7 +21,7 @@ internal static class CompanionScenePolicy
 
     internal static int EventTop(string clip, int windowHeight,
         int displayHeight, int cellHeight) =>
-        clip is "glitch" or "walk"
+        clip is "glitch" or "walk" or "wake"
             ? StandingTop(windowHeight, displayHeight)
             : (int)Math.Round(windowHeight - 7f -
                 cellHeight * displayHeight / 384f);
@@ -89,16 +89,15 @@ internal static class CompanionScenePolicy
     internal static bool EligibleWindow(Rectangle window, Rectangle screen,
         bool isMaximized)
     {
-        // Keep only windows with a real usable titlebar ledge. Near-full-
-        // screen apps, maximized apps and windows stuck to the top edge
-        // have no room for a resting Capri pose.
+        // A real titlebar can be at the top of the monitor; the sprite may
+        // be partially outside the display. Maximized/fullscreen apps remain excluded.
         if (isMaximized || window.Width < MinimumPerchWidth ||
             window.Height < 110 || screen.Width < 1 || screen.Height < 1)
             return false;
         Rectangle overlap = Rectangle.Intersect(window, screen);
         if (overlap.Width < MinimumPerchWidth ||
             overlap.Height < 90) return false;
-        if (window.Top < screen.Top + 96 ||
+        if (window.Top < screen.Top - 16 ||
             window.Top >= screen.Bottom - 100) return false;
         if (overlap.Width >= screen.Width * 0.96 &&
             overlap.Height >= screen.Height * 0.90)
@@ -180,7 +179,7 @@ internal static class CompanionScenePolicy
         if (ledgeRight - ledgeLeft < (anchorOnly ? MinimumPerchWidth :
             Math.Max(MinimumPerchWidth, actor.Width)))
             return false;
-        if (surface.Top < screen.Top || surface.Top >= screen.Bottom)
+        if (surface.Top < screen.Top - 16 || surface.Top >= screen.Bottom)
             return false;
         int center = Math.Clamp(preferredCenterX ?? (surface.Left + surface.Width / 2),
             anchorOnly ? ledgeLeft : ledgeLeft + actor.Width / 2,
@@ -189,7 +188,7 @@ internal static class CompanionScenePolicy
             Math.Clamp(center - actor.Width / 2,
                 screen.Left, screen.Right - actor.Width);
         int y = surface.Top - SeatYWithinAvatar(actor, displayHeight);
-        if (y < screen.Top || y + actor.Height > screen.Bottom)
+        if (y + actor.Height > screen.Bottom || y + actor.Height <= screen.Top)
             return false;
         position = new Point(x, y);
         return true;
@@ -238,6 +237,32 @@ internal static class CompanionScenePolicy
         }
         return "idle";
     }
+
+    // Contact is based on the body-center X and either the standing baseline
+    // or the mouse release near the ledge. Both points must be horizontally close.
+    internal static int DropLedgeDistance(Rectangle ledge, int bodyX, int feetY,
+        Point pointer, int tolerance = 56)
+    {
+        if (ledge.Width < MinimumPerchWidth || ledge.Height <= 0 ||
+            bodyX < ledge.Left - tolerance || bodyX > ledge.Right + tolerance)
+            return int.MaxValue;
+        long distance = Math.Abs((long)feetY - ledge.Top);
+        if (pointer.X >= ledge.Left - tolerance && pointer.X <= ledge.Right + tolerance)
+            distance = Math.Min(distance, Math.Abs((long)pointer.Y - ledge.Top));
+        return distance <= tolerance ? (int)distance : int.MaxValue;
+    }
+
+    internal static bool DropReady(long due, long now, Point original, Point current) =>
+        due >= 0 && now >= due && original == current;
+
+    internal static string DropRestPose(int mode, bool perch, bool laydown, double sample) =>
+        mode == 1 ? (perch ? "perch" : "idle") :
+        mode == 2 ? (laydown ? "laydown" : "idle") :
+        perch && laydown ? (sample < .5 ? "perch" : "laydown") :
+        perch ? "perch" : laydown ? "laydown" : "idle";
+
+    internal static bool EffectiveTopmost(bool requested, bool windowRest) =>
+        requested && !windowRest;
 
     internal static bool TryRandomPosition(Rectangle screen, Size actor,
         int xDraw, int yDraw, out Point position)
