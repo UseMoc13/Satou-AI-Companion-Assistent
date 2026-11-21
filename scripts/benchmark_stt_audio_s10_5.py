@@ -32,7 +32,7 @@ MAX_SECONDS = 20
 def load_audio_manifest(path: Path) -> list[dict]:
     """Validate a manifest and its WAV metadata, without decoding audio."""
     path = Path(path).resolve()
-    root = json.loads(path.read_text(encoding="utf-8"))
+    root = json.loads(path.read_text(encoding="utf-8-sig"))
     if (type(root) is not dict or set(root) != {"schema", "samples"}
             or root["schema"] != SCHEMA
             or type(root["samples"]) is not list
