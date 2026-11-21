@@ -127,6 +127,7 @@ public sealed class AvatarForm : Form
     private bool restVisualSuppressed;
     private bool restOcclusionPaused;
     private Rectangle[] restOcclusionClips = Array.Empty<Rectangle>();
+    private Size restOcclusionRegionSize;
     private long restSuppressedAt;
     private long nextSceneAt = long.MaxValue;
     private long nextIdleGlitchAt = long.MaxValue;
@@ -913,7 +914,8 @@ public sealed class AvatarForm : Form
         bool paused = hide || clips.Length != 0;
         bool wasPaused = restOcclusionPaused;
         bool wasHidden = restVisualSuppressed;
-        bool changed = !restOcclusionClips.SequenceEqual(clips);
+        bool changed = !restOcclusionClips.SequenceEqual(clips) ||
+            (clips.Length != 0 && restOcclusionRegionSize != ClientSize);
         restVisualSuppressed = hide;
         restOcclusionPaused = paused;
         if (!wasPaused && paused)
@@ -929,6 +931,7 @@ public sealed class AvatarForm : Form
         if (changed)
         {
             restOcclusionClips = clips;
+            restOcclusionRegionSize = ClientSize;
             // A native window region clips drawing AND hit testing; it does
             // not cover the underlying app with transparent hit targets.
             if (clips.Length == 0) Region = null;
@@ -1488,8 +1491,11 @@ public sealed class AvatarForm : Form
                     Rectangle[] clips = CompanionWindowSurfaces.RestOcclusionRects(sceneWindow, Bounds);
                     // Screen bounds may clip an avatar resting at the top of
                     // a monitor; use only its actually visible portion here.
-                    Rectangle visible = CompanionScenePolicy.LocalOcclusion(Bounds, screen.Bounds);
-                    bool fullyCovered = CompanionScenePolicy.FullyCovered(visible, clips);
+                    var visibleParts = Screen.AllScreens
+                        .Select(monitor => CompanionScenePolicy.LocalOcclusion(Bounds, monitor.Bounds))
+                        .Where(part => !part.IsEmpty).ToArray();
+                    bool fullyCovered = visibleParts.Length != 0 &&
+                        visibleParts.All(part => CompanionScenePolicy.FullyCovered(part, clips));
                     ApplyRestOcclusion(clips, fullyCovered, now);
                 }
             }
