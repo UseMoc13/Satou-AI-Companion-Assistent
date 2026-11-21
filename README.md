@@ -21,6 +21,13 @@ python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model
 
 [WAV capture, private manifest, safety and validation guide](docs/STT_QUALITY_S10_5_D.md)
 
+For additional samples, `--add-sample` registers an existing private
+WAV in the D1 manifest without editing JSON (unique ID and exact
+reference required). Repeating the benchmark with
+`--profiles fixed-id,auto` checks for profile-order latency bias.
+Neither workflow changes active voice settings.
+
+
 ## S10.5-C — STT-aware voice intent reliability (experimental)
 
 The final S10.5-B Windows scorecard was **63/64 validated proposals**
