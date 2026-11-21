@@ -2,6 +2,25 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S10.5-D1 — STT quality benchmark (local, optional)
+
+Latest reported S10.5-C2 Windows checks: **47/47 focused**,
+**1003 full tests (1 skipped)**. The live clarity guard is still
+**NONAKTIF** until explicitly enabled in the private `.env`.
+
+S10.5-D1 adds a *separate* offline WAV profile benchmark comparing
+Whisper `auto`, `fixed-id` and `fixed-en` on the same speech clips.
+Only already-cached local models are allowed. This does not modify the
+running Satou model or trigger any computer tools.
+
+```powershell
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --check
+# Once private WAV samples exist, optionally run:
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id
+```
+
+[WAV capture, private manifest, safety and validation guide](docs/STT_QUALITY_S10_5_D.md)
+
 ## S10.5-C — STT-aware voice intent reliability (experimental)
 
 The final S10.5-B Windows scorecard was **63/64 validated proposals**
