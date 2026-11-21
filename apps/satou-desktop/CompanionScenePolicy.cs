@@ -1,0 +1,81 @@
+using System;
+using System.Drawing;
+
+namespace Satou.Desktop;
+
+// Pure screen geometry for optional, user-controlled 2D companion poses.
+// Never enumerates windows, activates apps or reads window content.
+internal static class CompanionScenePolicy
+{
+    internal const int MinimumPerchWidth = 200;
+
+    // Original Capri perch pivot is 122 px above the bottom of its 384px
+    // cell. At Satou's established standing-origin layout this puts the
+    // seated hip ~101 scaled pixels above the window's bottom baseline.
+    internal static int SeatYWithinAvatar(Size actor, int displayHeight) =>
+        actor.Height - 7 - (int)Math.Round(101.0 *
+            Math.Max(1, displayHeight) / 384.0);
+
+    internal static bool TryPlaceOnTop(Rectangle surface, Rectangle screen,
+        Size actor, int displayHeight, out Point position)
+    {
+        position = Point.Empty;
+        if (actor.Width < 1 || actor.Height < 1 ||
+            surface.Width < MinimumPerchWidth || surface.Height < 1 ||
+            screen.Width < actor.Width || screen.Height < actor.Height)
+            return false;
+        // Require the surface's horizontal ledge and top edge to actually
+        // be on this screen; do not infer where invisible windows are.
+        int ledgeLeft = Math.Max(surface.Left, screen.Left);
+        int ledgeRight = Math.Min(surface.Right, screen.Right);
+        if (ledgeRight - ledgeLeft < Math.Max(MinimumPerchWidth, actor.Width))
+            return false;
+        if (surface.Top < screen.Top || surface.Top >= screen.Bottom)
+            return false;
+        int center = Math.Clamp(surface.Left + surface.Width / 2,
+            ledgeLeft + actor.Width / 2, ledgeRight - actor.Width / 2);
+        int x = Math.Clamp(center - actor.Width / 2,
+            screen.Left, screen.Right - actor.Width);
+        int y = surface.Top - SeatYWithinAvatar(actor, displayHeight);
+        if (y < screen.Top || y + actor.Height > screen.Bottom)
+            return false;
+        position = new Point(x, y);
+        return true;
+    }
+
+    internal static bool TryRandomPosition(Rectangle screen, Size actor,
+        int xDraw, int yDraw, out Point position)
+    {
+        position = Point.Empty;
+        if (actor.Width < 1 || actor.Height < 1 ||
+            screen.Width < actor.Width || screen.Height < actor.Height)
+            return false;
+        int slackX = screen.Width - actor.Width;
+        int slackY = screen.Height - actor.Height;
+        position = new Point(
+            screen.Left + (int)Math.Clamp(xDraw, 0, slackX),
+            screen.Top + (int)Math.Clamp(yDraw, 0, slackY));
+        return true;
+    }
+
+    // Deterministic bounded scheduling. No background thread or OS timer.
+    internal static long NextAmbientDelayMs(int seconds, double random01)
+    {
+        int duration = Math.Clamp(seconds, 30, 360);
+        double sample = Math.Clamp(random01, 0, 0.999999);
+        return (long)Math.Round(duration * (0.75 + sample * 0.5) * 1000);
+    }
+
+    internal static string SelectAmbient(double sample,
+        bool canPose, bool canTeleport)
+    {
+        double value = Math.Clamp(sample, 0, 0.999999);
+        if (canPose && canTeleport)
+            return value < .32 ? "glitch" : value < .54 ? "dance"
+                : value < .74 ? "sleep" : "teleport";
+        if (canPose)
+            return value < .35 ? "glitch" : value < .65 ? "dance" : "sleep";
+        if (canTeleport) return value < .5 ? "glitch" : "teleport";
+        return "glitch";
+    }
+}
