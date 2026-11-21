@@ -1624,15 +1624,15 @@ try
             new Point(-1900, 950), new Size(110, 150),
             new Rectangle(-1920, 0, 1920, 1080)),
         "dangle only triggers for a drag beyond the monitor safety tolerance");
-    Verify(CompanionScenePolicy.PoseScale("perch") < 0.75f &&
+    Verify(CompanionScenePolicy.PoseScale("perch") == .90f &&
         CompanionScenePolicy.PoseScale("perch_talk") ==
             CompanionScenePolicy.PoseScale("perch_glitch") &&
-        CompanionScenePolicy.PoseScale("laydown") < .60f &&
+        CompanionScenePolicy.PoseScale("laydown") == .90f &&
         CompanionScenePolicy.PoseScale("laydown_glitch") ==
             CompanionScenePolicy.PoseScale("laydown") &&
-        CompanionScenePolicy.PoseScale("sleep") < .70f &&
+        CompanionScenePolicy.PoseScale("sleep") == .90f &&
         CompanionScenePolicy.PoseScale("idle") == 1f,
-        "perch, laydown, sleep render compact without resizing standing sprite");
+        "all resting poses use matching 90% scale, standing remains unchanged");
     var nearLedge = new Rectangle(100, 410, 900, 300);
     Verify(CompanionScenePolicy.TryPlaceOnTop(nearLedge,
         new Rectangle(0, 0, 1920, 1080),
@@ -1662,7 +1662,35 @@ try
         CompanionScenePolicy.NextTurnDelayMs(60, .5) == 60000 &&
         CompanionScenePolicy.NextTurnDelayMs(360, 1) == 432000,
         "random turn interval is bounded with independent ±20% jitter");
-    Console.WriteLine("PASS: " + checks + " S11-D3C4 desktop settings smoke checks.");
+
+    // S11-D3C5: drag semantics switch into dangle WHILE held.
+    Verify(CompanionScenePolicy.UseDangleWhileDragging("idle", 12, 0, false) &&
+        CompanionScenePolicy.UseDangleWhileDragging("idle", 0, 16, false) &&
+        !CompanionScenePolicy.UseDangleWhileDragging("idle", 2, 2, false) &&
+        !CompanionScenePolicy.UseDangleWhileDragging("perch", 90, 2, false) &&
+        !CompanionScenePolicy.UseDangleWhileDragging("laydown", 70, -35, false) &&
+        CompanionScenePolicy.UseDangleWhileDragging("perch", 15, -42, false) &&
+        CompanionScenePolicy.UseDangleWhileDragging("laydown", 12, -50, false) &&
+        CompanionScenePolicy.UseDangleWhileDragging("perch", 50, 0, true),
+        "idle drag immediately dangles, seated horizontal drag stays seated, upward lift dangles");
+    var windowScreen = new Rectangle(0, 0, 1920, 1080);
+    Verify(CompanionScenePolicy.EligibleWindow(
+            new Rectangle(250, 190, 840, 540), windowScreen, false) &&
+        !CompanionScenePolicy.EligibleWindow(
+            new Rectangle(250, 15, 840, 540), windowScreen, false) &&
+        !CompanionScenePolicy.EligibleWindow(
+            new Rectangle(0, 0, 1920, 1080), windowScreen, false) &&
+        !CompanionScenePolicy.EligibleWindow(
+            new Rectangle(250, 190, 840, 540), windowScreen, true),
+        "nearest-window perches reject maximized/fullscreen/top-edge windows");
+    Verify(CompanionScenePolicy.TryPlaceOnTop(
+        new Rectangle(100, 175, 850, 500), windowScreen,
+        new Size(160, 220), 200, out var lowerWindowSeat, 250) &&
+        lowerWindowSeat.Y >= 0 &&
+        lowerWindowSeat.Y + CompanionScenePolicy.SeatYWithinAvatar(
+            new Size(160, 220), 200) == 175,
+        "90% pose can seat on a normal window without requiring full standing headroom");
+    Console.WriteLine("PASS: " + checks + " S11-D3C5 desktop settings smoke checks.");
 }
 finally
 {
