@@ -32,6 +32,7 @@ internal sealed class SettingsForm : Form
     private readonly Action<bool> changeAlwaysOnTop;
     private readonly Func<bool> isAlwaysOnTop;
     private readonly Action resetPosition;
+    private readonly Action exitAvatar;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -45,7 +46,7 @@ internal sealed class SettingsForm : Form
                         Func<string> getMode, Action onReload,
                         Action<string> onAnchor, Func<string> getAnchor,
                         Action<bool> onAlwaysOnTop, Func<bool> getAlwaysOnTop,
-                        Action onResetPosition)
+                        Action onResetPosition, Action onExitAvatar)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -58,6 +59,7 @@ internal sealed class SettingsForm : Form
         changeAlwaysOnTop = onAlwaysOnTop;
         isAlwaysOnTop = getAlwaysOnTop;
         resetPosition = onResetPosition;
+        exitAvatar = onExitAvatar;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -245,6 +247,8 @@ internal sealed class SettingsForm : Form
         controls.Controls.Add(plus, 2, 0);
         controls.Controls.Add(sizeValue, 3, 0);
         panel.Controls.Add(controls);
+        panel.Controls.Add(MakeButton("Reset ukuran karakter", (_, _) =>
+            setHeight(currentMode() == "chibi" ? 200 : 450)));
         NotifyAvatarSize(currentMode(), currentHeight());
 
         panel.Controls.Add(TextLine("Posisi dan jendela", 30, true));
@@ -274,6 +278,7 @@ internal sealed class SettingsForm : Form
             "Sprite disimpan lokal dalam workspace/avatar/chibi atau /full.", 38));
         panel.Controls.Add(MakeButton("Buka folder custom sprite", (_, _) => OpenArtFolder()));
         panel.Controls.Add(MakeButton("Reload model visual", (_, _) => reloadSprites()));
+        panel.Controls.Add(MakeButton("Tutup avatar", (_, _) => exitAvatar()));
         panel.Controls.Add(TextLine(
             "Catatan: dukungan multi-skin dalam satu profil akan menjadi tahap berikutnya.", 44));
         return page;

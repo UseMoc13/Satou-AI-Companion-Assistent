@@ -39,7 +39,6 @@ public sealed class AvatarForm : Form
     private bool closing;
     private ChatPanel? chatPanel;
     private SettingsForm? settingsPanel;
-    private ContextMenuStrip? avatarMenu;
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -81,35 +80,8 @@ public sealed class AvatarForm : Form
         Location = AvatarPreferences.ClampToScreens(suggested, Size,
             Screen.AllScreens.Select(screen => screen.WorkingArea).ToArray());
 
-        var menu = new ContextMenuStrip();
-        menu.Items.Add("Chibi mode", null, (_, _) => SetMode("chibi"));
-        menu.Items.Add("Full-size mode", null, (_, _) => SetMode("full"));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Smaller  −", null, (_, _) => SetHeight(avatarHeight - 20));
-        menu.Items.Add("Larger  +", null, (_, _) => SetHeight(avatarHeight + 20));
-        menu.Items.Add("Reset size", null, (_, _) => SetHeight(mode == "chibi" ? 200 : 450));
-        menu.Items.Add("Reload local sprites", null, (_, _) => {
-            ReloadSpriteAssets();
-            SetHeight(avatarHeight);
-        });
-        menu.Items.Add("Anchor left", null, (_, _) => SetAnchor("left"));
-        menu.Items.Add("Anchor right", null, (_, _) => SetAnchor("right"));
-        menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Always on top", null, (_, _) => TopMost = !TopMost);
-        menu.Items.Add("Reset position to primary screen", null,
-                       (_, _) => ResetPositionToPrimary());
-        menu.Items.Add("Exit avatar", null, (_, _) => Close());
-        avatarMenu = menu;
-        // Right click opens chat directly. The legacy avatar actions
-        // remain available under the ⋯ button inside the chat panel.
-        chatPanel = new ChatPanel(
-            OpenSettingsPanel,
-            () => avatarMenu?.Show(Cursor.Position),
-            SetHeight,
-            () => avatarHeight,
-            () => mode,
-            SendTypedChat
-        );
+        // Right click always opens the minimal chat. Visual controls live in Settings.
+        chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat);
 
         animation.Tick += (_, _) => { frame++; Invalidate(); };
         UpdateAnimationCadence();
@@ -130,7 +102,6 @@ public sealed class AvatarForm : Form
             try { chatOutput?.Dispose(); } catch (IOException) { }
             chatPanel?.Dispose();
             settingsPanel?.Dispose();
-            avatarMenu?.Dispose();
             spriteAssets?.Dispose();
             spriteAssets = null;
         };
@@ -157,7 +128,8 @@ public sealed class AvatarForm : Form
                 () => anchor,
                 value => TopMost = value,
                 () => TopMost,
-                ResetPositionToPrimary
+                ResetPositionToPrimary,
+                () => Close()
             );
         if (!settingsPanel.Visible) settingsPanel.Show(this);
         settingsPanel.BringToFront();
@@ -296,7 +268,6 @@ public sealed class AvatarForm : Form
         var area = Screen.FromControl(this).WorkingArea;
         Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
         Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
-        chatPanel?.NotifyAvatarSize(mode, avatarHeight);
         settingsPanel?.NotifyAvatarSize(mode, avatarHeight);
         SendPreview();
         Invalidate();
@@ -347,7 +318,12 @@ public sealed class AvatarForm : Form
     {
         try
         {
-            while (await Console.In.ReadLineAsync() is { } line)
+            // Python writes UTF-8 JSONL regardless of the Windows console code page.
+            // Read the redirected pipe explicitly, not Console.In's OEM encoding.
+            using var reader = new StreamReader(Console.OpenStandardInput(),
+                new System.Text.UTF8Encoding(false, true),
+                detectEncodingFromByteOrderMarks: false, bufferSize: 4096);
+            while (await reader.ReadLineAsync() is { } line)
             {
                 if (line.Length > 12_000) continue;
                 using var packet = JsonDocument.Parse(line);
@@ -401,7 +377,8 @@ public sealed class AvatarForm : Form
         }
         catch (Exception ex) when (ex is IOException or JsonException
                                    or InvalidOperationException
-                                   or ObjectDisposedException)
+                                   or ObjectDisposedException
+                                   or System.Text.DecoderFallbackException)
         {
             // A failed display listener cannot modify or interrupt voice.
         }

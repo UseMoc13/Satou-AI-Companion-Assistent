@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
@@ -21,179 +22,146 @@ internal sealed class ChatPanel : Form
         public bool IsError { get; set; }
     }
 
-    private static readonly Color Background = Color.FromArgb(24, 27, 38);
-    private static readonly Color Surface = Color.FromArgb(34, 38, 53);
-    private static readonly Color Accent = Color.FromArgb(144, 170, 233);
-    private static readonly Color Foreground = Color.FromArgb(236, 238, 247);
-    private static readonly Color Muted = Color.FromArgb(167, 176, 197);
+    private static readonly Color Background = Color.FromArgb(22, 24, 29);
+    private static readonly Color Surface = Color.FromArgb(31, 34, 41);
+    private static readonly Color ComposerSurface = Color.FromArgb(42, 46, 55);
+    private static readonly Color Accent = Color.FromArgb(190, 206, 245);
+    private static readonly Color Foreground = Color.FromArgb(238, 240, 245);
+    private static readonly Color Muted = Color.FromArgb(157, 164, 179);
     private const int MaxVisibleTurns = 50;
 
     private readonly List<ChatTurn> turns = new();
-    private readonly Font messageFont = new("Segoe UI", 9.6f);
-    private readonly Font headingFont = new("Segoe UI", 9.6f, FontStyle.Bold);
+    private readonly Font messageFont = new("Segoe UI", 11f);
+    private readonly Font questionFont = new("Segoe UI", 10.5f, FontStyle.Regular);
+    private readonly Font iconFont = new("Segoe UI Symbol", 12f);
+    private readonly Font chromeFont = new("Segoe UI", 9f);
+    private readonly ToolTip hints = new() { InitialDelay = 350, AutoPopDelay = 4000 };
     private readonly RichTextBox conversation;
     private readonly TextBox input;
-    private readonly Button send;
-    private readonly Label status;
     private readonly Label pageIndicator;
-    private readonly Label sizeLabel;
-    private readonly TrackBar sizeSlider;
     private readonly Button previous;
     private readonly Button next;
     private readonly Button showAllButton;
     private readonly Action openSettings;
-    private readonly Action openLegacyMenu;
-    private readonly Action<int> setAvatarHeight;
     private readonly Func<string, string, bool> submitChat;
     private readonly System.Windows.Forms.Timer responseWatchdog = new() { Interval = 120000 };
     private string? awaitingId;
     private bool showAll;
-    private bool adjustingSlider;
     private int currentPage;
 
-    public ChatPanel(Action settings, Action menu, Action<int> setHeight,
-                     Func<int> getHeight, Func<string> getMode,
-                     Func<string, string, bool> submit)
+    public ChatPanel(Action settings, Func<string, string, bool> submit)
     {
         openSettings = settings;
-        openLegacyMenu = menu;
-        setAvatarHeight = setHeight;
         submitChat = submit;
 
-        Text = "Satou · Companion";
+        Text = "Satou Chat";
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
-        FormBorderStyle = FormBorderStyle.FixedToolWindow;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        MinimumSize = new Size(420, 430);
-        Size = new Size(450, 468);
+        FormBorderStyle = FormBorderStyle.None;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(450, 420);
+        MinimumSize = new Size(300, 230);
         BackColor = Background;
         ForeColor = Foreground;
-        Font = new Font("Segoe UI", 9.5f);
-        Padding = new Padding(12);
+        Font = chromeFont;
+        Padding = new Padding(10);
 
         var layout = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6,
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3,
             BackColor = Background, Margin = Padding.Empty, Padding = Padding.Empty,
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));   // title / actions
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));  // current answer
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));  // history arrows
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));  // volume slider
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 27));  // status
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));  // text prompt
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         Controls.Add(layout);
 
-        var header = new TableLayoutPanel
+        // One quiet toolbar. No title, status strip, size slider or legacy menu.
+        var toolbar = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 3, BackColor = Background,
-            Margin = Padding.Empty,
+            Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1,
+            BackColor = Background, Margin = new Padding(0, 0, 0, 5),
         };
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 43));
-        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 43));
-        header.Controls.Add(new Label
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
+        toolbar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        previous = MakeButton("‹", "Chat sebelumnya", (_, _) => MovePage(-1));
+        next = MakeButton("›", "Chat berikutnya", (_, _) => MovePage(+1));
+        pageIndicator = new Label
         {
-            Text = "Satou", Font = new Font("Segoe UI", 13f, FontStyle.Bold),
-            ForeColor = Foreground, TextAlign = ContentAlignment.MiddleLeft,
-            Dock = DockStyle.Fill,
-        }, 0, 0);
-        header.Controls.Add(MakeButton("⚙", (_, _) => openSettings()), 1, 0);
-        header.Controls.Add(MakeButton("⋯", (_, _) => openLegacyMenu()), 2, 0);
-        layout.Controls.Add(header, 0, 0);
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Muted, Text = "0 / 0", Margin = Padding.Empty,
+            AccessibleName = "Halaman chat",
+        };
+        showAllButton = MakeButton("Show All", "Tampilkan semua chat", (_, _) =>
+        {
+            showAll = !showAll;
+            RenderConversation();
+        }, icon: false);
+        var dragSpace = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        Point dragStart = Point.Empty;
+        Point windowStart = Point.Empty;
+        dragSpace.MouseDown += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) return;
+            dragStart = MousePosition;
+            windowStart = Location;
+            dragSpace.Capture = true;
+        };
+        dragSpace.MouseMove += (_, _) =>
+        {
+            if (!dragSpace.Capture || Control.MouseButtons != MouseButtons.Left) return;
+            var now = MousePosition;
+            Location = new Point(windowStart.X + now.X - dragStart.X,
+                                 windowStart.Y + now.Y - dragStart.Y);
+        };
+        dragSpace.MouseUp += (_, _) => dragSpace.Capture = false;
 
+        toolbar.Controls.Add(previous, 0, 0);
+        toolbar.Controls.Add(pageIndicator, 1, 0);
+        toolbar.Controls.Add(next, 2, 0);
+        toolbar.Controls.Add(dragSpace, 3, 0);
+        toolbar.Controls.Add(showAllButton, 4, 0);
+        toolbar.Controls.Add(MakeButton("⚙", "Settings", (_, _) => openSettings()), 5, 0);
+        toolbar.Controls.Add(MakeButton("×", "Tutup chat", (_, _) => Hide()), 6, 0);
+        layout.Controls.Add(toolbar, 0, 0);
+
+        var body = new RoundedPanel(Surface)
+        {
+            Dock = DockStyle.Fill, Padding = new Padding(14, 14, 10, 10),
+            Margin = new Padding(0, 0, 0, 8),
+        };
         conversation = new RichTextBox
         {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
             ReadOnly = true, BackColor = Surface, ForeColor = Foreground,
-            Font = new Font("Segoe UI", 10f), WordWrap = true,
-            DetectUrls = false, Margin = new Padding(0, 7, 0, 7),
+            Font = messageFont, WordWrap = true, ScrollBars = RichTextBoxScrollBars.Vertical,
+            DetectUrls = false, Margin = Padding.Empty,
             TabStop = false, ShortcutsEnabled = true,
+            AccessibleName = "Percakapan Satou",
         };
-        layout.Controls.Add(conversation, 0, 1);
+        body.Controls.Add(conversation);
+        layout.Controls.Add(body, 0, 1);
 
-        var navigation = new TableLayoutPanel
+        var composer = new RoundedPanel(ComposerSurface)
         {
-            Dock = DockStyle.Fill, ColumnCount = 4, BackColor = Background,
-            Margin = Padding.Empty,
+            Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 8),
+            Margin = new Padding(0, 2, 0, 0),
+            Cursor = Cursors.IBeam,
         };
-        navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
-        navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
-        navigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
-        previous = MakeButton("‹", (_, _) => MovePage(-1));
-        next = MakeButton("›", (_, _) => MovePage(+1));
-        pageIndicator = new Label
-        {
-            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
-            ForeColor = Muted, Text = "0 / 0",
-        };
-        showAllButton = MakeButton("Show All", (_, _) =>
-        {
-            showAll = !showAll;
-            RenderConversation();
-        });
-        navigation.Controls.Add(previous, 0, 0);
-        navigation.Controls.Add(pageIndicator, 1, 0);
-        navigation.Controls.Add(next, 2, 0);
-        navigation.Controls.Add(showAllButton, 3, 0);
-        layout.Controls.Add(navigation, 0, 2);
-
-        // Slider behaves like a volume control. No grip on the chibi window.
-        var sizeRow = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 4, Margin = Padding.Empty,
-            BackColor = Background,
-        };
-        sizeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 38));
-        sizeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        sizeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 38));
-        sizeRow.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 62));
-        sizeRow.Controls.Add(MakeButton("−", (_, _) => AdjustSize(-20)), 0, 0);
-        sizeSlider = new TrackBar
-        {
-            Dock = DockStyle.Fill, TickStyle = TickStyle.None,
-            AutoSize = false, Height = 31, SmallChange = 10,
-            LargeChange = 20, BackColor = Background,
-            Minimum = 80, Maximum = 600, Margin = new Padding(2, 3, 2, 3),
-        };
-        sizeSlider.ValueChanged += (_, _) =>
-        {
-            if (!adjustingSlider) setAvatarHeight(sizeSlider.Value);
-        };
-        sizeRow.Controls.Add(sizeSlider, 1, 0);
-        sizeRow.Controls.Add(MakeButton("+", (_, _) => AdjustSize(+20)), 2, 0);
-        sizeLabel = new Label
-        {
-            Dock = DockStyle.Fill, ForeColor = Muted,
-            TextAlign = ContentAlignment.MiddleRight, Text = "200 px",
-        };
-        sizeRow.Controls.Add(sizeLabel, 3, 0);
-        layout.Controls.Add(sizeRow, 0, 3);
-
-        status = new Label
-        {
-            Dock = DockStyle.Fill, ForeColor = Muted,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Text = "Local chat · perintah tool tidak tersedia",
-            AutoEllipsis = true,
-        };
-        layout.Controls.Add(status, 0, 4);
-
-        var composer = new TableLayoutPanel
-        {
-            Dock = DockStyle.Fill, ColumnCount = 2, Margin = Padding.Empty,
-        };
-        composer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        composer.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 78));
         input = new TextBox
         {
-            Dock = DockStyle.Fill, BorderStyle = BorderStyle.FixedSingle,
-            MaxLength = 500, PlaceholderText = "Tanya Satou...",
-            BackColor = Surface, ForeColor = Foreground, Margin = new Padding(0, 8, 8, 4),
+            Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
+            MaxLength = 500, PlaceholderText = "Tanya Satou… (Enter)",
+            BackColor = ComposerSurface, ForeColor = Foreground,
+            Font = messageFont, Margin = Padding.Empty,
+            AccessibleName = "Pertanyaan untuk Satou, tekan Enter untuk mengirim",
         };
         input.KeyDown += (_, args) =>
         {
@@ -201,10 +169,9 @@ internal sealed class ChatPanel : Form
             args.SuppressKeyPress = true;
             SendCurrent();
         };
-        send = MakeButton("Kirim", (_, _) => SendCurrent());
-        composer.Controls.Add(input, 0, 0);
-        composer.Controls.Add(send, 1, 0);
-        layout.Controls.Add(composer, 0, 5);
+        composer.Click += (_, _) => input.Focus();
+        composer.Controls.Add(input);
+        layout.Controls.Add(composer, 0, 2);
 
         responseWatchdog.Tick += (_, _) =>
         {
@@ -214,7 +181,6 @@ internal sealed class ChatPanel : Form
             ShowAnswer(id, "Tidak ada jawaban dari backend. Periksa koneksi "
                 + "avatar lalu restart mode --voice --avatar.", true);
         };
-        NotifyAvatarSize(getMode(), getHeight());
         RenderConversation();
 
         FormClosing += (_, args) =>
@@ -225,48 +191,59 @@ internal sealed class ChatPanel : Form
                 Hide();
             }
         };
-        FormClosed += (_, _) =>
-        {
-            responseWatchdog.Dispose();
-            messageFont.Dispose();
-            headingFont.Dispose();
-        };
     }
 
-    private static Button MakeButton(string text, EventHandler handler)
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            responseWatchdog.Dispose();
+            hints.Dispose();
+        }
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            messageFont.Dispose();
+            questionFont.Dispose();
+            iconFont.Dispose();
+            chromeFont.Dispose();
+        }
+    }
+
+    private sealed class RoundedPanel : Panel
+    {
+        public RoundedPanel(Color fill) { BackColor = fill; }
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (Width < 2 || Height < 2) return;
+            var d = Math.Min(Math.Min(Width, Height), Math.Max(2, DeviceDpi * 18 / 96));
+            using var path = new GraphicsPath();
+            path.AddArc(0, 0, d, d, 180, 90);
+            path.AddArc(Width - d, 0, d, d, 270, 90);
+            path.AddArc(Width - d, Height - d, d, d, 0, 90);
+            path.AddArc(0, Height - d, d, d, 90, 90);
+            path.CloseFigure();
+            Region = new Region(path);
+        }
+    }
+
+    private Button MakeButton(string text, string hint, EventHandler handler, bool icon = true)
     {
         var result = new Button
         {
             Text = text, Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat,
-            BackColor = Surface, ForeColor = Foreground,
-            Font = new Font("Segoe UI", 9.5f), TabStop = false,
-            Cursor = Cursors.Hand, Margin = new Padding(2, 3, 2, 3),
+            BackColor = Background, ForeColor = Foreground,
+            Font = icon ? iconFont : chromeFont, TabStop = true,
+            Cursor = Cursors.Hand, Margin = new Padding(1), Padding = Padding.Empty,
+            AccessibleName = hint,
         };
         result.FlatAppearance.BorderSize = 0;
+        result.FlatAppearance.MouseOverBackColor = ComposerSurface;
+        result.FlatAppearance.MouseDownBackColor = Surface;
         result.Click += handler;
+        hints.SetToolTip(result, hint);
         return result;
-    }
-
-    private void AdjustSize(int delta)
-    {
-        var value = Math.Clamp(sizeSlider.Value + delta,
-                               sizeSlider.Minimum, sizeSlider.Maximum);
-        setAvatarHeight(value);
-    }
-
-    public void NotifyAvatarSize(string mode, int height)
-    {
-        var low = mode == "full" ? 300 : 80;
-        var high = mode == "full" ? 900 : 600;
-        adjustingSlider = true;
-        try
-        {
-            sizeSlider.Minimum = low;
-            sizeSlider.Maximum = high;
-            sizeSlider.Value = Math.Clamp(height, low, high);
-            sizeLabel.Text = sizeSlider.Value + " px";
-        }
-        finally { adjustingSlider = false; }
     }
 
     private void MovePage(int direction)
@@ -281,50 +258,53 @@ internal sealed class ChatPanel : Form
         conversation.Clear();
         if (turns.Count == 0)
         {
-            AddLine("Mulai percakapan", Accent, true);
-            AddLine("Tulis pertanyaan untuk Satou. Satu pasangan chat "
-                    + "ditampilkan setiap halaman.", Muted);
+            AddLine("Mulai percakapan dengan Satou.", Muted);
         }
         else if (showAll)
         {
             for (var i = 0; i < turns.Count; i++)
             {
-                AddTurn(turns[i], i);
-                if (i != turns.Count - 1) AddLine("────────────", Muted);
+                AddTurn(turns[i]);
+                if (i != turns.Count - 1) AddLine("", Muted);
             }
         }
         else
         {
             currentPage = Math.Clamp(currentPage, 0, turns.Count - 1);
-            AddTurn(turns[currentPage], currentPage);
+            AddTurn(turns[currentPage]);
         }
         var count = turns.Count;
-        pageIndicator.Text = showAll ? $"{count} chat · semua"
-            : count == 0 ? "0 / 0" : $"{currentPage + 1} / {count}";
+        pageIndicator.Text = count == 0 ? "0 / 0"
+            : showAll ? $"{count}" : $"{currentPage + 1} / {count}";
         previous.Enabled = !showAll && count > 0 && currentPage > 0;
         next.Enabled = !showAll && count > 0 && currentPage < count - 1;
-        showAllButton.Text = showAll ? "1 Chat" : "Show All";
+        showAllButton.Text = showAll ? "Single" : "Show All";
+        showAllButton.AccessibleName = showAll ? "Tampilkan satu chat" : "Tampilkan semua chat";
+        hints.SetToolTip(showAllButton, showAllButton.AccessibleName);
         conversation.SelectionStart = 0;
         conversation.ScrollToCaret();
     }
 
-    private void AddTurn(ChatTurn turn, int index)
+    private void AddTurn(ChatTurn turn)
     {
-        AddLine($"KAMU · {index + 1}", Accent, true);
-        AddLine(turn.Question, Foreground);
+        // Questions on the right, answers on the left. No repeated role labels.
+        AddLine(turn.Question, Accent, question: true);
         AddLine("", Muted);
-        AddLine("SATOU", turn.IsError ? Color.FromArgb(232, 150, 160) : Accent, true);
-        AddLine(turn.Answer, Foreground);
+        AddLine(turn.Answer, turn.IsError ? Color.FromArgb(240, 160, 168)
+            : turn.Id == awaitingId ? Muted : Foreground);
         AddLine("", Muted);
     }
 
-    private void AddLine(string value, Color color, bool bold = false)
+    private void AddLine(string value, Color color, bool question = false)
     {
         conversation.SelectionStart = conversation.TextLength;
         conversation.SelectionLength = 0;
+        conversation.SelectionAlignment = question ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        conversation.SelectionIndent = question ? 22 : 0;
+        conversation.SelectionRightIndent = question ? 0 : 8;
         conversation.SelectionColor = color;
-        conversation.SelectionFont = bold ? headingFont : messageFont;
-        conversation.AppendText(value + Environment.NewLine);
+        conversation.SelectionFont = question ? questionFont : messageFont;
+        conversation.SelectedText = value + Environment.NewLine;
     }
 
     private void SendCurrent()
@@ -336,25 +316,25 @@ internal sealed class ChatPanel : Form
             Encoding.UTF8.GetByteCount(question) > 1400 ||
             question.Any(char.IsControl))
         {
-            status.Text = "Perintah /, ! dan karakter kontrol ditolak.";
+            hints.Show("Pertanyaan terlalu panjang atau mengandung perintah /, ! atau karakter kontrol.",
+                input, 0, -32, 3500);
             return;
         }
         var id = "chat-" + Guid.NewGuid().ToString("N");
         if (!submitChat(id, question))
         {
-            status.Text = "Chat perlu mode --voice --avatar.";
+            hints.Show("Chat perlu mode --voice --avatar.", input, 0, -32, 3500);
             return;
         }
         awaitingId = id;
         input.Clear();
         input.Enabled = false;
-        send.Enabled = false;
+        input.PlaceholderText = "Satou sedang menjawab…";
         responseWatchdog.Start();
         if (turns.Count >= MaxVisibleTurns) turns.RemoveAt(0);
         turns.Add(new ChatTurn { Id = id, Question = question });
         currentPage = turns.Count - 1;
         showAll = false;
-        status.Text = "Memproses pertanyaan...";
         RenderConversation();
     }
 
@@ -369,8 +349,7 @@ internal sealed class ChatPanel : Form
             responseWatchdog.Stop();
             awaitingId = null;
             input.Enabled = true;
-            send.Enabled = true;
-            status.Text = isError ? "Permintaan gagal." : "Siap untuk pertanyaan berikutnya";
+            input.PlaceholderText = "Tanya Satou… (Enter)";
             if (Visible) input.Focus();
         }
         RenderConversation();
@@ -387,6 +366,6 @@ internal sealed class ChatPanel : Form
         TopMost = avatar.TopMost;
         if (!Visible) Show(avatar);
         BringToFront();
-        input.Focus();
+        if (input.Enabled) input.Focus();
     }
 }
