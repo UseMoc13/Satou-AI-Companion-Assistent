@@ -122,6 +122,16 @@ try
         ["SATOU_OLLAMA_KEEP_ALIVE"] = "1h;del",
     }, out _), "unsafe keep-alive value rejected");
 
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_SUPERTONIC_VOICE"] = "F5",
+        ["SATOU_SUPERTONIC_LANGUAGE"] = "auto",
+        ["SATOU_PIPER_SPEED"] = "1.1",
+    }, out _), "custom supported local voice selection accepted");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_SUPERTONIC_VOICE"] = "F6",
+    }, out _), "unsupported Supertonic voice rejected");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally
