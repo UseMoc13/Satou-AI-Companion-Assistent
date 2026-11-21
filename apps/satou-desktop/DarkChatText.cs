@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
@@ -19,6 +20,9 @@ internal sealed class DarkChatText : RichTextBox
     private static extern IntPtr SendValue(IntPtr handle, int msg, IntPtr w, IntPtr l);
 
     public event EventHandler? ViewChanged;
+    // Runtime viewport state; never serialized by the WinForms designer.
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int ScrollOffset
     {
         get
@@ -36,6 +40,8 @@ internal sealed class DarkChatText : RichTextBox
             ViewChanged?.Invoke(this, EventArgs.Empty);
         }
     }
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int ContentHeight
     {
         get
@@ -51,6 +57,8 @@ internal sealed class DarkChatText : RichTextBox
             return Math.Max(Font.Height + 4, height);
         }
     }
+    [Browsable(false)]
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public int ScrollLimit => Math.Max(0, ContentHeight - ClientSize.Height);
 
     public void BeginUpdate()
