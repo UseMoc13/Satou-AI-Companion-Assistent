@@ -983,17 +983,17 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow(label, detail, area, 82));
         }
 
-        var capriColors = DockTransitPolicy.Palette("capri-desktop");
+        var activeColors = DockTransitPolicy.Palette(getPack());
         ColorSetting("Warna listrik utama",
             "Auto memakai warna pack; pilih warna bebas atau reset Auto.",
             p => p.TransitPrimaryColor,
             (p, hex) => p with { TransitPrimaryColor = hex },
-            capriColors.Primary);
+            activeColors.Primary);
         ColorSetting("Warna aksen / glitch",
             "Warna garis inti, pixel split, dan burst. Auto sesuai pack.",
             p => p.TransitSecondaryColor,
             (p, hex) => p with { TransitSecondaryColor = hex },
-            capriColors.Secondary);
+            activeColors.Secondary);
 
         var patterns = new[] { "clean", "jagged", "fractured", "chaotic" };
         var patternControl = MakeChoice(new[] {
