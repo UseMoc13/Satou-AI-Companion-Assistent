@@ -193,3 +193,59 @@ scores are available, decide if forcing language per turn, reducing
 beam size, or comparing an already-cached smaller Whisper model is
 justified. Do not guess a superior model from a synthetic test, and
 do not treat Whisper's language detection confidence as correctness.
+
+## S10.5-D1 Diagnostics — first real microphone benchmark (21 Nov 2026)
+
+The user successfully recorded a 5.0-second `mic-01` sample and compared
+local cached Whisper Small, CPU int8, beam=5. Results **before this
+metrics fix**:
+
+| Profile | WER | CER | STT time | Intent changes | Named target drift |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| auto | 20% | 8.33% | 7346.853 ms | 0 | 1 |
+| fixed-id | 20% | 8.33% | 3737.428 ms | 0 | 1 |
+
+This is **one sample**, not a stable latency distribution. `auto` ran
+first, so cold-first-inference and warm-cache effects may contribute.
+No configuration is promoted yet.
+
+The benchmark originally compared extracted screen target strings with
+case-sensitive Python equality. Thus `Error` versus `error` could
+produce a false target-drift warning even though the same text would be
+searched. The scorer now treats case and repeated whitespace as equal
+**for reporting only**; this does not change spoken text, UI queries,
+or the F8 / TARGET / YA permissions. Changes such as `Save` versus
+`Safe` remain true target drift.
+
+The default benchmark **does not print hypotheses**. The above score
+cannot reveal which word Whisper actually got wrong. If you wish to
+inspect just one sample for troubleshooting, use explicit opt-in:
+
+```powershell
+$audioDir = Join-Path $env:TEMP "satou-stt-audio-private"
+$manifest = Join-Path $audioDir "manifest.json"
+git pull origin feature/s8-3-supertonic-local-backend
+
+python -m unittest tests.test_stt_audio_profiles_s10_5 tests.test_voice_intent_clarity_s10_5 -v
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id
+# OPTIONAL: only inspect mic-01; may print actual sensitive spoken words!
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id --inspect-id mic-01
+```
+
+`--inspect-id` prints the reference and Whisper transcription for
+the chosen ID **only when explicitly requested with --run**. It does
+not write the words to disk or submit them to the cloud. Review
+privately and redact any personal text before sharing command output.
+Do not use `--inspect-id` for routine benchmark runs.
+
+A corrected `named_target_drift` value of 0 would indicate the
+original target mismatch was only formatting (case/whitespace).
+If it remains 1, the transcript has changed the target or prevented
+it from being extracted; use private inspection to identify which.
+WER/CER are unchanged by target-drift normalization.
+
+For **S10.5-D2**, record multiple safe clips in id/en/mixed, rerun
+each candidate across the same clips and ideally alternate profile
+order. Evaluate WER and target drift first, latency second. Do not
+infer a best setting from this lone sample.
+
