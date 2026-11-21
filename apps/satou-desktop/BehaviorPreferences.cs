@@ -18,10 +18,13 @@ internal sealed record BehaviorPreferences(
     bool OnRecording = true,
     bool OnProcessing = true,
     bool OnConfirming = true,
-    bool OnSpeaking = true)
+    bool OnSpeaking = true,
+    string CapriDesktopPose = "modern")
 {
     internal static BehaviorPreferences Default => new();
-    internal bool Valid => ExpressionMode is ("events" or "adaptive-preview");
+    internal bool Valid =>
+        ExpressionMode is ("events" or "adaptive-preview") &&
+        CapriPoseFamily.IsValid(CapriDesktopPose);
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -44,15 +47,20 @@ internal sealed record BehaviorPreferences(
                 "EnableReactions", "EnableClickReactions", "EnableBlink",
                 "ExpressionMode", "OnSummoned", "OnChatOpened",
                 "OnModelSwitched", "OnRecording", "OnProcessing",
-                "OnConfirming", "OnSpeaking"
+                "OnConfirming", "OnSpeaking", "CapriDesktopPose"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
                 if (!allowed.Remove(property.Name)) return Default;
-                if (property.Name == "ExpressionMode")
+                if (property.Name == "ExpressionMode" ||
+                    property.Name == "CapriDesktopPose")
                 {
-                    if (property.Value.ValueKind != JsonValueKind.String ||
-                        property.Value.GetString() is not ("events" or "adaptive-preview"))
+                    if (property.Value.ValueKind != JsonValueKind.String)
+                        return Default;
+                    string? selected = property.Value.GetString();
+                    if (property.Name == "ExpressionMode"
+                        ? selected is not ("events" or "adaptive-preview")
+                        : !CapriPoseFamily.IsValid(selected))
                         return Default;
                 }
                 else if (property.Value.ValueKind is not

@@ -39,6 +39,9 @@ public sealed class AvatarForm : Form
     private CapriVisualAssets? capriVisualAssets;
     private CapriDesktopAnimations? desktopAnimations;
     private long reactionStartedAt = -1;
+    // Stable across voice phases: the idle body no longer jumps to frame 0
+    // every time processing/speaking toggles.
+    private long desktopAnimationEpoch = Environment.TickCount64;
     private long introStartedAt = -1;
     private long phaseStartedAt = Environment.TickCount64;
     private long sequence;
@@ -185,11 +188,22 @@ public sealed class AvatarForm : Form
 
     private void ApplyBehaviorPreferences(BehaviorPreferences preferences)
     {
+        if (!preferences.Valid) return;
+        bool familyChanged =
+            behaviorPreferences.CapriDesktopPose != preferences.CapriDesktopPose;
         behaviorPreferences = preferences;
         if (!preferences.EnableReactions) behavior.ClearReaction();
         if (!preferences.EnableReactions || !preferences.OnSummoned)
             introStartedAt = -1;
         BehaviorPreferences.Save(FindProjectRoot(), preferences);
+        if (familyChanged)
+        {
+            behavior.ClearReaction();
+            reactionStartedAt = introStartedAt = -1;
+            desktopAnimationEpoch = Environment.TickCount64;
+            SetHeight(avatarHeight); // apply same-size pose change without a bounce in screen placement
+        }
+        UpdateAnimationCadence();
         RefreshDock();
         Invalidate();
     }
@@ -334,6 +348,7 @@ public sealed class AvatarForm : Form
         desktopAnimations = desktop;
         spriteStatus = report;
         introStartedAt = reactionStartedAt = -1;
+        desktopAnimationEpoch = Environment.TickCount64;
         RefreshDock();
         old?.Dispose();
         oldCore?.Dispose();
@@ -374,6 +389,7 @@ public sealed class AvatarForm : Form
         capriVisualAssets = core;
         desktopAnimations = desktop;
         introStartedAt = reactionStartedAt = -1;
+        desktopAnimationEpoch = Environment.TickCount64;
         spriteStatus = report;
         packId = id;
         TriggerVisual("model.switched");
@@ -410,18 +426,15 @@ public sealed class AvatarForm : Form
     {
         int fps = spriteAssets?.FramesPerSecond(voicePhase)
             ?? (voicePhase is "speaking" or "recording" ? 12 : voicePhase == "idle" ? 4 : 6);
-        var visual = behavior.Snapshot(Environment.TickCount64,
-            behaviorPreferences, motionMode);
-        var desktopClip = packId == "capri-desktop" && desktopAnimations != null
-            ? CapriDesktopAnimations.Choose(voicePhase, visual.Source, visual.Blink)
-            : null;
-        var cadencePhase = voicePhase;
-        if (desktopClip != null && CapriDesktopAnimations.Clips.TryGetValue(desktopClip, out var clip))
+        string cadencePhase = voicePhase;
+        if (packId == "capri-desktop" && desktopAnimations != null)
         {
-            fps = clip.Fps;
-            // A short visible reaction needs animation cadence, but does not
-            // change the real voice phase, audio or privacy settings.
-            cadencePhase = "speaking";
+            fps = desktopAnimations.StandingFps(behaviorPreferences.CapriDesktopPose);
+            // Balanced honors native 24/8 FPS for smooth standing motion.
+            // Eco retains its previous 1 FPS idle cap to save CPU/battery.
+            // Voice speaking/recording can still reach Eco's 6 FPS limit.
+            cadencePhase = motionMode == "eco" && voicePhase == "idle"
+                ? "idle" : "speaking";
         }
         int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
             Visible && WindowState != FormWindowState.Minimized && !closing);
@@ -452,6 +465,10 @@ public sealed class AvatarForm : Form
         // window width during expression switches, with no layout jitter.
         if (packId == AvatarPackStore.CorePackId && capriVisualAssets != null)
             width = Math.Max(width, avatarHeight + 28);
+        if (packId == "capri-desktop" && desktopAnimations != null)
+            width = Math.Max(width, (int)Math.Ceiling(
+                avatarHeight * CapriPoseFamily.For(behaviorPreferences.CapriDesktopPose)
+                    .CellWidth / 384f + 28));
         return new Size(width, avatarHeight + 10);
     }
 
@@ -905,24 +922,30 @@ public sealed class AvatarForm : Form
             }
         }
 
-        // Original Capri Desktop animated reactions (not CapriCore artwork).
-        if (!painted && packId == "capri-desktop" && desktopAnimations != null &&
-            motionMode != "static")
+        // S11-D2B3: one consistent standing pose family. Modern uses only
+        // 116px idle/blink/mouth; Classic only 240px idle_legacy/blink/mouth
+        // and matching grin/arrive. No CapriCore art ever enters this path.
+        if (!painted && packId == "capri-desktop" && desktopAnimations != null)
         {
-            var clip = CapriDesktopAnimations.Choose(voicePhase, visual.Source, visual.Blink);
-            if (clip != null)
+            long age = motionMode == "static" ? 0L
+                : Math.Max(0L, now - desktopAnimationEpoch);
+            long reactionAge = visual.Source == "idle" ||
+                reactionStartedAt < 0 ? -1L
+                : Math.Max(0L, now - reactionStartedAt);
+            try
             {
-                long elapsed = visual.Source == "idle"
-                    ? now % 500 : Math.Max(0, now - reactionStartedAt);
-                try
-                {
-                    painted = desktopAnimations.Draw(g, clip, elapsed,
-                        avatarHeight, Width, Height);
-                }
-                catch (Exception ex) when (AvatarPackStore.Expected(ex))
-                {
-                    painted = false; // original idle/speaking remain safe
-                }
+                painted = desktopAnimations.DrawStanding(g,
+                    behaviorPreferences.CapriDesktopPose, voicePhase,
+                    visual.Source, behaviorPreferences.EnableBlink &&
+                    motionMode != "static", age, reactionAge,
+                    avatarHeight, Width, Height);
+            }
+            catch (Exception ex) when (ex is ArgumentException
+                or InvalidOperationException or OutOfMemoryException
+                or System.Runtime.InteropServices.ExternalException)
+            {
+                // An invalid local image never crashes the desktop/voice.
+                painted = false;
             }
         }
 

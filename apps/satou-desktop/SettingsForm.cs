@@ -795,6 +795,25 @@ internal sealed class SettingsForm : Form
         }));
         panel.Controls.Add(MakeButton("Refresh daftar model", (_, _) => RefreshPacks()));
         panel.Controls.Add(packNote);
+        panel.Controls.Add(TextLine("CAPRI DESKTOP · KELUARGA POSE", 30, true));
+        var capriPoseIds = new[] { CapriPoseFamily.Modern, CapriPoseFamily.Classic };
+        var capriPose = MakeChoice(new[] {
+            "Modern · ramping (idle 60 frame, 24 FPS)",
+            "Classic · aksi/gerakan (idle 16 frame, 8 FPS)"
+        }, getBehavior().CapriDesktopPose == CapriPoseFamily.Classic ? 1 : 0);
+        capriPose.SelectedIndexChanged += (_, _) =>
+        {
+            if (capriPose.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriDesktopPose = capriPoseIds[capriPose.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Preset pose Capri Desktop",
+            "Modern mengunci idle/blink/mouth 116 px. Classic mengunci idle/grin/arrive/mouth 240 px. Tidak memengaruhi CapriCore.",
+            capriPose, 104));
+        panel.Controls.Add(TextLine(
+            "Modern (default) mempertahankan tampilan ramping. Reaksi klik menggunakan gerakan ringan, bukan grin Classic. Preset tersimpan otomatis.",
+            80));
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
         avatarModeSelector = new ComboBox

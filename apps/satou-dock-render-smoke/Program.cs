@@ -119,14 +119,47 @@ internal static class Program
                         sample.Width, sample.Height) ||
                         !desktopArt.Draw(g, "walk", 2000, 270,
                         sample.Width, sample.Height) ||
-                        CapriDesktopAnimations.Choose("speaking", "avatar.clicked", false) != null ||
-                        CapriDesktopAnimations.Choose("idle", "avatar.clicked", false) != "grin" ||
-                        CapriDesktopAnimations.Choose("idle", "avatar.summoned", false) != "arrive" ||
-                        CapriDesktopAnimations.Choose("idle", "idle", true) != "blink")
+                        CapriPoseFamily.Select("modern", "speaking",
+                            "voice", false, 1000, -1).MouthFile != "idle_mouth.png" ||
+                        CapriPoseFamily.Select("modern", "idle",
+                            "avatar.clicked", false, 1000, 200).BaseFile != "idle.png" ||
+                        CapriPoseFamily.Select("classic", "idle",
+                            "avatar.clicked", false, 1000, 200).BaseFile != "grin.png" ||
+                        CapriPoseFamily.Select("classic", "idle",
+                            "avatar.summoned", false, 1000, 200).BaseFile != "arrive.png")
                         throw new InvalidOperationException(
                             "Desktop clip timing or event isolation failed.");
                     Console.WriteLine(
                         "PASS: 4 original Capri Desktop strips, timed clips and separate event routing.");
+                    // S11-D2B3: render the *actual user-imported* modern
+                    // and classic PNGs as a single compatible family.
+                    foreach (var preset in new[] {
+                        CapriPoseFamily.Modern, CapriPoseFamily.Classic
+                    })
+                    {
+                        var blinkAt = preset == CapriPoseFamily.Modern ? 3500L : 3125L;
+                        var phases = new[] { "idle", "recording", "processing", "speaking" };
+                        foreach (var phase in phases)
+                        {
+                            g.Clear(Color.Transparent);
+                            if (!desktopArt.DrawStanding(g, preset, phase, "voice",
+                                true, 2000L, -1L, 270, sample.Width, sample.Height))
+                                throw new InvalidOperationException(
+                                    "Cannot render " + preset + " standing " + phase);
+                        }
+                        g.Clear(Color.Transparent);
+                        if (!desktopArt.DrawStanding(g, preset, "idle", "idle",
+                            true, blinkAt, -1L, 270, sample.Width, sample.Height))
+                            throw new InvalidOperationException(
+                                "Cannot render " + preset + " aligned native blink");
+                        g.Clear(Color.Transparent);
+                        if (!desktopArt.DrawStanding(g, preset, "idle", "avatar.clicked",
+                            true, 2222L, 200L, 270, sample.Width, sample.Height))
+                            throw new InvalidOperationException(
+                                "Cannot render " + preset + " consistent click reaction");
+                    }
+                    Console.WriteLine(
+                        "PASS: 2 standing families: idle, recording, processing, speaking, blink and click.");
                 }
             }
             else

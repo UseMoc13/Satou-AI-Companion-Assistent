@@ -596,6 +596,93 @@ try
         CapriVisualPolicy.Pick("confirming", "neutral", false, false, "none") == null,
         "disabled voice events cannot bypass core expression policy");
 
+
+    // S11-D2B3: two standing pose families, native synchronized blink+mouth.
+    var modernPose = CapriPoseFamily.For("modern");
+    var classicPose = CapriPoseFamily.For("classic");
+    Verify(modernPose.CellWidth == 116 && modernPose.IdleFrames == 60 &&
+        modernPose.IdleFps == 24 && modernPose.IdleFile == "idle.png",
+        "modern Capri body uses 60 artist-authored 116px frames");
+    Verify(classicPose.CellWidth == 240 && classicPose.IdleFrames == 16 &&
+        classicPose.IdleFps == 8 && classicPose.IdleFile == "idle_legacy.png",
+        "classic Capri body uses 16 artist-authored 240px frames");
+    Verify(modernPose.BlinkFile == "idle_blink.png" &&
+        modernPose.BlinkStart == 24 && modernPose.BlinkFrames == 8 &&
+        modernPose.MouthFile == "idle_mouth.png" &&
+        classicPose.BlinkFile == "blink.png" &&
+        classicPose.BlinkStart == 9 && classicPose.BlinkFrames == 4 &&
+        classicPose.MouthFile == "mouth.png",
+        "each pose has its own matching blink and transparent mouth overlay");
+    Verify(CapriPoseFamily.IsValid("modern") &&
+        CapriPoseFamily.IsValid("classic") &&
+        !CapriPoseFamily.IsValid("perch") &&
+        !CapriPoseFamily.IsValid("../other"),
+        "only reviewed standing pose families can be selected");
+    var modernIdle = CapriPoseFamily.Select("modern", "idle", "idle",
+        true, 0, -1);
+    Verify(modernIdle.Family == "modern" && modernIdle.BaseFile == "idle.png" &&
+        modernIdle.BaseIndex == 0 && modernIdle.MouthFile == null,
+        "modern idle stays modern without unrelated classic overlays");
+    var modernBlink = CapriPoseFamily.Select("modern", "idle", "idle",
+        true, 3500, -1);
+    Verify(modernBlink.BaseFile == "idle_blink.png" && modernBlink.BaseIndex == 0 &&
+        CapriPoseFamily.Select("modern", "idle", "idle",
+            false, 3500, -1).BaseFile == "idle.png",
+        "modern blink aligns exactly to idle 24-31 and obeys blink toggle");
+    var classicBlink = CapriPoseFamily.Select("classic", "idle", "idle",
+        true, 3125, -1);
+    Verify(classicBlink.BaseFile == "blink.png" && classicBlink.BaseIndex == 0,
+        "classic blink aligns to legacy idle frames 9-12");
+    var modernClick = CapriPoseFamily.Select("modern", "idle",
+        "avatar.clicked", true, 723, 200);
+    Verify(modernClick.BaseFile == "idle.png" && modernClick.Bounce &&
+        !CapriPoseFamily.Select("modern", "idle",
+            "avatar.clicked", true, 1400, 950).Bounce,
+        "modern click uses same-family micro-motion, never classic grin");
+    var classicClick = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", true, 723, 200);
+    Verify(classicClick.BaseFile == "grin.png" && classicClick.BaseIndex == 1 &&
+        CapriPoseFamily.Select("classic", "idle",
+            "avatar.clicked", true, 1700, 950).BaseFile == "idle_legacy.png",
+        "classic click uses matching grin then returns to legacy idle");
+    Verify(CapriPoseFamily.Select("modern", "idle",
+            "avatar.summoned", true, 1200, 200).BaseFile == "idle.png" &&
+        CapriPoseFamily.Select("classic", "idle",
+            "avatar.summoned", true, 1200, 200).BaseFile == "arrive.png",
+        "summon cannot mix classic arrival with modern base");
+    var modernSpeaking = CapriPoseFamily.Select("modern", "speaking",
+        "voice", true, 4200, -1);
+    var classicSpeaking = CapriPoseFamily.Select("classic", "speaking",
+        "voice", true, 4200, -1);
+    Verify(modernSpeaking.BaseFile == "idle.png" &&
+        modernSpeaking.MouthFile == "idle_mouth.png" &&
+        classicSpeaking.BaseFile == "idle_legacy.png" &&
+        classicSpeaking.MouthFile == "mouth.png",
+        "talking overlays the original body without switching pose");
+    Verify(CapriPoseFamily.Select("modern", "processing",
+            "voice", true, 4200, -1).BaseIndex ==
+        modernSpeaking.BaseIndex &&
+        CapriPoseFamily.Select("modern", "recording",
+            "voice", true, 4200, -1).BaseIndex == modernSpeaking.BaseIndex,
+        "body animation phase stays continuous through voice transitions");
+    var selectedClassic = BehaviorPreferences.Default with { CapriDesktopPose = "classic" };
+    Verify(selectedClassic.Valid && BehaviorPreferences.Save(root, selectedClassic) &&
+        BehaviorPreferences.Load(root) == selectedClassic,
+        "selected standing pose family persists across local settings restart");
+    Verify(!BehaviorPreferences.Save(root,
+        BehaviorPreferences.Default with { CapriDesktopPose = "laydown" }) &&
+        BehaviorPreferences.Load(root) == selectedClassic,
+        "invalid pose preset cannot overwrite saved preferences");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriDesktopPose\":\"modern\",\"CapriDesktopPose\":\"classic\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate pose family properties are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"EnableBlink\":false}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { EnableBlink = false }),
+        "legacy behavior preferences migrate with modern pose as default");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

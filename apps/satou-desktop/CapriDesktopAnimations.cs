@@ -12,14 +12,22 @@ namespace Satou.Desktop;
 // here; the walk strip is prepared for a later bounded movement controller.
 internal sealed class CapriDesktopAnimations : IDisposable
 {
-    internal sealed record Clip(string File, int Frames, int Fps, bool Loop);
+    internal sealed record Clip(string File, int Frames, int Fps, bool Loop,
+        int CellWidth = 240);
     internal static readonly IReadOnlyDictionary<string, Clip> Clips =
         new Dictionary<string, Clip>(StringComparer.Ordinal)
         {
             ["blink"] = new("blink.png", 4, 8, false),
             ["grin"] = new("grin.png", 16, 8, false),
             ["arrive"] = new("arrive.png", 14, 15, false),
-            ["walk"] = new("walk.png", 12, 12, true)
+            ["walk"] = new("walk.png", 12, 12, true),
+            // Runtime modern standing from cross/Pet.cs (not the old
+            // 16-frame 240px idle metadata in quest clips.json).
+            ["idle"] = new("idle.png", 60, 24, true, 116),
+            ["idle_blink"] = new("idle_blink.png", 8, 24, false, 116),
+            ["idle_mouth"] = new("idle_mouth.png", 5, 12, true, 116),
+            ["idle_legacy"] = new("idle_legacy.png", 16, 8, true),
+            ["mouth"] = new("mouth.png", 5, 12, true)
         };
 
     private readonly string folder;
@@ -36,8 +44,15 @@ internal sealed class CapriDesktopAnimations : IDisposable
         {
             CheckNoLinks(folder);
             if (!Directory.Exists(folder)) return false;
-            if (!File.Exists(Path.Combine(folder, "grin.png")) ||
-                !File.Exists(Path.Combine(folder, "blink.png"))) return false;
+            // Only enable this renderer if every standing-family base and
+            // matching mouth/blink strip is present. Any missing sprite
+            // keeps the previous Satou pack fallback instead of mixing art.
+            foreach (var name in new[] {
+                "idle.png", "idle_blink.png", "idle_mouth.png",
+                "idle_legacy.png", "blink.png", "mouth.png",
+                "grin.png", "arrive.png"
+            })
+                if (!File.Exists(Path.Combine(folder, name))) return false;
             result = new CapriDesktopAnimations(folder);
             return true;
         }
@@ -56,24 +71,78 @@ internal sealed class CapriDesktopAnimations : IDisposable
                 throw new InvalidDataException("linked_directory");
     }
 
-    // A closed local event-to-sprite mapping. Unlike Core, Desktop shows the
-    // original animated reaction strips rather than static facial pictures.
-    internal static string? Choose(string phase, string source, bool blink)
+    internal int StandingFps(string preset) =>
+        CapriPoseFamily.For(preset).IdleFps;
+
+    // Render one pose family only. The previous "idle.png" from the simple
+    // Satou pack is NOT used here because its relationship to the original
+    // Capri Desktop art was not verified. This method uses the source PNGs
+    // imported by the user and draws the native matching mouth overlay.
+    internal bool DrawStanding(Graphics g, string preset, string voicePhase,
+        string reactionSource, bool blinkEnabled, long elapsedMs,
+        long reactionElapsedMs, int displayHeight, int windowWidth, int windowHeight)
     {
-        if (phase != "idle") return null; // speaking keeps legacy animated mouth
-        return source switch
+        if (!CapriPoseFamily.IsValid(preset)) return false;
+        var selected = CapriPoseFamily.Select(preset, voicePhase,
+            reactionSource, blinkEnabled, elapsedMs, reactionElapsedMs);
+        string? baseKey = selected.BaseFile switch
         {
-            "avatar.summoned" => "arrive",
-            "avatar.clicked" or "model.switched" => "grin",
-            "chat.opened" => "blink",
-            _ => blink ? "blink" : null,
+            "idle.png" => "idle",
+            "idle_blink.png" => "idle_blink",
+            "idle_legacy.png" => "idle_legacy",
+            "blink.png" => "blink",
+            "grin.png" => "grin",
+            "arrive.png" => "arrive",
+            _ => null
         };
+        if (baseKey == null || !Clips.TryGetValue(baseKey, out var clip))
+            return false;
+        var baseBitmap = Get(baseKey, clip);
+        if (baseBitmap == null) return false;
+        float scale = displayHeight / 384f;
+        int cellWidth = clip.CellWidth;
+        int anchorShift = preset == CapriPoseFamily.Modern ? 11 : 0;
+        int x = (int)Math.Round(windowWidth / 2f -
+            (cellWidth / 2f - anchorShift) * scale);
+        int y = (int)Math.Round(windowHeight - 7f - 363f * scale);
+        if (selected.Bounce)
+        {
+            var seconds = Math.Max(0L, reactionElapsedMs) / 900f;
+            y -= (int)Math.Round(5f * Math.Sin(Math.PI * Math.Min(1f, seconds)));
+        }
+        var dest = new Rectangle(x, y,
+            Math.Max(1, (int)Math.Round(cellWidth * scale)),
+            Math.Max(1, (int)Math.Round(384f * scale)));
+        var baseRect = new Rectangle(selected.BaseIndex * cellWidth, 0,
+            cellWidth, 384);
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        g.DrawImage(baseBitmap, dest, baseRect, GraphicsUnit.Pixel);
+
+        // Critical: overlay pixels refer to the *same* 116px/240px canvas
+        // and destination, not a second body sprite with an unrelated pose.
+        if (selected.MouthFile is { } mouth)
+        {
+            string key = mouth == "idle_mouth.png" ? "idle_mouth" : "mouth";
+            if (Clips.TryGetValue(key, out var overlayClip) &&
+                overlayClip.CellWidth == cellWidth)
+            {
+                var overlay = Get(key, overlayClip);
+                if (overlay != null)
+                    g.DrawImage(overlay, dest, new Rectangle(
+                        selected.MouthIndex * cellWidth, 0, cellWidth, 384),
+                        GraphicsUnit.Pixel);
+            }
+        }
+        return true;
     }
 
     internal bool Draw(Graphics g, string? clipName, long elapsedMs,
         int displayHeight, int windowWidth, int windowHeight)
     {
-        if (clipName == null || !Clips.TryGetValue(clipName, out var clip) ||
+        // Legacy one-off preview only. Standing Modern/Classic always uses
+        // DrawStanding so an accidental generic clip cannot mix families.
+        if (clipName is not ("blink" or "grin" or "arrive" or "walk") ||
+            !Clips.TryGetValue(clipName, out var clip) ||
             elapsedMs < 0) return false;
         long index = elapsedMs * clip.Fps / 1000L;
         if (!clip.Loop && index >= clip.Frames) return false;
@@ -112,12 +181,12 @@ internal sealed class CapriDesktopAnimations : IDisposable
             var bytes = File.ReadAllBytes(path);
             if (!bytes.AsSpan(0, 8).SequenceEqual(new byte[] {
                 137,80,78,71,13,10,26,10 }) ||
-                BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16,4)) != clip.Frames * 240 ||
+                BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16,4)) != clip.Frames * clip.CellWidth ||
                 BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20,4)) != 384)
                 return null;
             using var data = new MemoryStream(bytes, writable: false);
             using var decoded = new Bitmap(data);
-            if (decoded.Width != clip.Frames * 240 || decoded.Height != 384)
+            if (decoded.Width != clip.Frames * clip.CellWidth || decoded.Height != 384)
                 return null;
             bitmap = new Bitmap(decoded);
             cache.Add(key, bitmap);
