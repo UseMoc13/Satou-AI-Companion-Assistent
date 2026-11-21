@@ -11,7 +11,8 @@ internal static class DockTransitFx
     internal static void Draw(Graphics g, Point from, Point to, float progress,
         string style, BehaviorPreferences preferences, Color primary, Color secondary)
     {
-        if (style is not ("electric" or "glitch" or "electric-glitch") ||
+        if (style is not ("electric" or "glitch" or "electric-glitch" or
+            "capri-glitch") ||
             !preferences.Valid) return;
 
         float t = Math.Clamp(progress, 0f, 1f);
@@ -20,6 +21,11 @@ internal static class DockTransitFx
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.CompositingMode = CompositingMode.SourceOver;
 
+        if (style == "capri-glitch")
+        {
+            DrawCapriGlitch(g, from, current, t, pulse, preferences,
+                primary, secondary);
+        }
         if (style is "electric" or "electric-glitch")
             DrawElectric(g, from, current, t, pulse, preferences,
                 primary, secondary);
@@ -171,6 +177,144 @@ internal static class DockTransitFx
             float scatter = 3f + 9f * strength;
             g.DrawLine(split, current.X - scatter, current.Y - scatter,
                 current.X + scatter, current.Y - scatter);
+        }
+    }
+
+
+    // Capri Glitch is inspired by the uploaded reference's visual grammar:
+    // thick neon ribbons, jagged polygonal shards, dark cuts and cyan sparks.
+    // It is original procedural geometry (no copyrighted frames or textures).
+    // Keep the entire effect near the route; never fill the screen or draw
+    // bright white rectangles (the overlay is per-pixel transparent).
+    private static void DrawCapriGlitch(Graphics g, Point from, PointF current,
+        float t, float pulse, BehaviorPreferences p,
+        Color primary, Color secondary)
+    {
+        float dx = current.X - from.X, dy = current.Y - from.Y;
+        float distance = MathF.Sqrt(dx * dx + dy * dy);
+        if (distance < 1f) return;
+
+        float normalX = -dy / distance, normalY = dx / distance;
+        float chaos = p.TransitGlitchStrength / 100f;
+        float jitter = p.TransitJitter / 100f;
+        int tick = Math.Clamp((int)(t * 24f), 0, 24);
+        int ribbons = Math.Clamp(p.TransitLineCount / 2 + 2 +
+            (p.TransitIntensity == "high" ? 1 : p.TransitIntensity == "low" ? -1 : 0),
+            2, 6);
+        float baseHalfWidth = Math.Clamp(
+            6f + p.TransitLineWidth * 2.4f + chaos * 8f, 7f, 28f);
+        float jitterRange = 5f + jitter * 13f + chaos * 9f;
+        int alpha = Math.Clamp((int)(45 + 145 * (0.38f + 0.62f * pulse)),
+            0, 195);
+        const int segments = 9;
+
+        // Bold, overlapping cut-out ribbons with a highly angular silhouette.
+        // Vertices move in short deterministic glitch steps, not every pixel.
+        for (int n = 0; n < ribbons; n++)
+        {
+            var top = new PointF[segments + 1];
+            var bottom = new PointF[segments + 1];
+            for (int i = 0; i <= segments; i++)
+            {
+                float u = i / (float)segments;
+                float taper = MathF.Max(0.05f,
+                    MathF.Sin(u * MathF.PI) * 0.85f + 0.14f);
+                float layerShift = (n - (ribbons - 1) * 0.5f) * 6.8f;
+                float noise = i == 0 || i == segments ? 0f :
+                    Noise(i * 1.7f + n, n * 2f, tick * 0.15f) * jitterRange;
+                float centerOffset = layerShift * taper + noise;
+                float width = baseHalfWidth * taper *
+                    (0.55f + 0.70f * MathF.Abs(Noise(i + 7, n + 2, tick)));
+                float centerX = from.X + dx * u + normalX * centerOffset;
+                float centerY = from.Y + dy * u + normalY * centerOffset;
+                top[i] = new PointF(centerX + normalX * width,
+                    centerY + normalY * width);
+                bottom[i] = new PointF(centerX - normalX * width,
+                    centerY - normalY * width);
+            }
+
+            var polygon = new PointF[(segments + 1) * 2];
+            for (int i = 0; i <= segments; i++)
+            {
+                polygon[i] = top[i];
+                polygon[polygon.Length - 1 - i] = bottom[i];
+            }
+
+            using var fill = new SolidBrush(Color.FromArgb(
+                Math.Clamp(alpha - (n % 3) * 24, 55, 195),
+                n % 3 == 1 ? secondary : primary));
+            g.FillPolygon(fill, polygon);
+
+            // Thin crack-like highlight; broad ribbons stay the main element.
+            using var edge = new Pen(Color.FromArgb(
+                Math.Clamp((int)(105 + 95 * pulse), 0, 200),
+                n % 2 == 0 ? secondary : primary), 1.1f);
+            g.DrawLines(edge, top);
+        }
+
+        // Sharp black shards / "void cuts" puncture the bright ribbons.
+        // Confine these triangular regions to the moving path.
+        using (var voidBrush = new SolidBrush(Color.FromArgb(180, 9, 9, 25)))
+        {
+            int cuts = Math.Clamp(2 + p.TransitLineCount / 2 +
+                (int)(chaos * 3), 2, 8);
+            for (int k = 0; k < cuts; k++)
+            {
+                float u = (k + 1f) / (cuts + 1f);
+                float centerX = from.X + dx * u;
+                float centerY = from.Y + dy * u;
+                float side = k % 2 == 0 ? 1f : -1f;
+                float spread = 7f + chaos * 21f;
+                float shortDistance = MathF.Min(22f, distance / (cuts + 1f));
+                var tip = new PointF(centerX + normalX * spread * side,
+                    centerY + normalY * spread * side);
+                var back = new PointF(centerX - dx / distance * shortDistance,
+                    centerY - dy / distance * shortDistance);
+                var ahead = new PointF(centerX + dx / distance * shortDistance,
+                    centerY + dy / distance * shortDistance);
+                g.FillPolygon(voidBrush, new[] { back, tip, ahead });
+            }
+        }
+
+        // Cyan-like sparks derived from the selected secondary color.
+        var sparkColor = Color.FromArgb(
+            Math.Clamp((int)(secondary.R * 0.22f), 0, 255),
+            Math.Clamp((int)(secondary.G * 0.72f + 60), 0, 255),
+            Math.Clamp((int)(secondary.B * 0.48f + 110), 0, 255));
+        using (var lightning = new Pen(Color.FromArgb(
+            Math.Clamp((int)(95 + pulse * 120), 0, 215), sparkColor),
+            Math.Max(1.2f, p.TransitLineWidth * 0.64f)))
+        {
+            float shift = (jitter * 12f + 6f);
+            var arc = new PointF[7];
+            for (int j = 0; j < arc.Length; j++)
+            {
+                float u = j / 6f;
+                float bend = j is 0 or 6 ? 0f :
+                    Noise(j * 2f, 8f, tick * 0.2f) * shift;
+                arc[j] = new PointF(from.X + dx * u + normalX * bend,
+                    from.Y + dy * u + normalY * bend);
+            }
+            g.DrawLines(lightning, arc);
+        }
+
+        // Scattered nonuniform pixel fragments, bounded in count and size.
+        using var dustA = new SolidBrush(Color.FromArgb(
+            Math.Clamp((int)(90 + 70 * pulse), 0, 170), secondary));
+        using var dustB = new SolidBrush(Color.FromArgb(
+            Math.Clamp((int)(60 + 95 * pulse), 0, 170), primary));
+        int fragments = Math.Clamp((int)(8 + chaos * 20), 8, 28);
+        for (int i = 0; i < fragments; i++)
+        {
+            float u = (i + 0.5f) / fragments;
+            float separation = Noise(i, 16f, tick * 0.31f) *
+                (18f + chaos * 28f);
+            float x = from.X + dx * u + normalX * separation;
+            float y = from.Y + dy * u + normalY * separation;
+            float size = 1f + (i % 3) * 1.35f;
+            g.FillRectangle(i % 2 == 0 ? dustA : dustB,
+                x - size * 0.5f, y - size * 0.5f,
+                size * (i % 5 == 0 ? 2.4f : 1f), size);
         }
     }
 
