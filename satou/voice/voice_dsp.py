@@ -130,6 +130,8 @@ def mix(samples, rate, layers, *, main_pitch=0., speed=1.):
     for layer, delay in zip(active, delays):
         shifted = pitch_shift(main, rate, layer.pitch)
         output[delay:delay + len(main)] += layer.gain * shifted
+    if not active and main_pitch == 0 and speed == 1:
+        return main
     return limit(output, rate)
 
 
