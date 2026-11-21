@@ -277,6 +277,53 @@ class LocalSttAudioBenchmarkTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, 2)
         self.assertIn("--run", error.getvalue())
 
+    def test_mic02_whisper_screen_to_script_is_lost_intent_not_wrong_routed_target(self):
+        """Observed Windows hypotheses must be scored as loss, never an OCR scan."""
+        class FakeModel:
+            def transcribe(self, filename, *, language, **kwargs):
+                phrase = ("FIND TEXT ERROR ON DESCRIPT" if language == "id"
+                          else "find text error on the script")
+                return iter([SimpleNamespace(text=phrase)]), SimpleNamespace()
+
+        sample = {
+            **load_audio_manifest(self.manifest)[0],
+            "id": "mic-02",
+            "language": "en",
+            "reference": "Find text errors on the screen",
+        }
+        data = evaluate_profiles(
+            [sample], ("auto", "fixed-id", "fixed-en"), FakeModel()
+        )
+        for mode in ("auto", "fixed-id", "fixed-en"):
+            with self.subTest(mode=mode):
+                row = data[mode]
+                self.assertEqual(row["intent_changes"], 1)
+                self.assertEqual(row["screen_intent_lost"], 1)
+                self.assertEqual(row["screen_target_changed"], 0)
+                self.assertEqual(row["screen_intent_added"], 0)
+                self.assertEqual(row["named_target_drift"], 1)
+                self.assertEqual(row["clarity_review_flagged"], 0)
+                self.assertTrue(row["issues"][0]["screen_intent_lost"])
+                self.assertNotIn("script", str(row))
+                self.assertNotIn("DESCRIPT", str(row))
+
+    def test_explicit_screen_label_substitution_is_not_intent_loss(self):
+        class FakeModel:
+            def transcribe(self, filename, *, language, **kwargs):
+                return iter([
+                    SimpleNamespace(text="Find text Safe on the screen")
+                ]), SimpleNamespace()
+
+        sample = {
+            **load_audio_manifest(self.manifest)[0],
+            "reference": "Find text Save on the screen",
+        }
+        row = evaluate_profiles([sample], ("auto",), FakeModel())["auto"]
+        self.assertEqual(row["screen_intent_lost"], 0)
+        self.assertEqual(row["screen_target_changed"], 1)
+        self.assertEqual(row["named_target_drift"], 1)
+        self.assertEqual(row["intent_changes"], 0)
+
     def test_run_explicitly_enforces_cached_model_no_download(self):
         factory = Mock()
         model = factory.return_value
