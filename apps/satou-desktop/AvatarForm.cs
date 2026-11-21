@@ -62,6 +62,10 @@ public sealed class AvatarForm : Form
     private long walkSettleStartedAt = -1;
     private long walkLastFrameAge;
     private bool walkSettleFlipped;
+    // Keep native walk animation phase independent of the frame-rate of
+    // desktop window motion; repeated same-direction steps do not restart art.
+    private long walkVisualEpoch = -1;
+    private long walkEnterStartedAt = -1;
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -554,13 +558,17 @@ public sealed class AvatarForm : Form
             transit.Active || dockExit.Active)
             return "Gerakan tidak tersedia saat avatar sibuk atau tersembunyi.";
 
-        // A second button click intentionally replaces any current step.
+        // Consecutive same-direction clicks preserve the walk sprite phase;
+        // only a genuinely new direction fades in from the idle pose.
+        bool continuing = walk.Active && walk.Direction == direction;
+        long previousEpoch = walkVisualEpoch;
         StopWalk();
+        long now = Environment.TickCount64;
         var area = Screen.FromControl(this).WorkingArea;
         if (!walk.Start(Location, direction,
                 behaviorPreferences.WalkDistancePx,
                 behaviorPreferences.WalkSpeedPx, area, Size,
-                Environment.TickCount64))
+                now))
         {
             if ((direction < 0 && Left <= area.Left) ||
                 (direction > 0 && Right >= area.Right))
@@ -568,6 +576,9 @@ public sealed class AvatarForm : Form
             return "Langkah ditolak: posisi avatar tidak berada dalam area kerja layar.";
         }
         bool shortened = walk.EdgeLimited;
+        walkVisualEpoch = continuing && previousEpoch >= 0
+            ? previousEpoch : now;
+        walkEnterStartedAt = continuing ? -1 : now;
         behavior.ClearReaction();
         reactionStartedAt = introStartedAt = -1;
         UpdateAnimationCadence();
@@ -584,7 +595,9 @@ public sealed class AvatarForm : Form
             desktopAnimations?.HasClassicWalk == true &&
             voicePhase == "idle" && motionMode != "static";
         walkSettleFlipped = FlipWalkSprite(walk.Direction);
-        walkLastFrameAge = Math.Max(0L, now - walk.StartedAt);
+        walkLastFrameAge = Math.Max(0L,
+            now - (walkVisualEpoch >= 0 ? walkVisualEpoch : walk.StartedAt));
+        walkVisualEpoch = walkEnterStartedAt = -1;
         walkSettleStartedAt = classic ? now : -1;
         walk.Cancel();
         // Persist the finished position once, never each animation frame.
@@ -599,6 +612,7 @@ public sealed class AvatarForm : Form
         bool wasMoving = walk.Active;
         walk.Cancel();
         walkSettleStartedAt = -1;
+        walkVisualEpoch = walkEnterStartedAt = -1;
         // Persist a manually interrupted step, including current position.
         if (wasMoving) SaveVisualPreferences();
         UpdateAnimationCadence();
@@ -819,8 +833,11 @@ public sealed class AvatarForm : Form
         }
         if (walk.Active || walkSettleStartedAt >= 0)
         {
-            fps = 12; // Native Capri Classic walk cadence / end blend.
-            cadencePhase = "speaking"; // 6 FPS Eco cap, never 1 FPS idle.
+            // Smooth WinForms window position at 30 FPS in Balanced, while
+            // walk.png continues sampling native 12 FPS from elapsed time.
+            // AnimationPolicy preserves Eco's 6 FPS and Static's 0 FPS.
+            fps = AvatarWalkController.WalkRenderFps;
+            cadencePhase = "speaking";
         }
         if (transit.Active)
         {
@@ -1352,9 +1369,19 @@ public sealed class AvatarForm : Form
                 // incompatible sprite-family geometry during movement.
                 bool classicWalk = behaviorPreferences.CapriDesktopPose ==
                     CapriPoseFamily.Classic && desktopAnimations.HasClassicWalk;
-                painted = walk.Active && classicWalk &&
-                    desktopAnimations.Draw(g, "walk",
-                        Math.Max(0L, now - walk.StartedAt),
+                bool movingWithArt = walk.Active && classicWalk;
+                long walkAge = Math.Max(0L, now -
+                    (walkVisualEpoch >= 0 ? walkVisualEpoch : walk.StartedAt));
+                float enterOpacity = walkEnterStartedAt < 0 ? 1f
+                    : AvatarWalkController.EnterOpacity(
+                        now - walkEnterStartedAt);
+
+                // Once the 110ms entrance finishes, render only the walk
+                // frame. During short transitions, keep the established
+                // Classic standing body behind the fading walk art so the
+                // avatar does not blink or vanish.
+                painted = movingWithArt && enterOpacity >= 0.999f &&
+                    desktopAnimations.Draw(g, "walk", walkAge,
                         avatarHeight, Width, Height,
                         flipHorizontal: FlipWalkSprite(walk.Direction));
                 if (!painted)
@@ -1367,7 +1394,14 @@ public sealed class AvatarForm : Form
                         dockExit.Active &&
                         behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
                             ? dockExit.Sample(now) : null);
-                    if (painted && classicWalk && walkSettleStartedAt >= 0)
+                    if (painted && movingWithArt && enterOpacity > 0.001f)
+                        desktopAnimations.Draw(g, "walk", walkAge,
+                            avatarHeight, Width, Height,
+                            flipHorizontal: FlipWalkSprite(walk.Direction),
+                            opacity: enterOpacity);
+
+                    if (painted && !walk.Active && classicWalk &&
+                        walkSettleStartedAt >= 0)
                     {
                         float remaining = AvatarWalkController.SettleOpacity(
                             now - walkSettleStartedAt);
