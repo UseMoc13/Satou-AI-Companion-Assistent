@@ -70,6 +70,7 @@ internal sealed class SettingsForm : Form
     private readonly Func<int, string> requestWalk;
     private readonly Func<int, string> requestVerticalMove;
     private readonly Action stopWalk;
+    private readonly Action<string> previewEmote;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -90,7 +91,8 @@ internal sealed class SettingsForm : Form
                         Func<string> currentPack, Func<string, bool> onPack,
                         Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock,
                         Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior,
-                        Func<int, string> onWalk, Func<int, string> onVertical, Action onStopWalk)
+                        Func<int, string> onWalk, Func<int, string> onVertical, Action onStopWalk,
+                        Action<string> onPreviewEmote)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -118,6 +120,7 @@ internal sealed class SettingsForm : Form
         requestWalk = onWalk;
         requestVerticalMove = onVertical;
         stopWalk = onStopWalk;
+        previewEmote = onPreviewEmote;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -182,6 +185,7 @@ internal sealed class SettingsForm : Form
         shell.Controls.Add(content, 1, 0);
         AddPage(BuildAppearance());
         AddPage(BuildCapri());
+        AddPage(BuildPoseCalibration());
         AddPage(BuildDock());
         AddPage(BuildBehavior());
         AddPage(BuildRandomEvents());
@@ -596,6 +600,97 @@ internal sealed class SettingsForm : Form
             "Jika kaki berjalan ke arah salah, sesuaikan arah asli walk.png. Idle Capri memakai arah asli kiri, kanan dibalik.",
             nativeFacing, 89));
 
+        return page;
+    }
+
+    private Panel BuildPoseCalibration()
+    {
+        var page = NewPage("Capri Pose");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Capri · Pose Calibration", 38, true));
+        panel.Controls.Add(TextLine(
+            "Khusus Capri Desktop. Uji pose melalui tombol Preview, lalu ubah angka untuk melihat hasil langsung. Pengaturan otomatis tersimpan. X positif ke kanan, Y positif ke bawah; satuan piksel desktop.", 104));
+        var controls = new List<(NumericUpDown Editor, Func<BehaviorPreferences, int> Read)>();
+        bool syncing = false;
+        void Number(string title, string detail, int min, int max,
+            Func<BehaviorPreferences, int> read,
+            Func<BehaviorPreferences, int, BehaviorPreferences> write)
+        {
+            var n = new NumericUpDown {
+                Minimum = min, Maximum = max, Increment = 1,
+                Value = read(getBehavior()), Width = 118, Height = 30,
+                BackColor = Surface, ForeColor = Foreground
+            };
+            DarkNative(n);
+            n.ValueChanged += (_, _) => {
+                if (!syncing) setBehavior(write(getBehavior(), (int)n.Value));
+            };
+            controls.Add((n, read));
+            panel.Controls.Add(SettingRow(title, detail, n, 75));
+        }
+        void Preview(string action, string title)
+        {
+            var button = new Button {
+                Text = "Preview", Width = 118, Height = 32,
+                FlatStyle = FlatStyle.Flat, BackColor = Surface,
+                ForeColor = Foreground
+            };
+            button.Click += (_, _) => previewEmote(action);
+            panel.Controls.Add(SettingRow(title,
+                "Pilih permukaan yang valid; nonaktifkan Jangan Teleport untuk berpindah.", button, 76));
+        }
+        panel.Controls.Add(TextLine("UKURAN SPRITE EVENT", 30, true));
+        Number("Duduk (%)", "50–150%; 100% = skala asli dari ukuran avatar global.",
+            50, 150, p => p.CapriPerchScale, (p, v) => p with { CapriPerchScale = v });
+        Number("Berbaring (%)", "50–150%; 100% = skala asli dari ukuran avatar global.",
+            50, 150, p => p.CapriLaydownScale, (p, v) => p with { CapriLaydownScale = v });
+        Number("Tidur (%)", "50–150%; 100% = skala asli dari ukuran avatar global.",
+            50, 150, p => p.CapriSleepScale, (p, v) => p with { CapriSleepScale = v });
+        Preview("sleep", "Uji tidur");
+        panel.Controls.Add(TextLine("DUDUK · TASKBAR", 30, true));
+        Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
+            -200, 200, p => p.CapriPerchTaskbarX, (p, v) => p with { CapriPerchTaskbarX = v });
+        Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
+            -200, 200, p => p.CapriPerchTaskbarY, (p, v) => p with { CapriPerchTaskbarY = v });
+        Preview("perch-taskbar", "Uji pose");
+        panel.Controls.Add(TextLine("BERBARING · TASKBAR", 30, true));
+        Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
+            -200, 200, p => p.CapriLaydownTaskbarX, (p, v) => p with { CapriLaydownTaskbarX = v });
+        Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
+            -200, 200, p => p.CapriLaydownTaskbarY, (p, v) => p with { CapriLaydownTaskbarY = v });
+        Preview("lay-taskbar", "Uji pose");
+        panel.Controls.Add(TextLine("DUDUK · JENDELA", 30, true));
+        Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
+            -200, 200, p => p.CapriPerchWindowX, (p, v) => p with { CapriPerchWindowX = v });
+        Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
+            -200, 200, p => p.CapriPerchWindowY, (p, v) => p with { CapriPerchWindowY = v });
+        Preview("perch-window", "Uji pose");
+        panel.Controls.Add(TextLine("BERBARING · JENDELA", 30, true));
+        Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
+            -200, 200, p => p.CapriLaydownWindowX, (p, v) => p with { CapriLaydownWindowX = v });
+        Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
+            -200, 200, p => p.CapriLaydownWindowY, (p, v) => p with { CapriLaydownWindowY = v });
+        Preview("lay-window", "Uji pose");
+        var reset = new Button {
+            Text = "Reset pose", Width = 118, Height = 32,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground
+        };
+        reset.Click += (_, _) => {
+            setBehavior(getBehavior() with {
+                CapriPerchScale = 100, CapriLaydownScale = 100, CapriSleepScale = 100,
+                CapriPerchTaskbarX = 0, CapriPerchTaskbarY = 0,
+                CapriLaydownTaskbarX = 0, CapriLaydownTaskbarY = 0,
+                CapriPerchWindowX = 0, CapriPerchWindowY = 0,
+                CapriLaydownWindowX = 0, CapriLaydownWindowY = 0
+            });
+            syncing = true;
+            try {
+                foreach (var item in controls) item.Editor.Value = item.Read(getBehavior());
+            }
+            finally { syncing = false; }
+        };
+        panel.Controls.Add(SettingRow("Reset kalibrasi", "Semua skala kembali 100%, offset kembali 0; preferensi lain tetap.", reset, 88));
+        Preview("idle", "Akhiri preview");
         return page;
     }
 
