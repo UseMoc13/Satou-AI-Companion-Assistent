@@ -38,7 +38,8 @@ internal sealed record BehaviorPreferences(
     int TransitCustomDurationMs = 0,
     bool WalkEnabled = false,
     int WalkSpeedPx = 220,
-    int WalkDistancePx = 180)
+    int WalkDistancePx = 180,
+    string WalkNativeFacing = "right")
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
@@ -60,7 +61,8 @@ internal sealed record BehaviorPreferences(
         (TransitCustomDurationMs == 0 ||
          TransitCustomDurationMs is >= 100 and <= 1800) &&
         WalkSpeedPx is >= AvatarWalkController.MinSpeed and <= AvatarWalkController.MaxSpeed &&
-        WalkDistancePx is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance;
+        WalkDistancePx is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
+        WalkNativeFacing is "right" or "left";
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -91,7 +93,8 @@ internal sealed record BehaviorPreferences(
                 "TransitLinePattern", "TransitLineCount", "TransitLineWidth",
                 "TransitJitter", "TransitGlitchStrength",
                 "TransitShowBurst", "TransitCustomDurationMs",
-                "WalkEnabled", "WalkSpeedPx", "WalkDistancePx"
+                "WalkEnabled", "WalkSpeedPx", "WalkDistancePx",
+                "WalkNativeFacing"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -103,7 +106,7 @@ internal sealed record BehaviorPreferences(
                         "TransitOtherStyle" or "TransitScope" or
                         "TransitSpeed" or "TransitIntensity" or
                         "TransitPrimaryColor" or "TransitSecondaryColor" or
-                        "TransitLinePattern"))
+                        "TransitLinePattern" or "WalkNativeFacing"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.String)
                         return Default;
@@ -120,6 +123,7 @@ internal sealed record BehaviorPreferences(
                         "TransitPrimaryColor" or "TransitSecondaryColor" =>
                             DockTransitPolicy.ValidColor(selected),
                         "TransitLinePattern" => DockTransitPolicy.ValidLinePattern(selected),
+                        "WalkNativeFacing" => selected is "right" or "left",
                         _ => false
                     };
                     if (!validValue) return Default;
