@@ -75,15 +75,23 @@ internal static class CompanionWindowSurfaces
                     bounds, screen.Bounds, IsZoomed(candidate))) return true;
                 GetWindowThreadProcessId(candidate, out uint pid);
                 if (pid == (uint)Environment.ProcessId) return true;
+                int left = Math.Max(bounds.Left, screen.Bounds.Left);
+                int right = Math.Min(bounds.Right, screen.Bounds.Right);
                 int center = random == null ? target.X + actor.Width / 2 - offset.X :
-                    CompanionScenePolicy.LedgeCenter(Math.Max(bounds.Left, screen.Bounds.Left),
-                        Math.Min(bounds.Right, screen.Bounds.Right), edgeInset, random.NextDouble()) - offset.X;
+                    CompanionScenePolicy.LedgeCenter(left, right, edgeInset, random.NextDouble());
                 if (CompanionScenePolicy.TryPlaceOnTop(bounds,
                         screen.Bounds, actor, displayHeight,
                         out var position, center,
                         anchorOnly: true))
                 {
                     position.Offset(offset);
+                    if (random != null)
+                    {
+                        // Preserve calibrated offsets within the allowed anchor range.
+                        int start = CompanionScenePolicy.LedgeCenter(left, right, edgeInset, 0);
+                        int end = CompanionScenePolicy.LedgeCenter(left, right, edgeInset, 1);
+                        position.X = Math.Clamp(position.X + actor.Width / 2, start, end) - actor.Width / 2;
+                    }
                     choices.Add((candidate, position));
                     targetPoints.Add(position);
                 }
@@ -116,8 +124,11 @@ internal static class CompanionWindowSurfaces
                     bounds, screen.Bounds, IsZoomed(handle))) return false;
             if (!CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds,
                 actor, displayHeight, out position,
-                previous?.X + actor.Width / 2 - offset.X, anchorOnly: true)) return false;
-            position.Offset(offset);
+                previous.HasValue ? previous.Value.X + actor.Width / 2 : null,
+                anchorOnly: true)) return false;
+            // The previous location already includes the calibrated X offset.
+            // Reapplying it on every follow tick can shove a random pose to the edge.
+            position.Offset(previous.HasValue ? 0 : offset.X, offset.Y);
             return true;
         }
         catch (Exception e) when (e is DllNotFoundException or
