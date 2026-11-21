@@ -253,8 +253,9 @@ try
         96,new Size(1920,1080));
     var verticalCompact = DockLayout.Calculate(compactPref with { Orientation = "vertical" },
         96,new Size(1920,1080));
-    Verify(verticalFull.Name.Width >= 130 && verticalFull.Size.Width >= 170,
-        "vertical normal reserves a full-width model-name row");
+    Verify(verticalFull.Name.Height > verticalFull.Name.Width &&
+        verticalFull.Size.Width < normalGeom.Size.Width &&
+        verticalFull.Size.Width <= 100, "vertical name is tall and dock stays narrow");
     Verify(verticalCompact.Name.IsEmpty && verticalCompact.Size.Width < verticalFull.Size.Width,
         "vertical compact has a narrow independent column");
     bool allRegionsSafe = true, controlsNeverOverlap = true;
@@ -287,6 +288,52 @@ try
         "{\"Theme\":\"capricorn\",\"Compact\":true,\"Compact\":false}");
     Verify(DockPreferences.Load(root) == DockPreferences.Default,
         "duplicate compact field rejected");
+
+    // S11-D2A0.4: independent theme palettes and rotated nameplate layout.
+    var capriStyle = DockVisualStyle.ForTheme("capricorn");
+    var cyberStyle = DockVisualStyle.ForTheme("cyberchip");
+    Verify(capriStyle.Angular && cyberStyle.Angular &&
+        capriStyle.RailPrimary != cyberStyle.RailPrimary &&
+        capriStyle.RailSecondary != cyberStyle.RailSecondary,
+        "Capricorn and Cyberchip use independent primary/secondary rail palettes");
+    Verify(capriStyle.Trace != cyberStyle.Trace &&
+        capriStyle.NamePlate != cyberStyle.NamePlate &&
+        capriStyle.ButtonBorder != cyberStyle.ButtonBorder &&
+        capriStyle.ContactMetal != cyberStyle.ContactMetal,
+        "Cyberchip traces, nameplate, button accents and contacts never borrow Capricorn colors");
+    Verify(cyberStyle.RailPrimary.G > cyberStyle.RailPrimary.R &&
+        cyberStyle.RailSecondary.B > cyberStyle.RailSecondary.R,
+        "Cyberchip stays teal/cyan across both rails");
+    var vertSlim = DockLayout.Calculate(compactPref with {
+        Compact = false, Orientation = "vertical"
+    },96,new Size(1920,1080));
+    Verify(vertSlim.Name.Height >= 110 && vertSlim.Name.Width <= 45 &&
+        vertSlim.Size.Width <= 100 && vertSlim.Size.Height > vertSlim.Size.Width,
+        "vertical normal uses a rotated nameplate footprint");
+    Verify(vertSlim.Grip.Top < vertSlim.Status.Top &&
+        vertSlim.Status.Top < vertSlim.Name.Top &&
+        vertSlim.Name.Top < vertSlim.Menu.Top &&
+        vertSlim.Menu.Top < vertSlim.Summon.Top &&
+        vertSlim.Summon.Top < vertSlim.Collapse.Top,
+        "vertical keeps horizontal control order");
+    var directionPref = DockPreferences.Default with {
+        Orientation = "vertical", Theme = "cyberchip", VerticalTextDirection = "top-to-bottom"
+    };
+    Verify(DockPreferences.Save(root,directionPref) &&
+        DockPreferences.Load(root) == directionPref,
+        "vertical text direction persists in local visual settings");
+    Verify(!DockPreferences.Save(root,directionPref with {VerticalTextDirection = "sideways"}),
+        "invalid text direction rejected");
+    Verify(DockPreferences.Load(root) == directionPref,
+        "invalid text direction does not replace saved preferences");
+    File.WriteAllText(DockPreferences.PathFor(root),
+        "{\"Theme\":\"cyberchip\",\"Orientation\":\"vertical\"}");
+    Verify(DockPreferences.Load(root).VerticalTextDirection == "bottom-to-top",
+        "legacy dock settings default to bottom-to-top");
+    File.WriteAllText(DockPreferences.PathFor(root),
+        "{\"VerticalTextDirection\":\"top-to-bottom\",\"VerticalTextDirection\":\"bottom-to-top\"}");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default,
+        "duplicate direction properties rejected");
 
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }

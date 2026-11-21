@@ -11,12 +11,15 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
     bool Collapsed = false, int? X = null, int? Y = null,
     string Orientation = "horizontal", int ScalePercent = 100,
     bool ShowStatus = true, int OpacityPercent = 100, string Glow = "medium",
-    bool LockPosition = false, bool Compact = false)
+    bool LockPosition = false, bool Compact = false,
+    string VerticalTextDirection = "bottom-to-top")
 {
     internal static DockPreferences Default => new();
     [JsonIgnore]
     internal bool Valid => Theme is ("dark" or "light" or "violet" or "glass" or "capricorn" or "cyberchip") &&
-        Orientation is ("horizontal" or "vertical") && ScalePercent is >= 70 and <= 180 &&
+        Orientation is ("horizontal" or "vertical") &&
+        VerticalTextDirection is ("bottom-to-top" or "top-to-bottom") &&
+        ScalePercent is >= 70 and <= 180 &&
         OpacityPercent is >= 70 and <= 100 && Glow is ("off" or "low" or "medium" or "high") &&
         SummonMode is ("recall-hide" or "toggle") &&
         (X == null && Y == null || X is >= -100000 and <= 100000 && Y is >= -100000 and <= 100000);

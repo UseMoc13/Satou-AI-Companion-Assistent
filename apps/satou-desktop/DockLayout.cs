@@ -57,9 +57,9 @@ internal static class DockLayout
         }
         else
         {
-            // Vertical isn't a rotated horizontal strip. Give the name its
-            // own full-width row; controls get their own centered hit areas.
-            int column = showName ? 154 : 60, y = margin;
+            // Same semantic order as horizontal, but with a rotated nameplate.
+            // A narrow fixed column fits both compact and normal controls.
+            int column = showName ? 64 : 56, y = margin;
             Rectangle Next(int width, int height)
             {
                 var rect = new Rectangle(margin + (column - width)/2, y, width, height);
@@ -70,7 +70,7 @@ internal static class DockLayout
             if (!collapsed)
             {
                 if (showStatus) led = Next(22, 20);
-                if (showName) name = Next(140, 33);
+                if (showName) name = Next(42, 128);
                 menu = Next(38, 38);
                 summon = Next(38, 38);
             }

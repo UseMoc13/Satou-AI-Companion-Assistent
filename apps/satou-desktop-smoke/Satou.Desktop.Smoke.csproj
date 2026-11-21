@@ -12,5 +12,6 @@
     <Compile Include="../satou-desktop/AnimationPolicy.cs" Link="AnimationPolicy.cs" />
     <Compile Include="../satou-desktop/DockPreferences.cs" Link="DockPreferences.cs" />
     <Compile Include="../satou-desktop/DockLayout.cs" Link="DockLayout.cs" />
+    <Compile Include="../satou-desktop/DockVisualStyle.cs" Link="DockVisualStyle.cs" />
   </ItemGroup>
 </Project>

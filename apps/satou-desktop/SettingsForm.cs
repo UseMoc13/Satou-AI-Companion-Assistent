@@ -494,11 +494,28 @@ internal sealed class SettingsForm : Form
         var themes = new[] { "dark", "light", "violet", "glass", "capricorn", "cyberchip" };
         var theme = MakeChoice(new[] { "Midnight", "Light", "Violet", "Graphite", "Capricorn Inspired", "Cyberchip" }, Array.IndexOf(themes, getDock().Theme));
         theme.SelectedIndexChanged += (_, _) => { if (theme.SelectedIndex >= 0) setDock(getDock() with { Theme = themes[theme.SelectedIndex] }); };
-        panel.Controls.Add(SettingRow("Tema / desain", "Capricorn: panel chip beraksen pink, merah dan metal.", theme, 92));
+        panel.Controls.Add(SettingRow("Tema / desain",
+            "Capricorn: pink & crimson. Cyberchip: cyan & teal, tanpa aksen pink.",
+            theme, 96));
         var orientations = new[] { "horizontal", "vertical" };
         var orientation = MakeChoice(new[] { "Horizontal", "Vertical" }, Array.IndexOf(orientations, getDock().Orientation));
         orientation.SelectedIndexChanged += (_, _) => { if (orientation.SelectedIndex >= 0) setDock(getDock() with { Orientation = orientations[orientation.SelectedIndex] }); };
-        panel.Controls.Add(SettingRow("Orientasi", "Arah susunan kontrol.", orientation, 68));
+        panel.Controls.Add(SettingRow("Orientasi",
+            "Urutan kontrol tetap sama dalam Horizontal maupun Vertical.", orientation, 78));
+        var directions = new[] { "bottom-to-top", "top-to-bottom" };
+        var direction = MakeChoice(
+            new[] { "Bawah → Atas (-90°)", "Atas → Bawah (+90°)" },
+            Array.IndexOf(directions, getDock().VerticalTextDirection));
+        direction.SelectedIndexChanged += (_, _) =>
+        {
+            if (direction.SelectedIndex >= 0)
+                setDock(getDock() with {
+                    VerticalTextDirection = directions[direction.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Arah teks vertikal",
+            "Nama model ikut diputar, bukan memperlebar dock.",
+            direction, 82));
         var initial = getDock().Collapsed ? 2 : getDock().Compact ? 1 : 0;
         var layoutMode = MakeChoice(new[] {
             "Normal · nama & seluruh tombol",
@@ -559,7 +576,9 @@ internal sealed class SettingsForm : Form
         summon.SelectedIndexChanged += (_, _) => { if (summon.SelectedIndex >= 0) setDock(getDock() with { SummonMode = modes[summon.SelectedIndex] }); };
         panel.Controls.Add(SettingRow("Tombol panggil", "Panggil avatar ke atas dock atau sembunyikan.", summon, 90));
         panel.Controls.Add(MakeButton("Reset posisi dock & panggil avatar", (_, _) => resetDock()));
-        panel.Controls.Add(TextLine("Vertical sekarang memiliki posisi tombol tersendiri. Semua pilihan skala, tema, posisi dan tampilan tersimpan otomatis.", 75));
+        panel.Controls.Add(TextLine(
+            "Vertical memakai shell, urutan tombol dan aksen yang konsisten dengan Horizontal. Nama diputar dan dock tetap ramping. Pengaturan tersimpan otomatis.",
+            90));
         return page;
     }
 
