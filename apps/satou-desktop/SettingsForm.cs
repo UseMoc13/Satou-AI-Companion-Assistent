@@ -67,7 +67,7 @@ internal sealed class SettingsForm : Form
     private readonly Action resetDock;
     private readonly Func<BehaviorPreferences> getBehavior;
     private readonly Action<BehaviorPreferences> setBehavior;
-    private readonly Action<int> requestWalk;
+    private readonly Func<int, string> requestWalk;
     private readonly Action stopWalk;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
@@ -89,7 +89,7 @@ internal sealed class SettingsForm : Form
                         Func<string> currentPack, Func<string, bool> onPack,
                         Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock,
                         Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior,
-                        Action<int> onWalk, Action onStopWalk)
+                        Func<int, string> onWalk, Action onStopWalk)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -1111,7 +1111,7 @@ internal sealed class SettingsForm : Form
             "100–1800 ms. Jika aktif, dropdown Fast/Normal/Dramatic dinonaktifkan.",
             customPanel, 94));
 
-        panel.Controls.Add(TextLine("S11-D3A · MANUAL WALKING", 34, true));
+        panel.Controls.Add(TextLine("S11-D3B · MANUAL WALKING", 34, true));
         panel.Controls.Add(TextLine(
             "Gerakan horizontal hanya ketika tombol Kiri/Kanan ditekan. Tidak ada auto-roam, akses layar, perintah voice, atau tool PC.", 70));
 
@@ -1140,6 +1140,22 @@ internal sealed class SettingsForm : Form
             getBehavior().WalkDistancePx,
             (p, v) => p with { WalkDistancePx = v }, 20);
 
+        var nativeFacing = MakeChoice(new[] {
+            "Asli menghadap kanan", "Asli menghadap kiri"
+        }, getBehavior().WalkNativeFacing == "right" ? 0 : 1);
+        nativeFacing.SelectedIndexChanged += (_, _) => {
+            if (nativeFacing.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    WalkNativeFacing = nativeFacing.SelectedIndex == 0
+                        ? "right" : "left"
+                });
+        };
+        panel.Controls.Add(SettingRow("Arah asli sprite walk.png",
+            "Jika jalan terlihat mundur, ubah arah bawaan ini. Khusus Capri Classic.",
+            nativeFacing, 89));
+
+        var walkStatus = TextLine(
+            "Siap. Gerakan berhenti otomatis di tepi layar.", 42);
         var walkControls = new FlowLayoutPanel {
             Width = 564, Height = 46, WrapContents = false,
             BackColor = Background, Margin = new Padding(0, 1, 0, 5)
@@ -1154,12 +1170,15 @@ internal sealed class SettingsForm : Form
                 Margin = new Padding(0, 0, 8, 0)
             };
             button.FlatAppearance.BorderColor = Border;
-            button.Click += (_, _) => requestWalk(direction);
+            button.Click += (_, _) => walkStatus.Text = requestWalk(direction);
             return button;
         }
         var walkLeft = WalkButton("← Jalan ke kiri", -1);
         var walkRight = WalkButton("Jalan ke kanan →", 1);
-        var stopWalking = MakeButton("Stop", (_, _) => stopWalk());
+        var stopWalking = MakeButton("Stop", (_, _) => {
+            stopWalk();
+            walkStatus.Text = "Gerakan dihentikan.";
+        });
         stopWalking.Width = 160;
         stopWalking.Height = 36;
         stopWalking.Margin = Padding.Empty;
@@ -1168,10 +1187,13 @@ internal sealed class SettingsForm : Form
         walkControls.Controls.Add(stopWalking);
         walkingEnabled.CheckedChanged += (_, _) => {
             walkLeft.Enabled = walkRight.Enabled = walkingEnabled.Checked;
+            walkStatus.Text = walkingEnabled.Checked
+                ? "Gerakan manual aktif." : "Gerakan manual dimatikan.";
         };
         panel.Controls.Add(walkControls);
+        panel.Controls.Add(walkStatus);
         panel.Controls.Add(TextLine(
-            "Capri Desktop Classic memakai walk.png asli (12 frame) jika tersedia. Modern dan pack lain tetap memakai pose existing; tanpa pencampuran sprite. Voice, drag, summon/recall, resize dan Static membatalkan gerakan.", 80));
+            "Classic: walk.png mengikuti arah gerak dan kembali ke idle dengan crossfade singkat. Modern/pack lain tetap memakai pose sesuai model. Tidak ada roaming otomatis; voice, drag, recall, resize dan Static membatalkan langkah.", 85));
 
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
