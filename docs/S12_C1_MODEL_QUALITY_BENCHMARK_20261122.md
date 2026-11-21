@@ -26,7 +26,7 @@ conversation database modified. Output JSON to stdout, progress to stderr.
 Fixed context 4096, 192 response tokens, seed 42, temperature 0; think=false
 when capability metadata reports thinking. No assertion of reproducibility
 or identical thinking behavior across model versions. Warmup and model
-load are measured separately; warmup resource snapshot is device-wide,
+load are measured separately; pre-model and post-warmup resource snapshots are device-wide,
 not peak memory. TTFT is time to first non-whitespace visible text, not
 first thinking token. Server eval count/rate can include reasoning tokens.
 Output length caps may cause incomplete responses. Manual scores do not
@@ -52,8 +52,8 @@ python -m scripts.benchmark_models_s12 --run --model Qwen3:1.7B --model llama3.2
 ```
 Use --repeats 2 to repeat fixed cases. Results may contain arbitrary model
 text; review locally before sharing, never execute generated content.
-17 focused tests added; Windows run pending. Prior count 1114 + B1 7 +
-B2 5 + C1 17 = expected 1143 discovered tests (2 previous skips).
+18 focused tests added; Windows run pending. Prior count 1114 + B1 7 +
+B2 5 + C1 18 = expected 1144 discovered tests (2 previous skips).
 
 Next: review automatic and manual evidence, expand workload/vision and
 resource measurements, then shared context and routing. No default model
