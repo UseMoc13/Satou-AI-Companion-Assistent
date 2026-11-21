@@ -9,6 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../satou-desktop/AvatarPreferences.cs" Link="AvatarPreferences.cs" />
+    <Compile Include="../satou-desktop/AnimationPolicy.cs" Link="AnimationPolicy.cs" />
     <Compile Include="../satou-desktop/DockPreferences.cs" Link="DockPreferences.cs" />
     <Compile Include="../satou-desktop/DockSpawn.cs" Link="DockSpawn.cs" />
     <Compile Include="../satou-desktop/DockNameText.cs" Link="DockNameText.cs" />

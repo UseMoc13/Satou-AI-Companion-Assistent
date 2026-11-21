@@ -394,9 +394,9 @@ try
     var manualBottom = DockSpawn.Resolve(dockCenter,actor,scene,"bottom","horizontal");
     Verify(manualBottom.Side == "top", "requested bottom spawn falls back above when blocked");
     var altArea = new Rectangle(-1920,0,1920,1080);
-    var secondary = DockSpawn.Resolve(new Rectangle(-1860,900,150,50),
+    var secondarySpawn = DockSpawn.Resolve(new Rectangle(-1860,900,150,50),
         new Size(280,300),altArea,"auto","horizontal");
-    Verify(altArea.Contains(new Rectangle(secondary.Position,new Size(280,300))),
+    Verify(altArea.Contains(new Rectangle(secondarySpawn.Position,new Size(280,300))),
         "spawn stays on negative-coordinate secondary monitor");
     bool allSpawnSidesSafe = true;
     foreach (var orientationMode in new[] { "horizontal", "vertical" })
