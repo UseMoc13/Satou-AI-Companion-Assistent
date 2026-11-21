@@ -1,0 +1,162 @@
+"""S10.5-D1: fake WAVs and fake Whisper; no hardware, network or tool calls."""
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+import wave
+from contextlib import redirect_stderr, redirect_stdout
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+
+from scripts.benchmark_stt_audio_s10_5 import (
+    SCHEMA, evaluate_profiles, load_audio_manifest, main,
+)
+from satou.tools.registry import SafeToolRegistry
+
+
+class LocalSttAudioBenchmarkTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.audio = self.root / "mic01.wav"
+        with wave.open(str(self.audio), "wb") as wav:
+            wav.setnchannels(1)
+            wav.setsampwidth(2)
+            wav.setframerate(16000)
+            wav.writeframes(b"\x00\x00" * 16000)
+        self.manifest = self.root / "manifest.json"
+        self.rows = [{
+            "id": "mic-01", "language": "id",
+            "reference": "Cari teks Error di layar", "audio": self.audio.name,
+        }]
+        self.write_manifest(self.rows)
+
+    def write_manifest(self, rows):
+        self.manifest.write_text(json.dumps({
+            "schema": SCHEMA, "samples": rows,
+        }, ensure_ascii=False), encoding="utf-8")
+
+    def test_load_audio_manifest_requires_real_pcm16_wav(self):
+        data = load_audio_manifest(self.manifest)
+        self.assertEqual(len(data), 1)
+        self.assertAlmostEqual(data[0]["_duration"], 1, places=2)
+        self.assertEqual(data[0]["_wav"], self.audio)
+
+    def test_invalid_manifest_rejects_traversal_duplicated_and_non_pcm(self):
+        invalid = [
+            [{**self.rows[0], "audio": "../private.wav"}],
+            [{**self.rows[0], "audio": "C:\\private.wav"}],
+            self.rows * 2,
+            [{**self.rows[0], "language": "jp"}],
+            [{**self.rows[0], "reference": ""}],
+            [{**self.rows[0], "unexpected": "field"}],
+        ]
+        for rows in invalid:
+            with self.subTest(rows=rows):
+                self.write_manifest(rows)
+                with self.assertRaises(ValueError):
+                    load_audio_manifest(self.manifest)
+        with wave.open(str(self.root / "stereo.wav"), "wb") as wav:
+            wav.setnchannels(2)
+            wav.setsampwidth(2)
+            wav.setframerate(16000)
+            wav.writeframes(b"\x00\x00\x00\x00" * 16000)
+        self.write_manifest([{**self.rows[0], "audio": "stereo.wav"}])
+        with self.assertRaises(ValueError):
+            load_audio_manifest(self.manifest)
+
+    def test_symlinks_disallowed(self):
+        other = self.root / "linked.wav"
+        try:
+            other.symlink_to(self.audio)
+        except OSError:
+            self.skipTest("Windows symlink privileges unavailable")
+        self.write_manifest([{**self.rows[0], "audio": "linked.wav"}])
+        with self.assertRaises(ValueError):
+            load_audio_manifest(self.manifest)
+
+    def test_check_is_metadata_only_no_whisper_or_tool(self):
+        with patch.dict("sys.modules", {"faster_whisper": None}), \
+             patch.object(SafeToolRegistry, "execute") as execute, \
+             redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main([
+                "--manifest", str(self.manifest), "--check",
+            ]), 0)
+        result = json.loads(output.getvalue())
+        self.assertEqual(result["mode"], "metadata_only")
+        self.assertEqual(result["samples"], 1)
+        self.assertEqual(result["profiles"], ["auto", "fixed-id"])
+        self.assertNotIn("reference", output.getvalue())
+        execute.assert_not_called()
+
+    def test_fake_model_scores_auto_vs_fixed_and_hides_text(self):
+        class FakeModel:
+            def __init__(self):
+                self.calls = []
+
+            def transcribe(self, filename, *, language, **kwargs):
+                self.calls.append((filename, language, kwargs))
+                text = ("Cari teks Error di layar" if language is None
+                        else "Cari pegs error di layar")
+                def segments():
+                    yield SimpleNamespace(text=text)
+                return segments(), SimpleNamespace(language="id")
+
+        fake = FakeModel()
+        data = load_audio_manifest(self.manifest)
+        result = evaluate_profiles(data, ("auto", "fixed-id"), fake)
+        self.assertEqual(result["auto"]["wer"], 0)
+        self.assertGreater(result["fixed-id"]["wer"], 0)
+        self.assertEqual(result["fixed-id"]["named_target_drift"], 1)
+        self.assertEqual(result["fixed-id"]["clarity_review_flagged"], 1)
+        self.assertEqual([x[1] for x in fake.calls], [None, "id"])
+        self.assertTrue(all(call[2]["vad_filter"] is False for call in fake.calls))
+        text = json.dumps(result, ensure_ascii=False)
+        self.assertNotIn("Cari teks", text)
+        self.assertNotIn("Cari pegs", text)
+        self.assertNotIn(str(self.audio), text)
+
+    def test_run_explicitly_enforces_cached_model_no_download(self):
+        factory = Mock()
+        model = factory.return_value
+        model.transcribe.return_value = (
+            iter([SimpleNamespace(text="Cari teks Error di layar")]),
+            SimpleNamespace(language="id"),
+        )
+        with patch.dict("sys.modules", {
+            "faster_whisper": SimpleNamespace(WhisperModel=factory)
+        }), patch.object(SafeToolRegistry, "execute") as execute, \
+             redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main([
+                "--manifest", str(self.manifest), "--run",
+                "--model", "small", "--profiles", "auto"
+            ]), 0)
+        factory.assert_called_once_with(
+            "small", device="cpu", compute_type="int8",
+            local_files_only=True,
+        )
+        self.assertEqual(model.transcribe.call_count, 1)
+        self.assertEqual(json.loads(output.getvalue())["profiles"]["auto"]["wer"], 0)
+        execute.assert_not_called()
+
+    def test_bad_manifest_and_profile_produce_actionable_cli_errors(self):
+        bad = self.manifest.with_name("missing.json")
+        for args in (
+            ["--manifest", str(bad), "--check"],
+            ["--manifest", str(self.manifest), "--check", "--profiles", "auto,auto"],
+            ["--manifest", str(self.manifest), "--run", "--profiles", "remote"],
+        ):
+            with self.subTest(args=args), \
+                 redirect_stderr(io.StringIO()) as error, \
+                 self.assertRaises(SystemExit) as caught:
+                main(args)
+            self.assertEqual(caught.exception.code, 2)
+            self.assertNotIn("Traceback", error.getvalue())
+
+
+if __name__ == "__main__":
+    unittest.main()
