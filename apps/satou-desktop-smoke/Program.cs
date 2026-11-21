@@ -1867,10 +1867,12 @@ try
         CompanionScenePolicy.DropLedgeDistance(dragLedge, -1000, 400, new Point(-500, 400)) == int.MaxValue &&
         CompanionScenePolicy.DropLedgeDistance(dragLedge, -500, 600, new Point(-500, 600)) == int.MaxValue,
         "drop detection accepts nearby body or pointer but rejects unrelated surfaces");
-    Verify(!CompanionScenePolicy.DropReady(3000, 2999, Point.Empty, Point.Empty) &&
-        CompanionScenePolicy.DropReady(3000, 3000, Point.Empty, Point.Empty) &&
-        !CompanionScenePolicy.DropReady(3000, 3000, Point.Empty, new Point(1, 0)),
-        "drop dwell requires elapsed delay and unchanged origin");
+    Verify(!CompanionScenePolicy.DropReady(3000, 2999, Point.Empty, Point.Empty, true) &&
+        CompanionScenePolicy.DropReady(3000, 3000, Point.Empty, Point.Empty, true) &&
+        !CompanionScenePolicy.DropReady(3000, 3000, Point.Empty, new Point(1, 0), true),
+        "hold dwell requires elapsed delay and unchanged origin");
+    Verify(!CompanionScenePolicy.DropReady(3000, 4000, Point.Empty, Point.Empty, false),
+        "releasing before hold rest prevents any delayed pose");
     Verify(CompanionScenePolicy.DropRestPose(0, true, true, .1) == "perch" &&
         CompanionScenePolicy.DropRestPose(0, true, true, .9) == "laydown" &&
         CompanionScenePolicy.DropRestPose(1, true, true, .9) == "perch" &&
@@ -1890,7 +1892,7 @@ try
         monitorRect, new Size(400, 330), 320, out var topRest, -1000, anchorOnly: true) &&
         topRest.Y < monitorRect.Top && topRest.Y + 330 > monitorRect.Top,
         "top-edge window resting permits partially offscreen actor");
-    Console.WriteLine("PASS: " + checks + " S11-D3C10 desktop settings smoke checks.");
+    Console.WriteLine("PASS: " + checks + " S11-D3C10b desktop settings smoke checks.");
 }
 finally
 {
