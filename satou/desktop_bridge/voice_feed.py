@@ -1,8 +1,9 @@
-"""Optional S11 read-only phase feed from terminal VoiceEngine to Satou WinForms.
+"""S11: bounded desktop visual events + optional local text Q&A channel.
 
-Opt in with 'python main.py --voice --avatar'. The voice process keeps
-keyboard, microphone, tool permissions, and audio. The Windows avatar child
-receives only bounded phase JSONL on stdin, with no return channel.
+Opt in with 'python main.py --voice --avatar'. The terminal VoiceEngine
+retains control of mic, audio, memory, and tool permissions. Python->GUI
+carries phase and answer display text. GUI->Python stdout accepts only
+validated, short chat.submit questions; never tool/screen/env commands.
 """
 from __future__ import annotations
 
@@ -88,7 +89,7 @@ class VisualVoiceFeed:
         if process.stdin is None:
             process.terminate()
             return None
-        print("[Satou] Avatar visual mode aktif (status saja, tanpa izin tool).")
+        print("[Satou] Avatar aktif (status + chat lokal; tanpa izin tool).")
         return cls(process)
 
     def bind_chat_callback(self, callback) -> None:
