@@ -215,21 +215,38 @@ internal sealed class SettingsForm : Form
             Padding = new Padding(24, 20, 22, 20),
             BackColor = Background,
         };
-        // Adapt controls to the current pane width, avoid horizontal scrolling
-        // and retain wrapped descriptions at narrower window sizes.
+        // Reserve the scrollbar gutter consistently. Explicitly include the
+        // final control, its margin and bottom padding in the scroll extent:
+        // FlowLayoutPanel's implicit extent can omit the trailing space.
+        bool reflowing = false;
         void Reflow()
         {
-            int width = Math.Max(220, panel.ClientSize.Width - panel.Padding.Horizontal - 22);
-            panel.SuspendLayout();
+            if (reflowing) return;
+            reflowing = true;
             try
             {
-                foreach (Control child in panel.Controls)
-                    if (child.Width != width) child.Width = width;
+                int gutter = Math.Max(22, SystemInformation.VerticalScrollBarWidth + 6);
+                int width = Math.Max(1, panel.ClientSize.Width - panel.Padding.Horizontal - gutter);
+                panel.SuspendLayout();
+                try
+                {
+                    foreach (Control child in panel.Controls)
+                        if (child.Width != width) child.Width = width;
+                    int total = panel.Padding.Vertical + 16;
+                    foreach (Control child in panel.Controls)
+                        total += child.Height + child.Margin.Vertical;
+                    var extent = new Size(0, total);
+                    if (panel.AutoScrollMinSize != extent)
+                        panel.AutoScrollMinSize = extent;
+                }
+                finally { panel.ResumeLayout(); }
             }
-            finally { panel.ResumeLayout(); }
+            finally { reflowing = false; }
         }
         panel.SizeChanged += (_, _) => Reflow();
         panel.ControlAdded += (_, _) => Reflow();
+        panel.ControlRemoved += (_, _) => Reflow();
+        panel.Layout += (_, _) => Reflow();
         DarkNative(panel);
         page.Controls.Add(panel);
         return panel;
@@ -389,8 +406,21 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Lebar", "330–1100 px.", width, 58));
         panel.Controls.Add(SettingRow("Tinggi fixed", "Juga berlaku untuk Show All.", height, 58));
         panel.Controls.Add(SettingRow("Tinggi min. adaptive", "Batas awal tinggi otomatis.", minimum, 58));
-        var note = TextLine("Geser semua sisi/sudut untuk resize. Di Adaptive, tinggi manual ditahan sampai pertanyaan atau halaman berikutnya.", 52);
+        var note = TextLine("Tarik sisi atau sudut untuk resize. Tinggi manual Adaptive berlaku hingga chat atau halaman berikutnya.", 52);
+        // Fit the whole wrapped note at the current pane width and DPI.
+        void FitResizeNote()
+        {
+            int textHeight = TextRenderer.MeasureText(note.Text, note.Font,
+                new Size(Math.Max(1, note.Width), 0),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl).Height;
+            int desired = Math.Max(52, textHeight + 12);
+            if (note.Height != desired) note.Height = desired;
+        }
+        note.SizeChanged += (_, _) => FitResizeNote();
+        note.FontChanged += (_, _) => FitResizeNote();
+        note.Margin = new Padding(0, 6, 0, 12);
         panel.Controls.Add(note);
+        FitResizeNote();
         ChatPreferences? lastLoaded = null;
         var apply = MakeButton("Terapkan perubahan", (_, _) =>
         {
