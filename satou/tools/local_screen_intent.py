@@ -35,7 +35,7 @@ _RISK = re.compile(
 # This is a grounding rule, NOT authorization and NOT a model prediction.
 _EXPLICIT_AFTER = re.compile(
     r"\b(?:tombol|button|menu|label|teks|text|tulisan)\s+"
-    r"(?P<label>.+?)(?=\s+(?:di|pada|dalam|on|in)\s+"
+    r"(?P<label>.+?)(?=\s+(?:di|pada|dalam|on|in)\s+(?:the\s+)?"
     r"(?:layar|screen|aplikasi|jendela|window)\b|[?.!,;]|$)", re.I
 )
 _EXPLICIT_BEFORE = re.compile(
