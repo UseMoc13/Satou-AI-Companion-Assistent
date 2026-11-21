@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Drawing;
 
 namespace Satou.Desktop;
@@ -9,6 +10,48 @@ internal static class CompanionScenePolicy
 {
     internal const int MinimumPerchWidth = 200;
 
+    // Pose art stays native in cache; only its output rectangle shrinks.
+    internal static float PoseScale(string? clip) =>
+        clip != null && clip.StartsWith("laydown", StringComparison.Ordinal)
+            ? 0.55f :
+        clip != null && clip.StartsWith("perch", StringComparison.Ordinal)
+            ? 0.70f :
+        clip is "sleep" or "wake" ? 0.67f :
+        clip == "dangle" ? 0.72f : 1f;
+
+    internal static int FacingAfterHorizontalDrag(int prior, int horizontalDelta,
+        int threshold = 4) =>
+        horizontalDelta >= threshold ? 1 :
+        horizontalDelta <= -threshold ? -1 :
+        prior is (-1 or 1) ? prior : -1;
+
+    // Choose the nearest valid ledge, never the first window by Z order.
+    internal static int NearestSurfaceIndex(Point reference,
+        IReadOnlyList<Point> candidates)
+    {
+        int best = -1;
+        long distance = long.MaxValue;
+        for (int i = 0; i < candidates.Count; i++)
+        {
+            long dx = (long)candidates[i].X - reference.X;
+            long dy = (long)candidates[i].Y - reference.Y;
+            long score = dx * dx + dy * dy;
+            if (score >= distance) continue;
+            best = i;
+            distance = score;
+        }
+        return best;
+    }
+
+    internal static bool OutsideSafeArea(Point location, Size actor,
+        Rectangle bounds, int tolerance = 12) =>
+        actor.Width > 0 && actor.Height > 0 &&
+        (location.X < bounds.Left - tolerance ||
+         location.Y < bounds.Top - tolerance ||
+         location.X + actor.Width > bounds.Right + tolerance ||
+         location.Y + actor.Height > bounds.Bottom + tolerance);
+
+
     // Original Capri perch pivot is 122 px above the bottom of its 384px
     // cell. At Satou's established standing-origin layout this puts the
     // seated hip ~101 scaled pixels above the window's bottom baseline.
@@ -17,7 +60,8 @@ internal static class CompanionScenePolicy
             Math.Max(1, displayHeight) / 384.0);
 
     internal static bool TryPlaceOnTop(Rectangle surface, Rectangle screen,
-        Size actor, int displayHeight, out Point position)
+        Size actor, int displayHeight, out Point position,
+        int? preferredCenterX = null)
     {
         position = Point.Empty;
         if (actor.Width < 1 || actor.Height < 1 ||
@@ -32,7 +76,7 @@ internal static class CompanionScenePolicy
             return false;
         if (surface.Top < screen.Top || surface.Top >= screen.Bottom)
             return false;
-        int center = Math.Clamp(surface.Left + surface.Width / 2,
+        int center = Math.Clamp(preferredCenterX ?? (surface.Left + surface.Width / 2),
             ledgeLeft + actor.Width / 2, ledgeRight - actor.Width / 2);
         int x = Math.Clamp(center - actor.Width / 2,
             screen.Left, screen.Right - actor.Width);
