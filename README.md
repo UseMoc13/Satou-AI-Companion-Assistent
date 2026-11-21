@@ -2,6 +2,37 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S11-B — Custom chibi/full-size PNG sprite sheets (experimental)
+
+S11-A voice/phase avatar has passed the owner's Windows acceptance
+checks: **24 focused tests**, **1049 total Python tests (2 skipped)**,
+successful .NET 10 build, and live voice/status/resize/exit checklist.
+The code added in **S11-B still requires fresh Windows testing**.
+
+S11-B replaces the *optional visual layer* with independently loaded
+RGBA PNG sprite strips for `idle`, `recording`, `processing`,
+`confirming` and `speaking`. The two modes load local manifests from
+`workspace/avatar/chibi` and `workspace/avatar/full`; missing or bad
+art falls back to the same safe geometric preview. None of these
+files are automatically copied from Capri or committed to Git.
+
+To try original, simple demo sprites (no Pillow, AI models or network):
+
+```powershell
+python scripts/generate_avatar_demo_s11b.py --mode chibi
+python scripts/generate_avatar_demo_s11b.py --mode full
+python -m satou.desktop_bridge.sprite_manifest workspace/avatar/chibi
+python -m unittest tests.test_avatar_sprite_s11b -v
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar
+```
+
+Change sizes with the wheel, switch Chibi/Full-size via right-click,
+or select **Reload local sprites** after editing images. The generator
+refuses to overwrite existing files unless explicitly told to.
+Full instructions and the manifest schema:
+[**S11-B Avatar Sprite Guide**](docs/AVATAR_SPRITES_S11_B.md).
+
 ## S11-A — Voice-linked avatar (opt-in, experimental)
 
 **Owner-confirmed baseline:** WinForms .NET 10.0.404 compiled and
@@ -27,7 +58,7 @@ Closing the window does not terminate voice. The original
 remain unchanged.
 
 See the [S11 Windows voice–avatar test guide](docs/VOICE_AVATAR_FEED_S11.md).
-**Live integration and C# build are not yet validated for this new change.**
+**S11-A live integration and C# build passed the owner's Windows checks.**
 
 ## S10.6 / S10.7 — Resizable chibi desktop companion preview
 
