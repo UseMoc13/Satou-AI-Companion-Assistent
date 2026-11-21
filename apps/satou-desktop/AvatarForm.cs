@@ -32,6 +32,7 @@ public sealed class AvatarForm : Form
     private int fullHeight = 450;
     private int frame;
     private string motionMode = "balanced";
+    private string packId = "default";
     private string status = "Preview only";
     private string spriteStatus = "Geometric fallback";
     private SpriteAssets? spriteAssets;
@@ -67,6 +68,7 @@ public sealed class AvatarForm : Form
             fullHeight = preference.FullHeightPx;
             TopMost = preference.AlwaysOnTop;
             motionMode = preference.MotionMode;
+            packId = preference.PackId;
         }
         var primaryArea = Screen.PrimaryScreen?.WorkingArea
             ?? new Rectangle(0, 0, 1280, 720);
@@ -134,7 +136,8 @@ public sealed class AvatarForm : Form
                 () => Close(),
                 () => chatPanel!.Preferences,
                 value => chatPanel!.ApplyPreferences(value),
-                () => motionMode, SetMotionMode
+                () => motionMode, SetMotionMode,
+                () => packId, SelectPack
             );
         if (!settingsPanel.Visible) settingsPanel.Show(this);
         settingsPanel.BringToFront();
@@ -177,13 +180,44 @@ public sealed class AvatarForm : Form
         SpriteAssets? loaded = null;
         var report = "Missing Satou project root";
         if (root != null)
-            SpriteAssets.TryLoad(root, mode, out loaded, out report);
+        {
+            if (packId != "default")
+            {
+                if (!AvatarPackStore.TryLoad(root, packId, out loaded, out report))
+                    packId = "default";
+            }
+            if (packId == "default")
+                SpriteAssets.TryLoad(root, mode, out loaded, out report);
+        }
         var previous = spriteAssets;
         spriteAssets = loaded;
         spriteStatus = report;
         previous?.Dispose();
         UpdateAnimationCadence();
         Invalidate();
+    }
+
+    private bool SelectPack(string id)
+    {
+        var root = FindProjectRoot();
+        if (root == null || !AvatarPreferences.ValidPackId(id)) return false;
+        SpriteAssets? loaded = null;
+        string report;
+        if (id == "default")
+            SpriteAssets.TryLoad(root, mode, out loaded, out report);
+        else if (!AvatarPackStore.TryLoad(root, id, out loaded, out report))
+            return false; // Keep working avatar when selection fails.
+        var old = spriteAssets;
+        spriteAssets = loaded;
+        spriteStatus = report;
+        packId = id;
+        old?.Dispose();
+        frame = 0;
+        phaseStartedAt = Environment.TickCount64;
+        UpdateAnimationCadence();
+        SetHeight(avatarHeight);
+        SaveVisualPreferences();
+        return true;
     }
 
     private void SetMotionMode(string value)
@@ -217,7 +251,7 @@ public sealed class AvatarForm : Form
         var root = FindProjectRoot();
         var state = new AvatarPreferences(
             1, mode, chibiHeight, fullHeight, anchor,
-            Left, Top, TopMost, motionMode);
+            Left, Top, TopMost, motionMode, packId);
         // Only visual UI state. Never write voice/chat/tool permissions.
         AvatarPreferences.TrySave(root, state);
     }

@@ -21,9 +21,14 @@ internal sealed record AvatarPreferences(
     int X,
     int Y,
     bool AlwaysOnTop,
-    string MotionMode = "balanced")
+    string MotionMode = "balanced", string PackId = "default")
 {
     private const int MaxFileBytes = 4096;
+
+    public static bool ValidPackId(string? id) => id != null &&
+        System.Text.RegularExpressions.Regex.IsMatch(id, @"\A[a-z0-9][a-z0-9-]{0,39}\z",
+            System.Text.RegularExpressions.RegexOptions.CultureInvariant) &&
+        !System.Text.RegularExpressions.Regex.IsMatch(id, @"\A(?:con|prn|aux|nul|com[0-9]|lpt[0-9])\z");
 
     public static AvatarPreferences Default =>
         new(1, "chibi", 200, 450, "right", 0, 0, true);
@@ -45,10 +50,21 @@ internal sealed record AvatarPreferences(
         };
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("invalid_preferences");
+        var seenPack = false;
+        var packId = "default";
         var seenMotion = false;
         var motion = "balanced";
         foreach (var field in root.EnumerateObject())
         {
+            if (field.Name == "pack_id")
+            {
+                if (seenPack || field.Value.ValueKind != JsonValueKind.String ||
+                    !ValidPackId(field.Value.GetString()))
+                    throw new InvalidDataException("invalid_pack_id");
+                seenPack = true;
+                packId = field.Value.GetString()!;
+                continue;
+            }
             if (field.Name == "motion_mode")
             {
                 if (seenMotion || field.Value.ValueKind != JsonValueKind.String ||
@@ -98,7 +114,7 @@ internal sealed record AvatarPreferences(
             throw new InvalidDataException("invalid_always_on_top");
 
         return new AvatarPreferences(version, mode, chibiHeight,
-            fullHeight, anchor, x, y, topmostField.GetBoolean(), motion);
+            fullHeight, anchor, x, y, topmostField.GetBoolean(), motion, packId);
     }
 
     public static bool TryLoad(string? projectRoot, out AvatarPreferences preference)
@@ -143,6 +159,7 @@ internal sealed record AvatarPreferences(
                 y = value.Y,
                 always_on_top = value.AlwaysOnTop,
                 motion_mode = value.MotionMode,
+                pack_id = value.PackId,
             });
             Parse(data);
             if (System.Text.Encoding.UTF8.GetByteCount(data) > MaxFileBytes)

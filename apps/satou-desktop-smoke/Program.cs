@@ -187,6 +187,19 @@ try
     try { AvatarPreferences.Parse(duplicateMotion); } catch (InvalidDataException) { rejectedMotion = true; }
     Verify(rejectedMotion, "duplicate motion preference rejected");
 
+    var packed = AvatarPreferences.Default with { PackId = "capri-desktop" };
+    Verify(AvatarPreferences.TrySave(root, packed) &&
+        AvatarPreferences.TryLoad(root, out var loadedPack) && loadedPack == packed,
+        "character selection persists");
+    Verify(!AvatarPreferences.TrySave(root, packed with { PackId = "../outside" }), "unsafe character ID rejected");
+    Verify(!AvatarPreferences.TrySave(root, packed with { PackId = "CON/other" }), "invalid character ID rejected");
+    var beforePacks = File.ReadAllText(AvatarPreferences.FilePath(root)).Replace(",\"pack_id\":\"capri-desktop\"", "");
+    Verify(AvatarPreferences.Parse(beforePacks).PackId == "default", "legacy avatar preferences choose original model");
+    bool duplicatePack = false;
+    try { AvatarPreferences.Parse(beforePacks[..^1] + ",\"pack_id\":\"default\",\"pack_id\":\"capri-desktop\"}"); }
+    catch (InvalidDataException) { duplicatePack = true; }
+    Verify(duplicatePack, "duplicate character selection rejected");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

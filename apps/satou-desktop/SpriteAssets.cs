@@ -109,11 +109,20 @@ internal sealed class SpriteAssets : IDisposable
         result = null;
         status = "Geometric fallback";
         if (mode is not ("chibi" or "full")) return false;
-        var folder = Path.Combine(projectRoot, "workspace", "avatar", mode);
+        return TryLoadFolder(Path.Combine(projectRoot, "workspace", "avatar", mode),
+            mode, out result, out status);
+    }
+
+    internal static bool TryLoadFolder(string folder, string mode,
+                                      out SpriteAssets? result, out string status)
+    {
+        result = null;
+        status = "Geometric fallback";
         var manifestPath = Path.Combine(folder, "manifest.json");
         var loaded = new Dictionary<string, Strip>(StringComparer.Ordinal);
         try
         {
+            AvatarPackStore.CheckNoLinks(folder);
             if (!File.Exists(manifestPath))
             {
                 status = "No " + mode + " sprites (fallback)";
@@ -168,7 +177,7 @@ internal sealed class SpriteAssets : IDisposable
         }
         catch (Exception exc) when (exc is IOException or JsonException
                                    or ArgumentException or UnauthorizedAccessException
-                                   or InvalidOperationException or OutOfMemoryException
+                                   or InvalidDataException or InvalidOperationException or OutOfMemoryException
                                    or System.Runtime.InteropServices.ExternalException)
         {
             foreach (var image in loaded.Values) image.Image.Dispose();

@@ -60,6 +60,8 @@ internal sealed class SettingsForm : Form
     private readonly Action<ChatPreferences> setChatPreferences;
     private readonly Func<string> getMotionMode;
     private readonly Action<string> setMotionMode;
+    private readonly Func<string> getPack;
+    private readonly Func<string, bool> selectPack;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -76,7 +78,8 @@ internal sealed class SettingsForm : Form
                         Action<bool> onAlwaysOnTop, Func<bool> getAlwaysOnTop,
                         Action onResetPosition, Action onExitAvatar,
                         Func<ChatPreferences> getChat, Action<ChatPreferences> setChat,
-                        Func<string> getMotion, Action<string> setMotion)
+                        Func<string> getMotion, Action<string> setMotion,
+                        Func<string> currentPack, Func<string, bool> onPack)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -94,6 +97,8 @@ internal sealed class SettingsForm : Form
         setChatPreferences = setChat;
         getMotionMode = getMotion;
         setMotionMode = setMotion;
+        getPack = currentPack;
+        selectPack = onPack;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -480,6 +485,81 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 35));
         panel.Controls.Add(TextLine("Model visual", 28, true));
+        var packChoice = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList, Height = 32,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground,
+        };
+        DarkNative(packChoice);
+        var packNote = TextLine(getPack() == "capri-desktop"
+            ? "Credit: github.com/lachydotmcg/capri-desktop · penggunaan nonkomersial."
+            : "Pilih karakter. AI, voice dan memory tetap sama.", 64);
+        var ids = new List<string>();
+        bool filling = false;
+        void RefreshPacks()
+        {
+            filling = true;
+            try
+            {
+                ids.Clear();
+                ids.Add("default");
+                ids.AddRange(AvatarPackStore.List(projectRoot));
+                packChoice.Items.Clear();
+                foreach (var id in ids)
+                    packChoice.Items.Add(id == "default" ? "Satou / model lama" :
+                        id == "capri-desktop" ? "Capri Desktop (local)" : id);
+                packChoice.SelectedIndex = Math.Max(0, ids.IndexOf(getPack()));
+            }
+            finally { filling = false; }
+        }
+        RefreshPacks();
+        packChoice.SelectedIndexChanged += (_, _) =>
+        {
+            if (filling || packChoice.SelectedIndex < 0) return;
+            if (!selectPack(ids[packChoice.SelectedIndex]))
+            {
+                packNote.Text = "Model tidak valid atau aset hilang. Model sebelumnya dipertahankan.";
+                RefreshPacks();
+            }
+            else packNote.Text = getPack() == "capri-desktop"
+                ? "Credit: github.com/lachydotmcg/capri-desktop · penggunaan nonkomersial."
+                : "Model aktif: " + getPack();
+        };
+        panel.Controls.Add(SettingRow("Karakter aktif", "Satu karakter dimuat pada satu waktu.", packChoice, 88));
+        panel.Controls.Add(MakeButton("+ Tambah model (folder manifest)", (_, _) =>
+        {
+            if (projectRoot == null) return;
+            using var picker = new FolderBrowserDialog { Description = "Pilih folder model PNG dengan manifest.json" };
+            if (picker.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                var id = AvatarPackStore.Import(projectRoot, picker.SelectedPath);
+                bool activated = selectPack(id);
+                packNote.Text = activated ? "Model ditambahkan: " + id : "Model diimpor, tetapi belum aktif.";
+            }
+            catch (Exception ex) when (AvatarPackStore.Expected(ex))
+            { packNote.Text = "Impor gagal. Periksa format, nama folder, aset dan duplikat."; }
+            RefreshPacks();
+        }));
+        panel.Controls.Add(MakeButton("Hapus model dari daftar", (_, _) =>
+        {
+            if (projectRoot == null || packChoice.SelectedIndex <= 0) return;
+            var id = ids[packChoice.SelectedIndex];
+            if (MessageBox.Show(this, "Keluarkan model dari daftar? File dipindahkan ke folder arsip lokal.",
+                "Satou", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                if (getPack() == id && !selectPack("default")) return;
+                AvatarPackStore.Archive(projectRoot, id);
+                packNote.Text = "Model dipindahkan ke arsip lokal: " + id;
+            }
+            catch (Exception ex) when (AvatarPackStore.Expected(ex))
+            { packNote.Text = "Model tidak dapat diarsipkan."; }
+            RefreshPacks();
+        }));
+        panel.Controls.Add(MakeButton("Refresh daftar model", (_, _) => RefreshPacks()));
+        panel.Controls.Add(packNote);
+        panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
         avatarModeSelector = new ComboBox
         {
@@ -575,12 +655,12 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(MakeButton("Reset position ke monitor utama",
             (_, _) => resetPosition()));
         panel.Controls.Add(TextLine(
-            "Sprite disimpan lokal dalam workspace/avatar/chibi atau /full.", 38));
+            "Model tambahan tersimpan lokal di workspace/avatar/packs. Model lama tetap di chibi atau full.", 52));
         panel.Controls.Add(MakeButton("Buka folder custom sprite", (_, _) => OpenArtFolder()));
         panel.Controls.Add(MakeButton("Reload model visual", (_, _) => reloadSprites()));
         panel.Controls.Add(MakeButton("Tutup avatar", (_, _) => exitAvatar()));
         panel.Controls.Add(TextLine(
-            "Catatan: dukungan multi-skin dalam satu profil akan menjadi tahap berikutnya.", 44));
+            "Model PNG lokal tidak mengubah persona atau izin tool. Aset pihak ketiga mengikuti lisensinya.", 48));
         return page;
     }
 
@@ -692,7 +772,9 @@ internal sealed class SettingsForm : Form
     {
         if (string.IsNullOrWhiteSpace(projectRoot)) return;
         var profile = currentMode() == "full" ? "full" : "chibi";
-        var folder = Path.Combine(projectRoot, "workspace", "avatar", profile);
+        var folder = getPack() == "default"
+            ? Path.Combine(projectRoot, "workspace", "avatar", profile)
+            : AvatarPackStore.Folder(projectRoot, getPack());
         try
         {
             Directory.CreateDirectory(folder);
