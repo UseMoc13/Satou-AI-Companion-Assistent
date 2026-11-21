@@ -1338,7 +1338,115 @@ try
         !AvatarWalkController.FlipStanding(-1),
         "native-left walking and standing match after both directional steps");
 
-    Console.WriteLine("PASS: " + checks + " S11-D3B2 desktop settings smoke checks.");
+
+    // S11-D3C1: vertical motion and scene targeting are pure policies.
+    var vertical = new AvatarWalkController();
+    Verify(vertical.StartVertical(new Point(220, 350), -1, 150, 150,
+        workArea, avatarWindow, 1000) &&
+        vertical.Active && vertical.Vertical &&
+        vertical.VerticalDirection == -1 && vertical.Direction == 0 &&
+        vertical.Destination == new Point(220, 200) &&
+        vertical.Position(1500) == new Point(220, 275) &&
+        vertical.Position(2000) == new Point(220, 200),
+        "manual up movement keeps X fixed and respects speed and distance");
+    vertical.Cancel();
+    Verify(!vertical.Active && !vertical.Vertical &&
+        vertical.VerticalDirection == 0,
+        "cancelling vertical movement clears the previous axis");
+    Verify(vertical.StartVertical(new Point(220, 520), 1, 300, 150,
+        workArea, avatarWindow, 2200) &&
+        vertical.Destination == new Point(220, 590) &&
+        vertical.EdgeLimited && vertical.DurationMs == 467,
+        "manual down movement stops at monitor working-area bottom");
+    vertical.Cancel();
+    Verify(!vertical.StartVertical(new Point(220, 590), 1, 100, 150,
+        workArea, avatarWindow, 3000) &&
+        !vertical.StartVertical(new Point(220, 200), 0, 100, 150,
+        workArea, avatarWindow, 3000) &&
+        !vertical.Active,
+        "vertical movement at screen edge or invalid direction fails closed");
+
+    var sceneDefaults = BehaviorPreferences.Default;
+    Verify(!sceneDefaults.SceneRandomEvents &&
+        !sceneDefaults.SceneRandomTeleport &&
+        !sceneDefaults.SceneWindowPerch &&
+        sceneDefaults.SceneIntervalSeconds == 120,
+        "random emotes, random teleport and window scanning default OFF");
+    var scenePrefs = sceneDefaults with {
+        SceneRandomEvents = true,
+        SceneRandomTeleport = true,
+        SceneWindowPerch = true,
+        SceneIntervalSeconds = 75
+    };
+    Verify(scenePrefs.Valid && BehaviorPreferences.Save(root, scenePrefs) &&
+        BehaviorPreferences.Load(root) == scenePrefs,
+        "opt-in companion scene permissions and cadence survive restart");
+    Verify(!BehaviorPreferences.Save(root,
+        scenePrefs with { SceneIntervalSeconds = 2 }) &&
+        BehaviorPreferences.Load(root) == scenePrefs,
+        "interval below 30s cannot overwrite safe scene preferences");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneRandomEvents\":\"true\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "scene random toggle rejects forged string values");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneIntervalSeconds\":\"90\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "scene interval rejects forged numeric strings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"WalkEnabled\":true,\"WalkSpeedPx\":220,\"WalkDistancePx\":180}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (sceneDefaults with { WalkEnabled = true }),
+        "old walking JSON migrates without starting random events");
+
+    var monitorRect = new Rectangle(-1920, 0, 1920, 1080);
+    var windowRect = new Rectangle(-1600, 390, 900, 420);
+    Verify(CompanionScenePolicy.TryPlaceOnTop(windowRect, monitorRect,
+        new Size(150, 210), 200, out var seatedAt) &&
+        seatedAt.Y + CompanionScenePolicy.SeatYWithinAvatar(
+            new Size(150, 210), 200) == windowRect.Top &&
+        seatedAt.X >= monitorRect.Left &&
+        seatedAt.X + 150 <= monitorRect.Right,
+        "perch aligns the seated hip on a real window top on negative monitor");
+    Verify(!CompanionScenePolicy.TryPlaceOnTop(
+        new Rectangle(-1600, 30, 900, 420), monitorRect,
+        new Size(150, 210), 200, out _) &&
+        !CompanionScenePolicy.TryPlaceOnTop(
+        new Rectangle(-1600, 390, 120, 420), monitorRect,
+        new Size(150, 210), 200, out _),
+        "perch rejects windows with insufficient headroom or ledge width");
+    Verify(CompanionScenePolicy.TryRandomPosition(
+        new Rectangle(-1920, -100, 1920, 1080),
+        new Size(150, 210), int.MaxValue, int.MaxValue,
+        out var randomPos) &&
+        randomPos == new Point(-150, 770),
+        "random teleport target clamps to negative-coordinate monitor bounds");
+    Verify(!CompanionScenePolicy.TryRandomPosition(
+        new Rectangle(0, 0, 90, 90), new Size(150, 210),
+        1, 1, out _),
+        "random teleport rejects monitors too small for the avatar");
+
+    Verify(CompanionScenePolicy.NextAmbientDelayMs(30, 0) == 22500 &&
+        CompanionScenePolicy.NextAmbientDelayMs(360, 0) == 270000 &&
+        CompanionScenePolicy.NextAmbientDelayMs(60, .5) == 60000,
+        "ambient event delays remain bounded and deterministic");
+    Verify(CompanionScenePolicy.SelectAmbient(.05, true, true) ==
+            "glitch" &&
+        CompanionScenePolicy.SelectAmbient(.5, true, true) == "dance" &&
+        CompanionScenePolicy.SelectAmbient(.7, true, true) == "sleep" &&
+        CompanionScenePolicy.SelectAmbient(.9, true, true) == "teleport" &&
+        CompanionScenePolicy.SelectAmbient(.9, false, false) == "glitch",
+        "ambient selector only chooses explicitly allowed visual events");
+    Verify(CapriDesktopAnimations.Clips["perch"].Frames == 60 &&
+        CapriDesktopAnimations.Clips["perch"].Columns == 20 &&
+        CapriDesktopAnimations.Clips["perch"].Rows == 3 &&
+        CapriDesktopAnimations.Clips["perch"].CellWidth == 196,
+        "perch original metadata uses three rows and 196px-wide cells");
+    Verify(CapriDesktopAnimations.Clips["perch_arrive"].CellWidth == 288 &&
+        CapriDesktopAnimations.Clips["sleep"].Fps == 6,
+        "perch arrival and sleep use their distinct original sprite timing");
+
+    Console.WriteLine("PASS: " + checks + " S11-D3C1 desktop settings smoke checks.");
 }
 finally
 {
