@@ -1193,7 +1193,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(walkControls);
         panel.Controls.Add(walkStatus);
         panel.Controls.Add(TextLine(
-            "Classic: walk.png mengikuti arah gerak dan kembali ke idle dengan crossfade singkat. Modern/pack lain tetap memakai pose sesuai model. Tidak ada roaming otomatis; voice, drag, recall, resize dan Static membatalkan langkah.", 85));
+            "Walking Smooth: gerakan 30 FPS pada Balanced (sprite asli tetap 12 FPS), akselerasi/perlambatan ringan dan transisi pose singkat agar tidak tampak berbayang lama. Eco tetap dibatasi 6 FPS. Voice, drag, recall dan Static membatalkan gerakan.", 85));
 
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
