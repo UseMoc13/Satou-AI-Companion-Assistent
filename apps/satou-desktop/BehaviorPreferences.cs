@@ -45,7 +45,7 @@ internal sealed record BehaviorPreferences(
     bool SceneWindowPerch = false,
     int SceneIntervalSeconds = 120,
     bool SceneIdleGlitchEnabled = true,
-    int SceneIdleGlitchSeconds = 18,
+    int SceneIdleGlitchSeconds = 12,
     bool SceneRandomMovement = false,
     int SceneMoveIntervalSeconds = 65,
     int SceneMoveMinDistance = 60,
