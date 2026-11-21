@@ -14,6 +14,31 @@ internal static class CompanionScenePolicy
     // Retain native cell aspect ratio; do not shrink individual poses.
     internal static float PoseScale(string? clip) => 1f;
 
+    // Upright body clips share the existing standing pivot. Previously
+    // generic glitch started 21 source pixels above standing idle.
+    internal static int StandingTop(int windowHeight, int displayHeight) =>
+        (int)Math.Round(windowHeight - 7f - 363f * displayHeight / 384f);
+
+    internal static int EventTop(string clip, int windowHeight,
+        int displayHeight, int cellHeight) =>
+        clip is "glitch" or "walk"
+            ? StandingTop(windowHeight, displayHeight)
+            : (int)Math.Round(windowHeight - 7f -
+                cellHeight * displayHeight / 384f);
+
+    // Drag is positional only. Explicit facing actions and horizontal
+    // walking remain responsible for orientation.
+    internal static int FacingDuringDrag(int prior) =>
+        prior is (-1 or 1) ? prior : -1;
+
+    // Free Capri drag: no top or side screen clamps. Bottom remains
+    // bounded so taskbar overhang is usable. Dock recall is recovery.
+    internal static Point FreeDrag(Point proposed, Size actor,
+        Rectangle screen, int displayHeight) =>
+        new Point(proposed.X, Math.Min(proposed.Y,
+            Math.Max(screen.Top, screen.Bottom - actor.Height +
+                BottomOverflowAllowance(actor, displayHeight))));
+
     internal static int BottomOverflowAllowance(Size actor, int displayHeight) =>
         Math.Clamp((int)Math.Ceiling(Math.Max(1, displayHeight) * .48),
             0, Math.Max(0, actor.Height - 48));
