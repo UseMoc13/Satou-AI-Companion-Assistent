@@ -1411,7 +1411,9 @@ public sealed class AvatarForm : Form
             transit.Active || dockExit.Active)
             return "Gerakan tidak tersedia saat avatar sibuk atau tersembunyi.";
 
-        StopScene(true);
+        // Manual walking starts from the position left by drag, vertical
+        // travel, perch or laydown. Never jump to the recall dock first.
+        StopScene(false);
         // Consecutive same-direction clicks preserve the walk sprite phase;
         // only a genuinely new direction fades in from the idle pose.
         bool continuing = walk.Active && walk.Direction == direction;
