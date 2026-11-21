@@ -36,6 +36,7 @@ internal sealed class SettingsForm : Form
     private readonly Dictionary<string, string> initialValues;
 
     private TrackBar? avatarSizeSlider;
+    private ComboBox? avatarModeSelector;
     private Label? sizeValue;
     private bool updatingSize;
 
@@ -190,20 +191,21 @@ internal sealed class SettingsForm : Form
             "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 35));
         panel.Controls.Add(TextLine("Model visual", 28, true));
 
-        var model = new ComboBox
+        avatarModeSelector = new ComboBox
         {
             Width = 564, Height = 32, DropDownStyle = ComboBoxStyle.DropDownList,
             BackColor = Surface, ForeColor = Foreground,
             FlatStyle = FlatStyle.Flat,
         };
-        model.Items.AddRange(new object[] { "Chibi 2D", "Full-size 2D" });
-        model.SelectedIndex = currentMode() == "full" ? 1 : 0;
-        model.SelectedIndexChanged += (_, _) =>
+        avatarModeSelector.Items.AddRange(new object[] { "Chibi 2D", "Full-size 2D" });
+        avatarModeSelector.SelectedIndex = currentMode() == "full" ? 1 : 0;
+        avatarModeSelector.SelectedIndexChanged += (_, _) =>
         {
-            changeMode(model.SelectedIndex == 0 ? "chibi" : "full");
+            if (updatingSize || avatarModeSelector == null) return;
+            changeMode(avatarModeSelector.SelectedIndex == 0 ? "chibi" : "full");
             NotifyAvatarSize(currentMode(), currentHeight());
         };
-        panel.Controls.Add(model);
+        panel.Controls.Add(avatarModeSelector);
         panel.Controls.Add(TextLine("Ukuran karakter · seperti slider volume", 30, true));
 
         var controls = new TableLayoutPanel
@@ -290,6 +292,12 @@ internal sealed class SettingsForm : Form
         updatingSize = true;
         try
         {
+            if (avatarModeSelector != null)
+            {
+                var expected = mode == "full" ? 1 : 0;
+                if (avatarModeSelector.SelectedIndex != expected)
+                    avatarModeSelector.SelectedIndex = expected;
+            }
             avatarSizeSlider.Minimum = mode == "full" ? 300 : 80;
             avatarSizeSlider.Maximum = mode == "full" ? 900 : 600;
             avatarSizeSlider.Value = Math.Clamp(height, avatarSizeSlider.Minimum, avatarSizeSlider.Maximum);
