@@ -730,6 +730,18 @@ public sealed class AvatarForm : Form
         }
     }
 
+    private void PreviewCalibrationPose(string action)
+    {
+        if (closing || packId != "capri-desktop" || desktopAnimations == null)
+            return;
+        // Preview the actual sleep strip, even if the previous preview
+        // was a seated pose; do not substitute perch_blink for sleep.
+        if (action == "sleep" && voicePhase == "idle" && !dragging &&
+            motionMode != "static" && sceneTeleportStartedAt < 0)
+            StopScene(false);
+        RunEmoteAction(action);
+    }
+
     private void RunEmoteAction(string action)
     {
         if (closing) return;
@@ -1668,7 +1680,7 @@ public sealed class AvatarForm : Form
                 () => dockPrefs, ApplyDockPreferences,
                 () => { dock?.ResetPosition(); RecallAvatar(); },
                 () => behaviorPreferences, ApplyBehaviorPreferences,
-                RequestWalk, RequestVerticalMove, StopWalk, RunEmoteAction
+                RequestWalk, RequestVerticalMove, StopWalk, PreviewCalibrationPose
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
