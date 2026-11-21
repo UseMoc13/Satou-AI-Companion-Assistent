@@ -678,11 +678,14 @@ public sealed class AvatarForm : Form
         var bubbleX = Math.Max(0f, (Width - textWidth - 14f) / 2f);
         g.FillRoundedRectangleCompat(background, bubbleX, Height - 27, textWidth + 14f, 22f);
         g.DrawString(label, labelFont, labelBrush, bubbleX + 7, Height - 24);
-        // Bottom-right resize grip. Click-and-drag to change display height.
-        using var gripPen = new Pen(Color.FromArgb(105, 130, 166), 1.7f);
+        // Bottom-right solid hit target (not transparency-key pixels)
+        // makes the drag handle usable even with fully transparent sprites.
+        using var gripFill = new SolidBrush(Color.FromArgb(51, 59, 76));
+        using var gripPen = new Pen(Color.FromArgb(165, 185, 214), 1.7f);
+        g.FillEllipse(gripFill, Width - 27, Height - 27, 25, 25);
         for (var n = 0; n < 3; n++)
-            g.DrawLine(gripPen, Width - 16 + n * 5, Height - 5,
-                      Width - 5, Height - 16 + n * 5);
+            g.DrawLine(gripPen, Width - 20 + n * 5, Height - 6,
+                      Width - 6, Height - 20 + n * 5);
         // 'status' is intentionally available in the window title for debugging.
         Text = "Satou — " + status + " | " + spriteStatus;
     }
