@@ -76,6 +76,22 @@ internal sealed class CapriDesktopAnimations : IDisposable
     internal int StandingFps(string preset) =>
         CapriPoseFamily.For(preset).IdleFps;
 
+    private bool? walkAvailable;
+
+    // The original walk.png has 240px cells, so only Classic may render it.
+    // Cache the availability probe: a missing optional sprite must not cause
+    // filesystem checks every GUI tick.
+    internal bool HasClassicWalk
+    {
+        get
+        {
+            if (!walkAvailable.HasValue)
+                walkAvailable = Clips.TryGetValue("walk", out var clip) &&
+                    Get("walk", clip) != null;
+            return walkAvailable.Value;
+        }
+    }
+
     // Load the native 240x384 Classic leave strip lazily before starting
     // an exit. A missing/corrupt source falls back to immediate hide.
     internal bool HasClassicLeave =>
