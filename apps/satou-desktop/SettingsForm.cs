@@ -860,11 +860,11 @@ internal sealed class SettingsForm : Form
             Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
         capriFx.SelectedIndexChanged += (_, _) =>
         {
-            if (capriFx.SelectedIndex >= 0)
-                setBehavior(getBehavior() with {
-                    TransitCapriStyle = effectStyles[capriFx.SelectedIndex]
-                });
-                refreshFxSwatches?.Invoke();
+            if (capriFx.SelectedIndex < 0) return;
+            setBehavior(getBehavior() with {
+                TransitCapriStyle = effectStyles[capriFx.SelectedIndex]
+            });
+            refreshFxSwatches?.Invoke();
         };
         panel.Controls.Add(SettingRow("Efek Capri Desktop",
             "Bawaan Electric link. Warna dan geometri dapat dikustomisasi untuk semua model.",
@@ -874,11 +874,11 @@ internal sealed class SettingsForm : Form
             Array.IndexOf(effectStyles, getBehavior().TransitOtherStyle));
         otherFx.SelectedIndexChanged += (_, _) =>
         {
-            if (otherFx.SelectedIndex >= 0)
-                setBehavior(getBehavior() with {
-                    TransitOtherStyle = effectStyles[otherFx.SelectedIndex]
-                });
-                refreshFxSwatches?.Invoke();
+            if (otherFx.SelectedIndex < 0) return;
+            setBehavior(getBehavior() with {
+                TransitOtherStyle = effectStyles[otherFx.SelectedIndex]
+            });
+            refreshFxSwatches?.Invoke();
         };
         panel.Controls.Add(SettingRow("Efek model visual lain",
             "Termasuk CapriCore, model Satou lama, dan model PNG custom. Bawaan Minimal fade.",
