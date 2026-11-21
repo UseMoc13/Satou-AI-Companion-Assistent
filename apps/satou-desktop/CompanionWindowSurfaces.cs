@@ -38,7 +38,7 @@ internal static class CompanionWindowSurfaces
     private static extern uint GetWindowThreadProcessId(IntPtr handle,
         out uint processId);
 
-    private static bool TryBounds(IntPtr handle, out Rectangle bounds)
+    internal static bool TryBounds(IntPtr handle, out Rectangle bounds)
     {
         bounds = Rectangle.Empty;
         if (handle == IntPtr.Zero || !IsWindowVisible(handle) ||
@@ -55,7 +55,7 @@ internal static class CompanionWindowSurfaces
     // window, bring it to front, or record its title/process name.
     internal static bool TryFindVisibleWindow(Screen screen, Size actor,
         int displayHeight, out IntPtr handle, out Point point,
-        Point? near = null)
+        Point? near = null, Point offset = default)
     {
         handle = IntPtr.Zero;
         point = Point.Empty;
@@ -76,8 +76,9 @@ internal static class CompanionWindowSurfaces
                 if (pid == (uint)Environment.ProcessId) return true;
                 if (CompanionScenePolicy.TryPlaceOnTop(bounds,
                         screen.Bounds, actor, displayHeight,
-                        out var position, target.X + actor.Width / 2))
+                        out var position, target.X + actor.Width / 2 - offset.X))
                 {
+                    position.Offset(offset);
                     choices.Add((candidate, position));
                     targetPoints.Add(position);
                 }
@@ -99,7 +100,8 @@ internal static class CompanionWindowSurfaces
     }
 
     internal static bool TryFollow(IntPtr handle, Screen screen, Size actor,
-        int displayHeight, out Point position, Point? previous = null)
+        int displayHeight, out Point position, Point? previous = null,
+        Point offset = default)
     {
         position = Point.Empty;
         try
@@ -107,9 +109,11 @@ internal static class CompanionWindowSurfaces
             if (!TryBounds(handle, out var bounds) ||
                 !CompanionScenePolicy.EligibleWindow(
                     bounds, screen.Bounds, IsZoomed(handle))) return false;
-            return CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds,
+            if (!CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds,
                 actor, displayHeight, out position,
-                previous?.X + actor.Width / 2);
+                previous?.X + actor.Width / 2 - offset.X)) return false;
+            position.Offset(offset);
+            return true;
         }
         catch (Exception e) when (e is DllNotFoundException or
             EntryPointNotFoundException)
@@ -120,7 +124,7 @@ internal static class CompanionWindowSurfaces
 
     internal static bool TryTaskbar(Screen screen, Size actor,
         int displayHeight, out Point position, Point? near = null,
-        bool lying = false)
+        bool lying = false, Point offset = default)
     {
         position = Point.Empty;
         Rectangle work = screen.WorkingArea, bounds = screen.Bounds;
@@ -132,12 +136,12 @@ internal static class CompanionWindowSurfaces
         // the physical screen without losing the visible part of the avatar.
         int y = CompanionScenePolicy.TaskbarY(bounds, work.Bottom,
             actor, displayHeight, lying);
-        int x = Math.Clamp(near?.X ??
+        int x = Math.Clamp((near.HasValue ? near.Value.X - offset.X : (int?)null) ??
             (work.Left + work.Width / 2 - actor.Width / 2),
             Math.Max(bounds.Left, work.Left),
             Math.Min(bounds.Right - actor.Width,
                 work.Right - actor.Width));
-        position = new Point(x, y);
+        position = new Point(x + offset.X, y + offset.Y);
         return true;
     }
 }
