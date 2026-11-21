@@ -29,6 +29,9 @@ public sealed class AvatarForm : Form
     private int avatarHeight = 200;
     private int frame;
     private string status = "Preview only";
+    private string spriteStatus = "Geometric fallback";
+    private SpriteAssets? spriteAssets;
+    private long phaseStartedAt = Environment.TickCount64;
     private long sequence;
     private bool closing;
 
@@ -46,6 +49,7 @@ public sealed class AvatarForm : Form
                  ControlStyles.UserPaint |
                  ControlStyles.OptimizedDoubleBuffer, true);
 
+        ReloadSpriteAssets();
         Size = ComputeSize();
         var area = Screen.PrimaryScreen?.WorkingArea
             ?? new Rectangle(0, 0, 1280, 720);
@@ -58,6 +62,10 @@ public sealed class AvatarForm : Form
         menu.Items.Add("Smaller  -", null, (_, _) => SetHeight(avatarHeight - 20));
         menu.Items.Add("Larger  +", null, (_, _) => SetHeight(avatarHeight + 20));
         menu.Items.Add("Reset size", null, (_, _) => SetHeight(mode == "chibi" ? 200 : 450));
+        menu.Items.Add("Reload local sprites", null, (_, _) => {
+            ReloadSpriteAssets();
+            SetHeight(avatarHeight);
+        });
         menu.Items.Add("Anchor left", null, (_, _) => SetAnchor("left"));
         menu.Items.Add("Anchor right", null, (_, _) => SetAnchor("right"));
         menu.Items.Add(new ToolStripSeparator());
@@ -74,18 +82,38 @@ public sealed class AvatarForm : Form
                 StartPreviewBridge();
         };
         FormClosing += (_, _) => StopPreviewBridge();
+        FormClosed += (_, _) => {
+            spriteAssets?.Dispose();
+            spriteAssets = null;
+        };
+    }
+
+    private void ReloadSpriteAssets()
+    {
+        var root = FindProjectRoot();
+        SpriteAssets? loaded = null;
+        var report = "Missing Satou project root";
+        if (root != null)
+            SpriteAssets.TryLoad(root, mode, out loaded, out report);
+        var previous = spriteAssets;
+        spriteAssets = loaded;
+        spriteStatus = report;
+        previous?.Dispose();
+        Invalidate();
     }
 
     private Size ComputeSize()
     {
-        return new Size(Math.Max(130, (int)(avatarHeight * 0.95) + 28),
-                        avatarHeight + 35);
+        var width = spriteAssets?.WindowWidth(avatarHeight)
+                    ?? Math.Max(130, (int)(avatarHeight * 0.95) + 28);
+        return new Size(width, avatarHeight + 35);
     }
 
     private void SetMode(string chosen)
     {
         if (chosen != "chibi" && chosen != "full") return;
         mode = chosen;
+        ReloadSpriteAssets();
         SetHeight(mode == "chibi" ? 200 : 450);
     }
 
@@ -108,19 +136,17 @@ public sealed class AvatarForm : Form
         // Do not let the demo avatar exceed its monitor's working area.
         var usable = Screen.FromControl(this).WorkingArea;
         proposed = Math.Min(proposed, Math.Max(minimum, usable.Height - 48));
-        if (avatarHeight != proposed)
-        {
-            var previousBottom = Bottom;
-            var previousRight = Right;
-            var previousLeft = Left;
-            avatarHeight = proposed;
-            Size = ComputeSize();
-            Location = new Point(anchor == "left" ? previousLeft : previousRight - Width,
-                                 previousBottom - Height);
-            var area = Screen.FromControl(this).WorkingArea;
-            Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
-            Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
-        }
+        // Also refresh bounds when a mode/sprite profile changes at the same height.
+        var previousBottom = Bottom;
+        var previousRight = Right;
+        var previousLeft = Left;
+        avatarHeight = proposed;
+        Size = ComputeSize();
+        Location = new Point(anchor == "left" ? previousLeft : previousRight - Width,
+                             previousBottom - Height);
+        var area = Screen.FromControl(this).WorkingArea;
+        Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
+        Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
         SendPreview();
         Invalidate();
     }
@@ -186,6 +212,7 @@ public sealed class AvatarForm : Form
                 if (IsDisposed || closing || !IsHandleCreated) return;
                 BeginInvoke((Action)(() => {
                     if (closing || IsDisposed) return;
+                    if (voicePhase != value) phaseStartedAt = Environment.TickCount64;
                     voicePhase = value;
                     status = "Voice: " + value;
                     Invalidate();
@@ -395,8 +422,16 @@ public sealed class AvatarForm : Form
         var left = (Width - width) / 2f;
         var top = Height - avatarHeight - 27f;
 
-        // Temporary original geometric character. Replace with user-approved
-        // ChibiSpriteProfile and full-size asset manifests in S11.
+        // S11-B: optional local PNG sprite sheets. No file found/invalid =
+        // original geometric fallback. The UI never interprets image as a tool.
+        if (spriteAssets != null)
+        {
+            var elapsed = Math.Max(0L, Environment.TickCount64 - phaseStartedAt);
+            spriteAssets.Draw(g, voicePhase, avatarHeight, Width, Height, elapsed);
+        }
+        else
+        {
+        // Temporary original geometric character, always available offline.
         var eyeColor = voicePhase switch
         {
             "recording" => Color.FromArgb(39, 177, 117),
@@ -436,6 +471,7 @@ public sealed class AvatarForm : Form
             }
             g.Restore(saved);
         }
+        }
         using var labelFont = new Font("Segoe UI", 8f, FontStyle.Bold);
         using var labelBrush = new SolidBrush(Color.White);
         using var background = new SolidBrush(Color.FromArgb(70, 65, 100));
@@ -452,7 +488,7 @@ public sealed class AvatarForm : Form
         g.FillRoundedRectangleCompat(background, bubbleX, Height - 27, textWidth + 14f, 22f);
         g.DrawString(label, labelFont, labelBrush, bubbleX + 7, Height - 24);
         // 'status' is intentionally available in the window title for debugging.
-        Text = "Satou preview — " + status;
+        Text = "Satou — " + status + " | " + spriteStatus;
     }
 }
 
