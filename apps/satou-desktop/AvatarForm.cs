@@ -634,7 +634,9 @@ public sealed class AvatarForm : Form
         string clip = pose switch {
             "perch" => "perch", "laydown" => "laydown",
             "sleep" => seated || sceneSeated ? "perch_blink" : "sleep",
-            "wake" => "wake", "dance" => seated || sceneSeated
+            "wake" => sceneSeated ?
+                (desktopAnimations.HasClip("perch_glitch") ? "perch_glitch" : "perch")
+                : "wake", "dance" => seated || sceneSeated
                 ? "perch_music" : "dance",
             "glitch" => seated || sceneSeated
                 ? "perch_glitch" : "glitch",
@@ -1904,6 +1906,9 @@ public sealed class AvatarForm : Form
                             ? "laydown_talk" : "laydown",
                         "sleep" when sceneSeated => "perch_blink",
                         "sleep" => "sleep",
+                        "wake" when sceneSeated =>
+                            desktopAnimations.HasClip("perch_glitch")
+                            ? "perch_glitch" : "perch",
                         "wake" => "wake",
                         "dance" when sceneSeated &&
                             desktopAnimations.HasClip("perch_music")
