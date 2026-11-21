@@ -2,6 +2,26 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S12-B — Hardware resource diagnostics (2026-11-22)
+
+Owner verified S12-A: **13 focused tests OK; 1101 full tests OK (2 skipped)**.
+The configured chat model is Qwen3.5 4B Q4_K_M. Its warmup residency was
+3556.7 MiB loaded, 1715.8 MiB reported VRAM. This is not total GPU usage.
+
+S12-B adds explicit RAM, NVIDIA device-wide VRAM/utilization and Ollama
+residency snapshots with bounded sampling and min/median/max. No model
+loading, settings changes, network beyond loopback, or automatic routing.
+
+```powershell
+python -m unittest discover -s tests -p "test_resource_diagnostics_s12.py" -v
+python -m scripts.audit_resources_s12 --label cold
+python -m scripts.audit_resources_s12 --label warm-idle
+python -m unittest discover -s tests -q
+```
+
+[Testing instructions](docs/S12_B_RESOURCE_DIAGNOSTICS_20261122.md).
+13 new tests added; Windows verification pending.
+
 ## S12-A — Read-only model inventory (2026-11-22)
 
 Owner Windows baseline S11-D3C12: **386 desktop smoke checks passed**, .NET
