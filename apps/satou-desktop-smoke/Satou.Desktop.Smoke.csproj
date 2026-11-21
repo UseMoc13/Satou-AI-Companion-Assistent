@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../satou-desktop/AvatarPreferences.cs" Link="AvatarPreferences.cs" />
+    <Compile Include="../satou-desktop/SafeEnvSettings.cs" Link="SafeEnvSettings.cs" />
   </ItemGroup>
 </Project>
