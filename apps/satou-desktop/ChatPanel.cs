@@ -23,11 +23,11 @@ internal sealed class ChatPanel : Form
     private readonly Func<string, string, bool> submitChat;
     private string? waitingFor;
 
-    public ChatPanel(Action settings, Action more, Action<int> resize,
+    public ChatPanel(Action settings, Action openMenu, Action<int> resize,
                      Func<string, string, bool> submit)
     {
         openSettings = settings;
-        openMore = more;
+        openMore = openMenu;
         resizeAvatar = resize;
         submitChat = submit;
 
@@ -66,12 +66,12 @@ internal sealed class ChatPanel : Form
         plus.Click += (_, _) => resizeAvatar(20);
         var settingsButton = new Button { Text = "⚙", Dock = DockStyle.Fill };
         settingsButton.Click += (_, _) => openSettings();
-        var more = new Button { Text = "⋯", Dock = DockStyle.Fill };
-        more.Click += (_, _) => openMore();
+        var moreButton = new Button { Text = "⋯", Dock = DockStyle.Fill };
+        moreButton.Click += (_, _) => openMore();
         top.Controls.Add(minus, 1, 0);
         top.Controls.Add(plus, 2, 0);
         top.Controls.Add(settingsButton, 3, 0);
-        top.Controls.Add(more, 4, 0);
+        top.Controls.Add(moreButton, 4, 0);
         frame.Controls.Add(top, 0, 0);
 
         transcript = new RichTextBox {
