@@ -643,8 +643,8 @@ public sealed class AvatarForm : Form
             return;
         // A seated action without matching seated art must not replace
         // the perched silhouette with an upright dance/glitch in mid-air.
-        if (sceneSeated && pose is "dance" or "glitch" &&
-            clip is "dance" or "glitch") return;
+        if (sceneSeated && (pose is "dance" or "glitch") &&
+            (clip is "dance" or "glitch")) return;
         StopWalk();
         if (sceneTeleportStartedAt >= 0) CancelSceneTeleport();
         if (!Visible)
@@ -873,7 +873,7 @@ public sealed class AvatarForm : Form
             {
                 var screen = Screen.FromControl(this);
                 IntPtr targetWindow = IntPtr.Zero;
-                Point target;
+                Point target = Point.Empty;
                 bool found = behaviorPreferences.SceneWindowPerch &&
                     CompanionWindowSurfaces.TryFindVisibleWindow(screen,
                         Size, avatarHeight, out targetWindow, out target);
