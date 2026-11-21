@@ -815,7 +815,11 @@ def main():
     parser = argparse.ArgumentParser(description='Satou AI Assistant & Companion v0.2')
     parser.add_argument('--doctor', action='store_true', help='Check runtime and model installation')
     parser.add_argument('--voice', action='store_true', help='F9/ESC desktop voice engine (optional deps)')
+    parser.add_argument('--avatar', action='store_true',
+                        help='Optional read-only WinForms status avatar (requires --voice and a prebuilt GUI)')
     args = parser.parse_args()
+    if args.avatar and not args.voice:
+        parser.error('--avatar requires --voice')
     s = Settings()
     s.workspace.mkdir(parents=True, exist_ok=True)
     ai = Assistant(s)
@@ -833,7 +837,16 @@ def main():
         return
     if args.voice:
         from satou.voice.engine import VoiceEngine
-        VoiceEngine(ai).run()
+        if args.avatar:
+            from satou.desktop_bridge.voice_feed import VisualVoiceFeed
+            feed = VisualVoiceFeed.launch()
+            try:
+                VoiceEngine(ai, phase_listener=feed.publish if feed else None).run()
+            finally:
+                if feed is not None:
+                    feed.close()
+        else:
+            VoiceEngine(ai).run()
         return
     print(f'{s.name} v0.2 — /help untuk perintah, /exit untuk keluar')
     while True:
