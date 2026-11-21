@@ -848,6 +848,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine("TRANSIT / TELEPORT FX", 30, true));
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
+        Action? refreshFxSwatches = null;
         var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch" };
         var effectLabels = new[] {
             "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
@@ -863,6 +864,7 @@ internal sealed class SettingsForm : Form
                 setBehavior(getBehavior() with {
                     TransitCapriStyle = effectStyles[capriFx.SelectedIndex]
                 });
+                refreshFxSwatches?.Invoke();
         };
         panel.Controls.Add(SettingRow("Efek Capri Desktop",
             "Bawaan Electric link. Warna dan geometri dapat dikustomisasi untuk semua model.",
@@ -876,6 +878,7 @@ internal sealed class SettingsForm : Form
                 setBehavior(getBehavior() with {
                     TransitOtherStyle = effectStyles[otherFx.SelectedIndex]
                 });
+                refreshFxSwatches?.Invoke();
         };
         panel.Controls.Add(SettingRow("Efek model visual lain",
             "Termasuk CapriCore, model Satou lama, dan model PNG custom. Bawaan Minimal fade.",
@@ -934,12 +937,12 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("DETAIL FX & WARNA", 32, true));
         panel.Controls.Add(TextLine(
-            "Warna dan geometri berlaku pada model yang memakai Electric, Glitch atau Hybrid. Semua perubahan disimpan otomatis.", 66));
+            "Warna dan geometri berlaku untuk Electric, Glitch, Hybrid, serta Capri Glitch. Semua perubahan disimpan otomatis.", 66));
 
         void ColorSetting(string label, string detail,
             Func<BehaviorPreferences, string> readColor,
             Func<BehaviorPreferences, string, BehaviorPreferences> writeColor,
-            Color fallback)
+            Func<Color> fallback)
         {
             var area = new FlowLayoutPanel {
                 Width = 256, Height = 36, WrapContents = false,
@@ -960,7 +963,7 @@ internal sealed class SettingsForm : Form
             void Refresh()
             {
                 var setting = readColor(getBehavior());
-                var color = DockTransitPolicy.ResolveColor(setting, fallback);
+                var color = DockTransitPolicy.ResolveColor(setting, fallback());
                 pick.BackColor = color;
                 pick.ForeColor = (color.R * 299 + color.G * 587 +
                     color.B * 114) / 1000 > 145 ? Color.Black : Color.White;
@@ -969,7 +972,7 @@ internal sealed class SettingsForm : Form
             pick.Click += (_, _) => {
                 using var picker = new ColorDialog {
                     Color = DockTransitPolicy.ResolveColor(
-                        readColor(getBehavior()), fallback),
+                        readColor(getBehavior()), fallback()),
                     FullOpen = true, AllowFullOpen = true,
                     SolidColorOnly = true
                 };
@@ -985,20 +988,27 @@ internal sealed class SettingsForm : Form
             area.Controls.Add(pick);
             area.Controls.Add(auto);
             Refresh();
+            refreshFxSwatches += Refresh;
             panel.Controls.Add(SettingRow(label, detail, area, 82));
         }
 
-        var activeColors = DockTransitPolicy.Palette(getPack());
+        (Color Primary, Color Secondary) AutoFxColors()
+        {
+            var style = getPack() == "capri-desktop"
+                ? getBehavior().TransitCapriStyle
+                : getBehavior().TransitOtherStyle;
+            return DockTransitPolicy.Palette(getPack(), style: style);
+        }
         ColorSetting("Warna listrik utama",
             "Auto memakai warna pack; pilih warna bebas atau reset Auto.",
             p => p.TransitPrimaryColor,
             (p, hex) => p with { TransitPrimaryColor = hex },
-            activeColors.Primary);
+            () => AutoFxColors().Primary);
         ColorSetting("Warna aksen / glitch",
             "Warna garis inti, pixel split, dan burst. Auto sesuai pack.",
             p => p.TransitSecondaryColor,
             (p, hex) => p with { TransitSecondaryColor = hex },
-            activeColors.Secondary);
+            () => AutoFxColors().Secondary);
 
         var patterns = new[] { "clean", "jagged", "fractured", "chaotic" };
         var patternControl = MakeChoice(new[] {
