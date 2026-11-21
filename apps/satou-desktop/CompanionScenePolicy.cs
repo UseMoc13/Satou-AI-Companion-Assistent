@@ -71,10 +71,12 @@ internal static class CompanionScenePolicy
     {
         double value = Math.Clamp(sample, 0, 0.999999);
         if (canPose && canTeleport)
-            return value < .32 ? "glitch" : value < .54 ? "dance"
-                : value < .74 ? "sleep" : "teleport";
+            return value < .22 ? "glitch" : value < .42 ? "dance"
+                : value < .62 ? "sleep" : value < .82 ? "perch"
+                : "teleport";
         if (canPose)
-            return value < .35 ? "glitch" : value < .65 ? "dance" : "sleep";
+            return value < .25 ? "glitch" : value < .45 ? "dance"
+                : value < .67 ? "sleep" : "perch";
         if (canTeleport) return value < .5 ? "glitch" : "teleport";
         return "glitch";
     }
