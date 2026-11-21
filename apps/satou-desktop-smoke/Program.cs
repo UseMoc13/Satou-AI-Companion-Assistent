@@ -1183,7 +1183,75 @@ try
         "explicit left step preserves screen Y and uses configured speed");
     walker.Cancel();
 
-    Console.WriteLine("PASS: " + checks + " S11-D3A desktop settings smoke checks.");
+
+    // S11-D3B: source artwork may point either direction. Never mirror the
+    // entire form; only Classic's 240px walk sprite is eligible.
+    Verify(AvatarWalkController.FlipSprite(-1, "right") &&
+        !AvatarWalkController.FlipSprite(1, "right") &&
+        AvatarWalkController.FlipSprite(1, "left") &&
+        !AvatarWalkController.FlipSprite(-1, "left"),
+        "Classic walk sprite mirrors only when movement opposes native facing");
+    Verify(!AvatarWalkController.FlipSprite(0, "right") &&
+        !AvatarWalkController.FlipSprite(1, "diagonal") &&
+        !AvatarWalkController.FlipSprite(-1, null),
+        "invalid sprite direction and facing never request a mirror");
+    Verify(AvatarWalkController.SettleOpacity(-10) == 1f &&
+        AvatarWalkController.SettleOpacity(0) == 1f &&
+        AvatarWalkController.SettleOpacity(
+            AvatarWalkController.SettleMs / 2) == 0.5f &&
+        AvatarWalkController.SettleOpacity(
+            AvatarWalkController.SettleMs) == 0f &&
+        AvatarWalkController.SettleOpacity(
+            AvatarWalkController.SettleMs + 400) == 0f,
+        "walk-to-idle fade is bounded, deterministic and never overbright");
+    var facingDefault = BehaviorPreferences.Default;
+    Verify(facingDefault.WalkNativeFacing == "right" &&
+        !facingDefault.WalkEnabled,
+        "legacy users still start with disabled walking and a safe native facing");
+    var facingCustom = facingDefault with {
+        WalkNativeFacing = "left", WalkEnabled = true
+    };
+    Verify(facingCustom.Valid && BehaviorPreferences.Save(root, facingCustom) &&
+        BehaviorPreferences.Load(root) == facingCustom,
+        "native sprite direction survives settings restart");
+    Verify(!BehaviorPreferences.Save(root,
+        facingCustom with { WalkNativeFacing = "sideways" }) &&
+        BehaviorPreferences.Load(root) == facingCustom,
+        "invalid native sprite facing never overwrites existing settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"WalkNativeFacing\":17}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "incorrect native sprite facing JSON types fail closed");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"WalkNativeFacing\":\"left\",\"WalkNativeFacing\":\"right\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate native facing preferences fail closed");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"WalkEnabled\":true,\"WalkSpeedPx\":220}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (facingDefault with { WalkEnabled = true }),
+        "older manual walking preferences migrate with default sprite facing");
+
+    var directionalWalker = new AvatarWalkController();
+    Verify(directionalWalker.Start(new Point(700, 180), -1, 200, 200,
+        workArea, avatarWindow, 1000) &&
+        directionalWalker.Direction == -1 &&
+        !directionalWalker.EdgeLimited &&
+        directionalWalker.Position(1500) == new Point(600, 180),
+        "left movement reports direction without affecting distance");
+    directionalWalker.Cancel();
+    Verify(!directionalWalker.Active && directionalWalker.Direction == 0 &&
+        !directionalWalker.EdgeLimited,
+        "cancel clears stale direction and edge flags");
+    Verify(directionalWalker.Start(new Point(850, 180), 1, 200, 200,
+        workArea, avatarWindow, 2000) &&
+        directionalWalker.Direction == 1 &&
+        directionalWalker.EdgeLimited &&
+        directionalWalker.Destination.X == 880 &&
+        directionalWalker.Position(2150).X == 880,
+        "edge-limited right movement exposes feedback without overshooting");
+    directionalWalker.Cancel();
+    Console.WriteLine("PASS: " + checks + " S11-D3B desktop settings smoke checks.");
 }
 finally
 {
