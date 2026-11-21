@@ -30,17 +30,23 @@ MAX_SECONDS = 20
 
 
 def load_audio_manifest(path: Path) -> list[dict]:
-    """Validate a manifest and its WAV metadata, without decoding audio."""
+    """Validate D1 manifest/WAV metadata without decoding or uploading audio."""
     path = Path(path).resolve()
     root = json.loads(path.read_text(encoding="utf-8-sig"))
-    if (type(root) is not dict or set(root) != {"schema", "samples"}
-            or root["schema"] != SCHEMA
-            or type(root["samples"]) is not list
-            or not 1 <= len(root["samples"]) <= MAX_SAMPLES):
-        raise ValueError("Expected 1-60 audio samples in S10.5-D manifest")
+    if type(root) is not dict or set(root) != {"schema", "samples"}:
+        raise ValueError("Format manifest tidak dikenal; gunakan manifest audio S10.5-D1.")
+    if root["schema"] != SCHEMA:
+        raise ValueError("Skema salah: manifest S10.5-C tidak dapat dipakai untuk S10.5-D1.")
+    if type(root["samples"]) is not list or not 1 <= len(root["samples"]) <= MAX_SAMPLES:
+        raise ValueError("Manifest audio harus memuat 1–60 sampel; buat manifest untuk WAV yang ada.")
+    return _validate_audio_samples(path, root["samples"])
+
+
+def _validate_audio_samples(path: Path, rows: list[dict]) -> list[dict]:
+    """Validate private WAV basenames and wave headers for already-loaded rows."""
     output = []
     seen = set()
-    for row in root["samples"]:
+    for row in rows:
         if (type(row) is not dict
                 or set(row) != {"id", "language", "reference", "audio"}
                 or type(row["id"]) is not str
@@ -72,7 +78,6 @@ def load_audio_manifest(path: Path) -> list[dict]:
         output.append({**row, "_wav": wav_path, "_duration": duration})
         seen.add(row["id"])
     return output
-
 
 def _percentile(numbers: list[float], fraction: float) -> float | None:
     if not numbers:
@@ -171,6 +176,23 @@ def evaluate_profiles(
     return results
 
 
+def initialize_single_manifest(path: Path, *, audio: str, language: str,
+                               reference: str) -> None:
+    """Create one validated D1 entry; never overwrite existing user files."""
+    path = Path(path).resolve()
+    if path.exists() or path.is_symlink():
+        raise FileExistsError("Manifest sudah ada. Jangan timpa data benchmark lama.")
+    rows = [{
+        "id": "mic-01", "language": language,
+        "reference": reference, "audio": audio,
+    }]
+    _validate_audio_samples(path, rows)
+    with path.open("x", encoding="utf-8") as handle:
+        json.dump({"schema": SCHEMA, "samples": rows},
+                  handle, ensure_ascii=False, indent=2)
+        handle.write("\n")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="S10.5-D1 local Whisper audio profile comparison")
     parser.add_argument("--manifest", type=Path, required=True,
@@ -180,6 +202,14 @@ def main(argv=None) -> int:
                      help="Validate WAV/manifest metadata only; do not load Whisper")
     run.add_argument("--run", action="store_true",
                      help="Explicitly load cached Whisper and transcribe WAVs")
+    run.add_argument("--init-manifest", action="store_true",
+                     help="Create one audio D1 manifest for an existing private WAV")
+    parser.add_argument("--audio", type=str,
+                        help="WAV basename in same directory as manifest (init only)")
+    parser.add_argument("--language", choices=sorted(LANGUAGES),
+                        help="Real spoken language (init only)")
+    parser.add_argument("--reference", type=str,
+                        help="Exact words spoken during recording (init only)")
     parser.add_argument("--profiles", default="auto,fixed-id",
                         help="Comma-separated: auto,fixed-id,fixed-en")
     parser.add_argument("--model", choices=sorted(ALLOWED_MODELS), default="small")
@@ -193,11 +223,39 @@ def main(argv=None) -> int:
             or any(p not in PROFILE_LANGUAGES for p in profiles)
             or not 1 <= args.beam_size <= 8):
         parser.error("Invalid --profiles or --beam-size")
+    if args.init_manifest:
+        if not (args.audio and args.language and args.reference):
+            parser.error("--init-manifest membutuhkan --audio, --language dan "
+                         "--reference sesuai rekaman asli.")
+        try:
+            initialize_single_manifest(
+                args.manifest, audio=args.audio,
+                language=args.language, reference=args.reference,
+            )
+        except FileExistsError:
+            parser.error("Manifest sudah ada; tidak akan ditimpa. "
+                         "Gunakan --check atau buat nama manifest lain.")
+        except (OSError, ValueError, wave.Error) as exc:
+            if isinstance(exc, ValueError):
+                parser.error(f"Manifest/WAV tidak valid: {exc}")
+            parser.error("WAV tidak dapat dibaca. Pastikan file WAV mono PCM16 "
+                         "berada di folder yang sama dengan manifest.")
+        print("[Satou] Manifest S10.5-D1 dibuat untuk 1 WAV. "
+              "Referensi disimpan lokal; gunakan --check untuk validasi.")
+        return 0
+    if args.audio or args.language or args.reference:
+        parser.error("--audio/--language/--reference hanya untuk --init-manifest.")
+    if not args.manifest.is_file():
+        parser.error("Manifest audio S10.5-D1 belum ditemukan. Tentukan "
+                     "$manifest = Join-Path $audioDir 'manifest.json', "
+                     "lalu jalankan --init-manifest terlebih dahulu.")
     try:
         samples = load_audio_manifest(args.manifest)
-    except (OSError, ValueError, EOFError, json.JSONDecodeError, wave.Error):
-        parser.error("Invalid manifest/WAV. Use the private PCM16 template in "
-                     "docs/STT_QUALITY_S10_5_D.md")
+    except (OSError, EOFError, json.JSONDecodeError, wave.Error):
+        parser.error("File manifest atau WAV tidak bisa dibaca. "
+                     "Lihat docs/STT_QUALITY_S10_5_D.md.")
+    except ValueError as exc:
+        parser.error(f"Manifest S10.5-D1 tidak valid: {exc}")
     if args.check:
         print(json.dumps({
             "mode": "metadata_only",
