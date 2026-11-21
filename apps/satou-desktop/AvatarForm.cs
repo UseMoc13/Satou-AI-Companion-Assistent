@@ -57,6 +57,10 @@ public sealed class AvatarForm : Form
     private readonly DockTransitSequence transit = new();
     private DockTransitOverlay? transitOverlay;
     private readonly AvatarWalkController walk = new();
+    // Original Capri Desktop standing art faces left. Right steps mirror
+    // standing pose too, and the direction is retained after walking stops.
+    // Only accepted manual steps change this UI-only orientation state.
+    private int lastFacingDirection = -1;
     // Short same-family blend from Classic walk.png back to Classic standing.
     // No extra timers, no cross-family overlays, and no voice-controlled motion.
     private long walkSettleStartedAt = -1;
@@ -577,6 +581,8 @@ public sealed class AvatarForm : Form
             return "Langkah ditolak: posisi avatar tidak berada dalam area kerja layar.";
         }
         bool shortened = walk.EdgeLimited;
+        lastFacingDirection = AvatarWalkController.FacingAfterWalk(
+            lastFacingDirection, direction);
         walkVisualEpoch = continuing && previousEpoch >= 0
             ? previousEpoch : now;
         walkEnterStartedAt = continuing ? -1 : now;
@@ -1399,7 +1405,9 @@ public sealed class AvatarForm : Form
                         avatarHeight, Width, Height, mouthFrame,
                         dockExit.Active &&
                         behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
-                            ? dockExit.Sample(now) : null);
+                            ? dockExit.Sample(now) : null,
+                        flipHorizontal: AvatarWalkController.FlipStanding(
+                            lastFacingDirection));
                     if (painted && movingWithArt && enterOpacity > 0.001f)
                         desktopAnimations.Draw(g, "walk", walkAge,
                             avatarHeight, Width, Height,
