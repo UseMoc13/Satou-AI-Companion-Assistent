@@ -56,22 +56,35 @@ def parse_uint(value):
     return int(value) if re.fullmatch(r"[0-9]{1,9}", value) else None
 
 
-def parse_gpus(output):
+def parse_gpus(output, *, memory_only=False):
     if not isinstance(output, str) or len(output) > 16384:
         return None
     parsed = []
     indexes = set()
     try:
         for fields in csv.reader(io.StringIO(output), strict=True):
-            if len(fields) != 6 or len(parsed) >= MAX_GPUS:
+            if len(fields) != (5 if memory_only else 6) or len(parsed) >= MAX_GPUS:
                 return None
+            if memory_only:
+                fields.append("N/A")
             index, name, total, used, free, utilization = (v.strip() for v in fields)
             index = parse_uint(index)
             total, used, free = map(parse_uint, (total, used, free))
             utilization = parse_uint(utilization)
             if (index is None or index in indexes or not GPU_NAME.fullmatch(name)
-                    or total is None or total == 0 or used is None or free is None
-                    or used > total or free > total or used + free > total + 2):
+                    or total == 0
+                    or (total is not None and used is not None and used > total)
+                    or (total is not None and free is not None and free > total)):
+                return None
+            # A driver may report N/A for individual memory counters. Preserve
+            # available counters, never infer free from total-used (reserved
+            # memory and WDDM accounting can differ).
+            raw_memory = fields[2:5]
+            if any(parse_uint(v) is None and v.strip().lower() not in
+                   {"n/a", "[n/a]", "not supported", "[not supported]"}
+                   for v in raw_memory):
+                return None
+            if total is not None and used is not None and free is not None and used + free > total + 2:
                 return None
             indexes.add(index)
             parsed.append({"index": index, "name": name, "total_mib": total,
@@ -83,19 +96,63 @@ def parse_gpus(output):
     return parsed or None
 
 
-def nvidia_gpus():
+def find_nvidia_smi():
+    """PATH first, then conventional Windows driver installation paths.
+
+    Only check fixed filenames; no recursive filesystem scan or driver changes.
+    """
     exe = shutil.which("nvidia-smi")
-    if not exe:
-        return None
+    if exe:
+        return exe
+    if os.name == "nt":
+        root = os.environ.get("SystemRoot", r"C:\Windows")
+        program = os.environ.get("ProgramFiles", r"C:\Program Files")
+        for candidate in (
+            os.path.join(root, "System32", "nvidia-smi.exe"),
+            os.path.join(program, "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"),
+        ):
+            if os.path.isfile(candidate):
+                return candidate
+    return None
+
+
+def query_nvidia(exe, *, memory_only=False):
+    fields = "index,name,memory.total,memory.used,memory.free"
+    if not memory_only:
+        fields += ",utilization.gpu"
     try:
-        result = subprocess.run([exe,
-            "--query-gpu=index,name,memory.total,memory.used,memory.free,utilization.gpu",
+        result = subprocess.run([exe, "--query-gpu=" + fields,
             "--format=csv,noheader,nounits"], capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=5, check=False,
+            encoding="utf-8-sig", errors="replace", timeout=5, check=False,
             shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        return parse_gpus(result.stdout) if result.returncode == 0 else None
+        if result.returncode != 0:
+            return None, "query_failed"
+        data = parse_gpus(result.stdout, memory_only=memory_only)
+        return (data, "ok") if data is not None else (None, "invalid_output")
+    except subprocess.TimeoutExpired:
+        return None, "timeout"
     except (OSError, subprocess.SubprocessError):
-        return None
+        return None, "execution_failed"
+
+
+def nvidia_probe():
+    exe = find_nvidia_smi()
+    if not exe:
+        return None, "executable_not_found"
+    data, status = query_nvidia(exe)
+    if data is not None:
+        return data, ("ok" if all(g[k] is not None for g in data for k in
+            ("total_mib", "used_mib", "free_mib", "utilization_percent")) else "partial")
+    if status not in {"query_failed", "invalid_output"}:
+        return None, status
+    # Older drivers can reject a utilization field. Retry memory-only once.
+    fallback, reason = query_nvidia(exe, memory_only=True)
+    return (fallback, "memory_only") if fallback is not None else (None, reason)
+
+
+def nvidia_gpus():
+    """Compatibility wrapper for callers that only need data."""
+    return nvidia_probe()[0]
 
 
 def resident_snapshot(client):
@@ -116,10 +173,16 @@ def resident_snapshot(client):
             "reported_vram_bytes": total("vram_bytes")}
 
 
-def snapshot(client, *, ram_probe=physical_memory, gpu_probe=nvidia_gpus):
+def snapshot(client, *, ram_probe=physical_memory, gpu_probe=None):
     # These measurements are sequential snapshots, not an atomic allocation map.
-    return {"logical_cpus": os.cpu_count(), "ram": ram_probe(), "nvidia": gpu_probe(),
-            "ollama": resident_snapshot(client)}
+    ram = ram_probe()
+    if gpu_probe is None:
+        gpu, status = nvidia_probe()
+    else:
+        gpu = gpu_probe()
+        status = "custom_probe" if gpu is not None else "unavailable"
+    return {"logical_cpus": os.cpu_count(), "ram": ram, "nvidia": gpu,
+            "nvidia_status": status, "ollama": resident_snapshot(client)}
 
 
 def collect(client, count=5, interval=2, *, sample=snapshot, sleeper=time.sleep):
