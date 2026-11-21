@@ -1285,6 +1285,16 @@ try
         smoother.Position(11_000) == new Point(300, 240),
         "smoothed movement preserves requested distance and average speed");
     smoother.Cancel();
+    var slowWalk = new AvatarWalkController();
+    Verify(slowWalk.Start(new Point(100, 240), 1, 400, 80,
+        workArea, avatarWindow, 20_000) &&
+        slowWalk.DurationMs == 5000 &&
+        slowWalk.Position(20_150).X > 100 &&
+        slowWalk.Position(20_300).X > slowWalk.Position(20_150).X &&
+        slowWalk.Position(22_500).X == 300 &&
+        slowWalk.Position(25_000).X == 500,
+        "long slow steps cruise after brief acceleration, without a sluggish start");
+    slowWalk.Cancel();
     Verify(AvatarWalkController.EnterOpacity(-100) == 0f &&
         AvatarWalkController.EnterOpacity(0) == 0f &&
         AvatarWalkController.EnterOpacity(
