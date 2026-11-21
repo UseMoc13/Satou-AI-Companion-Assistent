@@ -60,7 +60,14 @@ def load_profile(path, character):
     if not isinstance(data, dict) or data.get("schema") != 1 or not isinstance(data.get("characters"), dict):
         raise ValueError("Invalid voice preset file")
     values = data["characters"].get(character)
-    return defaults() if values is None else StudioProfile(**values).validate()
+    if values is None:
+        return defaults()
+    if not isinstance(values, dict):
+        raise ValueError("Invalid character preset")
+    try:
+        return StudioProfile(**values).validate()
+    except TypeError as exc:
+        raise ValueError("Invalid character preset fields") from exc
 
 
 def save_profile(path, character, profile):
