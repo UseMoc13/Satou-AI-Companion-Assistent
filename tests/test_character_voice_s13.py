@@ -22,6 +22,8 @@ class CharacterVoiceTests(unittest.TestCase):
         satou, capri = character_profile("satou"), character_profile("capri")
         self.assertNotEqual(satou.personality, capri.personality)
         self.assertEqual(satou.voice_backend, "supertonic")
+        self.assertEqual(satou.avatar_pack, "default")
+        self.assertEqual(capri.avatar_pack, "capri-desktop")
         self.assertEqual(capri.speaker_id, 53)
         self.assertEqual(capri.sample_language, "en")
 
