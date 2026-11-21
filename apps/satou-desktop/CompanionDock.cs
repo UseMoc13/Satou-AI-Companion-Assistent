@@ -195,6 +195,8 @@ internal sealed class CompanionDock : Form
         };
         Disposed += (_, _) =>
         {
+            summonHold.Stop();
+            summonHold.Dispose();
             tips.Dispose();
             foreach (var cached in fontCache.Values) cached.Dispose();
             fontCache.Clear();
