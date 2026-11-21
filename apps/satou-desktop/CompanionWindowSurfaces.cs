@@ -45,6 +45,68 @@ internal static class CompanionWindowSurfaces
     [DllImport("user32.dll")]
     private static extern IntPtr GetForegroundWindow();
 
+    private const uint GwHwndPrev = 3;
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetWindow(IntPtr handle, uint command);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetShellWindow();
+
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")]
+    private static extern int DwmGetRect(IntPtr hwnd, int attribute, out RECT value, int size);
+
+    [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")]
+    private static extern int DwmGetInt(IntPtr hwnd, int attribute, out int value, int size);
+
+    private static bool TryOccluderBounds(IntPtr handle, out Rectangle bounds)
+    {
+        bounds = Rectangle.Empty;
+        if (!IsWindowVisible(handle) || IsIconic(handle) ||
+            !GetWindowRect(handle, out var raw)) return false;
+        bounds = raw.Bounds;
+        try
+        {
+            // Ignore virtual desktop / suspended cloaked windows.
+            if (DwmGetInt(handle, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0)
+                return false;
+            // Exclude invisible resize borders, with raw bounds as fallback.
+            if (DwmGetRect(handle, 9, out var frame, Marshal.SizeOf<RECT>()) == 0 &&
+                frame.Right > frame.Left && frame.Bottom > frame.Top)
+                bounds = frame.Bounds;
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException) { }
+        return bounds.Width > 0 && bounds.Height > 0;
+    }
+
+    // Walk only windows ABOVE the support in actual desktop z-order, not
+    // just the foreground window. Return local clipped rectangles; never
+    // inspect contents, names, or change any application's z-order.
+    internal static Rectangle[] RestOcclusionRects(IntPtr support, Rectangle actor)
+    {
+        var clips = new List<Rectangle>();
+        if (support == IntPtr.Zero || actor.IsEmpty) return Array.Empty<Rectangle>();
+        try
+        {
+            IntPtr shell = GetShellWindow();
+            var visited = new HashSet<IntPtr> { support };
+            IntPtr cursor = support;
+            for (int i = 0; i < 256; i++)
+            {
+                cursor = GetWindow(cursor, GwHwndPrev);
+                if (cursor == IntPtr.Zero || !visited.Add(cursor)) break;
+                if (cursor == shell) continue;
+                GetWindowThreadProcessId(cursor, out uint pid);
+                if (pid == 0 || pid == (uint)Environment.ProcessId ||
+                    !TryOccluderBounds(cursor, out var bounds)) continue;
+                Rectangle clip = CompanionScenePolicy.LocalOcclusion(actor, bounds);
+                if (!clip.IsEmpty) clips.Add(clip);
+            }
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        { return Array.Empty<Rectangle>(); }
+        return clips.ToArray();
+    }
+
     internal static bool AttachedWindowExists(IntPtr handle) =>
         handle != IntPtr.Zero && IsWindow(handle);
 
