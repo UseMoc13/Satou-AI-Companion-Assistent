@@ -24,8 +24,8 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
     internal DockPreferences ToggleDim() => this with { Dimmed = !Dimmed };
 
     internal bool OnlyOpacityDiffers(DockPreferences other) =>
-        this with { OpacityPercent = other.OpacityPercent,
-            DimOpacityPercent = other.DimOpacityPercent, Dimmed = other.Dimmed } == other;
+        (this with { OpacityPercent = other.OpacityPercent,
+            DimOpacityPercent = other.DimOpacityPercent, Dimmed = other.Dimmed }) == other;
 
     [JsonIgnore]
     internal bool Valid => Theme is ("dark" or "light" or "violet" or "glass" or "capricorn" or "cyberchip") &&
