@@ -335,6 +335,36 @@ measured gains/tradeoffs and no regression in permission boundaries.
 5. Fail closed on cancellation, process crashes, stale observations,
    unsupported model capabilities and revoked permissions.
 
+## S11-A implementation — optional voice phase feed, pending Windows validation
+
+The S10.7 standalone WinForms prototype has now **passed the owner's
+Windows tests**, including successful build with .NET 10.0.404 and
+working resize/drag/mode controls. The owner reported **8 targeted
+bridge tests passing** and **1041 full Python tests (2 skipped)**.
+These results predate the new S11-A integration and are **not** proof
+that voice-linked mode already works.
+
+S11-A adds:
+- `python main.py --voice --avatar`, opt-in only; unchanged
+  `python main.py --voice` remains the stable headless mode.
+- `satou/desktop_bridge/voice_feed.py`, a one-way JSONL
+  voice-phase stream via **stdin of a locally spawned GUI child**.
+  Bounded queue and worker prevent GUI slowness from blocking voice.
+  No TCP listener, no transcript/audio/permissions sent to UI.
+- Optional `VoiceEngine` phase observer; events represent
+  `idle`, `recording`, `processing`, `confirming`, `speaking`.
+  Callback failures do not change voice state or tool permissions.
+- WinForms consumes the stream and displays colour/mouth/label changes,
+  while preserving chibi/full mode and mouse resize.
+- Focused regression tests for state changes and strict status payloads.
+
+**Next gate:** owner runs
+[`docs/VOICE_AVATAR_FEED_S11.md`](VOICE_AVATAR_FEED_S11.md);
+new WinForms compilation, targeted/full Python tests and live F7/F8/F9
+tests are required before accepting S11-A. Full sprite assets,
+subtitle synchronization, voice-source actions and live performance
+benchmarks remain future work.
+
 ## Progress snapshot — 21 Nov 2026
 
 **Implemented on branch** (not a completed Windows acceptance gate):
