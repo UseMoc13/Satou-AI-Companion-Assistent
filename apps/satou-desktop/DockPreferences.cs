@@ -15,9 +15,18 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
     bool LockPosition = false, bool Compact = false,
     string VerticalTextDirection = "bottom-to-top",
     string NameMode = "first-word", string CustomName = "",
-    string SpawnSide = "auto")
+    string SpawnSide = "auto", int DimOpacityPercent = 40, bool Dimmed = false)
 {
     internal static DockPreferences Default => new();
+    [JsonIgnore]
+    internal int EffectiveOpacityPercent => Dimmed ? Math.Min(OpacityPercent, DimOpacityPercent) : OpacityPercent;
+
+    internal DockPreferences ToggleDim() => this with { Dimmed = !Dimmed };
+
+    internal bool OnlyOpacityDiffers(DockPreferences other) =>
+        this with { OpacityPercent = other.OpacityPercent,
+            DimOpacityPercent = other.DimOpacityPercent, Dimmed = other.Dimmed } == other;
+
     [JsonIgnore]
     internal bool Valid => Theme is ("dark" or "light" or "violet" or "glass" or "capricorn" or "cyberchip") &&
         Orientation is ("horizontal" or "vertical") &&
@@ -26,7 +35,7 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
         ValidCustomName(CustomName) &&
         SpawnSide is ("auto" or "top" or "bottom" or "left" or "right") &&
         ScalePercent is >= 70 and <= 180 &&
-        OpacityPercent is >= 70 and <= 100 && Glow is ("off" or "low" or "medium" or "high") &&
+        OpacityPercent is >= 70 and <= 100 && DimOpacityPercent is >= 20 and <= 100 && Glow is ("off" or "low" or "medium" or "high") &&
         SummonMode is ("recall-hide" or "toggle") &&
         (X == null && Y == null || X is >= -100000 and <= 100000 && Y is >= -100000 and <= 100000);
 
