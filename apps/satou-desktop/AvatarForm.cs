@@ -95,12 +95,8 @@ public sealed class AvatarForm : Form
         menu.Items.Add("Anchor right", null, (_, _) => SetAnchor("right"));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Always on top", null, (_, _) => TopMost = !TopMost);
-        menu.Items.Add("Reset position to primary screen", null, (_, _) => {
-            var main = Screen.PrimaryScreen?.WorkingArea
-                ?? new Rectangle(0, 0, 1280, 720);
-            Location = new Point(main.Right - Width - 24,
-                                 main.Bottom - Height - 24);
-        });
+        menu.Items.Add("Reset position to primary screen", null,
+                       (_, _) => ResetPositionToPrimary());
         menu.Items.Add("Exit avatar", null, (_, _) => Close());
         avatarMenu = menu;
         // Right click opens chat directly. The legacy avatar actions
@@ -155,7 +151,12 @@ public sealed class AvatarForm : Form
                 SetHeight,
                 () => avatarHeight,
                 () => mode,
-                () => { ReloadSpriteAssets(); SetHeight(avatarHeight); }
+                () => { ReloadSpriteAssets(); SetHeight(avatarHeight); },
+                SetAnchor,
+                () => anchor,
+                value => TopMost = value,
+                () => TopMost,
+                ResetPositionToPrimary
             );
         if (!settingsPanel.Visible) settingsPanel.Show(this);
         settingsPanel.BringToFront();
@@ -249,6 +250,17 @@ public sealed class AvatarForm : Form
         mode = chosen;
         ReloadSpriteAssets();
         SetHeight(mode == "chibi" ? chibiHeight : fullHeight);
+    }
+
+    private void ResetPositionToPrimary()
+    {
+        var area = Screen.PrimaryScreen?.WorkingArea
+                   ?? new Rectangle(0, 0, 1280, 720);
+        Location = new Point(
+            Math.Clamp(area.Right - Width - 24, area.Left,
+                       Math.Max(area.Left, area.Right - Width)),
+            Math.Clamp(area.Bottom - Height - 24, area.Top,
+                       Math.Max(area.Top, area.Bottom - Height)));
     }
 
     private void SetAnchor(string value)
