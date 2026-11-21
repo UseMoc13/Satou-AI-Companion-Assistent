@@ -21,7 +21,7 @@ class CharacterProfile:
 
 CHARACTERS = {
     "satou": CharacterProfile(
-        "satou", "Satou", "original",
+        "satou", "Satou", "default",
         "Hangat, tenang, natural, membantu tanpa berlebihan.",
         "supertonic", "id", "Halo, aku Satou. Senang bisa menemanimu hari ini."),
     "capri": CharacterProfile(
