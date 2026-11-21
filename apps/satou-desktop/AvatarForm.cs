@@ -484,7 +484,9 @@ public sealed class AvatarForm : Form
                             Location = new Point(Math.Clamp(Location.X + Width / 2, min, max) - Width / 2, Location.Y);
                         }
                     }
-                    if (behaviorPreferences.WindowFacing(surfacePose) != previous.WindowFacing(surfacePose))
+                    if (behaviorPreferences.WindowFacing(surfacePose) != previous.WindowFacing(surfacePose) ||
+                        (behaviorPreferences.WindowInset(surfacePose) != previous.WindowInset(surfacePose) &&
+                         behaviorPreferences.WindowFacing(surfacePose) is 1 or 2))
                         lastFacingDirection = CompanionScenePolicy.RestFacing(behaviorPreferences.WindowFacing(surfacePose),
                             Location.X + Width / 2, ledge, lastFacingDirection, sceneRandom.NextDouble());
                 }
@@ -1057,7 +1059,9 @@ public sealed class AvatarForm : Form
         sceneAfterFacing = lastFacingDirection;
         if (landingWindow != IntPtr.Zero && CompanionWindowSurfaces.TryBounds(landingWindow, out var ledge))
             sceneAfterFacing = CompanionScenePolicy.RestFacing(behaviorPreferences.WindowFacing(after),
-                destination.X + Width / 2, ledge, lastFacingDirection, sceneRandom.NextDouble());
+                destination.X + Width / 2, Rectangle.Intersect(ledge, Screen.FromPoint(
+                    new Point(destination.X + Width / 2, destination.Y + Height / 2)).Bounds),
+                lastFacingDirection, sceneRandom.NextDouble());
         sceneAfterWindow = landingWindow;
         sceneAfterTaskbar = landingTaskbar;
         sceneTeleportDestination = destination;
