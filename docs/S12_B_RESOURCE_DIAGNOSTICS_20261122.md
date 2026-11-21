@@ -63,3 +63,35 @@ If the probe remains unavailable, inspect the fixed status and the
 manual command output before selecting any fallback. Do not treat
 unknown free VRAM as zero or as sufficient budget. S12-C benchmark
 remains the next planned milestone; model scheduling stays disabled.
+
+## S12-B2 — Windows subprocess execution
+
+Owner verified all 20 B1 tests. Manual nvidia-smi and its full CSV query
+succeeded: RTX 3050 Laptop GPU, 4096 MiB total, 2 MiB used, 3961 MiB
+free, utilization 0%. This is an observed cold snapshot, not a
+guaranteed available budget. The inventory still reported
+execution_failed; the exact OS exception was not yet exposed.
+
+B2 prefers conventional absolute Windows driver executable paths,
+supports Sysnative for 32-bit Python under WOW64, passes executable
+explicitly and uses DEVNULL stdin, retries process creation once
+without CREATE_NO_WINDOW on Windows OSError, and preserves sanitized
+numeric winerror/errno on failure. Timeout and nonzero exit policies
+remain bounded. Normal console creation on fallback may briefly show
+a console. No shell, raw exception details, driver or model changes.
+Five added tests, 25 focused / 1126 full expected, not yet run here.
+
+```powershell
+git pull origin feature/s12-b-resource-diagnostics
+python -m unittest discover -s tests -p "test_resource_diagnostics_s12.py" -v
+python -m scripts.audit_resources_s12 --samples 1 --label cold
+ollama list
+```
+
+If still failing, share the exact numeric status. Verify the equivalent
+Python invocation separately (local stdout; executable path may be shown):
+```powershell
+python -c "import subprocess,shutil; p=shutil.which('nvidia-smi.exe'); print(p); print(subprocess.run([p,'--query-gpu=index,name,memory.total,memory.used,memory.free,utilization.gpu','--format=csv,noheader,nounits'],stdin=subprocess.DEVNULL,capture_output=True,text=True,timeout=5).stdout)"
+```
+Only rerun warm-idle when the probe works; keep Satou running in the
+other terminal. No capacity guesses or automatic scheduling.
