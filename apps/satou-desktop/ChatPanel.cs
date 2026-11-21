@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
+using System.Globalization;
 using System.Text;
 using System.Windows.Forms;
 
@@ -18,8 +19,13 @@ internal sealed class ChatPanel : Form
     {
         public string Id { get; init; } = "";
         public string Question { get; init; } = "";
-        public string Answer { get; set; } = "Satou sedang menyiapkan jawaban...";
+        public string Answer { get; set; } = "";
+        public string Partial { get; set; } = "";
+        public bool Final { get; set; }
         public bool IsError { get; set; }
+        public bool Finished { get; set; }
+        public int RevealCount { get; set; }
+        public int[] TextElements { get; set; } = Array.Empty<int>();
     }
 
     private static readonly Color Background = Color.FromArgb(22, 24, 29);
@@ -46,12 +52,23 @@ internal sealed class ChatPanel : Form
     private readonly Func<string, string, bool> submitChat;
     private readonly System.Windows.Forms.Timer responseWatchdog = new() { Interval = 120000 };
     private string? awaitingId;
+    private string? activeTurnId;
+    private string preview = "";
+    private ChatPreferences preferences;
+    private readonly string? projectRoot;
+    private readonly System.Windows.Forms.Timer revealTimer = new() { Interval = 100 };
+    private bool resizing;
+    private bool applyingSize;
+    private bool passiveShow;
+    private int elapsedRevealTicks;
     private string voicePhase = "idle";
     private bool showAll;
     private int currentPage;
 
-    public ChatPanel(Action settings, Func<string, string, bool> submit)
+    public ChatPanel(Action settings, Func<string, string, bool> submit, string? root)
     {
+        projectRoot = root;
+        preferences = ChatPreferences.Load(root);
         openSettings = settings;
         submitChat = submit;
 
@@ -60,8 +77,8 @@ internal sealed class ChatPanel : Form
         ShowInTaskbar = false;
         FormBorderStyle = FormBorderStyle.None;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(450, 420);
-        MinimumSize = new Size(300, 230);
+        ClientSize = new Size(preferences.Width, preferences.Height);
+        MinimumSize = new Size(330, 180);
         BackColor = Background;
         ForeColor = Foreground;
         Font = chromeFont;
@@ -104,6 +121,7 @@ internal sealed class ChatPanel : Form
         {
             showAll = !showAll;
             RenderConversation();
+            FitWindow();
         }, icon: false);
         var dragSpace = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
         Point dragStart = Point.Empty;
@@ -182,6 +200,18 @@ internal sealed class ChatPanel : Form
             ShowAnswer(id, "Tidak ada jawaban dari backend. Periksa koneksi "
                 + "avatar lalu restart mode --voice --avatar.", true);
         };
+        revealTimer.Tick += (_, _) => AdvanceReveal();
+        ResizeBegin += (_, _) => resizing = true;
+        ResizeEnd += (_, _) =>
+        {
+            resizing = false;
+            preferences = preferences with {
+                Width = Math.Clamp(Width, 330, 1100),
+                Height = preferences.SizeMode == "fixed" ? Math.Clamp(Height, 180, 900) : preferences.Height,
+            };
+            ChatPreferences.Save(projectRoot, preferences);
+            FitWindow();
+        };
         RenderConversation();
 
         FormClosing += (_, args) =>
@@ -199,6 +229,7 @@ internal sealed class ChatPanel : Form
         if (disposing)
         {
             responseWatchdog.Dispose();
+            revealTimer.Dispose();
             hints.Dispose();
         }
         base.Dispose(disposing);
@@ -252,10 +283,12 @@ internal sealed class ChatPanel : Form
         if (showAll || turns.Count == 0) return;
         currentPage = Math.Clamp(currentPage + direction, 0, turns.Count - 1);
         RenderConversation();
+        FitWindow();
     }
 
-    private void RenderConversation()
+    private void RenderConversation(bool followEnd = false)
     {
+        conversation.SuspendLayout();
         conversation.Clear();
         if (turns.Count == 0)
         {
@@ -274,6 +307,13 @@ internal sealed class ChatPanel : Form
             currentPage = Math.Clamp(currentPage, 0, turns.Count - 1);
             AddTurn(turns[currentPage]);
         }
+        if (!string.IsNullOrWhiteSpace(preview))
+        {
+            AddLine(preview, Accent, question: true);
+            AddLine("F7 koreksi · F8 konfirmasi · F9 ulang · ESC batal", Muted);
+        }
+        else if (voicePhase == "recording")
+            AddLine("Mendengarkan… F9 untuk selesai", Muted);
         var count = turns.Count;
         pageIndicator.Text = count == 0 ? "0 / 0"
             : showAll ? $"{count}" : $"{currentPage + 1} / {count}";
@@ -282,8 +322,9 @@ internal sealed class ChatPanel : Form
         showAllButton.Text = showAll ? "Single" : "Show All";
         showAllButton.AccessibleName = showAll ? "Tampilkan satu chat" : "Tampilkan semua chat";
         hints.SetToolTip(showAllButton, showAllButton.AccessibleName);
-        conversation.SelectionStart = 0;
+        conversation.SelectionStart = followEnd ? conversation.TextLength : 0;
         conversation.ScrollToCaret();
+        conversation.ResumeLayout();
     }
 
     private void AddTurn(ChatTurn turn)
@@ -291,8 +332,9 @@ internal sealed class ChatPanel : Form
         // Questions on the right, answers on the left. No repeated role labels.
         AddLine(turn.Question, Accent, question: true);
         AddLine("", Muted);
-        AddLine(turn.Answer, turn.IsError ? Color.FromArgb(240, 160, 168)
-            : turn.Id == awaitingId ? Muted : Foreground);
+        string displayed = VisibleAnswer(turn);
+        AddLine(displayed, turn.IsError ? Color.FromArgb(240, 160, 168)
+            : displayed == "Menyiapkan jawaban…" ? Muted : Foreground);
         AddLine("", Muted);
     }
 
@@ -334,15 +376,90 @@ internal sealed class ChatPanel : Form
             return;
         }
         awaitingId = id;
+        activeTurnId = id;
         input.Clear();
         input.Enabled = false;
         input.PlaceholderText = "Satou sedang menjawab…";
         responseWatchdog.Start();
+        AddQuestion(id, question);
+    }
+
+    private void AddQuestion(string id, string question)
+    {
+        if (turns.Any(x => x.Id == id)) return;
         if (turns.Count >= MaxVisibleTurns) turns.RemoveAt(0);
         turns.Add(new ChatTurn { Id = id, Question = question });
+        activeTurnId = id;
         currentPage = turns.Count - 1;
         showAll = false;
+        preview = "";
+        elapsedRevealTicks = 0;
         RenderConversation();
+        FitWindow();
+    }
+
+    public void ShowVoiceQuestion(string id, string question) => AddQuestion(id, question);
+
+    public void ShowVoicePreview(string text)
+    {
+        preview = text;
+        RenderConversation(true);
+        FitWindow();
+    }
+
+    public void ShowPartial(string id, string text)
+    {
+        var turn = turns.FirstOrDefault(x => x.Id == id);
+        if (turn == null || turn.Finished) return;
+        turn.Partial = text;
+        if (showAll || currentPage == turns.IndexOf(turn))
+        {
+            RenderConversation(true);
+            FitWindow();
+        }
+    }
+
+    private string VisibleAnswer(ChatTurn turn)
+    {
+        if (turn.IsError || turn.Finished || preferences.RevealMode == "immediate")
+            return turn.Final ? turn.Answer : turn.Partial.Length > 0 ? turn.Partial : "Menyiapkan jawaban…";
+        if (preferences.RevealMode == "after") return "Menyiapkan jawaban…";
+        if (voicePhase != "speaking") return "Menyiapkan jawaban…";
+        if (preferences.RevealMode == "instant")
+            return turn.Final ? turn.Answer : turn.Partial.Length > 0 ? turn.Partial : "Menyiapkan jawaban…";
+        // Chunk events track real audio boundaries. Non-streaming backends use
+        // an estimated grapheme rate, starting only at the actual speaking event.
+        if (preferences.RevealMode == "sync" && turn.Partial.Length > 0) return turn.Partial;
+        var source = turn.Final ? turn.Answer : turn.Partial;
+        var elements = turn.Final ? turn.TextElements : StringInfo.ParseCombiningCharacters(source);
+        if (turn.RevealCount == 0) return "";
+        if (turn.RevealCount >= elements.Length) return source;
+        return source[..elements[turn.RevealCount]];
+    }
+
+    private void AdvanceReveal()
+    {
+        var turn = turns.FirstOrDefault(x => x.Id == activeTurnId);
+        if (turn == null || turn.Finished || voicePhase != "speaking")
+        {
+            revealTimer.Stop();
+            return;
+        }
+        if (preferences.RevealMode is not ("sync" or "typewriter") ||
+            (preferences.RevealMode == "sync" && turn.Partial.Length > 0)) return;
+        var source = turn.Final ? turn.Answer : turn.Partial;
+        int length = turn.Final ? turn.TextElements.Length : StringInfo.ParseCombiningCharacters(source).Length;
+        elapsedRevealTicks++;
+        int step = elapsedRevealTicks * preferences.RevealSpeed / 10 -
+            (elapsedRevealTicks - 1) * preferences.RevealSpeed / 10;
+        int target = Math.Min(length, turn.RevealCount + step);
+        if (target == turn.RevealCount) return;
+        turn.RevealCount = target;
+        if (showAll || currentPage == turns.IndexOf(turn))
+        {
+            RenderConversation(true);
+            FitWindow();
+        }
     }
 
     public void ShowAnswer(string requestId, string answer, bool isError)
@@ -350,7 +467,10 @@ internal sealed class ChatPanel : Form
         var turn = turns.FirstOrDefault(x => x.Id == requestId);
         if (turn == null) return;
         turn.Answer = answer;
+        turn.Final = true;
+        turn.TextElements = StringInfo.ParseCombiningCharacters(answer);
         turn.IsError = isError;
+        if (isError || voicePhase == "idle") turn.Finished = true;
         if (awaitingId == requestId)
         {
             responseWatchdog.Stop();
@@ -360,12 +480,36 @@ internal sealed class ChatPanel : Form
             if (Visible) input.Focus();
         }
         RenderConversation();
+        FitWindow();
     }
 
     public void NotifyVoicePhase(string phase)
     {
         voicePhase = phase;
+        if (phase == "recording" || phase == "idle") preview = "";
+        if (phase == "speaking")
+        {
+            elapsedRevealTicks = 0;
+            revealTimer.Start();
+        }
+        if (phase == "idle")
+        {
+            revealTimer.Stop();
+            var turn = turns.FirstOrDefault(x => x.Id == activeTurnId);
+            if (turn != null && turn.Final) turn.Finished = true;
+            else if (turn != null && turn.Id != awaitingId)
+            {
+                turn.Answer = turn.Partial.Length == 0 ? "[Respons tidak tersedia]" : turn.Partial + "\n\n[Respons tidak selesai]";
+                turn.Final = true;
+                turn.Finished = true;
+                turn.IsError = true;
+            }
+            activeTurnId = null;
+        }
+        if (phase == "processing") preview = "";
         UpdateInputHint();
+        RenderConversation();
+        FitWindow();
     }
 
     private void UpdateInputHint()
@@ -376,8 +520,65 @@ internal sealed class ChatPanel : Form
             : "Tanya Satou… (Enter)";
     }
 
-    public void ShowNear(Form avatar)
+    public ChatPreferences Preferences => preferences;
+
+    public void ApplyPreferences(ChatPreferences value)
     {
+        preferences = value;
+        ChatPreferences.Save(projectRoot, value);
+        RenderConversation();
+        FitWindow();
+    }
+
+    private void FitWindow()
+    {
+        if (resizing || applyingSize || !Visible) return;
+        var area = Screen.FromControl(this).WorkingArea;
+        int width = Math.Min(preferences.Width, area.Width);
+        int height = preferences.Height;
+        if (preferences.SizeMode == "adaptive" && !showAll)
+        {
+            var turn = turns.Count == 0 ? null : turns[Math.Clamp(currentPage, 0, turns.Count - 1)];
+            var content = turn == null ? "" : turn.Question + "\n\n" + VisibleAnswer(turn);
+            if (preview.Length > 0) content += "\n" + preview + "\nF7 F8 F9 ESC";
+            var measured = TextRenderer.MeasureText(content, messageFont,
+                new Size(Math.Max(100, width - 80), 10000),
+                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix);
+            height = Math.Clamp(measured.Height + 150, 210, Math.Min(780, Math.Max(210, area.Height - 30)));
+        }
+        applyingSize = true;
+        try
+        {
+            Size = new Size(Math.Max(MinimumSize.Width, width),
+                Math.Max(MinimumSize.Height, Math.Min(height, area.Height)));
+            Location = new Point(Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width)),
+                Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height)));
+        }
+        finally { applyingSize = false; }
+    }
+
+    protected override bool ShowWithoutActivation => passiveShow;
+
+    // Resize from any border without adding permanent UI controls.
+    protected override void WndProc(ref Message m)
+    {
+        base.WndProc(ref m);
+        if (m.Msg != 0x0084 || m.Result != (IntPtr)1) return;
+        var point = PointToClient(new Point(unchecked((short)(long)m.LParam),
+            unchecked((short)((long)m.LParam >> 16))));
+        int edge = Math.Max(5, DeviceDpi * 6 / 96);
+        bool l = point.X < edge, r = point.X >= ClientSize.Width - edge;
+        bool t = point.Y < edge, b = point.Y >= ClientSize.Height - edge;
+        int hit = t && l ? 13 : t && r ? 14 : b && l ? 16 : b && r ? 17 :
+            l ? 10 : r ? 11 : t ? 12 : b ? 15 : 1;
+        if (preferences.SizeMode == "adaptive" && (t || b))
+            hit = l ? 10 : r ? 11 : 1;
+        m.Result = (IntPtr)hit;
+    }
+
+    public void ShowNear(Form avatar, bool activate = true)
+    {
+        if (Visible && !activate) return;
         var area = Screen.FromControl(avatar).WorkingArea;
         var preferred = avatar.Left > area.Left + Width + 16
             ? avatar.Left - Width - 12 : avatar.Right + 12;
@@ -385,8 +586,15 @@ internal sealed class ChatPanel : Form
         var y = Math.Clamp(avatar.Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
         Location = new Point(x, y);
         TopMost = avatar.TopMost;
-        if (!Visible) Show(avatar);
-        BringToFront();
-        if (input.Enabled) input.Focus();
+        passiveShow = !activate;
+        try { if (!Visible) Show(avatar); }
+        finally { passiveShow = false; }
+        FitWindow();
+        if (activate)
+        {
+            BringToFront();
+            Activate();
+            if (input.Enabled) input.Focus();
+        }
     }
 }

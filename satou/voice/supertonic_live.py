@@ -23,7 +23,7 @@ _END = object()
 
 
 def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
-                            on_speaking=None, *, synth=None, player=None):
+                            on_speaking=None, *, synth=None, player=None, on_chunk=None):
     """Stream text and audio without saving a partial cancelled LLM turn.
 
     `synth` is injectable for offline tests; production uses the persistent
@@ -120,7 +120,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         previous = lang if lang in ("id", "en") else previous
                         index = produced
                         produced += 1
-                        if not offer((index, path, lang)):
+                        if not offer((index, path, lang, piece)):
                             return
 
                 for token in tokens:
@@ -160,7 +160,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                     continue
                 if item is _END:
                     break
-                index, wav, lang = item
+                index, wav, lang, piece = item
                 if first_audio is None:
                     first_audio = time.perf_counter() - started
                     if profile:
@@ -170,7 +170,12 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                     wait_ms = max(0.0, (t0 - last_playback_end) * 1000)
                     print(f"[Profile] Supertonic inter-chunk queue wait: {wait_ms:.0f}ms "
                           f"(chunk {index + 1}; excludes WAV edge padding)")
-                play_audio(wav, cancel, on_speaking if index == 0 else None)
+                def audio_started():
+                    if index == 0 and on_speaking:
+                        on_speaking()
+                    if on_chunk:
+                        on_chunk(piece)
+                play_audio(wav, cancel, audio_started if on_chunk else (on_speaking if index == 0 else None))
                 last_playback_end = time.perf_counter()
                 stats["playback"] += time.perf_counter() - t0
                 played += 1

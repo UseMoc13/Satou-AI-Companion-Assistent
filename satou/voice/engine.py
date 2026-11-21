@@ -13,6 +13,7 @@ import tempfile
 import threading
 import time
 import wave
+import uuid
 
 
 SAMPLE_RATE = 16000
@@ -43,11 +44,13 @@ class VoiceEngine:
     """
 
     def __init__(self, assistant, *, max_seconds: int = 60,
-                 phase_listener: Callable[[VoicePhase], None] | None = None):
+                 phase_listener: Callable[[VoicePhase], None] | None = None,
+                 visual_feed=None):
         self.assistant = assistant
         self.settings = assistant.settings
         self.max_seconds = max_seconds
         self._phase_listener = phase_listener
+        self._visual_feed = visual_feed
         self._phase = VoicePhase.IDLE
         self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
@@ -233,8 +236,32 @@ class VoiceEngine:
         if self.settings.profile and not cancel.is_set():
             print(f"[Profile] TTS backend: {backend}")
 
+    def _visual(self, method, *args, **kwargs):
+        # Display-only observer; never affect the voice or permission path.
+        if getattr(self, "_visual_feed", None) is not None:
+            try:
+                getattr(self._visual_feed, method)(*args, **kwargs)
+            except Exception:
+                pass
+
     def _process_turn(self, audio: bytes | None, cancel: threading.Event,
                       confirmed_text: str | None = None) -> None:
+        visual_id = None
+        visual_final = False
+        visual_parts = []
+
+        def visual_answer(answer):
+            nonlocal visual_final
+            if visual_id is not None:
+                self._visual("publish_result", visual_id, answer)
+                visual_final = True
+
+        def visual_chunk(piece):
+            if visual_id is not None and not cancel.is_set():
+                visual_parts.append(piece)
+                self._visual("publish_voice_text", "voice.partial", visual_id,
+                             " ".join(visual_parts))
+
         try:
             if confirmed_text is not None:
                 transcript = confirmed_text
@@ -390,6 +417,9 @@ class VoiceEngine:
                         print(retry_voice_tool_message())
                     return
             # Transcribed audio remains chat input, never executable CLI.
+            if getattr(self, "_visual_feed", None) is not None and not cancel.is_set():
+                visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                self._visual("publish_voice_text", "voice.question", visual_id, transcript)
             from satou.voice.tts import tts_backend
             from satou.voice.voice_profiles import selected_piper_model
             active_piper_model = selected_piper_model(self.settings)
@@ -412,9 +442,11 @@ class VoiceEngine:
                 )
                 result = speak_token_stream(
                     tokens, self.settings, cancel, on_speaking=on_speaking,
+                    **({"on_chunk": visual_chunk} if visual_id else {}),
                 )
                 if result["complete"] and result["answer"]:
                     print(f"\n{self.settings.name} [stream] > {result['answer']}")
+                    visual_answer(result['answer'])
                 if self.settings.profile:
                     print(f"[Profile] Live response + TTS: {time.perf_counter()-started:.2f}s")
                 return
@@ -437,9 +469,11 @@ class VoiceEngine:
                 )
                 result = speak_supertonic_stream(
                     tokens, self.settings, cancel, on_speaking=on_speaking,
+                    **({"on_chunk": visual_chunk} if visual_id else {}),
                 )
                 if result["complete"] and result["answer"]:
                     print(f"\\n{self.settings.name} [supertonic-stream] > {result['answer']}")
+                    visual_answer(result['answer'])
                 if self.settings.profile:
                     print(f"[Profile] Live Supertonic response + TTS: "
                           f"{time.perf_counter()-started:.2f}s")
@@ -453,6 +487,7 @@ class VoiceEngine:
             if cancel.is_set():
                 return
             print(f"\n{self.settings.name} [{backend}] > {reply}")
+            visual_answer(reply)
             started = time.perf_counter()
             self._speak(reply, cancel)
             if self.settings.profile:
@@ -460,6 +495,13 @@ class VoiceEngine:
         except Exception as exc:
             self.events.put(("warning", f"Voice error: {exc}"))
         finally:
+            if visual_id is not None and not visual_final:
+                # Partial streamed speech is visible, but not represented as a completed answer.
+                partial = " ".join(visual_parts)
+                self._visual("publish_result", visual_id,
+                             (partial + "\n\n" if partial else "") +
+                             ("[Dihentikan]" if cancel.is_set() else "[Respons tidak selesai]"),
+                             error=True)
             self.events.put(("done", cancel))
 
     def _await_confirmation_audio_idle(self, timeout: float = 12.0) -> bool:
@@ -678,6 +720,41 @@ class VoiceEngine:
                 print("  (daftar dibatasi 100 file)")
         print("[Satou] S7.2 selesai: tool baca-saja dijalankan.")
 
+    def _speak_gui_answer(self, request_id, answer, cancel, feed):
+        # Reuse the configured streaming synthesis backend for already-generated
+        # text. No second LLM call. Other TTS backends retain the existing path.
+        from satou.voice.tts import tts_backend
+        from satou.voice.voice_profiles import selected_piper_model
+        if not getattr(self.settings, "llm_streaming", False):
+            self._speak(answer, cancel)
+            return
+        backend = tts_backend(getattr(self.settings, "tts_backend", "auto"),
+                              selected_piper_model(self.settings))
+        stream = None
+        if backend == "supertonic" and getattr(self.settings, "supertonic_live_stream", False):
+            from satou.voice.supertonic_live import speak_supertonic_stream
+            stream = speak_supertonic_stream
+        elif backend == "piper" and getattr(self.settings, "tts_chunked", True):
+            from satou.voice.live_stream import speak_token_stream
+            from satou.voice.piper_backend import PIPER_ENGINE
+            PIPER_ENGINE.load(selected_piper_model(self.settings))
+            stream = speak_token_stream
+        if stream is None:
+            self._speak(answer, cancel)
+            return
+        parts = []
+        def on_chunk(piece):
+            parts.append(piece)
+            try:
+                feed.publish_voice_text("voice.partial", request_id, " ".join(parts))
+            except Exception:
+                pass
+        import re
+        tokens = iter(re.findall(r"\S+\s*|\s+", answer))
+        stream(tokens, self.settings, cancel,
+               on_speaking=lambda: self.events.put(("speaking", None)),
+               on_chunk=on_chunk)
+
     def _process_gui_chat(self, request_id: str, text: str, cancel: threading.Event,
                           feed) -> None:
         """Run normal local text Q&A, with shared voice/GUI turn exclusion.
@@ -699,7 +776,7 @@ class VoiceEngine:
                 try:
                     if not cancel.is_set() and self._await_confirmation_audio_idle():
                         if not cancel.is_set():
-                            self._speak(answer, cancel)
+                            self._speak_gui_answer(request_id, answer, cancel, feed)
                     elif not cancel.is_set():
                         self.events.put(("warning", "Audio konfirmasi masih aktif; "
                                          "jawaban teks tidak dibacakan."))
@@ -780,6 +857,7 @@ class VoiceEngine:
                 from satou.voice.contextual_corrector import CorrectionProposal, proposal_prompt
                 if isinstance(payload, CorrectionProposal):
                     self._pending_transcript = payload.proposed
+                    self._visual("publish_voice_text", "voice.preview", "voice-preview", payload.proposed)
                     self._pending_correction = payload
                     self.phase = VoicePhase.CONFIRMING
                     self._confirmation_prompt_started = time.perf_counter()
@@ -790,6 +868,7 @@ class VoiceEngine:
                 from satou.voice.confirmation import confirmation_prompt
                 self._pending_correction = None
                 self._pending_transcript = str(payload)
+                self._visual("publish_voice_text", "voice.preview", "voice-preview", self._pending_transcript)
                 self.phase = VoicePhase.CONFIRMING
                 self._confirmation_prompt_started = time.perf_counter()
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
@@ -833,6 +912,7 @@ class VoiceEngine:
                             self._pending_transcript = validated
                             # Manual edits never constitute approval of a suggested alias.
                             self._pending_correction = None
+                        self._visual("publish_voice_text", "voice.preview", "voice-preview", self._pending_transcript)
                         print(f"[Satou] Teks siap: {self._pending_transcript!r}. Tekan F8 untuk mengirim, F9 untuk merekam ulang, ESC untuk batal.")
                 else:
                     print("[Satou] Koreksi dibatalkan; transkrip lama tetap ada.")

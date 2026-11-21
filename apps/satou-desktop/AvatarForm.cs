@@ -81,7 +81,7 @@ public sealed class AvatarForm : Form
             Screen.AllScreens.Select(screen => screen.WorkingArea).ToArray());
 
         // Right click always opens the minimal chat. Visual controls live in Settings.
-        chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat);
+        chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root);
 
         animation.Tick += (_, _) => { frame++; Invalidate(); };
         UpdateAnimationCadence();
@@ -129,7 +129,9 @@ public sealed class AvatarForm : Form
                 value => TopMost = value,
                 () => TopMost,
                 ResetPositionToPrimary,
-                () => Close()
+                () => Close(),
+                () => chatPanel!.Preferences,
+                value => chatPanel!.ApplyPreferences(value)
             );
         if (!settingsPanel.Visible) settingsPanel.Show(this);
         settingsPanel.BringToFront();
@@ -338,7 +340,7 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
-                if (packetType == "chat.result" || packetType == "chat.error")
+                if (packetType is "chat.result" or "chat.error" or "voice.question" or "voice.partial" or "voice.preview")
                 {
                     if (!root.TryGetProperty("request_id", out var id) ||
                         id.ValueKind != JsonValueKind.String ||
@@ -350,9 +352,14 @@ public sealed class AvatarForm : Form
                     if (requestId == null || response.Length > 5000) continue;
                     if (!IsDisposed && !closing && IsHandleCreated)
                         BeginInvoke((Action)(() => {
-                            if (!closing && !IsDisposed)
-                                chatPanel?.ShowAnswer(requestId, response,
-                                    packetType == "chat.error");
+                            if (closing || IsDisposed || chatPanel == null) return;
+                            switch (packetType)
+                            {
+                                case "voice.preview": chatPanel.ShowVoicePreview(response); break;
+                                case "voice.question": chatPanel.ShowVoiceQuestion(requestId, response); break;
+                                case "voice.partial": chatPanel.ShowPartial(requestId, response); break;
+                                default: chatPanel.ShowAnswer(requestId, response, packetType == "chat.error"); break;
+                            }
                         }));
                     continue;
                 }
@@ -370,6 +377,8 @@ public sealed class AvatarForm : Form
                     if (voicePhase != value) phaseStartedAt = Environment.TickCount64;
                     voicePhase = value;
                     chatPanel?.NotifyVoicePhase(value);
+                    if (value == "recording" && chatPanel?.Preferences.AutoOpenVoice == true)
+                        chatPanel.ShowNear(this, activate: false);
                     status = "Voice: " + value;
                     UpdateAnimationCadence();
                     Invalidate();

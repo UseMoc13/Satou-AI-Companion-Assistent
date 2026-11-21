@@ -33,6 +33,8 @@ internal sealed class SettingsForm : Form
     private readonly Func<bool> isAlwaysOnTop;
     private readonly Action resetPosition;
     private readonly Action exitAvatar;
+    private readonly Func<ChatPreferences> getChatPreferences;
+    private readonly Action<ChatPreferences> setChatPreferences;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -46,7 +48,8 @@ internal sealed class SettingsForm : Form
                         Func<string> getMode, Action onReload,
                         Action<string> onAnchor, Func<string> getAnchor,
                         Action<bool> onAlwaysOnTop, Func<bool> getAlwaysOnTop,
-                        Action onResetPosition, Action onExitAvatar)
+                        Action onResetPosition, Action onExitAvatar,
+                        Func<ChatPreferences> getChat, Action<ChatPreferences> setChat)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -60,6 +63,8 @@ internal sealed class SettingsForm : Form
         isAlwaysOnTop = getAlwaysOnTop;
         resetPosition = onResetPosition;
         exitAvatar = onExitAvatar;
+        getChatPreferences = getChat;
+        setChatPreferences = setChat;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -79,7 +84,7 @@ internal sealed class SettingsForm : Form
             Padding = new Point(12, 6),
             DrawMode = TabDrawMode.OwnerDrawFixed,
             SizeMode = TabSizeMode.Fixed,
-            ItemSize = new Size(112, 34),
+            ItemSize = new Size(98, 34),
         };
         tabs.DrawItem += (_, e) =>
         {
@@ -93,6 +98,7 @@ internal sealed class SettingsForm : Form
                 TextFormatFlags.EndEllipsis);
         };
         tabs.TabPages.Add(BuildAppearance());
+        tabs.TabPages.Add(BuildChat());
         tabs.TabPages.Add(BuildFields("AI Models",
             "Model AI lokal (Ollama)",
             "Gunakan nama model yang sudah terpasang di Ollama. Simpan, lalu restart Satou.",
@@ -182,6 +188,45 @@ internal sealed class SettingsForm : Form
         result.FlatAppearance.BorderColor = Color.FromArgb(66, 74, 99);
         result.Click += handler;
         return result;
+    }
+
+    private TabPage BuildChat()
+    {
+        var page = NewPage("Chat");
+        var panel = Stack(page);
+        var pref = getChatPreferences();
+        panel.Controls.Add(TextLine("Chat & subtitle", 38, true));
+        panel.Controls.Add(TextLine("Pilihan langsung berlaku; tidak perlu restart Satou.", 32));
+        ComboBox Choice(string label, string[] items, int index)
+        {
+            panel.Controls.Add(TextLine(label, 28, true));
+            var box = new ComboBox { Width = 564, DropDownStyle = ComboBoxStyle.DropDownList,
+                BackColor = Surface, ForeColor = Foreground, FlatStyle = FlatStyle.Flat };
+            box.Items.AddRange(items); box.SelectedIndex = index; panel.Controls.Add(box); return box;
+        }
+        var mode = Choice("Tampilan jawaban", new[] { "Instant saat suara mulai", "Sinkron suara (per bagian / estimasi)",
+            "Setelah suara selesai", "Langsung saat teks tersedia", "Typewriter (karakter bertahap)" },
+            pref.RevealMode switch { "sync" => 1, "after" => 2, "immediate" => 3, "typewriter" => 4, _ => 0 });
+        var size = Choice("Ukuran chat", new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
+        NumericUpDown Number(string name, int min, int max, int value)
+        {
+            panel.Controls.Add(TextLine(name, 27, true));
+            var n = new NumericUpDown { Minimum = min, Maximum = max, Value = value,
+                Width = 200, BackColor = Surface, ForeColor = Foreground };
+            panel.Controls.Add(n); return n;
+        }
+        var width = Number("Lebar jendela (px)", 330, 1100, pref.Width);
+        var height = Number("Tinggi mode fixed (px)", 180, 900, pref.Height);
+        var speed = Number("Kecepatan typewriter / fallback (karakter/detik)", 5, 60, pref.RevealSpeed);
+        var auto = new CheckBox { Text = "Buka chat otomatis saat F9 (tanpa fokus)", Width = 564, Height = 34,
+            Checked = pref.AutoOpenVoice, ForeColor = Foreground, BackColor = Background };
+        panel.Controls.Add(auto);
+        panel.Controls.Add(MakeButton("Terapkan pengaturan chat", (_, _) => setChatPreferences(new ChatPreferences(
+            new[] { "instant", "sync", "after", "immediate", "typewriter" }[mode.SelectedIndex],
+            size.SelectedIndex == 1 ? "adaptive" : "fixed", (int)width.Value, (int)height.Value,
+            (int)speed.Value, auto.Checked))));
+        panel.Controls.Add(TextLine("Tarik pinggir jendela untuk ubah ukuran. Adaptive mengatur tinggi; Show All memakai tinggi fixed.", 44));
+        return page;
     }
 
     private TabPage BuildAppearance()

@@ -132,6 +132,21 @@ try
         ["SATOU_SUPERTONIC_VOICE"] = "F6",
     }, out _), "unsupported Supertonic voice rejected");
 
+    Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "default chat preferences");
+    var chat = ChatPreferences.Default with { RevealMode = "sync", SizeMode = "adaptive",
+        Width = 620, Height = 380, RevealSpeed = 25, AutoOpenVoice = false };
+    ChatPreferences.Save(root, chat);
+    Verify(ChatPreferences.Load(root) == chat, "chat settings persist across restart");
+    ChatPreferences.Save(root, chat with { Width = -20 });
+    Verify(ChatPreferences.Load(root) == chat, "invalid chat settings preserve previous values");
+    var chatFile = Path.Combine(root, "workspace", "avatar", "chat-preferences.json");
+    var chatJson = File.ReadAllText(chatFile);
+    Verify(!chatJson.Contains("transcript", StringComparison.OrdinalIgnoreCase) &&
+           !chatJson.Contains("permission", StringComparison.OrdinalIgnoreCase),
+           "chat preferences contain visual settings only");
+    File.WriteAllText(chatFile, "{bad");
+    Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "invalid chat file recovers to defaults");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

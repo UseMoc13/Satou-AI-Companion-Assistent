@@ -50,6 +50,24 @@ class GuiChatProtocolTests(unittest.TestCase):
             with self.subTest(data=data[:30]):
                 self.assertIsNone(validate_gui_chat(data))
 
+    def test_subtitle_packets_are_display_only_and_bounded(self):
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._closed = False
+        feed._messages = queue.Queue(maxsize=16)
+        feed._process = SimpleNamespace(poll=lambda: None)
+        feed.publish_voice_text("voice.preview", "voice-preview", "Halo 😊")
+        feed.publish_voice_text("voice.question", "chat-voice-1", "Halo")
+        feed.publish_voice_text("voice.partial", "chat-voice-1", "x" * 5000)
+        feed.publish_voice_text("tool.execute", "chat-voice-1", "bad")
+        feed.publish_voice_text("voice.question", "../bad", "bad")
+        packets = [json.loads(feed._messages.get_nowait()) for _ in range(3)]
+        self.assertEqual([x["type"] for x in packets],
+                         ["voice.preview", "voice.question", "voice.partial"])
+        self.assertEqual(packets[0]["payload"]["text"], "Halo 😊")
+        self.assertEqual(len(packets[-1]["payload"]["text"]), 4000)
+        self.assertTrue(feed._messages.empty())
+        self.assertIsNone(validate_gui_chat(json.dumps(packets[1])))
+
     def test_reply_packet_carries_no_permission_grants(self):
         feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
         feed._closed = False
@@ -239,6 +257,52 @@ class GuiChatVoiceLoopTests(unittest.TestCase):
             voice._process_gui_chat("chat-late-cancel", "Halo", cancel, feed)
             speak.assert_not_called()
         self.assertEqual(feed.messages, [("chat-late-cancel", "Satou menjawab", False)])
+
+    def test_typed_streaming_tts_uses_existing_answer_once_and_publishes_chunks(self):
+        assistant = self.StubAssistant()
+        assistant.settings.tts_backend = "supertonic"
+        assistant.settings.llm_streaming = True
+        assistant.settings.supertonic_live_stream = True
+        feed = self.FakeFeed()
+        feed.publish_voice_text = Mock()
+        voice = VoiceEngine(assistant)
+        def stream(tokens, settings, cancel, on_speaking, on_chunk):
+            self.assertEqual("".join(tokens), "Satou menjawab")
+            on_speaking()
+            on_chunk("Satou")
+            on_chunk("menjawab")
+        with patch("satou.voice.supertonic_live.speak_supertonic_stream", side_effect=stream) as speak:
+            voice._process_gui_chat("chat-stream", "Halo", threading.Event(), feed)
+            speak.assert_called_once()
+        self.assertEqual(assistant.queries, ["Halo"])
+        self.assertEqual(feed.messages, [("chat-stream", "Satou menjawab", False)])
+        self.assertEqual(feed.publish_voice_text.call_args_list[-1].args,
+                         ("voice.partial", "chat-stream", "Satou menjawab"))
+
+    def test_mic_chat_publishes_question_and_final_answer(self):
+        assistant = self.StubAssistant()
+        assistant.settings.tts_backend = "windows"
+        assistant.settings.name = "Satou"
+        assistant.reply = Mock(return_value=("Halo juga", "chat"))
+        feed = Mock()
+        voice = VoiceEngine(assistant, visual_feed=feed)
+        with patch.object(voice, "_speak") as speak:
+            voice._process_turn(None, threading.Event(), confirmed_text="Halo")
+            speak.assert_called_once()
+        kind, request_id, question = feed.publish_voice_text.call_args.args
+        self.assertEqual((kind, question), ("voice.question", "Halo"))
+        feed.publish_result.assert_called_once_with(request_id, "Halo juga")
+
+    def test_pending_mic_confirmation_is_preview_not_chat_submission(self):
+        assistant = self.StubAssistant()
+        feed = Mock()
+        voice = VoiceEngine(assistant, visual_feed=feed)
+        voice.phase = VoicePhase.PROCESSING
+        voice._handle("confirm_required", "Halo Satou")
+        feed.publish_voice_text.assert_called_once_with("voice.preview", "voice-preview", "Halo Satou")
+        feed.publish_result.assert_not_called()
+        self.assertEqual(assistant.queries, [])
+        self.assertEqual(voice.phase, VoicePhase.CONFIRMING)
 
     def test_chat_cannot_preempt_voice_confirmation(self):
         assistant = self.StubAssistant()

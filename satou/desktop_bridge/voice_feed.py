@@ -137,6 +137,18 @@ class VisualVoiceFeed:
         }, ensure_ascii=False, separators=(",", ":"))
         self._enqueue(line)
 
+    def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
+        """One-way subtitle display, never executable input or approval."""
+        if kind not in {"voice.preview", "voice.question", "voice.partial"}:
+            return
+        if (type(text) is not str or type(request_id) is not str or
+                not (request_id == "voice-preview" if kind == "voice.preview"
+                     else _REQUEST_ID.fullmatch(request_id))):
+            return
+        self._enqueue(json.dumps({"version": 1, "type": kind,
+            "request_id": request_id, "payload": {"text": text[:4000]}},
+            ensure_ascii=False, separators=(",", ":")))
+
     def _enqueue(self, line: str) -> None:
         if self._closed or self._process.poll() is not None:
             return
