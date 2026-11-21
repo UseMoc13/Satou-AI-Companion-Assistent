@@ -1771,7 +1771,65 @@ try
     Verify(!freeWalker.Start(new Point(-100, 10), 1, 150, 200,
         freeScreen, freeActor, 5000),
         "automatic movement and other models retain default screen safety");
-    Console.WriteLine("PASS: " + checks + " S11-D3C7 desktop settings smoke checks.");
+
+    // S11-D3C8: calibration remains local and each pose/ledge has
+    // its own independent settings. Legacy JSON inherits native art scale.
+    var calibrated = BehaviorPreferences.Default with {
+        CapriPerchScale = 90, CapriLaydownScale = 120, CapriSleepScale = 80,
+        CapriPerchTaskbarX = -10, CapriPerchTaskbarY = 22,
+        CapriLaydownTaskbarX = 5, CapriLaydownTaskbarY = 30,
+        CapriPerchWindowX = 16, CapriPerchWindowY = -12,
+        CapriLaydownWindowX = -15, CapriLaydownWindowY = 38
+    };
+    Verify(calibrated.Valid && BehaviorPreferences.Save(root, calibrated) &&
+        BehaviorPreferences.Load(root) == calibrated &&
+        calibrated.CalibrationDiffers(BehaviorPreferences.Default),
+        "independent Capri pose calibration persists");
+    Verify(calibrated.PoseHeight("perch", 400) == 360 &&
+        calibrated.PoseHeight("laydown", 400) == 480 &&
+        calibrated.PoseHeight("sleep", 400) == 320 &&
+        calibrated.PoseHeight("idle", 400) == 400,
+        "resting pose scales do not change global standing size");
+    Verify(calibrated.SurfaceOffset("perch", true) == new Point(-10, 22) &&
+        calibrated.SurfaceOffset("laydown", true) == new Point(5, 30) &&
+        calibrated.SurfaceOffset("perch", false) == new Point(16, -12) &&
+        calibrated.SurfaceOffset("laydown", false) == new Point(-15, 38),
+        "four surface pose calibrations remain independent");
+    Verify(!BehaviorPreferences.Save(root, calibrated with { CapriSleepScale = 151 }) &&
+        !BehaviorPreferences.Save(root, calibrated with { CapriPerchWindowY = -201 }) &&
+        BehaviorPreferences.Load(root) == calibrated,
+        "invalid calibration cannot overwrite valid local settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root), "{\"SceneRandomEvents\":true}");
+    var migratedCalibration = BehaviorPreferences.Load(root);
+    Verify(migratedCalibration.SceneRandomEvents &&
+        migratedCalibration.PosePercent("perch") == 100 &&
+        migratedCalibration.PosePercent("sleep") == 100 &&
+        migratedCalibration.SurfaceOffset("laydown", false) == Point.Empty,
+        "old preferences migrate with native scale and zero offsets");
+    File.WriteAllText(BehaviorPreferences.PathFor(root), "{\"CapriPerchScale\":\"90\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "calibration JSON rejects forged numeric values");
+    var dragLedge = new Rectangle(-800, 400, 600, 450);
+    var calibrationActor = new Size(400, 330);
+    Verify(CompanionScenePolicy.OnSupportedLedge(new Point(-850, 200),
+            calibrationActor, dragLedge, 200, Point.Empty) &&
+        CompanionScenePolicy.OnSupportedLedge(new Point(-450, 200),
+            calibrationActor, dragLedge, 200, Point.Empty) &&
+        !CompanionScenePolicy.OnSupportedLedge(new Point(-1050, 200),
+            calibrationActor, dragLedge, 200, Point.Empty) &&
+        !CompanionScenePolicy.OnSupportedLedge(new Point(-350, 200),
+            calibrationActor, dragLedge, 200, Point.Empty) &&
+        !CompanionScenePolicy.OnSupportedLedge(new Point(-850, 160),
+            calibrationActor, dragLedge, 200, Point.Empty) &&
+        !CompanionScenePolicy.OnSupportedLedge(new Point(-850, 240),
+            calibrationActor, dragLedge, 200, Point.Empty),
+        "seated drag remains supported along full ledge; all four exits detach");
+    Verify(CompanionScenePolicy.TryPlaceOnTop(
+        new Rectangle(400, 350, 250, 300), new Rectangle(0, 0, 1920, 1080),
+        new Size(400, 330), 320, out var calibratedLedge, 625, anchorOnly: true) &&
+        calibratedLedge.X + 200 == 625,
+        "transparent canvas width no longer blocks a valid narrower ledge");
+    Console.WriteLine("PASS: " + checks + " S11-D3C8 desktop settings smoke checks.");
 }
 finally
 {
