@@ -86,10 +86,18 @@ public sealed class AvatarForm : Form
     private long nextIdleGlitchAt = long.MaxValue;
     private long nextRandomMoveAt = long.MaxValue;
     private bool randomStepActive;
+    private bool stayStill; // emote-menu toggle, session-local
+    private string? sceneResumePose;
+    private long sceneResumeUntil;
+    private bool sceneResumeAmbient;
     private bool scenePoseAmbient;
     private readonly Random sceneRandom = new();
     private const int SceneTeleportMs = 680; // fallback if native clips unavailable
     private bool sceneTeleportNative;
+    private bool sceneTeleportArrive;
+    private bool sceneTeleportAmbient;
+    private int sceneTeleportDurationMs = SceneTeleportMs;
+    private string sceneTeleportStyle = "off";
     private bool quickRecallHidePending;
     private long sceneTeleportStartedAt = -1;
     private Point sceneTeleportDestination;
@@ -542,6 +550,21 @@ public sealed class AvatarForm : Form
             item.Click += (_, _) => RunEmoteAction(action);
             menu.Items.Add(item);
         }
+        var stay = new ToolStripMenuItem("Diam · jangan jalan / teleport") {
+            CheckOnClick = true,
+            Checked = stayStill,
+            BackColor = menu.BackColor,
+            ForeColor = menu.ForeColor
+        };
+        stay.CheckedChanged += (_, _) => {
+            stayStill = stay.Checked;
+            if (stayStill) {
+                StopWalk();
+                CancelSceneTeleport();
+            }
+        };
+        menu.Items.Add(stay);
+        menu.Items.Add(new ToolStripSeparator());
         Add("Berdiri / Idle", "idle");
         Add("Duduk di taskbar", "taskbar", capri &&
             desktopAnimations!.HasClip("perch"));
@@ -556,10 +579,10 @@ public sealed class AvatarForm : Form
             desktopAnimations!.HasClip("dance"));
         Add("Glitch", "glitch", capri &&
             desktopAnimations!.HasClip("glitch"));
-        Add("Teleport ke tempat acak", "teleport", capri);
+        Add("Teleport ke tempat acak", "teleport", capri && !stayStill);
         menu.Items.Add(new ToolStripSeparator());
-        Add("Naik ↑", "up", behaviorPreferences.WalkEnabled);
-        Add("Turun ↓", "down", behaviorPreferences.WalkEnabled);
+        Add("Naik ↑", "up", behaviorPreferences.WalkEnabled && !stayStill);
+        Add("Turun ↓", "down", behaviorPreferences.WalkEnabled && !stayStill);
         Add("Langsung tarik & hide", "hide");
         menu.Closed += (_, _) => {
             rightPending = false;
@@ -572,6 +595,7 @@ public sealed class AvatarForm : Form
     {
         if (closing) return;
         if (action == "hide") { QuickRecallHide(); return; }
+        if (stayStill && action is "teleport" or "up" or "down") return;
         if (action == "up" || action == "down") {
             RequestVerticalMove(action == "up" ? -1 : 1);
             return;
@@ -611,13 +635,15 @@ public sealed class AvatarForm : Form
 
     private string RequestVerticalMove(int direction)
     {
-        if (!behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
+        if (stayStill || !behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
             motionMode == "static" || !Visible || closing || dragging ||
             transit.Active || dockExit.Active || sceneTeleportStartedAt >= 0)
             return "Gerakan vertikal belum tersedia dalam kondisi ini.";
-        StopScene(true);
+        // Vertical motion must originate from the last actual position,
+        // even after a perch or prior up/down step — never reset to dock.
+        StopScene(false);
         StopWalk();
-        var area = Screen.FromControl(this).WorkingArea;
+        var area = Screen.FromControl(this).Bounds;
         if (!walk.StartVertical(Location, direction,
                 behaviorPreferences.WalkDistancePx,
                 behaviorPreferences.WalkSpeedPx, area, Size,
@@ -823,7 +849,8 @@ public sealed class AvatarForm : Form
 
     private bool StartRandomSceneMove(long now)
     {
-        if (!CanStartAmbient() || !behaviorPreferences.SceneRandomMovement)
+        if (!CanStartAmbient() || stayStill ||
+            !behaviorPreferences.SceneRandomMovement)
             return false;
         var area = Screen.FromControl(this).WorkingArea;
         // Try each compass direction at most once. A blocked side is
@@ -840,7 +867,8 @@ public sealed class AvatarForm : Form
                 behaviorPreferences.SceneMoveMaxSpeed);
             bool started = step.Vertical
                 ? walk.StartVertical(Location, step.Direction,
-                    step.DistancePx, step.SpeedPx, area, Size, now)
+                    step.DistancePx, step.SpeedPx,
+                    Screen.FromControl(this).Bounds, Size, now)
                 : walk.Start(Location, step.Direction,
                     step.DistancePx, step.SpeedPx, area, Size, now);
             if (!started) continue;
@@ -991,17 +1019,19 @@ public sealed class AvatarForm : Form
         }
         else nextIdleGlitchAt = long.MaxValue;
 
-        if (behaviorPreferences.SceneRandomMovement)
+        if (behaviorPreferences.SceneRandomMovement && !stayStill)
         {
             if (nextRandomMoveAt == long.MaxValue)
                 nextRandomMoveAt = now +
-                    CompanionScenePolicy.NextMoveDelayMs(
+                    CompanionScenePolicy.NextMoveDelayRangeMs(
+                        behaviorPreferences.SceneMoveMinIntervalSeconds,
                         behaviorPreferences.SceneMoveIntervalSeconds,
                         sceneRandom.NextDouble());
             if (now >= nextRandomMoveAt)
             {
                 nextRandomMoveAt = now +
-                    CompanionScenePolicy.NextMoveDelayMs(
+                    CompanionScenePolicy.NextMoveDelayRangeMs(
+                        behaviorPreferences.SceneMoveMinIntervalSeconds,
                         behaviorPreferences.SceneMoveIntervalSeconds,
                         sceneRandom.NextDouble());
                 if (StartRandomSceneMove(now)) return;
@@ -1057,7 +1087,8 @@ public sealed class AvatarForm : Form
                     window: targetWindow, target: target, ambient: true);
                 break;
             }
-            case "teleport": BeginRandomSceneTeleport(); break;
+            case "teleport": if (!stayStill)
+                BeginRandomSceneTeleport(ambient: true); break;
         }
     }
 
@@ -1198,6 +1229,7 @@ public sealed class AvatarForm : Form
     // Walking is explicit local GUI input only, not a voice/tool action.
     private string RequestWalk(int direction)
     {
+        if (stayStill) return "Mode Diam aktif: gerakan dinonaktifkan.";
         if (!behaviorPreferences.WalkEnabled)
             return "Aktifkan gerakan manual terlebih dahulu.";
         if (voicePhase != "idle")
