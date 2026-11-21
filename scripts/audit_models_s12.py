@@ -16,8 +16,8 @@ def main():
     parser = argparse.ArgumentParser(description="S12-A local Ollama model inventory")
     parser.add_argument("--json", action="store_true", help="Print sanitized JSON to stdout")
     args = parser.parse_args()
-    from satou.settings import Settings
     try:
+        from satou.settings import Settings
         settings = Settings()
         report = audit_inventory(LocalInventoryClient(settings.ollama_url),
                                  configured_roles(settings))
