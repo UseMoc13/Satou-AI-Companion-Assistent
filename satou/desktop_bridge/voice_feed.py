@@ -106,7 +106,7 @@ class VisualVoiceFeed:
                     break
                 if len(raw) > MAX_CHAT_WIRE_BYTES:
                     # Drain this oversized line without keeping its contents.
-                    while raw and not raw.endswith(b"\\n"):
+                    while raw and not raw.endswith(b"\n"):
                         raw = stream.readline(MAX_CHAT_WIRE_BYTES + 1)
                     continue
                 try:
