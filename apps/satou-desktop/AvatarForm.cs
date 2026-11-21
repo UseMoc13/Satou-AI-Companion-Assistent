@@ -110,6 +110,7 @@ public sealed class AvatarForm : Form
     private bool sceneTeleportMoved;
     private string sceneAfterTeleport = "idle";
     private IntPtr sceneAfterWindow = IntPtr.Zero;
+    private bool sceneAfterTaskbar;
     private DockTransitOverlay? sceneTeleportOverlay;
 
     private readonly object chatOutputLock = new();
@@ -662,7 +663,7 @@ public sealed class AvatarForm : Form
 
     private string RequestVerticalMove(int direction)
     {
-        if (stayStill || !behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
+        if (stayWalking || !behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
             motionMode == "static" || !Visible || closing || dragging ||
             transit.Active || dockExit.Active || sceneTeleportStartedAt >= 0)
             return "Gerakan vertikal belum tersedia dalam kondisi ini.";
@@ -690,6 +691,7 @@ public sealed class AvatarForm : Form
         scenePoseStartedAt = scenePoseUntil = -1;
         sceneWindow = IntPtr.Zero;
         sceneSeated = false;
+        sceneOnTaskbar = false;
         CancelSceneTeleport();
         if (returnToDock && wasSeated && Visible && !closing)
         {
@@ -704,7 +706,8 @@ public sealed class AvatarForm : Form
     }
 
     private void SetScenePose(string pose, bool seated = false,
-        IntPtr window = default, Point? target = null, bool ambient = false)
+        IntPtr window = default, Point? target = null,
+        bool ambient = false, bool onTaskbar = false)
     {
         if (closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
@@ -766,7 +769,10 @@ public sealed class AvatarForm : Form
             ? scenePoseStartedAt + lifetime :
             ambient ? scenePoseStartedAt + 12_000 : -1;
         if (target.HasValue || window != IntPtr.Zero || !sceneSeated)
+        {
             sceneWindow = window;
+            sceneOnTaskbar = onTaskbar;
+        }
         nextWindowCheck = scenePoseStartedAt + 350;
         UpdateAnimationCadence();
         Invalidate();
@@ -793,7 +799,7 @@ public sealed class AvatarForm : Form
 
     private void BeginRandomSceneTeleport(bool ambient = false)
     {
-        if (stayStill || closing || !Visible || voicePhase != "idle" ||
+        if (stayTeleport || closing || !Visible || voicePhase != "idle" ||
             motionMode == "static" || transit.Active ||
             packId != "capri-desktop" || desktopAnimations == null)
             return;
@@ -803,6 +809,7 @@ public sealed class AvatarForm : Form
         if (screens.Length == 0) return;
         var screen = screens[sceneRandom.Next(screens.Length)];
         sceneAfterWindow = IntPtr.Zero;
+        sceneAfterTaskbar = false;
         Point destination;
         string after = "idle";
         double roll = sceneRandom.NextDouble();
@@ -810,7 +817,7 @@ public sealed class AvatarForm : Form
             behaviorPreferences.SceneWindowPerch &&
             CompanionWindowSurfaces.TryFindVisibleWindow(screen,
                 Size, avatarHeight, out IntPtr selectedWindow,
-                out var perchWindowTarget))
+                out var perchWindowTarget, Location))
         {
             destination = perchWindowTarget;
             after = "perch";
@@ -818,11 +825,12 @@ public sealed class AvatarForm : Form
         }
         else if (roll < .32 && desktopAnimations.HasClip("perch") &&
             CompanionWindowSurfaces.TryTaskbar(screen, Size,
-                avatarHeight, out var perchTarget))
+                avatarHeight, out var perchTarget, Location))
         {
             destination = perchTarget;
             after = "perch";
             sceneAfterWindow = IntPtr.Zero;
+            sceneAfterTaskbar = true;
         }
         else
         {
@@ -908,7 +916,7 @@ public sealed class AvatarForm : Form
 
     private bool StartRandomSceneMove(long now)
     {
-        if (!CanStartAmbient() || stayStill ||
+        if (!CanStartAmbient() || stayWalking ||
             !behaviorPreferences.SceneRandomMovement)
             return false;
         var area = Screen.FromControl(this).WorkingArea;
@@ -1015,7 +1023,8 @@ public sealed class AvatarForm : Form
                 CancelSceneTeleport();
                 if (next == "perch")
                     SetScenePose("perch", seated: true,
-                        window: sceneAfterWindow, ambient: wasAmbient);
+                        window: sceneAfterWindow, ambient: wasAmbient,
+                        onTaskbar: sceneAfterTaskbar);
                 else if (next == "sleep")
                     SetScenePose("sleep", ambient: wasAmbient);
                 else
@@ -1107,7 +1116,7 @@ public sealed class AvatarForm : Form
         }
         else nextIdleGlitchAt = long.MaxValue;
 
-        if (behaviorPreferences.SceneRandomMovement && !stayStill)
+        if (behaviorPreferences.SceneRandomMovement && !stayWalking)
         {
             if (nextRandomMoveAt == long.MaxValue)
                 nextRandomMoveAt = now +
@@ -1146,38 +1155,42 @@ public sealed class AvatarForm : Form
             case "sleep": SetScenePose("sleep", ambient: true); break;
             case "perch":
             {
-                if (stayStill) break; // no auto position changes in still mode
+                if (stayTeleport) break; // no random relocations
                 var screen = Screen.FromControl(this);
                 IntPtr targetWindow = IntPtr.Zero;
                 Point target = Point.Empty;
                 bool found = behaviorPreferences.SceneWindowPerch &&
                     CompanionWindowSurfaces.TryFindVisibleWindow(screen,
-                        Size, avatarHeight, out targetWindow, out target);
+                        Size, avatarHeight, out targetWindow, out target,
+                        Location);
                 if (!found)
                     found = CompanionWindowSurfaces.TryTaskbar(screen,
-                        Size, avatarHeight, out target);
+                        Size, avatarHeight, out target, Location);
                 if (found) SetScenePose("perch", seated: true,
-                    window: targetWindow, target: target, ambient: true);
+                    window: targetWindow, target: target, ambient: true,
+                    onTaskbar: targetWindow == IntPtr.Zero);
                 break;
             }
             case "laydown":
             {
-                if (stayStill) break;
+                if (stayTeleport) break;
                 if (desktopAnimations?.HasClip("laydown") != true) break;
                 var screen = Screen.FromControl(this);
                 IntPtr targetWindow = IntPtr.Zero;
                 Point target = Point.Empty;
                 bool found = behaviorPreferences.SceneWindowPerch &&
                     CompanionWindowSurfaces.TryFindVisibleWindow(screen,
-                        Size, avatarHeight, out targetWindow, out target);
+                        Size, avatarHeight, out targetWindow, out target,
+                        Location);
                 if (!found)
                     found = CompanionWindowSurfaces.TryTaskbar(screen,
-                        Size, avatarHeight, out target);
+                        Size, avatarHeight, out target, Location);
                 if (found) SetScenePose("laydown", seated: true,
-                    window: targetWindow, target: target, ambient: true);
+                    window: targetWindow, target: target, ambient: true,
+                    onTaskbar: targetWindow == IntPtr.Zero);
                 break;
             }
-            case "teleport": if (!stayStill)
+            case "teleport": if (!stayTeleport)
                 BeginRandomSceneTeleport(ambient: true); break;
         }
     }
@@ -1319,7 +1332,7 @@ public sealed class AvatarForm : Form
     // Walking is explicit local GUI input only, not a voice/tool action.
     private string RequestWalk(int direction)
     {
-        if (stayStill) return "Mode Diam aktif: gerakan dinonaktifkan.";
+        if (stayWalking) return "Diam · jangan berjalan sedang aktif.";
         if (!behaviorPreferences.WalkEnabled)
             return "Aktifkan gerakan manual terlebih dahulu.";
         if (voicePhase != "idle")
@@ -1366,7 +1379,7 @@ public sealed class AvatarForm : Form
     private void FinishWalkNaturally(long now)
     {
         if (!walk.Active) return;
-        bool classic = packId == "capri-desktop" &&
+        bool classic = packId == "capri-desktop" && !walk.Vertical &&
             behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
             desktopAnimations?.HasClassicWalk == true &&
             voicePhase == "idle" && motionMode != "static";
@@ -2265,7 +2278,8 @@ public sealed class AvatarForm : Form
                             avatarHeight, Width, Height,
                             flipHorizontal: AvatarWalkController.FlipStanding(
                                 lastFacingDirection),
-                            holdFrame: poseClip == "perch_blink" ? 4 : null);
+                            holdFrame: poseClip == "perch_blink" ? 4 : null,
+                            baselineShiftPx: sceneOnTaskbar ? 13 : 0);
                 }
                 if (!painted)
                 {
@@ -2277,7 +2291,7 @@ public sealed class AvatarForm : Form
                 // incompatible sprite-family geometry during movement.
                 bool classicWalk = behaviorPreferences.CapriDesktopPose ==
                     CapriPoseFamily.Classic && desktopAnimations.HasClassicWalk;
-                bool movingWithArt = walk.Active && classicWalk;
+                bool movingWithArt = walk.Active && !walk.Vertical && classicWalk;
                 long walkAge = Math.Max(0L, now -
                     (walkVisualEpoch >= 0 ? walkVisualEpoch : walk.StartedAt));
                 float enterOpacity = walkEnterStartedAt < 0 ? 1f
