@@ -124,7 +124,6 @@ public sealed class AvatarForm : Form
     private bool sceneOnTaskbar;
     private bool dragMoved, dragDangle;
     private long dragDangleStartedAt;
-    private int lastDragMouseX;
     private long lastTopmostCheck;
     private long nextRandomTurnAt = long.MaxValue;
     private string? sceneResumePose;
@@ -750,11 +749,16 @@ public sealed class AvatarForm : Form
         StopScene(false);
         StopWalk();
         var area = SceneMovementBounds();
+        long now = Environment.TickCount64;
         if (!walk.StartVertical(Location, direction,
                 behaviorPreferences.WalkDistancePx,
-                behaviorPreferences.WalkSpeedPx, area, Size,
-                Environment.TickCount64))
-            return "Sudah mencapai batas atas/bawah atau posisi di luar layar.";
+                behaviorPreferences.WalkSpeedPx, area, Size, now,
+                freeEdges: packId == "capri-desktop"))
+            return "Gerakan vertikal mencapai batas bawah atau tidak tersedia.";
+        walkVisualEpoch = now;
+        walkEnterStartedAt = -1;
+        behavior.ClearReaction();
+        reactionStartedAt = introStartedAt = -1;
         UpdateAnimationCadence();
         Invalidate();
         return direction < 0 ? "Naik." : "Turun.";
@@ -1048,7 +1052,8 @@ public sealed class AvatarForm : Form
             }
             else
             {
-                walkVisualEpoch = walkEnterStartedAt = -1;
+                walkVisualEpoch = now;
+                walkEnterStartedAt = -1;
             }
             randomStepActive = true;
             behavior.ClearReaction();
@@ -1485,7 +1490,7 @@ public sealed class AvatarForm : Form
         if (!walk.Start(Location, direction,
                 behaviorPreferences.WalkDistancePx,
                 behaviorPreferences.WalkSpeedPx, area, Size,
-                now))
+                now, freeEdges: packId == "capri-desktop"))
         {
             if ((direction < 0 && Left <= area.Left) ||
                 (direction > 0 && Right >= area.Right))
@@ -1512,10 +1517,11 @@ public sealed class AvatarForm : Form
     private void FinishWalkNaturally(long now)
     {
         if (!walk.Active) return;
-        bool classic = packId == "capri-desktop" && !walk.Vertical &&
+        bool classic = packId == "capri-desktop" &&
             desktopAnimations?.HasWalkSprite == true &&
             voicePhase == "idle" && motionMode != "static";
-        walkSettleFlipped = FlipWalkSprite(walk.Direction);
+        walkSettleFlipped = FlipWalkSprite(AvatarWalkController.RenderFacing(
+            lastFacingDirection, walk.Direction, walk.Vertical));
         // A very short edge-limited step may end before its 110ms entrance
         // finishes. Do not snap its last faint frame to full opacity.
         walkSettleInitialOpacity = walkEnterStartedAt >= 0
@@ -2213,7 +2219,6 @@ public sealed class AvatarForm : Form
         CancelSceneTeleport();
         mouseStart = MousePosition;
         windowStart = Location;
-        lastDragMouseX = mouseStart.X;
         dragMoved = dragDangle = false;
         dragging = true;
         Capture = true;
@@ -2228,15 +2233,9 @@ public sealed class AvatarForm : Form
         int dy = pointer.Y - mouseStart.Y;
         if (Math.Abs(dx) + Math.Abs(dy) <= 6 && !dragMoved) return;
         dragMoved = true;
-        int horizontal = pointer.X - lastDragMouseX;
-        if (Math.Abs(horizontal) >= 4)
-        {
-            // L→R = right-facing, R→L = left-facing; up/down keeps it.
-            lastFacingDirection =
-                CompanionScenePolicy.FacingAfterHorizontalDrag(
-                    lastFacingDirection, horizontal);
-            lastDragMouseX = pointer.X;
-        }
+        // Drag moves the avatar without turning it, including dangle.
+        lastFacingDirection = CompanionScenePolicy.FacingDuringDrag(
+            lastFacingDirection);
 
         Point proposed = new(windowStart.X + dx, windowStart.Y + dy);
         Rectangle screen = Screen.FromPoint(pointer).Bounds;
@@ -2254,8 +2253,10 @@ public sealed class AvatarForm : Form
             dragDangleStartedAt = Environment.TickCount64;
         bool changedDangle = dragDangle != useDangle;
         dragDangle = useDangle;
-        Location = CompanionScenePolicy.ClampDrag(proposed, Size,
-            screen, avatarHeight, packId == "capri-desktop");
+        Location = packId == "capri-desktop"
+            ? CompanionScenePolicy.FreeDrag(proposed, Size, screen, avatarHeight)
+            : CompanionScenePolicy.ClampDrag(proposed, Size,
+                screen, avatarHeight, false);
         if (changedDangle) UpdateAnimationCadence();
         // Detach from its former app window without discarding a
         // chosen perch/laydown animation. The user controls its pose.
@@ -2281,9 +2282,6 @@ public sealed class AvatarForm : Form
         {
             bool clicked = dragging && !dragMoved;
             bool exceeded = dragMoved && dragDangle;
-            if (dragMoved)
-                lastFacingDirection = CompanionScenePolicy.FacingAfterHorizontalDrag(
-                    lastFacingDirection, MousePosition.X - lastDragMouseX);
             dragging = false;
             dragDangle = false;
             if (clicked)
@@ -2517,7 +2515,9 @@ public sealed class AvatarForm : Form
                 // families; otherwise Modern appeared to slide in idle.
                 // It is never used by CapriCore or custom visual packs.
                 bool classicWalk = desktopAnimations.HasWalkSprite;
-                bool movingWithArt = walk.Active && !walk.Vertical && classicWalk;
+                bool movingWithArt = walk.Active && classicWalk;
+                int walkFacing = AvatarWalkController.RenderFacing(
+                    lastFacingDirection, walk.Direction, walk.Vertical);
                 long walkAge = Math.Max(0L, now -
                     (walkVisualEpoch >= 0 ? walkVisualEpoch : walk.StartedAt));
                 float enterOpacity = walkEnterStartedAt < 0 ? 1f
@@ -2533,7 +2533,7 @@ public sealed class AvatarForm : Form
                 painted = movingWithArt &&
                     desktopAnimations.Draw(g, "walk", walkAge,
                         avatarHeight, Width, Height,
-                        flipHorizontal: FlipWalkSprite(walk.Direction));
+                        flipHorizontal: FlipWalkSprite(walkFacing));
                 if (!painted)
                 {
                     painted = desktopAnimations.DrawStanding(g,
@@ -2549,7 +2549,7 @@ public sealed class AvatarForm : Form
                     if (painted && movingWithArt && enterOpacity > 0.001f)
                         desktopAnimations.Draw(g, "walk", walkAge,
                             avatarHeight, Width, Height,
-                            flipHorizontal: FlipWalkSprite(walk.Direction),
+                            flipHorizontal: FlipWalkSprite(walkFacing),
                             opacity: enterOpacity);
 
                     if (painted && !walk.Active && classicWalk &&
