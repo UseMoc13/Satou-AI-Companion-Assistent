@@ -952,7 +952,7 @@ public sealed class AvatarForm : Form
         // Surface emotes land directly in perch/laydown; do not show
         // upright arrive art between the FX and a seated silhouette.
         sceneTeleportArrive = CompanionScenePolicy.ShouldPlayArrive(
-            ambient || after is "perch" or "laydown",
+            ambient || (after is "perch" or "laydown"),
             sceneTeleportNative,
             desktopAnimations.HasClip("arrive"), sceneTeleportStyle);
         if (dock != null && sceneTeleportStyle is not ("off" or "fade"))
