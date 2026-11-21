@@ -57,6 +57,12 @@ public sealed class AvatarForm : Form
     private readonly DockTransitSequence transit = new();
     private DockTransitOverlay? transitOverlay;
     private readonly AvatarWalkController walk = new();
+    // Short same-family blend from Classic walk.png back to Classic standing.
+    // No extra timers, no cross-family overlays, and no voice-controlled motion.
+    private const int WalkSettleMs = 260;
+    private long walkSettleStartedAt = -1;
+    private long walkLastFrameAge;
+    private bool walkSettleFlipped;
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -115,8 +121,14 @@ public sealed class AvatarForm : Form
                 else
                 {
                     Location = walk.Position(now);
-                    if (walk.Finished(now)) StopWalk();
+                    if (walk.Finished(now)) FinishWalkNaturally(now);
                 }
+            }
+            if (walkSettleStartedAt >= 0 &&
+                now - walkSettleStartedAt >= WalkSettleMs)
+            {
+                walkSettleStartedAt = -1;
+                UpdateAnimationCadence();
             }
             if (transit.Active)
             {
@@ -253,7 +265,8 @@ public sealed class AvatarForm : Form
         bool walkingConfigChanged =
             behaviorPreferences.WalkEnabled != preferences.WalkEnabled ||
             behaviorPreferences.WalkSpeedPx != preferences.WalkSpeedPx ||
-            behaviorPreferences.WalkDistancePx != preferences.WalkDistancePx;
+            behaviorPreferences.WalkDistancePx != preferences.WalkDistancePx ||
+            behaviorPreferences.WalkNativeFacing != preferences.WalkNativeFacing;
         if (walkingConfigChanged) StopWalk();
         behaviorPreferences = preferences;
         if (transit.Active && !preferences.AnimateDockExit &&
@@ -521,33 +534,73 @@ public sealed class AvatarForm : Form
 
     private void FinishDockHide() => CompleteDockTransit();
 
-    // Walking is an explicit, local UI action. Never triggered by voice,
-    // chat content, inferred emotions or a background desktop observer.
-    private void RequestWalk(int direction)
+    // The original walk.png facing is not verified for every art import.
+    // Let the user set its native direction; mirror only Classic's walk clip
+    // when the requested direction differs, never the full avatar window.
+    private bool FlipWalkSprite(int direction) =>
+        (direction > 0) != (behaviorPreferences.WalkNativeFacing == "right");
+
+    // Walking is explicit local GUI input only, not a voice/tool action.
+    private string RequestWalk(int direction)
     {
-        if (!behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
-            motionMode == "static" || !Visible || closing || dragging ||
+        if (!behaviorPreferences.WalkEnabled)
+            return "Aktifkan gerakan manual terlebih dahulu.";
+        if (voicePhase != "idle")
+            return "Berjalan ditunda: Satou sedang menerima/menjawab suara.";
+        if (motionMode == "static")
+            return "Mode Static: ganti ke Balanced atau Eco untuk berjalan.";
+        if (!Visible || closing || dragging ||
             WindowState == FormWindowState.Minimized ||
             transit.Active || dockExit.Active)
-            return;
+            return "Gerakan tidak tersedia saat avatar sibuk atau tersembunyi.";
+
+        // A second button click intentionally replaces any current step.
+        StopWalk();
         var area = Screen.FromControl(this).WorkingArea;
         if (!walk.Start(Location, direction,
                 behaviorPreferences.WalkDistancePx,
                 behaviorPreferences.WalkSpeedPx, area, Size,
                 Environment.TickCount64))
-            return;
+        {
+            if ((direction < 0 && Left <= area.Left) ||
+                (direction > 0 && Right >= area.Right))
+                return "Sudah mencapai tepi monitor pada arah tersebut.";
+            return "Langkah ditolak: posisi avatar tidak berada dalam area kerja layar.";
+        }
+        bool shortened = walk.EdgeLimited;
         behavior.ClearReaction();
         reactionStartedAt = introStartedAt = -1;
+        UpdateAnimationCadence();
+        Invalidate();
+        return (direction < 0 ? "Berjalan ke kiri" : "Berjalan ke kanan") +
+            (shortened ? " (jarak dibatasi tepi monitor)." : ".");
+    }
+
+    private void FinishWalkNaturally(long now)
+    {
+        if (!walk.Active) return;
+        bool classic = packId == "capri-desktop" &&
+            behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
+            desktopAnimations?.HasClassicWalk == true &&
+            voicePhase == "idle" && motionMode != "static";
+        walkSettleFlipped = FlipWalkSprite(walk.Direction);
+        walkLastFrameAge = Math.Max(0L, now - walk.StartedAt);
+        walkSettleStartedAt = classic ? now : -1;
+        walk.Cancel();
+        // Persist the finished position once, never each animation frame.
+        SaveVisualPreferences();
         UpdateAnimationCadence();
         Invalidate();
     }
 
     private void StopWalk()
     {
-        if (!walk.Active) return;
+        if (!walk.Active && walkSettleStartedAt < 0) return;
+        bool wasMoving = walk.Active;
         walk.Cancel();
-        // Persist only final/interrupted position, never every timer frame.
-        SaveVisualPreferences();
+        walkSettleStartedAt = -1;
+        // Persist a manually interrupted step, including current position.
+        if (wasMoving) SaveVisualPreferences();
         UpdateAnimationCadence();
         Invalidate();
     }
@@ -764,9 +817,9 @@ public sealed class AvatarForm : Form
             cadencePhase = motionMode == "eco" && voicePhase == "idle"
                 ? "idle" : "speaking";
         }
-        if (walk.Active)
+        if (walk.Active || walkSettleStartedAt >= 0)
         {
-            fps = 12; // Native Capri Classic walk cadence.
+            fps = 12; // Native Capri Classic walk cadence / end blend.
             cadencePhase = "speaking"; // 6 FPS Eco cap, never 1 FPS idle.
         }
         if (transit.Active)
@@ -1297,21 +1350,35 @@ public sealed class AvatarForm : Form
                 // 240px Capri Classic walk.png matches Classic proportions.
                 // Modern is 116px: keep its standing body instead of mixing
                 // incompatible sprite-family geometry during movement.
-                painted = walk.Active &&
-                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
-                    desktopAnimations.HasClassicWalk &&
+                bool classicWalk = behaviorPreferences.CapriDesktopPose ==
+                    CapriPoseFamily.Classic && desktopAnimations.HasClassicWalk;
+                painted = walk.Active && classicWalk &&
                     desktopAnimations.Draw(g, "walk",
                         Math.Max(0L, now - walk.StartedAt),
-                        avatarHeight, Width, Height);
+                        avatarHeight, Width, Height,
+                        flipHorizontal: FlipWalkSprite(walk.Direction));
                 if (!painted)
+                {
                     painted = desktopAnimations.DrawStanding(g,
-                    behaviorPreferences.CapriDesktopPose, voicePhase,
-                    visual.Source, behaviorPreferences.EnableBlink &&
-                    motionMode != "static", age, reactionAge,
-                    avatarHeight, Width, Height, mouthFrame,
-                    dockExit.Active &&
-                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
-                        ? dockExit.Sample(now) : null);
+                        behaviorPreferences.CapriDesktopPose, voicePhase,
+                        visual.Source, behaviorPreferences.EnableBlink &&
+                        motionMode != "static", age, reactionAge,
+                        avatarHeight, Width, Height, mouthFrame,
+                        dockExit.Active &&
+                        behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
+                            ? dockExit.Sample(now) : null);
+                    if (painted && classicWalk && walkSettleStartedAt >= 0)
+                    {
+                        float remaining = 1f - Math.Clamp(
+                            (now - walkSettleStartedAt) / (float)WalkSettleMs,
+                            0f, 1f);
+                        if (remaining > 0.001f)
+                            desktopAnimations.Draw(g, "walk",
+                                walkLastFrameAge, avatarHeight, Width, Height,
+                                flipHorizontal: walkSettleFlipped,
+                                opacity: remaining);
+                    }
+                }
             }
             catch (Exception ex) when (ex is ArgumentException
                 or InvalidOperationException or OutOfMemoryException
