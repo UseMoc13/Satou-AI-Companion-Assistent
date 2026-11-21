@@ -175,16 +175,16 @@ public sealed class AvatarForm : Form
     {
         if (chatPanel == null || chatPanel.IsDisposed)
             return;
-        chatPanel.ShowNear(this, owner: dock);
-        TriggerVisual("chat.opened");
+        if (chatPanel.ToggleNear(this, owner: dock))
+            TriggerVisual("chat.opened");
     }
 
     private void OpenDockChat()
     {
         if (dock != null && chatPanel != null && !chatPanel.IsDisposed)
         {
-            chatPanel.ShowNear(dock, owner: dock, above: true);
-            TriggerVisual("chat.opened");
+            if (chatPanel.ToggleNear(dock, owner: dock, above: true))
+                TriggerVisual("chat.opened");
         }
     }
 
@@ -296,7 +296,8 @@ public sealed class AvatarForm : Form
     private void StartTransitOverlay(string style, bool towardsDock)
     {
         CloseTransitOverlay();
-        if (style is not ("electric" or "glitch" or "electric-glitch") || dock == null) return;
+        if (style is not ("electric" or "glitch" or "electric-glitch" or
+            "capri-glitch") || dock == null) return;
         Point start = towardsDock ? AvatarTransitAnchor() : SummonTransitAnchor();
         Point end = towardsDock ? SummonTransitAnchor() : AvatarTransitAnchor();
         try
@@ -511,6 +512,13 @@ public sealed class AvatarForm : Form
 
     private void OpenSettingsPanel()
     {
+        // The dock menu and the Chat settings button both toggle the same
+        // window. Do not create a second panel or just refocus an open panel.
+        if (settingsPanel is { IsDisposed: false, Visible: true })
+        {
+            settingsPanel.Hide();
+            return;
+        }
         if (settingsPanel == null || settingsPanel.IsDisposed)
             settingsPanel = new SettingsForm(
                 FindProjectRoot(),
