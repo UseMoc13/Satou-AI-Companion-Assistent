@@ -730,6 +730,15 @@ public sealed class AvatarForm : Form
             SetScenePose(action);
     }
 
+    private Rectangle SceneMovementBounds()
+    {
+        var screen = Screen.FromControl(this);
+        if (packId != "capri-desktop") return screen.WorkingArea;
+        var b = screen.Bounds;
+        return Rectangle.FromLTRB(b.Left, b.Top, b.Right,
+            b.Bottom + CompanionScenePolicy.BottomOverflowAllowance(Size, avatarHeight));
+    }
+
     private string RequestVerticalMove(int direction)
     {
         if (stayWalking || !behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
@@ -740,7 +749,7 @@ public sealed class AvatarForm : Form
         // even after a perch or prior up/down step — never reset to dock.
         StopScene(false);
         StopWalk();
-        var area = Screen.FromControl(this).Bounds;
+        var area = SceneMovementBounds();
         if (!walk.StartVertical(Location, direction,
                 behaviorPreferences.WalkDistancePx,
                 behaviorPreferences.WalkSpeedPx, area, Size,
@@ -1011,7 +1020,7 @@ public sealed class AvatarForm : Form
         if (!CanStartAmbient() || stayWalking ||
             !behaviorPreferences.SceneRandomMovement)
             return false;
-        var area = Screen.FromControl(this).WorkingArea;
+        var area = SceneMovementBounds();
         // Try each compass direction at most once. A blocked side is
         // skipped, not retried forever; monitor boundaries never cross.
         int first = sceneRandom.Next(4);
@@ -1027,7 +1036,7 @@ public sealed class AvatarForm : Form
             bool started = step.Vertical
                 ? walk.StartVertical(Location, step.Direction,
                     step.DistancePx, step.SpeedPx,
-                    Screen.FromControl(this).Bounds, Size, now)
+                    area, Size, now)
                 : walk.Start(Location, step.Direction,
                     step.DistancePx, step.SpeedPx, area, Size, now);
             if (!started) continue;
@@ -1472,7 +1481,7 @@ public sealed class AvatarForm : Form
         long previousEpoch = walkVisualEpoch;
         StopWalk();
         long now = Environment.TickCount64;
-        var area = Screen.FromControl(this).WorkingArea;
+        var area = SceneMovementBounds();
         if (!walk.Start(Location, direction,
                 behaviorPreferences.WalkDistancePx,
                 behaviorPreferences.WalkSpeedPx, area, Size,
@@ -1493,8 +1502,11 @@ public sealed class AvatarForm : Form
         reactionStartedAt = introStartedAt = -1;
         UpdateAnimationCadence();
         Invalidate();
-        return (direction < 0 ? "Berjalan ke kiri" : "Berjalan ke kanan") +
+        string result = (direction < 0 ? "Berjalan ke kiri" : "Berjalan ke kanan") +
             (shortened ? " (jarak dibatasi tepi monitor)." : ".");
+        if (packId == "capri-desktop" && desktopAnimations?.HasWalkSprite != true)
+            result += " walk.png tidak dapat dimuat (cek aset asli 2880×384).";
+        return result;
     }
 
     private void FinishWalkNaturally(long now)
