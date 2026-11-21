@@ -1111,7 +1111,7 @@ internal sealed class SettingsForm : Form
             "100–1800 ms. Jika aktif, dropdown Fast/Normal/Dramatic dinonaktifkan.",
             customPanel, 94));
 
-        panel.Controls.Add(TextLine("S11-D3B · MANUAL WALKING", 34, true));
+        panel.Controls.Add(TextLine("S11-D3B2 · MANUAL WALKING", 34, true));
         panel.Controls.Add(TextLine(
             "Gerakan horizontal hanya ketika tombol Kiri/Kanan ditekan. Tidak ada auto-roam, akses layar, perintah voice, atau tool PC.", 70));
 
@@ -1151,7 +1151,7 @@ internal sealed class SettingsForm : Form
                 });
         };
         panel.Controls.Add(SettingRow("Arah asli sprite walk.png",
-            "Jika jalan terlihat mundur, ubah arah bawaan ini. Khusus Capri Classic.",
+            "Jika kaki berjalan ke arah salah, sesuaikan arah asli walk.png. Idle Capri memakai arah asli kiri, kanan dibalik.",
             nativeFacing, 89));
 
         var walkStatus = TextLine(
@@ -1193,7 +1193,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(walkControls);
         panel.Controls.Add(walkStatus);
         panel.Controls.Add(TextLine(
-            "Walking Smooth: gerakan 30 FPS pada Balanced (sprite asli tetap 12 FPS), akselerasi/perlambatan ringan dan transisi pose singkat agar tidak tampak berbayang lama. Eco tetap dibatasi 6 FPS. Voice, drag, recall dan Static membatalkan gerakan.", 85));
+            "Walking Smooth: posisi 30 FPS Balanced; sprite 12 FPS. Arah terakhir dipertahankan saat idle: kiri asli, kanan mirror (Capri Classic/Modern), termasuk ekspresi dan mulut. Eco tetap 6 FPS; voice, drag, recall dan Static membatalkan langkah.", 85));
 
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
