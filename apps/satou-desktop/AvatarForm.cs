@@ -798,6 +798,61 @@ public sealed class AvatarForm : Form
         if (sceneTeleportStartedAt >= 0) UpdateAnimationCadence();
     }
 
+    // Only Capri's explicitly enabled random visual events can use this
+    // path. No app focus/keyboard/tool/voice actions are ever dispatched.
+    private bool CanStartAmbient()
+    {
+        return behaviorPreferences.SceneRandomEvents &&
+            packId == "capri-desktop" && desktopAnimations != null &&
+            Visible && !closing && voicePhase == "idle" &&
+            !walk.Active && !dragging && motionMode != "static" &&
+            !transit.Active && !dockExit.Active &&
+            sceneTeleportStartedAt < 0 && scenePose == "idle" &&
+            settingsPanel?.Visible != true && chatPanel?.Visible != true;
+    }
+
+    private bool StartRandomSceneMove(long now)
+    {
+        if (!CanStartAmbient() || !behaviorPreferences.SceneRandomMovement)
+            return false;
+        var area = Screen.FromControl(this).WorkingArea;
+        // Try each compass direction at most once. A blocked side is
+        // skipped, not retried forever; monitor boundaries never cross.
+        int first = sceneRandom.Next(4);
+        for (int i = 0; i < 4; i++)
+        {
+            var step = CompanionScenePolicy.ChooseMove(
+                (first + i) % 4, sceneRandom.Next(),
+                sceneRandom.Next(),
+                behaviorPreferences.SceneMoveMinDistance,
+                behaviorPreferences.SceneMoveMaxDistance,
+                behaviorPreferences.SceneMoveMinSpeed,
+                behaviorPreferences.SceneMoveMaxSpeed);
+            bool started = step.Vertical
+                ? walk.StartVertical(Location, step.Direction,
+                    step.DistancePx, step.SpeedPx, area, Size, now)
+                : walk.Start(Location, step.Direction,
+                    step.DistancePx, step.SpeedPx, area, Size, now);
+            if (!started) continue;
+            if (!step.Vertical)
+            {
+                lastFacingDirection = AvatarWalkController.FacingAfterWalk(
+                    lastFacingDirection, step.Direction);
+                walkVisualEpoch = walkEnterStartedAt = now;
+            }
+            else
+            {
+                walkVisualEpoch = walkEnterStartedAt = -1;
+            }
+            behavior.ClearReaction();
+            reactionStartedAt = introStartedAt = -1;
+            UpdateAnimationCadence();
+            Invalidate();
+            return true;
+        }
+        return false;
+    }
+
     private void TickScene(long now)
     {
         if (sceneTeleportStartedAt >= 0)
@@ -892,9 +947,51 @@ public sealed class AvatarForm : Form
 
         if (!behaviorPreferences.SceneRandomEvents)
         {
-            nextSceneAt = long.MaxValue;
+            nextSceneAt = nextIdleGlitchAt =
+                nextRandomMoveAt = long.MaxValue;
             return;
         }
+        if (behaviorPreferences.SceneIdleGlitchEnabled)
+        {
+            if (nextIdleGlitchAt == long.MaxValue)
+                nextIdleGlitchAt = now +
+                    CompanionScenePolicy.NextGlitchDelayMs(
+                        behaviorPreferences.SceneIdleGlitchSeconds,
+                        sceneRandom.NextDouble());
+            if (now >= nextIdleGlitchAt)
+            {
+                nextIdleGlitchAt = now +
+                    CompanionScenePolicy.NextGlitchDelayMs(
+                        behaviorPreferences.SceneIdleGlitchSeconds,
+                        sceneRandom.NextDouble());
+                if (CanStartAmbient() &&
+                    desktopAnimations?.HasClip("glitch") == true)
+                {
+                    SetScenePose("glitch", ambient: true);
+                    return;
+                }
+            }
+        }
+        else nextIdleGlitchAt = long.MaxValue;
+
+        if (behaviorPreferences.SceneRandomMovement)
+        {
+            if (nextRandomMoveAt == long.MaxValue)
+                nextRandomMoveAt = now +
+                    CompanionScenePolicy.NextMoveDelayMs(
+                        behaviorPreferences.SceneMoveIntervalSeconds,
+                        sceneRandom.NextDouble());
+            if (now >= nextRandomMoveAt)
+            {
+                nextRandomMoveAt = now +
+                    CompanionScenePolicy.NextMoveDelayMs(
+                        behaviorPreferences.SceneMoveIntervalSeconds,
+                        sceneRandom.NextDouble());
+                if (StartRandomSceneMove(now)) return;
+            }
+        }
+        else nextRandomMoveAt = long.MaxValue;
+
         if (nextSceneAt == long.MaxValue)
             nextSceneAt = now + CompanionScenePolicy.NextAmbientDelayMs(
                 behaviorPreferences.SceneIntervalSeconds,
@@ -903,15 +1000,7 @@ public sealed class AvatarForm : Form
         nextSceneAt = now + CompanionScenePolicy.NextAmbientDelayMs(
             behaviorPreferences.SceneIntervalSeconds,
             sceneRandom.NextDouble());
-        // Passive visuals only while idle, never through user activity,
-        // speech, panels, window dragging or an existing scene event.
-        if (packId != "capri-desktop" || desktopAnimations == null ||
-            !Visible || closing || voicePhase != "idle" ||
-            walk.Active || dragging || motionMode == "static" ||
-            transit.Active || sceneTeleportStartedAt >= 0 ||
-            scenePose != "idle" ||
-            settingsPanel?.Visible == true || chatPanel?.Visible == true)
-            return;
+        if (!CanStartAmbient()) return;
         string choice = CompanionScenePolicy.SelectAmbient(
             sceneRandom.NextDouble(), true,
             behaviorPreferences.SceneRandomTeleport);
