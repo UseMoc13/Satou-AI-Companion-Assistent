@@ -55,7 +55,8 @@ internal static class CompanionWindowSurfaces
     // window, bring it to front, or record its title/process name.
     internal static bool TryFindVisibleWindow(Screen screen, Size actor,
         int displayHeight, out IntPtr handle, out Point point,
-        Point? near = null, Point offset = default)
+        Point? near = null, Point offset = default, Random? random = null,
+        int edgeInset = 0)
     {
         handle = IntPtr.Zero;
         point = Point.Empty;
@@ -74,9 +75,12 @@ internal static class CompanionWindowSurfaces
                     bounds, screen.Bounds, IsZoomed(candidate))) return true;
                 GetWindowThreadProcessId(candidate, out uint pid);
                 if (pid == (uint)Environment.ProcessId) return true;
+                int center = random == null ? target.X + actor.Width / 2 - offset.X :
+                    CompanionScenePolicy.LedgeCenter(Math.Max(bounds.Left, screen.Bounds.Left),
+                        Math.Min(bounds.Right, screen.Bounds.Right), edgeInset, random.NextDouble()) - offset.X;
                 if (CompanionScenePolicy.TryPlaceOnTop(bounds,
                         screen.Bounds, actor, displayHeight,
-                        out var position, target.X + actor.Width / 2 - offset.X,
+                        out var position, center,
                         anchorOnly: true))
                 {
                     position.Offset(offset);
@@ -86,8 +90,8 @@ internal static class CompanionWindowSurfaces
                 return true;
             }, IntPtr.Zero);
             if (choices.Count == 0) return false;
-            int nearest = CompanionScenePolicy.NearestSurfaceIndex(
-                target, targetPoints);
+            int nearest = random != null ? random.Next(choices.Count) :
+                CompanionScenePolicy.NearestSurfaceIndex(target, targetPoints);
             if (nearest < 0) return false;
             handle = choices[nearest].Handle;
             point = choices[nearest].Position;
@@ -125,7 +129,7 @@ internal static class CompanionWindowSurfaces
 
     internal static bool TryTaskbar(Screen screen, Size actor,
         int displayHeight, out Point position, Point? near = null,
-        bool lying = false, Point offset = default)
+        bool lying = false, Point offset = default, Random? random = null)
     {
         position = Point.Empty;
         Rectangle work = screen.WorkingArea, bounds = screen.Bounds;
@@ -142,6 +146,9 @@ internal static class CompanionWindowSurfaces
             Math.Max(bounds.Left, work.Left),
             Math.Min(bounds.Right - actor.Width,
                 work.Right - actor.Width));
+        if (random != null)
+            x = random.Next(Math.Max(bounds.Left, work.Left),
+                Math.Min(bounds.Right - actor.Width, work.Right - actor.Width) + 1);
         position = new Point(x + offset.X, y + offset.Y);
         return true;
     }
