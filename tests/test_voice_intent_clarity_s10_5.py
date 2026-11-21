@@ -233,6 +233,24 @@ class SttPairBenchmarkTests(unittest.TestCase):
             result["target_drift_caught_by_review"], result["named_target_drift"]
         )
 
+    def test_drift_metric_ignores_case_but_not_different_labels(self):
+        from scripts.benchmark_stt_intents_s10_5 import same_named_target
+        self.assertTrue(same_named_target("Error", "error"))
+        self.assertTrue(same_named_target("  Permission  denied", "permission denied"))
+        self.assertFalse(same_named_target("Save", "Safe"))
+        self.assertFalse(same_named_target("Error", None))
+        rows = [
+            {"id": "case-only", "language": "id",
+             "reference": "Cari teks Error di layar",
+             "hypothesis": "Cari text error di layar"},
+            {"id": "real-change", "language": "id",
+             "reference": "Cari teks Save di layar",
+             "hypothesis": "Cari teks Safe di layar"},
+        ]
+        report = evaluate_pairs(rows)
+        self.assertEqual(report["named_target_drift"], 1)
+        self.assertEqual([issue["id"] for issue in report["issues"]], ["real-change"])
+
     def test_zero_error_pair(self):
         rows = [{
             "id": "clean-1", "language": "id",
