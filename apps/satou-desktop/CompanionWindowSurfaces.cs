@@ -119,7 +119,8 @@ internal static class CompanionWindowSurfaces
     }
 
     internal static bool TryTaskbar(Screen screen, Size actor,
-        int displayHeight, out Point position, Point? near = null)
+        int displayHeight, out Point position, Point? near = null,
+        bool lying = false)
     {
         position = Point.Empty;
         Rectangle work = screen.WorkingArea, bounds = screen.Bounds;
@@ -127,15 +128,10 @@ internal static class CompanionWindowSurfaces
             Math.Max(CompanionScenePolicy.MinimumPerchWidth, actor.Width) ||
             bounds.Height < actor.Height || bounds.Width < actor.Width)
             return false;
-        // Place relative to actual bottom taskbar, slightly lower than
-        // the previous reference so Capri sits ON the edge, not floating
-        // above it. Keep the transparent WinForms form on-screen.
-        // Taskbar seat should be visibly lower than the standing pose.
-        // Keep the entire draggable form inside the physical screen.
-        int y = Math.Clamp(work.Bottom -
-            CompanionScenePolicy.SeatYWithinAvatar(actor, displayHeight) + 22,
-            bounds.Top, Math.Max(bounds.Top,
-                bounds.Bottom - actor.Height));
+        // Anchor the body to the real taskbar ledge; legs can hang below
+        // the physical screen without losing the visible part of the avatar.
+        int y = CompanionScenePolicy.TaskbarY(bounds, work.Bottom,
+            actor, displayHeight, lying);
         int x = Math.Clamp(near?.X ??
             (work.Left + work.Width / 2 - actor.Width / 2),
             Math.Max(bounds.Left, work.Left),
