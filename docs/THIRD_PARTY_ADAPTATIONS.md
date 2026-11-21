@@ -41,3 +41,11 @@ Copyright 2026 Lachy. Capri art/animations by its artist (private).
 Kokoro and sherpa-onnx are Apache-2.0 upstream; ONNX Runtime MIT and
 espeak-ng data GPLv3 per pack notices. FFmpeg builds and optional Rubber Band
 have their own license obligations. Do not redistribute bundles before review.
+
+## S13-B1 voice DSP concept
+
+Independent Python/NumPy implementation of common WSOLA time stretching,
+windowed-sinc interpolation and lookahead limiting, inspired by Capri
+Voice.cs lines 1036–1608 at dff1a78fc22be9fb12e630d1aad1a3120f0609a8.
+No verbatim upstream code or bundled assets. Original Capri layer defaults
+used as reference; UI is original Tkinter. Not sample-equivalent to upstream.
