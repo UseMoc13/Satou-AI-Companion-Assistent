@@ -536,7 +536,7 @@ public sealed class AvatarForm : Form
             BackColor = Color.FromArgb(31, 35, 45),
             ForeColor = Color.FromArgb(237, 239, 248),
             ShowImageMargin = false,
-            ShowCheckMargin = false
+            ShowCheckMargin = true
         };
         emoteMenu = menu;
         bool capri = packId == "capri-desktop" && desktopAnimations != null;
