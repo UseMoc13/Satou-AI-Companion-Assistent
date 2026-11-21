@@ -72,6 +72,54 @@ sample rates: 16 kHz, 44.1 kHz, or 48 kHz. Duration: 0.25–20 seconds.
 This experiment intentionally rejects stereo, compressed WAV, symlinks,
 paths escaping the manifest directory, and audio files over 2.1 MB.
 
+## S10.5-D1 Hotfix — 21 Nov 2026: manifest variable/schema mismatch
+
+User's Windows D1 log confirmed:
+- focused tests: **12 collected, 1 skipped, zero failed**;
+- full tests: **1015 collected, 2 skipped, zero failed**;
+- explicit microphone recording generated `mic01.wav` successfully
+  (5 seconds, mono PCM16 16 kHz);
+- `--check` and `--run` both stopped at
+  `Invalid manifest/WAV` **before transcribing anything**.
+
+The log never shows the D1 manifest being created. The PowerShell
+`$manifest` variable may still refer to the older C2 text-pair file
+(`satou.stt_intent_pairs.s10.5-c.v1`), or it may be unset. This is a
+**probable diagnosis, not yet proven**; do not blame Whisper for it.
+
+After the hotfix, use these commands *with the existing recording*,
+without re-recording or overwriting anything:
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+$audioDir = Join-Path $env:TEMP "satou-stt-audio-private"
+$manifest = Join-Path $audioDir "manifest.json"
+Test-Path "$audioDir\mic01.wav"
+Test-Path "$manifest"
+
+# ONLY if manifest.json does not exist:
+# Replace the reference sentence below with the EXACT WORDS you
+# actually spoke when recording mic01.wav. Do not guess.
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --init-manifest --audio "mic01.wav" --language id --reference "Cari teks Error di layar"
+
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --check
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id
+```
+
+`--init-manifest` is a new optional one-command path to create a D1
+single-sample manifest from a locally existing WAV. It validates the
+WAV format **before writing**, does not upload anything, and refuses
+to overwrite an existing manifest.
+
+If `Test-Path "$manifest"` returns True, skip initialization:
+use `--check` to validate it. If it is a C2 text-pair manifest,
+**do not overwrite it**: choose another path, for example
+`$manifest = Join-Path $audioDir "manifest-d1.json"`, then initialize.
+
+Meaningful STT model comparison still needs 10–20 real labeled
+recordings across id/en/mixed. One audio clip verifies the pipeline
+only; it cannot establish which language mode is better.
+
 ## 2. Create the matching private manifest (one time)
 
 ```powershell
