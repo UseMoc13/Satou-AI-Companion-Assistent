@@ -12,7 +12,12 @@ internal sealed class AvatarWalkController
     internal const int MaxSpeed = 480;
     internal const int MinDistance = 40;
     internal const int MaxDistance = 400;
-    internal const int SettleMs = 260;
+    // Fast transition windows avoid extended double-sprite ghosting.
+    // UI repaint cadence is separate from the native 12 FPS walk artwork.
+    internal const int EnterMs = 110;
+    internal const int SettleMs = 150;
+    internal const int WalkRenderFps = 30;
+    private const double AccelFraction = 0.18;
 
     // Native sprite facing is user-selectable because source walk.png art
     // may arrive from different imports. Invalid values are inert.
@@ -21,8 +26,35 @@ internal sealed class AvatarWalkController
         nativeFacing is ("right" or "left") &&
         (direction > 0) != (nativeFacing == "right");
 
+    private static float SmoothStep(float progress)
+    {
+        float t = Math.Clamp(progress, 0f, 1f);
+        return t * t * (3f - 2f * t);
+    }
+
+    // Smooth, reversible pose weights. Both are pure functions so rendering
+    // and smoke tests agree even with delayed WinForms timer ticks.
+    internal static float EnterOpacity(long elapsedMs) =>
+        SmoothStep(Math.Max(0L, elapsedMs) / (float)EnterMs);
+
     internal static float SettleOpacity(long elapsedMs) =>
-        Math.Clamp(1f - Math.Max(0L, elapsedMs) / (float)SettleMs, 0f, 1f);
+        1f - SmoothStep(Math.Max(0L, elapsedMs) / (float)SettleMs);
+
+    // Trapezoidal velocity: accelerate for the first 18% and decelerate
+    // during the last 18%. Duration and total pixels stay unchanged, and
+    // velocity never jumps at the start/end of a user-requested step.
+    internal static double TravelProgress(double elapsedFraction)
+    {
+        double t = Math.Clamp(elapsedFraction, 0.0, 1.0);
+        const double a = AccelFraction;
+        if (t < a) return t * t / (2 * a * (1 - a));
+        if (t > 1 - a)
+        {
+            double left = 1 - t;
+            return 1 - left * left / (2 * a * (1 - a));
+        }
+        return (t - a / 2) / (1 - a);
+    }
 
     internal bool Active { get; private set; }
     internal Point Origin { get; private set; }
@@ -73,7 +105,7 @@ internal sealed class AvatarWalkController
     {
         if (!Active) return Destination;
         if (now <= StartedAt) return Origin;
-        double t = Math.Clamp((now - StartedAt) / (double)DurationMs, 0, 1);
+        double t = TravelProgress((now - StartedAt) / (double)DurationMs);
         return new Point(
             (int)Math.Round(Origin.X + (Destination.X - Origin.X) * t),
             Origin.Y);
