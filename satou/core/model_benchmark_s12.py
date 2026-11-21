@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 import statistics
 import time
 from urllib.request import Request
@@ -116,6 +117,8 @@ def consume_stream(response, start, *, clock=time.monotonic):
         if clock() - start > 180:
             raise BenchmarkError("stream_deadline")
         line = response.readline(65537)
+        if clock() - start > 180:
+            raise BenchmarkError("stream_deadline")
         if not line:
             break
         total += len(line)
@@ -205,8 +208,7 @@ def preflight(client, models):
                for key in ("remote_model", "remote_host")):
             raise BenchmarkError("remote_model_rejected")
         digest = tag.get("digest")
-        if not isinstance(digest, str) or len(digest) > 128 or not all(
-                c in "0123456789abcdefABCDEF:" or c in "sh" for c in digest):
+        if not isinstance(digest, str) or not re.fullmatch(r"(?:sha256:)?[0-9a-fA-F]{64}", digest):
             digest = None
         result.append({"model": model, "thinking_capable": "thinking" in caps,
                        "disk_bytes": tag["size"], "digest": digest})
@@ -235,12 +237,19 @@ def run_benchmark(client, models, repeats=1, *, progress=lambda *args: None, pro
         model = candidate["model"]
         if rows(client.request("/api/ps")):
             raise BenchmarkError("unexpected_resident_model")
+        baseline = probe(client)
         progress(model, "warmup")
         results = []
         try:
             warm = client.chat_case(model, {"prompt": "Jawab satu kata: siap."},
                                     candidate["thinking_capable"])
             resource = probe(client)
+            # An explicit empty answer is not a valid warmup. Use the
+            # residency probe independently of the driver GPU counters.
+            if not warm["answer"].strip():
+                raise BenchmarkError("empty_warmup")
+            if set(rows(client.request("/api/ps"))) != {normalized(model)}:
+                raise BenchmarkError("unexpected_warm_residency")
             for repeat in range(repeats):
                 for case in CASES:
                     progress(model, case["id"])
@@ -258,7 +267,7 @@ def run_benchmark(client, models, repeats=1, *, progress=lambda *args: None, pro
         if rows(client.request("/api/ps")):
             raise BenchmarkError("residency_not_empty_after_unload")
         reports.append({**candidate, "warmup": warm["metrics"],
-                        "warm_resources": resource, "results": results,
+                        "baseline_resources": baseline, "warm_resources": resource, "results": results,
                         "summary": summary(results)})
     return {"suite": "s12-c1-text-v1", "options": dict(OPTIONS), "repeats": repeats,
             "thinking_policy": "false_if_reported_supported",
