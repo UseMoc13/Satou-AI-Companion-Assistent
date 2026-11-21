@@ -171,7 +171,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
         int anchorShift = preset == CapriPoseFamily.Modern ? 11 : 0;
         int x = (int)Math.Round(windowWidth / 2f -
             (cellWidth / 2f - anchorShift) * scale);
-        int y = (int)Math.Round(windowHeight - 7f - 363f * scale);
+        int y = CompanionScenePolicy.StandingTop(windowHeight, displayHeight);
         if (selected.Bounce)
         {
             var seconds = Math.Max(0L, reactionElapsedMs) / 900f;
@@ -326,11 +326,12 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ? 26f : 0f;
         // The bottom pixel stays inside the form; the form itself may
         // hang below the screen on a taskbar, as in the original Capri.
-        float bottom = windowHeight - 7f;
+        int top = CompanionScenePolicy.EventTop(clipName, windowHeight,
+            displayHeight, clip.CellHeight);
         var dest = new Rectangle(
             (int)Math.Round(windowWidth / 2f -
                 (cellWidth / 2f + (flipHorizontal ? -offsetX : offsetX)) * artScale),
-            (int)Math.Round(bottom - clip.CellHeight * artScale),
+            top,
             Math.Max(1, (int)Math.Round(cellWidth * artScale)),
             Math.Max(1, (int)Math.Round(clip.CellHeight * artScale)));
         var source = new Rectangle((int)(index % columns) * cellWidth,
