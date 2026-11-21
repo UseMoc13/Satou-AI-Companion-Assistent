@@ -1,6 +1,7 @@
 .env
 .venv/
 .venv-supertonic/
+.venv-kokoro/
 __pycache__/
 *.py[cod]
 .pytest_cache/
