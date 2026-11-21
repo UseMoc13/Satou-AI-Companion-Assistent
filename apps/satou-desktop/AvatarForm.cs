@@ -307,8 +307,14 @@ public sealed class AvatarForm : Form
             transitOverlay = new DockTransitOverlay(start, end, virtualBounds,
                 packId, style, behaviorPreferences,
                 dock.TopMost || TopMost);
-            transitOverlay.SetProgress(0);
-            transitOverlay.Show(); // WS_EX_NOACTIVATE and click-through
+            // Prepaint native premultiplied-alpha surface BEFORE Show().
+            // Never display a window with an uninitialized layered buffer.
+            if (!transitOverlay.SetProgress(0f))
+            {
+                CloseTransitOverlay();
+                return;
+            }
+            transitOverlay.Show(); // WS_EX_NOACTIVATE, click-through, ARGB
         }
         catch (Exception ex) when (ex is ArgumentException or
             System.ComponentModel.Win32Exception or OutOfMemoryException
@@ -330,7 +336,10 @@ public sealed class AvatarForm : Form
             Opacity = 1.0; // Classic leave animation uses its own body frames.
         else
             Opacity = Math.Clamp(1.0 - eased, 0.02, 1.0);
-        transitOverlay?.SetProgress(progress);
+        // Native composition failure disables only the optional visual FX.
+        // The recall state, avatar timing and voice continue unmodified.
+        if (transitOverlay is { } overlay && !overlay.SetProgress(progress))
+            CloseTransitOverlay();
     }
 
     private void PrepareSummonVisual()
