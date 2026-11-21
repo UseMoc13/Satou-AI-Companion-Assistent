@@ -2,6 +2,33 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S11-A — Voice-linked avatar (opt-in, experimental)
+
+**Owner-confirmed baseline:** WinForms .NET 10.0.404 compiled and
+desktop preview controls worked on Windows 11; targeted bridge tests
+**8/8** and full Python tests **1041, skipped=2** passed. This is
+an acceptance of the *standalone preview*, not the voice-linked mode.
+
+After pulling changes and rebuilding the frontend:
+
+```powershell
+python -m unittest tests.test_voice_avatar_feed_s11 -v
+python -m unittest discover -s tests -q
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar
+```
+
+The terminal still controls microphone, F7/F8/F9, tool permissions and
+TTS. The optional desktop window only displays **voice phase** (idle,
+recording, processing, confirming, speaking) and chibi/full preview.
+The UI receives no transcript, audio, private memory or tool ability.
+Closing the window does not terminate voice. The original
+`python main.py --voice` and standalone `dotnet run` workflows
+remain unchanged.
+
+See the [S11 Windows voice–avatar test guide](docs/VOICE_AVATAR_FEED_S11.md).
+**Live integration and C# build are not yet validated for this new change.**
+
 ## S10.6 / S10.7 — Resizable chibi desktop companion preview
 
 Satou's **primary future visual mode** is a resizable 2D chibi
@@ -11,7 +38,7 @@ Windows frontend uses **C# WinForms (.NET 10) + Python**, subject to
 benchmarking against PySide6. The current checked-in prototype
 (`apps/satou-desktop`) draws an original geometric placeholder, not
 Capri artwork, and communicates only with the tool-free
-`satou.desktop_bridge.stdio` process. It does not have AI/voice access.
+`satou.desktop_bridge.stdio` process. The **standalone** preview does not have AI/voice access; the new **opt-in** `--voice --avatar` mode consumes a read-only phase feed.
 
 Start with the [Windows GUI and bridge test guide](docs/DESKTOP_VISUAL_S10_7_PREVIEW.md).
 See the [revised CapriCore + Capri Desktop adaptation roadmap](docs/ROADMAP_CAPRICORE_ADAPTATION_2026.md)
