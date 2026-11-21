@@ -14,7 +14,7 @@ namespace Satou.Desktop;
 internal sealed class CapriDesktopAnimations : IDisposable
 {
     internal sealed record Clip(string File, int Frames, int Fps, bool Loop,
-        int CellWidth = 240);
+        int CellWidth = 240, int Columns = 0, int Rows = 1);
     internal static readonly IReadOnlyDictionary<string, Clip> Clips =
         new Dictionary<string, Clip>(StringComparer.Ordinal)
         {
@@ -29,12 +29,39 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["idle_blink"] = new("idle_blink.png", 8, 24, false, 116),
             ["idle_mouth"] = new("idle_mouth.png", 5, 12, true, 116),
             ["idle_legacy"] = new("idle_legacy.png", 16, 8, true),
-            ["mouth"] = new("mouth.png", 5, 12, true)
+            ["mouth"] = new("mouth.png", 5, 12, true),
+            // Optional original Capri Desktop emotes. Rows/columns follow
+            // the source repository's published sprite metadata. Laydown
+            // sheets can be different widths, so their cell width is derived
+            // from validated PNG dimensions when CellWidth == 0.
+            ["perch"] = new("perch.png", 60, 30, true, 196, 20, 3),
+            ["perch_blink"] = new("perch_blink.png", 8, 30, false, 196),
+            ["perch_talk"] = new("perch_talk.png", 60, 30, true, 196, 20, 3),
+            ["perch_arrive"] = new("perch_arrive.png", 14, 15, false, 288),
+            ["perch_leave"] = new("perch_leave.png", 12, 15, false, 288),
+            ["perch_glitch"] = new("perch_glitch.png", 10, 15, false, 288),
+            ["laydown"] = new("laydown.png", 60, 30, true, 0, 0, 0),
+            ["laydown_talk"] = new("laydown_talk.png", 60, 30, true, 0, 0, 0),
+            ["laydown_glitch"] = new("laydown_glitch.png", 10, 15, false, 0, 0, 0),
+            ["sleep"] = new("sleep.png", 16, 6, true),
+            ["wake"] = new("wake.png", 13, 15, false),
+            ["dance"] = new("dance.png", 16, 16, true),
+            ["dangle"] = new("dangle.png", 24, 10, true, 240, 17, 2)
         };
 
     private readonly string folder;
     private readonly Dictionary<string, Bitmap> cache = new(StringComparer.Ordinal);
     private readonly LinkedList<string> lru = new();
+    private readonly Dictionary<string, bool> presence = new(StringComparer.Ordinal);
+
+    internal bool HasClip(string key)
+    {
+        if (!Clips.TryGetValue(key, out var clip)) return false;
+        if (presence.TryGetValue(key, out var exists)) return exists;
+        exists = Get(key, clip) != null;
+        presence[key] = exists;
+        return exists;
+    }
     private CapriDesktopAnimations(string folder) => this.folder = folder;
 
     internal static bool TryOpen(string projectRoot, out CapriDesktopAnimations? result)
@@ -237,60 +264,61 @@ internal sealed class CapriDesktopAnimations : IDisposable
         g.DrawImage(image, points, source, GraphicsUnit.Pixel, attributes);
     }
 
+    private static bool Layout(Clip clip, int width, int height,
+        out int columns, out int rows, out int cellWidth)
+    {
+        columns = rows = cellWidth = 0;
+        if (height < 384 || height > 384 * 4 || height % 384 != 0 ||
+            width < 60 || width > 16000)
+            return false;
+        rows = clip.Rows <= 0 ? height / 384 : clip.Rows;
+        if (height != rows * 384 || rows > 4) return false;
+        columns = clip.Columns > 0 ? clip.Columns :
+            (int)Math.Ceiling(clip.Frames / (double)rows);
+        if (columns < 1 || columns > 60 || rows * columns < clip.Frames ||
+            width % columns != 0)
+            return false;
+        cellWidth = width / columns;
+        return cellWidth >= 64 && cellWidth <= 400 &&
+            (clip.CellWidth == 0 || cellWidth == clip.CellWidth);
+    }
+
+    // User-provided local sprite sheets only. The renderer validates their
+    // PNG header/grid and loads nothing from the network. In particular,
+    // multi-row perch/laydown/dangle sheets are not read as a single row.
     internal bool Draw(Graphics g, string? clipName, long elapsedMs,
         int displayHeight, int windowWidth, int windowHeight,
-        bool flipHorizontal = false, float opacity = 1f)
+        bool flipHorizontal = false, float opacity = 1f,
+        int? holdFrame = null)
     {
-        // Legacy one-off preview only. Standing Modern/Classic always uses
-        // DrawStanding so an accidental generic clip cannot mix families.
-        if (clipName is not ("blink" or "grin" or "arrive" or "walk") ||
-            !Clips.TryGetValue(clipName, out var clip) ||
+        if (clipName == null || !Clips.TryGetValue(clipName, out var clip) ||
             elapsedMs < 0 || opacity <= 0f) return false;
-        long index = elapsedMs * clip.Fps / 1000L;
-        if (!clip.Loop && index >= clip.Frames) return false;
-        if (clip.Loop) index %= clip.Frames;
+        long index = holdFrame ?? elapsedMs * clip.Fps / 1000L;
+        if (holdFrame == null && !clip.Loop && index >= clip.Frames)
+            return false;
+        if (clip.Loop && holdFrame == null) index %= clip.Frames;
+        if (index < 0 || index >= clip.Frames) return false;
         var image = Get(clipName, clip);
-        if (image == null) return false;
+        if (image == null ||
+            !Layout(clip, image.Width, image.Height,
+                out int columns, out _, out int cellWidth))
+            return false;
 
-        // Capri Desktop's sprite sheets use 240x384 cells; pivotY=.0547
-        // measures from the lower edge in its original game runtime.
         float scale = displayHeight / 384f;
+        // Perch's artist pivot is 26px left of Classic's center. Keep
+        // every optional pose inside the same bounded transparent form.
+        float offsetX = clipName.StartsWith("perch", StringComparison.Ordinal)
+            ? 26f : 0f;
         var dest = new Rectangle(
-            (int)Math.Round(windowWidth / 2f - 120f * scale),
+            (int)Math.Round(windowWidth / 2f -
+                (cellWidth / 2f + offsetX) * scale),
             (int)Math.Round(windowHeight - 7f - 363f * scale),
-            Math.Max(1, (int)Math.Round(240f * scale)),
+            Math.Max(1, (int)Math.Round(cellWidth * scale)),
             Math.Max(1, (int)Math.Round(384f * scale)));
-        var source = new Rectangle((int)index * 240, 0, 240, 384);
+        var source = new Rectangle((int)(index % columns) * cellWidth,
+            (int)(index / columns) * 384, cellWidth, 384);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-
-        // Flip only the selected 240px walk sprite, never the entire
-        // WinForms surface, subtitle, dock or unrelated Modern sprites.
-        // GDI+ DrawImage maps source upper-left / upper-right / lower-left
-        // into these three destination points. Reversing X mirrors safely.
-        Point[] points = flipHorizontal
-            ? new[] {
-                new Point(dest.Right, dest.Top), new Point(dest.Left, dest.Top),
-                new Point(dest.Right, dest.Bottom)
-            }
-            : new[] {
-                new Point(dest.Left, dest.Top), new Point(dest.Right, dest.Top),
-                new Point(dest.Left, dest.Bottom)
-            };
-        if (opacity >= 0.999f)
-        {
-            if (flipHorizontal)
-                g.DrawImage(image, points, source, GraphicsUnit.Pixel);
-            else
-                g.DrawImage(image, dest, source, GraphicsUnit.Pixel);
-        }
-        else
-        {
-            using var attributes = new ImageAttributes();
-            attributes.SetColorMatrix(new ColorMatrix {
-                Matrix33 = Math.Clamp(opacity, 0f, 1f)
-            }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
-            g.DrawImage(image, points, source, GraphicsUnit.Pixel, attributes);
-        }
+        DrawOpacity(g, image, dest, source, opacity, flipHorizontal);
         return true;
     }
 
@@ -311,12 +339,15 @@ internal sealed class CapriDesktopAnimations : IDisposable
             var bytes = File.ReadAllBytes(path);
             if (!bytes.AsSpan(0, 8).SequenceEqual(new byte[] {
                 137,80,78,71,13,10,26,10 }) ||
-                BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16,4)) != clip.Frames * clip.CellWidth ||
-                BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20,4)) != 384)
+                !Layout(clip,
+                    BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16,4)),
+                    BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20,4)),
+                    out _, out _, out _))
                 return null;
             using var data = new MemoryStream(bytes, writable: false);
             using var decoded = new Bitmap(data);
-            if (decoded.Width != clip.Frames * clip.CellWidth || decoded.Height != 384)
+            if (!Layout(clip, decoded.Width, decoded.Height,
+                    out _, out _, out _))
                 return null;
             bitmap = new Bitmap(decoded);
             cache.Add(key, bitmap);
