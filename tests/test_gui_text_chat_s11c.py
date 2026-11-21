@@ -4,6 +4,7 @@ No .NET, microphone, internet, real file writes, or screen access in these tests
 """
 from __future__ import annotations
 
+import io
 import json
 import queue
 import threading
@@ -60,6 +61,45 @@ class GuiChatProtocolTests(unittest.TestCase):
         self.assertEqual(data["payload"], {"text": "Hai dari Satou!"})
         self.assertEqual(set(data), {"version", "type", "request_id", "payload"})
         self.assertNotIn("tool", json.dumps(data))
+
+
+class GuiChatPipeRoundTripTests(unittest.TestCase):
+    """Exercise real bound methods; the old missing 'self' must fail here."""
+
+    def test_writer_transfers_phase_and_result_over_newline_jsonl(self):
+        outgoing = io.BytesIO()
+        process = SimpleNamespace(stdin=outgoing, poll=lambda: None)
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._process = process
+        feed._closed = False
+        feed._sequence = 0
+        feed._messages = queue.Queue(maxsize=16)
+        feed.publish("processing")
+        feed.publish_result("chat-demo1", "Halo! Aku Satou.")
+        feed._messages.put(None)
+        feed._write_loop()
+        lines = [json.loads(line) for line in outgoing.getvalue().splitlines()]
+        self.assertEqual([x["type"] for x in lines],
+                         ["voice.phase", "chat.result"])
+        self.assertEqual(lines[1]["payload"]["text"], "Halo! Aku Satou.")
+
+    def test_reader_accepts_question_but_not_tool_or_oversized_input(self):
+        valid = packet("Halo Satou?", "chat-one")
+        disallowed = packet("/tool-run delete", "chat-two")
+        oversized = "x" * 4000
+        raw = (valid + "\n" + disallowed + "\n" +
+               oversized + "\n" + packet("Setelah error", "chat-three") +
+               "\n").encode("utf-8")
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._closed = False
+        feed._process = SimpleNamespace(stdout=io.BytesIO(raw))
+        received = []
+        feed._on_chat = lambda ident, question: received.append((ident, question))
+        feed._read_gui_loop()
+        self.assertEqual(received, [
+            ("chat-one", "Halo Satou?"),
+            ("chat-three", "Setelah error"),
+        ])
 
 
 class GuiChatVoiceLoopTests(unittest.TestCase):
