@@ -1,6 +1,6 @@
 """S13-B1 standalone local Voice Studio. No LLM, mic or tool access."""
 import argparse
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from pathlib import Path
 import queue
 import tempfile
@@ -82,9 +82,8 @@ def main():
             if key not in cache:
                 # Cache only one short dry sample per character/text in
                 # this temporary session. Never cache personal conversations.
-                for paths in cache.values():
-                    for wav in paths:
-                        wav.unlink(missing_ok=True)
+                for wav in work.glob("dry-*.wav"):
+                    wav.unlink(missing_ok=True)
                 cache.clear()
                 paths = []
                 if selected.voice_backend == "kokoro":
@@ -205,7 +204,10 @@ def main():
         readout = ttk.Label(row, width=8)
         readout.pack(side="right")
         def display(*_):
-            readout.configure(text=f"{values[key].get():.{digits}f}")
+            value = values[key].get()
+            if key in ("main_pitch", "pitch1", "pitch2"):
+                value = round(value * 2) / 2
+            readout.configure(text=f"{value:.{digits}f}")
         values[key].trace_add("write", display)
         ttk.Scale(row, from_=lo, to=hi, variable=values[key]).pack(side="left", expand=True, fill="x")
         display()
@@ -222,7 +224,7 @@ def main():
         slider(frame, "Gain", f"gain{i}", 0, 1, 2)
     presets = ttk.Frame(body)
     presets.pack(fill="x", pady=5)
-    ttk.Button(presets, text="Capri defaults", command=lambda: show(defaults())).pack(side="left")
+    ttk.Button(presets, text="Capri defaults", command=lambda: show(replace(defaults(), enabled=values["enabled"].get()))).pack(side="left")
     ttk.Button(presets, text="Soft layers", command=lambda: show(defaults("soft"))).pack(side="left", padx=5)
     ttk.Button(presets, text="Save character", command=save).pack(side="right")
     controls = ttk.Frame(body)
