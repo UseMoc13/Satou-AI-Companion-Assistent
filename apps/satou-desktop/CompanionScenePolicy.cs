@@ -252,8 +252,9 @@ internal static class CompanionScenePolicy
         return distance <= tolerance ? (int)distance : int.MaxValue;
     }
 
-    internal static bool DropReady(long due, long now, Point original, Point current) =>
-        due >= 0 && now >= due && original == current;
+    internal static bool DropReady(long due, long now, Point original, Point current,
+        bool held) =>
+        held && due >= 0 && now >= due && original == current;
 
     internal static string DropRestPose(int mode, bool perch, bool laydown, double sample) =>
         mode == 1 ? (perch ? "perch" : "idle") :
