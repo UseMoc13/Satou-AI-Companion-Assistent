@@ -74,6 +74,20 @@ internal sealed class SettingsForm : Form
             ForeColor = Foreground,
             Font = new Font("Segoe UI", 9.5f),
             Padding = new Point(12, 6),
+            DrawMode = TabDrawMode.OwnerDrawFixed,
+            SizeMode = TabSizeMode.Fixed,
+            ItemSize = new Size(112, 34),
+        };
+        tabs.DrawItem += (_, e) =>
+        {
+            var selected = e.Index == tabs.SelectedIndex;
+            using var brush = new SolidBrush(selected ? Surface : Background);
+            e.Graphics.FillRectangle(brush, e.Bounds);
+            TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text,
+                tabs.Font, e.Bounds, selected ? Foreground : Muted,
+                TextFormatFlags.HorizontalCenter |
+                TextFormatFlags.VerticalCenter |
+                TextFormatFlags.EndEllipsis);
         };
         tabs.TabPages.Add(BuildAppearance());
         tabs.TabPages.Add(BuildFields("AI Models",
