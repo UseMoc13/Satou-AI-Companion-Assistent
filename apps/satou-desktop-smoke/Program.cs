@@ -1921,7 +1921,39 @@ try
     Verify(!CompanionScenePolicy.CoversRestingAvatar(workForOcclusion, windowScreen,
             workForOcclusion, new Rectangle(400, 1045, 200, 30), true),
         "maximized app does not suppress avatar outside its coverage");
-    Console.WriteLine("PASS: " + checks + " S11-D3C11 desktop settings smoke checks.");
+    var occlusionActor = new Rectangle(-500, 200, 300, 250);
+    Verify(CompanionScenePolicy.LocalOcclusion(occlusionActor, new Rectangle(-400, 150, 400, 200))
+        == new Rectangle(100, 0, 200, 150) &&
+        CompanionScenePolicy.LocalOcclusion(occlusionActor, new Rectangle(-100, 200, 200, 250)).IsEmpty,
+        "ordinary window overlaps are clipped in avatar-local coordinates");
+    var clipArea = new Rectangle(0, 0, 300, 250);
+    Verify(!CompanionScenePolicy.FullyCovered(clipArea, new[] { new Rectangle(0, 0, 150, 250) }) &&
+        !CompanionScenePolicy.FullyCovered(clipArea, Array.Empty<Rectangle>()) &&
+        CompanionScenePolicy.FullyCovered(clipArea, new[] {
+            new Rectangle(0, 0, 150, 250), new Rectangle(150, 0, 150, 250) }),
+        "multiple occluders cover their union without hiding uncovered areas");
+    Verify(!CompanionScenePolicy.FullyCovered(clipArea, new[] {
+        new Rectangle(0, 0, 145, 250), new Rectangle(155, 0, 145, 250) }),
+        "visible gap between overlapping applications remains visible");
+    var dimDock = DockPreferences.Default with { OpacityPercent = 90, DimOpacityPercent = 35 };
+    Verify(dimDock.EffectiveOpacityPercent == 90 &&
+        dimDock.ToggleDim().EffectiveOpacityPercent == 35 &&
+        dimDock.ToggleDim().ToggleDim() == dimDock &&
+        (dimDock with { DimOpacityPercent = 100, Dimmed = true }).EffectiveOpacityPercent == 90,
+        "right grip changes between independent normal and reduced opacity");
+    Verify(DockPreferences.Save(root, dimDock.ToggleDim()) &&
+        DockPreferences.Load(root) == dimDock.ToggleDim(),
+        "dock dim amount and active state persist independently");
+    Verify(!DockPreferences.Save(root, dimDock with { DimOpacityPercent = 19 }) &&
+        !DockPreferences.Save(root, dimDock with { DimOpacityPercent = 101 }) &&
+        DockPreferences.Load(root) == dimDock.ToggleDim(),
+        "dock cannot become effectively invisible or accept invalid dim values");
+    Verify(dimDock.OnlyOpacityDiffers(dimDock.ToggleDim()) &&
+        dimDock.OnlyOpacityDiffers(dimDock with { OpacityPercent = 80, DimOpacityPercent = 50 }) &&
+        !dimDock.OnlyOpacityDiffers(dimDock with { X = 1, Y = 2 }) &&
+        !dimDock.OnlyOpacityDiffers(dimDock with { ScalePercent = 120 }),
+        "opacity-only changes are isolated from dock position and layout");
+    Console.WriteLine("PASS: " + checks + " S11-D3C12 desktop settings smoke checks.");
 }
 finally
 {
