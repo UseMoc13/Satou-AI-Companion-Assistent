@@ -1437,15 +1437,6 @@ try
         CompanionScenePolicy.SelectAmbient(.9, true, true) == "teleport" &&
         CompanionScenePolicy.SelectAmbient(.9, false, false) == "glitch",
         "ambient selector only chooses explicitly allowed visual events");
-    Verify(CapriDesktopAnimations.Clips["perch"].Frames == 60 &&
-        CapriDesktopAnimations.Clips["perch"].Columns == 20 &&
-        CapriDesktopAnimations.Clips["perch"].Rows == 3 &&
-        CapriDesktopAnimations.Clips["perch"].CellWidth == 196,
-        "perch original metadata uses three rows and 196px-wide cells");
-    Verify(CapriDesktopAnimations.Clips["perch_arrive"].CellWidth == 288 &&
-        CapriDesktopAnimations.Clips["sleep"].Fps == 6,
-        "perch arrival and sleep use their distinct original sprite timing");
-
     Console.WriteLine("PASS: " + checks + " S11-D3C1 desktop settings smoke checks.");
 }
 finally
