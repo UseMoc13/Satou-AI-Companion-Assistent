@@ -170,12 +170,14 @@ public sealed class AvatarForm : Form
                 if (root.ValueKind != JsonValueKind.Object ||
                     !root.TryGetProperty("version", out var version) ||
                     version.ValueKind != JsonValueKind.Number ||
-                    version.GetInt32() != 1 ||
+                    !version.TryGetInt32(out var versionNumber) ||
+                    versionNumber != 1 ||
                     !root.TryGetProperty("type", out var type) ||
                     type.GetString() != "voice.phase" ||
                     !root.TryGetProperty("payload", out var payload) ||
                     payload.ValueKind != JsonValueKind.Object ||
-                    !payload.TryGetProperty("phase", out var phase))
+                    !payload.TryGetProperty("phase", out var phase) ||
+                    phase.ValueKind != JsonValueKind.String)
                     continue;
                 var value = phase.GetString();
                 if (value is not ("idle" or "recording" or "processing"
