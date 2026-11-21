@@ -212,6 +212,27 @@ try
     File.WriteAllText(DockPreferences.PathFor(root), "{bad");
     Verify(DockPreferences.Load(root) == DockPreferences.Default, "corrupt dock preferences recover");
 
+    var cyber = DockPreferences.Default with { Theme = "capricorn", Orientation = "vertical",
+        ScalePercent = 140, ShowStatus = false, OpacityPercent = 85, Glow = "high", LockPosition = true };
+    Verify(DockPreferences.Save(root, cyber) && DockPreferences.Load(root) == cyber, "cyber dock settings persist");
+    Verify(!DockPreferences.Save(root, cyber with { ScalePercent = 69 }), "too-small dock rejected");
+    Verify(!DockPreferences.Save(root, cyber with { ScalePercent = 181 }), "oversized dock rejected");
+    Verify(!DockPreferences.Save(root, cyber with { Orientation = "diagonal" }), "invalid dock orientation rejected");
+    Verify(!DockPreferences.Save(root, cyber with { OpacityPercent = 0 }), "invisible dock rejected");
+    Verify(!DockPreferences.Save(root, cyber with { Glow = "invalid" }), "invalid highlight rejected");
+    Verify(DockPreferences.Load(root) == cyber, "invalid cyber dock settings retain previous value");
+    Verify(DockPreferences.Default.Pixels(32,96) == 32 && cyber.Pixels(32,96) == 45, "user scale applies to controls");
+    Verify(cyber.Pixels(32,144) == 67, "user scale combines with monitor DPI");
+    Verify(DockPreferences.Save(root, cyber with { Theme = "cyberchip" }), "cyberchip palette accepted");
+    File.WriteAllText(DockPreferences.PathFor(root), "{\"Theme\":\"violet\",\"ShowName\":false,\"TopMost\":false,\"StartVisible\":true,\"SummonMode\":\"toggle\",\"Collapsed\":true,\"X\":100,\"Y\":200}");
+    var legacyDock = DockPreferences.Load(root);
+    Verify(legacyDock.Theme == "violet" && !legacyDock.ShowName && !legacyDock.TopMost &&
+        legacyDock.Orientation == "horizontal" && legacyDock.ScalePercent == 100 &&
+        legacyDock.OpacityPercent == 100 && legacyDock.ShowStatus &&
+        legacyDock.X == 100 && legacyDock.Collapsed, "legacy dock settings migrate");
+    File.WriteAllText(DockPreferences.PathFor(root), "{\"ScalePercent\":100,\"ScalePercent\":140}");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default, "duplicate dock fields rejected");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

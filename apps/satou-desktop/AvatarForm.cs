@@ -146,9 +146,8 @@ public sealed class AvatarForm : Form
     private void ApplyDockPreferences(DockPreferences value)
     {
         if (!value.Valid) return;
-        dockPrefs = value;
-        dock?.Apply(value);
-        DockPreferences.Save(FindProjectRoot(), value);
+        dockPrefs = dock?.Apply(value) ?? value;
+        DockPreferences.Save(FindProjectRoot(), dockPrefs);
     }
 
     private Point HomeLocation()

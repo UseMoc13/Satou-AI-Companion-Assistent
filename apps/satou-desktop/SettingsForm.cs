@@ -491,10 +491,36 @@ internal sealed class SettingsForm : Form
         var panel = Stack(page);
         panel.Controls.Add(TextLine("Desktop Dock", 38, true));
         panel.Controls.Add(TextLine("Menu independen dari karakter. Klik kiri Menu untuk Settings, klik kanan untuk chat.", 52));
-        var themes = new[] { "dark", "light", "violet", "glass" };
-        var theme = MakeChoice(new[] { "Midnight", "Light", "Violet", "Graphite" }, Array.IndexOf(themes, getDock().Theme));
+        var themes = new[] { "dark", "light", "violet", "glass", "capricorn", "cyberchip" };
+        var theme = MakeChoice(new[] { "Midnight", "Light", "Violet", "Graphite", "Capricorn Inspired", "Cyberchip" }, Array.IndexOf(themes, getDock().Theme));
         theme.SelectedIndexChanged += (_, _) => { if (theme.SelectedIndex >= 0) setDock(getDock() with { Theme = themes[theme.SelectedIndex] }); };
-        panel.Controls.Add(SettingRow("Tema", "Warna panel dan kontrol.", theme, 68));
+        panel.Controls.Add(SettingRow("Tema / desain", "Capricorn: panel chip beraksen pink, merah dan metal.", theme, 92));
+        var orientations = new[] { "horizontal", "vertical" };
+        var orientation = MakeChoice(new[] { "Horizontal", "Vertical" }, Array.IndexOf(orientations, getDock().Orientation));
+        orientation.SelectedIndexChanged += (_, _) => { if (orientation.SelectedIndex >= 0) setDock(getDock() with { Orientation = orientations[orientation.SelectedIndex] }); };
+        panel.Controls.Add(SettingRow("Orientasi", "Arah susunan kontrol.", orientation, 68));
+        var scale = new NumericUpDown { Minimum = 70, Maximum = 180, Increment = 5, Value = getDock().ScalePercent,
+            BackColor = Surface, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle, Width = 110 };
+        DarkNative(scale);
+        var sizes = new[] { 85, 100, 120, 140 };
+        int SizeIndex() { int i = Array.IndexOf(sizes, (int)scale.Value); return i >= 0 ? i : 4; }
+        var sizePreset = MakeChoice(new[] { "Small · 85%", "Medium · 100%", "Large · 120%", "XL · 140%", "Custom" }, SizeIndex());
+        sizePreset.SelectedIndexChanged += (_, _) => { if (sizePreset.SelectedIndex >= 0 && sizePreset.SelectedIndex < sizes.Length) scale.Value = sizes[sizePreset.SelectedIndex]; };
+        scale.ValueChanged += (_, _) => {
+            sizePreset.SelectedIndex = SizeIndex();
+            setDock(getDock() with { ScalePercent = (int)scale.Value });
+        };
+        panel.Controls.Add(SettingRow("Preset ukuran", "Pilih ukuran cepat atau Custom.", sizePreset, 72));
+        panel.Controls.Add(SettingRow("Skala dock (%)", "70–180%. Berlaku juga pada dock minimized.", scale, 82));
+        var opacity = new NumericUpDown { Minimum = 70, Maximum = 100, Increment = 5, Value = getDock().OpacityPercent,
+            BackColor = Surface, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle, Width = 110 };
+        DarkNative(opacity);
+        opacity.ValueChanged += (_, _) => setDock(getDock() with { OpacityPercent = (int)opacity.Value });
+        panel.Controls.Add(SettingRow("Opacity (%)", "70–100%. Transparansi seluruh dock.", opacity, 72));
+        var glows = new[] { "off", "low", "medium", "high" };
+        var glow = MakeChoice(new[] { "Off", "Low", "Medium", "High" }, Array.IndexOf(glows, getDock().Glow));
+        glow.SelectedIndexChanged += (_, _) => { if (glow.SelectedIndex >= 0) setDock(getDock() with { Glow = glows[glow.SelectedIndex] }); };
+        panel.Controls.Add(SettingRow("Highlight hover", "Intensitas garis aksen saat pointer di tombol.", glow, 82));
         void Toggle(string label, string detail, bool initial, Action<bool> change)
         {
             var box = new CheckBox { Text = "Aktif", Checked = initial, ForeColor = Foreground, BackColor = Surface, AutoSize = true };
@@ -503,6 +529,10 @@ internal sealed class SettingsForm : Form
         }
         Toggle("Nama model", "Tampilkan nama karakter aktif di dock.", getDock().ShowName,
             v => setDock(getDock() with { ShowName = v }));
+        Toggle("Indikator status", "Tampilkan titik status voice.", getDock().ShowStatus,
+            v => setDock(getDock() with { ShowStatus = v }));
+        Toggle("Kunci posisi", "Mencegah dock tergeser secara tidak sengaja.", getDock().LockPosition,
+            v => setDock(getDock() with { LockPosition = v }));
         Toggle("Selalu di atas", "Khusus dock, terpisah dari avatar.", getDock().TopMost,
             v => setDock(getDock() with { TopMost = v }));
         Toggle("Avatar saat startup", "Jika mati, hanya dock yang terlihat saat mulai.", getDock().StartVisible,

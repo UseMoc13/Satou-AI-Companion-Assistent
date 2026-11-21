@@ -8,11 +8,16 @@ namespace Satou.Desktop;
 
 internal sealed record DockPreferences(string Theme = "dark", bool ShowName = true,
     bool TopMost = true, bool StartVisible = true, string SummonMode = "recall-hide",
-    bool Collapsed = false, int? X = null, int? Y = null)
+    bool Collapsed = false, int? X = null, int? Y = null,
+    string Orientation = "horizontal", int ScalePercent = 100,
+    bool ShowStatus = true, int OpacityPercent = 100, string Glow = "medium",
+    bool LockPosition = false)
 {
     internal static DockPreferences Default => new();
     [JsonIgnore]
-    internal bool Valid => Theme is ("dark" or "light" or "violet" or "glass") &&
+    internal bool Valid => Theme is ("dark" or "light" or "violet" or "glass" or "capricorn" or "cyberchip") &&
+        Orientation is ("horizontal" or "vertical") && ScalePercent is >= 70 and <= 180 &&
+        OpacityPercent is >= 70 and <= 100 && Glow is ("off" or "low" or "medium" or "high") &&
         SummonMode is ("recall-hide" or "toggle") &&
         (X == null && Y == null || X is >= -100000 and <= 100000 && Y is >= -100000 and <= 100000);
 
@@ -25,7 +30,13 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
             var file = PathFor(root);
             if (!File.Exists(file) || new FileInfo(file).Length > 4096 ||
                 (File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) return Default;
-            var value = JsonSerializer.Deserialize<DockPreferences>(File.ReadAllText(file));
+            var json = File.ReadAllText(file);
+            using var parsed = JsonDocument.Parse(json, new JsonDocumentOptions { MaxDepth = 4 });
+            if (parsed.RootElement.ValueKind != JsonValueKind.Object) return Default;
+            var fields = new System.Collections.Generic.HashSet<string>(StringComparer.Ordinal);
+            foreach (var field in parsed.RootElement.EnumerateObject())
+                if (!fields.Add(field.Name)) return Default;
+            var value = JsonSerializer.Deserialize<DockPreferences>(json);
             return value?.Valid == true ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return Default; }
@@ -54,6 +65,11 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
             if (temp != null) try { File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
+
+    // The renderer and portable tests share the same DPI + user-scale math.
+    internal int Pixels(int units, int dpi) => Math.Max(1,
+        (int)Math.Round(units * (double)Math.Clamp(dpi, 48, 768) * ScalePercent / 9600.0,
+            MidpointRounding.AwayFromZero));
 
     internal static Point Home(Rectangle dock, Size avatar, Rectangle area)
     {
