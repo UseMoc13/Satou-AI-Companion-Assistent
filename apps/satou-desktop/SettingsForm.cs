@@ -322,7 +322,40 @@ internal sealed class SettingsForm : Form
     private Panel BuildChat()
     {
         var page = NewPage("Chat");
-        var panel = Stack(page);
+        // The settings fields scroll independently of the action footer.
+        // Neither Apply nor Reset depends on FlowLayoutPanel's scroll extent.
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
+            Margin = Padding.Empty, Padding = Padding.Empty, BackColor = Background,
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
+        var scrollHost = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var panel = Stack(scrollHost);
+        var footer = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2,
+            Margin = Padding.Empty, Padding = new Padding(24, 7, 22, 10),
+            BackColor = Sidebar,
+        };
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        var feedback = new Label
+        {
+            Text = "Perubahan berlaku tanpa restart Satou.",
+            Dock = DockStyle.Fill, Margin = Padding.Empty,
+            ForeColor = Muted, TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true, Font = new Font("Segoe UI", 9f),
+        };
+        footer.Controls.Add(feedback, 0, 0);
+        footer.SetColumnSpan(feedback, 2);
+        layout.Controls.Add(scrollHost, 0, 0);
+        layout.Controls.Add(footer, 0, 1);
+        page.Controls.Add(layout);
         var pref = getChatPreferences();
         panel.Controls.Add(TextLine("Chat & subtitle", 34, true));
         panel.Controls.Add(TextLine("Atur cara jawaban tampil dan ukuran jendela percakapan.", 32));
@@ -358,6 +391,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Tinggi min. adaptive", "Batas awal tinggi otomatis.", minimum, 58));
         var note = TextLine("Geser semua sisi/sudut untuk resize. Di Adaptive, tinggi manual ditahan sampai pertanyaan atau halaman berikutnya.", 52);
         panel.Controls.Add(note);
+        ChatPreferences? lastLoaded = null;
         var apply = MakeButton("Terapkan perubahan", (_, _) =>
         {
             setChatPreferences(new ChatPreferences(
@@ -367,20 +401,27 @@ internal sealed class SettingsForm : Form
                 new[] { "recording", "answer", "manual" }[auto.SelectedIndex],
                 new[] { "keep", "blank", "clear" }[reopen.SelectedIndex]));
             refreshChatEditor?.Invoke();
-            note.Text = "Pengaturan diterapkan. Tidak perlu restart Satou.";
+            feedback.Text = "Pengaturan diterapkan. Tidak perlu restart Satou.";
         });
         apply.BackColor = Accent;
         apply.ForeColor = Background;
         apply.FlatAppearance.BorderSize = 0;
         apply.FlatAppearance.MouseOverBackColor = Color.FromArgb(212, 224, 250);
-        panel.Controls.Add(apply);
-        panel.Controls.Add(MakeButton("Reset ukuran & tampilan chat", (_, _) =>
+        apply.Dock = DockStyle.Fill;
+        apply.Margin = new Padding(6, 0, 0, 0);
+        footer.Controls.Add(apply, 1, 1);
+        var reset = MakeButton("Reset tampilan chat", (_, _) =>
         {
             setChatPreferences(ChatPreferences.Default);
+            // Force refresh even if preferences were already default but the
+            // user edited controls without applying them.
+            lastLoaded = null;
             refreshChatEditor?.Invoke();
-            note.Text = "Pengaturan chat dikembalikan ke default.";
-        }));
-        ChatPreferences? lastLoaded = null;
+            feedback.Text = "Pengaturan chat dikembalikan ke default.";
+        });
+        reset.Dock = DockStyle.Fill;
+        reset.Margin = new Padding(0, 0, 6, 0);
+        footer.Controls.Add(reset, 0, 1);
         refreshChatEditor = () =>
         {
             var value = getChatPreferences();
