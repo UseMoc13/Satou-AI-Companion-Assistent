@@ -68,6 +68,7 @@ internal sealed class SettingsForm : Form
     private readonly Func<BehaviorPreferences> getBehavior;
     private readonly Action<BehaviorPreferences> setBehavior;
     private readonly Func<int, string> requestWalk;
+    private readonly Func<int, string> requestVerticalMove;
     private readonly Action stopWalk;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
@@ -89,7 +90,7 @@ internal sealed class SettingsForm : Form
                         Func<string> currentPack, Func<string, bool> onPack,
                         Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock,
                         Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior,
-                        Func<int, string> onWalk, Action onStopWalk)
+                        Func<int, string> onWalk, Func<int, string> onVertical, Action onStopWalk)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -115,6 +116,7 @@ internal sealed class SettingsForm : Form
         getBehavior = readBehavior;
         setBehavior = writeBehavior;
         requestWalk = onWalk;
+        requestVerticalMove = onVertical;
         stopWalk = onStopWalk;
         initialValues = SafeEnvSettings.Read(root);
 
@@ -542,6 +544,33 @@ internal sealed class SettingsForm : Form
             current.OnChatOpened, (p, v) => p with { OnChatOpened = v });
         Toggle("Ganti model visual", "Setelah mengganti karakter aktif.",
             current.OnModelSwitched, (p, v) => p with { OnModelSwitched = v });
+        panel.Controls.Add(TextLine("EVENT AMBIENT & EMOTE", 30, true));
+        Toggle("Random event Capri", "Default OFF. Sesekali menari, glitch atau tidur hanya ketika idle dan layar chat/settings tertutup.",
+            current.SceneRandomEvents,
+            (p, v) => p with { SceneRandomEvents = v });
+        Toggle("Teleport acak", "Default OFF. Pilih lokasi dalam batas monitor; menggunakan efek Capri Glitch.",
+            current.SceneRandomTeleport,
+            (p, v) => p with { SceneRandomTeleport = v });
+        Toggle("Perch di jendela aplikasi", "Default OFF untuk event acak. Menu emote manual tetap bisa memilih jendela saat diminta.",
+            current.SceneWindowPerch,
+            (p, v) => p with { SceneWindowPerch = v });
+        var ambientInterval = new NumericUpDown {
+            Minimum = 30, Maximum = 360, Increment = 15,
+            Value = current.SceneIntervalSeconds,
+            Width = 125, Height = 30,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        DarkNative(ambientInterval);
+        ambientInterval.ValueChanged += (_, _) =>
+            setBehavior(getBehavior() with {
+                SceneIntervalSeconds = (int)ambientInterval.Value
+            });
+        panel.Controls.Add(SettingRow("Jeda event acak (detik)",
+            "30–360 detik sebelum evaluasi event berikutnya; saat voice, drag atau panel aktif, event dilewati.",
+            ambientInterval, 88));
+        panel.Controls.Add(TextLine(
+            "Tahan klik kanan avatar atau tombol recall untuk menu emote. Klik kanan singkat avatar tetap membuka chat; tombol recall langsung menyembunyikan.",
+            68));
         panel.Controls.Add(TextLine("EVENT VOICE", 30, true));
         Toggle("F9 · Recording", "Ekspresi attentive saat merekam.",
             current.OnRecording, (p, v) => p with { OnRecording = v });
@@ -1111,7 +1140,7 @@ internal sealed class SettingsForm : Form
             "100–1800 ms. Jika aktif, dropdown Fast/Normal/Dramatic dinonaktifkan.",
             customPanel, 94));
 
-        panel.Controls.Add(TextLine("S11-D3B2 · MANUAL WALKING", 34, true));
+        panel.Controls.Add(TextLine("S11-D3C1 · WALKING & SCENE", 34, true));
         panel.Controls.Add(TextLine(
             "Gerakan horizontal hanya ketika tombol Kiri/Kanan ditekan. Tidak ada auto-roam, akses layar, perintah voice, atau tool PC.", 70));
 
@@ -1191,6 +1220,25 @@ internal sealed class SettingsForm : Form
                 ? "Gerakan manual aktif." : "Gerakan manual dimatikan.";
         };
         panel.Controls.Add(walkControls);
+        var verticalControls = new FlowLayoutPanel {
+            Width = 564, Height = 43, WrapContents = false,
+            BackColor = Background
+        };
+        var moveUp = MakeButton("↑ Naik", (_, _) => {
+            walkStatus.Text = requestVerticalMove(-1);
+        });
+        var moveDown = MakeButton("↓ Turun", (_, _) => {
+            walkStatus.Text = requestVerticalMove(1);
+        });
+        moveUp.Width = moveDown.Width = 170;
+        moveUp.Height = moveDown.Height = 36;
+        moveUp.Enabled = moveDown.Enabled = walkingEnabled.Checked;
+        verticalControls.Controls.Add(moveUp);
+        verticalControls.Controls.Add(moveDown);
+        walkingEnabled.CheckedChanged += (_, _) => {
+            moveUp.Enabled = moveDown.Enabled = walkingEnabled.Checked;
+        };
+        panel.Controls.Add(verticalControls);
         panel.Controls.Add(walkStatus);
         panel.Controls.Add(TextLine(
             "Walking Smooth: posisi 30 FPS Balanced; sprite 12 FPS. Arah terakhir dipertahankan saat idle: kiri asli, kanan mirror (Capri Classic/Modern), termasuk ekspresi dan mulut. Eco tetap 6 FPS; voice, drag, recall dan Static membatalkan langkah.", 85));
@@ -1389,7 +1437,8 @@ internal sealed class SettingsForm : Form
             "Show All — tampilkan seluruh chat sementara",
             "− / + atau slider — ubah tinggi karakter",
             "Drag pada tubuh — pindahkan avatar",
-            "Appearance > Manual Walking — aktifkan, klik Kiri/Kanan atau Stop",
+            "Appearance > Manual Walking — klik Kiri/Kanan/Naik/Turun atau Stop",
+            "Tahan klik kanan avatar/recall — menu emote; recall klik kanan singkat — langsung hide",
             "F9 — mulai / ulang rekaman",
             "F8 — konfirmasi transkrip (bukan izin tool)",
             "F7 — edit transkrip pada terminal",
