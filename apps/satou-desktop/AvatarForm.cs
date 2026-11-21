@@ -802,16 +802,27 @@ public sealed class AvatarForm : Form
     {
         if (sceneTeleportStartedAt >= 0)
         {
-            float progress = Math.Clamp(
-                (now - sceneTeleportStartedAt) / (float)SceneTeleportMs,
-                0f, 1f);
-            if (progress >= .5f && !sceneTeleportMoved)
+            long elapsed = Math.Max(0, now - sceneTeleportStartedAt);
+            int duration = sceneTeleportNative
+                ? CompanionScenePolicy.NativeTeleportMs : SceneTeleportMs;
+            float progress = Math.Clamp(elapsed / (float)duration, 0f, 1f);
+            bool warpNow = sceneTeleportNative
+                ? elapsed >= CompanionScenePolicy.NativeLeaveMs
+                : elapsed >= SceneTeleportMs / 2;
+            if (warpNow && !sceneTeleportMoved)
             {
+                // Move only after the leave sprite finishes, while invisible.
                 Opacity = 0;
                 Location = sceneTeleportDestination;
                 sceneTeleportMoved = true;
             }
-            if (progress < .5f)
+            if (sceneTeleportNative)
+            {
+                // Native leave→arrive owns sprite visibility. Do NOT fade
+                // the entire avatar while the artist's frames are playing.
+                Opacity = 1;
+            }
+            else if (progress < .5f)
             {
                 float outT = progress * 2f;
                 Opacity = Math.Clamp(1 - outT * outT * (3 - 2 * outT),
@@ -830,8 +841,13 @@ public sealed class AvatarForm : Form
                 fx.Dispose();
                 sceneTeleportOverlay = null;
             }
-            if (progress >= 1)
+            if (progress >= 1f)
             {
+                if (!sceneTeleportMoved)
+                {
+                    Opacity = 0;
+                    Location = sceneTeleportDestination;
+                }
                 string next = sceneAfterTeleport;
                 CancelSceneTeleport();
                 if (next == "perch")
@@ -839,6 +855,11 @@ public sealed class AvatarForm : Form
                         window: sceneAfterWindow, ambient: true);
                 else if (next == "sleep")
                     SetScenePose("sleep", ambient: true);
+                else
+                {
+                    UpdateAnimationCadence();
+                    Invalidate();
+                }
             }
         }
 
@@ -1925,6 +1946,36 @@ public sealed class AvatarForm : Form
                 {
                     // Broken optional art falls back to the original sprite.
                     painted = false;
+                }
+            }
+        }
+
+        // Capri Classic teleports use the artist's one-shot native strip
+        // before and after the hidden relocation. Frame timing is independent
+        // of overlay animation so no idle image flashes between phases.
+        if (!painted && packId == "capri-desktop" &&
+            desktopAnimations != null && sceneTeleportNative &&
+            sceneTeleportStartedAt >= 0)
+        {
+            long elapsed = Math.Max(0,
+                now - sceneTeleportStartedAt);
+            string phase = CompanionScenePolicy.TeleportPhase(elapsed);
+            if (phase is "leave" or "arrive")
+            {
+                long clipAge = phase == "leave" ? elapsed :
+                    elapsed - CompanionScenePolicy.NativeLeaveMs;
+                try
+                {
+                    painted = desktopAnimations.Draw(g, phase,
+                        clipAge, avatarHeight, Width, Height,
+                        flipHorizontal: AvatarWalkController.FlipStanding(
+                            lastFacingDirection));
+                }
+                catch (Exception ex) when (ex is ArgumentException or
+                    InvalidOperationException or OutOfMemoryException or
+                    System.Runtime.InteropServices.ExternalException)
+                {
+                    // Optional artist sprites must never break voice or GUI.
                 }
             }
         }
