@@ -115,7 +115,12 @@ internal sealed class CompanionDock : Form
         };
         tips.SetToolTip(menu, "Klik kiri: Settings · klik kanan: Chat");
         tips.SetToolTip(summon, "Klik kiri: panggil/recall · klik kanan: langsung hide · tahan kanan: emote");
-        tips.SetToolTip(grip, "Geser dock");
+        tips.SetToolTip(grip, "Klik kiri: geser dock · klik kanan: redup/normal");
+        grip.MouseUp += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right && !moving)
+                changed(state.ToggleDim());
+        };
         Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse });
 
         grip.Paint += (_, e) =>
@@ -210,12 +215,19 @@ internal sealed class CompanionDock : Form
     {
         if (!value.Valid || IsDisposed) return state;
         var old = state;
+        // Opacity-only edits should never resize or move the dock.
+        if (scaledFont != null && old.OnlyOpacityDiffers(value))
+        {
+            state = value;
+            UpdateGripOpacity();
+            return state;
+        }
         bool alreadyLaidOut = scaledFont != null;
         var oldBounds = Bounds;
         state = value;
         visual = DockVisualStyle.ForTheme(value.Theme);
         TopMost = value.TopMost;
-        Opacity = value.OpacityPercent / 100.0;
+        UpdateGripOpacity();
         BackColor = visual.ShellBase;
         ForeColor = visual.Text;
         grip.BackColor = visual.ShellBase;
@@ -227,7 +239,7 @@ internal sealed class CompanionDock : Form
         name.Text = value.DisplayName(sourceModel);
         grip.Cursor = name.Cursor = signal.Cursor =
             value.LockPosition ? Cursors.Default : Cursors.SizeAll;
-        tips.SetToolTip(grip, value.LockPosition ? "Posisi terkunci" : "Geser dock");
+        UpdateGripOpacity();
 
         bool expanded = !value.Collapsed;
         collapse.SetExpanded(expanded);
@@ -248,6 +260,14 @@ internal sealed class CompanionDock : Form
         grip.Invalidate();
         signal.Invalidate();
         return state;
+    }
+
+    private void UpdateGripOpacity()
+    {
+        Opacity = state.EffectiveOpacityPercent / 100.0;
+        tips.SetToolTip(grip, (state.LockPosition ? "Posisi terkunci" : "Klik kiri: geser dock") +
+            (state.Dimmed ? " · klik kanan: opacity normal" : " · klik kanan: redupkan dock") +
+            " (" + state.EffectiveOpacityPercent + "%)");
     }
 
     private void LayoutDock(Point? proposed, bool preserveFarEdge)
