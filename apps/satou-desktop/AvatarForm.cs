@@ -662,7 +662,7 @@ public sealed class AvatarForm : Form
             Opacity = 1;
         }
         sceneSeated = seated || (sceneSeated &&
-            pose is "sleep" or "wake" or "dance" or "glitch");
+            (pose is "sleep" or "wake" or "dance" or "glitch"));
         if (pose == "perch" || pose == "laydown")
             sceneSeated = true;
         scenePose = pose;
