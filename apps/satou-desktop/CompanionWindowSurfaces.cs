@@ -112,6 +112,54 @@ internal static class CompanionWindowSurfaces
         }
     }
 
+    // Explicit drag-and-drop only. Choose the closest eligible ledge to
+    // the drop, not an arbitrary random application.
+    internal static bool TryDropWindow(Screen screen, int bodyX, int feetY,
+        Point pointer, out IntPtr handle, out int distance)
+    {
+        IntPtr best = IntPtr.Zero;
+        int score = int.MaxValue, visited = 0;
+        try
+        {
+            EnumWindows((candidate, _) =>
+            {
+                if (++visited > 160) return false;
+                if (!TryBounds(candidate, out var raw) ||
+                    !CompanionScenePolicy.EligibleWindow(raw, screen.Bounds, IsZoomed(candidate)))
+                    return true;
+                GetWindowThreadProcessId(candidate, out uint pid);
+                if (pid == (uint)Environment.ProcessId) return true;
+                var visible = Rectangle.FromLTRB(Math.Max(raw.Left, screen.Bounds.Left),
+                    raw.Top, Math.Min(raw.Right, screen.Bounds.Right), raw.Bottom);
+                int d = CompanionScenePolicy.DropLedgeDistance(visible, bodyX, feetY, pointer);
+                if (d < score) { best = candidate; score = d; }
+                return score != 0;
+            }, IntPtr.Zero);
+        }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        { best = IntPtr.Zero; score = int.MaxValue; }
+        handle = best; distance = score;
+        return best != IntPtr.Zero;
+    }
+
+    internal static bool TryDropPlacement(IntPtr handle, Screen screen, Size actor,
+        int displayHeight, int bodyX, Point offset, int inset, out Point point)
+    {
+        point = Point.Empty;
+        if (!TryBounds(handle, out var bounds) ||
+            !CompanionScenePolicy.EligibleWindow(bounds, screen.Bounds, IsZoomed(handle)))
+            return false;
+        int left = Math.Max(bounds.Left, screen.Bounds.Left);
+        int right = Math.Min(bounds.Right, screen.Bounds.Right);
+        int start = CompanionScenePolicy.LedgeCenter(left, right, inset, 0);
+        int end = CompanionScenePolicy.LedgeCenter(left, right, inset, 1);
+        int center = Math.Clamp(bodyX + offset.X, start, end);
+        if (!CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds, actor, displayHeight,
+            out point, center, anchorOnly: true)) return false;
+        point.Offset(0, offset.Y);
+        return true;
+    }
+
     internal static bool TryFollow(IntPtr handle, Screen screen, Size actor,
         int displayHeight, out Point position, Point? previous = null,
         Point offset = default)
