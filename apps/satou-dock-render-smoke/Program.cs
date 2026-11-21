@@ -41,6 +41,44 @@ internal static class Program
             }
             Console.WriteLine("PASS: " + count +
                 " Windows dock rendering checks (theme/orientation/mode/text).");
+            // Optional local Capri artwork renderer regression checks.
+            // No network fetching or hidden downloads occur in this process.
+            var root = Directory.GetCurrentDirectory();
+            var catalog = Path.Combine(root, "workspace", "avatar", "packs",
+                "capri-desktop", "third_party", "CapriCore", "assets",
+                "capri", "sprites", "v1", "runtime-sprite-set.json");
+            if (File.Exists(catalog))
+            {
+                if (!CapriVisualAssets.TryOpen(root, out var core, out var report) ||
+                    core == null)
+                    throw new InvalidOperationException("Imported Capri assets failed: " + report);
+                using (core)
+                using (var sample = new Bitmap(280, 310))
+                using (var g = Graphics.FromImage(sample))
+                {
+                    var names = new[] {
+                        "capri-idle-happy.png", "capri-idle-thinking.png",
+                        "capri-idle-attentive.png", "capri-idle-concerned.png",
+                        "capri-idle-surprised.png", "capri-idle-blink_closed.png",
+                        "capri-idle-skeptical.png", "capri-idle-excited.png",
+                        "capri-idle-focused.png", "capri-idle-sad.png",
+                        "capri-dock-left.png", "capri-dock-right.png"
+                    };
+                    foreach (var file in names)
+                        if (!core.TryDraw(g, file, 270, sample.Width, sample.Height))
+                            throw new InvalidOperationException("Cannot draw Core: " + file);
+                    if (!core.HasIntro ||
+                        !core.TryDrawIntro(g, 0, 270, sample.Width, sample.Height) ||
+                        !core.TryDrawIntro(g, 2000, 270, sample.Width, sample.Height) ||
+                        !core.TryDrawIntro(g, 2900, 270, sample.Width, sample.Height) ||
+                        core.TryDrawIntro(g, 3100, 270, sample.Width, sample.Height))
+                        throw new InvalidOperationException("CapriCore intro frame/timing failed.");
+                    Console.WriteLine("PASS: 12 imported CapriCore expressions/poses and 7-frame intro.");
+                }
+            }
+            else
+                Console.WriteLine("SKIP: optional CapriCore art not imported yet; base dock tests still apply.");
+
             return 0;
         }
         catch (Exception error)

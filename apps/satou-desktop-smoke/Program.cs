@@ -508,6 +508,38 @@ try
         !visuals.Expire(20201),
         "visual model switch triggers a one-shot reaction without repeat expiry");
 
+    // S11-D2B1: direct routing to imported CapriCore expression/pose art.
+    Verify(CapriVisualPolicy.Pick("recording", "attentive", false, false, "none") ==
+        "capri-idle-attentive.png", "recording picks real CapriCore attentive frame");
+    Verify(CapriVisualPolicy.Pick("processing", "thinking", false, false, "none") ==
+        "capri-idle-thinking.png", "processing picks real CapriCore thinking frame");
+    Verify(CapriVisualPolicy.Pick("confirming", "confused", false, false, "none") ==
+        "capri-idle-concerned.png", "confirmation picks CapriCore concerned frame");
+    Verify(CapriVisualPolicy.Pick("speaking", "attentive", false, false, "none") == null,
+        "speaking preserves original animated mouth sprite");
+    Verify(CapriVisualPolicy.Pick("idle", "happy", false, false, "none") ==
+        "capri-idle-happy.png" &&
+        CapriVisualPolicy.Pick("idle", "surprised", false, false, "none") ==
+        "capri-idle-surprised.png", "click and summon expressions select imported PNG");
+    Verify(CapriVisualPolicy.Pick("idle", "neutral", true, false, "none") ==
+        "capri-idle-blink_closed.png", "idle blink uses genuine CapriCore blink frame");
+    Verify(CapriVisualPolicy.Pick("idle", "neutral", false, false, "none") == null,
+        "neutral idle preserves preexisting animated sprite");
+    Verify(CapriVisualPolicy.Pick("idle", "neutral", false, true, "left") ==
+        "capri-dock-right.png" &&
+        CapriVisualPolicy.Pick("idle", "neutral", false, true, "right") ==
+        "capri-dock-left.png", "vertical dock selects hand pose facing dock edge");
+    Verify(CapriVisualPolicy.Pick("idle", "neutral", false, false, "left") == null &&
+        CapriVisualPolicy.Pick("idle", "neutral", false, true, "top") == null,
+        "undocked or horizontal actor does not force wall pose");
+    Verify(!CapriVisualPolicy.IsAllowed("evil.exe") &&
+        !CapriVisualPolicy.IsAllowed("../capri-idle-happy.png") &&
+        CapriVisualPolicy.IsAllowed("capri-idle-thinking.png"),
+        "Capri visual policy only selects reviewed local artwork");
+    Verify(CapriVisualPolicy.Pick("invalid", "happy", false, false, "none") == null &&
+        CapriVisualPolicy.Pick("idle", "tool.execute", false, false, "none") == null,
+        "unknown phases and expressions never select external resources");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

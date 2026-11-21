@@ -36,6 +36,8 @@ public sealed class AvatarForm : Form
     private string status = "Preview only";
     private string spriteStatus = "Geometric fallback";
     private SpriteAssets? spriteAssets;
+    private CapriVisualAssets? capriVisualAssets;
+    private long introStartedAt = -1;
     private long phaseStartedAt = Environment.TickCount64;
     private long sequence;
     private bool closing;
@@ -127,7 +129,9 @@ public sealed class AvatarForm : Form
             chatPanel?.Dispose();
             settingsPanel?.Dispose();
             spriteAssets?.Dispose();
+            capriVisualAssets?.Dispose();
             spriteAssets = null;
+            capriVisualAssets = null;
         };
     }
 
@@ -185,6 +189,7 @@ public sealed class AvatarForm : Form
         // transient expression visually stuck until an unrelated repaint.
         if (motionMode == "static") return;
         if (!behavior.TryReact(eventName, Environment.TickCount64, behaviorPreferences)) return;
+        if (eventName != "avatar.summoned") introStartedAt = -1;
         RefreshDock();
         Invalidate();
     }
@@ -201,6 +206,8 @@ public sealed class AvatarForm : Form
     {
         Location = HomeLocation();
         if (!Visible) Show();
+        if (capriVisualAssets?.HasIntro == true && motionMode != "static")
+            introStartedAt = Environment.TickCount64;
         TriggerVisual("avatar.summoned");
         RefreshDock();
     }
@@ -290,11 +297,23 @@ public sealed class AvatarForm : Form
             if (packId == "default")
                 SpriteAssets.TryLoad(root, mode, out loaded, out report);
         }
+        CapriVisualAssets? extra = null;
+        if (root != null && packId == "capri-desktop")
+        {
+            if (CapriVisualAssets.TryOpen(root, out extra, out var extraStatus))
+                report += " | " + extraStatus;
+            else
+                report += " | extras not installed";
+        }
         var previous = spriteAssets;
+        var previousExtra = capriVisualAssets;
         spriteAssets = loaded;
+        capriVisualAssets = extra;
+        introStartedAt = -1;
         spriteStatus = report;
         RefreshDock();
         previous?.Dispose();
+        previousExtra?.Dispose();
         UpdateAnimationCadence();
         Invalidate();
     }
@@ -309,13 +328,25 @@ public sealed class AvatarForm : Form
             SpriteAssets.TryLoad(root, mode, out loaded, out report);
         else if (!AvatarPackStore.TryLoad(root, id, out loaded, out report))
             return false; // Keep working avatar when selection fails.
+        CapriVisualAssets? extra = null;
+        if (id == "capri-desktop")
+        {
+            if (CapriVisualAssets.TryOpen(root, out extra, out var extraStatus))
+                report += " | " + extraStatus;
+            else
+                report += " | extras not installed";
+        }
         var old = spriteAssets;
+        var oldExtra = capriVisualAssets;
         spriteAssets = loaded;
+        capriVisualAssets = extra;
+        introStartedAt = -1;
         spriteStatus = report;
         packId = id;
         TriggerVisual("model.switched");
         RefreshDock();
         old?.Dispose();
+        oldExtra?.Dispose();
         frame = 0;
         phaseStartedAt = Environment.TickCount64;
         UpdateAnimationCadence();
@@ -328,7 +359,11 @@ public sealed class AvatarForm : Form
     {
         if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
         motionMode = value;
-        if (value == "static") behavior.ClearReaction();
+        if (value == "static")
+        {
+            behavior.ClearReaction();
+            introStartedAt = -1;
+        }
         RefreshDock();
         frame = 0;
         phaseStartedAt = Environment.TickCount64;
@@ -366,6 +401,10 @@ public sealed class AvatarForm : Form
     {
         var width = spriteAssets?.WindowWidth(avatarHeight)
                     ?? Math.Max(130, (int)(avatarHeight * 0.95) + 28);
+        // CapriCore expression PNGs are full-canvas. Preserve one fixed
+        // window width during expression switches, with no layout jitter.
+        if (capriVisualAssets != null)
+            width = Math.Max(width, avatarHeight + 28);
         return new Size(width, avatarHeight + 10);
     }
 
@@ -531,6 +570,7 @@ public sealed class AvatarForm : Form
                         frame = 0;
                     }
                     voicePhase = value;
+                    if (value != "idle") introStartedAt = -1;
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
                     if (chatPanel?.TakeVoiceAutoOpen(value) == true)
@@ -743,12 +783,6 @@ public sealed class AvatarForm : Form
         Capture = false;
     }
 
-    protected override void OnMouseDoubleClick(MouseEventArgs e)
-    {
-        base.OnMouseDoubleClick(e);
-        if (e.Button == MouseButtons.Left) OpenSettingsPanel();
-    }
-
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         base.OnMouseWheel(e);
@@ -770,27 +804,76 @@ public sealed class AvatarForm : Form
         var left = (Width - width) / 2f;
         var top = Height - avatarHeight - 7f;
 
-        // S11-B: optional local PNG sprite sheets. No file found/invalid =
-        // original geometric fallback. The UI never interprets image as a tool.
-        if (spriteAssets != null)
+        // S11-D2B: the optional CapriCore single-frame expression pack
+        // supplements (never replaces) the original idle/speaking animation.
+        // When the user has not imported extra art, the legacy behavior stays.
+        bool painted = false;
+        if (capriVisualAssets != null && packId == "capri-desktop" &&
+            voicePhase == "idle" && introStartedAt >= 0 &&
+            motionMode != "static")
+        {
+            try
+            {
+                painted = capriVisualAssets.TryDrawIntro(g,
+                    now - introStartedAt, avatarHeight, Width, Height);
+            }
+            catch (Exception exc) when (exc is ArgumentException
+                or System.Runtime.InteropServices.ExternalException
+                or InvalidOperationException or OutOfMemoryException)
+            {
+                painted = false;
+            }
+            if (!painted) introStartedAt = -1;
+        }
+        if (!painted && capriVisualAssets != null && packId == "capri-desktop")
+        {
+            bool nearVerticalDock = false;
+            string dockSide = "none";
+            if (dock != null && dockPrefs.Orientation == "vertical")
+            {
+                var spawn = DockSpawn.Resolve(dock.Bounds, Size,
+                    Screen.FromControl(dock).WorkingArea, dockPrefs.SpawnSide,
+                    dockPrefs.Orientation);
+                nearVerticalDock = Math.Abs(Left - spawn.Position.X) <= 12 &&
+                                   Math.Abs(Top - spawn.Position.Y) <= 12;
+                dockSide = spawn.Side;
+            }
+            string? asset = CapriVisualPolicy.Pick(voicePhase, visual.Expression,
+                visual.Blink, nearVerticalDock, dockSide);
+            if (asset != null)
+            {
+                try { painted = capriVisualAssets.TryDraw(g, asset, avatarHeight, Width, Height); }
+                catch (Exception exc) when (exc is ArgumentException
+                    or System.Runtime.InteropServices.ExternalException
+                    or InvalidOperationException or OutOfMemoryException)
+                {
+                    // Broken optional art falls back to the original sprite.
+                    painted = false;
+                }
+            }
+        }
+
+        // S11-B: existing sprite strips remain the fallback and still animate
+        // while speaking. The GUI never interprets an image as a tool.
+        if (!painted && spriteAssets != null)
         {
             try
             {
                 var elapsed = motionMode == "static" ? 0L
                     : Math.Max(0L, Environment.TickCount64 - phaseStartedAt);
                 spriteAssets.Draw(g, voicePhase, avatarHeight, Width, Height, elapsed);
+                painted = true;
             }
             catch (Exception exc) when (exc is ArgumentException
                                         or System.Runtime.InteropServices.ExternalException
                                         or InvalidOperationException)
             {
-                // Malformed/corrupted local artwork must never kill the avatar.
                 spriteAssets.Dispose();
                 spriteAssets = null;
                 spriteStatus = "Sprite render failed (fallback)";
             }
         }
-        if (spriteAssets == null)
+        if (!painted)
         {
         // Temporary original geometric character, always available offline.
         var eyeColor = voicePhase switch
