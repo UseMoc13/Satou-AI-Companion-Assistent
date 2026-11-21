@@ -2309,11 +2309,12 @@ public sealed class AvatarForm : Form
         dragSurfaceWindow = IntPtr.Zero;
         if (packId == "capri-desktop" && sceneSeated)
         {
-            if (sceneWindow != IntPtr.Zero &&
-                CompanionWindowSurfaces.TryBounds(sceneWindow, out var ledge))
+            if (sceneWindow != IntPtr.Zero)
             {
-                dragSurface = ledge;
+                // Remember the support even if the app disappears just
+                // as the user grabs the avatar.
                 dragSurfaceWindow = sceneWindow;
+                CompanionWindowSurfaces.TryBounds(sceneWindow, out dragSurface);
             }
             else if (sceneOnTaskbar)
             {
@@ -2353,11 +2354,12 @@ public sealed class AvatarForm : Form
         bool hanging = CompanionScenePolicy.OutsideSafeArea(
             proposed, Size, dragBounds);
         bool useDangle;
-        if (!dragSurface.IsEmpty)
+        if (dragSurfaceWindow != IntPtr.Zero || !dragSurface.IsEmpty)
         {
+            bool hadSurface = !dragSurface.IsEmpty;
             bool valid = dragSurfaceWindow == IntPtr.Zero ||
                 CompanionWindowSurfaces.TryBounds(dragSurfaceWindow, out dragSurface);
-            useDangle = dragDangle || !valid ||
+            useDangle = dragDangle || !hadSurface || !valid ||
                 !CompanionScenePolicy.OnSupportedLedge(proposed, Size,
                     dragSurface, dragSurfaceAnchorY, Point.Empty);
         }
