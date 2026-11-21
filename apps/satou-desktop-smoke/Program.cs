@@ -1312,7 +1312,33 @@ try
             AvatarWalkController.SettleMs) == 0f,
         "short settle preserves full last walk frame then reaches idle cleanly");
 
-    Console.WriteLine("PASS: " + checks + " S11-D3B1 desktop settings smoke checks.");
+    // S11-D3B2: rendering orientation follows the most recent accepted
+    // movement, including during walk-to-idle and after the step has stopped.
+    int lastFacing = -1; // Imported standing sprites are left-facing.
+    Verify(!AvatarWalkController.FlipStanding(lastFacing) &&
+        AvatarWalkController.FacingAfterWalk(lastFacing, 0) == -1,
+        "initial Capri standing pose stays left facing without a walk");
+    lastFacing = AvatarWalkController.FacingAfterWalk(lastFacing, 1);
+    Verify(lastFacing == 1 && AvatarWalkController.FlipStanding(lastFacing),
+        "right walk permanently mirrors the matching idle pose");
+    // Ending, cancelling, and waiting do not send a new direction.
+    Verify(AvatarWalkController.FacingAfterWalk(lastFacing, 0) == 1 &&
+        AvatarWalkController.FacingAfterWalk(lastFacing, 7) == 1,
+        "idle and invalid commands do not restore a stale left-facing pose");
+    lastFacing = AvatarWalkController.FacingAfterWalk(lastFacing, -1);
+    Verify(lastFacing == -1 &&
+        !AvatarWalkController.FlipStanding(lastFacing),
+        "left walk restores unmirrored original standing art");
+    Verify(AvatarWalkController.FacingAfterWalk(0, 0) == -1 &&
+        !AvatarWalkController.FlipStanding(0),
+        "invalid initial facing safely falls back to unmirrored left");
+    Verify(AvatarWalkController.FlipSprite(1, "left") &&
+        !AvatarWalkController.FlipSprite(-1, "left") &&
+        AvatarWalkController.FlipStanding(1) &&
+        !AvatarWalkController.FlipStanding(-1),
+        "native-left walking and standing match after both directional steps");
+
+    Console.WriteLine("PASS: " + checks + " S11-D3B2 desktop settings smoke checks.");
 }
 finally
 {
