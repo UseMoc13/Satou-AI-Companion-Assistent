@@ -6,12 +6,13 @@ namespace Satou.Desktop;
 
 // Visual preferences only; never store transcripts, AI credentials or permissions.
 internal sealed record ChatPreferences(string RevealMode, string SizeMode, int Width,
-    int Height, int RevealSpeed, bool AutoOpenVoice)
+    int Height, int RevealSpeed, bool AutoOpenVoice, int AdaptiveMinHeight = 210)
 {
     public static ChatPreferences Default => new("instant", "fixed", 450, 420, 18, true);
     private bool Valid => RevealMode is ("instant" or "sync" or "after" or "immediate" or "typewriter")
         && SizeMode is ("fixed" or "adaptive") && Width is >= 330 and <= 1100
-        && Height is >= 180 and <= 900 && RevealSpeed is >= 5 and <= 60;
+        && Height is >= 180 and <= 900 && RevealSpeed is >= 5 and <= 60
+        && AdaptiveMinHeight is >= 180 and <= 900;
     private static string PathFor(string root) => Path.Combine(root, "workspace", "avatar", "chat-preferences.json");
     private static bool IsLink(string path) => (File.Exists(path) || Directory.Exists(path))
         && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;

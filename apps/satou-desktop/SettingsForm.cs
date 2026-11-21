@@ -4,6 +4,8 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
@@ -15,11 +17,32 @@ namespace Satou.Desktop;
 /// </summary>
 internal sealed class SettingsForm : Form
 {
-    private static readonly Color Background = Color.FromArgb(29, 33, 46);
-    private static readonly Color Surface = Color.FromArgb(42, 47, 64);
-    private static readonly Color Foreground = Color.FromArgb(236, 239, 250);
-    private static readonly Color Muted = Color.FromArgb(182, 194, 217);
-    private static readonly Color Accent = Color.FromArgb(145, 173, 233);
+    private static readonly Color Background = Color.FromArgb(22, 24, 29);
+    private static readonly Color Surface = Color.FromArgb(31, 34, 41);
+    private static readonly Color Sidebar = Color.FromArgb(26, 29, 35);
+    private static readonly Color Border = Color.FromArgb(49, 54, 65);
+    private static readonly Color Foreground = Color.FromArgb(238, 240, 245);
+    private static readonly Color Muted = Color.FromArgb(157, 164, 179);
+    private static readonly Color Accent = Color.FromArgb(190, 206, 245);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr hwnd, string subAppName, string? subIdList);
+
+    private static void DarkNative(Control control)
+    {
+        void Apply() { try { SetWindowTheme(control.Handle, "DarkMode_Explorer", null); } catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { } }
+        control.HandleCreated += (_, _) => Apply();
+        if (control.IsHandleCreated) Apply();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        try { int dark = 1; DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); }
+        catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
+    }
 
     private readonly string? projectRoot;
     private readonly Action<string> changeMode;
@@ -42,6 +65,7 @@ internal sealed class SettingsForm : Form
     private ComboBox? avatarModeSelector;
     private Label? sizeValue;
     private bool updatingSize;
+    private Action? refreshChatEditor;
 
     public SettingsForm(string? root, Action<string> onMode,
                         Action<int> onSetHeight, Func<int> getHeight,
@@ -69,37 +93,67 @@ internal sealed class SettingsForm : Form
 
         Text = "Satou · Settings";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(610, 510);
-        Size = new Size(690, 680);
+        MinimumSize = new Size(660, 490);
+        Size = new Size(820, 650);
         BackColor = Background;
         ForeColor = Foreground;
         Font = new Font("Segoe UI", 10f);
 
-        var tabs = new TabControl
-        {
-            Dock = DockStyle.Fill,
-            BackColor = Background,
-            ForeColor = Foreground,
-            Font = new Font("Segoe UI", 9.5f),
-            Padding = new Point(12, 6),
-            DrawMode = TabDrawMode.OwnerDrawFixed,
-            SizeMode = TabSizeMode.Fixed,
-            ItemSize = new Size(98, 34),
+        var shell = new TableLayoutPanel {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+            BackColor = Background, Margin = Padding.Empty,
         };
-        tabs.DrawItem += (_, e) =>
-        {
-            var selected = e.Index == tabs.SelectedIndex;
-            using var brush = new SolidBrush(selected ? Surface : Background);
-            e.Graphics.FillRectangle(brush, e.Bounds);
-            TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text,
-                tabs.Font, e.Bounds, selected ? Foreground : Muted,
-                TextFormatFlags.HorizontalCenter |
-                TextFormatFlags.VerticalCenter |
-                TextFormatFlags.EndEllipsis);
+        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 164));
+        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var navigation = new FlowLayoutPanel {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, Padding = new Padding(12, 20, 12, 12), BackColor = Sidebar,
         };
-        tabs.TabPages.Add(BuildAppearance());
-        tabs.TabPages.Add(BuildChat());
-        tabs.TabPages.Add(BuildFields("AI Models",
+        navigation.Controls.Add(new Label {
+            Text = "Satou", Width = 136, Height = 30, ForeColor = Foreground,
+            Font = new Font("Segoe UI", 15f, FontStyle.Bold), Margin = Padding.Empty,
+        });
+        navigation.Controls.Add(new Label {
+            Text = "Settings", Width = 136, Height = 32, ForeColor = Muted, Margin = new Padding(0, 0, 0, 14),
+        });
+        var content = new Panel { Dock = DockStyle.Fill, BackColor = Background, Margin = Padding.Empty };
+        var pages = new List<(Panel Page, Button Button)>();
+        void SelectPage(int index)
+        {
+            for (int i = 0; i < pages.Count; i++)
+            {
+                var item = pages[i];
+                item.Page.Visible = i == index;
+                item.Button.BackColor = i == index ? Surface : Sidebar;
+                item.Button.ForeColor = i == index ? Accent : Muted;
+            }
+            pages[index].Page.BringToFront();
+            if (pages[index].Page.Name == "Chat") refreshChatEditor?.Invoke();
+        }
+        void AddPage(Panel page)
+        {
+            int index = pages.Count;
+            var button = new Button {
+                Text = page.Name, Width = 136, Height = 40, FlatStyle = FlatStyle.Flat,
+                TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0),
+                Margin = new Padding(0, 0, 0, 4), ForeColor = Muted,
+                BackColor = Sidebar, Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+            };
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = Surface;
+            button.Click += (_, _) => SelectPage(index);
+            navigation.Controls.Add(button);
+            page.Dock = DockStyle.Fill;
+            page.Visible = false;
+            content.Controls.Add(page);
+            pages.Add((page, button));
+        }
+        shell.Controls.Add(navigation, 0, 0);
+        shell.Controls.Add(content, 1, 0);
+        AddPage(BuildAppearance());
+        AddPage(BuildChat());
+        AddPage(BuildFields("AI Models",
             "Model AI lokal (Ollama)",
             "Gunakan nama model yang sudah terpasang di Ollama. Simpan, lalu restart Satou.",
             new[] {
@@ -109,7 +163,7 @@ internal sealed class SettingsForm : Form
                 ("SATOU_MODEL_EMBED", "Embedding model", "Model embedding lokal.", Array.Empty<string>()),
                 ("SATOU_LANGUAGE", "Bahasa utama", "Bahasa untuk respons default.", new[] {"id", "en"}),
             }));
-        tabs.TabPages.Add(BuildFields("Voice",
+        AddPage(BuildFields("Voice",
             "Speech & TTS",
             "Pengaturan STT dan TTS lokal. F7/F8/F9 tetap berlaku.",
             new[] {
@@ -127,7 +181,7 @@ internal sealed class SettingsForm : Form
                 ("SATOU_VOICE_CONCISE", "Concise voice", "Jawaban suara lebih singkat.", new[] {"false", "true"}),
                 ("SATOU_VOICE_MAX_TOKENS", "Voice max tokens", "Batas panjang jawaban suara.", Array.Empty<string>()),
             }));
-        tabs.TabPages.Add(BuildFields("Runtime",
+        AddPage(BuildFields("Runtime",
             "Runtime & Performance",
             "Pengaturan performa AI; semua perubahan memerlukan restart.",
             new[] {
@@ -141,24 +195,42 @@ internal sealed class SettingsForm : Form
                 ("SATOU_TTS_CHUNK_CHARS", "TTS chunk characters", "40–1000 karakter per chunk.", Array.Empty<string>()),
                 ("SATOU_PROFILE", "Performance logs", "Tampilkan pengukuran performa di terminal.", new[] {"false", "true"}),
             }));
-        tabs.TabPages.Add(BuildControls());
-        Controls.Add(tabs);
+        AddPage(BuildControls());
+        Controls.Add(shell);
+        SelectPage(0);
+        Activated += (_, _) => refreshChatEditor?.Invoke();
     }
 
-    private TabPage NewPage(string text)
+    private Panel NewPage(string text)
     {
-        return new TabPage(text) { BackColor = Background, ForeColor = Foreground, Padding = Padding.Empty };
+        return new Panel { Name = text, BackColor = Background, ForeColor = Foreground, Padding = Padding.Empty };
     }
 
-    private static FlowLayoutPanel Stack(TabPage page)
+    private static FlowLayoutPanel Stack(Panel page)
     {
         var panel = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true,
-            Padding = new Padding(20, 16, 16, 16),
+            Padding = new Padding(24, 20, 22, 20),
             BackColor = Background,
         };
+        // Adapt controls to the current pane width, avoid horizontal scrolling
+        // and retain wrapped descriptions at narrower window sizes.
+        void Reflow()
+        {
+            int width = Math.Max(220, panel.ClientSize.Width - panel.Padding.Horizontal - 22);
+            panel.SuspendLayout();
+            try
+            {
+                foreach (Control child in panel.Controls)
+                    if (child.Width != width) child.Width = width;
+            }
+            finally { panel.ResumeLayout(); }
+        }
+        panel.SizeChanged += (_, _) => Reflow();
+        panel.ControlAdded += (_, _) => Reflow();
+        DarkNative(panel);
         page.Controls.Add(panel);
         return panel;
     }
@@ -168,9 +240,9 @@ internal sealed class SettingsForm : Form
         return new Label
         {
             Text = text, Width = 570, Height = height,
-            AutoEllipsis = !heading,
+            AutoEllipsis = false,
             ForeColor = heading ? Foreground : Muted,
-            Font = new Font("Segoe UI", heading ? 12f : 9f,
+            Font = new Font("Segoe UI", heading ? 11f : 9.5f,
                             heading ? FontStyle.Bold : FontStyle.Regular),
             TextAlign = ContentAlignment.MiddleLeft,
             Margin = new Padding(0, 0, 0, 6),
@@ -185,51 +257,138 @@ internal sealed class SettingsForm : Form
             BackColor = Surface, ForeColor = Foreground,
             FlatStyle = FlatStyle.Flat, Margin = new Padding(0, 4, 0, 5),
         };
-        result.FlatAppearance.BorderColor = Color.FromArgb(66, 74, 99);
+        result.FlatAppearance.BorderColor = Border;
+        result.FlatAppearance.MouseOverBackColor = Color.FromArgb(42, 47, 57);
+        result.FlatAppearance.MouseDownBackColor = Color.FromArgb(49, 54, 65);
         result.Click += handler;
         return result;
     }
 
-    private TabPage BuildChat()
+    private static ComboBox MakeChoice(string[] items, int selected)
+    {
+        var box = new ComboBox {
+            Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList,
+            BackColor = Surface, ForeColor = Foreground, FlatStyle = FlatStyle.Flat,
+            DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 26, IntegralHeight = true,
+        };
+        box.Items.AddRange(items);
+        box.SelectedIndex = selected;
+        box.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0) return;
+            bool highlighted = (e.State & DrawItemState.Selected) != 0;
+            using var brush = new SolidBrush(highlighted ? Color.FromArgb(51, 61, 81) : Surface);
+            e.Graphics.FillRectangle(brush, e.Bounds);
+            var bounds = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 12), e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, bounds,
+                Foreground, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        };
+        DarkNative(box);
+        return box;
+    }
+
+    private static Control SettingRow(string label, string detail, Control editor, int height = 64)
+    {
+        var row = new TableLayoutPanel {
+            Width = 560, Height = height, ColumnCount = 2, RowCount = 1,
+            BackColor = Surface, Padding = new Padding(12, 8, 12, 8),
+            Margin = new Padding(0, 0, 0, 4),
+        };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var copy = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
+            Margin = new Padding(0, 0, 10, 0), BackColor = Surface };
+        copy.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        copy.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        copy.Controls.Add(new Label { Text = label, Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+            ForeColor = Foreground, Dock = DockStyle.Fill, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
+        copy.Controls.Add(new Label { Text = detail, Font = new Font("Segoe UI", 8.5f), ForeColor = Muted,
+            Dock = DockStyle.Fill, Margin = Padding.Empty }, 0, 1);
+        var host = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = Surface };
+        editor.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        editor.Dock = DockStyle.Top;
+        void Center() { editor.Dock = DockStyle.None; editor.Bounds = new Rectangle(0,
+            Math.Max(0, (host.ClientSize.Height - editor.PreferredSize.Height) / 2),
+            host.ClientSize.Width, editor.PreferredSize.Height); }
+        host.Controls.Add(editor);
+        host.SizeChanged += (_, _) => Center();
+        Center();
+        row.Controls.Add(copy, 0, 0);
+        row.Controls.Add(host, 1, 0);
+        return row;
+    }
+
+    private Panel BuildChat()
     {
         var page = NewPage("Chat");
         var panel = Stack(page);
         var pref = getChatPreferences();
-        panel.Controls.Add(TextLine("Chat & subtitle", 38, true));
-        panel.Controls.Add(TextLine("Pilihan langsung berlaku; tidak perlu restart Satou.", 32));
-        ComboBox Choice(string label, string[] items, int index)
-        {
-            panel.Controls.Add(TextLine(label, 28, true));
-            var box = new ComboBox { Width = 564, DropDownStyle = ComboBoxStyle.DropDownList,
-                BackColor = Surface, ForeColor = Foreground, FlatStyle = FlatStyle.Flat };
-            box.Items.AddRange(items); box.SelectedIndex = index; panel.Controls.Add(box); return box;
-        }
-        var mode = Choice("Tampilan jawaban", new[] { "Instant saat suara mulai", "Sinkron suara (per bagian / estimasi)",
-            "Setelah suara selesai", "Langsung saat teks tersedia", "Typewriter (karakter bertahap)" },
+        panel.Controls.Add(TextLine("Chat & subtitle", 34, true));
+        panel.Controls.Add(TextLine("Atur cara jawaban tampil dan ukuran jendela percakapan.", 32));
+        panel.Controls.Add(TextLine("TAMPILAN", 25, true));
+        var mode = MakeChoice(new[] { "Instant saat suara mulai", "Sinkron suara", "Setelah suara selesai",
+            "Langsung saat teks tersedia", "Typewriter" },
             pref.RevealMode switch { "sync" => 1, "after" => 2, "immediate" => 3, "typewriter" => 4, _ => 0 });
-        var size = Choice("Ukuran chat", new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
-        NumericUpDown Number(string name, int min, int max, int value)
+        panel.Controls.Add(SettingRow("Tampilan jawaban", "Waktu dan cara teks muncul.", mode));
+        NumericUpDown Number(int min, int max, int value)
         {
-            panel.Controls.Add(TextLine(name, 27, true));
             var n = new NumericUpDown { Minimum = min, Maximum = max, Value = value,
-                Width = 200, BackColor = Surface, ForeColor = Foreground };
-            panel.Controls.Add(n); return n;
+                Width = 140, BackColor = Background, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle };
+            DarkNative(n);
+            return n;
         }
-        var width = Number("Lebar jendela (px)", 330, 1100, pref.Width);
-        var height = Number("Tinggi mode fixed (px)", 180, 900, pref.Height);
-        var speed = Number("Kecepatan typewriter / fallback (karakter/detik)", 5, 60, pref.RevealSpeed);
-        var auto = new CheckBox { Text = "Buka chat otomatis saat F9 (tanpa fokus)", Width = 564, Height = 34,
-            Checked = pref.AutoOpenVoice, ForeColor = Foreground, BackColor = Background };
-        panel.Controls.Add(auto);
-        panel.Controls.Add(MakeButton("Terapkan pengaturan chat", (_, _) => setChatPreferences(new ChatPreferences(
-            new[] { "instant", "sync", "after", "immediate", "typewriter" }[mode.SelectedIndex],
-            size.SelectedIndex == 1 ? "adaptive" : "fixed", (int)width.Value, (int)height.Value,
-            (int)speed.Value, auto.Checked))));
-        panel.Controls.Add(TextLine("Tarik pinggir jendela untuk ubah ukuran. Adaptive mengatur tinggi; Show All memakai tinggi fixed.", 44));
+        var speed = Number(5, 60, pref.RevealSpeed);
+        panel.Controls.Add(SettingRow("Kecepatan teks", "Karakter/detik · typewriter / estimasi.", speed));
+        var auto = new CheckBox { Text = "Aktif", Checked = pref.AutoOpenVoice,
+            ForeColor = Foreground, BackColor = Surface, FlatStyle = FlatStyle.Flat, AutoSize = false };
+        panel.Controls.Add(SettingRow("Auto-open voice", "Buka chat saat F9 tanpa mengambil fokus.", auto));
+        panel.Controls.Add(TextLine("UKURAN JENDELA", 28, true));
+        var size = MakeChoice(new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
+        panel.Controls.Add(SettingRow("Mode ukuran", "Adaptive tumbuh mengikuti jawaban.", size));
+        var width = Number(330, 1100, pref.Width);
+        var height = Number(180, 900, pref.Height);
+        var minimum = Number(180, 900, pref.AdaptiveMinHeight);
+        panel.Controls.Add(SettingRow("Lebar", "330–1100 px.", width, 58));
+        panel.Controls.Add(SettingRow("Tinggi fixed", "Juga berlaku untuk Show All.", height, 58));
+        panel.Controls.Add(SettingRow("Tinggi min. adaptive", "Batas awal tinggi otomatis.", minimum, 58));
+        var note = TextLine("Geser semua sisi/sudut untuk resize. Di Adaptive, tinggi manual ditahan sampai pertanyaan atau halaman berikutnya.", 52);
+        panel.Controls.Add(note);
+        var apply = MakeButton("Terapkan perubahan", (_, _) =>
+        {
+            setChatPreferences(new ChatPreferences(
+                new[] { "instant", "sync", "after", "immediate", "typewriter" }[mode.SelectedIndex],
+                size.SelectedIndex == 1 ? "adaptive" : "fixed", (int)width.Value, (int)height.Value,
+                (int)speed.Value, auto.Checked, (int)minimum.Value));
+            refreshChatEditor?.Invoke();
+            note.Text = "Pengaturan diterapkan. Tidak perlu restart Satou.";
+        });
+        apply.BackColor = Accent;
+        apply.ForeColor = Background;
+        apply.FlatAppearance.BorderSize = 0;
+        apply.FlatAppearance.MouseOverBackColor = Color.FromArgb(212, 224, 250);
+        panel.Controls.Add(apply);
+        panel.Controls.Add(MakeButton("Reset ukuran & tampilan chat", (_, _) =>
+        {
+            setChatPreferences(ChatPreferences.Default);
+            refreshChatEditor?.Invoke();
+            note.Text = "Pengaturan chat dikembalikan ke default.";
+        }));
+        ChatPreferences? lastLoaded = null;
+        refreshChatEditor = () =>
+        {
+            var value = getChatPreferences();
+            if (value == lastLoaded) return;
+            lastLoaded = value;
+            mode.SelectedIndex = value.RevealMode switch { "sync" => 1, "after" => 2, "immediate" => 3, "typewriter" => 4, _ => 0 };
+            size.SelectedIndex = value.SizeMode == "adaptive" ? 1 : 0;
+            width.Value = value.Width; height.Value = value.Height; minimum.Value = value.AdaptiveMinHeight;
+            speed.Value = value.RevealSpeed; auto.Checked = value.AutoOpenVoice;
+        };
         return page;
     }
 
-    private TabPage BuildAppearance()
+    private Panel BuildAppearance()
     {
         var page = NewPage("Appearance");
         var panel = Stack(page);
@@ -246,6 +405,7 @@ internal sealed class SettingsForm : Form
         };
         avatarModeSelector.Items.AddRange(new object[] { "Chibi 2D", "Full-size 2D" });
         avatarModeSelector.SelectedIndex = currentMode() == "full" ? 1 : 0;
+        DarkNative(avatarModeSelector);
         avatarModeSelector.SelectedIndexChanged += (_, _) =>
         {
             if (updatingSize || avatarModeSelector == null) return;
@@ -253,7 +413,7 @@ internal sealed class SettingsForm : Form
             NotifyAvatarSize(currentMode(), currentHeight());
         };
         panel.Controls.Add(avatarModeSelector);
-        panel.Controls.Add(TextLine("Ukuran karakter · seperti slider volume", 30, true));
+        panel.Controls.Add(TextLine("Ukuran karakter", 30, true));
 
         var controls = new TableLayoutPanel
         {
@@ -305,6 +465,7 @@ internal sealed class SettingsForm : Form
         };
         anchor.Items.AddRange(new object[] { "Left", "Right" });
         anchor.SelectedIndex = currentAnchor() == "left" ? 0 : 1;
+        DarkNative(anchor);
         anchor.SelectedIndexChanged += (_, _) =>
             changeAnchor(anchor.SelectedIndex == 0 ? "left" : "right");
         panel.Controls.Add(anchor);
@@ -356,7 +517,7 @@ internal sealed class SettingsForm : Form
         finally { updatingSize = false; }
     }
 
-    private TabPage BuildFields(
+    private Panel BuildFields(
         string title, string heading, string introduction,
         (string Key, string Label, string Help, string[] Choices)[] fields)
     {
@@ -366,21 +527,11 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(introduction, 38));
         foreach (var (key, label, help, options) in fields)
         {
-            panel.Controls.Add(TextLine(label, 26, true));
             Control editor;
             if (options.Length > 0)
             {
-                var combo = new ComboBox
-                {
-                    Width = 564, Height = 34,
-                    DropDownStyle = ComboBoxStyle.DropDownList,
-                    BackColor = Surface, ForeColor = Foreground,
-                    FlatStyle = FlatStyle.Flat,
-                };
-                combo.Items.AddRange(options.Cast<object>().ToArray());
                 var value = initialValues[key];
-                combo.SelectedItem = options.Contains(value) ? value : options[0];
-                editor = combo;
+                editor = MakeChoice(options, Math.Max(0, Array.IndexOf(options, value)));
             }
             else
             {
@@ -391,10 +542,10 @@ internal sealed class SettingsForm : Form
                     BorderStyle = BorderStyle.FixedSingle,
                 };
             }
+            DarkNative(editor);
             editor.Margin = new Padding(0, 0, 0, 3);
             envEditors.Add(key, editor);
-            panel.Controls.Add(editor);
-            panel.Controls.Add(TextLine(help, 27));
+            panel.Controls.Add(SettingRow(label, help, editor, 86));
         }
 
         panel.Controls.Add(MakeButton("Simpan pengaturan · restart diperlukan",
@@ -414,7 +565,7 @@ internal sealed class SettingsForm : Form
                         saved ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
     }
 
-    private TabPage BuildControls()
+    private Panel BuildControls()
     {
         var page = NewPage("Controls");
         var panel = Stack(page);

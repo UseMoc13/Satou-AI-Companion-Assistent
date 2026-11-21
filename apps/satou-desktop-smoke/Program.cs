@@ -135,8 +135,11 @@ try
     Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "default chat preferences");
     var chat = ChatPreferences.Default with { RevealMode = "sync", SizeMode = "adaptive",
         Width = 620, Height = 380, RevealSpeed = 25, AutoOpenVoice = false };
+    chat = chat with { AdaptiveMinHeight = 310 };
     ChatPreferences.Save(root, chat);
-    Verify(ChatPreferences.Load(root) == chat, "chat settings persist across restart");
+    Verify(ChatPreferences.Load(root) == chat, "chat settings and adaptive minimum persist across restart");
+    ChatPreferences.Save(root, chat with { AdaptiveMinHeight = 50 });
+    Verify(ChatPreferences.Load(root) == chat, "invalid adaptive minimum rejected");
     ChatPreferences.Save(root, chat with { Width = -20 });
     Verify(ChatPreferences.Load(root) == chat, "invalid chat settings preserve previous values");
     var chatFile = Path.Combine(root, "workspace", "avatar", "chat-preferences.json");

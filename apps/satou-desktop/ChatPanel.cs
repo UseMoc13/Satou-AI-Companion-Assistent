@@ -42,7 +42,8 @@ internal sealed class ChatPanel : Form
     private readonly Font iconFont = new("Segoe UI Symbol", 12f);
     private readonly Font chromeFont = new("Segoe UI", 9f);
     private readonly ToolTip hints = new() { InitialDelay = 350, AutoPopDelay = 4000 };
-    private readonly RichTextBox conversation;
+    private readonly DarkChatText conversation;
+    private readonly ChatScrollTrack scrollTrack;
     private readonly TextBox input;
     private readonly Label pageIndicator;
     private readonly Button previous;
@@ -58,6 +59,11 @@ internal sealed class ChatPanel : Form
     private readonly string? projectRoot;
     private readonly System.Windows.Forms.Timer revealTimer = new() { Interval = 100 };
     private bool resizing;
+    private bool manualAdaptiveHold;
+    private int? anchorBottom;
+    private Rectangle resizeStartBounds;
+    private Point resizeStartMouse;
+    private int resizeEdges;
     private bool applyingSize;
     private bool passiveShow;
     private int elapsedRevealTicks;
@@ -120,6 +126,7 @@ internal sealed class ChatPanel : Form
         showAllButton = MakeButton("Show All", "Tampilkan semua chat", (_, _) =>
         {
             showAll = !showAll;
+            manualAdaptiveHold = false;
             RenderConversation();
             FitWindow();
         }, icon: false);
@@ -156,16 +163,18 @@ internal sealed class ChatPanel : Form
             Dock = DockStyle.Fill, Padding = new Padding(14, 14, 10, 10),
             Margin = new Padding(0, 0, 0, 8),
         };
-        conversation = new RichTextBox
+        conversation = new DarkChatText
         {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
             ReadOnly = true, BackColor = Surface, ForeColor = Foreground,
-            Font = messageFont, WordWrap = true, ScrollBars = RichTextBoxScrollBars.Vertical,
+            Font = messageFont, WordWrap = true, ScrollBars = RichTextBoxScrollBars.None,
             DetectUrls = false, Margin = Padding.Empty,
             TabStop = false, ShortcutsEnabled = true,
             AccessibleName = "Percakapan Satou",
         };
+        scrollTrack = new ChatScrollTrack(conversation) { Dock = DockStyle.Right, Width = 10 };
         body.Controls.Add(conversation);
+        body.Controls.Add(scrollTrack);
         layout.Controls.Add(body, 0, 1);
 
         var composer = new RoundedPanel(ComposerSurface)
@@ -201,17 +210,13 @@ internal sealed class ChatPanel : Form
                 + "avatar lalu restart mode --voice --avatar.", true);
         };
         revealTimer.Tick += (_, _) => AdvanceReveal();
-        ResizeBegin += (_, _) => resizing = true;
-        ResizeEnd += (_, _) =>
-        {
-            resizing = false;
-            preferences = preferences with {
-                Width = Math.Clamp(Width, 330, 1100),
-                Height = preferences.SizeMode == "fixed" ? Math.Clamp(Height, 180, 900) : preferences.Height,
-            };
-            ChatPreferences.Save(projectRoot, preferences);
-            FitWindow();
-        };
+        // The outer padding is a real drag target, even on a borderless form.
+        MouseMove += (_, e) => HandleResizeMove(e);
+        MouseDown += (_, e) => HandleResizeStart(e);
+        MouseUp += (_, _) => FinishManualResize();
+        MouseCaptureChanged += (_, _) => { if (resizing && !Capture) FinishManualResize(); };
+        dragSpace.MouseUp += (_, _) => { anchorBottom = Bottom; };
+        Resize += (_, _) => scrollTrack.RefreshTrack();
         RenderConversation();
 
         FormClosing += (_, args) =>
@@ -282,13 +287,22 @@ internal sealed class ChatPanel : Form
     {
         if (showAll || turns.Count == 0) return;
         currentPage = Math.Clamp(currentPage + direction, 0, turns.Count - 1);
+        manualAdaptiveHold = false;
         RenderConversation();
         FitWindow();
     }
 
-    private void RenderConversation(bool followEnd = false)
+    private void RenderConversation(bool preserveView = false)
     {
-        conversation.SuspendLayout();
+        var oldPosition = preserveView ? conversation.ScrollOffset : 0;
+        // Follow the tail only in history mode, and only if the reader was
+        // already at the bottom of an overflowing document. Single Q/A
+        // keeps its reading position during progressive speech.
+        bool followEnd = preserveView && showAll && conversation.ScrollLimit > 0
+            && oldPosition >= conversation.ScrollLimit - 8;
+        conversation.BeginUpdate();
+        try
+        {
         conversation.Clear();
         if (turns.Count == 0)
         {
@@ -322,9 +336,15 @@ internal sealed class ChatPanel : Form
         showAllButton.Text = showAll ? "Single" : "Show All";
         showAllButton.AccessibleName = showAll ? "Tampilkan satu chat" : "Tampilkan semua chat";
         hints.SetToolTip(showAllButton, showAllButton.AccessibleName);
-        conversation.SelectionStart = followEnd ? conversation.TextLength : 0;
-        conversation.ScrollToCaret();
-        conversation.ResumeLayout();
+        conversation.SelectionStart = 0;
+        conversation.SelectionLength = 0;
+        conversation.ScrollOffset = followEnd ? conversation.ScrollLimit : oldPosition;
+        }
+        finally
+        {
+            conversation.EndUpdate();
+            scrollTrack.RefreshTrack();
+        }
     }
 
     private void AddTurn(ChatTurn turn)
@@ -390,6 +410,7 @@ internal sealed class ChatPanel : Form
         if (turns.Count >= MaxVisibleTurns) turns.RemoveAt(0);
         turns.Add(new ChatTurn { Id = id, Question = question });
         activeTurnId = id;
+        manualAdaptiveHold = false;
         currentPage = turns.Count - 1;
         showAll = false;
         preview = "";
@@ -479,7 +500,7 @@ internal sealed class ChatPanel : Form
             UpdateInputHint();
             if (Visible) input.Focus();
         }
-        RenderConversation();
+        RenderConversation(true);
         FitWindow();
     }
 
@@ -508,7 +529,7 @@ internal sealed class ChatPanel : Form
         }
         if (phase == "processing") preview = "";
         UpdateInputHint();
-        RenderConversation();
+        RenderConversation(true);
         FitWindow();
     }
 
@@ -525,6 +546,7 @@ internal sealed class ChatPanel : Form
     public void ApplyPreferences(ChatPreferences value)
     {
         preferences = value;
+        manualAdaptiveHold = false;
         ChatPreferences.Save(projectRoot, value);
         RenderConversation();
         FitWindow();
@@ -534,57 +556,125 @@ internal sealed class ChatPanel : Form
     {
         if (resizing || applyingSize || !Visible) return;
         var area = Screen.FromControl(this).WorkingArea;
-        int width = Math.Min(preferences.Width, area.Width);
-        int height = preferences.Height;
-        if (preferences.SizeMode == "adaptive" && !showAll)
-        {
-            var turn = turns.Count == 0 ? null : turns[Math.Clamp(currentPage, 0, turns.Count - 1)];
-            var content = turn == null ? "" : turn.Question + "\n\n" + VisibleAnswer(turn);
-            if (preview.Length > 0) content += "\n" + preview + "\nF7 F8 F9 ESC";
-            var measured = TextRenderer.MeasureText(content, messageFont,
-                new Size(Math.Max(100, width - 80), 10000),
-                TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix);
-            height = Math.Clamp(measured.Height + 150, 210, Math.Min(780, Math.Max(210, area.Height - 30)));
-        }
+        int width = Math.Max(MinimumSize.Width, Math.Min(preferences.Width, area.Width));
+        bool adaptive = preferences.SizeMode == "adaptive" && !showAll;
+        int height = adaptive && manualAdaptiveHold ? Height : preferences.Height;
+        int scroll = conversation.ScrollOffset;
         applyingSize = true;
         try
         {
-            Size = new Size(Math.Max(MinimumSize.Width, width),
-                Math.Max(MinimumSize.Height, Math.Min(height, area.Height)));
-            Location = new Point(Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width)),
-                Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height)));
+            // Reflow at the actual width before measuring RichEdit's own
+            // wrapped lines; TextRenderer's estimate could miss lines.
+            if (Width != width) Width = width;
+            PerformLayout();
+            if (adaptive && !manualAdaptiveHold)
+            {
+                int chrome = Math.Max(120, Height - conversation.ClientSize.Height);
+                int maximum = Math.Max(MinimumSize.Height, Math.Min(900, area.Height));
+                height = Math.Clamp(conversation.ContentHeight + chrome + 8,
+                    Math.Min(preferences.AdaptiveMinHeight, maximum), maximum);
+            }
+            height = Math.Max(MinimumSize.Height, Math.Min(height, area.Height));
+            int bottom = anchorBottom ?? Bottom;
+            int top = adaptive ? bottom - height : Top;
+            var bounds = new Rectangle(
+                Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - width)),
+                Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - height)),
+                width, height);
+            if (Bounds != bounds) Bounds = bounds;
+            conversation.ScrollOffset = scroll;
+            scrollTrack.RefreshTrack();
         }
         finally { applyingSize = false; }
     }
 
     protected override bool ShowWithoutActivation => passiveShow;
 
-    // Resize from any border without adding permanent UI controls.
-    protected override void WndProc(ref Message m)
+    private int HitEdges(Point p)
     {
-        base.WndProc(ref m);
-        if (m.Msg != 0x0084 || m.Result != (IntPtr)1) return;
-        var point = PointToClient(new Point(unchecked((short)(long)m.LParam),
-            unchecked((short)((long)m.LParam >> 16))));
-        int edge = Math.Max(5, DeviceDpi * 6 / 96);
-        bool l = point.X < edge, r = point.X >= ClientSize.Width - edge;
-        bool t = point.Y < edge, b = point.Y >= ClientSize.Height - edge;
-        int hit = t && l ? 13 : t && r ? 14 : b && l ? 16 : b && r ? 17 :
-            l ? 10 : r ? 11 : t ? 12 : b ? 15 : 1;
-        if (preferences.SizeMode == "adaptive" && (t || b))
-            hit = l ? 10 : r ? 11 : 1;
-        m.Result = (IntPtr)hit;
+        int band = Math.Max(7, DeviceDpi * 8 / 96);
+        return (p.X < band ? 1 : 0) | (p.X >= ClientSize.Width - band ? 2 : 0)
+             | (p.Y < band ? 4 : 0) | (p.Y >= ClientSize.Height - band ? 8 : 0);
+    }
+
+    private void HandleResizeStart(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        resizeEdges = HitEdges(e.Location);
+        if (resizeEdges == 0) return;
+        resizeStartBounds = Bounds;
+        resizeStartMouse = MousePosition;
+        resizing = true;
+        Capture = true;
+    }
+
+    private void HandleResizeMove(MouseEventArgs e)
+    {
+        int edge = resizing ? resizeEdges : HitEdges(e.Location);
+        Cursor = edge switch
+        {
+            1 or 2 => Cursors.SizeWE,
+            4 or 8 => Cursors.SizeNS,
+            5 or 10 => Cursors.SizeNWSE,
+            6 or 9 => Cursors.SizeNESW,
+            _ => Cursors.Default,
+        };
+        if (!resizing) return;
+        if (Control.MouseButtons != MouseButtons.Left) { FinishManualResize(); return; }
+        var area = Screen.FromRectangle(resizeStartBounds).WorkingArea;
+        int dx = MousePosition.X - resizeStartMouse.X;
+        int dy = MousePosition.Y - resizeStartMouse.Y;
+        int left = resizeStartBounds.Left, right = resizeStartBounds.Right;
+        int top = resizeStartBounds.Top, bottom = resizeStartBounds.Bottom;
+        if ((edge & 1) != 0) left = Math.Clamp(left + dx,
+            Math.Min(right - 330, Math.Max(area.Left, right - 1100)), right - 330);
+        if ((edge & 2) != 0) right = Math.Clamp(right + dx,
+            left + 330, Math.Max(left + 330, Math.Min(area.Right, left + 1100)));
+        if ((edge & 4) != 0) top = Math.Clamp(top + dy,
+            Math.Min(bottom - 180, Math.Max(area.Top, bottom - 900)), bottom - 180);
+        if ((edge & 8) != 0) bottom = Math.Clamp(bottom + dy,
+            top + 180, Math.Max(top + 180, Math.Min(area.Bottom, top + 900)));
+        Bounds = Rectangle.FromLTRB(left, top, right, bottom);
+    }
+
+    private void FinishManualResize()
+    {
+        if (!resizing) return;
+        resizing = false;
+        Capture = false;
+        anchorBottom = Bottom;
+        bool vertical = (resizeEdges & 12) != 0;
+        bool adaptive = preferences.SizeMode == "adaptive" && !showAll;
+        if (adaptive && vertical) manualAdaptiveHold = true;
+        preferences = preferences with {
+            Width = Math.Clamp(Width, 330, 1100),
+            Height = !adaptive && vertical ? Math.Clamp(Height, 180, 900) : preferences.Height,
+            AdaptiveMinHeight = adaptive && vertical ? Math.Clamp(Height, 180, 900) : preferences.AdaptiveMinHeight,
+        };
+        ChatPreferences.Save(projectRoot, preferences);
+        scrollTrack.RefreshTrack();
+        if (adaptive && !manualAdaptiveHold) FitWindow();
     }
 
     public void ShowNear(Form avatar, bool activate = true)
     {
-        if (Visible && !activate) return;
+        if (Visible)
+        {
+            if (activate)
+            {
+                BringToFront();
+                Activate();
+                if (input.Enabled) input.Focus();
+            }
+            return;
+        }
         var area = Screen.FromControl(avatar).WorkingArea;
         var preferred = avatar.Left > area.Left + Width + 16
             ? avatar.Left - Width - 12 : avatar.Right + 12;
         var x = Math.Clamp(preferred, area.Left, Math.Max(area.Left, area.Right - Width));
         var y = Math.Clamp(avatar.Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
         Location = new Point(x, y);
+        anchorBottom = Bottom;
         TopMost = avatar.TopMost;
         passiveShow = !activate;
         try { if (!Visible) Show(avatar); }
