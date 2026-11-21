@@ -14,7 +14,7 @@ internal static class CompanionWindowSurfaces
     private struct RECT
     {
         public int Left, Top, Right, Bottom;
-        public Rectangle Rectangle => Rectangle.FromLTRB(Left, Top, Right, Bottom);
+        public Rectangle Bounds => System.Drawing.Rectangle.FromLTRB(Left, Top, Right, Bottom);
     }
 
     private delegate bool WindowEnum(IntPtr handle, IntPtr state);
@@ -41,7 +41,7 @@ internal static class CompanionWindowSurfaces
         if (handle == IntPtr.Zero || !IsWindowVisible(handle) ||
             IsIconic(handle) || !GetWindowRect(handle, out var raw))
             return false;
-        bounds = raw.Rectangle;
+        bounds = raw.Bounds;
         return bounds.Width >= CompanionScenePolicy.MinimumPerchWidth &&
             bounds.Height >= 90 &&
             bounds.Width <= 12000 && bounds.Height <= 9000;
