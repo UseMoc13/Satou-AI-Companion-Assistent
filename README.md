@@ -2,6 +2,35 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S11-C1 — Remember avatar settings and reduce idle redraws (experimental)
+
+**Windows validation for S11-B is complete:** the owner confirmed
+successful local chibi/full-size sprite loading and voice animations;
+20 focused tests passed and 1061 full Python tests passed (2 skipped),
+with a successful .NET 10 WinForms build.
+
+S11-C1 adds a local-only `workspace/avatar/preferences.json`
+under Git-ignored workspace. On avatar close, it remembers mode,
+separate chibi/full sizes, desktop position (including additional
+monitors), anchor and always-on-top. Restart restores those values,
+with recovery for missing monitors. Idle drawing now follows a lower
+redraw cadence; minimized/hidden windows pause their redraw timer.
+
+After pulling:
+
+```powershell
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -q
+python main.py --voice --avatar
+```
+
+Details: [**S11-C1 Visual Preferences / Windows Validation**](docs/S11_C1_AVATAR_PREFERENCES.md).
+**S11-C1 requires fresh Windows validation**; code is committed but
+this new milestone is not yet accepted. Subtitles are deferred to
+S11-C2 pending explicit opt-in privacy controls. The GUI still
+receives **phase-only** data, not transcript text.
+
 ## S11-B — Custom chibi/full-size PNG sprite sheets (experimental)
 
 S11-A voice/phase avatar has passed the owner's Windows acceptance
