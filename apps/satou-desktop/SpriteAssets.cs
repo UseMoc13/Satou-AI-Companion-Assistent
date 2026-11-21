@@ -177,6 +177,13 @@ internal sealed class SpriteAssets : IDisposable
         }
     }
 
+    public int FramesPerSecond(string phase)
+    {
+        if (!strips.TryGetValue(phase, out var strip))
+            strip = strips["idle"];
+        return strip.Fps;
+    }
+
     public void Draw(Graphics graphics, string phase, int displayedHeight,
                      int windowWidth, int windowHeight, long elapsedMs)
     {
