@@ -79,7 +79,7 @@ try
            "window clamped to working area after DPI/size changes");
 
     // S11-C2: .env editing is strictly allowlisted and must never leak keys.
-    var secretEnv = "GEMINI_API_KEY=private_dummy_secret\\nSATOU_MODEL_CHAT=qwen3.5:2b\\n";
+    var secretEnv = "GEMINI_API_KEY=private_dummy_secret\nSATOU_MODEL_CHAT=qwen3.5:2b\n";
     File.WriteAllText(Path.Combine(root, ".env"), secretEnv);
     var inputs = SafeEnvSettings.Read(root);
     Verify(inputs["SATOU_MODEL_CHAT"] == "qwen3.5:2b",
