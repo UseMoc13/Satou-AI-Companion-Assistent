@@ -123,6 +123,9 @@ public sealed class AvatarForm : Form
     private bool stayWalking, stayTeleport; // session-local emote constraints
     private bool sceneOnTaskbar;
     private bool dragMoved, dragDangle;
+    private Rectangle dragSurface;
+    private int dragSurfaceAnchorY;
+    private IntPtr dragSurfaceWindow;
     private long dragDangleStartedAt;
     private long lastTopmostCheck;
     private long nextRandomTurnAt = long.MaxValue;
@@ -395,7 +398,11 @@ public sealed class AvatarForm : Form
         if (randomStepActive &&
             (!preferences.SceneRandomEvents || !preferences.SceneRandomMovement))
             StopWalk();
+        var previousBehavior = behaviorPreferences;
         behaviorPreferences = preferences;
+        if (preferences.CalibrationDiffers(previousBehavior) &&
+            packId == "capri-desktop" && desktopAnimations != null)
+            ApplyPoseCalibration(previousBehavior);
         if (transit.Active && !preferences.AnimateDockExit &&
             packId == "capri-desktop" &&
             transit.Current is (DockTransitSequence.Stage.DismissOut or
@@ -416,6 +423,62 @@ public sealed class AvatarForm : Form
         }
         UpdateAnimationCadence();
         RefreshDock();
+        Invalidate();
+    }
+
+    private string SurfacePose => scenePose == "laydown" ||
+        sceneResumePose == "laydown" ? "laydown" : "perch";
+
+    private int PoseHeight(string pose) =>
+        behaviorPreferences.PoseHeight(pose, avatarHeight);
+
+    private Point PoseOffset(string pose, bool taskbar) =>
+        behaviorPreferences.SurfaceOffset(pose, taskbar);
+
+    private int ClipDisplayHeight(string clip, string pose)
+    {
+        if (pose is "sleep" or "wake") return PoseHeight("sleep");
+        if (clip.StartsWith("laydown", StringComparison.Ordinal)) return PoseHeight("laydown");
+        if (clip.StartsWith("perch", StringComparison.Ordinal)) return PoseHeight("perch");
+        return avatarHeight;
+    }
+
+    private void ApplyPoseCalibration(BehaviorPreferences previous)
+    {
+        if (dragging) return;
+        CancelSceneTeleport();
+        StopWalk();
+        var oldSize = Size;
+        Point old = Location;
+        var surfacePose = SurfacePose;
+        var oldOffset = previous.SurfaceOffset(surfacePose, sceneOnTaskbar);
+        var newOffset = PoseOffset(surfacePose, sceneOnTaskbar);
+        Size = ComputeSize();
+        Location = new Point(old.X + (oldSize.Width - Width) / 2,
+            old.Y + oldSize.Height - Height);
+        if (sceneSeated && (sceneWindow != IntPtr.Zero || sceneOnTaskbar))
+        {
+            var screen = Screen.FromControl(this);
+            int height = PoseHeight(surfacePose);
+            Point near = new(Location.X + newOffset.X - oldOffset.X, Location.Y);
+            Point adjusted;
+            bool found = sceneOnTaskbar
+                ? CompanionWindowSurfaces.TryTaskbar(screen, Size, height,
+                    out adjusted, near, surfacePose == "laydown", newOffset)
+                : CompanionWindowSurfaces.TryFollow(sceneWindow, screen, Size,
+                    height, out adjusted, near, newOffset);
+            if (found) Location = adjusted;
+            else Location = new Point(Location.X + newOffset.X - oldOffset.X,
+                Location.Y + newOffset.Y - oldOffset.Y);
+        }
+        if (scenePoseUntil >= 0)
+        {
+            long lifetime = CompanionScenePolicy.PoseDurationMs(scenePose,
+                behaviorPreferences.SceneSleepSeconds,
+                behaviorPreferences.ScenePerchSeconds,
+                behaviorPreferences.SceneLaydownSeconds);
+            if (lifetime > 0) scenePoseUntil = Environment.TickCount64 + lifetime;
+        }
         Invalidate();
     }
 
@@ -700,12 +763,14 @@ public sealed class AvatarForm : Form
             Screen screen = Screen.FromControl(this);
             Point target;
             IntPtr chosenWindow = IntPtr.Zero;
+            string pose = lying ? "laydown" : "perch";
             bool found = window
                 ? CompanionWindowSurfaces.TryFindVisibleWindow(screen,
-                    Size, avatarHeight, out chosenWindow, out target,
-                    Location)
+                    Size, PoseHeight(pose), out chosenWindow, out target,
+                    Location, PoseOffset(pose, false))
                 : CompanionWindowSurfaces.TryTaskbar(screen, Size,
-                    avatarHeight, out target, Location, lying: lying);
+                    PoseHeight(pose), out target, Location, lying: lying,
+                    offset: PoseOffset(pose, true));
             if (!found)
             {
                 ShowSurfaceHint(window
@@ -914,8 +979,8 @@ public sealed class AvatarForm : Form
             if (roll < .32 && desktopAnimations.HasClip("perch") &&
                 behaviorPreferences.SceneWindowPerch &&
                 CompanionWindowSurfaces.TryFindVisibleWindow(screen,
-                    Size, avatarHeight, out IntPtr selectedWindow,
-                    out var perchWindowTarget, Location))
+                    Size, PoseHeight("perch"), out IntPtr selectedWindow,
+                    out var perchWindowTarget, Location, PoseOffset("perch", false)))
             {
                 destination = perchWindowTarget;
                 after = "perch";
@@ -923,7 +988,8 @@ public sealed class AvatarForm : Form
             }
             else if (roll < .32 && desktopAnimations.HasClip("perch") &&
                 CompanionWindowSurfaces.TryTaskbar(screen, Size,
-                    avatarHeight, out var perchTarget, Location))
+                    PoseHeight("perch"), out var perchTarget, Location,
+                    offset: PoseOffset("perch", true)))
             {
                 destination = perchTarget;
                 after = "perch";
@@ -1147,13 +1213,15 @@ public sealed class AvatarForm : Form
             nextWindowCheck = now + 350;
             var screen = Screen.FromControl(this);
             if (!CompanionWindowSurfaces.TryFollow(sceneWindow, screen,
-                    Size, avatarHeight, out Point next, Location))
+                    Size, PoseHeight(SurfacePose), out Point next, Location,
+                    PoseOffset(SurfacePose, false)))
                 StopScene(true);
             else if (Location != next) Location = next;
         }
         if (scenePose != "idle" && !dragging)
         {
-            if (scenePoseUntil >= 0 && now >= scenePoseUntil)
+            if (scenePoseUntil >= 0 && now >= scenePoseUntil &&
+                settingsPanel?.Visible != true)
                 StopScene(true);
             else if (scenePose == "wake" &&
                      now - scenePoseStartedAt >= 867)
@@ -1292,11 +1360,12 @@ public sealed class AvatarForm : Form
                 Point target = Point.Empty;
                 bool found = behaviorPreferences.SceneWindowPerch &&
                     CompanionWindowSurfaces.TryFindVisibleWindow(screen,
-                        Size, avatarHeight, out targetWindow, out target,
-                        Location);
+                        Size, PoseHeight("perch"), out targetWindow, out target,
+                        Location, PoseOffset("perch", false));
                 if (!found)
                     found = CompanionWindowSurfaces.TryTaskbar(screen,
-                        Size, avatarHeight, out target, Location);
+                        Size, PoseHeight("perch"), out target, Location, lying: false,
+                        offset: PoseOffset("perch", true));
                 if (found) BeginRandomSceneTeleport(ambient: true,
                     fixedDestination: target, fixedPose: "perch",
                     fixedWindow: targetWindow,
@@ -1312,11 +1381,12 @@ public sealed class AvatarForm : Form
                 Point target = Point.Empty;
                 bool found = behaviorPreferences.SceneWindowPerch &&
                     CompanionWindowSurfaces.TryFindVisibleWindow(screen,
-                        Size, avatarHeight, out targetWindow, out target,
-                        Location);
+                        Size, PoseHeight("laydown"), out targetWindow, out target,
+                        Location, PoseOffset("laydown", false));
                 if (!found)
                     found = CompanionWindowSurfaces.TryTaskbar(screen,
-                        Size, avatarHeight, out target, Location, lying: true);
+                        Size, PoseHeight("laydown"), out target, Location, lying: true,
+                        offset: PoseOffset("laydown", true));
                 if (found) BeginRandomSceneTeleport(ambient: true,
                     fixedDestination: target, fixedPose: "laydown",
                     fixedWindow: targetWindow,
@@ -1598,7 +1668,7 @@ public sealed class AvatarForm : Form
                 () => dockPrefs, ApplyDockPreferences,
                 () => { dock?.ResetPosition(); RecallAvatar(); },
                 () => behaviorPreferences, ApplyBehaviorPreferences,
-                RequestWalk, RequestVerticalMove, StopWalk
+                RequestWalk, RequestVerticalMove, StopWalk, RunEmoteAction
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
@@ -1833,12 +1903,15 @@ public sealed class AvatarForm : Form
         // window width during expression switches, with no layout jitter.
         if (packId == AvatarPackStore.CorePackId && capriVisualAssets != null)
             width = Math.Max(width, avatarHeight + 28);
+        int height = avatarHeight + 10;
         if (packId == "capri-desktop" && desktopAnimations != null)
-            // Fit the widest native event cell (laydown_glitch 440px)
-            // without cropping the mirrored body or changing width per pose.
-            width = Math.Max(width, (int)Math.Ceiling(
-                avatarHeight * 440f / 384f + 28));
-        return new Size(width, avatarHeight + 10);
+        {
+            int maxPoseHeight = Math.Max(avatarHeight, Math.Max(PoseHeight("perch"),
+                Math.Max(PoseHeight("laydown"), PoseHeight("sleep"))));
+            width = Math.Max(width, (int)Math.Ceiling(maxPoseHeight * 440f / 384f + 28));
+            height = maxPoseHeight + 10;
+        }
+        return new Size(width, height);
     }
 
     private void SetMode(string chosen)
@@ -2220,6 +2293,26 @@ public sealed class AvatarForm : Form
         mouseStart = MousePosition;
         windowStart = Location;
         dragMoved = dragDangle = false;
+        dragSurface = Rectangle.Empty;
+        dragSurfaceWindow = IntPtr.Zero;
+        if (packId == "capri-desktop" && sceneSeated)
+        {
+            if (sceneWindow != IntPtr.Zero &&
+                CompanionWindowSurfaces.TryBounds(sceneWindow, out var ledge))
+            {
+                dragSurface = ledge;
+                dragSurfaceWindow = sceneWindow;
+            }
+            else if (sceneOnTaskbar)
+            {
+                var screen = Screen.FromControl(this);
+                var work = screen.WorkingArea;
+                dragSurface = Rectangle.FromLTRB(work.Left, work.Bottom,
+                    work.Right, screen.Bounds.Bottom);
+            }
+            if (!dragSurface.IsEmpty)
+                dragSurfaceAnchorY = dragSurface.Top - Top;
+        }
         dragging = true;
         Capture = true;
     }
@@ -2247,8 +2340,18 @@ public sealed class AvatarForm : Form
             screen.Right, screen.Bottom + overflow);
         bool hanging = CompanionScenePolicy.OutsideSafeArea(
             proposed, Size, dragBounds);
-        bool useDangle = CompanionScenePolicy.UseDangleWhileDragging(
-            scenePose, dx, dy, hanging);
+        bool useDangle;
+        if (!dragSurface.IsEmpty)
+        {
+            bool valid = dragSurfaceWindow == IntPtr.Zero ||
+                CompanionWindowSurfaces.TryBounds(dragSurfaceWindow, out dragSurface);
+            useDangle = dragDangle || !valid ||
+                !CompanionScenePolicy.OnSupportedLedge(proposed, Size,
+                    dragSurface, dragSurfaceAnchorY, Point.Empty);
+        }
+        else
+            useDangle = dragDangle || CompanionScenePolicy.UseDangleWhileDragging(
+                scenePose, dx, dy, hanging);
         if (useDangle && !dragDangle)
             dragDangleStartedAt = Environment.TickCount64;
         bool changedDangle = dragDangle != useDangle;
@@ -2258,10 +2361,13 @@ public sealed class AvatarForm : Form
             : CompanionScenePolicy.ClampDrag(proposed, Size,
                 screen, avatarHeight, false);
         if (changedDangle) UpdateAnimationCadence();
-        // Detach from its former app window without discarding a
-        // chosen perch/laydown animation. The user controls its pose.
-        if (sceneWindow != IntPtr.Zero) sceneWindow = IntPtr.Zero;
-        if (Math.Abs(dy) > 20) sceneOnTaskbar = false;
+        // Preserve the actual window/taskbar anchor while sliding along it.
+        // Once lifted or moved beyond any edge, stay in dangle until release.
+        if (useDangle)
+        {
+            sceneWindow = IntPtr.Zero;
+            sceneOnTaskbar = false;
+        }
         EnsureTopmost();
         Invalidate();
     }
@@ -2284,6 +2390,8 @@ public sealed class AvatarForm : Form
             bool exceeded = dragMoved && dragDangle;
             dragging = false;
             dragDangle = false;
+            dragSurface = Rectangle.Empty;
+            dragSurfaceWindow = IntPtr.Zero;
             if (clicked)
             {
                 if (scenePose == "sleep") SetScenePose("wake");
@@ -2393,10 +2501,9 @@ public sealed class AvatarForm : Form
                 painted = desktopAnimations.Draw(g, sceneAfterTeleport,
                     Math.Max(0, now - sceneTeleportStartedAt -
                         sceneTeleportDurationMs / 2),
-                    avatarHeight, Width, Height,
+                    ClipDisplayHeight(sceneAfterTeleport, sceneAfterTeleport), Width, Height,
                     flipHorizontal: AvatarWalkController.FlipStanding(
-                        lastFacingDirection),
-                    baselineShiftPx: sceneAfterTaskbar ? 10 : 0);
+                        lastFacingDirection));
             }
             catch (Exception ex) when (ex is ArgumentException or
                 InvalidOperationException or OutOfMemoryException or
@@ -2499,11 +2606,10 @@ public sealed class AvatarForm : Form
                     if (poseClip.Length > 0)
                         painted = desktopAnimations.Draw(g, poseClip,
                             Math.Max(0L, now - scenePoseStartedAt),
-                            avatarHeight, Width, Height,
+                            ClipDisplayHeight(poseClip, scenePose), Width, Height,
                             flipHorizontal: AvatarWalkController.FlipStanding(
                                 lastFacingDirection),
-                            holdFrame: poseClip == "perch_blink" ? 4 : null,
-                            baselineShiftPx: sceneOnTaskbar ? 10 : 0);
+                            holdFrame: poseClip == "perch_blink" ? 4 : null);
                 }
                 if (!painted)
                 {
