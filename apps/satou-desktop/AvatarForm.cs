@@ -106,9 +106,11 @@ public sealed class AvatarForm : Form
         {
             var previousBottom = Bottom;
             var previousRight = Right;
+            var previousLeft = Left;
             avatarHeight = proposed;
             Size = ComputeSize();
-            Location = new Point(previousRight - Width, previousBottom - Height);
+            Location = new Point(anchor == "left" ? previousLeft : previousRight - Width,
+                                 previousBottom - Height);
             var area = Screen.FromControl(this).WorkingArea;
             Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
             Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
