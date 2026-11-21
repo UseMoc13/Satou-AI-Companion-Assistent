@@ -40,6 +40,8 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["perch_arrive"] = new("perch_arrive.png", 14, 15, false, 288),
             ["perch_leave"] = new("perch_leave.png", 12, 15, false, 288),
             ["perch_glitch"] = new("perch_glitch.png", 10, 15, false, 288),
+            ["perch_music"] = new("perch_music.png", 60, 30, true, 196, 20, 3),
+            ["glitch"] = new("glitch.png", 10, 15, false),
             ["laydown"] = new("laydown.png", 60, 30, true, 0, 0, 0),
             ["laydown_talk"] = new("laydown_talk.png", 60, 30, true, 0, 0, 0),
             ["laydown_glitch"] = new("laydown_glitch.png", 10, 15, false, 0, 0, 0),
