@@ -46,6 +46,11 @@ class LocalSttAudioBenchmarkTests(unittest.TestCase):
         self.assertAlmostEqual(data[0]["_duration"], 1, places=2)
         self.assertEqual(data[0]["_wav"], self.audio)
 
+    def test_windows_powershell_utf8_bom_manifest_is_accepted(self):
+        data = self.manifest.read_text(encoding="utf-8")
+        self.manifest.write_text(data, encoding="utf-8-sig")
+        self.assertEqual(len(load_audio_manifest(self.manifest)), 1)
+
     def test_invalid_manifest_rejects_traversal_duplicated_and_non_pcm(self):
         invalid = [
             [{**self.rows[0], "audio": "../private.wav"}],
