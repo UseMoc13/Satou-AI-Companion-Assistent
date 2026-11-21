@@ -879,6 +879,7 @@ try
         DockTransitPolicy.ValidStyle("fade") &&
         DockTransitPolicy.ValidStyle("electric") &&
         DockTransitPolicy.ValidStyle("glitch") &&
+        DockTransitPolicy.ValidStyle("electric-glitch") &&
         !DockTransitPolicy.ValidStyle("custom-script"),
         "FX styles are a strict display-only allowlist");
     Verify(DockTransitPolicy.ValidScope("all") &&
@@ -917,11 +918,20 @@ try
         "tool.execute") == "off" &&
         DockTransitPolicy.Style(fxDefaults, "capri-desktop", "unknown") == "off",
         "unknown animation events never trigger FX");
-    Verify(DockTransitPolicy.DurationMs("fast", "balanced") == 280 &&
-        DockTransitPolicy.DurationMs("normal", "balanced") == 460 &&
-        DockTransitPolicy.DurationMs("dramatic", "balanced") == 740 &&
-        DockTransitPolicy.DurationMs("normal", "eco") == 690,
-        "FX durations remain bounded and Eco receives more redraw frames");
+    Verify(DockTransitPolicy.DurationMs("fast", "balanced") == 140 &&
+        DockTransitPolicy.DurationMs("normal", "balanced") == 360 &&
+        DockTransitPolicy.DurationMs("dramatic", "balanced") == 800 &&
+        DockTransitPolicy.DurationMs("fast", "eco") == 220 &&
+        DockTransitPolicy.DurationMs("normal", "eco") == 450 &&
+        DockTransitPolicy.DurationMs("fast", "balanced", 120) == 120 &&
+        DockTransitPolicy.DurationMs("fast", "eco", 120) == 220 &&
+        DockTransitPolicy.DurationMs("dramatic", "balanced", 1600) == 1600,
+        "Fast is truly short; custom override is bounded even in Eco");
+    Verify(!DockTransitPolicy.UseClassicLeave("fast", "balanced", 0) &&
+        DockTransitPolicy.UseClassicLeave("normal", "balanced", 0) &&
+        !DockTransitPolicy.UseClassicLeave("normal", "balanced", 250) &&
+        DockTransitPolicy.UseClassicLeave("dramatic", "balanced", 1100),
+        "Fast and short custom durations bypass long Classic leave sprite");
     var fxBounds = DockTransitPolicy.BoundsFor(
         new Point(-500, 300), new Point(800, 900),
         new Rectangle(-1600, 0, 3520, 1080));
@@ -947,6 +957,26 @@ try
     Verify(capriPalette.Primary != corePalette.Primary &&
         corePalette.Primary != neutralPalette.Primary,
         "palette profiles stay independent across visual models");
+    Verify(DockTransitPolicy.ValidColor("auto") &&
+        DockTransitPolicy.ValidColor("#11AaFF") &&
+        !DockTransitPolicy.ValidColor("#FFFFFF00") &&
+        !DockTransitPolicy.ValidColor("FFFFFF") &&
+        !DockTransitPolicy.ValidColor("#BADHEX") &&
+        !DockTransitPolicy.ValidColor("../path") &&
+        !DockTransitPolicy.ValidLinePattern("shader") &&
+        DockTransitPolicy.ValidLinePattern("fractured"),
+        "FX colors and patterns accept only safe bounded display values");
+    var customizedPalette = DockTransitPolicy.Palette("capri-desktop",
+        fxDefaults with {
+            TransitPrimaryColor = "#12AB34",
+            TransitSecondaryColor = "#445566"
+        });
+    Verify(customizedPalette.Primary == Color.FromArgb(0x12, 0xAB, 0x34) &&
+        customizedPalette.Secondary == Color.FromArgb(0x44, 0x55, 0x66) &&
+        DockTransitPolicy.Palette("capri-core",
+            fxDefaults with { TransitPrimaryColor = "auto" }).Primary ==
+                corePalette.Primary,
+        "custom FX colors override pack defaults without changing Auto");
     var transitFlow = new DockTransitSequence();
     Verify(!transitFlow.Active &&
         transitFlow.Current == DockTransitSequence.Stage.None &&
@@ -976,7 +1006,11 @@ try
     var fxChoice = fxDefaults with {
         TransitCapriStyle = "glitch", TransitOtherStyle = "electric",
         TransitScope = "recall", TransitSpeed = "dramatic",
-        TransitIntensity = "high"
+        TransitIntensity = "high", TransitPrimaryColor = "#FF2200",
+        TransitSecondaryColor = "#0022FF", TransitLinePattern = "chaotic",
+        TransitLineCount = 6, TransitLineWidth = 4, TransitJitter = 85,
+        TransitGlitchStrength = 70, TransitShowBurst = false,
+        TransitCustomDurationMs = 1200
     };
     Verify(fxChoice.Valid && BehaviorPreferences.Save(root, fxChoice) &&
         BehaviorPreferences.Load(root) == fxChoice,
@@ -989,6 +1023,22 @@ try
         fxChoice with { TransitIntensity = "infinite" }) &&
         BehaviorPreferences.Load(root) == fxChoice,
         "invalid intensity cannot overwrite prior settings");
+    Verify(!BehaviorPreferences.Save(root,
+        fxChoice with { TransitPrimaryColor = "url(data:image)" }) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "malformed color cannot overwrite persisted FX settings");
+    Verify(!BehaviorPreferences.Save(root,
+        fxChoice with { TransitCustomDurationMs = 99 }) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "custom duration below 100ms is rejected");
+    Verify(!BehaviorPreferences.Save(root,
+        fxChoice with { TransitLineCount = 200 }) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "unbounded effect lines are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"TransitLineCount\":\"3\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "FX numeric preference type cannot be forged as a string");
     File.WriteAllText(BehaviorPreferences.PathFor(root),
         "{\"TransitCapriStyle\":\"electric\",\"TransitCapriStyle\":\"glitch\"}");
     Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
