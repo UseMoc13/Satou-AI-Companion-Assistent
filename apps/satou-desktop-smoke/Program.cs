@@ -1728,7 +1728,50 @@ try
         1, 100, 200, overflowArea, hangingActor, 1000) &&
         overhangWalker.Destination.Y == perchY,
         "movement can start after a taskbar overhang without snapping to dock");
-    Console.WriteLine("PASS: " + checks + " S11-D3C6 desktop settings smoke checks.");
+
+    // S11-D3C7 — same baseline, vertical walking facing and manual free edges.
+    Verify(CompanionScenePolicy.EventTop("glitch", 400, 384, 384) ==
+        CompanionScenePolicy.StandingTop(400, 384) &&
+        CompanionScenePolicy.EventTop("walk", 330, 320, 384) ==
+        CompanionScenePolicy.StandingTop(330, 320) &&
+        CompanionScenePolicy.EventTop("laydown", 400, 384, 250) == 143,
+        "upright glitch and walking use standing pivot; laydown stays on its native pivot");
+    Verify(CompanionScenePolicy.FacingDuringDrag(-1) == -1 &&
+        CompanionScenePolicy.FacingDuringDrag(1) == 1 &&
+        AvatarWalkController.RenderFacing(-1, 0, true) == -1 &&
+        AvatarWalkController.RenderFacing(1, 0, true) == 1 &&
+        AvatarWalkController.RenderFacing(-1, 1, false) == 1,
+        "drag and vertical walking retain facing; horizontal walk changes it");
+    var freeScreen = new Rectangle(0, 0, 1920, 1080);
+    var freeActor = new Size(400, 330);
+    Verify(CompanionScenePolicy.FreeDrag(new Point(-220, -120),
+        freeActor, freeScreen, 320) == new Point(-220, -120) &&
+        CompanionScenePolicy.FreeDrag(new Point(2000, 200),
+        freeActor, freeScreen, 320) == new Point(2000, 200) &&
+        CompanionScenePolicy.FreeDrag(new Point(400, 4000),
+        freeActor, freeScreen, 320).Y ==
+            freeScreen.Bottom - freeActor.Height +
+            CompanionScenePolicy.BottomOverflowAllowance(freeActor, 320),
+        "manual Capri drag can cross left/right/top, retains bottom overflow limit");
+    var freeWalker = new AvatarWalkController();
+    Verify(freeWalker.Start(new Point(5, 100), -1, 150, 200,
+        freeScreen, freeActor, 1000, freeEdges: true) &&
+        freeWalker.Destination == new Point(-145, 100) &&
+        freeWalker.Start(new Point(1510, 100), 1, 150, 200,
+        freeScreen, freeActor, 2000, freeEdges: true) &&
+        freeWalker.Destination == new Point(1660, 100) &&
+        freeWalker.StartVertical(new Point(-100, 10), -1, 150, 200,
+        freeScreen, freeActor, 3000, freeEdges: true) &&
+        freeWalker.Destination == new Point(-100, -140) &&
+        freeWalker.Vertical &&
+        freeWalker.StartVertical(new Point(-100, -140), 1, 150, 200,
+        freeScreen, freeActor, 4000, freeEdges: true) &&
+        freeWalker.Destination == new Point(-100, 10),
+        "manual walking crosses side/top limits and can return from offscreen");
+    Verify(!freeWalker.Start(new Point(-100, 10), 1, 150, 200,
+        freeScreen, freeActor, 5000),
+        "automatic movement and other models retain default screen safety");
+    Console.WriteLine("PASS: " + checks + " S11-D3C7 desktop settings smoke checks.");
 }
 finally
 {
