@@ -51,27 +51,39 @@ internal static class CompanionWindowSurfaces
     // window actions). Enumerate a bounded set in Z order; never touch the
     // window, bring it to front, or record its title/process name.
     internal static bool TryFindVisibleWindow(Screen screen, Size actor,
-        int displayHeight, out IntPtr handle, out Point point)
+        int displayHeight, out IntPtr handle, out Point point,
+        Point? near = null)
     {
         handle = IntPtr.Zero;
         point = Point.Empty;
         var choices = new List<(IntPtr Handle, Point Position)>();
+        var targetPoints = new List<Point>();
+        Point target = near ?? new Point(
+            screen.Bounds.Left + screen.Bounds.Width / 2 - actor.Width / 2,
+            screen.Bounds.Top + screen.Bounds.Height / 2);
         try
         {
             EnumWindows((candidate, _) =>
             {
-                if (choices.Count >= 16) return false;
+                if (choices.Count >= 40) return false;
                 if (!TryBounds(candidate, out var bounds)) return true;
                 GetWindowThreadProcessId(candidate, out uint pid);
                 if (pid == (uint)Environment.ProcessId) return true;
                 if (CompanionScenePolicy.TryPlaceOnTop(bounds,
-                        screen.Bounds, actor, displayHeight, out var target))
-                    choices.Add((candidate, target));
+                        screen.Bounds, actor, displayHeight,
+                        out var position, target.X + actor.Width / 2))
+                {
+                    choices.Add((candidate, position));
+                    targetPoints.Add(position);
+                }
                 return true;
             }, IntPtr.Zero);
             if (choices.Count == 0) return false;
-            handle = choices[0].Handle;
-            point = choices[0].Position;
+            int nearest = CompanionScenePolicy.NearestSurfaceIndex(
+                target, targetPoints);
+            if (nearest < 0) return false;
+            handle = choices[nearest].Handle;
+            point = choices[nearest].Position;
             return true;
         }
         catch (Exception e) when (e is DllNotFoundException or
@@ -99,13 +111,26 @@ internal static class CompanionWindowSurfaces
     }
 
     internal static bool TryTaskbar(Screen screen, Size actor,
-        int displayHeight, out Point position)
+        int displayHeight, out Point position, Point? near = null)
     {
-        var work = screen.WorkingArea;
-        int seat = CompanionScenePolicy.SeatYWithinAvatar(actor, displayHeight);
-        int y = Math.Min(work.Bottom, screen.Bounds.Bottom - actor.Height + seat);
-        return CompanionScenePolicy.TryPlaceOnTop(
-            new Rectangle(work.Left, y, work.Width, 1),
-            screen.Bounds, actor, displayHeight, out position);
+        position = Point.Empty;
+        Rectangle work = screen.WorkingArea, bounds = screen.Bounds;
+        if (work.Bottom >= bounds.Bottom || work.Width <
+            Math.Max(CompanionScenePolicy.MinimumPerchWidth, actor.Width) ||
+            bounds.Height < actor.Height || bounds.Width < actor.Width)
+            return false;
+        // Place relative to actual bottom taskbar, slightly lower than
+        // the previous reference so Capri sits ON the edge, not floating
+        // above it. Keep the transparent WinForms form on-screen.
+        int y = Math.Clamp(work.Bottom -
+            CompanionScenePolicy.SeatYWithinAvatar(actor, displayHeight) + 14,
+            bounds.Top, bounds.Bottom - actor.Height);
+        int x = Math.Clamp(near?.X ??
+            (work.Left + work.Width / 2 - actor.Width / 2),
+            Math.Max(bounds.Left, work.Left),
+            Math.Min(bounds.Right - actor.Width,
+                work.Right - actor.Width));
+        position = new Point(x, y);
+        return true;
     }
 }
