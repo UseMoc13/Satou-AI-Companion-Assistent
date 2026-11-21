@@ -117,8 +117,13 @@ internal sealed class CapriDesktopAnimations : IDisposable
         get
         {
             if (!walkAvailable.HasValue)
+            {
                 walkAvailable = Clips.TryGetValue("walk", out var clip) &&
                     Get("walk", clip) != null;
+                Console.Error.WriteLine(walkAvailable.Value
+                    ? "[Satou Avatar] walk.png ready: 12 frames @12 FPS."
+                    : "[Satou Avatar] walk.png missing/invalid; expected local 2880x384 PNG (12 x 240x384).");
+            }
             return walkAvailable.Value;
         }
     }
@@ -241,34 +246,30 @@ internal sealed class CapriDesktopAnimations : IDisposable
         bool flipHorizontal = false)
     {
         if (opacity <= 0f) return;
-        if (opacity >= 0.999f && !flipHorizontal)
+        // Transform the drawing surface instead of using a reversed
+        // destination parallelogram. Both full-opacity and blended draws
+        // now mirror identically (including standing, walk and dangle).
+        GraphicsState state = g.Save();
+        try
         {
-            g.DrawImage(image, destination, source, GraphicsUnit.Pixel);
-            return;
-        }
-
-        Point[] points = flipHorizontal
-            ? new[] {
-                new Point(destination.Right, destination.Top),
-                new Point(destination.Left, destination.Top),
-                new Point(destination.Right, destination.Bottom)
+            if (flipHorizontal)
+            {
+                g.TranslateTransform(destination.Left + destination.Right, 0);
+                g.ScaleTransform(-1, 1);
             }
-            : new[] {
-                new Point(destination.Left, destination.Top),
-                new Point(destination.Right, destination.Top),
-                new Point(destination.Left, destination.Bottom)
-            };
-        if (opacity >= 0.999f)
-        {
-            g.DrawImage(image, points, source, GraphicsUnit.Pixel);
-            return;
+            if (opacity >= .999f)
+            {
+                g.DrawImage(image, destination, source, GraphicsUnit.Pixel);
+                return;
+            }
+            using var attributes = new ImageAttributes();
+            attributes.SetColorMatrix(new ColorMatrix {
+                Matrix33 = Math.Clamp(opacity, 0f, 1f)
+            }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+            g.DrawImage(image, destination, source.X, source.Y,
+                source.Width, source.Height, GraphicsUnit.Pixel, attributes);
         }
-
-        using var attributes = new ImageAttributes();
-        attributes.SetColorMatrix(new ColorMatrix {
-            Matrix33 = Math.Clamp(opacity, 0f, 1f)
-        }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
-        g.DrawImage(image, points, source, GraphicsUnit.Pixel, attributes);
+        finally { g.Restore(state); }
     }
 
     private static bool Layout(Clip clip, int width, int height,
@@ -319,18 +320,16 @@ internal sealed class CapriDesktopAnimations : IDisposable
             return false;
 
         float scale = displayHeight / 384f;
-        // Poses are visually smaller than standing art. Capri desktop
-        // lie sprites are 250px high; preserve their physical aspect ratio.
-        float artScale = scale * CompanionScenePolicy.PoseScale(clipName);
+        // Exactly one global scale, including the native 250px laydown art.
+        float artScale = scale;
         float offsetX = clipName.StartsWith("perch", StringComparison.Ordinal)
             ? 26f : 0f;
-        // Keep the larger 90%-scale art inside the transparent form.
-        // The form is lowered separately for taskbar/window surfaces.
-        float bottom = windowHeight - 9f +
-            Math.Clamp(baselineShiftPx, -12, 12);
+        // The bottom pixel stays inside the form; the form itself may
+        // hang below the screen on a taskbar, as in the original Capri.
+        float bottom = windowHeight - 7f;
         var dest = new Rectangle(
             (int)Math.Round(windowWidth / 2f -
-                (cellWidth / 2f + offsetX) * artScale),
+                (cellWidth / 2f + (flipHorizontal ? -offsetX : offsetX)) * artScale),
             (int)Math.Round(bottom - clip.CellHeight * artScale),
             Math.Max(1, (int)Math.Round(cellWidth * artScale)),
             Math.Max(1, (int)Math.Round(clip.CellHeight * artScale)));
