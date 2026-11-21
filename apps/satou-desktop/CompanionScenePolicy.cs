@@ -46,12 +46,28 @@ internal static class CompanionScenePolicy
     // Taskbar uses the visible ledge, not the bottom of the WinForms
     // rectangle. Legs may extend off screen, but at least 48px of the
     // avatar remains available for dragging/recall.
+    // Contact with a horizontal ledge is tested at the calibrated body
+    // anchor, not the entire transparent rectangle or the mouse pointer.
+    // A seated sprite can extend below the title bar and taskbar.
+    internal static bool OnSupportedLedge(Point origin, Size actor,
+        Rectangle surface, int anchorY, Point offset, int tolerance = 28)
+    {
+        if (surface.Width <= 0 || surface.Height <= 0) return false;
+        long x = (long)origin.X + actor.Width / 2;
+        long y = (long)origin.Y + anchorY - offset.Y;
+        return x >= (long)surface.Left - tolerance &&
+            x <= (long)surface.Right + tolerance &&
+            Math.Abs(y - surface.Top) <= tolerance;
+    }
+
+    internal static int TaskbarAnchor(Size actor, int displayHeight, bool lying) =>
+        lying ? actor.Height - 7 - (int)Math.Round(84.0 * displayHeight / 384.0)
+            : SeatYWithinAvatar(actor, displayHeight);
+
     internal static int TaskbarY(Rectangle screen, int ledgeY,
         Size actor, int displayHeight, bool lying)
     {
-        int pivot = lying
-            ? actor.Height - 7 - (int)Math.Round(84.0 * displayHeight / 384.0)
-            : SeatYWithinAvatar(actor, displayHeight);
+        int pivot = TaskbarAnchor(actor, displayHeight, lying);
         int requested = ledgeY - pivot;
         int maxY = Math.Max(screen.Top,
             screen.Bottom - actor.Height + BottomOverflowAllowance(actor, displayHeight));
