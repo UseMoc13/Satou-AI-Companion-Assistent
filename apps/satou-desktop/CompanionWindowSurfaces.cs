@@ -122,9 +122,15 @@ internal static class CompanionWindowSurfaces
         // Place relative to actual bottom taskbar, slightly lower than
         // the previous reference so Capri sits ON the edge, not floating
         // above it. Keep the transparent WinForms form on-screen.
+        // Leave room for the artist's bottom pixel offset plus Satou's
+        // taskbar baseline nudge; otherwise an overlaid foot gets clipped
+        // by the physical screen edge.
+        int spill = Math.Max(0,
+            (int)Math.Ceiling(21f * displayHeight / 384f + 13 - 7));
         int y = Math.Clamp(work.Bottom -
             CompanionScenePolicy.SeatYWithinAvatar(actor, displayHeight) + 14,
-            bounds.Top, bounds.Bottom - actor.Height);
+            bounds.Top, Math.Max(bounds.Top,
+                bounds.Bottom - actor.Height - spill));
         int x = Math.Clamp(near?.X ??
             (work.Left + work.Width / 2 - actor.Width / 2),
             Math.Max(bounds.Left, work.Left),
