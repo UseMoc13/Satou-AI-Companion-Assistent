@@ -18,6 +18,9 @@ internal sealed class CompanionDock : Form
     private readonly Label signal = new() { Text = "", TextAlign = ContentAlignment.MiddleCenter };
     private readonly DockButton menu = new("menu"), summon = new("summon"), collapse = new("collapse");
     private readonly ToolTip tips = new();
+    private readonly System.Windows.Forms.Timer summonHold = new() { Interval = 480 };
+    private bool summonRightPending, summonRightHeld;
+    private Point summonRightScreen;
     private bool moving, allowClose, layingOut;
     private Point startMouse, startWindow;
     private Font? scaledFont;
@@ -43,7 +46,8 @@ internal sealed class CompanionDock : Form
     }
 
     internal CompanionDock(DockPreferences initial, Action settings, Action chat,
-        Action call, Action<DockPreferences> onChanged)
+        Action call, Action quickHide, Action<Point> showEmotes,
+        Action<DockPreferences> onChanged)
     {
         state = initial;
         changed = onChanged;
@@ -56,7 +60,7 @@ internal sealed class CompanionDock : Form
                  ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
 
         menu.AccessibleName = "Menu: klik kiri settings; klik kanan chat";
-        summon.AccessibleName = "Panggil atau sembunyikan avatar";
+        summon.AccessibleName = "Klik kiri: panggil/recall; klik kanan: tarik dan sembunyikan; tahan kanan: emote";
         collapse.AccessibleName = "Ciutkan atau tampilkan dock";
         menu.Click += (_, _) => settings();
         menu.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) chat(); };
@@ -68,14 +72,49 @@ internal sealed class CompanionDock : Form
                 chat();
             }
         };
-        summon.Click += (_, _) => call();
+        // Mouse buttons have distinct semantics; do not let a right click
+        // inadvertently invoke the ordinary left-click summon/recall.
+        summon.MouseClick += (_, e) => {
+            if (e.Button == MouseButtons.Left) call();
+        };
+        summon.KeyDown += (_, e) => {
+            if (e.KeyCode is Keys.Enter or Keys.Space) {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                call();
+            }
+        };
+        summonHold.Tick += (_, _) => {
+            summonHold.Stop();
+            if (!summonRightPending ||
+                (Control.MouseButtons & MouseButtons.Right) == 0) return;
+            summonRightHeld = true;
+            summonRightPending = false;
+            showEmotes(summonRightScreen);
+        };
+        summon.MouseDown += (_, e) => {
+            if (e.Button != MouseButtons.Right) return;
+            summonRightScreen = summon.PointToScreen(e.Location);
+            summonRightHeld = false;
+            summonRightPending = true;
+            summonHold.Stop();
+            summonHold.Start();
+        };
+        summon.MouseUp += (_, e) => {
+            if (e.Button != MouseButtons.Right) return;
+            summonHold.Stop();
+            bool quick = summonRightPending && !summonRightHeld;
+            summonRightPending = false;
+            summonRightHeld = false;
+            if (quick) quickHide();
+        };
         collapse.Click += (_, _) => ChangeCollapsed();
         collapse.MouseUp += (_, e) =>
         {
             if (e.Button == MouseButtons.Right) ChangeCompact();
         };
         tips.SetToolTip(menu, "Klik kiri: Settings · klik kanan: Chat");
-        tips.SetToolTip(summon, "Panggil / sembunyikan karakter");
+        tips.SetToolTip(summon, "Klik kiri: panggil/recall · klik kanan: langsung hide · tahan kanan: emote");
         tips.SetToolTip(grip, "Geser dock");
         Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse });
 
