@@ -181,8 +181,10 @@ internal sealed class SettingsForm : Form
         shell.Controls.Add(navigation, 0, 0);
         shell.Controls.Add(content, 1, 0);
         AddPage(BuildAppearance());
+        AddPage(BuildCapri());
         AddPage(BuildDock());
         AddPage(BuildBehavior());
+        AddPage(BuildRandomEvents());
         AddPage(BuildChat());
         AddPage(BuildFields("AI Models",
             "Model AI lokal (Ollama)",
@@ -498,6 +500,211 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
+    private Panel BuildCapri()
+    {
+        var page = NewPage("Capri");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Capri Desktop · Animation", 38, true));
+        panel.Controls.Add(TextLine(
+            "Pengaturan khusus Capri Desktop; tidak mengubah pose, mulut, atau efek model visual lain. Artwork Capri tunduk pada lisensi nonkomersial dan atribusi sumber.", 90));
+        panel.Controls.Add(TextLine("CAPRI DESKTOP · KELUARGA POSE", 30, true));
+        var capriPoseIds = new[] { CapriPoseFamily.Modern, CapriPoseFamily.Classic };
+        var capriPose = MakeChoice(new[] {
+            "Modern · ramping (idle 60 frame, 24 FPS)",
+            "Classic · aksi/gerakan (idle 16 frame, 8 FPS)"
+        }, getBehavior().CapriDesktopPose == CapriPoseFamily.Classic ? 1 : 0);
+        capriPose.SelectedIndexChanged += (_, _) =>
+        {
+            if (capriPose.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriDesktopPose = capriPoseIds[capriPose.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Preset pose Capri Desktop",
+            "Modern mengunci idle/blink/mouth 116 px. Classic mengunci idle/grin/arrive/mouth 240 px. Tidak memengaruhi CapriCore.",
+            capriPose, 104));
+        panel.Controls.Add(TextLine(
+            "Modern (default) mempertahankan tampilan ramping. Reaksi klik menggunakan gerakan ringan, bukan grin Classic. Preset tersimpan otomatis.",
+            80));
+        var lipModes = new[] {
+            CapriLipSync.Chunk, CapriLipSync.Continuous, CapriLipSync.Off
+        };
+        var lipMode = MakeChoice(new[] {
+            "Chunk-aware · mengikuti awal potongan TTS",
+            "Continuous · mulut bergerak selama Speaking",
+            "Off · mulut diam"
+        }, Array.IndexOf(lipModes, getBehavior().CapriMouthMode));
+        lipMode.SelectedIndexChanged += (_, _) =>
+        {
+            if (lipMode.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriMouthMode = lipModes[lipMode.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Gerakan mulut Capri",
+            "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
+            lipMode, 108));
+
+        var animateLeave = new CheckBox {
+            Text = "Aktif", Checked = getBehavior().AnimateDockExit,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground
+        };
+        animateLeave.CheckedChanged += (_, _) =>
+            setBehavior(getBehavior() with {
+                AnimateDockExit = animateLeave.Checked
+            });
+        panel.Controls.Add(SettingRow("Animasi sembunyikan ke dock",
+            "Classic memakai leave.png asli (12 frame). Modern fade-out tanpa mengubah sudut tubuh. Static, voice aktif, atau mode Off langsung menyembunyikan karakter.",
+            animateLeave, 110));
+
+        panel.Controls.Add(TextLine("CAPRI · DOCK / TELEPORT", 30, true));
+        var effectStyles = new[] { "off", "fade", "electric", "glitch",
+            "electric-glitch", "capri-glitch" };
+        var effectLabels = new[] {
+            "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
+            "Glitch teleport · pixel distortion",
+            "Electric + Glitch · hybrid",
+            "Capri Glitch · tebal, pecahan neon abstrak"
+        };
+        var capriFx = MakeChoice(effectLabels,
+            Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
+        capriFx.SelectedIndexChanged += (_, _) =>
+        {
+            if (capriFx.SelectedIndex < 0) return;
+            setBehavior(getBehavior() with {
+                TransitCapriStyle = effectStyles[capriFx.SelectedIndex]
+            });
+        };
+        panel.Controls.Add(SettingRow("Efek Capri Desktop",
+            "Bawaan Electric link. Warna dan geometri dapat dikustomisasi untuk semua model.",
+            capriFx, 95));
+
+        panel.Controls.Add(TextLine(
+            "Teleport acak memakai leave.png → arrive.png hanya saat Capri Classic dan kedua sprite valid. Capri Modern tetap menggunakan transisi opacity aman.", 78));
+        panel.Controls.Add(TextLine("CAPRI · ARAH SPRITE", 30, true));
+        var nativeFacing = MakeChoice(new[] {
+            "Asli menghadap kanan", "Asli menghadap kiri"
+        }, getBehavior().WalkNativeFacing == "right" ? 0 : 1);
+        nativeFacing.SelectedIndexChanged += (_, _) => {
+            if (nativeFacing.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    WalkNativeFacing = nativeFacing.SelectedIndex == 0
+                        ? "right" : "left"
+                });
+        };
+        panel.Controls.Add(SettingRow("Arah asli sprite walk.png",
+            "Jika kaki berjalan ke arah salah, sesuaikan arah asli walk.png. Idle Capri memakai arah asli kiri, kanan dibalik.",
+            nativeFacing, 89));
+
+        return page;
+    }
+
+    private Panel BuildRandomEvents()
+    {
+        var page = NewPage("Random Events");
+        var panel = Stack(page);
+        var current = getBehavior();
+        panel.Controls.Add(TextLine("Capri · Random Events", 38, true));
+        panel.Controls.Add(TextLine(
+            "Semua event otomatis adalah animasi lokal, hanya saat idle. Tidak memberi akses LLM, input sistem, screenshot atau keyboard. OFF pada instalasi lama sampai diaktifkan.", 98));
+        void Toggle(string label, string description, bool initial,
+            Func<BehaviorPreferences, bool, BehaviorPreferences> update)
+        {
+            var check = new CheckBox {
+                Text = "Aktif", Checked = initial,
+                AutoSize = true, ForeColor = Foreground,
+                BackColor = Surface
+            };
+            check.CheckedChanged += (_, _) =>
+                setBehavior(update(getBehavior(), check.Checked));
+            panel.Controls.Add(SettingRow(label, description, check, 82));
+        }
+
+        void Number(string label, string description,
+            int min, int max, int step, int initial,
+            Func<BehaviorPreferences, int, BehaviorPreferences> update)
+        {
+            var control = new NumericUpDown {
+                Minimum = min, Maximum = max, Increment = step,
+                Value = Math.Clamp(initial, min, max),
+                Width = 135, Height = 30,
+                BackColor = Surface, ForeColor = Foreground
+            };
+            DarkNative(control);
+            control.ValueChanged += (_, _) =>
+                setBehavior(update(getBehavior(), (int)control.Value));
+            panel.Controls.Add(SettingRow(label, description, control, 89));
+        }
+
+        Toggle("Master random events",
+            "Jika OFF, tidak ada glitch, langkah, teleport, atau emote otomatis.",
+            current.SceneRandomEvents,
+            (p, v) => p with { SceneRandomEvents = v });
+
+        panel.Controls.Add(TextLine("GLITCH SAAT IDLE", 30, true));
+        Toggle("Glitch otomatis",
+            "Saat master aktif, buat glitch singkat dengan interval terpisah dan lebih sering.",
+            current.SceneIdleGlitchEnabled,
+            (p, v) => p with { SceneIdleGlitchEnabled = v });
+        Number("Interval glitch (detik)",
+            "5–180 detik, dengan variasi ±20%. Contoh 12 detik menghasilkan 10–14 detik.",
+            5, 180, 1, current.SceneIdleGlitchSeconds,
+            (p, v) => p with { SceneIdleGlitchSeconds = v });
+
+        panel.Controls.Add(TextLine("GERAKAN ACAK · 4 ARAH", 30, true));
+        Toggle("Random walking",
+            "Kiri, kanan, naik, turun; arah, jarak, dan kecepatan dipilih dalam rentang di bawah.",
+            current.SceneRandomMovement,
+            (p, v) => p with { SceneRandomMovement = v });
+        Number("Interval gerakan (detik)",
+            "15–360 detik; tidak mengganggu voice atau sedang tidur/duduk.",
+            15, 360, 5, current.SceneMoveIntervalSeconds,
+            (p, v) => p with { SceneMoveIntervalSeconds = v });
+
+        // Keep low/high paired ranges valid even when the user edits one
+        // bound before the other. Never silently discard a valid setting.
+        Number("Jarak minimum (px)", "40–400 px.",
+            40, 400, 10, current.SceneMoveMinDistance,
+            (p, v) => p with {
+                SceneMoveMinDistance = v,
+                SceneMoveMaxDistance = Math.Max(v, p.SceneMoveMaxDistance)
+            });
+        Number("Jarak maksimum (px)", "40–400 px.",
+            40, 400, 10, current.SceneMoveMaxDistance,
+            (p, v) => p with {
+                SceneMoveMaxDistance = v,
+                SceneMoveMinDistance = Math.Min(v, p.SceneMoveMinDistance)
+            });
+        Number("Kecepatan minimum (px/s)", "80–480 px/detik.",
+            80, 480, 20, current.SceneMoveMinSpeed,
+            (p, v) => p with {
+                SceneMoveMinSpeed = v,
+                SceneMoveMaxSpeed = Math.Max(v, p.SceneMoveMaxSpeed)
+            });
+        Number("Kecepatan maksimum (px/s)", "80–480 px/detik.",
+            80, 480, 20, current.SceneMoveMaxSpeed,
+            (p, v) => p with {
+                SceneMoveMaxSpeed = v,
+                SceneMoveMinSpeed = Math.Min(v, p.SceneMoveMinSpeed)
+            });
+
+        panel.Controls.Add(TextLine("EMOTE, PERCH & TELEPORT", 30, true));
+        Number("Interval emote (detik)", "30–360 detik untuk tidur, menari, duduk atau berbaring.",
+            30, 360, 15, current.SceneIntervalSeconds,
+            (p, v) => p with { SceneIntervalSeconds = v });
+        Toggle("Teleport acak",
+            "Default OFF. Capri meninggalkan tempat lama dan muncul di koordinat aman.",
+            current.SceneRandomTeleport,
+            (p, v) => p with { SceneRandomTeleport = v });
+        Toggle("Perch pada jendela aplikasi",
+            "Default OFF. Hanya membaca posisi/batas jendela, bukan layar atau teks.",
+            current.SceneWindowPerch,
+            (p, v) => p with { SceneWindowPerch = v });
+        panel.Controls.Add(TextLine(
+            "Event otomatis melewati kesempatan jika sedang voice, drag, recall, chat/settings terbuka atau sedang beremote. Model selain Capri Desktop tidak menerima random event ini.", 98));
+        return page;
+    }
+
     private Panel BuildBehavior()
     {
         var page = NewPage("Behavior");
@@ -544,33 +751,6 @@ internal sealed class SettingsForm : Form
             current.OnChatOpened, (p, v) => p with { OnChatOpened = v });
         Toggle("Ganti model visual", "Setelah mengganti karakter aktif.",
             current.OnModelSwitched, (p, v) => p with { OnModelSwitched = v });
-        panel.Controls.Add(TextLine("EVENT AMBIENT & EMOTE", 30, true));
-        Toggle("Random event Capri", "Default OFF. Sesekali menari, glitch atau tidur hanya ketika idle dan layar chat/settings tertutup.",
-            current.SceneRandomEvents,
-            (p, v) => p with { SceneRandomEvents = v });
-        Toggle("Teleport acak", "Default OFF. Pilih lokasi dalam batas monitor; menggunakan efek Capri Glitch.",
-            current.SceneRandomTeleport,
-            (p, v) => p with { SceneRandomTeleport = v });
-        Toggle("Perch di jendela aplikasi", "Default OFF untuk event acak. Menu emote manual tetap bisa memilih jendela saat diminta.",
-            current.SceneWindowPerch,
-            (p, v) => p with { SceneWindowPerch = v });
-        var ambientInterval = new NumericUpDown {
-            Minimum = 30, Maximum = 360, Increment = 15,
-            Value = current.SceneIntervalSeconds,
-            Width = 125, Height = 30,
-            BackColor = Surface, ForeColor = Foreground
-        };
-        DarkNative(ambientInterval);
-        ambientInterval.ValueChanged += (_, _) =>
-            setBehavior(getBehavior() with {
-                SceneIntervalSeconds = (int)ambientInterval.Value
-            });
-        panel.Controls.Add(SettingRow("Jeda event acak (detik)",
-            "30–360 detik sebelum evaluasi event berikutnya; saat voice, drag atau panel aktif, event dilewati.",
-            ambientInterval, 88));
-        panel.Controls.Add(TextLine(
-            "Tahan klik kanan avatar atau tombol recall untuk menu emote. Klik kanan singkat avatar tetap membuka chat; tombol recall langsung menyembunyikan.",
-            68));
         panel.Controls.Add(TextLine("EVENT VOICE", 30, true));
         Toggle("F9 · Recording", "Ekspresi attentive saat merekam.",
             current.OnRecording, (p, v) => p with { OnRecording = v });
@@ -829,56 +1009,6 @@ internal sealed class SettingsForm : Form
         }));
         panel.Controls.Add(MakeButton("Refresh daftar model", (_, _) => RefreshPacks()));
         panel.Controls.Add(packNote);
-        panel.Controls.Add(TextLine("CAPRI DESKTOP · KELUARGA POSE", 30, true));
-        var capriPoseIds = new[] { CapriPoseFamily.Modern, CapriPoseFamily.Classic };
-        var capriPose = MakeChoice(new[] {
-            "Modern · ramping (idle 60 frame, 24 FPS)",
-            "Classic · aksi/gerakan (idle 16 frame, 8 FPS)"
-        }, getBehavior().CapriDesktopPose == CapriPoseFamily.Classic ? 1 : 0);
-        capriPose.SelectedIndexChanged += (_, _) =>
-        {
-            if (capriPose.SelectedIndex >= 0)
-                setBehavior(getBehavior() with {
-                    CapriDesktopPose = capriPoseIds[capriPose.SelectedIndex]
-                });
-        };
-        panel.Controls.Add(SettingRow("Preset pose Capri Desktop",
-            "Modern mengunci idle/blink/mouth 116 px. Classic mengunci idle/grin/arrive/mouth 240 px. Tidak memengaruhi CapriCore.",
-            capriPose, 104));
-        panel.Controls.Add(TextLine(
-            "Modern (default) mempertahankan tampilan ramping. Reaksi klik menggunakan gerakan ringan, bukan grin Classic. Preset tersimpan otomatis.",
-            80));
-        var lipModes = new[] {
-            CapriLipSync.Chunk, CapriLipSync.Continuous, CapriLipSync.Off
-        };
-        var lipMode = MakeChoice(new[] {
-            "Chunk-aware · mengikuti awal potongan TTS",
-            "Continuous · mulut bergerak selama Speaking",
-            "Off · mulut diam"
-        }, Array.IndexOf(lipModes, getBehavior().CapriMouthMode));
-        lipMode.SelectedIndexChanged += (_, _) =>
-        {
-            if (lipMode.SelectedIndex >= 0)
-                setBehavior(getBehavior() with {
-                    CapriMouthMode = lipModes[lipMode.SelectedIndex]
-                });
-        };
-        panel.Controls.Add(SettingRow("Gerakan mulut Capri",
-            "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
-            lipMode, 108));
-
-        var animateLeave = new CheckBox {
-            Text = "Aktif", Checked = getBehavior().AnimateDockExit,
-            AutoSize = true, BackColor = Surface, ForeColor = Foreground
-        };
-        animateLeave.CheckedChanged += (_, _) =>
-            setBehavior(getBehavior() with {
-                AnimateDockExit = animateLeave.Checked
-            });
-        panel.Controls.Add(SettingRow("Animasi sembunyikan ke dock",
-            "Classic memakai leave.png asli (12 frame). Modern fade-out tanpa mengubah sudut tubuh. Static, voice aktif, atau mode Off langsung menyembunyikan karakter.",
-            animateLeave, 110));
-
         panel.Controls.Add(TextLine("TRANSIT / TELEPORT FX", 30, true));
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
@@ -890,20 +1020,6 @@ internal sealed class SettingsForm : Form
             "Electric + Glitch · hybrid",
             "Capri Glitch · tebal, pecahan neon abstrak"
         };
-        var capriFx = MakeChoice(effectLabels,
-            Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
-        capriFx.SelectedIndexChanged += (_, _) =>
-        {
-            if (capriFx.SelectedIndex < 0) return;
-            setBehavior(getBehavior() with {
-                TransitCapriStyle = effectStyles[capriFx.SelectedIndex]
-            });
-            refreshFxSwatches?.Invoke();
-        };
-        panel.Controls.Add(SettingRow("Efek Capri Desktop",
-            "Bawaan Electric link. Warna dan geometri dapat dikustomisasi untuk semua model.",
-            capriFx, 95));
-
         var otherFx = MakeChoice(effectLabels,
             Array.IndexOf(effectStyles, getBehavior().TransitOtherStyle));
         otherFx.SelectedIndexChanged += (_, _) =>
@@ -1140,9 +1256,9 @@ internal sealed class SettingsForm : Form
             "100–1800 ms. Jika aktif, dropdown Fast/Normal/Dramatic dinonaktifkan.",
             customPanel, 94));
 
-        panel.Controls.Add(TextLine("S11-D3C1 · WALKING & SCENE", 34, true));
+        panel.Controls.Add(TextLine("S11-D3C2 · MANUAL MOTION", 34, true));
         panel.Controls.Add(TextLine(
-            "Gerakan horizontal hanya ketika tombol Kiri/Kanan ditekan. Tidak ada auto-roam, akses layar, perintah voice, atau tool PC.", 70));
+            "Kiri/Kanan/Naik/Turun manual. Gerak otomatis adalah opsi terpisah pada halaman Random Events (khusus Capri).", 70));
 
         var walkingEnabled = new CheckBox {
             Text = "Aktifkan gerak manual", AutoSize = true,
@@ -1168,20 +1284,6 @@ internal sealed class SettingsForm : Form
             AvatarWalkController.MinDistance, AvatarWalkController.MaxDistance,
             getBehavior().WalkDistancePx,
             (p, v) => p with { WalkDistancePx = v }, 20);
-
-        var nativeFacing = MakeChoice(new[] {
-            "Asli menghadap kanan", "Asli menghadap kiri"
-        }, getBehavior().WalkNativeFacing == "right" ? 0 : 1);
-        nativeFacing.SelectedIndexChanged += (_, _) => {
-            if (nativeFacing.SelectedIndex >= 0)
-                setBehavior(getBehavior() with {
-                    WalkNativeFacing = nativeFacing.SelectedIndex == 0
-                        ? "right" : "left"
-                });
-        };
-        panel.Controls.Add(SettingRow("Arah asli sprite walk.png",
-            "Jika kaki berjalan ke arah salah, sesuaikan arah asli walk.png. Idle Capri memakai arah asli kiri, kanan dibalik.",
-            nativeFacing, 89));
 
         var walkStatus = TextLine(
             "Siap. Gerakan berhenti otomatis di tepi layar.", 42);
