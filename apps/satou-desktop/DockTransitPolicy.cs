@@ -68,11 +68,10 @@ internal static class DockTransitPolicy
     // the requested teleport to a full leave animation.
     internal static bool UseClassicLeave(string speed, string motion,
         int customDurationMs) =>
-        speed != "fast" &&
-        (customDurationMs == 0 ||
-         DurationMs(speed, motion, customDurationMs) >=
-            (motion == "eco" ? CapriDockTransition.ClassicEcoMs :
-                CapriDockTransition.ClassicMs));
+        customDurationMs == 0 ? speed != "fast" :
+            DurationMs(speed, motion, customDurationMs) >=
+                (motion == "eco" ? CapriDockTransition.ClassicEcoMs :
+                    CapriDockTransition.ClassicMs);
 
     internal static Rectangle BoundsFor(Point from, Point to,
         Rectangle virtualScreen, int padding = 70)
