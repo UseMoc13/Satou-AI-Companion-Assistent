@@ -132,17 +132,8 @@ internal sealed class DockTransitOverlay : Form
         end = new Point(to.X - bounds.X, to.Y - bounds.Y);
         style = effectStyle;
         preferences = effectPreferences;
-        if (effectStyle == "capri-glitch")
-        {
-            // Artistically distinct Capri Glitch auto palette: bold neon pink
-            // and acid green. Explicit user RGB overrides remain respected.
-            primary = DockTransitPolicy.ResolveColor(preferences.TransitPrimaryColor,
-                Color.FromArgb(255, 35, 106));
-            secondary = DockTransitPolicy.ResolveColor(preferences.TransitSecondaryColor,
-                Color.FromArgb(48, 250, 153));
-        }
-        else
-            (primary, secondary) = DockTransitPolicy.Palette(characterId, preferences);
+        (primary, secondary) = DockTransitPolicy.Palette(characterId,
+            preferences, effectStyle);
 
         SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint |
             ControlStyles.UserPaint, true);
