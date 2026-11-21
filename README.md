@@ -2,6 +2,23 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S12-C1 — Local model quality benchmark (2026-11-22)
+
+S12-B2 owner verified 25 focused tests and real NVIDIA cold probe.
+S12-C1 is an explicit isolated text benchmark: three Qwen3.5 candidates
+by default, eight synthetic cases (four exact/JSON, four manual rubric),
+fixed settings, streaming first-content latency and warm resource snapshots.
+No production router changes. Close Satou, ensure `ollama ps` is empty.
+
+```powershell
+python -m unittest discover -s tests -p "test_model_benchmark_s12.py" -v
+python -m scripts.benchmark_models_s12
+python -m scripts.benchmark_models_s12 --run | Out-File -Encoding utf8 s12-c1-results.json
+```
+
+[Benchmark guide](docs/S12_C1_MODEL_QUALITY_BENCHMARK_20261122.md).
+18 tests added, owner test run pending.
+
 ## S12-B — Hardware resource diagnostics (2026-11-22)
 
 Owner verified S12-A: **13 focused tests OK; 1101 full tests OK (2 skipped)**.
