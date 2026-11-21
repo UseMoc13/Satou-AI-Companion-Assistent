@@ -33,7 +33,8 @@ public sealed class AvatarForm : Form
 
     private void EnsureTopmost(bool force = false)
     {
-        if (!closing && TopMost != requestedTopmost) TopMost = requestedTopmost;
+        bool effective = CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
+        if (!closing && TopMost != effective) TopMost = effective;
         if (restVisualSuppressed || !TopMost || !Visible || closing || !IsHandleCreated ||
             sceneTeleportStartedAt >= 0 || transit.Active ||
             dockExit.Active || settingsPanel?.Visible == true ||
@@ -975,6 +976,7 @@ public sealed class AvatarForm : Form
         // the perched silhouette with an upright dance/glitch in mid-air.
         if (sceneSeated && (pose is "dance" or "glitch") &&
             (clip is "dance" or "glitch")) return;
+        SetRestVisualSuppressed(false, Environment.TickCount64);
         StopWalk();
         if (sceneTeleportStartedAt >= 0) CancelSceneTeleport();
         if (pose == "glitch" &&
@@ -1460,7 +1462,11 @@ public sealed class AvatarForm : Form
             }
             else SetRestVisualSuppressed(!dragging, now); // temporarily minimized
         }
-        if (restVisualSuppressed) return;
+        if (restVisualSuppressed)
+        {
+            if (WindowRest) return;
+            SetRestVisualSuppressed(false, now);
+        }
         if (scenePose != "idle" && !dragging)
         {
             if (scenePoseUntil >= 0 && now >= scenePoseUntil &&
@@ -2179,6 +2185,7 @@ public sealed class AvatarForm : Form
 
     private void ResetPositionToPrimary()
     {
+        if (sceneWindow != IntPtr.Zero) StopScene();
         StopWalk();
         var area = Screen.PrimaryScreen?.WorkingArea
                    ?? new Rectangle(0, 0, 1280, 720);
@@ -2193,6 +2200,7 @@ public sealed class AvatarForm : Form
     {
         StopWalk();
         if (value != "left" && value != "right") return;
+        if (sceneWindow != IntPtr.Zero) StopScene();
         anchor = value;
         var area = Screen.FromControl(this).WorkingArea;
         Left = value == "left" ? area.Left + 24 : area.Right - Width - 24;
