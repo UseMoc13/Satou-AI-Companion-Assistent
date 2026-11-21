@@ -97,42 +97,71 @@ def parse_gpus(output, *, memory_only=False):
 
 
 def find_nvidia_smi():
-    """PATH first, then conventional Windows driver installation paths.
+    """Prefer conventional Windows driver paths to ambiguous PATH aliases.
 
-    Only check fixed filenames; no recursive filesystem scan or driver changes.
+    Return only an executable path; never use a shell or search recursively.
     """
-    exe = shutil.which("nvidia-smi")
-    if exe:
-        return exe
     if os.name == "nt":
         root = os.environ.get("SystemRoot", r"C:\Windows")
-        program = os.environ.get("ProgramFiles", r"C:\Program Files")
-        for candidate in (
+        program = os.environ.get("ProgramW6432") or os.environ.get(
+            "ProgramFiles", r"C:\Program Files")
+        candidates = []
+        # A 32-bit Python on 64-bit Windows can use the native system alias.
+        if ctypes.sizeof(ctypes.c_void_p) == 4 and os.environ.get("PROCESSOR_ARCHITEW6432"):
+            candidates.append(os.path.join(root, "Sysnative", "nvidia-smi.exe"))
+        candidates.extend((
             os.path.join(root, "System32", "nvidia-smi.exe"),
             os.path.join(program, "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"),
-        ):
-            if os.path.isfile(candidate):
+        ))
+        for candidate in candidates:
+            if os.path.isabs(candidate) and os.path.isfile(candidate):
                 return candidate
-    return None
+        exe = shutil.which("nvidia-smi.exe")
+    else:
+        exe = shutil.which("nvidia-smi")
+    return os.path.abspath(exe) if exe else None
+
+
+def execution_error_status(exc):
+    """Fixed diagnostic plus numeric OS error only; no raw exception/path."""
+    code = getattr(exc, "winerror", None)
+    if type(code) is int and 0 <= code <= 2**31 - 1:
+        return f"execution_failed:winerror={code}"
+    code = getattr(exc, "errno", None)
+    if type(code) is int and 0 <= code <= 2**31 - 1:
+        return f"execution_failed:errno={code}"
+    return "execution_failed"
 
 
 def query_nvidia(exe, *, memory_only=False):
     fields = "index,name,memory.total,memory.used,memory.free"
     if not memory_only:
         fields += ",utilization.gpu"
-    try:
-        result = subprocess.run([exe, "--query-gpu=" + fields,
-            "--format=csv,noheader,nounits"], capture_output=True, text=True,
-            encoding="utf-8-sig", errors="replace", timeout=5, check=False,
-            shell=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    command = [exe, "--query-gpu=" + fields, "--format=csv,noheader,nounits"]
+    hidden = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+    # Explicit executable and handles avoid shell alias resolution and
+    # inheritance of the parent terminal stdin. If Windows rejects the
+    # console-creation flag, retry once with normal process creation.
+    flags = (hidden, 0) if hidden else (0,)
+    for n, flag in enumerate(flags):
+        try:
+            result = subprocess.run(command, executable=exe, stdin=subprocess.DEVNULL,
+                capture_output=True, text=True, encoding="utf-8-sig",
+                errors="replace", timeout=5, check=False, shell=False,
+                creationflags=flag)
+        except subprocess.TimeoutExpired:
+            return None, "timeout"
+        except OSError as exc:
+            if n + 1 < len(flags):
+                continue
+            return None, execution_error_status(exc)
+        except subprocess.SubprocessError:
+            return None, "execution_failed"
         if result.returncode != 0:
             return None, "query_failed"
         data = parse_gpus(result.stdout, memory_only=memory_only)
         return (data, "ok") if data is not None else (None, "invalid_output")
-    except subprocess.TimeoutExpired:
-        return None, "timeout"
-    except (OSError, subprocess.SubprocessError):
-        return None, "execution_failed"
+    return None, "execution_failed"
 
 
 def nvidia_probe():
