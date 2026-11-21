@@ -8,7 +8,8 @@ namespace Satou.Desktop;
 internal static class DockTransitPolicy
 {
     internal static bool ValidStyle(string? v) =>
-        v is "off" or "fade" or "electric" or "glitch" or "electric-glitch";
+        v is "off" or "fade" or "electric" or "glitch" or
+            "electric-glitch" or "capri-glitch";
     internal static bool ValidScope(string? v) =>
         v is "all" or "summon-hide" or "recall";
     internal static bool ValidSpeed(string? v) =>
