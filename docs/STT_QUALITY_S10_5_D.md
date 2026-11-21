@@ -249,3 +249,61 @@ each candidate across the same clips and ideally alternate profile
 order. Evaluate WER and target drift first, latency second. Do not
 infer a best setting from this lone sample.
 
+
+
+## S10.5-D1.1 — Dataset expansion and reverse-order sanity check
+
+After the Windows run of 21 Nov 2026, the first real WAV had
+**WER 20%, CER 8.33%** under both Whisper Small CPU int8 profiles.
+`named_target_drift` is now **0/1** under both: the previous
+case-sensitive drift warning was a reporting false positive, not
+an observed incorrect OCR target. The original `auto` ≈7.14s
+and `fixed-id` ≈2.98s numbers come from **one sample** and profile
+order `auto` then `fixed-id`. Never claim a speed winner from them.
+
+For larger batches S10.5-D1.1 provides **`--add-sample`** to register
+a new, previously recorded WAV in the existing **private** manifest
+without hand-editing JSON. Registration validates each WAV and every
+existing manifest entry, refuses duplicate IDs or filenames, and
+atomically replaces the manifest only after all checks pass. It
+does not record, transcribe, upload or print the words.
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+$audioDir = Join-Path $env:TEMP "satou-stt-audio-private"
+$manifest = Join-Path $audioDir "manifest.json"
+
+# Record a NEW sample; choose an unused WAV basename.
+python -m scripts.record_stt_wav_s10_5 --output "$audioDir\mic02.wav" --seconds 5
+
+# The reference must match the actual words you spoke during mic02.
+$spoken = Read-Host "Kata yang benar-benar kamu ucapkan dalam mic02"
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --add-sample --id mic-02 --audio mic02.wav --language id --reference "$spoken"
+
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --check
+```
+
+Change `--language` to `en` or `mixed` for a new sample in those
+categories. Aim for at least 5 clips per category before interpreting
+per-language WER. All audio remains local under `$env:TEMP`, outside
+Git. Use non-sensitive phrases. Do not reuse names for repeat recordings.
+
+To check **order sensitivity** without changing the active Satou
+configuration, execute the exact same manifest twice with reversed
+profile order:
+
+```powershell
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id
+
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles fixed-id,auto
+```
+
+Compare per-profile `median_stt_ms` and `wer` in both runs. This
+does not fully eliminate caching, ambient load or warmup confounds;
+it simply exposes whether the purported fixed-ID speed advantage
+depends on which profile is run first. `p95_stt_ms` on a single clip
+is **not** a meaningful 95th-percentile estimate.
+
+No automatic STT selection, runtime configuration changes, or new
+computer-control permissions are introduced. This CLI addition still
+requires verification on the user's Windows environment.
