@@ -48,7 +48,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["sleep"] = new("sleep.png", 16, 6, true),
             ["wake"] = new("wake.png", 13, 15, false),
             ["dance"] = new("dance.png", 16, 16, true),
-            ["dangle"] = new("dangle.png", 24, 10, true, 240, 17, 2)
+            ["dangle"] = new("dangle.png", 24, 10, true, 240, 0, 0)
         };
 
     private readonly string folder;
@@ -277,8 +277,13 @@ internal sealed class CapriDesktopAnimations : IDisposable
             return false;
         rows = clip.Rows <= 0 ? height / clip.CellHeight : clip.Rows;
         if (height != rows * clip.CellHeight || rows > 4) return false;
+        // Original desktop releases may pack dangle as a single row,
+        // while the Quest sample uses a multi-row sheet. Derive the
+        // number of columns from native pixel width when unspecified.
         columns = clip.Columns > 0 ? clip.Columns :
-            (int)Math.Ceiling(clip.Frames / (double)rows);
+            clip.CellWidth > 0 && width % clip.CellWidth == 0
+                ? width / clip.CellWidth
+                : (int)Math.Ceiling(clip.Frames / (double)rows);
         if (columns < 1 || columns > 60 || rows * columns < clip.Frames ||
             width % columns != 0)
             return false;
