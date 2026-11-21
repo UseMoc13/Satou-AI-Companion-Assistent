@@ -379,6 +379,10 @@ public sealed class AvatarForm : Form
             behaviorPreferences.SceneRandomMovement != preferences.SceneRandomMovement ||
             behaviorPreferences.SceneMoveIntervalSeconds != preferences.SceneMoveIntervalSeconds)
             nextRandomMoveAt = long.MaxValue;
+        if (behaviorPreferences.SceneRandomEvents != preferences.SceneRandomEvents ||
+            behaviorPreferences.SceneRandomTurn != preferences.SceneRandomTurn ||
+            behaviorPreferences.SceneTurnIntervalSeconds != preferences.SceneTurnIntervalSeconds)
+            nextRandomTurnAt = long.MaxValue;
         if (behaviorPreferences.SceneRandomEvents && !preferences.SceneRandomEvents &&
             scenePoseAmbient)
             StopScene(true);
@@ -832,6 +836,7 @@ public sealed class AvatarForm : Form
             fx.Dispose();
         }
         Opacity = 1;
+        EnsureTopmost(force: true);
     }
 
     private void BeginRandomSceneTeleport(bool ambient = false)
@@ -1113,7 +1118,7 @@ public sealed class AvatarForm : Form
         if (!behaviorPreferences.SceneRandomEvents)
         {
             nextSceneAt = nextIdleGlitchAt =
-                nextRandomMoveAt = long.MaxValue;
+                nextRandomMoveAt = nextRandomTurnAt = long.MaxValue;
             return;
         }
         if (behaviorPreferences.SceneIdleGlitchEnabled)
@@ -1173,6 +1178,30 @@ public sealed class AvatarForm : Form
             }
         }
         else nextRandomMoveAt = long.MaxValue;
+
+        if (behaviorPreferences.SceneRandomTurn)
+        {
+            if (nextRandomTurnAt == long.MaxValue)
+                nextRandomTurnAt = now +
+                    CompanionScenePolicy.NextTurnDelayMs(
+                        behaviorPreferences.SceneTurnIntervalSeconds,
+                        sceneRandom.NextDouble());
+            if (now >= nextRandomTurnAt)
+            {
+                nextRandomTurnAt = now +
+                    CompanionScenePolicy.NextTurnDelayMs(
+                        behaviorPreferences.SceneTurnIntervalSeconds,
+                        sceneRandom.NextDouble());
+                if (CanStartAmbient())
+                {
+                    // Change pose direction only. No walk or teleport.
+                    lastFacingDirection = -lastFacingDirection;
+                    Invalidate();
+                    return;
+                }
+            }
+        }
+        else nextRandomTurnAt = long.MaxValue;
 
         if (nextSceneAt == long.MaxValue)
             nextSceneAt = now + CompanionScenePolicy.NextAmbientDelayMs(
