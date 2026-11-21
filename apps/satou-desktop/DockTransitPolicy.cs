@@ -8,13 +8,33 @@ namespace Satou.Desktop;
 internal static class DockTransitPolicy
 {
     internal static bool ValidStyle(string? v) =>
-        v is "off" or "fade" or "electric" or "glitch";
+        v is "off" or "fade" or "electric" or "glitch" or "electric-glitch";
     internal static bool ValidScope(string? v) =>
         v is "all" or "summon-hide" or "recall";
     internal static bool ValidSpeed(string? v) =>
         v is "fast" or "normal" or "dramatic";
     internal static bool ValidIntensity(string? v) =>
         v is "low" or "medium" or "high";
+
+    internal static bool ValidLinePattern(string? v) =>
+        v is "clean" or "jagged" or "fractured" or "chaotic";
+
+    internal static bool ValidColor(string? v)
+    {
+        if (v == "auto") return true;
+        if (v is null || v.Length != 7 || v[0] != '#') return false;
+        for (int i = 1; i < 7; i++)
+            if (!Uri.IsHexDigit(v[i])) return false;
+        return true;
+    }
+
+    internal static Color ResolveColor(string? hex, Color fallback)
+    {
+        if (!ValidColor(hex) || hex == "auto") return fallback;
+        return Color.FromArgb(Convert.ToInt32(hex!.Substring(1, 2), 16),
+            Convert.ToInt32(hex.Substring(3, 2), 16),
+            Convert.ToInt32(hex.Substring(5, 2), 16));
+    }
 
     internal static string Style(BehaviorPreferences p, string packId, string action)
     {
@@ -28,14 +48,31 @@ internal static class DockTransitPolicy
         return ValidStyle(style) ? style : "off";
     }
 
-    internal static int DurationMs(string speed, string motion)
+    // Fast must be genuinely fast even for Eco. Custom duration overrides
+    // the preset, but cannot create a zero-duration or unbounded animation.
+    internal static int DurationMs(string speed, string motion,
+        int customDurationMs = 0)
     {
-        int duration = speed switch {
-            "fast" => 280, "normal" => 460, "dramatic" => 740, _ => 460
-        };
-        // AnimationPolicy caps Eco at 6 fps. Give it extra frames.
-        return motion == "eco" ? Math.Max(650, duration * 3 / 2) : duration;
+        int duration = customDurationMs is >= 100 and <= 1800
+            ? customDurationMs
+            : speed switch {
+                "fast" => 140, "normal" => 360, "dramatic" => 800, _ => 360
+            };
+        // Eco has a 6 FPS cap during transitions; use a small allowance,
+        // not the previous 650 ms minimum which made Fast feel very slow.
+        return motion == "eco" ? Math.Max(220, duration * 5 / 4) : duration;
     }
+
+    // Classic leave.png needs 12 frames (~800 ms). Fast and explicitly short
+    // custom times should use the normal-body fade, not silently stretch
+    // the requested teleport to a full leave animation.
+    internal static bool UseClassicLeave(string speed, string motion,
+        int customDurationMs) =>
+        speed != "fast" &&
+        (customDurationMs == 0 ||
+         DurationMs(speed, motion, customDurationMs) >=
+            (motion == "eco" ? CapriDockTransition.ClassicEcoMs :
+                CapriDockTransition.ClassicMs));
 
     internal static Rectangle BoundsFor(Point from, Point to,
         Rectangle virtualScreen, int padding = 70)
@@ -56,8 +93,10 @@ internal static class DockTransitPolicy
         return Rectangle.FromLTRB(minX, minY, maxX, maxY);
     }
 
-    internal static (Color Primary, Color Secondary) Palette(string packId) =>
-        packId switch {
+    internal static (Color Primary, Color Secondary) Palette(string packId,
+        BehaviorPreferences? preferences = null)
+    {
+        var defaults = packId switch {
             "capri-desktop" => (Color.FromArgb(255, 44, 120),
                 Color.FromArgb(145, 94, 248)),
             "capri-core" => (Color.FromArgb(65, 245, 171),
@@ -65,6 +104,9 @@ internal static class DockTransitPolicy
             _ => (Color.FromArgb(88, 174, 255),
                 Color.FromArgb(172, 121, 244))
         };
+        return (ResolveColor(preferences?.TransitPrimaryColor, defaults.Item1),
+            ResolveColor(preferences?.TransitSecondaryColor, defaults.Item2));
+    }
 
     internal static PointF Position(Point from, Point to, float progress)
     {
