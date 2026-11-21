@@ -222,7 +222,16 @@ public sealed class AvatarForm : Form
             behaviorPreferences.TransitOtherStyle != preferences.TransitOtherStyle ||
             behaviorPreferences.TransitScope != preferences.TransitScope ||
             behaviorPreferences.TransitSpeed != preferences.TransitSpeed ||
-            behaviorPreferences.TransitIntensity != preferences.TransitIntensity;
+            behaviorPreferences.TransitIntensity != preferences.TransitIntensity ||
+            behaviorPreferences.TransitPrimaryColor != preferences.TransitPrimaryColor ||
+            behaviorPreferences.TransitSecondaryColor != preferences.TransitSecondaryColor ||
+            behaviorPreferences.TransitLinePattern != preferences.TransitLinePattern ||
+            behaviorPreferences.TransitLineCount != preferences.TransitLineCount ||
+            behaviorPreferences.TransitLineWidth != preferences.TransitLineWidth ||
+            behaviorPreferences.TransitJitter != preferences.TransitJitter ||
+            behaviorPreferences.TransitGlitchStrength != preferences.TransitGlitchStrength ||
+            behaviorPreferences.TransitShowBurst != preferences.TransitShowBurst ||
+            behaviorPreferences.TransitCustomDurationMs != preferences.TransitCustomDurationMs;
         behaviorPreferences = preferences;
         if (transit.Active && !preferences.AnimateDockExit &&
             packId == "capri-desktop" &&
@@ -287,7 +296,7 @@ public sealed class AvatarForm : Form
     private void StartTransitOverlay(string style, bool towardsDock)
     {
         CloseTransitOverlay();
-        if (style is not ("electric" or "glitch") || dock == null) return;
+        if (style is not ("electric" or "glitch" or "electric-glitch") || dock == null) return;
         Point start = towardsDock ? AvatarTransitAnchor() : SummonTransitAnchor();
         Point end = towardsDock ? SummonTransitAnchor() : AvatarTransitAnchor();
         try
@@ -296,10 +305,10 @@ public sealed class AvatarForm : Form
             if (DockTransitPolicy.BoundsFor(start, end, virtualBounds).IsEmpty)
                 return;
             transitOverlay = new DockTransitOverlay(start, end, virtualBounds,
-                packId, style, behaviorPreferences.TransitIntensity,
+                packId, style, behaviorPreferences,
                 dock.TopMost || TopMost);
-            transitOverlay.Show(); // WS_EX_NOACTIVATE and click-through
             transitOverlay.SetProgress(0);
+            transitOverlay.Show(); // WS_EX_NOACTIVATE and click-through
         }
         catch (Exception ex) when (ex is ArgumentException or
             System.ComponentModel.Win32Exception or OutOfMemoryException
@@ -353,7 +362,8 @@ public sealed class AvatarForm : Form
             ? DockTransitSequence.Stage.RecallIn
             : DockTransitSequence.Stage.SummonIn;
         transit.Start(stage, now, DockTransitPolicy.DurationMs(
-            behaviorPreferences.TransitSpeed, motionMode));
+            behaviorPreferences.TransitSpeed, motionMode,
+            behaviorPreferences.TransitCustomDurationMs));
         StartTransitOverlay(style, towardsDock: false);
         UpdateAnimationCadence();
         UpdateTransitVisual(now);
@@ -417,8 +427,12 @@ public sealed class AvatarForm : Form
             return;
         }
         int duration = DockTransitPolicy.DurationMs(
-            behaviorPreferences.TransitSpeed, motionMode);
-        bool classicLeave = packId == "capri-desktop" &&
+            behaviorPreferences.TransitSpeed, motionMode,
+            behaviorPreferences.TransitCustomDurationMs);
+        bool classicLeave = DockTransitPolicy.UseClassicLeave(
+            behaviorPreferences.TransitSpeed, motionMode,
+            behaviorPreferences.TransitCustomDurationMs) &&
+            packId == "capri-desktop" &&
             behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
             desktopAnimations?.HasClassicLeave == true;
         if (classicLeave)
