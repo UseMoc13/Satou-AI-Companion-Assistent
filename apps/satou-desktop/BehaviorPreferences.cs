@@ -69,7 +69,27 @@ internal sealed record BehaviorPreferences(
     int CapriPerchWindowX = 0,
     int CapriPerchWindowY = 0,
     int CapriLaydownWindowX = 0,
-    int CapriLaydownWindowY = 0)
+    int CapriLaydownWindowY = 0,
+    int CapriPerchWindowInset = 100,
+    int CapriLaydownWindowInset = 160,
+    int CapriPerchWindowFacing = 1,
+    int CapriLaydownWindowFacing = 1,
+    int SceneWeightGlitch = 18,
+    int SceneWeightDance = 14,
+    int SceneWeightSleep = 14,
+    int SceneWeightPerch = 16,
+    int SceneWeightLaydown = 16,
+    int SceneWeightTeleport = 22,
+    int SceneWeightIdle = 0,
+    int SceneLandingIdle = 35,
+    int SceneLandingPerch = 25,
+    int SceneLandingLaydown = 20,
+    int SceneLandingSleep = 15,
+    int SceneLandingDance = 2,
+    int SceneLandingGlitch = 3,
+    int SceneGlitchChance = 100,
+    int SceneMoveChance = 100,
+    int SceneTurnChance = 100)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -102,8 +122,35 @@ internal sealed record BehaviorPreferences(
         CapriPerchWindowX != previous.CapriPerchWindowX ||
         CapriPerchWindowY != previous.CapriPerchWindowY ||
         CapriLaydownWindowX != previous.CapriLaydownWindowX ||
-        CapriLaydownWindowY != previous.CapriLaydownWindowY;
+        CapriLaydownWindowY != previous.CapriLaydownWindowY ||
+        CapriPerchWindowInset != previous.CapriPerchWindowInset ||
+        CapriLaydownWindowInset != previous.CapriLaydownWindowInset ||
+        CapriPerchWindowFacing != previous.CapriPerchWindowFacing ||
+        CapriLaydownWindowFacing != previous.CapriLaydownWindowFacing;
+    internal int WindowInset(string pose) => pose == "laydown" ? CapriLaydownWindowInset : CapriPerchWindowInset;
+    internal int WindowFacing(string pose) => pose == "laydown" ? CapriLaydownWindowFacing : CapriPerchWindowFacing;
+
     internal bool Valid =>
+        CapriPerchWindowInset is >= 0 and <= 400 &&
+        CapriLaydownWindowInset is >= 0 and <= 400 &&
+        CapriPerchWindowFacing is >= 0 and <= 5 &&
+        CapriLaydownWindowFacing is >= 0 and <= 5 &&
+        SceneWeightGlitch is >= 0 and <= 100 &&
+        SceneWeightDance is >= 0 and <= 100 &&
+        SceneWeightSleep is >= 0 and <= 100 &&
+        SceneWeightPerch is >= 0 and <= 100 &&
+        SceneWeightLaydown is >= 0 and <= 100 &&
+        SceneWeightTeleport is >= 0 and <= 100 &&
+        SceneWeightIdle is >= 0 and <= 100 &&
+        SceneLandingIdle is >= 0 and <= 100 &&
+        SceneLandingPerch is >= 0 and <= 100 &&
+        SceneLandingLaydown is >= 0 and <= 100 &&
+        SceneLandingSleep is >= 0 and <= 100 &&
+        SceneLandingDance is >= 0 and <= 100 &&
+        SceneLandingGlitch is >= 0 and <= 100 &&
+        SceneGlitchChance is >= 0 and <= 100 &&
+        SceneMoveChance is >= 0 and <= 100 &&
+        SceneTurnChance is >= 0 and <= 100 &&
         ExpressionMode is ("events" or "adaptive-preview") &&
         CapriPoseFamily.IsValid(CapriDesktopPose) &&
         CapriLipSync.IsValid(CapriMouthMode) &&
@@ -201,7 +248,27 @@ internal sealed record BehaviorPreferences(
                 "CapriPerchWindowX",
                 "CapriPerchWindowY",
                 "CapriLaydownWindowX",
-                "CapriLaydownWindowY"
+                "CapriLaydownWindowY",
+                "CapriPerchWindowInset",
+                "CapriLaydownWindowInset",
+                "CapriPerchWindowFacing",
+                "CapriLaydownWindowFacing",
+                "SceneWeightGlitch",
+                "SceneWeightDance",
+                "SceneWeightSleep",
+                "SceneWeightPerch",
+                "SceneWeightLaydown",
+                "SceneWeightTeleport",
+                "SceneWeightIdle",
+                "SceneLandingIdle",
+                "SceneLandingPerch",
+                "SceneLandingLaydown",
+                "SceneLandingSleep",
+                "SceneLandingDance",
+                "SceneLandingGlitch",
+                "SceneGlitchChance",
+                "SceneMoveChance",
+                "SceneTurnChance"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -255,7 +322,27 @@ internal sealed record BehaviorPreferences(
                          "CapriPerchWindowX" or
                          "CapriPerchWindowY" or
                          "CapriLaydownWindowX" or
-                         "CapriLaydownWindowY"))
+                         "CapriLaydownWindowY" or
+                         "CapriPerchWindowInset" or
+                         "CapriLaydownWindowInset" or
+                         "CapriPerchWindowFacing" or
+                         "CapriLaydownWindowFacing" or
+                         "SceneWeightGlitch" or
+                         "SceneWeightDance" or
+                         "SceneWeightSleep" or
+                         "SceneWeightPerch" or
+                         "SceneWeightLaydown" or
+                         "SceneWeightTeleport" or
+                         "SceneWeightIdle" or
+                         "SceneLandingIdle" or
+                         "SceneLandingPerch" or
+                         "SceneLandingLaydown" or
+                         "SceneLandingSleep" or
+                         "SceneLandingDance" or
+                         "SceneLandingGlitch" or
+                         "SceneGlitchChance" or
+                         "SceneMoveChance" or
+                         "SceneTurnChance"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
