@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 from scripts.benchmark_stt_audio_s10_5 import (
-    SCHEMA, evaluate_profiles, load_audio_manifest, main,
+    SCHEMA, evaluate_profiles, load_audio_manifest, initialize_single_manifest, main,
 )
 from satou.tools.registry import SafeToolRegistry
 
@@ -50,6 +50,53 @@ class LocalSttAudioBenchmarkTests(unittest.TestCase):
         data = self.manifest.read_text(encoding="utf-8")
         self.manifest.write_text(data, encoding="utf-8-sig")
         self.assertEqual(len(load_audio_manifest(self.manifest)), 1)
+
+    def test_d1_manifest_initializer_uses_existing_audio_and_never_overwrites(self):
+        self.manifest.unlink()
+        with redirect_stdout(io.StringIO()) as output:
+            rc = main([
+                "--manifest", str(self.manifest),
+                "--init-manifest", "--audio", "mic01.wav",
+                "--language", "id",
+                "--reference", "Cari teks Error di layar",
+            ])
+        self.assertEqual(rc, 0)
+        self.assertEqual(load_audio_manifest(self.manifest)[0]["audio"], "mic01.wav")
+        self.assertNotIn("Cari teks Error", output.getvalue())
+        saved = self.manifest.read_bytes()
+        with redirect_stderr(io.StringIO()) as error, \
+             self.assertRaises(SystemExit) as raised:
+            main([
+                "--manifest", str(self.manifest),
+                "--init-manifest", "--audio", "mic01.wav",
+                "--language", "id", "--reference", "Do not overwrite",
+            ])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertEqual(saved, self.manifest.read_bytes())
+        self.assertIn("tidak akan ditimpa", error.getvalue())
+
+    def test_confusing_c2_manifest_is_identified_without_raw_transcripts(self):
+        self.manifest.write_text(
+            json.dumps({"schema": "satou.stt_intent_pairs.s10.5-c.v1",
+                        "samples": [{"id": "c2", "reference": "secret",
+                                     "hypothesis": "different"}]}),
+            encoding="utf-8",
+        )
+        with redirect_stderr(io.StringIO()) as error, \
+             self.assertRaises(SystemExit) as raised:
+            main(["--manifest", str(self.manifest), "--check"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("S10.5-C", error.getvalue())
+        self.assertIn("S10.5-D1", error.getvalue())
+        self.assertNotIn("secret", error.getvalue())
+
+    def test_unset_manifest_variable_reports_init_instructions(self):
+        with redirect_stderr(io.StringIO()) as error, \
+             self.assertRaises(SystemExit) as raised:
+            main(["--manifest", "", "--check"])
+        self.assertEqual(raised.exception.code, 2)
+        self.assertIn("--init-manifest", error.getvalue())
+        self.assertNotIn("Traceback", error.getvalue())
 
     def test_invalid_manifest_rejects_traversal_duplicated_and_non_pcm(self):
         invalid = [
