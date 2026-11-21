@@ -89,7 +89,10 @@ internal sealed record BehaviorPreferences(
     int SceneLandingGlitch = 3,
     int SceneGlitchChance = 100,
     int SceneMoveChance = 100,
-    int SceneTurnChance = 100)
+    int SceneTurnChance = 100,
+    bool CapriDropRestEnabled = true,
+    int CapriDropRestDelay = 2,
+    int CapriDropRestMode = 0)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -151,6 +154,8 @@ internal sealed record BehaviorPreferences(
         SceneGlitchChance is >= 0 and <= 100 &&
         SceneMoveChance is >= 0 and <= 100 &&
         SceneTurnChance is >= 0 and <= 100 &&
+        CapriDropRestDelay is >= 1 and <= 10 &&
+        CapriDropRestMode is >= 0 and <= 2 &&
         ExpressionMode is ("events" or "adaptive-preview") &&
         CapriPoseFamily.IsValid(CapriDesktopPose) &&
         CapriLipSync.IsValid(CapriMouthMode) &&
@@ -268,7 +273,8 @@ internal sealed record BehaviorPreferences(
                 "SceneLandingGlitch",
                 "SceneGlitchChance",
                 "SceneMoveChance",
-                "SceneTurnChance"
+                "SceneTurnChance", "CapriDropRestEnabled",
+                "CapriDropRestDelay", "CapriDropRestMode"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -342,7 +348,7 @@ internal sealed record BehaviorPreferences(
                          "SceneLandingGlitch" or
                          "SceneGlitchChance" or
                          "SceneMoveChance" or
-                         "SceneTurnChance"))
+                         "SceneTurnChance" or "CapriDropRestDelay" or "CapriDropRestMode"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
