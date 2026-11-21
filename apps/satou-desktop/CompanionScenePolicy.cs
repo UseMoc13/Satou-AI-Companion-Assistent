@@ -82,6 +82,46 @@ internal static class CompanionScenePolicy
         return (long)Math.Round(duration * (0.8 + sample * 0.4) * 1000);
     }
 
+    internal static long NextMoveDelayRangeMs(int minSeconds,
+        int maxSeconds, double random01)
+    {
+        int min = Math.Clamp(minSeconds, 15, 360);
+        int max = Math.Clamp(maxSeconds, min, 360);
+        double fraction = Math.Clamp(random01, 0.0, 0.999999);
+        return (long)Math.Round((min + (max - min) * fraction) * 1000);
+    }
+
+    internal static long PoseDurationMs(string pose, int sleepSeconds,
+        int perchSeconds, int laydownSeconds)
+    {
+        int seconds = pose switch {
+            "sleep" => sleepSeconds,
+            "perch" => perchSeconds,
+            "laydown" => laydownSeconds,
+            _ => 0
+        };
+        return seconds == 0 ? 0 :
+            Math.Clamp(seconds, 5, 600) * 1000L;
+    }
+
+    // Match the dock recall's duration exactly, never stretch to the
+    // original 1.7-second two-clip cycle. Ambient events skip arrive.
+    internal static bool ShouldPlayArrive(bool ambient, bool classic,
+        bool hasArriveSprite, string style) =>
+        !ambient && classic && hasArriveSprite && style != "off";
+
+    internal static int TeleportFrame(long elapsedMs, int durationMs,
+        int frameCount, bool firstHalf)
+    {
+        if (durationMs <= 0 || frameCount <= 0) return 0;
+        int phaseDuration = Math.Max(1, durationMs / 2);
+        long phaseAge = firstHalf
+            ? Math.Clamp(elapsedMs, 0, phaseDuration)
+            : Math.Clamp(elapsedMs - phaseDuration, 0, phaseDuration);
+        return Math.Clamp((int)(phaseAge * frameCount / phaseDuration),
+            0, frameCount - 1);
+    }
+
     // Deterministic random plan. Index 0/1 horizontal left/right;
     // 2/3 vertical up/down. Negative or extreme PRNG samples are safe.
     internal readonly record struct RandomMove(
