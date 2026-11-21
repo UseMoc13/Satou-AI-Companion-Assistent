@@ -83,8 +83,13 @@ public sealed class AvatarForm : Form
     private IntPtr sceneWindow = IntPtr.Zero;
     private long nextWindowCheck;
     private long nextSceneAt = long.MaxValue;
+    private long nextIdleGlitchAt = long.MaxValue;
+    private long nextRandomMoveAt = long.MaxValue;
+    private bool scenePoseAmbient;
     private readonly Random sceneRandom = new();
-    private const int SceneTeleportMs = 680;
+    private const int SceneTeleportMs = 680; // fallback if native clips unavailable
+    private bool sceneTeleportNative;
+    private bool quickRecallHidePending;
     private long sceneTeleportStartedAt = -1;
     private Point sceneTeleportDestination;
     private bool sceneTeleportMoved;
@@ -317,6 +322,17 @@ public sealed class AvatarForm : Form
             behaviorPreferences.SceneIntervalSeconds !=
                 preferences.SceneIntervalSeconds)
             nextSceneAt = long.MaxValue;
+        if (behaviorPreferences.SceneRandomEvents != preferences.SceneRandomEvents ||
+            behaviorPreferences.SceneIdleGlitchEnabled != preferences.SceneIdleGlitchEnabled ||
+            behaviorPreferences.SceneIdleGlitchSeconds != preferences.SceneIdleGlitchSeconds)
+            nextIdleGlitchAt = long.MaxValue;
+        if (behaviorPreferences.SceneRandomEvents != preferences.SceneRandomEvents ||
+            behaviorPreferences.SceneRandomMovement != preferences.SceneRandomMovement ||
+            behaviorPreferences.SceneMoveIntervalSeconds != preferences.SceneMoveIntervalSeconds)
+            nextRandomMoveAt = long.MaxValue;
+        if (behaviorPreferences.SceneRandomEvents && !preferences.SceneRandomEvents &&
+            scenePoseAmbient)
+            StopScene(true);
         behaviorPreferences = preferences;
         if (transit.Active && !preferences.AnimateDockExit &&
             packId == "capri-desktop" &&
@@ -609,6 +625,7 @@ public sealed class AvatarForm : Form
     {
         bool wasSeated = sceneSeated;
         scenePose = "idle";
+        scenePoseAmbient = false;
         scenePoseStartedAt = scenePoseUntil = -1;
         sceneWindow = IntPtr.Zero;
         sceneSeated = false;
@@ -668,6 +685,7 @@ public sealed class AvatarForm : Form
         if (pose == "perch" || pose == "laydown")
             sceneSeated = true;
         scenePose = pose;
+        scenePoseAmbient = ambient;
         scenePoseStartedAt = Environment.TickCount64;
         scenePoseUntil = ambient ? scenePoseStartedAt + 12_000 : -1;
         if (target.HasValue || window != IntPtr.Zero || !sceneSeated)
@@ -682,6 +700,7 @@ public sealed class AvatarForm : Form
         if (sceneTeleportStartedAt < 0 && sceneTeleportOverlay == null) return;
         sceneTeleportStartedAt = -1;
         sceneTeleportMoved = false;
+        sceneTeleportNative = false;
         if (sceneTeleportOverlay is { } fx)
         {
             sceneTeleportOverlay = null;
@@ -702,6 +721,7 @@ public sealed class AvatarForm : Form
         var screens = Screen.AllScreens;
         if (screens.Length == 0) return;
         var screen = screens[sceneRandom.Next(screens.Length)];
+        sceneAfterWindow = IntPtr.Zero;
         Point destination;
         string after = "idle";
         double roll = sceneRandom.NextDouble();
@@ -739,6 +759,10 @@ public sealed class AvatarForm : Form
         sceneAfterTeleport = after;
         sceneTeleportStartedAt = Environment.TickCount64;
         sceneTeleportMoved = false;
+        sceneTeleportNative = behaviorPreferences.CapriDesktopPose ==
+            CapriPoseFamily.Classic &&
+            desktopAnimations.HasClip("leave") &&
+            desktopAnimations.HasClip("arrive");
         if (dock != null)
         {
             try
