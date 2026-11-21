@@ -71,6 +71,26 @@ public sealed class AvatarForm : Form
     // desktop window motion; repeated same-direction steps do not restart art.
     private long walkVisualEpoch = -1;
     private long walkEnterStartedAt = -1;
+    // S11-D3C1: local-only optional scene emotes. This never grants
+    // camera, screenshot, desktop input or background AI permissions.
+    private readonly System.Windows.Forms.Timer rightHold = new() { Interval = 480 };
+    private ContextMenuStrip? emoteMenu;
+    private bool rightPending, rightHeld;
+    private Point rightPressScreen;
+    private string scenePose = "idle";
+    private long scenePoseStartedAt = -1, scenePoseUntil = -1;
+    private bool sceneSeated;
+    private IntPtr sceneWindow = IntPtr.Zero;
+    private long nextWindowCheck;
+    private long nextSceneAt = long.MaxValue;
+    private readonly Random sceneRandom = new();
+    private const int SceneTeleportMs = 680;
+    private long sceneTeleportStartedAt = -1;
+    private Point sceneTeleportDestination;
+    private bool sceneTeleportMoved;
+    private string sceneAfterTeleport = "idle";
+    private DockTransitOverlay? sceneTeleportOverlay;
+
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -119,8 +139,17 @@ public sealed class AvatarForm : Form
         // Right click always opens the minimal chat. Visual controls live in Settings.
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root);
 
+        rightHold.Tick += (_, _) => {
+            rightHold.Stop();
+            if (!rightPending ||
+                (Control.MouseButtons & MouseButtons.Right) == 0) return;
+            rightPending = false;
+            rightHeld = true;
+            OpenEmoteMenu(rightPressScreen);
+        };
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
+            TickScene(now);
             if (walk.Active)
             {
                 if (voicePhase != "idle" || motionMode == "static" ||
@@ -165,7 +194,8 @@ public sealed class AvatarForm : Form
             UpdateAnimationCadence();
         };
         Shown += (_, _) => {
-            dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat, SummonAvatar,
+            dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat,
+                SummonAvatar, QuickRecallHide, OpenEmoteMenu,
                 ApplyDockPreferences);
             dock.Show();
             RefreshDock();
