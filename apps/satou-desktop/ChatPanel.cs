@@ -29,6 +29,8 @@ internal sealed class ChatPanel : Form
     private const int MaxVisibleTurns = 50;
 
     private readonly List<ChatTurn> turns = new();
+    private readonly Font messageFont = new("Segoe UI", 9.6f);
+    private readonly Font headingFont = new("Segoe UI", 9.6f, FontStyle.Bold);
     private readonly RichTextBox conversation;
     private readonly TextBox input;
     private readonly Button send;
@@ -223,7 +225,12 @@ internal sealed class ChatPanel : Form
                 Hide();
             }
         };
-        FormClosed += (_, _) => responseWatchdog.Dispose();
+        FormClosed += (_, _) =>
+        {
+            responseWatchdog.Dispose();
+            messageFont.Dispose();
+            headingFont.Dispose();
+        };
     }
 
     private static Button MakeButton(string text, EventHandler handler)
@@ -316,8 +323,7 @@ internal sealed class ChatPanel : Form
         conversation.SelectionStart = conversation.TextLength;
         conversation.SelectionLength = 0;
         conversation.SelectionColor = color;
-        conversation.SelectionFont = new Font("Segoe UI", 9.6f,
-            bold ? FontStyle.Bold : FontStyle.Regular);
+        conversation.SelectionFont = bold ? headingFont : messageFont;
         conversation.AppendText(value + Environment.NewLine);
     }
 
