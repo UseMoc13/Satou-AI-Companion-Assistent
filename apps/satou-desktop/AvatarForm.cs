@@ -469,6 +469,376 @@ public sealed class AvatarForm : Form
         RefreshDock();
     }
 
+    // Dock recall right-click: hide first, relocate while invisible, and
+    // leave the dock visible. No intermediate idle flash at a moved location.
+    private void QuickRecallHide()
+    {
+        if (closing) return;
+        StopScene();
+        CancelDockHide();
+        Opacity = 0;
+        Hide();
+        Location = HomeLocation();
+        Opacity = 1;
+        SaveVisualPreferences();
+        RefreshDock();
+    }
+
+    private void OpenEmoteMenu(Point point)
+    {
+        if (closing) return;
+        emoteMenu?.Close();
+        emoteMenu?.Dispose();
+        var menu = new ContextMenuStrip {
+            BackColor = Color.FromArgb(31, 35, 45),
+            ForeColor = Color.FromArgb(237, 239, 248),
+            ShowImageMargin = false,
+            ShowCheckMargin = false
+        };
+        emoteMenu = menu;
+        bool capri = packId == "capri-desktop" && desktopAnimations != null;
+        void Add(string name, string action, bool enabled = true)
+        {
+            var item = new ToolStripMenuItem(name) {
+                Enabled = enabled,
+                BackColor = menu.BackColor,
+                ForeColor = menu.ForeColor
+            };
+            item.Click += (_, _) => RunEmoteAction(action);
+            menu.Items.Add(item);
+        }
+        Add("Berdiri / Idle", "idle");
+        Add("Duduk di taskbar", "taskbar", capri &&
+            desktopAnimations!.HasClip("perch"));
+        Add("Duduk di atas jendela", "window", capri &&
+            desktopAnimations!.HasClip("perch"));
+        Add("Berbaring", "laydown", capri &&
+            desktopAnimations!.HasClip("laydown"));
+        Add("Tidur", "sleep", capri && desktopAnimations!.HasClip("sleep"));
+        Add("Bangun", "wake", capri);
+        menu.Items.Add(new ToolStripSeparator());
+        Add("Menari", "dance", capri &&
+            desktopAnimations!.HasClip("dance"));
+        Add("Glitch", "glitch", capri &&
+            desktopAnimations!.HasClip("glitch"));
+        Add("Teleport ke tempat acak", "teleport", capri);
+        menu.Items.Add(new ToolStripSeparator());
+        Add("Naik ↑", "up", behaviorPreferences.WalkEnabled);
+        Add("Turun ↓", "down", behaviorPreferences.WalkEnabled);
+        Add("Langsung tarik & hide", "hide");
+        menu.Closed += (_, _) => {
+            rightPending = false;
+            rightHeld = false;
+        };
+        menu.Show(point);
+    }
+
+    private void RunEmoteAction(string action)
+    {
+        if (closing) return;
+        if (action == "hide") { QuickRecallHide(); return; }
+        if (action == "up" || action == "down") {
+            RequestVerticalMove(action == "up" ? -1 : 1);
+            return;
+        }
+        if (action == "idle") { StopScene(true); return; }
+        if (packId != "capri-desktop" || desktopAnimations == null)
+            return;
+        if (action == "teleport") {
+            BeginRandomSceneTeleport();
+            return;
+        }
+        if (action is "taskbar" or "window" or "laydown")
+        {
+            Screen screen = Screen.FromControl(this);
+            bool found;
+            Point target;
+            IntPtr window = IntPtr.Zero;
+            if (action == "window" || action == "laydown")
+                found = CompanionWindowSurfaces.TryFindVisibleWindow(screen,
+                    Size, avatarHeight, out window, out target);
+            else
+            {
+                found = CompanionWindowSurfaces.TryTaskbar(screen, Size,
+                    avatarHeight, out target);
+            }
+            if (!found && action == "laydown")
+                found = CompanionWindowSurfaces.TryTaskbar(screen, Size,
+                    avatarHeight, out target);
+            if (!found) return;
+            SetScenePose(action == "laydown" ? "laydown" : "perch",
+                seated: true, window: window, target: target);
+            return;
+        }
+        if (action is "sleep" or "wake" or "dance" or "glitch")
+            SetScenePose(action);
+    }
+
+    private string RequestVerticalMove(int direction)
+    {
+        if (!behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
+            motionMode == "static" || !Visible || closing || dragging ||
+            transit.Active || dockExit.Active || sceneTeleportStartedAt >= 0)
+            return "Gerakan vertikal belum tersedia dalam kondisi ini.";
+        StopScene(true);
+        StopWalk();
+        var area = Screen.FromControl(this).WorkingArea;
+        if (!walk.StartVertical(Location, direction,
+                behaviorPreferences.WalkDistancePx,
+                behaviorPreferences.WalkSpeedPx, area, Size,
+                Environment.TickCount64))
+            return "Sudah mencapai batas atas/bawah atau posisi di luar layar.";
+        UpdateAnimationCadence();
+        Invalidate();
+        return direction < 0 ? "Naik." : "Turun.";
+    }
+
+    private void StopScene(bool returnToDock = false)
+    {
+        bool wasSeated = sceneSeated;
+        scenePose = "idle";
+        scenePoseStartedAt = scenePoseUntil = -1;
+        sceneWindow = IntPtr.Zero;
+        sceneSeated = false;
+        CancelSceneTeleport();
+        if (returnToDock && wasSeated && Visible && !closing)
+        {
+            // End a perch at a valid dock home instead of leaving standing
+            // art suspended at the former window titlebar's height.
+            Opacity = 0;
+            Location = HomeLocation();
+            Opacity = 1;
+        }
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private void SetScenePose(string pose, bool seated = false,
+        IntPtr window = default, Point? target = null, bool ambient = false)
+    {
+        if (closing || motionMode == "static" ||
+            packId != "capri-desktop" || desktopAnimations == null)
+            return;
+        string clip = pose switch {
+            "perch" => "perch", "laydown" => "laydown",
+            "sleep" => seated || sceneSeated ? "perch_blink" : "sleep",
+            "wake" => "wake", "dance" => seated || sceneSeated
+                ? "perch_music" : "dance",
+            "glitch" => seated || sceneSeated
+                ? "perch_glitch" : "glitch",
+            _ => "idle"
+        };
+        if (clip != "idle" && !desktopAnimations.HasClip(clip))
+            return;
+        StopWalk();
+        if (sceneTeleportStartedAt >= 0) CancelSceneTeleport();
+        if (!Visible)
+        {
+            Opacity = 0;
+            Location = HomeLocation();
+            Show();
+            Opacity = 1;
+        }
+        if (target.HasValue)
+        {
+            Opacity = 0;
+            Location = target.Value;
+            Opacity = 1;
+        }
+        sceneSeated = seated || (sceneSeated &&
+            pose is "sleep" or "wake" or "dance" or "glitch");
+        if (pose == "perch" || pose == "laydown")
+            sceneSeated = true;
+        scenePose = pose;
+        scenePoseStartedAt = Environment.TickCount64;
+        scenePoseUntil = ambient ? scenePoseStartedAt + 12_000 : -1;
+        sceneWindow = window;
+        nextWindowCheck = scenePoseStartedAt + 350;
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private void CancelSceneTeleport()
+    {
+        if (sceneTeleportStartedAt < 0 && sceneTeleportOverlay == null) return;
+        sceneTeleportStartedAt = -1;
+        sceneTeleportMoved = false;
+        if (sceneTeleportOverlay is { } fx)
+        {
+            sceneTeleportOverlay = null;
+            fx.Hide();
+            fx.Dispose();
+        }
+        Opacity = 1;
+    }
+
+    private void BeginRandomSceneTeleport()
+    {
+        if (closing || !Visible || voicePhase != "idle" ||
+            motionMode == "static" || transit.Active ||
+            packId != "capri-desktop" || desktopAnimations == null)
+            return;
+        StopScene();
+        StopWalk();
+        var screens = Screen.AllScreens;
+        if (screens.Length == 0) return;
+        var screen = screens[sceneRandom.Next(screens.Length)];
+        Point destination;
+        string after = "idle";
+        double roll = sceneRandom.NextDouble();
+        if (roll < .32 && desktopAnimations.HasClip("perch") &&
+            CompanionWindowSurfaces.TryTaskbar(screen, Size,
+                avatarHeight, out var perchTarget))
+        {
+            destination = perchTarget;
+            after = "perch";
+        }
+        else
+        {
+            var bounds = screen.WorkingArea;
+            if (!CompanionScenePolicy.TryRandomPosition(bounds, Size,
+                sceneRandom.Next(Math.Max(1, bounds.Width - Width + 1)),
+                sceneRandom.Next(Math.Max(1, bounds.Height - Height + 1)),
+                out destination))
+                return;
+            if (roll >= .32 && roll < .55 &&
+                desktopAnimations.HasClip("sleep"))
+                after = "sleep";
+        }
+        sceneTeleportDestination = destination;
+        sceneAfterTeleport = after;
+        sceneTeleportStartedAt = Environment.TickCount64;
+        sceneTeleportMoved = false;
+        if (dock != null)
+        {
+            try
+            {
+                Point from = AvatarTransitAnchor();
+                Point to = new(destination.X + Width / 2,
+                    destination.Y + Height - Math.Max(24, avatarHeight / 2));
+                var virtualBounds = SystemInformation.VirtualScreen;
+                if (!DockTransitPolicy.BoundsFor(from, to, virtualBounds).IsEmpty)
+                {
+                    sceneTeleportOverlay = new DockTransitOverlay(from, to,
+                        virtualBounds, packId, "capri-glitch",
+                        behaviorPreferences, TopMost);
+                    if (sceneTeleportOverlay.SetProgress(0))
+                        sceneTeleportOverlay.Show();
+                    else CancelSceneTeleport();
+                }
+            }
+            catch (Exception ex) when (ex is ArgumentException or
+                System.ComponentModel.Win32Exception or OutOfMemoryException
+                or InvalidOperationException)
+            {
+                if (sceneTeleportOverlay != null)
+                {
+                    sceneTeleportOverlay.Dispose();
+                    sceneTeleportOverlay = null;
+                }
+            }
+        }
+        if (sceneTeleportStartedAt >= 0) UpdateAnimationCadence();
+    }
+
+    private void TickScene(long now)
+    {
+        if (sceneTeleportStartedAt >= 0)
+        {
+            float progress = Math.Clamp(
+                (now - sceneTeleportStartedAt) / (float)SceneTeleportMs,
+                0f, 1f);
+            if (progress >= .5f && !sceneTeleportMoved)
+            {
+                Opacity = 0;
+                Location = sceneTeleportDestination;
+                sceneTeleportMoved = true;
+            }
+            if (progress < .5f)
+            {
+                float outT = progress * 2f;
+                Opacity = Math.Clamp(1 - outT * outT * (3 - 2 * outT),
+                    .02f, 1f);
+            }
+            else
+            {
+                float inT = (progress - .5f) * 2f;
+                Opacity = Math.Clamp(inT * inT * (3 - 2 * inT),
+                    .02f, 1f);
+            }
+            if (sceneTeleportOverlay is { } fx &&
+                !fx.SetProgress(progress))
+            {
+                fx.Hide();
+                fx.Dispose();
+                sceneTeleportOverlay = null;
+            }
+            if (progress >= 1)
+            {
+                string next = sceneAfterTeleport;
+                CancelSceneTeleport();
+                if (next == "perch")
+                    SetScenePose("perch", seated: true, ambient: true);
+                else if (next == "sleep")
+                    SetScenePose("sleep", ambient: true);
+            }
+        }
+
+        if (sceneWindow != IntPtr.Zero && now >= nextWindowCheck)
+        {
+            nextWindowCheck = now + 350;
+            var screen = Screen.FromControl(this);
+            if (!CompanionWindowSurfaces.TryFollow(sceneWindow, screen,
+                    Size, avatarHeight, out Point next))
+                StopScene(true);
+            else if (Location != next) Location = next;
+        }
+        if (scenePose != "idle")
+        {
+            if (scenePoseUntil >= 0 && now >= scenePoseUntil)
+                StopScene(true);
+            else if (scenePose == "wake" &&
+                     now - scenePoseStartedAt >= 900)
+                StopScene(true);
+            else if (scenePose == "glitch" &&
+                     now - scenePoseStartedAt >= 850)
+                StopScene(false);
+        }
+
+        if (!behaviorPreferences.SceneRandomEvents)
+        {
+            nextSceneAt = long.MaxValue;
+            return;
+        }
+        if (nextSceneAt == long.MaxValue)
+            nextSceneAt = now + CompanionScenePolicy.NextAmbientDelayMs(
+                behaviorPreferences.SceneIntervalSeconds,
+                sceneRandom.NextDouble());
+        if (now < nextSceneAt) return;
+        nextSceneAt = now + CompanionScenePolicy.NextAmbientDelayMs(
+            behaviorPreferences.SceneIntervalSeconds,
+            sceneRandom.NextDouble());
+        // Passive visuals only while idle, never through user activity,
+        // speech, panels, window dragging or an existing scene event.
+        if (packId != "capri-desktop" || desktopAnimations == null ||
+            !Visible || closing || voicePhase != "idle" ||
+            walk.Active || dragging || motionMode == "static" ||
+            transit.Active || sceneTeleportStartedAt >= 0 ||
+            scenePose != "idle" ||
+            settingsPanel?.Visible == true || chatPanel?.Visible == true)
+            return;
+        string choice = CompanionScenePolicy.SelectAmbient(
+            sceneRandom.NextDouble(), true,
+            behaviorPreferences.SceneRandomTeleport);
+        switch (choice)
+        {
+            case "glitch": SetScenePose("glitch", ambient: true); break;
+            case "dance": SetScenePose("dance", ambient: true); break;
+            case "sleep": SetScenePose("sleep", ambient: true); break;
+            case "teleport": BeginRandomSceneTeleport(); break;
+        }
+    }
+
     private void SummonAvatar()
     {
         if (closing) return;
