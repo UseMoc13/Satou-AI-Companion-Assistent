@@ -75,6 +75,8 @@ internal sealed class AvatarWalkController
     internal int DurationMs { get; private set; }
     internal int Direction { get; private set; }
     internal bool EdgeLimited { get; private set; }
+    internal bool Vertical { get; private set; }
+    internal int VerticalDirection { get; private set; }
 
     internal bool Start(Point current, int direction, int distancePx,
         int speedPxPerSecond, Rectangle workingArea, Size window, long now)
@@ -102,6 +104,8 @@ internal sealed class AvatarWalkController
         if (targetX == current.X) return false; // Already at this edge.
 
         Direction = direction;
+        Vertical = false;
+        VerticalDirection = 0;
         EdgeLimited = targetX != current.X + direction * distancePx;
         Origin = current;
         Destination = new Point(targetX, current.Y); // Fixed ground height.
@@ -109,6 +113,42 @@ internal sealed class AvatarWalkController
         DurationMs = Math.Max(1,
             (int)Math.Ceiling(Math.Abs((double)targetX - current.X) *
                 1000.0 / speedPxPerSecond));
+        Active = true;
+        return true;
+    }
+
+    // The vertical axis uses the same bounded timing and distance policy
+    // as horizontal walking, but never falsely claims a walking pose.
+    // User-facing GUI buttons are the only entry into this movement.
+    internal bool StartVertical(Point current, int direction, int distancePx,
+        int speedPxPerSecond, Rectangle workingArea, Size window, long now)
+    {
+        Cancel();
+        if (direction is not (-1 or 1) ||
+            distancePx is < MinDistance or > MaxDistance ||
+            speedPxPerSecond is < MinSpeed or > MaxSpeed ||
+            now < 0 || window.Width < 1 || window.Height < 1 ||
+            workingArea.Width < window.Width ||
+            workingArea.Height < window.Height)
+            return false;
+        int right = workingArea.Right - window.Width;
+        int bottom = workingArea.Bottom - window.Height;
+        if (current.X < workingArea.Left || current.X > right ||
+            current.Y < workingArea.Top || current.Y > bottom)
+            return false;
+        int desired = current.Y + direction * distancePx;
+        int targetY = Math.Clamp(desired, workingArea.Top, bottom);
+        if (targetY == current.Y) return false;
+        Vertical = true;
+        VerticalDirection = direction;
+        Direction = 0;
+        EdgeLimited = targetY != desired;
+        Origin = current;
+        Destination = new Point(current.X, targetY);
+        StartedAt = now;
+        DurationMs = Math.Max(1, (int)Math.Ceiling(
+            Math.Abs((double)targetY - current.Y) * 1000.0 /
+            speedPxPerSecond));
         Active = true;
         return true;
     }
@@ -124,7 +164,7 @@ internal sealed class AvatarWalkController
             ramp);
         return new Point(
             (int)Math.Round(Origin.X + (Destination.X - Origin.X) * t),
-            Origin.Y);
+            (int)Math.Round(Origin.Y + (Destination.Y - Origin.Y) * t));
     }
 
     internal bool Finished(long now) =>
@@ -136,6 +176,8 @@ internal sealed class AvatarWalkController
         StartedAt = 0;
         DurationMs = 0;
         Direction = 0;
+        Vertical = false;
+        VerticalDirection = 0;
         EdgeLimited = false;
     }
 }
