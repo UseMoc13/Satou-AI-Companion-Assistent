@@ -658,6 +658,7 @@ public sealed class AvatarForm : Form
     {
         bool wasSeated = sceneSeated;
         scenePose = "idle";
+        sceneResumePose = null;
         scenePoseAmbient = false;
         scenePoseStartedAt = scenePoseUntil = -1;
         sceneWindow = IntPtr.Zero;
@@ -681,6 +682,7 @@ public sealed class AvatarForm : Form
         if (closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
             return;
+        string priorPose = scenePose;
         string clip = pose switch {
             "perch" => "perch", "laydown" => "laydown",
             "sleep" => seated || sceneSeated ? "perch_blink" : "sleep",
@@ -688,7 +690,8 @@ public sealed class AvatarForm : Form
                 (desktopAnimations.HasClip("perch_glitch") ? "perch_glitch" : "perch")
                 : "wake", "dance" => seated || sceneSeated
                 ? "perch_music" : "dance",
-            "glitch" => seated || sceneSeated
+            "glitch" => priorPose == "laydown"
+                ? "laydown_glitch" : seated || sceneSeated
                 ? "perch_glitch" : "glitch",
             _ => "idle"
         };
@@ -700,6 +703,14 @@ public sealed class AvatarForm : Form
             (clip is "dance" or "glitch")) return;
         StopWalk();
         if (sceneTeleportStartedAt >= 0) CancelSceneTeleport();
+        if (pose == "glitch" &&
+            priorPose is "perch" or "laydown")
+        {
+            sceneResumePose = priorPose;
+            sceneResumeUntil = scenePoseUntil;
+            sceneResumeAmbient = scenePoseAmbient;
+        }
+        else sceneResumePose = null;
         if (!Visible)
         {
             Opacity = 0;
@@ -720,7 +731,13 @@ public sealed class AvatarForm : Form
         scenePose = pose;
         scenePoseAmbient = ambient;
         scenePoseStartedAt = Environment.TickCount64;
-        scenePoseUntil = ambient ? scenePoseStartedAt + 12_000 : -1;
+        long lifetime = CompanionScenePolicy.PoseDurationMs(pose,
+            behaviorPreferences.SceneSleepSeconds,
+            behaviorPreferences.ScenePerchSeconds,
+            behaviorPreferences.SceneLaydownSeconds);
+        scenePoseUntil = lifetime > 0
+            ? scenePoseStartedAt + lifetime :
+            ambient ? scenePoseStartedAt + 12_000 : -1;
         if (target.HasValue || window != IntPtr.Zero || !sceneSeated)
             sceneWindow = window;
         nextWindowCheck = scenePoseStartedAt + 350;
@@ -985,7 +1002,17 @@ public sealed class AvatarForm : Form
             else if (scenePose == "glitch" &&
                      now - scenePoseStartedAt >= 667)
             {
-                if (sceneSeated) SetScenePose("perch", seated: true, window: sceneWindow);
+                if (sceneResumePose is "perch" or "laydown")
+                {
+                    scenePose = sceneResumePose;
+                    scenePoseUntil = sceneResumeUntil;
+                    scenePoseAmbient = sceneResumeAmbient;
+                    scenePoseStartedAt = now;
+                    sceneResumePose = null;
+                    if (scenePoseUntil >= 0 && now >= scenePoseUntil)
+                        StopScene(true);
+                    else { UpdateAnimationCadence(); Invalidate(); }
+                }
                 else StopScene();
             }
         }
@@ -1009,8 +1036,23 @@ public sealed class AvatarForm : Form
                     CompanionScenePolicy.NextGlitchDelayMs(
                         behaviorPreferences.SceneIdleGlitchSeconds,
                         sceneRandom.NextDouble());
-                if (CanStartAmbient() &&
-                    desktopAnimations?.HasClip("glitch") == true)
+                // Keep a seated/lying pose and return to it after a
+                // genuine matching source-art glitch. No upright glitch
+                // sprite is shown while the character is lying down.
+                bool idle = CanStartAmbient();
+                bool rested = behaviorPreferences.SceneRandomEvents &&
+                    packId == "capri-desktop" &&
+                    voicePhase == "idle" && Visible && !closing &&
+                    !dragging && !walk.Active && motionMode != "static" &&
+                    !transit.Active && sceneTeleportStartedAt < 0 &&
+                    settingsPanel?.Visible != true &&
+                    chatPanel?.Visible != true &&
+                    scenePose is "perch" or "laydown";
+                string glitchClip = scenePose == "laydown"
+                    ? "laydown_glitch" : scenePose == "perch"
+                    ? "perch_glitch" : "glitch";
+                if ((idle || rested) &&
+                    desktopAnimations?.HasClip(glitchClip) == true)
                 {
                     SetScenePose("glitch", ambient: true);
                     return;
@@ -2156,6 +2198,9 @@ public sealed class AvatarForm : Form
                             desktopAnimations.HasClip("perch_music")
                             => "perch_music",
                         "dance" => "dance",
+                        "glitch" when sceneResumePose == "laydown" &&
+                            desktopAnimations.HasClip("laydown_glitch")
+                            => "laydown_glitch",
                         "glitch" when sceneSeated &&
                             desktopAnimations.HasClip("perch_glitch")
                             => "perch_glitch",
