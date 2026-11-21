@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import re
 import queue
 import shutil
 import subprocess
@@ -17,6 +18,34 @@ import threading
 ALLOWED_PHASES = frozenset({
     "idle", "recording", "processing", "confirming", "speaking",
 })
+CHAT_LIMIT = 500
+MAX_CHAT_WIRE_BYTES = 2048
+_REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
+
+
+def validate_gui_chat(line: str) -> tuple[str, str] | None:
+    """Only allow a short user text question; no slash commands or cloud overrides."""
+    if type(line) is not str or len(line.encode("utf-8")) > MAX_CHAT_WIRE_BYTES:
+        return None
+    try:
+        body = json.loads(line)
+    except (ValueError, TypeError):
+        return None
+    if type(body) is not dict or set(body) != {"version", "type", "request_id", "payload"}:
+        return None
+    if type(body["version"]) is not int or body["version"] != 1 or body["type"] != "chat.submit":
+        return None
+    request_id = body["request_id"]
+    payload = body["payload"]
+    if (type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id)
+            or type(payload) is not dict or set(payload) != {"text"}):
+        return None
+    question = payload["text"]
+    if (type(question) is not str or not 1 <= len(question.strip()) <= CHAT_LIMIT
+            or any(ord(ch) < 32 for ch in question)
+            or question.lstrip().startswith(("/", "!"))):
+        return None
+    return request_id, question.strip()
 
 
 class VisualVoiceFeed:
@@ -28,7 +57,10 @@ class VisualVoiceFeed:
         self._closed = False
         self._sequence = 0
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
+        self._on_chat = None
+        self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
+        self._reader.start()
 
     @classmethod
     def launch(cls, *, root: Path | None = None) -> "VisualVoiceFeed | None":
@@ -47,7 +79,7 @@ class VisualVoiceFeed:
         try:
             process = subprocess.Popen(
                 [dotnet, str(dll)], cwd=str(root), env=env,
-                stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
             )
         except (OSError, ValueError) as exc:
@@ -58,6 +90,66 @@ class VisualVoiceFeed:
             return None
         print("[Satou] Avatar visual mode aktif (status saja, tanpa izin tool).")
         return cls(process)
+
+    def bind_chat_callback(self, callback) -> None:
+        """Callback only enqueues text in VoiceEngine's authoritative event loop."""
+        self._on_chat = callback
+
+    def _read_gui_loop(self) -> None:
+        stream = self._process.stdout
+        if stream is None:
+            return
+        try:
+            while not self._closed:
+                raw = stream.readline(MAX_CHAT_WIRE_BYTES + 1)
+                if not raw:
+                    break
+                if len(raw) > MAX_CHAT_WIRE_BYTES:
+                    # Drain this oversized line without keeping its contents.
+                    while raw and not raw.endswith(b"\\n"):
+                        raw = stream.readline(MAX_CHAT_WIRE_BYTES + 1)
+                    continue
+                try:
+                    incoming = validate_gui_chat(raw.decode("utf-8", errors="strict"))
+                except UnicodeError:
+                    continue
+                if incoming and self._on_chat is not None:
+                    try:
+                        self._on_chat(*incoming)
+                    except Exception:
+                        pass
+        except (OSError, ValueError):
+            pass
+
+    def publish_result(self, request_id: str, answer: str, *, error: bool = False) -> None:
+        """Only bound, display-safe text; does not send approvals or tools."""
+        if self._closed or self._process.poll() is not None:
+            return
+        if type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id):
+            return
+        if type(answer) is not str:
+            return
+        kind = "chat.error" if error else "chat.result"
+        line = json.dumps({
+            "version": 1, "type": kind, "request_id": request_id,
+            "payload": {"text": answer[:4000]},
+        }, ensure_ascii=False, separators=(",", ":"))
+        self._enqueue(line)
+
+    def _enqueue(self, line: str) -> None:
+        if self._closed or self._process.poll() is not None:
+            return
+        try:
+            self._messages.put_nowait(line)
+        except queue.Full:
+            try:
+                self._messages.get_nowait()
+            except queue.Empty:
+                pass
+            try:
+                self._messages.put_nowait(line)
+            except queue.Full:
+                pass
 
     def publish(self, phase: object) -> None:
         """Discard outdated status if GUI is slow; never block the audio loop."""
@@ -72,19 +164,9 @@ class VisualVoiceFeed:
             "request_id": "voice-" + str(self._sequence),
             "payload": {"phase": value},
         }, separators=(",", ":"))
-        try:
-            self._messages.put_nowait(line)
-        except queue.Full:
-            try:
-                self._messages.get_nowait()
-            except queue.Empty:
-                pass
-            try:
-                self._messages.put_nowait(line)
-            except queue.Full:
-                pass
+        self._enqueue(line)
 
-    def _write_loop(self) -> None:
+    def _write_loop() -> None:
         stream = self._process.stdin
         if stream is None:
             return
