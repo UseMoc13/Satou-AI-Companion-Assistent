@@ -195,6 +195,50 @@ internal static class CompanionScenePolicy
         return true;
     }
 
+    // Inset applies to the pose anchor, not the transparent form. On a
+    // narrow ledge reduce the inset symmetrically rather than losing it.
+    internal static int LedgeCenter(int left, int right, int inset, double sample)
+    {
+        int width = Math.Max(0, right - left);
+        int pad = Math.Clamp(inset, 0, width * 2 / 5);
+        int start = left + pad, end = right - pad;
+        double value = double.IsFinite(sample) ? Math.Clamp(sample, 0, 1) : .5;
+        return start + (int)Math.Round((end - start) * value);
+    }
+
+    // 0=random, 1=inward, 2=outward, 3=left, 4=right, 5=keep.
+    internal static int RestFacing(int mode, int center, Rectangle ledge,
+        int prior, double sample)
+    {
+        int random = sample < .5 ? -1 : 1;
+        int middle = ledge.Left + ledge.Width / 2;
+        int inward = center == middle ? random : center < middle ? 1 : -1;
+        return mode switch {
+            0 => random, 1 => inward, 2 => -inward, 3 => -1, 4 => 1,
+            _ => FacingDuringDrag(prior)
+        };
+    }
+
+    internal static bool Chance(int percent, double sample) =>
+        percent >= 100 || (percent > 0 && sample >= 0 && sample < percent / 100.0);
+
+    // Zero disables an option. Eligible weights are normalized; no
+    // positive option means idle, never an unrequested fallback event.
+    internal static string Weighted(double sample,
+        params (string Event, int Weight)[] options)
+    {
+        int total = 0;
+        foreach (var item in options) total += Math.Clamp(item.Weight, 0, 100);
+        if (total == 0) return "idle";
+        double draw = (double.IsFinite(sample) ? Math.Clamp(sample, 0, .999999) : 0) * total;
+        foreach (var item in options)
+        {
+            draw -= Math.Clamp(item.Weight, 0, 100);
+            if (draw < 0) return item.Event;
+        }
+        return "idle";
+    }
+
     internal static bool TryRandomPosition(Rectangle screen, Size actor,
         int xDraw, int yDraw, out Point position)
     {
