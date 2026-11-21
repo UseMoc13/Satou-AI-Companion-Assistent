@@ -1432,8 +1432,9 @@ try
         "ambient event delays remain bounded and deterministic");
     Verify(CompanionScenePolicy.SelectAmbient(.05, true, true) ==
             "glitch" &&
-        CompanionScenePolicy.SelectAmbient(.5, true, true) == "dance" &&
-        CompanionScenePolicy.SelectAmbient(.7, true, true) == "sleep" &&
+        CompanionScenePolicy.SelectAmbient(.35, true, true) == "dance" &&
+        CompanionScenePolicy.SelectAmbient(.55, true, true) == "sleep" &&
+        CompanionScenePolicy.SelectAmbient(.7, true, true) == "perch" &&
         CompanionScenePolicy.SelectAmbient(.9, true, true) == "teleport" &&
         CompanionScenePolicy.SelectAmbient(.9, false, false) == "glitch",
         "ambient selector only chooses explicitly allowed visual events");
