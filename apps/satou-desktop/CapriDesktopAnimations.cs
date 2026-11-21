@@ -293,7 +293,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
     internal bool Draw(Graphics g, string? clipName, long elapsedMs,
         int displayHeight, int windowWidth, int windowHeight,
         bool flipHorizontal = false, float opacity = 1f,
-        int? holdFrame = null)
+        int? holdFrame = null, int baselineShiftPx = 0)
     {
         if (clipName == null || !Clips.TryGetValue(clipName, out var clip) ||
             elapsedMs < 0 || opacity <= 0f) return false;
@@ -309,16 +309,13 @@ internal sealed class CapriDesktopAnimations : IDisposable
             return false;
 
         float scale = displayHeight / 384f;
-        bool lying = clipName.StartsWith("laydown", StringComparison.Ordinal);
-        // Original lie sprites are 250px high and scaled to 85% in Capri's
-        // Moves.cs. Keep their feet at the perch baseline rather than
-        // stretching the sprite into an upright 384px standing pose.
-        float artScale = lying ? scale * .85f : scale;
+        // Poses are visually smaller than standing art. Capri desktop
+        // lie sprites are 250px high; preserve their physical aspect ratio.
+        float artScale = scale * CompanionScenePolicy.PoseScale(clipName);
         float offsetX = clipName.StartsWith("perch", StringComparison.Ordinal)
             ? 26f : 0f;
-        float bottom = lying
-            ? windowHeight - 7f + 21f * scale
-            : windowHeight - 7f + 21f * scale;
+        float bottom = windowHeight - 7f + 21f * scale +
+            Math.Clamp(baselineShiftPx, -18, 24);
         var dest = new Rectangle(
             (int)Math.Round(windowWidth / 2f -
                 (cellWidth / 2f + offsetX) * artScale),
