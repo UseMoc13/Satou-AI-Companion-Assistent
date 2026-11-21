@@ -20,6 +20,7 @@ public sealed class AvatarForm : Form
     private Process? bridge;
     private StreamWriter? writer;
     private bool connected;
+    private string voicePhase = "idle";
     private bool dragging;
     private Point mouseStart;
     private Point windowStart;
@@ -66,7 +67,12 @@ public sealed class AvatarForm : Form
 
         animation.Tick += (_, _) => { frame++; Invalidate(); };
         animation.Start();
-        Shown += (_, _) => StartPreviewBridge();
+        Shown += (_, _) => {
+            if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
+                StartVoicePhaseFeed();
+            else
+                StartPreviewBridge();
+        };
         FormClosing += (_, _) => StopPreviewBridge();
     }
 
@@ -141,6 +147,62 @@ public sealed class AvatarForm : Form
             }
         }
         return null;
+    }
+
+    private void StartVoicePhaseFeed()
+    {
+        // One-way status-only stdin, supplied by explicit --voice --avatar.
+        // This GUI cannot send AI, tool, mic, or permission commands upstream.
+        status = "Connected to voice state feed";
+        Invalidate();
+        _ = Task.Run(ReadVoicePhaseLoopAsync);
+    }
+
+    private async Task ReadVoicePhaseLoopAsync()
+    {
+        try
+        {
+            while (await Console.In.ReadLineAsync() is { } line)
+            {
+                if (line.Length > 1024) continue;
+                using var packet = JsonDocument.Parse(line);
+                var root = packet.RootElement;
+                if (root.ValueKind != JsonValueKind.Object ||
+                    !root.TryGetProperty("version", out var version) ||
+                    version.ValueKind != JsonValueKind.Number ||
+                    version.GetInt32() != 1 ||
+                    !root.TryGetProperty("type", out var type) ||
+                    type.GetString() != "voice.phase" ||
+                    !root.TryGetProperty("payload", out var payload) ||
+                    payload.ValueKind != JsonValueKind.Object ||
+                    !payload.TryGetProperty("phase", out var phase))
+                    continue;
+                var value = phase.GetString();
+                if (value is not ("idle" or "recording" or "processing"
+                                  or "confirming" or "speaking"))
+                    continue;
+                if (IsDisposed || closing || !IsHandleCreated) return;
+                BeginInvoke((Action)(() => {
+                    if (closing || IsDisposed) return;
+                    voicePhase = value;
+                    status = "Voice: " + value;
+                    Invalidate();
+                }));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException
+                                   or InvalidOperationException
+                                   or ObjectDisposedException)
+        {
+            // A failed display listener cannot modify or interrupt voice.
+        }
+        finally
+        {
+            if (!closing && !IsDisposed && IsHandleCreated)
+                BeginInvoke((Action)(() => {
+                    if (!closing && !IsDisposed) Close();
+                }));
+        }
     }
 
     private void StartPreviewBridge()
@@ -333,10 +395,18 @@ public sealed class AvatarForm : Form
 
         // Temporary original geometric character. Replace with user-approved
         // ChibiSpriteProfile and full-size asset manifests in S11.
+        var eyeColor = voicePhase switch
+        {
+            "recording" => Color.FromArgb(39, 177, 117),
+            "processing" => Color.FromArgb(205, 151, 47),
+            "confirming" => Color.FromArgb(196, 111, 167),
+            "speaking" => Color.FromArgb(65, 175, 216),
+            _ => Color.FromArgb(72, 129, 145),
+        };
         using (var brush = new SolidBrush(Color.FromArgb(70, 65, 100)))
         using (var skin = new SolidBrush(Color.FromArgb(250, 215, 206)))
         using (var coat = new SolidBrush(Color.FromArgb(68, 65, 95)))
-        using (var eye = new SolidBrush(Color.FromArgb(72, 129, 145)))
+        using (var eye = new SolidBrush(eyeColor))
         using (var pen = new Pen(Color.FromArgb(57, 54, 77), 2f))
         {
             var saved = g.Save();
@@ -348,7 +418,15 @@ public sealed class AvatarForm : Form
             g.FillPie(brush, 20, 0, 141, 80, 182, 177);
             g.FillEllipse(eye, 57, 83, 15, 21);
             g.FillEllipse(eye, 108, 83, 15, 21);
-            g.DrawArc(pen, 81, 109, 20, 10, 0, 180);
+            if (voicePhase == "speaking")
+            {
+                using var mouth = new SolidBrush(Color.FromArgb(114, 57, 79));
+                g.FillEllipse(mouth, 85, 111, 12, 12 + ((frame / 2) % 3) * 3);
+            }
+            else if (voicePhase == "processing")
+                g.DrawArc(pen, 81, 112, 20, 9, 180, 180);
+            else
+                g.DrawArc(pen, 81, 109, 20, 10, 0, 180);
             if ((frame / 6) % 5 == 0)
             {
                 // A tiny idle motion which costs no AI inference.
@@ -359,7 +437,14 @@ public sealed class AvatarForm : Form
         using var labelFont = new Font("Segoe UI", 8f, FontStyle.Bold);
         using var labelBrush = new SolidBrush(Color.White);
         using var background = new SolidBrush(Color.FromArgb(70, 65, 100));
-        var label = mode == "chibi" ? "Satou · Chibi" : "Satou · Full preview";
+        var label = voicePhase switch
+        {
+            "recording" => "Satou · REC",
+            "processing" => "Satou · Thinking",
+            "confirming" => "Satou · F8?",
+            "speaking" => "Satou · Speaking",
+            _ => mode == "chibi" ? "Satou · Chibi" : "Satou · Full preview",
+        };
         var textWidth = g.MeasureString(label, labelFont).Width;
         var bubbleX = Math.Max(0f, (Width - textWidth - 14f) / 2f);
         g.FillRoundedRectangleCompat(background, bubbleX, Height - 27, textWidth + 14f, 22f);
