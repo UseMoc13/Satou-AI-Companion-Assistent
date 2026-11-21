@@ -32,6 +32,9 @@ internal static class CompanionWindowSurfaces
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool IsIconic(IntPtr handle);
     [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool IsZoomed(IntPtr handle);
+    [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr handle,
         out uint processId);
 
@@ -67,6 +70,8 @@ internal static class CompanionWindowSurfaces
             {
                 if (choices.Count >= 40) return false;
                 if (!TryBounds(candidate, out var bounds)) return true;
+                if (!CompanionScenePolicy.EligibleWindow(
+                    bounds, screen.Bounds, IsZoomed(candidate))) return true;
                 GetWindowThreadProcessId(candidate, out uint pid);
                 if (pid == (uint)Environment.ProcessId) return true;
                 if (CompanionScenePolicy.TryPlaceOnTop(bounds,
@@ -94,14 +99,17 @@ internal static class CompanionWindowSurfaces
     }
 
     internal static bool TryFollow(IntPtr handle, Screen screen, Size actor,
-        int displayHeight, out Point position)
+        int displayHeight, out Point position, Point? previous = null)
     {
         position = Point.Empty;
         try
         {
-            if (!TryBounds(handle, out var bounds)) return false;
+            if (!TryBounds(handle, out var bounds) ||
+                !CompanionScenePolicy.EligibleWindow(
+                    bounds, screen.Bounds, IsZoomed(handle))) return false;
             return CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds,
-                actor, displayHeight, out position);
+                actor, displayHeight, out position,
+                previous?.X + actor.Width / 2);
         }
         catch (Exception e) when (e is DllNotFoundException or
             EntryPointNotFoundException)
@@ -122,15 +130,12 @@ internal static class CompanionWindowSurfaces
         // Place relative to actual bottom taskbar, slightly lower than
         // the previous reference so Capri sits ON the edge, not floating
         // above it. Keep the transparent WinForms form on-screen.
-        // Leave room for the artist's bottom pixel offset plus Satou's
-        // taskbar baseline nudge; otherwise an overlaid foot gets clipped
-        // by the physical screen edge.
-        int spill = Math.Max(0,
-            (int)Math.Ceiling(21f * displayHeight / 384f + 13 - 7));
+        // Taskbar seat should be visibly lower than the standing pose.
+        // Keep the entire draggable form inside the physical screen.
         int y = Math.Clamp(work.Bottom -
-            CompanionScenePolicy.SeatYWithinAvatar(actor, displayHeight) + 14,
+            CompanionScenePolicy.SeatYWithinAvatar(actor, displayHeight) + 22,
             bounds.Top, Math.Max(bounds.Top,
-                bounds.Bottom - actor.Height - spill));
+                bounds.Bottom - actor.Height));
         int x = Math.Clamp(near?.X ??
             (work.Left + work.Width / 2 - actor.Width / 2),
             Math.Max(bounds.Left, work.Left),
