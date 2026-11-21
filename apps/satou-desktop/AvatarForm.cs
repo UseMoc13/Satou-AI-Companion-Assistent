@@ -3,6 +3,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows.Forms;
@@ -17,6 +18,33 @@ namespace Satou.Desktop;
 public sealed class AvatarForm : Form
 {
     private static readonly Color TransparentColor = Color.FromArgb(3, 4, 5);
+    private static readonly IntPtr HwndTopmost = new(-1);
+    private const uint SwpNoMoveNoSizeNoActivate = 0x0001 | 0x0002 | 0x0010 | 0x0400;
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(IntPtr window, IntPtr insertAfter,
+        int x, int y, int width, int height, uint flags);
+
+    // Only non-activating, non-resizing z-order correction. Do not fight
+    // fullscreen or other topmost applications when Always On Top is off.
+    private void EnsureTopmost(bool force = false)
+    {
+        if (!TopMost || !Visible || closing || !IsHandleCreated ||
+            sceneTeleportStartedAt >= 0 || transit.Active) return;
+        long now = Environment.TickCount64;
+        if (!force && now - lastTopmostCheck < 1800) return;
+        lastTopmostCheck = now;
+        try {
+            SetWindowPos(Handle, HwndTopmost, 0, 0, 0, 0,
+                SwpNoMoveNoSizeNoActivate);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or
+            EntryPointNotFoundException or System.ComponentModel.Win32Exception)
+        {
+            // TopMost WinForms property remains the fallback.
+        }
+    }
+
     private readonly System.Windows.Forms.Timer animation = new() { Interval = 90 };
     private Process? bridge;
     private StreamWriter? writer;
@@ -203,6 +231,7 @@ public sealed class AvatarForm : Form
                 RefreshDock();
                 UpdateAnimationCadence();
             }
+            EnsureTopmost();
             frame++;
             Invalidate();
         };
@@ -210,7 +239,10 @@ public sealed class AvatarForm : Form
         VisibleChanged += (_, _) => {
             if (!Visible) StopWalk();
             UpdateAnimationCadence();
+            EnsureTopmost(force: true);
         };
+        Activated += (_, _) => EnsureTopmost(force: true);
+        Deactivate += (_, _) => EnsureTopmost(force: true);
         Resize += (_, _) => {
             if (walk.Active) StopWalk();
             UpdateAnimationCadence();
@@ -234,6 +266,7 @@ public sealed class AvatarForm : Form
                 Opacity = 1.0;
             }
             RefreshDock();
+            EnsureTopmost(force: true);
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
                 StartVoicePhaseFeed();
             else
@@ -774,6 +807,7 @@ public sealed class AvatarForm : Form
             sceneOnTaskbar = onTaskbar;
         }
         nextWindowCheck = scenePoseStartedAt + 350;
+        EnsureTopmost(force: true);
         UpdateAnimationCadence();
         Invalidate();
     }
@@ -1035,7 +1069,8 @@ public sealed class AvatarForm : Form
             }
         }
 
-        if (sceneWindow != IntPtr.Zero && now >= nextWindowCheck)
+        if (sceneWindow != IntPtr.Zero && !dragging &&
+            now >= nextWindowCheck)
         {
             nextWindowCheck = now + 350;
             var screen = Screen.FromControl(this);
@@ -1449,7 +1484,7 @@ public sealed class AvatarForm : Form
                 () => { ReloadSpriteAssets(); SetHeight(avatarHeight); },
                 SetAnchor,
                 () => anchor,
-                value => TopMost = value,
+                value => { TopMost = value; EnsureTopmost(force: true); },
                 () => TopMost,
                 ResetPositionToPrimary,
                 () => Close(),
@@ -2070,9 +2105,11 @@ public sealed class AvatarForm : Form
             return;
         }
         if (e.Button != MouseButtons.Left) return;
-        CancelDockHide(); // Manual interaction overrides pending disappearance.
+        CancelDockHide();
         mouseStart = MousePosition;
         windowStart = Location;
+        lastDragMouseX = mouseStart.X;
+        dragMoved = dragDangle = false;
         dragging = true;
         Capture = true;
     }
@@ -2080,15 +2117,40 @@ public sealed class AvatarForm : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        var now = MousePosition;
-        if (dragging)
+        if (!dragging) return;
+        Point pointer = MousePosition;
+        int dx = pointer.X - mouseStart.X;
+        int dy = pointer.Y - mouseStart.Y;
+        if (Math.Abs(dx) + Math.Abs(dy) <= 6 && !dragMoved) return;
+        dragMoved = true;
+        int horizontal = pointer.X - lastDragMouseX;
+        if (Math.Abs(horizontal) >= 4)
         {
-            int dx = now.X - mouseStart.X;
-            int dy = now.Y - mouseStart.Y;
-            if (Math.Abs(dx) + Math.Abs(dy) > 6 && scenePose != "idle")
-                StopScene(false);
-            Location = new Point(windowStart.X + dx, windowStart.Y + dy);
+            // L→R = right-facing, R→L = left-facing; up/down keeps it.
+            lastFacingDirection =
+                CompanionScenePolicy.FacingAfterHorizontalDrag(
+                    lastFacingDirection, horizontal);
+            lastDragMouseX = pointer.X;
         }
+
+        Point proposed = new(windowStart.X + dx, windowStart.Y + dy);
+        Rectangle screen = Screen.FromPoint(pointer).Bounds;
+        bool hanging = CompanionScenePolicy.OutsideSafeArea(
+            proposed, Size, screen);
+        if (hanging && !dragDangle)
+            dragDangleStartedAt = Environment.TickCount64;
+        dragDangle = hanging;
+        Location = new Point(
+            Math.Clamp(proposed.X, screen.Left,
+                Math.Max(screen.Left, screen.Right - Width)),
+            Math.Clamp(proposed.Y, screen.Top,
+                Math.Max(screen.Top, screen.Bottom - Height)));
+        // Detach from its former app window without discarding a
+        // chosen perch/laydown animation. The user controls its pose.
+        if (sceneWindow != IntPtr.Zero) sceneWindow = IntPtr.Zero;
+        if (Math.Abs(dy) > 20) sceneOnTaskbar = false;
+        EnsureTopmost(force: true);
+        Invalidate();
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
@@ -2105,14 +2167,22 @@ public sealed class AvatarForm : Form
         }
         if (e.Button == MouseButtons.Left)
         {
-            bool clicked = dragging &&
-                Math.Abs(MousePosition.X - mouseStart.X) +
-                Math.Abs(MousePosition.Y - mouseStart.Y) <= 6;
+            bool clicked = dragging && !dragMoved;
+            bool exceeded = dragMoved && dragDangle;
             dragging = false;
+            dragDangle = false;
             if (clicked)
             {
                 if (scenePose == "sleep") SetScenePose("wake");
                 else TriggerVisual("avatar.clicked");
+            }
+            else if (exceeded && packId == "capri-desktop" &&
+                desktopAnimations?.HasClip("dangle") == true)
+                SetScenePose("dangle");
+            if (dragMoved) {
+                SaveVisualPreferences();
+                EnsureTopmost(force: true);
+                Invalidate();
             }
         }
         Capture = false;
