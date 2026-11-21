@@ -369,3 +369,78 @@ A robust S10.5-D2 decision should be based on a balanced set of
 independently verified Indonesian/English/mixed clips, plus repeated
 latency runs with alternated profile order. Do not infer an overall
 winner from two five-second recordings.
+
+
+## S10.5-D1.3 — Distinguishing STT failures (21 Nov 2026)
+
+**Windows validation of D1.2 passed**: 22 targeted tests (21 passed,
+1 skipped), 1030 full tests (1028 passed, 2 skipped).
+Whisper Small (CPU int8, beam=5) ran against two real WAVs.
+
+The user opted into `--inspect-id mic-02`. This shows the actual
+failure, not just an inferred parser bug:
+
+| Language mode | mic-02 reference / recognized phrase |
+| --- | --- |
+| Human reference | `Find text errors on the screen` |
+| auto | `find text error on the script` |
+| fixed-id | `FIND TEXT ERROR ON DESCRIPT` |
+| fixed-en | `find text error on the script` |
+
+`screen` was transcribed as `script`/`DESCRIPT`, and
+`errors` as `error`. Even after the correct `on the screen`
+grammar fix, the recognized utterance does **not** identify an
+allowed screen location, so `route_candidate(hypothesis)` returns
+`None`, while `route_candidate(reference)` returns `screen`.
+
+This is a **lost screen intent** (failure to offer the desired
+read-only tool), not evidence of an unintended scan.
+The existing Clarity Guard only reviews transcripts **already
+classified as screen**, and so `clarity_review_flagged = 0` is
+expected for this failure. Do not add `script` or `descript`
+to permitted screen-location synonyms; that could misinterpret actual
+requests about programming scripts as screen-reading requests.
+
+The audio scorecard now reports additional **diagnostic-only**
+fields. They do not modify the voice runtime or tool permissions:
+
+- `screen_intent_lost`: correct reference is a screen search, STT
+  transcript fails to route to screen (e.g., mic-02 in all modes).
+- `screen_target_changed`: both still route to screen but extracted
+  literal labels differ (e.g., Save → Safe).
+- `screen_intent_added`: correct reference did not ask for screen
+  search, but STT transcript wrongly appears to request one.
+- Existing `named_target_drift` includes both lost intent and target
+  substitution; do not double-count these as independent samples.
+
+**Results before this diagnostic patch**:
+
+| Profile | Corpus WER | Corpus CER | Median STT | Intent changes | target drift |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| auto | 27.27% | 11.11% | 3180.614 ms | 1 | 1 |
+| fixed-id | 36.36% | 16.67% | 1681.288 ms | 1 | 1 |
+| fixed-en | 72.73% | 46.30% | 1634.928 ms | 1 | 1 |
+
+For two clips, nearest-rank p95 now correctly reports the larger
+observed latency. None of these scores yet establish the best
+language policy. The existing `requests` dependency warning did
+not prevent local Whisper inference and should be investigated
+separately rather than altering STT scoring.
+
+### Verify updated diagnostics (local only)
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+$audioDir = Join-Path $env:TEMP "satou-stt-audio-private"
+$manifest = Join-Path $audioDir "manifest.json"
+python -m unittest tests.test_stt_audio_profiles_s10_5 tests.test_stt_english_screen_phrase_s10_5 -v
+python -m unittest discover -s tests -q
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id,fixed-en
+```
+
+**Expected in each profile** if Whisper repeats the same recognized
+words: `screen_intent_lost=1`, `screen_target_changed=0`,
+`screen_intent_added=0`. More samples in `id`, `en`, and
+`mixed` are needed before S10.5-D2 selects configuration. There
+is no reason to re-record mic-01 or mic-02 merely because the
+diagnostic fields were added.
