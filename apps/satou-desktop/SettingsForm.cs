@@ -726,6 +726,16 @@ internal sealed class SettingsForm : Form
         minSpeed.ValueChanged += SyncRanges;
         maxSpeed.ValueChanged += SyncRanges;
 
+        panel.Controls.Add(TextLine("PERUBAHAN ARAH HADAP", 30, true));
+        Toggle("Random turn kiri / kanan",
+            "Capri berganti menghadap kiri/kanan tanpa berjalan atau teleport.",
+            current.SceneRandomTurn,
+            (p, v) => p with { SceneRandomTurn = v });
+        Number("Interval random turn (detik)",
+            "10–360 detik. Tidak mengubah arah saat naik/turun atau drag.",
+            10, 360, 5, current.SceneTurnIntervalSeconds,
+            (p, v) => p with { SceneTurnIntervalSeconds = v });
+
         panel.Controls.Add(TextLine("EMOTE, PERCH & TELEPORT", 30, true));
         Number("Interval emote (detik)", "30–360 detik untuk tidur, menari, duduk atau berbaring.",
             30, 360, 15, current.SceneIntervalSeconds,
