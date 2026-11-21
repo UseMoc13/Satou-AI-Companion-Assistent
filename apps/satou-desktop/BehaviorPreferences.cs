@@ -39,7 +39,11 @@ internal sealed record BehaviorPreferences(
     bool WalkEnabled = false,
     int WalkSpeedPx = 220,
     int WalkDistancePx = 180,
-    string WalkNativeFacing = "right")
+    string WalkNativeFacing = "right",
+    bool SceneRandomEvents = false,
+    bool SceneRandomTeleport = false,
+    bool SceneWindowPerch = false,
+    int SceneIntervalSeconds = 120)
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
@@ -62,7 +66,8 @@ internal sealed record BehaviorPreferences(
          TransitCustomDurationMs is >= 100 and <= 1800) &&
         WalkSpeedPx is >= AvatarWalkController.MinSpeed and <= AvatarWalkController.MaxSpeed &&
         WalkDistancePx is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
-        WalkNativeFacing is "right" or "left";
+        WalkNativeFacing is "right" or "left" &&
+        SceneIntervalSeconds is >= 30 and <= 360;
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -94,7 +99,9 @@ internal sealed record BehaviorPreferences(
                 "TransitJitter", "TransitGlitchStrength",
                 "TransitShowBurst", "TransitCustomDurationMs",
                 "WalkEnabled", "WalkSpeedPx", "WalkDistancePx",
-                "WalkNativeFacing"
+                "WalkNativeFacing",
+                "SceneRandomEvents", "SceneRandomTeleport",
+                "SceneWindowPerch", "SceneIntervalSeconds"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -131,7 +138,8 @@ internal sealed record BehaviorPreferences(
                 else if (property.Name is ("TransitLineCount" or
                          "TransitLineWidth" or "TransitJitter" or
                          "TransitGlitchStrength" or "TransitCustomDurationMs" or
-                         "WalkSpeedPx" or "WalkDistancePx"))
+                         "WalkSpeedPx" or "WalkDistancePx" or
+                         "SceneIntervalSeconds"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
