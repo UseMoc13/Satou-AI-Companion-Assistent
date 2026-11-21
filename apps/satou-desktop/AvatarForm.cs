@@ -35,7 +35,7 @@ public sealed class AvatarForm : Form
     {
         bool effective = CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
-        if (restVisualSuppressed || !TopMost || !Visible || closing || !IsHandleCreated ||
+        if (restVisualSuppressed || restOcclusionClips.Length != 0 || !TopMost || !Visible || closing || !IsHandleCreated ||
             sceneTeleportStartedAt >= 0 || transit.Active ||
             dockExit.Active || settingsPanel?.Visible == true ||
             chatPanel?.Visible == true) return;
@@ -125,6 +125,8 @@ public sealed class AvatarForm : Form
     private IntPtr relativeAnchorWindow;
     private double relativeWindowAnchor = .5;
     private bool restVisualSuppressed;
+    private bool restOcclusionPaused;
+    private Rectangle[] restOcclusionClips = Array.Empty<Rectangle>();
     private long restSuppressedAt;
     private long nextSceneAt = long.MaxValue;
     private long nextIdleGlitchAt = long.MaxValue;
@@ -355,6 +357,12 @@ public sealed class AvatarForm : Form
     private void ApplyDockPreferences(DockPreferences value)
     {
         if (!value.Valid) return;
+        if (dockPrefs.OnlyOpacityDiffers(value))
+        {
+            dockPrefs = dock?.Apply(value) ?? value;
+            DockPreferences.Save(FindProjectRoot(), dockPrefs);
+            return;
+        }
         CancelDockHide();
         // Keep the avatar visually attached when only the dock's layout,
         // scale or orientation changes. A freely dragged avatar is untouched.
@@ -897,27 +905,43 @@ public sealed class AvatarForm : Form
         }
     }
 
-    private void SetRestVisualSuppressed(bool suppressed, long now)
+    private void SetRestVisualSuppressed(bool suppressed, long now) =>
+        ApplyRestOcclusion(Array.Empty<Rectangle>(), suppressed, now);
+
+    private void ApplyRestOcclusion(Rectangle[] clips, bool hide, long now)
     {
-        if (restVisualSuppressed == suppressed) return;
-        restVisualSuppressed = suppressed;
-        if (suppressed)
-        {
+        bool paused = hide || clips.Length != 0;
+        bool wasPaused = restOcclusionPaused;
+        bool wasHidden = restVisualSuppressed;
+        bool changed = !restOcclusionClips.SequenceEqual(clips);
+        restVisualSuppressed = hide;
+        restOcclusionPaused = paused;
+        if (!wasPaused && paused)
             restSuppressedAt = now;
-            Opacity = 0;
-        }
-        else
+        else if (wasPaused && !paused)
         {
-            // Pause pose lifetime/animation while occluded, so returning to
-            // the application reveals the same pose rather than an expired one.
-            long paused = Math.Max(0L, now - restSuppressedAt);
-            if (scenePoseStartedAt >= 0) scenePoseStartedAt += paused;
-            if (scenePoseUntil >= 0) scenePoseUntil += paused;
-            if (sceneResumePose != null && sceneResumeUntil >= 0) sceneResumeUntil += paused;
-            Opacity = 1;
-            EnsureTopmost(force: true);
-            Invalidate();
+            // Keep the same pose and remaining lifetime when uncovered.
+            long elapsed = Math.Max(0L, now - restSuppressedAt);
+            if (scenePoseStartedAt >= 0) scenePoseStartedAt += elapsed;
+            if (scenePoseUntil >= 0) scenePoseUntil += elapsed;
+            if (sceneResumePose != null && sceneResumeUntil >= 0) sceneResumeUntil += elapsed;
         }
+        if (changed)
+        {
+            restOcclusionClips = clips;
+            // A native window region clips drawing AND hit testing; it does
+            // not cover the underlying app with transparent hit targets.
+            if (clips.Length == 0) Region = null;
+            else
+            {
+                var visibleRegion = new Region(ClientRectangle);
+                foreach (Rectangle r in clips) visibleRegion.Exclude(r);
+                Region = visibleRegion;
+            }
+        }
+        if (wasHidden != hide) Opacity = hide ? 0 : 1;
+        if (wasPaused && !paused) EnsureTopmost(force: true);
+        if (changed || wasHidden != hide || wasPaused != paused) Invalidate();
     }
 
     private void StopScene(bool returnToDock = false)
@@ -1456,15 +1480,24 @@ public sealed class AvatarForm : Form
                     out Point next);
                 // Never fight the mouse during a completed hold. Follow after release.
                 if (valid && !dragging && Location != next) Location = next;
-                bool occluded = !valid || CompanionWindowSurfaces.ForegroundCoversRest(
-                    sceneWindow, screen, Bounds);
-                SetRestVisualSuppressed(!dragging && occluded, now);
+                if (dragging) SetRestVisualSuppressed(false, now);
+                else if (!valid || CompanionWindowSurfaces.ForegroundCoversRest(sceneWindow, screen, Bounds))
+                    SetRestVisualSuppressed(true, now);
+                else
+                {
+                    Rectangle[] clips = CompanionWindowSurfaces.RestOcclusionRects(sceneWindow, Bounds);
+                    // Screen bounds may clip an avatar resting at the top of
+                    // a monitor; use only its actually visible portion here.
+                    Rectangle visible = CompanionScenePolicy.LocalOcclusion(Bounds, screen.Bounds);
+                    bool fullyCovered = CompanionScenePolicy.FullyCovered(visible, clips);
+                    ApplyRestOcclusion(clips, fullyCovered, now);
+                }
             }
             else SetRestVisualSuppressed(!dragging, now); // temporarily minimized
         }
-        if (restVisualSuppressed)
+        if (restOcclusionPaused)
         {
-            if (WindowRest) return;
+            if (WindowRest && !dragging) return;
             SetRestVisualSuppressed(false, now);
         }
         if (scenePose != "idle" && !dragging)
@@ -2550,6 +2583,7 @@ public sealed class AvatarForm : Form
             return;
         }
         if (e.Button != MouseButtons.Left) return;
+        SetRestVisualSuppressed(false, Environment.TickCount64);
         CancelHoldRest();
         CancelDockHide();
         CancelSceneTeleport();
@@ -2906,7 +2940,7 @@ public sealed class AvatarForm : Form
                     };
                     if (poseClip.Length > 0)
                         painted = desktopAnimations.Draw(g, poseClip,
-                            Math.Max(0L, now - scenePoseStartedAt),
+                            Math.Max(0L, (restOcclusionPaused ? restSuppressedAt : now) - scenePoseStartedAt),
                             ClipDisplayHeight(poseClip, scenePose), Width, Height,
                             flipHorizontal: AvatarWalkController.FlipStanding(
                                 lastFacingDirection),
