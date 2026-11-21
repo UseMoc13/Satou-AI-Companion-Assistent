@@ -848,11 +848,12 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine("TRANSIT / TELEPORT FX", 30, true));
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
-        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch" };
+        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch" };
         var effectLabels = new[] {
             "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
             "Glitch teleport · pixel distortion",
-            "Electric + Glitch · hybrid"
+            "Electric + Glitch · hybrid",
+            "Capri Glitch · tebal, pecahan neon abstrak"
         };
         var capriFx = MakeChoice(effectLabels,
             Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
@@ -900,9 +901,13 @@ internal sealed class SettingsForm : Form
         var speedFx = MakeChoice(new[] {
             "Fast · 140 ms", "Normal · 360 ms", "Dramatic · 800 ms"
         }, Array.IndexOf(fxSpeeds, getBehavior().TransitSpeed));
+        // A custom duration fully overrides the preset. Disable the preset
+        // control instead of displaying two competing active choices.
+        speedFx.Enabled = getBehavior().TransitCustomDurationMs == 0;
         speedFx.SelectedIndexChanged += (_, _) =>
         {
-            if (speedFx.SelectedIndex >= 0)
+            if (speedFx.Enabled && speedFx.SelectedIndex >= 0 &&
+                getBehavior().TransitCustomDurationMs == 0)
                 setBehavior(getBehavior() with {
                     TransitSpeed = fxSpeeds[speedFx.SelectedIndex]
                 });
@@ -1075,6 +1080,7 @@ internal sealed class SettingsForm : Form
         customPanel.Controls.Add(customValue);
         customEnabled.CheckedChanged += (_, _) => {
             customValue.Enabled = customEnabled.Checked;
+            speedFx.Enabled = !customEnabled.Checked;
             setBehavior(getBehavior() with {
                 TransitCustomDurationMs = customEnabled.Checked
                     ? (int)customValue.Value : 0
@@ -1087,7 +1093,7 @@ internal sealed class SettingsForm : Form
                 });
         };
         panel.Controls.Add(SettingRow("Durasi custom (ms)",
-            "100–1800 ms. Saat Custom aktif, preset Fast/Normal/Dramatic diabaikan.",
+            "100–1800 ms. Jika aktif, dropdown Fast/Normal/Dramatic dinonaktifkan.",
             customPanel, 94));
 
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
