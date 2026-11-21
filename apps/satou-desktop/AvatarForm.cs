@@ -604,7 +604,7 @@ public sealed class AvatarForm : Form
         if (packId != "capri-desktop" || desktopAnimations == null)
             return;
         if (action == "teleport") {
-            BeginRandomSceneTeleport();
+            BeginRandomSceneTeleport(ambient: false);
             return;
         }
         if (action is "taskbar" or "window" or "laydown")
@@ -751,6 +751,10 @@ public sealed class AvatarForm : Form
         sceneTeleportStartedAt = -1;
         sceneTeleportMoved = false;
         sceneTeleportNative = false;
+        sceneTeleportArrive = false;
+        sceneTeleportAmbient = false;
+        sceneTeleportDurationMs = SceneTeleportMs;
+        sceneTeleportStyle = "off";
         if (sceneTeleportOverlay is { } fx)
         {
             sceneTeleportOverlay = null;
@@ -760,9 +764,9 @@ public sealed class AvatarForm : Form
         Opacity = 1;
     }
 
-    private void BeginRandomSceneTeleport()
+    private void BeginRandomSceneTeleport(bool ambient = false)
     {
-        if (closing || !Visible || voicePhase != "idle" ||
+        if (stayStill || closing || !Visible || voicePhase != "idle" ||
             motionMode == "static" || transit.Active ||
             packId != "capri-desktop" || desktopAnimations == null)
             return;
@@ -809,11 +813,22 @@ public sealed class AvatarForm : Form
         sceneAfterTeleport = after;
         sceneTeleportStartedAt = Environment.TickCount64;
         sceneTeleportMoved = false;
-        sceneTeleportNative = behaviorPreferences.CapriDesktopPose ==
-            CapriPoseFamily.Classic &&
-            desktopAnimations.HasClip("leave") &&
-            desktopAnimations.HasClip("arrive");
-        if (dock != null)
+        sceneTeleportAmbient = ambient;
+        sceneTeleportStyle = DockTransitPolicy.Style(
+            behaviorPreferences, packId, "recall");
+        sceneTeleportDurationMs = sceneTeleportStyle == "off"
+            ? 1 : DockTransitPolicy.DurationMs(
+                behaviorPreferences.TransitSpeed, motionMode,
+                behaviorPreferences.TransitCustomDurationMs);
+        // Artist frames are sampled against the configured recall time.
+        // Never stretch the animation back to the full 1734ms native cycle.
+        sceneTeleportNative = sceneTeleportStyle != "off" &&
+            behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
+            desktopAnimations.HasClip("leave");
+        sceneTeleportArrive = CompanionScenePolicy.ShouldPlayArrive(
+            ambient, sceneTeleportNative,
+            desktopAnimations.HasClip("arrive"), sceneTeleportStyle);
+        if (dock != null && sceneTeleportStyle is not ("off" or "fade"))
         {
             try
             {
@@ -824,7 +839,7 @@ public sealed class AvatarForm : Form
                 if (!DockTransitPolicy.BoundsFor(from, to, virtualBounds).IsEmpty)
                 {
                     sceneTeleportOverlay = new DockTransitOverlay(from, to,
-                        virtualBounds, packId, "capri-glitch",
+                        virtualBounds, packId, sceneTeleportStyle,
                         behaviorPreferences, TopMost);
                     if (sceneTeleportOverlay.SetProgress(0))
                         sceneTeleportOverlay.Show();
@@ -920,33 +935,36 @@ public sealed class AvatarForm : Form
         if (sceneTeleportStartedAt >= 0)
         {
             long elapsed = Math.Max(0, now - sceneTeleportStartedAt);
-            int duration = sceneTeleportNative
-                ? CompanionScenePolicy.NativeTeleportMs : SceneTeleportMs;
+            int duration = Math.Max(1, sceneTeleportDurationMs);
             float progress = Math.Clamp(elapsed / (float)duration, 0f, 1f);
-            bool warpNow = sceneTeleportNative
-                ? elapsed >= CompanionScenePolicy.NativeLeaveMs
-                : elapsed >= SceneTeleportMs / 2;
-            if (warpNow && !sceneTeleportMoved)
+            if (progress >= .5f && !sceneTeleportMoved)
             {
-                // Move only after the leave sprite finishes, while invisible.
                 Opacity = 0;
                 Location = sceneTeleportDestination;
                 sceneTeleportMoved = true;
             }
-            if (sceneTeleportNative)
+            if (sceneTeleportStyle == "off")
             {
-                // Native leave→arrive owns sprite visibility. Do NOT fade
-                // the entire avatar while the artist's frames are playing.
                 Opacity = 1;
             }
             else if (progress < .5f)
             {
+                // Native leave owns the artist's visual; non-native fades.
                 float outT = progress * 2f;
-                Opacity = Math.Clamp(1 - outT * outT * (3 - 2 * outT),
-                    .02f, 1f);
+                Opacity = sceneTeleportNative ? 1 :
+                    Math.Clamp(1 - outT * outT * (3 - 2 * outT),
+                        .02f, 1f);
+            }
+            else if (sceneTeleportArrive)
+            {
+                // Manually-triggered teleport may display the artist's
+                // arrive frames, accelerated to the recall time budget.
+                Opacity = 1;
             }
             else
             {
+                // Ambient teleport skips arrive and fades straight into
+                // idle/perch/sleep at its destination.
                 float inT = (progress - .5f) * 2f;
                 Opacity = Math.Clamp(inT * inT * (3 - 2 * inT),
                     .02f, 1f);
@@ -966,12 +984,13 @@ public sealed class AvatarForm : Form
                     Location = sceneTeleportDestination;
                 }
                 string next = sceneAfterTeleport;
+                bool wasAmbient = sceneTeleportAmbient;
                 CancelSceneTeleport();
                 if (next == "perch")
                     SetScenePose("perch", seated: true,
-                        window: sceneAfterWindow, ambient: true);
+                        window: sceneAfterWindow, ambient: wasAmbient);
                 else if (next == "sleep")
-                    SetScenePose("sleep", ambient: true);
+                    SetScenePose("sleep", ambient: wasAmbient);
                 else
                 {
                     UpdateAnimationCadence();
@@ -2141,17 +2160,21 @@ public sealed class AvatarForm : Form
         {
             long elapsed = Math.Max(0,
                 now - sceneTeleportStartedAt);
-            string phase = CompanionScenePolicy.TeleportPhase(elapsed);
-            if (phase is "leave" or "arrive")
+            bool firstHalf = elapsed < sceneTeleportDurationMs / 2L;
+            string phase = firstHalf ? "leave" :
+                sceneTeleportArrive ? "arrive" : "";
+            if (phase.Length > 0)
             {
-                long clipAge = phase == "leave" ? elapsed :
-                    elapsed - CompanionScenePolicy.NativeLeaveMs;
+                int frames = phase == "leave" ? 12 : 14;
+                int frameIndex = CompanionScenePolicy.TeleportFrame(
+                    elapsed, sceneTeleportDurationMs, frames, firstHalf);
                 try
                 {
                     painted = desktopAnimations.Draw(g, phase,
-                        clipAge, avatarHeight, Width, Height,
+                        0L, avatarHeight, Width, Height,
                         flipHorizontal: AvatarWalkController.FlipStanding(
-                            lastFacingDirection));
+                            lastFacingDirection),
+                        holdFrame: frameIndex);
                 }
                 catch (Exception ex) when (ex is ArgumentException or
                     InvalidOperationException or OutOfMemoryException or
