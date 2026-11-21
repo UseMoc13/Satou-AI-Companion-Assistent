@@ -48,6 +48,10 @@ public sealed class AvatarForm : Form
     }
 
     private readonly System.Windows.Forms.Timer animation = new() { Interval = 90 };
+    private readonly ToolTip surfaceHint = new() {
+        AutoPopDelay = 2600, InitialDelay = 0, ReshowDelay = 0,
+        ShowAlways = true
+    };
     private Process? bridge;
     private StreamWriter? writer;
     private bool connected;
@@ -284,6 +288,7 @@ public sealed class AvatarForm : Form
             rightHold.Stop();
             rightHold.Dispose();
             emoteMenu?.Dispose();
+            surfaceHint.Dispose();
             CancelSceneTeleport();
             animation.Dispose();
             dock?.Dispose();
@@ -651,6 +656,18 @@ public sealed class AvatarForm : Form
         menu.Show(point);
     }
 
+    private void ShowSurfaceHint(string message)
+    {
+        if (closing || !Visible || !IsHandleCreated) return;
+        try {
+            surfaceHint.Show(message, this,
+                PointToClient(Control.MousePosition), 2600);
+        }
+        catch (InvalidOperationException) {
+            // A help tooltip must never interfere with avatar controls.
+        }
+    }
+
     private void RunEmoteAction(string action)
     {
         if (closing) return;
@@ -690,7 +707,18 @@ public sealed class AvatarForm : Form
                     Location)
                 : CompanionWindowSurfaces.TryTaskbar(screen, Size,
                     avatarHeight, out target, Location);
-            if (!found) return;
+            if (!found)
+            {
+                ShowSurfaceHint(window
+                    ? "Jendela terdekat tidak memiliki ruang di atasnya. Pilih jendela non-fullscreen, geser lebih rendah atau kecilkan avatar."
+                    : "Taskbar bawah tidak ditemukan pada monitor ini.");
+                return;
+            }
+            if (stayTeleport)
+            {
+                ShowSurfaceHint("Nonaktifkan 'Diam · jangan teleport' untuk berpindah ke permukaan lain.");
+                return;
+            }
             // A surface emote relocates through the same recall FX
             // timeline (style, color, duration), not an instant jump.
             BeginRandomSceneTeleport(ambient: false, fixedDestination: target,
