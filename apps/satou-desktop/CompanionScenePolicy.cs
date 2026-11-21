@@ -166,6 +166,13 @@ internal static class CompanionScenePolicy
             0, frameCount - 1);
     }
 
+    internal static long NextTurnDelayMs(int seconds, double random01)
+    {
+        int bounded = Math.Clamp(seconds, 10, 360);
+        double sample = Math.Clamp(random01, 0.0, 0.999999);
+        return (long)Math.Round(bounded * (0.8 + sample * 0.4) * 1000);
+    }
+
     // Deterministic random plan. Index 0/1 horizontal left/right;
     // 2/3 vertical up/down. Negative or extreme PRNG samples are safe.
     internal readonly record struct RandomMove(
