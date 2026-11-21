@@ -2,6 +2,21 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-B1 — Voice Studio (2026-11-22)
+
+Owner S13-A: all 10 focused tests passed; dry and layered Kokoro/Supertonic
+worked, layered sound was too robotic. B1 adds independent CPU WSOLA +
+sinc pitch shift and dynamic limiter, plus standalone per-character
+Voice Studio with cached dry preview and editable layers. Not yet live
+runtime integration. Existing S13-A setup sufficient.
+
+```powershell
+python -m unittest discover -s tests -p "test_voice_studio_s13_b1.py" -v
+python -m scripts.voice_studio
+```
+
+[Guide](docs/S13_B1_VOICE_STUDIO_20261122.md). 11 new tests, Windows pending.
+
 ## S13-A — Satou & Capri dual-character voice (2026-11-22)
 
 Feature-first roadmap: one shared Python AI core, one resident primary LLM
