@@ -91,6 +91,18 @@ def _named_target(text: str) -> str | None:
     return natural_screen_query(text) or explicit_user_label(text)
 
 
+def same_named_target(reference: str | None, hypothesis: str | None) -> bool:
+    """Compare OCR/UI search labels, ignoring casing and whitespace only.
+
+    Keep meaningful spelling differences such as Save/Safe distinct.
+    This affects benchmark metrics only, never a tool, transcript or
+    approval target. A missing proposed label is always a mismatch.
+    """
+    return (isinstance(reference, str) and isinstance(hypothesis, str)
+            and " ".join(reference.split()).casefold()
+            == " ".join(hypothesis.split()).casefold())
+
+
 def _median(values: list[float]) -> float | None:
     return round(statistics.median(values), 3) if values else None
 
@@ -130,7 +142,7 @@ def evaluate_pairs(samples: list[dict]) -> dict:
         ref_target = _named_target(reference) if base_gate == "screen" else None
         hyp_target = _named_target(hypothesis) if stt_gate == "screen" else None
         drift = ref_target is not None and (
-            stt_gate != "screen" or hyp_target != ref_target
+            stt_gate != "screen" or not same_named_target(ref_target, hyp_target)
         )
         if drift:
             target_drift += 1
