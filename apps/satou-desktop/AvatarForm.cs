@@ -22,6 +22,8 @@ public sealed class AvatarForm : Form
     private bool connected;
     private string voicePhase = "idle";
     private bool dragging;
+    private bool resizing;
+    private int resizeStartHeight;
     private Point mouseStart;
     private Point windowStart;
     private string mode = "chibi";
@@ -36,6 +38,10 @@ public sealed class AvatarForm : Form
     private long phaseStartedAt = Environment.TickCount64;
     private long sequence;
     private bool closing;
+    private ChatPanel? chatPanel;
+    private SettingsForm? settingsPanel;
+    private ContextMenuStrip? avatarMenu;
+    private readonly object chatOutputLock = new();
 
     public AvatarForm()
     {
@@ -79,7 +85,7 @@ public sealed class AvatarForm : Form
         menu.Items.Add("Chibi mode", null, (_, _) => SetMode("chibi"));
         menu.Items.Add("Full-size mode", null, (_, _) => SetMode("full"));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Smaller  -", null, (_, _) => SetHeight(avatarHeight - 20));
+        menu.Items.Add("Smaller  −", null, (_, _) => SetHeight(avatarHeight - 20));
         menu.Items.Add("Larger  +", null, (_, _) => SetHeight(avatarHeight + 20));
         menu.Items.Add("Reset size", null, (_, _) => SetHeight(mode == "chibi" ? 200 : 450));
         menu.Items.Add("Reload local sprites", null, (_, _) => {
@@ -96,8 +102,16 @@ public sealed class AvatarForm : Form
             Location = new Point(main.Right - Width - 24,
                                  main.Bottom - Height - 24);
         });
-        menu.Items.Add("Exit preview", null, (_, _) => Close());
-        ContextMenuStrip = menu;
+        menu.Items.Add("Exit avatar", null, (_, _) => Close());
+        avatarMenu = menu;
+        // Right click opens chat directly. The legacy avatar actions
+        // remain available under the ⋯ button inside the chat panel.
+        chatPanel = new ChatPanel(
+            OpenSettingsPanel,
+            () => avatarMenu?.Show(Cursor.Position),
+            delta => SetHeight(avatarHeight + delta),
+            SendTypedChat
+        );
 
         animation.Tick += (_, _) => { frame++; Invalidate(); };
         UpdateAnimationCadence();
@@ -115,9 +129,61 @@ public sealed class AvatarForm : Form
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
+            chatPanel?.Dispose();
+            settingsPanel?.Dispose();
+            avatarMenu?.Dispose();
             spriteAssets?.Dispose();
             spriteAssets = null;
         };
+    }
+
+    private void OpenChatPanel()
+    {
+        if (chatPanel == null || chatPanel.IsDisposed)
+            return;
+        chatPanel.ShowNear(this);
+    }
+
+    private void OpenSettingsPanel()
+    {
+        if (settingsPanel == null || settingsPanel.IsDisposed)
+            settingsPanel = new SettingsForm(
+                FindProjectRoot(),
+                SetMode,
+                delta => SetHeight(avatarHeight + delta),
+                () => { ReloadSpriteAssets(); SetHeight(avatarHeight); },
+                () => mode
+            );
+        if (!settingsPanel.Visible) settingsPanel.Show(this);
+        settingsPanel.BringToFront();
+        settingsPanel.Focus();
+    }
+
+    private bool SendTypedChat(string requestId, string question)
+    {
+        if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") != "1"
+            || closing)
+            return false;
+        try
+        {
+            var packet = JsonSerializer.Serialize(new {
+                version = 1, type = "chat.submit", request_id = requestId,
+                payload = new { text = question },
+            });
+            if (System.Text.Encoding.UTF8.GetByteCount(packet) > 2048)
+                return false;
+            lock (chatOutputLock)
+            {
+                Console.Out.WriteLine(packet);
+                Console.Out.Flush();
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException
+                                   or ObjectDisposedException)
+        {
+            return false;
+        }
     }
 
     private void ReloadSpriteAssets()
@@ -254,7 +320,7 @@ public sealed class AvatarForm : Form
         {
             while (await Console.In.ReadLineAsync() is { } line)
             {
-                if (line.Length > 1024) continue;
+                if (line.Length > 12_000) continue;
                 using var packet = JsonDocument.Parse(line);
                 var root = packet.RootElement;
                 if (root.ValueKind != JsonValueKind.Object ||
@@ -263,9 +329,33 @@ public sealed class AvatarForm : Form
                     !version.TryGetInt32(out var versionNumber) ||
                     versionNumber != 1 ||
                     !root.TryGetProperty("type", out var type) ||
-                    type.GetString() != "voice.phase" ||
                     !root.TryGetProperty("payload", out var payload) ||
-                    payload.ValueKind != JsonValueKind.Object ||
+                    payload.ValueKind != JsonValueKind.Object)
+                    continue;
+                var packetType = type.GetString();
+                if (packetType == "chat.result" || packetType == "chat.error")
+                {
+                    if (!root.TryGetProperty("request_id", out var id) ||
+                        id.ValueKind != JsonValueKind.String ||
+                        !root.TryGetProperty("text", out _))
+                    {
+                        // Text must be under the payload, not at top-level.
+                    }
+                    if (!payload.TryGetProperty("text", out var textPart) ||
+                        textPart.ValueKind != JsonValueKind.String)
+                        continue;
+                    var requestId = root.GetProperty("request_id").GetString();
+                    var response = textPart.GetString() ?? "";
+                    if (requestId == null || response.Length > 5000) continue;
+                    if (!IsDisposed && !closing && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (!closing && !IsDisposed)
+                                chatPanel?.ShowAnswer(requestId, response,
+                                    packetType == "chat.error");
+                        }));
+                    continue;
+                }
+                if (packetType != "voice.phase" ||
                     !payload.TryGetProperty("phase", out var phase) ||
                     phase.ValueKind != JsonValueKind.String)
                     continue;
@@ -447,25 +537,40 @@ public sealed class AvatarForm : Form
     {
         base.OnMouseDown(e);
         if (e.Button != MouseButtons.Left) return;
-        dragging = true;
         mouseStart = MousePosition;
         windowStart = Location;
+        resizing = e.X >= Width - 25 && e.Y >= Height - 25;
+        dragging = !resizing;
+        resizeStartHeight = avatarHeight;
         Capture = true;
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         base.OnMouseMove(e);
-        if (!dragging) return;
         var now = MousePosition;
-        Location = new Point(windowStart.X + now.X - mouseStart.X,
-                             windowStart.Y + now.Y - mouseStart.Y);
+        if (resizing)
+        {
+            SetHeight(resizeStartHeight + now.Y - mouseStart.Y);
+            return;
+        }
+        if (dragging)
+            Location = new Point(windowStart.X + now.X - mouseStart.X,
+                                 windowStart.Y + now.Y - mouseStart.Y);
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (e.Button == MouseButtons.Left) dragging = false;
+        if (e.Button == MouseButtons.Right)
+        {
+            OpenChatPanel();
+            return;
+        }
+        if (e.Button == MouseButtons.Left) {
+            dragging = false;
+            resizing = false;
+        }
         Capture = false;
     }
 
@@ -564,6 +669,11 @@ public sealed class AvatarForm : Form
         var bubbleX = Math.Max(0f, (Width - textWidth - 14f) / 2f);
         g.FillRoundedRectangleCompat(background, bubbleX, Height - 27, textWidth + 14f, 22f);
         g.DrawString(label, labelFont, labelBrush, bubbleX + 7, Height - 24);
+        // Bottom-right resize grip. Click-and-drag to change display height.
+        using var gripPen = new Pen(Color.FromArgb(105, 130, 166), 1.7f);
+        for (var n = 0; n < 3; n++)
+            g.DrawLine(gripPen, Width - 16 + n * 5, Height - 5,
+                      Width - 5, Height - 16 + n * 5);
         // 'status' is intentionally available in the window title for debugging.
         Text = "Satou — " + status + " | " + spriteStatus;
     }
