@@ -89,7 +89,7 @@ class GuiChatVoiceLoopTests(unittest.TestCase):
         self.assertEqual(voice.phase, VoicePhase.PROCESSING)
         voice._worker.join(3)
         self.assertFalse(voice._worker.is_alive())
-        self.assertEqual(assistant.queries, ["!local Apa kabar?"])
+        self.assertEqual(assistant.queries, ["Apa kabar?"])
         self.assertEqual(feed.messages, [("chat-1", "Satou menjawab", False)])
         action, payload = voice.events.get_nowait()
         self.assertEqual(action, "done")
