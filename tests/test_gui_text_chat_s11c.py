@@ -136,6 +136,24 @@ class GuiChatVoiceLoopTests(unittest.TestCase):
         self.assertTrue(voice._handle(action, payload))
         self.assertEqual(voice.phase, VoicePhase.IDLE)
 
+    def test_cancelled_typed_chat_unblocks_gui_with_error(self):
+        assistant = self.StubAssistant()
+        feed = self.FakeFeed()
+        voice = VoiceEngine(assistant)
+        class CancelledAssistant(self.StubAssistant):
+            def reply_stream(self, text, cancel=None):
+                cancel.set()
+                yield "partial output"
+        voice.assistant = CancelledAssistant()
+        voice._handle("gui_chat", ("chat-cancel", "Tolong jelaskan", feed))
+        voice._worker.join(3)
+        self.assertEqual(feed.messages, [
+            ("chat-cancel", "Pertanyaan teks dibatalkan.", True),
+        ])
+        action, payload = voice.events.get_nowait()
+        self.assertTrue(voice._handle(action, payload))
+        self.assertEqual(voice.phase, VoicePhase.IDLE)
+
     def test_chat_cannot_preempt_voice_confirmation(self):
         assistant = self.StubAssistant()
         feed = self.FakeFeed()
