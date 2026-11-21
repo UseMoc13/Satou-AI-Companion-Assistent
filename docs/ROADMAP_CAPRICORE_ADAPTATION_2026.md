@@ -34,29 +34,51 @@ environment. Preserve working Satou functionality and user control.
   - [Licensing](https://github.com/CapriChooms/CapriCore/blob/main/docs/licensing.md)
   - [Character rights](https://github.com/CapriChooms/CapriCore/blob/main/docs/character-assets.md)
 
-## Architecture decision
+## Architecture decision — UPDATED after Capri Desktop review
 
-**Retain Python Satou as the authoritative backend** for conversation,
-voice, routing and permission checks. **Do not fork/replace it with
-OpenClaw**, and do not migrate the whole runtime to Node.js as a
-prerequisite for an avatar. Treat GUI as an optional client.
+**Python remains authoritative** for conversation, STT/TTS, local/cloud
+inference, SQLite memory, screen permissions and all tool execution.
+The visible character is a separate, optional **Windows frontend**.
 
-Candidate UI choices for an isolated spike:
-1. **Python lightweight desktop shell** (e.g. PySide6 or equivalent):
-   minimal runtime integration and simple native IPC; existing CapriCore
-   JavaScript is not drop-in reusable and must be reimplemented where needed.
-2. **Electron renderer** with a narrow, separately supervised Python
-   backend: most practical if direct reuse of CapriCore's GPL-covered
-   animation/UI modules materially saves work; costs additional RAM and
-   security/packaging complexity. Need CSP, limited IPC, no arbitrary
-   renderer-to-Python tool calls.
-3. Full CapriCore/OpenClaw replacement: **rejected as a default** because
-   it discards Satou's tested Python modules and introduces a large new
-   tool/permission ecosystem. May be studied in a separate sandbox only.
+**Provisional first implementation:** C# WinForms on .NET 10, using
+the existing Python core behind a strictly allowlisted, local IPC
+contract. This choice is **not yet final** until real Windows measurement
+against equivalent PySide6 and (if warranted) Electron prototypes.
+CapriCore (Electron) is the reference for conversation coordination,
+event handling, and permission boundaries. Capri Desktop (C# WinForms)
+is the reference for window geometry, 2D animation and companion UX.
 
-Choose UI implementation **after** measuring startup, idle RAM/CPU,
-frame rate and reliable shutdown on the actual Windows laptop.
-Neither Electron nor PySide6 is preselected as the winning implementation.
+A direct fork of CapriCore/OpenClaw or a replacement of Satou's Python
+AI stack is **not required**. Do not copy unrelated tool executors,
+remote-control integrations or plugin runners merely for the avatar.
+
+**Visual design decision:**
+- **Primary mode:** `chibi`, 2D PNG sprite/sprite-sheet and optional
+  layered mouth/eye frames. Height in physical display pixels configurable
+  from **80–600 px**, default **200 px**. This includes mini desktop pets
+  and taller Capri-like chibi companions in **one resizable mode**.
+- **Optional mode:** `full`, independent high-resolution 2D asset
+  profile displayed at **300–900 px**, initial default **450 px**.
+  Larger mode is not just stretching a low-resolution sprite.
+- Preserve aspect ratio, a fixed ground anchor, consistent hitbox and
+  per-monitor DPI coordinates. User should later be able to resize with
+  settings presets, mouse wheel and drag handle, including persistence.
+- Live2D is **not an MVP dependency**. Skin/profile format should permit
+  future additional renderers after proper benchmarking.
+- A single backend persona, history, voice and tool registry across
+  avatar visual modes. Changing size/mode must never reload the LLM.
+- All artwork must be original/appropriately licensed or temporary
+  non-sensitive geometric placeholders. Avoid uploading Capri
+  fan-character assets into Satou's tracked repository.
+
+**Current implementation (preview, not final GUI):** `apps/satou-desktop`
+contains a WinForms .NET 10 standalone form with a geometric placeholder,
+wheel/context-menu resizing, mode/anchor previews and a subprocess
+connection to `satou.desktop_bridge.stdio`. That Python process accepts
+only `bridge.ping`, `avatar.preview` and `bridge.shutdown`.
+It does **not** connect to the AI, microphone, screen, cloud or tools.
+The bridge is not intended as a privileged general-purpose API.
+Windows compilation and UI performance still require owner testing.
 
 ## License and data boundaries
 
@@ -72,13 +94,24 @@ An invitation to collaborators, sending an EXE, or a public repo may
 change the distribution analysis; being noncommercial is not the same
 as having no obligations.
 
-**Do not assume character artwork, sprites, franchise designs, voice
-identity or recordings are licensed under GPL**. Prefer new, clearly
-permitted Satou character assets even for prototypes; never upload a
-Capri character/voice pack to Satou without verifying its separate
-terms. API keys, recordings, screenshots, model weights and personal
-memory must remain outside tracked Git files. Keep a visible
-license/provenance ledger in the private repo.
+**Two different upstream licenses:**
+- CapriCore: GPL-3.0-only for its original code, explicitly not a blanket
+  license over Capri/Cyberpunk character artwork, voices, designs.
+- `lachydotmcg/capri-desktop`: PolyForm Noncommercial 1.0.0, including
+  required attribution notices for reused parts. The license expressly
+  permits personal, noncommercial research and experimentation; it does
+  not authorize unrestricted commercial redistribution or override all
+  third-party fan-character rights. Recording exact source revisions,
+  license text/notices and provenance is required if code is reused.
+  Do not assume PolyForm and GPL source are distribution-compatible as
+  a combined derivative.
+- For the **initial prototype**, use only original generated geometric
+  placeholders, not upstream sprite/voice packs. Uncertain Capri assets
+  remain outside Git until their terms are checked.
+
+API keys, private WAVs, screenshots, model weights and personal memories
+must remain outside tracked Git files. Keep a visible license/provenance
+ledger in the private repo.
 
 ## Roadmap — sequence and exit criteria
 
@@ -90,11 +123,13 @@ Tasks:
 - Inventory Satou entry points: `satou/core/assistant.py`,
   `satou/core/router.py`, `satou/voice/engine.py`,
   `satou/tools/structured_router_s10.py`, memory store/retrieval and UIA/OCR.
-- Catalog CapriCore candidates with **direct reuse / port / concepts only /
-  defer** disposition. Record GPL licenses and dependency chain.
-- Define an explicit IPC/Event contract and data-minimization rules;
-  register baseline warm and cold performance (chat TTFT, voice E2E,
-  idle/warm RAM/VRAM, CPU and cancellation).
+- Catalog **both CapriCore and Capri Desktop** candidates with
+  **direct reuse / port / concepts only / defer** disposition. Record
+  GPL versus PolyForm licenses and any special character/voice rights.
+- Define explicit IPC/Event contracts and data minimization. Build
+  **tool-free preview** before any real voice/core binding.
+- Register Windows baseline warm and cold performance (chat TTFT,
+  voice E2E, idle/warm RAM/VRAM, CPU and cancellation).
 - Avoid editing original voice/STT implementation in this audit.
 
 **Exit:** reproducible Windows baseline; audit and candidate integration
@@ -122,32 +157,46 @@ Tasks:
 does not replay actions; wrong/late tool results cannot alter another turn;
 existing F8, TARGET and YA remain independent.
 
-### S10.7 — Desktop UI feasibility spike — P0
+### S10.7 — Windows desktop avatar feasibility spike — P0
 
 Tasks:
-- On a **separate prototype**, compare the Python UI shell and Electron
-  client with the same placeholder, licensed Satou-neutral sprite.
-- Test transparent always-on-top window, click-through outside the
-  character, drag, multi-monitor DPI, minimization, tray, focus,
-  power/sleep, close/unload and event delivery.
-- Maintain a one-directional read-only status/event channel; no
-  arbitrary file/process/screen access from GUI.
-- Profile idle CPU/RAM, UI frame time and cold startup with voice and
-  Ollama separately on/off.
+- **First prototype: C# WinForms .NET 10 + Python preview bridge**,
+  checked in under `apps/satou-desktop`. This uses original temporary
+  placeholder geometry, no imported Capri art. It is a display shell,
+  not the new Satou voice entry point.
+- Benchmark equivalent **PySide6** and (only if useful) **Electron**
+  display shells at identical displayed size, sprite complexity and FPS.
+- Test 80/120/200/300/600 px chibi mode and 300/450/900 px full
+  mode, maintaining aspect ratio, ground anchor and correct mouse hitbox.
+  Clamp oversized windows to the working area as appropriate.
+- Test per-pixel transparency (vs key-color MVP), window drag,
+  optional click-through, DPI 100/125/150%, multi-monitor, hide/show,
+  focus, tray, lock/sleep and clean process shutdown. These advanced
+  requirements are **not** claimed by the initial placeholder.
+- Keep GUI → Python communication allowlisted and **tool-free**.
+  Do not send screenshots, WAV, personal memory or cloud prompts in
+  this first iteration. Confirm stale/oversized IPC messages fail closed.
+- Profile idle CPU/RAM, UI frame time and cold startup separately
+  from Whisper, TTS and Ollama; test 10–30 FPS idle/active targets.
 
-**Exit:** one renderer selected with documented measurements and
-fallback; reliable start/stop on the user's Windows machine. A GUI
-that needs significant extra GPU residency is rejected.
+**Exit:** owner compiles and tests WinForms preview; focused/full
+Python regression passes; a comparative benchmark supports renderer
+selection. No new privileged UI bridge is introduced by accident.
 
 ### S11 — Visible Satou Avatar MVP — P1
 
 Tasks:
-- Implement Satou's own approved 2D character assets; idle/listening/
-  thinking/speaking/error animations from event bus.
+- Replace placeholder with **Satou's own approved chibi sprite sheet**,
+  high-resolution full-size asset profile and a versioned profile
+  manifest. Ensure body, mouth, eyes and ground anchors align.
+- Implement idle/listening/thinking/speaking/error animation through
+  the validated Python→GUI event bus. Character size/mode changes
+  must not alter AI context or voice pipelines.
 - Independent mouth-state animation, speech subtitle and compact chat
   bubble; audio playback remains authoritative.
-- User actions: show/hide, reposition, size, mute, PTT, stop, Esc;
-  terminal F7 remains the stable correction path initially.
+- User actions: show/hide, reposition, saved resize presets and
+  mouse-driven scaling, chibi/full switch, mute, PTT, stop, Esc.
+  Terminal F7 remains the stable correction path initially.
 - No perpetual screen or camera capture; no autonomous roaming initially.
 - Responsive reduced-motion and static-avatar fallbacks.
 
@@ -260,7 +309,10 @@ measured gains/tradeoffs and no regression in permission boundaries.
 | --- | --- | --- |
 | `packages/core/src/turn-coordinator.mjs` | Port concept to Python, tests | Preserve Python core and stage ordering |
 | `docs/context-management.md` | Adapt policies, not fixed 32K configuration | Satou hardware/context must be measured |
-| `apps/desktop/avatar-*.mjs` | Reuse GPL-covered implementation **only if Electron wins**; otherwise port | Electron APIs and graphical dependency chain |
+| `apps/desktop/avatar-*.mjs` | Adapt renderer/events only if Electron wins | Electron APIs and graphical dependency chain |
+| Capri Desktop `app/Ledges.cs` / `app/Arrange.cs` | Evaluate Win32 geometry port to WinForms | Cross-file dependencies; PolyForm notices |
+| Capri Desktop `app/Animations.cs` / sprite loaders | Evaluate extract/port only after dependency audit | Editor and runtime not wholly independent |
+| Capri Desktop `app/ModApi.cs` | Defer or adapt concept | Arbitrary code plugin execution increases attack surface |
 | Avatar sprites / character audio | **Do not copy by default** | Separate rights from program GPL |
 | Model/GPU budget UI | Adapt principles; implement Satou-specific probes | 4 GiB VRAM, CPU voice baseline |
 | `docs/personality.md`, `docs/initiative.md` | Adapt behavior/UX concepts, retain independent safety settings | No trust in persona instructions for authorization |
@@ -283,11 +335,26 @@ measured gains/tradeoffs and no regression in permission boundaries.
 5. Fail closed on cancellation, process crashes, stale observations,
    unsupported model capabilities and revoked permissions.
 
-## Immediate first iteration
+## Progress snapshot — 21 Nov 2026
 
-**S10.6A only.** Inventory copied code candidates and dependency/license
-chain; add a read-only baseline profiler and an integration-contract
-test fixture, then ask the owner to run Windows tests. No new model,
-GUI runtime, avatar assets or permissions are installed in S10.6A.
+**Implemented on branch** (not a completed Windows acceptance gate):
 
-Later work may start S10.6B after the baseline is reproducible.
+- `satou/desktop_bridge/protocol.py`: strict JSONL v1 envelope,
+  allowlisted visual-only requests, size/mode/anchor validation.
+- `satou/desktop_bridge/stdio.py`: isolated subprocess bridge with
+  ephemeral state; no AI, tools, screenshots, network or persistence.
+- `tests/test_desktop_bridge_s10_6.py`: safety, size bounds,
+  malformed requests, oversized input and shutdown tests.
+- `apps/satou-desktop`: preliminary WinForms .NET 10 tool-free GUI,
+  original geometric placeholder, mouse-wheel resize, chibi/full
+  preview, context menu and stdio handshake. Requires Windows testing.
+- No Whisper/Supertonic/Ollama or existing permission code changed.
+
+**Not yet complete:** owner Windows compile/unit regression, real
+performance baseline, portable per-monitor pixel-perfect scaling,
+external user-supplied sprites, face/mouth state integration,
+persistent settings, full-size artwork, tool/session coordinator and
+benchmark-driven final GUI selection.
+
+Next owner-assisted validation is documented in
+[`docs/DESKTOP_VISUAL_S10_7_PREVIEW.md`](DESKTOP_VISUAL_S10_7_PREVIEW.md).
