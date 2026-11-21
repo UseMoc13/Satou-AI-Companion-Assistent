@@ -51,6 +51,19 @@ internal static class CompanionScenePolicy
         horizontalDelta <= -threshold ? -1 :
         prior is (-1 or 1) ? prior : -1;
 
+    // Dragging idle immediately enters dangle. For an existing perch
+    // or laydown, sliding on the ledge preserves that emote; lifting
+    // about 40px upwards detaches it into dangle until release.
+    internal static bool UseDangleWhileDragging(string pose, int dx,
+        int dy, bool beyondScreen)
+    {
+        if (Math.Abs((long)dx) + Math.Abs((long)dy) <= 6) return false;
+        if (beyondScreen) return true;
+        if (pose is "perch" or "laydown" or "sleep")
+            return dy <= -40;
+        return true;
+    }
+
     // Choose the nearest valid ledge, never the first window by Z order.
     internal static int NearestSurfaceIndex(Point reference,
         IReadOnlyList<Point> candidates)
