@@ -220,6 +220,7 @@ public sealed class AvatarForm : Form
         };
         FormClosing += (_, _) => {
             dock?.AllowClose();
+            StopScene(true);
             SaveVisualPreferences();
             StopPreviewBridge();
         };
@@ -826,13 +827,13 @@ public sealed class AvatarForm : Form
             if (scenePoseUntil >= 0 && now >= scenePoseUntil)
                 StopScene(true);
             else if (scenePose == "wake" &&
-                     now - scenePoseStartedAt >= 900)
+                     now - scenePoseStartedAt >= 867)
             {
                 if (sceneSeated) SetScenePose("perch", seated: true, window: sceneWindow);
                 else StopScene();
             }
             else if (scenePose == "glitch" &&
-                     now - scenePoseStartedAt >= 850)
+                     now - scenePoseStartedAt >= 667)
             {
                 if (sceneSeated) SetScenePose("perch", seated: true, window: sceneWindow);
                 else StopScene();
@@ -1165,7 +1166,7 @@ public sealed class AvatarForm : Form
 
     private void ReloadSpriteAssets()
     {
-        StopScene();
+        StopScene(true);
         StopWalk();
         var root = FindProjectRoot();
         SpriteAssets? loaded = null;
@@ -1212,7 +1213,7 @@ public sealed class AvatarForm : Form
 
     private bool SelectPack(string id)
     {
-        StopScene();
+        StopScene(true);
         CancelDockHide();
         var root = FindProjectRoot();
         if (root == null || !AvatarPreferences.ValidPackId(id)) return false;
@@ -1397,7 +1398,7 @@ public sealed class AvatarForm : Form
 
     private void SetHeight(int proposed)
     {
-        StopScene();
+        StopScene(true);
         StopWalk();
         // User resize/pose changes invalidate screen-to-dock FX anchors.
         if (transit.Active) CancelDockHide();
@@ -1736,7 +1737,6 @@ public sealed class AvatarForm : Form
             return;
         }
         if (e.Button != MouseButtons.Left) return;
-        StopScene(false);
         CancelDockHide(); // Manual interaction overrides pending disappearance.
         mouseStart = MousePosition;
         windowStart = Location;
@@ -1749,8 +1749,13 @@ public sealed class AvatarForm : Form
         base.OnMouseMove(e);
         var now = MousePosition;
         if (dragging)
-            Location = new Point(windowStart.X + now.X - mouseStart.X,
-                                 windowStart.Y + now.Y - mouseStart.Y);
+        {
+            int dx = now.X - mouseStart.X;
+            int dy = now.Y - mouseStart.Y;
+            if (Math.Abs(dx) + Math.Abs(dy) > 6 && scenePose != "idle")
+                StopScene(false);
+            Location = new Point(windowStart.X + dx, windowStart.Y + dy);
+        }
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
