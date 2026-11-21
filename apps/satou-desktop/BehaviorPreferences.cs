@@ -51,7 +51,11 @@ internal sealed record BehaviorPreferences(
     int SceneMoveMinDistance = 60,
     int SceneMoveMaxDistance = 240,
     int SceneMoveMinSpeed = 120,
-    int SceneMoveMaxSpeed = 320)
+    int SceneMoveMaxSpeed = 320,
+    int SceneMoveMinIntervalSeconds = 30,
+    int SceneSleepSeconds = 90,
+    int ScenePerchSeconds = 90,
+    int SceneLaydownSeconds = 75)
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
@@ -78,6 +82,11 @@ internal sealed record BehaviorPreferences(
         SceneIntervalSeconds is >= 30 and <= 360 &&
         SceneIdleGlitchSeconds is >= 5 and <= 180 &&
         SceneMoveIntervalSeconds is >= 15 and <= 360 &&
+        SceneMoveMinIntervalSeconds is >= 15 and <= 360 &&
+        SceneMoveMinIntervalSeconds <= SceneMoveIntervalSeconds &&
+        SceneSleepSeconds is >= 5 and <= 600 &&
+        ScenePerchSeconds is >= 5 and <= 600 &&
+        SceneLaydownSeconds is >= 5 and <= 600 &&
         SceneMoveMinDistance is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
         SceneMoveMaxDistance is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
         SceneMoveMinDistance <= SceneMoveMaxDistance &&
@@ -121,7 +130,9 @@ internal sealed record BehaviorPreferences(
                 "SceneIdleGlitchEnabled", "SceneIdleGlitchSeconds",
                 "SceneRandomMovement", "SceneMoveIntervalSeconds",
                 "SceneMoveMinDistance", "SceneMoveMaxDistance",
-                "SceneMoveMinSpeed", "SceneMoveMaxSpeed"
+                "SceneMoveMinSpeed", "SceneMoveMaxSpeed",
+                "SceneMoveMinIntervalSeconds", "SceneSleepSeconds",
+                "ScenePerchSeconds", "SceneLaydownSeconds"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -162,7 +173,9 @@ internal sealed record BehaviorPreferences(
                          "SceneIntervalSeconds" or "SceneIdleGlitchSeconds" or
                          "SceneMoveIntervalSeconds" or "SceneMoveMinDistance" or
                          "SceneMoveMaxDistance" or "SceneMoveMinSpeed" or
-                         "SceneMoveMaxSpeed"))
+                         "SceneMoveMaxSpeed" or "SceneMoveMinIntervalSeconds" or
+                         "SceneSleepSeconds" or "ScenePerchSeconds" or
+                         "SceneLaydownSeconds"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
