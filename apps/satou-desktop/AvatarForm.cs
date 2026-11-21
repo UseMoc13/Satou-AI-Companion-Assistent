@@ -72,7 +72,7 @@ public sealed class AvatarForm : Form
 
     private Size ComputeSize()
     {
-        return new Size(Math.Max(130, (int)(avatarHeight * 0.77) + 28),
+        return new Size(Math.Max(130, (int)(avatarHeight * 0.95) + 28),
                         avatarHeight + 35);
     }
 
