@@ -168,7 +168,8 @@ internal sealed class SpriteAssets : IDisposable
         }
         catch (Exception exc) when (exc is IOException or JsonException
                                    or ArgumentException or UnauthorizedAccessException
-                                   or InvalidOperationException or OutOfMemoryException)
+                                   or InvalidOperationException or OutOfMemoryException
+                                   or System.Runtime.InteropServices.ExternalException)
         {
             foreach (var image in loaded.Values) image.Image.Dispose();
             status = "Invalid sprites (fallback)";
