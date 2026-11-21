@@ -647,6 +647,7 @@ internal sealed class SettingsForm : Form
         Number("Tidur (%)", "50–150%; 100% = skala asli dari ukuran avatar global.",
             50, 150, p => p.CapriSleepScale, (p, v) => p with { CapriSleepScale = v });
         Preview("sleep", "Uji tidur");
+        Preview("wake", "Uji bangun · skala global");
         panel.Controls.Add(TextLine("DUDUK · TASKBAR", 30, true));
         Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
             -200, 200, p => p.CapriPerchTaskbarX, (p, v) => p with { CapriPerchTaskbarX = v });
@@ -664,13 +665,21 @@ internal sealed class SettingsForm : Form
             -200, 200, p => p.CapriPerchWindowX, (p, v) => p with { CapriPerchWindowX = v });
         Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
             -200, 200, p => p.CapriPerchWindowY, (p, v) => p with { CapriPerchWindowY = v });
-        Preview("perch-window", "Uji pose");
+        Number("Jarak dari ujung (px)", "Batas minimum pusat pose dari ujung kiri/kanan; otomatis diperkecil pada jendela sempit.",
+            0, 400, p => p.CapriPerchWindowInset, (p, v) => p with { CapriPerchWindowInset = v });
+        Number("Arah hadap", "0 Acak · 1 Ke tengah · 2 Ke luar · 3 Kiri · 4 Kanan · 5 Pertahankan.",
+            0, 5, p => p.CapriPerchWindowFacing, (p, v) => p with { CapriPerchWindowFacing = v });
+        Preview("perch-window", "Uji pose acak");
         panel.Controls.Add(TextLine("BERBARING · JENDELA", 30, true));
         Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
             -200, 200, p => p.CapriLaydownWindowX, (p, v) => p with { CapriLaydownWindowX = v });
         Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
             -200, 200, p => p.CapriLaydownWindowY, (p, v) => p with { CapriLaydownWindowY = v });
-        Preview("lay-window", "Uji pose");
+        Number("Jarak dari ujung (px)", "Batas minimum pusat pose dari ujung kiri/kanan; otomatis diperkecil pada jendela sempit.",
+            0, 400, p => p.CapriLaydownWindowInset, (p, v) => p with { CapriLaydownWindowInset = v });
+        Number("Arah hadap", "0 Acak · 1 Ke tengah · 2 Ke luar · 3 Kiri · 4 Kanan · 5 Pertahankan.",
+            0, 5, p => p.CapriLaydownWindowFacing, (p, v) => p with { CapriLaydownWindowFacing = v });
+        Preview("lay-window", "Uji pose acak");
         var reset = new Button {
             Text = "Reset pose", Width = 118, Height = 32,
             FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground
@@ -681,7 +690,9 @@ internal sealed class SettingsForm : Form
                 CapriPerchTaskbarX = 0, CapriPerchTaskbarY = 0,
                 CapriLaydownTaskbarX = 0, CapriLaydownTaskbarY = 0,
                 CapriPerchWindowX = 0, CapriPerchWindowY = 0,
-                CapriLaydownWindowX = 0, CapriLaydownWindowY = 0
+                CapriLaydownWindowX = 0, CapriLaydownWindowY = 0,
+                CapriPerchWindowInset = 100, CapriLaydownWindowInset = 160,
+                CapriPerchWindowFacing = 1, CapriLaydownWindowFacing = 1
             });
             syncing = true;
             try {
@@ -689,7 +700,7 @@ internal sealed class SettingsForm : Form
             }
             finally { syncing = false; }
         };
-        panel.Controls.Add(SettingRow("Reset kalibrasi", "Semua skala kembali 100%, offset kembali 0; preferensi lain tetap.", reset, 88));
+        panel.Controls.Add(SettingRow("Reset kalibrasi", "Skala 100%, offset 0, jarak ujung dan arah kembali default; preferensi lain tetap.", reset, 88));
         Preview("idle", "Akhiri preview");
         return page;
     }
@@ -738,6 +749,7 @@ internal sealed class SettingsForm : Form
             (p, v) => p with { SceneRandomEvents = v });
 
         panel.Controls.Add(TextLine("GLITCH SAAT IDLE", 30, true));
+        Number("Peluang glitch timer (%)", "0 = tidak pernah; 100 = setiap kesempatan valid.", 0, 100, 1, current.SceneGlitchChance, (p, v) => p with { SceneGlitchChance = v });
         Toggle("Glitch otomatis",
             "Saat master aktif, buat glitch singkat dengan interval terpisah dan lebih sering.",
             current.SceneIdleGlitchEnabled,
@@ -748,6 +760,7 @@ internal sealed class SettingsForm : Form
             (p, v) => p with { SceneIdleGlitchSeconds = v });
 
         panel.Controls.Add(TextLine("GERAKAN ACAK · 4 ARAH", 30, true));
+        Number("Peluang berjalan (%)", "0 = tidak pernah; 100 = setiap kesempatan valid.", 0, 100, 1, current.SceneMoveChance, (p, v) => p with { SceneMoveChance = v });
         Toggle("Random walking",
             "Kiri, kanan, naik, turun; arah, jarak, dan kecepatan dipilih dalam rentang di bawah.",
             current.SceneRandomMovement,
@@ -822,6 +835,7 @@ internal sealed class SettingsForm : Form
         maxSpeed.ValueChanged += SyncRanges;
 
         panel.Controls.Add(TextLine("PERUBAHAN ARAH HADAP", 30, true));
+        Number("Peluang berbalik (%)", "0 = tidak pernah; 100 = setiap kesempatan valid.", 0, 100, 1, current.SceneTurnChance, (p, v) => p with { SceneTurnChance = v });
         Toggle("Random turn kiri / kanan",
             "Capri berganti menghadap kiri/kanan tanpa berjalan atau teleport.",
             current.SceneRandomTurn,
@@ -843,6 +857,23 @@ internal sealed class SettingsForm : Form
             "Default OFF. Hanya membaca posisi/batas jendela, bukan layar atau teks.",
             current.SceneWindowPerch,
             (p, v) => p with { SceneWindowPerch = v });
+        panel.Controls.Add(TextLine("BOBOT EVENT ACAK", 30, true));
+        panel.Controls.Add(TextLine("Bobot relatif 0–100, bukan persentase langsung. 0 menonaktifkan pilihan; bobot aktif dinormalisasi. Jika semua 0, hasil idle.", 90));
+        Number("Lewati event / Idle", "Bobot 0–100.", 0, 100, 1, current.SceneWeightIdle, (p, v) => p with { SceneWeightIdle = v });
+        Number("Glitch", "Bobot 0–100.", 0, 100, 1, current.SceneWeightGlitch, (p, v) => p with { SceneWeightGlitch = v });
+        Number("Menari", "Bobot 0–100.", 0, 100, 1, current.SceneWeightDance, (p, v) => p with { SceneWeightDance = v });
+        Number("Tidur", "Bobot 0–100.", 0, 100, 1, current.SceneWeightSleep, (p, v) => p with { SceneWeightSleep = v });
+        Number("Duduk", "Bobot 0–100.", 0, 100, 1, current.SceneWeightPerch, (p, v) => p with { SceneWeightPerch = v });
+        Number("Berbaring", "Bobot 0–100.", 0, 100, 1, current.SceneWeightLaydown, (p, v) => p with { SceneWeightLaydown = v });
+        Number("Teleport", "Bobot 0–100.", 0, 100, 1, current.SceneWeightTeleport, (p, v) => p with { SceneWeightTeleport = v });
+        panel.Controls.Add(TextLine("BOBOT EVENT SETELAH TELEPORT", 30, true));
+        panel.Controls.Add(TextLine("Bobot relatif 0–100, bukan persentase langsung. 0 menonaktifkan pilihan; bobot aktif dinormalisasi. Jika semua 0, hasil idle.", 90));
+        Number("Idle", "Bobot 0–100.", 0, 100, 1, current.SceneLandingIdle, (p, v) => p with { SceneLandingIdle = v });
+        Number("Glitch", "Bobot 0–100.", 0, 100, 1, current.SceneLandingGlitch, (p, v) => p with { SceneLandingGlitch = v });
+        Number("Menari", "Bobot 0–100.", 0, 100, 1, current.SceneLandingDance, (p, v) => p with { SceneLandingDance = v });
+        Number("Tidur", "Bobot 0–100.", 0, 100, 1, current.SceneLandingSleep, (p, v) => p with { SceneLandingSleep = v });
+        Number("Duduk", "Bobot 0–100.", 0, 100, 1, current.SceneLandingPerch, (p, v) => p with { SceneLandingPerch = v });
+        Number("Berbaring", "Bobot 0–100.", 0, 100, 1, current.SceneLandingLaydown, (p, v) => p with { SceneLandingLaydown = v });
         panel.Controls.Add(TextLine("DURASI POSE", 30, true));
         Number("Tidur / Sleep (detik)",
             "5–600 detik. Berlaku untuk emote manual dan event acak.",
