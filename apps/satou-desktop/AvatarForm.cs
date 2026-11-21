@@ -365,6 +365,10 @@ public sealed class AvatarForm : Form
     private void ApplyBehaviorPreferences(BehaviorPreferences preferences)
     {
         if (!preferences.Valid) return;
+        if (!preferences.CapriDropRestEnabled ||
+            preferences.CapriDropRestDelay != behaviorPreferences.CapriDropRestDelay ||
+            preferences.CapriDropRestMode != behaviorPreferences.CapriDropRestMode)
+            dropRestDue = -1;
         bool familyChanged =
             behaviorPreferences.CapriDesktopPose != preferences.CapriDesktopPose;
         bool transitConfigurationChanged =
@@ -780,6 +784,7 @@ public sealed class AvatarForm : Form
     private void RunEmoteAction(string action)
     {
         if (closing) return;
+        dropRestDue = -1;
         if (action == "hide") { QuickRecallHide(); return; }
         if (action is "face-left" or "face-right")
         {
@@ -1043,10 +1048,11 @@ public sealed class AvatarForm : Form
             dockExit.Active || sceneTeleportStartedAt >= 0 || scenePose != "idle" ||
             Location != dropRestOrigin || settingsPanel?.Visible == true ||
             chatPanel?.Visible == true)
-        { dropRestDue = -1; return false; }
+        { dropRestDue = -1; UpdateAnimationCadence(); return false; }
         if (!CompanionScenePolicy.DropReady(dropRestDue, now, dropRestOrigin, Location))
             return true;
         dropRestDue = -1;
+        UpdateAnimationCadence();
         var screen = Screen.FromPoint(dropRestPointer);
         int bodyX = Left + Width / 2, feetY = Top + Height - 7;
         string pose = dropRestPose;
@@ -1060,8 +1066,8 @@ public sealed class AvatarForm : Form
                     work.Bottom, work.Right, screen.Bounds.Bottom), bodyX, feetY,
                     dropRestPointer) == int.MaxValue ||
                 !CompanionWindowSurfaces.TryTaskbar(screen, Size, height,
-                    out target, Location, lying: pose == "laydown",
-                    offset: PoseOffset(pose, true))) return false;
+                    out target, new Point(Location.X + PoseOffset(pose, true).X, Location.Y),
+                    lying: pose == "laydown", offset: PoseOffset(pose, true))) return false;
         }
         else
         {
@@ -1954,6 +1960,7 @@ public sealed class AvatarForm : Form
         // Switch the render policy BEFORE ending an exit; RecallOut can
         // immediately start a return entrance and must see Static already.
         motionMode = value;
+        if (value == "static") dropRestDue = -1;
         if (value == "static" && transit.Active)
             CompleteDockTransit();
         if (value == "static")
@@ -2250,7 +2257,7 @@ public sealed class AvatarForm : Form
                     }
                     lipSync.SetPhase(value, Environment.TickCount64);
                     voicePhase = value;
-                    if (value != "idle") introStartedAt = -1;
+                    if (value != "idle") { dropRestDue = -1; introStartedAt = -1; }
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
                     if (chatPanel?.TakeVoiceAutoOpen(value) == true)
@@ -2559,10 +2566,10 @@ public sealed class AvatarForm : Form
                 ArmDropRest(MousePosition);
             }
             else if (dragMoved && scenePose == "idle") ArmDropRest(MousePosition);
+            EnsureTopmost(force: true);
             if (dragMoved) {
                 UpdateAnimationCadence();
                 SaveVisualPreferences();
-                EnsureTopmost(force: true);
                 Invalidate();
             }
         }
