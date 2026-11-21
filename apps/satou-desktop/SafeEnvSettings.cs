@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
@@ -23,11 +24,40 @@ internal static class SafeEnvSettings
             ["SATOU_LLM_STREAMING"] = "true",
             ["SATOU_VOICE_CONCISE"] = "false",
             ["SATOU_NUM_CTX"] = "4096",
+            ["SATOU_MODEL_EMBED"] = "embeddinggemma",
+            ["SATOU_LANGUAGE"] = "id",
+            ["SATOU_STT_BEAM"] = "5",
+            ["SATOU_STT_LANGUAGE_MODE"] = "fixed",
+            ["SATOU_VOICE_WARMUP"] = "true",
+            ["SATOU_TTS_CHUNKED"] = "true",
+            ["SATOU_SUPERTONIC_SPEED"] = "1.05",
+            ["SATOU_SUPERTONIC_STEPS"] = "8",
+            ["SATOU_SUPERTONIC_LIVE_STREAM"] = "false",
+            ["SATOU_MAX_TOKENS"] = "128",
+            ["SATOU_VOICE_MAX_TOKENS"] = "256",
+            ["SATOU_VOICE_CONCISE_MAX_TOKENS"] = "160",
+            ["SATOU_OLLAMA_KEEP_ALIVE"] = "30m",
+            ["SATOU_PROFILE"] = "true",
+            ["SATOU_TTS_CHUNK_CHARS"] = "145",
         };
 
     private static readonly Regex ModelName = new(
         @"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,95}$",
         RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static readonly Regex KeepAlive = new(
+        @"^(?:0|-1|[1-9][0-9]{0,3}[smh])$",
+        RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
+    private static bool IsNumber(string value, int min, int max) =>
+        int.TryParse(value, NumberStyles.Integer,
+                     CultureInfo.InvariantCulture, out var number)
+        && number >= min && number <= max;
+
+    private static bool IsDecimal(string value, double min, double max) =>
+        double.TryParse(value, NumberStyles.Float,
+                        CultureInfo.InvariantCulture, out var number)
+        && double.IsFinite(number) && number >= min && number <= max;
 
     private static bool IsValid(string key, string value)
     {
@@ -35,12 +65,24 @@ internal static class SafeEnvSettings
             return false;
         return key switch {
             "SATOU_MODEL_CHAT" or "SATOU_MODEL_FAST" or "SATOU_MODEL_VISION"
+              or "SATOU_MODEL_EMBED"
                 => ModelName.IsMatch(value),
             "SATOU_STT_MODEL" => value is "tiny" or "base" or "small" or "medium",
             "SATOU_TTS_BACKEND" => value is "auto" or "supertonic" or "piper" or "windows",
             "SATOU_LLM_STREAMING" or "SATOU_VOICE_CONCISE"
+              or "SATOU_VOICE_WARMUP" or "SATOU_TTS_CHUNKED"
+              or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_PROFILE"
                 => value is "true" or "false",
-            "SATOU_NUM_CTX" => int.TryParse(value, out var n) && n is >= 1024 and <= 32768,
+            "SATOU_LANGUAGE" => value is "id" or "en",
+            "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
+            "SATOU_NUM_CTX" => IsNumber(value, 1024, 32768),
+            "SATOU_STT_BEAM" => IsNumber(value, 1, 10),
+            "SATOU_SUPERTONIC_STEPS" => IsNumber(value, 1, 32),
+            "SATOU_SUPERTONIC_SPEED" => IsDecimal(value, 0.5, 2.0),
+            "SATOU_MAX_TOKENS" or "SATOU_VOICE_MAX_TOKENS"
+              or "SATOU_VOICE_CONCISE_MAX_TOKENS" => IsNumber(value, 32, 4096),
+            "SATOU_TTS_CHUNK_CHARS" => IsNumber(value, 40, 1000),
+            "SATOU_OLLAMA_KEEP_ALIVE" => KeepAlive.IsMatch(value),
             _ => false,
         };
     }
