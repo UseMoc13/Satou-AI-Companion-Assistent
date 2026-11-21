@@ -595,7 +595,7 @@ public sealed class AvatarForm : Form
     {
         if (closing) return;
         if (action == "hide") { QuickRecallHide(); return; }
-        if (stayStill && action is "teleport" or "up" or "down") return;
+        if (stayStill && action is ("teleport" or "up" or "down")) return;
         if (action == "up" || action == "down") {
             RequestVerticalMove(action == "up" ? -1 : 1);
             return;
@@ -704,7 +704,7 @@ public sealed class AvatarForm : Form
         StopWalk();
         if (sceneTeleportStartedAt >= 0) CancelSceneTeleport();
         if (pose == "glitch" &&
-            priorPose is "perch" or "laydown")
+            priorPose is ("perch" or "laydown"))
         {
             sceneResumePose = priorPose;
             sceneResumeUntil = scenePoseUntil;
@@ -1066,7 +1066,7 @@ public sealed class AvatarForm : Form
                     !transit.Active && sceneTeleportStartedAt < 0 &&
                     settingsPanel?.Visible != true &&
                     chatPanel?.Visible != true &&
-                    scenePose is "perch" or "laydown";
+                    scenePose is ("perch" or "laydown");
                 string glitchClip = scenePose == "laydown"
                     ? "laydown_glitch" : scenePose == "perch"
                     ? "perch_glitch" : "glitch";
@@ -1119,6 +1119,7 @@ public sealed class AvatarForm : Form
             case "sleep": SetScenePose("sleep", ambient: true); break;
             case "perch":
             {
+                if (stayStill) break; // no auto position changes in still mode
                 var screen = Screen.FromControl(this);
                 IntPtr targetWindow = IntPtr.Zero;
                 Point target = Point.Empty;
@@ -1134,7 +1135,8 @@ public sealed class AvatarForm : Form
             }
             case "laydown":
             {
-                if (!desktopAnimations.HasClip("laydown")) break;
+                if (stayStill) break;
+                if (desktopAnimations?.HasClip("laydown") != true) break;
                 var screen = Screen.FromControl(this);
                 IntPtr targetWindow = IntPtr.Zero;
                 Point target = Point.Empty;
