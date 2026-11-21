@@ -52,7 +52,7 @@ internal sealed class DockTransitOverlay : Form
         float distance = MathF.Max(1f, MathF.Sqrt(dx * dx + dy * dy));
         float nx = -dy / distance * radius;
         float ny = dx / distance * radius;
-        using var corridor = new GraphicsPath();
+        using var corridor = new GraphicsPath { FillMode = FillMode.Winding };
         corridor.AddPolygon(new[] {
             new PointF(a.X + nx, a.Y + ny),
             new PointF(b.X + nx, b.Y + ny),
