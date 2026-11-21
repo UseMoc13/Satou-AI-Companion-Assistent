@@ -166,7 +166,7 @@ internal static class CompanionScenePolicy
 
     internal static bool TryPlaceOnTop(Rectangle surface, Rectangle screen,
         Size actor, int displayHeight, out Point position,
-        int? preferredCenterX = null)
+        int? preferredCenterX = null, bool anchorOnly = false)
     {
         position = Point.Empty;
         if (actor.Width < 1 || actor.Height < 1 ||
@@ -177,14 +177,17 @@ internal static class CompanionScenePolicy
         // be on this screen; do not infer where invisible windows are.
         int ledgeLeft = Math.Max(surface.Left, screen.Left);
         int ledgeRight = Math.Min(surface.Right, screen.Right);
-        if (ledgeRight - ledgeLeft < Math.Max(MinimumPerchWidth, actor.Width))
+        if (ledgeRight - ledgeLeft < (anchorOnly ? MinimumPerchWidth :
+            Math.Max(MinimumPerchWidth, actor.Width)))
             return false;
         if (surface.Top < screen.Top || surface.Top >= screen.Bottom)
             return false;
         int center = Math.Clamp(preferredCenterX ?? (surface.Left + surface.Width / 2),
-            ledgeLeft + actor.Width / 2, ledgeRight - actor.Width / 2);
-        int x = Math.Clamp(center - actor.Width / 2,
-            screen.Left, screen.Right - actor.Width);
+            anchorOnly ? ledgeLeft : ledgeLeft + actor.Width / 2,
+            anchorOnly ? ledgeRight : ledgeRight - actor.Width / 2);
+        int x = anchorOnly ? center - actor.Width / 2 :
+            Math.Clamp(center - actor.Width / 2,
+                screen.Left, screen.Right - actor.Width);
         int y = surface.Top - SeatYWithinAvatar(actor, displayHeight);
         if (y < screen.Top || y + actor.Height > screen.Bottom)
             return false;
