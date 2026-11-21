@@ -885,6 +885,22 @@ public sealed class AvatarForm : Form
                     window: targetWindow, target: target, ambient: true);
                 break;
             }
+            case "laydown":
+            {
+                if (!desktopAnimations.HasClip("laydown")) break;
+                var screen = Screen.FromControl(this);
+                IntPtr targetWindow = IntPtr.Zero;
+                Point target = Point.Empty;
+                bool found = behaviorPreferences.SceneWindowPerch &&
+                    CompanionWindowSurfaces.TryFindVisibleWindow(screen,
+                        Size, avatarHeight, out targetWindow, out target);
+                if (!found)
+                    found = CompanionWindowSurfaces.TryTaskbar(screen,
+                        Size, avatarHeight, out target);
+                if (found) SetScenePose("laydown", seated: true,
+                    window: targetWindow, target: target, ambient: true);
+                break;
+            }
             case "teleport": BeginRandomSceneTeleport(); break;
         }
     }
