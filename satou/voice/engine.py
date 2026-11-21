@@ -678,6 +678,28 @@ class VoiceEngine:
                 print("  (daftar dibatasi 100 file)")
         print("[Satou] S7.2 selesai: tool baca-saja dijalankan.")
 
+    def _process_gui_chat(self, request_id: str, text: str, cancel: threading.Event,
+                          feed) -> None:
+        """Run normal local text Q&A, with shared voice/GUI turn exclusion.
+
+        Typed prompts never call the voice tool planner or command dispatcher.
+        Using '!local' forces the existing router to stay on the local model;
+        it also prevents accidental cloud overrides and model commands.
+        """
+        try:
+            chunks = self.assistant.reply_stream("!local " + text, cancel=cancel)
+            answer = "".join(chunks)
+            if not cancel.is_set() and answer.strip():
+                feed.publish_result(request_id, answer)
+            elif not cancel.is_set():
+                feed.publish_result(request_id, "Respons model kosong.", error=True)
+        except Exception as exc:
+            if not cancel.is_set():
+                feed.publish_result(request_id, "Model belum dapat menjawab: " +
+                                    type(exc).__name__, error=True)
+        finally:
+            self.events.put(("done", cancel))
+
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
             self._confirmation_prompt_started = None
@@ -688,6 +710,34 @@ class VoiceEngine:
                 self._stop_recording(discard=True)
             self._cancel.set()
             return False
+        if action == "gui_chat":
+            # Only the Windows stdout reader can submit a validated tuple.
+            if not isinstance(payload, tuple) or len(payload) != 3:
+                return True
+            request_id, text, feed = payload
+            from satou.desktop_bridge.voice_feed import validate_gui_chat
+            import json
+            line = json.dumps({
+                "version": 1, "type": "chat.submit",
+                "request_id": request_id, "payload": {"text": text},
+            }, ensure_ascii=False)
+            if validate_gui_chat(line) != (request_id, text):
+                return True
+            if self.phase != VoicePhase.IDLE or (
+                    self._worker is not None and self._worker.is_alive()):
+                feed.publish_result(request_id,
+                                    "Satou sedang sibuk; selesaikan voice terlebih dahulu.",
+                                    error=True)
+                return True
+            self._cancel = threading.Event()
+            self.phase = VoicePhase.PROCESSING
+            self._worker = threading.Thread(
+                target=self._process_gui_chat,
+                args=(request_id, text, self._cancel, feed),
+                daemon=True, name="satou-avatar-typed-chat",
+            )
+            self._worker.start()
+            return True
         if action == "warning":
             print(f"[Satou] {payload}")
         elif action == "voice_structured_approval":
