@@ -136,8 +136,14 @@ public sealed class AvatarForm : Form
             Invalidate();
         };
         UpdateAnimationCadence();
-        VisibleChanged += (_, _) => UpdateAnimationCadence();
-        Resize += (_, _) => UpdateAnimationCadence();
+        VisibleChanged += (_, _) => {
+            if (!Visible) StopWalk();
+            UpdateAnimationCadence();
+        };
+        Resize += (_, _) => {
+            if (walk.Active) StopWalk();
+            UpdateAnimationCadence();
+        };
         Shown += (_, _) => {
             dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat, SummonAvatar,
                 ApplyDockPreferences);
@@ -521,6 +527,7 @@ public sealed class AvatarForm : Form
     {
         if (!behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
             motionMode == "static" || !Visible || closing || dragging ||
+            WindowState == FormWindowState.Minimized ||
             transit.Active || dockExit.Active)
             return;
         var area = Screen.FromControl(this).WorkingArea;
