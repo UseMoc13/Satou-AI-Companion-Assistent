@@ -68,6 +68,11 @@ internal sealed class AvatarWalkController
         return (t - a / 2) / (1 - a);
     }
 
+    // Vertical movement uses the last horizontal facing, not Direction=0.
+    internal static int RenderFacing(int lastFacing, int direction, bool vertical) =>
+        vertical ? FacingAfterWalk(lastFacing, 0) :
+            FacingAfterWalk(lastFacing, direction);
+
     internal bool Active { get; private set; }
     internal Point Origin { get; private set; }
     internal Point Destination { get; private set; }
@@ -79,7 +84,8 @@ internal sealed class AvatarWalkController
     internal int VerticalDirection { get; private set; }
 
     internal bool Start(Point current, int direction, int distancePx,
-        int speedPxPerSecond, Rectangle workingArea, Size window, long now)
+        int speedPxPerSecond, Rectangle workingArea, Size window, long now,
+        bool freeEdges = false)
     {
         Cancel();
         if (direction is not (-1 or 1) ||
@@ -94,13 +100,13 @@ internal sealed class AvatarWalkController
         // previously dragged avatar to the edge of another monitor.
         int rightBound = workingArea.Right - window.Width;
         int bottomBound = workingArea.Bottom - window.Height;
-        if (current.X < workingArea.Left || current.X > rightBound ||
-            current.Y < workingArea.Top || current.Y > bottomBound)
+        if (!freeEdges && (current.X < workingArea.Left || current.X > rightBound ||
+            current.Y < workingArea.Top || current.Y > bottomBound))
             return false;
 
-        int targetX = Math.Clamp(
-            current.X + direction * distancePx,
-            workingArea.Left, rightBound);
+        int desiredX = current.X + direction * distancePx;
+        int targetX = freeEdges ? desiredX : Math.Clamp(
+            desiredX, workingArea.Left, rightBound);
         if (targetX == current.X) return false; // Already at this edge.
 
         Direction = direction;
@@ -121,7 +127,8 @@ internal sealed class AvatarWalkController
     // as horizontal walking, but never falsely claims a walking pose.
     // User-facing GUI buttons are the only entry into this movement.
     internal bool StartVertical(Point current, int direction, int distancePx,
-        int speedPxPerSecond, Rectangle workingArea, Size window, long now)
+        int speedPxPerSecond, Rectangle workingArea, Size window, long now,
+        bool freeEdges = false)
     {
         Cancel();
         if (direction is not (-1 or 1) ||
@@ -133,11 +140,12 @@ internal sealed class AvatarWalkController
             return false;
         int right = workingArea.Right - window.Width;
         int bottom = workingArea.Bottom - window.Height;
-        if (current.X < workingArea.Left || current.X > right ||
-            current.Y < workingArea.Top || current.Y > bottom)
+        if (!freeEdges && (current.X < workingArea.Left || current.X > right ||
+            current.Y < workingArea.Top || current.Y > bottom))
             return false;
         int desired = current.Y + direction * distancePx;
-        int targetY = Math.Clamp(desired, workingArea.Top, bottom);
+        int targetY = freeEdges ? (direction < 0 ? desired : Math.Min(desired, Math.Max(bottom, current.Y))) :
+            Math.Clamp(desired, workingArea.Top, bottom);
         if (targetY == current.Y) return false;
         Vertical = true;
         VerticalDirection = direction;
