@@ -667,7 +667,7 @@ internal sealed class SettingsForm : Form
                 CapriDropRestMode = restMode.SelectedIndex });
         };
         panel.Controls.Add(SettingRow("Pose saat tahan drag", "Tidak memakai peluang event ambient; ini merupakan aksi drag yang eksplisit.", restMode, 90));
-        panel.Controls.Add(TextLine("Always on Top tetap mengikuti setting. Avatar mengikuti posisi jendela dan tersembunyi jika aplikasi lain yang fullscreen/maximized menutupinya.", 70));
+        panel.Controls.Add(TextLine("Always on Top tetap mengikuti setting. Avatar mengikuti jendela dan bagian yang bertumpuk dengan jendela di depannya akan tertutup.", 70));
         panel.Controls.Add(TextLine("UKURAN SPRITE EVENT", 30, true));
         Number("Duduk (%)", "50–150%; 100% = skala asli dari ukuran avatar global.",
             50, 150, p => p.CapriPerchScale, (p, v) => p with { CapriPerchScale = v });
@@ -1052,7 +1052,13 @@ internal sealed class SettingsForm : Form
             BackColor = Surface, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle, Width = 110 };
         DarkNative(opacity);
         opacity.ValueChanged += (_, _) => setDock(getDock() with { OpacityPercent = (int)opacity.Value });
-        panel.Controls.Add(SettingRow("Opacity (%)", "70–100%. Transparansi seluruh dock.", opacity, 72));
+        panel.Controls.Add(SettingRow("Opacity normal (%)", "70–100%. Transparansi seluruh dock saat normal.", opacity, 72));
+        var dimOpacity = new NumericUpDown { Minimum = 20, Maximum = 100, Increment = 5,
+            Value = getDock().DimOpacityPercent, BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle, Width = 110 };
+        DarkNative(dimOpacity);
+        dimOpacity.ValueChanged += (_, _) => setDock(getDock() with { DimOpacityPercent = (int)dimOpacity.Value });
+        panel.Controls.Add(SettingRow("Opacity redup (%)", "20–100%. Klik kanan grip geser dock untuk beralih antara normal dan redup.", dimOpacity, 92));
         var glows = new[] { "off", "low", "medium", "high" };
         var glow = MakeChoice(new[] { "Off", "Low", "Medium", "High" }, Array.IndexOf(glows, getDock().Glow));
         glow.SelectedIndexChanged += (_, _) => { if (glow.SelectedIndex >= 0) setDock(getDock() with { Glow = glows[glow.SelectedIndex] }); };
