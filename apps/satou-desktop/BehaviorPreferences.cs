@@ -43,7 +43,15 @@ internal sealed record BehaviorPreferences(
     bool SceneRandomEvents = false,
     bool SceneRandomTeleport = false,
     bool SceneWindowPerch = false,
-    int SceneIntervalSeconds = 120)
+    int SceneIntervalSeconds = 120,
+    bool SceneIdleGlitchEnabled = true,
+    int SceneIdleGlitchSeconds = 18,
+    bool SceneRandomMovement = false,
+    int SceneMoveIntervalSeconds = 65,
+    int SceneMoveMinDistance = 60,
+    int SceneMoveMaxDistance = 240,
+    int SceneMoveMinSpeed = 120,
+    int SceneMoveMaxSpeed = 320)
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
@@ -67,7 +75,15 @@ internal sealed record BehaviorPreferences(
         WalkSpeedPx is >= AvatarWalkController.MinSpeed and <= AvatarWalkController.MaxSpeed &&
         WalkDistancePx is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
         WalkNativeFacing is "right" or "left" &&
-        SceneIntervalSeconds is >= 30 and <= 360;
+        SceneIntervalSeconds is >= 30 and <= 360 &&
+        SceneIdleGlitchSeconds is >= 5 and <= 180 &&
+        SceneMoveIntervalSeconds is >= 15 and <= 360 &&
+        SceneMoveMinDistance is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
+        SceneMoveMaxDistance is >= AvatarWalkController.MinDistance and <= AvatarWalkController.MaxDistance &&
+        SceneMoveMinDistance <= SceneMoveMaxDistance &&
+        SceneMoveMinSpeed is >= AvatarWalkController.MinSpeed and <= AvatarWalkController.MaxSpeed &&
+        SceneMoveMaxSpeed is >= AvatarWalkController.MinSpeed and <= AvatarWalkController.MaxSpeed &&
+        SceneMoveMinSpeed <= SceneMoveMaxSpeed;
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -101,7 +117,11 @@ internal sealed record BehaviorPreferences(
                 "WalkEnabled", "WalkSpeedPx", "WalkDistancePx",
                 "WalkNativeFacing",
                 "SceneRandomEvents", "SceneRandomTeleport",
-                "SceneWindowPerch", "SceneIntervalSeconds"
+                "SceneWindowPerch", "SceneIntervalSeconds",
+                "SceneIdleGlitchEnabled", "SceneIdleGlitchSeconds",
+                "SceneRandomMovement", "SceneMoveIntervalSeconds",
+                "SceneMoveMinDistance", "SceneMoveMaxDistance",
+                "SceneMoveMinSpeed", "SceneMoveMaxSpeed"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -139,7 +159,10 @@ internal sealed record BehaviorPreferences(
                          "TransitLineWidth" or "TransitJitter" or
                          "TransitGlitchStrength" or "TransitCustomDurationMs" or
                          "WalkSpeedPx" or "WalkDistancePx" or
-                         "SceneIntervalSeconds"))
+                         "SceneIntervalSeconds" or "SceneIdleGlitchSeconds" or
+                         "SceneMoveIntervalSeconds" or "SceneMoveMinDistance" or
+                         "SceneMoveMaxDistance" or "SceneMoveMinSpeed" or
+                         "SceneMoveMaxSpeed"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
