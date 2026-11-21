@@ -1451,8 +1451,7 @@ public sealed class AvatarForm : Form
     {
         if (!walk.Active) return;
         bool classic = packId == "capri-desktop" && !walk.Vertical &&
-            behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
-            desktopAnimations?.HasClassicWalk == true &&
+            desktopAnimations?.HasWalkSprite == true &&
             voicePhase == "idle" && motionMode != "static";
         walkSettleFlipped = FlipWalkSprite(walk.Direction);
         // A very short edge-limited step may end before its 110ms entrance
@@ -2414,11 +2413,11 @@ public sealed class AvatarForm : Form
                 int mouthFrame = motionMode == "static" ||
                     !behaviorPreferences.OnSpeaking ? -1 :
                     lipSync.MouthFrame(behaviorPreferences.CapriMouthMode, now);
-                // 240px Capri Classic walk.png matches Classic proportions.
-                // Modern is 116px: keep its standing body instead of mixing
-                // incompatible sprite-family geometry during movement.
-                bool classicWalk = behaviorPreferences.CapriDesktopPose ==
-                    CapriPoseFamily.Classic && desktopAnimations.HasClassicWalk;
+                // Capri Desktop's original walk.png is the only animated
+                // walking strip. Use it while moving in BOTH Desktop pose
+                // families; otherwise Modern appeared to slide in idle.
+                // It is never used by CapriCore or custom visual packs.
+                bool classicWalk = desktopAnimations.HasWalkSprite;
                 bool movingWithArt = walk.Active && !walk.Vertical && classicWalk;
                 long walkAge = Math.Max(0L, now -
                     (walkVisualEpoch >= 0 ? walkVisualEpoch : walk.StartedAt));
