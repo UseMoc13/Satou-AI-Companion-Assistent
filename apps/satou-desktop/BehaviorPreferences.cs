@@ -26,7 +26,16 @@ internal sealed record BehaviorPreferences(
     string TransitOtherStyle = "fade",
     string TransitScope = "all",
     string TransitSpeed = "normal",
-    string TransitIntensity = "medium")
+    string TransitIntensity = "medium",
+    string TransitPrimaryColor = "auto",
+    string TransitSecondaryColor = "auto",
+    string TransitLinePattern = "jagged",
+    int TransitLineCount = 3,
+    int TransitLineWidth = 2,
+    int TransitJitter = 50,
+    int TransitGlitchStrength = 45,
+    bool TransitShowBurst = true,
+    int TransitCustomDurationMs = 0)
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
@@ -37,7 +46,16 @@ internal sealed record BehaviorPreferences(
         DockTransitPolicy.ValidStyle(TransitOtherStyle) &&
         DockTransitPolicy.ValidScope(TransitScope) &&
         DockTransitPolicy.ValidSpeed(TransitSpeed) &&
-        DockTransitPolicy.ValidIntensity(TransitIntensity);
+        DockTransitPolicy.ValidIntensity(TransitIntensity) &&
+        DockTransitPolicy.ValidColor(TransitPrimaryColor) &&
+        DockTransitPolicy.ValidColor(TransitSecondaryColor) &&
+        DockTransitPolicy.ValidLinePattern(TransitLinePattern) &&
+        TransitLineCount is >= 1 and <= 6 &&
+        TransitLineWidth is >= 1 and <= 6 &&
+        TransitJitter is >= 0 and <= 100 &&
+        TransitGlitchStrength is >= 0 and <= 100 &&
+        (TransitCustomDurationMs == 0 ||
+         TransitCustomDurationMs is >= 100 and <= 1800);
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -63,7 +81,11 @@ internal sealed record BehaviorPreferences(
                 "OnConfirming", "OnSpeaking", "CapriDesktopPose",
                 "CapriMouthMode", "AnimateDockExit",
                 "TransitCapriStyle", "TransitOtherStyle", "TransitScope",
-                "TransitSpeed", "TransitIntensity"
+                "TransitSpeed", "TransitIntensity",
+                "TransitPrimaryColor", "TransitSecondaryColor",
+                "TransitLinePattern", "TransitLineCount", "TransitLineWidth",
+                "TransitJitter", "TransitGlitchStrength",
+                "TransitShowBurst", "TransitCustomDurationMs"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -73,7 +95,9 @@ internal sealed record BehaviorPreferences(
                     property.Name == "CapriMouthMode" ||
                     property.Name is ("TransitCapriStyle" or
                         "TransitOtherStyle" or "TransitScope" or
-                        "TransitSpeed" or "TransitIntensity"))
+                        "TransitSpeed" or "TransitIntensity" or
+                        "TransitPrimaryColor" or "TransitSecondaryColor" or
+                        "TransitLinePattern"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.String)
                         return Default;
@@ -87,9 +111,19 @@ internal sealed record BehaviorPreferences(
                         "TransitScope" => DockTransitPolicy.ValidScope(selected),
                         "TransitSpeed" => DockTransitPolicy.ValidSpeed(selected),
                         "TransitIntensity" => DockTransitPolicy.ValidIntensity(selected),
+                        "TransitPrimaryColor" or "TransitSecondaryColor" =>
+                            DockTransitPolicy.ValidColor(selected),
+                        "TransitLinePattern" => DockTransitPolicy.ValidLinePattern(selected),
                         _ => false
                     };
                     if (!validValue) return Default;
+                }
+                else if (property.Name is ("TransitLineCount" or
+                         "TransitLineWidth" or "TransitJitter" or
+                         "TransitGlitchStrength" or "TransitCustomDurationMs"))
+                {
+                    if (property.Value.ValueKind != JsonValueKind.Number ||
+                        !property.Value.TryGetInt32(out _)) return Default;
                 }
                 else if (property.Value.ValueKind is not
                          (JsonValueKind.True or JsonValueKind.False))
