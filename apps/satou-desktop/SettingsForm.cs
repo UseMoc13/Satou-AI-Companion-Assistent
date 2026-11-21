@@ -3,200 +3,331 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
 
 /// <summary>
-/// Owner-driven settings panel. Only visual profile and explicitly allowlisted
-/// non-secret .env fields are writable. Permission flags/API keys are excluded.
+/// Local visual/runtime settings. Explicit, validated non-secret environment
+/// controls; all privileged tool, screen and cloud permission gates stay outside
+/// this UI. Changes to runtime settings require a restart of the Python core.
 /// </summary>
 internal sealed class SettingsForm : Form
 {
-    private readonly string? projectRoot;
-    private readonly Action<string> setMode;
-    private readonly Action<int> resize;
-    private readonly Action reloadArt;
-    private readonly Func<string> currentMode;
-    private readonly Dictionary<string, TextBox> envFields = new();
+    private static readonly Color Background = Color.FromArgb(29, 33, 46);
+    private static readonly Color Surface = Color.FromArgb(42, 47, 64);
+    private static readonly Color Foreground = Color.FromArgb(236, 239, 250);
+    private static readonly Color Muted = Color.FromArgb(182, 194, 217);
+    private static readonly Color Accent = Color.FromArgb(145, 173, 233);
 
-    public SettingsForm(string? root, Action<string> onMode, Action<int> onResize,
-                        Action onReload, Func<string> getMode)
+    private readonly string? projectRoot;
+    private readonly Action<string> changeMode;
+    private readonly Action<int> setHeight;
+    private readonly Func<int> currentHeight;
+    private readonly Func<string> currentMode;
+    private readonly Action reloadSprites;
+    private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> initialValues;
+
+    private TrackBar? avatarSizeSlider;
+    private Label? sizeValue;
+    private bool updatingSize;
+
+    public SettingsForm(string? root, Action<string> onMode,
+                        Action<int> onSetHeight, Func<int> getHeight,
+                        Func<string> getMode, Action onReload)
     {
         projectRoot = root;
-        setMode = onMode;
-        resize = onResize;
-        reloadArt = onReload;
+        changeMode = onMode;
+        setHeight = onSetHeight;
+        currentHeight = getHeight;
         currentMode = getMode;
+        reloadSprites = onReload;
+        initialValues = SafeEnvSettings.Read(root);
 
-        Text = "Satou — Settings";
+        Text = "Satou · Settings";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(480, 530);
-        Size = new Size(570, 650);
-        BackColor = Color.FromArgb(25, 28, 39);
-        ForeColor = Color.FromArgb(235, 237, 248);
+        MinimumSize = new Size(610, 510);
+        Size = new Size(690, 680);
+        BackColor = Background;
+        ForeColor = Foreground;
         Font = new Font("Segoe UI", 10f);
 
-        var tabs = new TabControl { Dock = DockStyle.Fill, Padding = new Point(12, 6) };
+        var tabs = new TabControl
+        {
+            Dock = DockStyle.Fill,
+            BackColor = Background,
+            ForeColor = Foreground,
+            Font = new Font("Segoe UI", 9.5f),
+            Padding = new Point(12, 6),
+        };
         tabs.TabPages.Add(BuildAppearance());
-        tabs.TabPages.Add(BuildRuntime());
+        tabs.TabPages.Add(BuildFields("AI Models",
+            "Model AI lokal (Ollama)",
+            "Gunakan nama model yang sudah terpasang di Ollama. Simpan, lalu restart Satou.",
+            new[] {
+                ("SATOU_MODEL_CHAT", "Chat model", "Model utama untuk percakapan.", Array.Empty<string>()),
+                ("SATOU_MODEL_FAST", "Fast model", "Model ringan untuk tugas sederhana.", Array.Empty<string>()),
+                ("SATOU_MODEL_VISION", "Vision model", "Model visual jika fitur vision diizinkan.", Array.Empty<string>()),
+                ("SATOU_MODEL_EMBED", "Embedding model", "Model embedding lokal.", Array.Empty<string>()),
+                ("SATOU_LANGUAGE", "Bahasa utama", "Bahasa untuk respons default.", new[] {"id", "en"}),
+            }));
+        tabs.TabPages.Add(BuildFields("Voice",
+            "Speech & TTS",
+            "Pengaturan STT dan TTS lokal. F7/F8/F9 tetap berlaku.",
+            new[] {
+                ("SATOU_STT_MODEL", "Whisper model", "tiny / base / small / medium", new[] {"tiny", "base", "small", "medium"}),
+                ("SATOU_STT_LANGUAGE_MODE", "Language mode", "fixed / auto", new[] {"fixed", "auto"}),
+                ("SATOU_STT_BEAM", "STT beam size", "1–10, lebih besar bisa lebih lambat.", Array.Empty<string>()),
+                ("SATOU_TTS_BACKEND", "TTS backend", "Pilih backend suara aktif.", new[] {"auto", "supertonic", "piper", "windows"}),
+                ("SATOU_SUPERTONIC_SPEED", "Supertonic speed", "Kecepatan 0.5–2.0, default 1.05.", Array.Empty<string>()),
+                ("SATOU_SUPERTONIC_STEPS", "Supertonic steps", "1–32, bergantung kualitas dan beban CPU.", Array.Empty<string>()),
+                ("SATOU_SUPERTONIC_LIVE_STREAM", "Live Supertonic streaming", "Memainkan audio secara bertahap.", new[] {"false", "true"}),
+                ("SATOU_VOICE_CONCISE", "Concise voice", "Jawaban suara lebih singkat.", new[] {"false", "true"}),
+                ("SATOU_VOICE_MAX_TOKENS", "Voice max tokens", "Batas panjang jawaban suara.", Array.Empty<string>()),
+            }));
+        tabs.TabPages.Add(BuildFields("Runtime",
+            "Runtime & Performance",
+            "Pengaturan performa AI; semua perubahan memerlukan restart.",
+            new[] {
+                ("SATOU_NUM_CTX", "Context window", "1024–32768 token; RAM lebih besar bila dinaikkan.", Array.Empty<string>()),
+                ("SATOU_MAX_TOKENS", "Chat max tokens", "Panjang maksimal respons teks.", Array.Empty<string>()),
+                ("SATOU_VOICE_CONCISE_MAX_TOKENS", "Concise max tokens", "Batas jawaban saat concise aktif.", Array.Empty<string>()),
+                ("SATOU_LLM_STREAMING", "LLM streaming", "Streaming jawaban model.", new[] {"false", "true"}),
+                ("SATOU_OLLAMA_KEEP_ALIVE", "Ollama keep-alive", "Contoh 5m, 30m, 1h, atau 0.", Array.Empty<string>()),
+                ("SATOU_VOICE_WARMUP", "Voice warmup", "Preload STT/LLM saat start.", new[] {"false", "true"}),
+                ("SATOU_TTS_CHUNKED", "TTS chunked", "Audio dalam potongan pendek.", new[] {"false", "true"}),
+                ("SATOU_TTS_CHUNK_CHARS", "TTS chunk characters", "40–1000 karakter per chunk.", Array.Empty<string>()),
+                ("SATOU_PROFILE", "Performance logs", "Tampilkan pengukuran performa di terminal.", new[] {"false", "true"}),
+            }));
         tabs.TabPages.Add(BuildControls());
         Controls.Add(tabs);
     }
 
-    private static Label Title(string value) => new() {
-        Text = value, Dock = DockStyle.Top, Height = 35,
-        Font = new Font("Segoe UI", 12f, FontStyle.Bold),
-        ForeColor = Color.FromArgb(50, 59, 76), TextAlign = ContentAlignment.MiddleLeft,
-    };
-
-    private static Label Hint(string value) => new() {
-        Text = value, Dock = DockStyle.Top, Height = 50,
-        AutoEllipsis = true, ForeColor = Color.FromArgb(72, 79, 95),
-        TextAlign = ContentAlignment.MiddleLeft,
-    };
-
-    private static Button ActionButton(string text, EventHandler handler)
+    private TabPage NewPage(string text)
     {
-        var button = new Button {
-            Text = text, Height = 38, Dock = DockStyle.Top, Cursor = Cursors.Hand,
-            FlatStyle = FlatStyle.System,
+        return new TabPage(text) { BackColor = Background, ForeColor = Foreground, Padding = Padding.Empty };
+    }
+
+    private static FlowLayoutPanel Stack(TabPage page)
+    {
+        var panel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true,
+            Padding = new Padding(20, 16, 16, 16),
+            BackColor = Background,
         };
-        button.Click += handler;
-        return button;
+        page.Controls.Add(panel);
+        return panel;
+    }
+
+    private static Label TextLine(string text, int height, bool heading = false)
+    {
+        return new Label
+        {
+            Text = text, Width = 570, Height = height,
+            AutoEllipsis = !heading,
+            ForeColor = heading ? Foreground : Muted,
+            Font = new Font("Segoe UI", heading ? 12f : 9f,
+                            heading ? FontStyle.Bold : FontStyle.Regular),
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(0, 0, 0, 6),
+        };
+    }
+
+    private static Button Button(string name, EventHandler handler)
+    {
+        var result = new Button
+        {
+            Text = name, Width = 564, Height = 39, Cursor = Cursors.Hand,
+            BackColor = Surface, ForeColor = Foreground,
+            FlatStyle = FlatStyle.Flat, Margin = new Padding(0, 4, 0, 5),
+        };
+        result.FlatAppearance.BorderColor = Color.FromArgb(66, 74, 99);
+        result.Click += handler;
+        return result;
     }
 
     private TabPage BuildAppearance()
     {
-        var page = new TabPage("Appearance") { AutoScroll = true };
-        var flow = new FlowLayoutPanel {
-            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, Padding = new Padding(14),
-        };
-        page.Controls.Add(flow);
-        var width = 470;
-        var heading = Title("Model visual Satou");
-        heading.Width = width;
-        flow.Controls.Add(heading);
-        var info = Hint("Pilih chibi kecil atau full-size. Ukuran setiap profil tersimpan secara terpisah.");
-        info.Width = width;
-        flow.Controls.Add(info);
-        var selector = new ComboBox {
-            Width = width, Height = 36, DropDownStyle = ComboBoxStyle.DropDownList,
-        };
-        selector.Items.AddRange(new object[] { "Chibi 2D", "Full-size 2D" });
-        selector.SelectedIndex = currentMode() == "full" ? 1 : 0;
-        selector.SelectedIndexChanged += (_, _) =>
-            setMode(selector.SelectedIndex == 0 ? "chibi" : "full");
-        flow.Controls.Add(selector);
-        flow.Controls.Add(new Label {
-            Text = "Ukuran karakter", Width = width, Height = 28,
-        });
-        var buttons = new FlowLayoutPanel { Width = width, Height = 48 };
-        var minus = new Button { Text = "−", Width = 70, Height = 36 };
-        minus.Click += (_, _) => resize(-20);
-        var plus = new Button { Text = "+", Width = 70, Height = 36 };
-        plus.Click += (_, _) => resize(20);
-        buttons.Controls.Add(minus);
-        buttons.Controls.Add(plus);
-        flow.Controls.Add(buttons);
+        var page = NewPage("Appearance");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Appearance", 38, true));
+        panel.Controls.Add(TextLine(
+            "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 35));
+        panel.Controls.Add(TextLine("Model visual", 28, true));
 
-        var folderInfo = Hint("Custom sprite: letakkan manifest.json dan PNG ke folder profil. Klik Reload.");
-        folderInfo.Width = width;
-        flow.Controls.Add(folderInfo);
-        var folderButton = ActionButton("Buka folder model visual", (_, _) => OpenArtFolder());
-        folderButton.Width = width;
-        flow.Controls.Add(folderButton);
-        var reloadButton = ActionButton("Reload custom sprite", (_, _) => reloadArt());
-        reloadButton.Width = width;
-        flow.Controls.Add(reloadButton);
-        var privacy = Hint("Aset visual tetap lokal. Model AI dan suara tidak berubah saat mengganti profil.");
-        privacy.Width = width;
-        flow.Controls.Add(privacy);
+        var model = new ComboBox
+        {
+            Width = 564, Height = 32, DropDownStyle = ComboBoxStyle.DropDownList,
+            BackColor = Surface, ForeColor = Foreground,
+            FlatStyle = FlatStyle.Flat,
+        };
+        model.Items.AddRange(new object[] { "Chibi 2D", "Full-size 2D" });
+        model.SelectedIndex = currentMode() == "full" ? 1 : 0;
+        model.SelectedIndexChanged += (_, _) =>
+        {
+            changeMode(model.SelectedIndex == 0 ? "chibi" : "full");
+            NotifyAvatarSize(currentMode(), currentHeight());
+        };
+        panel.Controls.Add(model);
+        panel.Controls.Add(TextLine("Ukuran karakter · seperti slider volume", 30, true));
+
+        var controls = new TableLayoutPanel
+        {
+            Width = 564, Height = 54, ColumnCount = 4,
+            Margin = new Padding(0, 0, 0, 6),
+            BackColor = Background,
+        };
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
+        var minus = Button("−", (_, _) => AdjustSize(-20));
+        minus.Dock = DockStyle.Fill;
+        minus.Width = 40;
+        var plus = Button("+", (_, _) => AdjustSize(+20));
+        plus.Dock = DockStyle.Fill;
+        plus.Width = 40;
+        avatarSizeSlider = new TrackBar
+        {
+            Minimum = 80, Maximum = 600, Value = 200,
+            TickStyle = TickStyle.None, AutoSize = false,
+            Height = 32, Dock = DockStyle.Fill,
+            BackColor = Background, SmallChange = 10, LargeChange = 20,
+        };
+        avatarSizeSlider.ValueChanged += (_, _) =>
+        {
+            if (!updatingSize) setHeight(avatarSizeSlider.Value);
+        };
+        sizeValue = new Label
+        {
+            Dock = DockStyle.Fill, ForeColor = Foreground,
+            TextAlign = ContentAlignment.MiddleRight, Text = "200 px",
+        };
+        controls.Controls.Add(minus, 0, 0);
+        controls.Controls.Add(avatarSizeSlider, 1, 0);
+        controls.Controls.Add(plus, 2, 0);
+        controls.Controls.Add(sizeValue, 3, 0);
+        panel.Controls.Add(controls);
+        NotifyAvatarSize(currentMode(), currentHeight());
+
+        panel.Controls.Add(TextLine(
+            "Sprite disimpan lokal dalam workspace/avatar/chibi atau /full.", 38));
+        panel.Controls.Add(Button("Buka folder custom sprite", (_, _) => OpenArtFolder()));
+        panel.Controls.Add(Button("Reload model visual", (_, _) => reloadSprites()));
+        panel.Controls.Add(TextLine(
+            "Catatan: dukungan multi-skin dalam satu profil akan menjadi tahap berikutnya.", 44));
         return page;
     }
 
-    private TabPage BuildRuntime()
+    private void AdjustSize(int delta)
     {
-        var page = new TabPage("AI & Environment") { AutoScroll = true };
-        var table = new TableLayoutPanel {
-            Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(14),
-            ColumnCount = 1, RowCount = 0,
-        };
-        table.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        page.Controls.Add(table);
+        if (avatarSizeSlider == null) return;
+        setHeight(Math.Clamp(avatarSizeSlider.Value + delta,
+                             avatarSizeSlider.Minimum, avatarSizeSlider.Maximum));
+    }
 
-        void Add(Control control, int height)
+    public void NotifyAvatarSize(string mode, int height)
+    {
+        if (avatarSizeSlider == null) return;
+        updatingSize = true;
+        try
         {
-            control.Dock = DockStyle.Top;
-            control.Height = height;
-            table.RowStyles.Add(new RowStyle(SizeType.Absolute, height + 6));
-            table.Controls.Add(control);
+            avatarSizeSlider.Minimum = mode == "full" ? 300 : 80;
+            avatarSizeSlider.Maximum = mode == "full" ? 900 : 600;
+            avatarSizeSlider.Value = Math.Clamp(height, avatarSizeSlider.Minimum, avatarSizeSlider.Maximum);
+            if (sizeValue != null) sizeValue.Text = avatarSizeSlider.Value + " px";
+        }
+        finally { updatingSize = false; }
+    }
+
+    private TabPage BuildFields(
+        string title, string heading, string introduction,
+        (string Key, string Label, string Help, string[] Choices)[] fields)
+    {
+        var page = NewPage(title);
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine(heading, 38, true));
+        panel.Controls.Add(TextLine(introduction, 38));
+        foreach (var (key, label, help, options) in fields)
+        {
+            panel.Controls.Add(TextLine(label, 26, true));
+            Control editor;
+            if (options.Length > 0)
+            {
+                var combo = new ComboBox
+                {
+                    Width = 564, Height = 34,
+                    DropDownStyle = ComboBoxStyle.DropDownList,
+                    BackColor = Surface, ForeColor = Foreground,
+                    FlatStyle = FlatStyle.Flat,
+                };
+                combo.Items.AddRange(options.Cast<object>().ToArray());
+                var value = initialValues[key];
+                combo.SelectedItem = options.Contains(value) ? value : options[0];
+                editor = combo;
+            }
+            else
+            {
+                editor = new TextBox
+                {
+                    Text = initialValues[key], Width = 564, Height = 32,
+                    MaxLength = 96, BackColor = Surface, ForeColor = Foreground,
+                    BorderStyle = BorderStyle.FixedSingle,
+                };
+            }
+            editor.Margin = new Padding(0, 0, 0, 3);
+            envEditors.Add(key, editor);
+            panel.Controls.Add(editor);
+            panel.Controls.Add(TextLine(help, 27));
         }
 
-        Add(new Label { Text = "Pengaturan model AI dan voice", Font = new Font("Segoe UI", 12, FontStyle.Bold) }, 32);
-        Add(new Label {
-            Text = "Hanya kunci non-rahasia yang tersedia. Klik Save, lalu restart Satou.",
-            AutoEllipsis = true,
-        }, 43);
-
-        var values = SafeEnvSettings.Read(projectRoot);
-        var names = new (string Key, string Label)[] {
-            ("SATOU_MODEL_CHAT", "Chat model Ollama"),
-            ("SATOU_MODEL_FAST", "Fast model Ollama"),
-            ("SATOU_MODEL_VISION", "Vision model Ollama"),
-            ("SATOU_STT_MODEL", "Whisper model"),
-            ("SATOU_TTS_BACKEND", "TTS backend"),
-            ("SATOU_LLM_STREAMING", "LLM streaming (true/false)"),
-            ("SATOU_VOICE_CONCISE", "Voice concise (true/false)"),
-            ("SATOU_NUM_CTX", "Context window"),
-        };
-        foreach (var (key, name) in names)
-        {
-            Add(new Label { Text = name }, 23);
-            var field = new TextBox { Text = values[key], MaxLength = 96 };
-            envFields[key] = field;
-            Add(field, 31);
-        }
-
-        var save = ActionButton("Save runtime settings — restart required", (_, _) => {
-            var updates = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (var (key, field) in envFields)
-                updates[key] = field.Text.Trim();
-            var ok = SafeEnvSettings.TrySave(projectRoot, updates, out var message);
-            MessageBox.Show(this, message, ok ? "Satou Settings Saved" : "Invalid Settings",
-                            MessageBoxButtons.OK,
-                            ok ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
-        });
-        Add(save, 40);
-        Add(new Label {
-            Text = "Cloud permissions, tool approval, screen access dan API keys tidak bisa diubah dari panel ini.",
-            AutoEllipsis = true,
-        }, 48);
+        panel.Controls.Add(Button("Simpan pengaturan · restart diperlukan",
+            (_, _) => SaveRuntimeSettings()));
+        panel.Controls.Add(TextLine(
+            "Hanya model dan pengaturan non-rahasia. API key dan izin tools tidak tersedia.", 48));
         return page;
+    }
+
+    private void SaveRuntimeSettings()
+    {
+        var values = envEditors.ToDictionary(pair => pair.Key,
+                           pair => pair.Value.Text.Trim(), StringComparer.Ordinal);
+        var saved = SafeEnvSettings.TrySave(projectRoot, values, out var message);
+        MessageBox.Show(this, message, saved ? "Satou · Settings" : "Pengaturan tidak valid",
+                        MessageBoxButtons.OK,
+                        saved ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
     }
 
     private TabPage BuildControls()
     {
-        var page = new TabPage("Controls") { AutoScroll = true };
-        var label = new Label {
-            Dock = DockStyle.Fill, Padding = new Padding(22),
-            Font = new Font("Segoe UI", 10f),
-            Text = "Kontrol avatar\n\n" +
-                   "Klik kanan karakter: buka panel chat\n" +
-                   "Drag karakter: pindahkan posisi\n" +
-                   "Drag grip di panel chat: resize avatar\n" +
-                   "− / + : perkecil / perbesar\n\n" +
-                   "Kontrol voice terminal (belum dapat diubah)\n\n" +
-                   "F9 — mulai / ulang rekaman\n" +
-                   "F8 — konfirmasi transkrip\n" +
-                   "F7 — edit transkrip di terminal\n" +
-                   "ESC — batalkan / stop playback\n" +
-                   "Ctrl+C — keluar mode voice\n\n" +
-                   "Konfigurasi shortcut custom akan dikembangkan terpisah.\n" +
-                   "F8 tidak pernah memberikan izin tool.",
-        };
-        page.Controls.Add(label);
+        var page = NewPage("Controls");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Controls & Privacy", 38, true));
+        panel.Controls.Add(TextLine(
+            "Shortcut desktop dan voice berikut ditampilkan untuk referensi.", 44));
+        foreach (var value in new[]
+        {
+            "Klik kanan avatar — buka chat minimalis",
+            "Panah kiri/kanan — navigasi pasangan tanya dan jawab",
+            "Show All — tampilkan seluruh chat sementara",
+            "− / + atau slider — ubah tinggi karakter",
+            "Drag pada tubuh — pindahkan avatar",
+            "F9 — mulai / ulang rekaman",
+            "F8 — konfirmasi transkrip (bukan izin tool)",
+            "F7 — edit transkrip pada terminal",
+            "ESC — batal / stop suara; Ctrl+C — keluar",
+        })
+            panel.Controls.Add(TextLine(value, 36));
+
+        panel.Controls.Add(TextLine("Keamanan", 32, true));
+        panel.Controls.Add(TextLine(
+            "Izin screenshot, tool execution, cloud dan API key tidak dapat diubah lewat GUI.", 50));
+        panel.Controls.Add(TextLine(
+            "Remap F7/F8/F9 dan setting .env sensitif belum diaktifkan agar voice tetap aman.", 52));
         return page;
     }
 
@@ -208,17 +339,16 @@ internal sealed class SettingsForm : Form
         try
         {
             Directory.CreateDirectory(folder);
-            Process.Start(new ProcessStartInfo {
-                FileName = "explorer.exe", ArgumentList = { folder },
-                UseShellExecute = false,
-            });
+            var info = new ProcessStartInfo { FileName = "explorer.exe", UseShellExecute = false };
+            info.ArgumentList.Add(folder);
+            Process.Start(info);
         }
-        catch (Exception exc) when (exc is IOException
-                                   or System.ComponentModel.Win32Exception
-                                   or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is IOException
+                                          or System.ComponentModel.Win32Exception
+                                          or UnauthorizedAccessException)
         {
-            MessageBox.Show(this, "Folder model visual tidak bisa dibuka.",
-                            "Satou", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            MessageBox.Show(this, "Folder model visual tidak dapat dibuka.", "Satou",
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
     }
 }
