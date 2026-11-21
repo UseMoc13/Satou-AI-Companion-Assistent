@@ -1884,15 +1884,44 @@ try
         CompanionScenePolicy.EventTop("wake", 330, 320, 384) ==
         CompanionScenePolicy.StandingTop(330, 320), "wake shares standing pivot at multiple scales");
     Verify(CompanionScenePolicy.EffectiveTopmost(true, false) &&
-        !CompanionScenePolicy.EffectiveTopmost(true, true) &&
+        CompanionScenePolicy.EffectiveTopmost(true, true) &&
         !CompanionScenePolicy.EffectiveTopmost(false, false) &&
         !CompanionScenePolicy.EffectiveTopmost(false, true),
-        "window rest temporarily disables topmost and preserves user preference");
+        "window rest never changes the requested topmost preference");
     Verify(CompanionScenePolicy.TryPlaceOnTop(new Rectangle(-1500, 0, 700, 500),
         monitorRect, new Size(400, 330), 320, out var topRest, -1000, anchorOnly: true) &&
         topRest.Y < monitorRect.Top && topRest.Y + 330 > monitorRect.Top,
         "top-edge window resting permits partially offscreen actor");
-    Console.WriteLine("PASS: " + checks + " S11-D3C10b desktop settings smoke checks.");
+    var attachment = new Rectangle(200, 300, 800, 400);
+    var anchorFraction = CompanionScenePolicy.RelativeLedgeAnchor(attachment, 400);
+    Verify(anchorFraction == .25 &&
+        CompanionScenePolicy.FollowLedgeCenter(new Rectangle(450, 350, 800, 400),
+            windowScreen, anchorFraction, 0) == 650,
+        "window movement preserves relative horizontal attachment");
+    Verify(CompanionScenePolicy.FollowLedgeCenter(new Rectangle(200, 300, 1200, 400),
+            windowScreen, anchorFraction, 0) == 500 &&
+        CompanionScenePolicy.FollowLedgeCenter(new Rectangle(200, 300, 200, 400),
+            windowScreen, anchorFraction, 160) == 280,
+        "window resize keeps relative anchor and clamps to a usable margin");
+    Verify(CompanionScenePolicy.FollowLedgeCenter(new Rectangle(-1800, 300, 800, 400),
+            monitorRect, anchorFraction, 0) == -1600,
+        "relative window attachment handles negative monitor coordinates");
+    var restActor = new Rectangle(450, 150, 400, 330);
+    var workForOcclusion = new Rectangle(0, 0, 1920, 1040);
+    Verify(CompanionScenePolicy.CoversRestingAvatar(windowScreen, windowScreen,
+            workForOcclusion, restActor, false) &&
+        CompanionScenePolicy.CoversRestingAvatar(workForOcclusion, windowScreen,
+            workForOcclusion, restActor, true),
+        "foreground borderless fullscreen and maximized apps covering avatar are detected");
+    Verify(!CompanionScenePolicy.CoversRestingAvatar(new Rectangle(400, 100, 600, 500),
+            windowScreen, workForOcclusion, restActor, false) &&
+        !CompanionScenePolicy.CoversRestingAvatar(monitorRect, windowScreen,
+            workForOcclusion, restActor, true),
+        "ordinary or other-monitor windows do not suppress resting avatar");
+    Verify(!CompanionScenePolicy.CoversRestingAvatar(workForOcclusion, windowScreen,
+            workForOcclusion, new Rectangle(400, 1045, 200, 30), true),
+        "maximized app does not suppress avatar outside its coverage");
+    Console.WriteLine("PASS: " + checks + " S11-D3C11 desktop settings smoke checks.");
 }
 finally
 {
