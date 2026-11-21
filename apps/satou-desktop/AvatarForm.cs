@@ -86,7 +86,13 @@ public sealed class AvatarForm : Form
     private long nextIdleGlitchAt = long.MaxValue;
     private long nextRandomMoveAt = long.MaxValue;
     private bool randomStepActive;
-    private bool stayStill; // emote-menu toggle, session-local
+    private bool stayWalking, stayTeleport; // session-local emote constraints
+    private bool sceneOnTaskbar;
+    private bool dragMoved, dragDangle;
+    private long dragDangleStartedAt;
+    private int lastDragMouseX;
+    private long lastTopmostCheck;
+    private long nextRandomTurnAt = long.MaxValue;
     private string? sceneResumePose;
     private long sceneResumeUntil;
     private bool sceneResumeAmbient;
@@ -536,42 +542,54 @@ public sealed class AvatarForm : Form
             BackColor = Color.FromArgb(31, 35, 45),
             ForeColor = Color.FromArgb(237, 239, 248),
             ShowImageMargin = false,
-            ShowCheckMargin = true
+            // Only the two explicit toggles have a checkbox glyph.
+            ShowCheckMargin = false
         };
         emoteMenu = menu;
         bool capri = packId == "capri-desktop" && desktopAnimations != null;
-        void Add(string name, string action, bool enabled = true)
+        void Add(string title, string action, bool enabled = true)
         {
-            var item = new ToolStripMenuItem(name) {
+            var item = new ToolStripMenuItem(title) {
                 Enabled = enabled,
                 BackColor = menu.BackColor,
-                ForeColor = menu.ForeColor
+                ForeColor = menu.ForeColor,
+                CheckOnClick = false
             };
             item.Click += (_, _) => RunEmoteAction(action);
             menu.Items.Add(item);
         }
-        var stay = new ToolStripMenuItem("Diam · jangan jalan / teleport") {
-            CheckOnClick = true,
-            Checked = stayStill,
-            BackColor = menu.BackColor,
-            ForeColor = menu.ForeColor
-        };
-        stay.CheckedChanged += (_, _) => {
-            stayStill = stay.Checked;
-            if (stayStill) {
-                StopWalk();
-                CancelSceneTeleport();
-            }
-        };
-        menu.Items.Add(stay);
+        void AddToggle(string label, Func<bool> getter, Action<bool> change)
+        {
+            var item = new ToolStripMenuItem(
+                (getter() ? "☑  " : "☐  ") + label) {
+                BackColor = menu.BackColor,
+                ForeColor = menu.ForeColor,
+                CheckOnClick = false
+            };
+            item.Click += (_, _) => {
+                change(!getter());
+                item.Text = (getter() ? "☑  " : "☐  ") + label;
+            };
+            menu.Items.Add(item);
+        }
+        AddToggle("Diam · jangan berjalan", () => stayWalking, value => {
+            stayWalking = value;
+            if (value) StopWalk();
+        });
+        AddToggle("Diam · jangan teleport", () => stayTeleport, value => {
+            stayTeleport = value;
+            if (value) CancelSceneTeleport();
+        });
         menu.Items.Add(new ToolStripSeparator());
         Add("Berdiri / Idle", "idle");
-        Add("Duduk di taskbar", "taskbar", capri &&
-            desktopAnimations!.HasClip("perch"));
-        Add("Duduk di atas jendela", "window", capri &&
-            desktopAnimations!.HasClip("perch"));
-        Add("Berbaring", "laydown", capri &&
-            desktopAnimations!.HasClip("laydown"));
+        Add("Duduk di taskbar", "perch-taskbar",
+            capri && desktopAnimations!.HasClip("perch"));
+        Add("Duduk di atas jendela terdekat", "perch-window",
+            capri && desktopAnimations!.HasClip("perch"));
+        Add("Berbaring di taskbar", "lay-taskbar",
+            capri && desktopAnimations!.HasClip("laydown"));
+        Add("Berbaring di atas jendela terdekat", "lay-window",
+            capri && desktopAnimations!.HasClip("laydown"));
         Add("Tidur", "sleep", capri && desktopAnimations!.HasClip("sleep"));
         Add("Bangun", "wake", capri);
         menu.Items.Add(new ToolStripSeparator());
@@ -579,11 +597,13 @@ public sealed class AvatarForm : Form
             desktopAnimations!.HasClip("dance"));
         Add("Glitch", "glitch", capri &&
             desktopAnimations!.HasClip("glitch"));
-        Add("Teleport ke tempat acak", "teleport", capri && !stayStill);
+        Add("Teleport ke tempat acak", "teleport", capri && !stayTeleport);
         menu.Items.Add(new ToolStripSeparator());
-        Add("Naik ↑", "up", behaviorPreferences.WalkEnabled && !stayStill);
-        Add("Turun ↓", "down", behaviorPreferences.WalkEnabled && !stayStill);
-        Add("Langsung tarik & hide", "hide");
+        Add("Hadap kiri ←", "face-left", capri);
+        Add("Hadap kanan →", "face-right", capri);
+        Add("Naik ↑", "up", behaviorPreferences.WalkEnabled && !stayWalking);
+        Add("Turun ↓", "down", behaviorPreferences.WalkEnabled && !stayWalking);
+        Add("Tarik & hide", "hide");
         menu.Closed += (_, _) => {
             rightPending = false;
             rightHeld = false;
@@ -595,38 +615,45 @@ public sealed class AvatarForm : Form
     {
         if (closing) return;
         if (action == "hide") { QuickRecallHide(); return; }
-        if (stayStill && action is ("teleport" or "up" or "down")) return;
-        if (action == "up" || action == "down") {
+        if (action is "face-left" or "face-right")
+        {
+            lastFacingDirection = action == "face-right" ? 1 : -1;
+            Invalidate();
+            return;
+        }
+        if (stayWalking && action is ("up" or "down")) return;
+        if (stayTeleport && action == "teleport") return;
+        if (action is "up" or "down")
+        {
             RequestVerticalMove(action == "up" ? -1 : 1);
             return;
         }
         if (action == "idle") { StopWalk(); StopScene(true); return; }
         if (packId != "capri-desktop" || desktopAnimations == null)
             return;
-        if (action == "teleport") {
+        if (action == "teleport")
+        {
             BeginRandomSceneTeleport(ambient: false);
             return;
         }
-        if (action is "taskbar" or "window" or "laydown")
+        if (action is "perch-taskbar" or "perch-window" or
+            "lay-taskbar" or "lay-window")
         {
+            bool lying = action.StartsWith("lay-", StringComparison.Ordinal);
+            bool window = action.EndsWith("-window", StringComparison.Ordinal);
             Screen screen = Screen.FromControl(this);
-            bool found;
             Point target;
-            IntPtr window = IntPtr.Zero;
-            if (action == "window" || action == "laydown")
-                found = CompanionWindowSurfaces.TryFindVisibleWindow(screen,
-                    Size, avatarHeight, out window, out target);
-            else
-            {
-                found = CompanionWindowSurfaces.TryTaskbar(screen, Size,
-                    avatarHeight, out target);
-            }
-            if (!found && action == "laydown")
-                found = CompanionWindowSurfaces.TryTaskbar(screen, Size,
-                    avatarHeight, out target);
+            IntPtr chosenWindow = IntPtr.Zero;
+            bool found = window
+                ? CompanionWindowSurfaces.TryFindVisibleWindow(screen,
+                    Size, avatarHeight, out chosenWindow, out target,
+                    Location)
+                : CompanionWindowSurfaces.TryTaskbar(screen, Size,
+                    avatarHeight, out target, Location);
             if (!found) return;
-            SetScenePose(action == "laydown" ? "laydown" : "perch",
-                seated: true, window: window, target: target);
+            SetScenePose(lying ? "laydown" : "perch",
+                seated: true, window: chosenWindow, target: target,
+                onTaskbar: !window);
             return;
         }
         if (action is "sleep" or "wake" or "dance" or "glitch")
