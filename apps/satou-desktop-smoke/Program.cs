@@ -1408,13 +1408,13 @@ try
         seatedAt.X >= monitorRect.Left &&
         seatedAt.X + 150 <= monitorRect.Right,
         "perch aligns the seated hip on a real window top on negative monitor");
-    Verify(!CompanionScenePolicy.TryPlaceOnTop(
+    Verify(CompanionScenePolicy.TryPlaceOnTop(
         new Rectangle(-1600, 30, 900, 420), monitorRect,
-        new Size(150, 210), 200, out _) &&
+        new Size(150, 210), 200, out var upperSeat) && upperSeat.Y < monitorRect.Top &&
         !CompanionScenePolicy.TryPlaceOnTop(
         new Rectangle(-1600, 390, 120, 420), monitorRect,
         new Size(150, 210), 200, out _),
-        "perch rejects windows with insufficient headroom or ledge width");
+        "perch allows partial upper overflow but rejects narrow ledges");
     Verify(CompanionScenePolicy.TryRandomPosition(
         new Rectangle(-1920, -100, 1920, 1080),
         new Size(150, 210), int.MaxValue, int.MaxValue,
@@ -1676,13 +1676,13 @@ try
     var windowScreen = new Rectangle(0, 0, 1920, 1080);
     Verify(CompanionScenePolicy.EligibleWindow(
             new Rectangle(250, 190, 840, 540), windowScreen, false) &&
-        !CompanionScenePolicy.EligibleWindow(
+        CompanionScenePolicy.EligibleWindow(
             new Rectangle(250, 15, 840, 540), windowScreen, false) &&
         !CompanionScenePolicy.EligibleWindow(
             new Rectangle(0, 0, 1920, 1080), windowScreen, false) &&
         !CompanionScenePolicy.EligibleWindow(
             new Rectangle(250, 190, 840, 540), windowScreen, true),
-        "nearest-window perches reject maximized/fullscreen/top-edge windows");
+        "window perches permit top-edge normal windows but reject maximized/fullscreen");
     Verify(CompanionScenePolicy.TryPlaceOnTop(
         new Rectangle(100, 175, 850, 500), windowScreen,
         new Size(160, 220), 200, out var lowerWindowSeat, 250) &&
@@ -1855,7 +1855,42 @@ try
         "independent event timer probabilities respect zero and one hundred");
     Verify(sceneV9.PoseHeight("wake", 400) == 400 && sceneV9.PoseHeight("sleep", 400) == 320,
         "wake uses global scale independently of sleep");
-    Console.WriteLine("PASS: " + checks + " S11-D3C9 desktop settings smoke checks.");
+    var dropPrefs = sceneV9 with { CapriDropRestEnabled = false, CapriDropRestDelay = 5,
+        CapriDropRestMode = 2 };
+    Verify(BehaviorPreferences.Save(root, dropPrefs) && BehaviorPreferences.Load(root) == dropPrefs,
+        "manual drop preferences persist");
+    Verify(!BehaviorPreferences.Save(root, dropPrefs with { CapriDropRestDelay = 0 }) &&
+        !BehaviorPreferences.Save(root, dropPrefs with { CapriDropRestMode = 3 }) &&
+        BehaviorPreferences.Load(root) == dropPrefs, "invalid drop preferences fail closed");
+    Verify(CompanionScenePolicy.DropLedgeDistance(dragLedge, -500, 410, new Point(-500, 500)) == 10 &&
+        CompanionScenePolicy.DropLedgeDistance(dragLedge, -500, 600, new Point(-500, 401)) == 1 &&
+        CompanionScenePolicy.DropLedgeDistance(dragLedge, -1000, 400, new Point(-500, 400)) == int.MaxValue &&
+        CompanionScenePolicy.DropLedgeDistance(dragLedge, -500, 600, new Point(-500, 600)) == int.MaxValue,
+        "drop detection accepts nearby body or pointer but rejects unrelated surfaces");
+    Verify(!CompanionScenePolicy.DropReady(3000, 2999, Point.Empty, Point.Empty) &&
+        CompanionScenePolicy.DropReady(3000, 3000, Point.Empty, Point.Empty) &&
+        !CompanionScenePolicy.DropReady(3000, 3000, Point.Empty, new Point(1, 0)),
+        "drop dwell requires elapsed delay and unchanged origin");
+    Verify(CompanionScenePolicy.DropRestPose(0, true, true, .1) == "perch" &&
+        CompanionScenePolicy.DropRestPose(0, true, true, .9) == "laydown" &&
+        CompanionScenePolicy.DropRestPose(1, true, true, .9) == "perch" &&
+        CompanionScenePolicy.DropRestPose(2, true, true, .1) == "laydown" &&
+        CompanionScenePolicy.DropRestPose(2, true, false, .1) == "idle",
+        "drop pose supports random, explicit and missing sprite modes");
+    Verify(CompanionScenePolicy.EventTop("wake", 400, 384, 384) ==
+        CompanionScenePolicy.StandingTop(400, 384) &&
+        CompanionScenePolicy.EventTop("wake", 330, 320, 384) ==
+        CompanionScenePolicy.StandingTop(330, 320), "wake shares standing pivot at multiple scales");
+    Verify(CompanionScenePolicy.EffectiveTopmost(true, false) &&
+        !CompanionScenePolicy.EffectiveTopmost(true, true) &&
+        !CompanionScenePolicy.EffectiveTopmost(false, false) &&
+        !CompanionScenePolicy.EffectiveTopmost(false, true),
+        "window rest temporarily disables topmost and preserves user preference");
+    Verify(CompanionScenePolicy.TryPlaceOnTop(new Rectangle(-1500, 0, 700, 500),
+        monitorRect, new Size(400, 330), 320, out var topRest, -1000, anchorOnly: true) &&
+        topRest.Y < monitorRect.Top && topRest.Y + 330 > monitorRect.Top,
+        "top-edge window resting permits partially offscreen actor");
+    Console.WriteLine("PASS: " + checks + " S11-D3C10 desktop settings smoke checks.");
 }
 finally
 {
