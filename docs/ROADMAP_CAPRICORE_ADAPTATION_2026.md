@@ -335,6 +335,38 @@ measured gains/tradeoffs and no regression in permission boundaries.
 5. Fail closed on cancellation, process crashes, stale observations,
    unsupported model capabilities and revoked permissions.
 
+## S11-C2 — Desktop interaction, typed chat, allowlisted settings (Windows tests pending)
+
+The S11-C1 owner log confirms WinForms build and 1061 Python tests
+(2 skipped), but .NET smoke crashed on invalid_mode. This was fixed
+by rejecting invalid visual preferences without an unhandled exception.
+Retest the .NET smoke before accepting S11-C1.
+
+S11-C2 changes committed:
+- Right-click avatar opens ChatPanel (text entry, Kirim, gear Settings,
+  minus/plus resize buttons, and menu for legacy avatar actions).
+- Bottom-right visual grip adds drag-to-resize without losing body drag.
+- SettingsForm: custom chibi/full asset folders and reload; AI/model,
+  STT/TTS and context allowlist; current keybinds displayed read-only.
+- A local JSON Lines chat.submit from WinForms to Python, with strict
+  500-character input validation and no slash/bang commands.
+- One shared VoiceEngine turn slot: GUI chat only when voice is idle;
+  uses the normal local Assistant.reply_stream path, preserving
+  trusted clock/arithmetic shortcuts; result text returned to panel.
+- GUI cannot issue screen or tool actions, authorize anything, edit
+  secrets, or force cloud routing. Existing microphone/terminal
+  protections and F7/F8/F9 are unchanged.
+- Non-secret .env allowlist edits require a restart and preserve
+  unmodified secret/unknown .env lines; no general .env editor.
+- Tests: Python gui chat protocol and voice state isolation,
+  expanded .NET smoke for preferences and .env validation.
+
+Next gate: docs/S11_C2_CHAT_SETTINGS_UI.md with updated WinForms build,
+Python regression, .NET smoke, and live GUI chat/settings acceptance.
+
+Deferred: standalone typed-only desktop mode, streaming token bubbles,
+editable F7/F8/F9 keybinds, GUI-permissioned tools, and opt-in subtitles.
+
 ## S11-C1 implemented — 21 Nov 2026 (Windows tests pending)
 
 **S11-B owner Windows validation PASSED:** owner supplied a log of
