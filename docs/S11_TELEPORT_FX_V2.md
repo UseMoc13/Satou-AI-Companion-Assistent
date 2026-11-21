@@ -15,7 +15,23 @@ Desktop-only procedural effects for Summon, Hide and Recall. No change to LLM, s
 - Electric geometry: Clean, Jagged, Fractured or Chaotic; 1–6 lines; width 1–6; jitter 0–100.
 - Glitch strength: 0–100 for pixel strips and scan fragments. Burst: toggle endpoint halo.
 
-The transparent overlay is clipped to an 88 px route corridor, reducing large empty layered-window surface exposure that could manifest as white flashes when Recall spans far positions. Background repaint is suppressed. Out-of-bounds overlays fail closed without stopping avatar transitions.
+### White-flash repair (2026-11-21)
+
+The recorded white capsule flash was the exact shape of the old overlay
+Region, not the avatar sprite. Region + TransparencyKey + an empty WM_PAINT
+could reveal uninitialized WHITE window pixels for ~1–2 video frames.
+
+The overlay now uses native WS_EX_LAYERED + UpdateLayeredWindow(ULW_ALPHA)
+with a top-down premultiplied 32-bit BGRA DIBSection. No TransparencyKey,
+Region or regular Form painting is used. The first transparent+FX frame is
+uploaded to Windows *before Show()*; subsequent frames share the same DIB/DC,
+avoiding repeated per-frame GDI allocation. A failed native paint suppresses
+only optional FX; recall and voice continue working. The original size safety
+limit remains in place for giant cross-monitor surfaces.
+
+The 245 desktop smoke tests only exercise portable policies/preferences,
+not Windows layered-window composition. Real visual confirmation requires
+running on Windows and recording a few recall transitions.
 
 ## Validate on Windows 11 (.NET 10 SDK)
 
