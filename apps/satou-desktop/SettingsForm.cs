@@ -65,6 +65,8 @@ internal sealed class SettingsForm : Form
     private readonly Func<DockPreferences> getDock;
     private readonly Action<DockPreferences> setDock;
     private readonly Action resetDock;
+    private readonly Func<BehaviorPreferences> getBehavior;
+    private readonly Action<BehaviorPreferences> setBehavior;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -83,7 +85,8 @@ internal sealed class SettingsForm : Form
                         Func<ChatPreferences> getChat, Action<ChatPreferences> setChat,
                         Func<string> getMotion, Action<string> setMotion,
                         Func<string> currentPack, Func<string, bool> onPack,
-                        Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock)
+                        Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock,
+                        Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -106,6 +109,8 @@ internal sealed class SettingsForm : Form
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
+        getBehavior = readBehavior;
+        setBehavior = writeBehavior;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -170,6 +175,7 @@ internal sealed class SettingsForm : Form
         shell.Controls.Add(content, 1, 0);
         AddPage(BuildAppearance());
         AddPage(BuildDock());
+        AddPage(BuildBehavior());
         AddPage(BuildChat());
         AddPage(BuildFields("AI Models",
             "Model AI lokal (Ollama)",
@@ -482,6 +488,37 @@ internal sealed class SettingsForm : Form
             auto.SelectedIndex = value.EffectiveVoiceOpenMode switch { "answer" => 1, "manual" => 2, _ => 0 };
             reopen.SelectedIndex = value.ReopenMode switch { "blank" => 1, "clear" => 2, _ => 0 };
         };
+        return page;
+    }
+
+    private Panel BuildBehavior()
+    {
+        var page = NewPage("Behavior");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Expression & Event Foundation", 42, true));
+        panel.Controls.Add(TextLine(
+            "Ekspresi visual mengikuti fase voice dan interaksi lokal. Belum memakai inferensi emosi, kamera atau pemantauan layar.", 74));
+        void Toggle(string label, string description, bool value,
+            Func<BehaviorPreferences, bool, BehaviorPreferences> update)
+        {
+            var check = new CheckBox {
+                Text = "Aktif", Checked = value, AutoSize = true,
+                ForeColor = Foreground, BackColor = Surface
+            };
+            check.CheckedChanged += (_, _) => setBehavior(update(getBehavior(), check.Checked));
+            panel.Controls.Add(SettingRow(label, description, check, 90));
+        }
+        Toggle("Reaksi visual", "Reaksi sementara saat summon, chat dibuka atau model diganti.",
+            getBehavior().EnableReactions,
+            (p, v) => p with { EnableReactions = v });
+        Toggle("Reaksi klik avatar", "Klik singkat memicu reaksi ringan, dengan cooldown.",
+            getBehavior().EnableClickReactions,
+            (p, v) => p with { EnableClickReactions = v });
+        Toggle("Blink mikro", "Kedipan ringan saat idle; tidak berjalan pada Static Mode.",
+            getBehavior().EnableBlink,
+            (p, v) => p with { EnableBlink = v });
+        panel.Controls.Add(TextLine("Prioritas: Voice > reaksi interaksi > idle. Reaksi otomatis tidak membuka tools maupun menghasilkan suara.", 68));
+        panel.Controls.Add(TextLine("Aset Capri saat ini tetap memakai idle dan speaking. Katalog animasi ekspresi khusus akan ditambahkan pada tahap berikutnya.", 76));
         return page;
     }
 

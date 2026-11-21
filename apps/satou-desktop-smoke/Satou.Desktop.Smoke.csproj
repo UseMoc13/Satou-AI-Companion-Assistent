@@ -10,6 +10,8 @@
     <Compile Include="../satou-desktop/SafeEnvSettings.cs" Link="SafeEnvSettings.cs" />
     <Compile Include="../satou-desktop/ChatPreferences.cs" Link="ChatPreferences.cs" />
     <Compile Include="../satou-desktop/AnimationPolicy.cs" Link="AnimationPolicy.cs" />
+    <Compile Include="../satou-desktop/CompanionBehavior.cs" Link="CompanionBehavior.cs" />
+    <Compile Include="../satou-desktop/BehaviorPreferences.cs" Link="BehaviorPreferences.cs" />
     <Compile Include="../satou-desktop/DockPreferences.cs" Link="DockPreferences.cs" />
     <Compile Include="../satou-desktop/DockSpawn.cs" Link="DockSpawn.cs" />
     <Compile Include="../satou-desktop/DockNameText.cs" Link="DockNameText.cs" />

@@ -43,6 +43,8 @@ public sealed class AvatarForm : Form
     private SettingsForm? settingsPanel;
     private CompanionDock? dock;
     private DockPreferences dockPrefs = DockPreferences.Default;
+    private BehaviorPreferences behaviorPreferences = BehaviorPreferences.Default;
+    private readonly CompanionBehavior behavior = new();
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -62,6 +64,7 @@ public sealed class AvatarForm : Form
 
         var root = FindProjectRoot();
         dockPrefs = DockPreferences.Load(root);
+        behaviorPreferences = BehaviorPreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);
         if (restored)
         {
@@ -90,7 +93,11 @@ public sealed class AvatarForm : Form
         // Right click always opens the minimal chat. Visual controls live in Settings.
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root);
 
-        animation.Tick += (_, _) => { frame++; Invalidate(); };
+        animation.Tick += (_, _) => {
+            if (behavior.Expire(Environment.TickCount64)) RefreshDock();
+            frame++;
+            Invalidate();
+        };
         UpdateAnimationCadence();
         VisibleChanged += (_, _) => UpdateAnimationCadence();
         Resize += (_, _) => UpdateAnimationCadence();
@@ -129,18 +136,24 @@ public sealed class AvatarForm : Form
         if (chatPanel == null || chatPanel.IsDisposed)
             return;
         chatPanel.ShowNear(this, owner: dock);
+        TriggerVisual("chat.opened");
     }
 
     private void OpenDockChat()
     {
         if (dock != null && chatPanel != null && !chatPanel.IsDisposed)
+        {
             chatPanel.ShowNear(dock, owner: dock, above: true);
+            TriggerVisual("chat.opened");
+        }
     }
 
     private void RefreshDock()
     {
+        var expression = behavior.Snapshot(Environment.TickCount64,
+            behaviorPreferences, motionMode).Expression;
         dock?.UpdateStatus(packId == "default" ? "Satou" : packId == "capri-desktop" ? "Capri Desktop" : packId,
-            voicePhase, Visible);
+            voicePhase, Visible, expression);
     }
 
     private void ApplyDockPreferences(DockPreferences value)
@@ -157,6 +170,25 @@ public sealed class AvatarForm : Form
         DockPreferences.Save(FindProjectRoot(), dockPrefs);
     }
 
+    private void ApplyBehaviorPreferences(BehaviorPreferences preferences)
+    {
+        behaviorPreferences = preferences;
+        if (!preferences.EnableReactions) behavior.ClearReaction();
+        BehaviorPreferences.Save(FindProjectRoot(), preferences);
+        RefreshDock();
+        Invalidate();
+    }
+
+    private void TriggerVisual(string eventName)
+    {
+        // Static mode deliberately has no animation timer. Do not leave a
+        // transient expression visually stuck until an unrelated repaint.
+        if (motionMode == "static") return;
+        if (!behavior.TryReact(eventName, Environment.TickCount64, behaviorPreferences)) return;
+        RefreshDock();
+        Invalidate();
+    }
+
     private Point HomeLocation()
     {
         if (dock == null) return Location;
@@ -169,6 +201,7 @@ public sealed class AvatarForm : Form
     {
         Location = HomeLocation();
         if (!Visible) Show();
+        TriggerVisual("avatar.summoned");
         RefreshDock();
     }
 
@@ -204,7 +237,8 @@ public sealed class AvatarForm : Form
                 () => motionMode, SetMotionMode,
                 () => packId, SelectPack,
                 () => dockPrefs, ApplyDockPreferences,
-                () => { dock?.ResetPosition(); RecallAvatar(); }
+                () => { dock?.ResetPosition(); RecallAvatar(); },
+                () => behaviorPreferences, ApplyBehaviorPreferences
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
@@ -279,6 +313,7 @@ public sealed class AvatarForm : Form
         spriteAssets = loaded;
         spriteStatus = report;
         packId = id;
+        TriggerVisual("model.switched");
         RefreshDock();
         old?.Dispose();
         frame = 0;
@@ -293,6 +328,8 @@ public sealed class AvatarForm : Form
     {
         if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
         motionMode = value;
+        if (value == "static") behavior.ClearReaction();
+        RefreshDock();
         frame = 0;
         phaseStartedAt = Environment.TickCount64;
         UpdateAnimationCadence();
@@ -494,6 +531,7 @@ public sealed class AvatarForm : Form
                         frame = 0;
                     }
                     voicePhase = value;
+                    behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
                     if (chatPanel?.TakeVoiceAutoOpen(value) == true)
                     {
@@ -695,7 +733,13 @@ public sealed class AvatarForm : Form
             return;
         }
         if (e.Button == MouseButtons.Left)
+        {
+            bool clicked = dragging &&
+                Math.Abs(MousePosition.X - mouseStart.X) +
+                Math.Abs(MousePosition.Y - mouseStart.Y) <= 6;
             dragging = false;
+            if (clicked) TriggerVisual("avatar.clicked");
+        }
         Capture = false;
     }
 
@@ -714,6 +758,9 @@ public sealed class AvatarForm : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
+        var now = Environment.TickCount64;
+        behavior.Expire(now);
+        var visual = behavior.Snapshot(now, behaviorPreferences, motionMode);
         var g = e.Graphics;
         g.Clear(TransparentColor);
         g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -752,7 +799,14 @@ public sealed class AvatarForm : Form
             "processing" => Color.FromArgb(205, 151, 47),
             "confirming" => Color.FromArgb(196, 111, 167),
             "speaking" => Color.FromArgb(65, 175, 216),
-            _ => Color.FromArgb(72, 129, 145),
+            _ => visual.Expression switch
+            {
+                "happy" => Color.FromArgb(113, 188, 134),
+                "surprised" => Color.FromArgb(218, 146, 83),
+                "confused" => Color.FromArgb(172, 125, 183),
+                "concerned" => Color.FromArgb(157, 134, 182),
+                _ => Color.FromArgb(72, 129, 145)
+            },
         };
         using (var brush = new SolidBrush(Color.FromArgb(70, 65, 100)))
         using (var skin = new SolidBrush(Color.FromArgb(250, 215, 206)))
@@ -767,13 +821,28 @@ public sealed class AvatarForm : Form
             g.FillEllipse(brush, 23, 5, 134, 134);
             g.FillEllipse(skin, 33, 23, 114, 111);
             g.FillPie(brush, 20, 0, 141, 80, 182, 177);
-            g.FillEllipse(eye, 57, 83, 15, 21);
-            g.FillEllipse(eye, 108, 83, 15, 21);
+            if (visual.Blink)
+            {
+                g.DrawLine(pen, 57, 95, 72, 95);
+                g.DrawLine(pen, 108, 95, 123, 95);
+            }
+            else
+            {
+                g.FillEllipse(eye, 57, 83, 15, 21);
+                g.FillEllipse(eye, 108, 83, 15, 21);
+            }
             if (voicePhase == "speaking")
             {
                 using var mouth = new SolidBrush(Color.FromArgb(114, 57, 79));
                 g.FillEllipse(mouth, 85, 111, 12, 12 + ((frame / 2) % 3) * 3);
             }
+            else if (visual.Expression == "surprised")
+            {
+                using var surprisedMouth = new SolidBrush(Color.FromArgb(114, 57, 79));
+                g.FillEllipse(surprisedMouth, 88, 110, 9, 13);
+            }
+            else if (visual.Expression == "happy")
+                g.DrawArc(pen, 79, 105, 24, 18, 0, 180);
             else if (voicePhase == "processing")
                 g.DrawArc(pen, 81, 112, 20, 9, 180, 180);
             else

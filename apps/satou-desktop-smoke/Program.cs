@@ -417,6 +417,97 @@ try
     Verify(DockPreferences.Load(root) == DockPreferences.Default,
         "duplicate dock rename fields rejected");
 
+    // S11-D2A1: display-only behavior rules, precedence and cooldown.
+    var defaultBehavior = BehaviorPreferences.Load(root);
+    Verify(defaultBehavior == BehaviorPreferences.Default,
+        "missing behavior preferences use safe visual defaults");
+    var customizedBehavior = defaultBehavior with {
+        EnableReactions = true, EnableClickReactions = false, EnableBlink = false
+    };
+    Verify(BehaviorPreferences.Save(root, customizedBehavior) &&
+        BehaviorPreferences.Load(root) == customizedBehavior,
+        "behavior toggles persist without changing voice or tools");
+    var behaviorJson = File.ReadAllText(BehaviorPreferences.PathFor(root));
+    Verify(!behaviorJson.Contains("token", StringComparison.OrdinalIgnoreCase) &&
+        !behaviorJson.Contains("conversation", StringComparison.OrdinalIgnoreCase) &&
+        !behaviorJson.Contains("permission", StringComparison.OrdinalIgnoreCase),
+        "behavior settings contain visual booleans only");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"EnableBlink\":false,\"EnableBlink\":true}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate behavior preferences fail closed");
+    File.WriteAllText(BehaviorPreferences.PathFor(root), "{\"EnableReactions\":\"true\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "behavior settings reject non-boolean values");
+    File.WriteAllText(BehaviorPreferences.PathFor(root), "{\"ToolPermission\":true}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "behavior settings reject permission-like unknown fields");
+    File.WriteAllText(BehaviorPreferences.PathFor(root), "{not-json");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "corrupt behavior settings recover");
+    var visuals = new CompanionBehavior();
+    Verify(CompanionBehavior.ValidExpression("happy") &&
+        CompanionBehavior.ValidExpression("thinking") &&
+        !CompanionBehavior.ValidExpression("tool.execute") &&
+        !CompanionBehavior.ValidPhase("camera.read"),
+        "visual states are an explicit closed vocabulary");
+    var neutral = visuals.Snapshot(1000,defaultBehavior,"balanced");
+    Verify(neutral.Expression == "neutral" && neutral.Pose == "standing" &&
+        neutral.Gesture == "none" && neutral.Source == "idle",
+        "default companion behavior remains neutral and passive");
+    Verify(visuals.Snapshot(4700,defaultBehavior,"balanced").Blink &&
+        !visuals.Snapshot(4700,defaultBehavior,"static").Blink &&
+        !visuals.Snapshot(4700,customizedBehavior,"balanced").Blink,
+        "idle micro-blink respects static mode and preferences");
+    Verify(visuals.UpdateVoicePhase("recording",10000) &&
+        visuals.Snapshot(10000,defaultBehavior,"balanced").Expression == "attentive" &&
+        !visuals.Snapshot(10000,defaultBehavior,"balanced").Blink,
+        "voice recording takes priority over idle visuals");
+    Verify(!visuals.TryReact("avatar.summoned",10000,defaultBehavior) &&
+        !visuals.UpdateVoicePhase("recording",10001) &&
+        !visuals.UpdateVoicePhase("tool.execute",10001),
+        "busy voice blocks reaction events and invalid phases");
+    Verify(visuals.UpdateVoicePhase("processing",10002) &&
+        visuals.Snapshot(10002,defaultBehavior,"balanced").Expression == "thinking" &&
+        visuals.UpdateVoicePhase("confirming",10003) &&
+        visuals.Snapshot(10003,defaultBehavior,"balanced").Expression == "confused",
+        "processing and confirmation have deterministic expressions");
+    Verify(visuals.UpdateVoicePhase("speaking",10004) &&
+        visuals.Snapshot(10004,defaultBehavior,"balanced").Priority == 100 &&
+        visuals.UpdateVoicePhase("idle",10005),
+        "speech state has maximum visual priority and returns to idle");
+    Verify(!visuals.TryReact("camera.read",12000,defaultBehavior) &&
+        !visuals.TryReact("tool.execute",12000,defaultBehavior),
+        "unsupported events cannot trigger any behavior");
+    Verify(visuals.TryReact("avatar.clicked",15000,defaultBehavior) &&
+        visuals.Snapshot(15010,defaultBehavior,"balanced").Expression == "surprised" &&
+        !visuals.TryReact("avatar.clicked",15100,defaultBehavior),
+        "direct avatar reaction has bounded cooldown");
+    Verify(!visuals.TryReact("chat.opened",15200,defaultBehavior) &&
+        !visuals.Expire(15500) && visuals.Expire(15900) &&
+        visuals.Snapshot(16000,defaultBehavior,"balanced").Expression == "neutral",
+        "lower-priority reactions cannot overwrite and one-shot expires");
+    Verify(!visuals.TryReact("avatar.clicked",16100,customizedBehavior) &&
+        visuals.TryReact("chat.opened",17000,defaultBehavior) &&
+        visuals.TryReact("avatar.summoned",17001,defaultBehavior) &&
+        visuals.Snapshot(17002,defaultBehavior,"balanced").Expression == "happy" &&
+        visuals.Snapshot(17002,defaultBehavior,"balanced").Gesture == "wave",
+        "higher-priority summon supersedes chat, disabled click stays disabled");
+    Verify(visuals.UpdateVoicePhase("recording",17003) &&
+        visuals.Snapshot(17003,defaultBehavior,"balanced").Source == "voice" &&
+        visuals.UpdateVoicePhase("idle",17004) &&
+        visuals.Snapshot(17005,defaultBehavior,"balanced").Expression == "neutral",
+        "new voice turn cancels stale reaction without replay after idle");
+    var offBehavior = defaultBehavior with { EnableReactions = false };
+    Verify(!visuals.TryReact("avatar.summoned",18000,offBehavior) &&
+        visuals.Snapshot(18000,offBehavior,"balanced").Expression == "neutral",
+        "reactions can be disabled locally without disabling voice");
+    Verify(visuals.TryReact("model.switched",19000,defaultBehavior) &&
+        visuals.Snapshot(19000,defaultBehavior,"balanced").Expression == "happy" &&
+        visuals.Expire(20200) &&
+        !visuals.Expire(20201),
+        "visual model switch triggers a one-shot reaction without repeat expiry");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

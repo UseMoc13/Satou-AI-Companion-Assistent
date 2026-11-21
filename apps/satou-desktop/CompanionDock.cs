@@ -376,7 +376,8 @@ internal sealed class CompanionDock : Form
         }
     }
 
-    internal void UpdateStatus(string model, string phase, bool avatarVisible)
+    internal void UpdateStatus(string model, string phase, bool avatarVisible,
+        string expression = "neutral")
     {
         sourceModel = model;
         name.Text = state.DisplayName(model);
@@ -392,7 +393,7 @@ internal sealed class CompanionDock : Form
             _ => Color.FromArgb(135,144,160)
         };
         signal.Invalidate();
-        tips.SetToolTip(signal, phase);
+        tips.SetToolTip(signal, phase + " · " + expression);
     }
 
     private void SavePosition()
