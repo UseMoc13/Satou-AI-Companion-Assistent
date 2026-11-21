@@ -307,3 +307,65 @@ is **not** a meaningful 95th-percentile estimate.
 No automatic STT selection, runtime configuration changes, or new
 computer-control permissions are introduced. This CLI addition still
 requires verification on the user's Windows environment.
+
+## S10.5-D1.2 — two-language scorecard and metric/parser fixes (21 Nov 2026)
+
+The user added `mic-02`, a real English clip, to the existing private
+manifest. Two recorded clips, 10 seconds of audio total, were tested
+with cached Whisper Small CPU int8, beam size 5:
+
+| Profile | Corpus WER | Corpus CER | ID WER | EN WER | Median STT | Target drift (reported pre-fix) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| auto | 27.27% | 11.11% | 20% | 33.33% | 6111.34 ms | 1 |
+| fixed-id | 36.36% | 16.67% | 20% | 50% | 2938.128 ms | 1 |
+| fixed-en | 72.73% | 46.30% | 120% | 33.33% | 3806.729 ms | 2 |
+
+The `mic-02` English reference is **"Find text errors on the screen"**.
+The S10.1 deterministic literal parser recognized `on screen`
+but did not treat `on the screen` as a location suffix. That allowed
+"the screen" words to enter a proposed/extracted target, creating
+potentially misleading target-drift reporting or wrong OCR label
+grounding. S10.5-D1.2 now strips the explicit optional English article
+`the` before `screen`/`window` in both literal parsers.
+`Find text errors on the screen` must extract only `errors`;
+English/Indonesian mixed parsing still requires the pre-existing F8,
+typed TARGET and separate YA permissions to read screens.
+
+This fix does **not** prove Whisper correctly transcribed `mic-02`.
+All three profiles reported an intent-category change for that sample
+before the parser fix, and the actual recognized string has not
+been provided in the shared aggregate benchmark output. Run the
+benchmark again, and if mismatch remains, use optional private
+`--inspect-id mic-02` to compare hypothesis against the real reference.
+Do not post unredacted private transcript output.
+
+Another separate bug: the old p95 calculation used
+`floor((n-1)*0.95)`, which returns the **minimum of two latencies**.
+The benchmark now uses the **nearest-rank p95**, which for two
+measurements is the *larger* latency. This fixes ordering but does not
+make p95 statistically meaningful for n=2.
+
+WER can legitimately exceed 100%, for example if a hypothesis
+contains many insertions. Per-language error rates from one
+recording should not be generalized or used to permanently change
+Satou's Whisper settings.
+
+### Rerun after the D1.2 patch
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+$audioDir = Join-Path $env:TEMP "satou-stt-audio-private"
+$manifest = Join-Path $audioDir "manifest.json"
+
+python -m unittest tests.test_stt_english_screen_phrase_s10_5 tests.test_stt_audio_profiles_s10_5 -v
+python -m unittest discover -s tests -q
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id,fixed-en
+
+# OPTIONAL, exposes recognized words for mic-02 locally:
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id,fixed-en --inspect-id mic-02
+```
+
+A robust S10.5-D2 decision should be based on a balanced set of
+independently verified Indonesian/English/mixed clips, plus repeated
+latency runs with alternated profile order. Do not infer an overall
+winner from two five-second recordings.
