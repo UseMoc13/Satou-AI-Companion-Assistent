@@ -227,7 +227,6 @@ internal sealed class CompanionDock : Form
         state = value;
         visual = DockVisualStyle.ForTheme(value.Theme);
         TopMost = value.TopMost;
-        UpdateGripOpacity();
         BackColor = visual.ShellBase;
         ForeColor = visual.Text;
         grip.BackColor = visual.ShellBase;
