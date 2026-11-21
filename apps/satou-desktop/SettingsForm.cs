@@ -499,6 +499,23 @@ internal sealed class SettingsForm : Form
         var orientation = MakeChoice(new[] { "Horizontal", "Vertical" }, Array.IndexOf(orientations, getDock().Orientation));
         orientation.SelectedIndexChanged += (_, _) => { if (orientation.SelectedIndex >= 0) setDock(getDock() with { Orientation = orientations[orientation.SelectedIndex] }); };
         panel.Controls.Add(SettingRow("Orientasi", "Arah susunan kontrol.", orientation, 68));
+        var initial = getDock().Collapsed ? 2 : getDock().Compact ? 1 : 0;
+        var layoutMode = MakeChoice(new[] {
+            "Normal · nama & seluruh tombol",
+            "Compact · tanpa nama, tombol lengkap",
+            "Collapsed · hanya tombol expand"
+        },initial);
+        layoutMode.SelectedIndexChanged += (_, _) => {
+            if (layoutMode.SelectedIndex < 0) return;
+            setDock(getDock() with {
+                Compact = layoutMode.SelectedIndex == 1 ||
+                          (layoutMode.SelectedIndex == 2 && getDock().Compact),
+                Collapsed = layoutMode.SelectedIndex == 2
+            });
+        };
+        panel.Controls.Add(SettingRow("Tampilan dock",
+            "Compact seperti referensi. Minus pada dock tetap untuk minimize.",layoutMode,96));
+        panel.Controls.Add(TextLine("Klik kanan tombol minus/plus pada dock untuk berpindah Normal ↔ Compact. Klik kiri untuk minimize/expand.",60));
         var scale = new NumericUpDown { Minimum = 70, Maximum = 180, Increment = 5, Value = getDock().ScalePercent,
             BackColor = Surface, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle, Width = 110 };
         DarkNative(scale);
@@ -542,7 +559,7 @@ internal sealed class SettingsForm : Form
         summon.SelectedIndexChanged += (_, _) => { if (summon.SelectedIndex >= 0) setDock(getDock() with { SummonMode = modes[summon.SelectedIndex] }); };
         panel.Controls.Add(SettingRow("Tombol panggil", "Panggil avatar ke atas dock atau sembunyikan.", summon, 90));
         panel.Controls.Add(MakeButton("Reset posisi dock & panggil avatar", (_, _) => resetDock()));
-        panel.Controls.Add(TextLine("Geser bagian pegangan untuk memindahkan dock. Tombol minus menciutkan dock; tekan plus untuk membukanya lagi. Pengaturan tersimpan otomatis.", 85));
+        panel.Controls.Add(TextLine("Vertical sekarang memiliki posisi tombol tersendiri. Semua pilihan skala, tema, posisi dan tampilan tersimpan otomatis.", 75));
         return page;
     }
 

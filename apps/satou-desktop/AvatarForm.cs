@@ -146,7 +146,13 @@ public sealed class AvatarForm : Form
     private void ApplyDockPreferences(DockPreferences value)
     {
         if (!value.Valid) return;
+        // Keep the avatar visually attached when only the dock's layout,
+        // scale or orientation changes. A freely dragged avatar is untouched.
+        var before = HomeLocation();
+        bool wasDocked = dock != null && Visible &&
+            Math.Abs(Left - before.X) <= 10 && Math.Abs(Top - before.Y) <= 10;
         dockPrefs = dock?.Apply(value) ?? value;
+        if (wasDocked) Location = HomeLocation();
         DockPreferences.Save(FindProjectRoot(), dockPrefs);
     }
 

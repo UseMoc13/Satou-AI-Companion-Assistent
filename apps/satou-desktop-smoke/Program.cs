@@ -233,6 +233,61 @@ try
     File.WriteAllText(DockPreferences.PathFor(root), "{\"ScalePercent\":100,\"ScalePercent\":140}");
     Verify(DockPreferences.Load(root) == DockPreferences.Default, "duplicate dock fields rejected");
 
+    // S11-D2A0.3: compact and orthogonal layout geometry.
+    var compactPref = DockPreferences.Default with { Theme = "capricorn", Compact = true };
+    Verify(DockPreferences.Save(root, compactPref) && DockPreferences.Load(root) == compactPref,
+        "compact preference persists and remains independent of collapsed");
+    var oldSettings = DockPreferences.Load(root);
+    Verify(!oldSettings.Collapsed && oldSettings.Compact,
+        "compact doesn't force collapsed mode");
+    var normalGeom = DockLayout.Calculate(compactPref with { Compact = false }, 96, new Size(1920,1080));
+    var compactGeom = DockLayout.Calculate(compactPref, 96, new Size(1920,1080));
+    var collapsedGeom = DockLayout.Calculate(compactPref with { Collapsed = true },96,new Size(1920,1080));
+    Verify(normalGeom.Name.Width > 100 && compactGeom.Name.IsEmpty &&
+        compactGeom.Size.Width < normalGeom.Size.Width, "compact hides label and narrows horizontal panel");
+    Verify(collapsedGeom.Menu.IsEmpty && collapsedGeom.Summon.IsEmpty &&
+        !collapsedGeom.Collapse.IsEmpty, "collapsed keeps only grip and expand action");
+    Verify(!compactGeom.Menu.IsEmpty && !compactGeom.Summon.IsEmpty,
+        "compact retains all interactive actions");
+    var verticalFull = DockLayout.Calculate(compactPref with { Compact = false, Orientation = "vertical" },
+        96,new Size(1920,1080));
+    var verticalCompact = DockLayout.Calculate(compactPref with { Orientation = "vertical" },
+        96,new Size(1920,1080));
+    Verify(verticalFull.Name.Width >= 130 && verticalFull.Size.Width >= 170,
+        "vertical normal reserves a full-width model-name row");
+    Verify(verticalCompact.Name.IsEmpty && verticalCompact.Size.Width < verticalFull.Size.Width,
+        "vertical compact has a narrow independent column");
+    bool allRegionsSafe = true, controlsNeverOverlap = true;
+    foreach (var compact in new[] { false,true })
+    foreach (var collapsed in new[] { false,true })
+    foreach (var orientation in new[] { "horizontal","vertical" })
+    foreach (var zoom in new[] { 70,100,140,180 })
+    foreach (var dpi in new[] { 96,144,192 })
+    {
+        var preference = compactPref with { Compact=compact, Collapsed=collapsed,
+            Orientation=orientation, ScalePercent=zoom };
+        var g = DockLayout.Calculate(preference,dpi,new Size(960,720));
+        var bounds = new Rectangle(Point.Empty,g.Size);
+        var controls = new System.Collections.Generic.List<Rectangle>(g.VisibleControls());
+        if (g.Size.Width > 936 || g.Size.Height > 696) allRegionsSafe=false;
+        for (int i=0;i<controls.Count;i++)
+        {
+            if (!bounds.Contains(controls[i])) allRegionsSafe=false;
+            for (int j=i+1;j<controls.Count;j++)
+                if (controls[i].IntersectsWith(controls[j])) controlsNeverOverlap=false;
+        }
+    }
+    Verify(allRegionsSafe, "all layout controls remain inside dock and small-screen working area");
+    Verify(controlsNeverOverlap, "no overlap across orientation, compact, collapsed, scale and DPI");
+    var extreme = DockLayout.Calculate(compactPref with { Orientation = "vertical",ScalePercent=180 },
+        192,new Size(480,320));
+    Verify(extreme.Size.Height <= 296 && extreme.Size.Width <= 456,
+        "large vertical layout fits limited monitor working area");
+    File.WriteAllText(DockPreferences.PathFor(root),
+        "{\"Theme\":\"capricorn\",\"Compact\":true,\"Compact\":false}");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default,
+        "duplicate compact field rejected");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

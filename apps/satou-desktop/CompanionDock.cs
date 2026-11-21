@@ -11,15 +11,16 @@ internal sealed class CompanionDock : Form
 {
     private DockPreferences state;
     private readonly Action<DockPreferences> changed;
-    private readonly Label grip = new() { Text = "⠿", TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.SizeAll };
+    private readonly Label grip = new() { Text = "", TextAlign = ContentAlignment.MiddleCenter, Cursor = Cursors.SizeAll };
     private readonly Label name = new() { AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft };
-    private readonly Label signal = new() { Text = "●", TextAlign = ContentAlignment.MiddleCenter };
+    private readonly Label signal = new() { Text = "", TextAlign = ContentAlignment.MiddleCenter };
     private readonly DockButton menu = new("menu"), summon = new("summon"), collapse = new("collapse");
     private readonly ToolTip tips = new();
     private bool moving, allowClose, layingOut;
     private Point startMouse, startWindow;
     private Font? scaledFont;
     private double fitFactor = 1;
+    private DockGeometry? currentLayout;
     private Color panelColor, controlColor, ink, accent, rail;
     private Color phaseColor = Color.FromArgb(135,144,160);
     private bool chip => state.Theme is "capricorn" or "cyberchip";
@@ -43,10 +44,33 @@ internal sealed class CompanionDock : Form
         menu.KeyDown += (_, e) => { if (e.KeyCode == Keys.Apps || (e.Shift && e.KeyCode == Keys.F10)) { e.SuppressKeyPress = true; chat(); } };
         summon.Click += (_, _) => call();
         collapse.Click += (_, _) => ChangeCollapsed();
+        // Right-click the minus/plus to toggle the compact layout directly.
+        collapse.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) ChangeCompact(); };
         tips.SetToolTip(menu, "Klik kiri: Settings · klik kanan: Chat");
         tips.SetToolTip(summon, "Panggil / sembunyikan karakter");
         tips.SetToolTip(grip, "Geser dock");
         Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse });
+        grip.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var dots = new SolidBrush(chip ? Color.FromArgb(193,159,176) : ink);
+            float scale = Math.Max(0.7f, Math.Min(grip.Width,grip.Height)/30f);
+            float x = grip.Width/2f, y = grip.Height/2f;
+            float r = 1.6f*scale;
+            for(int col=0;col<2;col++)
+                for(int row=0;row<3;row++)
+                    e.Graphics.FillEllipse(dots,x+(col==0?-4f:4f)*scale-r,
+                        y+(row-1)*6f*scale-r,r*2,r*2);
+        };
+        signal.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            float r = Math.Max(2f,Math.Min(signal.Width,signal.Height)*.20f);
+            using var glow = new SolidBrush(Color.FromArgb(45,phaseColor));
+            using var core = new SolidBrush(phaseColor);
+            e.Graphics.FillEllipse(glow,signal.Width/2f-r*1.5f,signal.Height/2f-r*1.5f,r*3,r*3);
+            e.Graphics.FillEllipse(core,signal.Width/2f-r,signal.Height/2f-r,r*2,r*2);
+        };
         foreach (var control in new Control[] { grip, name, signal, this })
         {
             control.MouseDown += (_, e) => {
@@ -115,9 +139,19 @@ internal sealed class CompanionDock : Form
         signal.Visible = show && value.ShowStatus;
         menu.Visible = summon.Visible = show;
         collapse.SetExpanded(show);
-        tips.SetToolTip(collapse, show ? "Ciutkan dock" : "Buka dock");
+        tips.SetToolTip(collapse, show
+            ? "Klik kiri: ciutkan · klik kanan: Normal/Compact"
+            : "Klik kiri: buka dock · klik kanan: buka Compact/Normal");
         foreach (var b in new[] { menu, summon, collapse })
             b.Configure(controlColor, ink, accent, chip, value.Glow);
+        grip.BackColor = panelColor;
+        signal.BackColor = panelColor;
+        name.Invalidate();
+        name.BackColor = state.Theme == "capricorn" ? Color.FromArgb(54,20,37) :
+            state.Theme == "cyberchip" ? Color.FromArgb(17,43,48) : panelColor;
+        name.ForeColor = ink;
+        grip.Invalidate();
+        signal.Invalidate();
         // Position resets (null coordinate) go back to the primary corner.
         // Appearance-only changes preserve the dock's bottom-right edge.
         bool samePosition = old.X == value.X && old.Y == value.Y;
@@ -140,67 +174,42 @@ internal sealed class CompanionDock : Form
             var previous = Bounds;
             var work = proposed.HasValue ? Screen.FromPoint(proposed.Value).WorkingArea :
                 Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
-            // Bound extreme combinations of high DPI, scale and small monitors
-            // without changing the preference. Use ample rounding slack.
-            bool verticalPreview = state.Orientation == "vertical";
-            int edgeUnits = chip ? 12 : 5;
-            int mainUnits = edgeUnits * 2 + 20 + 30 + 4;
-            if (!state.Collapsed)
-            {
-                mainUnits += 34 * 2 + 8;
-                if (state.ShowName) mainUnits += (verticalPreview ? 32 : 126) + 4;
-                if (state.ShowStatus) mainUnits += (verticalPreview ? 18 : 14) + 4;
-            }
-            int crossUnits = edgeUnits * 2 + (verticalPreview && !state.Collapsed && state.ShowName ? 138 : 32);
-            int needWidth = state.Pixels(verticalPreview ? crossUnits : mainUnits, DeviceDpi);
-            int needHeight = state.Pixels(verticalPreview ? mainUnits : crossUnits, DeviceDpi);
-            fitFactor = Math.Min(1.0, Math.Min(Math.Max(1, work.Width - 24)/(double)needWidth,
-                Math.Max(1, work.Height - 24)/(double)needHeight));
-            var font = new Font("Segoe UI", Math.Max(4f, 9f * state.ScalePercent / 100f * (float)fitFactor));
+            var geometry = DockLayout.Calculate(state, DeviceDpi, work.Size);
+            currentLayout = geometry;
+            fitFactor = geometry.FontScale * 100d / state.ScalePercent;
+            var font = new Font("Segoe UI", Math.Max(4.5f, 9f * geometry.FontScale));
             var oldFont = scaledFont;
             scaledFont = font;
-            foreach (var ctl in new Control[] { grip, name, signal, menu, summon, collapse }) ctl.Font = font;
+            foreach (var ctl in new Control[] { grip, name, signal, menu, summon, collapse })
+                ctl.Font = font;
             oldFont?.Dispose();
-            bool vertical = state.Orientation == "vertical";
-            bool expanded = !state.Collapsed;
-            int edge = Px(chip ? 12 : 5), gap = Px(4), row = Px(32);
-            int pos = edge;
-            int cross = vertical && expanded && state.ShowName ? Px(138) : row;
-            void Place(Control ctl, int extent, bool wide = false)
+            name.TextAlign = geometry.Vertical ? ContentAlignment.MiddleCenter : ContentAlignment.MiddleLeft;
+            name.Padding = geometry.Vertical ? Padding.Empty : new Padding(Px(4),0,0,0);
+
+            void Place(Control control, Rectangle bounds)
             {
-                int main = Px(extent);
-                if (vertical)
-                {
-                    int w = wide ? cross : Math.Min(cross, row);
-                    ctl.Bounds = new Rectangle(edge + (cross - w) / 2, pos, w, main);
-                }
-                else ctl.Bounds = new Rectangle(pos, edge, main, row);
-                pos += main + gap;
+                control.Bounds = bounds.IsEmpty ? new Rectangle(-100,-100,1,1) : bounds;
+                control.Visible = !bounds.IsEmpty;
             }
-            Place(grip, 20);
-            if (expanded)
+            Place(grip,geometry.Grip);
+            Place(signal,geometry.Status);
+            Place(name,geometry.Name);
+            Place(menu,geometry.Menu);
+            Place(summon,geometry.Summon);
+            Place(collapse,geometry.Collapse);
+            Size = geometry.Size;
+            using (var outline = Outline(ClientRectangle, chip ? Px(9) : Px(6), chip))
             {
-                if (state.ShowStatus) Place(signal, vertical ? 18 : 14);
-                if (state.ShowName)
-                {
-                    name.TextAlign = vertical ? ContentAlignment.MiddleCenter : ContentAlignment.MiddleLeft;
-                    Place(name, vertical ? 32 : 126, true);
-                }
-                Place(menu, 34); Place(summon, 34);
-            }
-            Place(collapse, 30);
-            int length = pos - gap + edge;
-            Size = vertical ? new Size(cross + edge * 2, length) : new Size(length, row + edge * 2);
-            using (var outline = Outline(ClientRectangle, chip ? Px(8) : Px(5), chip))
-            {
-                var oldRegion = Region;
+                var previousRegion = Region;
                 Region = new Region(outline);
-                oldRegion?.Dispose();
+                previousRegion?.Dispose();
             }
-            var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
-            var point = proposed ?? new Point(area.Right - Width - Px(16), area.Bottom - Height - Px(12));
-            if (preserveFarEdge) point = new Point(previous.Right - Width, previous.Bottom - Height);
-            Location = AvatarPreferences.ClampToScreens(point, Size,
+            var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0,0,1280,720);
+            var point = proposed ?? new Point(area.Right - Width - Px(16),
+                area.Bottom - Height - Px(12));
+            if (preserveFarEdge) point = new Point(previous.Right-Width,
+                previous.Bottom-Height);
+            Location = AvatarPreferences.ClampToScreens(point,Size,
                 Array.ConvertAll(Screen.AllScreens, screen => screen.WorkingArea));
             Invalidate(true);
         }
@@ -229,6 +238,8 @@ internal sealed class CompanionDock : Form
         return path;
     }
 
+    // Draw the industrial shell around the native hit targets; the artwork
+    // never receives input and never blocks Menu, Summon or Collapse.
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
@@ -236,29 +247,67 @@ internal sealed class CompanionDock : Form
         g.SmoothingMode = SmoothingMode.AntiAlias;
         var r = ClientRectangle;
         if (r.Width < 4 || r.Height < 4) return;
-        using var border = new Pen(rail, Px(1));
-        using var path = Outline(new Rectangle(1,1,r.Width-2,r.Height-2), Px(chip ? 8 : 5), chip);
-        g.DrawPath(border,path);
+        using var path = Outline(new Rectangle(1,1,r.Width-2,r.Height-2),
+            Px(chip ? 9 : 6),chip);
+        using (var metal = new LinearGradientBrush(r,
+            ControlPaint.Light(panelColor,.12f),
+            ControlPaint.Dark(panelColor,.12f),
+            state.Orientation == "vertical" ? 0f : 90f))
+            g.FillPath(metal,path);
+        using (var edge = new Pen(chip ? Color.FromArgb(176,177,191) : rail,
+                   Math.Max(1f,Px(1))))
+            g.DrawPath(edge,path);
         if (!chip) return;
-        // Red/pink core rails and etched traces stay outside button hitboxes.
-        int inset = Px(4), band = Px(3), tab = Px(10);
-        bool vertical = state.Orientation == "vertical";
-        using var core = new SolidBrush(accent);
-        using var metal = new SolidBrush(rail);
-        using var trace = new Pen(Color.FromArgb(180,accent), Px(1));
+        var layout = currentLayout;
+        if (layout == null) return;
+        bool vertical = layout.Vertical;
+        int inset = Px(7), band = Math.Max(2,Px(5)), lip = Px(21);
+        using var pink = new SolidBrush(accent);
+        using var crimson = new SolidBrush(Color.FromArgb(172,42,83));
+        using var pin = new SolidBrush(Color.FromArgb(140,146,161));
+        using var trace = new Pen(Color.FromArgb(204,119,148),Math.Max(1f,Px(1)));
         if (vertical)
         {
-            g.FillRectangle(core,inset,tab,band,Math.Max(1,Height-tab*2));
-            g.FillRectangle(core,Width-inset-band,tab,band,Math.Max(1,Height-tab*2));
-            g.DrawLines(trace,new[]{new Point(inset+band,tab),new Point(inset+band,Height-tab-Px(12)),new Point(inset+band+Px(3),Height-tab-Px(9))});
-            for(int i=0;i<3;i++) g.FillRectangle(metal,inset+Px(4)+i*Px(5),Px(3),Px(3),Px(5));
+            // Two illuminated rails frame the vertical panel, not its controls.
+            g.FillRectangle(pink,inset,lip,band,Math.Max(1,Height-2*lip));
+            g.FillRectangle(crimson,Width-inset-band,lip,band,Math.Max(1,Height-2*lip));
+            for(int n=0;n<4;n++)
+                g.FillRectangle(pin,Px(8)+n*Px(7),Px(3),Px(5),Px(5));
+            if (!layout.Name.IsEmpty)
+            {
+                int x = layout.Name.Left+Px(3);
+                int y = layout.Name.Top-Px(3);
+                g.DrawLines(trace,new[]{new Point(x,y),new Point(x+Px(14),y),
+                    new Point(x+Px(19),y+Px(3)),new Point(Math.Min(Width-Px(18),x+Px(70)),y+Px(3))});
+            }
         }
         else
         {
-            g.FillRectangle(core,tab,inset,Math.Max(1,Width-tab*2),band);
-            g.FillRectangle(core,tab,Height-inset-band,Math.Max(1,Width-tab*2),band);
-            g.DrawLines(trace,new[]{new Point(tab,inset+band),new Point(Width-tab-Px(12),inset+band),new Point(Width-tab-Px(9),inset+band+Px(3))});
-            for(int i=0;i<3;i++) g.FillRectangle(metal,Px(3),inset+Px(4)+i*Px(5),Px(5),Px(3));
+            // Pink top rail, crimson underlay and metallic contacts reproduce
+            // the *layout language* of the user's reference, not its art.
+            g.FillRectangle(pink,lip,inset,Math.Max(1,Width-2*lip),band);
+            g.FillRectangle(crimson,lip,Height-inset-band,
+                Math.Max(1,Width-2*lip),band);
+            for(int n=0;n<4;n++)
+                g.FillRectangle(pin,Px(3),Px(13)+n*Px(8),Px(11),Px(5));
+            if (!layout.Name.IsEmpty)
+            {
+                var plate = layout.Name;
+                int top = Math.Max(inset+band,plate.Top-Px(5));
+                int bottom = Math.Min(Height-inset-band,plate.Bottom+Px(5));
+                using var enamel = new SolidBrush(Color.FromArgb(109,28,56));
+                g.FillRectangle(enamel,plate.Left-Px(3),top,
+                    plate.Width+Px(6),Math.Max(1,bottom-top));
+                int sx = Math.Max(lip,plate.Left-Px(18));
+                g.DrawLines(trace,new[]{new Point(sx,top+Px(2)),
+                    new Point(plate.Left+Px(23),top+Px(2)),
+                    new Point(plate.Left+Px(29),top+Px(6)),
+                    new Point(Math.Min(Width-lip,plate.Right+Px(8)),top+Px(6))});
+                g.DrawLines(trace,new[]{new Point(sx,bottom-Px(2)),
+                    new Point(plate.Left+Px(23),bottom-Px(2)),
+                    new Point(plate.Left+Px(29),bottom-Px(6)),
+                    new Point(Math.Min(Width-lip,plate.Right+Px(8)),bottom-Px(6))});
+            }
         }
     }
 
@@ -276,6 +325,7 @@ internal sealed class CompanionDock : Form
             _ => Color.FromArgb(135,144,160)
         };
         signal.ForeColor = phaseColor;
+        signal.Invalidate();
         tips.SetToolTip(signal, phase);
     }
 
@@ -283,6 +333,18 @@ internal sealed class CompanionDock : Form
     {
         LayoutDock(Location, false);
         changed(state with { X = Left, Y = Top });
+    }
+
+    private void ChangeCompact()
+    {
+        var next = state with { Compact = !state.Compact, Collapsed = false,
+            X = Left, Y = Top };
+        var bounds = Bounds;
+        Apply(next);
+        Location = AvatarPreferences.ClampToScreens(
+            new Point(bounds.Right-Width,bounds.Bottom-Height),Size,
+            Array.ConvertAll(Screen.AllScreens,scr => scr.WorkingArea));
+        SavePosition();
     }
 
     private void ChangeCollapsed()
@@ -340,9 +402,14 @@ internal sealed class CompanionDock : Form
             using var fill = new SolidBrush(pressed ? ControlPaint.Dark(surface) : hover ? ControlPaint.Light(surface) : surface);
             g.FillPath(fill,shape);
             int alpha = glow switch { "off" => 0, "low" => 75, "high" => 230, _ => 145 };
-            if (hover && alpha > 0 || Focused)
+            if ((hover && alpha > 0) || Focused)
             {
                 using var edge = new Pen(Color.FromArgb(Focused ? 240 : alpha, highlight), 1.4f);
+                g.DrawPath(edge,shape);
+            }
+            else if (angular)
+            {
+                using var edge = new Pen(Color.FromArgb(105,highlight),1.0f);
                 g.DrawPath(edge,shape);
             }
             float x=Width/2f,y=Height/2f,r=Math.Min(Width,Height)*0.22f;

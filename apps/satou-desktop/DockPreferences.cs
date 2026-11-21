@@ -11,7 +11,7 @@ internal sealed record DockPreferences(string Theme = "dark", bool ShowName = tr
     bool Collapsed = false, int? X = null, int? Y = null,
     string Orientation = "horizontal", int ScalePercent = 100,
     bool ShowStatus = true, int OpacityPercent = 100, string Glow = "medium",
-    bool LockPosition = false)
+    bool LockPosition = false, bool Compact = false)
 {
     internal static DockPreferences Default => new();
     [JsonIgnore]
