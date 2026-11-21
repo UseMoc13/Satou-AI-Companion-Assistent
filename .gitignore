@@ -25,3 +25,8 @@ models/
 *.zip
 
 workspace/
+
+# .NET WinForms preview build outputs
+**/bin/
+**/obj/
+
