@@ -18,6 +18,7 @@ internal sealed class AvatarWalkController
     internal const int SettleMs = 150;
     internal const int WalkRenderFps = 30;
     private const double AccelFraction = 0.18;
+    private const double MaxAccelerationMs = 150;
 
     // Native sprite facing is user-selectable because source walk.png art
     // may arrive from different imports. Invalid values are inert.
@@ -43,10 +44,11 @@ internal sealed class AvatarWalkController
     // Trapezoidal velocity: accelerate for the first 18% and decelerate
     // during the last 18%. Duration and total pixels stay unchanged, and
     // velocity never jumps at the start/end of a user-requested step.
-    internal static double TravelProgress(double elapsedFraction)
+    internal static double TravelProgress(double elapsedFraction,
+        double accelerationFraction = AccelFraction)
     {
         double t = Math.Clamp(elapsedFraction, 0.0, 1.0);
-        const double a = AccelFraction;
+        double a = Math.Clamp(accelerationFraction, 0.015, AccelFraction);
         if (t < a) return t * t / (2 * a * (1 - a));
         if (t > 1 - a)
         {
@@ -105,7 +107,11 @@ internal sealed class AvatarWalkController
     {
         if (!Active) return Destination;
         if (now <= StartedAt) return Origin;
-        double t = TravelProgress((now - StartedAt) / (double)DurationMs);
+        // Do not make a long (slow-speed) walk spend nearly a second
+        // accelerating. Reach cruising speed within 150ms at most.
+        double ramp = Math.Min(AccelFraction, MaxAccelerationMs / DurationMs);
+        double t = TravelProgress((now - StartedAt) / (double)DurationMs,
+            ramp);
         return new Point(
             (int)Math.Round(Origin.X + (Destination.X - Origin.X) * t),
             Origin.Y);
