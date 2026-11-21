@@ -32,7 +32,9 @@ _OBSERVED_ERROR_FIND = re.compile(
 )
 
 _SUFFIX = re.compile(
-    r"\s+(?:(?:di|pada|dalam|on|in)\s+)?"
+    # English: "on the screen", "in the window"; Indonesian: "di layar".
+    # Article "the" is context, never part of the literal OCR target.
+    r"\s+(?:(?:di|pada|dalam)\s+|(?:on|in)\s+(?:the\s+)?)?"
     r"(?:layar(?:\s+(?:ini|saya))?|screen|"
     r"aplikasi\s+ini|jendela\s+ini|window\s+ini)\s*[.!?]*$",
     re.IGNORECASE,
