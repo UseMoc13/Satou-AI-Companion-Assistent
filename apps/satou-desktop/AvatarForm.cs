@@ -33,9 +33,8 @@ public sealed class AvatarForm : Form
 
     private void EnsureTopmost(bool force = false)
     {
-        bool effective = CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
-        if (!closing && TopMost != effective) TopMost = effective;
-        if (!TopMost || !Visible || closing || !IsHandleCreated ||
+        if (!closing && TopMost != requestedTopmost) TopMost = requestedTopmost;
+        if (restVisualSuppressed || !TopMost || !Visible || closing || !IsHandleCreated ||
             sceneTeleportStartedAt >= 0 || transit.Active ||
             dockExit.Active || settingsPanel?.Visible == true ||
             chatPanel?.Visible == true) return;
@@ -122,6 +121,10 @@ public sealed class AvatarForm : Form
     private bool sceneSeated;
     private IntPtr sceneWindow = IntPtr.Zero;
     private long nextWindowCheck;
+    private IntPtr relativeAnchorWindow;
+    private double relativeWindowAnchor = .5;
+    private bool restVisualSuppressed;
+    private long restSuppressedAt;
     private long nextSceneAt = long.MaxValue;
     private long nextIdleGlitchAt = long.MaxValue;
     private long nextRandomMoveAt = long.MaxValue;
@@ -506,6 +509,7 @@ public sealed class AvatarForm : Form
                          behaviorPreferences.WindowFacing(surfacePose) is 1 or 2))
                         lastFacingDirection = CompanionScenePolicy.RestFacing(behaviorPreferences.WindowFacing(surfacePose),
                             Location.X + Width / 2, ledge, lastFacingDirection, sceneRandom.NextDouble());
+                    RememberWindowAnchor();
                 }
             }
             else Location = new Point(Location.X + newOffset.X - oldOffset.X,
@@ -883,9 +887,43 @@ public sealed class AvatarForm : Form
         return direction < 0 ? "Naik." : "Turun.";
     }
 
+    private void RememberWindowAnchor()
+    {
+        if (sceneWindow != IntPtr.Zero && CompanionWindowSurfaces.TryBounds(sceneWindow, out var bounds))
+        {
+            relativeAnchorWindow = sceneWindow;
+            relativeWindowAnchor = CompanionScenePolicy.RelativeLedgeAnchor(bounds, Left + Width / 2);
+        }
+    }
+
+    private void SetRestVisualSuppressed(bool suppressed, long now)
+    {
+        if (restVisualSuppressed == suppressed) return;
+        restVisualSuppressed = suppressed;
+        if (suppressed)
+        {
+            restSuppressedAt = now;
+            Opacity = 0;
+        }
+        else
+        {
+            // Pause pose lifetime/animation while occluded, so returning to
+            // the application reveals the same pose rather than an expired one.
+            long paused = Math.Max(0L, now - restSuppressedAt);
+            if (scenePoseStartedAt >= 0) scenePoseStartedAt += paused;
+            if (scenePoseUntil >= 0) scenePoseUntil += paused;
+            if (sceneResumePose != null && sceneResumeUntil >= 0) sceneResumeUntil += paused;
+            Opacity = 1;
+            EnsureTopmost(force: true);
+            Invalidate();
+        }
+    }
+
     private void StopScene(bool returnToDock = false)
     {
         CancelHoldRest();
+        SetRestVisualSuppressed(false, Environment.TickCount64);
+        relativeAnchorWindow = IntPtr.Zero;
         bool wasSeated = sceneSeated;
         scenePose = "idle";
         sceneResumePose = null;
@@ -917,6 +955,7 @@ public sealed class AvatarForm : Form
             return;
         CancelHoldRest();
         string priorPose = scenePose;
+        IntPtr priorWindow = sceneWindow;
         string clip = pose switch {
             "perch" => "perch", "laydown" => "laydown",
             "dangle" => "dangle",
@@ -981,7 +1020,11 @@ public sealed class AvatarForm : Form
             sceneWindow = window;
             sceneOnTaskbar = onTaskbar;
         }
-        nextWindowCheck = scenePoseStartedAt + 350;
+        if (sceneWindow != IntPtr.Zero && (sceneWindow != priorWindow || target.HasValue ||
+            relativeAnchorWindow != sceneWindow))
+            RememberWindowAnchor();
+        else if (sceneWindow == IntPtr.Zero) relativeAnchorWindow = IntPtr.Zero;
+        nextWindowCheck = scenePoseStartedAt;
         EnsureTopmost(force: true);
         UpdateAnimationCadence();
         Invalidate();
@@ -1396,18 +1439,28 @@ public sealed class AvatarForm : Form
             }
         }
 
-        if (sceneWindow != IntPtr.Zero && !dragging &&
-            now >= nextWindowCheck)
+        if (WindowRest && now >= nextWindowCheck)
         {
-            nextWindowCheck = now + 350;
-            var screen = CompanionWindowSurfaces.TryBounds(sceneWindow, out var support)
-                ? Screen.FromRectangle(support) : Screen.FromControl(this);
-            if (!CompanionWindowSurfaces.TryFollow(sceneWindow, screen,
-                    Size, PoseHeight(SurfacePose), out Point next, Location,
-                    PoseOffset(SurfacePose, false)))
+            nextWindowCheck = now + 120;
+            if (!CompanionWindowSurfaces.AttachedWindowExists(sceneWindow))
                 StopScene(true);
-            else if (Location != next) Location = next;
+            else if (CompanionWindowSurfaces.TryBounds(sceneWindow, out var support))
+            {
+                var screen = Screen.FromRectangle(support);
+                if (relativeAnchorWindow != sceneWindow) RememberWindowAnchor();
+                bool valid = CompanionWindowSurfaces.TryFollowRelative(sceneWindow, screen,
+                    Size, PoseHeight(SurfacePose), relativeWindowAnchor,
+                    behaviorPreferences.WindowInset(SurfacePose), PoseOffset(SurfacePose, false),
+                    out Point next);
+                // Never fight the mouse during a completed hold. Follow after release.
+                if (valid && !dragging && Location != next) Location = next;
+                bool occluded = !valid || CompanionWindowSurfaces.ForegroundCoversRest(
+                    sceneWindow, screen, Bounds);
+                SetRestVisualSuppressed(!dragging && occluded, now);
+            }
+            else SetRestVisualSuppressed(!dragging, now); // temporarily minimized
         }
+        if (restVisualSuppressed) return;
         if (scenePose != "idle" && !dragging)
         {
             if (scenePoseUntil >= 0 && now >= scenePoseUntil &&
@@ -1586,6 +1639,12 @@ public sealed class AvatarForm : Form
     private void SummonAvatar()
     {
         if (closing) return;
+        if (restVisualSuppressed)
+        {
+            RecallAvatar();
+            RefreshDock();
+            return;
+        }
         if (transit.Active)
         {
             var stage = transit.Current;
@@ -1994,7 +2053,11 @@ public sealed class AvatarForm : Form
         // Switch the render policy BEFORE ending an exit; RecallOut can
         // immediately start a return entrance and must see Static already.
         motionMode = value;
-        if (value == "static") CancelHoldRest();
+        if (value == "static")
+        {
+            CancelHoldRest();
+            if (sceneWindow != IntPtr.Zero) StopScene(true);
+        }
         if (value == "static" && transit.Active)
             CompleteDockTransit();
         if (value == "static")
@@ -2563,7 +2626,9 @@ public sealed class AvatarForm : Form
         {
             holdRestSettled = false;
             sceneWindow = IntPtr.Zero;
+            relativeAnchorWindow = IntPtr.Zero;
             sceneOnTaskbar = false;
+            SetRestVisualSuppressed(false, Environment.TickCount64);
             if (CanHoldRest() && (Location != priorLocation || changedDangle ||
                 (dropRestDue >= 0 && pointer != dropRestPointer)))
             {
@@ -2609,6 +2674,11 @@ public sealed class AvatarForm : Form
                 // restore normal standing, not replay dangle for 1.8s.
                 StopScene(false);
             }
+            if (dragMoved && !exceeded && sceneWindow != IntPtr.Zero)
+            {
+                RememberWindowAnchor();
+                nextWindowCheck = Environment.TickCount64;
+            }
             EnsureTopmost(force: true);
             if (dragMoved) {
                 UpdateAnimationCadence();
@@ -2630,6 +2700,7 @@ public sealed class AvatarForm : Form
         dragSurface = Rectangle.Empty;
         dragSurfaceWindow = IntPtr.Zero;
         if (detached) StopScene(false);
+        else if (sceneWindow != IntPtr.Zero) RememberWindowAnchor();
         EnsureTopmost(force: true);
         UpdateAnimationCadence();
         Invalidate();
