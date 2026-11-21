@@ -845,6 +845,87 @@ internal sealed class SettingsForm : Form
             "Classic memakai leave.png asli (12 frame). Modern fade-out tanpa mengubah sudut tubuh. Static, voice aktif, atau mode Off langsung menyembunyikan karakter.",
             animateLeave, 110));
 
+        panel.Controls.Add(TextLine("TRANSIT / TELEPORT FX", 30, true));
+        panel.Controls.Add(TextLine(
+            "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
+        var effectStyles = new[] { "off", "fade", "electric", "glitch" };
+        var effectLabels = new[] {
+            "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
+            "Glitch teleport · pixel distortion"
+        };
+        var capriFx = MakeChoice(effectLabels,
+            Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
+        capriFx.SelectedIndexChanged += (_, _) =>
+        {
+            if (capriFx.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitCapriStyle = effectStyles[capriFx.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Efek Capri Desktop",
+            "Bawaan Electric link (magenta). Dipakai saat summon, hide dan recall sesuai scope.",
+            capriFx, 95));
+
+        var otherFx = MakeChoice(effectLabels,
+            Array.IndexOf(effectStyles, getBehavior().TransitOtherStyle));
+        otherFx.SelectedIndexChanged += (_, _) =>
+        {
+            if (otherFx.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitOtherStyle = effectStyles[otherFx.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Efek model visual lain",
+            "Termasuk CapriCore, model Satou lama, dan model PNG custom. Bawaan Minimal fade.",
+            otherFx, 94));
+
+        var scopes = new[] { "all", "summon-hide", "recall" };
+        var scope = MakeChoice(new[] {
+            "Semua · summon, hide dan recall",
+            "Summon + hide saja", "Recall saja"
+        }, Array.IndexOf(scopes, getBehavior().TransitScope));
+        scope.SelectedIndexChanged += (_, _) =>
+        {
+            if (scope.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitScope = scopes[scope.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Berlaku untuk",
+            "Jika event di luar cakupan, avatar berpindah secara instan tanpa efek.",
+            scope, 90));
+
+        var fxSpeeds = new[] { "fast", "normal", "dramatic" };
+        var speedFx = MakeChoice(new[] {
+            "Fast", "Normal", "Dramatic"
+        }, Array.IndexOf(fxSpeeds, getBehavior().TransitSpeed));
+        speedFx.SelectedIndexChanged += (_, _) =>
+        {
+            if (speedFx.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitSpeed = fxSpeeds[speedFx.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Durasi teleport",
+            "Kecepatan hanya memengaruhi FX; Classic leave tetap menyelesaikan 12 frame.",
+            speedFx, 92));
+
+        var fxIntensities = new[] { "low", "medium", "high" };
+        var intensity = MakeChoice(new[] {
+            "Low · hemat efek", "Medium", "High · spark lebih banyak"
+        }, Array.IndexOf(fxIntensities, getBehavior().TransitIntensity));
+        intensity.SelectedIndexChanged += (_, _) =>
+        {
+            if (intensity.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitIntensity = fxIntensities[intensity.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Intensitas",
+            "Mengatur jumlah arc/partikel; Static Mode tetap mematikan animasi.",
+            intensity, 90));
+
+
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
         avatarModeSelector = new ComboBox

@@ -75,7 +75,9 @@ internal static class CapriPoseFamily
             {
                 key = "grin.png";
                 frame = (int)(reactionElapsedMs * 8L / 1000L);
-                blendToIdle = FadeEnd(reactionElapsedMs, 900L, 180L);
+                // No alpha blending on click. The previous blend made
+                // Capri look translucent at the end of the grin reaction.
+                blendToIdle = 0f;
             }
             else if (reactionSource == "avatar.summoned" &&
                      reactionElapsedMs < 14_000L / 15L)

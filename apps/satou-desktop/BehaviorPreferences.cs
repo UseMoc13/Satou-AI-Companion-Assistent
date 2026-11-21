@@ -21,13 +21,23 @@ internal sealed record BehaviorPreferences(
     bool OnSpeaking = true,
     string CapriDesktopPose = "modern",
     string CapriMouthMode = "chunk",
-    bool AnimateDockExit = true)
+    bool AnimateDockExit = true,
+    string TransitCapriStyle = "electric",
+    string TransitOtherStyle = "fade",
+    string TransitScope = "all",
+    string TransitSpeed = "normal",
+    string TransitIntensity = "medium")
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
         ExpressionMode is ("events" or "adaptive-preview") &&
         CapriPoseFamily.IsValid(CapriDesktopPose) &&
-        CapriLipSync.IsValid(CapriMouthMode);
+        CapriLipSync.IsValid(CapriMouthMode) &&
+        DockTransitPolicy.ValidStyle(TransitCapriStyle) &&
+        DockTransitPolicy.ValidStyle(TransitOtherStyle) &&
+        DockTransitPolicy.ValidScope(TransitScope) &&
+        DockTransitPolicy.ValidSpeed(TransitSpeed) &&
+        DockTransitPolicy.ValidIntensity(TransitIntensity);
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -51,14 +61,19 @@ internal sealed record BehaviorPreferences(
                 "ExpressionMode", "OnSummoned", "OnChatOpened",
                 "OnModelSwitched", "OnRecording", "OnProcessing",
                 "OnConfirming", "OnSpeaking", "CapriDesktopPose",
-                "CapriMouthMode", "AnimateDockExit"
+                "CapriMouthMode", "AnimateDockExit",
+                "TransitCapriStyle", "TransitOtherStyle", "TransitScope",
+                "TransitSpeed", "TransitIntensity"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
                 if (!allowed.Remove(property.Name)) return Default;
                 if (property.Name == "ExpressionMode" ||
                     property.Name == "CapriDesktopPose" ||
-                    property.Name == "CapriMouthMode")
+                    property.Name == "CapriMouthMode" ||
+                    property.Name is ("TransitCapriStyle" or
+                        "TransitOtherStyle" or "TransitScope" or
+                        "TransitSpeed" or "TransitIntensity"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.String)
                         return Default;
@@ -67,6 +82,11 @@ internal sealed record BehaviorPreferences(
                         "ExpressionMode" => selected is "events" or "adaptive-preview",
                         "CapriDesktopPose" => CapriPoseFamily.IsValid(selected),
                         "CapriMouthMode" => CapriLipSync.IsValid(selected),
+                        "TransitCapriStyle" or "TransitOtherStyle" =>
+                            DockTransitPolicy.ValidStyle(selected),
+                        "TransitScope" => DockTransitPolicy.ValidScope(selected),
+                        "TransitSpeed" => DockTransitPolicy.ValidSpeed(selected),
+                        "TransitIntensity" => DockTransitPolicy.ValidIntensity(selected),
                         _ => false
                     };
                     if (!validValue) return Default;

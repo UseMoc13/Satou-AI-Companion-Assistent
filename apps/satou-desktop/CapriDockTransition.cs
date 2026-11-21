@@ -22,7 +22,8 @@ internal sealed class CapriDockTransition
     internal int DurationMs => duration;
 
     internal bool Start(string? packId, string? preset, string? motionMode,
-        string? voicePhase, bool enabled, long now)
+        string? voicePhase, bool enabled, long now,
+        int? requestedDurationMs = null)
     {
         Cancel();
         if (!enabled || packId != "capri-desktop" ||
@@ -31,9 +32,11 @@ internal sealed class CapriDockTransition
             motionMode == "static" || voicePhase != "idle" || now < 0)
             return false;
         family = preset!;
-        duration = preset == CapriPoseFamily.Classic
+        int minimum = preset == CapriPoseFamily.Classic
             ? motionMode == "eco" ? ClassicEcoMs : ClassicMs
             : motionMode == "eco" ? ModernEcoMs : ModernMs;
+        duration = requestedDurationMs is >= 200 and <= 3000
+            ? Math.Max(minimum, requestedDurationMs.Value) : minimum;
         startedAt = now;
         return true;
     }

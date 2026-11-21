@@ -762,9 +762,9 @@ try
     var afterFade = CapriPoseFamily.Select("classic", "idle",
         "avatar.clicked", false, 2500, 900);
     Verify(beforeFade.BlendToIdle == 0f &&
-        duringFade.BlendToIdle > 0.4f && duringFade.BlendToIdle < 0.8f &&
+        duringFade.BlendToIdle == 0f &&
         afterFade.BaseFile == "idle_legacy.png",
-        "Classic click crossfades into matching idle before reaction expiry");
+        "Classic click remains fully opaque and returns to matching idle");
     var arriveFade = CapriPoseFamily.Select("classic", "idle",
         "avatar.summoned", false, 2500, 870);
     Verify(arriveFade.BaseFile == "arrive.png" &&
@@ -865,6 +865,149 @@ try
     Verify(BehaviorPreferences.Load(root) ==
         (BehaviorPreferences.Default with { CapriMouthMode = "off" }),
         "older lip timing preferences migrate with dock animation enabled");
+
+
+    // S11-D2B6: reusable teleport FX policy and no-flash timeline.
+    var fxDefaults = BehaviorPreferences.Default;
+    Verify(fxDefaults.TransitCapriStyle == "electric" &&
+        fxDefaults.TransitOtherStyle == "fade" &&
+        fxDefaults.TransitScope == "all" &&
+        fxDefaults.TransitSpeed == "normal" &&
+        fxDefaults.TransitIntensity == "medium",
+        "Capri electric and other-model minimal fade defaults");
+    Verify(DockTransitPolicy.ValidStyle("off") &&
+        DockTransitPolicy.ValidStyle("fade") &&
+        DockTransitPolicy.ValidStyle("electric") &&
+        DockTransitPolicy.ValidStyle("glitch") &&
+        !DockTransitPolicy.ValidStyle("custom-script"),
+        "FX styles are a strict display-only allowlist");
+    Verify(DockTransitPolicy.ValidScope("all") &&
+        DockTransitPolicy.ValidScope("recall") &&
+        DockTransitPolicy.ValidScope("summon-hide") &&
+        !DockTransitPolicy.ValidScope("tool.execute"),
+        "teleport scopes cannot carry tool or voice permission");
+    Verify(DockTransitPolicy.ValidSpeed("fast") &&
+        DockTransitPolicy.ValidSpeed("normal") &&
+        DockTransitPolicy.ValidSpeed("dramatic") &&
+        !DockTransitPolicy.ValidSpeed("forever") &&
+        DockTransitPolicy.ValidIntensity("low") &&
+        DockTransitPolicy.ValidIntensity("medium") &&
+        DockTransitPolicy.ValidIntensity("high") &&
+        !DockTransitPolicy.ValidIntensity("unlimited"),
+        "teleport speed and spark intensity are bounded");
+    Verify(DockTransitPolicy.Style(fxDefaults, "capri-desktop", "hide") ==
+        "electric" &&
+        DockTransitPolicy.Style(fxDefaults, "capri-core", "hide") == "fade" &&
+        DockTransitPolicy.Style(fxDefaults, "default", "summon") == "fade" &&
+        DockTransitPolicy.Style(fxDefaults, "custom-pack", "recall") == "fade",
+        "FX profile selects Capri-specific or other-model style");
+    var fxRecallOnly = fxDefaults with { TransitScope = "recall" };
+    Verify(DockTransitPolicy.Style(fxRecallOnly, "capri-desktop", "hide") ==
+        "off" && DockTransitPolicy.Style(fxRecallOnly, "capri-desktop", "summon") ==
+        "off" && DockTransitPolicy.Style(fxRecallOnly, "capri-desktop", "recall") ==
+        "electric",
+        "recall-only FX scope filters hide and summon");
+    var fxSummonOnly = fxDefaults with { TransitScope = "summon-hide" };
+    Verify(DockTransitPolicy.Style(fxSummonOnly, "default", "recall") ==
+        "off" && DockTransitPolicy.Style(fxSummonOnly, "default", "summon") ==
+        "fade" && DockTransitPolicy.Style(fxSummonOnly, "capri-desktop",
+            "hide") == "electric",
+        "summon-hide FX scope excludes moved-avatar recall");
+    Verify(DockTransitPolicy.Style(fxDefaults, "capri-desktop",
+        "tool.execute") == "off" &&
+        DockTransitPolicy.Style(fxDefaults, "capri-desktop", "unknown") == "off",
+        "unknown animation events never trigger FX");
+    Verify(DockTransitPolicy.DurationMs("fast", "balanced") == 280 &&
+        DockTransitPolicy.DurationMs("normal", "balanced") == 460 &&
+        DockTransitPolicy.DurationMs("dramatic", "balanced") == 740 &&
+        DockTransitPolicy.DurationMs("normal", "eco") == 690,
+        "FX durations remain bounded and Eco receives more redraw frames");
+    var fxBounds = DockTransitPolicy.BoundsFor(
+        new Point(-500, 300), new Point(800, 900),
+        new Rectangle(-1600, 0, 3520, 1080));
+    Verify(fxBounds.Contains(-500, 300) && fxBounds.Contains(800, 900) &&
+        fxBounds.Left >= -1600 && fxBounds.Right <= 1920,
+        "electric path covers avatar and summon on negative-coordinate monitors");
+    Verify(DockTransitPolicy.BoundsFor(new Point(-5000, -4000),
+        new Point(5000, 4000), new Rectangle(-5000, -4000, 10000, 8000))
+        .IsEmpty,
+        "multi-monitor overlay rejects unbounded giant layered windows");
+    Verify(DockTransitPolicy.BoundsFor(new Point(10, 10),
+        new Point(20, 20), Rectangle.Empty).IsEmpty,
+        "invalid virtual screens fail closed without allocating an overlay");
+    var midpoint = DockTransitPolicy.Position(new Point(0, 0),
+        new Point(300, 500), 0.5f);
+    Verify(midpoint.X == 150f && midpoint.Y == 250f &&
+        DockTransitPolicy.Position(new Point(3, 4),
+            new Point(300, 500), 1f) == new PointF(300f, 500f),
+        "electric endpoint uses deterministic bounded easing");
+    var capriPalette = DockTransitPolicy.Palette("capri-desktop");
+    var corePalette = DockTransitPolicy.Palette("capri-core");
+    var neutralPalette = DockTransitPolicy.Palette("other");
+    Verify(capriPalette.Primary != corePalette.Primary &&
+        corePalette.Primary != neutralPalette.Primary,
+        "palette profiles stay independent across visual models");
+    var transitFlow = new DockTransitSequence();
+    Verify(!transitFlow.Active &&
+        transitFlow.Current == DockTransitSequence.Stage.None &&
+        transitFlow.Progress(1000) == 1f,
+        "transit timeline defaults to inactive without hiding avatar");
+    transitFlow.Start(DockTransitSequence.Stage.RecallOut, 1000, 460);
+    Verify(transitFlow.Active && transitFlow.Progress(1000) == 0f &&
+        transitFlow.Progress(1230) == 0.5f &&
+        !transitFlow.Finished(1459) && transitFlow.Finished(1460),
+        "recall-out remains at original position until exit completes");
+    transitFlow.Cancel();
+    transitFlow.Start(DockTransitSequence.Stage.RecallIn, 1460, 460);
+    Verify(transitFlow.Current == DockTransitSequence.Stage.RecallIn &&
+        transitFlow.Progress(1690) == 0.5f &&
+        transitFlow.Finished(1920),
+        "recall-in starts a separate fade after relocating hidden avatar");
+    transitFlow.Cancel();
+    transitFlow.Start(DockTransitSequence.Stage.SummonIn, 2000, 460);
+    Verify(transitFlow.Current == DockTransitSequence.Stage.SummonIn &&
+        transitFlow.Progress(2000) == 0f &&
+        transitFlow.Progress(2460) == 1f,
+        "summon-in begins hidden and reaches full opacity");
+    transitFlow.Cancel();
+    Verify(!transitFlow.Active && transitFlow.Duration == 0 &&
+        transitFlow.Progress(3000) == 1f,
+        "second summon click and voice interruption cancel transit cleanly");
+    var fxChoice = fxDefaults with {
+        TransitCapriStyle = "glitch", TransitOtherStyle = "electric",
+        TransitScope = "recall", TransitSpeed = "dramatic",
+        TransitIntensity = "high"
+    };
+    Verify(fxChoice.Valid && BehaviorPreferences.Save(root, fxChoice) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "all teleport preferences survive restart");
+    Verify(!BehaviorPreferences.Save(root,
+        fxChoice with { TransitCapriStyle = "../bad.png" }) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "invalid effect style cannot overwrite prior settings");
+    Verify(!BehaviorPreferences.Save(root,
+        fxChoice with { TransitIntensity = "infinite" }) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "invalid intensity cannot overwrite prior settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"TransitCapriStyle\":\"electric\",\"TransitCapriStyle\":\"glitch\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate FX setting properties are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"AnimateDockExit\":false}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { AnimateDockExit = false }),
+        "legacy behavior JSON inherits safe teleport defaults");
+    var reactionNoFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", false, 1234, 810);
+    Verify(reactionNoFade.BaseFile == "grin.png" &&
+        reactionNoFade.BlendToIdle == 0f,
+        "Classic clicked avatar retains full sprite opacity until event ends");
+    Verify(exitPolicy.Start("capri-desktop", "classic", "balanced", "idle",
+        true, 20000, 1100) && exitPolicy.DurationMs == 1100 &&
+        exitPolicy.Sample(20550).Index == 6 &&
+        exitPolicy.Sample(21100).Finished,
+        "Classic native leave can extend for dramatic teleport duration");
 
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }

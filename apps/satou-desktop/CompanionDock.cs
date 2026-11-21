@@ -31,6 +31,17 @@ internal sealed class CompanionDock : Form
     private DockVisualStyle visual = DockVisualStyle.ForTheme("dark");
     private Color phaseColor = Color.FromArgb(135, 144, 160);
 
+    // Exact on-screen endpoint of the summon control, even when the dock is
+    // vertical. Collapsed mode uses the dock's center as a safe fallback.
+    internal Point SummonPoint()
+    {
+        if (summon.IsHandleCreated &&
+            ClientRectangle.IntersectsWith(summon.Bounds))
+            return summon.PointToScreen(new Point(summon.Width / 2,
+                summon.Height / 2));
+        return new Point(Left + Width / 2, Top + Height / 2);
+    }
+
     internal CompanionDock(DockPreferences initial, Action settings, Action chat,
         Action call, Action<DockPreferences> onChanged)
     {

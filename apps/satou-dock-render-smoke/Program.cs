@@ -217,6 +217,41 @@ internal static class Program
                     }
                     Console.WriteLine(
                         "PASS: Classic 12-frame leave and Modern same-body fade rendering.");
+
+                    // S11-D2B6: procedural lines/pixels render without
+                    // PNGs or mouse/keyboard interaction.
+                    using (var fxImage = new Bitmap(380, 210))
+                    using (var fxCanvas = Graphics.FromImage(fxImage))
+                    {
+                        var palette = DockTransitPolicy.Palette("capri-desktop");
+                        foreach (var effect in new[] { "electric", "glitch" })
+                        {
+                            fxCanvas.Clear(Color.Black);
+                            DockTransitFx.Draw(fxCanvas,
+                                new Point(25, 85), new Point(344, 125),
+                                .55f, effect, "high",
+                                palette.Primary, palette.Secondary);
+                            bool found = false;
+                            for (int y = 65; y < 150 && !found; y += 3)
+                                for (int x = 20; x < 350 && !found; x += 3)
+                                    found = fxImage.GetPixel(x, y).ToArgb() !=
+                                        Color.Black.ToArgb();
+                            if (!found)
+                                throw new InvalidOperationException(
+                                    "Teleport " + effect + " produces no visible pixels.");
+                        }
+                        fxCanvas.Clear(Color.Black);
+                        DockTransitFx.Draw(fxCanvas,
+                            new Point(30, 75), new Point(340, 125),
+                            .55f, "off", "medium", palette.Primary, palette.Secondary);
+                        if (fxImage.GetPixel(30, 75).ToArgb() !=
+                            Color.Black.ToArgb())
+                            throw new InvalidOperationException(
+                                "Off mode must not draw any overlay.");
+                        Console.WriteLine(
+                            "PASS: electric/glitch overlay draws while Off mode remains transparent.");
+                    }
+
                 }
             }
             else

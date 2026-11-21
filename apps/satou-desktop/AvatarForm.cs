@@ -54,6 +54,8 @@ public sealed class AvatarForm : Form
     private readonly CompanionBehavior behavior = new();
     private readonly CapriLipSync lipSync = new();
     private readonly CapriDockTransition dockExit = new();
+    private readonly DockTransitSequence transit = new();
+    private DockTransitOverlay? transitOverlay;
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -104,19 +106,14 @@ public sealed class AvatarForm : Form
 
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
-            if (dockExit.Active)
+            if (transit.Active)
             {
-                var exit = dockExit.Sample(now);
-                if (exit.Finished)
+                if (transit.Finished(now))
                 {
-                    FinishDockHide();
+                    CompleteDockTransit();
                     return;
                 }
-                // Form-level opacity is required for Windows TransparencyKey:
-                // drawing a half-alpha sprite into a color-keyed form makes a
-                // dark silhouette rather than genuinely fading to desktop.
-                if (exit.Sprite == null)
-                    Opacity = Math.Clamp(exit.Opacity, 0.03f, 1f);
+                UpdateTransitVisual(now);
             }
             if (behavior.Expire(now))
             {
@@ -134,8 +131,18 @@ public sealed class AvatarForm : Form
                 ApplyDockPreferences);
             dock.Show();
             RefreshDock();
-            RecallAvatar();
-            if (!dockPrefs.StartVisible) Hide();
+            if (dockPrefs.StartVisible)
+                RecallAvatar();
+            else
+            {
+                // No entrance FX when the user opted to start hidden:
+                // otherwise the timer stops but the overlay would remain.
+                CancelDockHide();
+                Opacity = 0.0;
+                Location = HomeLocation();
+                Hide();
+                Opacity = 1.0;
+            }
             RefreshDock();
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
                 StartVoicePhaseFeed();
@@ -157,6 +164,7 @@ public sealed class AvatarForm : Form
             spriteAssets?.Dispose();
             capriVisualAssets?.Dispose();
             desktopAnimations?.Dispose();
+            CloseTransitOverlay();
             spriteAssets = null;
             capriVisualAssets = null;
             desktopAnimations = null;
@@ -209,9 +217,20 @@ public sealed class AvatarForm : Form
         if (!preferences.Valid) return;
         bool familyChanged =
             behaviorPreferences.CapriDesktopPose != preferences.CapriDesktopPose;
+        bool transitConfigurationChanged =
+            behaviorPreferences.TransitCapriStyle != preferences.TransitCapriStyle ||
+            behaviorPreferences.TransitOtherStyle != preferences.TransitOtherStyle ||
+            behaviorPreferences.TransitScope != preferences.TransitScope ||
+            behaviorPreferences.TransitSpeed != preferences.TransitSpeed ||
+            behaviorPreferences.TransitIntensity != preferences.TransitIntensity;
         behaviorPreferences = preferences;
-        if (dockExit.Active && !preferences.AnimateDockExit)
-            FinishDockHide();
+        if (transit.Active && !preferences.AnimateDockExit &&
+            packId == "capri-desktop" &&
+            transit.Current is (DockTransitSequence.Stage.DismissOut or
+                DockTransitSequence.Stage.RecallOut))
+            CompleteDockTransit();
+        if (transit.Active && transitConfigurationChanged)
+            CancelDockHide();
         if (!preferences.EnableReactions) behavior.ClearReaction();
         if (!preferences.EnableReactions || !preferences.OnSummoned)
             introStartedAt = -1;
@@ -249,70 +268,218 @@ public sealed class AvatarForm : Form
             dockPrefs.Orientation).Position;
     }
 
-    private void RecallAvatar()
+    private Point AvatarTransitAnchor() => new(
+        Left + Width / 2, Top + Height - Math.Max(24, avatarHeight / 2));
+
+    private Point SummonTransitAnchor() =>
+        dock?.SummonPoint() ?? new Point(Left + Width / 2,
+            Top + Height);
+
+    private void CloseTransitOverlay()
     {
-        CancelDockHide();
-        Location = HomeLocation();
-        if (!Visible) Show();
+        if (transitOverlay == null) return;
+        var old = transitOverlay;
+        transitOverlay = null;
+        old.Hide();
+        old.Dispose();
+    }
+
+    private void StartTransitOverlay(string style, bool towardsDock)
+    {
+        CloseTransitOverlay();
+        if (style is not ("electric" or "glitch") || dock == null) return;
+        Point start = towardsDock ? AvatarTransitAnchor() : SummonTransitAnchor();
+        Point end = towardsDock ? SummonTransitAnchor() : AvatarTransitAnchor();
+        try
+        {
+            var virtualBounds = SystemInformation.VirtualScreen;
+            if (DockTransitPolicy.BoundsFor(start, end, virtualBounds).IsEmpty)
+                return;
+            transitOverlay = new DockTransitOverlay(start, end, virtualBounds,
+                packId, style, behaviorPreferences.TransitIntensity,
+                dock.TopMost || TopMost);
+            transitOverlay.Show(); // WS_EX_NOACTIVATE and click-through
+            transitOverlay.SetProgress(0);
+        }
+        catch (Exception ex) when (ex is ArgumentException or
+            System.ComponentModel.Win32Exception or OutOfMemoryException
+            or InvalidOperationException)
+        {
+            CloseTransitOverlay(); // FX must never stop voice/dock controls
+        }
+    }
+
+    private void UpdateTransitVisual(long now)
+    {
+        if (!transit.Active) return;
+        float progress = transit.Progress(now);
+        float eased = progress * progress * (3f - 2f * progress);
+        if (transit.Current is DockTransitSequence.Stage.SummonIn or
+            DockTransitSequence.Stage.RecallIn)
+            Opacity = Math.Clamp(0.02 + 0.98 * eased, 0.02, 1.0);
+        else if (dockExit.Active && dockExit.Sample(now).Sprite is not null)
+            Opacity = 1.0; // Classic leave animation uses its own body frames.
+        else
+            Opacity = Math.Clamp(1.0 - eased, 0.02, 1.0);
+        transitOverlay?.SetProgress(progress);
+    }
+
+    private void PrepareSummonVisual()
+    {
+        // Install the summon event BEFORE Show/relocation so there is no
+        // idle frame painted at the previous or new position.
         if (packId == AvatarPackStore.CorePackId &&
             capriVisualAssets?.HasIntro == true &&
-            behaviorPreferences.EnableReactions && behaviorPreferences.OnSummoned &&
+            behaviorPreferences.EnableReactions &&
+            behaviorPreferences.OnSummoned &&
             motionMode != "static")
             introStartedAt = Environment.TickCount64;
         TriggerVisual("avatar.summoned");
+    }
+
+    private void BeginDockEntrance(string action)
+    {
+        var style = DockTransitPolicy.Style(behaviorPreferences, packId, action);
+        if (style == "off" || motionMode == "static" || voicePhase != "idle" ||
+            dock == null)
+        {
+            Opacity = 1.0;
+            UpdateAnimationCadence();
+            Invalidate();
+            return;
+        }
+        var now = Environment.TickCount64;
+        var stage = action == "recall"
+            ? DockTransitSequence.Stage.RecallIn
+            : DockTransitSequence.Stage.SummonIn;
+        transit.Start(stage, now, DockTransitPolicy.DurationMs(
+            behaviorPreferences.TransitSpeed, motionMode));
+        StartTransitOverlay(style, towardsDock: false);
+        UpdateAnimationCadence();
+        UpdateTransitVisual(now);
+        Invalidate();
+    }
+
+    private void RecallAvatar()
+    {
+        CancelDockHide();
+        bool wasVisible = Visible;
+        // Also covers recall from a user-dragged location: move while
+        // completely transparent, then restore only after the new
+        // visual state has been installed.
+        Opacity = 0.0;
+        PrepareSummonVisual();
+        Location = HomeLocation();
+        if (!Visible) Show();
+        BeginDockEntrance(wasVisible ? "recall" : "summon");
         RefreshDock();
     }
 
     private void SummonAvatar()
     {
         if (closing) return;
-        if (dockExit.Active)
-            RecallAvatar(); // Second click cancels the leave animation.
-        else if (!Visible) RecallAvatar();
-        else if (dockPrefs.SummonMode == "recall-hide" &&
-            (Math.Abs(Left - HomeLocation().X) > 8 || Math.Abs(Top - HomeLocation().Y) > 8))
+        if (transit.Active)
+        {
+            var stage = transit.Current;
+            CancelDockHide();
+            if (stage is DockTransitSequence.Stage.DismissOut or
+                DockTransitSequence.Stage.RecallOut)
+                RecallAvatar();
+        }
+        else if (!Visible)
             RecallAvatar();
+        else if (dockPrefs.SummonMode == "recall-hide" &&
+            (Math.Abs(Left - HomeLocation().X) > 8 ||
+             Math.Abs(Top - HomeLocation().Y) > 8))
+            BeginDockHide(recall: true);
         else
-            BeginDockHide();
+            BeginDockHide(recall: false);
         RefreshDock();
     }
 
-    private void BeginDockHide()
+    private void BeginDockHide(bool recall = false)
     {
-        if (!Visible || dockExit.Active || closing) return;
-        long now = Environment.TickCount64;
-        bool canAnimate = desktopAnimations != null &&
-            (behaviorPreferences.CapriDesktopPose != CapriPoseFamily.Classic ||
-             desktopAnimations.HasClassicLeave);
-        if (canAnimate && dockExit.Start(packId,
-            behaviorPreferences.CapriDesktopPose, motionMode, voicePhase,
-            behaviorPreferences.AnimateDockExit, now))
+        if (!Visible || transit.Active || closing) return;
+        var action = recall ? "recall" : "hide";
+        var style = DockTransitPolicy.Style(behaviorPreferences, packId, action);
+        bool enabled = style != "off" && motionMode != "static" &&
+            voicePhase == "idle" &&
+            (packId != "capri-desktop" || behaviorPreferences.AnimateDockExit);
+        if (!enabled)
         {
-            Opacity = 1.0;
-            behavior.ClearReaction();
-            introStartedAt = reactionStartedAt = -1;
-            UpdateAnimationCadence();
-            Invalidate();
+            if (recall) RecallAvatar(); // still relocate without idle flash
+            else
+            {
+                Hide();
+                Opacity = 1.0;
+                RefreshDock();
+            }
             return;
         }
-        Hide(); // Other models, voice-busy, disabled and Static are instant.
-        RefreshDock();
+        int duration = DockTransitPolicy.DurationMs(
+            behaviorPreferences.TransitSpeed, motionMode);
+        bool classicLeave = packId == "capri-desktop" &&
+            behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
+            desktopAnimations?.HasClassicLeave == true;
+        if (classicLeave)
+        {
+            duration = Math.Max(duration, motionMode == "eco"
+                ? CapriDockTransition.ClassicEcoMs
+                : CapriDockTransition.ClassicMs);
+            dockExit.Start(packId, behaviorPreferences.CapriDesktopPose,
+                motionMode, voicePhase, true, Environment.TickCount64,
+                duration);
+        }
+        else
+            dockExit.Cancel(); // Modern + other models use same-body opacity.
+
+        long now = Environment.TickCount64;
+        transit.Start(recall ? DockTransitSequence.Stage.RecallOut :
+            DockTransitSequence.Stage.DismissOut, now, duration);
+        behavior.ClearReaction();
+        reactionStartedAt = introStartedAt = -1;
+        Opacity = 1.0;
+        StartTransitOverlay(style, towardsDock: true);
+        UpdateAnimationCadence();
+        Invalidate();
     }
 
-    private void FinishDockHide()
+    private void CompleteDockTransit()
     {
-        if (!dockExit.Active) return;
+        if (!transit.Active) return;
+        var stage = transit.Current;
+        transit.Cancel();
         dockExit.Cancel();
-        Hide();
-        Opacity = 1.0; // reset while hidden; never flash at low opacity
+        CloseTransitOverlay();
+        if (stage == DockTransitSequence.Stage.DismissOut)
+        {
+            Hide();
+            Opacity = 1.0;
+        }
+        else if (stage == DockTransitSequence.Stage.RecallOut)
+        {
+            // Hide BEFORE relocating. RecallAvatar installs summon artwork
+            // while transparent, then begins the return-to-dock FX.
+            Hide();
+            Opacity = 1.0;
+            RecallAvatar();
+        }
+        else
+            Opacity = 1.0;
         RefreshDock();
         UpdateAnimationCadence();
+        Invalidate();
     }
+
+    private void FinishDockHide() => CompleteDockTransit();
 
     private void CancelDockHide()
     {
-        if (!dockExit.Active) return;
+        if (!transit.Active && !dockExit.Active &&
+            transitOverlay == null) return;
+        transit.Cancel();
         dockExit.Cancel();
+        CloseTransitOverlay();
         Opacity = 1.0;
         RefreshDock();
         UpdateAnimationCadence();
@@ -475,8 +642,11 @@ public sealed class AvatarForm : Form
     private void SetMotionMode(string value)
     {
         if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
-        if (value == "static" && dockExit.Active) FinishDockHide();
+        // Switch the render policy BEFORE ending an exit; RecallOut can
+        // immediately start a return entrance and must see Static already.
         motionMode = value;
+        if (value == "static" && transit.Active)
+            CompleteDockTransit();
         if (value == "static")
         {
             behavior.ClearReaction();
@@ -504,11 +674,12 @@ public sealed class AvatarForm : Form
             cadencePhase = motionMode == "eco" && voicePhase == "idle"
                 ? "idle" : "speaking";
         }
-        if (dockExit.Active)
+        if (transit.Active)
         {
-            fps = behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
+            fps = packId == "capri-desktop" &&
+                behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
                 ? 15 : 24;
-            cadencePhase = "speaking"; // Eco allows max 6FPS for transition.
+            cadencePhase = "speaking"; // Eco allows max 6FPS for transit.
         }
         int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
             Visible && WindowState != FormWindowState.Minimized && !closing);
@@ -579,6 +750,8 @@ public sealed class AvatarForm : Form
 
     private void SetHeight(int proposed)
     {
+        // User resize/pose changes invalidate screen-to-dock FX anchors.
+        if (transit.Active) CancelDockHide();
         var minimum = mode == "chibi" ? 80 : 300;
         var maximum = mode == "chibi" ? 600 : 900;
         proposed = Math.Clamp(proposed, minimum, maximum);
