@@ -12,12 +12,38 @@ internal static class CompanionScenePolicy
 
     // Pose art stays native in cache; only its output rectangle shrinks.
     internal static float PoseScale(string? clip) =>
-        clip != null && clip.StartsWith("laydown", StringComparison.Ordinal)
-            ? 0.55f :
-        clip != null && clip.StartsWith("perch", StringComparison.Ordinal)
-            ? 0.70f :
-        clip is "sleep" or "wake" ? 0.67f :
-        clip == "dangle" ? 0.72f : 1f;
+        clip != null && (clip.StartsWith("laydown", StringComparison.Ordinal) ||
+                         clip.StartsWith("perch", StringComparison.Ordinal))
+            ? 0.90f :
+        clip is "sleep" or "wake" or "dangle" ? 0.90f : 1f;
+
+    internal static bool EligibleWindow(Rectangle window, Rectangle screen,
+        bool isMaximized)
+    {
+        // Keep only windows with a real usable titlebar ledge. Near-full-
+        // screen apps, maximized apps and windows stuck to the top edge
+        // have no room for a resting Capri pose.
+        if (isMaximized || window.Width < MinimumPerchWidth ||
+            window.Height < 110 || screen.Width < 1 || screen.Height < 1)
+            return false;
+        Rectangle overlap = Rectangle.Intersect(window, screen);
+        if (overlap.Width < MinimumPerchWidth ||
+            overlap.Height < 90) return false;
+        if (window.Top < screen.Top + 96 ||
+            window.Top >= screen.Bottom - 100) return false;
+        if (overlap.Width >= screen.Width * 0.96 &&
+            overlap.Height >= screen.Height * 0.90)
+            return false;
+        return true;
+    }
+
+    // A resting character needs a visible titlebar above its feet but
+    // not the unused empty space of an upright 384px canvas. Position
+    // by the actual seated reference point, not standing's baseline.
+    internal static int SurfaceAnchorOffset(Size actor, int displayHeight) =>
+        actor.Height - 7 - (int)Math.Round(140.0 *
+            Math.Max(1, displayHeight) / 384.0);
+
 
     internal static int FacingAfterHorizontalDrag(int prior, int horizontalDelta,
         int threshold = 4) =>
@@ -52,12 +78,9 @@ internal static class CompanionScenePolicy
          location.Y + actor.Height > bounds.Bottom + tolerance);
 
 
-    // Original Capri perch pivot is 122 px above the bottom of its 384px
-    // cell. At Satou's established standing-origin layout this puts the
-    // seated hip ~101 scaled pixels above the window's bottom baseline.
+    // Retain the public smoke-test surface helper name.
     internal static int SeatYWithinAvatar(Size actor, int displayHeight) =>
-        actor.Height - 7 - (int)Math.Round(101.0 *
-            Math.Max(1, displayHeight) / 384.0);
+        SurfaceAnchorOffset(actor, displayHeight);
 
     internal static bool TryPlaceOnTop(Rectangle surface, Rectangle screen,
         Size actor, int displayHeight, out Point position,
