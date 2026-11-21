@@ -337,11 +337,7 @@ public sealed class AvatarForm : Form
                 {
                     if (!root.TryGetProperty("request_id", out var id) ||
                         id.ValueKind != JsonValueKind.String ||
-                        !root.TryGetProperty("text", out _))
-                    {
-                        // Text must be under the payload, not at top-level.
-                    }
-                    if (!payload.TryGetProperty("text", out var textPart) ||
+                        !payload.TryGetProperty("text", out var textPart) ||
                         textPart.ValueKind != JsonValueKind.String)
                         continue;
                     var requestId = root.GetProperty("request_id").GetString();
