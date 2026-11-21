@@ -262,8 +262,40 @@ internal static class CompanionScenePolicy
         perch && laydown ? (sample < .5 ? "perch" : "laydown") :
         perch ? "perch" : laydown ? "laydown" : "idle";
 
-    internal static bool EffectiveTopmost(bool requested, bool windowRest) =>
-        requested && !windowRest;
+    // Resting never changes the requested topmost preference. Occlusion
+    // is independent visual suppression, not a z-order preference.
+    internal static bool EffectiveTopmost(bool requested, bool windowRest) => requested;
+
+    internal static double RelativeLedgeAnchor(Rectangle window, int center) =>
+        window.Width <= 0 ? .5 : Math.Clamp((center - (double)window.Left) / window.Width, 0, 1);
+
+    internal static int FollowLedgeCenter(Rectangle window, Rectangle screen,
+        double fraction, int inset)
+    {
+        int left = Math.Max(window.Left, screen.Left);
+        int right = Math.Min(window.Right, screen.Right);
+        int lo = LedgeCenter(left, right, inset, 0);
+        int hi = LedgeCenter(left, right, inset, 1);
+        double f = double.IsFinite(fraction) ? Math.Clamp(fraction, 0, 1) : .5;
+        int desired = window.Left + (int)Math.Round(window.Width * f);
+        return Math.Clamp(desired, lo, hi);
+    }
+
+    internal static bool CoversRestingAvatar(Rectangle foreground, Rectangle screen,
+        Rectangle workArea, Rectangle actor, bool maximized)
+    {
+        if (foreground.IsEmpty || screen.IsEmpty || actor.IsEmpty) return false;
+        Rectangle visibleActor = Rectangle.Intersect(actor, screen);
+        if (visibleActor.Width <= 0 || visibleActor.Height <= 0) return false;
+        Rectangle target = maximized && !workArea.IsEmpty ? workArea : screen;
+        Rectangle cover = Rectangle.Intersect(foreground, target);
+        // Maximized standard windows fill the working area; borderless
+        // fullscreen fills physical monitor bounds (allow a few border pixels).
+        bool fills = cover.Width >= target.Width - 16 &&
+            cover.Height >= target.Height - 16;
+        Rectangle overlap = Rectangle.Intersect(foreground, visibleActor);
+        return fills && overlap.Width > 0 && overlap.Height > 0;
+    }
 
     internal static bool TryRandomPosition(Rectangle screen, Size actor,
         int xDraw, int yDraw, out Point position)
