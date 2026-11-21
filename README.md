@@ -2,6 +2,22 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S10.6 / S10.7 — Resizable chibi desktop companion preview
+
+Satou's **primary future visual mode** is a resizable 2D chibi
+(80–600 px display height, default 200); a separate high-resolution
+full-size profile (300–900 px) will be optional. The **provisional**
+Windows frontend uses **C# WinForms (.NET 10) + Python**, subject to
+benchmarking against PySide6. The current checked-in prototype
+(`apps/satou-desktop`) draws an original geometric placeholder, not
+Capri artwork, and communicates only with the tool-free
+`satou.desktop_bridge.stdio` process. It does not have AI/voice access.
+
+Start with the [Windows GUI and bridge test guide](docs/DESKTOP_VISUAL_S10_7_PREVIEW.md).
+See the [revised CapriCore + Capri Desktop adaptation roadmap](docs/ROADMAP_CAPRICORE_ADAPTATION_2026.md)
+and [third-party provenance ledger](docs/THIRD_PARTY_ADAPTATIONS.md).
+The STT experiment remains **deferred**, not removed.
+
 ## S10.5-D1 — STT quality benchmark (local, optional)
 
 Latest reported S10.5-C2 Windows checks: **47/47 focused**,
