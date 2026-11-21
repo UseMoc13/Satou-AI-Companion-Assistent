@@ -812,7 +812,8 @@ public sealed class AvatarForm : Form
             ? scenePoseStartedAt + 1800 :
             lifetime > 0 ? scenePoseStartedAt + lifetime :
             ambient ? scenePoseStartedAt + 12_000 : -1;
-        if (target.HasValue || window != IntPtr.Zero || !sceneSeated)
+        if (target.HasValue || window != IntPtr.Zero || !sceneSeated ||
+            pose is "perch" or "laydown")
         {
             sceneWindow = window;
             sceneOnTaskbar = onTaskbar;
@@ -2328,6 +2329,32 @@ public sealed class AvatarForm : Form
             }
         }
 
+        // During a seated/lying surface relocation, paint the destination
+        // emote immediately after the hidden warp. Otherwise the previous
+        // pipeline flashed an upright idle sprite through the arrival fade.
+        if (!painted && desktopAnimations != null &&
+            packId == "capri-desktop" && sceneTeleportMoved &&
+            sceneTeleportStartedAt >= 0 && !sceneTeleportArrive &&
+            sceneAfterTeleport is ("perch" or "laydown" or "sleep"))
+        {
+            try
+            {
+                painted = desktopAnimations.Draw(g, sceneAfterTeleport,
+                    Math.Max(0, now - sceneTeleportStartedAt -
+                        sceneTeleportDurationMs / 2),
+                    avatarHeight, Width, Height,
+                    flipHorizontal: AvatarWalkController.FlipStanding(
+                        lastFacingDirection),
+                    baselineShiftPx: sceneAfterTaskbar ? 10 : 0);
+            }
+            catch (Exception ex) when (ex is ArgumentException or
+                InvalidOperationException or OutOfMemoryException or
+                System.Runtime.InteropServices.ExternalException)
+            {
+                // Invalid optional art always falls back to normal drawing.
+            }
+        }
+
         // Capri Classic teleports use the artist's one-shot native strip
         // before and after the hidden relocation. Frame timing is independent
         // of overlay animation so no idle image flashes between phases.
@@ -2425,7 +2452,7 @@ public sealed class AvatarForm : Form
                             flipHorizontal: AvatarWalkController.FlipStanding(
                                 lastFacingDirection),
                             holdFrame: poseClip == "perch_blink" ? 4 : null,
-                            baselineShiftPx: sceneOnTaskbar ? 13 : 0);
+                            baselineShiftPx: sceneOnTaskbar ? 10 : 0);
                 }
                 if (!painted)
                 {
