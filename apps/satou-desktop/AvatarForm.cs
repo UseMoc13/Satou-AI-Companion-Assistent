@@ -1711,6 +1711,12 @@ public sealed class AvatarForm : Form
             };
             cadencePhase = "speaking"; // Eco retains its 6-FPS cap.
         }
+        if (dragging && dragDangle &&
+            packId == "capri-desktop" && desktopAnimations?.HasClip("dangle") == true)
+        {
+            fps = 20;
+            cadencePhase = "speaking";
+        }
         if (sceneTeleportStartedAt >= 0)
         {
             fps = 30;
@@ -2173,9 +2179,11 @@ public sealed class AvatarForm : Form
         Rectangle screen = Screen.FromPoint(pointer).Bounds;
         bool hanging = CompanionScenePolicy.OutsideSafeArea(
             proposed, Size, screen);
-        if (hanging && !dragDangle)
+        bool useDangle = CompanionScenePolicy.UseDangleWhileDragging(
+            scenePose, dx, dy, hanging);
+        if (useDangle && !dragDangle)
             dragDangleStartedAt = Environment.TickCount64;
-        dragDangle = hanging;
+        dragDangle = useDangle;
         Location = new Point(
             Math.Clamp(proposed.X, screen.Left,
                 Math.Max(screen.Left, screen.Right - Width)),
@@ -2212,9 +2220,12 @@ public sealed class AvatarForm : Form
                 if (scenePose == "sleep") SetScenePose("wake");
                 else TriggerVisual("avatar.clicked");
             }
-            else if (exceeded && packId == "capri-desktop" &&
-                desktopAnimations?.HasClip("dangle") == true)
-                SetScenePose("dangle");
+            else if (exceeded)
+            {
+                // Dangle exists ONLY during the hold/drag. Release must
+                // restore normal standing, not replay dangle for 1.8s.
+                StopScene(false);
+            }
             if (dragMoved) {
                 SaveVisualPreferences();
                 EnsureTopmost(force: true);
