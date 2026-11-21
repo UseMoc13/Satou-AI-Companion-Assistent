@@ -35,10 +35,36 @@ python --version
 dotnet --version
 ```
 
-If `dotnet` isn't installed, install .NET 10 SDK from the
-[official .NET download](https://dotnet.microsoft.com/download/dotnet/10.0).
-This step is for the GUI prototype; running the Python-only tests
-requires no .NET and no new pip dependencies.
+**Owner validation — 2026-11-21:** the new desktop bridge suite
+ran **8 tests, all OK**; the full Python regression ran **1041
+tests, OK (2 skipped)**. The first WinForms build/run was **blocked by
+NETSDK1045** because `dotnet --version` was **9.0.102** while
+`Satou.Desktop.csproj` targets `net10.0-windows`. The C# code was
+not compiled or validated yet; this is an **SDK mismatch**, not a
+confirmed source-code defect.
+
+Check SDKs before trying the WinForms build:
+
+```powershell
+.\\scripts\\check_desktop_sdk_s10_7.ps1
+dotnet --list-sdks
+```
+
+If SDK 10 is missing, install **.NET 10 SDK (x64)** from the
+[official .NET download](https://dotnet.microsoft.com/download/dotnet/10.0)
+or run this *explicitly authorized installer* command in PowerShell:
+
+```powershell
+winget install --id Microsoft.DotNet.SDK.10 --exact --source winget
+```
+
+**Open a new PowerShell window** after installation; verify
+`dotnet --list-sdks` includes a `10.0.xxx` SDK, then run the build.
+.NET 9 ended support on **2026-11-10**; do not downgrade this new
+project's target to an out-of-support SDK as a permanent fix.
+SDK 10 can coexist with SDK 9, and no uninstall is needed.
+
+The separate Python-only tests require no .NET or new pip dependencies.
 
 ### 1. Run isolated bridge tests
 
