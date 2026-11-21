@@ -34,7 +34,8 @@ class CapriVisualImportTests(unittest.TestCase):
             catalog = root / manifest
             catalog.parent.mkdir(parents=True, exist_ok=True)
             catalog.write_text(json.dumps({
-                "schemaVersion": 1, group: [{"file": name, "sha256": digest}]
+                "schemaVersion": 2 if index == 0 else 1,
+                group: [{"file": name, "sha256": digest}]
             }), encoding="utf-8")
 
     def test_verify_all_catalog_hashes_without_network(self):
@@ -42,6 +43,39 @@ class CapriVisualImportTests(unittest.TestCase):
             root = Path(temp)
             self.make_catalog(root)
             self.assertEqual(validate_catalog(root), (1, 1, 1))
+
+    def test_expression_schema_v1_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_catalog(root)
+            path = root / "assets/capri/sprites/v1/runtime-sprite-set.json"
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["schemaVersion"] = 1
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "expected schemaVersion=2"):
+                validate_catalog(root)
+
+    def test_pose_schema_v2_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_catalog(root)
+            path = root / "assets/capri/sprites/poses-v2/runtime-poses.json"
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["schemaVersion"] = 2
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "expected schemaVersion=1"):
+                validate_catalog(root)
+
+    def test_intro_schema_v2_is_rejected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.make_catalog(root)
+            path = root / "assets/capri/intro-v1/runtime-intro.json"
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            payload["schemaVersion"] = 2
+            path.write_text(json.dumps(payload), encoding="utf-8")
+            with self.assertRaisesRegex(RuntimeError, "expected schemaVersion=1"):
+                validate_catalog(root)
 
     def test_corrupted_pose_is_rejected(self):
         with tempfile.TemporaryDirectory() as temp:

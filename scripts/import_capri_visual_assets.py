@@ -104,19 +104,25 @@ def copy_notices(src: Path, dst: Path, label: str) -> None:
 
 def validate_catalog(root: Path) -> tuple[int, int, int]:
     """Verify every hashed PNG referenced by the core runtime catalogs."""
+    # CapriCore's expression catalog is schema v2; the separate pose and
+    # intro catalogs are schema v1. Do not accept arbitrary versions.
     specs = [
         ("assets/capri/sprites/v1/runtime-sprite-set.json", "sprites",
-         "assets/capri/sprites/v1/"),
+         "assets/capri/sprites/v1/", 2),
         ("assets/capri/sprites/poses-v2/runtime-poses.json", "sprites",
-         "assets/capri/sprites/poses-v2/PNG/"),
+         "assets/capri/sprites/poses-v2/PNG/", 1),
         ("assets/capri/intro-v1/runtime-intro.json", "frames",
-         "assets/capri/intro-v1/"),
+         "assets/capri/intro-v1/", 1),
     ]
     counts = []
-    for catalog, collection, directory in specs:
+    for catalog, collection, directory, expected_version in specs:
         data = json.loads((root / catalog).read_text(encoding="utf-8"))
-        if data.get("schemaVersion") != 1:
-            raise RuntimeError(f"Unsupported CapriCore catalog: {catalog}")
+        actual_version = data.get("schemaVersion")
+        if type(actual_version) is not int or actual_version != expected_version:
+            raise RuntimeError(
+                f"Unsupported CapriCore catalog: {catalog} "
+                f"(expected schemaVersion={expected_version}, got {actual_version!r})"
+            )
         entries = data[collection]
         if not isinstance(entries, list) or not 1 <= len(entries) <= 100:
             raise RuntimeError(f"Invalid catalog entry count: {catalog}")

@@ -40,10 +40,12 @@ internal sealed class CapriVisualAssets : IDisposable
             var expressions = Path.Combine(root, "sprites", "v1");
             var poses = Path.Combine(root, "sprites", "poses-v2");
             var assets = new CapriVisualAssets();
+            // CapriCore uses v2 for expression catalog and v1 for poses.
+            // Keep version checks strict so malformed catalogs fail closed.
             assets.ReadCatalog(Path.Combine(expressions, "runtime-sprite-set.json"),
-                expressions, "sprites");
+                expressions, "sprites", expectedSchemaVersion: 2);
             assets.ReadCatalog(Path.Combine(poses, "runtime-poses.json"),
-                Path.Combine(poses, "PNG"), "sprites");
+                Path.Combine(poses, "PNG"), "sprites", expectedSchemaVersion: 1);
             assets.ReadIntro(Path.Combine(root, "intro-v1", "runtime-intro.json"),
                 Path.Combine(root, "intro-v1"));
             foreach (var required in new[] { "capri-idle-happy.png",
@@ -74,7 +76,8 @@ internal sealed class CapriVisualAssets : IDisposable
                 throw new InvalidDataException("linked_directory");
     }
 
-    private void ReadCatalog(string manifest, string folder, string group)
+    private void ReadCatalog(string manifest, string folder, string group,
+        int expectedSchemaVersion)
     {
         if (!File.Exists(manifest) || new FileInfo(manifest).Length > MaxCatalog ||
             (File.GetAttributes(manifest) & FileAttributes.ReparsePoint) != 0)
@@ -82,7 +85,7 @@ internal sealed class CapriVisualAssets : IDisposable
         using var data = JsonDocument.Parse(File.ReadAllText(manifest),
             new JsonDocumentOptions { MaxDepth = 12 });
         var root = data.RootElement;
-        if (root.GetProperty("schemaVersion").GetInt32() != 1)
+        if (root.GetProperty("schemaVersion").GetInt32() != expectedSchemaVersion)
             throw new InvalidDataException("invalid_version");
         var entries = root.GetProperty(group);
         if (entries.ValueKind != JsonValueKind.Array || entries.GetArrayLength() > 100)
