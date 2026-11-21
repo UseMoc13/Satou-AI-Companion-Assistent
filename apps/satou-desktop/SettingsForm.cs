@@ -137,7 +137,7 @@ internal sealed class SettingsForm : Form
         };
     }
 
-    private static Button Button(string name, EventHandler handler)
+    private static Button MakeButton(string name, EventHandler handler)
     {
         var result = new Button
         {
@@ -185,10 +185,10 @@ internal sealed class SettingsForm : Form
         controls.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
         controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
-        var minus = Button("−", (_, _) => AdjustSize(-20));
+        var minus = MakeButton("−", (_, _) => AdjustSize(-20));
         minus.Dock = DockStyle.Fill;
         minus.Width = 40;
-        var plus = Button("+", (_, _) => AdjustSize(+20));
+        var plus = MakeButton("+", (_, _) => AdjustSize(+20));
         plus.Dock = DockStyle.Fill;
         plus.Width = 40;
         avatarSizeSlider = new TrackBar
@@ -216,8 +216,8 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine(
             "Sprite disimpan lokal dalam workspace/avatar/chibi atau /full.", 38));
-        panel.Controls.Add(Button("Buka folder custom sprite", (_, _) => OpenArtFolder()));
-        panel.Controls.Add(Button("Reload model visual", (_, _) => reloadSprites()));
+        panel.Controls.Add(MakeButton("Buka folder custom sprite", (_, _) => OpenArtFolder()));
+        panel.Controls.Add(MakeButton("Reload model visual", (_, _) => reloadSprites()));
         panel.Controls.Add(TextLine(
             "Catatan: dukungan multi-skin dalam satu profil akan menjadi tahap berikutnya.", 44));
         return page;
@@ -285,7 +285,7 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(TextLine(help, 27));
         }
 
-        panel.Controls.Add(Button("Simpan pengaturan · restart diperlukan",
+        panel.Controls.Add(MakeButton("Simpan pengaturan · restart diperlukan",
             (_, _) => SaveRuntimeSettings()));
         panel.Controls.Add(TextLine(
             "Hanya model dan pengaturan non-rahasia. API key dan izin tools tidak tersedia.", 48));
