@@ -752,6 +752,21 @@ internal sealed class ChatPanel : Form
         if (adaptive && !manualAdaptiveHold) FitWindow();
     }
 
+    // Only explicit user clicks toggle a visible chat; voice auto-open still
+    // calls ShowNear and never accidentally closes the existing conversation.
+    // Route hide through CloseChat to preserve voice-dismiss and reopen policy.
+    public bool ToggleNear(Form avatar, bool activate = true,
+        Form? owner = null, bool above = false)
+    {
+        if (Visible)
+        {
+            CloseChat();
+            return false;
+        }
+        ShowNear(avatar, activate, owner, above);
+        return true;
+    }
+
     public void ShowNear(Form avatar, bool activate = true, Form? owner = null, bool above = false)
     {
         if (Visible)
