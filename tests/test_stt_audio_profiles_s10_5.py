@@ -172,6 +172,66 @@ class LocalSttAudioBenchmarkTests(unittest.TestCase):
         self.assertNotIn("Cari pegs", text)
         self.assertNotIn(str(self.audio), text)
 
+    def test_case_only_ocr_target_difference_is_not_target_drift(self):
+        class FakeModel:
+            def transcribe(self, filename, *, language, **kwargs):
+                return iter([
+                    SimpleNamespace(text="Cari text error di layar")
+                ]), SimpleNamespace(language="id")
+
+        result = evaluate_profiles(
+            load_audio_manifest(self.manifest), ("fixed-id",), FakeModel()
+        )["fixed-id"]
+        self.assertEqual(result["wer"], 0.2)
+        self.assertEqual(result["named_target_drift"], 0)
+        self.assertEqual(result["intent_changes"], 0)
+        self.assertEqual(result["clarity_review_flagged"], 0)
+
+    def test_different_ocr_target_still_counts_as_real_drift(self):
+        class FakeModel:
+            def transcribe(self, filename, *, language, **kwargs):
+                return iter([
+                    SimpleNamespace(text="Cari teks Safe di layar")
+                ]), SimpleNamespace(language="id")
+
+        result = evaluate_profiles(
+            load_audio_manifest(self.manifest), ("auto",), FakeModel()
+        )["auto"]
+        self.assertEqual(result["named_target_drift"], 1)
+
+    def test_inspect_id_is_explicit_and_only_discloses_selected_sample(self):
+        factory = Mock()
+        fake_model = factory.return_value
+        fake_model.transcribe.return_value = (
+            iter([SimpleNamespace(text="Cari text error di layar")]),
+            SimpleNamespace(language="id"),
+        )
+        with patch.dict("sys.modules", {
+            "faster_whisper": SimpleNamespace(WhisperModel=factory)
+        }), redirect_stdout(io.StringIO()) as output:
+            self.assertEqual(main([
+                "--manifest", str(self.manifest), "--run",
+                "--inspect-id", "mic-01", "--profiles", "fixed-id",
+            ]), 0)
+        printed = output.getvalue()
+        self.assertIn("PRIVASI", printed)
+        self.assertIn("Cari text error di layar", printed)
+        self.assertIn("Cari teks Error di layar", printed)
+        self.assertEqual(
+            json.loads(printed[printed.index("{"):])["profiles"]
+            ["fixed-id"]["named_target_drift"], 0,
+        )
+
+    def test_inspect_id_rejected_in_metadata_mode(self):
+        with redirect_stderr(io.StringIO()) as error, \
+             self.assertRaises(SystemExit) as caught:
+            main([
+                "--manifest", str(self.manifest), "--check",
+                "--inspect-id", "mic-01",
+            ])
+        self.assertEqual(caught.exception.code, 2)
+        self.assertIn("--run", error.getvalue())
+
     def test_run_explicitly_enforces_cached_model_no_download(self):
         factory = Mock()
         model = factory.return_value
