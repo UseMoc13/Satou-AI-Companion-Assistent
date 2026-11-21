@@ -31,6 +31,7 @@ public sealed class AvatarForm : Form
     private int chibiHeight = 200;
     private int fullHeight = 450;
     private int frame;
+    private string motionMode = "balanced";
     private string status = "Preview only";
     private string spriteStatus = "Geometric fallback";
     private SpriteAssets? spriteAssets;
@@ -65,6 +66,7 @@ public sealed class AvatarForm : Form
             chibiHeight = preference.ChibiHeightPx;
             fullHeight = preference.FullHeightPx;
             TopMost = preference.AlwaysOnTop;
+            motionMode = preference.MotionMode;
         }
         var primaryArea = Screen.PrimaryScreen?.WorkingArea
             ?? new Rectangle(0, 0, 1280, 720);
@@ -85,7 +87,6 @@ public sealed class AvatarForm : Form
 
         animation.Tick += (_, _) => { frame++; Invalidate(); };
         UpdateAnimationCadence();
-        animation.Start();
         VisibleChanged += (_, _) => UpdateAnimationCadence();
         Resize += (_, _) => UpdateAnimationCadence();
         Shown += (_, _) => {
@@ -99,6 +100,7 @@ public sealed class AvatarForm : Form
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
+            animation.Dispose();
             try { chatOutput?.Dispose(); } catch (IOException) { }
             chatPanel?.Dispose();
             settingsPanel?.Dispose();
@@ -131,7 +133,8 @@ public sealed class AvatarForm : Form
                 ResetPositionToPrimary,
                 () => Close(),
                 () => chatPanel!.Preferences,
-                value => chatPanel!.ApplyPreferences(value)
+                value => chatPanel!.ApplyPreferences(value),
+                () => motionMode, SetMotionMode
             );
         if (!settingsPanel.Visible) settingsPanel.Show(this);
         settingsPanel.BringToFront();
@@ -183,20 +186,28 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
+    private void SetMotionMode(string value)
+    {
+        if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
+        motionMode = value;
+        frame = 0;
+        phaseStartedAt = Environment.TickCount64;
+        UpdateAnimationCadence();
+        Invalidate(); // Static still repaints when the user changes a setting.
+        SaveVisualPreferences();
+    }
+
     private void UpdateAnimationCadence()
     {
-        // In idle and while hidden/minimized, avoid constant high-FPS redraws.
-        // All graphics remain local; no background AI model is loaded.
-        if (WindowState == FormWindowState.Minimized || (!Visible && IsHandleCreated))
+        int fps = spriteAssets?.FramesPerSecond(voicePhase)
+            ?? (voicePhase is "speaking" or "recording" ? 12 : voicePhase == "idle" ? 4 : 6);
+        int interval = AnimationPolicy.Interval(motionMode, voicePhase, fps,
+            Visible && WindowState != FormWindowState.Minimized && !closing);
+        if (interval == 0)
         {
             animation.Stop();
             return;
         }
-        var fps = spriteAssets?.FramesPerSecond(voicePhase)
-                  ?? (voicePhase == "speaking" || voicePhase == "recording"
-                      ? 12 : voicePhase == "idle" ? 4 : 6);
-        var interval = Math.Clamp(1000 / Math.Max(fps, 1), 33, 500);
-        if (voicePhase == "idle") interval = Math.Max(interval, 165);
         if (animation.Interval != interval) animation.Interval = interval;
         if (IsHandleCreated && !animation.Enabled) animation.Start();
     }
@@ -206,7 +217,7 @@ public sealed class AvatarForm : Form
         var root = FindProjectRoot();
         var state = new AvatarPreferences(
             1, mode, chibiHeight, fullHeight, anchor,
-            Left, Top, TopMost);
+            Left, Top, TopMost, motionMode);
         // Only visual UI state. Never write voice/chat/tool permissions.
         AvatarPreferences.TrySave(root, state);
     }
@@ -374,7 +385,11 @@ public sealed class AvatarForm : Form
                 if (IsDisposed || closing || !IsHandleCreated) return;
                 BeginInvoke((Action)(() => {
                     if (closing || IsDisposed) return;
-                    if (voicePhase != value) phaseStartedAt = Environment.TickCount64;
+                    if (voicePhase != value)
+                    {
+                        phaseStartedAt = Environment.TickCount64;
+                        frame = 0;
+                    }
                     voicePhase = value;
                     chatPanel?.NotifyVoicePhase(value);
                     if (chatPanel?.TakeVoiceAutoOpen(value) == true)
@@ -601,7 +616,8 @@ public sealed class AvatarForm : Form
         {
             try
             {
-                var elapsed = Math.Max(0L, Environment.TickCount64 - phaseStartedAt);
+                var elapsed = motionMode == "static" ? 0L
+                    : Math.Max(0L, Environment.TickCount64 - phaseStartedAt);
                 spriteAssets.Draw(g, voicePhase, avatarHeight, Width, Height, elapsed);
             }
             catch (Exception exc) when (exc is ArgumentException
@@ -649,7 +665,7 @@ public sealed class AvatarForm : Form
                 g.DrawArc(pen, 81, 112, 20, 9, 180, 180);
             else
                 g.DrawArc(pen, 81, 109, 20, 10, 0, 180);
-            if ((frame / 6) % 5 == 0)
+            if (motionMode != "static" && (frame / 6) % 5 == 0)
             {
                 // A tiny idle motion which costs no AI inference.
                 g.DrawLine(pen, 58, 93, 70, 93);
@@ -673,7 +689,8 @@ public sealed class AvatarForm : Form
         g.FillRoundedRectangleCompat(background, bubbleX, Height - 27, textWidth + 14f, 22f);
         g.DrawString(label, labelFont, labelBrush, bubbleX + 7, Height - 24);
         // 'status' is intentionally available in the window title for debugging.
-        Text = "Satou — " + status + " | " + spriteStatus;
+        var title = "Satou — " + status + " | " + spriteStatus;
+        if (Text != title) Text = title;
     }
 }
 

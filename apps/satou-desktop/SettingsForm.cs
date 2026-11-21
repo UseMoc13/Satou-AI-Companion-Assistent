@@ -58,6 +58,8 @@ internal sealed class SettingsForm : Form
     private readonly Action exitAvatar;
     private readonly Func<ChatPreferences> getChatPreferences;
     private readonly Action<ChatPreferences> setChatPreferences;
+    private readonly Func<string> getMotionMode;
+    private readonly Action<string> setMotionMode;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -73,7 +75,8 @@ internal sealed class SettingsForm : Form
                         Action<string> onAnchor, Func<string> getAnchor,
                         Action<bool> onAlwaysOnTop, Func<bool> getAlwaysOnTop,
                         Action onResetPosition, Action onExitAvatar,
-                        Func<ChatPreferences> getChat, Action<ChatPreferences> setChat)
+                        Func<ChatPreferences> getChat, Action<ChatPreferences> setChat,
+                        Func<string> getMotion, Action<string> setMotion)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -89,6 +92,8 @@ internal sealed class SettingsForm : Form
         exitAvatar = onExitAvatar;
         getChatPreferences = getChat;
         setChatPreferences = setChat;
+        getMotionMode = getMotion;
+        setMotionMode = setMotion;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -535,6 +540,16 @@ internal sealed class SettingsForm : Form
             setHeight(currentMode() == "chibi" ? 200 : 450)));
         NotifyAvatarSize(currentMode(), currentHeight());
 
+        panel.Controls.Add(TextLine("Animasi & performa", 30, true));
+        var motionModes = new[] { "balanced", "eco", "static" };
+        var motion = MakeChoice(new[] { "Balanced (default)", "Eco / Reduced motion", "Static / tanpa animasi" },
+            Math.Max(0, Array.IndexOf(motionModes, getMotionMode())));
+        motion.SelectedIndexChanged += (_, _) =>
+        {
+            if (motion.SelectedIndex >= 0) setMotionMode(motionModes[motion.SelectedIndex]);
+        };
+        panel.Controls.Add(SettingRow("Mode animasi",
+            "Eco mengurangi redraw. Static tetap berubah saat fase voice berganti.", motion, 90));
         panel.Controls.Add(TextLine("Posisi dan jendela", 30, true));
         var anchor = new ComboBox
         {

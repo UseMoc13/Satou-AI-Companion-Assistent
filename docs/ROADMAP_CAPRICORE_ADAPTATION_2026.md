@@ -516,3 +516,15 @@ benchmark-driven final GUI selection.
 
 Next owner-assisted validation is documented in
 [`docs/DESKTOP_VISUAL_S10_7_PREVIEW.md`](DESKTOP_VISUAL_S10_7_PREVIEW.md).
+
+
+## S11-C7.2 accepted / S11-D1 implementation — 21 Nov 2026
+
+Owner confirmed the Settings scroll hotfix and successful Windows build.
+C7 previously passed 34 desktop smoke and 18 GUI chat tests; live typed and
+voice responses were demonstrated. S11 remains open for visual performance
+and remaining companion features. D1 adds Balanced/Eco/Static motion profiles,
+backward-compatible visual persistence and a read-only process measurement
+script. See [S11-D1](S11_D1_AVATAR_MOTION_PERFORMANCE_20261121.md).
+Windows acceptance and actual resource comparison are pending; no claimed
+CPU/RAM/VRAM reduction yet. S12 starts after the remaining S11 gate.

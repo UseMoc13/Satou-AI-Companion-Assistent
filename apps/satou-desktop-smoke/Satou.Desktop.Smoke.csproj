@@ -9,5 +9,6 @@
     <Compile Include="../satou-desktop/AvatarPreferences.cs" Link="AvatarPreferences.cs" />
     <Compile Include="../satou-desktop/SafeEnvSettings.cs" Link="SafeEnvSettings.cs" />
     <Compile Include="../satou-desktop/ChatPreferences.cs" Link="ChatPreferences.cs" />
+    <Compile Include="../satou-desktop/AnimationPolicy.cs" Link="AnimationPolicy.cs" />
   </ItemGroup>
 </Project>

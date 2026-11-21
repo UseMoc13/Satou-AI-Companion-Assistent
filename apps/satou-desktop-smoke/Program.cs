@@ -167,6 +167,26 @@ try
     ChatPreferences.Save(root, behavior with { VoiceOpenMode = "recording", ReopenMode = "clear" });
     Verify(ChatPreferences.Load(root).ReopenMode == "clear", "clear-display mode persists");
 
+    Verify(AnimationPolicy.Interval("balanced", "speaking", 12, true) == 83, "balanced uses sprite cadence");
+    Verify(AnimationPolicy.Interval("balanced", "idle", 30, true) >= 165, "balanced idle capped");
+    Verify(AnimationPolicy.Interval("eco", "idle", 30, true) == 1000, "eco idle one update per second");
+    Verify(AnimationPolicy.Interval("eco", "speaking", 30, true) == 166, "eco speech redraw capped");
+    Verify(AnimationPolicy.Interval("eco", "speaking", 2, true) == 500, "eco respects slower sprites");
+    Verify(AnimationPolicy.Interval("static", "speaking", 30, true) == 0, "static stops animation timer");
+    Verify(AnimationPolicy.Interval("balanced", "speaking", 30, false) == 0, "hidden avatar stops animation");
+    Verify(AnimationPolicy.Interval("invalid", "idle", 0, true) == 1000, "invalid mode and fps safe fallback");
+    var animated = AvatarPreferences.Default with { MotionMode = "eco" };
+    Verify(AvatarPreferences.TrySave(root, animated) &&
+        AvatarPreferences.TryLoad(root, out var loadedMotion) && loadedMotion == animated,
+        "animation mode persists");
+    Verify(!AvatarPreferences.TrySave(root, animated with { MotionMode = "bad" }), "invalid motion preference rejected");
+    var legacyVisual = File.ReadAllText(AvatarPreferences.FilePath(root)).Replace(",\"motion_mode\":\"eco\"", "");
+    Verify(AvatarPreferences.Parse(legacyVisual).MotionMode == "balanced", "legacy visual preferences retained");
+    var duplicateMotion = legacyVisual[..^1] + ",\"motion_mode\":\"eco\",\"motion_mode\":\"static\"}";
+    bool rejectedMotion = false;
+    try { AvatarPreferences.Parse(duplicateMotion); } catch (InvalidDataException) { rejectedMotion = true; }
+    Verify(rejectedMotion, "duplicate motion preference rejected");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

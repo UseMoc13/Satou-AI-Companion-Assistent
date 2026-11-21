@@ -20,7 +20,8 @@ internal sealed record AvatarPreferences(
     string Anchor,
     int X,
     int Y,
-    bool AlwaysOnTop)
+    bool AlwaysOnTop,
+    string MotionMode = "balanced")
 {
     private const int MaxFileBytes = 4096;
 
@@ -44,8 +45,19 @@ internal sealed record AvatarPreferences(
         };
         if (root.ValueKind != JsonValueKind.Object)
             throw new InvalidDataException("invalid_preferences");
+        var seenMotion = false;
+        var motion = "balanced";
         foreach (var field in root.EnumerateObject())
         {
+            if (field.Name == "motion_mode")
+            {
+                if (seenMotion || field.Value.ValueKind != JsonValueKind.String ||
+                    !AnimationPolicy.IsValid(field.Value.GetString()))
+                    throw new InvalidDataException("invalid_motion_mode");
+                seenMotion = true;
+                motion = field.Value.GetString()!;
+                continue;
+            }
             // Removing also rejects duplicate JSON properties.
             if (!allowed.Remove(field.Name))
                 throw new InvalidDataException("unexpected_preferences_field");
@@ -86,7 +98,7 @@ internal sealed record AvatarPreferences(
             throw new InvalidDataException("invalid_always_on_top");
 
         return new AvatarPreferences(version, mode, chibiHeight,
-            fullHeight, anchor, x, y, topmostField.GetBoolean());
+            fullHeight, anchor, x, y, topmostField.GetBoolean(), motion);
     }
 
     public static bool TryLoad(string? projectRoot, out AvatarPreferences preference)
@@ -130,6 +142,7 @@ internal sealed record AvatarPreferences(
                 x = value.X,
                 y = value.Y,
                 always_on_top = value.AlwaysOnTop,
+                motion_mode = value.MotionMode,
             });
             Parse(data);
             if (System.Text.Encoding.UTF8.GetByteCount(data) > MaxFileBytes)
