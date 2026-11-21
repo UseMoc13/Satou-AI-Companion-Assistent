@@ -1251,7 +1251,58 @@ try
         directionalWalker.Position(2150).X == 880,
         "edge-limited right movement exposes feedback without overshooting");
     directionalWalker.Cancel();
-    Console.WriteLine("PASS: " + checks + " S11-D3B desktop settings smoke checks.");
+    // S11-D3B1: actual avatar position is repainted faster than walk.png
+    // artwork, without accelerating the 12FPS native sprite sheet.
+    Verify(AvatarWalkController.WalkRenderFps == 30 &&
+        AnimationPolicy.Interval("balanced", "speaking",
+            AvatarWalkController.WalkRenderFps, true) == 33 &&
+        AnimationPolicy.Interval("eco", "speaking",
+            AvatarWalkController.WalkRenderFps, true) == 166 &&
+        AnimationPolicy.Interval("static", "speaking",
+            AvatarWalkController.WalkRenderFps, true) == 0,
+        "smooth walking repaints at 30FPS Balanced, capped Eco, and off Static");
+    Verify(AvatarWalkController.TravelProgress(0.0) == 0.0 &&
+        AvatarWalkController.TravelProgress(0.5) == 0.5 &&
+        AvatarWalkController.TravelProgress(1.0) == 1.0 &&
+        AvatarWalkController.TravelProgress(-1.0) == 0.0 &&
+        AvatarWalkController.TravelProgress(7.0) == 1.0,
+        "smoothed step keeps exact endpoints, midpoint, and bounded timing");
+    Verify(AvatarWalkController.TravelProgress(0.1) > 0 &&
+        AvatarWalkController.TravelProgress(0.1) < 0.1 &&
+        AvatarWalkController.TravelProgress(0.9) > 0.9 &&
+        AvatarWalkController.TravelProgress(0.9) < 1.0 &&
+        Math.Abs(AvatarWalkController.TravelProgress(0.25) +
+            AvatarWalkController.TravelProgress(0.75) - 1.0) < 0.00001,
+        "walk accelerates and decelerates symmetrically without overshoot");
+    var smoother = new AvatarWalkController();
+    Verify(smoother.Start(new Point(100, 240), 1, 200, 200,
+        workArea, avatarWindow, 10_000) &&
+        smoother.DurationMs == 1000 &&
+        smoother.Position(10_000) == new Point(100, 240) &&
+        smoother.Position(10_100).X < 120 &&
+        smoother.Position(10_500) == new Point(200, 240) &&
+        smoother.Position(10_900).X > 280 &&
+        smoother.Position(11_000) == new Point(300, 240),
+        "smoothed movement preserves requested distance and average speed");
+    smoother.Cancel();
+    Verify(AvatarWalkController.EnterOpacity(-100) == 0f &&
+        AvatarWalkController.EnterOpacity(0) == 0f &&
+        AvatarWalkController.EnterOpacity(
+            AvatarWalkController.EnterMs / 2) == 0.5f &&
+        AvatarWalkController.EnterOpacity(
+            AvatarWalkController.EnterMs) == 1f &&
+        AvatarWalkController.EnterOpacity(1000) == 1f,
+        "short walk entry blend is deterministic and never overbright");
+    Verify(AvatarWalkController.SettleMs <
+            CapriDockTransition.ClassicMs &&
+        AvatarWalkController.SettleOpacity(0) == 1f &&
+        AvatarWalkController.SettleOpacity(
+            AvatarWalkController.SettleMs / 2) == 0.5f &&
+        AvatarWalkController.SettleOpacity(
+            AvatarWalkController.SettleMs) == 0f,
+        "short settle preserves full last walk frame then reaches idle cleanly");
+
+    Console.WriteLine("PASS: " + checks + " S11-D3B1 desktop settings smoke checks.");
 }
 finally
 {
