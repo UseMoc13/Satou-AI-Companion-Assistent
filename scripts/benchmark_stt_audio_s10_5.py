@@ -110,7 +110,7 @@ def evaluate_profiles(
     for profile in profiles:
         word_errors = word_total = char_errors = char_total = 0
         times = []
-        changed = drift = review_count = 0
+        changed = drift = review_count = screen_lost = screen_target_changed = screen_added = 0
         langs = defaultdict(lambda: {
             "samples": 0, "word_errors": 0, "word_total": 0,
             "duration_ms": [],
@@ -158,15 +158,28 @@ def evaluate_profiles(
             target_drift = rtarget is not None and (
                 hyp_gate != "screen" or not same_named_target(rtarget, htarget)
             )
+            # Distinguish a missed screen request (fail-closed, not a scan)
+            # from a wrong target in a still-routed screen request.
+            lost = ref_gate == "screen" and hyp_gate != "screen"
+            target_changed = (ref_gate == "screen" and hyp_gate == "screen"
+                              and rtarget is not None
+                              and not same_named_target(rtarget, htarget))
+            added = ref_gate != "screen" and hyp_gate == "screen"
             requires_review = needs_screen_target_review(hypothesis)
             changed += int(gate_changed)
             drift += int(target_drift)
+            screen_lost += int(lost)
+            screen_target_changed += int(target_changed)
+            screen_added += int(added)
             review_count += int(requires_review)
             if gate_changed or target_drift or requires_review:
                 issues.append({
                     "id": sample["id"],
                     "intent_changed": gate_changed,
                     "target_drift": target_drift,
+                    "screen_intent_lost": lost,
+                    "screen_target_changed": target_changed,
+                    "screen_intent_added": added,
                     "review_flagged": requires_review,
                 })
         results[profile] = {
@@ -175,6 +188,9 @@ def evaluate_profiles(
             "cer": round(char_errors / char_total, 4) if char_total else None,
             "intent_changes": changed,
             "named_target_drift": drift,
+            "screen_intent_lost": screen_lost,
+            "screen_target_changed": screen_target_changed,
+            "screen_intent_added": screen_added,
             "clarity_review_flagged": review_count,
             "median_stt_ms": round(statistics.median(times), 3) if times else None,
             "p95_stt_ms": _percentile(times, 0.95),
