@@ -1,9 +1,10 @@
 import unittest
+import subprocess
 from unittest.mock import patch, Mock
 from satou.core.model_inventory import InventoryError
 from satou.core.resource_diagnostics import (
     memory_values, parse_gpus, nvidia_gpus, resident_snapshot,
-    collect, snapshot, stats, summarize,
+    collect, snapshot, stats, summarize, find_nvidia_smi, nvidia_probe,
 )
 
 
@@ -24,11 +25,11 @@ class ResourceDiagnosticsTests(unittest.TestCase):
 
     def test_nvidia_bad_data_unknown(self):
         for value in ("", "0,GPU,100,90,90,0", "0,GPU,100,0,100,0\n0,GPU,100,0,100,0",
-                      "0,GPU,100,N/A,100,0", "x,GPU,100,0,100,0", "x"*16385):
+                      "0,GPU,100,garbage,100,0", "x,GPU,100,0,100,0", "x"*16385):
             self.assertIsNone(parse_gpus(value))
 
     def test_nvidia_unavailable(self):
-        with patch("satou.core.resource_diagnostics.shutil.which", return_value=None):
+        with patch("satou.core.resource_diagnostics.find_nvidia_smi", return_value=None):
             self.assertIsNone(nvidia_gpus())
 
     def test_nvidia_read_only_query(self):
@@ -39,6 +40,49 @@ class ResourceDiagnosticsTests(unittest.TestCase):
             self.assertFalse(run.call_args.kwargs["shell"])
             self.assertEqual(run.call_args.kwargs["timeout"], 5)
             self.assertIn("--format=csv,noheader,nounits", run.call_args.args[0])
+
+    def test_partial_memory_fields_remain_unknown(self):
+        result = parse_gpus("0,GPU,4096,[N/A],1800,N/A")
+        self.assertEqual(result[0]["free_mib"], 1800)
+        self.assertIsNone(result[0]["used_mib"])
+        self.assertIsNone(result[0]["utilization_percent"])
+
+    def test_memory_only_csv(self):
+        result = parse_gpus("0,GPU,4096,1000,3000", memory_only=True)
+        self.assertEqual(result[0]["free_mib"], 3000)
+        self.assertIsNone(result[0]["utilization_percent"])
+
+    def test_windows_standard_path_fallback(self):
+        with patch("satou.core.resource_diagnostics.shutil.which", return_value=None), \
+             patch("satou.core.resource_diagnostics.os.name", "nt"), \
+             patch("satou.core.resource_diagnostics.os.path.isfile", side_effect=[False, True]):
+            self.assertTrue(find_nvidia_smi().endswith("nvidia-smi.exe"))
+
+    def test_probe_fallback(self):
+        outputs = [Mock(returncode=1), Mock(returncode=0, stdout="0,GPU,4096,1200,2800")]
+        with patch("satou.core.resource_diagnostics.find_nvidia_smi", return_value="nvidia-smi"), \
+             patch("satou.core.resource_diagnostics.subprocess.run", side_effect=outputs) as run:
+            data, status = nvidia_probe()
+            self.assertEqual(status, "memory_only")
+            self.assertEqual(data[0]["free_mib"], 2800)
+            self.assertNotIn("utilization.gpu", run.call_args.args[0][1])
+
+    def test_probe_timeout_no_retry(self):
+        with patch("satou.core.resource_diagnostics.find_nvidia_smi", return_value="nvidia-smi"), \
+             patch("satou.core.resource_diagnostics.subprocess.run",
+                   side_effect=subprocess.TimeoutExpired("nvidia-smi", 5)) as run:
+            self.assertEqual(nvidia_probe(), (None, "timeout"))
+            self.assertEqual(run.call_count, 1)
+
+    def test_probe_missing_executable(self):
+        with patch("satou.core.resource_diagnostics.find_nvidia_smi", return_value=None):
+            self.assertEqual(nvidia_probe(), (None, "executable_not_found"))
+
+    def test_probe_does_not_print_raw_error(self):
+        with patch("satou.core.resource_diagnostics.find_nvidia_smi", return_value="nvidia-smi"), \
+             patch("satou.core.resource_diagnostics.subprocess.run",
+                   return_value=Mock(returncode=1, stderr="private path")):
+            self.assertEqual(nvidia_probe(), (None, "query_failed"))
 
     def test_resident_deduplicates(self):
         c = Mock()
