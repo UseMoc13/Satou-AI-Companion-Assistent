@@ -16,7 +16,7 @@ import statistics
 import time
 import wave
 
-from scripts.benchmark_stt_intents_s10_5 import _edit_distance, _tokens, _named_target
+from scripts.benchmark_stt_intents_s10_5 import _edit_distance, _tokens, _named_target, same_named_target
 from satou.tools.structured_router_s10 import route_candidate
 from satou.voice.intent_clarity_s10 import needs_screen_target_review
 
@@ -88,7 +88,7 @@ def _percentile(numbers: list[float], fraction: float) -> float | None:
 
 def evaluate_profiles(
     samples: list[dict], profiles: tuple[str, ...], model,
-    *, beam_size: int = 5,
+    *, beam_size: int = 5, inspect_id: str | None = None,
 ) -> dict:
     """Measure same samples under each profile; model is injected for tests."""
     if (not profiles or len(set(profiles)) != len(profiles)
@@ -105,6 +105,7 @@ def evaluate_profiles(
             "duration_ms": [],
         })
         issues = []
+        inspected = None
         for sample in samples:
             start = time.perf_counter()
             # faster-whisper yields lazily: consume ALL segments before
@@ -120,6 +121,10 @@ def evaluate_profiles(
             hypothesis = " ".join(segment.text.strip() for segment in segments).strip()
             elapsed_ms = (time.perf_counter() - start) * 1000
             reference = sample["reference"]
+            if inspect_id is not None and sample["id"] == inspect_id:
+                # Only on explicit opt-in; output may contain sensitive words.
+                inspected = {"id": inspect_id,
+                             "reference": reference, "hypothesis": hypothesis}
             rw, hw = _tokens(reference), _tokens(hypothesis)
             errors = _edit_distance(rw, hw)
             rc, hc = " ".join(rw), " ".join(hw)
@@ -140,7 +145,7 @@ def evaluate_profiles(
             rtarget = _named_target(reference) if ref_gate == "screen" else None
             htarget = _named_target(hypothesis) if hyp_gate == "screen" else None
             target_drift = rtarget is not None and (
-                hyp_gate != "screen" or rtarget != htarget
+                hyp_gate != "screen" or not same_named_target(rtarget, htarget)
             )
             requires_review = needs_screen_target_review(hypothesis)
             changed += int(gate_changed)
@@ -171,8 +176,10 @@ def evaluate_profiles(
                 }
                 for key, group in sorted(langs.items())
             },
-            "issues": issues,  # sample IDs only, never audio/transcript text
+            "issues": issues,  # sample IDs only by default
         }
+        if inspect_id is not None:
+            results[profile]["inspected"] = inspected
     return results
 
 
@@ -217,6 +224,9 @@ def main(argv=None) -> int:
     parser.add_argument("--device", choices=["cpu", "cuda"], default="cpu")
     parser.add_argument("--compute-type", choices=["int8", "float32", "float16"],
                         default="int8")
+    parser.add_argument("--inspect-id",
+                        help="EXPLICIT opt-in: print reference and Whisper transcript "
+                             "for one sample ID to local terminal; do not share output")
     args = parser.parse_args(argv)
     profiles = tuple(args.profiles.split(","))
     if (not profiles or len(profiles) != len(set(profiles))
@@ -256,6 +266,13 @@ def main(argv=None) -> int:
                      "Lihat docs/STT_QUALITY_S10_5_D.md.")
     except ValueError as exc:
         parser.error(f"Manifest S10.5-D1 tidak valid: {exc}")
+    if args.inspect_id and not args.run:
+        parser.error("--inspect-id hanya bisa digunakan bersama --run.")
+    if args.inspect_id and args.inspect_id not in {x["id"] for x in samples}:
+        parser.error("ID sampel tidak ditemukan dalam manifest.")
+    if args.inspect_id:
+        print("[Satou] PRIVASI: --inspect-id akan menampilkan teks transkrip "
+              "sampel terpilih di terminal lokal. Jangan bagikan mentahnya.")
     if args.check:
         print(json.dumps({
             "mode": "metadata_only",
@@ -275,7 +292,10 @@ def main(argv=None) -> int:
             local_files_only=True,  # refuse network downloads
         )
         load_seconds = round(time.perf_counter() - load_started, 3)
-        data = evaluate_profiles(samples, profiles, model, beam_size=args.beam_size)
+        data = evaluate_profiles(
+            samples, profiles, model, beam_size=args.beam_size,
+            inspect_id=args.inspect_id,
+        )
     except (OSError, ValueError, RuntimeError, ImportError, TypeError) as exc:
         parser.error(f"Local STT unavailable ({type(exc).__name__}). "
                      "Use a model already cached by faster-whisper; "
