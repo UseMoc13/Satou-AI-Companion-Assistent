@@ -5,6 +5,7 @@ from satou.core.model_inventory import InventoryError
 from satou.core.resource_diagnostics import (
     memory_values, parse_gpus, nvidia_gpus, resident_snapshot,
     collect, snapshot, stats, summarize, find_nvidia_smi, nvidia_probe,
+    query_nvidia, execution_error_status,
 )
 
 
@@ -34,12 +35,14 @@ class ResourceDiagnosticsTests(unittest.TestCase):
 
     def test_nvidia_read_only_query(self):
         result = Mock(returncode=0, stdout="0,GPU,4096,1000,3000,4")
-        with patch("satou.core.resource_diagnostics.shutil.which", return_value="nvidia-smi"), \
+        with patch("satou.core.resource_diagnostics.find_nvidia_smi", return_value="nvidia-smi"), \
              patch("satou.core.resource_diagnostics.subprocess.run", return_value=result) as run:
             self.assertEqual(nvidia_gpus()[0]["used_mib"], 1000)
             self.assertFalse(run.call_args.kwargs["shell"])
             self.assertEqual(run.call_args.kwargs["timeout"], 5)
             self.assertIn("--format=csv,noheader,nounits", run.call_args.args[0])
+            self.assertEqual(run.call_args.kwargs["executable"], "nvidia-smi")
+            self.assertEqual(run.call_args.kwargs["stdin"], subprocess.DEVNULL)
 
     def test_partial_memory_fields_remain_unknown(self):
         result = parse_gpus("0,GPU,4096,[N/A],1800,N/A")
@@ -55,6 +58,8 @@ class ResourceDiagnosticsTests(unittest.TestCase):
     def test_windows_standard_path_fallback(self):
         with patch("satou.core.resource_diagnostics.shutil.which", return_value=None), \
              patch("satou.core.resource_diagnostics.os.name", "nt"), \
+             patch("satou.core.resource_diagnostics.os.path.isabs", return_value=True), \
+             patch("satou.core.resource_diagnostics.ctypes.sizeof", return_value=8), \
              patch("satou.core.resource_diagnostics.os.path.isfile", side_effect=[False, True]):
             self.assertTrue(find_nvidia_smi().endswith("nvidia-smi.exe"))
 
@@ -83,6 +88,48 @@ class ResourceDiagnosticsTests(unittest.TestCase):
              patch("satou.core.resource_diagnostics.subprocess.run",
                    return_value=Mock(returncode=1, stderr="private path")):
             self.assertEqual(nvidia_probe(), (None, "query_failed"))
+
+    def test_real_laptop_csv_baseline(self):
+        data = parse_gpus("0, NVIDIA GeForce RTX 3050 Laptop GPU, 4096, 2, 3961, 0")
+        self.assertEqual((data[0]["total_mib"], data[0]["used_mib"], data[0]["free_mib"]),
+                         (4096, 2, 3961))
+
+    def test_windows_hidden_flag_retry(self):
+        outputs = [OSError(22, "private path"),
+                   Mock(returncode=0, stdout="0,GPU,4096,2,3961,0")]
+        with patch("satou.core.resource_diagnostics.os.name", "nt"), \
+             patch("satou.core.resource_diagnostics.subprocess.CREATE_NO_WINDOW", 0x08000000, create=True), \
+             patch("satou.core.resource_diagnostics.subprocess.run", side_effect=outputs) as run:
+            data, status = query_nvidia("nvidia-smi.exe")
+            self.assertEqual(status, "ok")
+            self.assertEqual(data[0]["free_mib"], 3961)
+            self.assertEqual([c.kwargs["creationflags"] for c in run.call_args_list], [0x08000000, 0])
+            self.assertTrue(all(c.kwargs["stdin"] == subprocess.DEVNULL for c in run.call_args_list))
+
+    def test_windows_error_code_no_raw_path(self):
+        exc = OSError(13, "private filename")
+        exc.winerror = 5
+        self.assertEqual(execution_error_status(exc), "execution_failed:winerror=5")
+        self.assertEqual(execution_error_status(OSError(2, "private path")), "execution_failed:errno=2")
+        self.assertEqual(execution_error_status(OSError("private path")), "execution_failed")
+
+    def test_final_execution_error_returned(self):
+        exc = OSError(13, "private filename")
+        exc.winerror = 6
+        with patch("satou.core.resource_diagnostics.os.name", "nt"), \
+             patch("satou.core.resource_diagnostics.subprocess.CREATE_NO_WINDOW", 0x08000000, create=True), \
+             patch("satou.core.resource_diagnostics.subprocess.run", side_effect=exc) as run:
+            self.assertEqual(query_nvidia("nvidia-smi.exe"), (None, "execution_failed:winerror=6"))
+            self.assertEqual(run.call_count, 2)
+
+    def test_windows_native_path_preferred(self):
+        with patch("satou.core.resource_diagnostics.os.name", "nt"), \
+             patch("satou.core.resource_diagnostics.os.path.isabs", return_value=True), \
+             patch("satou.core.resource_diagnostics.ctypes.sizeof", return_value=8), \
+             patch("satou.core.resource_diagnostics.os.path.isfile", return_value=True), \
+             patch("satou.core.resource_diagnostics.shutil.which") as which:
+            self.assertIn("System32", find_nvidia_smi())
+            which.assert_not_called()
 
     def test_resident_deduplicates(self):
         c = Mock()
