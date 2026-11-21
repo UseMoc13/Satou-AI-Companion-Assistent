@@ -56,6 +56,7 @@ public sealed class AvatarForm : Form
     private readonly CapriDockTransition dockExit = new();
     private readonly DockTransitSequence transit = new();
     private DockTransitOverlay? transitOverlay;
+    private readonly AvatarWalkController walk = new();
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -106,6 +107,17 @@ public sealed class AvatarForm : Form
 
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
+            if (walk.Active)
+            {
+                if (voicePhase != "idle" || motionMode == "static" ||
+                    !Visible || transit.Active || closing)
+                    StopWalk();
+                else
+                {
+                    Location = walk.Position(now);
+                    if (walk.Finished(now)) StopWalk();
+                }
+            }
             if (transit.Active)
             {
                 if (transit.Finished(now))
@@ -232,6 +244,11 @@ public sealed class AvatarForm : Form
             behaviorPreferences.TransitGlitchStrength != preferences.TransitGlitchStrength ||
             behaviorPreferences.TransitShowBurst != preferences.TransitShowBurst ||
             behaviorPreferences.TransitCustomDurationMs != preferences.TransitCustomDurationMs;
+        bool walkingConfigChanged =
+            behaviorPreferences.WalkEnabled != preferences.WalkEnabled ||
+            behaviorPreferences.WalkSpeedPx != preferences.WalkSpeedPx ||
+            behaviorPreferences.WalkDistancePx != preferences.WalkDistancePx;
+        if (walkingConfigChanged) StopWalk();
         behaviorPreferences = preferences;
         if (transit.Active && !preferences.AnimateDockExit &&
             packId == "capri-desktop" &&
@@ -419,6 +436,7 @@ public sealed class AvatarForm : Form
 
     private void BeginDockHide(bool recall = false)
     {
+        StopWalk();
         if (!Visible || transit.Active || closing) return;
         var action = recall ? "recall" : "hide";
         var style = DockTransitPolicy.Style(behaviorPreferences, packId, action);
@@ -497,8 +515,39 @@ public sealed class AvatarForm : Form
 
     private void FinishDockHide() => CompleteDockTransit();
 
+    // Walking is an explicit, local UI action. Never triggered by voice,
+    // chat content, inferred emotions or a background desktop observer.
+    private void RequestWalk(int direction)
+    {
+        if (!behaviorPreferences.WalkEnabled || voicePhase != "idle" ||
+            motionMode == "static" || !Visible || closing || dragging ||
+            transit.Active || dockExit.Active)
+            return;
+        var area = Screen.FromControl(this).WorkingArea;
+        if (!walk.Start(Location, direction,
+                behaviorPreferences.WalkDistancePx,
+                behaviorPreferences.WalkSpeedPx, area, Size,
+                Environment.TickCount64))
+            return;
+        behavior.ClearReaction();
+        reactionStartedAt = introStartedAt = -1;
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private void StopWalk()
+    {
+        if (!walk.Active) return;
+        walk.Cancel();
+        // Persist only final/interrupted position, never every timer frame.
+        SaveVisualPreferences();
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
     private void CancelDockHide()
     {
+        StopWalk();
         if (!transit.Active && !dockExit.Active &&
             transitOverlay == null) return;
         transit.Cancel();
@@ -539,7 +588,8 @@ public sealed class AvatarForm : Form
                 () => packId, SelectPack,
                 () => dockPrefs, ApplyDockPreferences,
                 () => { dock?.ResetPosition(); RecallAvatar(); },
-                () => behaviorPreferences, ApplyBehaviorPreferences
+                () => behaviorPreferences, ApplyBehaviorPreferences,
+                RequestWalk, StopWalk
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
@@ -578,6 +628,7 @@ public sealed class AvatarForm : Form
 
     private void ReloadSpriteAssets()
     {
+        StopWalk();
         var root = FindProjectRoot();
         SpriteAssets? loaded = null;
         CapriVisualAssets? core = null;
@@ -672,6 +723,7 @@ public sealed class AvatarForm : Form
 
     private void SetMotionMode(string value)
     {
+        StopWalk();
         if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
         // Switch the render policy BEFORE ending an exit; RecallOut can
         // immediately start a return entrance and must see Static already.
@@ -704,6 +756,11 @@ public sealed class AvatarForm : Form
             // Voice speaking/recording can still reach Eco's 6 FPS limit.
             cadencePhase = motionMode == "eco" && voicePhase == "idle"
                 ? "idle" : "speaking";
+        }
+        if (walk.Active)
+        {
+            fps = 12; // Native Capri Classic walk cadence.
+            cadencePhase = "speaking"; // 6 FPS Eco cap, never 1 FPS idle.
         }
         if (transit.Active)
         {
@@ -759,6 +816,7 @@ public sealed class AvatarForm : Form
 
     private void ResetPositionToPrimary()
     {
+        StopWalk();
         var area = Screen.PrimaryScreen?.WorkingArea
                    ?? new Rectangle(0, 0, 1280, 720);
         Location = new Point(
@@ -770,6 +828,7 @@ public sealed class AvatarForm : Form
 
     private void SetAnchor(string value)
     {
+        StopWalk();
         if (value != "left" && value != "right") return;
         anchor = value;
         var area = Screen.FromControl(this).WorkingArea;
@@ -781,6 +840,7 @@ public sealed class AvatarForm : Form
 
     private void SetHeight(int proposed)
     {
+        StopWalk();
         // User resize/pose changes invalidate screen-to-dock FX anchors.
         if (transit.Active) CancelDockHide();
         var minimum = mode == "chibi" ? 80 : 300;
@@ -1227,7 +1287,17 @@ public sealed class AvatarForm : Form
                 int mouthFrame = motionMode == "static" ||
                     !behaviorPreferences.OnSpeaking ? -1 :
                     lipSync.MouthFrame(behaviorPreferences.CapriMouthMode, now);
-                painted = desktopAnimations.DrawStanding(g,
+                // 240px Capri Classic walk.png matches Classic proportions.
+                // Modern is 116px: keep its standing body instead of mixing
+                // incompatible sprite-family geometry during movement.
+                painted = walk.Active &&
+                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
+                    desktopAnimations.HasClassicWalk &&
+                    desktopAnimations.Draw(g, "walk",
+                        Math.Max(0L, now - walk.StartedAt),
+                        avatarHeight, Width, Height);
+                if (!painted)
+                    painted = desktopAnimations.DrawStanding(g,
                     behaviorPreferences.CapriDesktopPose, voicePhase,
                     visual.Source, behaviorPreferences.EnableBlink &&
                     motionMode != "static", age, reactionAge,
