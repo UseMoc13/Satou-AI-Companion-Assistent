@@ -78,7 +78,31 @@ try
     Verify(edge.X == 1710 && edge.Y == 800,
            "window clamped to working area after DPI/size changes");
 
-    Console.WriteLine("PASS: " + checks + " S11-C1 preference checks.");
+    // S11-C2: .env editing is strictly allowlisted and must never leak keys.
+    var secretEnv = "GEMINI_API_KEY=private_dummy_secret\\nSATOU_MODEL_CHAT=qwen3.5:2b\\n";
+    File.WriteAllText(Path.Combine(root, ".env"), secretEnv);
+    var inputs = SafeEnvSettings.Read(root);
+    Verify(inputs["SATOU_MODEL_CHAT"] == "qwen3.5:2b",
+           "settings UI reads only allowlisted model values");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["GEMINI_API_KEY"] = "any",
+    }, out _), "secret/key editing denied");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_CHAT"] = "../bad model;rm",
+    }, out _), "unsafe model string rejected");
+
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_CHAT"] = "qwen3.5:4b",
+        ["SATOU_LLM_STREAMING"] = "true",
+    }, out _), "allowlisted settings can be saved");
+    var afterEnv = File.ReadAllText(Path.Combine(root, ".env"));
+    Verify(afterEnv.Contains("GEMINI_API_KEY=private_dummy_secret") &&
+           afterEnv.Contains("SATOU_MODEL_CHAT=qwen3.5:4b"),
+           "unrelated secret line is preserved, not edited or displayed");
+
+    Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally
 {
