@@ -324,6 +324,24 @@ class LocalSttAudioBenchmarkTests(unittest.TestCase):
         self.assertEqual(row["named_target_drift"], 1)
         self.assertEqual(row["intent_changes"], 0)
 
+    def test_non_screen_reference_falsely_looks_like_screen_after_stt(self):
+        class FakeModel:
+            def transcribe(self, filename, *, language, **kwargs):
+                return iter([
+                    SimpleNamespace(text="Find text Save on the screen")
+                ]), SimpleNamespace()
+
+        sample = {
+            **load_audio_manifest(self.manifest)[0],
+            "reference": "I want to play music",
+        }
+        result = evaluate_profiles([sample], ("auto",), FakeModel())["auto"]
+        self.assertEqual(result["screen_intent_added"], 1)
+        self.assertEqual(result["screen_intent_lost"], 0)
+        self.assertEqual(result["screen_target_changed"], 0)
+        self.assertEqual(result["intent_changes"], 1)
+        self.assertEqual(result["named_target_drift"], 0)
+
     def test_run_explicitly_enforces_cached_model_no_download(self):
         factory = Mock()
         model = factory.return_value
