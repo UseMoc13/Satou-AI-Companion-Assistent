@@ -748,6 +748,7 @@ public sealed class AvatarForm : Form
         string priorPose = scenePose;
         string clip = pose switch {
             "perch" => "perch", "laydown" => "laydown",
+            "dangle" => "dangle",
             "sleep" => seated || sceneSeated ? "perch_blink" : "sleep",
             "wake" => sceneSeated ?
                 (desktopAnimations.HasClip("perch_glitch") ? "perch_glitch" : "perch")
@@ -793,13 +794,15 @@ public sealed class AvatarForm : Form
             sceneSeated = true;
         scenePose = pose;
         scenePoseAmbient = ambient;
+        if (pose == "dangle") sceneOnTaskbar = false;
         scenePoseStartedAt = Environment.TickCount64;
         long lifetime = CompanionScenePolicy.PoseDurationMs(pose,
             behaviorPreferences.SceneSleepSeconds,
             behaviorPreferences.ScenePerchSeconds,
             behaviorPreferences.SceneLaydownSeconds);
-        scenePoseUntil = lifetime > 0
-            ? scenePoseStartedAt + lifetime :
+        scenePoseUntil = pose == "dangle"
+            ? scenePoseStartedAt + 1800 :
+            lifetime > 0 ? scenePoseStartedAt + lifetime :
             ambient ? scenePoseStartedAt + 12_000 : -1;
         if (target.HasValue || window != IntPtr.Zero || !sceneSeated)
         {
@@ -2149,7 +2152,7 @@ public sealed class AvatarForm : Form
         // chosen perch/laydown animation. The user controls its pose.
         if (sceneWindow != IntPtr.Zero) sceneWindow = IntPtr.Zero;
         if (Math.Abs(dy) > 20) sceneOnTaskbar = false;
-        EnsureTopmost(force: true);
+        EnsureTopmost();
         Invalidate();
     }
 
@@ -2313,10 +2316,21 @@ public sealed class AvatarForm : Form
                 // standing only when selected and locally available.
                 // Speaking while seated selects perch_talk/laydown_talk;
                 // those clips keep the same seated silhouette and pivot.
-                if (scenePose != "idle" && sceneTeleportStartedAt < 0)
+                if (dragging && dragDangle &&
+                    desktopAnimations.HasClip("dangle"))
+                {
+                    painted = desktopAnimations.Draw(g, "dangle",
+                        now - dragDangleStartedAt, avatarHeight,
+                        Width, Height,
+                        flipHorizontal: AvatarWalkController.FlipStanding(
+                            lastFacingDirection));
+                }
+                if (!painted && scenePose != "idle" &&
+                    sceneTeleportStartedAt < 0)
                 {
                     string poseClip = scenePose switch
                     {
+                        "dangle" => "dangle",
                         "perch" => voicePhase == "speaking" &&
                             desktopAnimations.HasClip("perch_talk")
                             ? "perch_talk" : "perch",
