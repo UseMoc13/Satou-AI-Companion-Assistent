@@ -1086,7 +1086,104 @@ try
         exitPolicy.Sample(21100).Finished,
         "Classic native leave can extend for dramatic teleport duration");
 
-    Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
+
+    // S11-D3A: pure opt-in movement. No automation or desktop tool access.
+    var walkDefaults = BehaviorPreferences.Default;
+    Verify(!walkDefaults.WalkEnabled &&
+        walkDefaults.WalkSpeedPx == 220 &&
+        walkDefaults.WalkDistancePx == 180,
+        "manual walking is disabled by default with bounded speed/distance");
+    var walkPrefs = walkDefaults with {
+        WalkEnabled = true, WalkSpeedPx = 320, WalkDistancePx = 240
+    };
+    Verify(walkPrefs.Valid && BehaviorPreferences.Save(root, walkPrefs) &&
+        BehaviorPreferences.Load(root) == walkPrefs,
+        "manual walking enable/speed/distance survive a restart");
+    Verify(!BehaviorPreferences.Save(root,
+        walkPrefs with { WalkSpeedPx = 600 }) &&
+        BehaviorPreferences.Load(root) == walkPrefs,
+        "invalid walk speed cannot overwrite valid preferences");
+    Verify(!BehaviorPreferences.Save(root,
+        walkPrefs with { WalkDistancePx = 0 }) &&
+        BehaviorPreferences.Load(root) == walkPrefs,
+        "invalid walking step cannot overwrite valid preferences");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"WalkEnabled\":\"true\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "manual walking enabled flag rejects forged string values");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"WalkSpeedPx\":\"500\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "manual walking speed rejects forged string values");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"TransitSpeed\":\"fast\"}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (walkDefaults with { TransitSpeed = "fast" }),
+        "legacy behavior JSON retains walking disabled by default");
+
+    var walker = new AvatarWalkController();
+    var workArea = new Rectangle(0, 0, 1000, 800);
+    var avatarWindow = new Size(120, 210);
+    Verify(!walker.Active &&
+        walker.DurationMs == 0,
+        "manual walking controller starts inert");
+    Verify(walker.Start(new Point(100, 200), 1, 180, 180,
+        workArea, avatarWindow, 1000) &&
+        walker.DurationMs == 1000 &&
+        walker.Destination == new Point(280, 200),
+        "explicit right step uses configured pixels per second");
+    Verify(walker.Position(1000) == new Point(100, 200) &&
+        walker.Position(1500) == new Point(190, 200) &&
+        walker.Position(2000) == new Point(280, 200) &&
+        walker.Position(3000) == new Point(280, 200),
+        "walk interpolates only X without vertical bouncing or overshoot");
+    Verify(!walker.Finished(1999) && walker.Finished(2000),
+        "walk duration ends deterministically");
+    walker.Cancel();
+    Verify(!walker.Active && walker.DurationMs == 0,
+        "manual stop immediately cancels pending movement");
+
+    Verify(walker.Start(new Point(850, 200), 1, 180, 180,
+        workArea, avatarWindow, 2500) &&
+        walker.Destination == new Point(880, 200) &&
+        walker.DurationMs == 167,
+        "right edge clamps to window width and shortens movement duration");
+    walker.Cancel();
+    Verify(!walker.Start(new Point(880, 200), 1, 180, 180,
+        workArea, avatarWindow, 3000) && !walker.Active,
+        "walking outward at right edge is a safe no-op");
+
+    var secondaryWork = new Rectangle(-1920, -120, 1920, 1080);
+    Verify(walker.Start(new Point(-1550, 140), -1, 300, 300,
+        secondaryWork, avatarWindow, 4000) &&
+        walker.Destination == new Point(-1850, 140) &&
+        walker.Position(4500) == new Point(-1700, 140),
+        "walking supports negative multi-monitor coordinates without teleport");
+    walker.Cancel();
+
+    Verify(!walker.Start(new Point(500, 200), 0, 100, 200,
+        workArea, avatarWindow, 5000) &&
+        !walker.Start(new Point(500, 200), 1, 401, 200,
+        workArea, avatarWindow, 5000) &&
+        !walker.Start(new Point(500, 200), 1, 100, 50,
+        workArea, avatarWindow, 5000) &&
+        !walker.Start(new Point(500, 200), 1, 100, 200,
+            workArea, avatarWindow, -1),
+        "invalid direction, distance, speed and timestamps fail closed");
+
+    Verify(!walker.Start(new Point(990, 200), -1, 100, 200,
+        workArea, avatarWindow, 5000) &&
+        !walker.Start(new Point(100, 200), -1, 100, 200,
+            new Rectangle(0, 0, 80, 100), avatarWindow, 5000),
+        "out-of-bounds origin and too-small viewport refuse movement");
+    Verify(walker.Start(new Point(700, 250), -1, 120, 240,
+        workArea, avatarWindow, 6000) &&
+        walker.Destination == new Point(580, 250) &&
+        walker.Position(6250) == new Point(640, 250),
+        "explicit left step preserves screen Y and uses configured speed");
+    walker.Cancel();
+
+    Console.WriteLine("PASS: " + checks + " S11-D3A desktop settings smoke checks.");
 }
 finally
 {
