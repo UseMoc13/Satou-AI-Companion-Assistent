@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from enum import Enum
 from pathlib import Path
+from typing import Callable
 import queue
 import tempfile
 import threading
@@ -41,11 +42,14 @@ class VoiceEngine:
     stream's start/stop logic. The worker owns transcription, inference and TTS.
     """
 
-    def __init__(self, assistant, *, max_seconds: int = 60):
+    def __init__(self, assistant, *, max_seconds: int = 60,
+                 phase_listener: Callable[[VoicePhase], None] | None = None):
         self.assistant = assistant
         self.settings = assistant.settings
         self.max_seconds = max_seconds
-        self.phase = VoicePhase.IDLE
+        self._phase_listener = phase_listener
+        self._phase = VoicePhase.IDLE
+        self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._chunks: list[bytes] = []
         self._frames = 0
@@ -62,6 +66,28 @@ class VoiceEngine:
         self._confirmation_worker: threading.Thread | None = None
         self._terminal_editing = False
         self._confirmation_prompt_started: float | None = None
+
+    @property
+    def phase(self) -> VoicePhase:
+        return self._phase
+
+    @phase.setter
+    def phase(self, value: VoicePhase) -> None:
+        if self._phase == value:
+            return
+        self._phase = value
+        self._notify_phase(value)
+
+    def _notify_phase(self, phase: VoicePhase) -> None:
+        """Optional visual observer, never an authority over voice or tools."""
+        listener = self._phase_listener
+        if listener is None:
+            return
+        try:
+            listener(phase)
+        except Exception:
+            # A disconnected/buggy UI cannot break microphone or approval flow.
+            pass
 
     def _record_callback(self, indata, frames, _time_info, status) -> None:
         if status:
