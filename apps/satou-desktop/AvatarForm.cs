@@ -456,6 +456,7 @@ public sealed class AvatarForm : Form
 
     private void RecallAvatar()
     {
+        StopScene();
         CancelDockHide();
         bool wasVisible = Visible;
         // Also covers recall from a user-dragged location: move while
@@ -863,6 +864,7 @@ public sealed class AvatarForm : Form
 
     private void BeginDockHide(bool recall = false)
     {
+        StopScene();
         StopWalk();
         if (!Visible || transit.Active || closing) return;
         var action = recall ? "recall" : "hide";
@@ -963,6 +965,7 @@ public sealed class AvatarForm : Form
             transit.Active || dockExit.Active)
             return "Gerakan tidak tersedia saat avatar sibuk atau tersembunyi.";
 
+        StopScene(true);
         // Consecutive same-direction clicks preserve the walk sprite phase;
         // only a genuinely new direction fades in from the idle pose.
         bool continuing = walk.Active && walk.Direction == direction;
@@ -1114,6 +1117,7 @@ public sealed class AvatarForm : Form
 
     private void ReloadSpriteAssets()
     {
+        StopScene();
         StopWalk();
         var root = FindProjectRoot();
         SpriteAssets? loaded = null;
@@ -1160,6 +1164,7 @@ public sealed class AvatarForm : Form
 
     private bool SelectPack(string id)
     {
+        StopScene();
         CancelDockHide();
         var root = FindProjectRoot();
         if (root == null || !AvatarPreferences.ValidPackId(id)) return false;
@@ -1242,6 +1247,21 @@ public sealed class AvatarForm : Form
             // Voice speaking/recording can still reach Eco's 6 FPS limit.
             cadencePhase = motionMode == "eco" && voicePhase == "idle"
                 ? "idle" : "speaking";
+        }
+        if (scenePose != "idle" && packId == "capri-desktop")
+        {
+            fps = scenePose switch {
+                "sleep" => 6,
+                "dance" => sceneSeated ? 30 : 16,
+                "wake" or "glitch" => 15,
+                _ => 30
+            };
+            cadencePhase = "speaking"; // Eco retains its 6-FPS cap.
+        }
+        if (sceneTeleportStartedAt >= 0)
+        {
+            fps = 30;
+            cadencePhase = "speaking";
         }
         if (walk.Active || walkSettleStartedAt >= 0)
         {
@@ -1329,6 +1349,7 @@ public sealed class AvatarForm : Form
 
     private void SetHeight(int proposed)
     {
+        StopScene();
         StopWalk();
         // User resize/pose changes invalidate screen-to-dock FX anchors.
         if (transit.Active) CancelDockHide();
@@ -1469,7 +1490,14 @@ public sealed class AvatarForm : Form
                         phaseStartedAt = Environment.TickCount64;
                         frame = 0;
                     }
-                    if (value != "idle") CancelDockHide();
+                    if (value != "idle")
+                    {
+                        CancelDockHide();
+                        // Perch and lying poses can remain active while talking.
+                        // Sleep, dance and glitches yield to voice immediately.
+                        if (scenePose is "sleep" or "dance" or "glitch")
+                            StopScene(true);
+                    }
                     lipSync.SetPhase(value, Environment.TickCount64);
                     voicePhase = value;
                     if (value != "idle") introStartedAt = -1;
@@ -1650,7 +1678,17 @@ public sealed class AvatarForm : Form
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
+        if (e.Button == MouseButtons.Right)
+        {
+            rightPressScreen = PointToScreen(e.Location);
+            rightPending = true;
+            rightHeld = false;
+            rightHold.Stop();
+            rightHold.Start();
+            return;
+        }
         if (e.Button != MouseButtons.Left) return;
+        StopScene(true);
         CancelDockHide(); // Manual interaction overrides pending disappearance.
         mouseStart = MousePosition;
         windowStart = Location;
@@ -1672,7 +1710,11 @@ public sealed class AvatarForm : Form
         base.OnMouseUp(e);
         if (e.Button == MouseButtons.Right)
         {
-            OpenChatPanel();
+            rightHold.Stop();
+            bool shortClick = rightPending && !rightHeld;
+            rightPending = false;
+            rightHeld = false;
+            if (shortClick) OpenChatPanel();
             return;
         }
         if (e.Button == MouseButtons.Left)
@@ -1681,7 +1723,11 @@ public sealed class AvatarForm : Form
                 Math.Abs(MousePosition.X - mouseStart.X) +
                 Math.Abs(MousePosition.Y - mouseStart.Y) <= 6;
             dragging = false;
-            if (clicked) TriggerVisual("avatar.clicked");
+            if (clicked)
+            {
+                if (scenePose == "sleep") SetScenePose("wake");
+                else TriggerVisual("avatar.clicked");
+            }
         }
         Capture = false;
     }
