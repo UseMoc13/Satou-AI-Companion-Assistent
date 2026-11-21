@@ -66,6 +66,58 @@ internal static class CompanionScenePolicy
         return (long)Math.Round(duration * (0.75 + sample * 0.5) * 1000);
     }
 
+    // An independent, frequent idle glitch timer, not coupled to large
+    // random events. No work is scheduled when random mode is disabled.
+    internal static long NextGlitchDelayMs(int seconds, double random01)
+    {
+        int duration = Math.Clamp(seconds, 5, 180);
+        double sample = Math.Clamp(random01, 0, 0.999999);
+        return (long)Math.Round(duration * (0.8 + sample * 0.4) * 1000);
+    }
+
+    internal static long NextMoveDelayMs(int seconds, double random01)
+    {
+        int duration = Math.Clamp(seconds, 15, 360);
+        double sample = Math.Clamp(random01, 0, 0.999999);
+        return (long)Math.Round(duration * (0.8 + sample * 0.4) * 1000);
+    }
+
+    // Deterministic random plan. Index 0/1 horizontal left/right;
+    // 2/3 vertical up/down. Negative or extreme PRNG samples are safe.
+    internal readonly record struct RandomMove(
+        int AxisIndex, bool Vertical, int Direction,
+        int DistancePx, int SpeedPx);
+    internal static RandomMove ChooseMove(int directionDraw,
+        int distanceDraw, int speedDraw, int minDistance, int maxDistance,
+        int minSpeed, int maxSpeed)
+    {
+        int loDistance = Math.Clamp(minDistance,
+            AvatarWalkController.MinDistance, AvatarWalkController.MaxDistance);
+        int hiDistance = Math.Clamp(maxDistance, loDistance,
+            AvatarWalkController.MaxDistance);
+        int loSpeed = Math.Clamp(minSpeed,
+            AvatarWalkController.MinSpeed, AvatarWalkController.MaxSpeed);
+        int hiSpeed = Math.Clamp(maxSpeed, loSpeed,
+            AvatarWalkController.MaxSpeed);
+        int axis = (int)(Math.Abs((long)directionDraw) % 4);
+        return new RandomMove(axis, axis >= 2,
+            (axis % 2 == 0) ? -1 : 1,
+            loDistance + (int)(Math.Abs((long)distanceDraw) %
+                ((long)hiDistance - loDistance + 1)),
+            loSpeed + (int)(Math.Abs((long)speedDraw) %
+                ((long)hiSpeed - loSpeed + 1)));
+    }
+
+    // Original Capri Classic 240×384 sprite sheet timings:
+    // leave: 12 @15FPS; arrive: 14 @15FPS. Exact phase boundaries are
+    // deterministic even if one WinForms tick arrives late.
+    internal const int NativeLeaveMs = 800;
+    internal const int NativeArriveMs = 934;
+    internal const int NativeTeleportMs = NativeLeaveMs + NativeArriveMs;
+    internal static string TeleportPhase(long elapsedMs) =>
+        elapsedMs < NativeLeaveMs ? "leave" :
+        elapsedMs < NativeTeleportMs ? "arrive" : "done";
+
     internal static string SelectAmbient(double sample,
         bool canPose, bool canTeleport)
     {
