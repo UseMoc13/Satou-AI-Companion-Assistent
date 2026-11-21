@@ -692,7 +692,23 @@ class VoiceEngine:
             if cancel.is_set():
                 feed.publish_result(request_id, "Pertanyaan teks dibatalkan.", error=True)
             elif answer.strip():
+                # The visible answer is final independently of audio. Deliver it
+                # before synthesis, and keep the same active turn until playback
+                # completes (or ESC cancels it). Never run the model twice.
                 feed.publish_result(request_id, answer)
+                try:
+                    if not cancel.is_set() and self._await_confirmation_audio_idle():
+                        if not cancel.is_set():
+                            self._speak(answer, cancel)
+                    elif not cancel.is_set():
+                        self.events.put(("warning", "Audio konfirmasi masih aktif; "
+                                         "jawaban teks tidak dibacakan."))
+                except Exception as exc:
+                    # Audio failure must not overwrite a valid chat.result or
+                    # turn it into a second, contradictory chat.error.
+                    if not cancel.is_set():
+                        self.events.put(("warning", "TTS chat teks gagal: " +
+                                         type(exc).__name__))
             else:
                 feed.publish_result(request_id, "Respons model kosong.", error=True)
         except Exception as exc:

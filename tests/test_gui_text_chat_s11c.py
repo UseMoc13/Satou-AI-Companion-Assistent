@@ -9,6 +9,7 @@ import json
 import queue
 import threading
 import unittest
+from unittest.mock import Mock, patch
 from types import SimpleNamespace
 
 from satou.desktop_bridge.voice_feed import validate_gui_chat, VisualVoiceFeed
@@ -105,7 +106,7 @@ class GuiChatPipeRoundTripTests(unittest.TestCase):
 class GuiChatVoiceLoopTests(unittest.TestCase):
     class StubAssistant:
         def __init__(self):
-            self.settings = SimpleNamespace()
+            self.settings = SimpleNamespace(profile=False)
             self.queries = []
 
         def reply_stream(self, text, cancel=None):
@@ -125,10 +126,12 @@ class GuiChatVoiceLoopTests(unittest.TestCase):
         assistant = self.StubAssistant()
         feed = self.FakeFeed()
         voice = VoiceEngine(assistant)
-        self.assertTrue(voice._handle("gui_chat", ("chat-1", "Apa kabar?", feed)))
-        self.assertEqual(voice.phase, VoicePhase.PROCESSING)
-        voice._worker.join(3)
-        self.assertFalse(voice._worker.is_alive())
+        with patch.object(voice, "_speak") as speak:
+            self.assertTrue(voice._handle("gui_chat", ("chat-1", "Apa kabar?", feed)))
+            self.assertEqual(voice.phase, VoicePhase.PROCESSING)
+            voice._worker.join(3)
+            self.assertFalse(voice._worker.is_alive())
+            speak.assert_called_once_with("Satou menjawab", voice._cancel)
         self.assertEqual(assistant.queries, ["Apa kabar?"])
         self.assertEqual(feed.messages, [("chat-1", "Satou menjawab", False)])
         action, payload = voice.events.get_nowait()
@@ -145,14 +148,97 @@ class GuiChatVoiceLoopTests(unittest.TestCase):
                 cancel.set()
                 yield "partial output"
         voice.assistant = CancelledAssistant()
-        voice._handle("gui_chat", ("chat-cancel", "Tolong jelaskan", feed))
-        voice._worker.join(3)
+        with patch.object(voice, "_speak") as speak:
+            voice._handle("gui_chat", ("chat-cancel", "Tolong jelaskan", feed))
+            voice._worker.join(3)
+            speak.assert_not_called()
         self.assertEqual(feed.messages, [
             ("chat-cancel", "Pertanyaan teks dibatalkan.", True),
         ])
         action, payload = voice.events.get_nowait()
         self.assertTrue(voice._handle(action, payload))
         self.assertEqual(voice.phase, VoicePhase.IDLE)
+
+    def test_text_delivered_before_audio_and_esc_preserves_answer(self):
+        assistant = self.StubAssistant()
+        feed = self.FakeFeed()
+        voice = VoiceEngine(assistant)
+        playing = threading.Event()
+        released = threading.Event()
+
+        def play(text, settings, cancel, on_speaking):
+            self.assertEqual(feed.messages, [("chat-audio", text, False)])
+            on_speaking()
+            playing.set()
+            released.wait(3)
+            return "supertonic"
+
+        with patch("satou.voice.tts.speak", side_effect=play) as speak:
+            voice._handle("gui_chat", ("chat-audio", "Halo", feed))
+            try:
+                self.assertTrue(playing.wait(2))
+                action, payload = voice.events.get(timeout=2)
+                self.assertEqual(action, "speaking")
+                voice._handle(action, payload)
+                self.assertEqual(voice.phase, VoicePhase.SPEAKING)
+                voice._handle("gui_chat", ("chat-busy", "Pertanyaan lain", feed))
+                self.assertTrue(feed.messages[-1][2])
+                voice._handle("esc")
+                self.assertTrue(voice._cancel.is_set())
+            finally:
+                released.set()
+                voice._worker.join(3)
+            speak.assert_called_once()
+        self.assertEqual(assistant.queries, ["Halo"])
+        self.assertEqual(feed.messages[0], ("chat-audio", "Satou menjawab", False))
+        self.assertEqual(len(feed.messages), 2)
+        action, payload = voice.events.get(timeout=2)
+        self.assertEqual(action, "done")
+        voice._handle(action, payload)
+        self.assertEqual(voice.phase, VoicePhase.IDLE)
+
+    def test_tts_failure_keeps_successful_text_and_releases_turn(self):
+        feed = self.FakeFeed()
+        voice = VoiceEngine(self.StubAssistant())
+        with patch.object(voice, "_speak", side_effect=RuntimeError("audio device")):
+            voice._handle("gui_chat", ("chat-tts-error", "Halo", feed))
+            voice._worker.join(3)
+        self.assertEqual(feed.messages, [("chat-tts-error", "Satou menjawab", False)])
+        action, payload = voice.events.get(timeout=2)
+        self.assertEqual(action, "warning")
+        self.assertIn("TTS chat teks gagal", payload)
+        action, payload = voice.events.get(timeout=2)
+        self.assertEqual(action, "done")
+        voice._handle(action, payload)
+        self.assertEqual(voice.phase, VoicePhase.IDLE)
+
+    def test_empty_or_cancelled_answer_is_not_spoken(self):
+        for chunks in ([], ["   "]):
+            with self.subTest(chunks=chunks):
+                feed = self.FakeFeed()
+                assistant = self.StubAssistant()
+                assistant.reply_stream = Mock(return_value=iter(chunks))
+                voice = VoiceEngine(assistant)
+                with patch.object(voice, "_speak") as speak:
+                    voice._process_gui_chat("chat-empty", "Halo", threading.Event(), feed)
+                    speak.assert_not_called()
+                self.assertEqual(feed.messages, [("chat-empty", "Respons model kosong.", True)])
+
+    def test_cancellation_after_text_delivery_skips_audio(self):
+        feed = self.FakeFeed()
+        voice = VoiceEngine(self.StubAssistant())
+        cancel = threading.Event()
+        original_publish = feed.publish_result
+
+        def publish_and_cancel(*args, **kwargs):
+            original_publish(*args, **kwargs)
+            cancel.set()
+
+        feed.publish_result = publish_and_cancel
+        with patch.object(voice, "_speak") as speak:
+            voice._process_gui_chat("chat-late-cancel", "Halo", cancel, feed)
+            speak.assert_not_called()
+        self.assertEqual(feed.messages, [("chat-late-cancel", "Satou menjawab", False)])
 
     def test_chat_cannot_preempt_voice_confirmation(self):
         assistant = self.StubAssistant()

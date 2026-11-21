@@ -46,6 +46,7 @@ internal sealed class ChatPanel : Form
     private readonly Func<string, string, bool> submitChat;
     private readonly System.Windows.Forms.Timer responseWatchdog = new() { Interval = 120000 };
     private string? awaitingId;
+    private string voicePhase = "idle";
     private bool showAll;
     private int currentPage;
 
@@ -310,6 +311,12 @@ internal sealed class ChatPanel : Form
     private void SendCurrent()
     {
         if (awaitingId != null) return;
+        if (voicePhase != "idle")
+        {
+            hints.Show("Satou sedang sibuk. Tunggu atau tekan ESC untuk menghentikan jawaban.",
+                input, 0, -32, 2500);
+            return; // Keep the draft rather than submit an inevitably busy request.
+        }
         var question = input.Text.Trim();
         if (question.Length == 0) return;
         if (question.StartsWith('/') || question.StartsWith('!') ||
@@ -349,10 +356,24 @@ internal sealed class ChatPanel : Form
             responseWatchdog.Stop();
             awaitingId = null;
             input.Enabled = true;
-            input.PlaceholderText = "Tanya Satou… (Enter)";
+            UpdateInputHint();
             if (Visible) input.Focus();
         }
         RenderConversation();
+    }
+
+    public void NotifyVoicePhase(string phase)
+    {
+        voicePhase = phase;
+        UpdateInputHint();
+    }
+
+    private void UpdateInputHint()
+    {
+        input.PlaceholderText = awaitingId != null ? "Satou sedang menjawab…"
+            : voicePhase == "speaking" ? "Satou berbicara… (ESC untuk stop)"
+            : voicePhase != "idle" ? "Tunggu Satou…"
+            : "Tanya Satou… (Enter)";
     }
 
     public void ShowNear(Form avatar)

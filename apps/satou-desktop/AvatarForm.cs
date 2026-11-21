@@ -369,6 +369,7 @@ public sealed class AvatarForm : Form
                     if (closing || IsDisposed) return;
                     if (voicePhase != value) phaseStartedAt = Environment.TickCount64;
                     voicePhase = value;
+                    chatPanel?.NotifyVoicePhase(value);
                     status = "Voice: " + value;
                     UpdateAnimationCadence();
                     Invalidate();
