@@ -2,6 +2,25 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S12-A — Read-only model inventory (2026-11-22)
+
+Owner Windows baseline S11-D3C12: **386 desktop smoke checks passed**, .NET
+build succeeded (2.8 s), voice/avatar startup succeeded. Keep the visual
+baseline; S11 matched performance / ten mixed-turn validation remains open.
+
+S12-A inventories configured Ollama chat, fast, vision and embedding models,
+reported capabilities, disk size and resident model/VRAM measurements. It
+does not load or switch models, alter routing or make cloud requests.
+
+```powershell
+python -m unittest discover -s tests -p "test_model_inventory_s12.py" -v
+python -m scripts.audit_models_s12
+python -m unittest discover -s tests -q
+```
+
+[Model inventory and test guide](docs/S12_A_MODEL_RESOURCE_INVENTORY_20261122.md).
+13 focused tests added; actual Windows validation pending.
+
 ## S11-C2 UI Refinement — owner-requested hotfix (2026-11-21)
 
 **Observed Windows results before this change:** 16/16 .NET preferences/settings
