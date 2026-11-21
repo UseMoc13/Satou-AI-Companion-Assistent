@@ -67,6 +67,8 @@ internal sealed class SettingsForm : Form
     private readonly Action resetDock;
     private readonly Func<BehaviorPreferences> getBehavior;
     private readonly Action<BehaviorPreferences> setBehavior;
+    private readonly Action<int> requestWalk;
+    private readonly Action stopWalk;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -86,7 +88,8 @@ internal sealed class SettingsForm : Form
                         Func<string> getMotion, Action<string> setMotion,
                         Func<string> currentPack, Func<string, bool> onPack,
                         Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock,
-                        Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior)
+                        Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior,
+                        Action<int> onWalk, Action onStopWalk)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -111,6 +114,8 @@ internal sealed class SettingsForm : Form
         resetDock = onResetDock;
         getBehavior = readBehavior;
         setBehavior = writeBehavior;
+        requestWalk = onWalk;
+        stopWalk = onStopWalk;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -1106,6 +1111,68 @@ internal sealed class SettingsForm : Form
             "100–1800 ms. Jika aktif, dropdown Fast/Normal/Dramatic dinonaktifkan.",
             customPanel, 94));
 
+        panel.Controls.Add(TextLine("S11-D3A · MANUAL WALKING", 34, true));
+        panel.Controls.Add(TextLine(
+            "Gerakan horizontal hanya ketika tombol Kiri/Kanan ditekan. Tidak ada auto-roam, akses layar, perintah voice, atau tool PC.", 70));
+
+        var walkingEnabled = new CheckBox {
+            Text = "Aktifkan gerak manual", AutoSize = true,
+            Checked = getBehavior().WalkEnabled,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        walkingEnabled.CheckedChanged += (_, _) => {
+            setBehavior(getBehavior() with {
+                WalkEnabled = walkingEnabled.Checked
+            });
+        };
+        panel.Controls.Add(SettingRow("Gerakan manual",
+            "Mati secara default; bergerak hanya dari tombol Settings.",
+            walkingEnabled, 88));
+
+        FxNumber("Kecepatan jalan (px/s)",
+            "80–480 px per detik. Tidak memengaruhi durasi teleport.",
+            AvatarWalkController.MinSpeed, AvatarWalkController.MaxSpeed,
+            getBehavior().WalkSpeedPx,
+            (p, v) => p with { WalkSpeedPx = v }, 20);
+        FxNumber("Jarak langkah (px)",
+            "40–400 px per klik. Dibatasi otomatis pada tepi monitor.",
+            AvatarWalkController.MinDistance, AvatarWalkController.MaxDistance,
+            getBehavior().WalkDistancePx,
+            (p, v) => p with { WalkDistancePx = v }, 20);
+
+        var walkControls = new FlowLayoutPanel {
+            Width = 564, Height = 46, WrapContents = false,
+            BackColor = Background, Margin = new Padding(0, 1, 0, 5)
+        };
+        Button WalkButton(string label, int direction)
+        {
+            var button = new Button {
+                Text = label, Width = 174, Height = 36,
+                BackColor = Surface, ForeColor = Foreground,
+                FlatStyle = FlatStyle.Flat, Cursor = Cursors.Hand,
+                Enabled = walkingEnabled.Checked,
+                Margin = new Padding(0, 0, 8, 0)
+            };
+            button.FlatAppearance.BorderColor = Border;
+            button.Click += (_, _) => requestWalk(direction);
+            return button;
+        }
+        var walkLeft = WalkButton("← Jalan ke kiri", -1);
+        var walkRight = WalkButton("Jalan ke kanan →", 1);
+        var stopWalking = MakeButton("Stop", (_, _) => stopWalk());
+        stopWalking.Width = 160;
+        stopWalking.Height = 36;
+        stopWalking.Margin = Padding.Empty;
+        walkControls.Controls.Add(walkLeft);
+        walkControls.Controls.Add(walkRight);
+        walkControls.Controls.Add(stopWalking);
+        walkingEnabled.CheckedChanged += (_, _) => {
+            walkLeft.Enabled = walkRight.Enabled = walkingEnabled.Checked;
+        };
+        panel.Controls.Add(walkControls);
+        panel.Controls.Add(TextLine(
+            "Capri Desktop Classic memakai walk.png asli (12 frame) jika tersedia. Modern dan pack lain tetap memakai pose existing; tanpa pencampuran sprite. Voice, drag, summon/recall, resize dan Static membatalkan gerakan.", 80));
+
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
         avatarModeSelector = new ComboBox
@@ -1300,6 +1367,7 @@ internal sealed class SettingsForm : Form
             "Show All — tampilkan seluruh chat sementara",
             "− / + atau slider — ubah tinggi karakter",
             "Drag pada tubuh — pindahkan avatar",
+            "Appearance > Manual Walking — aktifkan, klik Kiri/Kanan atau Stop",
             "F9 — mulai / ulang rekaman",
             "F8 — konfirmasi transkrip (bukan izin tool)",
             "F7 — edit transkrip pada terminal",
