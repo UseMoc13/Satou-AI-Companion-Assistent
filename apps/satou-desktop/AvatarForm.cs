@@ -22,8 +22,6 @@ public sealed class AvatarForm : Form
     private bool connected;
     private string voicePhase = "idle";
     private bool dragging;
-    private bool resizing;
-    private int resizeStartHeight;
     private Point mouseStart;
     private Point windowStart;
     private string mode = "chibi";
@@ -110,7 +108,9 @@ public sealed class AvatarForm : Form
         chatPanel = new ChatPanel(
             OpenSettingsPanel,
             () => avatarMenu?.Show(Cursor.Position),
-            delta => SetHeight(avatarHeight + delta),
+            SetHeight,
+            () => avatarHeight,
+            () => mode,
             SendTypedChat
         );
 
@@ -152,9 +152,10 @@ public sealed class AvatarForm : Form
             settingsPanel = new SettingsForm(
                 FindProjectRoot(),
                 SetMode,
-                delta => SetHeight(avatarHeight + delta),
-                () => { ReloadSpriteAssets(); SetHeight(avatarHeight); },
-                () => mode
+                SetHeight,
+                () => avatarHeight,
+                () => mode,
+                () => { ReloadSpriteAssets(); SetHeight(avatarHeight); }
             );
         if (!settingsPanel.Visible) settingsPanel.Show(this);
         settingsPanel.BringToFront();
@@ -282,6 +283,8 @@ public sealed class AvatarForm : Form
         var area = Screen.FromControl(this).WorkingArea;
         Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
         Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
+        chatPanel?.NotifyAvatarSize(mode, avatarHeight);
+        settingsPanel?.NotifyAvatarSize(mode, avatarHeight);
         SendPreview();
         Invalidate();
     }
@@ -548,9 +551,7 @@ public sealed class AvatarForm : Form
         if (e.Button != MouseButtons.Left) return;
         mouseStart = MousePosition;
         windowStart = Location;
-        resizing = e.X >= Width - 25 && e.Y >= Height - 25;
-        dragging = !resizing;
-        resizeStartHeight = avatarHeight;
+        dragging = true;
         Capture = true;
     }
 
@@ -558,11 +559,6 @@ public sealed class AvatarForm : Form
     {
         base.OnMouseMove(e);
         var now = MousePosition;
-        if (resizing)
-        {
-            SetHeight(resizeStartHeight + now.Y - mouseStart.Y);
-            return;
-        }
         if (dragging)
             Location = new Point(windowStart.X + now.X - mouseStart.X,
                                  windowStart.Y + now.Y - mouseStart.Y);
@@ -576,10 +572,8 @@ public sealed class AvatarForm : Form
             OpenChatPanel();
             return;
         }
-        if (e.Button == MouseButtons.Left) {
+        if (e.Button == MouseButtons.Left)
             dragging = false;
-            resizing = false;
-        }
         Capture = false;
     }
 
@@ -678,14 +672,6 @@ public sealed class AvatarForm : Form
         var bubbleX = Math.Max(0f, (Width - textWidth - 14f) / 2f);
         g.FillRoundedRectangleCompat(background, bubbleX, Height - 27, textWidth + 14f, 22f);
         g.DrawString(label, labelFont, labelBrush, bubbleX + 7, Height - 24);
-        // Bottom-right solid hit target (not transparency-key pixels)
-        // makes the drag handle usable even with fully transparent sprites.
-        using var gripFill = new SolidBrush(Color.FromArgb(51, 59, 76));
-        using var gripPen = new Pen(Color.FromArgb(165, 185, 214), 1.7f);
-        g.FillEllipse(gripFill, Width - 27, Height - 27, 25, 25);
-        for (var n = 0; n < 3; n++)
-            g.DrawLine(gripPen, Width - 20 + n * 5, Height - 6,
-                      Width - 6, Height - 20 + n * 5);
         // 'status' is intentionally available in the window title for debugging.
         Text = "Satou — " + status + " | " + spriteStatus;
     }
