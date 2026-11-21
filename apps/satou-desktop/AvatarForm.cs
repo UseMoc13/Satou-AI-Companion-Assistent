@@ -1773,6 +1773,43 @@ public sealed class AvatarForm : Form
                 : Math.Max(0L, now - reactionStartedAt);
             try
             {
+                // Pose-specific original Capri sprites take priority over
+                // standing only when selected and locally available.
+                // Speaking while seated selects perch_talk/laydown_talk;
+                // those clips keep the same seated silhouette and pivot.
+                if (scenePose != "idle" && sceneTeleportStartedAt < 0)
+                {
+                    string poseClip = scenePose switch
+                    {
+                        "perch" => voicePhase == "speaking" &&
+                            desktopAnimations.HasClip("perch_talk")
+                            ? "perch_talk" : "perch",
+                        "laydown" => voicePhase == "speaking" &&
+                            desktopAnimations.HasClip("laydown_talk")
+                            ? "laydown_talk" : "laydown",
+                        "sleep" when sceneSeated => "perch_blink",
+                        "sleep" => "sleep",
+                        "wake" => "wake",
+                        "dance" when sceneSeated &&
+                            desktopAnimations.HasClip("perch_music")
+                            => "perch_music",
+                        "dance" => "dance",
+                        "glitch" when sceneSeated &&
+                            desktopAnimations.HasClip("perch_glitch")
+                            => "perch_glitch",
+                        "glitch" => "glitch",
+                        _ => ""
+                    };
+                    if (poseClip.Length > 0)
+                        painted = desktopAnimations.Draw(g, poseClip,
+                            Math.Max(0L, now - scenePoseStartedAt),
+                            avatarHeight, Width, Height,
+                            flipHorizontal: AvatarWalkController.FlipStanding(
+                                lastFacingDirection),
+                            holdFrame: poseClip == "perch_blink" ? 4 : null);
+                }
+                if (!painted)
+                {
                 int mouthFrame = motionMode == "static" ||
                     !behaviorPreferences.OnSpeaking ? -1 :
                     lipSync.MouthFrame(behaviorPreferences.CapriMouthMode, now);
@@ -1826,6 +1863,7 @@ public sealed class AvatarForm : Form
                                 flipHorizontal: walkSettleFlipped,
                                 opacity: remaining);
                     }
+                }
                 }
             }
             catch (Exception ex) when (ex is ArgumentException
