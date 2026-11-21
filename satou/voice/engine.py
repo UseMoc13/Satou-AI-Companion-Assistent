@@ -683,11 +683,11 @@ class VoiceEngine:
         """Run normal local text Q&A, with shared voice/GUI turn exclusion.
 
         Typed prompts never call the voice tool planner or command dispatcher.
-        Using '!local' forces the existing router to stay on the local model;
-        it also prevents accidental cloud overrides and model commands.
+        GUI validation forbids bang/slash overrides, so the default route
+        remains local and deterministic clock/arithmetic answers still work.
         """
         try:
-            chunks = self.assistant.reply_stream("!local " + text, cancel=cancel)
+            chunks = self.assistant.reply_stream(text, cancel=cancel)
             answer = "".join(chunks)
             if not cancel.is_set() and answer.strip():
                 feed.publish_result(request_id, answer)
