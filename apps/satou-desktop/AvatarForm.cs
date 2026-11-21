@@ -1255,9 +1255,10 @@ public sealed class AvatarForm : Form
                 if (!found)
                     found = CompanionWindowSurfaces.TryTaskbar(screen,
                         Size, avatarHeight, out target, Location);
-                if (found) SetScenePose("perch", seated: true,
-                    window: targetWindow, target: target, ambient: true,
-                    onTaskbar: targetWindow == IntPtr.Zero);
+                if (found) BeginRandomSceneTeleport(ambient: true,
+                    fixedDestination: target, fixedPose: "perch",
+                    fixedWindow: targetWindow,
+                    fixedTaskbar: targetWindow == IntPtr.Zero);
                 break;
             }
             case "laydown":
@@ -1274,9 +1275,10 @@ public sealed class AvatarForm : Form
                 if (!found)
                     found = CompanionWindowSurfaces.TryTaskbar(screen,
                         Size, avatarHeight, out target, Location);
-                if (found) SetScenePose("laydown", seated: true,
-                    window: targetWindow, target: target, ambient: true,
-                    onTaskbar: targetWindow == IntPtr.Zero);
+                if (found) BeginRandomSceneTeleport(ambient: true,
+                    fixedDestination: target, fixedPose: "laydown",
+                    fixedWindow: targetWindow,
+                    fixedTaskbar: targetWindow == IntPtr.Zero);
                 break;
             }
             case "teleport": if (!stayTeleport)
