@@ -1527,7 +1527,75 @@ try
         CompanionScenePolicy.TeleportPhase(1733) == "arrive" &&
         CompanionScenePolicy.TeleportPhase(1734) == "done",
         "Capri leave/arrive use complete original frames with hidden warp between");
-    Console.WriteLine("PASS: " + checks + " S11-D3C2 desktop settings smoke checks.");
+
+    // S11-D3C3 — user-configurable rest poses and true min/max random
+    // delays. The older JSON may contain a 15-second max: preserve it.
+    Verify(sceneDefaults.SceneMoveMinIntervalSeconds == 15 &&
+        sceneDefaults.SceneSleepSeconds == 90 &&
+        sceneDefaults.ScenePerchSeconds == 90 &&
+        sceneDefaults.SceneLaydownSeconds == 75,
+        "old settings inherit safe pose durations and random time floor");
+    var nextSceneSettings = sceneDefaults with {
+        SceneRandomEvents = true,
+        SceneRandomMovement = true,
+        SceneMoveMinIntervalSeconds = 25,
+        SceneMoveIntervalSeconds = 90,
+        SceneSleepSeconds = 30,
+        ScenePerchSeconds = 150,
+        SceneLaydownSeconds = 45
+    };
+    Verify(nextSceneSettings.Valid &&
+        BehaviorPreferences.Save(root, nextSceneSettings) &&
+        BehaviorPreferences.Load(root) == nextSceneSettings,
+        "pose lifetimes and random time range persist across restart");
+    Verify(!BehaviorPreferences.Save(root,
+        nextSceneSettings with { SceneMoveMinIntervalSeconds = 91 }) &&
+        !BehaviorPreferences.Save(root,
+        nextSceneSettings with { SceneSleepSeconds = 601 }) &&
+        !BehaviorPreferences.Save(root,
+        nextSceneSettings with { ScenePerchSeconds = 4 }) &&
+        !BehaviorPreferences.Save(root,
+        nextSceneSettings with { SceneLaydownSeconds = 0 }) &&
+        BehaviorPreferences.Load(root) == nextSceneSettings,
+        "pose and randomized interval bounds reject invalid updates");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneSleepSeconds\":\"100\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "forged pose duration text is rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneMoveMinIntervalSeconds\":90,\"SceneMoveIntervalSeconds\":15}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "reversed random walk delay range fails closed");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"SceneRandomEvents\":true,\"SceneMoveIntervalSeconds\":15}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (sceneDefaults with { SceneRandomEvents = true,
+            SceneMoveIntervalSeconds = 15 }),
+        "prior valid 15-second random movement interval still migrates");
+
+    Verify(CompanionScenePolicy.NextMoveDelayRangeMs(15, 90, 0) == 15000 &&
+        CompanionScenePolicy.NextMoveDelayRangeMs(15, 90, 1) == 90000 &&
+        CompanionScenePolicy.NextMoveDelayRangeMs(15, 90, .5) == 52500 &&
+        CompanionScenePolicy.NextMoveDelayRangeMs(20, 20, .9) == 20000,
+        "random movement chooses a bounded delay between editable min/max");
+    Verify(CompanionScenePolicy.PoseDurationMs("sleep", 25, 40, 60) == 25000 &&
+        CompanionScenePolicy.PoseDurationMs("perch", 25, 40, 60) == 40000 &&
+        CompanionScenePolicy.PoseDurationMs("laydown", 25, 40, 60) == 60000 &&
+        CompanionScenePolicy.PoseDurationMs("glitch", 25, 40, 60) == 0,
+        "sleep/perch/lay lifetimes are independent, no artificial glitch duration");
+    Verify(!CompanionScenePolicy.ShouldPlayArrive(true, true, true, "electric") &&
+        CompanionScenePolicy.ShouldPlayArrive(false, true, true, "electric") &&
+        !CompanionScenePolicy.ShouldPlayArrive(false, false, true, "electric") &&
+        !CompanionScenePolicy.ShouldPlayArrive(false, true, false, "electric") &&
+        !CompanionScenePolicy.ShouldPlayArrive(false, true, true, "off"),
+        "ambient teleport never replays arrive; manual respects pose, FX and asset");
+    Verify(CompanionScenePolicy.TeleportFrame(0, 360, 12, true) == 0 &&
+        CompanionScenePolicy.TeleportFrame(179, 360, 12, true) == 11 &&
+        CompanionScenePolicy.TeleportFrame(180, 360, 14, false) == 0 &&
+        CompanionScenePolicy.TeleportFrame(359, 360, 14, false) == 13 &&
+        CompanionScenePolicy.TeleportFrame(500, 360, 14, false) == 13,
+        "native leave and arrive fit the exact configured 360ms recall FX");
+    Console.WriteLine("PASS: " + checks + " S11-D3C3 desktop settings smoke checks.");
 }
 finally
 {
