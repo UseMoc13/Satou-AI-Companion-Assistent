@@ -880,6 +880,7 @@ try
         DockTransitPolicy.ValidStyle("electric") &&
         DockTransitPolicy.ValidStyle("glitch") &&
         DockTransitPolicy.ValidStyle("electric-glitch") &&
+        DockTransitPolicy.ValidStyle("capri-glitch") &&
         !DockTransitPolicy.ValidStyle("custom-script"),
         "FX styles are a strict display-only allowlist");
     Verify(DockTransitPolicy.ValidScope("all") &&
@@ -902,6 +903,16 @@ try
         DockTransitPolicy.Style(fxDefaults, "default", "summon") == "fade" &&
         DockTransitPolicy.Style(fxDefaults, "custom-pack", "recall") == "fade",
         "FX profile selects Capri-specific or other-model style");
+    var capriGlitchPrefs = fxDefaults with {
+        TransitCapriStyle = "capri-glitch",
+        TransitOtherStyle = "capri-glitch"
+    };
+    Verify(capriGlitchPrefs.Valid &&
+        DockTransitPolicy.Style(capriGlitchPrefs, "capri-desktop", "recall") ==
+            "capri-glitch" &&
+        DockTransitPolicy.Style(capriGlitchPrefs, "capri-core", "summon") ==
+            "capri-glitch",
+        "Capri Glitch is available for Capri Desktop and other visual packs");
     var fxRecallOnly = fxDefaults with { TransitScope = "recall" };
     Verify(DockTransitPolicy.Style(fxRecallOnly, "capri-desktop", "hide") ==
         "off" && DockTransitPolicy.Style(fxRecallOnly, "capri-desktop", "summon") ==
@@ -958,6 +969,21 @@ try
     Verify(capriPalette.Primary != corePalette.Primary &&
         corePalette.Primary != neutralPalette.Primary,
         "palette profiles stay independent across visual models");
+    var neonPalette = DockTransitPolicy.Palette("capri-desktop",
+        style: "capri-glitch");
+    Verify(neonPalette.Primary == Color.FromArgb(255, 35, 106) &&
+        neonPalette.Secondary == Color.FromArgb(48, 250, 153) &&
+        neonPalette.Primary != capriPalette.Primary &&
+        neonPalette.Secondary != capriPalette.Secondary,
+        "Capri Glitch uses its own bright-pink and green Auto palette");
+    var customNeon = DockTransitPolicy.Palette("capri-core",
+        fxDefaults with {
+            TransitPrimaryColor = "#01ABCD",
+            TransitSecondaryColor = "#FEDCBA"
+        }, "capri-glitch");
+    Verify(customNeon.Primary == Color.FromArgb(1, 171, 205) &&
+        customNeon.Secondary == Color.FromArgb(254, 220, 186),
+        "Capri Glitch neon palette respects both custom color overrides");
     Verify(DockTransitPolicy.ValidColor("auto") &&
         DockTransitPolicy.ValidColor("#11AaFF") &&
         !DockTransitPolicy.ValidColor("#FFFFFF00") &&
@@ -1005,7 +1031,7 @@ try
         transitFlow.Progress(3000) == 1f,
         "second summon click and voice interruption cancel transit cleanly");
     var fxChoice = fxDefaults with {
-        TransitCapriStyle = "glitch", TransitOtherStyle = "electric",
+        TransitCapriStyle = "capri-glitch", TransitOtherStyle = "electric",
         TransitScope = "recall", TransitSpeed = "dramatic",
         TransitIntensity = "high", TransitPrimaryColor = "#FF2200",
         TransitSecondaryColor = "#0022FF", TransitLinePattern = "chaotic",
