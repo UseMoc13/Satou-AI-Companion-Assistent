@@ -1,0 +1,88 @@
+using System;
+using System.Drawing;
+using System.IO;
+using Satou.Desktop;
+
+// Dependency-free local S11-C1 preference regression checks.
+// This does not start a GUI, any microphone, Ollama, or desktop tool.
+var checks = 0;
+void Verify(bool valid, string label)
+{
+    if (!valid) throw new InvalidOperationException("FAIL: " + label);
+    checks++;
+    Console.WriteLine("OK: " + label);
+}
+
+var root = Path.Combine(Path.GetTempPath(), "satou-desktop-prefs-smoke-" +
+                         Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+try
+{
+    Verify(!AvatarPreferences.TryLoad(root, out var absent) &&
+           absent == AvatarPreferences.Default,
+           "missing file returns harmless defaults");
+
+    var chosen = AvatarPreferences.Default with {
+        Mode = "full", ChibiHeightPx = 135, FullHeightPx = 725,
+        Anchor = "left", X = -1180, Y = 55, AlwaysOnTop = false,
+    };
+    Verify(AvatarPreferences.TrySave(root, chosen), "save local visual settings");
+    Verify(AvatarPreferences.TryLoad(root, out var loaded) &&
+           loaded == chosen, "restart restores both mode sizes, placement, topmost");
+
+    var current = File.ReadAllText(AvatarPreferences.FilePath(root));
+    Verify(!current.Contains("tool.execute", StringComparison.Ordinal) &&
+           !current.Contains("transcript", StringComparison.Ordinal) &&
+           !current.Contains("microphone", StringComparison.Ordinal),
+           "preference JSON does not contain tool/audio/conversation data");
+
+    Verify(!AvatarPreferences.TrySave(root, chosen with { Mode = "other" }) &&
+           AvatarPreferences.TryLoad(root, out var preserved) &&
+           preserved == chosen, "invalid setting rejected; prior file unchanged");
+
+    File.WriteAllText(AvatarPreferences.FilePath(root), "{not JSON");
+    Verify(!AvatarPreferences.TryLoad(root, out var corrupt) &&
+           corrupt == AvatarPreferences.Default,
+           "invalid JSON safely returns defaults");
+
+    var duplicate = current.Replace(
+        "\"mode\":\"full\"",
+        "\"mode\":\"full\",\"mode\":\"chibi\"",
+        StringComparison.Ordinal);
+    File.WriteAllText(AvatarPreferences.FilePath(root), duplicate);
+    Verify(!AvatarPreferences.TryLoad(root, out _),
+           "duplicate settings properties rejected");
+
+    File.WriteAllText(AvatarPreferences.FilePath(root),
+                      new string(' ', 5000));
+    Verify(!AvatarPreferences.TryLoad(root, out _),
+           "oversized preferences rejected");
+
+    var screens = new[] {
+        new Rectangle(0, 0, 1920, 1080),
+        new Rectangle(-1600, 0, 1600, 900),
+    };
+    var secondary = AvatarPreferences.ClampToScreens(
+        new Point(-1450, 100), new Size(160, 200), screens);
+    Verify(secondary == new Point(-1450, 100),
+           "negative-coordinate secondary monitor retained");
+
+    var gone = AvatarPreferences.ClampToScreens(
+        new Point(-9000, 6500), new Size(160, 200), screens);
+    Verify(gone.X >= 0 && gone.Y >= 0 &&
+           gone.X + 160 <= 1920 && gone.Y + 200 <= 1080,
+           "disconnected monitor recovers to primary screen");
+
+    var edge = AvatarPreferences.ClampToScreens(
+        new Point(1890, 1060), new Size(210, 280), screens);
+    Verify(edge.X == 1710 && edge.Y == 800,
+           "window clamped to working area after DPI/size changes");
+
+    Console.WriteLine("PASS: " + checks + " S11-C1 preference checks.");
+}
+finally
+{
+    try { Directory.Delete(root, recursive: true); }
+    catch (IOException) { }
+    catch (UnauthorizedAccessException) { }
+}
