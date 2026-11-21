@@ -102,6 +102,26 @@ try
            afterEnv.Contains("SATOU_MODEL_CHAT=qwen3.5:4b"),
            "unrelated secret line is preserved, not edited or displayed");
 
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_EMBED"] = "embeddinggemma",
+        ["SATOU_STT_BEAM"] = "4",
+        ["SATOU_SUPERTONIC_SPEED"] = "1.15",
+        ["SATOU_SUPERTONIC_STEPS"] = "8",
+        ["SATOU_OLLAMA_KEEP_ALIVE"] = "30m",
+    }, out _), "expanded non-secret model, STT/TTS and runtime settings accepted");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_SUPERTONIC_SPEED"] = "NaN",
+    }, out _), "unsafe floating point speed rejected");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_VOICE_TOOL_EXECUTE"] = "true",
+    }, out _), "sensitive voice tool permission cannot be enabled from GUI");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_OLLAMA_KEEP_ALIVE"] = "1h;del",
+    }, out _), "unsafe keep-alive value rejected");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally
