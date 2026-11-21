@@ -27,6 +27,11 @@ internal sealed class SettingsForm : Form
     private readonly Func<int> currentHeight;
     private readonly Func<string> currentMode;
     private readonly Action reloadSprites;
+    private readonly Action<string> changeAnchor;
+    private readonly Func<string> currentAnchor;
+    private readonly Action<bool> changeAlwaysOnTop;
+    private readonly Func<bool> isAlwaysOnTop;
+    private readonly Action resetPosition;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -36,7 +41,10 @@ internal sealed class SettingsForm : Form
 
     public SettingsForm(string? root, Action<string> onMode,
                         Action<int> onSetHeight, Func<int> getHeight,
-                        Func<string> getMode, Action onReload)
+                        Func<string> getMode, Action onReload,
+                        Action<string> onAnchor, Func<string> getAnchor,
+                        Action<bool> onAlwaysOnTop, Func<bool> getAlwaysOnTop,
+                        Action onResetPosition)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -44,6 +52,11 @@ internal sealed class SettingsForm : Form
         currentHeight = getHeight;
         currentMode = getMode;
         reloadSprites = onReload;
+        changeAnchor = onAnchor;
+        currentAnchor = getAnchor;
+        changeAlwaysOnTop = onAlwaysOnTop;
+        isAlwaysOnTop = getAlwaysOnTop;
+        resetPosition = onResetPosition;
         initialValues = SafeEnvSettings.Read(root);
 
         Text = "Satou · Settings";
@@ -214,6 +227,29 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(controls);
         NotifyAvatarSize(currentMode(), currentHeight());
 
+        panel.Controls.Add(TextLine("Posisi dan jendela", 30, true));
+        var anchor = new ComboBox
+        {
+            Width = 564, DropDownStyle = ComboBoxStyle.DropDownList,
+            BackColor = Surface, ForeColor = Foreground,
+            FlatStyle = FlatStyle.Flat,
+        };
+        anchor.Items.AddRange(new object[] { "Left", "Right" });
+        anchor.SelectedIndex = currentAnchor() == "left" ? 0 : 1;
+        anchor.SelectedIndexChanged += (_, _) =>
+            changeAnchor(anchor.SelectedIndex == 0 ? "left" : "right");
+        panel.Controls.Add(anchor);
+
+        var topmost = new CheckBox
+        {
+            Text = "Always on top", Width = 564, Height = 34,
+            Checked = isAlwaysOnTop(), ForeColor = Foreground,
+            BackColor = Background,
+        };
+        topmost.CheckedChanged += (_, _) => changeAlwaysOnTop(topmost.Checked);
+        panel.Controls.Add(topmost);
+        panel.Controls.Add(MakeButton("Reset position ke monitor utama",
+            (_, _) => resetPosition()));
         panel.Controls.Add(TextLine(
             "Sprite disimpan lokal dalam workspace/avatar/chibi atau /full.", 38));
         panel.Controls.Add(MakeButton("Buka folder custom sprite", (_, _) => OpenArtFolder()));
