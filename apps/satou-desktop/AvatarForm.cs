@@ -176,7 +176,7 @@ public sealed class AvatarForm : Form
                 return false;
             var stream = chatOutput;
             if (stream == null || !stream.CanWrite) return false;
-            var bytes = System.Text.Encoding.UTF8.GetBytes(packet + "\\n");
+            var bytes = System.Text.Encoding.UTF8.GetBytes(packet + "\n");
             lock (chatOutputLock)
             {
                 stream.Write(bytes, 0, bytes.Length);
