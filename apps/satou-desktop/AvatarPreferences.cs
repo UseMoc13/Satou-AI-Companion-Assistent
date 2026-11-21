@@ -106,7 +106,8 @@ internal sealed record AvatarPreferences(
             return true;
         }
         catch (Exception exc) when (exc is IOException or UnauthorizedAccessException
-                                   or JsonException or ArgumentException)
+                                   or JsonException or ArgumentException
+                                   or InvalidDataException)
         {
             return false;
         }
@@ -145,7 +146,8 @@ internal sealed record AvatarPreferences(
             return true;
         }
         catch (Exception exc) when (exc is IOException or UnauthorizedAccessException
-                                   or JsonException or ArgumentException)
+                                   or JsonException or ArgumentException
+                                   or InvalidDataException)
         {
             return false;
         }
