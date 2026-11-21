@@ -1432,10 +1432,12 @@ try
         "ambient event delays remain bounded and deterministic");
     Verify(CompanionScenePolicy.SelectAmbient(.05, true, true) ==
             "glitch" &&
-        CompanionScenePolicy.SelectAmbient(.35, true, true) == "dance" &&
-        CompanionScenePolicy.SelectAmbient(.55, true, true) == "sleep" &&
-        CompanionScenePolicy.SelectAmbient(.7, true, true) == "perch" &&
+        CompanionScenePolicy.SelectAmbient(.25, true, true) == "dance" &&
+        CompanionScenePolicy.SelectAmbient(.40, true, true) == "sleep" &&
+        CompanionScenePolicy.SelectAmbient(.55, true, true) == "perch" &&
+        CompanionScenePolicy.SelectAmbient(.7, true, true) == "laydown" &&
         CompanionScenePolicy.SelectAmbient(.9, true, true) == "teleport" &&
+        CompanionScenePolicy.SelectAmbient(.9, true, false) == "laydown" &&
         CompanionScenePolicy.SelectAmbient(.9, false, false) == "glitch",
         "ambient selector only chooses explicitly allowed visual events");
     Console.WriteLine("PASS: " + checks + " S11-D3C1 desktop settings smoke checks.");
