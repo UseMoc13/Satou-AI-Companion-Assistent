@@ -107,10 +107,12 @@ internal sealed class CapriDesktopAnimations : IDisposable
 
     private bool? walkAvailable;
 
-    // The original walk.png has 240px cells, so only Classic may render it.
+    // Original walk.png is 240px-wide source art. Reuse its Capri animation
+    // while moving in both Desktop standing families rather than freezing
+    // Modern in an idle stance for the entire walk.
     // Cache the availability probe: a missing optional sprite must not cause
     // filesystem checks every GUI tick.
-    internal bool HasClassicWalk
+    internal bool HasWalkSprite
     {
         get
         {
@@ -120,6 +122,9 @@ internal sealed class CapriDesktopAnimations : IDisposable
             return walkAvailable.Value;
         }
     }
+
+    // Keep the compatibility alias for older smoke checks and call sites.
+    internal bool HasClassicWalk => HasWalkSprite;
 
     // Load the native 240x384 Classic leave strip lazily before starting
     // an exit. A missing/corrupt source falls back to immediate hide.
@@ -319,8 +324,10 @@ internal sealed class CapriDesktopAnimations : IDisposable
         float artScale = scale * CompanionScenePolicy.PoseScale(clipName);
         float offsetX = clipName.StartsWith("perch", StringComparison.Ordinal)
             ? 26f : 0f;
-        float bottom = windowHeight - 7f + 21f * scale +
-            Math.Clamp(baselineShiftPx, -18, 24);
+        // Keep the larger 90%-scale art inside the transparent form.
+        // The form is lowered separately for taskbar/window surfaces.
+        float bottom = windowHeight - 9f +
+            Math.Clamp(baselineShiftPx, -12, 12);
         var dest = new Rectangle(
             (int)Math.Round(windowWidth / 2f -
                 (cellWidth / 2f + offsetX) * artScale),
