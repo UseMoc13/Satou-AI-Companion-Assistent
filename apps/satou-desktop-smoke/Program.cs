@@ -1624,15 +1624,15 @@ try
             new Point(-1900, 950), new Size(110, 150),
             new Rectangle(-1920, 0, 1920, 1080)),
         "dangle only triggers for a drag beyond the monitor safety tolerance");
-    Verify(CompanionScenePolicy.PoseScale("perch") == .90f &&
+    Verify(CompanionScenePolicy.PoseScale("perch") == 1f &&
         CompanionScenePolicy.PoseScale("perch_talk") ==
             CompanionScenePolicy.PoseScale("perch_glitch") &&
-        CompanionScenePolicy.PoseScale("laydown") == .90f &&
+        CompanionScenePolicy.PoseScale("laydown") == 1f &&
         CompanionScenePolicy.PoseScale("laydown_glitch") ==
             CompanionScenePolicy.PoseScale("laydown") &&
-        CompanionScenePolicy.PoseScale("sleep") == .90f &&
+        CompanionScenePolicy.PoseScale("sleep") == 1f &&
         CompanionScenePolicy.PoseScale("idle") == 1f,
-        "all resting poses use matching 90% scale, standing remains unchanged");
+        "all resting poses use the global native scale without event-specific shrinking");
     var nearLedge = new Rectangle(100, 410, 900, 300);
     Verify(CompanionScenePolicy.TryPlaceOnTop(nearLedge,
         new Rectangle(0, 0, 1920, 1080),
@@ -1689,8 +1689,46 @@ try
         lowerWindowSeat.Y >= 0 &&
         lowerWindowSeat.Y + CompanionScenePolicy.SeatYWithinAvatar(
             new Size(160, 220), 200) == 175,
-        "90% pose can seat on a normal window without requiring full standing headroom");
-    Console.WriteLine("PASS: " + checks + " S11-D3C5 desktop settings smoke checks.");
+        "native-scale pose can seat on a normal window without requiring full standing headroom");
+
+    // S11-D3C6 — taskbar is a body anchor, not a full-window clamp.
+    var hangingActor = new Size(400, 330);
+    var hangingScreen = new Rectangle(-1920, 0, 1920, 1080);
+    int perchY = CompanionScenePolicy.TaskbarY(hangingScreen,
+        1032, hangingActor, 320, false);
+    int lieY = CompanionScenePolicy.TaskbarY(hangingScreen,
+        1032, hangingActor, 320, true);
+    Verify(perchY + hangingActor.Height > hangingScreen.Bottom &&
+        lieY + hangingActor.Height > hangingScreen.Bottom &&
+        perchY + CompanionScenePolicy.SeatYWithinAvatar(
+            hangingActor, 320) == 1032 &&
+        perchY < hangingScreen.Bottom - 48 &&
+        lieY < hangingScreen.Bottom - 48,
+        "taskbar body meets ledge, feet can hang beyond physical screen");
+    Verify(CompanionScenePolicy.ClampDrag(
+        new Point(-1500, perchY), hangingActor,
+        hangingScreen, 320, true) == new Point(-1500, perchY) &&
+        CompanionScenePolicy.ClampDrag(
+            new Point(-1500, 5000), hangingActor,
+            hangingScreen, 320, true).Y + 48 <= hangingScreen.Bottom &&
+        CompanionScenePolicy.ClampDrag(
+            new Point(-1500, 5000), hangingActor,
+            hangingScreen, 320, false).Y == 750,
+        "bottom overflow keeps visible body and never loses avatar or alters other packs");
+    Verify(CompanionScenePolicy.PoseScale("dangle") == 1f &&
+        CompanionScenePolicy.PoseScale("walk") == 1f &&
+        CompanionScenePolicy.PoseScale("perch_glitch") == 1f &&
+        CompanionScenePolicy.PoseScale("laydown_glitch") == 1f,
+        "dangle, walk and pose variants retain original cell scale");
+    var overflowArea = Rectangle.FromLTRB(hangingScreen.Left,
+        hangingScreen.Top, hangingScreen.Right, hangingScreen.Bottom +
+        CompanionScenePolicy.BottomOverflowAllowance(hangingActor, 320));
+    var overhangWalker = new AvatarWalkController();
+    Verify(overhangWalker.Start(new Point(-1500, perchY),
+        1, 100, 200, overflowArea, hangingActor, 1000) &&
+        overhangWalker.Destination.Y == perchY,
+        "movement can start after a taskbar overhang without snapping to dock");
+    Console.WriteLine("PASS: " + checks + " S11-D3C6 desktop settings smoke checks.");
 }
 finally
 {
