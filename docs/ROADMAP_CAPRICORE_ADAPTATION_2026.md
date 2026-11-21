@@ -335,14 +335,46 @@ measured gains/tradeoffs and no regression in permission boundaries.
 5. Fail closed on cancellation, process crashes, stale observations,
    unsupported model capabilities and revoked permissions.
 
-## S11-A verified / S11-B implemented — 21 Nov 2026
+## S11-C1 implemented — 21 Nov 2026 (Windows tests pending)
+
+**S11-B owner Windows validation PASSED:** owner supplied a log of
+20 targeted tests passing, 1061 full Python tests passing
+(2 skipped), .NET 10 WinForms build success, PNG manifest
+validation for chibi/full and live visual phase animations
+(including idle, thinking, response and transcript review).
+
+**S11-C1 implementation ready for Windows acceptance:**
+- Local-only `apps/satou-desktop/AvatarPreferences.cs` stores strict
+  validated preferences in ignored
+  `workspace/avatar/preferences.json` **only on GUI close**:
+  selected chibi/full mode, two independent resized heights, anchor,
+  x/y coordinates and Always on Top. No private audio/text or tool
+  permissions are serialized.
+- Saved position is clamped against current multi-monitor working
+  areas; missing-monitor recovery uses the primary screen.
+- WinForms redraw interval now follows sprite state FPS with lower
+  idle cadence (at least 165ms per update); hidden or minimized UI
+  pauses timer. No verified CPU improvement is claimed yet.
+- GUI context menu includes reset-position to primary monitor.
+- A dependency-free .NET smoke test project
+  `apps/satou-desktop-smoke` validates real persistence and
+  schema/coordinate logic. It is not a GUI animation benchmark.
+- Owner test instructions:
+  [`docs/S11_C1_AVATAR_PREFERENCES.md`](S11_C1_AVATAR_PREFERENCES.md).
+
+**S11-C2 deferred:** explicit opt-in, bounded ephemeral subtitles
+with independent privacy control. Do not silently start passing
+transcripts, screenshots or model outputs into GUI. Existing
+voice-phase-only IPC remains unchanged.
+
+## S11-A verified / S11-B implementation record (historical) — 21 Nov 2026
 
 **S11-A owner Windows validation PASSED:** targeted 24 tests all OK;
 full Python regression 1049 tests OK (2 skipped); WinForms .NET 10
 build succeeded; owner confirmed the full live voice/avatar interaction
 checklist (F9, F8, F7, idle/processing/speaking, resize and safe close).
 
-**S11-B new work committed but not yet accepted on Windows:**
+**S11-B implementation (subsequently accepted on Windows):**
 - `apps/satou-desktop/SpriteAssets.cs`: local-only bounded 8-bit RGBA
   PNG sprite-strip renderer with original geometric fallback.
 - `satou/desktop_bridge/sprite_manifest.py`: strict stdlib validator.
@@ -356,11 +388,10 @@ checklist (F9, F8, F7, idle/processing/speaking, resize and safe close).
 - A manually triggered Reload menu lets an artist replace local
   sprites without touching the Python AI core.
 
-**Next acceptance gate:** run
-[`docs/AVATAR_SPRITES_S11_B.md`](AVATAR_SPRITES_S11_B.md)
-on Windows with generated sprite sheets, Python focused/full tests,
-WinForms compilation and live `--voice --avatar` phase transitions.
-Do not call this milestone complete until tested.
+**Acceptance completed:** owner ran the S11-B Windows tests, built
+WinForms, validated local sprite manifests and confirmed live
+chibi/full animations. S11-C1 is now the active verification gate
+above.
 
 ## S11-A implementation record (historical; now owner-verified)
 
