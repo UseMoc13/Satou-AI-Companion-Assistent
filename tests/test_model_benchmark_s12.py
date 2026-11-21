@@ -15,17 +15,22 @@ def stream(*events):
 
 def fake_client(model=CANDIDATES[0]):
     c = Mock()
+    state = {"resident": False}
     def request(endpoint, name=None):
         if endpoint == "/api/ps":
-            return {"models": []}
+            return {"models": [{"name": model}]} if state["resident"] else {"models": []}
         if endpoint == "/api/tags":
             return {"models": [{"name": model, "size": 100}]}
         if endpoint == "/api/show":
             return {"capabilities": ["completion", "thinking"]}
         raise AssertionError(endpoint)
     c.request.side_effect = request
-    c.chat_case.return_value = {"answer": "17", "thinking_seen": False,
-        "metrics": {"first_content_s": 1, "wall_s": 2, "tokens_per_s": 10}}
+    def chat(*args):
+        state["resident"] = True
+        return {"answer": "17", "thinking_seen": False,
+                "metrics": {"first_content_s": 1, "wall_s": 2, "tokens_per_s": 10}}
+    c.chat_case.side_effect = chat
+    c.unload.side_effect = lambda *_: state.update(resident=False)
     return c
 
 
@@ -104,6 +109,15 @@ class ModelBenchmarkTests(unittest.TestCase):
         c.unload.assert_called_once_with(CANDIDATES[0])
         self.assertEqual(report["models"][0]["summary"]["auto_total"], 4)
         self.assertEqual(report["models"][0]["summary"]["manual_total"], 4)
+        self.assertEqual(report["models"][0]["baseline_resources"], {})
+
+    def test_unconfirmed_warm_residency_stops(self):
+        c = fake_client()
+        c.chat_case.side_effect = None
+        c.chat_case.return_value = {"answer": "siap", "metrics": {}}
+        with self.assertRaisesRegex(BenchmarkError, "unexpected_warm_residency"):
+            run_benchmark(c, [CANDIDATES[0]], probe=lambda _: {})
+        c.unload.assert_called_once_with(CANDIDATES[0])
 
     def test_cleanup_on_inference_failure(self):
         c = fake_client()
