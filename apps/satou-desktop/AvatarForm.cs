@@ -2210,6 +2210,7 @@ public sealed class AvatarForm : Form
         }
         if (e.Button != MouseButtons.Left) return;
         CancelDockHide();
+        CancelSceneTeleport();
         mouseStart = MousePosition;
         windowStart = Location;
         lastDragMouseX = mouseStart.X;
