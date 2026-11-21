@@ -60,6 +60,12 @@ def main(argv=None) -> int:
         record_sample(args.output, seconds=args.seconds)
     except (OSError, ValueError, ImportError, RuntimeError) as exc:
         parser.error(f"Rekaman gagal tanpa overwrite: {type(exc).__name__}")
+    except Exception as exc:
+        # PortAudioError inherits directly from Exception in some
+        # sounddevice versions; do not expose a traceback after device
+        # failures. Ctrl+C (KeyboardInterrupt) still propagates.
+        parser.error(f"Perangkat mikrofon gagal: {type(exc).__name__}. "
+                     "Periksa device/izin microphone di Windows.")
     return 0
 
 
