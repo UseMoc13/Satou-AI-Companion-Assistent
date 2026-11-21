@@ -27,6 +27,19 @@ class VoicePhaseObserverTests(unittest.TestCase):
             VoicePhase.CONFIRMING, VoicePhase.SPEAKING, VoicePhase.IDLE,
         ])
 
+    def test_real_handle_speaking_and_done_emits_idle(self):
+        phases = []
+        engine = VoiceEngine(SimpleNamespace(settings=SimpleNamespace()),
+                             phase_listener=phases.append)
+        engine.phase = VoicePhase.PROCESSING
+        self.assertTrue(engine._handle("speaking"))
+        self.assertEqual(engine.phase, VoicePhase.SPEAKING)
+        self.assertTrue(engine._handle("done", engine._cancel))
+        self.assertEqual(engine.phase, VoicePhase.IDLE)
+        self.assertEqual(phases[-3:], [
+            VoicePhase.PROCESSING, VoicePhase.SPEAKING, VoicePhase.IDLE,
+        ])
+
     def test_broken_display_listener_cannot_stop_voice(self):
         def disconnected(_phase):
             raise OSError("UI disconnected")
