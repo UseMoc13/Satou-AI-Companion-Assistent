@@ -295,7 +295,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
     {
         if (clipName == null || !Clips.TryGetValue(clipName, out var clip) ||
             elapsedMs < 0 || opacity <= 0f) return false;
-        long index = holdFrame ?? elapsedMs * clip.Fps / 1000L;
+        long index = (long?)holdFrame ?? (elapsedMs * clip.Fps / 1000L);
         if (holdFrame == null && !clip.Loop && index >= clip.Frames)
             return false;
         if (clip.Loop && holdFrame == null) index %= clip.Frames;
