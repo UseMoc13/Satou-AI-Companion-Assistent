@@ -52,6 +52,7 @@ public sealed class AvatarForm : Form
     private DockPreferences dockPrefs = DockPreferences.Default;
     private BehaviorPreferences behaviorPreferences = BehaviorPreferences.Default;
     private readonly CompanionBehavior behavior = new();
+    private readonly CapriLipSync lipSync = new();
     private readonly object chatOutputLock = new();
     private Stream? chatOutput;
 
@@ -606,7 +607,16 @@ public sealed class AvatarForm : Form
                     if (requestId == null || response.Length > 5000) continue;
                     if (!IsDisposed && !closing && IsHandleCreated)
                         BeginInvoke((Action)(() => {
-                            if (closing || IsDisposed || chatPanel == null) return;
+                            if (closing || IsDisposed) return;
+                            if (packetType == "voice.partial")
+                            {
+                                // Playback-start text length only. No words
+                                // or audio bytes are stored by the lip timer.
+                                lipSync.NotePlaybackPartial(response.Length,
+                                    Environment.TickCount64);
+                                if (packId == "capri-desktop") Invalidate();
+                            }
+                            if (chatPanel == null) return;
                             switch (packetType)
                             {
                                 case "voice.preview": chatPanel.ShowVoicePreview(response); break;
@@ -633,6 +643,7 @@ public sealed class AvatarForm : Form
                         phaseStartedAt = Environment.TickCount64;
                         frame = 0;
                     }
+                    lipSync.SetPhase(value, Environment.TickCount64);
                     voicePhase = value;
                     if (value != "idle") introStartedAt = -1;
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
@@ -934,11 +945,14 @@ public sealed class AvatarForm : Form
                 : Math.Max(0L, now - reactionStartedAt);
             try
             {
+                int mouthFrame = motionMode == "static" ||
+                    !behaviorPreferences.OnSpeaking ? -1 :
+                    lipSync.MouthFrame(behaviorPreferences.CapriMouthMode, now);
                 painted = desktopAnimations.DrawStanding(g,
                     behaviorPreferences.CapriDesktopPose, voicePhase,
                     visual.Source, behaviorPreferences.EnableBlink &&
                     motionMode != "static", age, reactionAge,
-                    avatarHeight, Width, Height);
+                    avatarHeight, Width, Height, mouthFrame);
             }
             catch (Exception ex) when (ex is ArgumentException
                 or InvalidOperationException or OutOfMemoryException

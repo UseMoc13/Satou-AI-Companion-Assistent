@@ -22,6 +22,7 @@
     <Compile Include="../satou-desktop/CapriVisualAssets.cs" Link="CapriVisualAssets.cs" />
     <Compile Include="../satou-desktop/CapriDesktopAnimations.cs" Link="CapriDesktopAnimations.cs" />
     <Compile Include="../satou-desktop/CapriPoseFamily.cs" Link="CapriPoseFamily.cs" />
+    <Compile Include="../satou-desktop/CapriLipSync.cs" Link="CapriLipSync.cs" />
     <Compile Include="../satou-desktop/AvatarPackStore.cs" Link="AvatarPackStore.cs" />
     <Compile Include="../satou-desktop/SpriteAssets.cs" Link="SpriteAssets.cs" />
   </ItemGroup>

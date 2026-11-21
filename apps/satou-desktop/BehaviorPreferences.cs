@@ -19,12 +19,14 @@ internal sealed record BehaviorPreferences(
     bool OnProcessing = true,
     bool OnConfirming = true,
     bool OnSpeaking = true,
-    string CapriDesktopPose = "modern")
+    string CapriDesktopPose = "modern",
+    string CapriMouthMode = "chunk")
 {
     internal static BehaviorPreferences Default => new();
     internal bool Valid =>
         ExpressionMode is ("events" or "adaptive-preview") &&
-        CapriPoseFamily.IsValid(CapriDesktopPose);
+        CapriPoseFamily.IsValid(CapriDesktopPose) &&
+        CapriLipSync.IsValid(CapriMouthMode);
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
@@ -47,21 +49,26 @@ internal sealed record BehaviorPreferences(
                 "EnableReactions", "EnableClickReactions", "EnableBlink",
                 "ExpressionMode", "OnSummoned", "OnChatOpened",
                 "OnModelSwitched", "OnRecording", "OnProcessing",
-                "OnConfirming", "OnSpeaking", "CapriDesktopPose"
+                "OnConfirming", "OnSpeaking", "CapriDesktopPose",
+                "CapriMouthMode"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
                 if (!allowed.Remove(property.Name)) return Default;
                 if (property.Name == "ExpressionMode" ||
-                    property.Name == "CapriDesktopPose")
+                    property.Name == "CapriDesktopPose" ||
+                    property.Name == "CapriMouthMode")
                 {
                     if (property.Value.ValueKind != JsonValueKind.String)
                         return Default;
                     string? selected = property.Value.GetString();
-                    if (property.Name == "ExpressionMode"
-                        ? selected is not ("events" or "adaptive-preview")
-                        : !CapriPoseFamily.IsValid(selected))
-                        return Default;
+                    bool validValue = property.Name switch {
+                        "ExpressionMode" => selected is "events" or "adaptive-preview",
+                        "CapriDesktopPose" => CapriPoseFamily.IsValid(selected),
+                        "CapriMouthMode" => CapriLipSync.IsValid(selected),
+                        _ => false
+                    };
+                    if (!validValue) return Default;
                 }
                 else if (property.Value.ValueKind is not
                          (JsonValueKind.True or JsonValueKind.False))

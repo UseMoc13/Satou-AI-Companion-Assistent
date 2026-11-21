@@ -33,13 +33,14 @@ internal static class CapriPoseFamily
 
     internal readonly record struct SelectedFrame(
         string Family, string BaseFile, int BaseIndex,
-        string? MouthFile, int MouthIndex, bool Bounce);
+        string? MouthFile, int MouthIndex, bool Bounce,
+        float BlendToIdle = 0f);
 
     // No inference or LLM input: select frames solely from validated visual
     // state and local elapsed time. Voice phases preserve body family.
     internal static SelectedFrame Select(string family, string voicePhase,
         string reactionSource, bool blinkEnabled, long elapsedMs,
-        long reactionElapsedMs)
+        long reactionElapsedMs, int? mouthFrameOverride = null)
     {
         var spec = For(family);
         if (!CompanionBehavior.ValidPhase(voicePhase))
@@ -66,6 +67,7 @@ internal static class CapriPoseFamily
 
         // Classic has its own grin and arrival clips. Modern has no
         // compatible 116px equivalents, so it stays in its own family.
+        float blendToIdle = 0f;
         if (idle && family == Classic && reactionElapsedMs >= 0)
         {
             if (reactionSource == "avatar.clicked" &&
@@ -73,20 +75,32 @@ internal static class CapriPoseFamily
             {
                 key = "grin.png";
                 frame = (int)(reactionElapsedMs * 8L / 1000L);
+                blendToIdle = FadeEnd(reactionElapsedMs, 900L, 180L);
             }
             else if (reactionSource == "avatar.summoned" &&
                      reactionElapsedMs < 14_000L / 15L)
             {
                 key = "arrive.png";
                 frame = (int)(reactionElapsedMs * 15L / 1000L);
+                blendToIdle = FadeEnd(reactionElapsedMs, 933L, 180L);
             }
         }
 
         bool bob = idle && family == Modern && reactionElapsedMs >= 0 &&
             reactionElapsedMs < 900L &&
             reactionSource is ("avatar.clicked" or "avatar.summoned");
-        string? mouth = voicePhase == "speaking" ? spec.MouthFile : null;
-        int mouthFrame = (int)((ticks * spec.MouthFps / 1000L) % spec.MouthFrames);
-        return new SelectedFrame(family, key, frame, mouth, mouthFrame, bob);
+        string? mouth = voicePhase == "speaking" && mouthFrameOverride != -1
+            ? spec.MouthFile : null;
+        int mouthFrame = mouthFrameOverride is >= 0
+            ? mouthFrameOverride.Value % spec.MouthFrames
+            : (int)((ticks * spec.MouthFps / 1000L) % spec.MouthFrames);
+        return new SelectedFrame(family, key, frame, mouth,
+            mouthFrame, bob, blendToIdle);
     }
+
+    // Returns 0 before the final transition and approaches 1 at its end.
+    // This is render-only: neither animation timing nor AI behavior changes.
+    private static float FadeEnd(long elapsed, long total, long duration) =>
+        elapsed <= total - duration ? 0f :
+        Math.Clamp((elapsed - (total - duration)) / (float)duration, 0f, 1f);
 }

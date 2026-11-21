@@ -160,6 +160,35 @@ internal static class Program
                     }
                     Console.WriteLine(
                         "PASS: 2 standing families: idle, recording, processing, speaking, blink and click.");
+
+                    // S11-D2B4: actual imported mouth overlay, quiet mode,
+                    // Classic grin/arrive crossfade, no user text/audio needed.
+                    foreach (var pose in new[] { "modern", "classic" })
+                    {
+                        g.Clear(Color.Transparent);
+                        if (!desktopArt.DrawStanding(g, pose, "speaking", "voice",
+                            true, 3000, -1, 270,
+                            sample.Width, sample.Height, 4))
+                            throw new InvalidOperationException(
+                                "Cannot render playback-aware " + pose + " mouth");
+                        g.Clear(Color.Transparent);
+                        if (!desktopArt.DrawStanding(g, pose, "speaking", "voice",
+                            true, 3000, -1, 270,
+                            sample.Width, sample.Height, -1))
+                            throw new InvalidOperationException(
+                                "Cannot render closed-mouth " + pose + " fallback");
+                    }
+                    foreach (var reaction in new[] { "avatar.clicked", "avatar.summoned" })
+                    {
+                        g.Clear(Color.Transparent);
+                        if (!desktopArt.DrawStanding(g, "classic", "idle", reaction,
+                            true, 3000, reaction == "avatar.clicked" ? 810 : 850,
+                            270, sample.Width, sample.Height, -1))
+                            throw new InvalidOperationException(
+                                "Classic reaction crossfade failed: " + reaction);
+                    }
+                    Console.WriteLine(
+                        "PASS: 2 pose-specific mouth overlays, closed lips, and Classic reaction crossfades.");
                 }
             }
             else

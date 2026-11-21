@@ -683,6 +683,101 @@ try
         (BehaviorPreferences.Default with { EnableBlink = false }),
         "legacy behavior preferences migrate with modern pose as default");
 
+
+    // S11-D2B4: bounded playback-chunk lip timing + Classic clip ease-out.
+    Verify(CapriLipSync.IsValid("chunk") &&
+        CapriLipSync.IsValid("continuous") && CapriLipSync.IsValid("off") &&
+        !CapriLipSync.IsValid("waveform") && !CapriLipSync.IsValid(null),
+        "only three explicit mouth modes are allowed");
+    var mouthPrefs = BehaviorPreferences.Default with { CapriMouthMode = "off" };
+    Verify(mouthPrefs.Valid && BehaviorPreferences.Save(root, mouthPrefs) &&
+        BehaviorPreferences.Load(root) == mouthPrefs,
+        "mouth mode off persists across restart");
+    Verify(!BehaviorPreferences.Save(root,
+        BehaviorPreferences.Default with { CapriMouthMode = "emotion" }) &&
+        BehaviorPreferences.Load(root) == mouthPrefs,
+        "unsafe/unsupported lip modes cannot overwrite saved visual settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriMouthMode\":\"chunk\",\"CapriMouthMode\":\"off\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate lip mode JSON properties fail closed");
+    var speechLips = new CapriLipSync();
+    Verify(speechLips.MouthFrame("chunk", 1000) == -1 &&
+        speechLips.MouthFrame("continuous", 1000) == -1,
+        "idle has no mouth animation");
+    speechLips.SetPhase("processing", 1000);
+    speechLips.NotePlaybackPartial(100, 2000);
+    Verify(speechLips.HasPlaybackChunks &&
+        speechLips.MouthFrame("chunk", 2100) == -1,
+        "playback-start marker can arrive before asynchronous speaking phase");
+    speechLips.SetPhase("speaking", 2005);
+    Verify(speechLips.MouthFrame("chunk", 2000) >= 0 &&
+        speechLips.MouthFrame("chunk", 2100) >= 0,
+        "first playback marker drives chunk-aware mouth without needing raw audio");
+    Verify(speechLips.MouthFrame("chunk", 8179) >= 0 &&
+        speechLips.MouthFrame("chunk", 8180) == -1,
+        "estimated chunk end closes mouth during audio queue gaps");
+    Verify(speechLips.MouthFrame("continuous", 8180) >= 0 &&
+        speechLips.MouthFrame("off", 2200) == -1 &&
+        speechLips.MouthFrame("unknown", 2200) == -1,
+        "continuous fallback and off/unknown modes behave deterministically");
+    speechLips.NotePlaybackPartial(100, 8200);
+    Verify(speechLips.MouthFrame("chunk", 8201) == -1,
+        "duplicate cumulative subtitle length cannot restart lip motion");
+    speechLips.NotePlaybackPartial(240, 8300);
+    Verify(speechLips.MouthFrame("chunk", 8300) >= 0 &&
+        speechLips.MouthFrame("chunk", 16879) >= 0 &&
+        speechLips.MouthFrame("chunk", 16880) == -1,
+        "new playback chunk reopens mouth for a bounded estimated duration");
+    speechLips.SetPhase("idle", 16900);
+    Verify(speechLips.MouthFrame("continuous", 17000) == -1 &&
+        !speechLips.HasPlaybackChunks,
+        "ESC/done idle clears stored chunk timing and closes mouth");
+    speechLips.NotePlaybackPartial(400, 17500);
+    Verify(!speechLips.HasPlaybackChunks,
+        "stale partial after turn end cannot restart lips");
+    speechLips.SetPhase("speaking", 18000);
+    Verify(speechLips.MouthFrame("chunk", 18000) >= 0 &&
+        speechLips.MouthFrame("chunk", 18500) >= 0,
+        "non-streaming TTS uses speaking-phase fallback when no chunks arrive");
+    Verify(speechLips.MouthFrame("chunk", -1) == -1 &&
+        speechLips.MouthFrame("chunk", 17000) == -1,
+        "negative/backwards timestamps do not move mouth");
+    speechLips.Reset();
+    Verify(speechLips.MouthFrame("chunk", 19000) == -1 &&
+        !speechLips.HasPlaybackChunks,
+        "explicit reset is safe even when voice is interrupted");
+    var lipBase = CapriPoseFamily.Select("modern", "speaking",
+        "voice", true, 2500, -1, -1);
+    var lipShown = CapriPoseFamily.Select("classic", "speaking",
+        "voice", true, 2500, -1, 3);
+    Verify(lipBase.MouthFile == null &&
+        lipShown.MouthFile == "mouth.png" &&
+        lipShown.MouthIndex == 3,
+        "lip overlay override can close/open mouth without replacing standing body");
+    var beforeFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", false, 2500, 700);
+    var duringFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", false, 2500, 810);
+    var afterFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", false, 2500, 900);
+    Verify(beforeFade.BlendToIdle == 0f &&
+        duringFade.BlendToIdle > 0.4f && duringFade.BlendToIdle < 0.8f &&
+        afterFade.BaseFile == "idle_legacy.png",
+        "Classic click crossfades into matching idle before reaction expiry");
+    var arriveFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.summoned", false, 2500, 870);
+    Verify(arriveFade.BaseFile == "arrive.png" &&
+        arriveFade.BlendToIdle > 0f && arriveFade.BlendToIdle < 1f &&
+        CapriPoseFamily.Select("modern", "idle",
+            "avatar.summoned", false, 2500, 870).BlendToIdle == 0f,
+        "Classic arrival fades without introducing modern/classic sprite mixing");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriDesktopPose\":\"classic\"}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { CapriDesktopPose = "classic" }),
+        "old pose preferences migrate to default chunk-aware lip mode");
+
     Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
 }
 finally

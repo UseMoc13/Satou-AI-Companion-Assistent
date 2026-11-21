@@ -814,6 +814,25 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Modern (default) mempertahankan tampilan ramping. Reaksi klik menggunakan gerakan ringan, bukan grin Classic. Preset tersimpan otomatis.",
             80));
+        var lipModes = new[] {
+            CapriLipSync.Chunk, CapriLipSync.Continuous, CapriLipSync.Off
+        };
+        var lipMode = MakeChoice(new[] {
+            "Chunk-aware · mengikuti awal potongan TTS",
+            "Continuous · mulut bergerak selama Speaking",
+            "Off · mulut diam"
+        }, Array.IndexOf(lipModes, getBehavior().CapriMouthMode));
+        lipMode.SelectedIndexChanged += (_, _) =>
+        {
+            if (lipMode.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriMouthMode = lipModes[lipMode.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Gerakan mulut Capri",
+            "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
+            lipMode, 108));
+
         panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
 
         avatarModeSelector = new ComboBox

@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Drawing.Imaging;
 using System.IO;
 
 namespace Satou.Desktop;
@@ -80,11 +81,13 @@ internal sealed class CapriDesktopAnimations : IDisposable
     // imported by the user and draws the native matching mouth overlay.
     internal bool DrawStanding(Graphics g, string preset, string voicePhase,
         string reactionSource, bool blinkEnabled, long elapsedMs,
-        long reactionElapsedMs, int displayHeight, int windowWidth, int windowHeight)
+        long reactionElapsedMs, int displayHeight, int windowWidth, int windowHeight,
+        int? mouthFrameOverride = null)
     {
         if (!CapriPoseFamily.IsValid(preset)) return false;
         var selected = CapriPoseFamily.Select(preset, voicePhase,
-            reactionSource, blinkEnabled, elapsedMs, reactionElapsedMs);
+            reactionSource, blinkEnabled, elapsedMs, reactionElapsedMs,
+            mouthFrameOverride);
         string? baseKey = selected.BaseFile switch
         {
             "idle.png" => "idle",
@@ -116,7 +119,21 @@ internal sealed class CapriDesktopAnimations : IDisposable
         var baseRect = new Rectangle(selected.BaseIndex * cellWidth, 0,
             cellWidth, 384);
         g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-        g.DrawImage(baseBitmap, dest, baseRect, GraphicsUnit.Pixel);
+        if (selected.BlendToIdle > 0f &&
+            Clips.TryGetValue("idle_legacy", out var idleClip) &&
+            Get("idle_legacy", idleClip) is { } idleBitmap)
+        {
+            // Reaction settles into its native idle using a 180ms crossfade.
+            // Only Classic standing uses this path: same geometry/pivot.
+            DrawOpacity(g, baseBitmap, dest, baseRect, 1f - selected.BlendToIdle);
+            int idleFrame = (int)((Math.Max(0L, elapsedMs) *
+                idleClip.Fps / 1000L) % idleClip.Frames);
+            DrawOpacity(g, idleBitmap, dest, new Rectangle(
+                idleFrame * idleClip.CellWidth, 0, idleClip.CellWidth, 384),
+                selected.BlendToIdle);
+        }
+        else
+            g.DrawImage(baseBitmap, dest, baseRect, GraphicsUnit.Pixel);
 
         // Critical: overlay pixels refer to the *same* 116px/240px canvas
         // and destination, not a second body sprite with an unrelated pose.
@@ -134,6 +151,19 @@ internal sealed class CapriDesktopAnimations : IDisposable
             }
         }
         return true;
+    }
+
+    private static void DrawOpacity(Graphics g, Bitmap image,
+        Rectangle destination, Rectangle source, float opacity)
+    {
+        if (opacity <= 0f) return;
+        using var attributes = new ImageAttributes();
+        var matrix = new ColorMatrix { Matrix33 = Math.Clamp(opacity, 0f, 1f) };
+        attributes.SetColorMatrix(matrix, ColorMatrixFlag.Default,
+            ColorAdjustType.Bitmap);
+        g.DrawImage(image, destination,
+            source.X, source.Y, source.Width, source.Height,
+            GraphicsUnit.Pixel, attributes);
     }
 
     internal bool Draw(Graphics g, string? clipName, long elapsedMs,
