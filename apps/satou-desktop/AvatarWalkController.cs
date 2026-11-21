@@ -20,6 +20,16 @@ internal sealed class AvatarWalkController
     private const double AccelFraction = 0.18;
     private const double MaxAccelerationMs = 150;
 
+    // A facing change is committed only after a valid user-initiated step.
+    // The imported standing art is naturally left-facing; its mirror is right.
+    // No movement changes to another model's source artwork.
+    internal static int FacingAfterWalk(int previousFacing, int walkDirection) =>
+        walkDirection is -1 or 1
+            ? walkDirection
+            : previousFacing is -1 or 1 ? previousFacing : -1;
+
+    internal static bool FlipStanding(int facing) => facing == 1;
+
     // Native sprite facing is user-selectable because source walk.png art
     // may arrive from different imports. Invalid values are inert.
     internal static bool FlipSprite(int direction, string? nativeFacing) =>
