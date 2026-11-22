@@ -2,6 +2,17 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2A — Persistent character context (2026-11-22)
+
+D1.5 owner acceptance: 6 focused tests, full 1319 OK (2 skipped), voice
+performance accepted for feature-first development. Managed Settings >
+Memory allows explicit per-character opt-in for bounded local recent
+dialogue across restart, status preview, clear and disable. No old data
+backfill, no cancelled turns, no dialogue history sent automatically
+to managed cloud calls. Existing facts and logs remain independent.
+[Validation guide](docs/S13_D2A_PERSISTENT_CONTEXT_20261122.md).
+15 offline tests added; Windows validation pending.
+
 ## S13-D1.4 — First audio latency (2026-11-22)
 
 D1.3 owner validation: 9 focused tests, full 1306 OK (2 skipped).
