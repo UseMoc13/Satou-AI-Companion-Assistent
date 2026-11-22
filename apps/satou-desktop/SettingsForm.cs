@@ -75,11 +75,14 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receiveLibrary;
     private readonly Func<Dictionary<string, object>, string?>? requestSuggestions;
     private Action<string, JsonElement>? receiveSuggestions;
+    private readonly Func<Dictionary<string, object>, string?>? requestPerception;
+    private Action<string, JsonElement>? receivePerception;
     private readonly Func<Dictionary<string, object>, string?>? requestFacts;
     private Action<string, JsonElement>? receiveFacts;
     public void ApplyFactsResult(string id, JsonElement payload) => receiveFacts?.Invoke(id, payload);
     public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
     public void ApplySuggestionsResult(string id, JsonElement payload) => receiveSuggestions?.Invoke(id, payload);
+    public void ApplyPerceptionResult(string id, JsonElement payload) => receivePerception?.Invoke(id, payload);
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
     public void ApplyPersonalityResult(string id, JsonElement payload) => receivePersonality?.Invoke(id, payload);
     public void ApplyStudioResult(string id, JsonElement payload) => receiveStudio?.Invoke(id, payload);
@@ -121,7 +124,8 @@ internal sealed class SettingsForm : Form
                         Func<Dictionary<string, object>, string?>? onMemory = null,
                         Func<Dictionary<string, object>, string?>? onLibrary = null,
                         Func<Dictionary<string, object>, string?>? onFacts = null,
-                        Func<Dictionary<string, object>, string?>? onSuggestions = null)
+                        Func<Dictionary<string, object>, string?>? onSuggestions = null,
+                        Func<Dictionary<string, object>, string?>? onPerception = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -148,6 +152,7 @@ internal sealed class SettingsForm : Form
         requestLibrary = onLibrary;
         requestFacts = onFacts;
         requestSuggestions = onSuggestions;
+        requestPerception = onPerception;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -224,6 +229,7 @@ internal sealed class SettingsForm : Form
         if (requestMemory != null) AddPage(BuildMemory());
         if (requestSuggestions != null) AddPage(BuildMemorySuggestions());
         if (requestSuggestions != null) AddPage(BuildTopicAwareness());
+        if (requestPerception != null) AddPage(BuildPerceptionReview());
         if (requestLibrary != null) AddPage(BuildMemoryLibrary());
         AddPage(BuildCapri());
         AddPage(BuildPoseCalibration());
