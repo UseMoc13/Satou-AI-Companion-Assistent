@@ -31,7 +31,7 @@ An example:
   kamu tinggalkan; semoga Arknights jadi selingan yang seru."
 - Local **Shared Memory Library**: `Aktivitas: Arknights` =
   `Sedang mencoba Arknights. Hollow Knight belum tamat.
-  Alasan: ingin variasi karena bosan.`
+  Alasan: bosan.`
 - Local event journal: `save_policy=automatic`,
   `source_character=satou`, `observed_at`, `confirmed_at`.
 
