@@ -128,12 +128,23 @@ class GuiReviewIntegrationTests(unittest.TestCase):
         self.assertEqual(len(self.action("list")["items"]), 1)
         self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
 
-    def test_existing_memory_conflict_requires_manual_review(self):
+    def test_other_game_is_not_a_conflict_in_gui_review(self):
         self.ai._structured_store.add("shared", "satou", "preference", "Game",
                                       "Suka bermain Hollow Knight.")
         entry = self.action("list")["items"][0]
+        self.action("approve", suggestion_id=entry["id"],
+                    expected_content=entry["content"])
+        entries = self.ai._structured_store.list_entries("shared", "satou")
+        self.assertEqual(len(entries), 2)
+        self.assertEqual(self.action("list")["items"], [])
+
+    def test_gui_still_blocks_exact_duplicate_game(self):
+        self.ai._structured_store.add("shared", "satou", "preference", "Game",
+                                      "Suka bermain Arknights.")
+        entry = self.action("list")["items"][0]
         with self.assertRaisesRegex(ValueError, "matching or conflicting"):
-            self.action("approve", suggestion_id=entry["id"], expected_content=entry["content"])
+            self.action("approve", suggestion_id=entry["id"],
+                        expected_content=entry["content"])
         self.assertEqual(len(self.action("list")["items"]), 1)
 
     def test_wrong_character_does_not_mutate(self):
