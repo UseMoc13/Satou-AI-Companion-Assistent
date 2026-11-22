@@ -231,6 +231,9 @@ class KnowledgeContextTests(unittest.TestCase):
     def test_cloud_override_does_not_forward_stored_web_evidence(self):
         self.ai.settings.enable_cloud = True
         self.ai.settings.gemini_key = "test"
+        # Test-only authorization; no network request is made (mock provider).
+        self.ai.settings.gemini_model = "gemini-3.5-flash-lite"
+        self.ai.settings.gemini_free_project_confirmed = True
         self.ai.cloud = Mock()
         self.ai.cloud.chat.return_value = "Cloud response"
         self.ai.reply("!cloud Jelaskan informasi Arknights")
