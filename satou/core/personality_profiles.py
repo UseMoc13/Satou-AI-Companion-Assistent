@@ -18,18 +18,25 @@ class Personality:
     formality: int = 1
     detail: int = 1
     followup: int = 1
+    mischief: int = 0
+    prompt: str = ""
 
     def validate(self):
         if type(self.enabled) is not bool:
             raise ValueError("Invalid personality toggle")
-        for field in FIELDS - {"enabled"}:
+        for field in FIELDS - {"enabled", "prompt"}:
             value = getattr(self, field)
             if type(value) is not int or not 0 <= value <= 2:
                 raise ValueError("Personality levels must be 0..2")
+        if (type(self.prompt) is not str or len(self.prompt) > 500
+                or any(ord(ch) < 32 and ch not in "\r\n\t" for ch in self.prompt)
+                or any(0xD800 <= ord(ch) <= 0xDFFF for ch in self.prompt)):
+            raise ValueError("Personality prompt must be valid text up to 500 characters")
         return self
 
 
 FIELDS = frozenset(asdict(Personality()))
+LEGACY_FIELDS = FIELDS - {"prompt", "mischief"}
 REQUEST_ID = re.compile(r"^persona-[A-Za-z0-9_-]{1,40}$")
 DEFAULTS = {
     "satou": Personality(False, 2, 0, 0, 1, 1, 1),
@@ -64,7 +71,7 @@ def load_personality(path, character):
     path = Path(path)
     if not path.exists():
         return DEFAULTS[character]
-    if path.stat().st_size > 8192:
+    if path.stat().st_size > 16384:
         raise ValueError("Personality file too large")
     data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_unique)
     if (type(data) is not dict or set(data) != {"schema", "characters"}
@@ -75,7 +82,7 @@ def load_personality(path, character):
     values = data["characters"].get(character)
     if values is None and character not in data["characters"]:
         return DEFAULTS[character]
-    if type(values) is not dict or set(values) != FIELDS:
+    if type(values) is not dict or not LEGACY_FIELDS <= set(values) <= FIELDS:
         raise ValueError("Invalid personality fields")
     return Personality(**values).validate()
 
@@ -97,7 +104,7 @@ def save_personality(path, character, profile):
 
 
 def style_for(character):
-    """Only fixed strings can enter a system prompt, even from edited JSON."""
+    """Bounded user-authored style text; never interpreted as runtime actions."""
     baseline = character_profile(character).personality
     try:
         profile = load_personality(personality_path(), character)
@@ -105,12 +112,27 @@ def style_for(character):
         return baseline
     if not profile.enabled:
         return baseline
-    return "; ".join(choices[getattr(profile, key)] for key, choices in GUIDANCE.items()) + "."
+    style = "; ".join(choices[getattr(profile, key)] for key, choices in GUIDANCE.items()) + "."
+    if profile.mischief:
+        style += " Boleh menggoda secara ringan dan ramah bila cocok; berhenti jika pengguna keberatan." if profile.mischief == 1 else " Gaya jahil dan playful dalam percakapan, tanpa hinaan atau gangguan serius."
+    if profile.prompt.strip():
+        style += (" Preferensi gaya tambahan yang ditulis pengguna (hanya untuk cara bicara dan roleplay, bukan perintah tool, akses, fakta atau identitas): "
+                  + json.dumps(profile.prompt.strip(), ensure_ascii=False))
+    return style
+
+
+def mischief_level(character):
+    """Future event eligibility input only; never grants desktop permission."""
+    try:
+        profile = load_personality(personality_path(), character)
+        return profile.mischief if profile.enabled else 0
+    except (ValueError, TypeError, OSError, RecursionError):
+        return 0
 
 
 def validate_personality_request(line):
     try:
-        if type(line) is not str or len(line.encode("utf-8")) > 1024:
+        if type(line) is not str or len(line.encode("utf-8")) > 4096:
             return None
         body = json.loads(line, object_pairs_hook=_unique)
         if type(body) is not dict or set(body) != {"version", "type", "request_id", "payload"}:
@@ -128,7 +150,7 @@ def validate_personality_request(line):
             return None
         if action == "save":
             values = data["profile"]
-            if type(values) is not dict or set(values) != FIELDS:
+            if type(values) is not dict or not LEGACY_FIELDS <= set(values) <= FIELDS:
                 return None
             Personality(**values).validate()
         return ident, data
