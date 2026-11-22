@@ -153,6 +153,27 @@ class StructuredStoreTests(unittest.TestCase):
         self.assertIsNone(self.store.direct_recall("Tolong buka proyek Aurora", "capri"))
         self.assertIsNone(self.store.direct_recall("Apa fungsi proyek ini?", "capri"))
 
+    def test_direct_recall_terminal_punctuation(self):
+        self.store.add("shared", "capri", "project", "Aurora",
+                       "Aplikasi desktop untuk belajar Python.")
+        query = "Apa yang kamu ingat tentang proyekku?"
+        answer = self.store.direct_recall(query, "satou")
+        self.assertEqual(
+            answer,
+            "Berdasarkan memori yang kamu simpan: Aurora: Aplikasi desktop untuk belajar Python."
+        )
+        self.assertFalse(answer.endswith(".."))
+        # A memory without closing punctuation should still end naturally.
+        self.store.delete(
+            "shared", "capri", self.store.list_entries("shared", "capri")[0]["id"]
+        )
+        self.store.add("shared", "capri", "project", "Aurora",
+                       "Aplikasi desktop untuk belajar Python")
+        self.assertEqual(
+            self.store.direct_recall(query, "satou"),
+            "Berdasarkan memori yang kamu simpan: Aurora: Aplikasi desktop untuk belajar Python."
+        )
+
     def test_unicode_and_strict_packet_envelope(self):
         line = packet("add", category="note", title="Catatan 日", content="日"*280)
         result = validate_library_request(line)
