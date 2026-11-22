@@ -98,7 +98,7 @@ Expected acceptance:
 1. With toggle OFF, no new suggestions appear.
 2. With toggle ON, a completed clear local statement creates only
    a pending proposal. An uncertain/negated/sensitive statement creates
-   none; cloud responses and canceled voice turns create none.
+   none; cloud responses and canceled streaming turns create none.
 3. Restart and switch Satou/Capri; the shared pending proposal remains.
 4. Approve one dummy proposal, restart and ask both characters a
    relevant recall question. Both may use the approved shared item.
