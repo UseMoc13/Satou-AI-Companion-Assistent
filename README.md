@@ -2,6 +2,16 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-C2 — Live character switching (2026-11-22)
+
+Owner C1 hotfix: full 1236 tests OK, 2 skipped, both characters started.
+Managed sessions can request Satou/Capri from Appearance or the avatar
+context menu. Idle-only authoritative switching keeps one provider and STT,
+restores independent in-memory histories and uses shared user facts.
+Supertonic remains primary. No restart, new model or tool permissions.
+[Acceptance guide](docs/S13_C2_LIVE_CHARACTER_SWITCH_20261122.md).
+16 offline tests added; Windows validation pending.
+
 ## S13-C1 — Managed character sessions (2026-11-22)
 
 Owner validation B4: 11 focused tests and full 1219 discovered, 2 skipped.
