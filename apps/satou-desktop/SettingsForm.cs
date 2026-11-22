@@ -1139,8 +1139,12 @@ internal sealed class SettingsForm : Form
         var page = NewPage("Appearance");
         var panel = Stack(page);
         panel.Controls.Add(TextLine("Appearance", 38, true));
+        bool managedCharacter = Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1" &&
+            (Environment.GetEnvironmentVariable("SATOU_MANAGED_CHARACTER") is "satou" or "capri");
         panel.Controls.Add(TextLine(
-            "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 35));
+            managedCharacter
+                ? "Identitas dan model visual terikat pada sesi. Pilih karakter lain saat startup."
+                : "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 50));
         panel.Controls.Add(TextLine("Model visual", 28, true));
         var packChoice = new ComboBox
         {
@@ -1148,6 +1152,7 @@ internal sealed class SettingsForm : Form
             FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground,
         };
         DarkNative(packChoice);
+        packChoice.Enabled = !managedCharacter;
         string NoteFor(string id) => id switch
         {
             "capri-desktop" => "Capri Desktop (utama): sprite animasi asli. Credit: lachydotmcg/capri-desktop; nonkomersial.",
@@ -1188,10 +1193,10 @@ internal sealed class SettingsForm : Form
             }
             else packNote.Text = NoteFor(getPack());
         };
-        panel.Controls.Add(SettingRow("Karakter aktif", "Satu karakter dimuat pada satu waktu.", packChoice, 88));
+        panel.Controls.Add(SettingRow("Karakter aktif", managedCharacter ? "Terikat pada karakter sesi." : "Satu karakter dimuat pada satu waktu.", packChoice, 88));
         panel.Controls.Add(MakeButton("+ Tambah model (folder manifest)", (_, _) =>
         {
-            if (projectRoot == null) return;
+            if (projectRoot == null || managedCharacter) return;
             using var picker = new FolderBrowserDialog { Description = "Pilih folder model PNG dengan manifest.json" };
             if (picker.ShowDialog(this) != DialogResult.OK) return;
             try
@@ -1206,7 +1211,7 @@ internal sealed class SettingsForm : Form
         }));
         panel.Controls.Add(MakeButton("Hapus model dari daftar", (_, _) =>
         {
-            if (projectRoot == null || packChoice.SelectedIndex <= 0) return;
+            if (projectRoot == null || managedCharacter || packChoice.SelectedIndex <= 0) return;
             var id = ids[packChoice.SelectedIndex];
             if (id == AvatarPackStore.CorePackId)
             {
