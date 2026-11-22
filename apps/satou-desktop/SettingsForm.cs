@@ -279,7 +279,7 @@ internal sealed class SettingsForm : Form
         var panel = Stack(page);
         panel.Controls.Add(TextLine("Structured Memory Library", 40, true));
         panel.Controls.Add(TextLine(
-            "Tambah catatan secara manual. Shared User tersedia untuk Satou dan Capri, sementara Character Experience hanya untuk karakter terpilih. Maks. 24 catatan per ruang. Disimpan di SQLite lokal tanpa enkripsi; jangan masukkan sandi atau informasi sensitif.",
+            "Tambah catatan manual untuk Shared User atau Character Experience (24 catatan per ruang). Pengelolaan fakta lama ada di bagian Legacy Facts di bawah halaman ini. Data SQLite lokal tanpa enkripsi; jangan masukkan sandi atau informasi sensitif.",
             110));
         var character = MakeChoice(new[] { "Satou", "Capri" },
             getPack() == "capri-desktop" ? 1 : 0);
