@@ -164,6 +164,27 @@ try
         ["SATOU_TOPIC_TRACKING_ENABLED"] = "true;upload",
     }, out _), "unsafe topic toggle rejected");
 
+    // S13-D2D2A: perception consent and expiry are explicit, OFF by default.
+    Verify(inputs["SATOU_PERCEPTION_ENABLED"] == "false",
+           "Perception Ledger defaults OFF");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_PERCEPTION_ENABLED"] = "true",
+        ["SATOU_PERCEPTION_RETENTION_DAYS"] = "3",
+    }, out _), "Perception Ledger opt-in and short retention saved");
+    var perceptions = SafeEnvSettings.Read(root);
+    Verify(perceptions["SATOU_PERCEPTION_ENABLED"] == "true" &&
+           perceptions["SATOU_PERCEPTION_RETENTION_DAYS"] == "3",
+           "Perception Ledger config round trip");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_PERCEPTION_ENABLED"] = "true;publish",
+    }, out _), "tampered perception toggle rejected");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_PERCEPTION_RETENTION_DAYS"] = "365",
+    }, out _), "long perception retention rejected");
+    Verify(File.ReadAllText(Path.Combine(root, ".env")).Contains(
+           "GEMINI_API_KEY=private_dummy_secret"),
+           "perception options preserve unrelated credentials");
+
 
 
     Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
