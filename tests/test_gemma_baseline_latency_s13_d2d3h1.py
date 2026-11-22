@@ -82,7 +82,11 @@ class GemmaBaselineLatencyTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertTrue(any("latency_reply_ms=" in line for line in output))
         self.assertTrue(any("Latensi reply: median=" in line for line in output))
-        self.assertFalse(any("Model: " in line for line in output))
+        # The report header legitimately includes "Model: gemma3:4b".
+        # --metrics-only suppresses response lines, not model metadata.
+        self.assertTrue(any("Model: gemma3:4b" in line for line in output))
+        self.assertFalse(any(line.startswith("  Model: ") for line in output))
+        self.assertFalse(any("Oke, semoga proyek Python-mu" in line for line in output))
 
 
 if __name__ == "__main__":
