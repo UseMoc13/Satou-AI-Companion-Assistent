@@ -359,8 +359,9 @@ class Assistant:
             CONCISE_VOICE_RULE, VOICE_NATURALNESS_RULE, is_explicit_detailed_request,
         )
         concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
-        context = self._memory_context(prompt)
-        context += self._structured_context(prompt, backend)
+        context = [] if backend == 'cloud' else self._memory_context(prompt)
+        if backend != 'cloud':
+            context += self._structured_context(prompt, backend)
         msgs = [
             {'role': 'system', 'content': self._system_prompt(context) + self._dialogue_guidance(backend)},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
@@ -392,15 +393,23 @@ class Assistant:
         msgs += self._history_for(backend) + [{'role': 'user', 'content': prompt}]
 
         if backend == "cloud":
-            if not self.settings.enable_cloud:
-                raise ValueError("Cloud dinonaktifkan")
-            if not self.settings.gemini_key:
-                raise ValueError("GEMINI_API_KEY belum tersedia")
-            answer = self.cloud.chat(msgs)
+            answer = self._free_cloud_chat(msgs)
             if cancel is not None and cancel.is_set():
                 return
-            yield answer
-        else:
+            if answer is None:
+                # Rebuild full LOCAL context only after the cloud call fails.
+                backend = "chat"
+                local_context = self._memory_context(prompt)
+                local_context += self._structured_context(prompt, backend)
+                msgs[0] = {'role': 'system', 'content':
+                           self._system_prompt(local_context) + self._dialogue_guidance(backend)}
+                local_knowledge = self._knowledge_context(prompt)
+                if local_knowledge:
+                    msgs.insert(-1, {'role': 'system', 'content': local_knowledge})
+                msgs[-1:-1] = self._history_for(backend)
+            else:
+                yield answer
+        if backend != "cloud":
             model = self.settings.fast_model if backend == "fast" else self.settings.chat_model
             chunks = []
             first_token = True
@@ -566,7 +575,8 @@ class Assistant:
             self.memory.remember_fact(fact.owner, fact.key, fact.value)
 
     def _save_stream_turn(self, prompt: str, answer: str, *, backend='local') -> None:
-        self._maybe_capture_fact(prompt)
+        if backend != 'cloud':
+            self._maybe_capture_fact(prompt)
         self._maybe_suggest_memory(prompt, backend=backend)
         self.history += [
             {'role': 'user', 'content': prompt},
