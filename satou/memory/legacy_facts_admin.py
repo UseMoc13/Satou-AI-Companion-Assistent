@@ -36,11 +36,14 @@ def validate_facts_request(line):
                 or type(data["page"]) is not int or not 0 <= data["page"] <= 999):
             return None
         if data["action"] in ("edit", "delete"):
-            required |= {"entry_id", "key"}
+            required |= {"entry_id", "key", "expected_value"}
             if (type(data.get("entry_id")) is not int or data["entry_id"] <= 0
                     or type(data.get("key")) is not str or data["key"] not in KEYS):
                 return None
             if data["owner"] == "assistant" and data["key"] == "name":
+                return None
+            prior = data.get("expected_value")
+            if type(prior) is not str or not 2 <= len(prior) <= 150:
                 return None
         if data["action"] == "edit":
             required.add("value")
