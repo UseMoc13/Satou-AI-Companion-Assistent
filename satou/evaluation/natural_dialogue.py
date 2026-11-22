@@ -168,7 +168,10 @@ def validate_loopback_url(url: str) -> str:
 
 
 def _synthetic_assistant(root: Path, scenario: DialogueScenario,
-                         *, url: str, model: str) -> Assistant:
+                         *, url: str, model: str,
+                         character_id: str = "satou") -> Assistant:
+    if character_id not in {"satou", "capri"}:
+        raise ValueError("Unsupported synthetic character")
     settings = configure_character(Settings(
         data_dir=root,
         workspace=root / "workspace",
@@ -195,7 +198,7 @@ def _synthetic_assistant(root: Path, scenario: DialogueScenario,
         window_inspection_enabled=False,
         web_cache_enabled=False,
         web_search_mode="off",
-    ), "satou")
+    ), character_id)
     assistant = Assistant(settings)
     if scenario.prior_topic:
         seed = _SEED[scenario.prior_topic]
