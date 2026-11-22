@@ -7,7 +7,9 @@ Status: **committed; requires Windows tests, .NET build/smoke and manual verific
 The prior D2D1 branch has **1,558 Python tests OK (2 skipped)**,
 plus a successful in-terminal privacy test and topic counts that stayed
 unchanged on `jangan diingat`. D2D2A is a **new** isolated, optional
-capability, not an auto-enabled feature.
+capability, not an auto-enabled feature. It adds **30 focused tests**:
+**1,588 total (2 skipped) is the expected count**, not a verified
+Windows regression result.
 
 ## What exists
 
