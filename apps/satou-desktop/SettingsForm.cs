@@ -73,6 +73,9 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receiveMemory;
     private readonly Func<Dictionary<string, object>, string?>? requestLibrary;
     private Action<string, JsonElement>? receiveLibrary;
+    private readonly Func<Dictionary<string, object>, string?>? requestFacts;
+    private Action<string, JsonElement>? receiveFacts;
+    public void ApplyFactsResult(string id, JsonElement payload) => receiveFacts?.Invoke(id, payload);
     public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
     public void ApplyPersonalityResult(string id, JsonElement payload) => receivePersonality?.Invoke(id, payload);
@@ -113,7 +116,8 @@ internal sealed class SettingsForm : Form
                         Func<Dictionary<string, object>, string?>? onStudio = null,
                         Func<Dictionary<string, object>, string?>? onPersonality = null,
                         Func<Dictionary<string, object>, string?>? onMemory = null,
-                        Func<Dictionary<string, object>, string?>? onLibrary = null)
+                        Func<Dictionary<string, object>, string?>? onLibrary = null,
+                        Func<Dictionary<string, object>, string?>? onFacts = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -138,6 +142,7 @@ internal sealed class SettingsForm : Form
         requestPersonality = onPersonality;
         requestMemory = onMemory;
         requestLibrary = onLibrary;
+        requestFacts = onFacts;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -509,7 +514,259 @@ internal sealed class SettingsForm : Form
             "Memori ini hanya memengaruhi jawaban lokal yang relevan. Isi catatan diperlakukan sebagai data, bukan instruksi komputer. Catatan lama dari perintah /remember-fact tetap terpisah dan tidak dimigrasikan. Penghapusan tidak menghapus backup maupun log lama.",
             120));
         RefreshButtons();
+        if (requestFacts != null) BuildLegacyFactsSection(panel, character);
         return page;
+    }
+
+    private void BuildLegacyFactsSection(FlowLayoutPanel panel, ComboBox character)
+    {
+        panel.Controls.Add(TextLine("Legacy Facts — memori fakta lama", 42, true));
+        panel.Controls.Add(TextLine(
+            "Menampilkan langsung tabel companion_facts yang sudah dipakai oleh perintah /remember-fact. Tidak ada migrasi atau duplikasi otomatis. Fakta pengguna berlaku untuk Satou dan Capri; fakta asisten hanya untuk karakter yang dipilih. Maks. 20 fakta per halaman.",
+            112));
+
+        var owner = MakeChoice(new[] { "User (Shared)", "Selected Character" }, 0);
+        panel.Controls.Add(SettingRow("Pemilik fakta", "Fakta pengguna bersama atau fakta asisten per karakter.", owner));
+        var status = TextLine("Muat fakta lama untuk melihat daftar dan sumbernya.", 63);
+        panel.Controls.Add(status);
+        var entries = new ListBox {
+            Width = 540, Height = 158, BackColor = Surface,
+            ForeColor = Foreground, IntegralHeight = false,
+            BorderStyle = BorderStyle.FixedSingle,
+            Font = new Font("Segoe UI", 9.5f),
+        };
+        DarkNative(entries);
+        panel.Controls.Add(entries);
+        var source = TextLine("Sumber: legacy:companion_facts", 66);
+        panel.Controls.Add(source);
+        var editedValue = new TextBox {
+            Width = 540, MaxLength = 150,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle,
+        };
+        DarkNative(editedValue);
+        panel.Controls.Add(TextLine("Nilai fakta terpilih (2–150 karakter; kategori tidak bisa diganti)", 34, true));
+        panel.Controls.Add(editedValue);
+        var records = new List<JsonElement>();
+        int currentPage = 0, total = 0;
+        int? selectedId = null;
+        string? selectedKey = null, selectedOldValue = null, pending = null;
+        bool loaded = false, busy = false;
+        Button? refresh = null, previous = null, next = null, update = null, delete = null;
+        string SelectedCharacter() => character.SelectedIndex == 1 ? "capri" : "satou";
+        string SelectedOwner() => owner.SelectedIndex == 0 ? "user" : "assistant";
+
+        void UpdateButtons()
+        {
+            if (refresh != null) refresh.Enabled = !busy;
+            if (previous != null) previous.Enabled = !busy && loaded && currentPage > 0;
+            if (next != null) next.Enabled = !busy && loaded && ((currentPage + 1) * 20 < total);
+            if (update != null) update.Enabled = !busy && loaded && selectedId.HasValue;
+            if (delete != null) delete.Enabled = !busy && loaded && selectedId.HasValue;
+            owner.Enabled = !busy;
+            // Character selection is shared with the structured memory editor.
+            character.Enabled = !busy;
+            entries.Enabled = !busy && loaded;
+            editedValue.Enabled = !busy && loaded && selectedId.HasValue;
+        }
+        void ResetSection()
+        {
+            loaded = false;
+            currentPage = 0;
+            total = 0;
+            selectedId = null;
+            selectedKey = null;
+            selectedOldValue = null;
+            records.Clear();
+            entries.Items.Clear();
+            editedValue.Clear();
+            status.Text = "Muat fakta lama untuk ruang yang dipilih.";
+            source.Text = "Sumber: legacy:companion_facts";
+            UpdateButtons();
+        }
+        void Submit(string action, int requestedPage)
+        {
+            if (busy || requestedPage < 0 || requestedPage > 999 ||
+                (action != "list" && (!loaded || !selectedId.HasValue || selectedKey == null ||
+                                       selectedOldValue == null)))
+                return;
+            var data = new Dictionary<string, object> {
+                ["character"] = SelectedCharacter(),
+                ["owner"] = SelectedOwner(),
+                ["action"] = action, ["page"] = requestedPage,
+            };
+            if (action is "edit" or "delete")
+            {
+                data["entry_id"] = selectedId!.Value;
+                data["key"] = selectedKey!;
+                data["expected_value"] = selectedOldValue!;
+            }
+            if (action == "edit")
+            {
+                if (editedValue.Text.Trim().Length is < 2 or > 150)
+                {
+                    status.Text = "Isi fakta harus 2–150 karakter.";
+                    return;
+                }
+                if (MessageBox.Show(
+                    "Ubah fakta lama ini secara langsung? Nilai lama akan diganti tanpa membuat salinan.",
+                    "Konfirmasi perubahan fakta", MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question) != DialogResult.Yes) return;
+                data["value"] = editedValue.Text.Trim();
+            }
+            if (action == "delete" &&
+                MessageBox.Show(
+                    "Hapus fakta lama yang dipilih? Catatan di tempat lain dan backup tidak ikut terhapus.",
+                    "Konfirmasi hapus fakta", MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            var id = requestFacts?.Invoke(data);
+            if (id == null)
+            {
+                status.Text = "Runtime belum siap. Gunakan saat idle atau setelah ESC.";
+                return;
+            }
+            pending = id;
+            busy = true;
+            status.Text = "Memeriksa fakta lama di runtime...";
+            UpdateButtons();
+        }
+
+        entries.SelectedIndexChanged += (_, _) =>
+        {
+            int index = entries.SelectedIndex;
+            selectedId = null;
+            selectedKey = null;
+            selectedOldValue = null;
+            editedValue.Clear();
+            if (index >= 0 && index < records.Count)
+            {
+                try
+                {
+                    var row = records[index];
+                    selectedId = row.GetProperty("id").GetInt32();
+                    selectedKey = row.GetProperty("key").GetString();
+                    selectedOldValue = row.GetProperty("value").GetString();
+                    editedValue.Text = selectedOldValue ?? "";
+                    string when = row.GetProperty("updated_at").GetString() ?? "";
+                    int count = row.GetProperty("possible_duplicates").GetArrayLength();
+                    source.Text = "Sumber: legacy:companion_facts · " + selectedKey
+                        + " · diperbarui " + when
+                        + (count > 0 ? "\r\nKemungkinan duplikat di Memory Library: "
+                                      + string.Join(", ", row.GetProperty("possible_duplicates")
+                                          .EnumerateArray().Select(x => x.GetProperty("title").GetString())) : "");
+                }
+                catch (Exception ex) when (ex is KeyNotFoundException or FormatException
+                                            or InvalidOperationException or OverflowException)
+                {
+                    status.Text = "Fakta tidak valid. Refresh daftar.";
+                    selectedId = null;
+                    selectedKey = null;
+                    selectedOldValue = null;
+                    editedValue.Clear();
+                }
+            }
+            UpdateButtons();
+        };
+        owner.SelectedIndexChanged += (_, _) => ResetSection();
+        character.SelectedIndexChanged += (_, _) => ResetSection();
+
+        receiveFacts = (id, payload) =>
+        {
+            if (pending != id) return;
+            pending = null;
+            busy = false;
+            try
+            {
+                var actualCharacter = payload.GetProperty("character").GetString();
+                var actualOwner = payload.GetProperty("owner").GetString();
+                if (actualCharacter != SelectedCharacter() || actualOwner != SelectedOwner())
+                    throw new FormatException("Mismatched owner");
+                string message = payload.GetProperty("message").GetString() ?? "";
+                if (!payload.GetProperty("ok").GetBoolean())
+                {
+                    status.Text = message + " Refresh sebelum mencoba lagi.";
+                    UpdateButtons();
+                    return;
+                }
+                var profile = payload.GetProperty("profile");
+                if (profile.GetProperty("source").GetString() != "legacy:companion_facts" ||
+                    profile.GetProperty("owner").GetString() != actualOwner ||
+                    profile.GetProperty("character").GetString() != actualCharacter ||
+                    profile.GetProperty("page_size").GetInt32() != 20)
+                    throw new FormatException("Unexpected legacy source");
+                int pageNumber = profile.GetProperty("page").GetInt32();
+                int count = profile.GetProperty("total").GetInt32();
+                var items = profile.GetProperty("items");
+                if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() > 20 ||
+                    pageNumber is < 0 or > 999 || count < 0)
+                    throw new FormatException("Invalid facts pagination");
+                var parsed = new List<JsonElement>();
+                foreach (var item in items.EnumerateArray())
+                {
+                    int entryId = item.GetProperty("id").GetInt32();
+                    var rowOwner = item.GetProperty("owner").GetString();
+                    var key = item.GetProperty("key").GetString() ?? "";
+                    var value = item.GetProperty("value").GetString() ?? "";
+                    var duplicates = item.GetProperty("possible_duplicates");
+                    if (entryId <= 0 || rowOwner != actualOwner ||
+                        !new[] { "name", "likes", "project", "other" }.Contains(key) ||
+                        (actualOwner == "assistant" && key == "name") ||
+                        value.Length is < 2 or > 150 ||
+                        duplicates.ValueKind != JsonValueKind.Array ||
+                        duplicates.GetArrayLength() > 2)
+                        throw new FormatException("Unexpected fact entry");
+                    parsed.Add(item.Clone());
+                }
+                loaded = true;
+                currentPage = pageNumber;
+                total = count;
+                records.Clear();
+                records.AddRange(parsed);
+                entries.Items.Clear();
+                foreach (var row in records)
+                {
+                    string val = row.GetProperty("value").GetString() ?? "";
+                    string caption = val.Length > 78 ? val[..78] + "…" : val;
+                    entries.Items.Add("#" + row.GetProperty("id").GetInt32() +
+                        " · " + row.GetProperty("key").GetString() + " · " + caption);
+                }
+                selectedId = null;
+                selectedKey = null;
+                selectedOldValue = null;
+                editedValue.Clear();
+                source.Text = "Sumber: legacy:companion_facts";
+                status.Text = message + " Halaman " + (currentPage + 1)
+                    + " · " + records.Count + " ditampilkan dari " + total + " fakta.";
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException or FormatException
+                                        or InvalidOperationException or OverflowException
+                                        or ArgumentException)
+            {
+                loaded = false;
+                records.Clear();
+                entries.Items.Clear();
+                selectedId = null;
+                selectedKey = null;
+                selectedOldValue = null;
+                status.Text = "Respons fakta tidak valid. Muat ulang.";
+            }
+            UpdateButtons();
+        };
+
+        refresh = MakeButton("Muat / Refresh Legacy Facts", (_, _) => Submit("list", currentPage));
+        previous = MakeButton("Halaman sebelumnya", (_, _) => Submit("list", currentPage - 1));
+        next = MakeButton("Halaman berikutnya", (_, _) => Submit("list", currentPage + 1));
+        update = MakeButton("Perbarui fakta terpilih", (_, _) => Submit("edit", currentPage));
+        delete = MakeButton("Hapus fakta terpilih", (_, _) => Submit("delete", currentPage));
+        panel.Controls.Add(refresh);
+        panel.Controls.Add(previous);
+        panel.Controls.Add(next);
+        panel.Controls.Add(update);
+        panel.Controls.Add(delete);
+        panel.Controls.Add(TextLine(
+            "Fakta nama karakter tetap tidak dapat diubah di sini. Label duplikat hanya saran, bukan sinkronisasi. Mengedit atau menghapus fakta ini tidak mengubah riwayat percakapan, backup, maupun catatan Memory Library yang terpisah.",
+            108));
+        UpdateButtons();
     }
 
     private Panel BuildMemory()
