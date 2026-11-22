@@ -148,6 +148,11 @@ class Settings:
     # S13-D2C3B: additional, separate user opt-in; does not apply to legacy capture.
     memory_auto_save_enabled: bool = _flag("SATOU_MEMORY_AUTO_SAVE_ENABLED", False)
     memory_embeddings: bool = _flag("SATOU_MEMORY_EMBEDDINGS")
+    # S13-D2D1: separate privacy-preserving topic counts, default OFF.
+    topic_tracking_enabled: bool = _flag("SATOU_TOPIC_TRACKING_ENABLED", False)
+    topic_categories: str = os.getenv("SATOU_TOPIC_CATEGORIES",
+                                   "projects,studies,work,coding,games").strip().lower()
+    topic_retention_days: int = int(os.getenv("SATOU_TOPIC_RETENTION_DAYS", "7"))
     # v5.4: explicit read-only Brave search, no automatic network access
     web_search_mode: str = os.getenv("SATOU_WEB_SEARCH_MODE", "off").strip().lower()
     # v5.5: suggest (legacy), smart (local Qwen classifier + consent prompt)
