@@ -101,9 +101,9 @@ class Assistant:
             print("[Satou] Persistent context write unavailable; turn kept in session only.")
 
     def _history_for(self, backend):
-        # Never send managed character dialogue automatically to a cloud backend,
-        # including context restored from disk. Explicit current prompt remains.
-        if backend == "cloud" and getattr(self.settings, "character_id", ""):
+        # All sessions (managed and unmanaged) keep prior dialogue local.
+        # Only the current explicitly submitted !cloud prompt is sent.
+        if backend == "cloud":
             return []
         return self.history[-12:]
 
