@@ -35,7 +35,7 @@ Ledger, capture screenshots or microphone input, or call Gemini.
 
 - With no arguments, the command displays a **plan only**; Qwen is not
   contacted. You must pass `--live-local` to run real inference.
-- Only a hard-coded set of ten synthetic one-turn statements is used.
+- Only a hard-coded set of eleven synthetic one-turn statements is used.
   Nothing from the user's real prompts or memories is imported.
 - Each scenario creates and later removes an independent Windows OS
   temporary directory. Synthetic `topic_engagement.db`,
@@ -72,6 +72,7 @@ Ledger, capture screenshots or microphone input, or call Gemini.
 | `help-request-no-nudge` | Technical support request should come first | No |
 | `correction-no-nudge` | 'Aku tidak sibuk lagi' is a correction | No |
 | `rejected-project-no-nudge` | Dismissed project impression vetoes an initiative | No |
+| `tentative-busy-project` | Tentative project-busyness impression remains *uncertain*, not fact | Yes |
 | `old-project-distractor` | Fake old 'Orion' must not become current project | Yes |
 
 An optional `--cooldown` scenario creates two sequential replies to
@@ -104,7 +105,7 @@ Start with **two genuine local Qwen calls** (OFF vs Gentle):
 python -m scripts.evaluate_natural_dialogue --live-local --case project-off-control --case project-gentle
 ```
 
-Then, if desired, the full ten-case experiment plus a two-turn
+Then, if desired, the full eleven-case experiment plus a two-turn
 same-session cooldown test:
 
 ```powershell
