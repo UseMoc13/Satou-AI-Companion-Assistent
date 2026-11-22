@@ -476,6 +476,17 @@ class Assistant:
         except (OSError, ValueError, sqlite3.Error):
             return None
 
+    def _initiative_naturalness_hint(self, prompt, backend, opportunity, *,
+                                     unmodified=True):
+        """Short privacy-preserving style cue, only in opted-in local chat."""
+        if (self._initiative_mode() == "off" or backend != "chat"
+                or not unmodified or self._no_memory_requested(prompt)):
+            return ""
+        from satou.memory.dialogue_naturalness import natural_activity_guidance
+        return natural_activity_guidance(
+            prompt, self.history, hint_offered=opportunity is not None,
+        )
+
     def _initiative_complete(self, prompt, backend, topic_eligible, opportunity):
         """Charge quotas after successful LOCAL response, never on cancellation."""
         if (self._initiative_mode() == "off" or backend != "chat"
@@ -793,8 +804,10 @@ class Assistant:
         context, prior, dialogue_hint, scoped = self._model_turn_context(prompt, backend)
         initiative_plan = self._initiative_opportunity(
             prompt, backend, unmodified=prompt == text.strip())
+        natural_hint = self._initiative_naturalness_hint(
+            prompt, backend, initiative_plan, unmodified=prompt == text.strip())
         msgs = [{'role':'system','content':self._system_prompt(context) + dialogue_hint
-                 + (initiative_plan[1] if initiative_plan else "")}]
+                 + (initiative_plan[1] if initiative_plan else "") + natural_hint}]
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
@@ -944,9 +957,12 @@ class Assistant:
         context, prior, dialogue_hint, scoped = self._model_turn_context(prompt, backend)
         initiative_plan = self._initiative_opportunity(
             prompt, backend, unmodified=prompt == text.strip())
+        natural_hint = self._initiative_naturalness_hint(
+            prompt, backend, initiative_plan, unmodified=prompt == text.strip())
         msgs = [
             {'role': 'system', 'content': self._system_prompt(context)
-             + dialogue_hint + (initiative_plan[1] if initiative_plan else "")},
+             + dialogue_hint + (initiative_plan[1] if initiative_plan else "")
+             + natural_hint},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
         if getattr(self.settings, "character_id", "") in {"satou", "capri"}:
