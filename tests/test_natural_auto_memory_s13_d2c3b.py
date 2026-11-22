@@ -70,6 +70,7 @@ class AutoDialogueTests(unittest.TestCase):
             data_dir=self.root, enable_cloud=False,
             memory_suggest_enabled=True, memory_conversational_enabled=True,
             memory_auto_save_enabled=True, companion_auto_capture=False,
+            initiative_mode="off",  # Test deterministic D2C3B, not D2D3B.
             companion_memory=False, conversation_log=False,
             knowledge_enabled=False, profile=False,
         ), "satou")
