@@ -196,6 +196,22 @@ class AutoDialogueTests(unittest.TestCase):
         with closing(sqlite3.connect(self.root / "satou.db")) as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM interactions").fetchone()[0], 0)
 
+    def test_voice_veto_skips_persistent_dialogue_and_logs(self):
+        self.ai._persistent_context.configure("satou", True)
+        self.ai.settings = replace(self.ai.settings, conversation_log=True)
+        self.start()
+        before_turns = self.ai._persistent_context.summary("satou")["turns"]
+        with closing(sqlite3.connect(self.root / "satou.db")) as db:
+            before_logs = db.execute("SELECT COUNT(*) FROM interactions").fetchone()[0]
+        chunks = list(self.ai.reply_stream(
+            "Belum tamat, cuma lagi bosen, tapi nggak perlu diingat ya."))
+        self.assertIn("tidak kusimpan", "".join(chunks))
+        self.assertEqual(self.records(), [])
+        self.assertEqual(self.ai._persistent_context.summary("satou")["turns"], before_turns)
+        with closing(sqlite3.connect(self.root / "satou.db")) as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM interactions").fetchone()[0],
+                             before_logs)
+
     def test_cancel_stream_before_reply_completion_never_saves(self):
         self.start()
         gen = self.ai.reply_stream(
