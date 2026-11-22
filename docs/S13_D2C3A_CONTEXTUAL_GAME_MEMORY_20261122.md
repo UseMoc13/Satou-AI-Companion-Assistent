@@ -1,6 +1,6 @@
 # S13-D2C3A — Game Preferences & Grounded Conversational Clarification
 
-Branch: \`feature/s13-d2c3-contextual-game-memory\` (base D2C2)
+Branch: `feature/s13-d2c3-contextual-game-memory` (base D2C2)
 Status: **GitHub implementation; await Windows tests and live voice review**.
 Last verified predecessor D2C2: 1445 unit tests, 2 skipped, dotnet build successful.
 This change adds 23 conversational tests and replaces/extends 3 earlier
@@ -11,7 +11,7 @@ assertions: **1471 tests expected, 2 skipped**, subject to Windows verification.
 1. Game preferences are **multi-valued**: “suka Hollow Knight” does not
    contradict “suka Arknights”. D2C1's pending generic Game record is
    preserved, but GUI review displays the deterministic final curated title
-   \`Game: Arknights\`. On approval it writes that distinct label. Existing
+   `Game: Arknights`. On approval it writes that distinct label. Existing
    legacy and manually created entries are NEVER deleted or overwritten.
    Re-approving the SAME game is still blocked as a duplicate. If any
    title collision occurs (including a long truncated title), manual
@@ -27,8 +27,8 @@ assertions: **1471 tests expected, 2 skipped**, subject to Windows verification.
    “iya” does NOT authorize storage; explicit “ya simpan”, “boleh simpan”,
    “boleh disimpan”, etc. do.
 4. After explicit consent only: one transactional shared Memory Library
-   \`note\` named \`Aktivitas: Arknights\` and one independent local
-   \`confirmed_game_activity\` provenance row are written. The event
+   `note` named `Aktivitas: Arknights` and one independent local
+   `confirmed_game_activity` provenance row are written. The event
    records source character, current game, interpreted mode, previous
    game, previous evidence type (liked/played), completion status
    explicitly given by user (if any), observation and confirmation times.
@@ -48,21 +48,21 @@ assertions: **1471 tests expected, 2 skipped**, subject to Windows verification.
 
 Keep memory suggestions enabled:
 
-\`\`\`ini
+```ini
 SATOU_MEMORY_SUGGEST_ENABLED=true
 SATOU_MEMORY_CONVERSATIONAL_ENABLED=true
 SATOU_COMPANION_AUTO_CAPTURE=false
-\`\`\`
+```
 
-\`SATOU_MEMORY_CONVERSATIONAL_ENABLED=false\` by default. This new mode
-does NOT reenable the old direct-write \`COMPANION_AUTO_CAPTURE\`. It uses
+`SATOU_MEMORY_CONVERSATIONAL_ENABLED=false` by default. This new mode
+does NOT reenable the old direct-write `COMPANION_AUTO_CAPTURE`. It uses
 only the installed local Qwen model, does not send facts to Gemini and
 does not upgrade the Google billing tier. Restart the Python runtime
-after editing \`.env\`.
+after editing `.env`.
 
 ## Test on Windows
 
-\`\`\`powershell
+```powershell
 git fetch origin
 git switch --track origin/feature/s13-d2c3-contextual-game-memory
 python -m unittest discover -s tests -p "test_conversational_game_s13_d2c3.py" -v
@@ -70,13 +70,13 @@ python -m unittest discover -s tests -p "test_memory_suggestions_s13_d2c1.py" -v
 python -m unittest discover -s tests -p "test_memory_suggestions_gui_s13_d2c2.py" -v
 python -m unittest discover -s tests -q
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
-\`\`\`
+```
 
 Manual dialogue (use a test account/temporary dataset or a genuine
 existing game memory, never invent fake personal facts in your real DB):
 
-1. Preserve a legacy \`user.likes = Hollow Knight\` (or an existing
-   \`Game\` structured note); do NOT delete it.
+1. Preserve a legacy `user.likes = Hollow Knight` (or an existing
+   `Game` structured note); do NOT delete it.
 2. Type “Sekarang aku lagi main Arknights.” in local GUI chat. After
    a completed reply *which does not already ask a question*, Satou may
    append a grounded question about Hollow Knight. If no earlier
@@ -84,9 +84,9 @@ existing game memory, never invent fake personal facts in your real DB):
 3. Reply “Belum tamat, cuma lagi ingin coba game lain dulu.”. Satou
    should ask “Boleh kusimpan catatan itu?” without writing anything.
 4. Reply “Ya, simpan.”. Memory Library should show
-   \`Aktivitas: Arknights\` with an explicit confirmed summary. The old
+   `Aktivitas: Arknights` with an explicit confirmed summary. The old
    Hollow Knight fact should remain unchanged.
-5. In Memory Review, a separate pending \`Game: Arknights\`
+5. In Memory Review, a separate pending `Game: Arknights`
    *preference* can now be approved alongside Hollow Knight (provided
    no exact same-game duplicate). **Preference is not the same as
    current playing status**, and may require a separate opt-in.
