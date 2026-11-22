@@ -135,7 +135,7 @@ class GameConversationIntegrationTests(unittest.TestCase):
         self.seed_previous()
         self.ask_new()
         clar, _ = self.ai.reply("Aku masih main dua-duanya.")
-        self.assertIn("Sedang", clar.capitalize())
+        self.assertIn("memainkan Arknights", clar)
         self.assertNotIn("belum tamat", clar)
         self.ai.reply("boleh simpan")
         note = self.ai._structured_store.list_entries("shared", "satou")[0]
@@ -204,7 +204,8 @@ class GameConversationIntegrationTests(unittest.TestCase):
         gen = self.ai.reply_stream("Aku lagi main Arknights.")
         self.assertEqual(next(gen), "Wah, ")
         gen.close()
-        self.assertIsNone(self.ai._game_conversation)
+        self.assertIsNotNone(self.ai._game_conversation)
+        self.assertIsNone(self.ai._game_conversation.pending)
         self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
 
     def test_stop_after_first_followup_chunk_does_not_commit_pending(self):
