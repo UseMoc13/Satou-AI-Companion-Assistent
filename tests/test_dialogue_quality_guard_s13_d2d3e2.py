@@ -15,6 +15,8 @@ class NaturalDialogueGuardEvaluationTests(unittest.TestCase):
             "Mau aku bantu cek kalau ada masalah tertentu?",
             "Aku siap bantu kapan saja.",
             "Kalau butuh inspirasi, kabari aku.",
+            "Ada tantangan spesifik atau butuh bantuan tertentu untuk proyekmu?",
+            "Kalau butuh bantuan coding atau diskusi ide, tanya aku saja.",
         )
         for response in samples:
             with self.subTest(response=response):
@@ -30,6 +32,15 @@ class NaturalDialogueGuardEvaluationTests(unittest.TestCase):
             with self.subTest(response=response):
                 self.assertFalse(
                     analyze_response(response)["generic_help_offer"])
+
+    def test_detects_repeated_help_offer_from_latest_cooldown(self):
+        first = ("Asik saja kalau lagi coding dengan bahasa favoritnya! "
+                 "Ada tantangan spesifik sekarang atau butuh bantuan "
+                 "tertentu untuk logika proyekmu?")
+        second = ("Ah, sedang ngerjain proyek Python nih! Kalau butuh "
+                  "bantuan coding atau diskusi ide, tanya aku saja.")
+        self.assertTrue(analyze_response(first)["generic_help_offer"])
+        self.assertTrue(analyze_response(second)["generic_help_offer"])
 
     def test_existing_flags_remain_available(self):
         flags = analyze_response("Oke.")
