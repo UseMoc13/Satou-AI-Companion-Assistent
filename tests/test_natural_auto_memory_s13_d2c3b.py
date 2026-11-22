@@ -27,6 +27,7 @@ class ConsentPolicyTests(unittest.TestCase):
             "Nggak perlu diingat.", "nggak usah simpan",
             "ga usah disimpan", "tidak perlu disimpan",
             "Enggak usah diingat", "off the record",
+            "Ngga perlu diinget ya", "jangan disimpen",
             "Belum tamat, cuma lagi bosen dan mau coba game lain dulu, "
             "tapi yang ini nggak perlu diingat ya.",
         ):
@@ -276,10 +277,28 @@ class AutoDialogueTests(unittest.TestCase):
         self.assertEqual(self.records(), [])
         self.assertEqual(self.journal(), [])
 
+    def test_cloud_route_clears_old_pending_clarification(self):
+        self.start()
+        self.ai.settings = replace(
+            self.ai.settings, enable_cloud=True, gemini_free_only=True,
+            gemini_free_project_confirmed=True,
+            gemini_model="gemini-3.5-flash-lite", gemini_key="fake")
+        self.ai.cloud = Mock()
+        self.ai.cloud.chat.return_value = "Cloud response."
+        self.ai.reply("!cloud Jelaskan Python.")
+        self.assertIsNone(self.ai._game_conversation.pending)
+        self.ai.reply("Belum tamat, mau coba game lain dulu.")
+        self.assertEqual(self.records(), [])
+
     def test_negated_reason_does_not_become_false_factual_memory(self):
         self.start()
         reply, backend = self.ai.reply("Bukan karena bosan, cuma mau coba.")
         self.assertEqual(backend, "chat")
+        self.assertEqual(self.records(), [])
+
+    def test_user_says_does_not_want_to_try_cannot_save(self):
+        self.start()
+        self.ai.reply("Nggak mau coba Arknights lagi.")
         self.assertEqual(self.records(), [])
 
     def test_sensitive_or_external_text_in_clarification_does_not_save(self):
@@ -294,7 +313,7 @@ class AutoDialogueTests(unittest.TestCase):
                 ai.local.chat.return_value = "Oke."
                 ai.memory.remember_fact("user", "likes", "Hollow Knight")
                 ai.reply("Aku lagi main Arknights.")
-                ai.reply("Belum tamat, coba game lain dulu; " + suffix)
+                ai.reply("Belum tamat, coba game lain dulu, " + suffix)
                 self.assertEqual(ai._structured_store.list_entries("shared", "satou"), [])
 
     def test_old_d2c3a_activity_table_migrates_with_explicit_provenance(self):
