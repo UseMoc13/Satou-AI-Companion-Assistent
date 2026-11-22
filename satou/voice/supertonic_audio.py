@@ -6,11 +6,83 @@ mixer initialization per reply and always releases it on exit.
 from __future__ import annotations
 
 from contextlib import contextmanager
+import re
 import time
 import wave
 from pathlib import Path
 
 from satou.voice.live_stream import SentenceAccumulator
+from satou.voice.text_cleaner import speech_text
+
+
+class TailAwareSentenceAccumulator:
+    """Bounded sentence-first streaming with room for a short sentence ending.
+
+    The configured size is a soft target, not an immediate cut. Wait for a
+    natural sentence end within a 40-character lookahead. For longer
+    sentences, split on a word (prefer a clause) while reserving a useful
+    continuation. No additional LLM call or rewritten text.
+    """
+    _boundary = re.compile(r"(?<=[.!?。！？])\s+")
+    _clause = re.compile(r"(?<=[,;:])\s+")
+
+    def __init__(self, max_chars=145):
+        if not 30 <= max_chars <= 280:
+            raise ValueError("Natural streaming target must be 30..280")
+        self.max_chars = max_chars
+        self.hard_chars = min(280, max_chars + 40)
+        self.split_target = min(max_chars, self.hard_chars - 40)
+        self.buffer = ""
+
+    def _drain(self, final=False):
+        ready = []
+        while self.buffer:
+            self.buffer = self.buffer.lstrip()
+            if not self.buffer:
+                break
+            boundary = self._boundary.search(self.buffer)
+            if boundary and boundary.start() <= self.hard_chars:
+                # Emit completed sentences immediately, as before.
+                cut = boundary.end()
+            elif len(self.buffer) <= self.hard_chars:
+                if not final:
+                    break
+                cut = len(self.buffer)
+            else:
+                # The extra lookahead before a forced cut prevents leaving
+                # one or two words as a separate final audio chunk.
+                window = self.buffer[:self.split_target + 1]
+                cuts = [m.start() for m in re.finditer(r"\s+", window)
+                        if m.start() >= 20]
+                clauses = [m.start() for m in self._clause.finditer(window)
+                           if m.start() >= max(20, self.split_target * .65)]
+                if clauses:
+                    cut = clauses[-1]
+                elif cuts:
+                    cut = cuts[-1]
+                else:
+                    # A long individual word must not be sliced mid-word.
+                    word_end = re.search(r"\s", self.buffer)
+                    if word_end and word_end.start() <= 300:
+                        cut = word_end.start()
+                    elif len(self.buffer) <= 300:
+                        if not final:
+                            break
+                        cut = len(self.buffer)
+                    else:
+                        raise ValueError("Unbroken speech token exceeds 300 characters")
+            candidate = speech_text(self.buffer[:cut])
+            self.buffer = self.buffer[cut:]
+            if candidate:
+                ready.append(candidate)
+        return ready
+
+    def feed(self, token):
+        self.buffer += token
+        return self._drain()
+
+    def finish(self):
+        return self._drain(final=True)
 
 
 class CoalescingAccumulator:
@@ -21,11 +93,12 @@ class CoalescingAccumulator:
     an optional tradeoff between first-audio latency and sound continuity.
     """
 
-    def __init__(self, max_chars: int = 145, min_chars: int = 35):
+    def __init__(self, max_chars: int = 145, min_chars: int = 35, *, tail_aware=False):
         if not 0 <= min_chars <= max_chars:
             raise ValueError("Invalid minimum Supertonic streaming chunk size")
-        self.sentences = SentenceAccumulator(max_chars)
-        self.max_chars = max_chars
+        self.sentences = (TailAwareSentenceAccumulator(max_chars) if tail_aware
+                          else SentenceAccumulator(max_chars))
+        self.max_chars = self.sentences.hard_chars if tail_aware else max_chars
         self.min_chars = min_chars
         self.pending = ""
 
