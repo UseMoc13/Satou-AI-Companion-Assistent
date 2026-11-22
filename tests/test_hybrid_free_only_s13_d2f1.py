@@ -129,6 +129,18 @@ class HybridIntegrationTests(unittest.TestCase):
             self.assertNotIn(secret, outbound)
         self.assertEqual(self.ai._persistent_context.history("satou"), [])
 
+    def test_unmanaged_session_never_forwards_previous_turns(self):
+        self.ai.settings = replace(self.ai.settings, character_id="")
+        self.ai.history = [
+            {"role": "user", "content": "PRIVATE_UNMANAGED_USER"},
+            {"role": "assistant", "content": "PRIVATE_UNMANAGED_ASSISTANT"},
+        ]
+        answer, backend = self.ai.reply("!cloud Jelaskan Python.")
+        self.assertEqual((answer, backend), ("Jawaban Gemini.", "cloud"))
+        payload = str(self.ai.cloud.chat.call_args.args[0])
+        self.assertNotIn("PRIVATE_UNMANAGED_USER", payload)
+        self.assertNotIn("PRIVATE_UNMANAGED_ASSISTANT", payload)
+
     def test_no_legacy_auto_capture_from_cloud(self):
         self.ai.settings = replace(self.ai.settings, companion_auto_capture=True)
         self.ai.reply("!cloud Aku suka bermain Arknights.")
