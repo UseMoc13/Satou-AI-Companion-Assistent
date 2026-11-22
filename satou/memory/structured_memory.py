@@ -43,6 +43,10 @@ def _validate_target(scope, character):
 
 
 def _validate_text(value, maximum, name, *, multiline=False):
+    if multiline and type(value) is str:
+        # Windows multiline TextBox uses CRLF; normalize before checking
+        # length and control codes. Standalone CR remains disallowed.
+        value = value.replace("\r\n", "\n")
     if type(value) is not str or not 2 <= len(value.strip()) <= maximum:
         raise ValueError(f"Invalid memory {name}")
     if any(0xD800 <= ord(ch) <= 0xDFFF or
