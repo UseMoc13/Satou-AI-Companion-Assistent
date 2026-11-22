@@ -807,8 +807,10 @@ class Assistant:
             prompt, backend, unmodified=prompt == text.strip())
         natural_hint = self._initiative_naturalness_hint(
             prompt, backend, initiative_plan, unmodified=prompt == text.strip())
+        from satou.memory.dialogue_intent import compatible_initiative_guidance
+        initiative_hint = compatible_initiative_guidance(prompt, initiative_plan)
         msgs = [{'role':'system','content':self._system_prompt(context) + dialogue_hint
-                 + (initiative_plan[1] if initiative_plan else "") + natural_hint}]
+                 + initiative_hint + natural_hint}]
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
@@ -960,9 +962,11 @@ class Assistant:
             prompt, backend, unmodified=prompt == text.strip())
         natural_hint = self._initiative_naturalness_hint(
             prompt, backend, initiative_plan, unmodified=prompt == text.strip())
+        from satou.memory.dialogue_intent import compatible_initiative_guidance
+        initiative_hint = compatible_initiative_guidance(prompt, initiative_plan)
         msgs = [
             {'role': 'system', 'content': self._system_prompt(context)
-             + dialogue_hint + (initiative_plan[1] if initiative_plan else "")
+             + dialogue_hint + initiative_hint
              + natural_hint},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
