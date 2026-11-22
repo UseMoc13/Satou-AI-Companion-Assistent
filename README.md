@@ -2,6 +2,15 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2B2 — Legacy Facts Manager (2026-11-22)
+
+Shared User and Character Experience structured library remain independent.
+Settings > Memory Library now also shows existing approved companion_facts
+directly (paged), including owner/source, in-place user-approved edit/delete,
+stale-value check, and read-only possible duplicate hints. No migration.
+Satou/Capri assistant facts stay isolated. No new model or permission.
+[Validation and privacy guide](docs/S13_D2B2_LEGACY_FACTS_20261122.md).
+20 offline tests added; Windows build, regression and GUI acceptance pending.
 ## S13-D2B — Structured Memory Library (2026-11-22)
 
 D2A.1 owner acceptance: 11/11 recall tests, full 1345 tests OK
