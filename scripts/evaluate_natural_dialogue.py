@@ -121,6 +121,8 @@ def main(argv=None, *, emit=print, run=execute_scenario,
                 emit("  Qwen: " + terminal_safe(item["response"]))
         emit(f"  Jawaban identik: {pair['same_reply']} "
              "(indikator repetisi, bukan nilai kualitas final).")
+        emit(f"  Tawaran bantuan berulang: {pair['repeated_help_offer']} "
+             "(indikator heuristik, wajib review manual).")
     emit("[D2D3D] Evaluasi selesai. Review manual masih diperlukan: "
          "pertanyaan natural atau mengganggu tidak dapat diputuskan oleh regex.")
     return 0
