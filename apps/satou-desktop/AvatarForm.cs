@@ -2000,7 +2000,8 @@ public sealed class AvatarForm : Form
                 RequestWalk, RequestVerticalMove, StopWalk, PreviewCalibrationPose,
                 managedPack == null ? null : RequestCharacterSwitch,
                 managedPack == null ? null : RequestStudio,
-                managedPack == null ? null : RequestPersonality
+                managedPack == null ? null : RequestPersonality,
+                managedPack == null ? null : RequestMemory
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
@@ -2070,6 +2071,8 @@ public sealed class AvatarForm : Form
     private string? RequestStudio(Dictionary<string, object> payload) => RequestProfile("studio", payload);
 
     private string? RequestPersonality(Dictionary<string, object> payload) => RequestProfile("persona", payload);
+
+    private string? RequestMemory(Dictionary<string, object> payload) => RequestProfile("memory", payload);
 
     private string? RequestProfile(string kind, Dictionary<string, object> payload)
     {
@@ -2472,7 +2475,7 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
-                if (packetType is "studio.result" or "persona.result")
+                if (packetType is "studio.result" or "persona.result" or "memory.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
                         studioId.ValueKind != JsonValueKind.String) continue;
@@ -2482,7 +2485,8 @@ public sealed class AvatarForm : Form
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed || ident == null || pendingStudioRequest != ident) return;
                             pendingStudioRequest = null;
-                            if (packetType == "persona.result") settingsPanel?.ApplyPersonalityResult(ident, result);
+                            if (packetType == "memory.result") settingsPanel?.ApplyMemoryResult(ident, result);
+                            else if (packetType == "persona.result") settingsPanel?.ApplyPersonalityResult(ident, result);
                             else settingsPanel?.ApplyStudioResult(ident, result);
                         }));
                     continue;
