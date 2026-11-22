@@ -30,21 +30,29 @@ class VoiceLayers:
     first: Layer = Layer(2, 18, 0.40)
     second: Layer = Layer(-2.5, 35, 0.40)
     pitch_engine: str = "builtin"
+    extra: tuple[Layer, ...] = ()
+
+    def all_layers(self):
+        return (self.first, self.second, *self.extra)
 
     def validate(self):
-        self.first.validate()
-        self.second.validate()
+        if not isinstance(self.extra, tuple) or len(self.extra) > 2:
+            raise ValueError("At most four layers")
+        for layer in self.all_layers():
+            if not isinstance(layer, Layer):
+                raise ValueError("Invalid layer")
+            layer.validate()
         if self.pitch_engine not in {"builtin", "rubberband", "native"}:
             raise ValueError("Invalid pitch engine")
 
 
-def wav_info(path):
+def wav_info(path, *, max_seconds=46):
     with wave.open(str(path), "rb") as wav:
         rate, frames = wav.getframerate(), wav.getnframes()
         if (wav.getnchannels() != 1 or wav.getsampwidth() != 2
                 or wav.getcomptype() != "NONE" or not 16000 <= rate <= 48000
-                or not 0 < frames <= 46 * rate):
-            raise ValueError("Expected mono PCM16 WAV, 16-48 kHz, <=46 seconds")
+                or not 0 < frames <= max_seconds * rate):
+            raise ValueError("Expected mono PCM16 WAV, 16-48 kHz, within duration limit")
         if len(wav.readframes(frames)) != frames * 2:
             raise ValueError("Truncated WAV")
     return rate, frames
@@ -57,7 +65,10 @@ def layer_filter(settings, rate):
     if settings.pitch_engine == "native":
         raise ValueError("Native DSP does not use an FFmpeg filter")
     parts = []
-    for i, layer in enumerate((settings.first, settings.second), 1):
+    active = [layer for layer in settings.all_layers() if layer.gain > 0]
+    if not active:
+        return "[0:a]anull[out]"
+    for i, layer in enumerate(active, 1):
         ratio = 2 ** (layer.pitch / 12)
         if settings.pitch_engine == "rubberband":
             shift = f"rubberband=tempo=1:pitch={ratio:.9f}:formant=preserved"
@@ -68,9 +79,12 @@ def layer_filter(settings, rate):
             shift = f"asetrate={shifted_rate},aresample={rate},atempo={rate/shifted_rate:.9f}"
         parts.append(f"[copy{i}]{shift},adelay={layer.delay_ms},volume={layer.gain:.6f}[layer{i}]")
     # Static headroom: no sudden normalization jump when delayed tails end.
-    headroom = 1 / (1 + settings.first.gain + settings.second.gain)
-    return ("[0:a]asplit=3[main][copy1][copy2];" + ";".join(parts)
-            + f";[main][layer1][layer2]amix=inputs=3:duration=longest:normalize=0,"
+    headroom = 1 / (1 + sum(layer.gain for layer in active))
+    count = len(active) + 1
+    copies = "".join(f"[copy{i}]" for i in range(1, count))
+    mixed = "".join(f"[layer{i}]" for i in range(1, count))
+    return (f"[0:a]asplit={count}[main]{copies};" + ";".join(parts)
+            + f";[main]{mixed}amix=inputs={count}:duration=longest:normalize=0,"
               f"volume={headroom:.9f}[out]")
 
 
@@ -78,12 +92,12 @@ def apply_layers(source, output, settings, *, ffmpeg=None):
     """Return source unchanged when off; otherwise produce a new styled WAV."""
     source, output = Path(source), Path(output)
     settings.validate()
-    if not settings.enabled:
+    if not settings.enabled or not any(layer.gain for layer in settings.all_layers()):
         return source
     if settings.pitch_engine == "native":
         from satou.voice.voice_dsp import style_wav
         return style_wav(source, output, settings)
-    rate, _ = wav_info(source)
+    rate, _ = wav_info(source, max_seconds=61)
     if source.resolve() == output.resolve() or output.exists():
         raise ValueError("Choose an unused output file")
     if output.suffix.lower() != ".wav":
@@ -101,7 +115,7 @@ def apply_layers(source, output, settings, *, ffmpeg=None):
                                 stderr=subprocess.PIPE, timeout=30, check=False, shell=False)
         if result.returncode:
             raise RuntimeError("Voice layering failed; check FFmpeg filters and selected pitch engine")
-        wav_info(output)
+        wav_info(output, max_seconds=62)
         succeeded = True
         return output
     finally:
