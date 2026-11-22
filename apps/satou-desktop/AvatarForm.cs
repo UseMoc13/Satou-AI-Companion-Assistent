@@ -2465,7 +2465,10 @@ public sealed class AvatarForm : Form
                 detectEncodingFromByteOrderMarks: false, bufferSize: 4096);
             while (await reader.ReadLineAsync() is { } line)
             {
-                if (line.Length > 12_000) continue;
+                if (line.Length > 12_000 &&
+                    (line.Length > 48_000 ||
+                     !line.StartsWith("{\"version\":1,\"type\":\"library.result\",",
+                         StringComparison.Ordinal))) continue;
                 using var packet = JsonDocument.Parse(line);
                 var root = packet.RootElement;
                 if (root.ValueKind != JsonValueKind.Object ||
