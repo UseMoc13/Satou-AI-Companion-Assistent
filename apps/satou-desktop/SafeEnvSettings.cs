@@ -93,7 +93,8 @@ internal static class SafeEnvSettings
               or "SATOU_TOPIC_TRACKING_ENABLED"
               or "SATOU_PERCEPTION_ENABLED"
                 => value is "true" or "false",
-            "SATOU_TOPIC_RETENTION_DAYS" => value is "1" or "3" or "7",
+            "SATOU_TOPIC_RETENTION_DAYS" or "SATOU_PERCEPTION_RETENTION_DAYS"
+                => value is "1" or "3" or "7",
             "SATOU_TOPIC_CATEGORIES" => TopicCategoriesValid(value),
             "SATOU_LANGUAGE" => value is "id" or "en",
             "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
