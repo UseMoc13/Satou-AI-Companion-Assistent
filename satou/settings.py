@@ -60,6 +60,7 @@ class Settings:
     kokoro_speed: float = float(os.getenv("SATOU_KOKORO_SPEED", "1.10"))
     kokoro_threads: int = int(os.getenv("SATOU_KOKORO_THREADS", "4"))
     kokoro_timeout: int = int(os.getenv("SATOU_KOKORO_TIMEOUT", "90"))
+    hybrid_language: str = os.getenv("SATOU_HYBRID_LANGUAGE", "auto").strip().lower()
     voice_studio_enabled: bool = _flag("SATOU_VOICE_STUDIO_ENABLED", False)
     voice_studio_character: str = os.getenv("SATOU_VOICE_STUDIO_CHARACTER", "auto").strip().lower()
     voice_studio_ffmpeg: str = os.getenv("SATOU_VOICE_STUDIO_FFMPEG", "").strip()
