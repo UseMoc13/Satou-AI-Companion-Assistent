@@ -113,6 +113,7 @@ class VisualVoiceFeed:
         self._on_memory = None
         self._on_library = None
         self._on_suggestions = None
+        self._on_perception = None
         self._on_facts = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
@@ -201,6 +202,27 @@ class VisualVoiceFeed:
         if len(data.encode("utf-8")) > 48000:
             return False
         return self._messages.put_latest(_CharacterAck(data))
+
+    def bind_perception_callback(self, callback):
+        self._on_perception = callback
+
+    def publish_perception_result(self, ident, character, ok, message, profile=None):
+        from satou.memory.perception_gui import REQUEST_ID, CHARACTERS
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or REQUEST_ID.fullmatch(ident) is None
+                or character not in CHARACTERS or type(ok) is not bool
+                or type(message) is not str):
+            return False
+        payload = {"character": character, "ok": ok, "message": message[:200]}
+        if profile is not None:
+            payload["profile"] = profile
+        packet = json.dumps({
+            "version": 1, "type": "perception.result",
+            "request_id": ident, "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(packet.encode("utf-8")) > 12000:
+            return False
+        return self._messages.put_latest(_CharacterAck(packet))
 
     def bind_library_callback(self, callback):
         self._on_library = callback
@@ -337,6 +359,16 @@ class VisualVoiceFeed:
                     if suggestion:
                         try:
                             suggestions_callback(*suggestion)
+                        except Exception:
+                            pass
+                        continue
+                perception_callback = getattr(self, "_on_perception", None)
+                if perception_callback is not None:
+                    from satou.memory.perception_gui import validate_perception_request
+                    perception = validate_perception_request(line)
+                    if perception:
+                        try:
+                            perception_callback(*perception)
                         except Exception:
                             pass
                         continue
