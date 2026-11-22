@@ -825,17 +825,22 @@ def main():
         parser.error('--avatar requires --voice')
     from satou.core.character_session import configure_character, choose_character
     s = Settings()
-    selected = args.character or s.character_id
+    selected = args.character or getattr(s, "character_id", "")
     if args.choose_character:
-        selected = choose_character(selected)
+        try:
+            selected = choose_character(selected)
+        except KeyboardInterrupt:
+            print("\n[Satou] Pemilihan karakter dibatalkan.")
+            return
         if selected is None:
             return
     try:
         s = configure_character(s, selected)
     except ValueError as exc:
         parser.error(str(exc))
-    if s.character_id:
-        print(f"[Satou] Active character: {s.name} | Supertonic | preset={s.character_id}")
+    character_id = getattr(s, "character_id", "")
+    if character_id:
+        print(f"[Satou] Active character: {s.name} | Supertonic | preset={character_id}")
     s.workspace.mkdir(parents=True, exist_ok=True)
     ai = Assistant(s)
     if args.doctor:
@@ -854,23 +859,29 @@ def main():
         from satou.voice.engine import VoiceEngine
         if args.avatar:
             from satou.desktop_bridge.voice_feed import VisualVoiceFeed
-            feed = (VisualVoiceFeed.launch(character_id=s.character_id)
-                    if s.character_id else VisualVoiceFeed.launch())
-            engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
-                                 visual_feed=feed)
-            if feed is not None:
-                feed.bind_chat_callback(
-                    lambda request_id, question: engine.events.put(
-                        ("gui_chat", (request_id, question, feed))
-                    )
-                )
+            feed = None
             try:
+                feed = (VisualVoiceFeed.launch(character_id=character_id)
+                        if character_id else VisualVoiceFeed.launch())
+                engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
+                                     visual_feed=feed)
+                if feed is not None:
+                    feed.bind_chat_callback(
+                        lambda request_id, question: engine.events.put(
+                            ("gui_chat", (request_id, question, feed))
+                        )
+                    )
                 engine.run()
+            except KeyboardInterrupt:
+                print("\n[Satou] Startup voice/avatar dibatalkan.")
             finally:
                 if feed is not None:
                     feed.close()
         else:
-            VoiceEngine(ai).run()
+            try:
+                VoiceEngine(ai).run()
+            except KeyboardInterrupt:
+                print("\n[Satou] Startup voice dibatalkan.")
         return
     print(f'{s.name} v0.2 — /help untuk perintah, /exit untuk keluar')
     while True:
