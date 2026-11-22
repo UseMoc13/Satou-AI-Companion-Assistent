@@ -107,6 +107,7 @@ class VisualVoiceFeed:
         self._on_chat = None
         self._on_character = None
         self._on_studio = None
+        self._on_personality = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
         self._reader.start()
@@ -151,6 +152,26 @@ class VisualVoiceFeed:
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
+
+    def bind_personality_callback(self, callback):
+        self._on_personality = callback
+
+    def publish_personality_result(self, ident, character, ok, message, profile=None):
+        from dataclasses import asdict
+        from satou.core.personality_profiles import REQUEST_ID
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or character not in _CHARACTERS or type(ok) is not bool
+                or type(message) is not str):
+            return False
+        payload = {"character": character, "ok": ok, "message": message[:200]}
+        if profile is not None:
+            payload["profile"] = asdict(profile.validate())
+        packet = _CharacterAck(json.dumps({
+            "version": 1, "type": "persona.result", "request_id": ident,
+            "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":")))
+        return self._messages.put_latest(packet)
 
     def bind_studio_callback(self, callback):
         self._on_studio = callback
@@ -210,6 +231,16 @@ class VisualVoiceFeed:
                     except Exception:
                         pass
                     continue
+                personality_callback = getattr(self, "_on_personality", None)
+                if personality_callback is not None:
+                    from satou.core.personality_profiles import validate_personality_request
+                    personality = validate_personality_request(line)
+                    if personality:
+                        try:
+                            personality_callback(*personality)
+                        except Exception:
+                            pass
+                        continue
                 studio_callback = getattr(self, "_on_studio", None)
                 if studio_callback is not None:
                     from satou.voice.studio_control import validate_studio_request
