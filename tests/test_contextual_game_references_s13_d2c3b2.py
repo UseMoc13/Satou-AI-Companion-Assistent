@@ -66,6 +66,7 @@ class BothGamesConversationTests(unittest.TestCase):
             data_dir=self.root, enable_cloud=False,
             memory_suggest_enabled=True, memory_conversational_enabled=True,
             memory_auto_save_enabled=True, companion_auto_capture=False,
+            initiative_mode="off",  # Legacy clarification is intentionally OFF in Gentle.
             companion_memory=False, conversation_log=False,
             knowledge_enabled=False, profile=False), "satou")
         self.ai = Assistant(conf)
