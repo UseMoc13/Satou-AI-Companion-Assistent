@@ -113,6 +113,30 @@ class ReviewLedgerTests(unittest.TestCase):
         self.assertEqual(self.curated.list_entries("shared", "satou"), [])
         self.assertEqual(self.store.pending("capri")[0]["id"], ident)
 
+    def test_unrelated_preference_not_blocked_by_legacy_game(self):
+        legacy = MemoryStore(self.db, character_id="satou")
+        legacy.remember_fact("user", "likes", "Arknights")
+        ident = self.store.enqueue("capri", "Aku suka teh melati.")
+        self.store.approve(
+            "satou", ident,
+            expected_content=self.store.pending("capri")[0]["content"])
+        self.assertEqual(self.curated.list_entries("shared", "satou")[0]["content"],
+                         "Suka teh melati.")
+        self.assertEqual(legacy.list_fact_details("user")["items"][0]["value"],
+                         "Arknights")
+
+    def test_distinct_project_not_blocked_by_legacy_project(self):
+        legacy = MemoryStore(self.db, character_id="satou")
+        legacy.remember_fact("user", "project", "Aurora")
+        ident = self.store.enqueue("capri", "Aku sedang mengembangkan proyek Satou.")
+        self.store.approve(
+            "capri", ident,
+            expected_content=self.store.pending("satou")[0]["content"])
+        self.assertEqual(self.curated.list_entries("shared", "satou")[0]["content"],
+                         "Sedang mengembangkan proyek Satou.")
+        self.assertEqual(legacy.list_fact_details("user")["items"][0]["value"],
+                         "Aurora")
+
     def test_curated_duplicate_title_never_overwritten(self):
         self.curated.add("shared", "capri", "preference", "Game",
                          "Suka bermain Hollow Knight.")
