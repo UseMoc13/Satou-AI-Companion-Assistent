@@ -2,6 +2,19 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H4 — Intent-framed dialogue experiment (2026-11-23)
+
+Owner-verified H3: 1,797 tests OK (2 skipped), but balanced prompt
+still asked unsolicited questions on 2/4 repeated activity reports
+and all 4 first-turn project updates across Satou and Capri. Shorter
+technical-help replies were also less comprehensive. H4 therefore
+tests an **evaluation-only intent-framed** response policy, separating
+`activity_update`, `correction`, `listening`, `explicit_help`,
+and uncertain `other` turns without changing the production model
+or assistant prompts. Adds two held-out scripts and eight offline tests;
+Windows validation pending.
+[H4 evaluation guide](docs/S13_D2D3H4_INTENT_FRAMED_EXPERIMENT_20261123.md).
+
 ## S13-D2D3H3 — Balanced dialogue A/B/C evaluation (2026-11-23)
 
 User-verified H2: 1,792 unit tests OK (2 skipped). H2 A/B exposed a
