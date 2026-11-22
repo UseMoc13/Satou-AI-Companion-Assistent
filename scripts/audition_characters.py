@@ -38,6 +38,7 @@ def main():
     p = argparse.ArgumentParser(description="S13-A dual-character voice audition")
     p.add_argument("--character", choices=("satou", "capri"), default="satou")
     p.add_argument("--text")
+    p.add_argument("--backend", choices=("supertonic", "kokoro"), default="supertonic")
     p.add_argument("--model-dir", type=Path)
     p.add_argument("--kokoro-python", type=Path)
     p.add_argument("--speaker", type=int)
@@ -54,7 +55,10 @@ def main():
     p.add_argument("--ffmpeg", type=Path)
     args = p.parse_args()
     profile = character_profile(args.character)
-    text = args.text if args.text is not None else profile.sample
+    if args.backend == "kokoro" and profile.id != "capri":
+        p.error("Legacy Kokoro audition is Capri-only")
+    text = args.text if args.text is not None else (
+        "Hey, I am Capri. How are you today?" if args.backend == "kokoro" else profile.sample)
     layers = VoiceLayers(args.layers, Layer(args.pitch1, args.delay1, args.gain1),
                          Layer(args.pitch2, args.delay2, args.gain2), args.pitch_engine)
     cancel = threading.Event()
@@ -79,7 +83,7 @@ def main():
 
             if args.input_wav:
                 player(args.input_wav, cancel)
-            elif profile.voice_backend == "kokoro":
+            elif args.backend == "kokoro":
                 if not args.model_dir:
                     raise ValueError("Capri requires --model-dir pointing to a licensed local voice pack")
                 output = audition_kokoro(profile, text, args.model_dir, args.kokoro_python,
