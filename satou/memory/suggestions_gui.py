@@ -36,9 +36,11 @@ def validate_suggestions_payload(data):
 
 
 def validate_suggestions_request(line):
-    if type(line) is not str or len(line.encode("utf-8")) > MAX_REQUEST_BYTES:
+    if type(line) is not str:
         return None
     try:
+        if len(line.encode("utf-8")) > MAX_REQUEST_BYTES:
+            return None
         packet = json.loads(line)
         if (type(packet) is not dict or set(packet) != {"version", "type", "request_id", "payload"}
                 or type(packet["version"]) is not int or packet["version"] != 1
