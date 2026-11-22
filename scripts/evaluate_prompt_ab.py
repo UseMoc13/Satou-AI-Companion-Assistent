@@ -1,4 +1,4 @@
-"""S13-D2D3H2: manually opt-in, isolated Gemma prompt architecture A/B.
+"""S13-D2D3H2-H3: manually opt-in, isolated Gemma prompt architecture A/B/C.
 
 Usage:
   python -m scripts.evaluate_prompt_ab
@@ -27,6 +27,8 @@ def make_parser():
                         help="Allow explicit local Ollama generation using fictional turns.")
     parser.add_argument("--script", action="append", choices=script_ids(),
                         help="Select one or more synthetic scripts.")
+    parser.add_argument("--variant", action="append", choices=VARIANTS,
+                        help="Select prompt variants (repeatable); default keeps H2 A/B.")
     parser.add_argument("--character", choices=(*CHARACTERS, "both"),
                         default="satou", help="Character style for isolated runs.")
     parser.add_argument("--model", default=Settings().chat_model,
@@ -53,11 +55,13 @@ def main(argv=None, *, emit=print, runner=run_variant):
     selected = [s for s in SCRIPTS
                 if not args.script or s.code in set(args.script)]
     characters = CHARACTERS if args.character == "both" else (args.character,)
-    total = sum(len(s.turns) for s in selected) * 2 * len(characters) * args.repeat
+    variants = tuple(dict.fromkeys(args.variant)) if args.variant else (
+        "current", "single-policy",
+    )
+    total = sum(len(s.turns) for s in selected) * len(variants) * len(characters) * args.repeat
     emit(f"[H2] Model: {args.model}; scripts={len(selected)}; "
          f"characters={','.join(characters)}; total model calls={total}.")
-    emit("[H2] Dua prompt: current (pipeline lengkap) vs single-policy "
-         "(satu kebijakan ringkas).")
+    emit("[H2/H3] Varian prompt: " + ", ".join(variants) + ".")
     emit("[H2] Data hanya dialog sintetis. Tiap varian memiliki sandbox "
          "dan konteks independen; tidak mengubah produksi.")
     if not args.live_local:
@@ -72,8 +76,8 @@ def main(argv=None, *, emit=print, runner=run_variant):
             for script_index, script in enumerate(selected):
                 # Counterbalance order across trials, characters, and scripts.
                 # One trial cannot fully control warm/cold model effects.
-                variant_order = (VARIANTS if (trial + character_index + script_index) % 2
-                                 else tuple(reversed(VARIANTS)))
+                shift = (trial + character_index + script_index - 1) % len(variants)
+                variant_order = variants[shift:] + variants[:shift]
                 for variant in variant_order:
                     try:
                         result = runner(
@@ -92,22 +96,28 @@ def main(argv=None, *, emit=print, runner=run_variant):
                     noffer = sum(row["unprompted_offer"] for row in activity)
                     similar = sum(score >= 0.85
                                   for score in result["adjacent_similarities"])
+                    short = sum(row.get("very_short", False) for row in rows)
+                    all_questions = sum(row.get("question_marks", 0) for row in rows)
+                    all_offers = sum(row.get("generic_help_offer", False) for row in rows)
                     emit(f"[H2] trial={trial}, character={character}, "
                          f"script={script.code}, variant={variant}")
                     emit(f"  latency_median={median(lat):.0f}ms; "
                          f"system_prompt_chars={rows[0]['system_chars']}; "
                          f"activity_questions={nquestion}/{len(activity)}; "
                          f"activity_offers={noffer}/{len(activity)}; "
-                         f"adjacent_high_similarity={similar}/{len(result['adjacent_similarities'])}")
+                         f"adjacent_high_similarity={similar}/{len(result['adjacent_similarities'])}; "
+                         f"very_short={short}/{len(rows)}; "
+                         f"all_question_marks={all_questions}; all_generic_help_offers={all_offers}")
                     if not args.metrics_only:
                         for i, row in enumerate(rows, 1):
                             emit(f"  {i} User: {_safe(row['user'])}")
                             emit(f"    AI: {_safe(row['reply'])}")
-    emit(f"[H2] Complete: {len(all_rows)} synthetic responses. "
-         "Compare BOTH variants manually for relevance, grounding, variation "
+    emit(f"[H2/H3] Complete: {len(all_rows)} synthetic responses. "
+         "Compare each variant manually for relevance, grounding, variation "
          "and character identity.")
-    emit("[H2] Notes: no fixed sampling seed; 0 regex flags does not imply "
-         "natural dialogue. Times include routing/inference, not STT/TTS.")
+    emit("[H2/H3] Notes: no fixed sampling seed; 0 heuristic flags does not imply "
+         "natural dialogue. All-turn question/offer counts are REVIEW ONLY "
+         "(explicit help is allowed); times include routing/inference, not STT/TTS.")
     return 0
 
 
