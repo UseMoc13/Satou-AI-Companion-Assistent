@@ -73,14 +73,19 @@ def parse_categories(value):
     return frozenset(parts)
 
 
+def is_safe_activity_utterance(text):
+    """Shared conservative filter for D2D1/D2D2A; no raw-text persistence."""
+    return (type(text) is str and 0 < len(text) <= MAX_INPUT_CHARS
+            and bool(text.strip()) and not no_memory_requested(text)
+            and not _SENSITIVE.search(text) and not _PRIVATE.search(text)
+            and not any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF
+                        for c in text))
+
+
 def classify_user_topic(text, categories=_DEFAULT_CATEGORIES):
     """Return at most five neutral topic codes, never an inferred preference."""
     allowed = parse_categories(categories)
-    if not allowed or type(text) is not str or len(text) > MAX_INPUT_CHARS:
-        return ()
-    if (not text.strip() or no_memory_requested(text)
-            or _SENSITIVE.search(text) or _PRIVATE.search(text)
-            or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in text)):
+    if not allowed or not is_safe_activity_utterance(text):
         return ()
     return tuple(topic for topic in TOPICS if topic in allowed and _PATTERNS[topic].search(text))
 
