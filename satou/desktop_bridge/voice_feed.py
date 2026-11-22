@@ -106,6 +106,7 @@ class VisualVoiceFeed:
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
         self._on_chat = None
         self._on_character = None
+        self._on_studio = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
         self._reader.start()
@@ -151,6 +152,25 @@ class VisualVoiceFeed:
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
 
+    def bind_studio_callback(self, callback):
+        self._on_studio = callback
+
+    def publish_studio_result(self, ident, character, ok, message, profile=None):
+        from satou.voice.studio_control import REQUEST_ID, public_profile
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or character not in _CHARACTERS or type(ok) is not bool
+                or type(message) is not str):
+            return False
+        payload = {"character": character, "ok": ok, "message": message[:200]}
+        if profile is not None:
+            payload["preset"] = public_profile(profile)
+        packet = _CharacterAck(json.dumps({
+            "version": 1, "type": "studio.result", "request_id": ident,
+            "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":")))
+        return self._messages.put_latest(packet)
+
     def publish_character_result(self, ident, current, ok, message):
         if (self._closed or self._process.poll() is not None
                 or type(ident) is not str or not _SWITCH_ID.fullmatch(ident)
@@ -190,6 +210,16 @@ class VisualVoiceFeed:
                     except Exception:
                         pass
                     continue
+                studio_callback = getattr(self, "_on_studio", None)
+                if studio_callback is not None:
+                    from satou.voice.studio_control import validate_studio_request
+                    studio = validate_studio_request(line)
+                    if studio:
+                        try:
+                            studio_callback(*studio)
+                        except Exception:
+                            pass
+                        continue
                 if incoming and self._on_chat is not None:
                     try:
                         self._on_chat(*incoming)
