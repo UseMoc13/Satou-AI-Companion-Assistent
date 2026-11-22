@@ -959,6 +959,52 @@ class VoiceEngine:
                        "approve": "Usulan disimpan di Shared Memory Library.",
                        "dismiss": "Usulan ditolak dan tidak akan muncul kembali."}[data["action"]], profile)
 
+    def _handle_perception(self, payload):
+        """Review a tentative perception only while runtime is idle."""
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        import sqlite3
+        from satou.memory.perception_gui import validate_perception_request
+        try:
+            valid = validate_perception_request(json.dumps({
+                "version": 1, "type": "perception.request",
+                "request_id": ident, "payload": data,
+            }, ensure_ascii=False))
+        except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError):
+            return
+        if (valid is None or
+                getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
+            return
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_perception_result(
+                    ident, data["character"], ok, message, profile)
+            except Exception:
+                pass
+
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None
+                or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and
+                    self._confirmation_worker.is_alive())):
+            respond(False, "Selesaikan respons dahulu atau tekan ESC.")
+            return
+        try:
+            profile = self.assistant.manage_perception_review_gui(data)
+        except (ValueError, sqlite3.Error, OSError) as exc:
+            respond(False, str(exc)[:180] if isinstance(exc, ValueError)
+                    else "Perception Ledger tidak tersedia.")
+            return
+        respond(True, "Daftar dugaan sementara diperbarui."
+                if data["action"] == "list" else
+                "Persepsi terpilih telah ditolak.", profile)
+
     def _handle_library(self, payload):
         if not isinstance(payload, tuple) or len(payload) != 3:
             return
@@ -1154,6 +1200,9 @@ class VoiceEngine:
             return True
         if action == "suggestions_request":
             self._handle_suggestions(payload)
+            return True
+        if action == "perception_request":
+            self._handle_perception(payload)
             return True
         if action == "library_request":
             self._handle_library(payload)
