@@ -69,6 +69,9 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receiveStudio;
     private readonly Func<Dictionary<string, object>, string?>? requestPersonality;
     private Action<string, JsonElement>? receivePersonality;
+    private readonly Func<Dictionary<string, object>, string?>? requestMemory;
+    private Action<string, JsonElement>? receiveMemory;
+    public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
     public void ApplyPersonalityResult(string id, JsonElement payload) => receivePersonality?.Invoke(id, payload);
     public void ApplyStudioResult(string id, JsonElement payload) => receiveStudio?.Invoke(id, payload);
     public void UpdateCharacterStatus(string message) => refreshCharacterEditor?.Invoke(message);
@@ -105,7 +108,8 @@ internal sealed class SettingsForm : Form
                         Action<string> onPreviewEmote,
                         Func<string, string>? onCharacterSwitch = null,
                         Func<Dictionary<string, object>, string?>? onStudio = null,
-                        Func<Dictionary<string, object>, string?>? onPersonality = null)
+                        Func<Dictionary<string, object>, string?>? onPersonality = null,
+                        Func<Dictionary<string, object>, string?>? onMemory = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -128,6 +132,7 @@ internal sealed class SettingsForm : Form
         requestCharacterSwitch = onCharacterSwitch;
         requestStudio = onStudio;
         requestPersonality = onPersonality;
+        requestMemory = onMemory;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -201,6 +206,7 @@ internal sealed class SettingsForm : Form
         shell.Controls.Add(content, 1, 0);
         AddPage(BuildAppearance());
         if (requestPersonality != null) AddPage(BuildPersonality());
+        if (requestMemory != null) AddPage(BuildMemory());
         AddPage(BuildCapri());
         AddPage(BuildPoseCalibration());
         AddPage(BuildDock());
@@ -254,6 +260,103 @@ internal sealed class SettingsForm : Form
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
+    }
+
+    private Panel BuildMemory()
+    {
+        var page = NewPage("Memory");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Character Memory", 40, true));
+        panel.Controls.Add(TextLine("Simpan konteks lokal lintas restart (maks. 12 percakapan). Nonaktif secara bawaan. Database tidak dienkripsi; jangan simpan rahasia. Filter kata sensitif tidak menjamin semua data pribadi terdeteksi.", 112));
+        var character = MakeChoice(new[] { "Satou", "Capri" }, getPack() == "capri-desktop" ? 1 : 0);
+        panel.Controls.Add(SettingRow("Karakter", "Pilih tanpa mengganti identitas AI aktif.", character));
+        var status = TextLine("Muat status penyimpanan.", 72);
+        panel.Controls.Add(status);
+        var preview = new TextBox {
+            Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical,
+            Height = 260, Width = 540, BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        DarkNative(preview);
+        string Selected() => character.SelectedIndex == 1 ? "capri" : "satou";
+        bool busy = false, loaded = false, enabled = false;
+        string? pending = null;
+        Button? load = null, enable = null, disable = null, clear = null;
+        void Refresh()
+        {
+            character.Enabled = !busy;
+            if (load != null) load.Enabled = !busy;
+            if (enable != null) enable.Enabled = !busy && loaded && !enabled;
+            if (disable != null) disable.Enabled = !busy && loaded && enabled;
+            if (clear != null) clear.Enabled = !busy && loaded;
+        }
+        void Submit(string action)
+        {
+            if (busy || (action != "load" && !loaded)) return;
+            if (action == "enable" && MessageBox.Show(
+                "Simpan percakapan lokal berikutnya untuk " + Selected() + " di database tanpa enkripsi?",
+                "Aktifkan konteks", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            if ((action == "clear" || action == "disable") && MessageBox.Show(
+                "Hapus konteks tersimpan dan konteks AI dalam sesi " + Selected() +
+                "? Riwayat tampilan chat, fakta pengguna, dan log lama tidak ikut dihapus.",
+                "Hapus konteks", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes) return;
+            var id = requestMemory?.Invoke(new Dictionary<string, object> {
+                ["character"] = Selected(), ["action"] = action
+            });
+            if (id == null) { status.Text = "Runtime belum siap. Tunggu idle atau tekan ESC."; return; }
+            pending = id;
+            busy = true;
+            status.Text = "Menunggu runtime...";
+            Refresh();
+        }
+        character.SelectedIndexChanged += (_, _) => {
+            loaded = false;
+            preview.Clear();
+            status.Text = "Muat status karakter yang dipilih.";
+            Refresh();
+        };
+        receiveMemory = (id, payload) => {
+            if (pending != id) return;
+            pending = null;
+            busy = false;
+            try
+            {
+                status.Text = payload.GetProperty("message").GetString() ?? "";
+                if (payload.GetProperty("ok").GetBoolean() &&
+                    payload.GetProperty("character").GetString() == Selected() &&
+                    payload.TryGetProperty("profile", out var profile))
+                {
+                    enabled = profile.GetProperty("enabled").GetBoolean();
+                    int count = profile.GetProperty("turns").GetInt32();
+                    if (count < 0 || count > 12) throw new FormatException("Invalid turn count");
+                    preview.Text = profile.GetProperty("preview").GetString() ?? "";
+                    status.Text += "\r\n" + (enabled ? "Aktif" : "Nonaktif") + " · " + count + " percakapan tersimpan";
+                    loaded = true;
+                }
+                else { loaded = false; preview.Clear(); }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException
+                                       or FormatException or OverflowException or ArgumentException)
+            {
+                loaded = false;
+                preview.Clear();
+                status.Text = "Status memori tidak valid. Muat ulang.";
+            }
+            Refresh();
+        };
+        load = MakeButton("Muat status / refresh", (_, _) => Submit("load"));
+        enable = MakeButton("Aktifkan penyimpanan", (_, _) => Submit("enable"));
+        disable = MakeButton("Nonaktifkan dan hapus konteks", (_, _) => Submit("disable"));
+        clear = MakeButton("Hapus konteks karakter", (_, _) => Submit("clear"));
+        panel.Controls.Add(load);
+        panel.Controls.Add(enable);
+        panel.Controls.Add(disable);
+        panel.Controls.Add(clear);
+        panel.Controls.Add(TextLine("Cuplikan dua percakapan terakhir yang tersimpan", 38, true));
+        panel.Controls.Add(preview);
+        panel.Controls.Add(TextLine("Konteks ini bukan fakta terverifikasi. Pertanyaan cloud tidak menerima konteks dialog karakter secara otomatis. Fakta pengguna dan pengaturan log lama dikelola terpisah.", 82));
+        Refresh();
+        return page;
     }
 
     private Panel BuildPersonality()
