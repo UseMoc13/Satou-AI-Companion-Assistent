@@ -15,7 +15,11 @@ def timestamp() -> str:
 
 
 class MemoryStore:
-    def __init__(self, path: Path):
+    def __init__(self, path: Path, *, character_id: str = ""):
+        if character_id not in {"", "satou", "capri"}:
+            raise ValueError("Unknown memory character")
+        self.character_id = character_id
+        self._assistant_owner = "assistant:capri" if character_id == "capri" else "assistant"
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self.connect() as db:
@@ -91,6 +95,10 @@ class MemoryStore:
         """Add one structured, explicitly approved fact without altering legacy data."""
         if owner not in {"user", "assistant"} or key not in {"name", "likes", "project", "other"}:
             raise ValueError("Invalid memory owner/category")
+        if owner == "assistant":
+            if self.character_id and key == "name":
+                raise ValueError("Character identity is set at startup")
+            owner = self._assistant_owner
         value = " ".join(value.strip().split())
         if not 2 <= len(value) <= 150:
             raise ValueError("Memory value must be 2-150 characters")
@@ -124,21 +132,23 @@ class MemoryStore:
         if owner is not None and owner not in {"user", "assistant"}:
             raise ValueError("Invalid memory owner")
         with self.connect() as db:
-            if owner is None:
-                return db.execute(
-                    "SELECT id,owner,key,value FROM companion_facts ORDER BY id"
-                ).fetchall()
-            return db.execute(
-                "SELECT id,owner,key,value FROM companion_facts WHERE owner=? ORDER BY id",
-                (owner,)
-            ).fetchall()
+            owners = ("user", self._assistant_owner) if owner is None else (
+                self._assistant_owner if owner == "assistant" else "user",)
+            placeholders = ",".join("?" for _ in owners)
+            rows = db.execute(
+                f"SELECT id,owner,key,value FROM companion_facts WHERE owner IN ({placeholders}) ORDER BY id",
+                owners).fetchall()
+            return [(ident, "assistant" if stored == self._assistant_owner else stored, key, value)
+                    for ident, stored, key, value in rows
+                    if not (self.character_id and stored == self._assistant_owner and key == "name")]
 
     def forget_fact(self, ident: int) -> bool:
         if not isinstance(ident, int) or ident < 1:
             raise ValueError("Invalid memory identifier")
         with self.connect() as db:
             return db.execute(
-                "DELETE FROM companion_facts WHERE id=?", (ident,)
+                "DELETE FROM companion_facts WHERE id=? AND owner IN (?,?)",
+                (ident, "user", self._assistant_owner)
             ).rowcount > 0
 
     def relevant_facts(self, query: str, limit: int = 5) -> list[str]:
