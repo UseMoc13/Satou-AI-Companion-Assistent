@@ -2,6 +2,19 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H3 — Balanced dialogue A/B/C evaluation (2026-11-23)
+
+User-verified H2: 1,792 unit tests OK (2 skipped). H2 A/B exposed a
+trade-off: existing prompt often asks follow-up questions on repeated
+activity; single-policy reduces them but gives overly generic replies
+(e.g. `Oke.`). H3 adds a **third, optional evaluation-only** balanced
+prompt to test detail-aware, warmer dialogue without unrequested help.
+The existing two-variant H2 CLI behavior remains the default; the new
+`--variant balanced-policy` can be selected explicitly.
+No production prompt, personality, memory or voice behavior changes.
+Five additional offline tests, pending Windows verification.
+[H3 guide](docs/S13_D2D3H3_BALANCED_DIALOGUE_AB_20261123.md).
+
 ## S13-D2D3H2 — Isolated multi-turn prompt A/B (2026-11-23)
 
 H1 owner verification: focused 6/6 tests passed; 1,785 full tests OK
