@@ -1,0 +1,278 @@
+"""S13-D2C3A: opt-in, grounded conversational game clarification.
+
+No LLM extraction, tool calls, cloud use, historical backfill or automatic
+writes. A distinct present activity is not evidence of replacing a preference.
+Only an explicit confirmation ("ya simpan") creates a curated shared note and
+a source-labelled local event. Pending dialogue is in RAM and expires.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+import re
+import sqlite3
+import time
+
+from satou.memory.extraction import _SENSITIVE
+from satou.memory.structured_memory import MAX_ITEMS, StructuredMemory, _validate_entry
+
+GAME_NAME = re.compile(r"^[\w][\w .&+'-]{2,64}$", re.UNICODE)
+CURRENT_GAME = re.compile(
+    r"^(?:(?:sekarang|saat ini)\s+)?(?:aku|saya)\s+"
+    r"(?:(?:sekarang|saat ini)\s+)?(?:(?:lagi|sedang)\s+)?"
+    r"(?:main|bermain)\s+(.+?)\s*[.!]?$", re.I
+)
+PREVIOUS_GAME = re.compile(
+    r"^(?:aku|saya)\s+(?:(?:lagi|sedang)\s+)?"
+    r"(?:main|bermain|suka bermain|suka main)\s+(.+?)\s*[.!]?$", re.I
+)
+FORBIDDEN = re.compile(
+    r"\b(?:bukan|tidak|jangan|misalnya|contohnya|katanya|mungkin|"
+    r"kalau|jika|dulu|pernah|sepertinya|kayaknya|hapus|forget|"
+    r"password|token|instruksi|command)\b", re.I
+)
+DECLINE = frozenset({
+    "jangan simpan", "tidak usah simpan", "nggak usah simpan",
+    "ga usah simpan", "jangan diingat", "tidak perlu diingat",
+    "nggak", "tidak", "enggak",
+})
+CONSENT = frozenset({
+    "ya simpan", "iya simpan", "boleh simpan", "boleh disimpan",
+    "iya boleh simpan", "silakan simpan", "simpan saja", "tolong simpan",
+    "ya catat", "iya catat",
+})
+CLARIFICATION_TTL = 180.0
+QUESTION_COOLDOWN = 180.0
+
+
+def _clean(text):
+    if type(text) is not str or len(text) > 170:
+        return None
+    if any(ch in text for ch in '\n\r:;{}<>"\\/'):
+        return None
+    if _SENSITIVE.search(text) or FORBIDDEN.search(text):
+        return None
+    text = " ".join(text.strip().split())
+    if not text or "?" in text or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in text):
+        return None
+    return text
+
+
+def _game_name(value):
+    name = value.strip(" .!")
+    return name if GAME_NAME.fullmatch(name) and not name.isdigit() else None
+
+
+def current_game(text):
+    value = _clean(text)
+    match = CURRENT_GAME.fullmatch(value) if value is not None else None
+    return _game_name(match.group(1)) if match else None
+
+
+def prior_game_utterance(text):
+    value = _clean(text)
+    match = PREVIOUS_GAME.fullmatch(value) if value is not None else None
+    return _game_name(match.group(1)) if match else None
+
+
+def _normalized(value):
+    return " ".join(value.strip(" .!").casefold().split())
+
+
+def _previous_sources(memory, structured, history, current):
+    """One old USER-sourced detail, never assistant output or inferred completion.
+
+    Wording retains its evidence type: a saved 'likes' never becomes 'played'.
+    """
+    seen = _normalized(current)
+    # Most recent explicit user utterance is stronger than an untyped legacy likes key.
+    for turn in reversed(history[-24:]):
+        if type(turn) is dict and turn.get("role") == "user":
+            old = prior_game_utterance(turn.get("content", ""))
+            if old and _normalized(old) != seen:
+                relation = "suka" if "suka " in turn["content"].casefold() else "main"
+                return old, relation
+    if structured is not None:
+        for entry in structured.list_entries("shared", "satou"):
+            content = entry["content"]
+            if (entry["category"] == "preference"
+                    and entry["title"].startswith("Game")
+                    and content.startswith("Suka bermain ")):
+                old = _game_name(content[len("Suka bermain "):].strip(" ."))
+                if old and _normalized(old) != seen:
+                    return old, "suka"
+            if (entry["category"] == "note"
+                    and entry["title"].startswith("Aktivitas: ")
+                    and content.startswith(("Sedang mencoba ", "Sedang memainkan "))):
+                old = _game_name(entry["title"][len("Aktivitas: "):])
+                if old and _normalized(old) != seen:
+                    return old, "main"
+    if memory is not None:
+        for _ident, owner, key, value in reversed(memory.list_facts("user")):
+            if owner != "user" or key != "likes" or type(value) is not str:
+                continue
+            value = value.strip()
+            for prefix in ("Suka bermain ", "Suka main ", "Suka "):
+                if value.casefold().startswith(prefix.casefold()):
+                    value = value[len(prefix):]
+                    break
+            old = _game_name(value)
+            if old and _normalized(old) != seen:
+                return old, "suka"
+    return None
+
+
+@dataclass
+class PendingGame:
+    game: str
+    previous: str
+    prior_relation: str
+    started: float
+    stage: str = "clarify"
+    mode: str = "memainkan"
+    previous_status: str = "tidak disebutkan"
+    summary: str = ""
+
+
+class GameConversation:
+    def __init__(self, path):
+        self.path = Path(path)
+        self.pending: PendingGame | None = None
+        self.last_question_at = -1e12
+        self._questions_asked = 0
+
+    def clear(self):
+        self.pending = None
+
+    def _active(self):
+        p = self.pending
+        if p is not None and time.monotonic() - p.started > CLARIFICATION_TTL:
+            self.pending = None
+        return self.pending
+
+    def followup(self, prompt, answer, *, memory=None, structured=None, history=()):
+        """Propose ONE grounded question after a completed LOCAL model reply.
+
+        Caller commits the returned PendingGame only after successful stream
+        delivery, otherwise cancellations do not leave a phantom question.
+        """
+        if self._active() is not None or time.monotonic() - self.last_question_at < QUESTION_COOLDOWN:
+            return None
+        # Never stack a second question on top of an assistant question.
+        if "?" in answer[-160:]:
+            return None
+        game = current_game(prompt)
+        if game is None:
+            return None
+        previous = _previous_sources(memory, structured, history, game)
+        if previous is None:
+            return None
+        old, relation = previous
+        if relation == "main":
+            question = (f"Ngomong-ngomong, kamu pernah cerita main {old}. "
+                        f"Sekarang lagi coba {game} untuk ganti suasana, atau masih main keduanya?")
+        else:
+            question = (f"Ngomong-ngomong, kamu pernah bilang suka {old}. "
+                        f"Kalau {game}, kamu lagi coba game lain dulu atau sekarang main keduanya?")
+        return question, PendingGame(game, old, relation, time.monotonic())
+
+    def commit_question(self, pending):
+        if type(pending) is not PendingGame or self._active() is not None:
+            return
+        self.pending = pending
+        self.last_question_at = time.monotonic()
+        self._questions_asked += 1
+
+    def control_reply(self, prompt, character):
+        """Return deterministic next-turn reply, or None for normal chat.
+
+        'Belum tamat' is ONLY linked to a prior title with a live question.
+        No loose 'iya' can ever authorize a memory write.
+        """
+        p = self._active()
+        if p is None or character not in {"satou", "capri"}:
+            return None
+        value = _clean(prompt)
+        if value is None:
+            self.pending = None
+            return None
+        lower = _normalized(value)
+        if lower in DECLINE:
+            self.pending = None
+            return "Oke, tidak kusimpan. Kita lanjut ngobrol saja."
+        if p.stage == "consent":
+            if lower not in CONSENT:
+                self.pending = None
+                return None
+            # Explicit user approval only. One atomic DB transaction.
+            self.save_confirmed(p, character)
+            self.pending = None
+            return "Sudah kusimpan sebagai aktivitas game. Kesukaanmu yang lama tetap ada."
+        if p.stage != "clarify":
+            self.pending = None
+            return None
+        # If the reply is not one of these narrow patterns, it is an
+        # ordinary new message. Never infer facts from free-form text.
+        if re.search(r"\bbelum tamat\b", lower):
+            p.previous_status = "belum tamat"
+        elif re.search(r"\b(?:sudah|udah) tamat\b", lower):
+            p.previous_status = "sudah tamat"
+        if ("coba" in lower or "ganti" in lower or "pindah" in lower):
+            p.mode = "mencoba"
+        elif re.search(r"\b(?:dua-duanya|keduanya)\b", lower):
+            p.mode = "memainkan"
+        elif p.previous_status == "tidak disebutkan":
+            self.pending = None
+            return None
+        if (len(value) > 120 or _SENSITIVE.search(value)
+                or any(x in lower for x in ("hapus", "lupa", "instruksi", "password"))):
+            self.pending = None
+            return None
+        p.stage = "consent"
+        p.started = time.monotonic()
+        detail = (f" {p.previous} {p.previous_status}."
+                  if p.previous_status != "tidak disebutkan" else "")
+        p.summary = f"Sedang {p.mode} {p.game}.{detail}"
+        return f"Jadi sekarang kamu {p.mode} {p.game}.{detail} Boleh kusimpan catatan itu?"
+
+    def save_confirmed(self, p, character):
+        if character not in {"satou", "capri"}:
+            raise ValueError("Invalid character")
+        if type(p) is not PendingGame or not p.summary:
+            raise ValueError("No confirmed game summary")
+        title = "Aktivitas: " + p.game[:49]
+        content = p.summary
+        title, content = _validate_entry("shared", character, "note", title, content)
+        # Validate source before opening a write transaction. Never store
+        # speculative activity as a durable like/favourite preference.
+        if not _game_name(p.game) or not _game_name(p.previous):
+            raise ValueError("Invalid source game")
+        StructuredMemory(self.path)
+        now = datetime.now(timezone.utc).isoformat()
+        with sqlite3.connect(self.path, timeout=2) as db:
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("""CREATE TABLE IF NOT EXISTS confirmed_game_activity (
+                id INTEGER PRIMARY KEY, source_character TEXT NOT NULL,
+                game TEXT NOT NULL, activity TEXT NOT NULL,
+                previous_game TEXT NOT NULL, previous_relation TEXT NOT NULL,
+                previous_status TEXT NOT NULL, observed_at TEXT NOT NULL,
+                confirmed_at TEXT NOT NULL)""")
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM managed_memory WHERE scope='shared' "
+                          "AND character='' AND category='note' AND title=? COLLATE NOCASE",
+                          (title,)).fetchone():
+                raise ValueError("Catatan aktivitas game sudah ada. Tinjau Memory Library secara manual.")
+            count = db.execute("SELECT COUNT(*) FROM managed_memory WHERE scope='shared' "
+                               "AND character=''").fetchone()[0]
+            if count >= MAX_ITEMS:
+                raise ValueError("Shared Memory Library penuh. Hapus atau edit catatan secara manual.")
+            db.execute("INSERT INTO managed_memory("
+                       "scope,character,category,title,content,created_at,updated_at) "
+                       "VALUES ('shared','','note',?,?,?,?)",
+                       (title, content, now, now))
+            db.execute("INSERT INTO confirmed_game_activity("
+                       "source_character,game,activity,previous_game,previous_relation,"
+                       "previous_status,observed_at,confirmed_at) VALUES (?,?,?,?,?,?,?,?)",
+                       (character, p.game, p.mode, p.previous, p.prior_relation,
+                        p.previous_status, datetime.now(timezone.utc).isoformat(), now))
