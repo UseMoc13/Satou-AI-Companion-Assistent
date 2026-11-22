@@ -2,6 +2,18 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H1 — Gemma 3 4B chat baseline and opt-in timing (2026-11-23)
+
+Owner-selected `gemma3:4b` is now the local chat **default**. Existing
+Git-ignored `.env` files still need `SATOU_MODEL_CHAT=gemma3:4b` set
+explicitly. Existing fast/vision models, voice, memory, character
+permissions and tools remain unchanged. The isolated natural-dialogue
+evaluator now defaults to the effective chat model and supports
+`--latency` for timing the reply, cooldown and optional shadow
+candidate; no production response rewriting or automatic retry.
+[Windows setup and validation](docs/S13_D2D3H1_GEMMA_BASELINE_LATENCY_20261123.md).
+Six offline regression tests added; local Windows validation pending.
+
 ## S13-D2B2 — Legacy Facts Manager (2026-11-22)
 
 Shared User and Character Experience structured library remain independent.
