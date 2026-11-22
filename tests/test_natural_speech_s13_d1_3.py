@@ -32,7 +32,7 @@ class NaturalSpeechTests(unittest.TestCase):
         self.assertEqual(chunks(text, 50), [text])
 
     def test_short_tail_after_soft_limit_stays_attached(self):
-        prefix = " ".join(["Python dapat membantu"] * 6)
+        prefix = " ".join(["Python dapat membantu"] * 7)
         text = prefix + " setiap hari."
         self.assertGreater(len(text), 145)
         self.assertLessEqual(len(text), 185)
