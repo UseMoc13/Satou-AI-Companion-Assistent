@@ -58,6 +58,7 @@ class GameConversationIntegrationTests(unittest.TestCase):
             data_dir=self.root, enable_cloud=False,
             memory_suggest_enabled=True, memory_conversational_enabled=True,
             memory_auto_save_enabled=False,  # Isolate legacy explicit-consent regression.
+            initiative_mode="off",  # Legacy game tests must ignore real .env Gentle.
             companion_memory=False, companion_auto_capture=False,
             knowledge_enabled=False, conversation_log=False, profile=False), "satou")
         self.ai = Assistant(settings)
