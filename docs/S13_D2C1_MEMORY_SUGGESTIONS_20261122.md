@@ -37,8 +37,8 @@ conservative duplicate guard.
 - On approval, title/category/content are server validated. A single
   SQLite BEGIN IMMEDIATE transaction inserts in managed_memory and
   marks the proposal approved. Wrong IDs, mismatched reviewed text,
-  duplicate curated entries, existing legacy facts with the same broad
-  category, or a full shared library cause rollback, without modifying
+  duplicate curated entries, a conflicting or duplicate legacy fact,
+  or a full shared library cause rollback, without modifying
   existing memory. For example, an old "Hollow Knight" legacy fact is
   NOT overwritten by an "Arknights" suggestion.
 - Dismissal writes a persistent tombstone. Previously dismissed or
