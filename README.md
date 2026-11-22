@@ -2,6 +2,17 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D1 — Editable personality (2026-11-22)
+
+C3 owner validation: 14 focused tests, 386 smoke checks, WinForms build,
+full 1266 OK (2 skipped), integrated voice preview and switching passed.
+Managed Settings > Personality provides independent local Satou/Capri
+styles (warmth, energy, humor, formality, detail and follow-up). Saving
+updates subsequent LLM prompts without restart; built-in style remains
+default, permissions and deterministic identity/facts unchanged.
+[Acceptance guide](docs/S13_D1_EDITABLE_PERSONALITY_20261122.md).
+14 offline tests added; Windows validation pending.
+
 ## S13-C3 — Integrated Voice Studio (2026-11-22)
 
 C2 owner verification: 16 focused tests, 386 smoke checks, full 1252 OK
