@@ -171,7 +171,7 @@ class MemorySuggestions:
                  candidate.content, fingerprint, _now()))
             return cur.lastrowid
 
-    def pending(self, character: str, *, limit=20) -> list[dict]:
+    def pending(self, character: str, *, limit=MAX_PENDING) -> list[dict]:
         self._valid_character(character)
         if type(limit) is not int or not 1 <= limit <= MAX_PENDING:
             raise ValueError("Invalid review limit")
