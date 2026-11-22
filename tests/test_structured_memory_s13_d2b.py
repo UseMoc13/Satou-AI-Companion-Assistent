@@ -201,6 +201,9 @@ class LibraryIntegrationTests(unittest.TestCase):
         self.ai.manage_structured_memory({"character":"capri","scope":"shared","action":"add",
             "category":"project","title":"Aurora","content":"Aplikasi Python desktop."})
         fresh=Assistant(self.settings)
+        # Instrument both provider entry points so this test verifies that
+        # grounded recall bypasses model calls in direct and streaming modes.
+        fresh.local=Mock()
         response, _=fresh.reply("Apa yang kamu ingat tentang proyekku?")
         self.assertIn("Aurora",response)
         fresh.local.chat.assert_not_called()
