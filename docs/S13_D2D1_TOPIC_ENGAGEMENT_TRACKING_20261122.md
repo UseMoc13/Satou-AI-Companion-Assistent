@@ -116,7 +116,8 @@ dotnet run --project apps/satou-desktop-smoke
 
 Previous branch D2C3B2 expected 1,524 tests (2 skipped) on Windows,
 but do **not** assume it was verified from this document. D2D1 adds
-new targeted tests; use the actual Windows output as the source of truth.
+**21 new Python tests**, so **1,545 tests (2 skipped)** is a predicted
+full count only. Use the actual Windows output as the source of truth.
 
 Manual smoke:
 1. Enable Topic Awareness and restart.
