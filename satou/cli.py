@@ -933,6 +933,11 @@ def main():
                                 ("library_request", (ident, data, feed))
                             )
                         )
+                        feed.bind_suggestions_callback(
+                            lambda ident, data: engine.events.put(
+                                ("suggestions_request", (ident, data, feed))
+                            )
+                        )
                         feed.bind_facts_callback(
                             lambda ident, data: engine.events.put(
                                 ("facts_request", (ident, data, feed))
