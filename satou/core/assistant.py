@@ -24,6 +24,13 @@ class Assistant:
         # At most two bounded in-process histories; providers remain shared.
         self._character_histories = {}
         self._persistent_context = None
+        self._structured_store = None
+        if character_id:
+            try:
+                from satou.memory.structured_memory import StructuredMemory
+                self._structured_store = StructuredMemory(settings.data_dir / 'satou.db')
+            except (OSError, ValueError, sqlite3.Error):
+                print('[Satou] Structured memory unavailable; continuing without it.')
         if character_id:
             try:
                 from satou.memory.character_context import CharacterContext
@@ -97,6 +104,49 @@ class Assistant:
             return []
         return self.history[-12:]
 
+    def manage_structured_memory(self, data):
+        """Explicit idle GUI CRUD only; no LLM-initiated writes."""
+        if (getattr(self.settings, "character_id", "") not in {"satou", "capri"}
+                or getattr(self, "_structured_store", None) is None):
+            raise ValueError("Structured memory unavailable")
+        store = self._structured_store
+        character, scope, action = data["character"], data["scope"], data["action"]
+        if action == "add":
+            store.add(scope, character, data["category"], data["title"], data["content"])
+        elif action == "edit":
+            store.edit(scope, character, data["entry_id"], data["category"], data["title"], data["content"])
+        elif action == "delete":
+            store.delete(scope, character, data["entry_id"])
+        elif action != "list":
+            raise ValueError("Unknown library operation")
+        return {"scope": scope, "character": character,
+                "items": store.list_entries(scope, character)}
+
+    def _structured_recall(self, prompt):
+        store = getattr(self, "_structured_store", None)
+        if store is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            return None
+        try:
+            answer = store.direct_recall(prompt, self.settings.character_id)
+        except (sqlite3.Error, ValueError, OSError):
+            return None
+        if answer is not None and getattr(self.settings, "profile", False):
+            print("[Profile] Managed structured recall: user-curated entry")
+        return answer
+
+    def _structured_context(self, prompt, backend):
+        store = getattr(self, "_structured_store", None)
+        if (backend == "cloud" or store is None
+                or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
+            return []
+        try:
+            result = store.relevant(prompt, self.settings.character_id)
+        except (sqlite3.Error, ValueError, OSError):
+            return []
+        if result and getattr(self.settings, "profile", False):
+            print(f"[Profile] Managed structured memory matches: {len(result)}")
+        return result
+
     def _dialogue_recall(self, prompt):
         if getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
             return None
@@ -132,7 +182,7 @@ class Assistant:
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Deterministic tools avoid hallucinations from small local models.
         if prompt == text.strip():
-            memory_answer = self._identity_reply(prompt) or (
+            memory_answer = self._identity_reply(prompt) or self._structured_recall(prompt) or (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if (getattr(self.settings, "companion_memory", True)
                     and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
@@ -154,6 +204,7 @@ class Assistant:
                                       'game-intro' if game_intro_reply(prompt) is not None else
                                       'system-clock')
         context = self._memory_context(prompt)
+        context += self._structured_context(prompt, backend)
         msgs = [{'role':'system','content':self._system_prompt(context) + self._dialogue_guidance(backend)}]
         # Optional local-only RAG. Never forward newly collected web
         # knowledge implicitly to a cloud model.
@@ -199,7 +250,7 @@ class Assistant:
 
         started = time.perf_counter()
         if prompt == text.strip():
-            memory_answer = self._identity_reply(prompt) or (
+            memory_answer = self._identity_reply(prompt) or self._structured_recall(prompt) or (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if (getattr(self.settings, "companion_memory", True)
                     and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
@@ -220,6 +271,7 @@ class Assistant:
         )
         concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
         context = self._memory_context(prompt)
+        context += self._structured_context(prompt, backend)
         msgs = [
             {'role': 'system', 'content': self._system_prompt(context) + self._dialogue_guidance(backend)},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
