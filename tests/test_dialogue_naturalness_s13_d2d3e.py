@@ -55,7 +55,7 @@ class NaturalStylePolicyTests(unittest.TestCase):
         self.assertIn("Tidak ada kesempatan inisiatif baru", guide)
         self.assertIn("jangan memulai pertanyaan proaktif", guide)
 
-    def test_identical_activity_plus_prior_question_produces_no-repeat_signal(self):
+    def test_identical_activity_plus_prior_question_produces_no_repeat_signal(self):
         history = [
             {"role":"user", "content":"Aku sedang mengerjakan proyek Python."},
             {"role":"assistant", "content":"Proyek Orion? Apa perlu bantuan?"},
