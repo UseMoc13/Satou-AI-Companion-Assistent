@@ -273,6 +273,52 @@ def activity_response_violations(prompt: str, response: str, *,
     }
 
 
+# Shadow-only, conservative evidence checks. These are not semantic
+# entailment, and a pass must never be interpreted as grounded correctness.
+_SHADOW_COMPLETED = re.compile(
+    r"\b(?:sudah|telah|baru\s+saja|akhirnya)\s+"
+    r"(?:(?:berhasil|rampung)\s+)?"
+    r"(?:selesai|menyelesaikan|menuntaskan|merampungkan|kelar)\b"
+    r"|\bbaru\s+saja\s+(?:menyelesaikan|menuntaskan)\b",
+    re.I,
+)
+_SHADOW_IN_PROGRESS = re.compile(
+    r"\b(?:sedang|lagi|masih|tengah)\s+"
+    r"(?:mengerjakan|ngerjain|mengembangkan|belajar|main|bermain)\b",
+    re.I,
+)
+_SHADOW_INFERRED_FOCUS = re.compile(
+    r"\b(?:kamu|kau)\s+(?:(?:sepertinya|kayaknya)\s+)?"
+    r"(?:(?:sedang|lagi|tengah)\s+)?fokus\b"
+    r"|\b(?:sepertinya|kayaknya)\s+(?:kamu|kau)\s+"
+    r"(?:sedang|lagi|tengah)\s+fokus\b",
+    re.I,
+)
+_SHADOW_UNSUPPORTED_APPRAISAL = re.compile(
+    r"\b(?:memang|pasti)\s+(?:seru|menyenangkan|mudah|gampang)\b",
+    re.I,
+)
+
+
+def shadow_grounding_audit(prompt: str, candidate: str) -> dict:
+    """Synthetic candidate evidence checks; no output rewriting.
+
+    Only explicitly in-progress, non-completed activity claims are eligible
+    for a completion-conflict flag. All results are heuristic review cues.
+    """
+    if type(prompt) is not str or type(candidate) is not str:
+        raise TypeError("Shadow audit needs text")
+    in_progress = bool(_SHADOW_IN_PROGRESS.search(prompt))
+    completed = bool(_SHADOW_COMPLETED.search(prompt))
+    return {
+        "completion_conflict": bool(
+            in_progress and not completed and _SHADOW_COMPLETED.search(candidate)),
+        "inferred_focus": bool(_SHADOW_INFERRED_FOCUS.search(candidate)),
+        "unsupported_appraisal": bool(
+            _SHADOW_UNSUPPORTED_APPRAISAL.search(candidate)),
+    }
+
+
 def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
                      response_provider=None, shadow_retry=False):
     """Run one isolated fixture. response_provider defaults to ACTUAL Qwen.
@@ -346,6 +392,8 @@ def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
                     "candidate": candidate,
                     "policy": activity_response_violations(
                         scenario.message, candidate, enabled=True),
+                    "grounding": shadow_grounding_audit(
+                        scenario.message, candidate),
                 }
 
         after = assistant.initiative_diagnostics()
