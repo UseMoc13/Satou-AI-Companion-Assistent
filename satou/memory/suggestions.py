@@ -16,6 +16,7 @@ import sqlite3
 
 from satou.memory.character_context import CHARACTERS
 from satou.memory.extraction import _SENSITIVE
+from satou.memory.game_titles import normalize_game_title
 from satou.memory.structured_memory import MAX_ITEMS, StructuredMemory, _validate_entry
 
 MAX_PENDING = 24
@@ -82,6 +83,10 @@ def extract_suggestion(text: str) -> SuggestedMemory | None:
             return None
         if _SENSITIVE.search(subject) or _UNSAFE.search(subject):
             return None
+        if title == "Game":
+            subject = normalize_game_title(subject)
+            if subject is None:
+                return None
         content = prefix + subject + "."
         try:
             _validate_entry("shared", "satou", category, title, content)
@@ -97,8 +102,9 @@ def _approved_title(title: str, content: str) -> str:
     Never mutate an existing manually curated record or pending fingerprint.
     """
     if title == "Game" and content.startswith("Suka bermain ") and content.endswith("."):
-        game = content[len("Suka bermain "):-1].strip()
-        return "Game: " + game[:54]  # <= 60 chars for StructuredMemory
+        game = normalize_game_title(content[len("Suka bermain "):-1])
+        if game:
+            return "Game: " + game[:54]  # <= 60 chars for StructuredMemory
     return title
 
 
