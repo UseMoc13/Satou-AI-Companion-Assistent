@@ -33,8 +33,10 @@ def normalize_game_title(value):
     if type(value) is not str:
         return None
     title = " ".join(value.strip(" .!").split())
-    if not title or len(title) > 70:
+    if not title or len(title) > 70 or _ANAPHORA.fullmatch(title):
         return None
+    # Reject 'game ini / game tersebut' before stripping 'game'.
+    # 'Ini' and 'Tersebut' are pronouns, not game titles.
     # 'main game Hollow Knight' is a common Indonesian construction.
     if title.casefold().startswith("game "):
         remaining = title[5:].strip()
