@@ -21,6 +21,8 @@ ALLOWED_PHASES = frozenset({
 })
 CHAT_LIMIT = 500
 MAX_CHAT_WIRE_BYTES = 2048
+# Personality prompt may use escaped Unicode; chat still has its own smaller cap.
+MAX_GUI_WIRE_BYTES = 4096
 _REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
 _SWITCH_ID = re.compile(r"^switch-[A-Za-z0-9_-]{1,40}$")
 _CHARACTERS = frozenset({"satou", "capri"})
@@ -210,13 +212,13 @@ class VisualVoiceFeed:
             return
         try:
             while not self._closed:
-                raw = stream.readline(MAX_CHAT_WIRE_BYTES + 1)
+                raw = stream.readline(MAX_GUI_WIRE_BYTES + 1)
                 if not raw:
                     break
-                if len(raw) > MAX_CHAT_WIRE_BYTES:
+                if len(raw) > MAX_GUI_WIRE_BYTES:
                     # Drain this oversized line without keeping its contents.
                     while raw and not raw.endswith(b"\n"):
-                        raw = stream.readline(MAX_CHAT_WIRE_BYTES + 1)
+                        raw = stream.readline(MAX_GUI_WIRE_BYTES + 1)
                     continue
                 try:
                     line = raw.decode("utf-8", errors="strict")
