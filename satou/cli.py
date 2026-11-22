@@ -817,10 +817,25 @@ def main():
     parser.add_argument('--voice', action='store_true', help='F9/ESC desktop voice engine (optional deps)')
     parser.add_argument('--avatar', action='store_true',
                         help='Optional read-only WinForms status avatar (requires --voice and a prebuilt GUI)')
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--character", choices=("satou", "capri"), help="Select AI, voice and avatar for this session")
+    group.add_argument("--choose-character", action="store_true", help="Open a local character picker before startup")
     args = parser.parse_args()
     if args.avatar and not args.voice:
         parser.error('--avatar requires --voice')
+    from satou.core.character_session import configure_character, choose_character
     s = Settings()
+    selected = args.character or s.character_id
+    if args.choose_character:
+        selected = choose_character(selected)
+        if selected is None:
+            return
+    try:
+        s = configure_character(s, selected)
+    except ValueError as exc:
+        parser.error(str(exc))
+    if s.character_id:
+        print(f"[Satou] Active character: {s.name} | Supertonic | preset={s.character_id}")
     s.workspace.mkdir(parents=True, exist_ok=True)
     ai = Assistant(s)
     if args.doctor:
@@ -839,7 +854,8 @@ def main():
         from satou.voice.engine import VoiceEngine
         if args.avatar:
             from satou.desktop_bridge.voice_feed import VisualVoiceFeed
-            feed = VisualVoiceFeed.launch()
+            feed = (VisualVoiceFeed.launch(character_id=s.character_id)
+                    if s.character_id else VisualVoiceFeed.launch())
             engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
                                  visual_feed=feed)
             if feed is not None:
