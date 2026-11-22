@@ -38,12 +38,12 @@ def _same_last_utterance(prompt: str, history) -> tuple[bool, bool]:
 # An intentionally narrow, local-only diagnostic. Never copy old replies
 # into a prompt. This is NOT a semantic model or a reply rewriter.
 _RECENT_HELP_OFFER = re.compile(
-    r"\\b(?:kalau|jika)\\s+(?:kamu\\s+)?(?:butuh|perlu)\\s+"
+    r"\b(?:kalau|jika)\s+(?:kamu\s+)?(?:butuh|perlu)\s+"
     r"(?:bantuan|ide|saran|referensi|inspirasi)"
-    r"|\\b(?:mau|boleh)\\s+aku\\s+bantu\\b"
-    r"|\\baku\\s+(?:siap|bisa)\\s+(?:bantu|membantu)\\b"
-    r"|\\b(?:atau\\s+)?butuh\\s+bantuan\\b"
-    r"|\\bada\\s+.{0,35}\\b(?:bisa|ingin)\\s+(?:aku\\s+)?bantu\\b",
+    r"|\b(?:mau|boleh)\s+aku\s+bantu\b"
+    r"|\baku\s+(?:siap|bisa)\s+(?:bantu|membantu)\b"
+    r"|\b(?:atau\s+)?butuh\s+bantuan\b"
+    r"|\bada\s+.{0,35}\b(?:bisa|ingin)\s+(?:aku\s+)?bantu\b",
     re.I,
 )
 
