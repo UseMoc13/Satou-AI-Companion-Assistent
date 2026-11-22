@@ -72,6 +72,7 @@ class HybridIntegrationTests(unittest.TestCase):
         self.root = Path(tmp.name)
         settings = configure_character(Settings(
             data_dir=self.root, enable_cloud=True, gemini_free_only=True,
+            gemini_free_project_confirmed=True,
             gemini_key="fake", gemini_model="gemini-3.5-flash-lite",
             companion_memory=False, companion_auto_capture=False,
             memory_suggest_enabled=False, knowledge_enabled=False,
