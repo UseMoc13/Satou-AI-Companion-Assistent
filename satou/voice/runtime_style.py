@@ -6,12 +6,14 @@ import wave
 
 
 def preset_for(settings, backend):
-    if backend not in {"supertonic", "kokoro"} or not getattr(settings, "voice_studio_enabled", False):
+    if backend not in {"supertonic", "kokoro", "hybrid"} or not getattr(settings, "voice_studio_enabled", False):
         return None
     from satou.settings import ROOT
     from satou.voice.studio_profiles import load_profile
     character = getattr(settings, "voice_studio_character", "auto")
-    if character == "auto":
+    if backend == "hybrid":
+        character = "capri"
+    elif character == "auto":
         character = "capri" if backend == "kokoro" else "satou"
     # Same path as the standalone Studio, even with a custom workspace.
     try:
@@ -21,26 +23,57 @@ def preset_for(settings, backend):
         return None
 
 
+class _VoiceSettings:
+    """Read-only overlay; preserve every unrelated setting and permission."""
+    def __init__(self, base, **overrides):
+        self._base = base
+        self._overrides = overrides
+
+    def __getattr__(self, key):
+        if key in self._overrides:
+            return self._overrides[key]
+        return getattr(self._base, key)
+
+
+def voice_settings(settings, preset, **overrides):
+    if preset is not None:
+        if preset.supertonic_voice != "inherit":
+            overrides["supertonic_voice"] = preset.supertonic_voice
+        if preset.kokoro_speaker != -1:
+            overrides["kokoro_speaker"] = preset.kokoro_speaker
+    return _VoiceSettings(settings, **overrides) if overrides else settings
+
+
 def render_style(source, folder, preset, ffmpeg=None):
     from satou.voice.voice_dsp import style_wav
     from satou.voice.voice_layers import VoiceLayers, apply_layers
     if preset.engine == "native":
-        return style_wav(source, folder / "styled.wav", preset.layers(),
+        styled = style_wav(source, folder / "styled.wav", preset.layers(),
+                           main_pitch=preset.main_pitch, speed=preset.speed / 100)
+    else:
+        main = style_wav(source, folder / "main.wav", VoiceLayers(),
                          main_pitch=preset.main_pitch, speed=preset.speed / 100)
-    main = style_wav(source, folder / "main.wav", VoiceLayers(),
-                     main_pitch=preset.main_pitch, speed=preset.speed / 100)
-    return apply_layers(main, folder / "styled.wav", preset.layers(), ffmpeg=ffmpeg)
+        styled = apply_layers(main, folder / "styled.wav", preset.layers(), ffmpeg=ffmpeg)
+    if preset.robot or preset.glitch:
+        from satou.voice.voice_effects import effect_wav
+        styled = effect_wav(styled, folder / "effects.wav", preset.robot, preset.glitch)
+    return styled
 
 
-def styled_player(settings, backend, player):
+_UNSET = object()
+
+
+def styled_player(settings, backend, player, *, preset=_UNSET):
     """Return original player when disabled; capture immutable preset once.
 
     Effect failure plays dry audio once (never replay after playback failure).
     Cancel is checked before and after processing. Native DSP/FFmpeg finish
     their current bounded WAV operation before cancellation is observed.
     """
-    preset = preset_for(settings, backend)
-    if preset is None or (not preset.enabled and preset.main_pitch == 0 and preset.speed == 100):
+    if preset is _UNSET:
+        preset = preset_for(settings, backend)
+    if preset is None or (not preset.enabled and preset.main_pitch == 0 and preset.speed == 100
+                          and not preset.robot and not preset.glitch):
         return player
     failed = False
 
