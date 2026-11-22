@@ -8,6 +8,16 @@ User verified D2B2 on Windows: 20/20 targeted legacy tests, full
 the stored game fact to Arknights, Satou correctly answered with the
 new preference. These are **baseline results**, not tests of D2C1.
 
+Owner's actual first Windows run: 20 focused tests discovered, 19
+passed and 1 failed because the incomplete phrase "Aku suka bermain "
+created the invalid suggestion "Suka bermain.". Full suite: 1408
+discovered, same single failure (2 skipped); desktop build and all
+386 smoke checks passed. The extractor now explicitly rejects bare
+"bermain", "main" and "memainkan" suffixes and adds regression cases.
+**Windows re-run after this fix remains pending.** See the revised
+conversational design in
+S13_D2C_CONVERSATIONAL_MEMORY_AND_TOOL_PALETTE_20261122.md.
+
 D2C1 is a deliberately small, privacy-conscious slice of D2C:
 local rule-based suggestion extraction + durable review queue + explicit
 CLI approve/dismiss. D2C2 will add the on-screen Memory Library review UI.
