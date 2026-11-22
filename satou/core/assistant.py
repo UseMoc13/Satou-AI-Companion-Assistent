@@ -311,12 +311,72 @@ class Assistant:
             return None
         return self._conversational_followup(prompt, "", backend)
 
-    def _save_conversational_reply(self, prompt, answer):
-        self.history += [
+    def _private_turn_answer(self, prompt, backend, *, stream=False,
+                             cancel=None, voice_concise=False):
+        """Opt-out reply with no memory read/write, previous history or LLM claims.
+
+        For ordinary statements, do not load an LLM at all. For substantive
+        questions, give the model only the CURRENT user turn and strict
+        privacy guidance. Streaming buffers the private turn before
+        revealing any text so a false memory-save claim cannot leak.
+        """
+        from satou.memory.privacy_turn import (
+            privacy_statement_reply, guard_privacy_answer, PRIVACY_GUIDANCE,
+        )
+        ack = privacy_statement_reply(prompt)
+        if ack is not None:
+            return ack, "companion-privacy"
+        messages = [
+            {"role": "system", "content": self._system_prompt([]) + PRIVACY_GUIDANCE},
             {"role": "user", "content": prompt},
-            {"role": "assistant", "content": answer},
         ]
-        self.history = self.history[-24:]
+        if backend == "cloud":
+            answer = self._free_cloud_chat(messages)
+            if answer is not None:
+                return guard_privacy_answer(answer), "cloud"
+            backend = "chat"  # explicit cloud failed; use isolated local model
+        model = self.settings.fast_model if backend == "fast" else self.settings.chat_model
+        if not stream:
+            answer = self.local.chat(
+                model, messages, num_ctx=self.settings.num_ctx,
+                max_tokens=self.settings.max_tokens,
+                keep_alive=self.settings.keep_alive,
+            )
+            return guard_privacy_answer(answer), backend
+        from satou.voice.response_budget import voice_budget
+        budget = voice_budget(
+            getattr(self.settings, "voice_max_tokens", self.settings.max_tokens),
+            getattr(self.settings, "voice_concise_max_tokens", 160),
+            enabled=voice_concise,
+        )
+        iterator = self.local.chat_stream(
+            model, messages, num_ctx=self.settings.num_ctx,
+            max_tokens=budget, keep_alive=self.settings.keep_alive,
+            cancel=cancel,
+        )
+        chunks = []
+        try:
+            for part in iterator:
+                if cancel is not None and cancel.is_set():
+                    return None, backend
+                chunks.append(part)
+        finally:
+            close = getattr(iterator, "close", None)
+            if close is not None:
+                close()
+        if cancel is not None and cancel.is_set():
+            return None, backend
+        return guard_privacy_answer("".join(chunks)), backend
+
+    def _save_conversational_reply(self, prompt, answer):
+        # An explicit veto must not survive even in this process's session
+        # history; the response may still be shown in the chatbox.
+        if not self._no_memory_requested(prompt):
+            self.history += [
+                {"role": "user", "content": prompt},
+                {"role": "assistant", "content": answer},
+            ]
+            self.history = self.history[-24:]
         self._persist_turn(prompt, answer, backend="local", topic_eligible=True)
         if self.settings.conversation_log and not self._no_memory_requested(prompt):
             self.memory.log("user", prompt)
@@ -412,6 +472,7 @@ class Assistant:
         if not prompt:
             raise ValueError('Pesan kosong')
         topic_eligible = backend == "chat" and prompt == text.strip()
+        private_turn = self._no_memory_requested(prompt)
         self._abort_conversational_on_override(text, prompt, backend)
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Deterministic tools avoid hallucinations from small local models.
@@ -429,6 +490,13 @@ class Assistant:
                 self._game_conversation.commit_question(draft)
                 self._save_conversational_reply(prompt, question)
                 return question, "companion-dialogue"
+        if private_turn:
+            # No live clarification intercepted this veto. Do not read old
+            # memory as evidence or let Qwen assert that it saved anything.
+            controller = getattr(self, "_game_conversation", None)
+            if controller is not None:
+                controller.clear()
+            return self._private_turn_answer(prompt, backend)
         if prompt == text.strip():
             memory_answer = self._identity_reply(prompt) or self._structured_recall(prompt) or (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
@@ -512,6 +580,7 @@ class Assistant:
         if not prompt:
             raise ValueError("Pesan kosong")
         topic_eligible = backend == "chat" and prompt == text.strip()
+        private_turn = self._no_memory_requested(prompt)
         if cancel is not None and cancel.is_set():
             return
         self._abort_conversational_on_override(text, prompt, backend)
@@ -560,6 +629,19 @@ class Assistant:
                 self._game_conversation.commit_question(draft)
                 self._save_conversational_reply(prompt, question)
                 return
+
+        if private_turn:
+            controller = getattr(self, "_game_conversation", None)
+            if controller is not None:
+                controller.clear()
+            answer, _ = self._private_turn_answer(
+                prompt, backend, stream=True, cancel=cancel,
+                voice_concise=voice_concise,
+            )
+            if answer is not None and not (cancel is not None and cancel.is_set()):
+                yield answer
+            # No history, topic counters, suggestions or persistent logs.
+            return
 
         started = time.perf_counter()
         if prompt == text.strip():
@@ -824,11 +906,12 @@ class Assistant:
         if backend != 'cloud' and not self._no_memory_requested(prompt):
             self._maybe_capture_fact(prompt)
         self._maybe_suggest_memory(prompt, backend=backend)
-        self.history += [
-            {'role': 'user', 'content': prompt},
-            {'role': 'assistant', 'content': answer}
-        ]
-        self.history = self.history[-24:]
+        if not self._no_memory_requested(prompt):
+            self.history += [
+                {'role': 'user', 'content': prompt},
+                {'role': 'assistant', 'content': answer}
+            ]
+            self.history = self.history[-24:]
         self._persist_turn(prompt, answer, backend=backend,
                            topic_eligible=topic_eligible)
         if self.settings.conversation_log and not self._no_memory_requested(prompt):
