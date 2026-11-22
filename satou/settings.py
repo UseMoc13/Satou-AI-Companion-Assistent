@@ -53,6 +53,16 @@ class Settings:
     mic_device: str = os.getenv("SATOU_MIC_DEVICE", "").strip()
     stt_prompt: str = os.getenv("SATOU_STT_PROMPT", "Satou, Ollama, Python, Windows, laptop, jam, cuaca, aplikasi.")
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
+    # S13-B2: explicit Kokoro CPU backend and optional local Studio effects.
+    kokoro_python: str = os.getenv("SATOU_KOKORO_PYTHON", ".venv-kokoro/Scripts/python.exe")
+    kokoro_model_dir: str = os.getenv("SATOU_KOKORO_MODEL_DIR", "workspace/voice/capri-voice-1")
+    kokoro_speaker: int = int(os.getenv("SATOU_KOKORO_SPEAKER", "53"))
+    kokoro_speed: float = float(os.getenv("SATOU_KOKORO_SPEED", "1.10"))
+    kokoro_threads: int = int(os.getenv("SATOU_KOKORO_THREADS", "4"))
+    kokoro_timeout: int = int(os.getenv("SATOU_KOKORO_TIMEOUT", "90"))
+    voice_studio_enabled: bool = _flag("SATOU_VOICE_STUDIO_ENABLED", False)
+    voice_studio_character: str = os.getenv("SATOU_VOICE_STUDIO_CHARACTER", "auto").strip().lower()
+    voice_studio_ffmpeg: str = os.getenv("SATOU_VOICE_STUDIO_FFMPEG", "").strip()
     # S8.3 optional isolated Supertonic CPU worker (paths stay outside Git).
     supertonic_python: str = os.getenv("SATOU_SUPERTONIC_PYTHON", "").strip()
     supertonic_source: str = os.getenv("SATOU_SUPERTONIC_SOURCE", "").strip()
