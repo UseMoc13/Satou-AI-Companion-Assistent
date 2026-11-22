@@ -137,10 +137,13 @@ class GameConversationIntegrationTests(unittest.TestCase):
         self.seed_previous()
         self.ask_new()
         clar, _ = self.ai.reply("Aku masih main dua-duanya.")
-        self.assertIn("memainkan Arknights", clar)
+        # D2C3B2 explicitly names both games, rather than paraphrasing
+        # only the newly mentioned title. This is the desired behavior.
+        self.assertIn("Hollow Knight dan Arknights", clar)
         self.assertNotIn("belum tamat", clar)
         self.ai.reply("boleh simpan")
         note = self.ai._structured_store.list_entries("shared", "satou")[0]
+        self.assertIn("Hollow Knight dan Arknights", note["content"])
         self.assertNotIn("berhenti suka", note["content"])
         self.assertEqual(self.ai.memory.list_facts("user")[0][3], "Hollow Knight")
 
