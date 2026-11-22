@@ -16,6 +16,7 @@ import sqlite3
 import time
 
 from satou.memory.extraction import _SENSITIVE
+from satou.memory.memory_consent import no_memory_requested
 from satou.memory.structured_memory import MAX_ITEMS, StructuredMemory, _validate_entry
 
 GAME_NAME = re.compile(r"^[\w][\w .&+'-]{2,64}$", re.UNICODE)
@@ -156,6 +157,7 @@ class PendingGame:
     mode: str = "memainkan"
     previous_status: str = "tidak disebutkan"
     summary: str = ""
+    reason: str = ""
     observed_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -208,7 +210,7 @@ class GameConversation:
         self.last_question_at = time.monotonic()
         self._questions_asked += 1
 
-    def control_reply(self, prompt, character):
+    def control_reply(self, prompt, character, *, auto_save=False):
         """Return deterministic next-turn reply, or None for normal chat.
 
         'Belum tamat' is ONLY linked to a prior title with a live question.
@@ -217,6 +219,11 @@ class GameConversation:
         p = self._active()
         if p is None or character not in {"satou", "capri"}:
             return None
+        # Honor inline user veto: "Belum tamat, tapi tidak perlu diingat."
+        # before any memory parsing, even in consent/auto mode.
+        if no_memory_requested(prompt):
+            self.pending = None
+            return "Oke, yang ini nggak kusimpan sebagai memori. Kita lanjut ngobrol saja."
         value = _reply_clean(prompt)
         if value is None:
             self.pending = None
@@ -251,6 +258,11 @@ class GameConversation:
             p.mode = "mencoba"
         elif re.search(r"\b(?:dua-duanya|keduanya)\b", lower):
             p.mode = "memainkan"
+        # Only store simple, explicitly stated reasons; never extrapolate.
+        if re.search(r"\b(?:bosen|bosan|ngebosenin)\b", lower):
+            p.reason = "ingin variasi karena bosan"
+        elif re.search(r"\b(?:ganti suasana|suasana baru)\b", lower):
+            p.reason = "ingin suasana baru"
         elif p.previous_status == "tidak disebutkan":
             self.pending = None
             return None
@@ -263,7 +275,39 @@ class GameConversation:
         detail = (f" {p.previous} {p.previous_status}."
                   if p.previous_status != "tidak disebutkan" else "")
         p.summary = f"Sedang {p.mode} {p.game}.{detail}"
+        if p.reason:
+            p.summary += f" Alasan: {p.reason}."
+        if auto_save:
+            # 'auto_ready' is NOT a save. Assistant finalizes only after
+            # a successfully delivered local answer (including voice stream).
+            p.stage = "auto_ready"
+            if p.reason:
+                return (f"Oh, lagi ingin suasana berbeda, ya. {p.previous} belum tentu "
+                        f"kamu tinggalkan; semoga {p.game} jadi selingan yang seru.")
+            if p.previous_status != "tidak disebutkan":
+                return (f"Oh, jadi {p.previous} {p.previous_status}, dan sekarang kamu "
+                        f"lagi {p.mode} {p.game}. Seru juga bisa ganti suasana sesekali.")
+            return (f"Ooh, sekarang lagi {p.mode} {p.game}, ya. "
+                    f"Kalau {p.previous}, kamu tetap bisa menikmatinya kapan pun.")
         return f"Jadi sekarang kamu {p.mode} {p.game}.{detail} Boleh kusimpan catatan itu?"
+
+    def finish_auto_reply(self, character):
+        """Finalize a received answer, not a generator's yielded preview.
+
+        Never claim a save until SQLite committed. Existing curated notes are
+        never updated or deleted, so a conflict leaves the old note intact.
+        """
+        p = self._active()
+        if p is None or p.stage != "auto_ready":
+            return None
+        try:
+            self.save_confirmed(p, character)
+        except (ValueError, OSError, sqlite3.Error):
+            return ("Catatan baru belum tersimpan karena ada data serupa atau penyimpanan "
+                    "lokal tidak tersedia. Periksa Memory Library.")
+        finally:
+            self.pending = None
+        return None
 
     def save_confirmed(self, p, character):
         if character not in {"satou", "capri"}:
