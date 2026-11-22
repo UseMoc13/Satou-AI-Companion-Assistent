@@ -344,7 +344,10 @@ class AssistantInitiativeTests(unittest.TestCase):
         self.assertEqual(backend, "chat")
         self.assertEqual(answer, "Bagus, semoga lancar.")
         self.assertNotIn("Ngomong-ngomong", answer)
-        self.assertIsNone(self.ai._game_conversation)
+        # Explicit memory control is initialized, but no template
+        # question or pending game clarification is created.
+        self.assertIsNotNone(self.ai._game_conversation)
+        self.assertIsNone(self.ai._game_conversation.pending)
 
     def test_off_mode_preserves_legacy_conversational_game_flow(self):
         self.ai.memory.remember_fact("user", "likes", "Bermain game Hollow Knight")
