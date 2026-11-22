@@ -255,8 +255,9 @@ class GameConversationIntegrationTests(unittest.TestCase):
                                       "Sedang memainkan Arknights. Catatan sebelumnya.")
         self.ask_new()
         self.ai.reply("Cuma lagi coba game lain dulu.")
-        with self.assertRaisesRegex(ValueError, "Catatan aktivitas"):
-            self.ai.reply("ya simpan")
+        answer, route = self.ai.reply("ya simpan")
+        self.assertEqual(route, "companion-dialogue")
+        self.assertIn("Belum kusimpan", answer)
         stored = self.ai._structured_store.list_entries("shared", "satou")
         self.assertEqual(len(stored), 1)
         self.assertIn("Catatan sebelumnya", stored[0]["content"])
