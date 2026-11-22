@@ -525,6 +525,27 @@ class Assistant:
             print(f"[Profile] Character dialogue context: {self.settings.character_id}, {len(history)} messages")
         return "\n" + dialogue_guidance(history)
 
+    def _model_turn_context(self, prompt, backend):
+        """Single evidence boundary for local text, voice and cloud fallback.
+
+        A present-tense unnamed activity is not an assertion that an old
+        named project is active. We avoid showing old project records,
+        old assistant guesses, or raw prior history to Qwen for this turn.
+        This does not alter storage preferences or conversation history.
+        """
+        if backend == "cloud":
+            return [], [], ""
+        from satou.memory.activity_grounding import (
+            needs_current_activity_scope, CURRENT_ACTIVITY_GUIDANCE,
+        )
+        if needs_current_activity_scope(prompt):
+            if getattr(self.settings, "profile", False):
+                print("[Profile] Current activity grounding: old memory/dialogue withheld")
+            return [], [], CURRENT_ACTIVITY_GUIDANCE
+        context = self._memory_context(prompt)
+        context += self._structured_context(prompt, backend)
+        return context, self._history_for(backend), self._dialogue_guidance(backend)
+
     def _identity_reply(self, prompt):
         from satou.core.character_session import identity_reply
         return identity_reply(prompt, getattr(self.settings, "character_id", ""))
@@ -611,27 +632,24 @@ class Assistant:
                                       'game-intro' if game_intro_reply(prompt) is not None else
                                       'system-clock')
         # Never upload personal memory, knowledge snippets or prior dialogue.
-        context = [] if backend == 'cloud' else self._memory_context(prompt)
-        if backend != 'cloud':
-            context += self._structured_context(prompt, backend)
-        msgs = [{'role':'system','content':self._system_prompt(context) + self._dialogue_guidance(backend)}]
+        context, prior, dialogue_hint = self._model_turn_context(prompt, backend)
+        msgs = [{'role':'system','content':self._system_prompt(context) + dialogue_hint}]
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
-        msgs += self._history_for(backend) + [{'role':'user','content':prompt}]
+        msgs += prior + [{'role':'user','content':prompt}]
         used_local_fallback = False
         if backend == 'cloud':
             answer = self._free_cloud_chat(msgs)
             if answer is None:
                 used_local_fallback = True
                 backend = 'chat'
-                local_context = self._memory_context(prompt)
-                local_context += self._structured_context(prompt, backend)
-                msgs = [{'role':'system','content':self._system_prompt(local_context) + self._dialogue_guidance(backend)}]
+                local_context, prior, hint = self._model_turn_context(prompt, backend)
+                msgs = [{'role':'system','content':self._system_prompt(local_context) + hint}]
                 local_knowledge = self._knowledge_context(prompt)
                 if local_knowledge:
                     msgs.append({'role':'system','content':local_knowledge})
-                msgs += self._history_for(backend) + [{'role':'user','content':prompt}]
+                msgs += prior + [{'role':'user','content':prompt}]
         if backend != 'cloud':
             model = self.settings.fast_model if backend == 'fast' else self.settings.chat_model
             answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx, max_tokens=self.settings.max_tokens, keep_alive=self.settings.keep_alive)
@@ -761,11 +779,9 @@ class Assistant:
             CONCISE_VOICE_RULE, VOICE_NATURALNESS_RULE, is_explicit_detailed_request,
         )
         concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
-        context = [] if backend == 'cloud' else self._memory_context(prompt)
-        if backend != 'cloud':
-            context += self._structured_context(prompt, backend)
+        context, prior, dialogue_hint = self._model_turn_context(prompt, backend)
         msgs = [
-            {'role': 'system', 'content': self._system_prompt(context) + self._dialogue_guidance(backend)},
+            {'role': 'system', 'content': self._system_prompt(context) + dialogue_hint},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
         if getattr(self.settings, "character_id", "") in {"satou", "capri"}:
@@ -792,7 +808,7 @@ class Assistant:
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
-        msgs += self._history_for(backend) + [{'role': 'user', 'content': prompt}]
+        msgs += prior + [{'role': 'user', 'content': prompt}]
 
         if backend == "cloud":
             answer = self._free_cloud_chat(msgs)
@@ -801,14 +817,13 @@ class Assistant:
             if answer is None:
                 # Rebuild full LOCAL context only after the cloud call fails.
                 backend = "chat"
-                local_context = self._memory_context(prompt)
-                local_context += self._structured_context(prompt, backend)
+                local_context, prior, hint = self._model_turn_context(prompt, backend)
                 msgs[0] = {'role': 'system', 'content':
-                           self._system_prompt(local_context) + self._dialogue_guidance(backend)}
+                           self._system_prompt(local_context) + hint}
                 local_knowledge = self._knowledge_context(prompt)
                 if local_knowledge:
                     msgs.insert(-1, {'role': 'system', 'content': local_knowledge})
-                msgs[-1:-1] = self._history_for(backend)
+                msgs[-1:-1] = prior
             else:
                 yield answer
         if backend != "cloud":
