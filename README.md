@@ -2,6 +2,16 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D1.4 — First audio latency (2026-11-22)
+
+D1.3 owner validation: 9 focused tests, full 1306 OK (2 skipped).
+Managed GUI chat overlaps one LLM stream with Supertonic playback,
+preserves final text on audio failure, and logs request-to-playback
+latency. Adds a speech-only identity prosody cue and fixed-sentence
+dry/styled comparison script. Existing voice presets and mic route
+unchanged. [Validation guide](docs/S13_D1_4_FIRST_AUDIO_20261122.md).
+7 offline tests added; Windows validation pending.
+
 ## S13-D1.3 — Natural speech chunking (2026-11-22)
 
 D1.2 owner validation: 7 focused, full 1297 OK (2 skipped), substantially
