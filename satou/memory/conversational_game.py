@@ -46,6 +46,13 @@ CONSENT = frozenset({
     "iya boleh simpan", "silakan simpan", "simpan saja", "tolong simpan",
     "ya catat", "iya catat", "oke simpan", "boleh simpan saja",
 })
+REFERENT_QUESTION = re.compile(
+    r"^(?:kedua\s+game(?:nya)?|dua\s+game(?:nya|\s+tersebut)?|"
+    r"keduanya|dua-duanya)\s+"
+    r"(?:apa\s+yang\s+kamu\s+maksud(?:\s+ya)?|"
+    r"yang\s+mana|itu\s+(?:game\s+)?apa)"
+    r"(?:\s+ya)?[?.!]?$", re.I
+)
 BOTH_GAMES_REPLY = re.compile(
     r"^(?:(?:ya|iya|betul|benar)\s+)?"
     r"(?:(?:aku|saya)\s+)?(?:(?:masih|sekarang|lagi|sedang)\s+)*"
@@ -250,6 +257,13 @@ class GameConversation:
         if no_memory_requested(prompt):
             self.pending = None
             return "Oke, tidak kusimpan sebagai memori. Kita lanjut ngobrol saja."
+        # A question asking WHICH two games were meant must preserve the
+        # original grounded pair. No Qwen re-interpretation or DB write.
+        if p.stage == "clarify" and type(prompt) is str and len(prompt) <= 100:
+            if REFERENT_QUESTION.fullmatch(prompt.strip()):
+                p.started = time.monotonic()
+                return (f"Yang kumaksud {p.previous} dan {p.game}. "
+                        "Kamu masih main keduanya?")
         value = _reply_clean(prompt)
         if value is None:
             self.pending = None
