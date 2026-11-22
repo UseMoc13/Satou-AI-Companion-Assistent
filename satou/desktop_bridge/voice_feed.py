@@ -111,6 +111,7 @@ class VisualVoiceFeed:
         self._on_studio = None
         self._on_personality = None
         self._on_memory = None
+        self._on_library = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
         self._reader.start()
@@ -155,6 +156,28 @@ class VisualVoiceFeed:
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
+
+    def bind_library_callback(self, callback):
+        self._on_library = callback
+
+    def publish_library_result(self, ident, character, scope, ok, message, profile=None):
+        from satou.memory.structured_memory import REQUEST_ID, SCOPES
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or character not in _CHARACTERS or scope not in SCOPES
+                or type(ok) is not bool or type(message) is not str):
+            return False
+        payload = {"character": character, "scope": scope,
+                   "ok": ok, "message": message[:160]}
+        if profile is not None:
+            payload["profile"] = profile
+        data = json.dumps({
+            "version": 1, "type": "library.result",
+            "request_id": ident, "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(data.encode("utf-8")) > 16384:
+            return False
+        return self._messages.put_latest(_CharacterAck(data))
 
     def bind_memory_callback(self, callback):
         self._on_memory = callback
@@ -252,6 +275,16 @@ class VisualVoiceFeed:
                     except Exception:
                         pass
                     continue
+                library_callback = getattr(self, "_on_library", None)
+                if library_callback is not None:
+                    from satou.memory.structured_memory import validate_library_request
+                    library = validate_library_request(line)
+                    if library:
+                        try:
+                            library_callback(*library)
+                        except Exception:
+                            pass
+                        continue
                 memory_callback = getattr(self, "_on_memory", None)
                 if memory_callback is not None:
                     from satou.memory.character_context import validate_memory_request
