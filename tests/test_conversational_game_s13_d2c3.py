@@ -57,6 +57,7 @@ class GameConversationIntegrationTests(unittest.TestCase):
         settings = configure_character(Settings(
             data_dir=self.root, enable_cloud=False,
             memory_suggest_enabled=True, memory_conversational_enabled=True,
+            memory_auto_save_enabled=False,  # Isolate legacy explicit-consent regression.
             companion_memory=False, companion_auto_capture=False,
             knowledge_enabled=False, conversation_log=False, profile=False), "satou")
         self.ai = Assistant(settings)
