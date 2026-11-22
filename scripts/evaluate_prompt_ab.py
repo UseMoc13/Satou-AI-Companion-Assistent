@@ -68,9 +68,13 @@ def main(argv=None, *, emit=print, runner=run_variant):
 
     all_rows = []
     for trial in range(1, args.repeat + 1):
-        for character in characters:
-            for script in selected:
-                for variant in VARIANTS:
+        for character_index, character in enumerate(characters):
+            for script_index, script in enumerate(selected):
+                # Counterbalance order across trials, characters, and scripts.
+                # One trial cannot fully control warm/cold model effects.
+                variant_order = (VARIANTS if (trial + character_index + script_index) % 2
+                                 else tuple(reversed(VARIANTS)))
+                for variant in variant_order:
                     try:
                         result = runner(
                             script, variant=variant, character_id=character,
