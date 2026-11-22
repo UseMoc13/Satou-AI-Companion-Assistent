@@ -42,6 +42,25 @@ narrow regex rules just to pass these exact synthetic examples.
 A next research phase should calibrate intent labels and review
 meaning/grounding on genuinely held-out, varied multi-turn cases.
 
+### Corrected review metrics (H4 patch)
+
+The older `activity_questions` metric only examines classified
+activity statements, hiding questions on the second turn of a
+correction/listening script. The updated **synthetic evaluator only**
+now emits:
+
+- `correction_questions=count/turns` for lexical questions on
+  classifier-labeled corrections.
+- `listening_questions=count/turns` for lexical questions on turns
+  where the user explicitly wants to be heard.
+- The preexisting `very_short` signal for empty-looking replies.
+
+All counts are **manual-review cues**, not naturalness scores, and
+can be incorrect for ambiguous or rhetorical punctuation.
+No response is rewritten, retried, filtered, or saved to real memory.
+Two new mocked offline tests verify that these review signals work
+even for the legacy `balanced-policy` variant.
+
 ### Recheck legacy H3 regression after the test fix
 
 ```powershell
@@ -125,8 +144,9 @@ python -m unittest discover -s tests -p "test_turn_intent_frame_s13_d2d3h4.py" -
 python -m unittest discover -s tests -q
 ```
 
-Expected after adding eight H4 tests: approximately **1,805 tests**
-with the same two skips (must be verified on user's Windows device).
+After the regression fix and two new review-signal tests (10 H4 tests total),
+expect approximately **1,807 tests** with the same two skips. The updated
+branch has **not yet been rerun on the user's Windows device**.
 
 For a short first comparison (one three-turn script, three variants,
 two trials = 18 generated responses):
