@@ -25,6 +25,7 @@ class PolicyTests(unittest.TestCase):
     def setUp(self):
         self.settings = Settings(
             enable_cloud=True, gemini_free_only=True,
+            gemini_free_project_confirmed=True,
             gemini_model="gemini-3.5-flash-lite", gemini_key="test-key")
 
     def test_allowlist_is_explicit_and_stable(self):
