@@ -138,6 +138,74 @@ def neutral_opportunity(prompt, prior_topics, perceptions=(), *, categories=None
     return topic, hint
 
 
+def recurring_ready_topics(prior_topics, perceptions=()):
+    """Codes ready by recurring evidence, excluding still-rejected impressions.
+
+    This is a read-only summary. It NEVER treats frequency as a preference
+    or a tentative perception as a confirmed user fact.
+    """
+    if type(prior_topics) not in (tuple, list) or len(prior_topics) > 5:
+        return ()
+    if type(perceptions) not in (tuple, list) or len(perceptions) > 5:
+        return ()
+    recurring = set()
+    for item in prior_topics:
+        if (type(item) is dict and type(item.get("topic")) is str
+                and item["topic"] in TOPICS
+                and type(item.get("mentions")) is int
+                and type(item.get("days")) is int
+                and item.get("recurring") is True
+                and item["mentions"] >= 3 and item["days"] >= 2):
+            recurring.add(item["topic"])
+    vetoes = set()
+    for item in perceptions:
+        if (type(item) is dict and type(item.get("id")) is str
+                and item["id"] in SUPPORTED_KEYS
+                and item.get("evidence_code") == EVIDENCE[item["id"]]
+                and item.get("confirmed_fact") is False
+                and item.get("status") == "dismissed"):
+            vetoes.add(item["id"])
+    return tuple(t for t in TOPICS
+                 if t in recurring
+                 and not any(k in vetoes for k in _TOPIC_PERCEPTIONS[t]))
+
+
+def diagnose_opportunity(prompt, prior_topics, perceptions=(), *,
+                         categories=None, mode="gentle",
+                         quota_eligible=True):
+    """One dry-run: bounded reason code + topic code, never text or prompt.
+
+    The preview may be called without making any model request, storage
+    update, or quota consumption. It uses the SAME opportunity function
+    as the runtime, not a looser test-only set of rules.
+    """
+    if type(mode) is not str or mode not in MODES or mode == "off":
+        return {"reason": "off", "topic": ""}
+    if quota_eligible is not True:
+        return {"reason": "quota", "topic": ""}
+    if not is_eligible_local_utterance(prompt):
+        return {"reason": "excluded_input", "topic": ""}
+    matched = classify_user_topic(prompt, categories or ",".join(TOPICS))
+    if not matched:
+        return {"reason": "no_allowed_category", "topic": ""}
+    recurring = recurring_ready_topics(prior_topics, perceptions)
+    if not recurring:
+        had_multiday = bool(recurring_ready_topics(prior_topics))
+        return {"reason": ("dismissed" if had_multiday
+                           else "insufficient_history"), "topic": ""}
+    if not any(k in recurring for k in matched):
+        general = recurring_ready_topics(prior_topics, ())
+        if any(k in general for k in matched):
+            return {"reason": "dismissed", "topic": ""}
+        return {"reason": "topic_not_ready", "topic": ""}
+    opportunity = neutral_opportunity(
+        prompt, prior_topics, perceptions, categories=categories,
+    )
+    if opportunity is None:
+        return {"reason": "excluded_input", "topic": ""}
+    return {"reason": "ready", "topic": opportunity[0]}
+
+
 class InitiativeCadence:
     """Local persistent quota for *hints offered*, not the LLM's actual questions.
 
