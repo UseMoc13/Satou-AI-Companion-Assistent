@@ -54,6 +54,10 @@ def render_style(source, folder, preset, ffmpeg=None):
         main = style_wav(source, folder / "main.wav", VoiceLayers(),
                          main_pitch=preset.main_pitch, speed=preset.speed / 100)
         styled = apply_layers(main, folder / "styled.wav", preset.layers(), ffmpeg=ffmpeg)
+    if preset.warmth_db or preset.brightness_db or preset.output_db:
+        from satou.voice.voice_tone import tone_wav
+        styled = tone_wav(styled, folder / "tone.wav", preset.warmth_db,
+                          preset.brightness_db, preset.output_db)
     if preset.robot or preset.glitch:
         from satou.voice.voice_effects import effect_wav
         styled = effect_wav(styled, folder / "effects.wav", preset.robot, preset.glitch)
@@ -73,7 +77,8 @@ def styled_player(settings, backend, player, *, preset=_UNSET):
     if preset is _UNSET:
         preset = preset_for(settings, backend)
     if preset is None or (not preset.enabled and preset.main_pitch == 0 and preset.speed == 100
-                          and not preset.robot and not preset.glitch):
+                          and not preset.robot and not preset.glitch
+                          and not preset.warmth_db and not preset.brightness_db and not preset.output_db):
         return player
     failed = False
 
