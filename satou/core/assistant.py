@@ -370,6 +370,62 @@ class Assistant:
         return {"mode": mode, "turns": 0, "hints_today": 0,
                 "hints_limit": cap, "last_topic": "", "eligible": bool(cap)}
 
+    def initiative_diagnostics(self, prompt=None):
+        """Local aggregate diagnostic. Optional input is NEVER stored or sent to Qwen.
+
+        Unlike the old /initiative-status, this separates available quota
+        from the multi-day topic requirement. Reading existing stores may
+        prune expired rows according to their prior retention policy.
+        """
+        if prompt is not None and (type(prompt) is not str or len(prompt) > 700):
+            raise ValueError("Kalimat preview tidak valid")
+        from satou.memory.natural_initiative import (
+            recurring_ready_topics, diagnose_opportunity,
+        )
+        from satou.memory.topic_engagement import (
+            TOPICS, TOPIC_LABELS, parse_categories,
+        )
+        state = self.initiative_stats()
+        mode = state["mode"]
+        allowed = parse_categories(getattr(self.settings, "topic_categories", ""))
+        counts = []
+        perceptions = ()
+        try:
+            if (getattr(self.settings, "topic_tracking_enabled", False)
+                    and (self.settings.data_dir / "topic_engagement.db").is_file()):
+                tracker = self._topic_tracker()
+                if tracker is not None:
+                    counts = tracker.summary()
+            if (getattr(self.settings, "perception_enabled", False)
+                    and (self.settings.data_dir / "perception_ledger.db").is_file()):
+                store = self._perception_store()
+                if store is not None:
+                    perceptions = store.list_hypotheses(include_dismissed=True)
+        except (OSError, ValueError, sqlite3.Error):
+            # Missing or damaged local metadata is not evidence for a hint.
+            counts, perceptions = [], ()
+        by_topic = {x["topic"]: x for x in counts
+                    if type(x) is dict and x.get("topic") in TOPICS}
+        ready = frozenset(recurring_ready_topics(counts, perceptions))
+        state = dict(state)
+        state["quota_ready"] = state["eligible"]
+        state["ready"] = bool(mode != "off" and state["quota_ready"] and ready)
+        state["topics"] = [
+            {"topic": code, "label": TOPIC_LABELS[code],
+             "mentions": int(by_topic.get(code, {}).get("mentions", 0)),
+             "days": int(by_topic.get(code, {}).get("days", 0)),
+             "recurring": bool(by_topic.get(code, {}).get("recurring", False)),
+             "ready": code in ready}
+            for code in TOPICS if code in allowed
+        ]
+        if prompt is not None:
+            state["preview"] = diagnose_opportunity(
+                prompt, counts, perceptions,
+                categories=getattr(self.settings, "topic_categories", ""),
+                mode=mode, quota_eligible=state["quota_ready"],
+            )
+        return state
+
     def clear_initiative_stats(self):
         """Explicitly erase only initiative cadence even if mode is now OFF."""
         store = self._initiative_store()
