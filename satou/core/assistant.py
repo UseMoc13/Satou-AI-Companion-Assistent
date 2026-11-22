@@ -395,12 +395,16 @@ class Assistant:
                 self.settings, "perception_enabled", False) else None)
             # Prior completed turns only; inactive or dismissed hypotheses
             # are never passed as claimed evidence.
-            return neutral_opportunity(
+            opportunity = neutral_opportunity(
                 prompt, tracker.summary(),
                 perception.list_hypotheses(include_dismissed=True)
                 if perception is not None else (),
                 categories=getattr(self.settings, "topic_categories", ""),
             )
+            if opportunity is not None and getattr(self.settings, "profile", False):
+                print(f"[Profile] Natural initiative hint prepared: "
+                      f"{opportunity[0]} (optional, not a forced question)")
+            return opportunity
         except (OSError, ValueError, sqlite3.Error):
             return None
 
