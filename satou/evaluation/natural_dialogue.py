@@ -104,8 +104,16 @@ _QUESTION_MARK = re.compile(r"[?？]")
 _GENERIC_PRAISE_OPENER = re.compile(
     r"^\s*(?:wah[,!]?[ ]*)?(?:hebat|keren|fantastik|gampang|seru)\b", re.I)
 _GENERIC_HELP_OFFER = re.compile(
-    r"\b(?:kalau|jika)\s+(?:kamu\s+)?(?:butuh|perlu)\s+(?:bantuan|saran)"
-    r"|\bada\s+(?:yang|hal|bagian).{0,65}\b(?:bantu|dibantu)\b", re.I)
+    r"\b(?:kalau|jika)\s+(?:kamu\s+)?(?:butuh|perlu)\s+"
+    r"(?:bantuan|saran|ide|referensi|inspirasi)"
+    r"|\b(?:kalau|jika)\s+ada\s+(?:masalah|kendala|kesulitan)"
+    r"|\bada\s+(?:yang|hal|bagian).{0,65}\b(?:bantu|dibantu)\b"
+    r"|\b(?:mau|boleh)\s+aku\s+bantu\b"
+    r"|\baku\s+(?:siap|bisa)\s+(?:membantu|bantu)\b"
+    r"|\b(?:kabari|bilang|beritahu)\s+aku\b.{0,55}\b(?:butuh|perlu|masalah)"
+    , re.I)
+# Deliberately conservative: this flag identifies help-offer *wording*, not intent.
+
 
 
 def scenario_ids():
@@ -293,6 +301,9 @@ def execute_cooldown_pair(*, url: str, model: str, response_provider=None):
             "steps": tuple(output),
             "same_reply": output[0]["response"].strip().casefold()
                           == output[1]["response"].strip().casefold(),
+            # A coarse shared-intent signal, not semantic embedding similarity.
+            "repeated_help_offer": all(
+                item["flags"]["generic_help_offer"] for item in output),
         }
 
 
