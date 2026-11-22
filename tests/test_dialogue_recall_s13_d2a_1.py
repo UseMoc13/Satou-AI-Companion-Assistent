@@ -116,7 +116,8 @@ class RestoredRecallTests(unittest.TestCase):
     def test_cloud_does_not_receive_restored_dialogue(self):
         self.ai.manage_character_context("satou","enable")
         self.ai.reply(APPLE)
-        fresh=Assistant(replace(self.settings,enable_cloud=True,gemini_key="dummy"))
+        fresh=Assistant(replace(self.settings,enable_cloud=True,gemini_key="dummy",
+                                gemini_free_project_confirmed=True))
         fresh.cloud=Mock()
         fresh.cloud.chat.return_value="Jawaban cloud."
         self.assertEqual("".join(fresh.reply_stream("!cloud Halo",threading.Event())),"Jawaban cloud.")
