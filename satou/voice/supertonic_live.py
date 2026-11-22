@@ -48,7 +48,8 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     max_chars = min(280, max(30, int(getattr(settings, "tts_chunk_chars", 145))))
     min_chars = int(getattr(settings, "supertonic_min_chunk_chars", 0))
     managed = getattr(settings, "character_id", "") in {"satou", "capri"}
-    accumulator = CoalescingAccumulator(max_chars, min_chars, tail_aware=managed)
+    accumulator = CoalescingAccumulator(max_chars, min_chars, tail_aware=managed,
+                                        fast_opening=managed)
     language = getattr(settings, "supertonic_language", "auto")
     default = getattr(settings, "language", "id")
     if default not in {"id", "en"}:
@@ -107,8 +108,14 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         spoken_piece = speakable_code_symbols(piece, lang) if normalize_symbols else piece
                         from satou.voice.supertonic_pronunciation import pronunciation_text
                         spoken_piece = pronunciation_text(spoken_piece, lang, settings)
+                        if profile and produced == 0:
+                            print(f"[Profile] Supertonic first phrase ready: {(t0-started)*1000:.0f}ms; chars={len(spoken_piece)}")
+                        synth_start = time.perf_counter()
                         success = synth(spoken_piece, lang, path, settings, cancel)
+                        synth_elapsed = time.perf_counter() - synth_start
                         stats["synthesis"] += time.perf_counter() - t0
+                        if profile and produced == 0:
+                            print(f"[Profile] Supertonic first synthesis: {synth_elapsed*1000:.0f}ms")
                         if cancel.is_set():
                             return
                         if success is False:
