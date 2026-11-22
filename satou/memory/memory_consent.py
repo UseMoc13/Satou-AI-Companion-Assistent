@@ -12,10 +12,10 @@ import re
 # to avoid saving. Never use tool, model, web or OCR text as a consent source.
 _NO_SAVE = re.compile(
     r"\b(?:"
-    r"jangan\s+(?:(?:di|kau|kamu)\s*)?(?:simpan|ingat|catat)|"
-    r"(?:nggak|gak|ga|enggak|tidak|tak)\s+(?:usah|perlu)\s+"
-    r"(?:di\s*)?(?:simpan|ingat|catat)|"
-    r"(?:nggak|gak|ga|enggak|tidak|tak)\s+(?:di\s*)?(?:simpan|ingat|catat)|"
+    r"jangan\s+(?:(?:di|kau|kamu)\s*)?(?:simpan|simpen|ingat|inget|catat)|"
+    r"(?:nggak|ngga|gak|gk|ga|enggak|tidak|tak)\s+(?:usah|perlu)\s+"
+    r"(?:di\s*)?(?:simpan|simpen|ingat|inget|catat)|"
+    r"(?:nggak|ngga|gak|gk|ga|enggak|tidak|tak)\s+(?:di\s*)?(?:simpan|simpen|ingat|inget|catat)|"
     r"gausah\s+(?:di\s*)?(?:simpan|ingat)|"
     r"off[\s-]+the[\s-]+record|"
     r"jangan\s+masuk(?:kan)?\s+(?:ke|dalam)\s+memori"
