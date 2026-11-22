@@ -123,7 +123,7 @@ def limit(samples, rate, ceiling=.945):
 def mix(samples, rate, layers, *, main_pitch=0., speed=1.):
     layers.validate()
     main = pitch_shift(samples, rate, main_pitch, speed)
-    active = [layer for layer in (layers.first, layers.second)
+    active = [layer for layer in layers.all_layers()
               if layers.enabled and layer.gain > 0]
     delays = [round(rate * layer.delay_ms / 1000) for layer in active]
     output = np.pad(main, (0, max(delays, default=0)))
