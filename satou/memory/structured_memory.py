@@ -233,7 +233,7 @@ class StructuredMemory:
 def validate_library_request(line):
     """Strict message envelope. Invalid packets cause zero disk mutations."""
     try:
-        if type(line) is not str or len(line.encode("utf-8")) > 2048:
+        if type(line) is not str or len(line.encode("utf-8")) > 4096:
             return None
         packet = json.loads(line)
         if type(packet) is not dict or set(packet) != {"version", "type", "request_id", "payload"}:
