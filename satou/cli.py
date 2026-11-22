@@ -882,6 +882,11 @@ def main():
                                 ("studio_request", (ident, data, feed))
                             )
                         )
+                        feed.bind_personality_callback(
+                            lambda ident, data: engine.events.put(
+                                ("personality_request", (ident, data, feed))
+                            )
+                        )
                 engine.run()
             except KeyboardInterrupt:
                 print("\n[Satou] Startup voice/avatar dibatalkan.")
