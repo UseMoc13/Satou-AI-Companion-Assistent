@@ -48,7 +48,7 @@ class GuiProtocolTests(unittest.TestCase):
             wire("dismiss", suggestion_id=0, expected_content="Suka Python."),
             wire("dismiss", suggestion_id="1", expected_content="Suka Python."),
             wire("approve", suggestion_id=1, expected_content=""),
-            wire("approve", suggestion_id=1, expected_content="OK\\nBAD"),
+            wire("approve", suggestion_id=1, expected_content="OK\nBAD"),
             wire("approve", suggestion_id=1, expected_content="x"*281),
             wire("list", suggestion_id=1, expected_content="Suka Python."),
             wire("delete", suggestion_id=1, expected_content="Suka Python."),
@@ -189,7 +189,7 @@ class GuiReviewIntegrationTests(unittest.TestCase):
         feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
         feed._closed = False
         feed._process = SimpleNamespace(
-            stdout=io.BytesIO((bad+"\\n"+good+"\\n").encode()))
+            stdout=io.BytesIO((bad+"\n"+good+"\n").encode()))
         feed._on_suggestions = Mock()
         feed._on_chat = Mock()
         feed._on_character = None
