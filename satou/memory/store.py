@@ -181,7 +181,7 @@ class MemoryStore:
             ],
         }
 
-    def _checked_fact(self, db, ident: int, owner: str, key: str):
+    def _checked_fact(self, db, ident: int, owner: str, key: str, expected_value: str):
         stored = self._fact_owner_token(owner)
         if type(ident) is not int or ident < 1 or key not in {"name", "likes", "project", "other"}:
             raise ValueError("Invalid fact selection")
@@ -193,9 +193,12 @@ class MemoryStore:
         ).fetchone()
         if row is None:
             raise ValueError("Fact no longer exists or is outside selected scope")
+        if type(expected_value) is not str or row[2] != expected_value:
+            raise ValueError("Fact changed since the list was loaded; refresh first")
         return stored, row[2]
 
-    def edit_fact_checked(self, ident: int, owner: str, key: str, value: str) -> None:
+    def edit_fact_checked(self, ident: int, owner: str, key: str, value: str,
+                          *, expected_value: str) -> None:
         """Edit in place, preserving record ID/creation time and user/character scope."""
         from satou.memory.extraction import _SENSITIVE
         if type(value) is not str or any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
@@ -207,7 +210,7 @@ class MemoryStore:
         with self.connect() as db:
             db.execute("PRAGMA secure_delete=ON")
             db.execute("BEGIN IMMEDIATE")
-            stored, old_value = self._checked_fact(db, ident, owner, key)
+            stored, old_value = self._checked_fact(db, ident, owner, key, expected_value)
             if old_value == value:
                 return
             duplicate = db.execute(
@@ -229,12 +232,13 @@ class MemoryStore:
                 (value, timestamp(), ident, stored, key),
             )
 
-    def delete_fact_checked(self, ident: int, owner: str, key: str) -> None:
+    def delete_fact_checked(self, ident: int, owner: str, key: str,
+                            *, expected_value: str) -> None:
         """Delete exactly one existing legacy record after scope/selection checks."""
         with self.connect() as db:
             db.execute("PRAGMA secure_delete=ON")
             db.execute("BEGIN IMMEDIATE")
-            stored, _ = self._checked_fact(db, ident, owner, key)
+            stored, _ = self._checked_fact(db, ident, owner, key, expected_value)
             cursor = db.execute(
                 "DELETE FROM companion_facts WHERE id=? AND owner=? AND key=?",
                 (ident, stored, key),
