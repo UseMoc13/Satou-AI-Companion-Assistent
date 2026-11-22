@@ -588,7 +588,7 @@ internal sealed class SettingsForm : Form
                                   or "busy_with_project")
                         || !unique.Add(key) || statusValue != "tentative"
                         || confidence is not ("rendah" or "sedang")
-                        || !item.GetProperty("confirmed_fact").GetBoolean().Equals(false)
+                        || item.GetProperty("confirmed_fact").GetBoolean()
                         || label.Length is < 3 or > 100 || evidence.Length is < 3 or > 96
                         || mentions is < 1 or > 12 || days is < 1 or > 7
                         || !DateOnly.TryParseExact(
