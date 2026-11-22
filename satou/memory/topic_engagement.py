@@ -52,11 +52,12 @@ _PATTERNS = {
 _PRIVATE = re.compile(
     r"(?:"
     r"https?://|www\.|@|\d{7,}|"
-    r"\b(?:email|e-mail|telepon|nomor\s+hp|handphone|whatsapp|"
+    r"\b(?:jangan\s+(?:di\s*)?(?:pantau|lacak|hitung)|"
+    r"email|e-mail|telepon|nomor\s+hp|handphone|whatsapp|"
     r"keluarga|pasangan|pacar|hubungan\s+pribadi|"
     r"rumah\s+sakit|kesehatan|mental|depresi|stres|stress|"
     r"keuangan\s+pribadi|gaji|rekening|utang|pinjaman|"
-    r"lokasi\s+rumah|alamat|password|kata\s+sandi|token|"
+    r"lokasi\s+rumah|alamat|pribadi|privat|rahasia|password|kata\s+sandi|token|"
     r"agama|politik|ras|etnis)\b"
     r")", re.I,
 )
