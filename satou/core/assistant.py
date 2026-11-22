@@ -173,6 +173,29 @@ class Assistant:
         PerceptionLedger(location).clear()
         return True
 
+    def manage_perception_review_gui(self, request):
+        """Bounded GUI list/dismiss; no access to confirmed user facts."""
+        from satou.memory.perception_gui import validate_perception_payload
+        data = validate_perception_payload(request)
+        if (data is None or getattr(self.settings, "character_id", "")
+                not in {"satou", "capri"}
+                or data["character"] != self.settings.character_id):
+            raise ValueError("Invalid perception review request")
+        store = self._perception_store()
+        if data["action"] == "dismiss":
+            if store is None or not store.dismiss_if_current(
+                data["perception_id"],
+                data["expected_last_day"],
+                data["expected_mentions"],
+            ):
+                raise ValueError("Persepsi telah berubah atau tidak tersedia; muat ulang.")
+        # Existing ledger is readable even when capture was disabled.
+        items = [] if store is None else store.list_hypotheses()[:5]
+        return {"enabled": bool(getattr(self.settings, "perception_enabled", False)
+                                and getattr(self.settings, "topic_tracking_enabled", False)),
+                "items": items}
+
+
     def _observe_user_topic(self, prompt, *, enabled=False, backend="local"):
         if not enabled or backend == "cloud" or self._no_memory_requested(prompt):
             return
