@@ -25,7 +25,8 @@ class CharacterVoiceTests(unittest.TestCase):
         self.assertEqual(satou.avatar_pack, "default")
         self.assertEqual(capri.avatar_pack, "capri-desktop")
         self.assertEqual(capri.speaker_id, 53)
-        self.assertEqual(capri.sample_language, "en")
+        self.assertEqual(capri.voice_backend, "supertonic")
+        self.assertEqual(capri.sample_language, "id")
 
     def test_unknown_character(self):
         with self.assertRaises(ValueError):
