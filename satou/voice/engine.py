@@ -1032,15 +1032,20 @@ class VoiceEngine:
             piper_time = warmup_piper(self.settings)
             if piper_time is not None and self.settings.profile:
                 print(f"[Profile] Piper preload: {piper_time:.2f}s (CPU)")
-            elif backend == "supertonic":
+            elif backend in {"supertonic", "hybrid"}:
                 from satou.voice.supertonic_backend import warmup_supertonic
-                load_seconds = warmup_supertonic(self.settings)
+                from satou.voice.runtime_style import preset_for, voice_settings
+                voice_config = voice_settings(self.settings, preset_for(self.settings, backend))
+                if backend == "hybrid":
+                    print("[Satou] Hybrid: Indonesia=Supertonic, English=Kokoro (lazy CPU load).")
+                load_seconds = warmup_supertonic(voice_config)
                 if self.settings.profile:
                     print(f"[Profile] Supertonic preload: {load_seconds:.2f}s (CPU)")
             elif backend == "kokoro":
                 from satou.voice.kokoro_backend import WORKER
                 print("[Satou] Kokoro English voice pack (CPU). Indonesian speech is not supported by this pack.")
-                seconds = WORKER.warmup(self.settings)
+                from satou.voice.runtime_style import preset_for, voice_settings
+                seconds = WORKER.warmup(voice_settings(self.settings, preset_for(self.settings, backend)))
                 if self.settings.profile:
                     print(f"[Profile] Kokoro preload: {seconds:.2f}s (CPU)")
             elif backend == "windows":
@@ -1106,9 +1111,9 @@ class VoiceEngine:
             if self._worker is not None:
                 self._worker.join(timeout=2.0)
             # Release the external ONNX process on voice mode shutdown.
-            if getattr(self.settings, "tts_backend", "").strip().lower() == "supertonic":
+            if getattr(self.settings, "tts_backend", "").strip().lower() in {"supertonic", "hybrid"}:
                 from satou.voice.supertonic_backend import WORKER
                 WORKER.close()
-            elif getattr(self.settings, "tts_backend", "").strip().lower() == "kokoro":
+            if getattr(self.settings, "tts_backend", "").strip().lower() in {"kokoro", "hybrid"}:
                 from satou.voice.kokoro_backend import WORKER
                 WORKER.close()
