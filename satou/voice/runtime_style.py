@@ -67,6 +67,29 @@ def render_style(source, folder, preset, ffmpeg=None):
 _UNSET = object()
 
 
+def style_renderer(settings, preset):
+    """Per-reply renderer; caller owns a dedicated folder for each chunk."""
+    failed = False
+
+    def prepare(source, folder, cancel):
+        nonlocal failed
+        if cancel.is_set():
+            return source
+        if failed or preset is None or (not preset.enabled and preset.main_pitch == 0
+                and preset.speed == 100 and not preset.robot and not preset.glitch
+                and not preset.warmth_db and not preset.brightness_db and not preset.output_db):
+            return source
+        try:
+            return render_style(source, Path(folder), preset,
+                ffmpeg=getattr(settings, "voice_studio_ffmpeg", "") or None)
+        except (ValueError, OSError, RuntimeError, TypeError, ImportError,
+                subprocess.SubprocessError, wave.Error) as exc:
+            failed = True
+            print(f"[Satou] Voice Studio effect unavailable ({type(exc).__name__}); using dry voice.")
+            return source
+    return prepare
+
+
 def styled_player(settings, backend, player, *, preset=_UNSET):
     """Return original player when disabled; capture immutable preset once.
 
@@ -80,23 +103,13 @@ def styled_player(settings, backend, player, *, preset=_UNSET):
                           and not preset.robot and not preset.glitch
                           and not preset.warmth_db and not preset.brightness_db and not preset.output_db):
         return player
-    failed = False
+    prepare = style_renderer(settings, preset)
 
     def play(source, cancel, on_speaking=None):
-        nonlocal failed
         if cancel.is_set():
             return 0.
-        if failed:
-            return player(source, cancel, on_speaking)
         with tempfile.TemporaryDirectory(prefix="satou-styled-") as temp:
-            try:
-                audio = render_style(source, Path(temp), preset,
-                    ffmpeg=getattr(settings, "voice_studio_ffmpeg", "") or None)
-            except (ValueError, OSError, RuntimeError, TypeError, ImportError,
-                    subprocess.SubprocessError, wave.Error) as exc:
-                failed = True
-                print(f"[Satou] Voice Studio effect unavailable ({type(exc).__name__}); using dry voice.")
-                audio = source
+            audio = prepare(source, Path(temp), cancel)
             if cancel.is_set():
                 return 0.
             return player(audio, cancel, on_speaking)
