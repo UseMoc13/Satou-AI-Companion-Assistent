@@ -16,6 +16,7 @@ import sqlite3
 import time
 
 from satou.memory.extraction import _SENSITIVE
+from satou.memory.game_titles import normalize_game_title
 from satou.memory.memory_consent import no_memory_requested
 from satou.memory.structured_memory import MAX_ITEMS, StructuredMemory, _validate_entry
 
@@ -26,8 +27,9 @@ CURRENT_GAME = re.compile(
     r"(?:main|bermain)\s+(.+?)\s*[.!]?$", re.I
 )
 PREVIOUS_GAME = re.compile(
-    r"^(?:aku|saya)\s+(?:(?:lagi|sedang)\s+)?"
-    r"(?:main|bermain|suka bermain|suka main)\s+(.+?)\s*[.!]?$", re.I
+    r"^(?:(?:sekarang|saat ini)\s+)?(?:aku|saya)\s+"
+    r"(?:(?:sekarang|saat ini)\s+)?(?:(?:lagi|sedang)\s+)?"
+    r"(?:suka\s+)?(?:main|bermain)\s+(.+?)\s*[.!]?$", re.I
 )
 FORBIDDEN = re.compile(
     r"\b(?:bukan|tidak|jangan|misalnya|contohnya|katanya|mungkin|"
@@ -79,8 +81,8 @@ def _reply_clean(text):
 
 
 def _game_name(value):
-    name = value.strip(" .!")
-    return name if GAME_NAME.fullmatch(name) and not name.isdigit() else None
+    name = normalize_game_title(value)
+    return name if name and GAME_NAME.fullmatch(name) and not name.isdigit() else None
 
 
 def current_game(text):
@@ -132,7 +134,9 @@ def _previous_sources(memory, structured, history, current):
             if owner != "user" or key != "likes" or type(value) is not str:
                 continue
             value = value.strip()
-            for prefix in ("Suka bermain ", "Suka main ", "Suka "):
+            for prefix in ("Suka bermain game ", "Suka main game ",
+                           "Bermain game ", "Main game ", "Suka bermain ",
+                           "Suka main ", "Suka ", "Bermain ", "Main "):
                 if value.casefold().startswith(prefix.casefold()):
                     value = value[len(prefix):]
                     break
