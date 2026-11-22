@@ -60,6 +60,7 @@ def trim_excess_wav_silence(path: Path, keep_ms: int = 0, *, conservative=False)
     """Trim edge silence to keep_ms, preserving voiced PCM and 80ms guard.
 
     A maximum 400ms per side can be removed. When disabled, inspect only.
+    Conservative mode removes only exact digital silence, never nonzero PCM.
     """
     if not 0 <= keep_ms <= 250:
         raise ValueError("Supertonic edge silence target must be 0..250 ms")
@@ -67,7 +68,7 @@ def trim_excess_wav_silence(path: Path, keep_ms: int = 0, *, conservative=False)
     if keep_ms == 0:
         return {**before, "removed_lead_ms": 0, "removed_tail_ms": 0}
     params, samples = _load_pcm16(path)
-    threshold = 16 if conservative else _PEAK_FLOOR
+    threshold = 0 if conservative else _PEAK_FLOOR
     lead, tail = _edges(samples, params.framerate, threshold)
     if not samples or not any(abs(value) > threshold for value in samples):
         return {**before, "removed_lead_ms": 0, "removed_tail_ms": 0}
