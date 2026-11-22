@@ -54,6 +54,7 @@ internal static class SafeEnvSettings
             ["SATOU_TOPIC_RETENTION_DAYS"] = "7",
             ["SATOU_PERCEPTION_ENABLED"] = "false",
             ["SATOU_PERCEPTION_RETENTION_DAYS"] = "3",
+            ["SATOU_INITIATIVE_MODE"] = "off",
             ["SATOU_TTS_CHUNK_CHARS"] = "145",
         };
 
