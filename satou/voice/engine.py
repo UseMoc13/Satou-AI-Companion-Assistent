@@ -797,7 +797,65 @@ class VoiceEngine:
         finally:
             self.events.put(("done", cancel))
 
+    def _handle_character_switch(self, payload):
+        # The UI can request identity only; the main loop decides. No tool
+        # approval, model reload, inference, or speech starts on this path.
+        if not isinstance(payload, tuple) or len(payload) != 4:
+            return
+        ident, current, target, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        from satou.desktop_bridge.voice_feed import validate_character_request
+        try:
+            valid = validate_character_request(json.dumps({
+                "version": 1, "type": "character.switch", "request_id": ident,
+                "payload": {"from_character": current, "target": target},
+            }))
+        except (TypeError, ValueError):
+            return
+        if valid != (ident, current, target):
+            return
+        active = getattr(self.settings, "character_id", "")
+        if active not in {"satou", "capri"}:
+            return
+
+        def result(ok, character, message):
+            return feed.publish_character_result(ident, character, ok, message)
+
+        if current != active:
+            result(False, active, "Karakter sesi sudah berubah.")
+            return
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and self._confirmation_worker.is_alive())):
+            result(False, active, "Karakter belum dapat diganti. Selesaikan respons atau tekan ESC dahulu.")
+            return
+        if target == active:
+            result(True, active, "Karakter sudah aktif.")
+            return
+        try:
+            prepared = self.assistant.prepare_character_switch(target)
+        except Exception as exc:
+            print(f"[Satou] Character switch gagal ({type(exc).__name__}).")
+            result(False, active, "Profil karakter tidak dapat dibuka.")
+            return
+        # Queue acceptance before committing. The authoritative event loop
+        # cannot process a new GUI chat or mic event between these steps.
+        if not result(True, target, "Karakter berhasil diganti."):
+            return
+        self.settings = self.assistant.activate_character(prepared)
+        self._cancel = threading.Event()
+        self._pending_transcript = None
+        self._pending_correction = None
+        self._confirmation_prompt_started = None
+        print(f"[Satou] Active character: {self.settings.name} | Supertonic | preset={target}")
+
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "character_switch":
+            self._handle_character_switch(payload)
+            return True
         if action == "quit":
             self._confirmation_prompt_started = None
             self._stop_confirmation_audio()
