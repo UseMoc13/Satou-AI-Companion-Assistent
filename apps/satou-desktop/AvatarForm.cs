@@ -2002,7 +2002,8 @@ public sealed class AvatarForm : Form
                 managedPack == null ? null : RequestStudio,
                 managedPack == null ? null : RequestPersonality,
                 managedPack == null ? null : RequestMemory,
-                managedPack == null ? null : RequestLibrary
+                managedPack == null ? null : RequestLibrary,
+                managedPack == null ? null : RequestFacts
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
@@ -2076,6 +2077,8 @@ public sealed class AvatarForm : Form
     private string? RequestMemory(Dictionary<string, object> payload) => RequestProfile("memory", payload);
 
     private string? RequestLibrary(Dictionary<string, object> payload) => RequestProfile("library", payload);
+
+    private string? RequestFacts(Dictionary<string, object> payload) => RequestProfile("facts", payload);
 
     private string? RequestProfile(string kind, Dictionary<string, object> payload)
     {
@@ -2467,8 +2470,10 @@ public sealed class AvatarForm : Form
             {
                 if (line.Length > 12_000 &&
                     (line.Length > 48_000 ||
-                     !line.StartsWith("{\"version\":1,\"type\":\"library.result\",",
-                         StringComparison.Ordinal))) continue;
+                     !(line.StartsWith("{\"version\":1,\"type\":\"library.result\",",
+                          StringComparison.Ordinal) ||
+                       line.StartsWith("{\"version\":1,\"type\":\"facts.result\",",
+                          StringComparison.Ordinal)))) continue;
                 using var packet = JsonDocument.Parse(line);
                 var root = packet.RootElement;
                 if (root.ValueKind != JsonValueKind.Object ||
@@ -2481,7 +2486,7 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
-                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result")
+                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "facts.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
                         studioId.ValueKind != JsonValueKind.String) continue;
@@ -2491,7 +2496,8 @@ public sealed class AvatarForm : Form
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed || ident == null || pendingStudioRequest != ident) return;
                             pendingStudioRequest = null;
-                            if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
+                            if (packetType == "facts.result") settingsPanel?.ApplyFactsResult(ident, result);
+                            else if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
                             else if (packetType == "memory.result") settingsPanel?.ApplyMemoryResult(ident, result);
                             else if (packetType == "persona.result") settingsPanel?.ApplyPersonalityResult(ident, result);
                             else settingsPanel?.ApplyStudioResult(ident, result);
