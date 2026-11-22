@@ -111,7 +111,7 @@ class FirstAudioTests(unittest.TestCase):
     def test_identity_hint_scoped_and_does_not_change_visible_answer(self):
         capri = SimpleNamespace(character_id="capri")
         satou = SimpleNamespace(character_id="satou")
-        self.assertEqual(pronunciation_text("Namaku Capri.", "id", capri), "Namaku, Capri.")
+        self.assertEqual(pronunciation_text("Namaku Capri.", "id", capri), "Nama saya Capri.")
         self.assertEqual(pronunciation_text("Namaku Satou.", "id", satou), "Namaku, Satou.")
         for text, lang, cfg in (
             ("Namaku Capri.", "en", capri),
