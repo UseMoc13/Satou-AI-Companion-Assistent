@@ -2,6 +2,22 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-C1 — Managed character sessions (2026-11-22)
+
+Owner validation B4: 11 focused tests and full 1219 discovered, 2 skipped.
+Supertonic retained for both characters. Choose Satou or Capri before startup
+with --character or --choose-character. Identity, prompt, voice preset and
+avatar are aligned; shared user facts and separate structured assistant facts.
+Legacy startup unchanged when no character selected. Runtime switching and
+unified context work continue in C2.
+
+```powershell
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar --choose-character
+```
+
+[Setup and limits](docs/S13_C1_CHARACTER_SESSION_20261122.md).
+
 ## S13-B4 — Shared Supertonic & expanded Voice Studio (2026-11-22)
 
 Owner verified S13-B3: 16 + 14 focused tests; full discovery 1208 OK
