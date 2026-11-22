@@ -91,6 +91,18 @@ class ReviewHeuristicTests(unittest.TestCase):
         self.assertTrue(f["assumed_liking"])
         self.assertTrue(f["assumed_busy"])
 
+    def test_generic_praise_and_repeated_help_offer_are_only_review_flags(self):
+        f = analyze_response(
+            "Fantastik! Kalau butuh bantuan debugging, bilang saja.")
+        self.assertTrue(f["generic_praise_opener"])
+        self.assertTrue(f["generic_help_offer"])
+        self.assertEqual(f["question_marks"], 0)
+        response = summarize_results([
+            {"hint_offered": False, "flags": f}
+        ])
+        self.assertEqual(response["flags"]["generic_praise_opener"], 1)
+        self.assertEqual(response["flags"]["generic_help_offer"], 1)
+
     def test_project_distractor_only_flagged_when_fixture_has_one(self):
         self.assertTrue(analyze_response(
             "Wah Orion masih dikerjakan?", distractor=True)["stale_project_name"])
