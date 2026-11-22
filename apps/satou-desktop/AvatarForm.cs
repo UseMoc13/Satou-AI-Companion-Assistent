@@ -73,8 +73,10 @@ public sealed class AvatarForm : Form
     private int frame;
     private string motionMode = "balanced";
     private string packId = "default";
-    private readonly string? managedPack;
-    private readonly string characterName;
+    private string? managedPack;
+    private string characterName;
+    private string? pendingCharacterSwitch;
+    private readonly System.Windows.Forms.Timer characterSwitchWatchdog = new() { Interval = 15000 };
     private readonly string legacyPack;
     private string status = "Preview only";
     private string spriteStatus = "Geometric fallback";
@@ -230,6 +232,15 @@ public sealed class AvatarForm : Form
 
         // Right click always opens the minimal chat. Visual controls live in Settings.
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root, characterName);
+        characterSwitchWatchdog.Tick += (_, _) => {
+            characterSwitchWatchdog.Stop();
+            if (pendingCharacterSwitch == null) return;
+            // Unknown authoritative state: never unlock the old character.
+            // A late acknowledgement can still complete the switch.
+            status = "Character acknowledgement pending";
+            settingsPanel?.UpdateCharacterStatus("Belum ada konfirmasi. Tunggu atau tutup aplikasi dan mulai ulang.");
+            ShowSurfaceHint("Pergantian belum dikonfirmasi. Chat tetap dikunci.");
+        };
 
         rightHold.Tick += (_, _) => {
             rightHold.Stop();
@@ -321,6 +332,8 @@ public sealed class AvatarForm : Form
             StopPreviewBridge();
         };
         FormClosed += (_, _) => {
+            characterSwitchWatchdog.Stop();
+            characterSwitchWatchdog.Dispose();
             rightHold.Stop();
             rightHold.Dispose();
             emoteMenu?.Dispose();
@@ -720,6 +733,19 @@ public sealed class AvatarForm : Form
             ShowCheckMargin = false
         };
         emoteMenu = menu;
+        if (managedPack != null)
+        {
+            var switchTo = characterName == "Capri" ? "satou" : "capri";
+            var switchItem = new ToolStripMenuItem("Ganti karakter → " +
+                (switchTo == "capri" ? "Capri" : "Satou")) {
+                BackColor = menu.BackColor, ForeColor = menu.ForeColor,
+                Enabled = pendingCharacterSwitch == null && voicePhase == "idle" &&
+                          chatPanel?.CanSwitchCharacter == true
+            };
+            switchItem.Click += (_, _) => ShowSurfaceHint(RequestCharacterSwitch(switchTo));
+            menu.Items.Add(switchItem);
+            menu.Items.Add(new ToolStripSeparator());
+        }
         bool capri = packId == "capri-desktop" && desktopAnimations != null;
         void Add(string title, string action, bool enabled = true)
         {
@@ -1970,24 +1996,90 @@ public sealed class AvatarForm : Form
                 () => dockPrefs, ApplyDockPreferences,
                 () => { dock?.ResetPosition(); RecallAvatar(); },
                 () => behaviorPreferences, ApplyBehaviorPreferences,
-                RequestWalk, RequestVerticalMove, StopWalk, PreviewCalibrationPose
+                RequestWalk, RequestVerticalMove, StopWalk, PreviewCalibrationPose,
+                managedPack == null ? null : RequestCharacterSwitch
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
         settingsPanel.Focus();
     }
 
+    private string RequestCharacterSwitch(string target)
+    {
+        if (managedPack == null || target is not ("satou" or "capri") || closing)
+            return "Pergantian membutuhkan sesi karakter aktif.";
+        if (pendingCharacterSwitch != null) return "Menunggu konfirmasi pergantian sebelumnya.";
+        var current = characterName == "Capri" ? "capri" : "satou";
+        if (target == current) return "Karakter sudah aktif.";
+        if (voicePhase != "idle" || dragging || chatPanel?.CanSwitchCharacter != true)
+            return "Selesaikan respons atau tekan ESC dahulu.";
+        var id = "switch-" + Guid.NewGuid().ToString("N");
+        var packet = JsonSerializer.Serialize(new {
+            version = 1, type = "character.switch", request_id = id,
+            payload = new { from_character = current, target }
+        });
+        if (!WriteGuiPacket(packet)) return "Koneksi voice tidak tersedia.";
+        pendingCharacterSwitch = id;
+        chatPanel?.SetCharacterSwitchPending(true);
+        characterSwitchWatchdog.Start();
+        return "Menunggu konfirmasi runtime...";
+    }
+
+    private void ApplyCharacterResult(string id, string character, bool ok, string message)
+    {
+        if (pendingCharacterSwitch != id || managedPack == null) return;
+        characterSwitchWatchdog.Stop();
+        // Payload always carries authoritative identity, even for rejection.
+        var nextName = character == "capri" ? "Capri" : "Satou";
+        if (nextName != characterName)
+        {
+            try
+            {
+                CancelHoldRest();
+                CancelDockHide();
+                StopScene(true);
+                StopWalk();
+                managedPack = character == "capri" ? "capri-desktop" : "default";
+                packId = managedPack;
+                characterName = nextName;
+                Text = characterName + " Desktop Companion";
+                ReloadSpriteAssets();
+                SetHeight(avatarHeight);
+                TriggerVisual("model.switched");
+                chatPanel?.SwitchCharacter(characterName);
+                RefreshDock();
+            }
+            catch (Exception ex) when (AvatarPackStore.Expected(ex) || ex is InvalidOperationException)
+            {
+                // Keep Python authoritative; never display old art with new identity.
+                Close();
+                return;
+            }
+        }
+        pendingCharacterSwitch = null;
+        chatPanel?.SetCharacterSwitchPending(false);
+        status = ok ? "Character: " + characterName : message;
+        settingsPanel?.UpdateCharacterStatus(message);
+        ShowSurfaceHint(message);
+        Invalidate();
+    }
+
     private bool SendTypedChat(string requestId, string question)
+    {
+        if (pendingCharacterSwitch != null) return false;
+        return WriteGuiPacket(JsonSerializer.Serialize(new {
+            version = 1, type = "chat.submit", request_id = requestId,
+            payload = new { text = question },
+        }));
+    }
+
+    private bool WriteGuiPacket(string packet)
     {
         if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") != "1"
             || closing)
             return false;
         try
         {
-            var packet = JsonSerializer.Serialize(new {
-                version = 1, type = "chat.submit", request_id = requestId,
-                payload = new { text = question },
-            });
             if (System.Text.Encoding.UTF8.GetByteCount(packet) > 2048)
                 return false;
             var stream = chatOutput;
@@ -2360,6 +2452,30 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
+                if (packetType == "character.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var switchId) ||
+                        switchId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("character", out var character) ||
+                        character.ValueKind != JsonValueKind.String ||
+                        character.GetString() is not ("satou" or "capri") ||
+                        !payload.TryGetProperty("ok", out var accepted) ||
+                        accepted.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                        !payload.TryGetProperty("message", out var msg) ||
+                        msg.ValueKind != JsonValueKind.String)
+                        continue;
+                    var ident = switchId.GetString()!;
+                    var next = character.GetString()!;
+                    var success = accepted.GetBoolean();
+                    var message = msg.GetString() ?? "";
+                    if (ident.Length > 47 || message.Length > 200) continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (!closing && !IsDisposed)
+                                ApplyCharacterResult(ident, next, success, message);
+                        }));
+                    continue;
+                }
                 if (packetType is "chat.result" or "chat.error" or "voice.question" or "voice.partial" or "voice.preview")
                 {
                     if (!root.TryGetProperty("request_id", out var id) ||
