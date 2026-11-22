@@ -15,7 +15,7 @@ from time import perf_counter
 from unittest.mock import patch
 
 from satou.core.characters import character_profile
-from satou.evaluation.turn_intent_frame import turn_frame
+from satou.evaluation.turn_intent_frame import turn_act, turn_frame
 from satou.evaluation.natural_dialogue import (
     DialogueScenario, _synthetic_assistant, activity_response_violations,
     analyze_response, validate_loopback_url,
@@ -236,6 +236,7 @@ def run_variant(script: DialogueScript, *, variant: str,
                 turn, answer, enabled=True,
             )
             lexical = analyze_response(answer)
+            review_act = turn_act(turn)
             # Observe non-activity responses too. These are review signals,
             # never a rewritten reply or a definition of naturalness.
             word_count = len(answer.split())
@@ -245,12 +246,17 @@ def run_variant(script: DialogueScript, *, variant: str,
                 "latency_ms": elapsed_ms,
                 "system_chars": captured[-1]["system_chars"],
                 "turn_act": captured[-1]["turn_act"],
+                "review_act": review_act,
                 "activity_policy": policy["activity_policy_active"],
                 "unprompted_question": policy["unprompted_question"],
                 "unprompted_offer": policy["unprompted_help_offer"],
                 "question_marks": lexical["question_marks"],
                 "generic_help_offer": lexical["generic_help_offer"],
                 "very_short": word_count <= 2,
+                "correction_question": (review_act == "correction"
+                                        and lexical["question_marks"] > 0),
+                "listening_question": (review_act == "listening"
+                                       and lexical["question_marks"] > 0),
             })
         similarities = tuple(
             _near_repeat(rows[i-1]["reply"], rows[i]["reply"])
