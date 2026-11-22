@@ -431,6 +431,208 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
+    private Panel BuildPerceptionReview()
+    {
+        var page = NewPage("Perception Review");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Perception Review · D2D2B", 44, true));
+        panel.Controls.Add(TextLine(
+            "Persepsi adalah dugaan sementara dari pernyataan langsungmu, "
+            + "BUKAN fakta permanen. Belum dikirim ke Qwen dan tidak memengaruhi avatar. "
+            + "Kamu dapat memeriksa asal sinyal, tanggal, masa berlaku, dan menolak dugaan terpilih. "
+            + "Persepsi digunakan bersama Satou dan Capri.",
+            114));
+        var status = TextLine(
+            "Klik Muat untuk melihat persepsi dari runtime aktif. "
+            + "Fitur boleh dinonaktifkan sambil tetap meninjau data lama.",
+            74);
+        panel.Controls.Add(status);
+        var entries = new ListBox {
+            Width = 540, Height = 160, BackColor = Surface,
+            ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle,
+            IntegralHeight = false, Font = new Font("Segoe UI", 9.5f)
+        };
+        DarkNative(entries);
+        panel.Controls.Add(entries);
+        var details = new TextBox {
+            Width = 540, Height = 190, Multiline = true, ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical, BackColor = Surface,
+            ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle,
+            TabStop = false
+        };
+        DarkNative(details);
+        panel.Controls.Add(TextLine("Asal sinyal dan ketidakpastian", 35, true));
+        panel.Controls.Add(details);
+        var records = new List<JsonElement>();
+        bool busy = false, loaded = false;
+        string? pending = null, requestedCharacter = null, loadedCharacter = null;
+        Button? refresh = null, dismiss = null;
+        string ActiveCharacter() => getPack() == "capri-desktop" ? "capri" : "satou";
+        void RefreshButtons()
+        {
+            bool valid = loaded && loadedCharacter == ActiveCharacter()
+                && entries.SelectedIndex >= 0 && entries.SelectedIndex < records.Count;
+            entries.Enabled = loaded && !busy && loadedCharacter == ActiveCharacter();
+            if (refresh != null) refresh.Enabled = !busy;
+            if (dismiss != null) dismiss.Enabled = !busy && valid;
+        }
+        void ClearList()
+        {
+            entries.Items.Clear();
+            records.Clear();
+            details.Clear();
+            loaded = false;
+            loadedCharacter = null;
+            RefreshButtons();
+        }
+        entries.SelectedIndexChanged += (_, _) =>
+        {
+            int i = entries.SelectedIndex;
+            if (i < 0 || i >= records.Count || loadedCharacter != ActiveCharacter())
+                details.Clear();
+            else
+            {
+                var item = records[i];
+                details.Text =
+                    "Status: dugaan sementara, bukan fakta terkonfirmasi" +
+                    "\r\nKategori: " + item.GetProperty("category").GetString() +
+                    "\r\nKesan: " + item.GetProperty("perception").GetString() +
+                    "\r\nKeyakinan (heuristik): " + item.GetProperty("confidence").GetString() +
+                    "\r\nJenis bukti: pernyataan pengguna langsung" +
+                    "\r\nKode bukti: " + item.GetProperty("evidence_code").GetString() +
+                    "\r\nPengamatan: " + item.GetProperty("mentions").GetInt32() +
+                    " / " + item.GetProperty("active_days").GetInt32() + " hari" +
+                    "\r\nTerakhir: " + item.GetProperty("last_day").GetString() +
+                    "\r\nKedaluwarsa: " + item.GetProperty("expires_on").GetString();
+            }
+            RefreshButtons();
+        };
+        void Submit(string action)
+        {
+            if (busy || (action != "list" &&
+                         (!loaded || loadedCharacter != ActiveCharacter())))
+            {
+                if (!busy) status.Text = "Karakter berubah. Muat ulang daftar terlebih dahulu.";
+                return;
+            }
+            var data = new Dictionary<string, object> {
+                ["character"] = ActiveCharacter(),
+                ["action"] = action
+            };
+            if (action == "dismiss")
+            {
+                int index = entries.SelectedIndex;
+                if (index < 0 || index >= records.Count) return;
+                var item = records[index];
+                string key = item.GetProperty("id").GetString() ?? "";
+                string description = item.GetProperty("perception").GetString() ?? "";
+                if (MessageBox.Show(this,
+                    "Tolak dugaan berikut?\n\n" + description +
+                    "\n\nPenolakan ini hanya memengaruhi Perception Ledger, bukan Memory Library. "
+                    + "Dugaan baru dapat muncul lagi setelah masa penolakan berakhir.",
+                    "Tolak persepsi sementara", MessageBoxButtons.YesNo,
+                    MessageBoxIcon.Question) != DialogResult.Yes)
+                    return;
+                data["perception_id"] = key;
+                data["expected_last_day"] = item.GetProperty("last_day").GetString() ?? "";
+                data["expected_mentions"] = item.GetProperty("mentions").GetInt32();
+            }
+            string? id = requestPerception?.Invoke(data);
+            if (id == null)
+            {
+                status.Text = "Runtime belum idle atau tidak tersedia. Selesaikan respons dahulu.";
+                return;
+            }
+            pending = id;
+            requestedCharacter = ActiveCharacter();
+            busy = true;
+            status.Text = "Menunggu hasil review dari Satou...";
+            RefreshButtons();
+        }
+        receivePerception = (id, payload) =>
+        {
+            if (id != pending) return;
+            pending = null;
+            busy = false;
+            try
+            {
+                string? character = payload.GetProperty("character").GetString();
+                if (character != requestedCharacter ||
+                    character != ActiveCharacter())
+                    throw new FormatException("Character changed");
+                string message = payload.GetProperty("message").GetString() ?? "";
+                if (!payload.GetProperty("ok").GetBoolean())
+                {
+                    ClearList();
+                    status.Text = message;
+                    return;
+                }
+                var profile = payload.GetProperty("profile");
+                var items = profile.GetProperty("items");
+                if (items.ValueKind != JsonValueKind.Array ||
+                    items.GetArrayLength() > 5)
+                    throw new FormatException("Invalid perception list");
+                var read = new List<JsonElement>();
+                var unique = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var item in items.EnumerateArray())
+                {
+                    string key = item.GetProperty("id").GetString() ?? "";
+                    string label = item.GetProperty("perception").GetString() ?? "";
+                    string evidence = item.GetProperty("evidence_code").GetString() ?? "";
+                    string? confidence = item.GetProperty("confidence").GetString();
+                    string? statusValue = item.GetProperty("status").GetString();
+                    int mentions = item.GetProperty("mentions").GetInt32();
+                    int days = item.GetProperty("active_days").GetInt32();
+                    if (key is not ("busy_recently" or "project_in_progress"
+                                  or "academic_project" or "coursework_in_progress"
+                                  or "busy_with_project")
+                        || !unique.Add(key) || statusValue != "tentative"
+                        || confidence is not ("rendah" or "sedang")
+                        || !item.GetProperty("confirmed_fact").GetBoolean().Equals(false)
+                        || label.Length is < 3 or > 100 || evidence.Length is < 3 or > 96
+                        || mentions is < 1 or > 12 || days is < 1 or > 7
+                        || !DateOnly.TryParseExact(
+                            item.GetProperty("last_day").GetString(), "yyyy-MM-dd",
+                            System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out _))
+                        throw new FormatException("Invalid perception item");
+                    read.Add(item.Clone());
+                }
+                records.Clear();
+                records.AddRange(read);
+                entries.Items.Clear();
+                details.Clear();
+                foreach (var item in records)
+                    entries.Items.Add(item.GetProperty("category").GetString()
+                        + " · " + item.GetProperty("perception").GetString());
+                loadedCharacter = character;
+                loaded = true;
+                status.Text = message + " Dugaan aktif: " + records.Count +
+                              "/5. " + (profile.GetProperty("enabled").GetBoolean()
+                                ? "Pencatatan aktif." : "Pencatatan nonaktif.");
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException
+                or InvalidOperationException or FormatException
+                or OverflowException or ArgumentException)
+            {
+                ClearList();
+                status.Text = "Respons review tidak valid. Muat ulang daftar.";
+            }
+            RefreshButtons();
+        };
+        refresh = MakeButton("Muat / Refresh Persepsi", (_, _) => Submit("list"));
+        dismiss = MakeButton("Tolak Dugaan Terpilih", (_, _) => Submit("dismiss"));
+        panel.Controls.Add(refresh);
+        panel.Controls.Add(dismiss);
+        panel.Controls.Add(TextLine(
+            "Untuk menghapus seluruh dugaan gunakan /perception-clear di terminal "
+            + "dengan konfirmasi khusus. Tidak ada tombol 'jadikan fakta', "
+            + "tidak ada penyimpanan ke Memory Library dari halaman ini.",
+            93));
+        RefreshButtons();
+        return page;
+    }
+
     private Panel BuildMemorySuggestions()
     {
         var page = NewPage("Memory Review");
