@@ -67,3 +67,28 @@ def activity_response_policy(prompt: str) -> str:
         "bertentangan dengan kebijakan ini. Jangan menyebut aturan ini. "
         "Jika pengguna kelak meminta bantuan secara eksplisit, bantu secara normal."
     )
+
+
+def compatible_initiative_guidance(prompt: str, opportunity) -> str:
+    """Use neutral, question-free initiative on activity-report turns.
+
+    Preserve the existing opportunity/charge lifecycle. For other turns use
+    exactly the original optional hint. Never interpolate raw history.
+    """
+    if opportunity is None:
+        return ""
+    if (type(opportunity) is not tuple or len(opportunity) != 2
+            or type(opportunity[0]) is not str
+            or type(opportunity[1]) is not str):
+        return ""
+    if classify_dialogue_intent(prompt) != "activity_update":
+        return opportunity[1]
+    # Do not include a possibly personal category or text in this cue.
+    return (
+        "\nINISIATIF KONTEKSTUAL OPSIONAL (laporan aktivitas): "
+        "Kesempatan inisiatif diizinkan, tetapi pesan saat ini hanya "
+        "laporan kegiatan. Tidak perlu pertanyaan tindak lanjut atau "
+        "tawaran bantuan. Gunakan kesempatan ini hanya untuk membuat "
+        "tanggapan singkat yang hangat dan tidak repetitif. "
+        "Frekuensi topik sebelumnya bukan bukti preferensi atau emosi."
+    )
