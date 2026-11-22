@@ -20,6 +20,7 @@ def _path(key: str, default: str) -> Path:
 @dataclass(frozen=True)
 class Settings:
     name: str = os.getenv("SATOU_NAME", "Satou")
+    character_id: str = os.getenv("SATOU_CHARACTER", "").strip().lower()
     language: str = os.getenv("SATOU_LANGUAGE", "id")
     ollama_url: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
     fast_model: str = os.getenv("SATOU_MODEL_FAST", "qwen3.5:0.8b")
