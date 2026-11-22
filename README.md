@@ -2,6 +2,16 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-C3 — Integrated Voice Studio (2026-11-22)
+
+C2 owner verification: 16 focused tests, 386 smoke checks, full 1252 OK
+(2 skipped), WinForms build and bidirectional switching passed. Managed
+Settings > Voice Studio now edits both Supertonic character presets, local
+ID/EN preview in the existing voice turn slot, dry/processed audio and safe
+per-character persistence. No separate Studio process or restart needed.
+[Acceptance guide](docs/S13_C3_INTEGRATED_VOICE_STUDIO_20261122.md).
+14 offline tests added; Windows acceptance pending.
+
 ## S13-C2 — Live character switching (2026-11-22)
 
 Owner C1 hotfix: full 1236 tests OK, 2 skipped, both characters started.
