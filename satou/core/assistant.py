@@ -337,12 +337,11 @@ class Assistant:
         return {"items": store.pending(character), "enabled": True}
 
     def _initiative_mode(self):
-        """Separate user opt-in: requires neutral topic tracking and perception."""
+        """Separate user opt-in; topic counts required, perception optional."""
         from satou.memory.natural_initiative import MODES
         mode = getattr(self.settings, "initiative_mode", "off")
         if (type(mode) is not str or mode not in MODES
                 or not getattr(self.settings, "topic_tracking_enabled", False)
-                or not getattr(self.settings, "perception_enabled", False)
                 or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
             return "off"
         return mode
@@ -390,13 +389,16 @@ class Assistant:
             if not store.snapshot(self._initiative_mode())["eligible"]:
                 return None
             tracker = self._topic_tracker()
-            perception = self._perception_store()
-            if tracker is None or perception is None:
+            if tracker is None:
                 return None
-            # Only PRIOR completed turns; this current turn is not counted yet.
+            perception = (self._perception_store() if getattr(
+                self.settings, "perception_enabled", False) else None)
+            # Prior completed turns only; inactive or dismissed hypotheses
+            # are never passed as claimed evidence.
             return neutral_opportunity(
                 prompt, tracker.summary(),
-                perception.list_hypotheses(include_dismissed=True),
+                perception.list_hypotheses(include_dismissed=True)
+                if perception is not None else (),
                 categories=getattr(self.settings, "topic_categories", ""),
             )
         except (OSError, ValueError, sqlite3.Error):
