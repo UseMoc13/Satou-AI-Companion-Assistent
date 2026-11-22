@@ -4,6 +4,8 @@ class Gemini:
         self.model = model
 
     def chat(self, messages: list[dict]) -> str:
+        if not self.api_key:
+            raise RuntimeError("GEMINI_API_KEY belum disetel")
         # Defense in depth: this stage allows one explicit user query only.
         # Previous chat turns, tool evidence and local memory must stay local.
         if (type(messages) is not list or not 2 <= len(messages) <= 8
@@ -14,8 +16,6 @@ class Gemini:
                 or messages[-1]["role"] != "user"
                 or sum(item["role"] == "user" for item in messages) != 1):
             raise ValueError("Gemini hanya menerima satu prompt eksplisit tanpa riwayat lokal.")
-        if not self.api_key:
-            raise RuntimeError("GEMINI_API_KEY belum disetel")
         try:
             from google import genai
         except ImportError as exc:
