@@ -367,12 +367,38 @@ internal sealed class SettingsForm : Form
             + "Menonaktifkan tracking menghentikan pembentukan dugaan baru.",
             perceptionDuration, 96));
 
+        panel.Controls.Add(TextLine("Natural Contextual Initiative · D2D3B", 44, true));
+        panel.Controls.Add(TextLine(
+            "OFF secara default. Dengan izinmu, Satou dapat menawarkan Qwen "
+            + "kesempatan menanggapi topik yang berulang pada beberapa hari. "
+            + "Qwen bebas tidak bertanya; ini bukan template, bukan perintah "
+            + "untuk bertanya, dan tidak menyimpulkan kamu suka suatu topik. "
+            + "Jika Perception aktif, dugaan sementara hanya digunakan sebagai "
+            + "petunjuk tidak mengikat. Tidak ada model atau cloud tambahan.",
+            118));
+        var initiativeModes = new[] { "off", "gentle", "balanced" };
+        var initiativeLabels = new[] {
+            "OFF (default)",
+            "Gentle · maks. 1 kesempatan/hari, jeda 8 giliran",
+            "Balanced · maks. 2 kesempatan/hari, jeda 5 giliran"
+        };
+        var initiativeIndex = Array.IndexOf(
+            initiativeModes, initialValues["SATOU_INITIATIVE_MODE"]);
+        var initiativeMode = MakeChoice(
+            initiativeLabels, Math.Max(initiativeIndex, 0));
+        panel.Controls.Add(SettingRow("Tingkat inisiatif",
+            "Hanya percakapan biasa dengan model lokal. Minimal 3 pembahasan "
+            + "pada 2 hari berbeda, sesuai kategori yang dipilih. "
+            + "Keduanya hanya batas kesempatan, bukan target pertanyaan.",
+            initiativeMode, 106));
+
         void RefreshControls()
         {
             foreach (var choice in choices.Values) choice.Enabled = enabled.Checked;
             duration.Enabled = enabled.Checked;
             perceive.Enabled = enabled.Checked;
             perceptionDuration.Enabled = enabled.Checked && perceive.Checked;
+            initiativeMode.Enabled = enabled.Checked;
         }
         enabled.CheckedChanged += (_, _) => RefreshControls();
         perceive.CheckedChanged += (_, _) => RefreshControls();
@@ -389,10 +415,10 @@ internal sealed class SettingsForm : Form
                 return;
             }
             if (MessageBox.Show(this,
-                "Simpan pengaturan Topic Awareness? Jika Perception Ledger aktif, "
-                + "Satou membentuk dugaan singkat dari pernyataan langsung "
-                + "(tidak dianggap fakta dan tidak digunakan Qwen). "
-                + "Perubahan berlaku setelah restart Satou.",
+                "Simpan pengaturan Topic Awareness? Perception Ledger hanya "
+                + "membuat dugaan sementara. Bila inisiatif diaktifkan, Qwen "
+                + "mendapat petunjuk opsional untuk menanggapi topik berulang; "
+                + "tidak ada pertanyaan wajib. Perubahan setelah restart Satou.",
                 "Konfirmasi Topic Awareness",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question)
                 != DialogResult.Yes)
@@ -405,6 +431,8 @@ internal sealed class SettingsForm : Form
                     enabled.Checked && perceive.Checked ? "true" : "false",
                 ["SATOU_PERCEPTION_RETENTION_DAYS"] =
                     perceptionDurations[perceptionDuration.SelectedIndex],
+                ["SATOU_INITIATIVE_MODE"] = enabled.Checked
+                    ? initiativeModes[initiativeMode.SelectedIndex] : "off",
             };
             bool saved = SafeEnvSettings.TrySave(projectRoot, values, out var message);
             if (saved)
@@ -425,8 +453,9 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Lihat dugaan: /perception-stats. Koreksi: /perception-dismiss ID. "
             + "Hapus seluruh dugaan: /perception-clear. "
-            + "Belum ada inferensi LLM, pertanyaan proaktif, maupun perubahan ekspresi. "
-            + "Matikan pelacakan lalu restart untuk menghentikan pencatatan baru.",
+            + "Inisiatif (opsional): /initiative-status dan /initiative-reset. "
+            + "Qwen bisa memilih tidak bertanya; tidak ada perubahan ekspresi. "
+            + "Matikan tracking dan restart untuk menghentikan pencatatan baru.",
             100));
         return page;
     }
