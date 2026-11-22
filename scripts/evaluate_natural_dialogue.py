@@ -50,6 +50,9 @@ def make_parser():
         metavar="{1,2,3,4,5}",
         help="Run each synthetic scenario and cooldown in 1-5 independent trials.")
     parser.add_argument(
+        "--shadow-retry", action="store_true",
+        help="Experimental one-shot extra candidate in isolated evaluation; never used as reply.")
+    parser.add_argument(
         "--metrics-only", action="store_true",
         help="Hide model-generated text; show heuristic counters only.")
     return parser
@@ -87,7 +90,11 @@ def main(argv=None, *, emit=print, run=execute_scenario,
         for scenario in selected:
             emit(f"[D2D3D] Running {scenario.code} ...")
             try:
-                item = run(scenario, url=endpoint, model=args.model)
+                if args.shadow_retry:
+                    item = run(scenario, url=endpoint, model=args.model,
+                               shadow_retry=True)
+                else:
+                    item = run(scenario, url=endpoint, model=args.model)
             except Exception as exc:
                 # Do not echo raw exception body: local URLs/config may be sensitive.
                 emit(f"[D2D3D] ERROR {scenario.code}: {type(exc).__name__}. "
@@ -114,6 +121,28 @@ def main(argv=None, *, emit=print, run=execute_scenario,
              f"asumsi_pribadi_tanpa_bukti={p.get('unsupported_personal_assumption', False)}")
             if not args.metrics_only:
                 emit("  Qwen: " + terminal_safe(item["response"]))
+            if args.shadow_retry:
+                shadow = item.get("shadow_retry")
+                if shadow is None:
+                    emit("  shadow_retry=skipped (no detected violation)")
+                else:
+                    flags = shadow["policy"]
+                    emit(f"  shadow_retry=generated; "
+                         f"pertanyaan={flags['unprompted_question']}; "
+                         f"tawaran={flags['unprompted_help_offer']}; "
+                         f"asumsi={flags['unsupported_personal_assumption']}")
+                    if not args.metrics_only:
+                        emit("  Kandidat (tidak dipakai): " +
+                             terminal_safe(shadow["candidate"]))
+    if args.shadow_retry:
+        attempts = [x["shadow_retry"] for x in results
+                    if x.get("shadow_retry") is not None]
+        cleared = sum(not any(x["policy"][k] for k in (
+            "unprompted_question", "unprompted_help_offer",
+            "unsupported_personal_assumption")) for x in attempts)
+        emit(f"[D2D3G.1] Kandidat terisolasi: {len(attempts)}; "
+             f"tanpa pelanggaran terdeteksi: {cleared}/{len(attempts)}. "
+             "Respons asli TIDAK diganti.")
     summary = summarize_results(results)
     emit(f"[D2D3D] Ringkasan {summary['cases']} kasus; "
          f"{summary['hint_offered']} hint ditawarkan; "
