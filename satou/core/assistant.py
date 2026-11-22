@@ -170,6 +170,27 @@ class Assistant:
         else:
             store.dismiss(self.settings.character_id, ident, expected_content=expected_content)
 
+    def manage_memory_suggestions_gui(self, data):
+        """One idle, validated human GUI action; suggestions are never model tools."""
+        from satou.memory.suggestions_gui import validate_suggestions_payload
+        payload = validate_suggestions_payload(data)
+        if payload is None:
+            raise ValueError("Permintaan review memori tidak valid.")
+        character = getattr(self.settings, "character_id", "")
+        if payload["character"] != character or character not in {"satou", "capri"}:
+            raise ValueError("Karakter aktif tidak cocok. Muat ulang daftar.")
+        if not getattr(self.settings, "memory_suggest_enabled", False):
+            raise ValueError("Memory Suggestions nonaktif; aktifkan SATOU_MEMORY_SUGGEST_ENABLED=true dan restart.")
+        store = self._memory_suggestions()
+        action = payload["action"]
+        if action == "approve":
+            store.approve(character, payload["suggestion_id"],
+                          expected_content=payload["expected_content"])
+        elif action == "dismiss":
+            store.dismiss(character, payload["suggestion_id"],
+                          expected_content=payload["expected_content"])
+        return {"items": store.pending(character), "enabled": True}
+
     def _maybe_suggest_memory(self, prompt, *, backend="local"):
         if (backend == "cloud" or not getattr(self.settings, "memory_suggest_enabled", False)
                 or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
