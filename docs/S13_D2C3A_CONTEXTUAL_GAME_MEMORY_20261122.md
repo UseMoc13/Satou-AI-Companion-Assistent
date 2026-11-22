@@ -3,8 +3,8 @@
 Branch: `feature/s13-d2c3-contextual-game-memory` (base D2C2)
 Status: **GitHub implementation; await Windows tests and live voice review**.
 Last verified predecessor D2C2: 1445 unit tests, 2 skipped, dotnet build successful.
-This change adds 23 conversational tests and replaces/extends 3 earlier
-assertions: **1471 tests expected, 2 skipped**, subject to Windows verification.
+This change adds 24 conversational tests and replaces/extends 3 earlier
+assertions: **1472 tests expected, 2 skipped**, subject to Windows verification.
 
 ## Improvements
 
