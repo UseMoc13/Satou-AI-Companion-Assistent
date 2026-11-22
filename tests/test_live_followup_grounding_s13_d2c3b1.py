@@ -175,11 +175,20 @@ class LiveQuestionTests(unittest.TestCase):
 
     def test_inline_opt_out_stops_preflight(self):
         self.seed_legacy()
+        previous = self.ai.memory.list_facts("user")
         reply, backend = self.ai.reply(
             "Sekarang aku lagi main Hollow Knight, tapi jangan diingat.")
-        self.assertEqual(backend, "chat")
+        # S13-D2D1 privacy hotfix intentionally handles this locally
+        # instead of forwarding the explicit opt-out to Qwen.
+        self.assertEqual(backend, "companion-privacy")
+        self.assertIn("tidak akan kusimpan", reply)
+        self.assertNotIn("Arknights", reply)
         self.assertIsNone(self.ai._game_conversation.pending)
+        self.ai.local.chat.assert_not_called()
+        self.assertEqual(self.ai.history, [])
+        self.assertEqual(self.ai.memory.list_facts("user"), previous)
         self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
+        self.assertEqual(self.ai.list_memory_suggestions(), [])
 
 
 if __name__ == "__main__":
