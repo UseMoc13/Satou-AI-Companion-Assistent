@@ -2,6 +2,23 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-B3 — Multilingual Capri & digital voice effects (2026-11-22)
+
+Owner verified S13-B2 live layering and 14 focused tests. New explicit
+hybrid backend routes Indonesian/ambiguous clauses to Supertonic and
+confident English clauses to Kokoro, with a shared Capri preset. Voice
+Studio adds language preview, speaker selection and optional robot/glitch.
+Existing defaults remain unchanged. No new dependencies or model benchmarks.
+
+```powershell
+python -m unittest discover -s tests -p "test_multilingual_voice_s13_b3.py" -v
+python -m scripts.voice_studio
+```
+
+[Setup and test guide](docs/S13_B3_MULTILINGUAL_VOICE_20261122.md).
+16 focused tests added; Windows acceptance pending. Next S13-C character
+management and main desktop Settings integration.
+
 ## S13-B2 — Persistent Kokoro & live voice presets (2026-11-22)
 
 Owner verified 21 S13-A/B1 focused tests. Explicit Kokoro backend keeps
