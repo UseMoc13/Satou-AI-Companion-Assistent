@@ -30,6 +30,7 @@ class Assistant:
         self._suggestion_store = None
         self._game_conversation = None
         self._topic_engagement_store = None
+        self._perception_ledger = None
         if character_id:
             try:
                 from satou.memory.structured_memory import StructuredMemory
@@ -134,15 +135,80 @@ class Assistant:
         tracker.clear()
         return True
 
+    def _perception_store(self, *, for_write=False):
+        """Separate, opt-in perception DB; only finite hypotheses are accepted."""
+        if (getattr(self.settings, "character_id", "") not in {"satou", "capri"}
+                or not getattr(self.settings, "topic_tracking_enabled", False)
+                or (for_write and not getattr(self.settings, "perception_enabled", False))):
+            return None
+        location = self.settings.data_dir / "perception_ledger.db"
+        if not for_write and not location.is_file():
+            return None
+        store = getattr(self, "_perception_ledger", None)
+        if store is None:
+            from satou.memory.perception_ledger import PerceptionLedger
+            store = PerceptionLedger(
+                location,
+                retention_days=getattr(self.settings, "perception_retention_days", 3),
+            )
+            self._perception_ledger = store
+        return store
+
+    def perception_stats(self):
+        """Transparent read-only view: never injected into Qwen's prompt."""
+        store = self._perception_store()
+        return [] if store is None else store.list_hypotheses()
+
+    def dismiss_perception(self, key):
+        """Explicit user correction; works while auto-detection is disabled."""
+        store = self._perception_store()
+        return False if store is None else store.dismiss(key)
+
+    def clear_perceptions(self):
+        """Erases every hypothesis and correction tombstone; no other DB edits."""
+        location = self.settings.data_dir / "perception_ledger.db"
+        if not location.is_file():
+            return False
+        from satou.memory.perception_ledger import PerceptionLedger
+        PerceptionLedger(location).clear()
+        return True
+
     def _observe_user_topic(self, prompt, *, enabled=False, backend="local"):
         if not enabled or backend == "cloud" or self._no_memory_requested(prompt):
             return
         try:
             tracker = self._topic_tracker()
-            if tracker is not None:
-                tracker.observe(prompt)
+            if tracker is None:
+                return
+            tracker.observe(prompt)
         except (OSError, ValueError, sqlite3.Error):
             return  # Topic count cannot interrupt a successful reply.
+        # D2D2A never inspects model replies, external tool text, or histories.
+        # Only a completed local user turn may generate a tentative signal.
+        if not getattr(self.settings, "perception_enabled", False):
+            return
+        try:
+            from satou.memory.perception_signals import (
+                PerceptionSignals, detect_perception_signals,
+            )
+            from satou.memory.topic_engagement import parse_categories
+            signal = detect_perception_signals(prompt)
+            categories = parse_categories(getattr(self.settings, "topic_categories", ""))
+            enabled_keys = {"busy_recently"}
+            if "projects" in categories:
+                enabled_keys.update({"project_in_progress", "busy_with_project"})
+            if "studies" in categories:
+                enabled_keys.update({"academic_project", "coursework_in_progress"})
+            signal = PerceptionSignals(
+                observations=tuple(x for x in signal.observations if x in enabled_keys),
+                corrections=tuple(x for x in signal.corrections if x in enabled_keys),
+            )
+            if signal.observations or signal.corrections:
+                store = self._perception_store(for_write=True)
+                if store is not None:
+                    store.observe(signal)
+        except (OSError, ValueError, sqlite3.Error):
+            return  # Perception is advisory; never break an assistant reply.
 
     def _persist_turn(self, prompt, answer, *, backend="local", topic_eligible=False):
         self._observe_user_topic(prompt, enabled=topic_eligible, backend=backend)
