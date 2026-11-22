@@ -110,6 +110,7 @@ class VisualVoiceFeed:
         self._on_character = None
         self._on_studio = None
         self._on_personality = None
+        self._on_memory = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
         self._reader.start()
@@ -154,6 +155,24 @@ class VisualVoiceFeed:
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
+
+    def bind_memory_callback(self, callback):
+        self._on_memory = callback
+
+    def publish_memory_result(self, ident, character, ok, message, profile=None):
+        from satou.memory.character_context import REQUEST_ID
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or character not in _CHARACTERS or type(ok) is not bool
+                or type(message) is not str):
+            return False
+        payload = {"character": character, "ok": ok, "message": message[:200]}
+        if profile is not None:
+            payload["profile"] = profile
+        packet = _CharacterAck(json.dumps({
+            "version": 1, "type": "memory.result", "request_id": ident, "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":")))
+        return self._messages.put_latest(packet)
 
     def bind_personality_callback(self, callback):
         self._on_personality = callback
@@ -233,6 +252,16 @@ class VisualVoiceFeed:
                     except Exception:
                         pass
                     continue
+                memory_callback = getattr(self, "_on_memory", None)
+                if memory_callback is not None:
+                    from satou.memory.character_context import validate_memory_request
+                    memory = validate_memory_request(line)
+                    if memory:
+                        try:
+                            memory_callback(*memory)
+                        except Exception:
+                            pass
+                        continue
                 personality_callback = getattr(self, "_on_personality", None)
                 if personality_callback is not None:
                     from satou.core.personality_profiles import validate_personality_request
