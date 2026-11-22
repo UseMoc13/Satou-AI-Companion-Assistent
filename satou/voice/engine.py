@@ -823,7 +823,7 @@ class VoiceEngine:
             if self.phase != VoicePhase.IDLE or (
                     self._worker is not None and self._worker.is_alive()):
                 feed.publish_result(request_id,
-                                    "Satou sedang sibuk; selesaikan voice terlebih dahulu.",
+                                    f"{self.settings.name} sedang sibuk; selesaikan voice terlebih dahulu.",
                                     error=True)
                 return True
             self._cancel = threading.Event()
