@@ -46,6 +46,14 @@ CONSENT = frozenset({
     "iya boleh simpan", "silakan simpan", "simpan saja", "tolong simpan",
     "ya catat", "iya catat", "oke simpan", "boleh simpan saja",
 })
+BOTH_GAMES_REPLY = re.compile(
+    r"^(?:(?:ya|iya|betul|benar)\s+)?"
+    r"(?:(?:aku|saya)\s+)?(?:(?:masih|sekarang|lagi|sedang)\s+)*"
+    r"(?:main|bermain|memainkan)\s+"
+    r"(?:kedua\s+(?:game|permainan)(?:nya|\s+(?:tersebut|itu))?|"
+    r"dua\s+(?:game|permainan)(?:nya|\s+(?:tersebut|itu))?|"
+    r"dua-duanya|keduanya)(?:\s+(?:kok|sih|juga))?$", re.I
+)
 CLARIFICATION_TTL = 180.0
 QUESTION_COOLDOWN = 180.0
 
@@ -163,6 +171,7 @@ class PendingGame:
     previous_status: str = "tidak disebutkan"
     summary: str = ""
     reason: str = ""
+    playing_both: bool = False
     observed_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
@@ -277,7 +286,12 @@ class GameConversation:
                      r"(?:mau|ingin|main|bermain|coba|bosen|bosan|karena|suka)\b", lower):
             self.pending = None
             return None
-        if ("coba" in lower or "ganti" in lower or "pindah" in lower):
+        # Explicit anaphora is valid ONLY while a question naming two games
+        # is live. Never treat "kedua gamenya" as a game title.
+        p.playing_both = bool(BOTH_GAMES_REPLY.fullmatch(lower))
+        if p.playing_both:
+            p.mode = "memainkan"
+        elif ("coba" in lower or "ganti" in lower or "pindah" in lower):
             p.mode = "mencoba"
         elif re.search(r"\b(?:dua-duanya|keduanya)\b", lower):
             p.mode = "memainkan"
@@ -287,7 +301,8 @@ class GameConversation:
         elif re.search(r"\b(?:ganti suasana|suasana baru)\b", lower):
             p.reason = "ingin suasana baru"
         if (p.previous_status == "tidak disebutkan"
-                and not p.reason and not any(x in lower for x in ("coba","ganti","pindah","dua-duanya","keduanya"))):
+                and not p.reason and not p.playing_both
+                and not any(x in lower for x in ("coba","ganti","pindah","dua-duanya","keduanya"))):
             self.pending = None
             return None
         if (len(value) > 120 or _SENSITIVE.search(value)
@@ -298,7 +313,8 @@ class GameConversation:
         p.started = time.monotonic()
         detail = (f" {p.previous} {p.previous_status}."
                   if p.previous_status != "tidak disebutkan" else "")
-        p.summary = f"Sedang {p.mode} {p.game}.{detail}"
+        p.summary = (f"Sedang memainkan {p.previous} dan {p.game}."
+                     if p.playing_both else f"Sedang {p.mode} {p.game}.{detail}")
         if p.reason:
             p.summary += f" Alasan: {p.reason}."
         if auto_save:
@@ -306,6 +322,9 @@ class GameConversation:
             # 'auto_ready' is NOT a save. Assistant finalizes only after
             # a successfully delivered local answer (including voice stream).
             p.stage = "auto_ready"
+            if p.playing_both:
+                return (f"Ooh, jadi kamu masih main {p.previous} dan {p.game} barengan. "
+                        "Seru juga bisa menikmati dua game yang berbeda!")
             if p.reason == "bosan":
                 return (f"Oalah, lagi bosan, ya. {p.previous} belum tentu "
                         f"kamu tinggalkan; semoga {p.game} bisa jadi selingan yang seru.")
@@ -317,6 +336,9 @@ class GameConversation:
                         f"lagi {p.mode} {p.game}. Seru juga bisa ganti suasana sesekali.")
             return (f"Ooh, sekarang lagi {p.mode} {p.game}, ya. "
                     f"Kalau {p.previous}, kamu tetap bisa menikmatinya kapan pun.")
+        if p.playing_both:
+            return (f"Jadi kamu masih main {p.previous} dan {p.game} barengan. "
+                    "Boleh kusimpan catatan itu?")
         return f"Jadi sekarang kamu {p.mode} {p.game}.{detail} Boleh kusimpan catatan itu?"
 
     def finish_auto_reply(self, character):
