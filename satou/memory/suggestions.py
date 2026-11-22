@@ -205,9 +205,14 @@ class MemorySuggestions:
                 "SELECT id,scope,source_character,category,title,content,created_at "
                 "FROM memory_suggestions WHERE status='pending' ORDER BY id LIMIT ?",
                 (limit,)).fetchall()
-        return [dict(zip(
+        result = [dict(zip(
             ("id", "scope", "source_character", "category", "title", "content", "created_at"), row
         )) for row in rows]
+        # Keep old D2C1 fingerprints intact while showing the ACTUAL curated
+        # title that approval will use. No database backfill or silent edit.
+        for item in result:
+            item["title"] = _approved_title(item["title"], item["content"])
+        return result
 
     def dismiss(self, character: str, ident: int, *, expected_content: str) -> None:
         self._resolve(character, ident, expected_content=expected_content, approve=False)
