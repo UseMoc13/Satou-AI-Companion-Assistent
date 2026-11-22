@@ -109,6 +109,7 @@ _GENERIC_HELP_OFFER = re.compile(
     r"|\b(?:kalau|jika)\s+ada\s+(?:masalah|kendala|kesulitan)"
     r"|\bada\s+(?:yang|hal|bagian).{0,65}\b(?:bantu|dibantu)\b"
     r"|\b(?:mau|boleh)\s+aku\s+bantu\b"
+    r"|\b(?:atau\s+)?(?:butuh|perlu)\s+bantuan\b"
     r"|\baku\s+(?:siap|bisa)\s+(?:membantu|bantu)\b"
     r"|\b(?:kabari|bilang|beritahu)\s+aku\b.{0,55}\b(?:butuh|perlu|masalah)"
     , re.I)
