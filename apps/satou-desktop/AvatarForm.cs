@@ -2085,7 +2085,7 @@ public sealed class AvatarForm : Form
         var id = kind + "-" + Guid.NewGuid().ToString("N");
         if (!WriteGuiPacket(JsonSerializer.Serialize(new {
             version = 1, type = kind + ".request", request_id = id, payload
-        }))) return null;
+        }), kind == "library" ? 4096 : 2048)) return null;
         pendingStudioRequest = id;
         return id;
     }
@@ -2099,14 +2099,14 @@ public sealed class AvatarForm : Form
         }));
     }
 
-    private bool WriteGuiPacket(string packet)
+    private bool WriteGuiPacket(string packet, int maxBytes = 2048)
     {
         if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") != "1"
             || closing)
             return false;
         try
         {
-            if (System.Text.Encoding.UTF8.GetByteCount(packet) > 2048)
+            if (System.Text.Encoding.UTF8.GetByteCount(packet) > maxBytes)
                 return false;
             var stream = chatOutput;
             if (stream == null || !stream.CanWrite) return false;
