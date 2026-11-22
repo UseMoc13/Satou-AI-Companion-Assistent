@@ -284,11 +284,12 @@ internal sealed class SettingsForm : Form
     {
         var page = NewPage("Topic Awareness");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Topic Engagement · D2D1", 42, true));
+        panel.Controls.Add(TextLine("Topic Engagement & Perception · D2D2A", 42, true));
         panel.Controls.Add(TextLine(
             "Pelacakan topik lokal ini hanya menghitung kategori yang kamu bicarakan. "
-            + "Tidak menyimpan kalimat, tidak menebak apakah kamu suka topiknya, "
-            + "tidak menyimpulkan kamu sedang sibuk, dan belum mengubah respons/ekspresi AI. "
+            + "Tidak menyimpan kalimat, tidak menyimpulkan kesukaan. "
+            + "Perception Ledger opsional hanya membentuk dugaan SEMENTARA "
+            + "dari pernyataan langsung, belum mengubah respons/ekspresi AI. "
             + "Tersimpan bersama untuk Satou dan Capri.",
             116));
 
@@ -335,12 +336,40 @@ internal sealed class SettingsForm : Form
             + "atau saat statistik dibaca. Tidak menghapus Memory Library.",
             duration, 94));
 
+        panel.Controls.Add(TextLine("Perception Memory · tahap awal D2D2A", 40, true));
+        panel.Controls.Add(TextLine(
+            "Opsional. Menafsirkan pernyataan eksplisit seperti 'aku sedang sibuk' "
+            + "atau 'aku sedang mengerjakan proyek' menjadi dugaan sementara. "
+            + "Tidak menyimpan teks, tidak menghubungkan proyek dengan kampus tanpa pernyataan jelas, "
+            + "dan TIDAK meneruskan dugaan ini ke Qwen, avatar, atau Memory Library. "
+            + "Berlaku bersama Satou dan Capri.",
+            116));
+        var perceive = new CheckBox {
+            Width = 550, Height = 42, Text = "Aktifkan Perception Ledger (beta)",
+            Checked = initialValues["SATOU_PERCEPTION_ENABLED"] == "true",
+            BackColor = Background, ForeColor = Foreground,
+        };
+        panel.Controls.Add(perceive);
+        var perceptionDurations = new[] { "1", "3", "7" };
+        var perceptionSelected = Array.IndexOf(
+            perceptionDurations, initialValues["SATOU_PERCEPTION_RETENTION_DAYS"]);
+        var perceptionDuration = MakeChoice(
+            new[] { "1 hari", "3 hari (default)", "7 hari" },
+            Math.Max(perceptionSelected, 1));
+        panel.Controls.Add(SettingRow("Masa berlaku dugaan",
+            "Dugaan hilang otomatis setelah masa berlaku, dapat ditolak/dihapus. "
+            + "Menonaktifkan tracking menghentikan pembentukan dugaan baru.",
+            perceptionDuration, 96));
+
         void RefreshControls()
         {
             foreach (var choice in choices.Values) choice.Enabled = enabled.Checked;
             duration.Enabled = enabled.Checked;
+            perceive.Enabled = enabled.Checked;
+            perceptionDuration.Enabled = enabled.Checked && perceive.Checked;
         }
         enabled.CheckedChanged += (_, _) => RefreshControls();
+        perceive.CheckedChanged += (_, _) => RefreshControls();
         RefreshControls();
 
         panel.Controls.Add(MakeButton("Simpan Topic Awareness · restart Satou", (_, _) =>
@@ -354,8 +383,9 @@ internal sealed class SettingsForm : Form
                 return;
             }
             if (MessageBox.Show(this,
-                "Simpan pengaturan hitungan topik lokal? Tidak ada kesimpulan "
-                + "tentang preferensi, emosi, atau kesibukan yang dibuat. "
+                "Simpan pengaturan Topic Awareness? Jika Perception Ledger aktif, "
+                + "Satou membentuk dugaan singkat dari pernyataan langsung "
+                + "(tidak dianggap fakta dan tidak digunakan Qwen). "
                 + "Perubahan berlaku setelah restart Satou.",
                 "Konfirmasi Topic Awareness",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question)
@@ -365,6 +395,10 @@ internal sealed class SettingsForm : Form
                 ["SATOU_TOPIC_TRACKING_ENABLED"] = enabled.Checked ? "true" : "false",
                 ["SATOU_TOPIC_CATEGORIES"] = string.Join(",", selectedCategories),
                 ["SATOU_TOPIC_RETENTION_DAYS"] = durationValues[duration.SelectedIndex],
+                ["SATOU_PERCEPTION_ENABLED"] =
+                    enabled.Checked && perceive.Checked ? "true" : "false",
+                ["SATOU_PERCEPTION_RETENTION_DAYS"] =
+                    perceptionDurations[perceptionDuration.SelectedIndex],
             };
             bool saved = SafeEnvSettings.TrySave(projectRoot, values, out var message);
             if (saved)
@@ -383,10 +417,11 @@ internal sealed class SettingsForm : Form
             + "menghapus data lama; gunakan /topic-clear jika ingin menghapusnya.",
             105));
         panel.Controls.Add(TextLine(
-            "Tahap berikutnya (D2D2): Perception Memory dengan hipotesis "
-            + "sementara, bukti, ketidakpastian dan kemampuan koreksi. "
-            + "D2D1 belum menyimpulkan kamu menyukai topik tertentu.",
-            90));
+            "Lihat dugaan: /perception-stats. Koreksi: /perception-dismiss ID. "
+            + "Hapus seluruh dugaan: /perception-clear. "
+            + "Belum ada inferensi LLM, pertanyaan proaktif, maupun perubahan ekspresi. "
+            + "Matikan pelacakan lalu restart untuk menghentikan pencatatan baru.",
+            100));
         return page;
     }
 
