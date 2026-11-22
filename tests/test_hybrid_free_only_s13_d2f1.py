@@ -83,6 +83,8 @@ class HybridIntegrationTests(unittest.TestCase):
             memory_suggest_enabled=False, knowledge_enabled=False,
             conversation_log=False, profile=False), "satou")
         self.ai = Assistant(settings)
+        # Opt into persistent dialogue in tests to prove cloud never writes it.
+        self.ai._persistent_context.configure("satou", True)
         self.ai.cloud = Mock()
         self.ai.cloud.chat.return_value = "Jawaban Gemini."
         self.ai.local = Mock()
