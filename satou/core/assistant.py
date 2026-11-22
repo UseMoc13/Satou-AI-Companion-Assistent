@@ -138,7 +138,7 @@ class Assistant:
     def _perception_store(self, *, for_write=False):
         """Separate, opt-in perception DB; only finite hypotheses are accepted."""
         if (getattr(self.settings, "character_id", "") not in {"satou", "capri"}
-                or not getattr(self.settings, "topic_tracking_enabled", False)
+                or (for_write and not getattr(self.settings, "topic_tracking_enabled", False))
                 or (for_write and not getattr(self.settings, "perception_enabled", False))):
             return None
         location = self.settings.data_dir / "perception_ledger.db"
