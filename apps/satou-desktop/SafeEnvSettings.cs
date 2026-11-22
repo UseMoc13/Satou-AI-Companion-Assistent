@@ -91,6 +91,7 @@ internal static class SafeEnvSettings
               or "SATOU_MEMORY_SUGGEST_ENABLED" or "SATOU_MEMORY_CONVERSATIONAL_ENABLED"
               or "SATOU_MEMORY_AUTO_SAVE_ENABLED" or "SATOU_COMPANION_AUTO_CAPTURE"
               or "SATOU_TOPIC_TRACKING_ENABLED"
+              or "SATOU_PERCEPTION_ENABLED"
                 => value is "true" or "false",
             "SATOU_TOPIC_RETENTION_DAYS" => value is "1" or "3" or "7",
             "SATOU_TOPIC_CATEGORIES" => TopicCategoriesValid(value),
