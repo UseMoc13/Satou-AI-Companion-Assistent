@@ -1,3 +1,4 @@
+import sqlite3
 from satou.core.persona import system_prompt
 from satou.core.router import route
 from satou.providers.gemini import Gemini
@@ -22,6 +23,14 @@ class Assistant:
         self.history = []
         # At most two bounded in-process histories; providers remain shared.
         self._character_histories = {}
+        self._persistent_context = None
+        if character_id:
+            try:
+                from satou.memory.character_context import CharacterContext
+                self._persistent_context = CharacterContext(settings.data_dir / "character_context.db")
+                self.history = self._persistent_context.history(character_id)
+            except (OSError, ValueError, sqlite3.Error):
+                print("[Satou] Persistent context unavailable; continuing in session memory.")
 
     def prepare_character_switch(self, target):
         """Prepare memory and settings without changing the current turn state."""
@@ -32,6 +41,8 @@ class Assistant:
         settings = configure_character(self.settings, target)
         memory = MemoryStore(settings.data_dir / "satou.db", character_id=target)
         history = list(self._character_histories.get(target, []))[-24:]
+        if target not in self._character_histories and self._persistent_context is not None:
+            history = self._persistent_context.history(target)
         return settings, memory, history
 
     def activate_character(self, prepared):
@@ -40,6 +51,43 @@ class Assistant:
         self._character_histories[self.settings.character_id] = self.history[-24:]
         self.settings, self.memory, self.history = settings, memory, history
         return settings
+
+    def manage_character_context(self, character, action):
+        """Called only by an idle, explicitly requested local control action."""
+        from satou.memory.character_context import validate_character
+        validate_character(character)
+        if self._persistent_context is None or not getattr(self.settings, "character_id", ""):
+            raise ValueError("Persistent context unavailable")
+        if action == "enable":
+            self._persistent_context.configure(character, True)
+        elif action in ("disable", "clear"):
+            if action == "disable":
+                self._persistent_context.configure(character, False)
+            else:
+                self._persistent_context.clear(character)
+            # Clear live conversation context too; never erase facts or logs.
+            if character == self.settings.character_id:
+                self.history = []
+            self._character_histories.pop(character, None)
+        elif action != "load":
+            raise ValueError("Unknown context action")
+        return self._persistent_context.summary(character)
+
+    def _persist_turn(self, prompt, answer, *, backend="local"):
+        # No historical backfill; save only completed ordinary local turns.
+        if getattr(self, "_persistent_context", None) is None or backend == "cloud":
+            return
+        try:
+            self._persistent_context.append(self.settings.character_id, prompt, answer)
+        except (OSError, ValueError, sqlite3.Error):
+            print("[Satou] Persistent context write unavailable; turn kept in session only.")
+
+    def _history_for(self, backend):
+        # Never send managed character dialogue automatically to a cloud backend,
+        # including context restored from disk. Explicit current prompt remains.
+        if backend == "cloud" and getattr(self.settings, "character_id", ""):
+            return []
+        return self.history[-12:]
 
     def _identity_reply(self, prompt):
         from satou.core.character_session import identity_reply
@@ -71,6 +119,7 @@ class Assistant:
                     {'role': 'assistant', 'content': clock_answer},
                 ]
                 self.history = self.history[-24:]
+                self._persist_turn(prompt, clock_answer, backend=backend)
                 if self.settings.conversation_log:
                     self.memory.log('user', prompt)
                     self.memory.log('assistant', clock_answer)
@@ -85,7 +134,7 @@ class Assistant:
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
-        msgs += self.history[-12:] + [{'role':'user','content':prompt}]
+        msgs += self._history_for(backend) + [{'role':'user','content':prompt}]
         if backend == 'cloud':
             if not self.settings.enable_cloud:
                 raise ValueError('Cloud dinonaktifkan. Set SATOU_ENABLE_CLOUD=true untuk !cloud')
@@ -102,6 +151,7 @@ class Assistant:
         self._maybe_capture_fact(prompt)
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
+        self._persist_turn(prompt, answer, backend=backend)
         if self.settings.conversation_log:
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
@@ -136,7 +186,7 @@ class Assistant:
                 yield quick_answer
                 if cancel is not None and cancel.is_set():
                     return
-                self._save_stream_turn(prompt, quick_answer)
+                self._save_stream_turn(prompt, quick_answer, backend=backend)
                 return
 
         from satou.voice.response_budget import (
@@ -172,7 +222,7 @@ class Assistant:
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
-        msgs += self.history[-12:] + [{'role': 'user', 'content': prompt}]
+        msgs += self._history_for(backend) + [{'role': 'user', 'content': prompt}]
 
         if backend == "cloud":
             if not self.settings.enable_cloud:
@@ -224,7 +274,7 @@ class Assistant:
             return
         if not answer.strip():
             raise ProviderError("Respons streaming kosong")
-        self._save_stream_turn(prompt, answer)
+        self._save_stream_turn(prompt, answer, backend=backend)
 
     def reply_with_web(self, question: str, results) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.
@@ -345,13 +395,14 @@ class Assistant:
                 and fact.owner == "assistant" and fact.key == "name")):
             self.memory.remember_fact(fact.owner, fact.key, fact.value)
 
-    def _save_stream_turn(self, prompt: str, answer: str) -> None:
+    def _save_stream_turn(self, prompt: str, answer: str, *, backend='local') -> None:
         self._maybe_capture_fact(prompt)
         self.history += [
             {'role': 'user', 'content': prompt},
             {'role': 'assistant', 'content': answer}
         ]
         self.history = self.history[-24:]
+        self._persist_turn(prompt, answer, backend=backend)
         if self.settings.conversation_log:
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
