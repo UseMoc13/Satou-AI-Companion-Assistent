@@ -67,6 +67,9 @@ internal sealed class SettingsForm : Form
     private Action<string>? refreshCharacterEditor;
     private readonly Func<Dictionary<string, object>, string?>? requestStudio;
     private Action<string, JsonElement>? receiveStudio;
+    private readonly Func<Dictionary<string, object>, string?>? requestPersonality;
+    private Action<string, JsonElement>? receivePersonality;
+    public void ApplyPersonalityResult(string id, JsonElement payload) => receivePersonality?.Invoke(id, payload);
     public void ApplyStudioResult(string id, JsonElement payload) => receiveStudio?.Invoke(id, payload);
     public void UpdateCharacterStatus(string message) => refreshCharacterEditor?.Invoke(message);
     private readonly Func<DockPreferences> getDock;
@@ -101,7 +104,8 @@ internal sealed class SettingsForm : Form
                         Func<int, string> onWalk, Func<int, string> onVertical, Action onStopWalk,
                         Action<string> onPreviewEmote,
                         Func<string, string>? onCharacterSwitch = null,
-                        Func<Dictionary<string, object>, string?>? onStudio = null)
+                        Func<Dictionary<string, object>, string?>? onStudio = null,
+                        Func<Dictionary<string, object>, string?>? onPersonality = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -123,6 +127,7 @@ internal sealed class SettingsForm : Form
         selectPack = onPack;
         requestCharacterSwitch = onCharacterSwitch;
         requestStudio = onStudio;
+        requestPersonality = onPersonality;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -195,6 +200,7 @@ internal sealed class SettingsForm : Form
         shell.Controls.Add(navigation, 0, 0);
         shell.Controls.Add(content, 1, 0);
         AddPage(BuildAppearance());
+        if (requestPersonality != null) AddPage(BuildPersonality());
         AddPage(BuildCapri());
         AddPage(BuildPoseCalibration());
         AddPage(BuildDock());
@@ -248,6 +254,108 @@ internal sealed class SettingsForm : Form
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
+    }
+
+    private Panel BuildPersonality()
+    {
+        var page = NewPage("Personality");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Character Personality", 40, true));
+        panel.Controls.Add(TextLine("Atur gaya komunikasi setiap karakter. Identitas, izin tool, model AI, suara dan memori tidak berubah. Berlaku untuk jawaban LLM berikutnya.", 74));
+        var character = MakeChoice(new[] { "Satou", "Capri" }, getPack() == "capri-desktop" ? 1 : 0);
+        panel.Controls.Add(SettingRow("Karakter", "Edit Satou atau Capri tanpa mengganti karakter aktif.", character));
+        var status = TextLine("Muat personality sebelum mengedit.", 60);
+        panel.Controls.Add(status);
+        var enabled = new CheckBox { Text = "Aktif", AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        var editors = new Dictionary<string, ComboBox>(StringComparer.Ordinal);
+        panel.Controls.Add(SettingRow("Custom personality", "Jika mati, gunakan gaya asli karakter.", enabled));
+        void Add(string key, string label, string detail, params string[] choices)
+        {
+            var editor = MakeChoice(choices, 1);
+            editors[key] = editor;
+            panel.Controls.Add(SettingRow(label, detail, editor, 78));
+        }
+        Add("warmth", "Warmth", "Nada ramah dan suportif.", "Secukupnya", "Hangat", "Sangat hangat");
+        Add("energy", "Energy", "Ekspresi dalam percakapan.", "Tenang", "Natural", "Energik");
+        Add("humor", "Humor", "Humor hanya ketika sesuai konteks.", "Minimal", "Ringan", "Playful");
+        Add("formality", "Formality", "Tingkat formalitas.", "Santai", "Seimbang", "Formal");
+        Add("detail", "Detail", "Preferensi panjang jawaban, tetap mengikuti permintaan.", "Ringkas", "Proporsional", "Lebih kontekstual");
+        Add("followup", "Follow-up", "Tawaran lanjutan saat relevan; bukan aksi otomatis.", "Minimal", "Jika perlu", "Satu ide relevan");
+        string Selected() => character.SelectedIndex == 1 ? "capri" : "satou";
+        string? pending = null;
+        bool loaded = false, busy = false;
+        Button? load = null, save = null, reset = null;
+        void Refresh()
+        {
+            character.Enabled = !busy;
+            enabled.Enabled = loaded && !busy;
+            foreach (var editor in editors.Values) editor.Enabled = loaded && !busy;
+            if (load != null) load.Enabled = !busy;
+            if (save != null) save.Enabled = loaded && !busy;
+            if (reset != null) reset.Enabled = loaded && !busy;
+        }
+        void Submit(string action)
+        {
+            if (busy || (action != "load" && !loaded)) return;
+            if (action == "reset" && MessageBox.Show(
+                "Kembalikan personality " + Selected() + " ke bawaan? Preset suara tidak berubah.",
+                "Reset personality", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            var payload = new Dictionary<string, object> { ["character"] = Selected(), ["action"] = action };
+            if (action == "save")
+            {
+                var profile = new Dictionary<string, object> { ["enabled"] = enabled.Checked };
+                foreach (var (key, editor) in editors) profile[key] = editor.SelectedIndex;
+                payload["profile"] = profile;
+            }
+            var id = requestPersonality?.Invoke(payload);
+            if (id == null) { status.Text = "Runtime belum siap. Tunggu idle atau tekan ESC."; return; }
+            pending = id;
+            busy = true;
+            status.Text = "Menunggu runtime...";
+            Refresh();
+        }
+        character.SelectedIndexChanged += (_, _) => {
+            loaded = false;
+            status.Text = "Muat profil yang dipilih. Edit yang belum disimpan tidak diterapkan.";
+            Refresh();
+        };
+        receivePersonality = (id, payload) => {
+            if (pending != id) return;
+            busy = false;
+            pending = null;
+            try
+            {
+                status.Text = payload.GetProperty("message").GetString() ?? "";
+                if (payload.GetProperty("ok").GetBoolean() &&
+                    payload.GetProperty("character").GetString() == Selected() &&
+                    payload.TryGetProperty("profile", out var profile))
+                {
+                    enabled.Checked = profile.GetProperty("enabled").GetBoolean();
+                    foreach (var (key, editor) in editors)
+                    {
+                        int value = profile.GetProperty(key).GetInt32();
+                        if (value < 0 || value >= editor.Items.Count) throw new FormatException("Invalid style");
+                        editor.SelectedIndex = value;
+                    }
+                    loaded = true;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException
+                                       or FormatException or OverflowException or ArgumentException)
+            {
+                loaded = false;
+                status.Text = "Personality tidak valid. Muat ulang.";
+            }
+            Refresh();
+        };
+        load = MakeButton("Muat personality tersimpan", (_, _) => Submit("load"));
+        save = MakeButton("Simpan personality karakter", (_, _) => Submit("save"));
+        reset = MakeButton("Reset ke gaya bawaan", (_, _) => Submit("reset"));
+        panel.Controls.Add(load); panel.Controls.SetChildIndex(load, 4);
+        panel.Controls.Add(save); panel.Controls.SetChildIndex(save, 5);
+        panel.Controls.Add(reset); panel.Controls.SetChildIndex(reset, 6);
+        Refresh();
+        return page;
     }
 
     private Panel BuildVoiceStudio()
