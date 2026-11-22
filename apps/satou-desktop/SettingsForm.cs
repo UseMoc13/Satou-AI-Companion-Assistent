@@ -286,8 +286,9 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine("Memory Suggestions · Review", 42, true));
         panel.Controls.Add(TextLine(
             "Satou dapat mengusulkan fakta dari kalimatmu sendiri setelah balasan lokal selesai. "
-            + "Usulan ini BELUM menjadi memori dan tidak digunakan model sampai kamu menyetujuinya. "
-            + "Antrian bersama Satou dan Capri; tidak ada persetujuan otomatis.",
+            + "Item yang tercantum pada daftar review BELUM menjadi memori sebelum kamu menyetujuinya. "
+            + "Mode Auto terpisah dapat menyimpan catatan aktivitas game setelah klarifikasi. "
+            + "Antrian review dipakai bersama Satou dan Capri.",
             112));
         panel.Controls.Add(TextLine(
             "Pilih mode penyimpanan. Konfirmasi manual tetap tersedia; mode otomatis "
