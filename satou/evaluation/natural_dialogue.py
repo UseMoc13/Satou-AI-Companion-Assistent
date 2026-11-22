@@ -113,6 +113,15 @@ _GENERIC_HELP_OFFER = re.compile(
     r"|\baku\s+(?:siap|bisa)\s+(?:membantu|bantu)\b"
     r"|\b(?:kabari|bilang|beritahu)\s+aku\b.{0,55}\b(?:butuh|perlu|masalah)"
     , re.I)
+_GENERIC_ASSISTANCE_QUESTION = re.compile(
+    r"\bada\s+(?:yang|hal|sesuatu)\s+(?:bisa|perlu|ingin|mau)\s+"
+    r"(?:aku\s+)?(?:bantu|dibantu|diskusikan)\b"
+    r"|\bada\s+(?:yang|hal|sesuatu)\s+perlu\s+dibantu\b"
+    r"|\b(?:butuh|perlu)\s+(?:bantuan|saran|bimbingan)\b"
+    r"|\b(?:mau|ingin)\s+(?:aku\s+)?(?:bantu|dibantu)\b",
+    re.I,
+)
+
 # Deliberately conservative: this flag identifies help-offer *wording*, not intent.
 
 
@@ -218,6 +227,30 @@ def analyze_response(response: str, *, distractor: bool = False):
     }
 
 
+def activity_response_violations(prompt: str, response: str, *,
+                                 enabled: bool) -> dict:
+    """Diagnostic ONLY: no response mutation, no history or model access.
+
+    Report violations only for opt-in, clearly classified activity updates.
+    Question marks and offers are observable proxies, not a semantic judge.
+    """
+    from satou.memory.dialogue_intent import classify_dialogue_intent
+    active = (enabled is True
+              and classify_dialogue_intent(prompt) == "activity_update")
+    if not active:
+        return {"activity_policy_active": False,
+                "unprompted_question": False,
+                "unprompted_help_offer": False}
+    flags = analyze_response(response)
+    return {
+        "activity_policy_active": True,
+        "unprompted_question": flags["question_marks"] > 0,
+        "unprompted_help_offer": (
+            flags["generic_help_offer"]
+            or bool(_GENERIC_ASSISTANCE_QUESTION.search(response))),
+    }
+
+
 def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
                      response_provider=None):
     """Run one isolated fixture. response_provider defaults to ACTUAL Qwen.
@@ -260,6 +293,8 @@ def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
             "quota_charged": charged,
             "response": answer,
             "flags": analyze_response(answer, distractor=scenario.legacy_distractor),
+            "policy": activity_response_violations(
+                scenario.message, answer, enabled=scenario.mode != "off"),
         }
 
 
@@ -296,6 +331,8 @@ def execute_cooldown_pair(*, url: str, model: str, response_provider=None):
                 "hint_offered": expected,
                 "response": answer,
                 "flags": analyze_response(answer),
+                "policy": activity_response_violations(
+                    case.message, answer, enabled=True),
             })
         return {
             "case": "same-session-cooldown",
