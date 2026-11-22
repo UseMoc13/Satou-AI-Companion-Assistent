@@ -852,7 +852,70 @@ class VoiceEngine:
         self._confirmation_prompt_started = None
         print(f"[Satou] Active character: {self.settings.name} | Supertonic | preset={target}")
 
+    def _handle_studio(self, payload):
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        from satou.voice.studio_control import validate_studio_request, process_preset, studio_path
+        try:
+            valid = validate_studio_request(json.dumps({
+                "version": 1, "type": "studio.request", "request_id": ident,
+                "payload": data,
+            }))
+        except (TypeError, ValueError):
+            return
+        if valid is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            return
+        character = data["character"]
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_studio_result(ident, character, ok, message, profile)
+            except Exception:
+                pass
+
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and self._confirmation_worker.is_alive())):
+            respond(False, "Selesaikan respons atau tekan ESC dahulu.")
+            return
+        try:
+            profile = process_preset(studio_path(), data)
+        except (ValueError, TypeError, OSError) as exc:
+            respond(False, f"Preset tidak dapat diproses ({type(exc).__name__}).")
+            return
+        if data["action"] != "preview":
+            respond(True, "Preset disimpan. Berlaku pada respons berikutnya."
+                    if data["action"] == "save" else "Preset dimuat.", profile)
+            return
+
+        settings = self.settings
+        cancel = threading.Event()
+        self._cancel = cancel
+        self.phase = VoicePhase.PROCESSING
+
+        def work():
+            from satou.voice.studio_control import preview_voice
+            try:
+                played = preview_voice(settings, character, data["language"], data["dry"],
+                    profile, cancel, lambda: self.events.put(("speaking", None)))
+                respond(played, "Preview selesai." if played else
+                        "Preview dibatalkan." if cancel.is_set() else "Audio preview tidak tersedia.")
+            except Exception as exc:
+                respond(False, f"Preview gagal ({type(exc).__name__}).")
+            finally:
+                self.events.put(("done", cancel))
+        self._worker = threading.Thread(target=work, daemon=True, name="satou-studio-preview")
+        self._worker.start()
+
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "studio_request":
+            self._handle_studio(payload)
+            return True
         if action == "character_switch":
             self._handle_character_switch(payload)
             return True
