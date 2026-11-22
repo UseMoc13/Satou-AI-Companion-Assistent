@@ -27,13 +27,12 @@ def _load_pcm16(path: Path):
     return params, samples
 
 
-def _edges(samples, sample_rate: int):
+def _edges(samples, sample_rate: int, threshold=_PEAK_FLOOR):
     """Return (leading_frames, trailing_frames), scanning max 700ms per edge."""
     length = len(samples)
     if length == 0:
         return 0, 0
     window = min(length, round(sample_rate * _MAX_INSPECT_MS / 1000))
-    threshold = _PEAK_FLOOR
     lead = 0
     while lead < window and abs(samples[lead]) <= threshold:
         lead += 1
@@ -57,7 +56,7 @@ def wav_edge_metrics(path: Path) -> dict:
     }
 
 
-def trim_excess_wav_silence(path: Path, keep_ms: int = 0) -> dict:
+def trim_excess_wav_silence(path: Path, keep_ms: int = 0, *, conservative=False) -> dict:
     """Trim edge silence to keep_ms, preserving voiced PCM and 80ms guard.
 
     A maximum 400ms per side can be removed. When disabled, inspect only.
@@ -68,12 +67,13 @@ def trim_excess_wav_silence(path: Path, keep_ms: int = 0) -> dict:
     if keep_ms == 0:
         return {**before, "removed_lead_ms": 0, "removed_tail_ms": 0}
     params, samples = _load_pcm16(path)
-    lead, tail = _edges(samples, params.framerate)
-    if not samples or not any(abs(value) > _PEAK_FLOOR for value in samples):
+    threshold = 16 if conservative else _PEAK_FLOOR
+    lead, tail = _edges(samples, params.framerate, threshold)
+    if not samples or not any(abs(value) > threshold for value in samples):
         return {**before, "removed_lead_ms": 0, "removed_tail_ms": 0}
     rate = params.framerate
     # At least 80ms before and after the first/last reliably audible sample.
-    preserve = round(rate * max(80, keep_ms) / 1000)
+    preserve = round(rate * max(150 if conservative else 80, keep_ms) / 1000)
     limit = round(rate * 400 / 1000)
     cut_start = min(max(0, lead - preserve), limit)
     cut_end = min(max(0, tail - preserve), limit)
