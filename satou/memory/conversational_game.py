@@ -223,7 +223,7 @@ class GameConversation:
         # before any memory parsing, even in consent/auto mode.
         if no_memory_requested(prompt):
             self.pending = None
-            return "Oke, yang ini nggak kusimpan sebagai memori. Kita lanjut ngobrol saja."
+            return "Oke, tidak kusimpan sebagai memori. Kita lanjut ngobrol saja."
         value = _reply_clean(prompt)
         if value is None:
             self.pending = None
@@ -278,6 +278,7 @@ class GameConversation:
         if p.reason:
             p.summary += f" Alasan: {p.reason}."
         if auto_save:
+            p.started = time.monotonic()
             # 'auto_ready' is NOT a save. Assistant finalizes only after
             # a successfully delivered local answer (including voice stream).
             p.stage = "auto_ready"
