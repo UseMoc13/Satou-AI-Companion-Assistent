@@ -93,6 +93,7 @@ class PrivacyIntegrationTests(unittest.TestCase):
         current_logs = self.persisted()
         old_history = list(self.ai.history)
         old_turns = self.ai._persistent_context.summary("satou")["turns"]
+        old_suggestions = self.ai.list_memory_suggestions()
 
         reply, backend = self.ai.reply(
             "Aku sedang mengerjakan proyek Python, tapi jangan diingat.")
@@ -107,7 +108,7 @@ class PrivacyIntegrationTests(unittest.TestCase):
         self.assertEqual(
             self.ai._persistent_context.summary("satou")["turns"], old_turns)
         self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
-        self.assertEqual(self.ai.list_memory_suggestions(), [])
+        self.assertEqual(self.ai.list_memory_suggestions(), old_suggestions)
         self.assertEqual(self.ai.local.chat.call_count, 2)
 
     def test_private_statement_does_not_consult_old_memory_or_model(self):
