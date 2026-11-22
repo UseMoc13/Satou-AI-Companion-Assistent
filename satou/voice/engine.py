@@ -916,6 +916,49 @@ class VoiceEngine:
                        "edit": "Fakta lama berhasil diperbarui.",
                        "delete": "Fakta lama berhasil dihapus."}[data["action"]], profile)
 
+    def _handle_suggestions(self, payload):
+        """Single authoritative idle-only GUI memory review operation."""
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        import sqlite3
+        from satou.memory.suggestions_gui import validate_suggestions_request
+        try:
+            valid = validate_suggestions_request(json.dumps({
+                "version": 1, "type": "suggestions.request",
+                "request_id": ident, "payload": data,
+            }, ensure_ascii=False))
+        except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError):
+            return
+        if valid is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            return
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_suggestions_result(
+                    ident, data["character"], ok, message, profile)
+            except Exception:
+                pass
+
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and self._confirmation_worker.is_alive())):
+            respond(False, "Selesaikan respons terlebih dahulu atau tekan ESC.")
+            return
+        try:
+            profile = self.assistant.manage_memory_suggestions_gui(data)
+        except (ValueError, sqlite3.Error, OSError) as exc:
+            respond(False, str(exc)[:180] if isinstance(exc, ValueError)
+                    else "Database usulan memori tidak tersedia.")
+            return
+        respond(True, {"list": "Daftar usulan memori diperbarui.",
+                       "approve": "Usulan disimpan di Shared Memory Library.",
+                       "dismiss": "Usulan ditolak dan tidak akan muncul kembali."}[data["action"]], profile)
+
     def _handle_library(self, payload):
         if not isinstance(payload, tuple) or len(payload) != 3:
             return
@@ -1108,6 +1151,9 @@ class VoiceEngine:
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "facts_request":
             self._handle_facts(payload)
+            return True
+        if action == "suggestions_request":
+            self._handle_suggestions(payload)
             return True
         if action == "library_request":
             self._handle_library(payload)
