@@ -27,8 +27,8 @@ CHARACTERS = {
     "capri": CharacterProfile(
         "capri", "Capri", "capri-desktop",
         "Energik, playful, humor ringan, tetap menghormati batas pengguna.",
-        "kokoro", "en", "Hey, I'm Capri. Ready to hang out and help with whatever you're working on?",
-        speaker_id=53, speed=1.10),
+        "supertonic", "id", "Halo, aku Capri. Siap menemani dan membantumu hari ini!",
+        speaker_id=53, speed=1.10),  # Legacy Kokoro audition metadata only.
 }
 
 
