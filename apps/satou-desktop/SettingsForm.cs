@@ -62,6 +62,9 @@ internal sealed class SettingsForm : Form
     private readonly Action<string> setMotionMode;
     private readonly Func<string> getPack;
     private readonly Func<string, bool> selectPack;
+    private readonly Func<string, string>? requestCharacterSwitch;
+    private Action<string>? refreshCharacterEditor;
+    public void UpdateCharacterStatus(string message) => refreshCharacterEditor?.Invoke(message);
     private readonly Func<DockPreferences> getDock;
     private readonly Action<DockPreferences> setDock;
     private readonly Action resetDock;
@@ -92,7 +95,8 @@ internal sealed class SettingsForm : Form
                         Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock,
                         Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior,
                         Func<int, string> onWalk, Func<int, string> onVertical, Action onStopWalk,
-                        Action<string> onPreviewEmote)
+                        Action<string> onPreviewEmote,
+                        Func<string, string>? onCharacterSwitch = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -112,6 +116,7 @@ internal sealed class SettingsForm : Form
         setMotionMode = setMotion;
         getPack = currentPack;
         selectPack = onPack;
+        requestCharacterSwitch = onCharacterSwitch;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -1143,7 +1148,7 @@ internal sealed class SettingsForm : Form
             (Environment.GetEnvironmentVariable("SATOU_MANAGED_CHARACTER") is "satou" or "capri");
         panel.Controls.Add(TextLine(
             managedCharacter
-                ? "Identitas dan model visual terikat pada sesi. Pilih karakter lain saat startup."
+                ? "Ganti karakter saat idle. AI, suara, avatar dan konteks aktif mengikuti pilihan."
                 : "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 50));
         panel.Controls.Add(TextLine("Model visual", 28, true));
         var packChoice = new ComboBox
@@ -1194,7 +1199,21 @@ internal sealed class SettingsForm : Form
             }
             else packNote.Text = NoteFor(getPack());
         };
-        panel.Controls.Add(SettingRow("Karakter aktif", managedCharacter ? "Terikat pada karakter sesi." : "Satu karakter dimuat pada satu waktu.", packChoice, 88));
+        if (managedCharacter && requestCharacterSwitch != null)
+        {
+            var switchStatus = TextLine("Karakter aktif: " + (getPack() == "capri-desktop" ? "Capri" : "Satou"), 52);
+            panel.Controls.Add(MakeButton("Gunakan Satou", (_, _) =>
+                switchStatus.Text = requestCharacterSwitch("satou")));
+            panel.Controls.Add(MakeButton("Gunakan Capri", (_, _) =>
+                switchStatus.Text = requestCharacterSwitch("capri")));
+            panel.Controls.Add(switchStatus);
+            refreshCharacterEditor = message => {
+                RefreshPacks();
+                packNote.Text = NoteFor(getPack());
+                switchStatus.Text = "Aktif: " + (getPack() == "capri-desktop" ? "Capri" : "Satou") + " · " + message;
+            };
+        }
+        panel.Controls.Add(SettingRow("Model aktif", managedCharacter ? "Mengikuti identitas runtime." : "Satu karakter dimuat pada satu waktu.", packChoice, 88));
         panel.Controls.Add(MakeButton("+ Tambah model (folder manifest)", (_, _) =>
         {
             if (projectRoot == null || managedCharacter) return;
