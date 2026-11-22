@@ -34,6 +34,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /memory-suggestions, /memory-approve ID, /memory-dismiss ID,')
         print('         /topic-stats, /topic-clear (hitungan topik lokal saja),')
         print('         /perception-stats, /perception-dismiss ID, /perception-clear,')
+        print('         /initiative-status, /initiative-reset (kuota hint lokal),')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
         print('         /knowledge-claim-stats, /knowledge-claims [1-20], /knowledge-extract [1-5],')
@@ -740,6 +741,28 @@ def handle_command(command: str, ai: Assistant) -> bool:
                 print("[Satou] Dibatalkan; tidak ada statistik yang diubah.")
         except (OSError, ValueError, sqlite3.Error, EOFError, KeyboardInterrupt) as exc:
             print(f"[Satou] Penghapusan statistik tidak dilakukan: {type(exc).__name__}")
+    elif command == '/initiative-status':
+        state = ai.initiative_stats()
+        mode = state["mode"]
+        print(f"[Satou] Natural Contextual Initiative: {mode.upper()} "
+              "(OFF = default; gentle/balanced = opt-in).")
+        print(f"  Hint hari ini: {state['hints_today']}/{state['hints_limit']} "
+              f"| giliran lokal aman selesai: {state['turns']}")
+        print(f"  Siap ditawarkan: {'ya' if state['eligible'] else 'tidak'} "
+              "(tetap perlu topik berulang lintas hari).")
+        print("[Satou] Hint adalah kesempatan bagi Qwen, BUKAN perintah "
+              "untuk selalu bertanya. Tidak menyimpan transkrip/dugaan sebagai fakta.")
+    elif command == '/initiative-reset':
+        try:
+            confirm = input("Reset kuota inisiatif lokal? Ketik RESET INISIATIF: ")
+            if confirm.strip() == "RESET INISIATIF":
+                deleted = ai.clear_initiative_stats()
+                print("[Satou] Statistik inisiatif telah direset."
+                      if deleted else "[Satou] Tidak ada data inisiatif.")
+            else:
+                print("[Satou] Dibatalkan; tidak ada perubahan.")
+        except (OSError, ValueError, sqlite3.Error, EOFError, KeyboardInterrupt) as exc:
+            print(f"[Satou] Reset inisiatif batal: {type(exc).__name__}")
     elif command == '/perception-stats':
         try:
             entries = ai.perception_stats()
