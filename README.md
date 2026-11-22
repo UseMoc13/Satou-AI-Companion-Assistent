@@ -2,6 +2,15 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D1.3 — Natural speech chunking (2026-11-22)
+
+D1.2 owner validation: 7 focused, full 1297 OK (2 skipped), substantially
+lower DSP times and near-zero queue wait. Managed Supertonic now uses a
+sentence-first soft chunk target with bounded 40-character lookahead,
+avoiding unnecessary one- or two-word remainders. Existing presets and
+legacy paths preserved. [Validation guide](docs/S13_D1_3_NATURAL_SPEECH_CHUNKING_20261122.md).
+9 offline tests added; Windows validation pending.
+
 ## S13-D1.2 — Voice performance (2026-11-22)
 
 Owner D1.1 tests: 10 focused, 386 smoke, full 1290 OK (2 skipped).
