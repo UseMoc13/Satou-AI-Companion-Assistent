@@ -98,11 +98,46 @@ git switch --track origin/feature/s13-d2d3c-initiative-diagnostics
 
 python -m unittest discover -s tests -p "test_initiative_diagnostics_s13_d2d3c.py" -v
 python -m unittest discover -s tests -p "test_natural_initiative_s13_d2d3b.py" -v
+python -m unittest discover -s tests -p "test_conversational_game_s13_d2c3.py" -v
+python -m unittest discover -s tests -p "test_natural_auto_memory_s13_d2c3b.py" -v
+python -m unittest discover -s tests -p "test_contextual_game_references_s13_d2c3b2.py" -v
+python -m unittest discover -s tests -p "test_live_followup_grounding_s13_d2c3b1.py" -v
+python -m unittest discover -s tests -p "test_topic_engagement_s13_d2d1.py" -v
 python -m unittest discover -s tests -q
 ```
 
-**27 new focused tests**, so **1,686 total tests / 2 skipped** is
-the predicted full-suite total, **not a verified result**.
+**29 D2D3C focused tests** (27 initial + 2 privacy regression tests),
+so **1,688 total tests / 2 skipped** is the predicted post-fix
+full-suite count, **not a verified Windows result**.
+
+### Patch after user's first D2D3C Windows run
+
+The user's first run on D2D3C passed all **27/27 initial focused tests**,
+but the full **1,686-test suite failed: 44 failures + 2 errors**. This
+is a configuration interaction, not a demonstrated LLM malfunction:
+
+1. The user's genuine `.env` had `SATOU_INITIATIVE_MODE=gentle`.
+   Older game-dialogue tests instantiated Settings without specifying
+   `initiative_mode`, accidentally inheriting the active user config.
+   Gentle deliberately bypasses old deterministic "Ngomong-ngomong"
+   follow-ups; legacy tests expected those responses. Four legacy
+   game regression fixtures now explicitly set `initiative_mode="off"`,
+   as do the old D2D1 topic privacy regression fixtures. The production
+   `.env` is **never edited or reset**.
+2. The initiative hint-read path previously initialized
+   `initiative_cadence.db` and `topic_engagement.db` before Qwen
+   responded, even with no prior evidence. A failed provider or
+   canceled streaming response then left these **empty created files**,
+   violating the topic-tracker privacy tests. `_initiative_opportunity`
+   now checks prompt safety, existing quota, and whether a prior
+   topic database exists before it considers an optional hint, without
+   creating any databases. Only a successfully completed eligible
+   local turn creates/updates the cadence and topic counts.
+3. Two new tests explicitly reproduce provider failure and interrupted
+   voice with Gentle active and no existing topic/perception/quota DB.
+
+**These corrective commits still require a new Windows run.** Keep
+Gentle enabled to confirm that tests are robust to user settings.
 
 Only Python source/test files were changed. The previous .NET build
 and 412 desktop checks already passed on D2D3B; rerunning them is
