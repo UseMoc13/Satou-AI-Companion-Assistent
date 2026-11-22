@@ -576,8 +576,14 @@ class Assistant:
                 yield quick_answer
                 if cancel is not None and cancel.is_set():
                     return
-                self._save_stream_turn(prompt, quick_answer, backend=backend,
-                                       topic_eligible=topic_eligible)
+                # Preserve the pre-D2D1 call shape when tracking is disabled.
+                # This matters to existing voice integrations and their mocks.
+                if (topic_eligible and getattr(self.settings,
+                                               "topic_tracking_enabled", False)):
+                    self._save_stream_turn(prompt, quick_answer, backend=backend,
+                                           topic_eligible=True)
+                else:
+                    self._save_stream_turn(prompt, quick_answer, backend=backend)
                 return
 
         from satou.voice.response_budget import (
@@ -686,9 +692,12 @@ class Assistant:
             answer += chunk
             self._game_conversation.commit_question(draft)
         if backend == 'cloud':
-            self._save_stream_turn(prompt, answer, backend='cloud', topic_eligible=False)
+            self._save_stream_turn(prompt, answer, backend='cloud')
+        elif topic_eligible and getattr(self.settings, "topic_tracking_enabled", False):
+            self._save_stream_turn(prompt, answer, topic_eligible=True)
         else:
-            self._save_stream_turn(prompt, answer, topic_eligible=topic_eligible)
+            # Existing call contract for opt-out/default voice behavior.
+            self._save_stream_turn(prompt, answer)
 
     def reply_with_web(self, question: str, results) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.
