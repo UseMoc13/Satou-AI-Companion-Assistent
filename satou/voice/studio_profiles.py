@@ -25,10 +25,21 @@ class StudioProfile:
     glitch: int = 0
     supertonic_voice: str = "inherit"
     kokoro_speaker: int = -1
+    pitch3: float = .5
+    pitch4: float = -.5
+    delay3: int = 12
+    delay4: int = 40
+    gain3: float = 0.
+    gain4: float = 0.
+    warmth_db: float = 0.
+    brightness_db: float = 0.
+    output_db: float = 0.
 
     def layers(self):
         return VoiceLayers(self.enabled, Layer(self.pitch1, self.delay1, self.gain1),
-                           Layer(self.pitch2, self.delay2, self.gain2), self.engine)
+                           Layer(self.pitch2, self.delay2, self.gain2), self.engine,
+                           (Layer(self.pitch3, self.delay3, self.gain3),
+                            Layer(self.pitch4, self.delay4, self.gain4)))
 
     def validate(self):
         if type(self.enabled) is not bool or self.engine not in {"native", "rubberband", "builtin"}:
@@ -37,7 +48,8 @@ class StudioProfile:
             raise ValueError("Speed: 70..150")
         if type(self.main_pitch) not in (int, float) or not math.isfinite(self.main_pitch) or not -6 <= self.main_pitch <= 6:
             raise ValueError("Main pitch: -6..6")
-        for value in (self.pitch1, self.pitch2, self.gain1, self.gain2):
+        for value in (self.pitch1, self.pitch2, self.pitch3, self.pitch4,
+                      self.gain1, self.gain2, self.gain3, self.gain4):
             if type(value) not in (int, float):
                 raise ValueError("Invalid layer number")
         for amount in (self.robot, self.glitch):
@@ -47,6 +59,9 @@ class StudioProfile:
             raise ValueError("Unknown Supertonic voice")
         if type(self.kokoro_speaker) is not int or self.kokoro_speaker not in {-1, 53, 2, 6, 21}:
             raise ValueError("Unknown Capri speaker")
+        for db in (self.warmth_db, self.brightness_db, self.output_db):
+            if type(db) not in (int, float) or not math.isfinite(db) or not -6 <= db <= 6:
+                raise ValueError("Tone and output: -6..6 dB")
         self.layers().validate()
         return self
 
@@ -57,6 +72,14 @@ def defaults(kind="capri"):
     if kind == "soft":
         return StudioProfile(True, pitch1=.5, pitch2=-.5, delay1=10, delay2=20,
                              gain1=.15, gain2=.15)
+    if kind == "natural":
+        return StudioProfile(True, pitch1=.5, pitch2=-.5, delay1=12, delay2=22,
+                             gain1=.12, gain2=.12, warmth_db=1.5, brightness_db=1.)
+    if kind == "four_layers":
+        return StudioProfile(True, pitch1=1., pitch2=-1., delay1=15, delay2=25,
+                             gain1=.15, gain2=.15, pitch3=.5, pitch4=-.5,
+                             delay3=35, delay4=45, gain3=.08, gain4=.08,
+                             brightness_db=1.)
     raise ValueError("Unknown preset")
 
 
