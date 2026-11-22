@@ -1000,6 +1000,11 @@ def main():
                                 ("suggestions_request", (ident, data, feed))
                             )
                         )
+                        feed.bind_perception_callback(
+                            lambda ident, data: engine.events.put(
+                                ("perception_request", (ident, data, feed))
+                            )
+                        )
                         feed.bind_facts_callback(
                             lambda ident, data: engine.events.put(
                                 ("facts_request", (ident, data, feed))
