@@ -874,6 +874,52 @@ class VoiceEngine:
         self._confirmation_prompt_started = None
         print(f"[Satou] Active character: {self.settings.name} | Supertonic | preset={target}")
 
+    def _handle_library(self, payload):
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        import sqlite3
+        from satou.memory.structured_memory import validate_library_request
+        try:
+            valid = validate_library_request(json.dumps({
+                "version": 1, "type": "library.request", "request_id": ident,
+                "payload": data,
+            }, ensure_ascii=False))
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return
+        if valid is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            return
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_library_result(
+                    ident, data["character"], data["scope"], ok, message, profile)
+            except Exception:
+                pass
+
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and self._confirmation_worker.is_alive())):
+            respond(False, "Selesaikan respons terlebih dahulu atau tekan ESC.")
+            return
+        try:
+            profile = self.assistant.manage_structured_memory(data)
+        except (ValueError, sqlite3.Error, OSError) as exc:
+            if isinstance(exc, ValueError):
+                respond(False, str(exc)[:150])
+            else:
+                respond(False, "Database memori tidak tersedia.")
+            return
+        messages = {"list": "Daftar memori diperbarui.",
+                    "add": "Memori disimpan.",
+                    "edit": "Memori diperbarui.",
+                    "delete": "Memori dihapus."}
+        respond(True, messages[data["action"]], profile)
+
     def _handle_memory(self, payload):
         if not isinstance(payload, tuple) or len(payload) != 3:
             return
@@ -1018,6 +1064,9 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "library_request":
+            self._handle_library(payload)
+            return True
         if action == "memory_request":
             self._handle_memory(payload)
             return True
