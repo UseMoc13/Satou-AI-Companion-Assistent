@@ -53,12 +53,21 @@ class PerceptionSignalTests(unittest.TestCase):
             with self.subTest(utterance=utterance):
                 self.assertEqual(detect_perception_signals(utterance), PerceptionSignals())
 
+    def test_project_coursework_relation_cannot_bridge_sentences(self):
+        signal = detect_perception_signals(
+            "Aku sedang mengerjakan proyek Python. Untuk kuliah aku belajar SQL.")
+        self.assertIn("project_in_progress", signal.observations)
+        self.assertNotIn("academic_project", signal.observations)
+
     def test_direct_corrections(self):
         self.assertEqual(detect_perception_signals(
             "Aku tidak sibuk lagi.").corrections,
             ("busy_recently", "busy_with_project"))
         self.assertEqual(detect_perception_signals(
             "Aku sudah selesai proyek.").corrections,
+            ("project_in_progress", "busy_with_project", "academic_project"))
+        self.assertEqual(detect_perception_signals(
+            "Aku sudah selesai proyekku.").corrections,
             ("project_in_progress", "busy_with_project", "academic_project"))
         self.assertEqual(detect_perception_signals(
             "Kalau sekarang sudah santai?"), PerceptionSignals())
