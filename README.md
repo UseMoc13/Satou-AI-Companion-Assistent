@@ -2,6 +2,19 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H2 — Isolated multi-turn prompt A/B (2026-11-23)
+
+H1 owner verification: focused 6/6 tests passed; 1,785 full tests OK
+(2 skipped). Gemma chat remains the production baseline. H2 introduces
+an opt-in synthetic A/B benchmark comparing the unchanged layered
+prompt against an experimental single-policy prompt. Four three-turn
+scripts cover repetition, correction, game conversation and help
+transitions for both Satou and Capri. No real memory, personality
+presets, voice, cloud or desktop actions are used; no production prompt
+or response is modified. Seven offline tests added; Windows runtime
+acceptance pending.
+[H2 evaluation guide](docs/S13_D2D3H2_ISOLATED_PROMPT_AB_20261123.md).
+
 ## S13-D2D3H1 — Gemma 3 4B chat baseline and opt-in timing (2026-11-23)
 
 Owner-selected `gemma3:4b` is now the local chat **default**. Existing
