@@ -728,7 +728,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("Use /memory-approve ID or /memory-dismiss ID. No automatic approval.")
     elif command.startswith(('/memory-approve ', '/memory-dismiss ')):
         is_approve = command.startswith('/memory-approve ')
-        number = command.split(maxsplit=1)[1].strip()
+        number = command.partition(" ")[2].strip()
         ident = int(number) if number.isascii() and number.isdecimal() else 0
         try:
             pending = ai.list_memory_suggestions()
