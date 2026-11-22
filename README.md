@@ -2,6 +2,20 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H5 — Intent calibration and human dialogue quality rubric (2026-11-23)
+
+Owner-verified H4 regression **1,807 tests OK, 2 skipped**. Live H4
+`project-correction` still showed a trade-off: intent-framed reduced
+uninvited initial questions (1/4 vs balanced 4/4), but produced
+6/12 very-short replies (balanced 1/12), including `Oke.` and generic
+acknowledgements. H5 therefore adds an **offline-only** diagnostic
+corpus of 46 provisionally labeled fictional utterances, per-intent
+confusion/precision/recall, and a separate human-only rubric for
+grounding, specificity, continuity, initiative, technical usefulness,
+and character voice. No model call or user-memory access is performed.
+Eight new unit tests are provided; Windows H5 validation pending.
+[H5 calibration and review guide](docs/S13_D2D3H5_INTENT_CALIBRATION_QUALITY_RUBRIC_20261123.md).
+
 ## S13-D2D3H4 — Intent-framed dialogue experiment (2026-11-23)
 
 Owner-verified H3: 1,797 tests OK (2 skipped), but balanced prompt
