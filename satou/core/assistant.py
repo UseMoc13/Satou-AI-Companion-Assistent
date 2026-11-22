@@ -253,6 +253,19 @@ class Assistant:
         except (ValueError, sqlite3.Error, OSError):
             return None  # Memory never blocks a normal reply.
 
+    def _proactive_game_followup(self, prompt, backend):
+        """In Auto mode ask a grounded question BEFORE Qwen asks an unrelated one.
+
+        This path is deliberately narrow: one direct current-game statement,
+        one independently grounded previous game, no cloud/tool override and
+        no persistent write until a future clear user clarification.
+        """
+        from satou.memory.memory_consent import auto_memory_authorized
+        if (backend == "cloud" or not auto_memory_authorized(self.settings)
+                or self._no_memory_requested(prompt)):
+            return None
+        return self._conversational_followup(prompt, "", backend)
+
     def _save_conversational_reply(self, prompt, answer):
         self.history += [
             {"role": "user", "content": prompt},
@@ -364,6 +377,12 @@ class Assistant:
                     control_reply += " " + warning
                 self._save_conversational_reply(prompt, control_reply)
                 return control_reply, "companion-dialogue"
+            proactive = self._proactive_game_followup(prompt, backend)
+            if proactive is not None:
+                question, draft = proactive
+                self._game_conversation.commit_question(draft)
+                self._save_conversational_reply(prompt, question)
+                return question, "companion-dialogue"
         if prompt == text.strip():
             memory_answer = self._identity_reply(prompt) or self._structured_recall(prompt) or (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
@@ -479,6 +498,18 @@ class Assistant:
                             and controller.pending is not None
                             and controller.pending.stage in {"consent", "auto_ready"}):
                         controller.pending = old_pending
+                return
+
+            proactive = self._proactive_game_followup(prompt, backend)
+            if proactive is not None:
+                question, draft = proactive
+                if cancel is not None and cancel.is_set():
+                    return
+                yield question
+                if cancel is not None and cancel.is_set():
+                    return
+                self._game_conversation.commit_question(draft)
+                self._save_conversational_reply(prompt, question)
                 return
 
         started = time.perf_counter()
