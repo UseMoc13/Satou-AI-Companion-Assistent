@@ -46,7 +46,7 @@ _PROJECT_DONE = re.compile(
     r"\b(?:proyek|projek|project)(?:ku|nya)?\s+"
     r"(?:sudah|udah|telah)\s+(?:selesai|kelar|beres)\b|"
     r"\b(?:aku|saya)\s+(?:sudah|udah)\s+"
-    r"(?:menyelesaikan|selesai\s+(?:mengerjakan|ngerjain))\s+"
+    r"(?:menyelesaikan|selesai(?:\s+(?:mengerjakan|ngerjain))?)\s+"
     r"(?:proyek|projek|project)\b", re.I
 )
 
@@ -81,15 +81,19 @@ def detect_perception_signals(text: str) -> PerceptionSignals:
     phrase = " ".join(text.split())
     if len(phrase) > 400:
         return PerceptionSignals()
-    # Corrections take priority over new observations. No new hypothesis
-    # is inferred from a message explicitly retracting a prior state.
-    if _NO_LONGER_BUSY.search(phrase):
+    # Quotations, questions, hypotheticals and hearsay are not direct
+    # corrections either. Recognize direct negative forms separately.
+    if ("?" in phrase or any(c in phrase for c in ('"', "'", ";", "\n", "\r"))
+            or re.search(r"\b(?:mungkin|kayaknya|sepertinya|misalnya|"
+                         r"contohnya|andaikan|jika|kalau|katanya)\b", phrase, re.I)):
+        return PerceptionSignals()
+    if _NO_LONGER_BUSY.search(phrase) and (
+            _SELF.search(phrase) or re.search(r"^(?:sekarang|sudah|udah)\b", phrase, re.I)):
         return PerceptionSignals(corrections=("busy_recently", "busy_with_project"))
-    if _PROJECT_DONE.search(phrase):
+    if _SELF.search(phrase) and _PROJECT_DONE.search(phrase):
         return PerceptionSignals(corrections=(
             "project_in_progress", "busy_with_project", "academic_project"))
-    if (not _SELF.search(phrase) or _UNCERTAIN.search(phrase)
-            or "?" in phrase or any(c in phrase for c in ('"', "'", ";", "\n", "\r"))):
+    if not _SELF.search(phrase) or _UNCERTAIN.search(phrase):
         return PerceptionSignals()
 
     busy = bool(_BUSY.search(phrase))
