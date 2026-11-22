@@ -135,7 +135,13 @@ def _previous_sources(memory, structured, history, current):
                     value = value[len(prefix):]
                     break
             old = _game_name(value)
-            if old and _normalized(old) != seen:
+            # A legacy 'likes' row is untyped and could mean food, music,
+            # or anything else. Only accept short title-like values as a
+            # conservative hint; typed Game notes and user turns rank first.
+            if old and (len(old.split()) <= 6
+                        and all(part[0].isupper() or part[0].isdigit()
+                                for part in old.split())
+                        and _normalized(old) != seen):
                 return old, "suka"
     return None
 
