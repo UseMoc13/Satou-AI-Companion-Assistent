@@ -276,7 +276,8 @@ def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
                 return
             path = Path(folder) / f"segment-{index}.wav"
             synth_started = time.perf_counter()
-            if not WORKER.synthesize(phrase, lang, path, settings, cancel):
+            from satou.voice.supertonic_pronunciation import pronunciation_text
+            if not WORKER.synthesize(pronunciation_text(phrase, lang, settings), lang, path, settings, cancel):
                 return
             if not path.is_file() or path.stat().st_size <= 44:
                 raise RuntimeError("Supertonic produced no audio file")
