@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 from time import perf_counter
+from unittest.mock import patch
 
 from satou.core.characters import character_profile
 from satou.core.personality_profiles import style_for
@@ -152,7 +153,11 @@ def run_variant(script: DialogueScript, *, variant: str,
         for turn in script.turns:
             before = len(captured)
             started = perf_counter()
-            answer, backend = assistant.reply(turn)
+            # Never read a user-maintained personality preset during tests.
+            # Both variants use the same built-in Satou/Capri style defaults.
+            with patch("satou.core.personality_profiles.personality_path",
+                       return_value=Path(folder) / "synthetic-persona.json"):
+                answer, backend = assistant.reply(turn)
             elapsed_ms = max(0.0, (perf_counter() - started) * 1000.0)
             if backend != "chat" or len(captured) != before + 1:
                 raise AssertionError(
