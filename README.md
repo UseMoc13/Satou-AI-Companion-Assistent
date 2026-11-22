@@ -2,6 +2,15 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-B2 — Persistent Kokoro & live voice presets (2026-11-22)
+
+Owner verified 21 S13-A/B1 focused tests. Explicit Kokoro backend keeps
+one CPU worker resident, warmup and ESC cancellation, bounded post-response
+chunks. Opt-in Studio effects apply to Supertonic normal/streaming and Kokoro.
+No automatic model or persona switch; existing defaults unchanged.
+[Setup and Windows acceptance](docs/S13_B2_LIVE_VOICE_20261122.md).
+14 focused tests added; actual Windows test pending.
+
 ## S13-B1 — Voice Studio (2026-11-22)
 
 Owner S13-A: all 10 focused tests passed; dry and layered Kokoro/Supertonic
