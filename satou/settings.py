@@ -153,6 +153,10 @@ class Settings:
     topic_categories: str = os.getenv("SATOU_TOPIC_CATEGORIES",
                                    "projects,studies,work,coding,games").strip().lower()
     topic_retention_days: int = int(os.getenv("SATOU_TOPIC_RETENTION_DAYS", "7"))
+    # D2D2A: tentative impressions in an independent expiring ledger.
+    # Requires Topic Tracking too; disabled by default, no LLM access.
+    perception_enabled: bool = _flag("SATOU_PERCEPTION_ENABLED", False)
+    perception_retention_days: int = int(os.getenv("SATOU_PERCEPTION_RETENTION_DAYS", "3"))
     # v5.4: explicit read-only Brave search, no automatic network access
     web_search_mode: str = os.getenv("SATOU_WEB_SEARCH_MODE", "off").strip().lower()
     # v5.5: suggest (legacy), smart (local Qwen classifier + consent prompt)
