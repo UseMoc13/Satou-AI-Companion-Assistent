@@ -1,4 +1,4 @@
-"""S13-D2D3H2-H3: local-only, synthetic prompt architecture A/B/C experiment.
+"""S13-D2D3H2-H4: local-only synthetic prompt-architecture comparison.
 
 Never modifies production prompts, real character memories, databases,
 TTS, or reply rewriting. Only explicitly invoked evaluation code calls
@@ -15,6 +15,7 @@ from time import perf_counter
 from unittest.mock import patch
 
 from satou.core.characters import character_profile
+from satou.evaluation.turn_intent_frame import turn_frame
 from satou.evaluation.natural_dialogue import (
     DialogueScenario, _synthetic_assistant, activity_response_violations,
     analyze_response, validate_loopback_url,
@@ -49,8 +50,19 @@ SCRIPTS = (
         "Aku menemukan error waktu menjalankan program.",
         "Bisa jelaskan cara membaca traceback Python?",
     )),
+    # H4 held-out wording. These were not used in H2/H3 prompt selection.
+    DialogueScript("holdout-study", (
+        "Aku sedang mengerjakan tugas basis data.",
+        "Ini bukan tugas yang kubahas sebelumnya.",
+        "Aku hanya ingin bercerita, belum meminta solusi.",
+    )),
+    DialogueScript("holdout-debug", (
+        "Aku lagi memperbaiki aplikasi web.",
+        "Aplikasi ini berbeda dari yang kubahas sebelumnya.",
+        "Bisa jelaskan mengapa HTTP 404 muncul saat fetch API?",
+    )),
 )
-VARIANTS = ("current", "single-policy", "balanced-policy")
+VARIANTS = ("current", "single-policy", "balanced-policy", "intent-framed")
 CHARACTERS = ("satou", "capri")
 _MODEL_ID = re.compile(r"[a-zA-Z0-9_.:/-]{1,100}\Z")
 
@@ -145,6 +157,12 @@ def variant_messages(messages: list[dict], *, variant: str,
         copied[0]["content"] = _single_policy(character_id)
     elif variant == "balanced-policy":
         copied[0]["content"] = _balanced_policy(character_id)
+    elif variant == "intent-framed":
+        copied[0]["content"] = _balanced_policy(character_id)
+        # A separate bounded final system message is added only for this
+        # synthetic run. The user message remains the final message.
+        _label, directive = turn_frame(copied[-1]["content"])
+        copied.insert(-1, {"role": "system", "content": directive})
     return copied
 
 
@@ -187,8 +205,11 @@ def run_variant(script: DialogueScript, *, variant: str,
                     or adjusted[-1].get("role") != "user"):
                 raise AssertionError("Unexpected synthetic chat shape")
             captured.append({
-                "system_chars": len(adjusted[0]["content"]),
+                "system_chars": sum(len(item["content"]) for item in adjusted
+                                    if item["role"] == "system"),
                 "user_message": adjusted[-1]["content"],
+                "turn_act": (turn_frame(adjusted[-1]["content"])[0]
+                             if variant == "intent-framed" else None),
             })
             if response_provider is not None:
                 return response_provider(model_id, adjusted, **kwargs)
@@ -223,6 +244,7 @@ def run_variant(script: DialogueScript, *, variant: str,
                 "reply": answer,
                 "latency_ms": elapsed_ms,
                 "system_chars": captured[-1]["system_chars"],
+                "turn_act": captured[-1]["turn_act"],
                 "activity_policy": policy["activity_policy_active"],
                 "unprompted_question": policy["unprompted_question"],
                 "unprompted_offer": policy["unprompted_help_offer"],
