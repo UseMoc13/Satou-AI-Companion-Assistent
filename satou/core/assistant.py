@@ -28,6 +28,7 @@ class Assistant:
         self._persistent_context = None
         self._structured_store = None
         self._suggestion_store = None
+        self._game_conversation = None
         if character_id:
             try:
                 from satou.memory.structured_memory import StructuredMemory
@@ -68,6 +69,9 @@ class Assistant:
         settings, memory, history = prepared
         self._character_histories[self.settings.character_id] = self.history[-24:]
         self.settings, self.memory, self.history = settings, memory, history
+        # A clarification is bound to one active character and one live turn.
+        # A switch cancels it; no stale consent crosses the character boundary.
+        self._game_conversation = None
         return settings
 
     def manage_character_context(self, character, action):
@@ -191,6 +195,50 @@ class Assistant:
                           expected_content=payload["expected_content"])
         return {"items": store.pending(character), "enabled": True}
 
+    def _conversation_engine(self):
+        """Disabled unless BOTH local suggestion and conversational opt-ins are set."""
+        if (getattr(self.settings, "character_id", "") not in {"satou", "capri"}
+                or not getattr(self.settings, "memory_suggest_enabled", False)
+                or not getattr(self.settings, "memory_conversational_enabled", False)):
+            return None
+        engine = getattr(self, "_game_conversation", None)
+        if engine is None:
+            from satou.memory.conversational_game import GameConversation
+            engine = GameConversation(self.settings.data_dir / "satou.db")
+            self._game_conversation = engine
+        return engine
+
+    def _conversational_control(self, prompt, backend):
+        if backend == "cloud":
+            return None
+        engine = self._conversation_engine()
+        if engine is None:
+            return None
+        return engine.control_reply(prompt, self.settings.character_id)
+
+    def _conversational_followup(self, prompt, answer, backend):
+        if backend == "cloud":
+            return None
+        engine = self._conversation_engine()
+        if engine is None:
+            return None
+        try:
+            return engine.followup(prompt, answer, memory=self.memory,
+                                   structured=self._structured_store, history=self.history)
+        except (ValueError, sqlite3.Error, OSError):
+            return None  # Memory never blocks a normal reply.
+
+    def _save_conversational_reply(self, prompt, answer):
+        self.history += [
+            {"role": "user", "content": prompt},
+            {"role": "assistant", "content": answer},
+        ]
+        self.history = self.history[-24:]
+        self._persist_turn(prompt, answer, backend="local")
+        if self.settings.conversation_log:
+            self.memory.log("user", prompt)
+            self.memory.log("assistant", answer)
+
     def _maybe_suggest_memory(self, prompt, *, backend="local"):
         if (backend == "cloud" or not getattr(self.settings, "memory_suggest_enabled", False)
                 or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
@@ -281,6 +329,11 @@ class Assistant:
             raise ValueError('Pesan kosong')
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Deterministic tools avoid hallucinations from small local models.
+        if backend != "cloud" and prompt == text.strip():
+            control_reply = self._conversational_control(prompt, backend)
+            if control_reply is not None:
+                self._save_conversational_reply(prompt, control_reply)
+                return control_reply, "companion-dialogue"
         if prompt == text.strip():
             memory_answer = self._identity_reply(prompt) or self._structured_recall(prompt) or (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
@@ -333,6 +386,12 @@ class Assistant:
                 stats = self.local.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
                 print(f"[Profile] Ollama {model}: load={convert('load_duration'):.2f}s, prompt={convert('prompt_eval_duration'):.2f}s, generate={convert('eval_duration'):.2f}s, output={stats.get('eval_count',0)} tokens")
+        proposal = (self._conversational_followup(prompt, answer, backend)
+                    if prompt == text.strip() else None)
+        if proposal:
+            addition, draft = proposal
+            answer = answer.rstrip() + " " + addition
+            self._game_conversation.commit_question(draft)
         if backend != 'cloud':
             self._maybe_capture_fact(prompt)
         self._maybe_suggest_memory(prompt, backend=backend)
@@ -357,6 +416,17 @@ class Assistant:
             raise ValueError("Pesan kosong")
         if cancel is not None and cancel.is_set():
             return
+
+        if backend != "cloud" and prompt == text.strip():
+            control_reply = self._conversational_control(prompt, backend)
+            if control_reply is not None:
+                if cancel is not None and cancel.is_set():
+                    return
+                yield control_reply
+                if cancel is not None and cancel.is_set():
+                    return
+                self._save_conversational_reply(prompt, control_reply)
+                return
 
         started = time.perf_counter()
         if prompt == text.strip():
@@ -471,6 +541,16 @@ class Assistant:
             return
         if not answer.strip():
             raise ProviderError("Respons streaming kosong")
+        proposal = (self._conversational_followup(prompt, answer, backend)
+                    if prompt == text.strip() else None)
+        if proposal:
+            addition, draft = proposal
+            chunk = " " + addition
+            yield chunk
+            if cancel is not None and cancel.is_set():
+                return
+            answer += chunk
+            self._game_conversation.commit_question(draft)
         if backend == 'cloud':
             self._save_stream_turn(prompt, answer, backend='cloud')
         else:
