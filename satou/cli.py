@@ -33,6 +33,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /memory-suggestions, /memory-approve ID, /memory-dismiss ID,')
         print('         /topic-stats, /topic-clear (hitungan topik lokal saja),')
+        print('         /perception-stats, /perception-dismiss ID, /perception-clear,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
         print('         /knowledge-claim-stats, /knowledge-claims [1-20], /knowledge-extract [1-5],')
@@ -739,6 +740,43 @@ def handle_command(command: str, ai: Assistant) -> bool:
                 print("[Satou] Dibatalkan; tidak ada statistik yang diubah.")
         except (OSError, ValueError, sqlite3.Error, EOFError, KeyboardInterrupt) as exc:
             print(f"[Satou] Penghapusan statistik tidak dilakukan: {type(exc).__name__}")
+    elif command == '/perception-stats':
+        try:
+            entries = ai.perception_stats()
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(f"[Satou] Perception Ledger tidak tersedia: {exc}")
+        else:
+            print("[Satou] Persepsi SEMENTARA (belum fakta, tidak dikirim ke Qwen):")
+            if not entries:
+                print("  Tidak ada dugaan aktif.")
+            for item in entries:
+                print(f"  {item['id']} [{item['category']}; keyakinan {item['confidence']}]: "
+                      f"{item['perception']}")
+                print(f"    Bukti: {item['evidence_code']} | "
+                      f"{item['mentions']} pernyataan, {item['active_days']} hari | "
+                      f"kedaluwarsa {item['expires_on']}")
+            print("[Satou] /perception-dismiss ID = tolak kesan; /perception-clear = hapus semua.")
+    elif command.startswith('/perception-dismiss '):
+        key = command[len('/perception-dismiss '):].strip()
+        try:
+            updated = ai.dismiss_perception(key)
+            print("[Satou] Persepsi ditolak sementara (tidak jadi fakta)."
+                  if updated else "[Satou] Tidak ada persepsi aktif dengan ID tersebut.")
+        except (OSError, ValueError, sqlite3.Error):
+            print("[Satou] ID persepsi tidak valid atau penyimpanan tidak tersedia.")
+    elif command == '/perception-clear':
+        try:
+            confirmation = input(
+                "Hapus SEMUA persepsi sementara dan status penolakannya? "
+                "Ketik HAPUS PERSEPSI: ")
+            if confirmation.strip() == "HAPUS PERSEPSI":
+                deleted = ai.clear_perceptions()
+                print("[Satou] Seluruh persepsi sementara telah dikosongkan."
+                      if deleted else "[Satou] Tidak ada ledger persepsi.")
+            else:
+                print("[Satou] Dibatalkan; tidak ada perubahan.")
+        except (OSError, ValueError, sqlite3.Error, EOFError, KeyboardInterrupt) as exc:
+            print(f"[Satou] Penghapusan persepsi batal: {type(exc).__name__}")
     elif command == '/memory-suggestions':
         try:
             entries = ai.list_memory_suggestions()
