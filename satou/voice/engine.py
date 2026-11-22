@@ -1085,14 +1085,17 @@ class VoiceEngine:
             if name:
                 self._pressed.discard(name)
 
-        self.warmup()
-        print("Satou Voice v6 S6c | F9: rekam / ulang | F8: konfirmasi | F7: edit di terminal | ESC: batal / stop | Ctrl+C: keluar")
-        from satou.voice.intent_clarity_s10 import voice_clarity_status
-        print(voice_clarity_status(self.settings))
-        print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
-        listener = keyboard.Listener(on_press=on_press, on_release=on_release)
-        listener.start()
+        listener = None
+        started = False
         try:
+            self.warmup()
+            print(f"{getattr(self.settings, 'name', 'Satou')} Voice v6 S6c | F9: rekam / ulang | F8: konfirmasi | F7: edit di terminal | ESC: batal / stop | Ctrl+C: keluar")
+            from satou.voice.intent_clarity_s10 import voice_clarity_status
+            print(voice_clarity_status(self.settings))
+            print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
+            listener = keyboard.Listener(on_press=on_press, on_release=on_release)
+            listener.start()
+            started = True
             while True:
                 try:
                     action, payload = self.events.get(timeout=0.1)
@@ -1101,13 +1104,17 @@ class VoiceEngine:
                 except queue.Empty:
                     continue
         except KeyboardInterrupt:
-            print("\n[Satou] Menutup voice mode...")
+            if started:
+                print("\n[Satou] Menutup voice mode...")
+            else:
+                print("\n[Satou] Startup dibatalkan. Menutup voice mode...")
         finally:
-            self._stop_confirmation_audio()
             self._cancel.set()
+            self._stop_confirmation_audio()
             if self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
-            listener.stop()
+            if listener is not None:
+                listener.stop()
             if self._worker is not None:
                 self._worker.join(timeout=2.0)
             # Release the external ONNX process on voice mode shutdown.
