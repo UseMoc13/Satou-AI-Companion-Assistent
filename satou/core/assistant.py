@@ -122,6 +122,31 @@ class Assistant:
         return {"scope": scope, "character": character,
                 "items": store.list_entries(scope, character)}
 
+    def manage_legacy_facts(self, data):
+        """Manage the original fact table in place. User request only, no migration."""
+        from satou.memory.legacy_facts_admin import validate_facts_request, duplicate_hints
+        import json
+        validated = validate_facts_request(json.dumps({
+            "version": 1, "type": "facts.request", "request_id": "facts-internal",
+            "payload": data,
+        }, ensure_ascii=False))
+        if validated is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            raise ValueError("Invalid legacy facts request")
+        target, owner, action, page = (data["character"], data["owner"],
+                                       data["action"], data["page"])
+        store = MemoryStore(self.settings.data_dir / "satou.db", character_id=target)
+        if action == "edit":
+            store.edit_fact_checked(data["entry_id"], owner, data["key"], data["value"],
+                                    expected_value=data["expected_value"])
+        elif action == "delete":
+            store.delete_fact_checked(data["entry_id"], owner, data["key"],
+                                      expected_value=data["expected_value"])
+        elif action != "list":
+            raise ValueError("Unknown legacy action")
+        result = store.list_fact_details(owner, page=page)
+        result["character"] = target
+        return duplicate_hints(result, target, self._structured_store)
+
     def _structured_recall(self, prompt):
         store = getattr(self, "_structured_store", None)
         if store is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
