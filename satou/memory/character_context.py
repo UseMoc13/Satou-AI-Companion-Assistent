@@ -31,6 +31,7 @@ class CharacterContext:
     def connect(self):
         db = sqlite3.connect(self.path, timeout=2)
         try:
+            db.execute("PRAGMA secure_delete=ON")
             with db:
                 yield db
         finally:
@@ -60,7 +61,9 @@ class CharacterContext:
     def append(self, character, question, answer):
         validate_character(character)
         if any(type(value) is not str or not value.strip() or len(value) > MAX_MESSAGE
-               or _SENSITIVE.search(value) for value in (question, answer)):
+               or _SENSITIVE.search(value) or "\x00" in value
+               or any(0xD800 <= ord(ch) <= 0xDFFF for ch in value)
+               for value in (question, answer)):
             return False
         if question.lstrip().startswith(("/", "!")):
             return False
