@@ -31,6 +31,7 @@ class Assistant:
         self._game_conversation = None
         self._topic_engagement_store = None
         self._perception_ledger = None
+        self._initiative_cadence = None
         if character_id:
             try:
                 from satou.memory.structured_memory import StructuredMemory
@@ -335,6 +336,85 @@ class Assistant:
                           expected_content=payload["expected_content"])
         return {"items": store.pending(character), "enabled": True}
 
+    def _initiative_mode(self):
+        """Separate user opt-in: requires neutral topic tracking and perception."""
+        from satou.memory.natural_initiative import MODES
+        mode = getattr(self.settings, "initiative_mode", "off")
+        if (type(mode) is not str or mode not in MODES
+                or not getattr(self.settings, "topic_tracking_enabled", False)
+                or not getattr(self.settings, "perception_enabled", False)
+                or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
+            return "off"
+        return mode
+
+    def _initiative_store(self, *, create=False):
+        location = self.settings.data_dir / "initiative_cadence.db"
+        if not create and not location.is_file():
+            return None
+        tracker = getattr(self, "_initiative_cadence", None)
+        if tracker is None:
+            from satou.memory.natural_initiative import InitiativeCadence
+            tracker = InitiativeCadence(location)
+            self._initiative_cadence = tracker
+        return tracker
+
+    def initiative_stats(self):
+        """Read-only local cadence summary. No transcript or preferences."""
+        mode = self._initiative_mode()
+        try:
+            store = self._initiative_store()
+            if store is not None:
+                return store.snapshot(mode)
+        except (ValueError, OSError, sqlite3.Error):
+            pass
+        cap = {"off": 0, "gentle": 1, "balanced": 2}.get(mode, 0)
+        return {"mode": mode, "turns": 0, "hints_today": 0,
+                "hints_limit": cap, "last_topic": "", "eligible": bool(cap)}
+
+    def clear_initiative_stats(self):
+        """Explicitly erase only initiative cadence even if mode is now OFF."""
+        store = self._initiative_store()
+        if store is None:
+            return False
+        store.clear()
+        return True
+
+    def _initiative_opportunity(self, prompt, backend, *, unmodified=True):
+        """One optional fixed-label hint, never a forced model response."""
+        if (self._initiative_mode() == "off" or backend != "chat"
+                or not unmodified or self._no_memory_requested(prompt)):
+            return None
+        try:
+            from satou.memory.natural_initiative import neutral_opportunity
+            store = self._initiative_store(create=True)
+            if not store.snapshot(self._initiative_mode())["eligible"]:
+                return None
+            tracker = self._topic_tracker()
+            perception = self._perception_store()
+            if tracker is None or perception is None:
+                return None
+            # Only PRIOR completed turns; this current turn is not counted yet.
+            return neutral_opportunity(
+                prompt, tracker.summary(),
+                perception.list_hypotheses(include_dismissed=True),
+                categories=getattr(self.settings, "topic_categories", ""),
+            )
+        except (OSError, ValueError, sqlite3.Error):
+            return None
+
+    def _initiative_complete(self, prompt, backend, topic_eligible, opportunity):
+        """Charge quotas after successful LOCAL response, never on cancellation."""
+        if (self._initiative_mode() == "off" or backend != "chat"
+                or not topic_eligible or self._no_memory_requested(prompt)):
+            return
+        try:
+            from satou.memory.topic_engagement import is_safe_activity_utterance
+            if is_safe_activity_utterance(prompt):
+                store = self._initiative_store(create=True)
+                store.completed(hint_topic=opportunity[0] if opportunity else None)
+        except (OSError, ValueError, sqlite3.Error):
+            pass  # The feature must never break normal chat.
+
     def _conversation_engine(self):
         """Disabled unless BOTH local suggestion and conversational opt-ins are set."""
         if (getattr(self.settings, "character_id", "") not in {"satou", "capri"}
@@ -376,7 +456,10 @@ class Assistant:
         return engine.finish_auto_reply(self.settings.character_id)
 
     def _conversational_followup(self, prompt, answer, backend):
-        if backend == "cloud" or self._no_memory_requested(prompt):
+        # New opt-in freeform initiative replaces rigid game questions.
+        # Existing explicit clarification control is not changed.
+        if (backend == "cloud" or self._initiative_mode() != "off"
+                or self._no_memory_requested(prompt)):
             return None
         engine = self._conversation_engine()
         if engine is None:
@@ -395,7 +478,8 @@ class Assistant:
         no persistent write until a future clear user clarification.
         """
         from satou.memory.memory_consent import auto_memory_authorized
-        if (backend == "cloud" or not auto_memory_authorized(self.settings)
+        if (backend == "cloud" or self._initiative_mode() != "off"
+                or not auto_memory_authorized(self.settings)
                 or self._no_memory_requested(prompt)):
             return None
         return self._conversational_followup(prompt, "", backend)
