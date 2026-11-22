@@ -7,7 +7,6 @@ This corpus is for *diagnosing* failures, not patching regexes to win tests.
 """
 from __future__ import annotations
 
-from collections import Counter
 from dataclasses import dataclass
 
 from satou.evaluation.turn_intent_frame import turn_act
