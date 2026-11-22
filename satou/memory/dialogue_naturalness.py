@@ -58,9 +58,21 @@ def natural_activity_guidance(prompt, history=(), *, hint_offered=False):
         "Akui secara wajar dalam satu-dua kalimat; jangan selalu memuji "
         "berlebihan ('Hebat sekali!', 'Fantastik!', 'Gampang!'), "
         "mengulang tawaran coding/debug, atau memberi daftar opsi. "
-        "Boleh menjawab TANPA pertanyaan. Jika benar perlu bertanya, "
-        "MAKSIMAL SATU pertanyaan total dalam seluruh jawaban, "
-        "tanpa opsi pertanyaan kedua."
+        "Bedakan laporan aktivitas dari permintaan bantuan: bila pengguna "
+        "hanya bercerita, tanggapi isi ceritanya secara santai, bukan "
+        "sebagai tiket debugging atau sesi coaching. Jangan menawarkan "
+        "bantuan coding, library, ide fitur, atau daftar layanan kecuali "
+        "pengguna memintanya secara jelas. Jangan mengarang riwayat: "
+        "hindari klaim 'sering dengar', 'beberapa hari terakhir', "
+        "'kamu biasanya', atau nama proyek tertentu kecuali ada "
+        "bukti eksplisit yang benar-benar tersedia di konteks saat ini. "
+        "Jangan menyimpulkan pengguna sibuk, senang, stres, atau suka "
+        "suatu topik hanya karena sedang mengerjakannya. Gunakan "
+        "bahasa Indonesia sederhana, sudut pandang 'aku' untuk asisten "
+        "dan 'kamu' untuk pengguna; hindari kalimat janggal atau "
+        "memaksakan emoji. Boleh menjawab TANPA pertanyaan. Jika benar "
+        "perlu bertanya, MAKSIMAL SATU pertanyaan total dalam seluruh "
+        "jawaban, tanpa opsi pertanyaan kedua."
     )
     if hint_offered:
         guide += (
@@ -71,13 +83,18 @@ def natural_activity_guidance(prompt, history=(), *, hint_offered=False):
         guide += (
             " Tidak ada kesempatan inisiatif baru di giliran ini; "
             "jangan memulai pertanyaan proaktif untuk mempertahankan obrolan. "
-            "Klarifikasi singkat hanya jika pesan benar-benar ambigu."
+            "Tidak perlu menawarkan bantuan lagi atau mengakhiri setiap "
+            "balasan dengan ajakan 'kalau butuh bantuan'. Klarifikasi "
+            "singkat hanya jika pesan benar-benar ambigu."
         )
     repeated, last_question = _same_last_utterance(prompt, history)
     if repeated:
         guide += (
             " Pesan pengguna SAMA dengan giliran sebelumnya. "
-            "Jangan mengulang respons/tawaran yang sama."
+            "Jangan mengulang respons/tawaran yang sama, termasuk "
+            "parafrasa 'aku bisa bantu coding/debug/library'. "
+            "Utamakan pengakuan singkat yang berbeda, tanpa ajakan "
+            "atau pertanyaan baru."
         )
         if last_question:
             guide += (
