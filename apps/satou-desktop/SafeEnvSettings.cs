@@ -42,6 +42,12 @@ internal static class SafeEnvSettings
             ["SATOU_VOICE_CONCISE_MAX_TOKENS"] = "160",
             ["SATOU_OLLAMA_KEEP_ALIVE"] = "30m",
             ["SATOU_PROFILE"] = "true",
+            // New structured-memory modes; not a cloud or tool permission.
+            ["SATOU_MEMORY_SUGGEST_ENABLED"] = "false",
+            ["SATOU_MEMORY_CONVERSATIONAL_ENABLED"] = "false",
+            ["SATOU_MEMORY_AUTO_SAVE_ENABLED"] = "false",
+            // All new modes replace the older direct-write capture mechanism.
+            ["SATOU_COMPANION_AUTO_CAPTURE"] = "false",
             ["SATOU_TTS_CHUNK_CHARS"] = "145",
         };
 
@@ -76,6 +82,8 @@ internal static class SafeEnvSettings
             "SATOU_LLM_STREAMING" or "SATOU_VOICE_CONCISE"
               or "SATOU_VOICE_WARMUP" or "SATOU_TTS_CHUNKED"
               or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_PROFILE"
+              or "SATOU_MEMORY_SUGGEST_ENABLED" or "SATOU_MEMORY_CONVERSATIONAL_ENABLED"
+              or "SATOU_MEMORY_AUTO_SAVE_ENABLED" or "SATOU_COMPANION_AUTO_CAPTURE"
                 => value is "true" or "false",
             "SATOU_LANGUAGE" => value is "id" or "en",
             "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
