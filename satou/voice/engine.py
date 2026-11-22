@@ -874,6 +874,47 @@ class VoiceEngine:
         self._confirmation_prompt_started = None
         print(f"[Satou] Active character: {self.settings.name} | Supertonic | preset={target}")
 
+    def _handle_memory(self, payload):
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        import sqlite3
+        from satou.memory.character_context import validate_memory_request
+        try:
+            valid = validate_memory_request(json.dumps({
+                "version": 1, "type": "memory.request", "request_id": ident,
+                "payload": data,
+            }))
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return
+        if valid is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            return
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_memory_result(ident, data["character"], ok, message, profile)
+            except Exception:
+                pass
+
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and self._confirmation_worker.is_alive())):
+            respond(False, "Selesaikan respons atau tekan ESC dahulu.")
+            return
+        try:
+            profile = self.assistant.manage_character_context(data["character"], data["action"])
+        except (ValueError, OSError, sqlite3.Error):
+            respond(False, "Penyimpanan konteks tidak tersedia.")
+            return
+        message = {"load": "Konteks dimuat.", "enable": "Penyimpanan dimulai dari respons berikutnya.",
+                   "disable": "Penyimpanan nonaktif dan konteks dihapus.",
+                   "clear": "Konteks percakapan dihapus."}[data["action"]]
+        respond(True, message, profile)
+
     def _handle_personality(self, payload):
         if not isinstance(payload, tuple) or len(payload) != 3:
             return
@@ -977,6 +1018,9 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "memory_request":
+            self._handle_memory(payload)
+            return True
         if action == "personality_request":
             self._handle_personality(payload)
             return True
