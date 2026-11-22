@@ -333,8 +333,32 @@ class AssistantInitiativeTests(unittest.TestCase):
             self.ai.reply("Aku sedang mengerjakan proyek Python.")
         self.assertEqual(self.ai.initiative_stats()["turns"], 0)
 
+    def test_active_natural_initiative_suppresses_rigid_game_template(self):
+        self.ai.memory.remember_fact("user", "likes", "Bermain game Hollow Knight")
+        self.ai.settings = replace(
+            self.ai.settings,
+            memory_suggest_enabled=True, memory_conversational_enabled=True,
+            memory_auto_save_enabled=True,
+        )
+        answer, backend = self.ai.reply("Sekarang aku lagi main Arknights.")
+        self.assertEqual(backend, "chat")
+        self.assertEqual(answer, "Bagus, semoga lancar.")
+        self.assertNotIn("Ngomong-ngomong", answer)
+        self.assertIsNone(self.ai._game_conversation)
+
+    def test_off_mode_preserves_legacy_conversational_game_flow(self):
+        self.ai.memory.remember_fact("user", "likes", "Bermain game Hollow Knight")
+        self.ai.settings = replace(
+            self.ai.settings, initiative_mode="off",
+            memory_suggest_enabled=True, memory_conversational_enabled=True,
+            memory_auto_save_enabled=True,
+        )
+        answer, backend = self.ai.reply("Sekarang aku lagi main Arknights.")
+        self.assertEqual(backend, "companion-dialogue")
+        self.assertIn("Hollow Knight", answer)
+        self.assertIsNotNone(self.ai._game_conversation.pending)
+
     def test_off_mode_keeps_prior_game_behavior_in_independent_system(self):
-        # Disabling this experimental feature does not change old memory modes.
         self.ai.settings = replace(self.ai.settings, initiative_mode="off")
         self.assertIsNone(self.ai._initiative_opportunity(
             "Aku sedang mengerjakan proyek Python.", "chat"))
