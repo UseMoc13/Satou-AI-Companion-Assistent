@@ -224,7 +224,12 @@ class GameConversation:
                 self.pending = None
                 return None
             # Explicit user approval only. One atomic DB transaction.
-            self.save_confirmed(p, character)
+            try:
+                self.save_confirmed(p, character)
+            except (ValueError, sqlite3.Error, OSError):
+                self.pending = None
+                return ("Belum kusimpan karena ada catatan serupa atau database tidak tersedia. "
+                        "Cek Memory Library untuk meninjau catatan aktivitas lama.")
             self.pending = None
             return "Sudah kusimpan sebagai aktivitas game. Kesukaanmu yang lama tetap ada."
         if p.stage != "clarify":
