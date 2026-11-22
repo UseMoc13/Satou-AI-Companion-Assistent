@@ -1,4 +1,4 @@
-"""S13-D2D3H2-H3: manually opt-in, isolated Gemma prompt architecture A/B/C.
+"""S13-D2D3H2-H4: manually opt-in, isolated Gemma prompt architecture evaluation.
 
 Usage:
   python -m scripts.evaluate_prompt_ab
@@ -110,7 +110,10 @@ def main(argv=None, *, emit=print, runner=run_variant):
                          f"all_question_marks={all_questions}; all_generic_help_offers={all_offers}")
                     if not args.metrics_only:
                         for i, row in enumerate(rows, 1):
-                            emit(f"  {i} User: {_safe(row['user'])}")
+                            if row.get("turn_act"):
+                                emit(f"  {i} intent={row['turn_act']} User: {_safe(row['user'])}")
+                            else:
+                                emit(f"  {i} User: {_safe(row['user'])}")
                             emit(f"    AI: {_safe(row['reply'])}")
     emit(f"[H2/H3] Complete: {len(all_rows)} synthetic responses. "
          "Compare each variant manually for relevance, grounding, variation "
