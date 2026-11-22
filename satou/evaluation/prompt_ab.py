@@ -15,7 +15,6 @@ from time import perf_counter
 from unittest.mock import patch
 
 from satou.core.characters import character_profile
-from satou.core.personality_profiles import style_for
 from satou.evaluation.natural_dialogue import (
     DialogueScenario, _synthetic_assistant, activity_response_violations,
     validate_loopback_url,
@@ -67,7 +66,7 @@ def _single_policy(character_id: str) -> str:
     profile = character_profile(character_id)
     return (
         f"Kamu adalah {profile.display_name}, AI companion desktop lokal. "
-        f"Gaya komunikasi: {style_for(character_id)} "
+        f"Gaya komunikasi: {profile.personality} "
         "Jawab dalam bahasa Indonesia yang natural, relevan, dan tidak kaku. "
         "Utamakan maksud pesan pengguna, bukan keinginan mempertahankan obrolan. "
         "Saat pengguna hanya menceritakan aktivitas, tanggapi isi ceritanya "
