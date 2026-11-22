@@ -241,7 +241,7 @@ class Assistant:
             cloud_backoff_seconds,
         )
         validate_cloud_request(self.settings)
-        if time.monotonic() < self._cloud_retry_at:
+        if time.monotonic() < getattr(self, "_cloud_retry_at", 0.0):
             print("[Satou] Gemini Free Tier masih cooldown; menggunakan Ollama lokal.")
             return None
         try:
