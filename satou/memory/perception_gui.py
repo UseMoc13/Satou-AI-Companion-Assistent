@@ -25,9 +25,11 @@ def _unique_dict(pairs):
 
 
 def validate_perception_payload(data):
-    if type(data) is not dict or data.get("character") not in CHARACTERS:
+    if (type(data) is not dict
+            or type(data.get("character")) is not str
+            or type(data.get("action")) is not str):
         return None
-    if data.get("action") not in ACTIONS:
+    if data["character"] not in CHARACTERS or data["action"] not in ACTIONS:
         return None
     if data["action"] == "list":
         return dict(data) if set(data) == {"character", "action"} else None
