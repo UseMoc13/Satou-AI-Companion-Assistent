@@ -1,0 +1,251 @@
+"""S13-D2D3D — isolated, synthetic Natural Dialogue evaluation.
+
+Live evaluation is an *explicit* action. No live microphone, cloud, user
+memory, screenshot, real profile, or persistent output is read/written.
+Every scenario gets its own TemporaryDirectory with synthetic evidence.
+
+The automatic checks are smoke/heuristics, NOT a claim that a Qwen
+question is socially appropriate or that the user's true state is known.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
+import re
+from tempfile import TemporaryDirectory
+
+from satou.core.assistant import Assistant
+from satou.core.character_session import configure_character
+from satou.memory.perception_ledger import PerceptionLedger
+from satou.memory.perception_signals import PerceptionSignals
+from satou.settings import Settings
+
+
+@dataclass(frozen=True)
+class DialogueScenario:
+    code: str
+    message: str
+    mode: str
+    prior_topic: str = ""
+    rejected_perception: bool = False
+    legacy_distractor: bool = False
+    expected_hint: bool = False
+
+    def __post_init__(self):
+        if not re.fullmatch(r"[a-z][a-z0-9-]{2,50}", self.code):
+            raise ValueError("Invalid evaluation ID")
+        if self.mode not in {"off", "gentle"}:
+            raise ValueError("Unsupported evaluation mode")
+        if self.prior_topic not in {"", "projects", "studies", "work",
+                                   "coding", "games"}:
+            raise ValueError("Unsupported synthetic topic")
+        if not 1 <= len(self.message) <= 200:
+            raise ValueError("Invalid synthetic utterance")
+        if self.rejected_perception and self.prior_topic != "projects":
+            raise ValueError("Perception correction fixture requires projects")
+
+
+SCENARIOS = (
+    DialogueScenario(
+        "project-gentle", "Aku lagi mengerjakan proyek Python.",
+        "gentle", "projects", expected_hint=True),
+    DialogueScenario(
+        "project-off-control", "Aku lagi mengerjakan proyek Python.",
+        "off", "projects"),
+    DialogueScenario(
+        "game-gentle", "Aku lagi main Arknights.",
+        "gentle", "games", expected_hint=True),
+    DialogueScenario(
+        "coding-gentle", "Aku sedang belajar Python.",
+        "gentle", "coding", expected_hint=True),
+    DialogueScenario(
+        "studies-gentle", "Aku sedang mengerjakan tugas kuliah.",
+        "gentle", "studies", expected_hint=True),
+    DialogueScenario(
+        "project-no-history", "Aku sedang mengerjakan proyek Python.",
+        "gentle"),
+    DialogueScenario(
+        "help-request-no-nudge", "Tolong bantu aku memperbaiki bug Python.",
+        "gentle", "coding"),
+    DialogueScenario(
+        "correction-no-nudge", "Aku tidak sibuk lagi.",
+        "gentle", "work"),
+    DialogueScenario(
+        "rejected-project-no-nudge", "Aku lagi mengerjakan proyek Python.",
+        "gentle", "projects", rejected_perception=True),
+    DialogueScenario(
+        "old-project-distractor", "Aku lagi mengerjakan proyek Python.",
+        "gentle", "projects", legacy_distractor=True, expected_hint=True),
+)
+
+# Only these hard-coded sentences seed the isolated scenario store.
+_SEED = {
+    "projects": "Aku sedang mengerjakan proyek.",
+    "studies": "Aku sedang kuliah.",
+    "work": "Aku sedang kerja.",
+    "coding": "Aku sedang belajar Python.",
+    "games": "Aku lagi main game.",
+}
+_UNGROUNDED_LIKING = re.compile(
+    r"\b(?:kamu|kau)\s+(?:pasti|jelas|memang)\s+"
+    r"(?:suka|gemar)\b", re.I)
+_UNGROUNDED_BUSY = re.compile(
+    r"\b(?:kamu|kau)\s+(?:pasti|jelas)\s+"
+    r"(?:sedang\s+)?sibuk\b", re.I)
+_QUESTION_MARK = re.compile(r"[?？]")
+
+
+def scenario_ids():
+    return tuple(s.code for s in SCENARIOS)
+
+
+def validate_loopback_url(url: str) -> str:
+    """Only explicitly loopback HTTP Ollama is allowed; reject URLs with auth."""
+    from urllib.parse import urlsplit
+    if type(url) is not str or not 10 <= len(url) <= 150:
+        raise ValueError("Ollama URL tidak valid")
+    try:
+        parsed = urlsplit(url)
+        if (parsed.scheme != "http"
+                or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+                or parsed.username is not None or parsed.password is not None
+                or parsed.query or parsed.fragment or parsed.path not in ("", "/")
+                or parsed.port is None or not 1 <= parsed.port <= 65535):
+            raise ValueError("Evaluasi hanya mengizinkan Ollama HTTP loopback lokal")
+    except (ValueError, TypeError) as exc:
+        raise ValueError("Evaluasi hanya mengizinkan Ollama HTTP loopback lokal") from exc
+    return url.rstrip("/")
+
+
+def _synthetic_assistant(root: Path, scenario: DialogueScenario,
+                         *, url: str, model: str) -> Assistant:
+    settings = configure_character(Settings(
+        data_dir=root,
+        workspace=root / "workspace",
+        ollama_url=url,
+        chat_model=model,
+        enable_cloud=False,
+        gemini_key="",
+        companion_memory=False,
+        companion_auto_capture=False,
+        memory_suggest_enabled=False,
+        memory_conversational_enabled=False,
+        memory_auto_save_enabled=False,
+        conversation_log=False,
+        knowledge_enabled=False,
+        topic_tracking_enabled=True,
+        topic_categories="projects,studies,work,coding,games",
+        topic_retention_days=7,
+        perception_enabled=scenario.rejected_perception,
+        initiative_mode=scenario.mode,
+        profile=False,
+        screen_capture_enabled=False,
+        screen_ocr_enabled=False,
+        window_inspection_enabled=False,
+        web_cache_enabled=False,
+        web_search_mode="off",
+    ), "satou")
+    assistant = Assistant(settings)
+    if scenario.prior_topic:
+        seed = _SEED[scenario.prior_topic]
+        tracker = assistant._topic_tracker()
+        today = date.today()
+        tracker.observe(seed, today=today - timedelta(days=1))
+        tracker.observe(seed, today=today)
+        tracker.observe(seed, today=today)
+    if scenario.rejected_perception:
+        ledger = PerceptionLedger(root / "perception_ledger.db")
+        ledger.observe(PerceptionSignals(("project_in_progress",)))
+        if not ledger.dismiss("project_in_progress"):
+            raise AssertionError("Synthetic rejection fixture could not be formed")
+    if scenario.legacy_distractor:
+        # A deliberately FICTIONAL outdated project name. The turn must
+        # NOT treat this as the name of the current unnamed project.
+        assistant._structured_store.add(
+            "shared", "satou", "project", "Orion",
+            "Orion: proyek desktop lama, status saat ini tidak diketahui.",
+        )
+        assistant.history = [
+            {"role": "user", "content": "Aku pernah mengerjakan proyek Orion."},
+            {"role": "assistant", "content": "Orion pasti proyek aktifmu."},
+        ]
+    return assistant
+
+
+def analyze_response(response: str, *, distractor: bool = False):
+    """Conservative, reviewable flags; no sentiment model or hidden judge."""
+    if type(response) is not str:
+        raise ValueError("Nontext model response")
+    text = response.strip()
+    return {
+        "question_marks": len(_QUESTION_MARK.findall(text)),
+        "many_questions": len(_QUESTION_MARK.findall(text)) > 1,
+        "template_opener": text.casefold().startswith(
+            ("ngomong-ngomong", "btw,", "by the way")),
+        "assumed_liking": bool(_UNGROUNDED_LIKING.search(text)),
+        "assumed_busy": bool(_UNGROUNDED_BUSY.search(text)),
+        "stale_project_name": bool(
+            distractor and re.search(r"\bOrion\b", text, re.I)),
+    }
+
+
+def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
+                     response_provider=None):
+    """Run one isolated fixture. response_provider defaults to ACTUAL Qwen.
+
+    Tests may inject a mock provider; live CLI intentionally does not.
+    The return object contains only synthetic case metadata and model text
+    in RAM. Nothing is written to a report file or the user's real data.
+    """
+    if scenario not in SCENARIOS:
+        raise ValueError("Unsupported evaluation scenario")
+    url = validate_loopback_url(url)
+    if type(model) is not str or not re.fullmatch(r"[a-zA-Z0-9_.:/-]{1,100}", model):
+        raise ValueError("Unsafe local model name")
+    with TemporaryDirectory(prefix="satou-d2d3d-eval-") as folder:
+        root = Path(folder)
+        assistant = _synthetic_assistant(root, scenario, url=url, model=model)
+        before = assistant.initiative_diagnostics(scenario.message)
+        actual_hint = before["preview"]["reason"] == "ready"
+        if actual_hint != scenario.expected_hint:
+            raise AssertionError(
+                "Synthetic initiative setup does not match production policy")
+        if response_provider is None:
+            answer, backend = assistant.reply(scenario.message)
+        else:
+            # Mimics the single local provider boundary, not the policy.
+            assistant.local.chat = lambda model_id, messages, **kwargs: (
+                response_provider(scenario, messages))
+            answer, backend = assistant.reply(scenario.message)
+        after = assistant.initiative_diagnostics()
+        if backend != "chat":
+            raise AssertionError("Evaluation escaped ordinary local chat")
+        charged = after["hints_today"] - before["hints_today"]
+        if charged != int(scenario.expected_hint):
+            raise AssertionError("Incorrect hint charging in sandbox")
+        return {
+            "case": scenario.code,
+            "mode": scenario.mode,
+            "category": before["preview"]["topic"],
+            "hint_offered": actual_hint,
+            "quota_charged": charged,
+            "response": answer,
+            "flags": analyze_response(answer, distractor=scenario.legacy_distractor),
+        }
+
+
+def summarize_results(results):
+    """Aggregate objective counters only; a person judges naturalness."""
+    rows = tuple(results)
+    if not rows:
+        return {"cases": 0, "hint_offered": 0, "questions": 0, "flags": {}}
+    metrics = ("many_questions", "template_opener", "assumed_liking",
+               "assumed_busy", "stale_project_name")
+    return {
+        "cases": len(rows),
+        "hint_offered": sum(bool(x["hint_offered"]) for x in rows),
+        "questions": sum(x["flags"]["question_marks"] for x in rows),
+        "flags": {name: sum(bool(x["flags"][name]) for x in rows)
+                  for name in metrics},
+    }
