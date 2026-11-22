@@ -64,7 +64,7 @@ class VisualVoiceFeed:
         self._reader.start()
 
     @classmethod
-    def launch(cls, *, root: Path | None = None) -> "VisualVoiceFeed | None":
+    def launch(cls, *, root: Path | None = None, character_id: str = "") -> "VisualVoiceFeed | None":
         if os.name != "nt":
             print("[Satou] Avatar membutuhkan Windows. Voice terminal tetap tersedia.")
             return None
@@ -77,6 +77,11 @@ class VisualVoiceFeed:
             return None
         env = os.environ.copy()
         env["SATOU_VISUAL_EVENTS_STDIN"] = "1"
+        # Never trust a stale inherited visual identity override.
+        env.pop("SATOU_MANAGED_CHARACTER", None)
+        if character_id:
+            from satou.core.characters import character_profile
+            env["SATOU_MANAGED_CHARACTER"] = character_profile(character_id).id
         try:
             process = subprocess.Popen(
                 [dotnet, str(dll)], cwd=str(root), env=env,
