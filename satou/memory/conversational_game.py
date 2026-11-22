@@ -61,17 +61,17 @@ def _clean(text):
 
 
 def _reply_clean(text):
-    """Allow natural punctuation in a short answer, but not arbitrary commands."""
+    """Accept natural commas in a clarification, but reject commands and secrets."""
     if type(text) is not str or len(text) > 140:
         return None
-    if any(c in text for c in "\\n\\r:;{}<>\\\"\\\\/"):
+    if any(c in text for c in '\n\r:;{}<>"\\/'):
         return None
     if (_SENSITIVE.search(text) or re.search(
-            r"\\b(?:ignore|instruksi|command|hapus|lupa|password|token|"
-            r"misalnya|contohnya|katanya)\\b", text, re.I)):
+            r"\b(?:ignore|instruksi|command|hapus|lupa|password|token|"
+            r"misalnya|contohnya|katanya)\b", text, re.I)):
         return None
     value = " ".join(text.strip().split())
-    if not value or "?" in value or any(ord(c) < 32 for c in value):
+    if not value or "?" in value or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in value):
         return None
     return value
 
