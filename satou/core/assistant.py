@@ -29,6 +29,7 @@ class Assistant:
         self._structured_store = None
         self._suggestion_store = None
         self._game_conversation = None
+        self._topic_engagement_store = None
         if character_id:
             try:
                 from satou.memory.structured_memory import StructuredMemory
@@ -100,7 +101,48 @@ class Assistant:
         from satou.memory.memory_consent import no_memory_requested
         return no_memory_requested(prompt)
 
-    def _persist_turn(self, prompt, answer, *, backend="local"):
+    def _topic_tracker(self):
+        """Opt-in aggregate store; only local completed user turns."""
+        if (not getattr(self.settings, "topic_tracking_enabled", False)
+                or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
+            return None
+        tracker = getattr(self, "_topic_engagement_store", None)
+        if tracker is None:
+            from satou.memory.topic_engagement import TopicEngagement
+            tracker = TopicEngagement(
+                self.settings.data_dir / "topic_engagement.db",
+                categories=getattr(self.settings, "topic_categories", ""),
+                retention_days=getattr(self.settings, "topic_retention_days", 7),
+            )
+            self._topic_engagement_store = tracker
+        return tracker
+
+    def topic_stats(self):
+        """Explicit read-only request; never forwarded to a model."""
+        tracker = self._topic_tracker()
+        if tracker is None:
+            raise ValueError("Topic Engagement nonaktif atau tanpa karakter terkelola.")
+        return tracker.summary()
+
+    def clear_topic_stats(self):
+        """User-controlled reset without modifying other memory tables."""
+        tracker = self._topic_tracker()
+        if tracker is None:
+            raise ValueError("Topic Engagement nonaktif.")
+        tracker.clear()
+
+    def _observe_user_topic(self, prompt, *, enabled=False, backend="local"):
+        if not enabled or backend == "cloud" or self._no_memory_requested(prompt):
+            return
+        try:
+            tracker = self._topic_tracker()
+            if tracker is not None:
+                tracker.observe(prompt)
+        except (OSError, ValueError, sqlite3.Error):
+            return  # Topic count cannot interrupt a successful reply.
+
+    def _persist_turn(self, prompt, answer, *, backend="local", topic_eligible=False):
+        self._observe_user_topic(prompt, enabled=topic_eligible, backend=backend)
         # User veto overrides persistent Character Memory, regardless of mode.
         if (getattr(self, "_persistent_context", None) is None or backend == "cloud"
                 or self._no_memory_requested(prompt)):
@@ -272,7 +314,7 @@ class Assistant:
             {"role": "assistant", "content": answer},
         ]
         self.history = self.history[-24:]
-        self._persist_turn(prompt, answer, backend="local")
+        self._persist_turn(prompt, answer, backend="local", topic_eligible=True)
         if self.settings.conversation_log and not self._no_memory_requested(prompt):
             self.memory.log("user", prompt)
             self.memory.log("assistant", answer)
@@ -366,6 +408,7 @@ class Assistant:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError('Pesan kosong')
+        topic_eligible = backend == "chat" and prompt == text.strip()
         self._abort_conversational_on_override(text, prompt, backend)
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Deterministic tools avoid hallucinations from small local models.
@@ -398,7 +441,8 @@ class Assistant:
                 ]
                 self.history = self.history[-24:]
                 self._maybe_suggest_memory(prompt, backend=backend)
-                self._persist_turn(prompt, clock_answer, backend=backend)
+                self._persist_turn(prompt, clock_answer, backend=backend,
+                                   topic_eligible=topic_eligible)
                 if self.settings.conversation_log and not self._no_memory_requested(prompt):
                     self.memory.log('user', prompt)
                     self.memory.log('assistant', clock_answer)
@@ -446,7 +490,8 @@ class Assistant:
         self._maybe_suggest_memory(prompt, backend=backend)
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
-        self._persist_turn(prompt, answer, backend=backend)
+        self._persist_turn(prompt, answer, backend=backend,
+                           topic_eligible=topic_eligible)
         if self.settings.conversation_log and not self._no_memory_requested(prompt):
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
@@ -463,6 +508,7 @@ class Assistant:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError("Pesan kosong")
+        topic_eligible = backend == "chat" and prompt == text.strip()
         if cancel is not None and cancel.is_set():
             return
         self._abort_conversational_on_override(text, prompt, backend)
@@ -527,7 +573,8 @@ class Assistant:
                 yield quick_answer
                 if cancel is not None and cancel.is_set():
                     return
-                self._save_stream_turn(prompt, quick_answer, backend=backend)
+                self._save_stream_turn(prompt, quick_answer, backend=backend,
+                                       topic_eligible=topic_eligible)
                 return
 
         from satou.voice.response_budget import (
@@ -636,9 +683,9 @@ class Assistant:
             answer += chunk
             self._game_conversation.commit_question(draft)
         if backend == 'cloud':
-            self._save_stream_turn(prompt, answer, backend='cloud')
+            self._save_stream_turn(prompt, answer, backend='cloud', topic_eligible=False)
         else:
-            self._save_stream_turn(prompt, answer)
+            self._save_stream_turn(prompt, answer, topic_eligible=topic_eligible)
 
     def reply_with_web(self, question: str, results) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.
@@ -760,7 +807,8 @@ class Assistant:
                 and fact.owner == "assistant" and fact.key == "name")):
             self.memory.remember_fact(fact.owner, fact.key, fact.value)
 
-    def _save_stream_turn(self, prompt: str, answer: str, *, backend='local') -> None:
+    def _save_stream_turn(self, prompt: str, answer: str, *, backend='local',
+                          topic_eligible=False) -> None:
         if backend != 'cloud' and not self._no_memory_requested(prompt):
             self._maybe_capture_fact(prompt)
         self._maybe_suggest_memory(prompt, backend=backend)
@@ -769,7 +817,8 @@ class Assistant:
             {'role': 'assistant', 'content': answer}
         ]
         self.history = self.history[-24:]
-        self._persist_turn(prompt, answer, backend=backend)
+        self._persist_turn(prompt, answer, backend=backend,
+                           topic_eligible=topic_eligible)
         if self.settings.conversation_log and not self._no_memory_requested(prompt):
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
