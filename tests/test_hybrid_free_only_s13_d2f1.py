@@ -47,6 +47,11 @@ class PolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "berbayar"):
             validate_cloud_request(replace(self.settings, gemini_free_only=False))
 
+    def test_unconfirmed_project_is_blocked_even_with_api_key(self):
+        with self.assertRaisesRegex(ValueError, "SATOU_GEMINI_FREE_PROJECT_CONFIRMED"):
+            validate_cloud_request(replace(
+                self.settings, gemini_free_project_confirmed=False))
+
     def test_non_free_model_and_near_match_rejected(self):
         for model in ("gemini-4-argon", "gemini-3.5-flash-lite-premium",
                       "", "gemini-2.5-flash"):
