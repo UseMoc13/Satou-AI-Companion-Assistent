@@ -112,6 +112,7 @@ class VisualVoiceFeed:
         self._on_personality = None
         self._on_memory = None
         self._on_library = None
+        self._on_suggestions = None
         self._on_facts = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
@@ -175,6 +176,27 @@ class VisualVoiceFeed:
         data = json.dumps({
             "version": 1, "type": "facts.result", "request_id": ident,
             "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(data.encode("utf-8")) > 48000:
+            return False
+        return self._messages.put_latest(_CharacterAck(data))
+
+    def bind_suggestions_callback(self, callback):
+        self._on_suggestions = callback
+
+    def publish_suggestions_result(self, ident, character, ok, message, profile=None):
+        from satou.memory.suggestions_gui import REQUEST_ID, CHARACTERS
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or character not in CHARACTERS or type(ok) is not bool
+                or type(message) is not str):
+            return False
+        payload = {"character": character, "ok": ok, "message": message[:200]}
+        if profile is not None:
+            payload["profile"] = profile
+        data = json.dumps({
+            "version": 1, "type": "suggestions.result",
+            "request_id": ident, "payload": payload,
         }, ensure_ascii=False, separators=(",", ":"))
         if len(data.encode("utf-8")) > 48000:
             return False
@@ -305,6 +327,16 @@ class VisualVoiceFeed:
                     if facts:
                         try:
                             facts_callback(*facts)
+                        except Exception:
+                            pass
+                        continue
+                suggestions_callback = getattr(self, "_on_suggestions", None)
+                if suggestions_callback is not None:
+                    from satou.memory.suggestions_gui import validate_suggestions_request
+                    suggestion = validate_suggestions_request(line)
+                    if suggestion:
+                        try:
+                            suggestions_callback(*suggestion)
                         except Exception:
                             pass
                         continue
