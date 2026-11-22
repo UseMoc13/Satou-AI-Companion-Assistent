@@ -21,6 +21,10 @@ class StudioProfile:
     gain1: float = .4
     gain2: float = .4
     engine: str = "native"
+    robot: int = 0
+    glitch: int = 0
+    supertonic_voice: str = "inherit"
+    kokoro_speaker: int = -1
 
     def layers(self):
         return VoiceLayers(self.enabled, Layer(self.pitch1, self.delay1, self.gain1),
@@ -36,6 +40,13 @@ class StudioProfile:
         for value in (self.pitch1, self.pitch2, self.gain1, self.gain2):
             if type(value) not in (int, float):
                 raise ValueError("Invalid layer number")
+        for amount in (self.robot, self.glitch):
+            if type(amount) is not int or not 0 <= amount <= 100:
+                raise ValueError("Effects must be 0..100")
+        if self.supertonic_voice not in {"inherit", "F1", "F2", "F3", "F4", "F5"}:
+            raise ValueError("Unknown Supertonic voice")
+        if type(self.kokoro_speaker) is not int or self.kokoro_speaker not in {-1, 53, 2, 6, 21}:
+            raise ValueError("Unknown Capri speaker")
         self.layers().validate()
         return self
 
