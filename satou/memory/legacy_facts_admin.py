@@ -4,6 +4,7 @@ This is an administration protocol, not a memory migration or an LLM tool.
 """
 import json
 import re
+import sqlite3
 
 from satou.memory.character_context import CHARACTERS
 from satou.memory.extraction import _SENSITIVE
@@ -66,7 +67,7 @@ def duplicate_hints(facts, target, structured_store):
     scope = "shared" if facts["owner"] == "user" else "character"
     try:
         candidates = structured_store.list_entries(scope, target)
-    except (OSError, ValueError):
+    except (OSError, ValueError, sqlite3.Error):
         return facts
     for fact in facts["items"]:
         if fact["key"] == "name":
