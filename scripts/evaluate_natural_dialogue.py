@@ -24,8 +24,7 @@ def terminal_safe(text):
     """Keep arbitrary model output from emitting terminal control sequences."""
     if type(text) is not str:
         return ""
-    return "".join(c if c.isprintable() and c not in {"\\x1b", "\\x7f"} else " "
-                   for c in text)[:900]
+    return "".join(c if c.isprintable() else " " for c in text)[:900]
 
 
 def make_parser():
