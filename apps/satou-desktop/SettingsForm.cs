@@ -73,10 +73,13 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receiveMemory;
     private readonly Func<Dictionary<string, object>, string?>? requestLibrary;
     private Action<string, JsonElement>? receiveLibrary;
+    private readonly Func<Dictionary<string, object>, string?>? requestSuggestions;
+    private Action<string, JsonElement>? receiveSuggestions;
     private readonly Func<Dictionary<string, object>, string?>? requestFacts;
     private Action<string, JsonElement>? receiveFacts;
     public void ApplyFactsResult(string id, JsonElement payload) => receiveFacts?.Invoke(id, payload);
     public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
+    public void ApplySuggestionsResult(string id, JsonElement payload) => receiveSuggestions?.Invoke(id, payload);
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
     public void ApplyPersonalityResult(string id, JsonElement payload) => receivePersonality?.Invoke(id, payload);
     public void ApplyStudioResult(string id, JsonElement payload) => receiveStudio?.Invoke(id, payload);
@@ -117,7 +120,8 @@ internal sealed class SettingsForm : Form
                         Func<Dictionary<string, object>, string?>? onPersonality = null,
                         Func<Dictionary<string, object>, string?>? onMemory = null,
                         Func<Dictionary<string, object>, string?>? onLibrary = null,
-                        Func<Dictionary<string, object>, string?>? onFacts = null)
+                        Func<Dictionary<string, object>, string?>? onFacts = null,
+                        Func<Dictionary<string, object>, string?>? onSuggestions = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -143,6 +147,7 @@ internal sealed class SettingsForm : Form
         requestMemory = onMemory;
         requestLibrary = onLibrary;
         requestFacts = onFacts;
+        requestSuggestions = onSuggestions;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -217,6 +222,7 @@ internal sealed class SettingsForm : Form
         AddPage(BuildAppearance());
         if (requestPersonality != null) AddPage(BuildPersonality());
         if (requestMemory != null) AddPage(BuildMemory());
+        if (requestSuggestions != null) AddPage(BuildMemorySuggestions());
         if (requestLibrary != null) AddPage(BuildMemoryLibrary());
         AddPage(BuildCapri());
         AddPage(BuildPoseCalibration());
@@ -271,6 +277,197 @@ internal sealed class SettingsForm : Form
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
+    }
+
+    private Panel BuildMemorySuggestions()
+    {
+        var page = NewPage("Memory Review");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Memory Suggestions · Review", 42, true));
+        panel.Controls.Add(TextLine(
+            "Satou dapat mengusulkan fakta dari kalimatmu sendiri setelah balasan lokal selesai. "
+            + "Usulan ini BELUM menjadi memori dan tidak digunakan model sampai kamu menyetujuinya. "
+            + "Antrian bersama Satou dan Capri; tidak ada persetujuan otomatis.",
+            112));
+        panel.Controls.Add(TextLine(
+            "Aktifkan SATOU_MEMORY_SUGGEST_ENABLED=true di .env lalu restart Satou. "
+            + "Tinjau hanya saat idle. Data disimpan di SQLite lokal tanpa enkripsi; jangan gunakan untuk rahasia.",
+            82));
+
+        var status = TextLine("Muat antrean untuk meninjau usulan memori.", 65);
+        panel.Controls.Add(status);
+        var entries = new ListBox {
+            Width = 540, Height = 174, BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false,
+            Font = new Font("Segoe UI", 9.5f),
+        };
+        DarkNative(entries);
+        panel.Controls.Add(TextLine("Usulan menunggu persetujuan (maks. 24)", 36, true));
+        panel.Controls.Add(entries);
+        var details = new TextBox {
+            Width = 540, Height = 126, Multiline = true, ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical, BackColor = Surface,
+            ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle,
+            TabStop = false,
+        };
+        DarkNative(details);
+        panel.Controls.Add(TextLine("Tinjau isi yang akan disimpan", 34, true));
+        panel.Controls.Add(details);
+
+        var records = new List<JsonElement>();
+        string? pending = null, requestCharacter = null, loadedCharacter = null;
+        bool busy = false, loaded = false;
+        Button? refresh = null, approve = null, dismiss = null;
+        string ActiveCharacter() => getPack() == "capri-desktop" ? "capri" : "satou";
+        void RefreshButtons()
+        {
+            bool selected = loaded && loadedCharacter == ActiveCharacter() &&
+                            entries.SelectedIndex >= 0 && entries.SelectedIndex < records.Count;
+            entries.Enabled = loaded && !busy;
+            if (refresh != null) refresh.Enabled = !busy;
+            if (approve != null) approve.Enabled = !busy && selected;
+            if (dismiss != null) dismiss.Enabled = !busy && selected;
+        }
+        void ClearList()
+        {
+            records.Clear();
+            entries.Items.Clear();
+            details.Clear();
+            loaded = false;
+            loadedCharacter = null;
+            RefreshButtons();
+        }
+        entries.SelectedIndexChanged += (_, _) =>
+        {
+            int i = entries.SelectedIndex;
+            if (i < 0 || i >= records.Count || loadedCharacter != ActiveCharacter())
+            {
+                details.Clear();
+            }
+            else
+            {
+                var entry = records[i];
+                details.Text =
+                    "Sumber: " + entry.GetProperty("source_character").GetString() +
+                    " | Kategori: " + entry.GetProperty("category").GetString() +
+                    "\r\nJudul: " + entry.GetProperty("title").GetString() +
+                    "\r\nIsi usulan: " + entry.GetProperty("content").GetString();
+            }
+            RefreshButtons();
+        };
+
+        void Submit(string action)
+        {
+            if (busy || (action != "list" && (!loaded || loadedCharacter != ActiveCharacter())))
+            {
+                if (!busy) status.Text = "Karakter berubah. Muat ulang daftar sebelum meninjau.";
+                return;
+            }
+            var data = new Dictionary<string, object> {
+                ["character"] = ActiveCharacter(), ["action"] = action,
+            };
+            if (action is "approve" or "dismiss")
+            {
+                int index = entries.SelectedIndex;
+                if (index < 0 || index >= records.Count) return;
+                var entry = records[index];
+                int ident = entry.GetProperty("id").GetInt32();
+                string content = entry.GetProperty("content").GetString() ?? "";
+                var label = action == "approve" ? "Simpan ke Shared Memory Library" : "Tolak usulan";
+                string message = label + "?\n\n" + content +
+                    "\n\nTindakan ini tidak bisa dibatalkan dari halaman review.";
+                if (MessageBox.Show(message, "Konfirmasi Memory Suggestions",
+                    MessageBoxButtons.YesNo, action == "approve"
+                        ? MessageBoxIcon.Question : MessageBoxIcon.Warning) != DialogResult.Yes)
+                    return;
+                data["suggestion_id"] = ident;
+                data["expected_content"] = content; // Concurrency-safe snapshot.
+            }
+            var id = requestSuggestions?.Invoke(data);
+            if (id == null)
+            {
+                status.Text = "Runtime belum idle atau belum siap. Selesaikan respons / tekan ESC.";
+                return;
+            }
+            pending = id;
+            requestCharacter = ActiveCharacter();
+            busy = true;
+            status.Text = "Menunggu respons review dari Satou...";
+            RefreshButtons();
+        }
+
+        receiveSuggestions = (id, payload) =>
+        {
+            if (id != pending) return;
+            pending = null;
+            busy = false;
+            try
+            {
+                string? returnedCharacter = payload.GetProperty("character").GetString();
+                if (returnedCharacter != requestCharacter || returnedCharacter != ActiveCharacter())
+                    throw new FormatException("Karakter berubah");
+                var message = payload.GetProperty("message").GetString() ?? "";
+                if (!payload.GetProperty("ok").GetBoolean())
+                {
+                    status.Text = message;
+                    RefreshButtons();
+                    return;
+                }
+                var profile = payload.GetProperty("profile");
+                if (!profile.GetProperty("enabled").GetBoolean())
+                    throw new FormatException("Memory Suggestions disabled");
+                var items = profile.GetProperty("items");
+                if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() > 24)
+                    throw new FormatException("Invalid suggestions size");
+                var parsed = new List<JsonElement>();
+                foreach (var entry in items.EnumerateArray())
+                {
+                    int ident = entry.GetProperty("id").GetInt32();
+                    string? scope = entry.GetProperty("scope").GetString();
+                    string? source = entry.GetProperty("source_character").GetString();
+                    string? category = entry.GetProperty("category").GetString();
+                    string title = entry.GetProperty("title").GetString() ?? "";
+                    string body = entry.GetProperty("content").GetString() ?? "";
+                    if (ident < 1 || scope != "shared" || source is not ("satou" or "capri") ||
+                        category is not ("preference" or "project" or "note") ||
+                        title.Length is < 2 or > 60 || body.Length is < 2 or > 280)
+                        throw new FormatException("Unexpected suggestion");
+                    parsed.Add(entry.Clone());
+                }
+                records.Clear();
+                records.AddRange(parsed);
+                loadedCharacter = returnedCharacter;
+                loaded = true;
+                entries.Items.Clear();
+                details.Clear();
+                foreach (var entry in records)
+                    entries.Items.Add("#" + entry.GetProperty("id").GetInt32() +
+                        " · " + entry.GetProperty("source_character").GetString() +
+                        " · " + entry.GetProperty("title").GetString());
+                status.Text = message + " Menunggu review: " + records.Count + "/24.";
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException
+                                       or FormatException or OverflowException or ArgumentException)
+            {
+                ClearList();
+                status.Text = "Respons usulan tidak valid atau karakter berubah. Muat ulang.";
+            }
+            RefreshButtons();
+        };
+
+        refresh = MakeButton("Muat / Refresh Usulan", (_, _) => Submit("list"));
+        approve = MakeButton("Setujui usulan terpilih", (_, _) => Submit("approve"));
+        dismiss = MakeButton("Tolak usulan terpilih", (_, _) => Submit("dismiss"));
+        panel.Controls.Add(refresh);
+        panel.Controls.Add(approve);
+        panel.Controls.Add(dismiss);
+        panel.Controls.Add(TextLine(
+            "Jika ada benturan dengan memori lama, persetujuan akan ditolak dan usulan tetap menunggu. "
+            + "Periksa Memory Library dan Legacy Facts lebih dahulu. "
+            + "Menolak usulan mencegah kandidat identik dimunculkan kembali.",
+            114));
+        RefreshButtons();
+        return page;
     }
 
     private Panel BuildMemoryLibrary()
