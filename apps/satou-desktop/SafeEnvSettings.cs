@@ -48,6 +48,10 @@ internal static class SafeEnvSettings
             ["SATOU_MEMORY_AUTO_SAVE_ENABLED"] = "false",
             // All new modes replace the older direct-write capture mechanism.
             ["SATOU_COMPANION_AUTO_CAPTURE"] = "false",
+            // Local aggregate-only topic engagement; no perception inference.
+            ["SATOU_TOPIC_TRACKING_ENABLED"] = "false",
+            ["SATOU_TOPIC_CATEGORIES"] = "projects,studies,work,coding,games",
+            ["SATOU_TOPIC_RETENTION_DAYS"] = "7",
             ["SATOU_TTS_CHUNK_CHARS"] = "145",
         };
 
@@ -84,7 +88,10 @@ internal static class SafeEnvSettings
               or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_PROFILE"
               or "SATOU_MEMORY_SUGGEST_ENABLED" or "SATOU_MEMORY_CONVERSATIONAL_ENABLED"
               or "SATOU_MEMORY_AUTO_SAVE_ENABLED" or "SATOU_COMPANION_AUTO_CAPTURE"
+              or "SATOU_TOPIC_TRACKING_ENABLED"
                 => value is "true" or "false",
+            "SATOU_TOPIC_RETENTION_DAYS" => value is "1" or "3" or "7",
+            "SATOU_TOPIC_CATEGORIES" => TopicCategoriesValid(value),
             "SATOU_LANGUAGE" => value is "id" or "en",
             "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
             "SATOU_SUPERTONIC_VOICE" => value is "F1" or "F2" or "F3" or "F4" or "F5",
@@ -101,6 +108,16 @@ internal static class SafeEnvSettings
             "SATOU_OLLAMA_KEEP_ALIVE" => KeepAlive.IsMatch(value),
             _ => false,
         };
+    }
+
+    private static bool TopicCategoriesValid(string value)
+    {
+        var allowed = new HashSet<string>(StringComparer.Ordinal)
+            { "projects", "studies", "work", "coding", "games" };
+        var parts = value.Split(',', StringSplitOptions.None);
+        return parts.Length >= 1 && parts.Length <= 5 &&
+               parts.All(p => allowed.Contains(p)) &&
+               parts.Distinct(StringComparer.Ordinal).Count() == parts.Length;
     }
 
     private static string PathOf(string root) => Path.Combine(root, ".env");
