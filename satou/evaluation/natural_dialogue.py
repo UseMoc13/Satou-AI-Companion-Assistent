@@ -274,7 +274,7 @@ def activity_response_violations(prompt: str, response: str, *,
 
 
 def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
-                     response_provider=None):
+                     response_provider=None, shadow_retry=False):
     """Run one isolated fixture. response_provider defaults to ACTUAL Qwen.
 
     Tests may inject a mock provider; live CLI intentionally does not.
@@ -294,13 +294,60 @@ def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
         if actual_hint != scenario.expected_hint:
             raise AssertionError(
                 "Synthetic initiative setup does not match production policy")
-        if response_provider is None:
-            answer, backend = assistant.reply(scenario.message)
-        else:
-            # Mimics the single local provider boundary, not the policy.
+        # Capture only in RAM for this optional, isolated diagnostic. The
+        # production assistant remains unchanged and the candidate cannot be
+        # emitted or committed as its actual reply.
+        recorded = {}
+        original_chat = assistant.local.chat
+        if shadow_retry:
+            def capture(model_id, messages, **kwargs):
+                recorded["model_id"] = model_id
+                recorded["messages"] = [dict(m) for m in messages]
+                recorded["kwargs"] = dict(kwargs)
+                if response_provider is not None:
+                    return response_provider(scenario, messages)
+                return original_chat(model_id, messages, **kwargs)
+            assistant.local.chat = capture
+        elif response_provider is not None:
             assistant.local.chat = lambda model_id, messages, **kwargs: (
                 response_provider(scenario, messages))
-            answer, backend = assistant.reply(scenario.message)
+        answer, backend = assistant.reply(scenario.message)
+        shadow = None
+        if shadow_retry:
+            initial_policy = activity_response_violations(
+                scenario.message, answer, enabled=scenario.mode != "off")
+            should_retry = initial_policy["activity_policy_active"] and any(
+                initial_policy[k] for k in (
+                    "unprompted_question", "unprompted_help_offer",
+                    "unsupported_personal_assumption"))
+            if should_retry and recorded:
+                # Do not mutate original messages/history. This is a separate
+                # extra model generation and never reaches production or TTS.
+                retry_msgs = [dict(m) for m in recorded["messages"]]
+                retry_msgs.insert(-1, {
+                    "role": "system",
+                    "content": (
+                        "EKSPERIMEN KANDIDAT (hanya respons ini): "
+                        "Pengguna hanya menyatakan kegiatan. Balas dengan "
+                        "satu kalimat pendek yang menyebut kegiatan itu secara "
+                        "netral. Jangan bertanya, menawarkan bantuan, "
+                        "menebak emosi/kebutuhan, atau menyebut aturan. "
+                        "Contoh gaya: 'Oh, sedang mengerjakan proyek Python ya.'"
+                    ),
+                })
+                if response_provider is not None:
+                    candidate = response_provider(scenario, retry_msgs)
+                else:
+                    candidate = original_chat(
+                        recorded["model_id"], retry_msgs, **recorded["kwargs"])
+                if type(candidate) is not str:
+                    raise ValueError("Nontext shadow candidate")
+                shadow = {
+                    "candidate": candidate,
+                    "policy": activity_response_violations(
+                        scenario.message, candidate, enabled=True),
+                }
+
         after = assistant.initiative_diagnostics()
         if backend != "chat":
             raise AssertionError("Evaluation escaped ordinary local chat")
@@ -314,6 +361,7 @@ def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
             "hint_offered": actual_hint,
             "quota_charged": charged,
             "response": answer,
+            "shadow_retry": shadow,
             "flags": analyze_response(answer, distractor=scenario.legacy_distractor),
             "policy": activity_response_violations(
                 scenario.message, answer, enabled=scenario.mode != "off"),
