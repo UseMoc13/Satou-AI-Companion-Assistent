@@ -77,7 +77,8 @@ def extract_suggestion(text: str) -> SuggestedMemory | None:
         if match is None:
             continue
         subject = match.group(1).strip(" .!")
-        if not 3 <= len(subject) <= 90 or subject.startswith(("/", "!", "#")):
+        if (not 3 <= len(subject) <= 90 or subject.startswith(("/", "!", "#"))
+                or subject.casefold() in {"bermain", "main", "memainkan"}):
             return None
         if _SENSITIVE.search(subject) or _UNSAFE.search(subject):
             return None
