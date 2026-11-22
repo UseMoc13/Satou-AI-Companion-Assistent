@@ -224,10 +224,23 @@ class MemorySuggestions:
                     "SELECT 1 FROM sqlite_master "
                     "WHERE type='table' AND name='companion_facts'").fetchone()
                 legacy_key = "likes" if category == "preference" else "project"
-                if legacy_table and db.execute(
-                    "SELECT 1 FROM companion_facts WHERE owner='user' AND key=? LIMIT 1",
-                    (legacy_key,)).fetchone():
-                    raise ValueError("Existing legacy fact needs manual review before approval")
+                old_values = (db.execute(
+                    "SELECT value FROM companion_facts WHERE owner='user' AND key=?",
+                    (legacy_key,)).fetchall() if legacy_table else [])
+                subject = content.removeprefix("Suka bermain ").removeprefix(
+                    "Suka ").removeprefix("Sedang mengembangkan proyek "
+                ).rstrip(" .").casefold()
+                for (old_value,) in old_values:
+                    normalized = " ".join(old_value.casefold().split()).rstrip(" .")
+                    # A game candidate is conservatively blocked when the
+                    # older generic likes key exists: it may be the previous
+                    # favorite game. Other likes/projects may coexist when
+                    # they demonstrably concern a different subject.
+                    if (title == "Game" or normalized == subject
+                            or normalized == content.casefold().rstrip(" .")
+                            or (len(normalized) >= 5 and normalized in content.casefold())):
+                        raise ValueError(
+                            "Existing legacy fact needs manual review before approval")
                 count = db.execute(
                     "SELECT COUNT(*) FROM managed_memory "
                     "WHERE scope='shared' AND character=''").fetchone()[0]
