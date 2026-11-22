@@ -7,8 +7,8 @@ from satou.voice.kokoro_backend import split_phrases
 from satou.voice.supertonic_languages import _ENGLISH, _INDONESIAN
 
 # Extend the existing conservative vocabulary for common short replies.
-_ID = _INDONESIAN | frozenset("selamat pagi siang sore malam apa kabar baik iya ya tidak nggak bukan banget masih belum tolong makasih maaf silakan tentunya tentu bagaimana mengapa kapan dimana dimana kenapa nice".split()) - {"nice"}
-_EN = _ENGLISH | frozenset("good morning afternoon evening night yes no sure okay welcome sorry ready nice how what why when where doing great happy help enjoy nice you're i'm it's don't that's".split())
+_ID = _INDONESIAN | frozenset("selamat pagi siang sore malam apa kabar baik iya ya tidak nggak bukan banget masih belum tolong makasih maaf silakan tentunya tentu bagaimana mengapa kapan dimana mana kenapa apakah pakai menggunakan ngomong jawab bahasa bagus".split())
+_EN = _ENGLISH | frozenset("good morning afternoon evening night yes no sure okay welcome sorry ready nice how what why when where doing great happy help enjoy you're i'm it's don't that's".split())
 _CLAUSE = re.compile(r"(?<=[.!?;])\s+|(?<=,)\s+(?=(?:then|and|but|after|before|selanjutnya|lalu|kemudian)\b)", re.I)
 _WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
 
@@ -35,7 +35,8 @@ def plan(text, mode="auto", chunk_chars=145):
             words = _WORD.findall(clause.lower().replace("’", "'"))
             en = sum(w in _EN for w in words)
             ind = sum(w in _ID for w in words)
-            lang = "en" if en >= 2 and en > ind else "id"
+            short_en = len(words) == 1 and words[0] in {"hello", "hi", "thanks", "welcome", "sorry"}
+            lang = "en" if ind == 0 and (en >= 2 or short_en) else "id"
         else:
             lang = mode
         for phrase in split_phrases(clause, limit):
