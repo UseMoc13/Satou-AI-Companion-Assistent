@@ -22,6 +22,52 @@ ALLOWED_PHASES = frozenset({
 CHAT_LIMIT = 500
 MAX_CHAT_WIRE_BYTES = 2048
 _REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
+_SWITCH_ID = re.compile(r"^switch-[A-Za-z0-9_-]{1,40}$")
+_CHARACTERS = frozenset({"satou", "capri"})
+
+
+def validate_character_request(line):
+    if type(line) is not str or len(line.encode("utf-8")) > 512:
+        return None
+    try:
+        body = json.loads(line)
+    except (ValueError, TypeError):
+        return None
+    if type(body) is not dict or set(body) != {"version", "type", "request_id", "payload"}:
+        return None
+    if type(body["version"]) is not int or body["version"] != 1 or body["type"] != "character.switch":
+        return None
+    ident, payload = body["request_id"], body["payload"]
+    if type(ident) is not str or not _SWITCH_ID.fullmatch(ident):
+        return None
+    if type(payload) is not dict or set(payload) != {"from_character", "target"}:
+        return None
+    current, target = payload["from_character"], payload["target"]
+    if type(current) is not str or type(target) is not str or current not in _CHARACTERS or target not in _CHARACTERS:
+        return None
+    return ident, current, target
+
+
+class _CharacterAck(str):
+    """A state-changing acknowledgement cannot be evicted by status traffic."""
+
+
+class _VisualQueue(queue.Queue):
+    def put_latest(self, item):
+        # Queue's mutex also protects the consumer's get(). Preserve FIFO
+        # for retained messages and keep memory bounded.
+        with self.not_full:
+            if self._qsize() >= self.maxsize:
+                index = next((i for i, old in enumerate(self.queue)
+                              if old is not None and not isinstance(old, _CharacterAck)), None)
+                if index is None:
+                    return False
+                del self.queue[index]
+                self.unfinished_tasks -= 1
+            self._put(item)
+            self.unfinished_tasks += 1
+            self.not_empty.notify()
+            return True
 
 
 def validate_gui_chat(line: str) -> tuple[str, str] | None:
@@ -54,11 +100,12 @@ class VisualVoiceFeed:
 
     def __init__(self, process: subprocess.Popen):
         self._process = process
-        self._messages: queue.Queue[str | None] = queue.Queue(maxsize=16)
+        self._messages: queue.Queue[str | None] = _VisualQueue(maxsize=16)
         self._closed = False
         self._sequence = 0
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
         self._on_chat = None
+        self._on_character = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
         self._reader.start()
@@ -101,6 +148,21 @@ class VisualVoiceFeed:
         """Callback only enqueues text in VoiceEngine's authoritative event loop."""
         self._on_chat = callback
 
+    def bind_character_callback(self, callback) -> None:
+        self._on_character = callback
+
+    def publish_character_result(self, ident, current, ok, message):
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not _SWITCH_ID.fullmatch(ident)
+                or type(current) is not str or current not in _CHARACTERS
+                or type(ok) is not bool or type(message) is not str):
+            return False
+        packet = _CharacterAck(json.dumps({
+            "version": 1, "type": "character.result", "request_id": ident,
+            "payload": {"character": current, "ok": ok, "message": message[:200]},
+        }, ensure_ascii=False, separators=(",", ":")))
+        return self._messages.put_latest(packet)
+
     def _read_gui_loop(self) -> None:
         stream = self._process.stdout
         if stream is None:
@@ -116,8 +178,17 @@ class VisualVoiceFeed:
                         raw = stream.readline(MAX_CHAT_WIRE_BYTES + 1)
                     continue
                 try:
-                    incoming = validate_gui_chat(raw.decode("utf-8", errors="strict"))
+                    line = raw.decode("utf-8", errors="strict")
+                    incoming = validate_gui_chat(line)
                 except UnicodeError:
+                    continue
+                switch = validate_character_request(line)
+                callback = getattr(self, "_on_character", None)
+                if switch and callback is not None:
+                    try:
+                        callback(*switch)
+                    except Exception:
+                        pass
                     continue
                 if incoming and self._on_chat is not None:
                     try:
@@ -156,6 +227,9 @@ class VisualVoiceFeed:
 
     def _enqueue(self, line: str) -> None:
         if self._closed or self._process.poll() is not None:
+            return
+        if isinstance(self._messages, _VisualQueue):
+            self._messages.put_latest(line)
             return
         try:
             self._messages.put_nowait(line)
