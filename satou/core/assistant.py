@@ -16,8 +16,20 @@ class Assistant:
         self.settings = settings
         self.local = Ollama(settings.ollama_url, settings.timeout)
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
-        self.memory = MemoryStore(settings.data_dir / 'satou.db')
+        character_id = getattr(settings, "character_id", "")
+        self.memory = (MemoryStore(settings.data_dir / "satou.db", character_id=character_id)
+                       if character_id else MemoryStore(settings.data_dir / "satou.db"))
         self.history = []
+
+    def _identity_reply(self, prompt):
+        from satou.core.character_session import identity_reply
+        return identity_reply(prompt, getattr(self.settings, "character_id", ""))
+
+    def _system_prompt(self, context):
+        character_id = getattr(self.settings, "character_id", "")
+        if character_id:
+            return system_prompt(self.settings.name, context, character_id=character_id)
+        return system_prompt(self.settings.name, context)
 
     def reply(self, text: str) -> tuple[str, str]:
         backend, prompt = route(text, self.settings.enable_cloud)
@@ -26,7 +38,7 @@ class Assistant:
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Deterministic tools avoid hallucinations from small local models.
         if prompt == text.strip():
-            memory_answer = (
+            memory_answer = self._identity_reply(prompt) or (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if (getattr(self.settings, "companion_memory", True)
                     and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
@@ -47,7 +59,7 @@ class Assistant:
                                       'game-intro' if game_intro_reply(prompt) is not None else
                                       'system-clock')
         context = self._memory_context(prompt)
-        msgs = [{'role':'system','content':system_prompt(self.settings.name, context)}]
+        msgs = [{'role':'system','content':self._system_prompt(context)}]
         # Optional local-only RAG. Never forward newly collected web
         # knowledge implicitly to a cloud model.
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
@@ -91,7 +103,7 @@ class Assistant:
 
         started = time.perf_counter()
         if prompt == text.strip():
-            memory_answer = (
+            memory_answer = self._identity_reply(prompt) or (
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if (getattr(self.settings, "companion_memory", True)
                     and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
@@ -113,7 +125,7 @@ class Assistant:
         concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
         context = self._memory_context(prompt)
         msgs = [
-            {'role': 'system', 'content': system_prompt(self.settings.name, context)},
+            {'role': 'system', 'content': self._system_prompt(context)},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
         from satou.voice.response_budget import voice_sleep_guidance
@@ -233,7 +245,7 @@ class Assistant:
             "Jika bukti tidak memadai, jelaskan bagian yang tidak diketahui."
         )
         messages = [
-            {"role": "system", "content": system_prompt(self.settings.name, context)},
+            {"role": "system", "content": self._system_prompt(context)},
             {"role": "system", "content": research_rule},
             {"role": "system", "content": web_evidence},
         ] + user_context + [{"role": "user", "content": question}]
@@ -294,6 +306,8 @@ class Assistant:
             )
         else:
             facts = self.memory.relevant_facts(prompt)
+        if getattr(self.settings, "character_id", ""):
+            facts = [fact for fact in facts if not fact.startswith("assistant.name:")]
         context += facts
         return context
 
@@ -302,7 +316,8 @@ class Assistant:
         if not getattr(self.settings, "companion_auto_capture", False):
             return
         fact = extract_fact(prompt)
-        if fact is not None:
+        if (fact is not None and not (getattr(self.settings, "character_id", "")
+                and fact.owner == "assistant" and fact.key == "name")):
             self.memory.remember_fact(fact.owner, fact.key, fact.value)
 
     def _save_stream_turn(self, prompt: str, answer: str) -> None:
