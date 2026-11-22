@@ -4,7 +4,8 @@ All data in temp dirs, no Qwen/STT/desktop/network use; no fake memory
 records in the user's real database. The user remains in control of
 topic/perception retention and opt-in.
 """
-from contextlib import closing
+from contextlib import closing, redirect_stdout
+import io
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
@@ -260,6 +261,42 @@ class AssistantDiagnosticsTests(unittest.TestCase):
                 self.ai.initiative_diagnostics(value)
         with self.assertRaises(ValueError):
             self.ai.initiative_diagnostics("a" * 701)
+
+    def test_cli_status_correctly_reports_no_multiday_topic(self):
+        from satou.cli import handle_command
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertTrue(handle_command("/initiative-status", self.ai))
+        text = out.getvalue()
+        self.assertIn("Kuota tersedia: ya", text)
+        self.assertIn("Kategori berulang dan tidak ditolak: belum ada", text)
+        self.assertIn("Siap untuk kalimat relevan berikutnya: tidak", text)
+        self.assertNotIn("Siap ditawarkan: ya", text)
+
+    def test_cli_preview_is_safe_and_does_not_echo_input(self):
+        from satou.cli import handle_command
+        out = io.StringIO()
+        sentence = "Aku sedang mengerjakan proyek rahasia."
+        with redirect_stdout(out):
+            self.assertTrue(handle_command("/initiative-check " + sentence, self.ai))
+        self.assertIn("Preview (baca-saja)", out.getvalue())
+        self.assertNotIn(sentence, out.getvalue())
+        self.assertFalse((self.root/"initiative_cadence.db").exists())
+        self.assertFalse((self.root/"topic_engagement.db").exists())
+        self.ai.local.chat.assert_not_called()
+
+    def test_cli_preview_ready_still_does_not_call_ai_or_consume_quota(self):
+        from satou.cli import handle_command
+        self.seed_projects()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertTrue(handle_command(
+                "/initiative-check Aku sedang mengerjakan proyek Python.", self.ai))
+        self.assertIn("Boleh menawarkan petunjuk opsional", out.getvalue())
+        self.assertIn("Kategori: Proyek", out.getvalue())
+        self.assertNotIn("Aku sedang mengerjakan proyek Python", out.getvalue())
+        self.assertFalse((self.root/"initiative_cadence.db").exists())
+        self.ai.local.chat.assert_not_called()
 
     def test_only_allowlisted_category_metadata_is_persisted(self):
         self.seed_projects()
