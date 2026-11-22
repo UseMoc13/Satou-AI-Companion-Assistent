@@ -160,7 +160,7 @@ class InitiativeCadence:
             yield db
 
     def snapshot(self, mode, *, today=None):
-        if mode not in MODES or type(mode) is not str:
+        if type(mode) is not str or mode not in MODES:
             raise ValueError("Unsupported initiative mode")
         today = date.today() if today is None else today
         if type(today) is not date:
@@ -187,7 +187,8 @@ class InitiativeCadence:
         }
 
     def completed(self, *, hint_topic=None, today=None):
-        if hint_topic is not None and hint_topic not in TOPICS:
+        if hint_topic is not None and (
+                type(hint_topic) is not str or hint_topic not in TOPICS):
             raise ValueError("Unknown initiative topic")
         today = date.today() if today is None else today
         if type(today) is not date:
