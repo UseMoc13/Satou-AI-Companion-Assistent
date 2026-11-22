@@ -24,7 +24,7 @@ class Settings:
     language: str = os.getenv("SATOU_LANGUAGE", "id")
     ollama_url: str = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
     fast_model: str = os.getenv("SATOU_MODEL_FAST", "qwen3.5:0.8b")
-    chat_model: str = os.getenv("SATOU_MODEL_CHAT", "qwen3.5:4b-q4_K_M")
+    chat_model: str = os.getenv("SATOU_MODEL_CHAT", "gemma3:4b")
     vision_model: str = os.getenv("SATOU_MODEL_VISION", "qwen3.5:2b")
     embed_model: str = os.getenv("SATOU_MODEL_EMBED", "embeddinggemma")
     num_ctx: int = int(os.getenv("SATOU_NUM_CTX", "4096"))
