@@ -158,6 +158,23 @@ class AssistantDiagnosticsTests(unittest.TestCase):
         self.ai.local.chat.assert_not_called()
         self.assertEqual(self.ai.history, [])
 
+    def test_gentle_cannot_initialize_topic_db_when_provider_fails(self):
+        self.ai.local.chat.side_effect = RuntimeError("simulated provider outage")
+        with self.assertRaises(RuntimeError):
+            self.ai.reply("Aku sedang mengerjakan proyek Python.")
+        self.assertFalse((self.root/"topic_engagement.db").exists())
+        self.assertFalse((self.root/"initiative_cadence.db").exists())
+        self.assertFalse((self.root/"perception_ledger.db").exists())
+
+    def test_gentle_cannot_initialize_topic_db_on_canceled_stream(self):
+        stream = self.ai.reply_stream("Aku sedang mengerjakan proyek Python.")
+        self.assertEqual(next(stream), "Oke, ")
+        stream.close()
+        self.assertFalse((self.root/"topic_engagement.db").exists())
+        self.assertFalse((self.root/"initiative_cadence.db").exists())
+        self.assertFalse((self.root/"perception_ledger.db").exists())
+        self.assertEqual(self.ai.history, [])
+
     def test_ready_status_requires_actual_prior_two_day_counts(self):
         self.seed_projects()
         state = self.ai.initiative_diagnostics()
