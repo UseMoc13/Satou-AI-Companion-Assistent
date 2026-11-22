@@ -17,6 +17,7 @@ from satou.voice.supertonic_backend import WORKER, _boost_wav
 from satou.voice.supertonic_languages import segment_languages
 from satou.voice.supertonic_speech_normalizer import speakable_code_symbols
 from satou.voice.supertonic_silence import trim_excess_wav_silence
+import wave
 
 
 _END = object()
@@ -114,7 +115,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         # Inspect raw ONNX WAV before gain and deliberate edge padding.
                         # Trim is opt-in and cannot affect the original response text.
                         if profile or trim_edge_ms:
-                            metric = (trim_excess_wav_silence(path, trim_edge_ms, conservative=True)
+                            metric = (trim_excess_wav_silence(path, 0 if len(piece) <= 40 else trim_edge_ms, conservative=True)
                                       if protect_edges else trim_excess_wav_silence(path, trim_edge_ms))
                             if profile:
                                 print(f"[Profile] Supertonic raw WAV {produced + 1}: "
@@ -136,7 +137,12 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         add_wav_edge_padding(ready_path, lead_ms=lead_ms,
                                              tail_ms=max(tail_ms, 100) if protect_edges else tail_ms)
                         if profile:
-                            print(f"[Profile] Supertonic ready WAV {produced + 1}: dsp={(time.perf_counter()-fx_start)*1000:.0f}ms")
+                            with wave.open(str(ready_path), "rb") as ready:
+                                duration = ready.getnframes() / ready.getframerate()
+                            dsp_elapsed = time.perf_counter() - fx_start
+                            print(f"[Profile] Supertonic ready WAV {produced + 1}: dsp={dsp_elapsed*1000:.0f}ms "
+                                  f"audio={duration*1000:.0f}ms "
+                                  f"prepare_rtf={(time.perf_counter()-t0)/max(duration, .001):.2f}")
                         previous = lang if lang in ("id", "en") else previous
                         index = produced
                         produced += 1
