@@ -105,6 +105,8 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         path = Path(folder) / f"chunk_{produced:04d}.wav"
                         t0 = time.perf_counter()
                         spoken_piece = speakable_code_symbols(piece, lang) if normalize_symbols else piece
+                        from satou.voice.supertonic_pronunciation import pronunciation_text
+                        spoken_piece = pronunciation_text(spoken_piece, lang, settings)
                         success = synth(spoken_piece, lang, path, settings, cancel)
                         stats["synthesis"] += time.perf_counter() - t0
                         if cancel.is_set():
