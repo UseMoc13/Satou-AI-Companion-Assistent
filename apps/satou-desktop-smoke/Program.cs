@@ -135,6 +135,36 @@ try
         ["SATOU_MEMORY_AUTO_SAVE_ENABLED"] = "TRUE;enable cloud",
     }, out _), "tampered memory toggle rejected");
 
+    // S13-D2D1: explicit Topic Awareness config. Never expose or replace .env secrets.
+    Verify(inputs["SATOU_TOPIC_TRACKING_ENABLED"] == "false",
+           "topic tracking defaults disabled");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_TOPIC_TRACKING_ENABLED"] = "true",
+        ["SATOU_TOPIC_CATEGORIES"] = "projects,studies,coding",
+        ["SATOU_TOPIC_RETENTION_DAYS"] = "3",
+    }, out _), "topic categories and retention may be explicitly saved");
+    var trackedValues = SafeEnvSettings.Read(root);
+    Verify(trackedValues["SATOU_TOPIC_TRACKING_ENABLED"] == "true" &&
+           trackedValues["SATOU_TOPIC_CATEGORIES"] == "projects,studies,coding" &&
+           trackedValues["SATOU_TOPIC_RETENTION_DAYS"] == "3",
+           "topic config round trip");
+    Verify(File.ReadAllText(Path.Combine(root, ".env")).Contains(
+           "GEMINI_API_KEY=private_dummy_secret"),
+           "topic config never changes Gemini API key");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_TOPIC_CATEGORIES"] = "projects,projects",
+    }, out _), "duplicated topic categories rejected");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_TOPIC_CATEGORIES"] = "projects,health",
+    }, out _), "sensitive topic category not allowlisted");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_TOPIC_RETENTION_DAYS"] = "3650",
+    }, out _), "unbounded topic retention rejected");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_TOPIC_TRACKING_ENABLED"] = "true;upload",
+    }, out _), "unsafe topic toggle rejected");
+
+
 
     Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
         ["SATOU_VOICE_TOOL_EXECUTE"] = "true",
