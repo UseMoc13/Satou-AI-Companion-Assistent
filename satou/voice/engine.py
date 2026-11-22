@@ -1037,6 +1037,12 @@ class VoiceEngine:
                 load_seconds = warmup_supertonic(self.settings)
                 if self.settings.profile:
                     print(f"[Profile] Supertonic preload: {load_seconds:.2f}s (CPU)")
+            elif backend == "kokoro":
+                from satou.voice.kokoro_backend import WORKER
+                print("[Satou] Kokoro English voice pack (CPU). Indonesian speech is not supported by this pack.")
+                seconds = WORKER.warmup(self.settings)
+                if self.settings.profile:
+                    print(f"[Profile] Kokoro preload: {seconds:.2f}s (CPU)")
             elif backend == "windows":
                 print("[Satou] Piper belum dikonfigurasi. Memakai Windows Speech.")
         except Exception as exc:
@@ -1102,4 +1108,7 @@ class VoiceEngine:
             # Release the external ONNX process on voice mode shutdown.
             if getattr(self.settings, "tts_backend", "").strip().lower() == "supertonic":
                 from satou.voice.supertonic_backend import WORKER
+                WORKER.close()
+            elif getattr(self.settings, "tts_backend", "").strip().lower() == "kokoro":
+                from satou.voice.kokoro_backend import WORKER
                 WORKER.close()
