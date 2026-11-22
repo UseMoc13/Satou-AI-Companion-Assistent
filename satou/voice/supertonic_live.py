@@ -47,7 +47,8 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
         playback_context = nullcontext(player)
     max_chars = min(280, max(30, int(getattr(settings, "tts_chunk_chars", 145))))
     min_chars = int(getattr(settings, "supertonic_min_chunk_chars", 0))
-    accumulator = CoalescingAccumulator(max_chars, min_chars)
+    managed = getattr(settings, "character_id", "") in {"satou", "capri"}
+    accumulator = CoalescingAccumulator(max_chars, min_chars, tail_aware=managed)
     language = getattr(settings, "supertonic_language", "auto")
     default = getattr(settings, "language", "id")
     if default not in {"id", "en"}:
@@ -86,7 +87,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
 
     with playback_context as raw_play_audio, tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
         prepare_audio = style_renderer(settings, preset)
-        protect_edges = getattr(settings, "character_id", "") in {"satou", "capri"}
+        protect_edges = managed
         def producer():
             nonlocal produced, completed
             previous = default
