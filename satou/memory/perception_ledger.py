@@ -176,6 +176,31 @@ class PerceptionLedger:
                 (today.isoformat(), self._expiry(today), key))
             return cur.rowcount == 1
 
+    def dismiss_if_current(self, key, expected_last_day, expected_mentions, *, today=None):
+        """GUI optimistic lock: reject stale review snapshots before dismissing.
+
+        A read-only list is not consent for a later, changed perception.
+        No action on new observations added while a confirmation was open.
+        """
+        from satou.memory.perception_gui import DAY
+        if (type(key) is not str or key not in SUPPORTED_KEYS
+                or type(expected_last_day) is not str
+                or DAY.fullmatch(expected_last_day) is None
+                or type(expected_mentions) is not int
+                or not 1 <= expected_mentions <= MAX_MENTIONS):
+            raise ValueError("Invalid perception snapshot")
+        today = self._validate_today(today)
+        with self._connect() as db:
+            db.execute("BEGIN IMMEDIATE")
+            self._prune(db, today)
+            result = db.execute(
+                "UPDATE perception_hypotheses SET status='dismissed',"
+                "last_day=?,expires_on=? "
+                "WHERE kind=? AND status='tentative' AND last_day=? AND mentions=?",
+                (today.isoformat(), self._expiry(today), key,
+                 expected_last_day, expected_mentions))
+            return result.rowcount == 1
+
     def clear(self):
         """Delete both tentative entries and suppression tombstones."""
         with self._connect() as db:
