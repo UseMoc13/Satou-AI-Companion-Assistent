@@ -97,6 +97,7 @@ internal static class SafeEnvSettings
             "SATOU_TOPIC_RETENTION_DAYS" or "SATOU_PERCEPTION_RETENTION_DAYS"
                 => value is "1" or "3" or "7",
             "SATOU_TOPIC_CATEGORIES" => TopicCategoriesValid(value),
+            "SATOU_INITIATIVE_MODE" => value is "off" or "gentle" or "balanced",
             "SATOU_LANGUAGE" => value is "id" or "en",
             "SATOU_STT_LANGUAGE_MODE" => value is "fixed" or "auto",
             "SATOU_SUPERTONIC_VOICE" => value is "F1" or "F2" or "F3" or "F4" or "F5",
