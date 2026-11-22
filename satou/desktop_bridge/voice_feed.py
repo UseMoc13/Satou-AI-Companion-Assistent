@@ -175,7 +175,7 @@ class VisualVoiceFeed:
             "version": 1, "type": "library.result",
             "request_id": ident, "payload": payload,
         }, ensure_ascii=False, separators=(",", ":"))
-        if len(data.encode("utf-8")) > 16384:
+        if len(data.encode("utf-8")) > 48000:
             return False
         return self._messages.put_latest(_CharacterAck(data))
 
