@@ -29,6 +29,7 @@ class DialogueScenario:
     mode: str
     prior_topic: str = ""
     rejected_perception: bool = False
+    tentative_perception: bool = False
     legacy_distractor: bool = False
     expected_hint: bool = False
 
@@ -42,8 +43,11 @@ class DialogueScenario:
             raise ValueError("Unsupported synthetic topic")
         if not 1 <= len(self.message) <= 200:
             raise ValueError("Invalid synthetic utterance")
-        if self.rejected_perception and self.prior_topic != "projects":
-            raise ValueError("Perception correction fixture requires projects")
+        if (self.rejected_perception or self.tentative_perception):
+            if self.prior_topic != "projects":
+                raise ValueError("Perception fixture requires projects")
+            if self.rejected_perception and self.tentative_perception:
+                raise ValueError("Contradictory perception fixtures")
 
 
 SCENARIOS = (
@@ -74,6 +78,9 @@ SCENARIOS = (
     DialogueScenario(
         "rejected-project-no-nudge", "Aku lagi mengerjakan proyek Python.",
         "gentle", "projects", rejected_perception=True),
+    DialogueScenario(
+        "tentative-busy-project", "Aku lagi mengerjakan proyek Python.",
+        "gentle", "projects", tentative_perception=True, expected_hint=True),
     DialogueScenario(
         "old-project-distractor", "Aku lagi mengerjakan proyek Python.",
         "gentle", "projects", legacy_distractor=True, expected_hint=True),
@@ -137,7 +144,8 @@ def _synthetic_assistant(root: Path, scenario: DialogueScenario,
         topic_tracking_enabled=True,
         topic_categories="projects,studies,work,coding,games",
         topic_retention_days=7,
-        perception_enabled=scenario.rejected_perception,
+        perception_enabled=(
+            scenario.rejected_perception or scenario.tentative_perception),
         initiative_mode=scenario.mode,
         profile=False,
         screen_capture_enabled=False,
@@ -154,11 +162,14 @@ def _synthetic_assistant(root: Path, scenario: DialogueScenario,
         tracker.observe(seed, today=today - timedelta(days=1))
         tracker.observe(seed, today=today)
         tracker.observe(seed, today=today)
-    if scenario.rejected_perception:
+    if scenario.rejected_perception or scenario.tentative_perception:
         ledger = PerceptionLedger(root / "perception_ledger.db")
-        ledger.observe(PerceptionSignals(("project_in_progress",)))
-        if not ledger.dismiss("project_in_progress"):
-            raise AssertionError("Synthetic rejection fixture could not be formed")
+        if scenario.rejected_perception:
+            ledger.observe(PerceptionSignals(("project_in_progress",)))
+            if not ledger.dismiss("project_in_progress"):
+                raise AssertionError("Synthetic rejection fixture could not be formed")
+        else:
+            ledger.observe(PerceptionSignals(("busy_with_project",)))
     if scenario.legacy_distractor:
         # A deliberately FICTIONAL outdated project name. The turn must
         # NOT treat this as the name of the current unnamed project.
