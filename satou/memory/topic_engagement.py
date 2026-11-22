@@ -31,7 +31,7 @@ _DEFAULT_CATEGORIES = ",".join(TOPICS)
 
 _PATTERNS = {
     "projects": re.compile(
-        r"\b(?:projek|proyek|project|project(?:s)?|aplikasi|repository|repo|"
+        r"\b(?:(?:projek|proyek)(?:ku|mu|nya)?|projects?|aplikasi|repository|repo|"
         r"fitur|roadmap)\b", re.I),
     "studies": re.compile(
         r"\b(?:kuliah|perkuliahan|kampus|universitas|semester|dosen|skripsi|"
