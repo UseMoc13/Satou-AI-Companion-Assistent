@@ -4,6 +4,8 @@ Run only with a trusted, licensed local English voice pack, such as the
 official Capri pack. No downloads, network, pickle or RVC.
 """
 import argparse
+import contextlib
+import json
 from array import array
 import math
 from pathlib import Path
@@ -33,17 +35,10 @@ def validate_pack(folder, speaker):
     return folder
 
 
-def synthesize(folder, speaker, speed, text, output, threads=4):
+def load_model(folder, speaker, threads=4):
     folder = validate_pack(folder, speaker)
-    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 240:
-        raise ValueError("Text must contain 1..240 characters")
-    if not math.isfinite(speed) or not 0.7 <= speed <= 1.5:
-        raise ValueError("Speed must be 0.7..1.5")
     if type(threads) is not int or not 1 <= threads <= 6:
         raise ValueError("Threads must be 1..6")
-    output = Path(output)
-    if output.exists() or output.suffix.lower() != ".wav":
-        raise ValueError("Choose an unused WAV output")
     import sherpa_onnx
     config = sherpa_onnx.OfflineTtsConfig(
         model=sherpa_onnx.OfflineTtsModelConfig(
@@ -57,7 +52,18 @@ def synthesize(folder, speaker, speed, text, output, threads=4):
         max_num_sentences=1)
     if not config.validate():
         raise ValueError("Invalid Kokoro configuration")
-    tts = sherpa_onnx.OfflineTts(config)
+    return sherpa_onnx.OfflineTts(config)
+
+
+def render(tts, speaker, speed, text, output):
+    if not isinstance(text, str) or not 1 <= len(text.strip()) <= 240:
+        raise ValueError("Text must contain 1..240 characters")
+    if not math.isfinite(speed) or not 0.7 <= speed <= 1.5:
+        raise ValueError("Speed must be 0.7..1.5")
+    output = Path(output)
+    if output.exists() or output.suffix.lower() != ".wav":
+        raise ValueError("Choose an unused WAV output")
+    import sherpa_onnx
     options = sherpa_onnx.GenerationConfig()
     options.sid, options.speed = speaker, speed
     audio = tts.generate(text.strip(), options)
@@ -80,14 +86,56 @@ def synthesize(folder, speaker, speed, text, output, threads=4):
             wav.writeframes(pcm.tobytes())
 
 
+def synthesize(folder, speaker, speed, text, output, threads=4):
+    tts = load_model(folder, speaker, threads)
+    render(tts, speaker, speed, text, output)
+
+
+def serve(args):
+    """Private pipe protocol, one fixed resident voice; no network listener."""
+    def reply(value):
+        print(json.dumps(value, ensure_ascii=True), flush=True)
+
+    try:
+        with contextlib.redirect_stdout(sys.stderr):
+            tts = load_model(args.model_dir, args.speaker, args.threads)
+        reply({"ready": True})
+        while True:
+            line = sys.stdin.readline(8193)
+            if not line:
+                return 0
+            if len(line) > 8192 or not line.endswith("\n"):
+                return 1
+            try:
+                request = json.loads(line)
+                if not isinstance(request, dict) or set(request) != {"text", "output"}:
+                    raise ValueError("Invalid request")
+                with contextlib.redirect_stdout(sys.stderr):
+                    render(tts, args.speaker, args.speed, request["text"], request["output"])
+                reply({"ok": True})
+            except Exception as exc:
+                reply({"ok": False, "error": type(exc).__name__})
+                return 1
+    except Exception as exc:
+        reply({"ready": False, "error": type(exc).__name__})
+        return 1
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--model-dir", required=True)
     p.add_argument("--speaker", type=int, default=53)
     p.add_argument("--speed", type=float, default=1.1)
     p.add_argument("--threads", type=int, default=4)
-    p.add_argument("--output", required=True)
+    p.add_argument("--output")
+    p.add_argument("--serve", action="store_true")
     args = p.parse_args()
+    if args.serve:
+        if args.output is not None:
+            p.error("--serve does not use --output")
+        return serve(args)
+    if not args.output:
+        p.error("--output required for audition")
     # Text via stdin rather than command-line process listing.
     text = sys.stdin.read(1024)
     try:
