@@ -2,12 +2,20 @@
 
 Branch: `feature/s13-d2c3b-natural-auto-memory`
 Base: `feature/s13-d2c3-contextual-game-memory`
-Status: **implemented on GitHub; Windows unit tests, GUI build, and real voice verification pending**.
+Status: **verified in user-supplied Windows test log, 2026-11-22**.
+D2C3B focused tests: **25/25 OK**. D2C3A focused tests: **24/24 OK**.
+Full Python regression: **1,497 tests, OK (skipped=2)**.
+Desktop `dotnet build`: **succeeded**. Desktop smoke: **391 checks PASS**.
+Voice/runtime startup: successful with Satou and Capri; Qwen/Ollama and Supertonic
+responded without a crash.
 
-Previous D2C3A full-test target was 1,472 tests (2 skipped) after the Windows
-SQLite handle fix. This branch adds **25 new Python tests**, so if the
-remaining suite is unchanged the expected count is **1,497** (2 skipped).
-The number is **a prediction, NOT a claim of a passing Windows run**.
+**Still pending:** a live end-to-end conversational Auto-Memory verification:
+select the Auto mode in GUI, restart Python, speak the game scenario, confirm
+the new `Aktivitas: Arknights` note in Memory Library, and verify an inline
+opt-out leaves no new durable memory. The supplied runtime log includes model
+responses/voice timings but not that particular memory acceptance scenario.
+A `RequestsDependencyWarning` appeared at voice startup, which did not stop
+the run.
 
 ## Goal & explicit privacy choice
 
