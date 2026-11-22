@@ -13,6 +13,15 @@ from satou.settings import Settings
 
 
 class CharacterSessionTests(unittest.TestCase):
+    def setUp(self):
+        # Test builtin style independently of real user preferences.
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        patcher = patch("satou.core.personality_profiles.personality_path",
+                        return_value=Path(tmp.name) / "personality.json")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_legacy_settings_unchanged(self):
         base = Settings(character_id="")
         self.assertIs(configure_character(base, ""), base)
