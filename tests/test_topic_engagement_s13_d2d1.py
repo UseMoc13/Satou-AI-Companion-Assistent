@@ -37,6 +37,9 @@ class TopicClassifierTests(unittest.TestCase):
     def test_sensitive_veto_and_long_text_fail_closed(self):
         phrases = (
             "Aku belajar Python, tapi jangan diingat.",
+            "Aku mengerjakan proyek, tapi jangan pantau topik ini.",
+            "Aku sedang coding, tapi jangan lacak ini.",
+            "Proyek ini rahasia dan pribadi.",
             "Project ini pakai password rahasia.",
             "Ada masalah kesehatan saat mengerjakan proyek.",
             "Python ini dikirim ke user@example.com.",
