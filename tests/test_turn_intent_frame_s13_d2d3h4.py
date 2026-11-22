@@ -137,5 +137,47 @@ class TurnIntentFrameTests(unittest.TestCase):
         self.assertFalse(any(line.startswith("    AI: ") for line in output))
 
 
+    def test_correction_and_listening_question_flags_cover_nonframed_variant(self):
+        script = next(s for s in SCRIPTS if s.code == "project-correction")
+        sample = iter(("Menarik.", "Proyek apa ini?", "Ada yang bisa aku bantu?"))
+        result = run_variant(
+            script, variant="balanced-policy", character_id="satou",
+            url=URL, model=MODEL,
+            response_provider=lambda *_args, **_kwargs: next(sample),
+        )
+        self.assertEqual(
+            [row["review_act"] for row in result["rows"]],
+            ["activity_update", "correction", "listening"],
+        )
+        self.assertEqual(
+            [row["correction_question"] for row in result["rows"]],
+            [False, True, False],
+        )
+        self.assertEqual(
+            [row["listening_question"] for row in result["rows"]],
+            [False, False, True],
+        )
+        # Adding manual-review flags must never rewrite the generated text.
+        self.assertEqual(result["rows"][1]["reply"], "Proyek apa ini?")
+
+    def test_cli_explicitly_reports_correction_and_listening_flags(self):
+        output = []
+        def mocked_runner(script, **kwargs):
+            answers = iter(("Menarik.", "Proyek apa ini?", "Bisa kubantu?"))
+            return run_variant(
+                script, response_provider=lambda *_args, **_kwargs: next(answers),
+                **kwargs,
+            )
+        code = main(
+            ["--live-local", "--script", "project-correction",
+             "--variant", "balanced-policy", "--metrics-only"],
+            emit=output.append, runner=mocked_runner,
+        )
+        self.assertEqual(code, 0)
+        self.assertTrue(any("correction_questions=1/1" in line for line in output))
+        self.assertTrue(any("listening_questions=1/1" in line for line in output))
+        self.assertFalse(any(line.startswith("    AI: ") for line in output))
+
+
 if __name__ == "__main__":
     unittest.main()
