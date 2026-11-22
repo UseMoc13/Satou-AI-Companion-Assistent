@@ -436,22 +436,33 @@ class Assistant:
         return True
 
     def _initiative_opportunity(self, prompt, backend, *, unmodified=True):
-        """One optional fixed-label hint, never a forced model response."""
+        """Offer a safe, local hint without creating stores before a turn ends."""
         if (self._initiative_mode() == "off" or backend != "chat"
                 or not unmodified or self._no_memory_requested(prompt)):
             return None
         try:
-            from satou.memory.natural_initiative import neutral_opportunity
-            store = self._initiative_store(create=True)
-            if not store.snapshot(self._initiative_mode())["eligible"]:
+            from satou.memory.natural_initiative import (
+                neutral_opportunity, is_eligible_local_utterance,
+            )
+            # Avoid any SQLite initialization for questions, commands,
+            # sensitive utterances, or other ineligible prompts.
+            if not is_eligible_local_utterance(prompt):
+                return None
+            store = self._initiative_store()  # Never create quota on a preview.
+            if store is not None and not store.snapshot(
+                    self._initiative_mode())["eligible"]:
+                return None
+            # A new Topic Engagement store has no past multi-day evidence.
+            # Creating it before model success would violate cancellation
+            # and provider-failure privacy guarantees.
+            if not (self.settings.data_dir / "topic_engagement.db").is_file():
                 return None
             tracker = self._topic_tracker()
             if tracker is None:
                 return None
             perception = (self._perception_store() if getattr(
                 self.settings, "perception_enabled", False) else None)
-            # Prior completed turns only; inactive or dismissed hypotheses
-            # are never passed as claimed evidence.
+            # Only prior completed turns; old rejected impressions remain vetoes.
             opportunity = neutral_opportunity(
                 prompt, tracker.summary(),
                 perception.list_hypotheses(include_dismissed=True)
