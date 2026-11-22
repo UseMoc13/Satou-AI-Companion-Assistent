@@ -36,12 +36,12 @@ FORBIDDEN = re.compile(
 DECLINE = frozenset({
     "jangan simpan", "tidak usah simpan", "nggak usah simpan",
     "ga usah simpan", "jangan diingat", "tidak perlu diingat",
-    "nggak", "tidak", "enggak",
+    "nggak usah disimpan", "tidak usah disimpan",
 })
 CONSENT = frozenset({
     "ya simpan", "iya simpan", "boleh simpan", "boleh disimpan",
     "iya boleh simpan", "silakan simpan", "simpan saja", "tolong simpan",
-    "ya catat", "iya catat",
+    "ya catat", "iya catat", "oke simpan", "boleh simpan saja",
 })
 CLARIFICATION_TTL = 180.0
 QUESTION_COOLDOWN = 180.0
@@ -215,8 +215,8 @@ class GameConversation:
         if value is None:
             self.pending = None
             return None
-        lower = _normalized(value)
-        if lower in DECLINE:
+        lower = _normalized(value.replace(",", ""))
+        if lower in DECLINE or (p.stage == "consent" and lower in {"tidak", "nggak", "enggak"}):
             self.pending = None
             return "Oke, tidak kusimpan. Kita lanjut ngobrol saja."
         if p.stage == "consent":
