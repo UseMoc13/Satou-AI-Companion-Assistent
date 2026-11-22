@@ -290,7 +290,8 @@ class LegacyManagedRuntimeTests(unittest.TestCase):
 
     def test_cloud_legacy_behavior_unchanged(self):
         self.ai.memory.remember_fact("user", "project", "Aurora")
-        fresh = Assistant(replace(self.settings, enable_cloud=True, gemini_key="dummy"))
+        fresh = Assistant(replace(self.settings, enable_cloud=True, gemini_key="dummy",
+                                  gemini_free_project_confirmed=True))
         fresh.cloud = Mock()
         fresh.cloud.chat.return_value = "Cloud."
         answer, _ = fresh.reply("!cloud Halo")
