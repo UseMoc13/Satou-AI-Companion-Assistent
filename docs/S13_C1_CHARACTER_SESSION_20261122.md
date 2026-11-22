@@ -63,3 +63,36 @@ Actual runtime/build tests pending Windows. No model quality benchmark.
 Next C2: authoritative character switching + shared context boundary,
 integrated Settings access to Voice Studio. S13-D editable personality,
 memory management, emotion and expression.
+
+
+## C1 hotfix — owner validation and startup cancellation
+
+Owner report: 11 focused tests passed, WinForms build passed, 386 desktop
+smoke checks passed, both characters started successfully. First attempted
+Capri startup was interrupted by Ctrl+C during Ollama preload. Full suite
+1230 discovered, 6 errors and 2 skips; all six errors originated at CLI
+startup reading character_id on legacy SimpleNamespace settings.
+
+Fix: optional character identity read with getattr (including post-config
+and GUI launch), no change to original search tests or permission flow.
+VoiceEngine's try/finally covers warmup and listener startup, including
+KeyboardInterrupt before listener creation. GUI feed closed even if engine
+construction or voice startup is interrupted. Normal runtime Ctrl+C behavior
+retained. Cancellation does not force-unload the separately running Ollama
+server or guarantee that native model loading stops instantaneously.
+
+Six new offline startup regression cases. Expected suite 1236 discovered
+(1234 passing + 2 skips if no other failures); pending owner rerun.
+
+```powershell
+git pull --ff-only origin feature/s13-c1-character-session
+python -m unittest discover -s tests -p "test_character_startup_s13_c1.py" -v
+python -m unittest discover -s tests -p "test_character_session_s13_c1.py" -v
+python -m unittest discover -s tests -q
+python main.py --voice --avatar --choose-character
+```
+
+Cancel during preload with Ctrl+C and check avatar and voice process exit
+without traceback. Restart and allow startup to complete. No C# changes in
+this hotfix; existing C1 build is sufficient. RequestsDependencyWarning is
+separate from the six regression errors; no dependency changes in this fix.
