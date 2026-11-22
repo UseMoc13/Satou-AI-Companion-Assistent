@@ -93,6 +93,10 @@ python -m unittest discover -s tests -p "test_natural_dialogue_eval_s13_d2d3d.py
 python -m unittest discover -s tests -q
 ```
 
+**D2D3D adds 23 unit tests**. From the verified 1,688-test D2D3C
+baseline, **1,711 total tests (2 skipped)** is the anticipated
+full regression count. It is **not yet a verified Windows result**.
+
 After tests pass, **no model call** plan mode:
 
 ```powershell
