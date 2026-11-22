@@ -99,6 +99,10 @@ def main(argv=None, *, emit=print, runner=run_variant):
                     short = sum(row.get("very_short", False) for row in rows)
                     all_questions = sum(row.get("question_marks", 0) for row in rows)
                     all_offers = sum(row.get("generic_help_offer", False) for row in rows)
+                    corrections = [row for row in rows if row.get("review_act") == "correction"]
+                    listening = [row for row in rows if row.get("review_act") == "listening"]
+                    correction_q = sum(row.get("correction_question", False) for row in corrections)
+                    listening_q = sum(row.get("listening_question", False) for row in listening)
                     emit(f"[H2] trial={trial}, character={character}, "
                          f"script={script.code}, variant={variant}")
                     emit(f"  latency_median={median(lat):.0f}ms; "
@@ -107,7 +111,9 @@ def main(argv=None, *, emit=print, runner=run_variant):
                          f"activity_offers={noffer}/{len(activity)}; "
                          f"adjacent_high_similarity={similar}/{len(result['adjacent_similarities'])}; "
                          f"very_short={short}/{len(rows)}; "
-                         f"all_question_marks={all_questions}; all_generic_help_offers={all_offers}")
+                         f"all_question_marks={all_questions}; all_generic_help_offers={all_offers}; "
+                         f"correction_questions={correction_q}/{len(corrections)}; "
+                         f"listening_questions={listening_q}/{len(listening)}")
                     if not args.metrics_only:
                         for i, row in enumerate(rows, 1):
                             if row.get("turn_act"):
