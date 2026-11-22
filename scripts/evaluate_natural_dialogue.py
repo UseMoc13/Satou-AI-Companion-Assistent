@@ -131,6 +131,11 @@ def main(argv=None, *, emit=print, run=execute_scenario,
                          f"pertanyaan={flags['unprompted_question']}; "
                          f"tawaran={flags['unprompted_help_offer']}; "
                          f"asumsi={flags['unsupported_personal_assumption']}")
+                    grounding = shadow.get("grounding", {})
+                    emit(f"  shadow_grounding: "
+                         f"kontradiksi_selesai={grounding.get('completion_conflict', False)}; "
+                         f"dugaan_fokus={grounding.get('inferred_focus', False)}; "
+                         f"penilaian_tanpa_bukti={grounding.get('unsupported_appraisal', False)}")
                     if not args.metrics_only:
                         emit("  Kandidat (tidak dipakai): " +
                              terminal_safe(shadow["candidate"]))
@@ -140,9 +145,15 @@ def main(argv=None, *, emit=print, run=execute_scenario,
         cleared = sum(not any(x["policy"][k] for k in (
             "unprompted_question", "unprompted_help_offer",
             "unsupported_personal_assumption")) for x in attempts)
+        review = sum(any(x.get("grounding", {}).get(k, False) for k in (
+            "completion_conflict", "inferred_focus", "unsupported_appraisal"))
+            for x in attempts)
         emit(f"[D2D3G.1] Kandidat terisolasi: {len(attempts)}; "
              f"tanpa pelanggaran terdeteksi: {cleared}/{len(attempts)}. "
              "Respons asli TIDAK diganti.")
+        emit(f"[D2D3G.2] Kandidat dengan sinyal grounding: "
+             f"{review}/{len(attempts)}. "
+             "Lolos heuristik bukan jaminan kebenaran; review manual wajib.")
     summary = summarize_results(results)
     emit(f"[D2D3D] Ringkasan {summary['cases']} kasus; "
          f"{summary['hint_offered']} hint ditawarkan; "
