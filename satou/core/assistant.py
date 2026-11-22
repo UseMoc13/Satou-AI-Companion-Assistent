@@ -17,6 +17,8 @@ class Assistant:
         self.settings = settings
         self.local = Ollama(settings.ollama_url, settings.timeout)
         self.cloud = Gemini(settings.gemini_key, settings.gemini_model)
+        # Prevent repeated Gemini calls while the free quota is unavailable.
+        self._cloud_retry_at = 0.0
         character_id = getattr(settings, "character_id", "")
         self.memory = (MemoryStore(settings.data_dir / "satou.db", character_id=character_id)
                        if character_id else MemoryStore(settings.data_dir / "satou.db"))
@@ -231,6 +233,27 @@ class Assistant:
             return system_prompt(self.settings.name, context, character_id=character_id)
         return system_prompt(self.settings.name, context)
 
+    def _free_cloud_chat(self, messages):
+        """Explicit, free-tier-gated Gemini; transient failures use local fallback."""
+        import time
+        from satou.core.cloud_policy import (
+            validate_cloud_request, is_transient_cloud_error,
+            cloud_backoff_seconds,
+        )
+        validate_cloud_request(self.settings)
+        if time.monotonic() < self._cloud_retry_at:
+            print("[Satou] Gemini Free Tier masih cooldown; menggunakan Ollama lokal.")
+            return None
+        try:
+            return self.cloud.chat(messages)
+        except Exception as exc:
+            if not is_transient_cloud_error(exc):
+                raise
+            self._cloud_retry_at = time.monotonic() + cloud_backoff_seconds(exc)
+            print("[Satou] Gemini Free Tier tidak tersedia (kuota/jaringan/server); "
+                  "menggunakan Ollama lokal. Tidak ada retry cloud otomatis.")
+            return None
+
     def reply(self, text: str) -> tuple[str, str]:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
@@ -260,29 +283,37 @@ class Assistant:
                                       'arithmetic' if arithmetic_reply(prompt) is not None else
                                       'game-intro' if game_intro_reply(prompt) is not None else
                                       'system-clock')
-        context = self._memory_context(prompt)
-        context += self._structured_context(prompt, backend)
+        # Never upload personal memory, knowledge snippets or prior dialogue.
+        context = [] if backend == 'cloud' else self._memory_context(prompt)
+        if backend != 'cloud':
+            context += self._structured_context(prompt, backend)
         msgs = [{'role':'system','content':self._system_prompt(context) + self._dialogue_guidance(backend)}]
-        # Optional local-only RAG. Never forward newly collected web
-        # knowledge implicitly to a cloud model.
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
         msgs += self._history_for(backend) + [{'role':'user','content':prompt}]
+        used_local_fallback = False
         if backend == 'cloud':
-            if not self.settings.enable_cloud:
-                raise ValueError('Cloud dinonaktifkan. Set SATOU_ENABLE_CLOUD=true untuk !cloud')
-            if not self.settings.gemini_key:
-                raise ValueError('GEMINI_API_KEY belum tersedia; tidak ada data dikirim ke cloud')
-            answer = self.cloud.chat(msgs)
-        else:
+            answer = self._free_cloud_chat(msgs)
+            if answer is None:
+                used_local_fallback = True
+                backend = 'chat'
+                local_context = self._memory_context(prompt)
+                local_context += self._structured_context(prompt, backend)
+                msgs = [{'role':'system','content':self._system_prompt(local_context) + self._dialogue_guidance(backend)}]
+                local_knowledge = self._knowledge_context(prompt)
+                if local_knowledge:
+                    msgs.append({'role':'system','content':local_knowledge})
+                msgs += self._history_for(backend) + [{'role':'user','content':prompt}]
+        if backend != 'cloud':
             model = self.settings.fast_model if backend == 'fast' else self.settings.chat_model
             answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx, max_tokens=self.settings.max_tokens, keep_alive=self.settings.keep_alive)
             if self.settings.profile:
                 stats = self.local.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
                 print(f"[Profile] Ollama {model}: load={convert('load_duration'):.2f}s, prompt={convert('prompt_eval_duration'):.2f}s, generate={convert('eval_duration'):.2f}s, output={stats.get('eval_count',0)} tokens")
-        self._maybe_capture_fact(prompt)
+        if backend != 'cloud':
+            self._maybe_capture_fact(prompt)
         self._maybe_suggest_memory(prompt, backend=backend)
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
@@ -290,7 +321,7 @@ class Assistant:
         if self.settings.conversation_log:
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
-        return answer, backend
+        return answer, ('local-fallback' if used_local_fallback else backend)
 
     def reply_stream(self, text: str, cancel=None, *, voice_concise: bool = False):
         """Yield reply tokens. Store history only after successful completion.
