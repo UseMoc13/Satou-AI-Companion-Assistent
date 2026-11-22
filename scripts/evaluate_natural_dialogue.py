@@ -1,4 +1,4 @@
-"""S13-D2D3D — optional local Qwen dialogue evaluation.
+"""S13-D2D3D — optional local dialogue evaluation.
 
 Usage:
   python -m scripts.evaluate_natural_dialogue
@@ -10,13 +10,16 @@ TemporaryDirectory; only synthetic messages enter the local Ollama prompt.
 """
 import argparse
 import sys
+from statistics import median
+
+from satou.settings import Settings
 
 from satou.evaluation.natural_dialogue import (
     SCENARIOS, scenario_ids, validate_loopback_url,
     execute_scenario, execute_cooldown_pair, summarize_results,
 )
 
-DEFAULT_MODEL = "qwen3.5:4b-q4_K_M"
+DEFAULT_MODEL = Settings().chat_model
 DEFAULT_URL = "http://127.0.0.1:11434"
 
 
@@ -29,7 +32,7 @@ def terminal_safe(text):
 
 def make_parser():
     parser = argparse.ArgumentParser(
-        description="Isolated natural Qwen initiative quality evaluation.")
+        description="Isolated natural local-model initiative quality evaluation.")
     parser.add_argument(
         "--live-local", action="store_true",
         help="Opt in to sending ONLY synthetic text to local Ollama.")
@@ -52,6 +55,9 @@ def make_parser():
     parser.add_argument(
         "--shadow-retry", action="store_true",
         help="Experimental one-shot extra candidate in isolated evaluation; never used as reply.")
+    parser.add_argument(
+        "--latency", action="store_true",
+        help="Show wall-clock assistant.reply and shadow timings; not TTS latency.")
     parser.add_argument(
         "--metrics-only", action="store_true",
         help="Hide model-generated text; show heuristic counters only.")
@@ -80,7 +86,7 @@ def main(argv=None, *, emit=print, run=execute_scenario,
         if args.repeat > 1:
             emit(f"  jumlah percobaan per kasus: {args.repeat}; tidak ada panggilan Ollama tanpa --live-local.")
         emit("[D2D3D] PLAN ONLY. Tidak ada panggilan Ollama. "
-             "Gunakan --live-local untuk menjalankan Qwen nyata.")
+             "Gunakan --live-local untuk menjalankan model lokal nyata.")
         return 0
 
     results = []
@@ -120,7 +126,10 @@ def main(argv=None, *, emit=print, run=execute_scenario,
                  f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}; "
              f"asumsi_pribadi_tanpa_bukti={p.get('unsupported_personal_assumption', False)}")
             if not args.metrics_only:
-                emit("  Qwen: " + terminal_safe(item["response"]))
+                emit("  Model: " + terminal_safe(item["response"]))
+            if args.latency:
+                emit(f"  latency_reply_ms={item['latency_ms']:.1f} "
+                     "(assistant.reply; bukan voice/TTS)")
             if args.shadow_retry:
                 shadow = item.get("shadow_retry")
                 if shadow is None:
@@ -136,6 +145,9 @@ def main(argv=None, *, emit=print, run=execute_scenario,
                          f"kontradiksi_selesai={grounding.get('completion_conflict', False)}; "
                          f"dugaan_fokus={grounding.get('inferred_focus', False)}; "
                          f"penilaian_tanpa_bukti={grounding.get('unsupported_appraisal', False)}")
+                    if args.latency:
+                        emit(f"  latency_shadow_ms={shadow['latency_ms']:.1f} "
+                             "(generasi tambahan, tidak digunakan)")
                     if not args.metrics_only:
                         emit("  Kandidat (tidak dipakai): " +
                              terminal_safe(shadow["candidate"]))
@@ -181,7 +193,9 @@ def main(argv=None, *, emit=print, run=execute_scenario,
                      f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}; "
                  f"asumsi_pribadi_tanpa_bukti={p.get('unsupported_personal_assumption', False)}")
                 if not args.metrics_only:
-                    emit("  Qwen: " + terminal_safe(item["response"]))
+                    emit("  Model: " + terminal_safe(item["response"]))
+                if args.latency:
+                    emit(f"  cooldown_reply_ms={item['latency_ms']:.1f}")
             emit(f"  Jawaban identik: {pair['same_reply']} "
                  "(indikator repetisi, bukan nilai kualitas final).")
             emit(f"  Tawaran bantuan berulang: {pair['repeated_help_offer']} "
@@ -202,6 +216,23 @@ def main(argv=None, *, emit=print, run=execute_scenario,
             emit(f"  cooldown_tawaran={sum(bool(row.get('unprompted_help_offer')) for row in active_steps)}/{len(active_steps)}")
             emit(f"  cooldown_asumsi_pribadi={sum(bool(row.get('unsupported_personal_assumption')) for row in active_steps)}/{len(active_steps)}")
             emit(f"  cooldown_tawaran_berulang={sum(bool(pair['repeated_help_offer']) for pair in cooldown_pairs)}/{len(cooldown_pairs)}")
+    if args.latency:
+        original_times = [float(row["latency_ms"]) for row in results]
+        emit(f"[D2D3H1] Latensi reply: median={median(original_times):.1f} ms; "
+             f"max={max(original_times):.1f} ms; n={len(original_times)}. "
+             "Termasuk routing + pemrosesan lokal; tidak termasuk STT/TTS.")
+        shadow_times = [float(row["shadow_retry"]["latency_ms"]) for row in results
+                        if row.get("shadow_retry") is not None]
+        if shadow_times:
+            emit(f"[D2D3H1] Biaya shadow tambahan: median={median(shadow_times):.1f} ms; "
+                 f"n={len(shadow_times)}; bukan respons produksi.")
+        if cooldown_pairs:
+            cooldown_times = [float(step["latency_ms"]) for pair in cooldown_pairs
+                              for step in pair["steps"]]
+            emit(f"[D2D3H1] Latensi cooldown: median={median(cooldown_times):.1f} ms; "
+                 f"n={len(cooldown_times)}.")
+        emit("[D2D3H1] Hasil dipengaruhi cold/warm load, CPU/GPU offload, "
+             "token jawaban, dan context. Bandingkan pada kondisi perangkat serupa.")
     # Counts are observational; sampled model outputs are not deterministic.
     emit("[D2D3D] Evaluasi selesai. Review manual masih diperlukan: "
          "pertanyaan natural atau mengganggu tidak dapat diputuskan oleh regex.")
