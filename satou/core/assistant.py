@@ -25,6 +25,7 @@ class Assistant:
         self._character_histories = {}
         self._persistent_context = None
         self._structured_store = None
+        self._suggestion_store = None
         if character_id:
             try:
                 from satou.memory.structured_memory import StructuredMemory
@@ -147,6 +148,36 @@ class Assistant:
         result["character"] = target
         return duplicate_hints(result, target, self._structured_store)
 
+    def _memory_suggestions(self):
+        if getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            raise ValueError("Memory suggestions require a managed character")
+        if self._suggestion_store is None:
+            from satou.memory.suggestions import MemorySuggestions
+            self._suggestion_store = MemorySuggestions(self.settings.data_dir / "satou.db")
+        return self._suggestion_store
+
+    def list_memory_suggestions(self):
+        """CLI review only: drafts are never included in LLM retrieval."""
+        return self._memory_suggestions().pending(self.settings.character_id)
+
+    def review_memory_suggestion(self, ident, expected_content, *, approve=False):
+        """Explicit human CLI action, never callable through LLM/tool routing."""
+        store = self._memory_suggestions()
+        if approve:
+            store.approve(self.settings.character_id, ident, expected_content=expected_content)
+        else:
+            store.dismiss(self.settings.character_id, ident, expected_content=expected_content)
+
+    def _maybe_suggest_memory(self, prompt, *, backend="local"):
+        if (backend == "cloud" or not getattr(self.settings, "memory_suggest_enabled", False)
+                or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
+            return
+        try:
+            self._memory_suggestions().enqueue(self.settings.character_id, prompt)
+        except (OSError, ValueError, sqlite3.Error):
+            if getattr(self.settings, "profile", False):
+                print("[Satou] Memory suggestion unavailable; no memory added.")
+
     def _structured_recall(self, prompt):
         store = getattr(self, "_structured_store", None)
         if store is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
@@ -220,6 +251,7 @@ class Assistant:
                     {'role': 'assistant', 'content': clock_answer},
                 ]
                 self.history = self.history[-24:]
+                self._maybe_suggest_memory(prompt, backend=backend)
                 self._persist_turn(prompt, clock_answer, backend=backend)
                 if self.settings.conversation_log:
                     self.memory.log('user', prompt)
@@ -251,6 +283,7 @@ class Assistant:
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
                 print(f"[Profile] Ollama {model}: load={convert('load_duration'):.2f}s, prompt={convert('prompt_eval_duration'):.2f}s, generate={convert('eval_duration'):.2f}s, output={stats.get('eval_count',0)} tokens")
         self._maybe_capture_fact(prompt)
+        self._maybe_suggest_memory(prompt, backend=backend)
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
         self._persist_turn(prompt, answer, backend=backend)
@@ -288,7 +321,7 @@ class Assistant:
                 yield quick_answer
                 if cancel is not None and cancel.is_set():
                     return
-                self._save_stream_turn(prompt, quick_answer)
+                self._save_stream_turn(prompt, quick_answer, backend=backend)
                 return
 
         from satou.voice.response_budget import (
@@ -503,6 +536,7 @@ class Assistant:
 
     def _save_stream_turn(self, prompt: str, answer: str, *, backend='local') -> None:
         self._maybe_capture_fact(prompt)
+        self._maybe_suggest_memory(prompt, backend=backend)
         self.history += [
             {'role': 'user', 'content': prompt},
             {'role': 'assistant', 'content': answer}
