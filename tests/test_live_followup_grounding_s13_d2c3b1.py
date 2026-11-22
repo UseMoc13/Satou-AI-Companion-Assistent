@@ -110,6 +110,29 @@ class LiveQuestionTests(unittest.TestCase):
         self.assertIn("Alasan: bosan", rows[0]["content"])
         self.assertEqual(len(self.ai.memory.list_facts("user")), 2)
 
+    def test_new_topic_may_follow_an_unanswered_question_but_not_spam(self):
+        self.seed_legacy()
+        self.ai.reply("sekarang saya lagi bermain hollow knight")
+        self.ai.reply("saya suka bermain game hollow knight")
+        q, _ = self.ai.reply("Sekarang aku lagi main Arknights")
+        self.assertEqual(q.count("?"), 1)
+        self.assertEqual(len(self.ai._game_conversation._recent_games), 2)
+        # A third new title in the same 180-second window is ordinary
+        # Qwen chat, not another automatic cross-game prompt.
+        self.ai.reply("Aku suka bermain game Celeste")
+        answer, route = self.ai.reply("Sekarang aku lagi main Celeste")
+        self.assertEqual(route, "chat")
+        self.assertEqual(answer.count("?"), 1)
+
+    def test_repeat_same_game_is_throttled(self):
+        self.seed_legacy()
+        self.ai.reply("sekarang saya lagi bermain hollow knight")
+        self.ai.reply("Aku suka bermain game Hollow Knight")
+        answer, route = self.ai.reply("Sekarang aku lagi main Hollow Knight")
+        self.assertEqual(route, "chat")
+        self.assertEqual(answer.count("?"), 1)
+        self.assertIsNone(self.ai._game_conversation.pending)
+
     def test_proactive_mode_is_optin_and_cannot_trigger_manual_review(self):
         self.seed_legacy()
         self.ai.settings = replace(self.ai.settings, memory_auto_save_enabled=False)
