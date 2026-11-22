@@ -36,7 +36,9 @@ internal sealed class ChatPanel : Form
     private static readonly Color Muted = Color.FromArgb(157, 164, 179);
     private const int MaxVisibleTurns = 50;
 
-    private readonly List<ChatTurn> turns = new();
+    private List<ChatTurn> turns = new();
+    private readonly Dictionary<string, List<ChatTurn>> characterTurns = new(StringComparer.Ordinal);
+    private bool characterSwitchPending;
     private readonly Font messageFont = new("Segoe UI", 11f);
     private readonly Font questionFont = new("Segoe UI", 10.5f, FontStyle.Regular);
     private readonly Font iconFont = new("Segoe UI Symbol", 12f);
@@ -57,7 +59,7 @@ internal sealed class ChatPanel : Form
     private string preview = "";
     private ChatPreferences preferences;
     private readonly string? projectRoot;
-    private readonly string characterName;
+    private string characterName;
     private readonly System.Windows.Forms.Timer revealTimer = new() { Interval = 100 };
     private bool resizing;
     private bool manualAdaptiveHold;
@@ -415,9 +417,48 @@ internal sealed class ChatPanel : Form
         conversation.SelectedText = value + Environment.NewLine;
     }
 
+    public bool CanSwitchCharacter => awaitingId == null && voicePhase == "idle" && !characterSwitchPending;
+
+    public void SetCharacterSwitchPending(bool pending)
+    {
+        characterSwitchPending = pending;
+        input.Enabled = !pending && awaitingId == null;
+        UpdateInputHint();
+    }
+
+    public void SwitchCharacter(string name)
+    {
+        if (name is not ("Satou" or "Capri") || name == characterName) return;
+        characterTurns[characterName] = turns;
+        turns = characterTurns.TryGetValue(name, out var previousTurns)
+            ? previousTurns : new List<ChatTurn>();
+        characterName = name;
+        Text = $"{characterName} Chat";
+        conversation.AccessibleName = $"Percakapan {characterName}";
+        input.AccessibleName = $"Pertanyaan untuk {characterName}, tekan Enter untuk mengirim";
+        responseWatchdog.Stop();
+        revealTimer.Stop();
+        awaitingId = null;
+        activeTurnId = null;
+        acceptedVoiceId = null;
+        preview = "";
+        input.Clear();
+        voiceAutoOpened = false;
+        voiceDismissed = false;
+        discardPendingVoice = false;
+        keepBlankOnVoiceResult = false;
+        manualAdaptiveHold = false;
+        showAll = false;
+        blankPage = turns.Count == 0;
+        currentPage = Math.Max(0, turns.Count - 1);
+        UpdateInputHint();
+        RenderConversation();
+        FitWindow();
+    }
+
     private void SendCurrent()
     {
-        if (awaitingId != null) return;
+        if (awaitingId != null || characterSwitchPending) return;
         if (voicePhase != "idle")
         {
             hints.Show($"{characterName} sedang sibuk. Tunggu atau tekan ESC untuk menghentikan jawaban.",
@@ -579,7 +620,7 @@ internal sealed class ChatPanel : Form
         {
             responseWatchdog.Stop();
             awaitingId = null;
-            input.Enabled = true;
+            input.Enabled = !characterSwitchPending;
             UpdateInputHint();
             if (Visible && ContainsFocus) input.Focus();
         }
@@ -632,7 +673,8 @@ internal sealed class ChatPanel : Form
 
     private void UpdateInputHint()
     {
-        input.PlaceholderText = awaitingId != null ? $"{characterName} sedang menjawab…"
+        input.PlaceholderText = characterSwitchPending ? "Mengganti karakter…"
+            : awaitingId != null ? $"{characterName} sedang menjawab…"
             : voicePhase == "recording" ? "Sedang merekam…"
             : voicePhase == "speaking" ? $"{characterName} berbicara… (ESC untuk stop)"
             : voicePhase != "idle" ? $"Tunggu {characterName}…"
