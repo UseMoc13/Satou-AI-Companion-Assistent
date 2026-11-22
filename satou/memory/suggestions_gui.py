@@ -13,13 +13,22 @@ MAX_REQUEST_BYTES = 4096
 MAX_CONTENT = 280
 
 
+def _unique_dict(pairs):
+    data = {}
+    for key, value in pairs:
+        if key in data:
+            raise ValueError("Duplicate JSON key")
+        data[key] = value
+    return data
+
+
 def validate_suggestions_payload(data):
     """Return a sanitized payload or None, never coerce bool into an ID."""
     if type(data) is not dict:
         return None
-    if data.get("character") not in CHARACTERS or data.get("action") not in ACTIONS:
-        return None
     if type(data.get("character")) is not str or type(data.get("action")) is not str:
+        return None
+    if data["character"] not in CHARACTERS or data["action"] not in ACTIONS:
         return None
     action = data["action"]
     if action == "list":
@@ -41,7 +50,7 @@ def validate_suggestions_request(line):
     try:
         if len(line.encode("utf-8")) > MAX_REQUEST_BYTES:
             return None
-        packet = json.loads(line)
+        packet = json.loads(line, object_pairs_hook=_unique_dict)
         if (type(packet) is not dict or set(packet) != {"version", "type", "request_id", "payload"}
                 or type(packet["version"]) is not int or packet["version"] != 1
                 or packet["type"] != "suggestions.request"
