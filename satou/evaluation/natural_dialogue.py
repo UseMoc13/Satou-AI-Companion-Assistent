@@ -122,6 +122,24 @@ _GENERIC_ASSISTANCE_QUESTION = re.compile(
     re.I,
 )
 
+# Additional opt-in audit signals based on observed synthetic Qwen phrasing.
+# These identify surface wording only; neither is a semantic classifier.
+_ASSISTANCE_FOLLOWUP = re.compile(
+    r"\b(?:aku|saya)\s+(?:siap|bisa)\s+(?:bantu|membantu)\b"
+    r"|\b(?:siap|bersedia)\s+membantu\b"
+    r"|\b(?:aku\s+)?(?:ada|di\s+sini)\s+(?:buat|untuk)\s+(?:bantu|membantu)\b"
+    r"|\bkalau\s+(?:nanti\s+)?(?:kamu\s+)?(?:butuh|perlu)\s+"
+    r"(?:aku|bantuan|diskusi)\b"
+    r"|\bkalau\s+perlu\s+aku\s+\w{2,24}\b"
+    r"|\b(?:ada\s+yang|apa\s+ada)\s+.{0,35}\b(?:bantu|dibantu)\b",
+    re.I,
+)
+_UNSUPPORTED_PERSONAL_ASSUMPTION = re.compile(
+    r"\b(?:kamu|kau)\s+pasti\s+(?:butuh|perlu|suka|senang|sibuk)\b"
+    r"|\baku\s+(?:tahu|tau)\s+kamu\s+(?:sedang|lagi)\s+fokus\b",
+    re.I,
+)
+
 # Deliberately conservative: this flag identifies help-offer *wording*, not intent.
 
 
@@ -240,14 +258,18 @@ def activity_response_violations(prompt: str, response: str, *,
     if not active:
         return {"activity_policy_active": False,
                 "unprompted_question": False,
-                "unprompted_help_offer": False}
+                "unprompted_help_offer": False,
+                "unsupported_personal_assumption": False}
     flags = analyze_response(response)
     return {
         "activity_policy_active": True,
         "unprompted_question": flags["question_marks"] > 0,
         "unprompted_help_offer": (
             flags["generic_help_offer"]
-            or bool(_GENERIC_ASSISTANCE_QUESTION.search(response))),
+            or bool(_GENERIC_ASSISTANCE_QUESTION.search(response))
+            or bool(_ASSISTANCE_FOLLOWUP.search(response))),
+        "unsupported_personal_assumption": bool(
+            _UNSUPPORTED_PERSONAL_ASSUMPTION.search(response)),
     }
 
 
