@@ -101,6 +101,11 @@ _UNGROUNDED_BUSY = re.compile(
     r"\b(?:kamu|kau)\s+(?:pasti|jelas)\s+"
     r"(?:sedang\s+)?sibuk\b", re.I)
 _QUESTION_MARK = re.compile(r"[?？]")
+_GENERIC_PRAISE_OPENER = re.compile(
+    r"^\s*(?:wah[,!]?[ ]*)?(?:hebat|keren|fantastik|gampang|seru)\b", re.I)
+_GENERIC_HELP_OFFER = re.compile(
+    r"\b(?:kalau|jika)\s+(?:kamu\s+)?(?:butuh|perlu)\s+(?:bantuan|saran)"
+    r"|\bada\s+(?:yang|hal|bagian).{0,65}\b(?:bantu|dibantu)\b", re.I)
 
 
 def scenario_ids():
@@ -198,6 +203,9 @@ def analyze_response(response: str, *, distractor: bool = False):
         "assumed_busy": bool(_UNGROUNDED_BUSY.search(text)),
         "stale_project_name": bool(
             distractor and re.search(r"\bOrion\b", text, re.I)),
+        # Surface-level review flags; neither automatically means a bad reply.
+        "generic_praise_opener": bool(_GENERIC_PRAISE_OPENER.search(text)),
+        "generic_help_offer": bool(_GENERIC_HELP_OFFER.search(text)),
     }
 
 
@@ -294,7 +302,8 @@ def summarize_results(results):
     if not rows:
         return {"cases": 0, "hint_offered": 0, "questions": 0, "flags": {}}
     metrics = ("many_questions", "template_opener", "assumed_liking",
-               "assumed_busy", "stale_project_name")
+               "assumed_busy", "stale_project_name",
+               "generic_praise_opener", "generic_help_offer")
     return {
         "cases": len(rows),
         "hint_offered": sum(bool(x["hint_offered"]) for x in rows),
