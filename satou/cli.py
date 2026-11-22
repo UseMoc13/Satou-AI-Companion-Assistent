@@ -871,6 +871,12 @@ def main():
                             ("gui_chat", (request_id, question, feed))
                         )
                     )
+                    if character_id:
+                        feed.bind_character_callback(
+                            lambda ident, current, target: engine.events.put(
+                                ("character_switch", (ident, current, target, feed))
+                            )
+                        )
                 engine.run()
             except KeyboardInterrupt:
                 print("\n[Satou] Startup voice/avatar dibatalkan.")
