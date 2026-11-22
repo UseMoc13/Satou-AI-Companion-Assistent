@@ -49,3 +49,12 @@ windowed-sinc interpolation and lookahead limiting, inspired by Capri
 Voice.cs lines 1036–1608 at dff1a78fc22be9fb12e630d1aad1a3120f0609a8.
 No verbatim upstream code or bundled assets. Original Capri layer defaults
 used as reference; UI is original Tkinter. Not sample-equivalent to upstream.
+
+## S13-B3 multilingual voice and effects
+
+Local ID/EN routing builds on Satou's own clause vocabulary. Robot ring
+modulation and deterministic glitch/stutter/bitcrush are independent Python
+implementations, inspired by the upstream VoiceFx feature set (Capri Desktop
+commit dff1a78fc22be9fb12e630d1aad1a3120f0609a8, app/Voice.cs), not verbatim
+ports or equivalent DSP. No upstream code, model binaries or voice assets
+added to Git. Use the previously documented licensed local voice pack only.
