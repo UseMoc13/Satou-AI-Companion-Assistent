@@ -73,6 +73,9 @@ public sealed class AvatarForm : Form
     private int frame;
     private string motionMode = "balanced";
     private string packId = "default";
+    private readonly string? managedPack;
+    private readonly string characterName;
+    private readonly string legacyPack;
     private string status = "Preview only";
     private string spriteStatus = "Geometric fallback";
     private SpriteAssets? spriteAssets;
@@ -201,6 +204,16 @@ public sealed class AvatarForm : Form
             motionMode = preference.MotionMode;
             packId = preference.PackId;
         }
+        var character = Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1"
+            ? Environment.GetEnvironmentVariable("SATOU_MANAGED_CHARACTER") : null;
+        managedPack = character switch { "satou" => "default", "capri" => "capri-desktop", _ => null };
+        characterName = character == "capri" ? "Capri" : "Satou";
+        legacyPack = packId;
+        if (managedPack != null)
+        {
+            packId = managedPack;
+            Text = characterName + " Desktop Companion";
+        }
         var primaryArea = Screen.PrimaryScreen?.WorkingArea
             ?? new Rectangle(0, 0, 1280, 720);
         avatarHeight = Math.Min(
@@ -216,7 +229,7 @@ public sealed class AvatarForm : Form
             Screen.AllScreens.Select(screen => screen.WorkingArea).ToArray());
 
         // Right click always opens the minimal chat. Visual controls live in Settings.
-        chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root);
+        chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root, characterName);
 
         rightHold.Tick += (_, _) => {
             rightHold.Stop();
@@ -2012,7 +2025,10 @@ public sealed class AvatarForm : Form
             }
             else if (packId != "default" &&
                      !AvatarPackStore.TryLoad(root, packId, out loaded, out report))
-                packId = "default";
+            {
+                if (managedPack == null) packId = "default";
+                else report = "Selected character assets missing; using placeholder. " + report;
+            }
 
             if (packId == "default")
                 SpriteAssets.TryLoad(root, mode, out loaded, out report);
@@ -2043,6 +2059,7 @@ public sealed class AvatarForm : Form
 
     private bool SelectPack(string id)
     {
+        if (managedPack != null && id != managedPack) return false;
         StopScene(true);
         CancelDockHide();
         var root = FindProjectRoot();
@@ -2189,7 +2206,7 @@ public sealed class AvatarForm : Form
         var root = FindProjectRoot();
         var state = new AvatarPreferences(
             1, mode, chibiHeight, fullHeight, anchor,
-            Left, Top, requestedTopmost, motionMode, packId);
+            Left, Top, requestedTopmost, motionMode, managedPack == null ? packId : legacyPack);
         // Only visual UI state. Never write voice/chat/tool permissions.
         AvatarPreferences.TrySave(root, state);
     }
