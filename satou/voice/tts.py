@@ -17,8 +17,8 @@ import time
 def tts_backend(preference: str, piper_model: str | Path | None, platform: str | None = None) -> str:
     platform = platform or os.name
     choice = (preference or "auto").strip().lower()
-    if choice not in {"auto", "piper", "windows", "edge", "supertonic", "kokoro"}:
-        raise ValueError("SATOU_TTS_BACKEND must be auto, piper, windows, edge, supertonic, or kokoro")
+    if choice not in {"auto", "piper", "windows", "edge", "supertonic", "kokoro", "hybrid"}:
+        raise ValueError("SATOU_TTS_BACKEND must be auto, piper, windows, edge, supertonic, kokoro, or hybrid")
     if choice != "auto":
         return choice
     if piper_model and Path(piper_model).is_file() and Path(str(piper_model) + ".json").is_file():
@@ -109,6 +109,11 @@ def speak(text: str, settings, cancel, on_speaking=None) -> str:
     backend = tts_backend(preference, model)
     profile = getattr(settings, "profile", False)
 
+    if backend == "hybrid":
+        from satou.voice.hybrid_backend import speak_hybrid
+        speak_hybrid(text, settings, cancel, on_speaking=on_speaking, player=_play_file)
+        return backend
+
     if backend == "kokoro":
         from satou.voice.kokoro_backend import speak_kokoro
         speak_kokoro(text, settings, cancel, on_speaking=on_speaking, player=_play_file)
@@ -116,10 +121,12 @@ def speak(text: str, settings, cancel, on_speaking=None) -> str:
 
     if backend == "supertonic":
         from satou.voice.supertonic_backend import speak_supertonic
-        from satou.voice.runtime_style import styled_player
+        from satou.voice.runtime_style import styled_player, preset_for, voice_settings
+        preset = preset_for(settings, backend)
+        settings = voice_settings(settings, preset)
         started = time.perf_counter()
         speak_supertonic(text, settings, cancel, on_speaking=on_speaking,
-                         player=styled_player(settings, backend, _play_file))
+                         player=styled_player(settings, backend, _play_file, preset=preset))
         if profile:
             print(f"[Profile] Supertonic synthesis + playback: {time.perf_counter()-started:.2f}s")
         return backend
