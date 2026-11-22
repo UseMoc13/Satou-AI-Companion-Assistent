@@ -2,6 +2,16 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D1.1 — Voice continuity and advanced personality (2026-11-22)
+
+D1 owner validation: 14 focused tests, 386 desktop smoke checks, full
+1280 OK (2 skipped). Voice DSP now prepares queued chunks ahead of playback,
+with separate DSP metrics and managed-session conservative edge protection.
+Personality adds optional bounded style prompt and mischief preference.
+Prank/window actions are not yet implemented or authorized by profiles.
+[Acceptance guide](docs/S13_D1_1_VOICE_PERSONALITY_20261122.md).
+10 new tests; Windows validation pending.
+
 ## S13-D1 — Editable personality (2026-11-22)
 
 C3 owner validation: 14 focused tests, 386 smoke checks, WinForms build,
