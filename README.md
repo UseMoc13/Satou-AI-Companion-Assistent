@@ -12,7 +12,12 @@ tests an **evaluation-only intent-framed** response policy, separating
 `activity_update`, `correction`, `listening`, `explicit_help`,
 and uncertain `other` turns without changing the production model
 or assistant prompts. Adds two held-out scripts and eight offline tests;
-Windows validation pending.
+Windows H4 focused validation passed (8/8). Full suite found
+one **stale H3 assertion** caused by expansion to four variants;
+fixed on this H4 branch, pending Windows rerun. Live H4 responses
+showed improvement on corrections (0/4 project first-turn questions
+vs balanced 4/4) but remained overly terse and still asked on 1/4
+repeated activity turns. **No rollout approved.**
 [H4 evaluation guide](docs/S13_D2D3H4_INTENT_FRAMED_EXPERIMENT_20261123.md).
 
 ## S13-D2D3H3 — Balanced dialogue A/B/C evaluation (2026-11-23)
