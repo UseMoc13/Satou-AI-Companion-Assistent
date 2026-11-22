@@ -54,7 +54,11 @@ class GuiProtocolTests(unittest.TestCase):
             wire("delete", suggestion_id=1, expected_content="Suka Python."),
             wire("list", "../capri"),
             wire("list", "other"),
+            wire("list", []),
+            wire("list", {"id": "satou"}),
             wire("list", extra="tamper"),
+            wire("list").replace('"action": "list"', '"action": "list", "action": "approve"'),
+            wire("list").replace('"character": "satou"', '"character": "satou", "character": "capri"'),
             wire("list").replace("suggestions.request", "chat.submit"),
             wire("list").replace("suggestions-test", "memory-test"),
             wire("list").replace('"version": 1', '"version": true'),
@@ -67,6 +71,8 @@ class GuiProtocolTests(unittest.TestCase):
 
     def test_payload_validator_never_accepts_ambiguous_types(self):
         self.assertIsNone(validate_suggestions_payload(None))
+        self.assertIsNone(validate_suggestions_payload({"character": [], "action": "list"}))
+        self.assertIsNone(validate_suggestions_payload({"character": "satou", "action": []}))
         self.assertIsNone(validate_suggestions_payload({"character": "satou", "action": "approve",
             "suggestion_id": 1, "expected_content": "Good", "admin": True}))
 
