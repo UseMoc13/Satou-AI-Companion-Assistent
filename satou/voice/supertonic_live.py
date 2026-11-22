@@ -29,7 +29,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     `synth` is injectable for offline tests; production uses the persistent
     Supertonic worker. Only one synthesis request runs at a time.
     """
-    from satou.voice.runtime_style import styled_player, preset_for, voice_settings
+    from satou.voice.runtime_style import style_renderer, preset_for, voice_settings
     preset = preset_for(settings, "supertonic")
     settings = voice_settings(settings, preset)
     production_worker = synth is None
@@ -66,7 +66,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     pending = queue.Queue(maxsize=2)
     errors = []
     answer_parts = []
-    stats = {"synthesis": 0.0, "playback": 0.0}
+    stats = {"synthesis": 0.0, "playback": 0.0, "dsp": 0.0}
     produced = 0
     played = 0
     completed = False
@@ -84,7 +84,8 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
         return False
 
     with playback_context as raw_play_audio, tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
-        play_audio = styled_player(settings, "supertonic", raw_play_audio, preset=preset)
+        prepare_audio = style_renderer(settings, preset)
+        protect_edges = getattr(settings, "character_id", "") in {"satou", "capri"}
         def producer():
             nonlocal produced, completed
             previous = default
@@ -104,14 +105,17 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         spoken_piece = speakable_code_symbols(piece, lang) if normalize_symbols else piece
                         success = synth(spoken_piece, lang, path, settings, cancel)
                         stats["synthesis"] += time.perf_counter() - t0
-                        if cancel.is_set() or success is False:
+                        if cancel.is_set():
                             return
+                        if success is False:
+                            raise RuntimeError("Supertonic synthesis returned no audio")
                         if not path.is_file() or path.stat().st_size <= 44:
                             raise RuntimeError("Supertonic streaming generated empty WAV")
                         # Inspect raw ONNX WAV before gain and deliberate edge padding.
                         # Trim is opt-in and cannot affect the original response text.
                         if profile or trim_edge_ms:
-                            metric = trim_excess_wav_silence(path, trim_edge_ms)
+                            metric = (trim_excess_wav_silence(path, trim_edge_ms, conservative=True)
+                                      if protect_edges else trim_excess_wav_silence(path, trim_edge_ms))
                             if profile:
                                 print(f"[Profile] Supertonic raw WAV {produced + 1}: "
                                       f"chars={len(piece)} duration={metric['duration_ms']}ms "
@@ -120,11 +124,23 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                                       f"trimmed={metric['removed_lead_ms']}/"
                                       f"{metric['removed_tail_ms']}ms")
                         _boost_wav(path, gain)
-                        add_wav_edge_padding(path, lead_ms=lead_ms, tail_ms=tail_ms)
+                        # Complete DSP in producer, before the WAV enters the playback queue.
+                        effect_dir = Path(folder) / f"fx_{produced:04d}"
+                        effect_dir.mkdir()
+                        fx_start = time.perf_counter()
+                        ready_path = prepare_audio(path, effect_dir, cancel)
+                        stats["dsp"] += time.perf_counter() - fx_start
+                        if cancel.is_set():
+                            return
+                        # Keep a short playback guard after DSP (not stretched or shifted).
+                        add_wav_edge_padding(ready_path, lead_ms=lead_ms,
+                                             tail_ms=max(tail_ms, 100) if protect_edges else tail_ms)
+                        if profile:
+                            print(f"[Profile] Supertonic ready WAV {produced + 1}: dsp={(time.perf_counter()-fx_start)*1000:.0f}ms")
                         previous = lang if lang in ("id", "en") else previous
                         index = produced
                         produced += 1
-                        if not offer((index, path, lang, piece)):
+                        if not offer((index, ready_path, lang, piece)):
                             return
 
                 for token in tokens:
@@ -179,7 +195,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                         on_speaking()
                     if on_chunk:
                         on_chunk(piece)
-                play_audio(wav, cancel, audio_started if on_chunk else (on_speaking if index == 0 else None))
+                raw_play_audio(wav, cancel, audio_started if on_chunk else (on_speaking if index == 0 else None))
                 last_playback_end = time.perf_counter()
                 stats["playback"] += time.perf_counter() - t0
                 played += 1
@@ -204,7 +220,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
         raise RuntimeError(f"Supertonic live streaming failed: {type(errors[0]).__name__}: {errors[0]}") from errors[0]
     if profile:
         print(f"[Profile] Supertonic stream chunks: {played}/{produced}; "
-              f"synth={stats['synthesis']:.2f}s; playback={stats['playback']:.2f}s; "
+              f"synth={stats['synthesis']:.2f}s; dsp={stats['dsp']:.2f}s; playback={stats['playback']:.2f}s; "
               f"elapsed={time.perf_counter()-started:.2f}s")
     return {"answer": "".join(answer_parts),
             "complete": completed and not cancel.is_set(),
