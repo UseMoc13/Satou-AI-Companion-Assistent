@@ -1,5 +1,55 @@
 # S13-D2D3H4 — Intent-framed dialogue evaluation (2026-11-23)
 
+## Windows H4 validation: observed result and regression follow-up
+
+The developer ran the eight H4-focused tests successfully (8/8).
+A full suite of 1,805 tests then ended with one failure (2 skipped).
+**The failure was in a legacy H3 unit test**, which compared the three
+explicitly selected CLI variants with the expanded global `VARIANTS`
+tuple (now four). The test has been corrected on the H4 branch to assert
+the three requested variants only, and still check they remain supported.
+This fix needs a Windows rerun to confirm 1,805 tests OK.
+
+Observed synthetic responses are not stable proof of naturalness:
+
+- `activity-repeat` first two turns across two trials: `current`,
+  `balanced-policy`, and `intent-framed` each asked 1/4 unwanted
+  questions. H4 does not solve this class of issue.
+- `project-correction` across both Satou/Capri and two trials:
+  `balanced-policy` asked 4/4 initial activity questions;
+  `intent-framed` asked 0/4. On the second correction turn,
+  the framed responses had 0/4 questions while balanced had 3/4
+  questions including a rhetorical question.
+- On `holdout-study`, `intent-framed` handled correction and
+  listening without questions, while `balanced-policy` asked
+  questions on both correction turns (2/2).
+- `intent-framed` still sometimes generated `Oke.`,
+  `Sudah kudengar.`, vague praise or premature assumptions.
+  One response says `aku catat`, which can imply a persistence
+  action the evaluation did not perform.
+- `Hari ini aku mencoba memahami bagian loop.` was classified
+  `other`, not activity. `Aku menemukan error waktu menjalankan
+  program.` was also `other`. Thus, the toy intent classifier's
+  coverage is visibly incomplete.
+- In `help-transition`, an initial activity report still triggered
+  an uninvited question with `intent-framed`. Technical help was
+  provided when explicitly requested, but factual accuracy and
+  sufficiency of the explanations still need human evaluation.
+
+**Decision:** Keep H4 entirely experimental. No production prompt,
+voice, memory, permissions, or tooling changes. Do not bolt on more
+narrow regex rules just to pass these exact synthetic examples.
+A next research phase should calibrate intent labels and review
+meaning/grounding on genuinely held-out, varied multi-turn cases.
+
+### Recheck legacy H3 regression after the test fix
+
+```powershell
+git pull
+python -m unittest discover -s tests -p "test_balanced_prompt_s13_d2d3h3.py" -v
+python -m unittest discover -s tests -q
+```
+
 ## What the latest H3 Windows results actually show
 
 The user verified **1,797 tests OK (2 skipped)**. The opt-in H3 test
