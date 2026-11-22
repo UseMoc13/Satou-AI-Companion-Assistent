@@ -104,17 +104,29 @@ class ReviewLedgerTests(unittest.TestCase):
         self.assertIsNone(self.store.enqueue("capri", "Saya suka main Arknights."))
         self.assertEqual(self.curated.list_entries("shared", "capri"), [])
 
-    def test_conflicting_legacy_fact_blocks_approval_and_preserves_both(self):
+    def test_legacy_hollow_knight_and_arknights_can_coexist(self):
         legacy = MemoryStore(self.db, character_id="satou")
         legacy.remember_fact("user", "likes", "Hollow Knight")
         ident = self.store.enqueue("capri", "Aku suka bermain Arknights.")
         value = self.store.pending("satou")[0]["content"]
-        with self.assertRaisesRegex(ValueError, "legacy"):
-            self.store.approve("satou", ident, expected_content=value)
+        self.store.approve("satou", ident, expected_content=value)
         self.assertEqual(legacy.list_fact_details("user")["items"][0]["value"],
                          "Hollow Knight")
+        entries = self.curated.list_entries("shared", "satou")
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["title"], "Game: Arknights")
+        self.assertEqual(entries[0]["content"], "Suka bermain Arknights.")
+        self.assertEqual(self.store.pending("capri"), [])
+
+    def test_exact_legacy_game_duplicate_still_requires_review(self):
+        legacy = MemoryStore(self.db, character_id="satou")
+        legacy.remember_fact("user", "likes", "Arknights")
+        ident = self.store.enqueue("capri", "Aku suka bermain Arknights.")
+        with self.assertRaisesRegex(ValueError, "legacy"):
+            self.store.approve("satou", ident,
+                expected_content=self.store.pending("satou")[0]["content"])
         self.assertEqual(self.curated.list_entries("shared", "satou"), [])
-        self.assertEqual(self.store.pending("capri")[0]["id"], ident)
+        self.assertEqual(len(self.store.pending("capri")), 1)
 
     def test_unrelated_preference_not_blocked_by_legacy_game(self):
         legacy = MemoryStore(self.db, character_id="satou")
@@ -140,15 +152,26 @@ class ReviewLedgerTests(unittest.TestCase):
         self.assertEqual(legacy.list_fact_details("user")["items"][0]["value"],
                          "Aurora")
 
-    def test_curated_duplicate_title_never_overwritten(self):
-        self.curated.add("shared", "capri", "preference", "Game",
-                         "Suka bermain Hollow Knight.")
+    def test_curated_game_title_is_disambiguated_without_overwriting(self):
+        old_id = self.curated.add("shared", "capri", "preference", "Game",
+                                  "Suka bermain Hollow Knight.")
         ident = self.store.enqueue("satou", "Aku suka bermain Arknights.")
-        value = self.store.pending("capri")[0]["content"]
-        with self.assertRaisesRegex(ValueError, "matching or conflicting"):
-            self.store.approve("capri", ident, expected_content=value)
-        self.assertEqual(self.curated.list_entries("shared", "satou")[0]["content"],
+        self.store.approve("capri", ident,
+                           expected_content=self.store.pending("capri")[0]["content"])
+        entries = self.curated.list_entries("shared", "satou")
+        self.assertEqual(len(entries), 2)
+        self.assertIn("Game: Arknights", {row["title"] for row in entries})
+        self.assertEqual(next(x for x in entries if x["id"] == old_id)["content"],
                          "Suka bermain Hollow Knight.")
+
+    def test_same_curated_game_still_cannot_be_added_twice(self):
+        self.curated.add("shared", "capri", "preference", "Game",
+                         "Suka bermain Arknights.")
+        ident = self.store.enqueue("satou", "Aku suka bermain Arknights.")
+        with self.assertRaisesRegex(ValueError, "matching or conflicting"):
+            self.store.approve("capri", ident,
+                expected_content=self.store.pending("satou")[0]["content"])
+        self.assertEqual(len(self.curated.list_entries("shared", "satou")), 1)
 
     def test_snapshot_and_status_guards_fail_closed(self):
         ident = self.store.enqueue("satou", "Aku suka bermain Arknights.")
