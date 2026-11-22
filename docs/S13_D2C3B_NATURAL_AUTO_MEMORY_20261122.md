@@ -157,7 +157,7 @@ edge cases. Don't send API keys or actual personal memories in shared logs.
 Natural response phrasing is still a local bounded template in the
 conversational controller, not yet LLM-driven human-quality wording.
 The regular Qwen chat model drives the initial conversational response.
-Future **S13-D3A naturalness benchmark** can evaluate a local-LMM
+Future **S13-D3A naturalness benchmark** can evaluate a local-LLM
 rewriter without giving an LLM unrestricted write access.
 
 D2C3B does not infer ongoing preferences, finish times or reasons beyond
