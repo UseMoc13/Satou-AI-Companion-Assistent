@@ -95,7 +95,9 @@ def main(argv=None, *, emit=print, run=execute_scenario,
              f"pembuka-template={f['template_opener']}; "
              f"asumsi-suka={f['assumed_liking']}; "
              f"asumsi-sibuk={f['assumed_busy']}; "
-             f"proyek-lama={f['stale_project_name']}")
+             f"proyek-lama={f['stale_project_name']}; "
+             f"pujian-generik={f['generic_praise_opener']}; "
+             f"tawaran-bantuan-generik={f['generic_help_offer']}")
         if not args.metrics_only:
             emit("  Qwen: " + terminal_safe(item["response"]))
     summary = summarize_results(results)
