@@ -1999,7 +1999,8 @@ public sealed class AvatarForm : Form
                 () => behaviorPreferences, ApplyBehaviorPreferences,
                 RequestWalk, RequestVerticalMove, StopWalk, PreviewCalibrationPose,
                 managedPack == null ? null : RequestCharacterSwitch,
-                managedPack == null ? null : RequestStudio
+                managedPack == null ? null : RequestStudio,
+                managedPack == null ? null : RequestPersonality
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
@@ -2066,14 +2067,18 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
-    private string? RequestStudio(Dictionary<string, object> payload)
+    private string? RequestStudio(Dictionary<string, object> payload) => RequestProfile("studio", payload);
+
+    private string? RequestPersonality(Dictionary<string, object> payload) => RequestProfile("persona", payload);
+
+    private string? RequestProfile(string kind, Dictionary<string, object> payload)
     {
         if (managedPack == null || closing || pendingCharacterSwitch != null ||
             pendingStudioRequest != null || voicePhase != "idle" || chatPanel?.CanSwitchCharacter != true)
             return null;
-        var id = "studio-" + Guid.NewGuid().ToString("N");
+        var id = kind + "-" + Guid.NewGuid().ToString("N");
         if (!WriteGuiPacket(JsonSerializer.Serialize(new {
-            version = 1, type = "studio.request", request_id = id, payload
+            version = 1, type = kind + ".request", request_id = id, payload
         }))) return null;
         pendingStudioRequest = id;
         return id;
@@ -2467,7 +2472,7 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
-                if (packetType == "studio.result")
+                if (packetType is "studio.result" or "persona.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
                         studioId.ValueKind != JsonValueKind.String) continue;
@@ -2477,7 +2482,8 @@ public sealed class AvatarForm : Form
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed || ident == null || pendingStudioRequest != ident) return;
                             pendingStudioRequest = null;
-                            settingsPanel?.ApplyStudioResult(ident, result);
+                            if (packetType == "persona.result") settingsPanel?.ApplyPersonalityResult(ident, result);
+                            else settingsPanel?.ApplyStudioResult(ident, result);
                         }));
                     continue;
                 }
