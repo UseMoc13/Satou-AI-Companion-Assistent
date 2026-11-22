@@ -71,6 +71,9 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receivePersonality;
     private readonly Func<Dictionary<string, object>, string?>? requestMemory;
     private Action<string, JsonElement>? receiveMemory;
+    private readonly Func<Dictionary<string, object>, string?>? requestLibrary;
+    private Action<string, JsonElement>? receiveLibrary;
+    public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
     public void ApplyMemoryResult(string id, JsonElement payload) => receiveMemory?.Invoke(id, payload);
     public void ApplyPersonalityResult(string id, JsonElement payload) => receivePersonality?.Invoke(id, payload);
     public void ApplyStudioResult(string id, JsonElement payload) => receiveStudio?.Invoke(id, payload);
@@ -109,7 +112,8 @@ internal sealed class SettingsForm : Form
                         Func<string, string>? onCharacterSwitch = null,
                         Func<Dictionary<string, object>, string?>? onStudio = null,
                         Func<Dictionary<string, object>, string?>? onPersonality = null,
-                        Func<Dictionary<string, object>, string?>? onMemory = null)
+                        Func<Dictionary<string, object>, string?>? onMemory = null,
+                        Func<Dictionary<string, object>, string?>? onLibrary = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -133,6 +137,7 @@ internal sealed class SettingsForm : Form
         requestStudio = onStudio;
         requestPersonality = onPersonality;
         requestMemory = onMemory;
+        requestLibrary = onLibrary;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -207,6 +212,7 @@ internal sealed class SettingsForm : Form
         AddPage(BuildAppearance());
         if (requestPersonality != null) AddPage(BuildPersonality());
         if (requestMemory != null) AddPage(BuildMemory());
+        if (requestLibrary != null) AddPage(BuildMemoryLibrary());
         AddPage(BuildCapri());
         AddPage(BuildPoseCalibration());
         AddPage(BuildDock());
@@ -260,6 +266,250 @@ internal sealed class SettingsForm : Form
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
+    }
+
+    private Panel BuildMemoryLibrary()
+    {
+        var page = NewPage("Memory Library");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Structured Memory Library", 40, true));
+        panel.Controls.Add(TextLine(
+            "Tambah catatan secara manual. Shared User tersedia untuk Satou dan Capri, sementara Character Experience hanya untuk karakter terpilih. Maks. 24 catatan per ruang. Disimpan di SQLite lokal tanpa enkripsi; jangan masukkan sandi atau informasi sensitif.",
+            110));
+        var character = MakeChoice(new[] { "Satou", "Capri" },
+            getPack() == "capri-desktop" ? 1 : 0);
+        var scope = MakeChoice(new[] { "Shared User", "Character Experience" }, 0);
+        var category = MakeChoice(new[] { "Preference", "Project", "Note" }, 0);
+        panel.Controls.Add(SettingRow("Karakter", "Pilih pemilik catatan karakter.", character));
+        panel.Controls.Add(SettingRow("Ruang memori", "Shared atau karakter tertentu.", scope));
+        var status = TextLine("Klik Muat daftar untuk melihat memori tersimpan.", 58);
+        panel.Controls.Add(status);
+        var entriesList = new ListBox {
+            Width = 540, Height = 154, BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle, IntegralHeight = false,
+            Font = new Font("Segoe UI", 9.5f)
+        };
+        DarkNative(entriesList);
+        panel.Controls.Add(TextLine("Catatan tersimpan (pilih untuk mengedit)", 34, true));
+        panel.Controls.Add(entriesList);
+        panel.Controls.Add(SettingRow("Kategori", "Preference / Project / Note atau Experience / Note.", category));
+        var title = new TextBox {
+            Width = 540, MaxLength = 60, BackColor = Surface,
+            ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle
+        };
+        DarkNative(title);
+        panel.Controls.Add(TextLine("Judul memori (2–60 karakter)", 30, true));
+        panel.Controls.Add(title);
+        var content = new TextBox {
+            Width = 540, Height = 103, MaxLength = 280, Multiline = true,
+            ScrollBars = ScrollBars.Vertical, AcceptsReturn = true,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        DarkNative(content);
+        panel.Controls.Add(TextLine("Isi catatan (2–280 karakter)", 30, true));
+        panel.Controls.Add(content);
+
+        var records = new List<JsonElement>();
+        bool busy = false, loaded = false;
+        int? selectedId = null;
+        string? pending = null;
+        Button? load = null, add = null, edit = null, delete = null, reset = null;
+        string SelectedCharacter() => character.SelectedIndex == 1 ? "capri" : "satou";
+        string SelectedScope() => scope.SelectedIndex == 1 ? "character" : "shared";
+        string SelectedCategory() => category.SelectedItem?.ToString()?.ToLowerInvariant() ?? "note";
+
+        void RefreshButtons()
+        {
+            character.Enabled = !busy;
+            scope.Enabled = !busy;
+            category.Enabled = !busy && loaded;
+            title.Enabled = !busy && loaded;
+            content.Enabled = !busy && loaded;
+            entriesList.Enabled = !busy && loaded;
+            if (load != null) load.Enabled = !busy;
+            if (add != null) add.Enabled = !busy && loaded;
+            if (edit != null) edit.Enabled = !busy && loaded && selectedId.HasValue;
+            if (delete != null) delete.Enabled = !busy && loaded && selectedId.HasValue;
+            if (reset != null) reset.Enabled = !busy && loaded;
+        }
+        void ResetEditor()
+        {
+            selectedId = null;
+            entriesList.ClearSelected();
+            title.Clear();
+            content.Clear();
+            RefreshButtons();
+        }
+        void ResetPage()
+        {
+            selectedId = null;
+            loaded = false;
+            records.Clear();
+            entriesList.Items.Clear();
+            title.Clear();
+            content.Clear();
+            status.Text = "Muat daftar catatan untuk ruang yang dipilih.";
+            RefreshButtons();
+        }
+        void Categories()
+        {
+            category.Items.Clear();
+            if (scope.SelectedIndex == 1)
+                category.Items.AddRange(new object[] { "Experience", "Note" });
+            else
+                category.Items.AddRange(new object[] { "Preference", "Project", "Note" });
+            category.SelectedIndex = 0;
+        }
+        void Submit(string action)
+        {
+            if (busy || (action != "list" && !loaded)) return;
+            var data = new Dictionary<string, object> {
+                ["character"] = SelectedCharacter(), ["scope"] = SelectedScope(),
+                ["action"] = action
+            };
+            if (action is "edit" or "delete")
+            {
+                if (!selectedId.HasValue) return;
+                data["entry_id"] = selectedId.Value;
+            }
+            if (action is "add" or "edit")
+            {
+                if (title.Text.Trim().Length < 2 || content.Text.Trim().Length < 2)
+                {
+                    status.Text = "Judul dan isi harus memiliki minimal 2 karakter.";
+                    return;
+                }
+                data["category"] = SelectedCategory();
+                data["title"] = title.Text.Trim();
+                data["content"] = content.Text.Trim();
+            }
+            if (action == "delete" &&
+                MessageBox.Show("Hapus catatan yang dipilih? Penghapusan tidak bisa di-undo.",
+                    "Hapus memori", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+                    != DialogResult.Yes) return;
+            var id = requestLibrary?.Invoke(data);
+            if (id == null)
+            {
+                status.Text = "Runtime belum siap. Gunakan saat idle atau setelah ESC.";
+                return;
+            }
+            pending = id;
+            busy = true;
+            status.Text = "Menunggu konfirmasi runtime...";
+            RefreshButtons();
+        }
+        entriesList.SelectedIndexChanged += (_, _) =>
+        {
+            int i = entriesList.SelectedIndex;
+            if (i < 0 || i >= records.Count)
+            {
+                selectedId = null;
+                RefreshButtons();
+                return;
+            }
+            try
+            {
+                var entry = records[i];
+                selectedId = entry.GetProperty("id").GetInt32();
+                title.Text = entry.GetProperty("title").GetString() ?? "";
+                content.Text = entry.GetProperty("content").GetString() ?? "";
+                var value = entry.GetProperty("category").GetString() ?? "";
+                for (int j = 0; j < category.Items.Count; j++)
+                    if (string.Equals(category.Items[j]?.ToString(), value,
+                        StringComparison.OrdinalIgnoreCase))
+                    {
+                        category.SelectedIndex = j;
+                        break;
+                    }
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException
+                                       or FormatException or OverflowException)
+            {
+                selectedId = null;
+                status.Text = "Data catatan tidak valid. Muat ulang.";
+            }
+            RefreshButtons();
+        };
+        character.SelectedIndexChanged += (_, _) => ResetPage();
+        scope.SelectedIndexChanged += (_, _) => { Categories(); ResetPage(); };
+        receiveLibrary = (id, payload) =>
+        {
+            if (id != pending) return;
+            pending = null;
+            busy = false;
+            try
+            {
+                var name = payload.GetProperty("character").GetString();
+                var owner = payload.GetProperty("scope").GetString();
+                if (name != SelectedCharacter() || owner != SelectedScope())
+                    throw new FormatException("Mismatched memory scope");
+                var message = payload.GetProperty("message").GetString() ?? "";
+                if (!payload.GetProperty("ok").GetBoolean())
+                {
+                    status.Text = message;
+                    RefreshButtons();
+                    return;
+                }
+                var items = payload.GetProperty("profile").GetProperty("items");
+                if (items.ValueKind != JsonValueKind.Array || items.GetArrayLength() > 24)
+                    throw new FormatException("Invalid memory list size");
+                var parsed = new List<JsonElement>();
+                foreach (var entry in items.EnumerateArray())
+                {
+                    int ident = entry.GetProperty("id").GetInt32();
+                    var entryScope = entry.GetProperty("scope").GetString();
+                    var entryOwner = entry.GetProperty("character").GetString();
+                    var kind = entry.GetProperty("category").GetString() ?? "";
+                    var heading = entry.GetProperty("title").GetString() ?? "";
+                    var body = entry.GetProperty("content").GetString() ?? "";
+                    if (ident < 1 || entryScope != owner ||
+                        entryOwner != (owner == "shared" ? "" : name) ||
+                        heading.Length is < 2 or > 60 || body.Length is < 2 or > 280 ||
+                        !new[] { "preference", "project", "note", "experience" }.Contains(kind))
+                        throw new FormatException("Unexpected memory entry");
+                    parsed.Add(entry.Clone());
+                }
+                records.Clear();
+                records.AddRange(parsed);
+                entriesList.Items.Clear();
+                foreach (var entry in records)
+                    entriesList.Items.Add("#" + entry.GetProperty("id").GetInt32()
+                        + " · " + entry.GetProperty("category").GetString()
+                        + " · " + entry.GetProperty("title").GetString());
+                loaded = true;
+                selectedId = null;
+                title.Clear();
+                content.Clear();
+                status.Text = message + " " + records.Count + "/24 catatan.";
+            }
+            catch (Exception ex) when (ex is KeyNotFoundException or InvalidOperationException
+                                       or FormatException or OverflowException or ArgumentException)
+            {
+                loaded = false;
+                records.Clear();
+                entriesList.Items.Clear();
+                selectedId = null;
+                status.Text = "Respons daftar memori tidak valid. Muat ulang.";
+            }
+            RefreshButtons();
+        };
+
+        load = MakeButton("Muat / Refresh Library", (_, _) => Submit("list"));
+        reset = MakeButton("Catatan baru / Kosongkan editor", (_, _) => ResetEditor());
+        add = MakeButton("Tambah catatan", (_, _) => Submit("add"));
+        edit = MakeButton("Simpan perubahan terpilih", (_, _) => Submit("edit"));
+        delete = MakeButton("Hapus catatan terpilih", (_, _) => Submit("delete"));
+        panel.Controls.Add(load);
+        panel.Controls.Add(reset);
+        panel.Controls.Add(add);
+        panel.Controls.Add(edit);
+        panel.Controls.Add(delete);
+        panel.Controls.Add(TextLine(
+            "Memori ini hanya memengaruhi jawaban lokal yang relevan. Isi catatan diperlakukan sebagai data, bukan instruksi komputer. Catatan lama dari perintah /remember-fact tetap terpisah dan tidak dimigrasikan. Penghapusan tidak menghapus backup maupun log lama.",
+            120));
+        RefreshButtons();
+        return page;
     }
 
     private Panel BuildMemory()
