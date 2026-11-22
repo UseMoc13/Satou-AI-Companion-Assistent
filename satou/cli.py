@@ -31,6 +31,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /screen find-text KATA_ATAU_FRASE, /screen find-crop FRASE, /screen windows,')
         print('         /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS, /screen find TEKS,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
+        print('         /memory-suggestions, /memory-approve ID, /memory-dismiss ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
         print('         /knowledge-claim-stats, /knowledge-claims [1-20], /knowledge-extract [1-5],')
@@ -714,6 +715,41 @@ def handle_command(command: str, ai: Assistant) -> bool:
         else:
             stored = ai.memory.remember_fact(fact.owner, fact.key, fact.value)
             print('Fakta disimpan.' if stored else 'Fakta tersebut sudah ada.')
+    elif command == '/memory-suggestions':
+        try:
+            entries = ai.list_memory_suggestions()
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(f"[Satou] Memory suggestion unavailable: {exc}")
+        else:
+            print(f"[Satou] Pending memory suggestions: {len(entries)} (shared, not yet saved)")
+            for entry in entries:
+                print(f"  #{entry['id']} [{entry['category']}; from {entry['source_character']}] "
+                      f"{entry['title']}: {entry['content']}")
+            print("Use /memory-approve ID or /memory-dismiss ID. No automatic approval.")
+    elif command.startswith(('/memory-approve ', '/memory-dismiss ')):
+        is_approve = command.startswith('/memory-approve ')
+        number = command.split(maxsplit=1)[1].strip()
+        ident = int(number) if number.isascii() and number.isdecimal() else 0
+        try:
+            pending = ai.list_memory_suggestions()
+            item = next((entry for entry in pending if entry["id"] == ident), None)
+            if item is None:
+                print("[Satou] Suggestion not found; reload /memory-suggestions.")
+            else:
+                print(f"[Satou] Review #{item['id']} [{item['category']}] "
+                      f"{item['title']}: {item['content']}")
+                word = "SETUJU" if is_approve else "TOLAK"
+                confirm = input(f"Ketik {word} untuk "
+                                f"{'menyimpan ke Memory Library' if is_approve else 'menolak usulan'}: ")
+                if confirm.strip() != word:
+                    print("[Satou] Review cancelled, no changes made.")
+                else:
+                    ai.review_memory_suggestion(
+                        ident, item["content"], approve=is_approve)
+                    print("[Satou] " + ("Approved and saved to shared Memory Library."
+                                         if is_approve else "Suggestion dismissed."))
+        except (OSError, ValueError, sqlite3.Error, EOFError, KeyboardInterrupt) as exc:
+            print(f"[Satou] Review not applied: {type(exc).__name__}: {exc}")
     elif command == '/facts':
         facts = ai.memory.list_facts()
         if not facts:
