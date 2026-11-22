@@ -18,8 +18,9 @@ _LISTEN = re.compile(
 )
 _CORRECTION = re.compile(
     r"\b(?:maksudku|maksud saya|sebenarnya|yang benar|"
-    r"bukan (?:proyek|projek|project|itu|yang)|"
-    r"(?:itu|ini) (?:proyek|projek|project) baru|"
+    r"bukan (?:proyek|projek|project|tugas|aplikasi|itu|yang)|"
+    r"(?:itu|ini) (?:proyek|projek|project|tugas|aplikasi) baru|"
+    r"(?:proyek|projek|project|tugas|aplikasi) ini berbeda|"
     r"yang (?:tadi|kemarin) (?:berbeda|lain)|"
     r"aku (?:keliru|salah)|koreksi)\b", re.I,
 )
