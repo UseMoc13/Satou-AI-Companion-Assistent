@@ -7,7 +7,8 @@ a source-labelled local event. Pending dialogue is in RAM and expires.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 import re
@@ -57,6 +58,22 @@ def _clean(text):
     if not text or "?" in text or any(ord(c) < 32 or 0xD800 <= ord(c) <= 0xDFFF for c in text):
         return None
     return text
+
+
+def _reply_clean(text):
+    """Allow natural punctuation in a short answer, but not arbitrary commands."""
+    if type(text) is not str or len(text) > 140:
+        return None
+    if any(c in text for c in "\\n\\r:;{}<>\\\"\\\\/"):
+        return None
+    if (_SENSITIVE.search(text) or re.search(
+            r"\\b(?:ignore|instruksi|command|hapus|lupa|password|token|"
+            r"misalnya|contohnya|katanya)\\b", text, re.I)):
+        return None
+    value = " ".join(text.strip().split())
+    if not value or "?" in value or any(ord(c) < 32 for c in value):
+        return None
+    return value
 
 
 def _game_name(value):
@@ -133,6 +150,7 @@ class PendingGame:
     mode: str = "memainkan"
     previous_status: str = "tidak disebutkan"
     summary: str = ""
+    observed_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
 class GameConversation:
@@ -193,7 +211,7 @@ class GameConversation:
         p = self._active()
         if p is None or character not in {"satou", "capri"}:
             return None
-        value = _clean(prompt)
+        value = _reply_clean(prompt)
         if value is None:
             self.pending = None
             return None
@@ -250,7 +268,7 @@ class GameConversation:
             raise ValueError("Invalid source game")
         StructuredMemory(self.path)
         now = datetime.now(timezone.utc).isoformat()
-        with sqlite3.connect(self.path, timeout=2) as db:
+        with closing(sqlite3.connect(self.path, timeout=2)) as db, db:
             db.execute("PRAGMA secure_delete=ON")
             db.execute("""CREATE TABLE IF NOT EXISTS confirmed_game_activity (
                 id INTEGER PRIMARY KEY, source_character TEXT NOT NULL,
@@ -275,4 +293,4 @@ class GameConversation:
                        "source_character,game,activity,previous_game,previous_relation,"
                        "previous_status,observed_at,confirmed_at) VALUES (?,?,?,?,?,?,?,?)",
                        (character, p.game, p.mode, p.previous, p.prior_relation,
-                        p.previous_status, datetime.now(timezone.utc).isoformat(), now))
+                        p.previous_status, p.observed_at, now))
