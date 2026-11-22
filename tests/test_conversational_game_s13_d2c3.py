@@ -161,6 +161,22 @@ class GameConversationIntegrationTests(unittest.TestCase):
         self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
         self.assertIsNone(self.ai._game_conversation.pending)
 
+    def test_comma_consent_is_explicit(self):
+        self.seed_previous()
+        self.ask_new()
+        self.ai.reply("Belum tamat, cuma lagi ingin coba game lain dulu.")
+        answer, route = self.ai.reply("Ya, simpan.")
+        self.assertEqual(route, "companion-dialogue")
+        self.assertIn("Sudah kusimpan", answer)
+        self.assertEqual(len(self.ai._structured_store.list_entries("shared", "satou")), 1)
+
+    def test_bare_no_during_clarification_is_not_save_decision(self):
+        self.seed_previous()
+        self.ask_new()
+        self.ai.reply("Tidak.")
+        self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
+        self.assertIsNone(self.ai._game_conversation.pending)
+
     def test_decline_does_not_write_new_fact(self):
         self.seed_previous()
         self.ask_new()
