@@ -125,11 +125,14 @@ class Assistant:
         return tracker.summary()
 
     def clear_topic_stats(self):
-        """User-controlled reset without modifying other memory tables."""
-        tracker = self._topic_tracker()
-        if tracker is None:
-            raise ValueError("Topic Engagement nonaktif.")
+        """Explicit reset remains available even AFTER tracking is disabled."""
+        from satou.memory.topic_engagement import TopicEngagement
+        location = self.settings.data_dir / "topic_engagement.db"
+        if not location.is_file():
+            return False
+        tracker = TopicEngagement(location)
         tracker.clear()
+        return True
 
     def _observe_user_topic(self, prompt, *, enabled=False, backend="local"):
         if not enabled or backend == "cloud" or self._no_memory_requested(prompt):
