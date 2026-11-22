@@ -152,6 +152,13 @@ class ActivityScopeIntegrationTests(unittest.TestCase):
         self.assertNotIn("GROUNDING AKTIVITAS", messages[0]["content"])
         self.assertIn("Aurora", str(messages))  # previous history remains
 
+    def test_old_web_knowledge_is_not_retrieved_for_ambiguous_activity(self):
+        self.ai._knowledge_context = Mock(
+            return_value="Dugaan lama: Aurora adalah proyek aktif.")
+        self.ai.reply("Aku sedang memperbaiki bug Laravel pada proyekku.")
+        self.ai._knowledge_context.assert_not_called()
+        self.assertNotIn("Aurora", str(self.prompt()))
+
     def test_explicit_named_project_keeps_old_context(self):
         self.ai.reply("Aku sedang mengerjakan proyek Aurora.")
         messages = self.prompt()
@@ -208,6 +215,17 @@ class ActivityScopeIntegrationTests(unittest.TestCase):
         local_messages = self.prompt()
         self.assertNotIn("Aurora", str(local_messages))
         self.assertIn("GROUNDING AKTIVITAS", str(local_messages))
+
+    def test_voice_cloud_fallback_isolates_local_context(self):
+        self.ai.settings = replace(self.ai.settings, enable_cloud=True)
+        self.ai._free_cloud_chat = Mock(return_value=None)
+        chunks = list(self.ai.reply_stream(
+            "!cloud Aku lagi sibuk mengerjakan proyek."))
+        self.assertEqual(chunks, ["Wah, ", "proyeknya menarik."])
+        self.ai._free_cloud_chat.assert_called_once()
+        messages = self.ai.local.chat_stream.call_args.args[1]
+        self.assertIn("GROUNDING AKTIVITAS", str(messages))
+        self.assertNotIn("Aurora", str(messages))
 
     def test_fast_override_still_scopes_unnamed_projects(self):
         reply, backend = self.ai.reply("!fast Aku sedang mengerjakan proyek Python.")
