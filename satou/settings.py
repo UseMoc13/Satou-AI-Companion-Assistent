@@ -157,6 +157,9 @@ class Settings:
     # Requires Topic Tracking too; disabled by default, no LLM access.
     perception_enabled: bool = _flag("SATOU_PERCEPTION_ENABLED", False)
     perception_retention_days: int = int(os.getenv("SATOU_PERCEPTION_RETENTION_DAYS", "3"))
+    # S13-D2D3B: optional neutral context hints, never forced questions.
+    # Mode OFF by default. Requires Topic Tracking; Perception is optional.
+    initiative_mode: str = os.getenv("SATOU_INITIATIVE_MODE", "off").strip().lower()
     # v5.4: explicit read-only Brave search, no automatic network access
     web_search_mode: str = os.getenv("SATOU_WEB_SEARCH_MODE", "off").strip().lower()
     # v5.5: suggest (legacy), smart (local Qwen classifier + consent prompt)
