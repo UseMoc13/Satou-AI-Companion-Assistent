@@ -418,14 +418,30 @@ class Assistant:
             return
 
         if backend != "cloud" and prompt == text.strip():
+            # A consumed clarification changes state to awaiting consent.
+            # If its spoken response is cancelled or the generator is closed,
+            # restore the previous clarification; no unasked consent prompt.
+            from copy import copy
+            controller = self._conversation_engine()
+            old_pending = copy(controller.pending) if controller is not None else None
             control_reply = self._conversational_control(prompt, backend)
             if control_reply is not None:
-                if cancel is not None and cancel.is_set():
-                    return
-                yield control_reply
-                if cancel is not None and cancel.is_set():
-                    return
-                self._save_conversational_reply(prompt, control_reply)
+                consumed = False
+                try:
+                    if cancel is not None and cancel.is_set():
+                        return
+                    yield control_reply
+                    if cancel is not None and cancel.is_set():
+                        return
+                    self._save_conversational_reply(prompt, control_reply)
+                    consumed = True
+                finally:
+                    if (not consumed and old_pending is not None
+                            and old_pending.stage == "clarify"
+                            and controller is not None
+                            and controller.pending is not None
+                            and controller.pending.stage == "consent"):
+                        controller.pending = old_pending
                 return
 
         started = time.perf_counter()
