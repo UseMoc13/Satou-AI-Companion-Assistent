@@ -35,6 +35,29 @@ def _same_last_utterance(prompt: str, history) -> tuple[bool, bool]:
     return True, bool(re.search(r"[?？]", answer["content"]))
 
 
+# An intentionally narrow, local-only diagnostic. Never copy old replies
+# into a prompt. This is NOT a semantic model or a reply rewriter.
+_RECENT_HELP_OFFER = re.compile(
+    r"\\b(?:kalau|jika)\\s+(?:kamu\\s+)?(?:butuh|perlu)\\s+"
+    r"(?:bantuan|ide|saran|referensi|inspirasi)"
+    r"|\\b(?:mau|boleh)\\s+aku\\s+bantu\\b"
+    r"|\\baku\\s+(?:siap|bisa)\\s+(?:bantu|membantu)\\b"
+    r"|\\b(?:atau\\s+)?butuh\\s+bantuan\\b"
+    r"|\\bada\\s+.{0,35}\\b(?:bisa|ingin)\\s+(?:aku\\s+)?bantu\\b",
+    re.I,
+)
+
+
+def _repeated_activity_help_offer(prompt: str, history) -> bool:
+    """Only flag explicit offers after the *same* completed activity turn."""
+    repeat, _asked = _same_last_utterance(prompt, history)
+    if not repeat:
+        return False
+    previous_answer = history[-1]["content"]
+    return (0 < len(previous_answer) <= 1500
+            and bool(_RECENT_HELP_OFFER.search(previous_answer)))
+
+
 def natural_activity_guidance(prompt, history=(), *, hint_offered=False):
     """System guidance for ordinary, opt-in, local first-person updates.
 
@@ -89,6 +112,13 @@ def natural_activity_guidance(prompt, history=(), *, hint_offered=False):
         )
     repeated, last_question = _same_last_utterance(prompt, history)
     if repeated:
+        if _repeated_activity_help_offer(prompt, history):
+            guide += (
+                " Tawaran bantuan SUDAH muncul pada jawaban sebelumnya. "
+                "Jangan menawarkan bantuan lagi, termasuk dalam bentuk "
+                "parafrasa, pertanyaan, atau ajakan untuk membahas coding. "
+                "Tanggapi laporan pengguna tanpa membuka sesi bantuan baru."
+            )
         guide += (
             " Pesan pengguna SAMA dengan giliran sebelumnya. "
             "Jangan mengulang respons/tawaran yang sama, termasuk "
