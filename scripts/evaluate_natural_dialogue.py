@@ -46,6 +46,10 @@ def make_parser():
         "--ollama-url", default=DEFAULT_URL,
         help="Only http://127.0.0.1:PORT or http://localhost:PORT.")
     parser.add_argument(
+        "--repeat", type=int, choices=range(1, 6), default=1,
+        metavar="{1,2,3,4,5}",
+        help="Run each synthetic scenario and cooldown in 1-5 independent trials.")
+    parser.add_argument(
         "--metrics-only", action="store_true",
         help="Hide model-generated text; show heuristic counters only.")
     return parser
@@ -70,40 +74,45 @@ def main(argv=None, *, emit=print, run=execute_scenario,
                  f"hint yang diharapkan={'ya' if scenario.expected_hint else 'tidak'}")
         if args.cooldown:
             emit("  same-session-cooldown: dua giliran, hanya satu hint.")
+        if args.repeat > 1:
+            emit(f"  jumlah percobaan per kasus: {args.repeat}; tidak ada panggilan Ollama tanpa --live-local.")
         emit("[D2D3D] PLAN ONLY. Tidak ada panggilan Ollama. "
              "Gunakan --live-local untuk menjalankan Qwen nyata.")
         return 0
 
     results = []
-    for scenario in selected:
-        emit(f"[D2D3D] Running {scenario.code} ...")
-        try:
-            item = run(scenario, url=endpoint, model=args.model)
-        except Exception as exc:
-            # Do not echo raw exception body: local URLs/config may be sensitive.
-            emit(f"[D2D3D] ERROR {scenario.code}: {type(exc).__name__}. "
-                 "Periksa bahwa model sudah ada dan Ollama lokal aktif.")
-            return 1
-        if item["hint_offered"] != scenario.expected_hint:
-            emit(f"[D2D3D] FAIL {scenario.code}: policy changed.")
-            return 1
-        results.append(item)
-        f = item["flags"]
-        emit(f"  hint={'ya' if item['hint_offered'] else 'tidak'}; "
-             f"pertanyaan={f['question_marks']}; "
-             f"multi-pertanyaan={f['many_questions']}; "
-             f"pembuka-template={f['template_opener']}; "
-             f"asumsi-suka={f['assumed_liking']}; "
-             f"asumsi-sibuk={f['assumed_busy']}; "
-             f"proyek-lama={f['stale_project_name']}; "
-             f"pujian-generik={f['generic_praise_opener']}; "
-             f"tawaran-bantuan-generik={f['generic_help_offer']}")
-        p = item.get("policy", {})
-        emit(f"  policy_activity={p.get('activity_policy_active', False)}; "
-             f"pertanyaan_tanpa_diminta={p.get('unprompted_question', False)}; "
-             f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}")
-        if not args.metrics_only:
-            emit("  Qwen: " + terminal_safe(item["response"]))
+    for trial in range(1, args.repeat + 1):
+        if args.repeat > 1:
+            emit(f"[D2D3D] Trial {trial}/{args.repeat} (sandbox terpisah).")
+        for scenario in selected:
+            emit(f"[D2D3D] Running {scenario.code} ...")
+            try:
+                item = run(scenario, url=endpoint, model=args.model)
+            except Exception as exc:
+                # Do not echo raw exception body: local URLs/config may be sensitive.
+                emit(f"[D2D3D] ERROR {scenario.code}: {type(exc).__name__}. "
+                     "Periksa bahwa model sudah ada dan Ollama lokal aktif.")
+                return 1
+            if item["hint_offered"] != scenario.expected_hint:
+                emit(f"[D2D3D] FAIL {scenario.code}: policy changed.")
+                return 1
+            results.append(item)
+            f = item["flags"]
+            emit(f"  hint={'ya' if item['hint_offered'] else 'tidak'}; "
+                 f"pertanyaan={f['question_marks']}; "
+                 f"multi-pertanyaan={f['many_questions']}; "
+                 f"pembuka-template={f['template_opener']}; "
+                 f"asumsi-suka={f['assumed_liking']}; "
+                 f"asumsi-sibuk={f['assumed_busy']}; "
+                 f"proyek-lama={f['stale_project_name']}; "
+                 f"pujian-generik={f['generic_praise_opener']}; "
+                 f"tawaran-bantuan-generik={f['generic_help_offer']}")
+            p = item.get("policy", {})
+            emit(f"  policy_activity={p.get('activity_policy_active', False)}; "
+                 f"pertanyaan_tanpa_diminta={p.get('unprompted_question', False)}; "
+                 f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}")
+            if not args.metrics_only:
+                emit("  Qwen: " + terminal_safe(item["response"]))
     summary = summarize_results(results)
     emit(f"[D2D3D] Ringkasan {summary['cases']} kasus; "
          f"{summary['hint_offered']} hint ditawarkan; "
@@ -111,26 +120,45 @@ def main(argv=None, *, emit=print, run=execute_scenario,
     for flag, value in summary["flags"].items():
         emit(f"  {flag}: {value}")
 
+    cooldown_pairs = []
     if args.cooldown:
-        emit("[D2D3D] Running same-session cooldown ...")
-        try:
-            pair = run_pair(url=endpoint, model=args.model)
-        except Exception as exc:
-            emit(f"[D2D3D] ERROR cooldown: {type(exc).__name__}.")
-            return 1
-        for item in pair["steps"]:
-            emit(f"  step={item['step']}; hint={item['hint_offered']}; "
-                 f"questions={item['flags']['question_marks']}")
-            p = item.get("policy", {})
-            emit(f"    policy_activity={p.get('activity_policy_active', False)}; "
-                 f"pertanyaan_tanpa_diminta={p.get('unprompted_question', False)}; "
-                 f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}")
-            if not args.metrics_only:
-                emit("  Qwen: " + terminal_safe(item["response"]))
-        emit(f"  Jawaban identik: {pair['same_reply']} "
-             "(indikator repetisi, bukan nilai kualitas final).")
-        emit(f"  Tawaran bantuan berulang: {pair['repeated_help_offer']} "
-             "(indikator heuristik, wajib review manual).")
+        for trial in range(1, args.repeat + 1):
+            if args.repeat > 1:
+                emit(f"[D2D3D] Cooldown trial {trial}/{args.repeat}.")
+            emit("[D2D3D] Running same-session cooldown ...")
+            try:
+                pair = run_pair(url=endpoint, model=args.model)
+            except Exception as exc:
+                emit(f"[D2D3D] ERROR cooldown: {type(exc).__name__}.")
+                return 1
+            for item in pair["steps"]:
+                emit(f"  step={item['step']}; hint={item['hint_offered']}; "
+                     f"questions={item['flags']['question_marks']}")
+                p = item.get("policy", {})
+                emit(f"    policy_activity={p.get('activity_policy_active', False)}; "
+                     f"pertanyaan_tanpa_diminta={p.get('unprompted_question', False)}; "
+                     f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}")
+                if not args.metrics_only:
+                    emit("  Qwen: " + terminal_safe(item["response"]))
+            emit(f"  Jawaban identik: {pair['same_reply']} "
+                 "(indikator repetisi, bukan nilai kualitas final).")
+            emit(f"  Tawaran bantuan berulang: {pair['repeated_help_offer']} "
+                 "(indikator heuristik, wajib review manual).")
+            cooldown_pairs.append(pair)
+    if args.repeat > 1:
+        policy_rows = [row.get("policy", {}) for row in results]
+        active = [row for row in policy_rows if row.get("activity_policy_active")]
+        emit(f"[D2D3F.4] {len(results)} respons; {len(active)} laporan aktivitas.")
+        emit(f"  pelanggaran_pertanyaan={sum(bool(row.get('unprompted_question')) for row in active)}/{len(active)}")
+        emit(f"  pelanggaran_tawaran={sum(bool(row.get('unprompted_help_offer')) for row in active)}/{len(active)}")
+        if cooldown_pairs:
+            steps = [step for pair in cooldown_pairs for step in pair["steps"]]
+            active_steps = [step.get("policy", {}) for step in steps
+                            if step.get("policy", {}).get("activity_policy_active")]
+            emit(f"  cooldown_pertanyaan={sum(bool(row.get('unprompted_question')) for row in active_steps)}/{len(active_steps)}")
+            emit(f"  cooldown_tawaran={sum(bool(row.get('unprompted_help_offer')) for row in active_steps)}/{len(active_steps)}")
+            emit(f"  cooldown_tawaran_berulang={sum(bool(pair['repeated_help_offer']) for pair in cooldown_pairs)}/{len(cooldown_pairs)}")
+    # Counts are observational; sampled model outputs are not deterministic.
     emit("[D2D3D] Evaluasi selesai. Review manual masih diperlukan: "
          "pertanyaan natural atau mengganggu tidak dapat diputuskan oleh regex.")
     return 0
