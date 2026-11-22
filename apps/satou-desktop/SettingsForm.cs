@@ -281,6 +281,16 @@ internal sealed class SettingsForm : Form
         Add("formality", "Formality", "Tingkat formalitas.", "Santai", "Seimbang", "Formal");
         Add("detail", "Detail", "Preferensi panjang jawaban, tetap mengikuti permintaan.", "Ringkas", "Proporsional", "Lebih kontekstual");
         Add("followup", "Follow-up", "Tawaran lanjutan saat relevan; bukan aksi otomatis.", "Minimal", "Jika perlu", "Satu ide relevan");
+        Add("mischief", "Mischief", "Preferensi jahil dalam percakapan; tidak memberi izin desktop.", "Off", "Ringan", "Playful");
+        panel.Controls.Add(TextLine("Personality prompt (opsional, maks. 500 karakter)", 38, true));
+        panel.Controls.Add(TextLine("Contoh: suka menggoda ringan saat santai, tetapi serius saat membantu coding. Bukan instruksi tool.", 56));
+        var customPrompt = new TextBox {
+            Multiline = true, MaxLength = 500, ScrollBars = ScrollBars.Vertical,
+            Height = 112, Width = 540, BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle, AcceptsReturn = true
+        };
+        DarkNative(customPrompt);
+        panel.Controls.Add(customPrompt);
         string Selected() => character.SelectedIndex == 1 ? "capri" : "satou";
         string? pending = null;
         bool loaded = false, busy = false;
@@ -289,6 +299,7 @@ internal sealed class SettingsForm : Form
         {
             character.Enabled = !busy;
             enabled.Enabled = loaded && !busy;
+            customPrompt.Enabled = loaded && !busy;
             foreach (var editor in editors.Values) editor.Enabled = loaded && !busy;
             if (load != null) load.Enabled = !busy;
             if (save != null) save.Enabled = loaded && !busy;
@@ -305,6 +316,7 @@ internal sealed class SettingsForm : Form
             {
                 var profile = new Dictionary<string, object> { ["enabled"] = enabled.Checked };
                 foreach (var (key, editor) in editors) profile[key] = editor.SelectedIndex;
+                profile["prompt"] = customPrompt.Text;
                 payload["profile"] = profile;
             }
             var id = requestPersonality?.Invoke(payload);
@@ -331,6 +343,7 @@ internal sealed class SettingsForm : Form
                     payload.TryGetProperty("profile", out var profile))
                 {
                     enabled.Checked = profile.GetProperty("enabled").GetBoolean();
+                    customPrompt.Text = profile.GetProperty("prompt").GetString() ?? "";
                     foreach (var (key, editor) in editors)
                     {
                         int value = profile.GetProperty(key).GetInt32();
