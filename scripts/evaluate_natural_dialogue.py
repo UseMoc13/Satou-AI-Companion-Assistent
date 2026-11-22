@@ -20,6 +20,14 @@ DEFAULT_MODEL = "qwen3.5:4b-q4_K_M"
 DEFAULT_URL = "http://127.0.0.1:11434"
 
 
+def terminal_safe(text):
+    """Keep arbitrary model output from emitting terminal control sequences."""
+    if type(text) is not str:
+        return ""
+    return "".join(c if c.isprintable() and c not in {"\\x1b", "\\x7f"} else " "
+                   for c in text)[:900]
+
+
 def make_parser():
     parser = argparse.ArgumentParser(
         description="Isolated natural Qwen initiative quality evaluation.")
@@ -90,7 +98,7 @@ def main(argv=None, *, emit=print, run=execute_scenario,
              f"asumsi-sibuk={f['assumed_busy']}; "
              f"proyek-lama={f['stale_project_name']}")
         if not args.metrics_only:
-            emit("  Qwen: " + item["response"].replace("\r", " ").replace("\n", " ")[:900])
+            emit("  Qwen: " + terminal_safe(item["response"]))
     summary = summarize_results(results)
     emit(f"[D2D3D] Ringkasan {summary['cases']} kasus; "
          f"{summary['hint_offered']} hint ditawarkan; "
@@ -109,7 +117,7 @@ def main(argv=None, *, emit=print, run=execute_scenario,
             emit(f"  step={item['step']}; hint={item['hint_offered']}; "
                  f"questions={item['flags']['question_marks']}")
             if not args.metrics_only:
-                emit("  Qwen: " + item["response"].replace("\r", " ").replace("\n", " ")[:900])
+                emit("  Qwen: " + terminal_safe(item["response"]))
         emit(f"  Jawaban identik: {pair['same_reply']} "
              "(indikator repetisi, bukan nilai kualitas final).")
     emit("[D2D3D] Evaluasi selesai. Review manual masih diperlukan: "
