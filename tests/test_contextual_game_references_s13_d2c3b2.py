@@ -158,12 +158,19 @@ class BothGamesConversationTests(unittest.TestCase):
         self.assertEqual(self.notes(), [])
         self.assertIsNone(self.ai._game_conversation.pending)
 
-    def test_asking_what_both_games_means_does_not_auto_save(self):
+    def test_asking_what_both_games_means_keeps_grounded_pair(self):
         self.start()
         answer, backend = self.ai.reply("kedua gamenya apa yang kamu maksud ya?")
-        self.assertEqual(backend, "chat")
+        self.assertEqual(backend, "companion-dialogue")
+        self.assertIn("Hollow Knight dan Arknights", answer)
         self.assertEqual(self.notes(), [])
-        self.assertIsNone(self.ai._game_conversation.pending)
+        self.assertEqual(self.ai._game_conversation.pending.stage, "clarify")
+        confirmed, backend = self.ai.reply("ya, aku bermain kedua game tersebut")
+        self.assertEqual(backend, "companion-dialogue")
+        self.assertNotIn("Boleh kusimpan", confirmed)
+        self.assertEqual(len(self.notes()), 1)
+        self.assertEqual(self.notes()[0]["content"],
+                         "Sedang memainkan Hollow Knight dan Arknights.")
 
     def test_user_explicit_veto_overrides_both_games(self):
         self.start()
