@@ -764,6 +764,28 @@ class VoiceEngine:
         remains local and deterministic clock/arithmetic answers still work.
         """
         try:
+            # Managed Supertonic chat can synthesize while the same local
+            # model generates the rest of its answer. Retain legacy behavior.
+            if (getattr(self.settings, "character_id", "") in {"satou", "capri"}
+                    and getattr(self.settings, "tts_backend", "") == "supertonic"
+                    and getattr(self.settings, "llm_streaming", False)
+                    and getattr(self.settings, "supertonic_live_stream", False)
+                    and not cancel.is_set()
+                    and self._await_confirmation_audio_idle()):
+                from satou.voice.gui_stream import run_gui_stream
+                spoken = []
+                def on_chunk(piece):
+                    spoken.append(piece)
+                    try:
+                        feed.publish_voice_text("voice.partial", request_id, " ".join(spoken))
+                    except Exception:
+                        pass
+                run_gui_stream(
+                    self.assistant, text, self.settings, cancel,
+                    lambda answer, **kw: feed.publish_result(request_id, answer, **kw),
+                    lambda: self.events.put(("speaking", None)),
+                    on_chunk, lambda message: self.events.put(("warning", message)))
+                return
             chunks = self.assistant.reply_stream(text, cancel=cancel)
             answer = "".join(chunks)
             if cancel.is_set():
