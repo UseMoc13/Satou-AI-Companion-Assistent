@@ -3,6 +3,7 @@
 Mocks only: no LLM, Gemini API, web, microphone or GUI traffic.
 """
 from dataclasses import replace
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -122,7 +123,7 @@ class GameConversationIntegrationTests(unittest.TestCase):
         self.assertEqual(records[0]["title"], "Aktivitas: Arknights")
         self.assertIn("Sedang mencoba Arknights", records[0]["content"])
         self.assertIn("Hollow Knight belum tamat", records[0]["content"])
-        with sqlite3.connect(self.root / "satou.db") as db:
+        with closing(sqlite3.connect(self.root / "satou.db")) as db:
             rows = db.execute("SELECT source_character,game,activity,previous_game,"
                               "previous_relation,previous_status,observed_at,confirmed_at "
                               "FROM confirmed_game_activity").fetchall()
@@ -276,7 +277,7 @@ class GameConversationIntegrationTests(unittest.TestCase):
     def test_no_auto_save_when_only_current_activity_stated(self):
         self.seed_previous()
         self.ask_new()
-        with sqlite3.connect(self.root / "satou.db") as db:
+        with closing(sqlite3.connect(self.root / "satou.db")) as db:
             found = db.execute("SELECT name FROM sqlite_master WHERE "
                                "type='table' AND name='confirmed_game_activity'").fetchone()
         self.assertIsNone(found)
