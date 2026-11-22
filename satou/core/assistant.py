@@ -29,6 +29,8 @@ class Assistant:
                 from satou.memory.character_context import CharacterContext
                 self._persistent_context = CharacterContext(settings.data_dir / "character_context.db")
                 self.history = self._persistent_context.history(character_id)
+                if getattr(settings, "profile", False):
+                    print(f"[Profile] Character context restored: {character_id}, {len(self.history)//2} turns")
             except (OSError, ValueError, sqlite3.Error):
                 self._persistent_context = None
                 print("[Satou] Persistent context unavailable; continuing in session memory.")
@@ -45,6 +47,8 @@ class Assistant:
         if target not in self._character_histories and self._persistent_context is not None:
             try:
                 history = self._persistent_context.history(target)
+                if getattr(settings, "profile", False):
+                    print(f"[Profile] Character context restored: {target}, {len(history)//2} turns")
             except (OSError, ValueError, sqlite3.Error):
                 print("[Satou] Saved context unavailable for selected character.")
         return settings, memory, history
@@ -93,6 +97,24 @@ class Assistant:
             return []
         return self.history[-12:]
 
+    def _dialogue_recall(self, prompt):
+        if getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            return None
+        from satou.memory.dialogue_recall import dialogue_recall_reply
+        answer = dialogue_recall_reply(prompt, self.history)
+        if answer is not None and getattr(self.settings, "profile", False):
+            print("[Profile] Character dialogue recall: grounded user message")
+        return answer
+
+    def _dialogue_guidance(self, backend):
+        if (backend == "cloud" or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
+            return ""
+        from satou.memory.dialogue_recall import dialogue_guidance
+        history = self._history_for(backend)
+        if getattr(self.settings, "profile", False):
+            print(f"[Profile] Character dialogue context: {self.settings.character_id}, {len(history)} messages")
+        return "\n" + dialogue_guidance(history)
+
     def _identity_reply(self, prompt):
         from satou.core.character_session import identity_reply
         return identity_reply(prompt, getattr(self.settings, "character_id", ""))
@@ -114,7 +136,7 @@ class Assistant:
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if (getattr(self.settings, "companion_memory", True)
                     and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
-            )
+            ) or self._dialogue_recall(prompt)
             clock_answer = (memory_answer or arithmetic_reply(prompt)
                             or local_clock_reply(prompt) or game_intro_reply(prompt))
             if clock_answer is not None:
@@ -132,7 +154,7 @@ class Assistant:
                                       'game-intro' if game_intro_reply(prompt) is not None else
                                       'system-clock')
         context = self._memory_context(prompt)
-        msgs = [{'role':'system','content':self._system_prompt(context)}]
+        msgs = [{'role':'system','content':self._system_prompt(context) + self._dialogue_guidance(backend)}]
         # Optional local-only RAG. Never forward newly collected web
         # knowledge implicitly to a cloud model.
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
@@ -181,7 +203,7 @@ class Assistant:
                 memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
                 if (getattr(self.settings, "companion_memory", True)
                     and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
-            )
+            ) or self._dialogue_recall(prompt)
             quick_answer = (memory_answer or arithmetic_reply(prompt)
                             or local_clock_reply(prompt) or game_intro_reply(prompt))
             if quick_answer is not None:
@@ -190,7 +212,7 @@ class Assistant:
                 yield quick_answer
                 if cancel is not None and cancel.is_set():
                     return
-                self._save_stream_turn(prompt, quick_answer, backend=backend)
+                self._save_stream_turn(prompt, quick_answer)
                 return
 
         from satou.voice.response_budget import (
@@ -199,7 +221,7 @@ class Assistant:
         concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
         context = self._memory_context(prompt)
         msgs = [
-            {'role': 'system', 'content': self._system_prompt(context)},
+            {'role': 'system', 'content': self._system_prompt(context) + self._dialogue_guidance(backend)},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
         if getattr(self.settings, "character_id", "") in {"satou", "capri"}:
@@ -278,7 +300,10 @@ class Assistant:
             return
         if not answer.strip():
             raise ProviderError("Respons streaming kosong")
-        self._save_stream_turn(prompt, answer, backend=backend)
+        if backend == 'cloud':
+            self._save_stream_turn(prompt, answer, backend='cloud')
+        else:
+            self._save_stream_turn(prompt, answer)
 
     def reply_with_web(self, question: str, results) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.
