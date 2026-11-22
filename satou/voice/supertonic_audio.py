@@ -26,13 +26,36 @@ class TailAwareSentenceAccumulator:
     _boundary = re.compile(r"(?<=[.!?。！？])\s+")
     _clause = re.compile(r"(?<=[,;:])\s+")
 
-    def __init__(self, max_chars=145):
+    def __init__(self, max_chars=145, *, fast_opening=False):
         if not 30 <= max_chars <= 280:
             raise ValueError("Natural streaming target must be 30..280")
         self.max_chars = max_chars
         self.hard_chars = min(280, max_chars + 40)
         self.split_target = min(max_chars, self.hard_chars - 40)
         self.buffer = ""
+        self.fast_opening = bool(fast_opening)
+        self.emitted = False
+
+    def _opening_cut(self, boundary):
+        """Release a useful first clause only with a substantial known tail.
+
+        Never force a short opening at a word boundary. The remainder
+        follows the existing tail-aware rules. Applies once per reply.
+        """
+        if not self.fast_opening or self.emitted or self.split_target < 100:
+            return None
+        sentence_end = boundary.start() if boundary else len(self.buffer)
+        if sentence_end <= 110:
+            return None
+        for match in self._clause.finditer(self.buffer[:sentence_end]):
+            cut = match.start()
+            if 55 <= cut <= 90 and len(self.buffer[cut:sentence_end].strip()) >= 45:
+                # Require meaningful text on both sides, not numbers,
+                # a bare salutation, or a trailing one-word fragment.
+                if (len(self.buffer[:cut].split()) >= 7
+                        and len(self.buffer[cut:sentence_end].split()) >= 5):
+                    return cut
+        return None
 
     def _drain(self, final=False):
         ready = []
@@ -41,7 +64,10 @@ class TailAwareSentenceAccumulator:
             if not self.buffer:
                 break
             boundary = self._boundary.search(self.buffer)
-            if boundary and boundary.start() <= self.hard_chars:
+            opening = self._opening_cut(boundary)
+            if opening is not None:
+                cut = opening
+            elif boundary and boundary.start() <= self.hard_chars:
                 # Emit completed sentences immediately, as before.
                 cut = boundary.end()
             elif len(self.buffer) <= self.hard_chars:
@@ -75,6 +101,7 @@ class TailAwareSentenceAccumulator:
             self.buffer = self.buffer[cut:]
             if candidate:
                 ready.append(candidate)
+                self.emitted = True
         return ready
 
     def feed(self, token):
@@ -93,10 +120,10 @@ class CoalescingAccumulator:
     an optional tradeoff between first-audio latency and sound continuity.
     """
 
-    def __init__(self, max_chars: int = 145, min_chars: int = 35, *, tail_aware=False):
+    def __init__(self, max_chars: int = 145, min_chars: int = 35, *, tail_aware=False, fast_opening=False):
         if not 0 <= min_chars <= max_chars:
             raise ValueError("Invalid minimum Supertonic streaming chunk size")
-        self.sentences = (TailAwareSentenceAccumulator(max_chars) if tail_aware
+        self.sentences = (TailAwareSentenceAccumulator(max_chars, fast_opening=fast_opening) if tail_aware
                           else SentenceAccumulator(max_chars))
         self.max_chars = self.sentences.hard_chars if tail_aware else max_chars
         self.min_chars = min_chars
