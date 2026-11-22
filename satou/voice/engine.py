@@ -852,6 +852,48 @@ class VoiceEngine:
         self._confirmation_prompt_started = None
         print(f"[Satou] Active character: {self.settings.name} | Supertonic | preset={target}")
 
+    def _handle_personality(self, payload):
+        if not isinstance(payload, tuple) or len(payload) != 3:
+            return
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        import json
+        from satou.core.personality_profiles import (
+            validate_personality_request, personality_path, process_personality,
+        )
+        try:
+            valid = validate_personality_request(json.dumps({
+                "version": 1, "type": "persona.request", "request_id": ident,
+                "payload": data,
+            }))
+        except (TypeError, ValueError, OverflowError, RecursionError):
+            return
+        if valid is None or getattr(self.settings, "character_id", "") not in {"satou", "capri"}:
+            return
+
+        def respond(ok, message, profile=None):
+            try:
+                feed.publish_personality_result(ident, data["character"], ok, message, profile)
+            except Exception:
+                pass
+
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None and self._confirmation_worker.is_alive())):
+            respond(False, "Selesaikan respons atau tekan ESC dahulu.")
+            return
+        try:
+            profile = process_personality(personality_path(), data)
+        except (ValueError, TypeError, OSError, RecursionError) as exc:
+            respond(False, f"Personality tidak dapat diproses ({type(exc).__name__}).")
+            return
+        message = {"load": "Personality dimuat.",
+                   "save": "Personality disimpan. Berlaku pada respons berikutnya.",
+                   "reset": "Personality kembali ke gaya bawaan."}[data["action"]]
+        respond(True, message, profile)
+
     def _handle_studio(self, payload):
         if not isinstance(payload, tuple) or len(payload) != 3:
             return
@@ -913,6 +955,9 @@ class VoiceEngine:
         self._worker.start()
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "personality_request":
+            self._handle_personality(payload)
+            return True
         if action == "studio_request":
             self._handle_studio(payload)
             return True
