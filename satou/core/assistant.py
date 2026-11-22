@@ -148,6 +148,11 @@ class Assistant:
             {'role': 'system', 'content': self._system_prompt(context)},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
+        if getattr(self.settings, "character_id", "") in {"satou", "capri"}:
+            msgs.append({"role": "system", "content":
+                "Untuk audio yang responsif, awali jawaban dengan satu kalimat inti yang pendek dan lengkap. "
+                "Lanjutkan detail dalam kalimat berikutnya. Jangan menambahkan sapaan atau filler hanya untuk mempercepat audio. "
+                "Tetap ikuti format, jumlah butir, dan panjang yang diminta pengguna; jangan memecah kutipan persis."})
         from satou.voice.response_budget import voice_sleep_guidance
         sleep_hint = voice_sleep_guidance(prompt)
         if sleep_hint:
