@@ -58,3 +58,10 @@ implementations, inspired by the upstream VoiceFx feature set (Capri Desktop
 commit dff1a78fc22be9fb12e630d1aad1a3120f0609a8, app/Voice.cs), not verbatim
 ports or equivalent DSP. No upstream code, model binaries or voice assets
 added to Git. Use the previously documented licensed local voice pack only.
+
+## S13-B4 shared Supertonic and expanded DSP
+
+Character voice design now uses Supertonic for both characters, with original
+four-layer mixing and FIR tone shelving implemented in Satou. No additional
+third-party code or voice assets copied. Kokoro remains an explicit legacy
+option subject to the previously recorded license and attribution.
