@@ -13,7 +13,7 @@ from satou.evaluation.natural_dialogue import (
     DialogueScenario, SCENARIOS, analyze_response, execute_cooldown_pair,
     execute_scenario, scenario_ids, summarize_results, validate_loopback_url,
 )
-from scripts.evaluate_natural_dialogue import main
+from scripts.evaluate_natural_dialogue import main, terminal_safe
 
 
 class ScenarioValidationTests(unittest.TestCase):
@@ -241,6 +241,13 @@ class CLIValidationTests(unittest.TestCase):
         self.assertEqual(fake.call_count, 1)
         self.assertEqual(fake.call_args.kwargs["url"], "http://127.0.0.1:11434")
         self.assertTrue(any("Ringkasan 1 kasus" in x for x in out))
+
+    def test_model_output_cannot_inject_terminal_controls(self):
+        output = terminal_safe("Halo\x1b[31m\nDunia\x7f")
+        self.assertNotIn("\x1b", output)
+        self.assertNotIn("\n", output)
+        self.assertNotIn("\x7f", output)
+        self.assertIn("Halo", output)
 
     def test_cli_metrics_only_hides_generated_reply(self):
         out = []
