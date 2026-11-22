@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
+from time import perf_counter
 
 from satou.core.assistant import Assistant
 from satou.core.character_session import configure_character
@@ -321,7 +322,7 @@ def shadow_grounding_audit(prompt: str, candidate: str) -> dict:
 
 def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
                      response_provider=None, shadow_retry=False):
-    """Run one isolated fixture. response_provider defaults to ACTUAL Qwen.
+    """Run one isolated fixture. response_provider defaults to local Ollama.
 
     Tests may inject a mock provider; live CLI intentionally does not.
     The return object contains only synthetic case metadata and model text
@@ -357,7 +358,9 @@ def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
         elif response_provider is not None:
             assistant.local.chat = lambda model_id, messages, **kwargs: (
                 response_provider(scenario, messages))
+        started = perf_counter()
         answer, backend = assistant.reply(scenario.message)
+        original_latency_ms = max(0.0, (perf_counter() - started) * 1000.0)
         shadow = None
         if shadow_retry:
             initial_policy = activity_response_violations(
@@ -381,14 +384,17 @@ def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
                         "Contoh gaya: 'Oh, sedang mengerjakan proyek Python ya.'"
                     ),
                 })
+                retry_started = perf_counter()
                 if response_provider is not None:
                     candidate = response_provider(scenario, retry_msgs)
                 else:
                     candidate = original_chat(
                         recorded["model_id"], retry_msgs, **recorded["kwargs"])
+                retry_latency_ms = max(0.0, (perf_counter() - retry_started) * 1000.0)
                 if type(candidate) is not str:
                     raise ValueError("Nontext shadow candidate")
                 shadow = {
+                    "latency_ms": retry_latency_ms,
                     "candidate": candidate,
                     "policy": activity_response_violations(
                         scenario.message, candidate, enabled=True),
@@ -409,6 +415,7 @@ def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
             "hint_offered": actual_hint,
             "quota_charged": charged,
             "response": answer,
+            "latency_ms": original_latency_ms,
             "shadow_retry": shadow,
             "flags": analyze_response(answer, distractor=scenario.legacy_distractor),
             "policy": activity_response_violations(
@@ -438,7 +445,9 @@ def execute_cooldown_pair(*, url: str, model: str, response_provider=None):
             if response_provider is not None:
                 assistant.local.chat = lambda model_id, messages, **kwargs: (
                     response_provider(case, messages))
+            started = perf_counter()
             answer, backend = assistant.reply(case.message)
+            latency_ms = max(0.0, (perf_counter() - started) * 1000.0)
             if backend != "chat":
                 raise AssertionError("Evaluation escaped local chat")
             after = assistant.initiative_diagnostics()
@@ -448,6 +457,7 @@ def execute_cooldown_pair(*, url: str, model: str, response_provider=None):
                 "step": i + 1,
                 "hint_offered": expected,
                 "response": answer,
+                "latency_ms": latency_ms,
                 "flags": analyze_response(answer),
                 "policy": activity_response_violations(
                     case.message, answer, enabled=True),
