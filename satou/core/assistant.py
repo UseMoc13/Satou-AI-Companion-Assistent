@@ -30,6 +30,7 @@ class Assistant:
                 self._persistent_context = CharacterContext(settings.data_dir / "character_context.db")
                 self.history = self._persistent_context.history(character_id)
             except (OSError, ValueError, sqlite3.Error):
+                self._persistent_context = None
                 print("[Satou] Persistent context unavailable; continuing in session memory.")
 
     def prepare_character_switch(self, target):
@@ -42,7 +43,10 @@ class Assistant:
         memory = MemoryStore(settings.data_dir / "satou.db", character_id=target)
         history = list(self._character_histories.get(target, []))[-24:]
         if target not in self._character_histories and self._persistent_context is not None:
-            history = self._persistent_context.history(target)
+            try:
+                history = self._persistent_context.history(target)
+            except (OSError, ValueError, sqlite3.Error):
+                print("[Satou] Saved context unavailable for selected character.")
         return settings, memory, history
 
     def activate_character(self, prepared):
