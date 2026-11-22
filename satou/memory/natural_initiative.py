@@ -190,8 +190,10 @@ def diagnose_opportunity(prompt, prior_topics, perceptions=(), *,
         return {"reason": "no_allowed_category", "topic": ""}
     recurring = recurring_ready_topics(prior_topics, perceptions)
     if not recurring:
-        had_multiday = bool(recurring_ready_topics(prior_topics))
-        return {"reason": ("dismissed" if had_multiday
+        general = recurring_ready_topics(prior_topics, ())
+        if any(code in general for code in matched):
+            return {"reason": "dismissed", "topic": ""}
+        return {"reason": ("topic_not_ready" if general
                            else "insufficient_history"), "topic": ""}
     if not any(k in recurring for k in matched):
         general = recurring_ready_topics(prior_topics, ())
