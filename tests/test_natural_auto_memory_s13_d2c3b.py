@@ -187,8 +187,12 @@ class AutoDialogueTests(unittest.TestCase):
         self.ai._persistent_context.configure("satou", True)
         reply, backend = self.ai.reply(
             "Aku suka bermain Arknights, tapi jangan disimpan.")
-        self.assertEqual(backend, "chat")
-        self.assertEqual(reply, "Wah, menarik.")
+        # Plain privacy statements no longer pass through Qwen, since
+        # it once fabricated a claim that memory had already been saved.
+        self.assertEqual(backend, "companion-privacy")
+        self.assertIn("tidak akan kusimpan", reply)
+        self.ai.local.chat.assert_not_called()
+        self.assertEqual(self.ai.history, [])
         self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
         self.assertEqual(self.ai.list_memory_suggestions(), [])
         self.assertEqual(self.ai.memory.list_facts("user"), [])
