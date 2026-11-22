@@ -27,8 +27,8 @@ _DOING = re.compile(
 )
 _BUSY = re.compile(r"\b(?:sibuk|banyak\s+kerjaan|padat\s+(?:banget|jadwal))\b", re.I)
 _ACADEMIC_RELATION = re.compile(
-    r"\b(?:proyek|projek|project)(?:ku|nya)?\b.{0,60}"
-    r"\b(?:untuk|tugas|dari|mata\s+kuliah)\b.{0,24}"
+    r"\b(?:proyek|projek|project)(?:ku|nya)?\b[^.!?]{0,60}"
+    r"\b(?:untuk|tugas|dari|mata\s+kuliah)\b[^.!?]{0,24}"
     r"\b(?:kuliah|kampus|universitas)\b", re.I
 )
 _COURSEWORK = re.compile(
