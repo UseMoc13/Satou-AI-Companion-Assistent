@@ -83,7 +83,22 @@ def compatible_initiative_guidance(prompt: str, opportunity) -> str:
         return ""
     if classify_dialogue_intent(prompt) != "activity_update":
         return opportunity[1]
-    # Do not include a possibly personal category or text in this cue.
+    # Do not copy freeform source hints. Preserve only a fixed, allowlisted
+    # tentative-perception label: legacy tests and user transparency require
+    # the qualifier to remain visible, never upgraded to a fact.
+    perception_note = ""
+    if (opportunity[0] == "projects"
+            and "Kesan latar SEMENTARA, tidak terkonfirmasi:" in opportunity[1]):
+        from satou.memory.perception_signals import LABELS
+        for key in ("busy_with_project", "project_in_progress"):
+            label = LABELS[key][1]
+            if label in opportunity[1]:
+                perception_note = (
+                    "\nKesan latar SEMENTARA, tidak terkonfirmasi: "
+                    + label + ". Ini BUKAN fakta; jangan menganggap "
+                    "pengguna sibuk atau menanyakan konfirmasi."
+                )
+                break
     return (
         "\nINISIATIF KONTEKSTUAL OPSIONAL (laporan aktivitas): "
         "Kesempatan inisiatif diizinkan, tetapi pesan saat ini hanya "
@@ -91,4 +106,5 @@ def compatible_initiative_guidance(prompt: str, opportunity) -> str:
         "tawaran bantuan. Gunakan kesempatan ini hanya untuk membuat "
         "tanggapan singkat yang hangat dan tidak repetitif. "
         "Frekuensi topik sebelumnya bukan bukti preferensi atau emosi."
+        + perception_note
     )
