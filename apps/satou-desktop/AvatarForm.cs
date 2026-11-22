@@ -76,6 +76,7 @@ public sealed class AvatarForm : Form
     private string? managedPack;
     private string characterName;
     private string? pendingCharacterSwitch;
+    private string? pendingStudioRequest;
     private readonly System.Windows.Forms.Timer characterSwitchWatchdog = new() { Interval = 15000 };
     private readonly string legacyPack;
     private string status = "Preview only";
@@ -1997,7 +1998,8 @@ public sealed class AvatarForm : Form
                 () => { dock?.ResetPosition(); RecallAvatar(); },
                 () => behaviorPreferences, ApplyBehaviorPreferences,
                 RequestWalk, RequestVerticalMove, StopWalk, PreviewCalibrationPose,
-                managedPack == null ? null : RequestCharacterSwitch
+                managedPack == null ? null : RequestCharacterSwitch,
+                managedPack == null ? null : RequestStudio
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
@@ -2008,7 +2010,7 @@ public sealed class AvatarForm : Form
     {
         if (managedPack == null || target is not ("satou" or "capri") || closing)
             return "Pergantian membutuhkan sesi karakter aktif.";
-        if (pendingCharacterSwitch != null) return "Menunggu konfirmasi pergantian sebelumnya.";
+        if (pendingCharacterSwitch != null || pendingStudioRequest != null) return "Menunggu konfirmasi runtime sebelumnya.";
         var current = characterName == "Capri" ? "capri" : "satou";
         if (target == current) return "Karakter sudah aktif.";
         if (voicePhase != "idle" || dragging || chatPanel?.CanSwitchCharacter != true)
@@ -2064,9 +2066,22 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
+    private string? RequestStudio(Dictionary<string, object> payload)
+    {
+        if (managedPack == null || closing || pendingCharacterSwitch != null ||
+            pendingStudioRequest != null || voicePhase != "idle" || chatPanel?.CanSwitchCharacter != true)
+            return null;
+        var id = "studio-" + Guid.NewGuid().ToString("N");
+        if (!WriteGuiPacket(JsonSerializer.Serialize(new {
+            version = 1, type = "studio.request", request_id = id, payload
+        }))) return null;
+        pendingStudioRequest = id;
+        return id;
+    }
+
     private bool SendTypedChat(string requestId, string question)
     {
-        if (pendingCharacterSwitch != null) return false;
+        if (pendingCharacterSwitch != null || pendingStudioRequest != null) return false;
         return WriteGuiPacket(JsonSerializer.Serialize(new {
             version = 1, type = "chat.submit", request_id = requestId,
             payload = new { text = question },
@@ -2452,6 +2467,20 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
+                if (packetType == "studio.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var studioId) ||
+                        studioId.ValueKind != JsonValueKind.String) continue;
+                    var ident = studioId.GetString();
+                    var result = payload.Clone();
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed || ident == null || pendingStudioRequest != ident) return;
+                            pendingStudioRequest = null;
+                            settingsPanel?.ApplyStudioResult(ident, result);
+                        }));
+                    continue;
+                }
                 if (packetType == "character.result")
                 {
                     if (!root.TryGetProperty("request_id", out var switchId) ||
