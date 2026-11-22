@@ -1,4 +1,4 @@
-"""S13-B3 standalone local Voice Studio. No LLM, mic or tool access."""
+"""S13-B4 standalone local Supertonic Voice Studio. No LLM, mic or tool access."""
 import argparse
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -11,7 +11,6 @@ from tkinter import ttk, messagebox
 from satou.core.characters import character_profile
 from satou.voice.studio_profiles import StudioProfile, defaults, load_profile, save_profile
 from satou.voice.runtime_style import render_style, voice_settings
-from satou.voice.hybrid_backend import speak_hybrid
 from satou.voice.tts import _play_file
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,8 +18,6 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("--model-dir", type=Path, default=ROOT / "workspace/voice/capri-voice-1")
-    p.add_argument("--kokoro-python", type=Path, default=ROOT / ".venv-kokoro/Scripts/python.exe")
     p.add_argument("--ffmpeg", type=Path)
     args = p.parse_args()
     path = ROOT / "workspace/voice/studio-presets.json"
@@ -59,11 +56,11 @@ def main():
 
     def read():
         data = {k: v.get() for k, v in values.items()}
-        for k in ("speed", "delay1", "delay2", "robot", "glitch", "kokoro_speaker"):
+        for k in ("speed", "delay1", "delay2", "delay3", "delay4", "robot", "glitch", "kokoro_speaker"):
             data[k] = round(data[k])
-        for k in ("main_pitch", "pitch1", "pitch2"):
+        for k in ("main_pitch", "pitch1", "pitch2", "pitch3", "pitch4", "warmth_db", "brightness_db", "output_db"):
             data[k] = round(data[k] * 2) / 2
-        for k in ("gain1", "gain2"):
+        for k in ("gain1", "gain2", "gain3", "gain4"):
             data[k] = round(data[k], 2)
         return StudioProfile(**data).validate()
 
@@ -97,8 +94,7 @@ def main():
 
     def worker(char, text, lang, preset, dry):
         try:
-            selected = character_profile(char)
-            key = (char, text, lang, preset.supertonic_voice, preset.kokoro_speaker)
+            key = (char, text, lang, preset.supertonic_voice)
             if key not in cache:
                 # Cache only one short dry sample per character/text in
                 # this temporary session. Never cache personal conversations.
@@ -109,26 +105,17 @@ def main():
                 import shutil
                 from satou.settings import Settings
                 from satou.voice.supertonic_backend import speak_supertonic, WORKER as st_worker
-                from satou.voice.kokoro_backend import WORKER as ko_worker
                 base = Settings()
-                config = voice_settings(base, preset, hybrid_language=lang,
-                    supertonic_language=lang, kokoro_python=str(args.kokoro_python),
-                    kokoro_model_dir=str(args.model_dir))
+                config = voice_settings(base, preset, supertonic_language=lang)
                 def capture(wav, event, on_speaking=None):
                     dest = work / f"dry-{len(paths)}.wav"
                     shutil.copyfile(wav, dest)
                     paths.append(dest)
                     return 0.
                 try:
-                    if selected.id == "capri":
-                        dry_preset = replace(preset, enabled=False, main_pitch=0,
-                                             speed=100, robot=0, glitch=0)
-                        speak_hybrid(text, config, cancel, player=capture, preset=dry_preset)
-                    else:
-                        speak_supertonic(text, config, cancel, player=capture)
+                    speak_supertonic(text, config, cancel, player=capture)
                 finally:
                     st_worker.close()
-                    ko_worker.close()
                 if not paths or cancel.is_set():
                     return
                 cache[key] = paths
@@ -222,11 +209,7 @@ def main():
     ttk.Combobox(voices, textvariable=values["supertonic_voice"],
                  values=("inherit", "F1", "F2", "F3", "F4", "F5"), width=8,
                  state="readonly").pack(side="left")
-    ttk.Label(voices, text="Kokoro ID").pack(side="left", padx=(8, 2))
-    ttk.Combobox(voices, textvariable=values["kokoro_speaker"],
-                 values=("-1", "53", "2", "6", "21"), width=6,
-                 state="readonly").pack(side="left")
-    ttk.Label(body, text="Kokoro: -1=inherit, 53=Her own, 2=Bright, 6=Sly, 21=Sharp.").pack(anchor="w")
+    ttk.Label(body, text="Supertonic for both characters (ID / EN).").pack(anchor="w")
     ttk.Entry(body, textvariable=sample).pack(fill="x", pady=8)
     ttk.Checkbutton(body, text="Enable voice layers", variable=values["enabled"]).pack(anchor="w")
 
@@ -238,7 +221,8 @@ def main():
         readout.pack(side="right")
         def display(*_):
             value = values[key].get()
-            if key in ("main_pitch", "pitch1", "pitch2"):
+            if key in ("main_pitch", "pitch1", "pitch2", "pitch3", "pitch4",
+                       "warmth_db", "brightness_db", "output_db"):
                 value = round(value * 2) / 2
             readout.configure(text=f"{value:.{digits}f}")
         values[key].trace_add("write", display)
@@ -249,20 +233,32 @@ def main():
     main_group.pack(fill="x", pady=5)
     slider(main_group, "Pitch (semitones)", "main_pitch", -6, 6, 1)
     slider(main_group, "Speed (%)", "speed", 70, 150, 0)
-    for i in (1, 2):
-        frame = ttk.LabelFrame(body, text=f"Layer {i}", padding=8)
+    for i in (1, 2, 3, 4):
+        frame = ttk.LabelFrame(body, text=f"Layer {i}" + (" (optional; gain 0 = off)" if i > 2 else ""), padding=8)
         frame.pack(fill="x", pady=5)
         slider(frame, "Pitch (semitones)", f"pitch{i}", -12, 12, 1)
         slider(frame, "Delay (ms)", f"delay{i}", 0, 250, 0)
         slider(frame, "Gain", f"gain{i}", 0, 1, 2)
+    tone = ttk.LabelFrame(body, text="Voice tone and output", padding=8)
+    tone.pack(fill="x", pady=5)
+    slider(tone, "Warmth (dB)", "warmth_db", -6, 6, 1)
+    slider(tone, "Brightness (dB)", "brightness_db", -6, 6, 1)
+    slider(tone, "Output (dB)", "output_db", -6, 6, 1)
     fx = ttk.LabelFrame(body, text="Digital effects (optional)", padding=8)
     fx.pack(fill="x", pady=5)
     slider(fx, "Robot (%)", "robot", 0, 100, 0)
     slider(fx, "Glitch (%)", "glitch", 0, 100, 0)
     presets = ttk.Frame(footer)
     presets.pack(fill="x", pady=5)
-    ttk.Button(presets, text="Capri defaults", command=lambda: show(replace(defaults(), enabled=values["enabled"].get()))).pack(side="left")
-    ttk.Button(presets, text="Soft layers", command=lambda: show(defaults("soft"))).pack(side="left", padx=5)
+    def apply_preset(kind):
+        current = read()
+        candidate = defaults(kind)
+        # Only audio effect parameters reset. Keep speaker selection.
+        show(replace(candidate, supertonic_voice=current.supertonic_voice,
+                     kokoro_speaker=current.kokoro_speaker))
+    ttk.Button(presets, text="Reset DSP", command=lambda: apply_preset("capri")).pack(side="left")
+    ttk.Button(presets, text="Natural", command=lambda: apply_preset("natural")).pack(side="left", padx=4)
+    ttk.Button(presets, text="Four layers", command=lambda: apply_preset("four_layers")).pack(side="left", padx=4)
     ttk.Button(presets, text="Save character", command=save).pack(side="right")
     controls = ttk.Frame(footer)
     controls.pack(fill="x", pady=5)
