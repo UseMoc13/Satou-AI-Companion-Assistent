@@ -28,6 +28,27 @@ class NaturalStylePolicyTests(unittest.TestCase):
         self.assertIn("Boleh menjawab TANPA pertanyaan", guide)
         self.assertIn("Hint inisiatif boleh dipakai atau diabaikan", guide)
 
+    def test_activity_guidance_discourages_help_loops_and_false_memory(self):
+        guide = natural_activity_guidance(
+            "Aku lagi mengerjakan proyek Python.", hint_offered=True)
+        self.assertIn("bukan sebagai tiket debugging", guide)
+        self.assertIn("Jangan mengarang riwayat", guide)
+        self.assertIn("beberapa hari terakhir", guide)
+        self.assertIn("bahasa Indonesia sederhana", guide)
+        self.assertIn("jangan menyimpulkan pengguna sibuk", guide.lower())
+
+    def test_cooldown_and_repeat_discourage_semantic_paraphrases(self):
+        history = [
+            {"role": "user", "content": "Aku sedang mengerjakan proyek Python."},
+            {"role": "assistant", "content": "Butuh bantuan debug?"},
+        ]
+        guide = natural_activity_guidance(
+            "Aku sedang mengerjakan proyek Python.",
+            history, hint_offered=False)
+        self.assertIn("Tidak perlu menawarkan bantuan lagi", guide)
+        self.assertIn("parafrasa", guide)
+        self.assertIn("TANPA pertanyaan baru", guide)
+
     def test_no_hint_discourages_unrequested_followups(self):
         guide = natural_activity_guidance(
             "Aku lagi mengerjakan proyek Python.", hint_offered=False)
