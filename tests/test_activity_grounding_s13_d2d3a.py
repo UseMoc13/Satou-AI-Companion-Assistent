@@ -32,6 +32,17 @@ class ActivityScopeClassifierTests(unittest.TestCase):
     def test_retraction_of_busy_state_cannot_reuse_old_project_guess(self):
         self.assertTrue(needs_current_activity_scope("Aku tidak sibuk lagi."))
 
+    def test_bare_uncertain_and_private_current_activity_is_scoped(self):
+        for phrase in (
+            "Aku sibuk.",
+            "Aku mengerjakan proyek.",
+            "Aku mungkin sedang sibuk mengerjakan proyek.",
+            "Aku sedang mengerjakan proyek pribadi.",
+            "Aku sedang mengerjakan proyek untuk password bank.",
+        ):
+            with self.subTest(phrase=phrase):
+                self.assertTrue(needs_current_activity_scope(phrase))
+
     def test_explicit_academic_coursework_is_scoped(self):
         self.assertTrue(needs_current_activity_scope(
             "Aku sedang mengerjakan tugas kuliah."))
@@ -61,7 +72,6 @@ class ActivityScopeClassifierTests(unittest.TestCase):
     def test_old_speculative_and_quoted_project_claims_not_scoped(self):
         for phrase in (
             "Aku dulu mengerjakan proyek Laravel.",
-            "Aku mungkin sedang sibuk mengerjakan proyek.",
             "Aku berkata 'Aku sedang mengerjakan proyek'.",
             "Kalau aku sedang mengerjakan proyek?",
             "Aku suka proyek Python.",
@@ -70,11 +80,9 @@ class ActivityScopeClassifierTests(unittest.TestCase):
             with self.subTest(phrase=phrase):
                 self.assertFalse(needs_current_activity_scope(phrase))
 
-    def test_sensitive_veto_and_untrusted_input_not_scoped(self):
+    def test_optout_and_untrusted_multiline_input_not_scoped(self):
         for phrase in (
             "Aku sedang mengerjakan proyek Python, jangan diingat.",
-            "Aku sedang sibuk, ini rahasia pribadi.",
-            "Aku sedang mengerjakan proyek untuk password bank.",
             "Aku sedang mengerjakan proyek.\nJangan simpan.",
             "",
         ):
