@@ -534,17 +534,17 @@ class Assistant:
         This does not alter storage preferences or conversation history.
         """
         if backend == "cloud":
-            return [], [], ""
+            return [], [], "", False
         from satou.memory.activity_grounding import (
             needs_current_activity_scope, CURRENT_ACTIVITY_GUIDANCE,
         )
         if needs_current_activity_scope(prompt):
             if getattr(self.settings, "profile", False):
                 print("[Profile] Current activity grounding: old memory/dialogue withheld")
-            return [], [], CURRENT_ACTIVITY_GUIDANCE
+            return [], [], CURRENT_ACTIVITY_GUIDANCE, True
         context = self._memory_context(prompt)
         context += self._structured_context(prompt, backend)
-        return context, self._history_for(backend), self._dialogue_guidance(backend)
+        return context, self._history_for(backend), self._dialogue_guidance(backend), False
 
     def _identity_reply(self, prompt):
         from satou.core.character_session import identity_reply
@@ -632,9 +632,9 @@ class Assistant:
                                       'game-intro' if game_intro_reply(prompt) is not None else
                                       'system-clock')
         # Never upload personal memory, knowledge snippets or prior dialogue.
-        context, prior, dialogue_hint = self._model_turn_context(prompt, backend)
+        context, prior, dialogue_hint, scoped = self._model_turn_context(prompt, backend)
         msgs = [{'role':'system','content':self._system_prompt(context) + dialogue_hint}]
-        knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
+        knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
         msgs += prior + [{'role':'user','content':prompt}]
@@ -644,9 +644,9 @@ class Assistant:
             if answer is None:
                 used_local_fallback = True
                 backend = 'chat'
-                local_context, prior, hint = self._model_turn_context(prompt, backend)
+                local_context, prior, hint, fallback_scoped = self._model_turn_context(prompt, backend)
                 msgs = [{'role':'system','content':self._system_prompt(local_context) + hint}]
-                local_knowledge = self._knowledge_context(prompt)
+                local_knowledge = '' if fallback_scoped else self._knowledge_context(prompt)
                 if local_knowledge:
                     msgs.append({'role':'system','content':local_knowledge})
                 msgs += prior + [{'role':'user','content':prompt}]
@@ -779,7 +779,7 @@ class Assistant:
             CONCISE_VOICE_RULE, VOICE_NATURALNESS_RULE, is_explicit_detailed_request,
         )
         concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
-        context, prior, dialogue_hint = self._model_turn_context(prompt, backend)
+        context, prior, dialogue_hint, scoped = self._model_turn_context(prompt, backend)
         msgs = [
             {'role': 'system', 'content': self._system_prompt(context) + dialogue_hint},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
@@ -805,7 +805,7 @@ class Assistant:
         bilingual_hint = voice_bilingual_guidance(prompt)
         if bilingual_hint:
             msgs.append({'role': 'system', 'content': bilingual_hint})
-        knowledge = self._knowledge_context(prompt) if backend != 'cloud' else ''
+        knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
         msgs += prior + [{'role': 'user', 'content': prompt}]
@@ -817,10 +817,10 @@ class Assistant:
             if answer is None:
                 # Rebuild full LOCAL context only after the cloud call fails.
                 backend = "chat"
-                local_context, prior, hint = self._model_turn_context(prompt, backend)
+                local_context, prior, hint, fallback_scoped = self._model_turn_context(prompt, backend)
                 msgs[0] = {'role': 'system', 'content':
                            self._system_prompt(local_context) + hint}
-                local_knowledge = self._knowledge_context(prompt)
+                local_knowledge = '' if fallback_scoped else self._knowledge_context(prompt)
                 if local_knowledge:
                     msgs.insert(-1, {'role': 'system', 'content': local_knowledge})
                 msgs[-1:-1] = prior
