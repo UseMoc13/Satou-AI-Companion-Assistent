@@ -61,7 +61,7 @@ def effect_wav(source, output, robot, glitch):
     with wave.open(str(source), "rb") as f:
         rate, frames = f.getframerate(), f.getnframes()
         if (f.getnchannels() != 1 or f.getsampwidth() != 2 or f.getcomptype() != "NONE"
-                or not 16000 <= rate <= 48000 or not 0 < frames <= 61 * rate):
+                or not 16000 <= rate <= 48000 or not 0 < frames <= 62 * rate):
             raise ValueError("Invalid effect WAV")
         data = f.readframes(frames)
         if len(data) != frames * 2:
