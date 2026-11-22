@@ -231,7 +231,10 @@ class StructuredMemory:
         if not items:
             return None
         entries = "; ".join(f"{item['title']}: {item['content']}" for item in items[:3])
-        return "Berdasarkan memori yang kamu simpan: " + entries + "."
+        # Contents are user-authored and may already end in punctuation.
+        # Do not append a second full stop to complete sentences.
+        ending = "" if entries.endswith((".", "!", "?")) else "."
+        return "Berdasarkan memori yang kamu simpan: " + entries + ending
 
 
 def validate_library_request(line):
