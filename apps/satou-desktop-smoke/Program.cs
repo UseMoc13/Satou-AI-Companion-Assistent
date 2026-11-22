@@ -114,6 +114,28 @@ try
         ["SATOU_SUPERTONIC_SPEED"] = "NaN",
     }, out _), "unsafe floating point speed rejected");
 
+    // D2C3B: deliberate local Memory Review / Auto mode switching.
+    Verify(inputs["SATOU_MEMORY_AUTO_SAVE_ENABLED"] == "false",
+           "automatic memory defaults OFF");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MEMORY_SUGGEST_ENABLED"] = "true",
+        ["SATOU_MEMORY_CONVERSATIONAL_ENABLED"] = "true",
+        ["SATOU_MEMORY_AUTO_SAVE_ENABLED"] = "true",
+        ["SATOU_COMPANION_AUTO_CAPTURE"] = "false",
+    }, out _), "explicit local auto-memory mode can be saved");
+    var autoValues = SafeEnvSettings.Read(root);
+    Verify(autoValues["SATOU_MEMORY_AUTO_SAVE_ENABLED"] == "true" &&
+           autoValues["SATOU_MEMORY_SUGGEST_ENABLED"] == "true" &&
+           autoValues["SATOU_COMPANION_AUTO_CAPTURE"] == "false",
+           "auto-mode settings round trip via allowlisted env");
+    Verify(File.ReadAllText(Path.Combine(root, ".env")).Contains(
+           "GEMINI_API_KEY=private_dummy_secret"),
+           "memory mode change never leaks or overwrites Gemini key");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MEMORY_AUTO_SAVE_ENABLED"] = "TRUE;enable cloud",
+    }, out _), "tampered memory toggle rejected");
+
+
     Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
         ["SATOU_VOICE_TOOL_EXECUTE"] = "true",
     }, out _), "sensitive voice tool permission cannot be enabled from GUI");
