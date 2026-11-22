@@ -23,7 +23,7 @@ def choose_character(initial="satou"):
         initial = "satou"
     root = tk.Tk()
     root.title("Satou & Capri | Character")
-    root.geometry("430x270")
+    root.geometry("460x320")
     root.resizable(False, False)
     selected = tk.StringVar(value=initial)
     result = None
