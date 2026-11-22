@@ -67,7 +67,8 @@ def _reply_clean(text):
         return None
     if any(c in text for c in '\n\r:;{}<>"\\/'):
         return None
-    if (_SENSITIVE.search(text) or re.search(
+    if (_SENSITIVE.search(text) or re.search(r"(?:https?://|www\\.|@|\\d{7,})", text, re.I)
+            or re.search(
             r"\b(?:ignore|instruksi|command|hapus|lupa|password|token|"
             r"misalnya|contohnya|katanya)\b", text, re.I)):
         return None
@@ -254,6 +255,12 @@ class GameConversation:
             p.previous_status = "belum tamat"
         elif re.search(r"\b(?:sudah|udah) tamat\b", lower):
             p.previous_status = "sudah tamat"
+        # Reject contradictory framing rather than guessing which game
+        # the user meant. 'Belum tamat' is the only allowed negated status.
+        if re.search(r"\b(?:nggak|gak|ga|enggak|tidak|bukan)\s+"
+                     r"(?:main|bermain|coba|bosen|bosan|karena|suka)\b", lower):
+            self.pending = None
+            return None
         if ("coba" in lower or "ganti" in lower or "pindah" in lower):
             p.mode = "mencoba"
         elif re.search(r"\b(?:dua-duanya|keduanya)\b", lower):
@@ -263,7 +270,8 @@ class GameConversation:
             p.reason = "ingin variasi karena bosan"
         elif re.search(r"\b(?:ganti suasana|suasana baru)\b", lower):
             p.reason = "ingin suasana baru"
-        elif p.previous_status == "tidak disebutkan":
+        if (p.previous_status == "tidak disebutkan"
+                and not p.reason and not any(x in lower for x in ("coba","ganti","pindah","dua-duanya","keduanya"))):
             self.pending = None
             return None
         if (len(value) > 120 or _SENSITIVE.search(value)
@@ -302,7 +310,7 @@ class GameConversation:
         if p is None or p.stage != "auto_ready":
             return None
         try:
-            self.save_confirmed(p, character)
+            self.save_confirmed(p, character, policy="automatic")
         except (ValueError, OSError, sqlite3.Error):
             return ("Catatan baru belum tersimpan karena ada data serupa atau penyimpanan "
                     "lokal tidak tersedia. Periksa Memory Library.")
@@ -310,7 +318,9 @@ class GameConversation:
             self.pending = None
         return None
 
-    def save_confirmed(self, p, character):
+    def save_confirmed(self, p, character, *, policy="explicit"):
+        if policy not in {"explicit", "automatic"}:
+            raise ValueError("Invalid memory approval policy")
         if character not in {"satou", "capri"}:
             raise ValueError("Invalid character")
         if type(p) is not PendingGame or not p.summary:
@@ -331,7 +341,15 @@ class GameConversation:
                 game TEXT NOT NULL, activity TEXT NOT NULL,
                 previous_game TEXT NOT NULL, previous_relation TEXT NOT NULL,
                 previous_status TEXT NOT NULL, observed_at TEXT NOT NULL,
-                confirmed_at TEXT NOT NULL)""")
+                confirmed_at TEXT NOT NULL,
+                save_policy TEXT NOT NULL DEFAULT 'explicit'
+                    CHECK(save_policy IN ('explicit','automatic')))""")
+            # Older D2C3A databases lack the policy column; preserve all
+            # confirmed records as explicit and make provenance unambiguous.
+            fields = {row[1] for row in db.execute("PRAGMA table_info(confirmed_game_activity)")}
+            if "save_policy" not in fields:
+                db.execute("ALTER TABLE confirmed_game_activity ADD COLUMN "
+                           "save_policy TEXT NOT NULL DEFAULT 'explicit'")
             db.execute("BEGIN IMMEDIATE")
             if db.execute("SELECT 1 FROM managed_memory WHERE scope='shared' "
                           "AND character='' AND category='note' AND title=? COLLATE NOCASE",
@@ -347,6 +365,7 @@ class GameConversation:
                        (title, content, now, now))
             db.execute("INSERT INTO confirmed_game_activity("
                        "source_character,game,activity,previous_game,previous_relation,"
-                       "previous_status,observed_at,confirmed_at) VALUES (?,?,?,?,?,?,?,?)",
+                       "previous_status,observed_at,confirmed_at,save_policy) "
+                       "VALUES (?,?,?,?,?,?,?,?,?)",
                        (character, p.game, p.mode, p.previous, p.prior_relation,
-                        p.previous_status, p.observed_at, now))
+                        p.previous_status, p.observed_at, now, policy))
