@@ -29,6 +29,30 @@ class InitiativeCompatibilityTests(unittest.TestCase):
                 "Aku sedang mengerjakan proyek Python, bisa bantu?", hint),
             hint[1])
 
+    def test_tentative_perception_keeps_uncertainty_without_raw_history(self):
+        hint = ("projects",
+                "Old project Orion. "
+                "Kesan latar SEMENTARA, tidak terkonfirmasi: "
+                "Mungkin sedang sibuk mengerjakan proyek. "
+                "Jangan menganggap pasti. "
+                "MAKSIMAL SATU pertanyaan singkat yang natural.")
+        aligned = compatible_initiative_guidance(
+            "Aku sedang mengerjakan proyek Python.", hint)
+        self.assertIn("Kesan latar SEMENTARA", aligned)
+        self.assertIn("Mungkin sedang sibuk", aligned)
+        self.assertIn("tidak terkonfirmasi", aligned)
+        self.assertNotIn("Orion", aligned)
+        self.assertNotIn("MAKSIMAL SATU pertanyaan", aligned)
+
+    def test_fake_unrecognized_perception_not_reflected(self):
+        hint = ("projects",
+                "Kesan latar SEMENTARA, tidak terkonfirmasi: "
+                "Orion proyek pribadi tersimpan.")
+        aligned = compatible_initiative_guidance(
+            "Aku sedang mengerjakan proyek Python.", hint)
+        self.assertNotIn("Orion", aligned)
+        self.assertNotIn("Kesan latar SEMENTARA", aligned)
+
     def test_none_yields_no_hint(self):
         self.assertEqual(compatible_initiative_guidance(
             "Aku sedang mengerjakan proyek Python.", None), "")
