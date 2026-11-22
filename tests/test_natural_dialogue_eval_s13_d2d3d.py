@@ -17,12 +17,13 @@ from scripts.evaluate_natural_dialogue import main
 
 
 class ScenarioValidationTests(unittest.TestCase):
-    def test_ten_fixed_review_scenarios(self):
-        self.assertEqual(len(SCENARIOS), 10)
-        self.assertEqual(len(scenario_ids()), 10)
-        self.assertEqual(len(set(scenario_ids())), 10)
+    def test_eleven_fixed_review_scenarios(self):
+        self.assertEqual(len(SCENARIOS), 11)
+        self.assertEqual(len(scenario_ids()), 11)
+        self.assertEqual(len(set(scenario_ids())), 11)
         self.assertTrue(any(x.legacy_distractor for x in SCENARIOS))
         self.assertTrue(any(x.rejected_perception for x in SCENARIOS))
+        self.assertTrue(any(x.tentative_perception for x in SCENARIOS))
         self.assertTrue(any(x.mode == "off" for x in SCENARIOS))
         self.assertTrue(any(x.expected_hint for x in SCENARIOS))
 
@@ -42,6 +43,8 @@ class ScenarioValidationTests(unittest.TestCase):
             dict(message=""),
             dict(message="a"*201),
             dict(rejected_perception=True, prior_topic="games"),
+            dict(tentative_perception=True, prior_topic="games"),
+            dict(rejected_perception=True, tentative_perception=True),
         ):
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 replace(SCENARIOS[0], **changes)
@@ -150,6 +153,15 @@ class SyntheticAssistantTests(unittest.TestCase):
         result, messages = self.reply(case)
         self.assertFalse(result["hint_offered"])
         self.assertNotIn("Kesan latar SEMENTARA", str(messages))
+
+    def test_tentative_busy_hypothesis_is_explicitly_not_a_fact(self):
+        case = next(x for x in SCENARIOS if x.tentative_perception)
+        result, messages = self.reply(case)
+        self.assertTrue(result["hint_offered"])
+        self.assertIn("Kesan latar SEMENTARA", messages[0]["content"])
+        self.assertIn("Mungkin sedang sibuk", messages[0]["content"])
+        self.assertIn("tidak terkonfirmasi", messages[0]["content"])
+        self.assertNotIn("Orion", str(messages))
 
     def test_no_history_cannot_start_initiative(self):
         case = next(x for x in SCENARIOS if x.code == "project-no-history")
