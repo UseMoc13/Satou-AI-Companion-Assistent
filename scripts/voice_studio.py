@@ -248,6 +248,7 @@ def main():
     fx.pack(fill="x", pady=5)
     slider(fx, "Robot (%)", "robot", 0, 100, 0)
     slider(fx, "Glitch (%)", "glitch", 0, 100, 0)
+    ttk.Label(body, text="Extra layers can sound robotic at high gain. Start small.", wraplength=600).pack(anchor="w")
     presets = ttk.Frame(footer)
     presets.pack(fill="x", pady=5)
     def apply_preset(kind):
