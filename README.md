@@ -2,6 +2,16 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D1.2 — Voice performance (2026-11-22)
+
+Owner D1.1 tests: 10 focused, 386 smoke, full 1290 OK (2 skipped).
+Native DSP caches sinc phase kernels and vectorizes the existing limiter;
+duplicate pitch layers reuse their waveform. Managed trimming preserves all
+nonzero PCM and bypasses short utterances; ready-WAV profiling includes
+preparation RTF. Keep local trim=0 for acceptance. No preset/model changes.
+[Validation guide](docs/S13_D1_2_VOICE_PERFORMANCE_20261122.md).
+Seven offline tests added; Windows runtime validation pending.
+
 ## S13-D1.1 — Voice continuity and advanced personality (2026-11-22)
 
 D1 owner validation: 14 focused tests, 386 desktop smoke checks, full
