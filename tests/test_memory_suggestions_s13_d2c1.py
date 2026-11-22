@@ -237,7 +237,8 @@ class CompletedTurnIntegrationTests(unittest.TestCase):
 
     def test_cloud_only_turn_does_not_propose(self):
         self.ai.settings = replace(self.ai.settings, enable_cloud=True,
-                                   gemini_key="dummy")
+                                   gemini_key="dummy",
+                                   gemini_free_project_confirmed=True)
         self.ai.cloud = Mock()
         self.ai.cloud.chat.return_value = "Baik, cloud."
         answer, route = self.ai.reply("!cloud Aku suka bermain Arknights.")
