@@ -98,6 +98,10 @@ def main(argv=None, *, emit=print, run=execute_scenario,
              f"proyek-lama={f['stale_project_name']}; "
              f"pujian-generik={f['generic_praise_opener']}; "
              f"tawaran-bantuan-generik={f['generic_help_offer']}")
+        p = item.get("policy", {})
+        emit(f"  policy_activity={p.get('activity_policy_active', False)}; "
+             f"pertanyaan_tanpa_diminta={p.get('unprompted_question', False)}; "
+             f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}")
         if not args.metrics_only:
             emit("  Qwen: " + terminal_safe(item["response"]))
     summary = summarize_results(results)
@@ -117,6 +121,10 @@ def main(argv=None, *, emit=print, run=execute_scenario,
         for item in pair["steps"]:
             emit(f"  step={item['step']}; hint={item['hint_offered']}; "
                  f"questions={item['flags']['question_marks']}")
+            p = item.get("policy", {})
+            emit(f"    policy_activity={p.get('activity_policy_active', False)}; "
+                 f"pertanyaan_tanpa_diminta={p.get('unprompted_question', False)}; "
+                 f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}")
             if not args.metrics_only:
                 emit("  Qwen: " + terminal_safe(item["response"]))
         emit(f"  Jawaban identik: {pair['same_reply']} "
