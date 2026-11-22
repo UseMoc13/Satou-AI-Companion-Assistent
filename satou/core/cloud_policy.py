@@ -29,6 +29,9 @@ def validate_cloud_request(settings) -> None:
         raise ValueError("GEMINI_API_KEY belum disetel; tidak mengirim data.")
     if not getattr(settings, "gemini_free_only", True):
         raise ValueError("Mode Gemini berbayar tidak didukung; aktifkan SATOU_GEMINI_FREE_ONLY=true.")
+    if not getattr(settings, "gemini_free_project_confirmed", False):
+        raise ValueError("Konfirmasikan proyek Gemini Free Tier tanpa billing berbayar di Google AI Studio; "
+                         "set SATOU_GEMINI_FREE_PROJECT_CONFIRMED=true setelah memeriksa.")
     if getattr(settings, "gemini_model", "") not in FREE_TIER_TEXT_MODELS:
         raise ValueError("Model Gemini tidak ada di allowlist Free Tier Satou; permintaan cloud ditolak.")
 
