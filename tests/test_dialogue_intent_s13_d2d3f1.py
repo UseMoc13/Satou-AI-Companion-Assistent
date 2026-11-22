@@ -65,7 +65,7 @@ class IntentIntegrationTests(unittest.TestCase):
             memory_auto_save_enabled=False, memory_suggest_enabled=False,
             memory_conversational_enabled=False, conversation_log=False,
             knowledge_enabled=False, perception_enabled=False,
-            topic_tracking_enabled=False,
+            topic_tracking_enabled=True,
         ), "satou")
         self.ai = Assistant(settings)
         self.ai.local = Mock()
