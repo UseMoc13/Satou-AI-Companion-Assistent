@@ -97,6 +97,13 @@ class IntentIntegrationTests(unittest.TestCase):
         prompt = self.ai.local.chat.call_args.args[1][0]["content"]
         self.assertNotIn("KEBIJAKAN RESPONS AKTIVITAS", prompt)
 
+    def test_topic_tracking_opt_out_disables_policy(self):
+        self.ai.settings = replace(self.ai.settings,
+                                   topic_tracking_enabled=False)
+        self.ai.reply("Aku sedang mengerjakan proyek Python.")
+        prompt = self.ai.local.chat.call_args.args[1][0]["content"]
+        self.assertNotIn("KEBIJAKAN RESPONS AKTIVITAS", prompt)
+
 
 if __name__ == "__main__":
     unittest.main()
