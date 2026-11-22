@@ -86,7 +86,11 @@ class BalancedPromptExperimentTests(unittest.TestCase):
         ]
         rc = main(argv, emit=emitted.append, runner=mocked_runner)
         self.assertEqual(rc, 0)
-        self.assertEqual(set(calls), set(VARIANTS))
+        # This H3 test explicitly selects THREE variants. A later stage may
+        # extend VARIANTS, but should not make the older explicit selection fail.
+        requested = {"current", "single-policy", "balanced-policy"}
+        self.assertEqual(set(calls), requested)
+        self.assertTrue(requested.issubset(set(VARIANTS)))
         self.assertEqual(len(calls), 3)
         self.assertTrue(any("total model calls=9" in line for line in emitted))
         self.assertTrue(any("very_short=3/3" in line for line in emitted))
