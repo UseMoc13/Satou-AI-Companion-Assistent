@@ -1157,7 +1157,7 @@ internal sealed class SettingsForm : Form
         {
             "capri-desktop" => "Capri Desktop (utama): sprite animasi asli. Credit: lachydotmcg/capri-desktop; nonkomersial.",
             "capri-core" => "CapriCore: model terpisah, ekspresi PNG dan pose statis. Credit: CapriChooms/CapriCore; cek hak artwork.",
-            _ => "Pilih karakter. AI, voice dan memory tetap sama."
+            _ => managedCharacter ? "Model terikat pada identitas sesi." : "Pilih karakter. AI, voice dan memory tetap sama."
         };
         var packNote = TextLine(NoteFor(getPack()), 78);
         var ids = new List<string>();
@@ -1170,6 +1170,7 @@ internal sealed class SettingsForm : Form
                 ids.Clear();
                 ids.Add("default");
                 ids.AddRange(AvatarPackStore.List(projectRoot));
+                if (managedCharacter && !ids.Contains(getPack())) ids.Add(getPack());
                 packChoice.Items.Clear();
                 foreach (var id in ids)
                     packChoice.Items.Add(id switch {
