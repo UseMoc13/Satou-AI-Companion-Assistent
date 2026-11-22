@@ -234,6 +234,17 @@ class GameConversationIntegrationTests(unittest.TestCase):
         self.assertIsNone(self.ai._game_conversation.pending)
         self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
 
+    def test_cancelled_spoken_clarification_never_unlocks_consent(self):
+        self.seed_previous()
+        self.ask_new()
+        gen = self.ai.reply_stream("Belum tamat, cuma ingin coba game lain dulu.")
+        self.assertIn("Boleh kusimpan", next(gen))
+        self.assertEqual(self.ai._game_conversation.pending.stage, "consent")
+        gen.close()
+        self.assertEqual(self.ai._game_conversation.pending.stage, "clarify")
+        self.ai.reply("ya simpan")
+        self.assertEqual(self.ai._structured_store.list_entries("shared", "satou"), [])
+
     def test_answer_already_asks_question_no_double_prompt(self):
         self.seed_previous()
         self.ai.local.chat.return_value = "Seru! Kamu sudah sejauh mana?"
