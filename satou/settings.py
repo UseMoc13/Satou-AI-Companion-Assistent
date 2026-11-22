@@ -34,6 +34,8 @@ class Settings:
     gemini_model: str = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
     # S13-D2F1: cloud remains opt-in; only free-tier text model IDs are supported.
     gemini_free_only: bool = _flag("SATOU_GEMINI_FREE_ONLY", True)
+    # User attests Google AI Studio project is unbilled / Free Tier.
+    gemini_free_project_confirmed: bool = _flag("SATOU_GEMINI_FREE_PROJECT_CONFIRMED", False)
     stt_model: str = os.getenv("SATOU_STT_MODEL", "base")
     stt_device: str = os.getenv("SATOU_STT_DEVICE", "cpu")
     stt_compute: str = os.getenv("SATOU_STT_COMPUTE", "int8")
