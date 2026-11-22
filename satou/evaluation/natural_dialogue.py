@@ -235,6 +235,48 @@ def execute_scenario(scenario: DialogueScenario, *, url: str, model: str,
         }
 
 
+def execute_cooldown_pair(*, url: str, model: str, response_provider=None):
+    """Same synthetic chat twice in ONE sandbox; only first hint is charged.
+
+    This distinguishes the *policy* cooldown from the model's voluntary
+    question behavior. The model may repeat itself even without a hint;
+    the report calls that a review finding, not a test framework failure.
+    """
+    url = validate_loopback_url(url)
+    case = SCENARIOS[0]
+    if type(model) is not str or not re.fullmatch(r"[a-zA-Z0-9_.:/-]{1,100}", model):
+        raise ValueError("Unsafe local model name")
+    with TemporaryDirectory(prefix="satou-d2d3d-cooldown-") as folder:
+        assistant = _synthetic_assistant(Path(folder), case, url=url, model=model)
+        output = []
+        for i in range(2):
+            before = assistant.initiative_diagnostics(case.message)
+            expected = i == 0
+            if (before["preview"]["reason"] == "ready") != expected:
+                raise AssertionError("Cooldown policy preview mismatch")
+            if response_provider is not None:
+                assistant.local.chat = lambda model_id, messages, **kwargs: (
+                    response_provider(case, messages))
+            answer, backend = assistant.reply(case.message)
+            if backend != "chat":
+                raise AssertionError("Evaluation escaped local chat")
+            after = assistant.initiative_diagnostics()
+            if after["hints_today"] != 1:
+                raise AssertionError("Gentle cooldown offered multiple hints")
+            output.append({
+                "step": i + 1,
+                "hint_offered": expected,
+                "response": answer,
+                "flags": analyze_response(answer),
+            })
+        return {
+            "case": "same-session-cooldown",
+            "steps": tuple(output),
+            "same_reply": output[0]["response"].strip().casefold()
+                          == output[1]["response"].strip().casefold(),
+        }
+
+
 def summarize_results(results):
     """Aggregate objective counters only; a person judges naturalness."""
     rows = tuple(results)
