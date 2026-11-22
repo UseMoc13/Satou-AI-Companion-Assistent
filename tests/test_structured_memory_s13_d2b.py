@@ -258,7 +258,8 @@ class LibraryIntegrationTests(unittest.TestCase):
     def test_managed_cloud_omits_new_structured_memories(self):
         store=self.ai._structured_store
         store.add("shared","capri","project","Aurora","Rahasia proyek lokal.")
-        fresh=Assistant(replace(self.settings,enable_cloud=True,gemini_key="dummy"))
+        fresh=Assistant(replace(self.settings,enable_cloud=True,gemini_key="dummy",
+                                gemini_free_project_confirmed=True))
         fresh.cloud=Mock()
         fresh.cloud.chat.return_value="Jawaban cloud."
         self.assertEqual(fresh.reply("!cloud Jelaskan proyek Aurora.")[0],"Jawaban cloud.")
