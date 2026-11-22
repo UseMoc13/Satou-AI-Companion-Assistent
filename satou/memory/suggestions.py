@@ -91,6 +91,30 @@ def extract_suggestion(text: str) -> SuggestedMemory | None:
     return None
 
 
+def _approved_title(title: str, content: str) -> str:
+    """Give distinct games distinct curated titles, including old D2C1 proposals.
+
+    Never mutate an existing manually curated record or pending fingerprint.
+    """
+    if title == "Game" and content.startswith("Suka bermain ") and content.endswith("."):
+        game = content[len("Suka bermain "):-1].strip()
+        return "Game: " + game[:54]  # <= 60 chars for StructuredMemory
+    return title
+
+
+def _normalized_phrase(value: str) -> str:
+    return " ".join(value.casefold().strip(" .!").split())
+
+
+def _legacy_subject(value: str) -> str:
+    value = value.strip()
+    for prefix in ("suka bermain ", "suka main ", "bermain ", "main ", "suka "):
+        if value.casefold().startswith(prefix):
+            value = value[len(prefix):]
+            break
+    return _normalized_phrase(value)
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
@@ -205,20 +229,22 @@ class MemorySuggestions:
             if row is None or row[2] != expected_content:
                 raise ValueError("Suggestion no longer matches the reviewed item; reload")
             category, title, content = row
-            _validate_entry("shared", character, category, title, content)
+            # Old D2C1 queue entries can still have the generic title 'Game'.
+            curated_title = _approved_title(title, content)
+            _validate_entry("shared", character, category, curated_title, content)
             if approve:
-                # No silent overwrite/merge with manually curated memories.
+                # Different games coexist. The SAME subject or title still
+                # requires manual review; never overwrite existing memory.
                 duplicates = db.execute(
                     "SELECT title,content FROM managed_memory "
                     "WHERE scope='shared' AND character='' AND category=?",
                     (category,)).fetchall()
                 for existing_title, existing_content in duplicates:
-                    if (existing_title.casefold() == title.casefold()
-                            or " ".join(existing_content.casefold().split())
-                            == " ".join(content.casefold().split())):
+                    if (existing_title.casefold() == curated_title.casefold()
+                            or _normalized_phrase(existing_content) == _normalized_phrase(content)
+                            or (title == "Game" and existing_content.startswith("Suka bermain ")
+                                and _legacy_subject(existing_content) == _legacy_subject(content))):
                         raise ValueError("A matching or conflicting Memory Library entry exists; review it manually")
-                    if title == "Game" and "bermain" in existing_content.casefold():
-                        raise ValueError("Another game preference exists; review the older memory manually")
                 # Legacy facts cannot be changed by this feature. A conservative
                 # same-key guard avoids reviving a stale Hollow Knight-like value.
                 legacy_table = db.execute(
@@ -233,13 +259,10 @@ class MemorySuggestions:
                 ).rstrip(" .").casefold()
                 for (old_value,) in old_values:
                     normalized = " ".join(old_value.casefold().split()).rstrip(" .")
-                    # A game candidate is conservatively blocked when the
-                    # older generic likes key exists: it may be the previous
-                    # favorite game. Other likes/projects may coexist when
-                    # they demonstrably concern a different subject.
-                    if (title == "Game" or normalized == subject
-                            or normalized == content.casefold().rstrip(" .")
-                            or (len(normalized) >= 5 and normalized in content.casefold())):
+                    # The legacy 'likes' field is multi-valued, not
+                    # a single 'current favourite' slot.
+                    if (_legacy_subject(old_value) == _legacy_subject(content)
+                            or normalized == content.casefold().rstrip(" .")):
                         raise ValueError(
                             "Existing legacy fact needs manual review before approval")
                 count = db.execute(
@@ -252,7 +275,7 @@ class MemorySuggestions:
                     "INSERT INTO managed_memory("
                     "scope,character,category,title,content,created_at,updated_at) "
                     "VALUES ('shared','',?,?,?,?,?)",
-                    (category, title, content, stamp, stamp))
+                    (category, curated_title, content, stamp, stamp))
             cursor = db.execute(
                 "UPDATE memory_suggestions SET status=?,resolved_at=? "
                 "WHERE id=? AND status='pending'",
