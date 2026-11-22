@@ -204,11 +204,13 @@ atexit.register(WORKER.close)
 
 def speak_kokoro(text, settings, cancel, on_speaking=None, player=None):
     import tempfile
-    from satou.voice.runtime_style import styled_player
+    from satou.voice.runtime_style import styled_player, preset_for, voice_settings
     if player is None:
         from satou.voice.tts import _play_file
         player = _play_file
-    play = styled_player(settings, "kokoro", player)
+    preset = preset_for(settings, "kokoro")
+    settings = voice_settings(settings, preset)
+    play = styled_player(settings, "kokoro", player, preset=preset)
     chunks = split_phrases(text, min(240, max(30, int(getattr(settings, "tts_chunk_chars", 145)))))
     with tempfile.TemporaryDirectory(prefix="satou-kokoro-") as temp:
         for index, phrase in enumerate(chunks):
