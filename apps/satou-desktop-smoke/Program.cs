@@ -185,6 +185,28 @@ try
            "GEMINI_API_KEY=private_dummy_secret"),
            "perception options preserve unrelated credentials");
 
+    // S13-D2D3B: natural initiative OFF until deliberate user selection.
+    Verify(inputs["SATOU_INITIATIVE_MODE"] == "off",
+           "natural contextual initiative defaults OFF");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_INITIATIVE_MODE"] = "gentle",
+    }, out _), "gentle initiative can be opted into");
+    Verify(SafeEnvSettings.Read(root)["SATOU_INITIATIVE_MODE"] == "gentle",
+           "initiative selection persists");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_INITIATIVE_MODE"] = "balanced",
+    }, out _), "balanced initiative can be opted into");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_INITIATIVE_MODE"] = "unlimited",
+    }, out _), "unbounded initiative rejected");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_INITIATIVE_MODE"] = "balanced;upload",
+    }, out _), "malicious initiative value rejected");
+    Verify(File.ReadAllText(Path.Combine(root, ".env")).Contains(
+           "GEMINI_API_KEY=private_dummy_secret"),
+           "initiative settings never modify cloud credentials");
+
+
 
 
     Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
