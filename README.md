@@ -2,6 +2,19 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H6 — Intent disagreement and action-boundary audit (2026-11-23)
+
+Windows-verified H5: 8/8 focused tests OK, full 1,815 tests OK
+(2 skipped). The 46 synthetic provisional speech acts matched the
+H4 classifier in 33 cases (71.7%), with 13 disagreements. Listening
+had 50% recall; four messages were predicted as conversational help
+despite non-help reference labels. H6 adds a **read-only diagnostic
+taxonomy** and manually annotated quote, memory opt-out and desktop
+action sentinels. It neither updates the classifier nor authorizes
+real tool actions. Eight new offline tests added; Windows validation
+pending.
+[H6 intent boundary guide](docs/S13_D2D3H6_INTENT_BOUNDARY_AUDIT_20261123.md).
+
 ## S13-D2D3H5 — Intent calibration and human dialogue quality rubric (2026-11-23)
 
 Owner-verified H4 regression **1,807 tests OK, 2 skipped**. Live H4
