@@ -57,6 +57,7 @@ internal sealed class ChatPanel : Form
     private string preview = "";
     private ChatPreferences preferences;
     private readonly string? projectRoot;
+    private readonly string characterName;
     private readonly System.Windows.Forms.Timer revealTimer = new() { Interval = 100 };
     private bool resizing;
     private bool manualAdaptiveHold;
@@ -78,14 +79,15 @@ internal sealed class ChatPanel : Form
     private bool keepBlankOnVoiceResult;
     private string? acceptedVoiceId;
 
-    public ChatPanel(Action settings, Func<string, string, bool> submit, string? root)
+    public ChatPanel(Action settings, Func<string, string, bool> submit, string? root, string characterName = "Satou")
     {
         projectRoot = root;
+        this.characterName = characterName;
         preferences = ChatPreferences.Load(root);
         openSettings = settings;
         submitChat = submit;
 
-        Text = "Satou Chat";
+        Text = $"{characterName} Chat";
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         FormBorderStyle = FormBorderStyle.None;
@@ -177,7 +179,7 @@ internal sealed class ChatPanel : Form
             Font = messageFont, WordWrap = true, ScrollBars = RichTextBoxScrollBars.None,
             DetectUrls = false, Margin = Padding.Empty,
             TabStop = false, ShortcutsEnabled = true,
-            AccessibleName = "Percakapan Satou",
+            AccessibleName = $"Percakapan {characterName}",
         };
         scrollTrack = new ChatScrollTrack(conversation) { Dock = DockStyle.Right, Width = 10 };
         body.Controls.Add(conversation);
@@ -193,10 +195,10 @@ internal sealed class ChatPanel : Form
         input = new TextBox
         {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
-            MaxLength = 500, PlaceholderText = "Tanya Satou… (Enter)",
+            MaxLength = 500, PlaceholderText = $"Tanya {characterName}… (Enter)",
             BackColor = ComposerSurface, ForeColor = Foreground,
             Font = messageFont, Margin = Padding.Empty,
-            AccessibleName = "Pertanyaan untuk Satou, tekan Enter untuk mengirim",
+            AccessibleName = $"Pertanyaan untuk {characterName}, tekan Enter untuk mengirim",
         };
         input.KeyDown += (_, args) =>
         {
@@ -361,7 +363,7 @@ internal sealed class ChatPanel : Form
             if (voicePhase == "processing" && acceptedVoiceId == null && !voiceDismissed)
                 AddLine("Memproses suara…", Muted);
             else if (!blankPage)
-                AddLine("Mulai percakapan dengan Satou.", Muted);
+                AddLine($"Mulai percakapan dengan {characterName}.", Muted);
         }
         else
         {
@@ -418,7 +420,7 @@ internal sealed class ChatPanel : Form
         if (awaitingId != null) return;
         if (voicePhase != "idle")
         {
-            hints.Show("Satou sedang sibuk. Tunggu atau tekan ESC untuk menghentikan jawaban.",
+            hints.Show($"{characterName} sedang sibuk. Tunggu atau tekan ESC untuk menghentikan jawaban.",
                 input, 0, -32, 2500);
             return; // Keep the draft rather than submit an inevitably busy request.
         }
@@ -442,7 +444,7 @@ internal sealed class ChatPanel : Form
         activeTurnId = id;
         input.Clear();
         input.Enabled = false;
-        input.PlaceholderText = "Satou sedang menjawab…";
+        input.PlaceholderText = $"{characterName} sedang menjawab…";
         responseWatchdog.Start();
         AddQuestion(id, question);
     }
@@ -630,11 +632,11 @@ internal sealed class ChatPanel : Form
 
     private void UpdateInputHint()
     {
-        input.PlaceholderText = awaitingId != null ? "Satou sedang menjawab…"
+        input.PlaceholderText = awaitingId != null ? $"{characterName} sedang menjawab…"
             : voicePhase == "recording" ? "Sedang merekam…"
-            : voicePhase == "speaking" ? "Satou berbicara… (ESC untuk stop)"
-            : voicePhase != "idle" ? "Tunggu Satou…"
-            : "Tanya Satou… (Enter)";
+            : voicePhase == "speaking" ? $"{characterName} berbicara… (ESC untuk stop)"
+            : voicePhase != "idle" ? $"Tunggu {characterName}…"
+            : $"Tanya {characterName}… (Enter)";
     }
 
     public ChatPreferences Preferences => preferences;
