@@ -290,9 +290,69 @@ internal sealed class SettingsForm : Form
             + "Antrian bersama Satou dan Capri; tidak ada persetujuan otomatis.",
             112));
         panel.Controls.Add(TextLine(
-            "Aktifkan SATOU_MEMORY_SUGGEST_ENABLED=true di .env lalu restart Satou. "
-            + "Tinjau hanya saat idle. Data disimpan di SQLite lokal tanpa enkripsi; jangan gunakan untuk rahasia.",
+            "Pilih mode penyimpanan. Konfirmasi manual tetap tersedia; mode otomatis "
+            + "memerlukan izin eksplisit dan tidak menyimpan informasi sensitif atau yang dilarang pengguna. "
+            + "Character Memory (riwayat percakapan) memiliki pengaturan terpisah.",
             82));
+
+        var autoEnabled = initialValues["SATOU_MEMORY_AUTO_SAVE_ENABLED"] == "true";
+        var chatEnabled = initialValues["SATOU_MEMORY_CONVERSATIONAL_ENABLED"] == "true";
+        var suggestEnabled = initialValues["SATOU_MEMORY_SUGGEST_ENABLED"] == "true";
+        var modeIndex = suggestEnabled
+            ? (chatEnabled ? (autoEnabled ? 3 : 2) : 1) : 0;
+        var memoryMode = MakeChoice(new[] {
+            "Off · tanpa usulan otomatis",
+            "Review Only · tinjau sebelum menyimpan",
+            "Conversational · klarifikasi + persetujuan tiap fakta",
+            "Conversational Auto · simpan setelah jawaban jelas",
+        }, modeIndex);
+        panel.Controls.Add(SettingRow(
+            "Mode memori percakapan",
+            "Pengaturan ini memerlukan restart Python. Semua mode mematikan auto-capture lama; "
+            + "tidak mengubah Character Memory atau izin cloud.",
+            memoryMode, 100));
+        panel.Controls.Add(MakeButton("Simpan mode memori · restart Satou", (_, _) =>
+        {
+            if (memoryMode.SelectedIndex == 3 &&
+                MessageBox.Show(this,
+                    "Aktifkan penyimpanan otomatis SETELAH klarifikasi pengguna? "
+                    + "Catatan non-sensitif akan disimpan ke SQLite lokal tanpa konfirmasi per fakta. "
+                    + "Perintah 'jangan simpan/ingat' tetap didahulukan. "
+                    + "Tidak ada pengiriman memori ke Gemini. "
+                    + "Restart Satou diperlukan. Lanjutkan?",
+                    "Izin Conversational Auto-Memory",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+                return;
+            if (memoryMode.SelectedIndex != 3 &&
+                MessageBox.Show(this,
+                    "Simpan mode memori ini? Sistem auto-capture lama akan dinonaktifkan "
+                    + "agar tidak menulis fakta tanpa kebijakan mode baru. "
+                    + "Restart Satou diperlukan.",
+                    "Konfirmasi mode memori",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
+                return;
+            var index = memoryMode.SelectedIndex;
+            var values = new Dictionary<string, string>(StringComparer.Ordinal) {
+                ["SATOU_MEMORY_SUGGEST_ENABLED"] = index > 0 ? "true" : "false",
+                ["SATOU_MEMORY_CONVERSATIONAL_ENABLED"] = index > 1 ? "true" : "false",
+                ["SATOU_MEMORY_AUTO_SAVE_ENABLED"] = index == 3 ? "true" : "false",
+                ["SATOU_COMPANION_AUTO_CAPTURE"] = "false",
+            };
+            bool saved = SafeEnvSettings.TrySave(projectRoot, values, out var message);
+            if (saved)
+            {
+                foreach (var entry in values) initialValues[entry.Key] = entry.Value;
+            }
+            MessageBox.Show(this, message,
+                saved ? "Mode Memory tersimpan" : "Gagal menyimpan",
+                MessageBoxButtons.OK,
+                saved ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }));
+        panel.Controls.Add(TextLine(
+            "Mode Auto hanya menyimpan detail game yang jelas dan berasal dari jawabanmu "
+            + "setelah Satou bertanya. Ucapan 'tidak perlu diingat' membatalkan penyimpanan "
+            + "untuk giliran tersebut. Review tetap tersedia untuk kandidat lain.",
+            94));
 
         var status = TextLine("Muat antrean untuk meninjau usulan memori.", 65);
         panel.Controls.Add(status);
