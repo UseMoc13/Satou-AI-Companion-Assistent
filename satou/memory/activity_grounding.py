@@ -8,12 +8,13 @@ does not infer preferences, confirm facts, save memory or query a model.
 from __future__ import annotations
 import re
 
-from satou.memory.topic_engagement import is_safe_activity_utterance
+from satou.memory.memory_consent import no_memory_requested
 
 _SELF = re.compile(r"\b(?:aku|saya|gue|gw)\b", re.I)
 _CURRENT = re.compile(
     r"\b(?:sedang|lagi|masih|sekarang|saat\s+ini|"
-    r"baru\s+(?:mulai|ngerjain|mengerjakan)|sudah|udah)\b", re.I
+    r"baru\s+(?:mulai|ngerjain|mengerjakan)|sudah|udah|"
+    r"sibuk|mengerjakan|ngerjain|kerjain|memperbaiki|mengembangkan)\b", re.I
 )
 _ACTIVITY = re.compile(
     r"\b(?:(?:proyek|projek|project)(?:ku|nya)?|"
@@ -22,7 +23,7 @@ _ACTIVITY = re.compile(
 )
 _NOT_CURRENT = re.compile(
     r"\b(?:dulu|kemarin|sebelumnya|pernah|misalnya|contohnya|"
-    r"andaikan|mungkin|kayaknya|sepertinya|katanya)\b", re.I
+    r"andaikan|katanya|suka)\b", re.I
 )
 _QUESTION = re.compile(
     r"^\s*(?:apa(?:kah)?|siapa|kapan|bagaimana|gimana|kenapa|"
@@ -76,8 +77,8 @@ def needs_current_activity_scope(prompt: str) -> bool:
     This restricts *reading* old context for a single model invocation.
     It does not turn off user's existing storage/retention preferences.
     """
-    if (not is_safe_activity_utterance(prompt)
-            or len(prompt) > 400 or "?" in prompt
+    if (type(prompt) is not str or not 1 <= len(prompt) <= 400
+            or no_memory_requested(prompt) or "?" in prompt
             or any(c in prompt for c in ('"', "'", "\n", "\r"))
             or _QUESTION.search(prompt)
             or not _SELF.search(prompt)
