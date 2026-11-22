@@ -29,6 +29,9 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
     `synth` is injectable for offline tests; production uses the persistent
     Supertonic worker. Only one synthesis request runs at a time.
     """
+    from satou.voice.runtime_style import styled_player, preset_for, voice_settings
+    preset = preset_for(settings, "supertonic")
+    settings = voice_settings(settings, preset)
     production_worker = synth is None
     if production_worker:
         synth = WORKER.synthesize
@@ -81,8 +84,7 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
         return False
 
     with playback_context as raw_play_audio, tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
-        from satou.voice.runtime_style import styled_player
-        play_audio = styled_player(settings, "supertonic", raw_play_audio)
+        play_audio = styled_player(settings, "supertonic", raw_play_audio, preset=preset)
         def producer():
             nonlocal produced, completed
             previous = default
