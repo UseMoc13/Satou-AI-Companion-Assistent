@@ -108,7 +108,7 @@ def validate_loopback_url(url: str) -> str:
     try:
         parsed = urlsplit(url)
         if (parsed.scheme != "http"
-                or parsed.hostname not in {"127.0.0.1", "localhost", "::1"}
+                or parsed.hostname not in {"127.0.0.1", "localhost"}
                 or parsed.username is not None or parsed.password is not None
                 or parsed.query or parsed.fragment or parsed.path not in ("", "/")
                 or parsed.port is None or not 1 <= parsed.port <= 65535):
