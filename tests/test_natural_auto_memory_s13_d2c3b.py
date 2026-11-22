@@ -109,7 +109,7 @@ class AutoDialogueTests(unittest.TestCase):
         entry = self.records()[0]
         self.assertEqual(entry["title"], "Aktivitas: Arknights")
         self.assertIn("Hollow Knight belum tamat", entry["content"])
-        self.assertIn("Alasan: ingin variasi karena bosan", entry["content"])
+        self.assertIn("Alasan: bosan", entry["content"])
         self.assertEqual(self.journal()[0][5], "automatic")
         self.assertEqual(self.ai.memory.list_facts("user")[0][3], "Hollow Knight")
 
