@@ -717,7 +717,10 @@ class Assistant:
                                       'system-clock')
         # Never upload personal memory, knowledge snippets or prior dialogue.
         context, prior, dialogue_hint, scoped = self._model_turn_context(prompt, backend)
-        msgs = [{'role':'system','content':self._system_prompt(context) + dialogue_hint}]
+        initiative_plan = self._initiative_opportunity(
+            prompt, backend, unmodified=prompt == text.strip())
+        msgs = [{'role':'system','content':self._system_prompt(context) + dialogue_hint
+                 + (initiative_plan[1] if initiative_plan else "")}]
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
@@ -754,6 +757,7 @@ class Assistant:
         self.history = self.history[-24:]
         self._persist_turn(prompt, answer, backend=backend,
                            topic_eligible=topic_eligible)
+        self._initiative_complete(prompt, backend, topic_eligible, initiative_plan)
         if self.settings.conversation_log and not self._no_memory_requested(prompt):
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
@@ -864,8 +868,11 @@ class Assistant:
         )
         concise_budget = voice_concise and not is_explicit_detailed_request(prompt)
         context, prior, dialogue_hint, scoped = self._model_turn_context(prompt, backend)
+        initiative_plan = self._initiative_opportunity(
+            prompt, backend, unmodified=prompt == text.strip())
         msgs = [
-            {'role': 'system', 'content': self._system_prompt(context) + dialogue_hint},
+            {'role': 'system', 'content': self._system_prompt(context)
+             + dialogue_hint + (initiative_plan[1] if initiative_plan else "")},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
         if getattr(self.settings, "character_id", "") in {"satou", "capri"}:
@@ -968,6 +975,7 @@ class Assistant:
         else:
             # Existing call contract for opt-out/default voice behavior.
             self._save_stream_turn(prompt, answer)
+        self._initiative_complete(prompt, backend, topic_eligible, initiative_plan)
 
     def reply_with_web(self, question: str, results) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.
