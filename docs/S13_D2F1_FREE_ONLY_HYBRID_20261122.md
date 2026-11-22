@@ -1,5 +1,13 @@
 # S13-D2F1 — Qwen3.5 4B + Gemini Free-Only Hybrid (2026-11-22)
 
+Status: **focused 22/22 hybrid and 20/20 suggestion tests passed on Windows**.
+The full Windows run on the first D2F1 revision found four OLD cloud test fixtures
+that were missing `gemini_free_project_confirmed=True` (1430 tests, four
+errors, two skipped). Their mocked cloud calls now explicitly opt in with
+that test-only flag. The runtime safeguard was NOT disabled or bypassed.
+**Full Windows regression re-run after fixture repairs is still pending.**
+No live Gemini billing/quota inference was tested in the mocks.
+
 Status: **implementation committed; requires Windows test verification**.
 Base: `feature/s13-d2c1-memory-suggestions`.
 Branch: `feature/s13-d2f1-free-only-hybrid`.
