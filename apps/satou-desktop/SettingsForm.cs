@@ -7,6 +7,7 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using System.Text.Json;
 
 namespace Satou.Desktop;
 
@@ -64,6 +65,9 @@ internal sealed class SettingsForm : Form
     private readonly Func<string, bool> selectPack;
     private readonly Func<string, string>? requestCharacterSwitch;
     private Action<string>? refreshCharacterEditor;
+    private readonly Func<Dictionary<string, object>, string?>? requestStudio;
+    private Action<string, JsonElement>? receiveStudio;
+    public void ApplyStudioResult(string id, JsonElement payload) => receiveStudio?.Invoke(id, payload);
     public void UpdateCharacterStatus(string message) => refreshCharacterEditor?.Invoke(message);
     private readonly Func<DockPreferences> getDock;
     private readonly Action<DockPreferences> setDock;
@@ -96,7 +100,8 @@ internal sealed class SettingsForm : Form
                         Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior,
                         Func<int, string> onWalk, Func<int, string> onVertical, Action onStopWalk,
                         Action<string> onPreviewEmote,
-                        Func<string, string>? onCharacterSwitch = null)
+                        Func<string, string>? onCharacterSwitch = null,
+                        Func<Dictionary<string, object>, string?>? onStudio = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -117,6 +122,7 @@ internal sealed class SettingsForm : Form
         getPack = currentPack;
         selectPack = onPack;
         requestCharacterSwitch = onCharacterSwitch;
+        requestStudio = onStudio;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -145,7 +151,7 @@ internal sealed class SettingsForm : Form
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var navigation = new FlowLayoutPanel {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, Padding = new Padding(12, 20, 12, 12), BackColor = Sidebar,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(12, 20, 12, 12), BackColor = Sidebar,
         };
         navigation.Controls.Add(new Label {
             Text = "Satou", Width = 136, Height = 30, ForeColor = Foreground,
@@ -205,6 +211,7 @@ internal sealed class SettingsForm : Form
                 ("SATOU_MODEL_EMBED", "Embedding model", "Model embedding lokal.", Array.Empty<string>()),
                 ("SATOU_LANGUAGE", "Bahasa utama", "Bahasa untuk respons default.", new[] {"id", "en"}),
             }));
+        if (requestStudio != null) AddPage(BuildVoiceStudio());
         AddPage(BuildFields("Voice",
             "Speech & TTS",
             "Pengaturan STT dan TTS lokal. F7/F8/F9 tetap berlaku.",
@@ -241,6 +248,153 @@ internal sealed class SettingsForm : Form
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
+    }
+
+    private Panel BuildVoiceStudio()
+    {
+        var page = NewPage("Voice Studio");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Character Voice Studio", 38, true));
+        panel.Controls.Add(TextLine("Supertonic · ID / EN. Edit preset kedua karakter tanpa mengganti AI aktif. Preview menggunakan worker yang sama. Simpan berlaku pada respons berikutnya.", 74));
+        var character = MakeChoice(new[] { "Satou", "Capri" }, getPack() == "capri-desktop" ? 1 : 0);
+        var language = MakeChoice(new[] { "id", "en" }, 0);
+        panel.Controls.Add(SettingRow("Preset karakter", "Pilih lalu muat preset tersimpan.", character));
+        panel.Controls.Add(SettingRow("Bahasa preview", "Tidak mengubah bahasa percakapan.", language));
+        var status = TextLine("Muat preset sebelum mengedit.", 58);
+        panel.Controls.Add(status);
+        var editors = new Dictionary<string, Control>(StringComparer.Ordinal);
+        var integers = new HashSet<string>(StringComparer.Ordinal);
+        string SelectedCharacter() => character.SelectedIndex == 1 ? "capri" : "satou";
+        string? pending = null;
+        bool loaded = false;
+        bool busy = false;
+
+        void Number(string key, string label, string detail, decimal min, decimal max,
+                    decimal initial, decimal step, int places)
+        {
+            var n = new NumericUpDown {
+                Dock = DockStyle.Fill, Minimum = min, Maximum = max, Value = initial,
+                Increment = step, DecimalPlaces = places, BackColor = Surface,
+                ForeColor = Foreground, TextAlign = HorizontalAlignment.Right
+            };
+            DarkNative(n);
+            editors[key] = n;
+            if (places == 0) integers.Add(key);
+            panel.Controls.Add(SettingRow(label, detail, n));
+        }
+
+        var speaker = MakeChoice(new[] { "inherit", "F1", "F2", "F3", "F4", "F5" }, 0);
+        var engine = MakeChoice(new[] { "native", "rubberband", "builtin" }, 0);
+        editors["supertonic_voice"] = speaker;
+        editors["engine"] = engine;
+        panel.Controls.Add(SettingRow("Speaker", "inherit mengikuti pengaturan awal Supertonic.", speaker));
+        panel.Controls.Add(SettingRow("DSP engine", "Native tanpa FFmpeg; Rubber Band / builtin opsional.", engine));
+        var enabled = new CheckBox { Text = "Aktif", AutoSize = true, ForeColor = Foreground, BackColor = Surface };
+        editors["enabled"] = enabled;
+        panel.Controls.Add(SettingRow("Voice layering", "Aktifkan empat layer opsional.", enabled));
+        Number("main_pitch", "Main pitch", "Semitone", -6, 6, 0, .5m, 1);
+        Number("speed", "Speed", "Persen kecepatan DSP", 70, 150, 100, 1, 0);
+        for (int i = 1; i <= 4; i++)
+        {
+            panel.Controls.Add(TextLine($"Layer {i}", 30, true));
+            Number("pitch" + i, "Pitch", "Semitone", -12, 12, 0, .5m, 1);
+            Number("delay" + i, "Delay", "Milidetik", 0, 250, 25, 5, 0);
+            Number("gain" + i, "Gain", "0 = off, 1 = 100%", 0, 1, 0, .01m, 2);
+        }
+        panel.Controls.Add(TextLine("Tone & digital effects", 30, true));
+        Number("warmth_db", "Warmth", "Low shelf (dB)", -6, 6, 0, .5m, 1);
+        Number("brightness_db", "Brightness", "High shelf (dB)", -6, 6, 0, .5m, 1);
+        Number("output_db", "Output gain", "dB · limiter aktif", -6, 6, 0, .5m, 1);
+        Number("robot", "Robot", "Persen", 0, 100, 0, 1, 0);
+        Number("glitch", "Glitch", "Persen", 0, 100, 0, 1, 0);
+
+        Dictionary<string, object> Read()
+        {
+            var result = new Dictionary<string, object>(StringComparer.Ordinal);
+            foreach (var (key, editor) in editors)
+            {
+                if (editor is NumericUpDown n)
+                    result[key] = integers.Contains(key) ? (object)(int)n.Value : (double)n.Value;
+                else if (editor is ComboBox box) result[key] = box.SelectedItem?.ToString() ?? "";
+                else if (editor is CheckBox check) result[key] = check.Checked;
+            }
+            return result;
+        }
+        Button? load = null, save = null, preview = null, dry = null;
+        void Refresh()
+        {
+            character.Enabled = !busy;
+            language.Enabled = !busy;
+            foreach (var editor in editors.Values) editor.Enabled = loaded && !busy;
+            if (load != null) load.Enabled = !busy;
+            if (save != null) save.Enabled = loaded && !busy;
+            if (preview != null) preview.Enabled = loaded && !busy;
+            if (dry != null) dry.Enabled = loaded && !busy;
+        }
+        void Submit(string action, bool isDry = false)
+        {
+            if (busy || (action != "load" && !loaded)) return;
+            var payload = new Dictionary<string, object> {
+                ["action"] = action, ["character"] = SelectedCharacter()
+            };
+            if (action != "load") payload["preset"] = Read();
+            if (action == "preview")
+            {
+                payload["language"] = language.SelectedItem?.ToString() ?? "id";
+                payload["dry"] = isDry;
+            }
+            var id = requestStudio?.Invoke(payload);
+            if (id == null) { status.Text = "Runtime belum siap. Tunggu idle atau tekan ESC."; return; }
+            pending = id;
+            busy = true;
+            status.Text = action == "preview" ? "Preview berjalan · ESC untuk stop." : "Menunggu runtime...";
+            Refresh();
+        }
+        character.SelectedIndexChanged += (_, _) => {
+            loaded = false;
+            status.Text = "Muat preset karakter yang dipilih. Perubahan yang belum disimpan tidak diterapkan.";
+            Refresh();
+        };
+        receiveStudio = (id, payload) => {
+            if (pending != id) return;
+            pending = null;
+            busy = false;
+            try
+            {
+                status.Text = payload.GetProperty("message").GetString() ?? "";
+                if (payload.GetProperty("ok").GetBoolean() &&
+                    payload.GetProperty("character").GetString() == SelectedCharacter() &&
+                    payload.TryGetProperty("preset", out var values))
+                {
+                    foreach (var (key, editor) in editors)
+                    {
+                        var value = values.GetProperty(key);
+                        if (editor is NumericUpDown n) n.Value = Math.Clamp(value.GetDecimal(), n.Minimum, n.Maximum);
+                        else if (editor is ComboBox box) box.SelectedItem = value.GetString();
+                        else if (editor is CheckBox check) check.Checked = value.GetBoolean();
+                    }
+                    loaded = true;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or KeyNotFoundException
+                                       or FormatException or OverflowException or ArgumentException)
+            {
+                loaded = false;
+                status.Text = "Preset tidak valid. Muat ulang sebelum menyimpan.";
+            }
+            Refresh();
+        };
+        load = MakeButton("Muat / reset ke preset tersimpan", (_, _) => Submit("load"));
+        save = MakeButton("Simpan preset karakter", (_, _) => Submit("save"));
+        preview = MakeButton("Preview dengan efek", (_, _) => Submit("preview"));
+        dry = MakeButton("Dry preview (tanpa DSP)", (_, _) => Submit("preview", true));
+        // Keep action controls near the top while editing the long scroll page.
+        panel.Controls.Add(load); panel.Controls.SetChildIndex(load, 5);
+        panel.Controls.Add(save); panel.Controls.SetChildIndex(save, 6);
+        panel.Controls.Add(preview); panel.Controls.SetChildIndex(preview, 7);
+        panel.Controls.Add(dry); panel.Controls.SetChildIndex(dry, 8);
+        Refresh();
+        return page;
     }
 
     private Panel NewPage(string text)
