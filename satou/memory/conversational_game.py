@@ -267,7 +267,7 @@ class GameConversation:
             p.mode = "memainkan"
         # Only store simple, explicitly stated reasons; never extrapolate.
         if re.search(r"\b(?:bosen|bosan|ngebosenin)\b", lower):
-            p.reason = "ingin variasi karena bosan"
+            p.reason = "bosan"
         elif re.search(r"\b(?:ganti suasana|suasana baru)\b", lower):
             p.reason = "ingin suasana baru"
         if (p.previous_status == "tidak disebutkan"
@@ -290,6 +290,9 @@ class GameConversation:
             # 'auto_ready' is NOT a save. Assistant finalizes only after
             # a successfully delivered local answer (including voice stream).
             p.stage = "auto_ready"
+            if p.reason == "bosan":
+                return (f"Oalah, lagi bosan, ya. {p.previous} belum tentu "
+                        f"kamu tinggalkan; semoga {p.game} bisa jadi selingan yang seru.")
             if p.reason:
                 return (f"Oh, lagi ingin suasana berbeda, ya. {p.previous} belum tentu "
                         f"kamu tinggalkan; semoga {p.game} jadi selingan yang seru.")
