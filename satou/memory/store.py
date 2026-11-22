@@ -142,6 +142,106 @@ class MemoryStore:
                     for ident, stored, key, value in rows
                     if not (self.character_id and stored == self._assistant_owner and key == "name")]
 
+    def _fact_owner_token(self, owner: str) -> str:
+        if owner == "user":
+            return "user"
+        if owner == "assistant":
+            return self._assistant_owner
+        raise ValueError("Invalid fact owner")
+
+    def list_fact_details(self, owner: str, *, page: int = 0, page_size: int = 20) -> dict:
+        """Paginated view of the original companion_facts rows; no migration.
+
+        Character identity records are deliberately excluded from editable UI.
+        """
+        stored = self._fact_owner_token(owner)
+        if type(page) is not int or not 0 <= page <= 999:
+            raise ValueError("Invalid facts page")
+        if type(page_size) is not int or not 1 <= page_size <= 20:
+            raise ValueError("Invalid facts page size")
+        filter_sql = "owner=? AND NOT (owner!='user' AND key='name')"
+        with self.connect() as db:
+            total = db.execute(
+                "SELECT count(*) FROM companion_facts WHERE " + filter_sql,
+                (stored,),
+            ).fetchone()[0]
+            rows = db.execute(
+                "SELECT id,key,value,created_at,updated_at FROM companion_facts "
+                "WHERE " + filter_sql + " ORDER BY id DESC LIMIT ? OFFSET ?",
+                (stored, page_size, page * page_size),
+            ).fetchall()
+        return {
+            "source": "legacy:companion_facts",
+            "owner": owner, "page": page, "page_size": page_size,
+            "total": total,
+            "items": [
+                {"id": ident, "owner": owner, "key": key, "value": value,
+                 "created_at": created, "updated_at": updated}
+                for ident, key, value, created, updated in rows
+            ],
+        }
+
+    def _checked_fact(self, db, ident: int, owner: str, key: str):
+        stored = self._fact_owner_token(owner)
+        if type(ident) is not int or ident < 1 or key not in {"name", "likes", "project", "other"}:
+            raise ValueError("Invalid fact selection")
+        if stored != "user" and key == "name":
+            raise ValueError("Character identity is managed in character settings")
+        row = db.execute(
+            "SELECT owner,key,value FROM companion_facts WHERE id=? AND owner=? AND key=?",
+            (ident, stored, key),
+        ).fetchone()
+        if row is None:
+            raise ValueError("Fact no longer exists or is outside selected scope")
+        return stored, row[2]
+
+    def edit_fact_checked(self, ident: int, owner: str, key: str, value: str) -> None:
+        """Edit in place, preserving record ID/creation time and user/character scope."""
+        from satou.memory.extraction import _SENSITIVE
+        if type(value) is not str or any(ord(ch) < 32 or 0xD800 <= ord(ch) <= 0xDFFF
+                                         for ch in value):
+            raise ValueError("Invalid fact text")
+        value = " ".join(value.strip().split())
+        if not 2 <= len(value) <= 150 or _SENSITIVE.search(value):
+            raise ValueError("Fact value must be 2-150 non-sensitive characters")
+        with self.connect() as db:
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("BEGIN IMMEDIATE")
+            stored, old_value = self._checked_fact(db, ident, owner, key)
+            if old_value == value:
+                return
+            duplicate = db.execute(
+                "SELECT 1 FROM companion_facts WHERE owner=? AND key=? AND "
+                "lower(value)=lower(?) AND id!=?",
+                (stored, key, value, ident),
+            ).fetchone()
+            if duplicate:
+                raise ValueError("A fact with the same value already exists")
+            if key == "name":
+                another = db.execute(
+                    "SELECT 1 FROM companion_facts WHERE owner=? AND key=? AND id!=?",
+                    (stored, key, ident),
+                ).fetchone()
+                if another:
+                    raise ValueError("Multiple names exist; use the existing fact controls")
+            db.execute(
+                "UPDATE companion_facts SET value=?,updated_at=? WHERE id=? AND owner=? AND key=?",
+                (value, timestamp(), ident, stored, key),
+            )
+
+    def delete_fact_checked(self, ident: int, owner: str, key: str) -> None:
+        """Delete exactly one existing legacy record after scope/selection checks."""
+        with self.connect() as db:
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("BEGIN IMMEDIATE")
+            stored, _ = self._checked_fact(db, ident, owner, key)
+            cursor = db.execute(
+                "DELETE FROM companion_facts WHERE id=? AND owner=? AND key=?",
+                (ident, stored, key),
+            )
+            if cursor.rowcount != 1:
+                raise ValueError("Selected fact no longer exists")
+
     def forget_fact(self, ident: int) -> bool:
         if not isinstance(ident, int) or ident < 1:
             raise ValueError("Invalid memory identifier")
