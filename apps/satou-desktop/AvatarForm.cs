@@ -3126,7 +3126,7 @@ public sealed class AvatarForm : Form
         }
         }
         // 'status' is intentionally available in the window title for debugging.
-        var title = "Satou — " + status + " | " + spriteStatus;
+        var title = characterName + " — " + status + " | " + spriteStatus;
         if (Text != title) Text = title;
     }
 }
