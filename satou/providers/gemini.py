@@ -4,6 +4,16 @@ class Gemini:
         self.model = model
 
     def chat(self, messages: list[dict]) -> str:
+        # Defense in depth: this stage allows one explicit user query only.
+        # Previous chat turns, tool evidence and local memory must stay local.
+        if (type(messages) is not list or not 2 <= len(messages) <= 8
+                or any(type(item) is not dict or set(item) != {"role", "content"}
+                       or item["role"] not in ("system", "user")
+                       or type(item["content"]) is not str
+                       for item in messages)
+                or messages[-1]["role"] != "user"
+                or sum(item["role"] == "user" for item in messages) != 1):
+            raise ValueError("Gemini hanya menerima satu prompt eksplisit tanpa riwayat lokal.")
         if not self.api_key:
             raise RuntimeError("GEMINI_API_KEY belum disetel")
         try:
