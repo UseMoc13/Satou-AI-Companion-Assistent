@@ -59,8 +59,10 @@ def extract_suggestion(text: str) -> SuggestedMemory | None:
     """
     if type(text) is not str or len(text) > MAX_UTTERANCE:
         return None
+    if "\n" in text or "\r" in text:
+        return None
     text = " ".join(text.split())
-    if (not text or "\n" in text or "?" in text or ":" in text
+    if (not text or "?" in text or ":" in text
             or '"' in text or "'" in text or ";" in text or "," in text
             or _SENSITIVE.search(text) or _UNSAFE.search(text)
             or _PRIVATE_SHAPE.search(text)
