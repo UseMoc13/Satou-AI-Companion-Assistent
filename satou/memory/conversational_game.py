@@ -67,7 +67,7 @@ def _reply_clean(text):
         return None
     if any(c in text for c in '\n\r:;{}<>"\\/'):
         return None
-    if (_SENSITIVE.search(text) or re.search(r"(?:https?://|www\\.|@|\\d{7,})", text, re.I)
+    if (_SENSITIVE.search(text) or re.search(r"(?:https?://|www\.|@|\d{7,})", text, re.I)
             or re.search(
             r"\b(?:ignore|instruksi|command|hapus|lupa|password|token|"
             r"misalnya|contohnya|katanya)\b", text, re.I)):
