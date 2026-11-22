@@ -2,6 +2,17 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-B4 — Shared Supertonic & expanded Voice Studio (2026-11-22)
+
+Owner verified S13-B3: 16 + 14 focused tests; full discovery 1208 OK
+(2 skipped). Owner chose Supertonic for both characters and languages.
+Studio now uses only Supertonic for previews, allows four independently
+tuned layers, warmth/brightness shelving and output gain. Existing presets
+remain compatible; extra layers and tone controls are neutral by default.
+Kokoro and hybrid remain explicitly selectable legacy backends. Existing
+.env settings are not silently rewritten. See [setup and acceptance](docs/S13_B4_SUPERTONIC_VOICE_STUDIO_20261122.md).
+No new dependencies or model benchmarks.
+
 ## S13-B3 — Multilingual Capri & digital voice effects (2026-11-22)
 
 Owner verified S13-B2 live layering and 14 focused tests. New explicit
