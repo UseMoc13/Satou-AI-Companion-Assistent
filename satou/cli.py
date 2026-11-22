@@ -892,6 +892,11 @@ def main():
                                 ("memory_request", (ident, data, feed))
                             )
                         )
+                        feed.bind_library_callback(
+                            lambda ident, data: engine.events.put(
+                                ("library_request", (ident, data, feed))
+                            )
+                        )
                 engine.run()
             except KeyboardInterrupt:
                 print("\n[Satou] Startup voice/avatar dibatalkan.")
