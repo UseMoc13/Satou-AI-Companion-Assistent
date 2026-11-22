@@ -257,8 +257,8 @@ class GameConversation:
             p.previous_status = "sudah tamat"
         # Reject contradictory framing rather than guessing which game
         # the user meant. 'Belum tamat' is the only allowed negated status.
-        if re.search(r"\b(?:nggak|gak|ga|enggak|tidak|bukan)\s+"
-                     r"(?:main|bermain|coba|bosen|bosan|karena|suka)\b", lower):
+        if re.search(r"\b(?:nggak|ngga|gak|gk|ga|enggak|tidak|bukan)\s+"
+                     r"(?:mau|ingin|main|bermain|coba|bosen|bosan|karena|suka)\b", lower):
             self.pending = None
             return None
         if ("coba" in lower or "ganti" in lower or "pindah" in lower):
