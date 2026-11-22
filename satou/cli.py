@@ -32,6 +32,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS, /screen find TEKS,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /memory-suggestions, /memory-approve ID, /memory-dismiss ID,')
+        print('         /topic-stats, /topic-clear (hitungan topik lokal saja),')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
         print('         /knowledge-claim-stats, /knowledge-claims [1-20], /knowledge-extract [1-5],')
@@ -715,6 +716,29 @@ def handle_command(command: str, ai: Assistant) -> bool:
         else:
             stored = ai.memory.remember_fact(fact.owner, fact.key, fact.value)
             print('Fakta disimpan.' if stored else 'Fakta tersebut sudah ada.')
+    elif command == '/topic-stats':
+        try:
+            counts = ai.topic_stats()
+        except (OSError, ValueError, sqlite3.Error) as exc:
+            print(f"[Satou] Topic Engagement tidak tersedia: {exc}")
+        else:
+            print("[Satou] Topic Engagement (agregat lokal, bukan kesukaan/persepsi):")
+            for item in counts:
+                signal = "berulang lintas hari" if item["recurring"] else "belum berulang lintas hari"
+                print(f"  {item['label']}: {item['mentions']} pembahasan, "
+                      f"{item['days']} hari aktif ({signal})")
+            print("[Satou] Tidak menyimpan teks mentah; statistik hanya kategori/hari/jumlah.")
+    elif command == '/topic-clear':
+        try:
+            confirm = input("Hapus SELURUH hitungan Topic Engagement lokal? Ketik HAPUS TOPIK: ")
+            if confirm.strip() == "HAPUS TOPIK":
+                deleted = ai.clear_topic_stats()
+                print("[Satou] Statistik topik lokal telah dikosongkan."
+                      if deleted else "[Satou] Tidak ada database topik untuk dihapus.")
+            else:
+                print("[Satou] Dibatalkan; tidak ada statistik yang diubah.")
+        except (OSError, ValueError, sqlite3.Error, EOFError, KeyboardInterrupt) as exc:
+            print(f"[Satou] Penghapusan statistik tidak dilakukan: {type(exc).__name__}")
     elif command == '/memory-suggestions':
         try:
             entries = ai.list_memory_suggestions()
