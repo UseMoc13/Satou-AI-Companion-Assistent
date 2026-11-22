@@ -223,6 +223,7 @@ internal sealed class SettingsForm : Form
         if (requestPersonality != null) AddPage(BuildPersonality());
         if (requestMemory != null) AddPage(BuildMemory());
         if (requestSuggestions != null) AddPage(BuildMemorySuggestions());
+        if (requestSuggestions != null) AddPage(BuildTopicAwareness());
         if (requestLibrary != null) AddPage(BuildMemoryLibrary());
         AddPage(BuildCapri());
         AddPage(BuildPoseCalibration());
@@ -277,6 +278,116 @@ internal sealed class SettingsForm : Form
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
+    }
+
+    private Panel BuildTopicAwareness()
+    {
+        var page = NewPage("Topic Awareness");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Topic Engagement · D2D1", 42, true));
+        panel.Controls.Add(TextLine(
+            "Pelacakan topik lokal ini hanya menghitung kategori yang kamu bicarakan. "
+            + "Tidak menyimpan kalimat, tidak menebak apakah kamu suka topiknya, "
+            + "tidak menyimpulkan kamu sedang sibuk, dan belum mengubah respons/ekspresi AI. "
+            + "Tersimpan bersama untuk Satou dan Capri.",
+            116));
+
+        var enabled = new CheckBox {
+            Width = 550, Height = 42, Text = "Aktifkan Topic Engagement Tracking",
+            Checked = initialValues["SATOU_TOPIC_TRACKING_ENABLED"] == "true",
+            BackColor = Background, ForeColor = Foreground,
+        };
+        panel.Controls.Add(enabled);
+        panel.Controls.Add(TextLine(
+            "Hanya percakapan pengguna dengan model lokal yang selesai diproses. "
+            + "Kalimat yang memuat informasi pribadi/sensitif atau 'jangan diingat' tidak dihitung. "
+            + "Tidak ada pemanggilan API/LLM tambahan.",
+            86));
+        panel.Controls.Add(TextLine("Kategori yang boleh dihitung", 36, true));
+
+        var names = new[] { "projects", "studies", "work", "coding", "games" };
+        var labels = new[] {
+            "Proyek", "Perkuliahan", "Pekerjaan", "Pemrograman",
+            "Game & hiburan"
+        };
+        var active = new HashSet<string>(
+            initialValues["SATOU_TOPIC_CATEGORIES"].Split(','),
+            StringComparer.Ordinal);
+        var choices = new Dictionary<string, CheckBox>(StringComparer.Ordinal);
+        for (int i = 0; i < names.Length; i++)
+        {
+            var choice = new CheckBox {
+                Width = 540, Height = 32, Text = labels[i],
+                Checked = active.Contains(names[i]),
+                BackColor = Background, ForeColor = Foreground,
+            };
+            choices[names[i]] = choice;
+            panel.Controls.Add(choice);
+        }
+        var durationValues = new[] { "1", "3", "7" };
+        var selected = Array.IndexOf(
+            durationValues, initialValues["SATOU_TOPIC_RETENTION_DAYS"]);
+        var duration = MakeChoice(
+            new[] { "1 hari", "3 hari", "7 hari (default)" },
+            Math.Max(selected, 0));
+        panel.Controls.Add(SettingRow("Masa simpan agregat",
+            "Data lama dibersihkan saat pelacakan aktif dan menerima data baru "
+            + "atau saat statistik dibaca. Tidak menghapus Memory Library.",
+            duration, 94));
+
+        void RefreshControls()
+        {
+            foreach (var choice in choices.Values) choice.Enabled = enabled.Checked;
+            duration.Enabled = enabled.Checked;
+        }
+        enabled.CheckedChanged += (_, _) => RefreshControls();
+        RefreshControls();
+
+        panel.Controls.Add(MakeButton("Simpan Topic Awareness · restart Satou", (_, _) =>
+        {
+            var selectedCategories = names.Where(x => choices[x].Checked).ToArray();
+            if (selectedCategories.Length == 0)
+            {
+                MessageBox.Show(this, "Pilih minimal satu kategori.",
+                    "Kategori diperlukan", MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+                return;
+            }
+            if (MessageBox.Show(this,
+                "Simpan pengaturan hitungan topik lokal? Tidak ada kesimpulan "
+                + "tentang preferensi, emosi, atau kesibukan yang dibuat. "
+                + "Perubahan berlaku setelah restart Satou.",
+                "Konfirmasi Topic Awareness",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question)
+                != DialogResult.Yes)
+                return;
+            var values = new Dictionary<string, string>(StringComparer.Ordinal) {
+                ["SATOU_TOPIC_TRACKING_ENABLED"] = enabled.Checked ? "true" : "false",
+                ["SATOU_TOPIC_CATEGORIES"] = string.Join(",", selectedCategories),
+                ["SATOU_TOPIC_RETENTION_DAYS"] = durationValues[duration.SelectedIndex],
+            };
+            bool saved = SafeEnvSettings.TrySave(projectRoot, values, out var message);
+            if (saved)
+            {
+                foreach (var entry in values) initialValues[entry.Key] = entry.Value;
+            }
+            MessageBox.Show(this, message,
+                saved ? "Topic Awareness tersimpan" : "Gagal menyimpan",
+                MessageBoxButtons.OK,
+                saved ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        }));
+        panel.Controls.Add(TextLine(
+            "Baca statistik melalui terminal: /topic-stats. "
+            + "Hapus semua hitungan, bahkan setelah fitur dimatikan: /topic-clear. "
+            + "Menonaktifkan tracking menghentikan data baru tetapi tidak langsung "
+            + "menghapus data lama; gunakan /topic-clear jika ingin menghapusnya.",
+            105));
+        panel.Controls.Add(TextLine(
+            "Tahap berikutnya (D2D2): Perception Memory dengan hipotesis "
+            + "sementara, bukti, ketidakpastian dan kemampuan koreksi. "
+            + "D2D1 belum menyimpulkan kamu menyukai topik tertentu.",
+            90));
+        return page;
     }
 
     private Panel BuildMemorySuggestions()
