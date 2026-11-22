@@ -377,7 +377,8 @@ class Assistant:
         from the multi-day topic requirement. Reading existing stores may
         prune expired rows according to their prior retention policy.
         """
-        if prompt is not None and (type(prompt) is not str or len(prompt) > 700):
+        if prompt is not None and (type(prompt) is not str
+                                   or not prompt.strip() or len(prompt) > 280):
             raise ValueError("Kalimat preview tidak valid")
         from satou.memory.natural_initiative import (
             recurring_ready_topics, diagnose_opportunity,
