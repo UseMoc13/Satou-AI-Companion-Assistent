@@ -73,6 +73,9 @@ class ProtocolTests(unittest.TestCase):
 
     def test_payload_fail_closed(self):
         for item in (None, [], {"character": "satou", "action": True},
+                     {"character": [], "action": "list"},
+                     {"character": "satou", "action": []},
+                     {"character": "satou", "action": {}},
                      {"character": "capri", "action": "list", "profile": "private"}):
             self.assertIsNone(validate_perception_payload(item))
 
