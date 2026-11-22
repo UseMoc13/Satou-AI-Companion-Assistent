@@ -225,6 +225,13 @@ class Assistant:
             prompt, self.settings.character_id,
             auto_save=auto_memory_authorized(self.settings))
 
+    def _abort_conversational_on_override(self, raw, prompt, backend):
+        """No suspended clarification across explicit model-routing commands."""
+        if backend == "cloud" or prompt != raw.strip():
+            engine = getattr(self, "_game_conversation", None)
+            if engine is not None:
+                engine.clear()
+
     def _finish_auto_memory(self):
         engine = getattr(self, "_game_conversation", None)
         if engine is None:
@@ -346,6 +353,7 @@ class Assistant:
         backend, prompt = route(text, self.settings.enable_cloud)
         if not prompt:
             raise ValueError('Pesan kosong')
+        self._abort_conversational_on_override(text, prompt, backend)
         # Only ordinary local requests, never explicit !fast / !cloud overrides.
         # Deterministic tools avoid hallucinations from small local models.
         if backend != "cloud" and prompt == text.strip():
@@ -438,6 +446,7 @@ class Assistant:
             raise ValueError("Pesan kosong")
         if cancel is not None and cancel.is_set():
             return
+        self._abort_conversational_on_override(text, prompt, backend)
 
         if backend != "cloud" and prompt == text.strip():
             # A consumed clarification changes state to awaiting consent.
