@@ -110,7 +110,8 @@ def main(argv=None, *, emit=print, run=execute_scenario,
             p = item.get("policy", {})
             emit(f"  policy_activity={p.get('activity_policy_active', False)}; "
                  f"pertanyaan_tanpa_diminta={p.get('unprompted_question', False)}; "
-                 f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}")
+                 f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}; "
+             f"asumsi_pribadi_tanpa_bukti={p.get('unsupported_personal_assumption', False)}")
             if not args.metrics_only:
                 emit("  Qwen: " + terminal_safe(item["response"]))
     summary = summarize_results(results)
@@ -137,7 +138,8 @@ def main(argv=None, *, emit=print, run=execute_scenario,
                 p = item.get("policy", {})
                 emit(f"    policy_activity={p.get('activity_policy_active', False)}; "
                      f"pertanyaan_tanpa_diminta={p.get('unprompted_question', False)}; "
-                     f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}")
+                     f"tawaran_bantuan_tanpa_diminta={p.get('unprompted_help_offer', False)}; "
+                 f"asumsi_pribadi_tanpa_bukti={p.get('unsupported_personal_assumption', False)}")
                 if not args.metrics_only:
                     emit("  Qwen: " + terminal_safe(item["response"]))
             emit(f"  Jawaban identik: {pair['same_reply']} "
@@ -151,12 +153,14 @@ def main(argv=None, *, emit=print, run=execute_scenario,
         emit(f"[D2D3F.4] {len(results)} respons; {len(active)} laporan aktivitas.")
         emit(f"  pelanggaran_pertanyaan={sum(bool(row.get('unprompted_question')) for row in active)}/{len(active)}")
         emit(f"  pelanggaran_tawaran={sum(bool(row.get('unprompted_help_offer')) for row in active)}/{len(active)}")
+        emit(f"  asumsi_pribadi_tanpa_bukti={sum(bool(row.get('unsupported_personal_assumption')) for row in active)}/{len(active)}")
         if cooldown_pairs:
             steps = [step for pair in cooldown_pairs for step in pair["steps"]]
             active_steps = [step.get("policy", {}) for step in steps
                             if step.get("policy", {}).get("activity_policy_active")]
             emit(f"  cooldown_pertanyaan={sum(bool(row.get('unprompted_question')) for row in active_steps)}/{len(active_steps)}")
             emit(f"  cooldown_tawaran={sum(bool(row.get('unprompted_help_offer')) for row in active_steps)}/{len(active_steps)}")
+            emit(f"  cooldown_asumsi_pribadi={sum(bool(row.get('unsupported_personal_assumption')) for row in active_steps)}/{len(active_steps)}")
             emit(f"  cooldown_tawaran_berulang={sum(bool(pair['repeated_help_offer']) for pair in cooldown_pairs)}/{len(cooldown_pairs)}")
     # Counts are observational; sampled model outputs are not deterministic.
     emit("[D2D3D] Evaluasi selesai. Review manual masih diperlukan: "
