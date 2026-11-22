@@ -95,9 +95,15 @@ class Assistant:
             raise ValueError("Unknown context action")
         return self._persistent_context.summary(character)
 
+    @staticmethod
+    def _no_memory_requested(prompt):
+        from satou.memory.memory_consent import no_memory_requested
+        return no_memory_requested(prompt)
+
     def _persist_turn(self, prompt, answer, *, backend="local"):
-        # No historical backfill; save only completed ordinary local turns.
-        if getattr(self, "_persistent_context", None) is None or backend == "cloud":
+        # User veto overrides persistent Character Memory, regardless of mode.
+        if (getattr(self, "_persistent_context", None) is None or backend == "cloud"
+                or self._no_memory_requested(prompt)):
             return
         try:
             self._persistent_context.append(self.settings.character_id, prompt, answer)
@@ -214,10 +220,22 @@ class Assistant:
         engine = self._conversation_engine()
         if engine is None:
             return None
-        return engine.control_reply(prompt, self.settings.character_id)
+        from satou.memory.memory_consent import auto_memory_authorized
+        return engine.control_reply(
+            prompt, self.settings.character_id,
+            auto_save=auto_memory_authorized(self.settings))
+
+    def _finish_auto_memory(self):
+        engine = getattr(self, "_game_conversation", None)
+        if engine is None:
+            return None
+        from satou.memory.memory_consent import auto_memory_authorized
+        if not auto_memory_authorized(self.settings):
+            return None
+        return engine.finish_auto_reply(self.settings.character_id)
 
     def _conversational_followup(self, prompt, answer, backend):
-        if backend == "cloud":
+        if backend == "cloud" or self._no_memory_requested(prompt):
             return None
         engine = self._conversation_engine()
         if engine is None:
@@ -235,12 +253,13 @@ class Assistant:
         ]
         self.history = self.history[-24:]
         self._persist_turn(prompt, answer, backend="local")
-        if self.settings.conversation_log:
+        if self.settings.conversation_log and not self._no_memory_requested(prompt):
             self.memory.log("user", prompt)
             self.memory.log("assistant", answer)
 
     def _maybe_suggest_memory(self, prompt, *, backend="local"):
-        if (backend == "cloud" or not getattr(self.settings, "memory_suggest_enabled", False)
+        if (backend == "cloud" or self._no_memory_requested(prompt)
+                or not getattr(self.settings, "memory_suggest_enabled", False)
                 or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
             return
         try:
@@ -332,6 +351,9 @@ class Assistant:
         if backend != "cloud" and prompt == text.strip():
             control_reply = self._conversational_control(prompt, backend)
             if control_reply is not None:
+                warning = self._finish_auto_memory()
+                if warning:
+                    control_reply += " " + warning
                 self._save_conversational_reply(prompt, control_reply)
                 return control_reply, "companion-dialogue"
         if prompt == text.strip():
@@ -350,7 +372,7 @@ class Assistant:
                 self.history = self.history[-24:]
                 self._maybe_suggest_memory(prompt, backend=backend)
                 self._persist_turn(prompt, clock_answer, backend=backend)
-                if self.settings.conversation_log:
+                if self.settings.conversation_log and not self._no_memory_requested(prompt):
                     self.memory.log('user', prompt)
                     self.memory.log('assistant', clock_answer)
                 return clock_answer, ('companion-memory' if memory_answer is not None else
@@ -392,13 +414,13 @@ class Assistant:
             addition, draft = proposal
             answer = answer.rstrip() + " " + addition
             self._game_conversation.commit_question(draft)
-        if backend != 'cloud':
+        if backend != 'cloud' and not self._no_memory_requested(prompt):
             self._maybe_capture_fact(prompt)
         self._maybe_suggest_memory(prompt, backend=backend)
         self.history += [{'role':'user','content':prompt},{'role':'assistant','content':answer}]
         self.history = self.history[-24:]
         self._persist_turn(prompt, answer, backend=backend)
-        if self.settings.conversation_log:
+        if self.settings.conversation_log and not self._no_memory_requested(prompt):
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
         return answer, ('local-fallback' if used_local_fallback else backend)
@@ -433,6 +455,12 @@ class Assistant:
                     yield control_reply
                     if cancel is not None and cancel.is_set():
                         return
+                    warning = self._finish_auto_memory()
+                    if warning:
+                        yield " " + warning
+                        if cancel is not None and cancel.is_set():
+                            return
+                        control_reply += " " + warning
                     self._save_conversational_reply(prompt, control_reply)
                     consumed = True
                 finally:
@@ -440,7 +468,7 @@ class Assistant:
                             and old_pending.stage == "clarify"
                             and controller is not None
                             and controller.pending is not None
-                            and controller.pending.stage == "consent"):
+                            and controller.pending.stage in {"consent", "auto_ready"}):
                         controller.pending = old_pending
                 return
 
@@ -638,7 +666,7 @@ class Assistant:
             {"role": "assistant", "content": answer},
         ]
         self.history = self.history[-24:]
-        if self.settings.conversation_log:
+        if self.settings.conversation_log and not self._no_memory_requested(question):
             self.memory.log("user", question)
             self.memory.log("assistant", answer)
         return answer
@@ -684,7 +712,8 @@ class Assistant:
 
     def _maybe_capture_fact(self, prompt: str) -> None:
         """Opt-in, conservative capture after a fully successful AI reply only."""
-        if not getattr(self.settings, "companion_auto_capture", False):
+        if (not getattr(self.settings, "companion_auto_capture", False)
+                or self._no_memory_requested(prompt)):
             return
         fact = extract_fact(prompt)
         if (fact is not None and not (getattr(self.settings, "character_id", "")
@@ -692,7 +721,7 @@ class Assistant:
             self.memory.remember_fact(fact.owner, fact.key, fact.value)
 
     def _save_stream_turn(self, prompt: str, answer: str, *, backend='local') -> None:
-        if backend != 'cloud':
+        if backend != 'cloud' and not self._no_memory_requested(prompt):
             self._maybe_capture_fact(prompt)
         self._maybe_suggest_memory(prompt, backend=backend)
         self.history += [
@@ -701,6 +730,6 @@ class Assistant:
         ]
         self.history = self.history[-24:]
         self._persist_turn(prompt, answer, backend=backend)
-        if self.settings.conversation_log:
+        if self.settings.conversation_log and not self._no_memory_requested(prompt):
             self.memory.log('user', prompt)
             self.memory.log('assistant', answer)
