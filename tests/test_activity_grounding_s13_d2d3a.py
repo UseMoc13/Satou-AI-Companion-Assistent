@@ -130,8 +130,16 @@ class ActivityScopeIntegrationTests(unittest.TestCase):
         self.assertIn("proyeknya", answer)
         messages = self.prompt()
         self.assertEqual(len(messages), 2)
+        self.assertEqual([item["role"] for item in messages], ["system", "user"])
         self.assertNotIn("Aurora", str(messages))
-        self.assertNotIn("satu-satunya", str(messages))
+        # The system prompt rightly says "Jangan menyimpulkan satu-satunya
+        # proyek". Assert against the old *claimed fact*, not the word
+        # that occurs in a protective instruction.
+        self.assertIn("Jangan menyimpulkan satu-satunya proyek",
+                      messages[0]["content"])
+        self.assertNotIn("Aurora adalah satu-satunya proyekmu.", str(messages))
+        self.assertNotIn("Aku juga pernah memperbaiki Laravel.", str(messages))
+        self.assertNotIn("Itu pasti bagian dari Aurora.", str(messages))
         self.assertIn("GROUNDING AKTIVITAS", messages[0]["content"])
         self.assertEqual(messages[-1]["content"],
                          "Aku sedang mengerjakan proyek Python untuk kuliah.")
