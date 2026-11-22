@@ -33,6 +33,14 @@ class InitiativeCompatibilityTests(unittest.TestCase):
         self.assertEqual(compatible_initiative_guidance(
             "Aku sedang mengerjakan proyek Python.", None), "")
 
+    def test_activity_hint_does_not_copy_prior_project_details(self):
+        hint = ("projects",
+                "INISIATIF KONTEKSTUAL OPSIONAL: proyek lama Orion Rahasia")
+        aligned = compatible_initiative_guidance(
+            "Aku sedang mengerjakan proyek Python.", hint)
+        self.assertNotIn("Orion Rahasia", aligned)
+        self.assertNotIn("proyek lama", aligned)
+
 
 class InitiativePromptParityTests(unittest.TestCase):
     def setUp(self):
