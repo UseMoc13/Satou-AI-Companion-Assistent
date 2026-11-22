@@ -171,6 +171,7 @@ class GameConversation:
         self.path = Path(path)
         self.pending: PendingGame | None = None
         self.last_question_at = -1e12
+        self._recent_games = {}  # per-game question throttle, RAM only
         self._questions_asked = 0
 
     def clear(self):
@@ -188,13 +189,23 @@ class GameConversation:
         Caller commits the returned PendingGame only after successful stream
         delivery, otherwise cancellations do not leave a phantom question.
         """
-        if self._active() is not None or time.monotonic() - self.last_question_at < QUESTION_COOLDOWN:
-            return None
-        # Never stack a second question on top of an assistant question.
-        if "?" in answer[-160:]:
+        if self._active() is not None:
             return None
         game = current_game(prompt)
         if game is None:
+            return None
+        now = time.monotonic()
+        # Different explicit games can be discussed in the same session
+        # while repeated questions about the SAME game stay throttled.
+        self._recent_games = {
+            key: moment for key, moment in self._recent_games.items()
+            if now - moment < QUESTION_COOLDOWN
+        }
+        if (_normalized(game) in self._recent_games
+                or len(self._recent_games) >= 2):
+            return None
+        # Never stack a second question on top of an assistant question.
+        if "?" in answer[-160:]:
             return None
         previous = _previous_sources(memory, structured, history, game)
         if previous is None:
@@ -213,6 +224,7 @@ class GameConversation:
             return
         self.pending = pending
         self.last_question_at = time.monotonic()
+        self._recent_games[_normalized(pending.game)] = self.last_question_at
         self._questions_asked += 1
 
     def control_reply(self, prompt, character, *, auto_save=False):
