@@ -110,6 +110,9 @@ class StructuredStoreTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.store.add(*arguments)
         self.assertEqual(self.store.list_entries("shared", "capri"), [])
+        self.store.add("shared", "capri", "note", "Multiline", "Baris satu\r\nbaris dua")
+        self.assertEqual(self.store.list_entries("shared", "capri")[0]["content"],
+                         "Baris satu\nbaris dua")
 
     def test_duplicate_edit_rolls_back(self):
         one = self.store.add("shared", "satou", "project", "Aurora", "Nilai pertama.")
