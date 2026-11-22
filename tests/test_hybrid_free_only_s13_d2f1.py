@@ -13,6 +13,7 @@ from satou.core.cloud_policy import (
     cloud_backoff_seconds, is_transient_cloud_error, validate_cloud_request,
 )
 from satou.settings import Settings
+from satou.providers.gemini import Gemini
 
 
 class FakeApiError(Exception):
@@ -57,6 +58,18 @@ class PolicyTests(unittest.TestCase):
                       "", "gemini-2.5-flash"):
             with self.subTest(model=model), self.assertRaisesRegex(ValueError, "allowlist"):
                 validate_cloud_request(replace(self.settings, gemini_model=model))
+
+    def test_gemini_provider_rejects_history_without_sdk(self):
+        cloud = Gemini("mock-key", "gemini-3.5-flash-lite")
+        with self.assertRaisesRegex(ValueError, "satu prompt"):
+            cloud.chat([
+                {"role": "system", "content": "Minimal."},
+                {"role": "user", "content": "First."},
+                {"role": "assistant", "content": "History."},
+                {"role": "user", "content": "Second."},
+            ])
+        with self.assertRaisesRegex(ValueError, "satu prompt"):
+            cloud.chat([{"role": "user", "content": "Only user."}])
 
     def test_transient_classification(self):
         for code in (429, 500, 502, 503, 504):
