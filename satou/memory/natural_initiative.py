@@ -26,7 +26,8 @@ MODES = {
 _BLOCK = re.compile(
     r"\b(?:mungkin|sepertinya|kayaknya|katanya|misalnya|contohnya|"
     r"jika|kalau|seandainya|dulu|pernah|sebelumnya|"
-    r"bukan|tidak|nggak|gak|enggak|jangan|"
+    r"bukan|tidak|nggak|gak|enggak|jangan|belum|"
+    r"selesai|berhenti|batal|bosan|jenuh|capek|lelah|pusing|"
     r"tolong|bantu|jelaskan|terangkan|buatkan|carikan|"
     r"hapus|forget|delete|simpan|ingat)\b", re.I,
 )
