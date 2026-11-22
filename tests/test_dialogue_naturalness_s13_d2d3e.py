@@ -49,6 +49,40 @@ class NaturalStylePolicyTests(unittest.TestCase):
         self.assertIn("parafrasa", guide)
         self.assertIn("TANPA pertanyaan baru", guide)
 
+    def test_repeat_help_offer_adds_privacy_safe_cooldown(self):
+        history = [
+            {"role": "user", "content": "Aku sedang mengerjakan proyek Python."},
+            {"role": "assistant",
+             "content": "Kalau butuh bantuan coding, aku siap bantu. "
+                        "Proyek Rahasia Orion."},
+        ]
+        guide = natural_activity_guidance(
+            "Aku sedang mengerjakan proyek Python.",
+            history, hint_offered=False)
+        self.assertIn("Tawaran bantuan SUDAH muncul", guide)
+        self.assertNotIn("Orion", guide)
+        self.assertNotIn("Proyek Rahasia", guide)
+
+    def test_repeat_without_offer_does_not_claim_help_was_offered(self):
+        history = [
+            {"role": "user", "content": "Aku sedang mengerjakan proyek Python."},
+            {"role": "assistant", "content": "Oke, semoga lancar."},
+        ]
+        guide = natural_activity_guidance(
+            "Aku sedang mengerjakan proyek Python.",
+            history, hint_offered=False)
+        self.assertNotIn("Tawaran bantuan SUDAH muncul", guide)
+
+    def test_unrelated_prior_help_not_used_for_cooldown(self):
+        history = [
+            {"role": "user", "content": "Aku sedang mengerjakan proyek Laravel."},
+            {"role": "assistant", "content": "Kalau butuh bantuan, kabari."},
+        ]
+        guide = natural_activity_guidance(
+            "Aku sedang mengerjakan proyek Python.",
+            history, hint_offered=False)
+        self.assertNotIn("Tawaran bantuan SUDAH muncul", guide)
+
     def test_no_hint_discourages_unrequested_followups(self):
         guide = natural_activity_guidance(
             "Aku lagi mengerjakan proyek Python.", hint_offered=False)
