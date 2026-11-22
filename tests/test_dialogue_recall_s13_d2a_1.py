@@ -34,7 +34,7 @@ class DialogueRecallTests(unittest.TestCase):
         self.assertNotIn("Tidak ada catatan", result)
 
     def test_works_for_other_topics_and_english(self):
-        self.assertIn("jadwal latihan", dialogue_recall_reply(
+        self.assertIn("Jadwal latihan hari Rabu sore.", dialogue_recall_reply(
             "Apakah kamu ingat jadwal latihan sebelumnya?",
             [user("Jadwal latihan hari Rabu sore.")]))
         self.assertIn("blue notebook", dialogue_recall_reply(
