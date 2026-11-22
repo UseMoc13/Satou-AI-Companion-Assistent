@@ -80,7 +80,9 @@ def speak_supertonic_stream(tokens, settings, cancel: threading.Event,
                 pass
         return False
 
-    with playback_context as play_audio, tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
+    with playback_context as raw_play_audio, tempfile.TemporaryDirectory(prefix="satou-supertonic-live-") as folder:
+        from satou.voice.runtime_style import styled_player
+        play_audio = styled_player(settings, "supertonic", raw_play_audio)
         def producer():
             nonlocal produced, completed
             previous = default
