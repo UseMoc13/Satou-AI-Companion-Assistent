@@ -34,7 +34,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /memory-suggestions, /memory-approve ID, /memory-dismiss ID,')
         print('         /topic-stats, /topic-clear (hitungan topik lokal saja),')
         print('         /perception-stats, /perception-dismiss ID, /perception-clear,')
-        print('         /initiative-status, /initiative-reset (kuota hint lokal),')
+        print('         /initiative-status, /initiative-check KALIMAT, /initiative-reset,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
         print('         /knowledge-claim-stats, /knowledge-claims [1-20], /knowledge-extract [1-5],')
@@ -742,16 +742,59 @@ def handle_command(command: str, ai: Assistant) -> bool:
         except (OSError, ValueError, sqlite3.Error, EOFError, KeyboardInterrupt) as exc:
             print(f"[Satou] Penghapusan statistik tidak dilakukan: {type(exc).__name__}")
     elif command == '/initiative-status':
-        state = ai.initiative_stats()
+        state = ai.initiative_diagnostics()
         mode = state["mode"]
         print(f"[Satou] Natural Contextual Initiative: {mode.upper()} "
               "(OFF = default; gentle/balanced = opt-in).")
         print(f"  Hint hari ini: {state['hints_today']}/{state['hints_limit']} "
               f"| giliran lokal aman selesai: {state['turns']}")
-        print(f"  Siap ditawarkan: {'ya' if state['eligible'] else 'tidak'} "
-              "(tetap perlu topik berulang lintas hari).")
-        print("[Satou] Hint adalah kesempatan bagi Qwen, BUKAN perintah "
-              "untuk selalu bertanya. Tidak menyimpan transkrip/dugaan sebagai fakta.")
+        print(f"  Kuota tersedia: {'ya' if state['quota_ready'] else 'tidak'}")
+        ready = [item["label"] for item in state["topics"] if item["ready"]]
+        print(f"  Kategori berulang dan tidak ditolak: "
+              f"{', '.join(ready) if ready else 'belum ada'}")
+        for item in state["topics"]:
+            print(f"    {item['label']}: {item['mentions']} pembahasan / "
+                  f"{item['days']} hari, "
+                  f"{'memenuhi histori' if item['recurring'] else 'belum memenuhi histori'}"
+                  + (" (terhalang koreksi)" if item["recurring"] and not item["ready"]
+                     else ""))
+        print(f"  Siap untuk kalimat relevan berikutnya: "
+              f"{'ya' if state['ready'] else 'tidak'}")
+        print("[Satou] Tidak semua kalimat memenuhi syarat. "
+              "Coba /initiative-check KALIMAT untuk preview tanpa memanggil Qwen "
+              "atau menambah kuota. Hint bukan pertanyaan wajib.")
+    elif command.startswith('/initiative-check '):
+        phrase = command[len('/initiative-check '):].strip()
+        if not phrase or len(phrase) > 280:
+            print("[Satou] Preview memerlukan kalimat 1–280 karakter.")
+            return True
+        try:
+            state = ai.initiative_diagnostics(phrase)
+        except (OSError, ValueError, sqlite3.Error):
+            print("[Satou] Preview tidak tersedia.")
+            return True
+        reason = state["preview"]["reason"]
+        reasons = {
+            "off": "Mode OFF atau Topic Tracking nonaktif.",
+            "quota": "Kuota/jeda belum memungkinkan kesempatan baru.",
+            "excluded_input": "Kalimat ini bukan pernyataan aktivitas aman "
+                              "yang memenuhi kebijakan inisiatif.",
+            "no_allowed_category": "Tidak ada kategori yang dipilih pada kalimat ini.",
+            "insufficient_history": "Belum ada kategori yang berulang "
+                                    "3 kali pada sedikitnya 2 hari.",
+            "topic_not_ready": "Kategori dalam kalimat belum memenuhi histori lintas hari.",
+            "dismissed": "Topik terkait terhalang persepsi yang pernah ditolak.",
+            "ready": "Boleh menawarkan petunjuk opsional kepada Qwen saat giliran normal.",
+        }
+        print("[Satou] Preview (baca-saja): "
+              + reasons.get(reason, "Belum memenuhi kriteria."))
+        if reason == "ready":
+            from satou.memory.topic_engagement import TOPIC_LABELS
+            category = state["preview"]["topic"]
+            print(f"  Kategori: {TOPIC_LABELS.get(category, 'tidak diketahui')}. "
+                  "Qwen tetap boleh menjawab tanpa bertanya.")
+        print("[Satou] Tidak memanggil AI, tidak menyimpan kalimat, "
+              "tidak menambah kuota, dan tidak mengubah Memory Library.")
     elif command == '/initiative-reset':
         try:
             confirm = input("Reset kuota inisiatif lokal? Ketik RESET INISIATIF: ")
