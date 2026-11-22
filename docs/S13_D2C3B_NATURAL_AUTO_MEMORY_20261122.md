@@ -5,8 +5,8 @@ Base: `feature/s13-d2c3-contextual-game-memory`
 Status: **implemented on GitHub; Windows unit tests, GUI build, and real voice verification pending**.
 
 Previous D2C3A full-test target was 1,472 tests (2 skipped) after the Windows
-SQLite handle fix. This branch adds **24 new Python tests**, so if the
-remaining suite is unchanged the expected count is **1,496** (2 skipped).
+SQLite handle fix. This branch adds **25 new Python tests**, so if the
+remaining suite is unchanged the expected count is **1,497** (2 skipped).
 The number is **a prediction, NOT a claim of a passing Windows run**.
 
 ## Goal & explicit privacy choice
