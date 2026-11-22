@@ -20,6 +20,26 @@ class Assistant:
         self.memory = (MemoryStore(settings.data_dir / "satou.db", character_id=character_id)
                        if character_id else MemoryStore(settings.data_dir / "satou.db"))
         self.history = []
+        # At most two bounded in-process histories; providers remain shared.
+        self._character_histories = {}
+
+    def prepare_character_switch(self, target):
+        """Prepare memory and settings without changing the current turn state."""
+        from satou.core.character_session import configure_character
+        current = getattr(self.settings, "character_id", "")
+        if current not in {"satou", "capri"} or target not in {"satou", "capri"}:
+            raise ValueError("Character switching requires a managed session")
+        settings = configure_character(self.settings, target)
+        memory = MemoryStore(settings.data_dir / "satou.db", character_id=target)
+        history = list(self._character_histories.get(target, []))[-24:]
+        return settings, memory, history
+
+    def activate_character(self, prepared):
+        """Main event loop only, after an idle check and accepted GUI ack."""
+        settings, memory, history = prepared
+        self._character_histories[self.settings.character_id] = self.history[-24:]
+        self.settings, self.memory, self.history = settings, memory, history
+        return settings
 
     def _identity_reply(self, prompt):
         from satou.core.character_session import identity_reply
