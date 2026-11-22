@@ -483,9 +483,10 @@ class Assistant:
                 or not unmodified or self._no_memory_requested(prompt)):
             return ""
         from satou.memory.dialogue_naturalness import natural_activity_guidance
-        return natural_activity_guidance(
+        from satou.memory.dialogue_intent import activity_response_policy
+        return (natural_activity_guidance(
             prompt, self.history, hint_offered=opportunity is not None,
-        )
+        ) + activity_response_policy(prompt))
 
     def _initiative_complete(self, prompt, backend, topic_eligible, opportunity):
         """Charge quotas after successful LOCAL response, never on cancellation."""
