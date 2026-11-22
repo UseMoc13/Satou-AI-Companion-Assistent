@@ -153,6 +153,7 @@ class TopicAssistantIntegrationTests(unittest.TestCase):
             topic_tracking_enabled=True,
             topic_categories="projects,studies,work,coding,games",
             topic_retention_days=7,
+            initiative_mode="off",  # D2D1 privacy tests independent of opt-in initiative.
             memory_suggest_enabled=False, memory_conversational_enabled=False,
             memory_auto_save_enabled=False, companion_memory=False,
             companion_auto_capture=False, conversation_log=False,
