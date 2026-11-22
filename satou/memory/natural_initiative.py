@@ -112,7 +112,9 @@ def neutral_opportunity(prompt, prior_topics, perceptions=(), *, categories=None
         "menyukai topiknya, sedang sibuk, atau menyebut proyek yang sama. "
         "Utamakan pesan pengguna SAAT INI. Boleh menjawab biasa TANPA "
         "pertanyaan. Jika terasa relevan dan tidak mengganggu, boleh "
-        "menambahkan MAKSIMAL SATU pertanyaan singkat yang natural. "
+        "menambahkan MAKSIMAL SATU pertanyaan singkat yang natural, "
+        "misalnya secara santai menanyakan minat pengguna pada topik "
+        "yang sering dibahas TANPA menganggap sudah pasti disukai. "
         "Jangan bertanya hanya demi membuktikan dugaan; jangan mengaku "
         "menyimpan fakta, jangan menebak nama proyek atau mengutip data "
         "personal. Jangan pakai template 'Ngomong-ngomong'."
@@ -127,7 +129,9 @@ def neutral_opportunity(prompt, prior_topics, perceptions=(), *, categories=None
             "\nKesan latar SEMENTARA, tidak terkonfirmasi: "
             + LABELS[key][1] + ". Jangan nyatakan sebagai kenyataan; "
             "boleh abaikan sepenuhnya, khususnya jika bertentangan "
-            "dengan pesan pengguna saat ini."
+            "dengan pesan pengguna saat ini. Kalau sesuai konteks, "
+            "cukup sesuaikan nada respons secara ringan, tidak perlu "
+            "mengungkit kesan atau meminta konfirmasi berulang."
         )
         break
     return topic, hint
