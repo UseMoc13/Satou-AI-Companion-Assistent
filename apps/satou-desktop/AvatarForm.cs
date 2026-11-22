@@ -2004,7 +2004,8 @@ public sealed class AvatarForm : Form
                 managedPack == null ? null : RequestMemory,
                 managedPack == null ? null : RequestLibrary,
                 managedPack == null ? null : RequestFacts,
-                managedPack == null ? null : RequestSuggestions
+                managedPack == null ? null : RequestSuggestions,
+                managedPack == null ? null : RequestPerception
             );
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
@@ -2082,6 +2083,7 @@ public sealed class AvatarForm : Form
     private string? RequestFacts(Dictionary<string, object> payload) => RequestProfile("facts", payload);
 
     private string? RequestSuggestions(Dictionary<string, object> payload) => RequestProfile("suggestions", payload);
+    private string? RequestPerception(Dictionary<string, object> payload) => RequestProfile("perception", payload);
 
     private string? RequestProfile(string kind, Dictionary<string, object> payload)
     {
@@ -2491,7 +2493,7 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
-                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "facts.result" or "suggestions.result")
+                if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "facts.result" or "suggestions.result" or "perception.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
                         studioId.ValueKind != JsonValueKind.String) continue;
@@ -2504,6 +2506,7 @@ public sealed class AvatarForm : Form
                             if (packetType == "facts.result") settingsPanel?.ApplyFactsResult(ident, result);
                             else if (packetType == "library.result") settingsPanel?.ApplyLibraryResult(ident, result);
                             else if (packetType == "suggestions.result") settingsPanel?.ApplySuggestionsResult(ident, result);
+                            else if (packetType == "perception.result") settingsPanel?.ApplyPerceptionResult(ident, result);
                             else if (packetType == "memory.result") settingsPanel?.ApplyMemoryResult(ident, result);
                             else if (packetType == "persona.result") settingsPanel?.ApplyPersonalityResult(ident, result);
                             else settingsPanel?.ApplyStudioResult(ident, result);
