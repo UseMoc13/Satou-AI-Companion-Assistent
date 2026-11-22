@@ -47,7 +47,7 @@ _PROJECT_DONE = re.compile(
     r"(?:sudah|udah|telah)\s+(?:selesai|kelar|beres)\b|"
     r"\b(?:aku|saya)\s+(?:sudah|udah)\s+"
     r"(?:menyelesaikan|selesai(?:\s+(?:mengerjakan|ngerjain))?)\s+"
-    r"(?:proyek|projek|project)\b", re.I
+    r"(?:proyek|projek|project)(?:ku|nya)?\b", re.I
 )
 
 LABELS = {
