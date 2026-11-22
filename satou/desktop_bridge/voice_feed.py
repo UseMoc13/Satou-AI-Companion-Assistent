@@ -112,6 +112,7 @@ class VisualVoiceFeed:
         self._on_personality = None
         self._on_memory = None
         self._on_library = None
+        self._on_facts = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
         self._reader.start()
@@ -156,6 +157,28 @@ class VisualVoiceFeed:
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
+
+    def bind_facts_callback(self, callback):
+        self._on_facts = callback
+
+    def publish_facts_result(self, ident, character, owner, ok, message, profile=None):
+        from satou.memory.legacy_facts_admin import REQUEST_ID, OWNERS
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or character not in _CHARACTERS or owner not in OWNERS
+                or type(ok) is not bool or type(message) is not str):
+            return False
+        payload = {"character": character, "owner": owner,
+                   "ok": ok, "message": message[:160]}
+        if profile is not None:
+            payload["profile"] = profile
+        data = json.dumps({
+            "version": 1, "type": "facts.result", "request_id": ident,
+            "payload": payload,
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(data.encode("utf-8")) > 48000:
+            return False
+        return self._messages.put_latest(_CharacterAck(data))
 
     def bind_library_callback(self, callback):
         self._on_library = callback
@@ -275,6 +298,16 @@ class VisualVoiceFeed:
                     except Exception:
                         pass
                     continue
+                facts_callback = getattr(self, "_on_facts", None)
+                if facts_callback is not None:
+                    from satou.memory.legacy_facts_admin import validate_facts_request
+                    facts = validate_facts_request(line)
+                    if facts:
+                        try:
+                            facts_callback(*facts)
+                        except Exception:
+                            pass
+                        continue
                 library_callback = getattr(self, "_on_library", None)
                 if library_callback is not None:
                     from satou.memory.structured_memory import validate_library_request
