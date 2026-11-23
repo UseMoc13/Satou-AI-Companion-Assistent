@@ -21,7 +21,7 @@ internal sealed class GraphicScrollRail : Control
     internal GraphicScrollRail(FlowLayoutPanel scrollBody, string theme, float dpiScale)
     {
         body = scrollBody;
-        persona = theme == "persona";
+        persona = theme is "persona" or "persona_shatter";
         scale = dpiScale;
         TabStop = false;
         Cursor = Cursors.Hand;
