@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from satou.evaluation.route_evidence_h10 import (
     REVIEW_CASES, ReviewCase, evaluate_evidence_review,
-    evaluate_request_evidence,
+    evaluate_h9_risk_reference, evaluate_request_evidence,
 )
 from satou.evaluation.route_shadow_h9 import shadow_route_h9
 from satou.tools.registry import SafeToolRegistry
@@ -138,6 +138,26 @@ class RequestEvidenceH10Tests(unittest.TestCase):
         all_lines = []
         self.assertEqual(main(["--all"], emit=all_lines.append), 0)
         self.assertTrue(any("d01 [clear_read]" in line for line in all_lines))
+
+
+    def test_retrospective_h9_counts_honestly_track_candidate_vs_abstain(self):
+        review = evaluate_h9_risk_reference()
+        self.assertEqual(review["total"], 53)
+        counts = review["counts"]
+        self.assertEqual(counts["legitimate_candidates"] +
+                         counts["nonrequest_cases"], 53)
+        self.assertEqual(counts["legitimate_retained"] +
+                         counts["legitimate_abstained"], counts["legitimate_candidates"])
+        self.assertEqual(counts["unwanted_candidates"] +
+                         counts["nonrequests_abstained"] +
+                         counts["nonrequests_no_route"], counts["nonrequest_cases"])
+        self.assertTrue(review["warning"].startswith("Reuse of H9"))
+        output = []
+        self.assertEqual(main(["--prior-h9"], emit=output.append), 0)
+        self.assertTrue(any("PRIOR H9 reference only" in line for line in output))
+        as_json = []
+        self.assertEqual(main(["--prior-h9", "--json"], emit=as_json.append), 0)
+        self.assertEqual(json.loads(as_json[0])["prior_h9"]["total"], 53)
 
 
 if __name__ == "__main__":
