@@ -14,7 +14,7 @@ class RadialCategoryContractTests(unittest.TestCase):
         cls.radial = (ROOT / "AvatarRadialMenu.cs").read_text(encoding="utf-8")
 
     def test_six_categories_share_one_box(self):
-        self.assertIn("new AvatarCategoryMenu(category, point, DeviceDpi, entries)", self.avatar)
+        self.assertIn("new AvatarCategoryMenu(category, point, DeviceDpi, entries,", self.avatar)
         self.assertIn("BuildRadialCategoryItems(category)", self.avatar)
         for item in ("Pose", "Tools", "Productivity", "ChatVoice", "Character", "Settings"):
             self.assertIn("AvatarRadialCategory." + item, self.avatar)
