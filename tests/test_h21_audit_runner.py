@@ -7,7 +7,8 @@ import unittest
 from unittest.mock import patch
 
 from satou.evaluation.intent_audit_h21 import (
-    H20_FINGERPRINT, H20_FIXTURE, _compare, compare_h20_synthetic, compare_historical,
+    H20_FINGERPRINT, H20_FIXTURE, _compare, compare_challenge, compare_h20_synthetic,
+    compare_historical,
 )
 from satou.evaluation.private_holdout_h18 import LABELS, LabeledTurn
 from scripts.run_h14_validation import run_suite
@@ -38,6 +39,16 @@ class IntentAuditRunnerTests(unittest.TestCase):
         report = compare_historical()
         self.assertEqual({name: data["count"] for name, data in report.items()},
                          {"h8": 37, "h9": 53})
+
+    def test_challenge_uses_six_labels_and_emits_id_only_diagnostics(self):
+        report = compare_challenge()
+        self.assertEqual(report["count"], 36)
+        self.assertEqual(set(report["by_label"]), set(LABELS))
+        for label in LABELS:
+            self.assertEqual(sum(report["by_label"][label]["h21"].values()), 6)
+        self.assertTrue(report["diagnostics"])
+        for row in report["diagnostics"]:
+            self.assertEqual(set(row), {"id", "label", "expected", "s10", "h21", "h21_reason"})
 
     def test_only_requested_pinned_h20_synthetic_rows_are_compared(self):
         rows = [

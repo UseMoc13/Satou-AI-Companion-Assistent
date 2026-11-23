@@ -5,7 +5,7 @@ from collections import Counter
 from pathlib import Path
 
 from satou.evaluation.intent_shadow_h21 import evaluate_intent_h21
-from satou.evaluation.private_holdout_h18 import LABELS, verify_private_holdout
+from satou.evaluation.private_holdout_h18 import LABELS, load_private_turns, verify_private_holdout
 from satou.evaluation.route_shadow_h8 import CASES as H8_CASES
 from satou.evaluation.route_shadow_h9 import HOLDOUT as H9_CASES
 from satou.tools.structured_router_s10 import route_candidate
@@ -13,7 +13,8 @@ from satou.tools.structured_router_s10 import route_candidate
 
 H20_FIXTURE = Path("data/h20_synthetic_fixture/holdout.jsonl")
 H20_FINGERPRINT = "55f981712c67"
-_H20_ROUTES = {"read_request": "local_read", "screen_request": "screen"}
+_CHALLENGE_FIXTURE = Path(__file__).resolve().parents[2] / "tests/data/intent_challenge_h21.jsonl"
+_LABEL_ROUTES = {"read_request": "local_read", "screen_request": "screen"}
 _RESULTS = ("correct_actions", "missed_actions", "wrong_actions",
             "correct_non_actions", "unwanted_candidates")
 
@@ -66,6 +67,14 @@ def compare_historical() -> dict:
     }
 
 
+def compare_challenge() -> dict:
+    """Score the checked-in fictional cases, separate from H20 and private data."""
+    turns, _ = load_private_turns(_CHALLENGE_FIXTURE)
+    return _compare(
+        (case.id, case.text, case.label, _LABEL_ROUTES.get(case.label)) for case in turns
+    )
+
+
 def compare_h20_synthetic() -> dict:
     """Compare the exact recorded H20 synthetic fixture using its freeze manifest."""
     turns, digest = verify_private_holdout(H20_FIXTURE)
@@ -74,6 +83,6 @@ def compare_h20_synthetic() -> dict:
             or any(case.source != "typed" or not case.id.startswith("synthetic_") for case in turns)):
         raise ValueError("Expected the original frozen H20 synthetic fixture")
     report = _compare(
-        (case.id, case.text, case.label, _H20_ROUTES.get(case.label)) for case in turns
+        (case.id, case.text, case.label, _LABEL_ROUTES.get(case.label)) for case in turns
     )
     return {**report, "fingerprint": H20_FINGERPRINT}

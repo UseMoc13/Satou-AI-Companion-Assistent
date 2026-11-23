@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 
-from satou.evaluation.intent_audit_h21 import compare_h20_synthetic, compare_historical
+from satou.evaluation.intent_audit_h21 import compare_challenge, compare_h20_synthetic, compare_historical
 from scripts.run_h18_validation import validate_h18
 
 
@@ -12,6 +12,7 @@ def validate_h21(*, mode="fast", deep=False, timeout=240, h20_synthetic=False) -
     report = validate_h18(mode=mode, deep=deep, timeout=timeout, focus="h21")
     report["scope"] = "Offline intent comparisons and mocked regression validation"
     report["historical_intent_comparison"] = compare_historical()
+    report["h21_synthetic_challenge"] = compare_challenge()
     synthetic = {"status": "not_requested"}
     if h20_synthetic:
         try:
@@ -58,6 +59,7 @@ def main(argv=None, *, emit=print) -> int:
     if synthetic["status"] == "error":
         emit(synthetic["reason"])
     comparisons = dict(report["historical_intent_comparison"])
+    comparisons["h21 challenge"] = report["h21_synthetic_challenge"]
     if synthetic["status"] == "compared":
         comparisons["h20"] = synthetic["summary"]
     for name, comparison in comparisons.items():

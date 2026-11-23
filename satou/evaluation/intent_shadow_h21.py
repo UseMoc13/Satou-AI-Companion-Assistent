@@ -35,7 +35,8 @@ _STATUS_TARGET = (
 _STATUS = re.compile(
     rf"(?:cek|periksa|lihat|tampilkan|tunjukkan|check|show(?:\s+me)?)\s+{_STATUS_TARGET}"
     r"|what(?:\s+is|'s)\s+(?:my|the)\s+(?:python\s+version|operating\s+system|system\s+status)"
-    r"|what\s+(?:python\s+version|operating\s+system)\s+am\s+i\s+running"
+    r"|(?:what|which)\s+(?:python\s+version|operating\s+system)\s+"
+    r"(?:am\s+i|is\s+(?:my|this)\s+(?:pc|computer|machine))\s+running"
     r"|(?:apa\s+versi\s+python|versi\s+python\s+berapa)(?:\s+yang\s+(?:saya|aku)\s+pakai)?"
     r"|apa\s+sistem\s+operasi\s+yang\s+(?:saya|aku)\s+pakai", re.I,
 )
@@ -44,7 +45,7 @@ _WORKSPACE = r"(?:(?:the\s+|my\s+|project\s+)?workspace|ruang\s+kerja(?:\s+proye
 _LOCATION = rf"(?:di|dalam|di\s+dalam|pada|in|inside)\s+{_WORKSPACE}"
 _WORKSPACE_LIST = re.compile(
     rf"(?:lihat|tampilkan|cek|periksa|tunjukkan|sebutkan|list|show(?:\s+me)?)\s+"
-    rf"(?:(?:daftar|the|all(?:\s+the)?)\s+)?(?:file|files|berkas)\s+"
+    rf"(?:(?:daftar|semua|the|all(?:\s+the)?)\s+)?(?:file|files|berkas)\s+"
     rf"(?:(?:yang\s+ada|apa\s+saja(?:\s+yang\s+ada)?)\s+)?{_LOCATION}"
     rf"|(?:(?:what|which)\s+files\s+are\s+(?:there\s+)?|"
     rf"(?:file|berkas)\s+apa\s+saja(?:\s+yang\s+ada)?\s+){_LOCATION}", re.I,
@@ -82,7 +83,7 @@ _SCOPED_SEARCH = (
 )
 _BARE_CLAUSE = re.compile(
     r"\b(?:dan|serta|and|or|atau|lalu|kemudian|then|terus|untuk|before|after|"
-    r"klik|click|hapus|delete|restart|kirim|send|upload|jalankan|execute|"
+    r"klik|click|tekan|press|tap|hapus|delete|restart|kirim|send|upload|jalankan|execute|"
     r"jangan|not|never|bukan|contoh|example|quoted|kutipan|layar|screen|"
     r"jendela|window|yang|which)\b", re.I,
 )
@@ -92,6 +93,7 @@ _UNGROUNDED = frozenset({
     "tombol", "button", "menu", "label", "tulisan", "kata", "frasa", "pesan",
     "the", "any", "some", "a", "an",
 })
+_REFERENTIAL_TARGET = re.compile(r"(?:(?:other|last|previous|usual|same)\s+)?one")
 
 
 def _has_screen_target(token: str) -> bool:
@@ -104,7 +106,10 @@ def _has_screen_target(token: str) -> bool:
         return False
     if '"' in label or "\\" in label:
         return False
-    return quoted or label.casefold().removeprefix("the ") not in _UNGROUNDED
+    if quoted:
+        return True
+    label = label.casefold().removeprefix("the ")
+    return label not in _UNGROUNDED and _REFERENTIAL_TARGET.fullmatch(label) is None
 
 
 def evaluate_intent_h21(text: str) -> IntentDecision:

@@ -19,6 +19,7 @@ class IntentShadowTests(unittest.TestCase):
             "Capri, tolong periksa sistem operasi.",
             "Could you please show me the Python version?",
             "What operating system am I running?",
+            "Which Python version is my computer running?",
             "Apa sistem operasi yang aku pakai?",
             "Check the system status, please.",
         ))
@@ -28,6 +29,7 @@ class IntentShadowTests(unittest.TestCase):
             "Which files are in my workspace?",
             "Can you list all the files inside the workspace?",
             "Boleh kamu sebutkan berkas yang ada di ruang kerja?",
+            "Tampilkan semua berkas di ruang kerja proyek.",
             "Satou, show me berkas dalam workspace sekarang.",
         ))
 
@@ -67,6 +69,7 @@ class IntentShadowTests(unittest.TestCase):
             "Di mana tombol itu?",
             "Cari teks tersebut di layar.",
             "Could you locate the one from earlier?",
+            "Locate the previous one on my screen.",
         ))
 
     def test_quoted_search_targets_are_data(self):
@@ -74,6 +77,7 @@ class IntentShadowTests(unittest.TestCase):
             "Locate text “Terms and Conditions” on the screen.",
             '''Find text "Don't panic" on the screen.''',
             "Cari tulisan ‘Jangan masuk’ di layar.",
+            "Locate text ‘Press Start’ in the window.",
         ))
         self.assert_routes(None, (
             'Find text " " on the screen.',
@@ -116,6 +120,8 @@ class IntentShadowTests(unittest.TestCase):
             "Find the Exit button and the Help menu on screen.",
             "Baca file notes.txt; lihat status PC.",
             "Tampilkan status komputer. Cari tombol Pengaturan.",
+            "Temukan tombol Berikutnya tekan tombol itu di layar.",
+            "Find the Backup button press it on the screen.",
         ))
 
     def test_conversation_and_bare_topics_decline(self):

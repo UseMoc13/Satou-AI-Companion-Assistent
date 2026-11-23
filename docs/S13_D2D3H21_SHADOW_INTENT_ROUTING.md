@@ -1,5 +1,8 @@
 # H21 — Evaluasi shadow untuk intent baca dan pencarian layar
 
+Catatan ini merekam implementasi awal di `ce733c2`. Lihat
+[status aktif](PROJECT_STATUS.md) untuk hasil dan lanjutan H21 terbaru.
+
 Branch `feature/s13-d2d3h21-shadow-intent-routing` berangkat dari H20
 `d52cad523262ec31ee4f29516e7491c781fe8047`. Kelas keluaran H21 adalah
 `local_read`, `screen`, atau abstain, disertai kode alasan. Modul ini dipakai

@@ -2,6 +2,9 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
+progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
+
 ## S13-D2D3H20 — Offline candidate error triage (2026-11-23)
 
 Windows H19 acceptance: **201 fast tests OK**, **2,120 full regression
@@ -31,8 +34,8 @@ python -m scripts.run_h20_validation --mode full --deep
 
 H20 adds **16 test methods** and supports H14–H20 fast tests **once**
 (target **217**) or full regression **once** (target **2,136**),
-plus the older **243** mocked audit cases. Windows H20 verification
-pending. No real execution, LLM/STT, UI permission or tool behavior
+plus the older **243** mocked audit cases. The owner subsequently
+verified these counts on Windows. No real execution, LLM/STT, UI permission or tool behavior
 changes.
 [H20 audit notes](docs/S13_D2D3H20_SYNTHETIC_INTENT_FAILURE_AUDIT_20261123.md).
 
