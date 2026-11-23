@@ -12,16 +12,18 @@ namespace Satou.Desktop;
 internal sealed record RadialMenuPreferences(
     int OuterOpacityPercent = 78,
     int InnerOpacityPercent = 0,
-    int BoxWidthPx = 252,
-    int BoxHeightPx = 310)
+    int BoxWidthPx = 210,
+    int BoxHeightPx = 250,
+    int MenuLayoutVersion = 2)
 {
     internal static RadialMenuPreferences Default => new();
 
     internal bool Valid =>
         OuterOpacityPercent is >= 0 and <= 100 &&
         InnerOpacityPercent is >= 0 and <= 100 &&
-        BoxWidthPx is >= 220 and <= 400 &&
-        BoxHeightPx is >= 240 and <= 480;
+        BoxWidthPx is >= 180 and <= 400 &&
+        BoxHeightPx is >= 200 and <= 480 &&
+        MenuLayoutVersion == 2;
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "radial-menu-preferences.json");
@@ -54,7 +56,18 @@ internal sealed record RadialMenuPreferences(
             foreach (var field in doc.RootElement.EnumerateObject())
                 if (!names.Add(field.Name)) return Default;
             var value = JsonSerializer.Deserialize<RadialMenuPreferences>(json);
-            return value?.Valid == true ? value : Default;
+            if (value == null) return Default;
+            // UI-R2C had no version marker. Upgrade its untouched default
+            // dimensions only, preserving custom width/height and opacity.
+            // New saves include MenuLayoutVersion and are never re-migrated.
+            if (!doc.RootElement.TryGetProperty(nameof(MenuLayoutVersion), out _))
+            {
+                value = value with {
+                    BoxWidthPx = value.BoxWidthPx == 252 ? 210 : value.BoxWidthPx,
+                    BoxHeightPx = value.BoxHeightPx == 310 ? 250 : value.BoxHeightPx
+                };
+            }
+            return value.Valid ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
             or JsonException or ArgumentException or NotSupportedException)
