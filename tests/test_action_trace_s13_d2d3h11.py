@@ -90,12 +90,26 @@ class ActionTraceH11Tests(unittest.TestCase):
             (self.proposed, late, TraceEvent("execute", 62, "registry",
                                             binding=self.binding)),
             (self.proposed, self.approved, self.executed, second_execute),
-            (self.proposed, self.approved, self.proposed, self.executed),
+            # Use monotonic timestamps so this checks a second proposal
+            # *after* approval, rather than failing input-shape validation.
+            (self.proposed, self.approved,
+             TraceEvent("propose", 1.5, "router", self.proposal),
+             self.executed),
         ):
             with self.subTest(events=events):
                 result = self.audit(*events)
                 self.assertFalse(result["would_accept_execution"])
                 self.assertTrue(result["violations"])
+
+        # A second proposal while already approved is a protocol violation,
+        # distinct from malformed or non-monotonic event timestamps.
+        duplicated = self.audit(
+            self.proposed, self.approved,
+            TraceEvent("propose", 1.5, "router", self.proposal),
+            self.executed,
+        )
+        self.assertIn("proposal_not_in_empty_state",
+                      {row["code"] for row in duplicated["violations"]})
 
     def test_untrusted_quoted_and_unsafe_messages_never_start_proposal(self):
         for message in (
