@@ -361,13 +361,12 @@ internal sealed class AvatarRadialMenu : Form
         float fit = Math.Min(1f, Math.Min(
             maxWidth / Math.Max(1f, bounds.Width),
             maxHeight / Math.Max(1f, bounds.Height)));
-        using (var centered = new Matrix())
-        {
-            centered.Translate(-bounds.X - bounds.Width / 2f,
-                               -bounds.Y - bounds.Height / 2f);
-            centered.Scale(fit, fit, MatrixOrder.Append);
+        // Explicit affine map: scale the glyphs around their measured
+        // center. This does not depend on prepend/append matrix order.
+        using (var centered = new Matrix(fit, 0, 0, fit,
+            -(bounds.X + bounds.Width / 2f) * fit,
+            -(bounds.Y + bounds.Height / 2f) * fit))
             textPath.Transform(centered);
-        }
 
         using var shadowPath = (GraphicsPath)textPath.Clone();
         using (var offset = new Matrix())
