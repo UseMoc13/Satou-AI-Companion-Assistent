@@ -1018,7 +1018,7 @@ def main():
     args = parser.parse_args()
     if args.avatar and not args.voice:
         parser.error('--avatar requires --voice')
-    from satou.core.character_session import configure_character, choose_character
+    from satou.core.character_session import chat_model_for, configure_character, choose_character
     s = Settings()
     selected = args.character or getattr(s, "character_id", "")
     if args.choose_character:
@@ -1035,7 +1035,8 @@ def main():
         parser.error(str(exc))
     character_id = getattr(s, "character_id", "")
     if character_id:
-        print(f"[Satou] Active character: {s.name} | Supertonic | preset={character_id}")
+        print(f"[Satou] Active character: {s.name} | {s.tts_backend.capitalize()} | "
+              f"preset={character_id} | model={chat_model_for(s)}")
     s.workspace.mkdir(parents=True, exist_ok=True)
     ai = Assistant(s)
     if args.doctor:
@@ -1047,7 +1048,7 @@ def main():
         try:
             installed = ai.local.models()
             print('Ollama OK. Installed:', ', '.join(installed))
-            for model in [s.fast_model, s.chat_model, s.vision_model]:
+            for model in dict.fromkeys((s.fast_model, chat_model_for(s), s.vision_model)):
                 print(model, 'OK' if model in installed else 'BELUM DI-PULL')
         except ProviderError as exc:
             print(str(exc))

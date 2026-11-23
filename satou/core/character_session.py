@@ -1,7 +1,7 @@
 """Explicit startup identity. One runtime, one selected character per session."""
 from dataclasses import replace
 
-from satou.core.characters import character_profile
+from satou.core.characters import CHARACTERS, character_profile
 
 
 def configure_character(settings, character_id):
@@ -10,8 +10,18 @@ def configure_character(settings, character_id):
         return settings
     profile = character_profile(character_id)
     return replace(settings, character_id=profile.id, name=profile.display_name,
-                   tts_backend="supertonic", voice_studio_enabled=True,
+                   tts_backend=profile.voice_backend, voice_studio_enabled=True,
                    voice_studio_character=profile.id)
+
+
+def chat_model_for(settings) -> str:
+    """Resolve the active preset without overwriting the shared Ollama model."""
+    character = getattr(settings, "character_id", "")
+    if isinstance(character, str) and character in CHARACTERS:
+        override = getattr(settings, f"{character}_chat_model", "")
+        if isinstance(override, str) and override.strip():
+            return override.strip()
+    return settings.chat_model
 
 
 def choose_character(initial="satou"):

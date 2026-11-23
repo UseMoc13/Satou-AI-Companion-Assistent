@@ -1,4 +1,5 @@
 import sqlite3
+from satou.core.character_session import chat_model_for
 from satou.core.persona import system_prompt
 from satou.core.router import route
 from satou.providers.gemini import Gemini
@@ -600,7 +601,7 @@ class Assistant:
             if answer is not None:
                 return guard_privacy_answer(answer), "cloud"
             backend = "chat"  # explicit cloud failed; use isolated local model
-        model = self.settings.fast_model if backend == "fast" else self.settings.chat_model
+        model = self.settings.fast_model if backend == "fast" else chat_model_for(self.settings)
         if not stream:
             answer = self.local.chat(
                 model, messages, num_ctx=self.settings.num_ctx,
@@ -861,7 +862,7 @@ class Assistant:
                     msgs.append({'role':'system','content':local_knowledge})
                 msgs += prior + [{'role':'user','content':prompt}]
         if backend != 'cloud':
-            model = self.settings.fast_model if backend == 'fast' else self.settings.chat_model
+            model = self.settings.fast_model if backend == 'fast' else chat_model_for(self.settings)
             answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx, max_tokens=self.settings.max_tokens, keep_alive=self.settings.keep_alive)
             if self.settings.profile:
                 stats = self.local.last_stats
@@ -1041,7 +1042,7 @@ class Assistant:
             else:
                 yield answer
         if backend != "cloud":
-            model = self.settings.fast_model if backend == "fast" else self.settings.chat_model
+            model = self.settings.fast_model if backend == "fast" else chat_model_for(self.settings)
             chunks = []
             first_token = True
             from satou.voice.response_budget import voice_budget
@@ -1157,7 +1158,7 @@ class Assistant:
         answer = banner_schedule_reply(question, results)
         if answer is None:
             answer = self.local.chat(
-                self.settings.chat_model, messages, num_ctx=self.settings.num_ctx,
+                chat_model_for(self.settings), messages, num_ctx=self.settings.num_ctx,
                 max_tokens=max(256, self.settings.max_tokens),
                 keep_alive=self.settings.keep_alive,
             )

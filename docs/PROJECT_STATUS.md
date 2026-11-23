@@ -21,8 +21,10 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
   evaluator H23 dan pengamatan Windows di `97f5fdb`.
 - Branch `feature/s13-d2d3h24-character-style-review` memuat
   evaluator H24 dan hasil Windows di `dc694af`.
-- Branch aktif `feature/s13-d2d3h25-assistant-companion-modes`
-  dimulai dari `dc694af`.
+- Branch `feature/s13-d2d3h25-assistant-companion-modes` memuat
+  pengaturan mode yang dikonfirmasi owner di Windows pada `89a8fae`.
+- Branch aktif `feature/s13-d2d3h26-character-presets`
+  dimulai dari `89a8fae`.
 
 ## Arsitektur yang ada
 
@@ -304,14 +306,55 @@ SATOU_COMPANION_ENABLED=true
 Di Linux, 6 tes mode dan 2.178 tes regresi Python lulus, bersama 243/243
 kasus mock H14–H17. Build WinForms lintas target lulus dengan .NET
 10.0.404 dan 417 pemeriksaan smoke desktop lulus. Tampilan dan
-interaksi WinForms langsung masih perlu diverifikasi di Windows.
+startup Capri dengan voice dan avatar berhasil di Windows. Owner
+mengonfirmasi pengaturan mode berhasil digunakan. Log Windows mencatat
+build berhasil, warmup, serta respons GUI yang diputar lewat Supertonic.
+
+## H26 — Persona bawaan Capri dan model chat per karakter
+
+Preset Capri mendapat gaya fiksi Project Capricorn dari arahan owner.
+Ia lebih spontan, nyentrik, dan suka menggoda ringan ketika sesuai
+konteks. Lore dan istilah Cyberpunk dipakai sebagai bagian dari
+roleplay. Bantuan nyata tetap mengikuti format, fakta, dan izin tool.
+Profil kepribadian tersimpan yang aktif tetap diprioritaskan. Mode
+Companion mengatur apakah gaya preset diterapkan ke prompt.
+
+Di **Settings → AI Models**, pengguna dapat mengisi model chat Satou
+dan Capri secara terpisah. Simpan lalu restart Satou. Kolom kosong
+mengikuti model chat bersama. Pergantian karakter mengambil pilihan
+model untuk balasan berikutnya tanpa memuat model secara paksa saat
+switch. Model dapat memerlukan waktu muat pada pemakaian pertama.
+Pilihan preset digunakan oleh chat, streaming, dan preload voice
+saat startup. Model fast dan pengaturan tool memakai konfigurasi
+yang sudah ada.
+
+```dotenv
+SATOU_MODEL_CHAT=gemma3:4b
+SATOU_MODEL_CHAT_SATOU=
+SATOU_MODEL_CHAT_CAPRI=
+```
+
+`python main.py --character capri --doctor` menampilkan preset dan
+model chat aktif. Untuk membandingkan gaya bawaan dengan run H24
+sebelumnya, gunakan model eksplisit yang sama.
+
+```powershell
+python -m scripts.evaluate_character_dialogue --style-review --live-local --model gemma3:4b
+```
+
+Di Linux, 58 tes karakter dan 2.183 tes Python penuh lulus. Build
+WinForms lintas target dan 422 pemeriksaan smoke desktop lulus.
+Pemilihan model dan isolasi preferensi diuji dengan provider mock.
+Respons persona baru dengan model nyata dan tampilan field baru masih
+perlu diperiksa di Windows.
 
 ## Roadmap aktif
 
-1. **Uji satu perubahan kecil pada instruksi format.** Bandingkan prompt
-   saat ini dengan penekanan khusus pada permintaan eksplisit satu
-   kalimat. Ukur kepatuhan format dan tinjau relevansi, variasi
-   pembuka, serta gaya karakter pada model yang sama.
+1. **Tinjau persona bawaan Capri di Windows.** Bandingkan H26 dan
+   hasil H24 dengan model yang sama. Periksa variasi pembuka,
+   relevansi, dan kepatuhan format. Setelah itu pilih satu
+   interaksi visual khas Capri berdasarkan aset yang tersedia
+   dan lisensi sumbernya.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji

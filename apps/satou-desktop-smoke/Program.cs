@@ -84,6 +84,23 @@ try
     var inputs = SafeEnvSettings.Read(root);
     Verify(inputs["SATOU_MODEL_CHAT"] == "qwen3.5:2b",
            "settings UI reads only allowlisted model values");
+    Verify(inputs["SATOU_MODEL_CHAT_SATOU"] == "" && inputs["SATOU_MODEL_CHAT_CAPRI"] == "",
+           "existing configurations inherit the shared chat model");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_CHAT_SATOU"] = "",
+        ["SATOU_MODEL_CHAT_CAPRI"] = "gemma3:4b",
+    }, out _), "each character can set or inherit its model");
+    var presetModels = SafeEnvSettings.Read(root);
+    Verify(presetModels["SATOU_MODEL_CHAT"] == "qwen3.5:2b" &&
+           presetModels["SATOU_MODEL_CHAT_CAPRI"] == "gemma3:4b",
+           "preset model preference preserves the shared model");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_CHAT_CAPRI"] = "invalid model",
+    }, out _), "invalid preset model is rejected");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_CHAT_CAPRI"] = "",
+    }, out _) && SafeEnvSettings.Read(root)["SATOU_MODEL_CHAT_CAPRI"] == "",
+           "clearing a preset model restores inheritance");
     Verify(inputs["SATOU_ASSISTANT_ENABLED"] == "true" &&
            inputs["SATOU_COMPANION_ENABLED"] == "true", "runtime modes default to both enabled");
     Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {

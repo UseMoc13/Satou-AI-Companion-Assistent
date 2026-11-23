@@ -5,6 +5,7 @@ import platform
 import subprocess
 from urllib.request import urlopen
 
+from satou.core.character_session import chat_model_for
 from satou.settings import Settings
 
 
@@ -25,7 +26,7 @@ def main():
         print("CPU utilization (sample):", psutil.cpu_percent(interval=0.5), "%")
     except ImportError:
         print("Optional RAM/CPU live stats: pip install psutil")
-    print("Configured local LLM:", s.chat_model)
+    print("Configured local LLM:", chat_model_for(s))
     print("STT:", s.stt_model, "device:", s.stt_device, "precision:", s.stt_compute)
     print("TTS:", s.tts_backend, "| Piper model:", s.piper_model or "(not configured)")
     print("Ollama context:", s.num_ctx, "| max response tokens:", s.max_tokens)

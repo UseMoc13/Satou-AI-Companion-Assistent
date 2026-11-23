@@ -18,7 +18,9 @@ internal static class SafeEnvSettings
         new Dictionary<string, string>(StringComparer.Ordinal) {
             ["SATOU_ASSISTANT_ENABLED"] = "true",
             ["SATOU_COMPANION_ENABLED"] = "true",
-            ["SATOU_MODEL_CHAT"] = "qwen3.5:2b",
+            ["SATOU_MODEL_CHAT"] = "gemma3:4b",
+            ["SATOU_MODEL_CHAT_SATOU"] = "",
+            ["SATOU_MODEL_CHAT_CAPRI"] = "",
             ["SATOU_MODEL_FAST"] = "qwen3.5:0.8b",
             ["SATOU_MODEL_VISION"] = "qwen3.5:2b",
             ["SATOU_STT_MODEL"] = "base",
@@ -80,11 +82,13 @@ internal static class SafeEnvSettings
 
     private static bool IsValid(string key, string value)
     {
-        if (!Defaults.ContainsKey(key) || string.IsNullOrEmpty(value) || value.Length > 96)
+        if (!Defaults.ContainsKey(key) || value is null || value.Length > 96)
             return false;
+        if (value.Length == 0)
+            return key is "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI";
         return key switch {
             "SATOU_MODEL_CHAT" or "SATOU_MODEL_FAST" or "SATOU_MODEL_VISION"
-              or "SATOU_MODEL_EMBED"
+              or "SATOU_MODEL_EMBED" or "SATOU_MODEL_CHAT_SATOU" or "SATOU_MODEL_CHAT_CAPRI"
                 => ModelName.IsMatch(value),
             "SATOU_STT_MODEL" => value is "tiny" or "base" or "small" or "medium",
             "SATOU_TTS_BACKEND" => value is "auto" or "supertonic" or "piper" or "windows",

@@ -22,7 +22,7 @@ Emoji boleh dalam teks, tetapi jangan gunakan emoji berlebihan."""
         from satou.core.characters import character_profile
         from satou.core.personality_profiles import style_for
         profile = character_profile(character_id)
-        style = style_for(character_id) if use_saved_style else profile.personality
+        style = style_for(character_id) if use_saved_style else profile.default_style
         prompt += (f"\nIdentitas karakter aktif: {profile.display_name}. "
                    f"Gaya komunikasi: {style} "
                    "Identitas ini ditentukan aplikasi; nama lama dalam memori bukan identitasmu. "

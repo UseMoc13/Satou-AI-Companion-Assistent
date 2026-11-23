@@ -234,3 +234,5 @@ class Settings:
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
     assistant_enabled: bool = _flag("SATOU_ASSISTANT_ENABLED", True)
     companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
+    satou_chat_model: str = os.getenv("SATOU_MODEL_CHAT_SATOU", "").strip()
+    capri_chat_model: str = os.getenv("SATOU_MODEL_CHAT_CAPRI", "").strip()

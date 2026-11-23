@@ -6,6 +6,8 @@ import re
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, ProxyHandler, HTTPRedirectHandler
 
+from satou.core.character_session import chat_model_for
+
 MAX_BODY = 2 * 1024 * 1024
 MAX_MODELS = 128
 CAPABILITIES = {"completion", "vision", "embedding", "tools", "thinking", "insert"}
@@ -144,5 +146,5 @@ def audit_inventory(client, roles):
 
 
 def configured_roles(settings):
-    return {"chat": settings.chat_model, "fast": settings.fast_model,
+    return {"chat": chat_model_for(settings), "fast": settings.fast_model,
             "vision": settings.vision_model, "embedding": settings.embed_model}

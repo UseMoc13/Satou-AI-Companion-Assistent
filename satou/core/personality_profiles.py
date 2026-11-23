@@ -105,7 +105,7 @@ def save_personality(path, character, profile):
 
 def style_for(character):
     """Bounded user-authored style text; never interpreted as runtime actions."""
-    baseline = character_profile(character).personality
+    baseline = character_profile(character).default_style
     try:
         profile = load_personality(personality_path(), character)
     except (ValueError, TypeError, OSError, RecursionError):

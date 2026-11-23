@@ -15,6 +15,8 @@ import time
 import wave
 import uuid
 
+from satou.core.character_session import chat_model_for
+
 
 SAMPLE_RATE = 16000
 
@@ -1451,7 +1453,7 @@ class VoiceEngine:
         start = time.perf_counter()
         try:
             stats = self.assistant.local.preload(
-                self.settings.chat_model, keep_alive=self.settings.keep_alive,
+                chat_model_for(self.settings), keep_alive=self.settings.keep_alive,
                 num_ctx=self.settings.num_ctx,
             )
             if self.settings.profile:

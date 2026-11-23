@@ -241,7 +241,9 @@ internal sealed class SettingsForm : Form
             "Model AI lokal (Ollama)",
             "Gunakan nama model yang sudah terpasang di Ollama. Simpan, lalu restart Satou.",
             new[] {
-                ("SATOU_MODEL_CHAT", "Chat model", "Model utama untuk percakapan.", Array.Empty<string>()),
+                ("SATOU_MODEL_CHAT", "Model chat bersama", "Dipakai saat preset tidak memilih model sendiri.", Array.Empty<string>()),
+                ("SATOU_MODEL_CHAT_SATOU", "Model chat Satou", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
+                ("SATOU_MODEL_CHAT_CAPRI", "Model chat Capri", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
                 ("SATOU_MODEL_FAST", "Fast model", "Model ringan untuk tugas sederhana.", Array.Empty<string>()),
                 ("SATOU_MODEL_VISION", "Vision model", "Model visual jika fitur vision diizinkan.", Array.Empty<string>()),
                 ("SATOU_MODEL_EMBED", "Embedding model", "Model embedding lokal.", Array.Empty<string>()),
