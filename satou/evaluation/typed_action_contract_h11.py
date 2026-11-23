@@ -148,6 +148,10 @@ def attach_mock_planner_payload(
     parsed = validate_proposal(payload, registry)
     if parsed is None:
         return review
+    if parsed.name == "read_workspace_file":
+        # This prototype has no verified literal path grounding; never
+        # endorse a model-supplied filename simply because it is relative.
+        raise ToolValidationError("Path-specific read needs separate source grounding")
     proposal = _record(parsed.name, parsed.arguments, parsed.reason,
                        "validated_planner", registry)
     return ActionReview(review.intent, "await_external_typed_approval", proposal)
