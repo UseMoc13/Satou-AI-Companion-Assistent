@@ -14,7 +14,8 @@ internal sealed record RadialMenuPreferences(
     int InnerOpacityPercent = 0,
     int BoxWidthPx = 210,
     int BoxHeightPx = 250,
-    int MenuLayoutVersion = 2)
+    int MenuLayoutVersion = 2,
+    string Theme = "persona")
 {
     internal static RadialMenuPreferences Default => new();
 
@@ -23,7 +24,8 @@ internal sealed record RadialMenuPreferences(
         InnerOpacityPercent is >= 0 and <= 100 &&
         BoxWidthPx is >= 180 and <= 400 &&
         BoxHeightPx is >= 200 and <= 480 &&
-        MenuLayoutVersion == 2;
+        MenuLayoutVersion == 2 &&
+        Theme is "normal" or "cyberpunk" or "persona";
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "radial-menu-preferences.json");
