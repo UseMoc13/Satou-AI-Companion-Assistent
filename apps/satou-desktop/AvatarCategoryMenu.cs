@@ -33,7 +33,7 @@ internal sealed class AvatarCategoryMenu : Form
         IReadOnlyList<AvatarCategoryItem> items, RadialMenuPreferences preferences)
     {
         if (!preferences.Valid) throw new ArgumentException("Menu settings invalid");
-        persona = preferences.Theme == "persona";
+        persona = preferences.Theme is "persona" or "persona_shatter";
         neon = preferences.Theme == "cyberpunk";
         var ratio = Math.Clamp(sourceDpi / 96f, .75f, 2.0f);
         int P(float value) => Math.Max(1, (int)Math.Round(value * ratio));
