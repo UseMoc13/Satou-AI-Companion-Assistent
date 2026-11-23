@@ -93,6 +93,8 @@ internal sealed class SettingsForm : Form
     private readonly Func<DockPreferences> getDock;
     private readonly Action<DockPreferences> setDock;
     private readonly Action resetDock;
+    private readonly Func<RadialMenuPreferences> getRadial;
+    private readonly Action<RadialMenuPreferences> setRadial;
     private readonly Func<BehaviorPreferences> getBehavior;
     private readonly Action<BehaviorPreferences> setBehavior;
     private readonly Func<int, string> requestWalk;
@@ -121,6 +123,8 @@ internal sealed class SettingsForm : Form
                         Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior,
                         Func<int, string> onWalk, Func<int, string> onVertical, Action onStopWalk,
                         Action<string> onPreviewEmote,
+                        Func<RadialMenuPreferences> readRadial,
+                        Action<RadialMenuPreferences> writeRadial,
                         Func<string, string>? onCharacterSwitch = null,
                         Func<Dictionary<string, object>, string?>? onStudio = null,
                         Func<Dictionary<string, object>, string?>? onPersonality = null,
@@ -159,6 +163,8 @@ internal sealed class SettingsForm : Form
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
+        getRadial = readRadial;
+        setRadial = writeRadial;
         getBehavior = readBehavior;
         setBehavior = writeBehavior;
         requestWalk = onWalk;
@@ -3201,6 +3207,41 @@ internal sealed class SettingsForm : Form
         };
         panel.Controls.Add(SettingRow("Mode animasi",
             "Eco mengurangi redraw. Static tetap berubah saat fase voice berganti.", motion, 90));
+
+        // UI-R2C: independent actual per-pixel fill alpha; text remains opaque.
+        // A valid number persists locally to workspace/avatar, never .env.
+        panel.Controls.Add(TextLine("Radial Menu", 30, true));
+        panel.Controls.Add(TextLine(
+            "Opacity cincin dan pusat independen. 0% pusat = avatar terlihat penuh. Berlaku ketika radial dibuka berikutnya.", 65));
+        void RadialNumber(string label, string note, int min, int max, int step,
+            Func<RadialMenuPreferences, int> read,
+            Func<RadialMenuPreferences, int, RadialMenuPreferences> change)
+        {
+            var number = new NumericUpDown {
+                Minimum = min, Maximum = max, Increment = step,
+                Value = read(getRadial()), Width = 150,
+                BackColor = Surface, ForeColor = Foreground,
+                BorderStyle = BorderStyle.FixedSingle
+            };
+            DarkNative(number);
+            number.ValueChanged += (_, _) =>
+                setRadial(change(getRadial(), (int)number.Value));
+            panel.Controls.Add(SettingRow(label, note, number, 76));
+        }
+        RadialNumber("Opacity cincin luar (%)",
+            "0–100%. Latar belakang cincin. Teks tetap jelas.", 0, 100, 5,
+            p => p.OuterOpacityPercent,
+            (p, v) => p with { OuterOpacityPercent = v });
+        RadialNumber("Opacity area tengah (%)",
+            "0–100%. Default 0 = avatar tidak tertutup.", 0, 100, 5,
+            p => p.InnerOpacityPercent,
+            (p, v) => p with { InnerOpacityPercent = v });
+        RadialNumber("Lebar menu kategori (px)",
+            "220–400 px pada DPI 100%. Default 252 px.", 220, 400, 10,
+            p => p.BoxWidthPx, (p, v) => p with { BoxWidthPx = v });
+        RadialNumber("Tinggi menu kategori (px)",
+            "240–480 px pada DPI 100%. Default maks. 310 px.", 240, 480, 10,
+            p => p.BoxHeightPx, (p, v) => p with { BoxHeightPx = v });
         panel.Controls.Add(TextLine("Posisi dan jendela", 30, true));
         var anchor = new ComboBox
         {
