@@ -23,6 +23,7 @@ _TESTS = {
     "h15": "test_h1[45]_*.py",  # one process: H14 + H15, no double runs
     "h16": "test_h1[456]_*.py",  # one process: H14 + H15 + H16
     "h17": "test_h1[4567]_*.py",  # one process: H14 through H17
+    "h18": "test_h1[45678]_*.py",  # one process: H14 through H18
     "full": "test_*.py",
 }
 _TEST_SUMMARY = re.compile(r"Ran\s+(\d+)\s+tests?\s+in\s+([0-9.]+)s")
