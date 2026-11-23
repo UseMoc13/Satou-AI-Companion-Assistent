@@ -39,7 +39,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
-        print('         /tools, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit, /screen status|capture|crop|crop-ocr,')
+        print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
+        print('         /screen status|capture|crop|crop-ocr,')
         print('         /screen find-text KATA_ATAU_FRASE, /screen find-crop FRASE, /screen windows,')
         print('         /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS, /screen find TEKS,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
@@ -595,6 +596,11 @@ def handle_command(command: str, ai: Assistant) -> bool:
                 return True
             print(f"\n{s.name} [web+chat] > {answer}")
             print("[Satou] URL sumber tercantum di atas; verifikasi klaim penting pada halaman aslinya.")
+    elif command == '/tools --json':
+        from dataclasses import asdict
+        import json
+        contracts = SafeToolRegistry(s.workspace).list_contracts()
+        print(json.dumps([asdict(contract) for contract in contracts], ensure_ascii=False, indent=2))
     elif command == '/tools':
         for spec in SafeToolRegistry(s.workspace).list_tools():
             print(f"  {spec.name} — {spec.description} (parameter: {spec.parameter})")

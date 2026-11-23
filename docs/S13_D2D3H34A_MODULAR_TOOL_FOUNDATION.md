@@ -1,4 +1,4 @@
-# H34-A — Fondasi tool modular
+# H34 — Panduan pengembangan tool modular
 
 Baseline branch ini adalah H38-A pada `96934d5`, yang memuat roadmap H31
 pada `d29b145`. H31 punya pekerjaan terpisah. Fondasi ini dapat diuji
@@ -42,6 +42,40 @@ pembatasan masing-masing.
    entry point yang bersangkutan. Registry lama menerima hanya handler
    baca lokal tanpa efek samping. Gunakan template sebagai titik awal
    implementasi dan lakukan review izin sebelum mengaktifkannya.
+
+## Menggunakan katalog dan gateway
+
+`/tools` memberikan ringkasan untuk pengguna. `/tools --json` menampilkan
+daftar kontrak aktif dengan ID, deskripsi, kategori, tier izin, skema
+argumen, skema hasil, dan efek samping. Keduanya membaca katalog yang sama.
+CLI hanya menampilkan katalog saat mode Assistant aktif.
+
+Untuk jalur proposal, pilih tool dari `SafeToolRegistry`, lalu siapkan
+`ToolPermissionGateway` dengan status ketersediaan yang masih berlaku.
+Jika jalur memakai pemeriksaan H16, terapkan pemeriksaan pada argumen
+pratinjau sebelum meminta persetujuan. Contoh di bawah memakai tool
+status sistem sehingga argumennya kosong.
+
+```python
+from satou.tools.permission_gateway import ToolPermissionGateway
+from satou.tools.terminal_confirmation_s15 import require_exact_terminal_token
+
+gateway = ToolPermissionGateway(
+    registry, "system_status", {},
+    available=lambda: settings.assistant_enabled,
+)
+preview = gateway.preview
+print(preview.tool, preview.arguments)
+accepted = require_exact_terminal_token("Izinkan eksekusi? Ketik YA: ")
+if gateway.approve(preview, terminal_accepted=accepted):
+    result = gateway.execute(preview)
+```
+
+`registry` adalah instance `SafeToolRegistry` yang memakai workspace
+aktif. Payload di atas diperiksa sebelum pratinjau tersedia. Hasil
+konfirmasi harus berasal dari terminal. `execute` menggunakan snapshot
+yang ditampilkan dan mengonsumsi persetujuan sebelum dispatch. Jika
+eksekusi gagal, permintaan berikutnya perlu pratinjau dan izin baru.
 
 ## Pengujian Windows
 

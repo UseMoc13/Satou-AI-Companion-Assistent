@@ -576,6 +576,11 @@ Di Linux, 5 tes H34-B, 240 tes cepat, 2.225 tes penuh tanpa skip,
 dan 243 kasus audit mock lulus. Pemeriksaan no-execution H7–H13
 terpenuhi. WinForms tidak digunakan dalam validasi ini.
 
+Log Windows untuk `ed5b805` mengonfirmasi 5 tes H34-B dan 240 tes
+cepat lulus, dengan 2.225 tes penuh dan dua skip. Pada percobaan
+Capri, `TIDAK` mencatat `denied`. Permintaan baru dengan `YA`
+mengembalikan status sistem dan mencatat `approved` serta `completed`.
+
 ### Pengujian Windows H34-B
 
 ```powershell
@@ -591,11 +596,32 @@ Ulangi permintaan dan bandingkan dengan `YA`. Hasil tool hanya muncul
 setelah persetujuan. Cek `/tool-audit` untuk keputusan dan hasil.
 Dukungan model lokal untuk mengenali permintaan dapat bervariasi.
 
+## H34-C — Katalog JSON dan panduan pengembangan tool
+
+Branch `feature/s13-d2d3h34c-tool-catalog-guide` mulai dari H34-B
+`ed5b805`. `/tools --json` menampilkan metadata aktif dari
+`SafeToolRegistry`. Preview katalog tidak menjalankan tool. Panduan
+pengembangan mencakup template, katalog, dan contoh memakai gateway
+untuk persetujuan terminal. [Panduan pengembangan tool](S13_D2D3H34A_MODULAR_TOOL_FOUNDATION.md).
+
+Di Linux, 3 tes H34-C, 240 tes cepat, 2.228 tes penuh tanpa skip,
+dan 243 audit mock lulus. Pemeriksaan no-execution H7–H13 terpenuhi.
+
+Untuk memeriksa di Windows, buka CLI Capri. Jalankan `/tools` dan
+`/tools --json` lalu cocokkan tiga ID. Periksa `parameter_schema`,
+`result_schema`, dan `permission_tier` untuk tiap ID.
+
+```powershell
+python -m unittest discover -s tests -p "test_h34c_tool_catalog.py" -v
+python -m scripts.run_h21_validation
+python -m scripts.run_h21_validation --mode full --deep
+```
+
 ## Roadmap aktif
 
-1. **H34-C melengkapi panduan pengembangan tool.** Tambahkan contoh
-   penggunaan kontrak dan gateway sebelum perluasan tool H35.
-   Google Calendar tetap opsional.
+1. **H35-A menyiapkan tool produktivitas dasar.** Gunakan kembali alat
+   tanggal, waktu, dan kalkulator, lalu tambah perhitungan durasi yang
+   deterministik. Google Calendar tetap opsional.
 2. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
    hasil draf dari chat, popup pilihan, dan relevansi sumber riset.
 3. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
