@@ -596,14 +596,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
                 return True
             print(f"\n{s.name} [web+chat] > {answer}")
             print("[Satou] URL sumber tercantum di atas; verifikasi klaim penting pada halaman aslinya.")
-    elif command == '/tools --json':
-        from dataclasses import asdict
-        import json
-        contracts = SafeToolRegistry(s.workspace).list_contracts()
-        print(json.dumps([asdict(contract) for contract in contracts], ensure_ascii=False, indent=2))
-    elif command == '/tools':
-        for spec in SafeToolRegistry(s.workspace).list_tools():
-            print(f"  {spec.name} — {spec.description} (parameter: {spec.parameter})")
+    elif command in ('/tools', '/tools --json'):
+        from satou.tools.catalog import format_tool_catalog
+        print(format_tool_catalog(SafeToolRegistry(s.workspace), as_json=command == '/tools --json'))
     elif command == '/tool-audit':
         for name, status, at in ai.memory.recent_tool_audit():
             print(f"  {at} | {name} | {status}")
@@ -1101,6 +1096,9 @@ def main():
                         lambda request_id, question: engine.events.put(
                             ("gui_chat", (request_id, question, feed))
                         )
+                    )
+                    feed.bind_catalog_callback(
+                        lambda ident, command: engine.events.put(("gui_catalog", (ident, command, feed)))
                     )
                     if "research_provider" in visual_options:
                         feed.bind_research_callback(

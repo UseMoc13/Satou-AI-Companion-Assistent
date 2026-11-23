@@ -23,6 +23,7 @@ CHAT_LIMIT = 500
 MAX_CHAT_WIRE_BYTES = 2048
 # Personality prompt may use escaped Unicode; chat still has its own smaller cap.
 MAX_GUI_WIRE_BYTES = 4096
+MAX_GUI_RESULT_CHARS = 4000
 _REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
 _SWITCH_ID = re.compile(r"^switch-[A-Za-z0-9_-]{1,40}$")
 _CHARACTERS = frozenset({"satou", "capri"})
@@ -72,17 +73,24 @@ class _VisualQueue(queue.Queue):
             return True
 
 
+GUI_CATALOG_COMMANDS = ("/tools", "/tools --json")
+
+
+def validate_gui_catalog(line: str) -> tuple[str, str] | None:
+    return _validate_gui_question(line, packet_type="tools.catalog")
+
+
 def validate_gui_chat(line: str) -> tuple[str, str] | None:
     """Only allow a short user text question; no slash commands or cloud overrides."""
-    return _validate_gui_question(line, research=False)
+    return _validate_gui_question(line, packet_type="chat.submit")
 
 
 def validate_gui_research(line: str) -> tuple[str, str, str] | None:
     """Research is a separate, explicitly confirmed GUI action."""
-    return _validate_gui_question(line, research=True)
+    return _validate_gui_question(line, packet_type="web.research")
 
 
-def _validate_gui_question(line: str, *, research: bool):
+def _validate_gui_question(line: str, *, packet_type: str):
     if type(line) is not str or len(line.encode("utf-8")) > MAX_CHAT_WIRE_BYTES:
         return None
     try:
@@ -91,16 +99,18 @@ def _validate_gui_question(line: str, *, research: bool):
         return None
     if type(body) is not dict or set(body) != {"version", "type", "request_id", "payload"}:
         return None
-    expected_type = "web.research" if research else "chat.submit"
-    if type(body["version"]) is not int or body["version"] != 1 or body["type"] != expected_type:
+    if type(body["version"]) is not int or body["version"] != 1 or body["type"] != packet_type:
         return None
     request_id = body["request_id"]
     payload = body["payload"]
+    research = packet_type == "web.research"
     expected_payload = {"text", "provider"} if research else {"text"}
     if (type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id)
             or type(payload) is not dict or set(payload) != expected_payload):
         return None
     question = payload["text"]
+    if packet_type == "tools.catalog":
+        return (request_id, question) if question in GUI_CATALOG_COMMANDS else None
     if (type(question) is not str or not 1 <= len(question.strip()) <= CHAT_LIMIT
             or any(ord(ch) < 32 for ch in question)
             or question.lstrip().startswith(("/", "!"))):
@@ -187,6 +197,9 @@ class VisualVoiceFeed:
 
     def bind_research_callback(self, callback) -> None:
         self._on_research = callback
+
+    def bind_catalog_callback(self, callback) -> None:
+        self._on_catalog = callback
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
@@ -449,6 +462,13 @@ class VisualVoiceFeed:
                     except Exception:
                         pass
                     continue
+                catalog_callback = getattr(self, "_on_catalog", None)
+                if catalog_callback is not None and (catalog := validate_gui_catalog(line)):
+                    try:
+                        catalog_callback(*catalog)
+                    except Exception:
+                        pass
+                    continue
                 research_callback = getattr(self, "_on_research", None)
                 if research_callback is not None:
                     research = validate_gui_research(line)
@@ -471,7 +491,7 @@ class VisualVoiceFeed:
         kind = "chat.error" if error else "chat.result"
         line = json.dumps({
             "version": 1, "type": kind, "request_id": request_id,
-            "payload": {"text": answer[:4000]},
+            "payload": {"text": answer[:MAX_GUI_RESULT_CHARS]},
         }, ensure_ascii=False, separators=(",", ":"))
         self._enqueue(line)
 

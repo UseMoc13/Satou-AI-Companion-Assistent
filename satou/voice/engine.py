@@ -1294,6 +1294,28 @@ class VoiceEngine:
                 self._stop_recording(discard=True)
             self._cancel.set()
             return False
+        if action == "gui_catalog":
+            from satou.desktop_bridge.voice_feed import GUI_CATALOG_COMMANDS, MAX_GUI_RESULT_CHARS
+            from satou.tools.catalog import format_tool_catalog
+            from satou.tools.registry import SafeToolRegistry
+
+            if not isinstance(payload, tuple) or len(payload) != 3:
+                return True
+            request_id, command, feed = payload
+            if feed is None or feed is not self._visual_feed or command not in GUI_CATALOG_COMMANDS:
+                return True
+            if not getattr(self.settings, "assistant_enabled", True):
+                feed.publish_result(request_id, "Mode Assistant nonaktif.", error=True)
+            elif self.phase != VoicePhase.IDLE or (self._worker is not None and self._worker.is_alive()):
+                feed.publish_result(request_id, "Selesaikan percakapan yang sedang berlangsung.", error=True)
+            else:
+                catalog = format_tool_catalog(SafeToolRegistry(self.settings.workspace),
+                                              as_json=command == "/tools --json")
+                if len(catalog) > MAX_GUI_RESULT_CHARS:
+                    feed.publish_result(request_id, "Katalog terlalu panjang. Buka katalog lewat CLI.", error=True)
+                else:
+                    feed.publish_result(request_id, catalog)
+            return True
         if action in ("gui_chat", "gui_research"):
             # Only the Windows stdout reader can submit a validated tuple.
             research = action == "gui_research"

@@ -548,6 +548,8 @@ internal sealed class ChatPanel : Form
         SendQuestion(question, clearDraft: true);
     }
 
+    internal static bool IsCatalogCommand(string question) => question is "/tools" or "/tools --json";
+
     private void ConfirmResearch()
     {
         if (!CanSwitchCharacter || researchProvider.Length == 0) return;
@@ -574,11 +576,11 @@ internal sealed class ChatPanel : Form
             return; // Keep the draft rather than submit an inevitably busy request.
         }
         if (question.Length == 0) return;
-        if (question.StartsWith('/') || question.StartsWith('!') ||
+        if ((question.StartsWith('/') && !IsCatalogCommand(question)) || question.StartsWith('!') ||
             Encoding.UTF8.GetByteCount(question) > 1400 ||
             question.Any(char.IsControl))
         {
-            hints.Show("Pertanyaan terlalu panjang atau mengandung perintah /, ! atau karakter kontrol.",
+            hints.Show("Gunakan teks biasa, /tools, atau /tools --json.",
                 input, 0, -32, 3500);
             return;
         }

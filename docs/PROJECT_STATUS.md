@@ -606,6 +606,8 @@ untuk persetujuan terminal. [Panduan pengembangan tool](S13_D2D3H34A_MODULAR_TOO
 
 Di Linux, 3 tes H34-C, 240 tes cepat, 2.228 tes penuh tanpa skip,
 dan 243 audit mock lulus. Pemeriksaan no-execution H7–H13 terpenuhi.
+Log Windows mengonfirmasi 3 tes H34-C dan 2.228 tes penuh dengan dua
+skip untuk branch katalog CLI.
 
 Untuk memeriksa di Windows, buka CLI Capri. Jalankan `/tools` dan
 `/tools --json` lalu cocokkan tiga ID. Periksa `parameter_schema`,
@@ -616,6 +618,29 @@ python -m unittest discover -s tests -p "test_h34c_tool_catalog.py" -v
 python -m scripts.run_h21_validation
 python -m scripts.run_h21_validation --mode full --deep
 ```
+
+### Katalog di chat avatar
+
+Branch `feature/s13-d2d3h34c-avatar-tool-catalog` menambahkan
+`/tools` dan `/tools --json` pada chat teks avatar. Jalur bridge ini
+khusus membaca `SafeToolRegistry` dan memakai format yang sama dengan CLI.
+Mode Assistant harus aktif. Kalau katalog melampaui batas panel, avatar
+menyarankan CLI agar JSON dapat dibaca lengkap.
+
+Di Linux, 3 tes bridge, 240 tes cepat, 2.231 tes penuh, 243 audit mock,
+build WinForms lintas target dan 436 tes smoke desktop lulus. Panel
+chat Windows masih perlu diuji langsung.
+
+```powershell
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -p "test_desktop_tool_catalog.py" -v
+python main.py --voice --avatar --character capri
+```
+
+Di panel chat avatar, ketik `/tools` dan `/tools --json`. Cocokkan tiga
+ID dan periksa skema di keluaran JSON. Coba `/ask Tampilkan status sistem`
+untuk memastikan eksekusi perintah terminal tetap tidak tersedia di
+panel tersebut.
 
 ## Roadmap aktif
 

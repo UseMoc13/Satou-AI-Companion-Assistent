@@ -2149,7 +2149,8 @@ public sealed class AvatarForm : Form
     {
         if (pendingCharacterSwitch != null || pendingStudioRequest != null) return false;
         return WriteGuiPacket(JsonSerializer.Serialize(new {
-            version = 1, type = "chat.submit", request_id = requestId,
+            version = 1, type = ChatPanel.IsCatalogCommand(question) ? "tools.catalog" : "chat.submit",
+            request_id = requestId,
             payload = new { text = question },
         }));
     }
