@@ -111,7 +111,7 @@ internal sealed class AvatarRadialMenu : Form
         outerRadius = innerRadius + (int)Math.Round(75 * scale);
         movementThreshold = (int)Math.Round(24 * scale);
         int ornamentPadding = preferences.Theme switch {
-            "normal" => 8, "persona_shatter" => 100, _ => 23
+            "normal" => 8, "persona_shatter" => 165, _ => 23
         };
         int paddedRadius = outerRadius + (int)Math.Round(ornamentPadding * scale);
         var fitted = AvatarRadialPolicy.ClampCenter(visualCenter, work, paddedRadius);
@@ -137,8 +137,9 @@ internal sealed class AvatarRadialMenu : Form
             shatterHitPaths = new GraphicsPath[AvatarRadialPolicy.Sectors.Length];
             var localCenter = new PointF(paddedRadius, paddedRadius);
             for (int i = 0; i < shatterHitPaths.Length; i++)
-                shatterHitPaths[i] = PersonaShatterGeometry.CreateSlice(
-                    localCenter, innerRadius, outerRadius, scale, i);
+                shatterHitPaths[i] = PersonaShatterGeometry.CreatePlate(
+                    PersonaShatterGeometry.GetCard(
+                        localCenter, innerRadius, scale, i));
         }
         SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.UserPaint, true);
@@ -182,7 +183,9 @@ internal sealed class AvatarRadialMenu : Form
             // The polygon and the visible menu item are the same silhouette.
             // Blank gaps, decorative shards and avatar core cancel selection.
             var local = new PointF(pointer.X - Bounds.Left, pointer.Y - Bounds.Top);
-            int hit = PersonaShatterGeometry.HitTest(local, shatterHitPaths);
+            int hit = PersonaShatterGeometry.HitTest(local, shatterHitPaths,
+                new PointF(ClientSize.Width / 2f, ClientSize.Height / 2f),
+                innerRadius);
             return hit < 0 ? null : AvatarRadialPolicy.Sectors[hit];
         }
         return AvatarRadialPolicy.HitTest(pointer, centerOnScreen, innerRadius, outerRadius);
@@ -309,50 +312,28 @@ internal sealed class AvatarRadialMenu : Form
     }
 
 
-    // UI-R4: unlike a classic circular pie, every visible category is a
-    // discrete jagged polygonal blade. Labels reuse the R3B vector artist
-    // language; interaction reads stable precomputed polygon hit areas.
+    // UI-R4B: a deliberately scattered six-sticker composition.
+    // Nothing about this drawing resembles a continuous donut or
+    // six connected pie wedges. The older Persona Ring stays untouched.
     private void DrawShatterFrame(Graphics g, int cx, int cy)
     {
-        var center = new PointF(cx, cy);
+        PointF origin = new(cx, cy);
         int outerAlpha = (int)Math.Round(
             preferences.OuterOpacityPercent * 255 / 100.0);
         int coreAlpha = (int)Math.Round(
             preferences.InnerOpacityPercent * 255 / 100.0);
-        Color red = Color.FromArgb(255, 22, 67);
+        Color red = Color.FromArgb(255, 19, 68);
         g.SmoothingMode = SmoothingMode.AntiAlias;
 
-        // The explosion is deliberately decorative, not an actionable
-        // pointer area. Keep the tips inside the layered overlay margins.
-        for (int n = 0; n < 26; n++)
-        {
-            float angle = -153 + n * 14.2f;
-            float root = outerRadius + (n % 3 == 0 ? 28f : 18f) * scale;
-            float tip = outerRadius + (n % 4 == 0 ? 92f :
-                n % 3 == 0 ? 73f : 48f) * scale;
-            var triangle = new[] {
-                Polar(cx, cy, root, angle - 1.9f),
-                Polar(cx, cy, tip, angle + (n % 2 == 0 ? -1.9f : 2.1f)),
-                Polar(cx, cy, root, angle + 2.8f)
-            };
-            using var spike = new SolidBrush(Color.FromArgb(
-                Math.Min(outerAlpha, n % 4 == 0 ? 185 : 115), red));
-            g.FillPolygon(spike, triangle);
-        }
-
-        using var baseFill = new SolidBrush(Color.FromArgb(
-            outerAlpha, 12, 10, 18));
-        using var hoverFill = new SolidBrush(Color.FromArgb(
-            outerAlpha, 238, 233, 240));
-        using var stipple = new HatchBrush(HatchStyle.Percent10,
-            Color.FromArgb(Math.Min(outerAlpha, 120), red),
-            Color.Transparent);
-        using var edge = new Pen(Color.FromArgb(235, red),
-            Math.Max(1.3f, 2.1f * scale));
-        using var hotEdge = new Pen(Color.FromArgb(240, Color.White),
-            Math.Max(1.7f, 2.5f * scale));
-        using var coreFill = new SolidBrush(Color.FromArgb(
-            coreAlpha, 9, 8, 16));
+        // Reserve the avatar's entire central silhouette. The burst is
+        // constructed from disconnected triangles and ink splashes, not
+        // a contiguous ring. Background desktop pixels still show through.
+        var savedClip = g.Save();
+        using var avatarCutout = new GraphicsPath();
+        avatarCutout.AddEllipse(cx - innerRadius, cy - innerRadius,
+            innerRadius * 2, innerRadius * 2);
+        g.SetClip(avatarCutout, CombineMode.Exclude);
+        DrawBurstSplashes(g, cx, cy, outerAlpha, red);
 
         for (int i = 0; i < AvatarRadialPolicy.Sectors.Length; i++)
         {
@@ -362,38 +343,158 @@ internal sealed class AvatarRadialMenu : Form
                     hoverStartedAt) / 145.0, 0, 1)
                 : 0f;
             ease = ease * ease * (3f - 2f * ease);
-            using var blade = PersonaShatterGeometry.CreateSlice(center,
-                innerRadius, outerRadius, scale, i,
-                hoverExtension: 10f * scale * ease);
-            g.FillPath(over ? hoverFill : baseFill, blade);
-            if (!over) g.FillPath(stipple, blade);
-            g.DrawPath(over ? hotEdge : edge, blade);
+            var baseCard = PersonaShatterGeometry.GetCard(
+                origin, innerRadius, scale, i);
+            var card = PersonaShatterGeometry.Hover(baseCard, origin, ease);
+            // Red offset backplate is decorative; only the front sticker
+            // is clickable, and its polygon never changes during hover.
+            var back = PersonaShatterGeometry.Offset(card,
+                8f * scale, 8f * scale);
+            back = back with {
+                Width = back.Width * 1.045f,
+                Height = back.Height * 1.10f
+            };
+            using var backing = PersonaShatterGeometry.CreatePlate(back);
+            using var front = PersonaShatterGeometry.CreatePlate(card);
+            using var redFill = new SolidBrush(Color.FromArgb(
+                Math.Min(240, outerAlpha + 45), red));
+            using var darkFill = new SolidBrush(
+                ease > .6f ? Color.FromArgb(250, 246, 243, 238)
+                            : Color.FromArgb(Math.Min(252, outerAlpha + 70),
+                                6, 5, 14));
+            using var line = new Pen(ease > .6f ? Color.Black : Color.White,
+                Math.Max(1.3f, 1.6f * scale));
+            g.FillPath(redFill, backing);
+            g.FillPath(darkFill, front);
+            g.DrawPath(line, front);
+            DrawBurstCardLabel(g, front, card, i, ease, red);
+        }
+        g.Restore(savedClip);
 
-            // Asymmetric white speed marks sharpen each blade visually.
-            float mid = -90f + i * 60f;
-            PointF a = Polar(cx, cy, outerRadius + 19f * scale, mid - 7f);
-            PointF b = Polar(cx, cy,
-                outerRadius + (over ? 52f : 42f) * scale, mid - 7f);
-            using var speedMark = new Pen(over ? Color.Black : Color.White,
-                Math.Max(1.5f, 2.2f * scale));
-            g.DrawLine(speedMark, a, b);
+        // Independently adjustable core opacity remains supported, but
+        // there is no permanent circular border that reads as a pie chart.
+        if (coreAlpha > 0)
+        {
+            using var centerFill = new SolidBrush(
+                Color.FromArgb(coreAlpha, 9, 8, 16));
+            g.FillEllipse(centerFill, cx - innerRadius, cy - innerRadius,
+                innerRadius * 2, innerRadius * 2);
+        }
+    }
 
-            // The normal R3B typography also renders on each blade.
-            // Its plate is rotated along the outer tangent and clipped
-            // against the real polygon (never into the avatar core).
-            float labelRadius = innerRadius +
-                (outerRadius - innerRadius) * .84f + 8f * scale;
-            PointF anchor = Polar(cx, cy, labelRadius, mid);
-            DrawGraphicLabel(g, blade, i, anchor, ease,
-                persona: true, accent: red);
+    private void DrawBurstSplashes(Graphics g, int cx, int cy,
+        int alpha, Color red)
+    {
+        // Strong variable-length red speed lines originate near the
+        // avatar. Their gaps and angular offsets are intentional.
+        // No sixfold repeating silhouettes or circular sector fills.
+        for (int n = 0; n < 29; n++)
+        {
+            float angle = -177f + n * 12.7f + (n % 4 - 1.5f) * 3.4f;
+            float root = innerRadius - (8f + n % 5 * 6f) * scale;
+            float tip = innerRadius + (n % 7 == 0 ? 174f :
+                n % 4 == 0 ? 139f : n % 3 == 0 ? 95f : 57f) * scale;
+            var splash = new[] {
+                Polar(cx, cy, root, angle - (n % 3 == 0 ? 8f : 3.8f)),
+                Polar(cx, cy, tip, angle + (n % 2 == 0 ? -1.4f : 2.9f)),
+                Polar(cx, cy, root + 19f * scale, angle + 3f)
+            };
+            using var fill = new SolidBrush(Color.FromArgb(
+                Math.Min(alpha, n % 4 == 0 ? 235 : 160), red));
+            g.FillPolygon(fill, splash);
         }
 
-        // A faint optional center is allowed, but it is NEVER a hit area.
-        if (coreAlpha > 0)
-            g.FillEllipse(coreFill, cx - innerRadius, cy - innerRadius,
-                innerRadius * 2, innerRadius * 2);
-        // No circular border: the shattered silhouette must feel open and
-        // asymmetric, while the avatar stays fully visible by default.
+        // Several broad, offset ink fragments give the composition a
+        // graphic explosion rather than a symmetric wheel silhouette.
+        for (int n = 0; n < 9; n++)
+        {
+            float a = -152f + n * 43f;
+            float inner = innerRadius + (21 + n % 4 * 8) * scale;
+            float outer = innerRadius + (94 + n % 3 * 30) * scale;
+            var fragment = new[] {
+                Polar(cx, cy, inner, a - 4),
+                Polar(cx, cy, outer, a - 9),
+                Polar(cx, cy, outer - 23 * scale, a + 4),
+                Polar(cx, cy, inner + 9 * scale, a + 10)
+            };
+            using var pigment = new SolidBrush(Color.FromArgb(
+                Math.Min(alpha, n % 3 == 0 ? 221 : 100), red));
+            g.FillPolygon(pigment, fragment);
+        }
+    }
+
+    private void DrawBurstCardLabel(Graphics g, GraphicsPath plate,
+        PersonaBurstCard card, int index, float ease, Color red)
+    {
+        bool invert = ease > .6f;
+        var saved = g.Save();
+        // Text and registration marks remain inside each detached
+        // sticker; no lettering is painted across the avatar.
+        g.SetClip(plate, CombineMode.Intersect);
+        g.TranslateTransform(card.Center.X, card.Center.Y);
+        g.RotateTransform(card.TiltDegrees);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        float cardScale = Math.Max(.6f, scale);
+        float rawSize = index switch {
+            4 => 26f, 5 => 26f, _ => 30f
+        };
+        float size = Math.Max(11f, rawSize * scale * (1f + .035f * ease));
+        using var font = new Font("Arial", size,
+            FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Pixel);
+        using var textPath = new GraphicsPath();
+        using var fmt = (StringFormat)StringFormat.GenericTypographic.Clone();
+        fmt.FormatFlags |= StringFormatFlags.NoWrap;
+        textPath.AddString(Labels[index], font.FontFamily,
+            (int)font.Style, font.Size, new PointF(0, 0), fmt);
+        RectangleF bounds = textPath.GetBounds();
+        float maxWidth = card.Width - 25f * scale;
+        float maxHeight = card.Height - 15f * scale;
+        float fit = Math.Min(1f, Math.Min(
+            maxWidth / Math.Max(1f, bounds.Width),
+            maxHeight / Math.Max(1f, bounds.Height)));
+        using (var centered = new Matrix(fit, 0, 0, fit,
+            -(bounds.X + bounds.Width / 2f) * fit,
+            -(bounds.Y + bounds.Height / 2f) * fit))
+            textPath.Transform(centered);
+
+        using var shadow = (GraphicsPath)textPath.Clone();
+        using (var move = new Matrix())
+        {
+            move.Translate(2.4f * cardScale, 2.7f * cardScale);
+            shadow.Transform(move);
+        }
+        using var shadowInk = new SolidBrush(invert
+            ? Color.FromArgb(165, red) : Color.FromArgb(190, 0, 0, 0));
+        using var typeInk = new SolidBrush(invert
+            ? Color.FromArgb(12, 10, 18) : Color.White);
+        using var typeOutline = new Pen(invert ? red : Color.Black,
+            Math.Max(1f, 1.55f * scale));
+        g.FillPath(shadowInk, shadow);
+        g.FillPath(typeInk, textPath);
+        g.DrawPath(typeOutline, textPath);
+
+        // A small red registration stripe and tiny number are decoration.
+        // No subtitles or descriptions: the actual category name dominates.
+        using var stripe = new Pen(invert ? Color.Black : red,
+            Math.Max(2f, 3f * scale));
+        g.DrawLine(stripe,
+            -card.Width * .46f, -card.Height * .26f,
+            -card.Width * .49f, card.Height * .24f);
+        using var indexFont = new Font("Arial", Math.Max(8f, 10f * scale),
+            FontStyle.Bold, GraphicsUnit.Pixel);
+        using var indexInk = new SolidBrush(invert
+            ? Color.FromArgb(15, 15, 19) : red);
+        using var indexFormat = new StringFormat {
+            Alignment = StringAlignment.Far,
+            LineAlignment = StringAlignment.Near,
+            FormatFlags = StringFormatFlags.NoWrap
+        };
+        g.DrawString((index + 1).ToString("00"),
+            indexFont, indexInk,
+            new RectangleF(card.Width * .26f, -card.Height * .47f,
+                card.Width * .19f, card.Height * .27f),
+            indexFormat);
+        g.Restore(saved);
     }
 
     // UI-R3B: original vector typography. Off-axis, thick, outlined labels
