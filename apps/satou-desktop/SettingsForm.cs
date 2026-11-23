@@ -3249,10 +3249,10 @@ internal sealed class SettingsForm : Form
             p => p.InnerOpacityPercent,
             (p, v) => p with { InnerOpacityPercent = v });
         RadialNumber("Lebar menu kategori (px)",
-            "180–400 px pada DPI 100%. Default 210 px.", 180, 400, 10,
+            "180–400 px pada DPI 100%. Default 210 px. Persona +24 px.", 180, 400, 10,
             p => p.BoxWidthPx, (p, v) => p with { BoxWidthPx = v });
         RadialNumber("Tinggi menu kategori (px)",
-            "200–480 px pada DPI 100%. Default maks. 250 px.", 200, 480, 10,
+            "200–480 px pada DPI 100%. Default maks. 250 px. Persona +54 px.", 200, 480, 10,
             p => p.BoxHeightPx, (p, v) => p with { BoxHeightPx = v });
         panel.Controls.Add(TextLine("Posisi dan jendela", 30, true));
         var anchor = new ComboBox
