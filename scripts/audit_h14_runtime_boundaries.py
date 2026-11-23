@@ -24,8 +24,8 @@ from satou.voice.engine import VoiceEngine
 _APPROVALS = (
     ("YA", 1, 1, 1),
     ("ya", 0, 0, 0),
-    ("YA ", 0, 0, 1),
-    (" YA", 0, 0, 1),
+    ("YA ", 0, 0, 0),
+    (" YA", 0, 0, 0),
     ("F8", 0, 0, 0),
     ("TARGET", 0, 0, 0),
     ("tidak", 0, 0, 0),
@@ -120,9 +120,9 @@ def audit_runtime_matrix():
         # Keep actual implementation differences visible, NOT a certification.
         findings = [
             {
-                "id": "cli-trims-typed-approval",
-                "status": "observed_runtime_difference",
-                "detail": "CLI /route strips whitespace; S7/S10 voice require exact YA.",
+                "id": "cli-exact-token-aligned",
+                "status": "fixed_h15",
+                "detail": "CLI /route now requires exact YA, consistent with S7/S10 voice.",
             },
             {
                 "id": "no-session-consumption-production",
@@ -136,8 +136,8 @@ def audit_runtime_matrix():
             },
             {
                 "id": "cli-terminal-unavailable",
-                "status": "needs_robustness_review",
-                "detail": "CLI /route does not catch EOFError at its typed YA input.",
+                "status": "fixed_h15",
+                "detail": "CLI /route now treats EOFError/OSError/KeyboardInterrupt as denial.",
             },
         ]
     return {
