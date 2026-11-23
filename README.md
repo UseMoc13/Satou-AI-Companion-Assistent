@@ -2,6 +2,22 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H13 — Session-bound single-use consent shadow (2026-11-23)
+
+Windows-verified H12: **12/12 inherited trace tests**, **1,901 full
+tests OK (2 skipped)** after the timestamp-fixture correction.
+H13 adds an **evaluation-only**, thread-safe per-session simulated
+approval state machine. Eighteen new mocked tests and 13 fictional
+CLI scenarios cover exact tool/request binding, injected terminal
+callback, TTL, cancelled/pending prompts, session separation,
+single-use and parallel attempts. This is **not authenticated user
+approval**: the callback, clock and ticket are all test-harness
+constructs, and no `SafeToolRegistry.execute()` is called.
+Windows H13 verification pending (target 1,919 tests, 2 skipped).
+Production router, voice handlers, prompts, memory, model and
+permissions remain unchanged.
+[H13 session-consent guide](docs/S13_D2D3H13_SESSION_CONSENT_ATOMIC_SHADOW_20261123.md).
+
 ## S13-D2D3H12 — Typed approval lifecycle shadow consolidation (2026-11-23)
 
 Owner-verified H11 Windows regression: **15/15 focused tests OK**,
