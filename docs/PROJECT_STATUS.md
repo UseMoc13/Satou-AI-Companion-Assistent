@@ -243,8 +243,25 @@ Mode H23 tetap tersedia untuk mengecek recall dan pergantian karakter.
 
 Di Linux, 123 tes percakapan dan 2.172 tes regresi penuh lulus tanpa
 skip. Mock H14–H17 lulus 243/243 dan replay H7–H13 terpenuhi. Mode
-H24 diuji dengan Ollama simulasi. Hasil model nyata di Windows
-masih terbuka.
+H24 diuji dengan Ollama simulasi. Di Windows, run owner pada branch
+H24 dengan `gemma3:4b` menyelesaikan 8/8 giliran melalui jalur `chat`.
+
+| Karakter | Satu kalimat | Lebih dari satu | Tinjau manual |
+| --- | ---: | ---: | ---: |
+| Satou | 3/4 | 1/4 | 0 |
+| Capri | 2/4 | 2/4 | 0 |
+
+Kedua karakter kembali melebihi satu kalimat pada prompt piano, dan
+Capri juga melebihinya pada prompt koreksi. Pada prompt humor,
+keduanya membuka dengan “Wah, sepertinya”; Capri memakai “Wah” pada
+keempat balasan. Capri cenderung ekspresif, tetapi variasi pembukanya
+terbatas pada run ini. Satu balasan Satou menyayangkan pembatalan
+acara meski pengguna menekankan kesempatan untuk istirahat.
+Temuan berasal dari satu run sintetis dan satu model.
+
+Balasan pertama memerlukan 25,215 detik, sementara tujuh berikutnya
+1,579–2,039 detik. Durasi ini mencakup respons teks total dan tidak
+menunjukkan penyebab selisih latensi.
 
 ```powershell
 python -m scripts.evaluate_character_dialogue --style-review
@@ -253,10 +270,10 @@ python -m scripts.evaluate_character_dialogue --style-review --live-local --mode
 
 ## Roadmap aktif
 
-1. **Tinjau hasil H24 di Windows.** Periksa apakah kedua karakter
-   terdengar serupa di beberapa situasi dan apakah pelanggaran format
-   berulang. Gunakan pola yang terlihat untuk memilih perubahan
-   persona atau prompt yang kecil, lalu bandingkan dengan hasil awal.
+1. **Uji satu perubahan kecil pada instruksi format.** Bandingkan prompt
+   saat ini dengan penekanan khusus pada permintaan eksplisit satu
+   kalimat. Ukur kepatuhan format dan tinjau relevansi, variasi
+   pembuka, serta gaya karakter pada model yang sama.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji
