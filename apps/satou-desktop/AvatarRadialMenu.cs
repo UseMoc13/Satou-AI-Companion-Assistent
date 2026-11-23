@@ -280,6 +280,134 @@ internal sealed class AvatarRadialMenu : Form
                           cy + radius * (float)Math.Sin(radians));
     }
 
+    // UI-R3B: original vector typography. Off-axis, thick, outlined labels
+    // with layered die-cut plates borrow a *design language*, not game assets.
+    // Label rotation/size only affect rendering, never the category hit test.
+    private void DrawGraphicLabel(Graphics g, GraphicsPath wedge, int index,
+        PointF position, float ease, bool persona, Color accent)
+    {
+        // Keep long names readable and well inside the 60-degree sectors.
+        float rawFont = persona
+            ? index switch { 4 => 15.8f, 5 => 17.3f, _ => 21f }
+            : index switch { 4 => 14.1f, 5 => 15.5f, _ => 18f };
+        float boost = 1f + .11f * ease;
+        float fontSize = Math.Max(9.5f, rawFont * scale * boost);
+        float plateWidth = (index switch {
+            4 => 153f, 5 => 145f, _ => 121f }) * scale * boost;
+        float plateHeight = (persona ? 41f : 35f) * scale * boost;
+        float tilt = persona
+            ? (index switch { 0 => -9f, 1 => 11f, 2 => -8f,
+                               3 => 8f, 4 => -11f, _ => 10f })
+            : (index % 2 == 0 ? -4f : 4f);
+        bool inverted = ease > .65f;
+
+        var saved = g.Save();
+        // No part of a tilted label may paint over the avatar's clear center
+        // or the neighboring sector's words. No new hit-test surfaces exist.
+        g.SetClip(wedge, CombineMode.Intersect);
+        g.TranslateTransform(position.X, position.Y);
+        g.RotateTransform(tilt);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        float left = -plateWidth / 2, top = -plateHeight / 2;
+        float cut = 9f * scale;
+        PointF[] labelPlate = {
+            new(left + cut, top),
+            new(left + plateWidth, top - 2.5f * scale),
+            new(left + plateWidth - 4f * scale, top + plateHeight - 3f * scale),
+            new(left, top + plateHeight)
+        };
+        PointF[] redBackplate = {
+            new(labelPlate[0].X + 4f * scale, labelPlate[0].Y + 5f * scale),
+            new(labelPlate[1].X + 6f * scale, labelPlate[1].Y + 5f * scale),
+            new(labelPlate[2].X + 6f * scale, labelPlate[2].Y + 7f * scale),
+            new(labelPlate[3].X + 3f * scale, labelPlate[3].Y + 5f * scale)
+        };
+        using var accentPlate = new SolidBrush(Color.FromArgb(
+            persona ? 240 : 205, accent));
+        using var plate = new SolidBrush(inverted && persona
+            ? Color.FromArgb(250, 252, 249, 245)
+            : Color.FromArgb(243, 6, 7, 15));
+        using var whiteEdge = new Pen(inverted && persona
+            ? Color.FromArgb(245, 9, 10, 18)
+            : Color.FromArgb(230, 240, 241, 245),
+            Math.Max(1f, 1.25f * scale));
+        g.FillPolygon(accentPlate, redBackplate);
+        g.FillPolygon(plate, labelPlate);
+        g.DrawPolygon(whiteEdge, labelPlate);
+
+        // A short diagonal registration mark gives each label personality
+        // while preserving the center of the type for the actual command.
+        using var slash = new Pen(inverted && persona
+            ? Color.FromArgb(15, 16, 24) : accent,
+            Math.Max(2f, 3f * scale));
+        g.DrawLine(slash, left + 7 * scale, top + 5 * scale,
+            left + 3 * scale, top + plateHeight - 7 * scale);
+
+        // Outline text as vector paths to avoid the weak small caption look.
+        // Arial Bold Italic is available on Windows without shipping fonts;
+        // Cyberpunk uses a compact Bold variant of the same fallback family.
+        using var font = new Font("Arial", fontSize,
+            persona ? FontStyle.Bold | FontStyle.Italic : FontStyle.Bold,
+            GraphicsUnit.Pixel);
+        using var textPath = new GraphicsPath();
+        using var typeFormat = (StringFormat)StringFormat.GenericTypographic.Clone();
+        typeFormat.FormatFlags |= StringFormatFlags.NoWrap;
+        textPath.AddString(Labels[index], font.FontFamily,
+            (int)font.Style, font.Size, new PointF(0, 0), typeFormat);
+        RectangleF bounds = textPath.GetBounds();
+        float maxWidth = plateWidth - 18f * scale;
+        float maxHeight = plateHeight - 13f * scale;
+        float fit = Math.Min(1f, Math.Min(
+            maxWidth / Math.Max(1f, bounds.Width),
+            maxHeight / Math.Max(1f, bounds.Height)));
+        using (var centered = new Matrix())
+        {
+            centered.Translate(-bounds.X - bounds.Width / 2f,
+                               -bounds.Y - bounds.Height / 2f);
+            centered.Scale(fit, fit, MatrixOrder.Append);
+            textPath.Transform(centered);
+        }
+
+        using var shadowPath = (GraphicsPath)textPath.Clone();
+        using (var offset = new Matrix())
+        {
+            offset.Translate(1.7f * scale, 2.1f * scale);
+            shadowPath.Transform(offset);
+        }
+        using var shadowBrush = new SolidBrush(inverted && persona
+            ? Color.FromArgb(190, accent)
+            : Color.FromArgb(215, 1, 1, 7));
+        using var typeBrush = new SolidBrush(inverted && persona
+            ? Color.FromArgb(9, 10, 17) : Color.White);
+        using var typeStroke = new Pen(inverted && persona
+            ? Color.FromArgb(230, accent)
+            : Color.FromArgb(230, 2, 3, 9),
+            Math.Max(1.0f, 1.35f * scale));
+        g.FillPath(shadowBrush, shadowPath);
+        g.FillPath(typeBrush, textPath);
+        g.DrawPath(typeStroke, textPath);
+
+        // Tiny sticker index/glyph is attached to the label, not drifting
+        // near the ring outline as in the initial UI-R3 screenshot.
+        using var stampFont = new Font(
+            persona ? "Arial" : "Segoe UI Symbol",
+            Math.Max(8f, 10f * scale), FontStyle.Bold, GraphicsUnit.Pixel);
+        using var stampBrush = new SolidBrush(inverted && persona
+            ? Color.FromArgb(14, 16, 24) : Color.FromArgb(255, accent));
+        using var stampFormat = new StringFormat {
+            Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Near,
+            FormatFlags = StringFormatFlags.NoWrap
+        };
+        var stampBounds = new RectangleF(
+            left + plateWidth - 33f * scale,
+            top + 2f * scale, 25f * scale, 13f * scale);
+        string stamp = persona ? (index + 1).ToString("00")
+                               : CategoryGlyphs[index];
+        g.DrawString(stamp, stampFont, stampBrush, stampBounds, stampFormat);
+        g.Restore(saved);
+    }
+
     // Original vector language inspired by angular action-game UI:
     // no game artwork, trademarks, sprite copies or external assets.
     // Draw everything in the same bounded, premultiplied ARGB layered DIB.
@@ -299,16 +427,8 @@ internal sealed class AvatarRadialMenu : Form
         using var darkBorder = new Pen(Color.FromArgb(210, 5, 6, 14), Math.Max(2f, 3f * scale));
         using var texture = new HatchBrush(HatchStyle.Percent10,
             Color.FromArgb(persona ? 100 : 90, accent), Color.Transparent);
-        using var textBrush = new SolidBrush(Color.White);
         using var centerFill = new SolidBrush(Color.FromArgb(innerAlpha, 14, 13, 22));
         using var centerBorder = new Pen(Color.FromArgb(190, accent), Math.Max(1, 2f * scale));
-        using var labelFormat = new StringFormat {
-            Alignment = StringAlignment.Center,
-            LineAlignment = StringAlignment.Center,
-            FormatFlags = StringFormatFlags.NoWrap,
-            Trimming = StringTrimming.EllipsisCharacter
-        };
-
         // Small original red/neon bursts sit outside the actionable annulus.
         // These are decorative only; pointer classification stays unchanged.
         for (int i = 0; i < 18; i++)
@@ -357,36 +477,9 @@ internal sealed class AvatarRadialMenu : Form
             g.DrawPath(over ? whiteBorder : hotOutline, wedge);
 
             float mid = -90 + i * 60;
-            float labelRadius = innerRadius + (outerRadius - innerRadius) * .59f;
+            float labelRadius = innerRadius + (outerRadius - innerRadius) * .53f;
             PointF labelPoint = Polar(cx, cy, labelRadius, mid);
-            float boost = 1f + .095f * eased;
-            float fontSize = Math.Max(8.6f, (i is 4 or 5 ? 10.3f : 12.4f) * scale * boost);
-            using var labelFont = new Font("Arial", fontSize,
-                FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Pixel);
-            // Black underlay turns labels into graphic callouts rather than
-            // plain text hovering on a wheel.
-            var label = new RectangleF(labelPoint.X - 56 * scale,
-                labelPoint.Y - 14 * scale, 112 * scale, 28 * scale);
-            using var plate = new SolidBrush(Color.FromArgb(over ? 235 : 190, 7, 8, 16));
-            PointF[] labelPlate = {
-                new(label.Left + 6 * scale, label.Top),
-                new(label.Right, label.Top),
-                new(label.Right - 6 * scale, label.Bottom),
-                new(label.Left, label.Bottom)
-            };
-            // Clip both labels and their black plates to the wedge:
-            // no graphics should spill into the transparent avatar hole.
-            var clipped = g.Save();
-            g.SetClip(wedge, CombineMode.Intersect);
-            g.FillPolygon(plate, labelPlate);
-            using var glyphFont = new Font("Segoe UI Symbol",
-                Math.Max(9f, 13.5f * scale), FontStyle.Bold, GraphicsUnit.Pixel);
-            PointF glyphPoint = Polar(cx, cy, labelRadius + 23f * scale, mid);
-            var glyphBox = new RectangleF(glyphPoint.X - 13 * scale,
-                glyphPoint.Y - 13 * scale, 26 * scale, 26 * scale);
-            g.DrawString(CategoryGlyphs[i], glyphFont, textBrush, glyphBox, labelFormat);
-            g.DrawString(Labels[i], labelFont, textBrush, label, labelFormat);
-            g.Restore(clipped);
+            DrawGraphicLabel(g, wedge, i, labelPoint, eased, persona, accent);
             if (over)
             {
                 using var slash = new Pen(Color.White, Math.Max(1.5f, 2.2f * scale));
