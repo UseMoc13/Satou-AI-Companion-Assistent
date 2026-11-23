@@ -21,6 +21,7 @@ import time
 _TESTS = {
     "fast": "test_h14_*.py",
     "h15": "test_h1[45]_*.py",  # one process: H14 + H15, no double runs
+    "h16": "test_h1[456]_*.py",  # one process: H14 + H15 + H16
     "full": "test_*.py",
 }
 _TEST_SUMMARY = re.compile(r"Ran\s+(\d+)\s+tests?\s+in\s+([0-9.]+)s")
