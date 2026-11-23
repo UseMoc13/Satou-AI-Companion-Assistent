@@ -9,7 +9,6 @@ import argparse
 import json
 
 from satou.evaluation.route_evidence_h10 import evaluate_evidence_review
-from satou.evaluation.route_shadow_h9 import HOLDOUT, evaluate_request_evidence
 
 
 def make_parser():
