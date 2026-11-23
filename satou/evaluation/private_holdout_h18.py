@@ -8,7 +8,7 @@ independently BEFORE freezing. It never reports raw utterance text.
 """
 from __future__ import annotations
 
-from collections import Counter, defaultdict
+from collections import Counter
 from dataclasses import dataclass
 from hashlib import sha256
 import json
@@ -67,7 +67,7 @@ def load_private_turns(path: Path) -> tuple[list[LabeledTurn], bytes]:
     if not 1 <= len(raw) <= _MAX_BYTES:
         raise ValueError("Private holdout must contain 1..2,000,000 bytes")
     try:
-        lines = raw.decode("utf-8").splitlines()
+        lines = raw.decode("utf-8-sig").splitlines()
     except UnicodeError as exc:
         raise ValueError("Private holdout must be valid UTF-8") from exc
     if not 1 <= len(lines) <= _MAX_ITEMS:
@@ -200,6 +200,10 @@ def _metrics(rows: list[dict], name: str) -> dict:
         "non_action_total": negatives,
         "unwanted_candidates": unwanted_action,
         "action_recall": round(correct_action / target, 4) if target else None,
+        "candidate_precision": (
+            round(correct_action / (correct_action + wrong_action + unwanted_action), 4)
+            if correct_action + wrong_action + unwanted_action else None
+        ),
         "unwanted_candidate_rate": (
             round(unwanted_action / negatives, 4) if negatives else None
         ),
@@ -232,6 +236,30 @@ def evaluate_private_holdout(path: Path) -> dict:
         "labels": dict(sorted(counts.items())),
         "sources": dict(sorted(Counter(r.source for r in rows).items())),
         "locales": dict(sorted(Counter(r.locale for r in rows).items())),
+        "by_source": {
+            source: {
+                "production_gate": _metrics(
+                    [r for r in assessed if r["source"] == source],
+                    "production_candidate",
+                ),
+                "h10_shadow": _metrics(
+                    [r for r in assessed if r["source"] == source],
+                    "h10_candidate",
+                ),
+            } for source in SOURCES
+        },
+        "by_locale": {
+            locale: {
+                "production_gate": _metrics(
+                    [r for r in assessed if r["locale"] == locale],
+                    "production_candidate",
+                ),
+                "h10_shadow": _metrics(
+                    [r for r in assessed if r["locale"] == locale],
+                    "h10_candidate",
+                ),
+            } for locale in LOCALES
+        },
         "coverage": {
             "sufficient_for_first_review": coverage_ok,
             "minimum_rows": 100,
