@@ -78,7 +78,13 @@ class ActionReview:
                     "await_external_typed_approval",
                 )
                 or ((self.next_step == "await_external_typed_approval")
-                    != (self.proposal is not None))):
+                    != (self.proposal is not None))
+                or (self.next_step in ("await_validated_planner",
+                                       "await_external_typed_approval")
+                    and (self.intent.status != "candidate"
+                         or self.intent.route != "local_read"))
+                or (self.next_step == "separate_screen_policy"
+                    and self.intent.route not in ("screen", "screen_followup"))):
             raise ValueError("Review cannot approve/execute or have invalid proposal stage")
 
 
