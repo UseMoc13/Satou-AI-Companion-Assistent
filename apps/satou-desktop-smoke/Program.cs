@@ -635,6 +635,36 @@ try
         !visuals.Expire(20201),
         "visual model switch triggers a one-shot reaction without repeat expiry");
 
+    var playful = new CompanionBehavior();
+    const string playfulEvent = CompanionBehavior.CapriPlayfulEvent;
+    Verify(!playful.TryReact(playfulEvent, 1000, offBehavior) &&
+        playful.TryReact(playfulEvent, 1000, defaultBehavior) &&
+        playful.Snapshot(1200, defaultBehavior, "balanced").Expression == "happy" &&
+        playful.IsCapriPlayfulActive(1899) && !playful.IsCapriPlayfulActive(1900) &&
+        playful.Expire(1900) && playful.Snapshot(1900, defaultBehavior, "balanced").Source == "idle",
+        "Capri emote respects reaction settings and returns to idle after 900 ms");
+    Verify(!playful.TryReact(playfulEvent, 2499, defaultBehavior) &&
+        playful.TryReact(playfulEvent, 2500, defaultBehavior) &&
+        playful.UpdateVoicePhase("speaking", 2550) &&
+        !playful.IsCapriPlayfulActive(2550) &&
+        !playful.TryReact(playfulEvent, 4000, defaultBehavior) &&
+        playful.UpdateVoicePhase("idle", 4001) &&
+        playful.Snapshot(4001, defaultBehavior, "balanced").Source == "idle",
+        "Capri emote has a cooldown and yields to voice without replay");
+    Verify(CompanionBehavior.CapriPlayfulLift(0, 240) == 0f &&
+        CompanionBehavior.CapriPlayfulLift(225, 240) > 9f &&
+        CompanionBehavior.CapriPlayfulLift(450, 240) < 0.01f &&
+        CompanionBehavior.CapriPlayfulLift(675, 240) > 9f &&
+        CompanionBehavior.CapriPlayfulLift(900, 240) == 0f,
+        "Capri emote draws two hops and returns to its original baseline");
+    var playfulClassic = CapriPoseFamily.Select(CapriPoseFamily.Classic, "idle",
+        playfulEvent, true, 500, 225);
+    var playfulModern = CapriPoseFamily.Select(CapriPoseFamily.Modern, "idle",
+        playfulEvent, true, 500, 225);
+    Verify(playfulClassic.BaseFile == "grin.png" && playfulClassic.BaseIndex == 1 &&
+        playfulModern.BaseFile == "idle.png" && !playfulModern.Bounce,
+        "Capri emote reuses Classic grin and preserves the Modern frame family");
+
     // S11-D2B1: direct routing to imported CapriCore expression/pose art.
     Verify(CapriVisualPolicy.Pick("recording", "attentive", false, false, "none") ==
         "capri-idle-attentive.png", "recording picks real CapriCore attentive frame");

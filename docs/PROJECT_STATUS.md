@@ -25,8 +25,10 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
   pengaturan mode yang dikonfirmasi owner di Windows pada `89a8fae`.
 - Branch `feature/s13-d2d3h26-character-presets` menambahkan
   persona Capri dan pemilihan model per karakter di `248055b`.
-- Branch aktif `feature/s13-d2d3h27-contextual-suggestions`
-  dimulai dari `248055b`.
+- Branch `feature/s13-d2d3h27-contextual-suggestions` menambahkan
+  instruksi saran kontekstual di `429829d`.
+- Branch aktif `feature/s13-d2d3h28-capri-playful-reaction`
+  dimulai dari `429829d`.
 
 ## Arsitektur yang ada
 
@@ -356,8 +358,8 @@ tag tersebut.
 
 Pengamatan owner pada H26 menunjukkan contoh ketika pengguna mempersempit
 permintaan ide ke sebuah kategori tetapi asisten kembali menawarkan
-bantuan sebelum memberi pilihan konkret. Sumber personalisasi pada
-balasan tersebut belum teridentifikasi dari log.
+bantuan sebelum memberi pilihan konkret. Owner mengonfirmasi bahwa
+personalisasi itu berasal dari memori tersimpan.
 
 Instruksi dialog bersama kini meminta satu sapaan wajar, tanggapan
 yang proporsional pada suasana hati, dan saran konkret saat pengguna
@@ -371,13 +373,49 @@ lulus. Tes H27 memeriksa instruksi dan riwayat yang diteruskan ke
 provider mock dengan percakapan sintetis. Pengaruh pada pilihan kata
 dan kualitas balasan Gemma di Windows masih perlu diperiksa langsung.
 
+## H28 — Emote Lompat jahil untuk Capri
+
+Saat Capri berdiri idle dengan Companion dan Master reaksi aktif,
+tahan klik kanan avatar lalu pilih **Lompat jahil**. Avatar melompat
+dua kali di tempat selama 900 ms dan kembali ke idle. Classic
+menggunakan sprite grin lokal jika tersedia. Modern mempertahankan
+pose ramping, dan avatar pengganti juga mendukung lompatan. Emote
+dipicu lewat menu lokal. Mode Static menjeda emote, dan aktivitas
+suara mengambil alih bila dimulai saat emote berlangsung.
+
+Di Linux, build lintas target WinForms dan 426 pemeriksaan smoke
+desktop lulus. Validasi Python mencatat 240 tes cepat, 2.184 tes
+regresi penuh, dan 243 kasus audit mock lulus. Tampilan dan playback
+audio pada WinForms masih perlu diperiksa di Windows.
+
+```powershell
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m scripts.run_h21_validation
+python -m scripts.run_h21_validation --mode full --deep
+python main.py --voice --avatar --character capri
+```
+
+1. Pada Capri dalam mode Balanced, tahan klik kanan dan pilih
+   **Lompat jahil**. Periksa dua lompatan, kembali ke posisi awal,
+   dan klik kanan singkat tetap membuka chat.
+2. Jika sprite Capri Desktop terpasang, ulangi dengan Modern dan
+   Classic di Settings → Capri. Periksa pose yang konsisten serta
+   grin pada Classic. Avatar pengganti juga dapat diuji bila tampil.
+3. Periksa menu saat Static, Master reaksi mati, atau Companion
+   mati. Opsi harus nonaktif. Setelah memilih Satou, opsi harus hilang.
+4. Ketik pertanyaan melalui chat saat Capri idle dan periksa teks,
+   audio, serta lip-sync yang biasanya aktif. Saat memproses atau
+   berbicara, emote harus nonaktif.
+5. Untuk H27, mulai dengan topik umum, minta ide, lalu persempit
+   ke game. Periksa apakah balasan terakhir langsung menyebut
+   pilihan game yang beragam dengan alasan singkat dan memakai
+   preferensi tersimpan bila relevan.
+
 ## Roadmap aktif
 
-1. **Tinjau persona bawaan Capri di Windows.** Bandingkan H26 dan
-   hasil H24 dengan model yang sama. Periksa variasi pembuka,
-   relevansi, dan kepatuhan format. Setelah itu pilih satu
-   interaksi visual khas Capri berdasarkan aset yang tersedia
-   dan lisensi sumbernya.
+1. **Validasi emote H28 dan saran H27 di Windows.** Catat hasil
+   lompatan, prioritas audio, dan kualitas rekomendasi model lokal.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji

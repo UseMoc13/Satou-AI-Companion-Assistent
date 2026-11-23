@@ -70,8 +70,9 @@ internal static class CapriPoseFamily
         float blendToIdle = 0f;
         if (idle && family == Classic && reactionElapsedMs >= 0)
         {
-            if (reactionSource == "avatar.clicked" &&
-                reactionElapsedMs < 900L)
+            if ((reactionSource == "avatar.clicked" && reactionElapsedMs < 900L) ||
+                (reactionSource == CompanionBehavior.CapriPlayfulEvent &&
+                    reactionElapsedMs < CompanionBehavior.CapriPlayfulDurationMs))
             {
                 key = "grin.png";
                 frame = (int)(reactionElapsedMs * 8L / 1000L);

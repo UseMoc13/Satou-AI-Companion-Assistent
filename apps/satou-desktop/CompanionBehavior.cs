@@ -11,6 +11,9 @@ internal readonly record struct CompanionVisualState(
 
 internal sealed class CompanionBehavior
 {
+    internal const string CapriPlayfulEvent = "capri.playful";
+    internal const int CapriPlayfulDurationMs = 900;
+
     private sealed record Reaction(string Expression, string Gesture,
         int Priority, int DurationMs, int CooldownMs);
 
@@ -21,6 +24,7 @@ internal sealed class CompanionBehavior
             ["avatar.summoned"] = new("happy", "wave", 60, 1400, 1750),
             ["chat.opened"] = new("attentive", "none", 30, 800, 1200),
             ["model.switched"] = new("happy", "none", 55, 1200, 1600),
+            [CapriPlayfulEvent] = new("happy", "none", 65, CapriPlayfulDurationMs, 1500),
         };
 
     private readonly Dictionary<string, long> lastReaction = new(StringComparer.Ordinal);
@@ -29,6 +33,17 @@ internal sealed class CompanionBehavior
     private long reactionUntil;
     private int reactionPriority;
     internal string VoicePhase => voicePhase;
+
+    internal bool IsCapriPlayfulActive(long now) =>
+        activeReaction == CapriPlayfulEvent && now < reactionUntil;
+
+    internal static float CapriPlayfulLift(long elapsedMs, int avatarHeight)
+    {
+        if (elapsedMs < 0 || elapsedMs >= CapriPlayfulDurationMs) return 0f;
+        // Two small hops at the same screen position, drawn above the standing baseline.
+        float progress = elapsedMs / (float)CapriPlayfulDurationMs;
+        return MathF.Abs(MathF.Sin(progress * 2f * MathF.PI)) * avatarHeight / 24f;
+    }
 
     internal static bool ValidExpression(string? value) => value is
         "neutral" or "attentive" or "thinking" or "focused" or "happy" or

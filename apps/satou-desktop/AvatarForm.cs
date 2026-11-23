@@ -571,8 +571,9 @@ public sealed class AvatarForm : Form
         // Static mode deliberately has no animation timer. Do not leave a
         // transient expression visually stuck until an unrelated repaint.
         if (!companionEnabled || motionMode == "static") return;
-        if (!behavior.TryReact(eventName, Environment.TickCount64, behaviorPreferences)) return;
-        reactionStartedAt = Environment.TickCount64;
+        long now = Environment.TickCount64;
+        if (!behavior.TryReact(eventName, now, behaviorPreferences)) return;
+        reactionStartedAt = now;
         if (eventName != "avatar.summoned") introStartedAt = -1;
         RefreshDock();
         UpdateAnimationCadence();
@@ -786,6 +787,8 @@ public sealed class AvatarForm : Form
         });
         menu.Items.Add(new ToolStripSeparator());
         Add("Berdiri / Idle", "idle");
+        if (characterName == "Capri")
+            Add("Lompat jahil", CompanionBehavior.CapriPlayfulEvent, CanPlayCapriEmote());
         Add("Duduk di taskbar", "perch-taskbar",
             capri && desktopAnimations!.HasClip("perch"));
         Add("Duduk di atas jendela acak", "perch-window",
@@ -839,9 +842,21 @@ public sealed class AvatarForm : Form
         RunEmoteAction(action);
     }
 
+    private bool CanPlayCapriEmote() =>
+        characterName == "Capri" && companionEnabled && behaviorPreferences.EnableReactions &&
+        Visible && !closing && motionMode != "static" && voicePhase == "idle" &&
+        scenePose == "idle" && sceneTeleportStartedAt < 0 && !transit.Active && !dockExit.Active &&
+        !dragging && !walk.Active && walkSettleStartedAt < 0 &&
+        pendingCharacterSwitch == null && chatPanel?.CanSwitchCharacter != false;
+
     private void RunEmoteAction(string action)
     {
         if (closing) return;
+        if (action == CompanionBehavior.CapriPlayfulEvent)
+        {
+            if (CanPlayCapriEmote()) TriggerVisual(action);
+            return;
+        }
         CancelHoldRest();
         if (action == "hide") { QuickRecallHide(); return; }
         if (action is "face-left" or "face-right")
@@ -1383,6 +1398,7 @@ public sealed class AvatarForm : Form
             !walk.Active && !dragging && motionMode != "static" &&
             !transit.Active && !dockExit.Active &&
             sceneTeleportStartedAt < 0 && scenePose == "idle" &&
+            !behavior.IsCapriPlayfulActive(Environment.TickCount64) &&
             settingsPanel?.Visible != true && chatPanel?.Visible != true;
     }
 
@@ -2319,6 +2335,11 @@ public sealed class AvatarForm : Form
                 ? 15 : 24;
             cadencePhase = "speaking"; // Eco allows max 6FPS for transit.
         }
+        if (behavior.IsCapriPlayfulActive(Environment.TickCount64))
+        {
+            fps = Math.Max(fps, 24);
+            cadencePhase = "speaking";
+        }
         int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
             Visible && WindowState != FormWindowState.Minimized && !closing);
         if (interval == 0)
@@ -2961,7 +2982,6 @@ public sealed class AvatarForm : Form
     {
         base.OnPaint(e);
         var now = Environment.TickCount64;
-        behavior.Expire(now);
         var visual = behavior.Snapshot(now, behaviorPreferences, motionMode);
         var g = e.Graphics;
         g.Clear(TransparentColor);
@@ -2971,6 +2991,13 @@ public sealed class AvatarForm : Form
         var width = 180f * size;
         var left = (Width - width) / 2f;
         var top = Height - avatarHeight - 7f;
+        GraphicsState? playfulPaint = null;
+        if (visual.Source == CompanionBehavior.CapriPlayfulEvent && reactionStartedAt >= 0)
+        {
+            playfulPaint = g.Save();
+            g.TranslateTransform(0, -CompanionBehavior.CapriPlayfulLift(
+                now - reactionStartedAt, avatarHeight));
+        }
 
         // S11-D2B: the optional CapriCore single-frame expression pack
         // supplements (never replaces) the original idle/speaking animation.
@@ -3305,6 +3332,7 @@ public sealed class AvatarForm : Form
             g.Restore(saved);
         }
         }
+        if (playfulPaint != null) g.Restore(playfulPaint);
         // 'status' is intentionally available in the window title for debugging.
         var title = characterName + " — " + status + " | " + spriteStatus;
         if (Text != title) Text = title;
