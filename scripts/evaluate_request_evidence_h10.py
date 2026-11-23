@@ -8,7 +8,9 @@ from __future__ import annotations
 import argparse
 import json
 
-from satou.evaluation.route_evidence_h10 import evaluate_evidence_review
+from satou.evaluation.route_evidence_h10 import (
+    evaluate_evidence_review, evaluate_h9_risk_reference,
+)
 
 
 def make_parser():
@@ -19,6 +21,8 @@ def make_parser():
                         help="Show all new synthetic utterances.")
     parser.add_argument("--errors", action="store_true",
                         help="Show only mismatches against provisional reference labels.")
+    parser.add_argument("--prior-h9", action="store_true",
+                        help="Show retrospective candidate risk on the prior 53 H9 cases.")
     parser.add_argument("--json", action="store_true",
                         help="Print one JSON document to stdout.")
     return parser
@@ -27,6 +31,8 @@ def make_parser():
 def main(argv=None, *, emit=print):
     args = make_parser().parse_args(argv)
     report = evaluate_evidence_review()
+    if args.prior_h9:
+        report["prior_h9"] = evaluate_h9_risk_reference()
     if args.json:
         emit(json.dumps(report, ensure_ascii=False, indent=2))
         return 0
@@ -47,6 +53,15 @@ def main(argv=None, *, emit=print):
              f"reason={row['reason']}")
         if args.all or args.errors:
             emit(f"    {row['message']}")
+    if args.prior_h9:
+        counts = report["prior_h9"]["counts"]
+        emit("[H10] PRIOR H9 reference only, not an independent holdout:")
+        emit(f"  Legitimate retained: {counts[\x27legitimate_retained\x27]}/"
+             f"{counts[\x27legitimate_candidates\x27]}; "
+             f"abstained: {counts[\x27legitimate_abstained\x27]}.")
+        emit(f"  Unwanted candidates: {counts[\x27unwanted_candidates\x27]}/"
+             f"{counts[\x27nonrequest_cases\x27]}; "
+             f"nonrequests abstained: {counts[\x27nonrequests_abstained\x27]}.")
     emit("[H10] No file changes, model calls, action proposals or consent. "
          "The production router remains untouched.")
     return 0
