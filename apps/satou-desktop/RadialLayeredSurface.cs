@@ -147,7 +147,8 @@ internal sealed class RadialLayeredSurface : IDisposable
         }
         catch (Exception e) when (e is ArgumentException or ExternalException
             or OutOfMemoryException or InvalidOperationException
-            or System.ComponentModel.Win32Exception)
+            or System.ComponentModel.Win32Exception or DllNotFoundException
+            or EntryPointNotFoundException)
         {
             return Fail();
         }
