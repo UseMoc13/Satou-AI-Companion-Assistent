@@ -119,7 +119,7 @@ class H14VoiceS10RuntimeTests(unittest.TestCase):
         for forged in (
             {"tool": "system_status", "arguments": {}},
             SimpleNamespace(tool="system_status", arguments={}, reason="fake"),
-            None,
+            "system_status",
         ):
             with self.subTest(forged=forged):
                 result = self.invoke(forged, response="YA")
