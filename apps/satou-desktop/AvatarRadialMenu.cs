@@ -95,10 +95,6 @@ internal sealed class AvatarRadialMenu : Form
         movementThreshold = (int)Math.Round(24 * scale);
         int paddedRadius = outerRadius + (int)Math.Round(10 * scale);
         centerOnScreen = AvatarRadialPolicy.ClampCenter(press, work, paddedRadius);
-        Bounds = new Rectangle(
-            centerOnScreen.X - paddedRadius, centerOnScreen.Y - paddedRadius,
-            2 * paddedRadius, 2 * paddedRadius);
-
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
@@ -106,6 +102,9 @@ internal sealed class AvatarRadialMenu : Form
         TopMost = true;
         BackColor = Key;
         TransparencyKey = Key;
+        Bounds = new Rectangle(
+            centerOnScreen.X - paddedRadius, centerOnScreen.Y - paddedRadius,
+            2 * paddedRadius, 2 * paddedRadius);
         SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
                  ControlStyles.OptimizedDoubleBuffer, true);
 
@@ -191,9 +190,9 @@ internal sealed class AvatarRadialMenu : Form
         using var active = new SolidBrush(Color.FromArgb(69, 112, 197));
         using var inner = new SolidBrush(Color.FromArgb(19, 23, 34));
         using var centerBorder = new Pen(Color.FromArgb(138, 150, 170), stroke);
-        using var textFont = new Font("Segoe UI", Math.Max(10f, 11.5f * scale),
+        using var textFont = new Font("Segoe UI", Math.Max(8.5f, 11.5f * scale),
                                       FontStyle.Bold, GraphicsUnit.Pixel);
-        using var centerFont = new Font("Segoe UI", Math.Max(9f, 10.5f * scale),
+        using var centerFont = new Font("Segoe UI", Math.Max(8f, 10.5f * scale),
                                         FontStyle.Bold, GraphicsUnit.Pixel);
         for (int index = 0; index < AvatarRadialPolicy.Sectors.Length; index++)
         {
