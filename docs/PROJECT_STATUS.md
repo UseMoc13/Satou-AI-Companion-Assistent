@@ -690,11 +690,39 @@ tinggi minimum panel selama konfirmasi terlihat. Esc membatalkan
 pratinjau saat panel chat fokus. Uji tombol saat panel kecil maupun
 besar di Windows, termasuk pada skala layar yang biasa dipakai.
 
+Log Windows `abcc393` mengonfirmasi build dan hasil `system_status`,
+`workspace_files`, serta `read_workspace_file` di chat avatar.
+
+## H35-A — Tanggal, waktu, dan durasi lokal
+
+Branch `feature/s13-d2d3h35a-local-date-time-tools` mulai dari
+`abcc393`. Dengan Assistant aktif, chat biasa dan streaming memakai
+jalur deterministik untuk tanggal relatif, hari pada tanggal tertentu,
+selisih tanggal, durasi, dan konversi sederhana. Tanggal relatif
+mengikuti zona waktu perangkat. Konversi WIB/WITA/WIT memakai offset
+yang disebutkan pengguna dan menandai perubahan hari. Kalkulator
+aritmetika yang sudah ada tetap dipakai untuk hitungan tanpa satuan.
+
+Jam awal tanpa menit atau penanda waktu seperti `jam 2` meminta
+klarifikasi AM/PM sebelum menghitung. Pertanyaan eksplisit tentang
+libur nasional berikutnya memberi status bahwa data resmi lokal belum
+tersedia. Katalog tool dan izin yang dipakai popup tetap seperti H34-C.
+
+Di Linux, 7 tes H35-A, 240 tes cepat, 2.244 tes penuh, dan 243 audit
+mock lulus. Pemeriksaan no-execution H7–H13 terpenuhi. Coba pertanyaan
+berikut di Windows dengan Assistant aktif.
+
+- `Besok hari apa?`
+- `Kalau mulai pukul 14.00 dan bekerja 5 jam, selesai kapan?`
+- `Kalau mulai jam 2 kerja selama 5 jam, selesai jam berapa?`
+- `23:30 WIB ke WIT`
+- `Selisih hari antara 2024-02-28 dan 01/03/2024`
+
 ## Roadmap aktif
 
-1. **H35-A menyiapkan tool produktivitas dasar.** Gunakan kembali alat
-   tanggal, waktu, dan kalkulator, lalu tambah perhitungan durasi yang
-   deterministik. Google Calendar tetap opsional.
+1. **H35-B menyiapkan kalender lokal.** Mulai dari service SQLite untuk
+   menyimpan acara, memeriksa bentrokan, dan menyiapkan draf jadwal.
+   Google Calendar tetap opsional.
 2. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
    hasil draf dari chat, popup pilihan, dan relevansi sumber riset.
 3. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,

@@ -10,6 +10,7 @@ from satou.memory.recall import memory_recall_reply
 from satou.memory.retrieval import contextual_facts
 from satou.settings import Settings
 from satou.tools.clock import local_clock_reply
+from satou.tools.time_math import local_time_math_reply
 from satou.tools.arithmetic import arithmetic_reply
 from satou.tools.game_intro import game_intro_reply
 
@@ -769,6 +770,9 @@ class Assistant:
             answer = local_clock_reply(prompt)
             if answer:
                 return answer, "system-clock"
+            answer = local_time_math_reply(prompt)
+            if answer:
+                return answer, "local-time-math"
         if companion_enabled:
             answer = game_intro_reply(prompt)
             if answer:
