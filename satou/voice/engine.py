@@ -983,6 +983,50 @@ class VoiceEngine:
                        "edit": "Fakta lama berhasil diperbarui.",
                        "delete": "Fakta lama berhasil dihapus."}[data["action"]], profile)
 
+    def _handle_productivity_request(self, payload):
+        """H35-E: explicitly requested, read-only desktop list while idle."""
+        if not isinstance(payload, tuple) or len(payload) != 5:
+            return
+        ident, category, offset, month_delta, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        from satou.productivity.desktop_read import (
+            REQUEST_ID, CATEGORIES, snapshot,
+        )
+        if (type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or type(category) is not str or category not in CATEGORIES
+                or type(offset) is not int or not 0 <= offset <= 10000
+                or type(month_delta) is not int or not -12 <= month_delta <= 12
+                or (category != "calendar" and month_delta != 0)):
+            return
+
+        def respond(ok, message, data=None):
+            try:
+                feed.publish_productivity_result(ident, ok, message, data)
+            except Exception:
+                pass
+
+        if not getattr(self.settings, "assistant_enabled", True):
+            respond(False, "Mode Assistant nonaktif.")
+            return
+        if (self.phase != VoicePhase.IDLE or self._terminal_editing
+                or self._pending_transcript is not None
+                or self._pending_correction is not None
+                or (self._worker is not None and self._worker.is_alive())
+                or (self._confirmation_worker is not None
+                    and self._confirmation_worker.is_alive())):
+            respond(False, "Selesaikan respons suara terlebih dahulu.")
+            return
+        import sqlite3
+        try:
+            data = snapshot(self.settings.data_dir, category,
+                            offset=offset, month_delta=month_delta)
+        except (ValueError, sqlite3.Error, OSError) as exc:
+            respond(False, str(exc)[:160] if isinstance(exc, ValueError)
+                    else "Database Productivity tidak dapat dibaca.")
+            return
+        respond(True, "Data lokal ditampilkan (baca-saja).", data)
+
     def _handle_suggestions(self, payload):
         """Single authoritative idle-only GUI memory review operation."""
         if not isinstance(payload, tuple) or len(payload) != 3:
@@ -1340,6 +1384,9 @@ class VoiceEngine:
             return True
         if action == "facts_request":
             self._handle_facts(payload)
+            return True
+        if action == "productivity_request":
+            self._handle_productivity_request(payload)
             return True
         if action == "suggestions_request":
             self._handle_suggestions(payload)
