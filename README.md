@@ -2,6 +2,19 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H9 — Indirect read-only routing holdout (2026-11-23)
+
+Windows-verified H8: 9/9 focused tests and 1,842 total tests OK
+(2 skipped). Synthetic candidate-route agreement improved from
+23/37 current to 34/37 under H8, but H8 rejected two legitimate
+indirect requests and could not fix an existing coverage gap.
+H9 adds an **evaluation-only** indirect request extension and
+**53 new synthetic holdout messages**, including hard negatives
+starting with an imperative-shaped phrase. No production router,
+voice/tool permission, memory or model changes. Ten new offline
+tests, Windows H9 verification pending.
+[H9 holdout guide](docs/S13_D2D3H9_INDIRECT_READ_HOLDOUT_20261123.md).
+
 ## S13-D2D3H8 — Quoted intent and direct-request shadow audit (2026-11-23)
 
 Owner-verified H7 Windows run: **10/10 focused tests OK**, full
