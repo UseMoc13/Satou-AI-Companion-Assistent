@@ -22,7 +22,7 @@ internal static class PersonaShatterGeometry
     private static readonly float[] CardDirections =
         { -114f, -47f, 5f, 78f, 140f, 205f };
     private static readonly float[] CardOffsets =
-        { 91f, 106f, 112f, 111f, 98f, 110f };
+        { 91f, 106f, 112f, 111f, 124f, 110f };
     private static readonly float[] CardWidths =
         { 154f, 164f, 156f, 143f, 200f, 171f };
     private static readonly float[] CardHeights =
