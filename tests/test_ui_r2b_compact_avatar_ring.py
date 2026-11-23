@@ -18,13 +18,13 @@ class CompactAvatarRingTests(unittest.TestCase):
     def test_menu_compact_dimensions_and_scroll(self):
         self.assertIn("P(preferences.BoxWidthPx)", self.menu)
         self.assertIn("P(preferences.BoxHeightPx)", self.menu)
-        self.assertIn("Height = P(35)", self.menu)
-        self.assertIn("Height = P(18)", self.menu)
+        self.assertIn("Height = P(27)", self.menu)
+        self.assertIn("Height = P(1)", self.menu)
         self.assertIn("AutoScroll = true", self.menu)
 
     def test_header_and_scroll_body_have_nonoverlapping_bounds(self):
-        self.assertIn("Bounds = new Rectangle(0, 0, width, P(52))", self.menu)
-        self.assertIn("Bounds = new Rectangle(0, P(52), width", self.menu)
+        self.assertIn("Bounds = new Rectangle(0, 0, width, P(38))", self.menu)
+        self.assertIn("Bounds = new Rectangle(0, P(38), width", self.menu)
         self.assertNotIn("Dock = DockStyle.Fill", self.menu)
         self.assertIn("body.AutoScrollPosition = Point.Empty", self.menu)
         self.assertIn("ActiveControl = close", self.menu)
