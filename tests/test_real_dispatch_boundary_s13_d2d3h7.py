@@ -166,7 +166,10 @@ class RealDispatchBoundaryTests(unittest.TestCase):
         output = []
         status = main(["--all"], emit=output.append)
         report = audit_static_dispatch(workspace=self.workspace)
-        self.assertEqual(status, 0 if not report["mismatches"] else 1)
+        self.assertEqual(status, 0)
+        strict_output = []
+        strict_status = main(["--strict"], emit=strict_output.append)
+        self.assertEqual(strict_status, 1 if report["mismatches"] else 0)
         self.assertTrue(any("STATIC ONLY" in line for line in output))
         self.assertTrue(any("not prove runtime safety" in line for line in output))
         self.assertTrue(any("No model, desktop action" in line for line in output))
