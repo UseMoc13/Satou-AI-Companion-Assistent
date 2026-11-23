@@ -43,7 +43,7 @@ _DEFERRED = re.compile(
 )
 _NO_FOLLOWUP = re.compile(
     r"\b(?:jangan|tidak|nggak|enggak|bukan|misalnya|contohnya|"
-    r"seandainya|hypothetically)\b", re.I,
+    r"seandainya|contoh|katanya|hypothetically)\b", re.I,
 )
 
 
