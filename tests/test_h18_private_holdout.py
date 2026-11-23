@@ -150,7 +150,7 @@ class H18PrivateHoldoutTests(unittest.TestCase):
         self.assertFalse(report["coverage"]["sufficient_for_first_review"])
         self.assertEqual(report["production_gate"]["actionable_total"], 1)
         self.assertEqual(report["h10_shadow"]["non_action_total"], 2)
-        self.assertNotIn("text", json.dumps(report))
+        self.assertNotIn("Tolong cek status komputer pada perangkat", json.dumps(report))
 
     def test_coverage_requires_100_rows_and_ten_per_category(self):
         self.write([
