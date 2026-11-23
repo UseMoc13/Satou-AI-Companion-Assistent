@@ -14,7 +14,7 @@ from scripts.run_h14_validation import (
 
 class H14BatchRunnerTests(unittest.TestCase):
     def test_fast_is_one_batched_discovery_process(self):
-        fake = SimpleNamespace(stdout="", stderr="Ran 46 tests in 0.230s\n\nOK\n",
+        fake = SimpleNamespace(stdout="", stderr="Ran 61 tests in 0.230s\n\nOK\n",
                                returncode=0)
         with patch("scripts.run_h14_validation.subprocess.run",
                    return_value=fake) as spawned:
@@ -23,11 +23,11 @@ class H14BatchRunnerTests(unittest.TestCase):
         args = spawned.call_args.args[0]
         self.assertEqual(args[args.index("-p")+1], "test_h14_*.py")
         self.assertEqual(report["status"], "ok")
-        self.assertEqual(report["tests"], 46)
+        self.assertEqual(report["tests"], 61)
         self.assertEqual(report["failure_details"], [])
 
     def test_full_never_repeats_fast_discovery(self):
-        fake = SimpleNamespace(stdout="", stderr="Ran 1965 tests in 24.5s\n\nOK (skipped=2)\n",
+        fake = SimpleNamespace(stdout="", stderr="Ran 1980 tests in 24.5s\n\nOK (skipped=2)\n",
                                returncode=0)
         with patch("scripts.run_h14_validation.subprocess.run",
                    return_value=fake) as spawned:
@@ -39,7 +39,7 @@ class H14BatchRunnerTests(unittest.TestCase):
 
     def test_test_failure_returns_trace_tail_and_nonzero_status(self):
         fake = SimpleNamespace(stdout="",
-                               stderr="test_bad FAILED\nRan 46 tests in 0.1s\nFAILED (failures=1)\n",
+                               stderr="test_bad FAILED\nRan 61 tests in 0.1s\nFAILED (failures=1)\n",
                                returncode=1)
         with patch("scripts.run_h14_validation.subprocess.run", return_value=fake):
             report = run_suite("fast")
@@ -64,7 +64,7 @@ class H14BatchRunnerTests(unittest.TestCase):
     def test_audit_mismatch_never_claims_overall_success(self):
         with (patch("scripts.run_h14_validation.run_suite",
                     return_value={"mode": "fast", "status": "ok",
-                                  "tests": 46, "elapsed_seconds": 0.2,
+                                  "tests": 61, "elapsed_seconds": 0.2,
                                   "failure_details": []}),
               patch("scripts.audit_h14_runtime_boundaries.audit_runtime_matrix",
                     return_value={"matched": 40, "total_cases": 42,
@@ -80,7 +80,7 @@ class H14BatchRunnerTests(unittest.TestCase):
         self.assertEqual(make_parser().parse_args([]).mode, "fast")
         with (patch("scripts.run_h14_validation.validate", return_value={
             "scope": "fake", "suite": {"mode": "full", "status": "ok",
-                                      "tests": 1965, "elapsed_seconds": 20.0,
+                                      "tests": 1980, "elapsed_seconds": 20.0,
                                       "failure_details": []},
             "audit": {"status": "ok", "matched": 42, "cases": 42,
                       "findings": [], "mismatches": []},
@@ -121,7 +121,7 @@ class H14BatchRunnerTests(unittest.TestCase):
     def test_deep_mode_fails_on_broken_no_execution_invariant(self):
         with (patch("scripts.run_h14_validation.run_suite",
                     return_value={"mode": "fast", "status": "ok",
-                                  "tests": 56, "elapsed_seconds": 0.3,
+                                  "tests": 61, "elapsed_seconds": 0.3,
                                   "failure_details": []}),
               patch("scripts.audit_h14_runtime_boundaries.audit_runtime_matrix",
                     return_value={"matched": 42, "total_cases": 42,
@@ -141,7 +141,7 @@ class H14BatchRunnerTests(unittest.TestCase):
     def test_deep_cli_flag_and_json_reports_history(self):
         self.assertTrue(make_parser().parse_args(["--deep"]).deep)
         with patch("scripts.run_h14_validation.validate", return_value={
-            "suite": {"mode": "fast", "status": "ok", "tests": 56,
+            "suite": {"mode": "fast", "status": "ok", "tests": 61,
                       "elapsed_seconds": 0.3, "failure_details": []},
             "audit": {"status": "ok", "matched": 42, "cases": 42,
                       "findings": [], "mismatches": []},
