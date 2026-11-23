@@ -7,6 +7,7 @@ _APPLICATION_ID = 0x53415443
 CALENDAR_SCHEMA = 1
 NOTES_SCHEMA = 2
 TODOS_SCHEMA = 3
+REMINDERS_SCHEMA = 4
 _MIGRATIONS = {
     CALENDAR_SCHEMA: (
         """CREATE TABLE calendar_events (
@@ -59,6 +60,24 @@ _MIGRATIONS = {
         )""",
         "CREATE INDEX todos_status_due ON todos(status, due_utc)",
         "CREATE INDEX todo_items_parent ON todo_items(todo_id, position)",
+    ),
+    REMINDERS_SCHEMA: (
+        """CREATE TABLE reminders (
+            reminder_id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            trigger_utc TEXT NOT NULL,
+            zone TEXT NOT NULL,
+            todo_id TEXT REFERENCES todos(todo_id) ON DELETE SET NULL,
+            state TEXT NOT NULL CHECK(state IN ('pending', 'delivered', 'dismissed')),
+            snoozed_until_utc TEXT,
+            delivered_utc TEXT,
+            created_utc TEXT NOT NULL,
+            updated_utc TEXT NOT NULL,
+            revision INTEGER NOT NULL CHECK(revision > 0)
+        )""",
+        "CREATE INDEX reminders_due ON reminders(state, trigger_utc, snoozed_until_utc)",
+        "CREATE INDEX reminders_todo ON reminders(todo_id)",
     ),
 }
 
