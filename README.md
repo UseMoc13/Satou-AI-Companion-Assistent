@@ -7,14 +7,14 @@
 Windows-verified H13: **18/18 focused tests**, **1,919 full tests OK**
 (2 skipped), **13/13** synthetic session audit cases matched.
 To speed up testing, H14 adds a one-command runner:
-`python -m scripts.run_h14_validation` for **53 new
-actual-handler mocked unit tests** plus a **42-case** real-handler
-approval comparison, or `--mode full` for the full suite **once**
+`python -m scripts.run_h14_validation` for **61 new
+mocked integration and audit unit tests** plus a **42-case** real-handler
+approval comparison, or `--mode full --deep` for the full suite **once** plus\nhistorical H7–H13 re-evaluation
 plus the audit, with short output and error traces when needed.
 No production handler, model, permissions or UI changes. The audit
 also records CLI-vs-voice approval formatting differences and
 unresolved session-ticket and file-path provenance gaps.
-H14 Windows verification is pending (target **1,972 tests**, 2 skipped).
+H14 Windows verification is pending (target **1,980 tests**, 2 skipped).
 [H14 batch testing and findings](docs/S13_D2D3H14_BATCHED_RUNTIME_BOUNDARY_AUDIT_20261123.md).
 
 ## S13-D2D3H13 — Session-bound single-use consent shadow (2026-11-23)
