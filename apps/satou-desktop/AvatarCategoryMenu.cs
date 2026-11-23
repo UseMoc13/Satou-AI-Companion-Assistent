@@ -338,7 +338,7 @@ internal sealed class AvatarCategoryMenu : Form
 
         private void PaintGraphicRow(Graphics g)
         {
-            bool persona = theme == "persona";
+            bool persona = theme is "persona" or "persona_shatter";
             g.SmoothingMode = SmoothingMode.AntiAlias;
             Color accent = persona ? Color.FromArgb(255, 25, 74)
                 : Color.FromArgb(0, 219, 243);
