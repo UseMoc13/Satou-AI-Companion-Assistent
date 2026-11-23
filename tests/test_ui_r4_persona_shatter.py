@@ -104,6 +104,20 @@ class PersonaBurstCollageContracts(unittest.TestCase):
         self.assertNotIn("AddEllipse(", self.geo)
         self.assertIn("path.AddPolygon(points);", self.geo)
 
+    def test_staggered_collage_has_no_top_bottom_ring_slots(self):
+        anchors = [
+            ((95 + offset) * math.cos(math.radians(direction)),
+             (95 + offset) * math.sin(math.radians(direction)))
+            for direction, offset in zip(self.directions, self.offsets)
+        ]
+        self.assertEqual(sum(x < 0 for x, _ in anchors), 3)
+        self.assertEqual(sum(x > 0 for x, _ in anchors), 3)
+        # No category is locked to a symmetric 12/6 o'clock wheel slot.
+        self.assertTrue(all(abs(x) > 100 for x, _ in anchors))
+        gaps = [self.directions[i + 1] - self.directions[i]
+                for i in range(5)]
+        self.assertGreaterEqual(max(gaps) - min(gaps), 40)
+
     def test_front_card_is_shared_by_paint_and_hit_test(self):
         self.assertIn("shatterHitPaths[i] = PersonaShatterGeometry.CreatePlate(", self.wheel)
         self.assertIn("using var front = PersonaShatterGeometry.CreatePlate(card);", self.wheel)
