@@ -36,10 +36,11 @@ class RadialSourceTests(unittest.TestCase):
         self.assertNotIn("SafeToolRegistry", self.radial)
         self.assertNotIn("WriteGuiPacket", self.radial)
         # UI-R2 replaced R1's temporary ContextMenuStrip lines with a
-        # shared category box. Assert the current consent/disabled contract,
+        # shared category box. Assert the current consent/read-only contract,
         # rather than exact strings from a removed presentation layer.
         self.assertIn("chatPanel?.OpenToolPaletteFromRadial();", self.avatar)
-        self.assertIn('Disabled("Produktivitas lokal", "Todo"', self.avatar)
+        self.assertIn('Add("Produktivitas lokal", "Todo"', self.avatar)
+        self.assertIn("CanOpenProductivity", self.avatar)
         menu = (ROOT / "AvatarCategoryMenu.cs").read_text(encoding="utf-8")
         chat = (ROOT / "ChatPanel.cs").read_text(encoding="utf-8")
         self.assertIn("if (!item.Available)", menu)
