@@ -74,35 +74,19 @@ internal static class AvatarToolMenu
         }
     }
 
-    internal static string? PromptPath(IWin32Window owner)
+    internal sealed class SlashButton : Button
     {
-        using var dialog = new Form {
-            Text = "Baca berkas workspace", ClientSize = new Size(400, 125),
-            AutoScaleMode = AutoScaleMode.Dpi, StartPosition = FormStartPosition.CenterParent,
-            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
-            ShowInTaskbar = false, Padding = new Padding(12),
-            BackColor = Color.FromArgb(32, 36, 46), ForeColor = Color.FromArgb(239, 243, 253),
-        };
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        layout.Controls.Add(new Label { Text = "Path relatif di dalam workspace", AutoSize = true });
-        var path = new TextBox {
-            Dock = DockStyle.Fill, MaxLength = 300, AccessibleName = "Path relatif",
-            BackColor = Color.FromArgb(45, 51, 66), ForeColor = dialog.ForeColor,
-        };
-        layout.Controls.Add(path);
-        var buttons = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Top, AutoSize = true };
-        var next = new Button { Text = "Lanjut", AutoSize = true, DialogResult = DialogResult.OK, Enabled = false };
-        var cancel = new Button { Text = "Batal", AutoSize = true, DialogResult = DialogResult.Cancel };
-        path.TextChanged += (_, _) => next.Enabled = !string.IsNullOrWhiteSpace(path.Text);
-        buttons.Controls.Add(next);
-        buttons.Controls.Add(cancel);
-        layout.Controls.Add(buttons);
-        dialog.Controls.Add(layout);
-        dialog.AcceptButton = next;
-        dialog.CancelButton = cancel;
-        return dialog.ShowDialog(owner) == DialogResult.OK ? path.Text.Trim() : null;
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            float height = Math.Min(14f * DeviceDpi / 96f, ClientSize.Height * 0.54f);
+            float centerX = ClientSize.Width / 2f;
+            float centerY = ClientSize.Height / 2f;
+            e.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            using var ink = new Pen(Enabled ? Color.FromArgb(239, 243, 253) :
+                Color.FromArgb(156, 167, 194), 2.2f * DeviceDpi / 96f);
+            e.Graphics.DrawLine(ink, centerX - height / 4, centerY + height / 2,
+                centerX + height / 4, centerY - height / 2);
+        }
     }
 }

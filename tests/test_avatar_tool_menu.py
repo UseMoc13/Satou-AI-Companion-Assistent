@@ -1,6 +1,5 @@
-"""Approval and validation for explicit avatar tool menu requests."""
-from contextlib import redirect_stdout
-from io import StringIO
+"""One-shot avatar tool approvals, independently of terminal and model chat."""
+from io import BytesIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -9,9 +8,15 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from satou.desktop_bridge.voice_feed import validate_gui_chat, validate_gui_tool_run
+from satou.desktop_bridge.voice_feed import (
+    VisualVoiceFeed, validate_gui_chat, validate_gui_tool_decision, validate_gui_tool_prepare,
+)
 from satou.tools.registry import SafeToolRegistry
 from satou.voice.engine import VoiceEngine
+
+
+def packet(kind, data):
+    return json.dumps({"version": 1, "type": kind, "request_id": "chat-tool", "payload": data})
 
 
 class AvatarToolMenuTests(unittest.TestCase):
@@ -21,55 +26,88 @@ class AvatarToolMenuTests(unittest.TestCase):
         self.assistant = Mock(settings=SimpleNamespace(workspace=root, assistant_enabled=True))
         self.engine = VoiceEngine(self.assistant, visual_feed=self.feed)
 
-    def test_packet_has_no_approval_field(self):
-        body = {"version": 1, "type": "tools.run", "request_id": "chat-tool",
-                "payload": {"tool": "system_status", "arguments": {}}}
-        self.assertEqual(validate_gui_tool_run(json.dumps(body)), ("chat-tool", "system_status", {}))
-        self.assertIsNone(validate_gui_chat(json.dumps(body)))
-        body["payload"]["approved"] = True
-        self.assertIsNone(validate_gui_tool_run(json.dumps(body)))
+    def prepare(self, arguments, requested_at=None):
+        self.engine._handle("gui_tool_prepare", ("chat-tool", "read_workspace_file", arguments, self.feed,
+                                                 monotonic() if requested_at is None else requested_at))
 
-    def test_denial_expiry_and_invalid_path_cannot_dispatch(self):
-        for response, expired, path in (("TIDAK", False, "sample.txt"),
-                                        ("YA", True, "sample.txt"),
-                                        ("YA", False, "../sample.txt")):
-            with self.subTest(response=response, expired=expired, path=path):
-                def terminal(_):
-                    if expired:
-                        clock.return_value = 91
-                    return response
+    def decide(self, token, accepted=True):
+        self.engine._handle("gui_tool_decision", ("chat-tool", token, accepted, self.feed))
 
-                with (patch("satou.voice.engine.time.monotonic", return_value=0) as clock,
-                      patch("builtins.input", side_effect=terminal),
-                      patch.object(SafeToolRegistry, "execute") as execute,
-                      redirect_stdout(StringIO())):
-                    self.engine._handle("gui_tool", ("chat-tool", "read_workspace_file",
-                                                      {"path": path}, self.feed, 0))
-                execute.assert_not_called()
-                self.assertTrue(self.feed.publish_result.call_args.kwargs["error"])
+    def test_prepare_and_decision_use_separate_closed_packets(self):
+        prepare = {"tool": "system_status", "arguments": {}}
+        decision = {"token": "a" * 32, "accepted": True}
+        self.assertEqual(validate_gui_tool_prepare(packet("tools.prepare", prepare)),
+                         ("chat-tool", "system_status", {}))
+        self.assertEqual(validate_gui_tool_decision(packet("tools.decision", decision)),
+                         ("chat-tool", "a" * 32, True))
+        self.assertIsNone(validate_gui_tool_prepare(packet("tools.prepare", {**prepare, "accepted": True})))
+        self.assertIsNone(validate_gui_tool_decision(packet("tools.decision", {**decision, "arguments": {}})))
+        self.assertIsNone(validate_gui_chat(packet("tools.decision", decision)))
 
-    def test_yes_executes_only_displayed_arguments_without_invoking_model(self):
+    def test_bridge_routes_both_requests_to_distinct_callbacks(self):
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._closed = False
+        text = "\n".join([
+            packet("tools.prepare", {"tool": "system_status", "arguments": {}}),
+            packet("tools.decision", {"token": "a" * 32, "accepted": False}),
+        ]) + "\n"
+        feed._process = SimpleNamespace(stdout=BytesIO(text.encode()))
+        feed._on_chat = Mock()
+        prepare, decide = Mock(), Mock()
+        feed.bind_tool_callback(prepare)
+        feed.bind_tool_decision_callback(decide)
+        feed._read_gui_loop()
+        prepare.assert_called_once_with("chat-tool", "system_status", {})
+        decide.assert_called_once_with("chat-tool", "a" * 32, False)
+        feed._on_chat.assert_not_called()
+
+    def test_only_matching_preview_executes_once_with_snapshot(self):
         arguments = {"path": "sample.txt"}
-
-        def terminal(_):
+        with (patch("builtins.input") as terminal,
+              patch.object(SafeToolRegistry, "execute", return_value={"content": "mock"}) as execute):
+            self.prepare(arguments)
+            _, token, tool, shown_args = self.feed.publish_tool_preview.call_args.args
+            self.assertEqual((tool, shown_args), ("read_workspace_file", {"path": "sample.txt"}))
             arguments["path"] = "other.txt"
-            return "YA"
-
-        with (patch("builtins.input", side_effect=terminal),
-              patch.object(SafeToolRegistry, "execute", return_value={"content": "mock"}) as execute,
-              redirect_stdout(StringIO()) as output):
-            self.engine._handle("gui_tool", ("chat-tool", "read_workspace_file", arguments, self.feed, monotonic()))
-        self.assertIn('"path": "sample.txt"', output.getvalue())
+            self.decide("f" * 32)
+            execute.assert_not_called()
+            self.decide(token)
+            self.decide(token)
         execute.assert_called_once_with("read_workspace_file", {"path": "sample.txt"})
+        terminal.assert_not_called()
         self.assistant.reply_stream.assert_not_called()
         self.assertEqual(json.loads(self.feed.publish_result.call_args.args[1]), {"content": "mock"})
 
-    def test_assistant_off_and_unbound_feed_do_not_prompt(self):
-        self.assistant.settings.assistant_enabled = False
-        with patch("builtins.input") as terminal:
-            self.engine._handle("gui_tool", ("chat-a", "system_status", {}, self.feed, monotonic()))
-            self.assistant.settings.assistant_enabled = True
-            self.engine._handle("gui_tool", ("chat-b", "system_status", {}, Mock(), monotonic()))
-            self.engine._handle("gui_tool", ("chat-c", "system_status", {}, self.feed, monotonic() - 91))
-        terminal.assert_not_called()
-        self.assertEqual([call.args[0] for call in self.feed.publish_result.call_args_list], ["chat-a", "chat-c"])
+    def test_deny_expiry_and_disabled_mode_cannot_dispatch(self):
+        for scenario in ("denial", "expired", "new_turn", "assistant_off"):
+            with self.subTest(scenario=scenario):
+                self.assistant.settings.assistant_enabled = True
+                with (patch("satou.voice.engine.time.monotonic", return_value=0) as clock,
+                      patch.object(SafeToolRegistry, "execute") as execute):
+                    self.prepare({"path": "sample.txt"}, requested_at=0)
+                    token = self.feed.publish_tool_preview.call_args.args[1]
+                    if scenario == "expired":
+                        clock.return_value = 91
+                    if scenario == "assistant_off":
+                        self.assistant.settings.assistant_enabled = False
+                    if scenario == "new_turn":
+                        from threading import Event
+                        self.engine._cancel = Event()
+                    self.decide(token, accepted=scenario != "denial")
+                execute.assert_not_called()
+                self.assertTrue(self.feed.publish_result.call_args.kwargs["error"])
+
+    def test_invalid_path_cannot_get_preview(self):
+        self.prepare({"path": "../sample.txt"})
+        self.feed.publish_tool_preview.assert_not_called()
+        self.feed.publish_result.assert_called_once_with("chat-tool", "Tool atau parameter tidak valid.", error=True)
+
+    def test_workspace_file_read_and_missing_file_each_return_a_final_result(self):
+        (self.assistant.settings.workspace / "sample.txt").write_text("contoh", encoding="utf-8")
+        self.prepare({"path": "sample.txt"})
+        self.decide(self.feed.publish_tool_preview.call_args.args[1])
+        self.assertEqual(json.loads(self.feed.publish_result.call_args.args[1]),
+                         {"path": "sample.txt", "content": "contoh"})
+        self.prepare({"path": "missing.txt"})
+        self.decide(self.feed.publish_tool_preview.call_args.args[1])
+        self.assertTrue(self.feed.publish_result.call_args.kwargs["error"])

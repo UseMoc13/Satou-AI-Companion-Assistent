@@ -1,4 +1,4 @@
-"""One terminal approval for one immutable local read-tool preview."""
+"""One user approval for one immutable local read-tool preview."""
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -20,7 +20,7 @@ class ToolPreview:
 
 
 class ToolPermissionGateway:
-    """Bind a caller's terminal consent to a validated payload and registry."""
+    """Bind a caller's user consent to a validated payload and registry."""
 
     def __init__(self, registry: SafeToolRegistry, tool: str, args: dict,
                  *, available: Callable[[], bool]):
@@ -42,10 +42,17 @@ class ToolPermissionGateway:
 
     def approve(self, preview: ToolPreview, *, terminal_accepted: bool) -> bool:
         """Record the result of the caller's trusted terminal confirmation."""
+        return self._approve(preview, terminal_accepted)
+
+    def approve_avatar(self, preview: ToolPreview, *, accepted: bool) -> bool:
+        """Record a desktop decision after the bridge matches its preview token."""
+        return self._approve(preview, accepted)
+
+    def _approve(self, preview: ToolPreview, confirmed: bool) -> bool:
         with self._lock:
             if self._state != "pending":
                 return False
-            accepted = (preview is self._preview and terminal_accepted is True
+            accepted = (preview is self._preview and confirmed is True
                         and self._available())
             self._state = "approved" if accepted else "closed"
             return accepted

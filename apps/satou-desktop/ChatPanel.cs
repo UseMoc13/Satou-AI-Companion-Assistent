@@ -50,6 +50,12 @@ internal sealed class ChatPanel : Form
     private readonly TextBox input;
     private readonly Button choiceButton;
     private readonly Button toolButton;
+    private readonly FlowLayoutPanel toolConfirmation;
+    private readonly TextBox toolPreviewText;
+    private readonly Func<string, string, bool, bool> submitToolDecision;
+    private string? toolPreviewToken;
+    private AvatarToolMenu.Entry? pathTool;
+    private string draftBeforePath = "";
     private ContextMenuStrip? toolMenu;
     private readonly IReadOnlyList<AvatarToolMenu.Entry> menuTools;
     private readonly Func<string, string, Dictionary<string, string>, bool> submitTool;
@@ -95,7 +101,8 @@ internal sealed class ChatPanel : Form
     public ChatPanel(Action settings, Func<string, string, bool> submit, string? root, string characterName,
         Func<ChatChoices.Tool, CalendarRequest?, bool> openChoiceTool, string researchProvider,
         Func<string, string, string, bool> submitResearch, string toolCatalog,
-        Func<string, string, Dictionary<string, string>, bool> submitTool)
+        Func<string, string, Dictionary<string, string>, bool> submitTool,
+        Func<string, string, bool, bool> submitToolDecision)
     {
         projectRoot = root;
         this.characterName = characterName;
@@ -106,6 +113,7 @@ internal sealed class ChatPanel : Form
         this.researchProvider = researchProvider;
         this.submitResearch = submitResearch;
         this.submitTool = submitTool;
+        this.submitToolDecision = submitToolDecision;
         menuTools = AvatarToolMenu.ReadCatalog(toolCatalog);
 
         Text = $"{characterName} Chat";
@@ -122,12 +130,13 @@ internal sealed class ChatPanel : Form
 
         var layout = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3,
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4,
             BackColor = Background, Margin = Padding.Empty, Padding = Padding.Empty,
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         Controls.Add(layout);
 
@@ -207,6 +216,30 @@ internal sealed class ChatPanel : Form
         body.Controls.Add(scrollTrack);
         layout.Controls.Add(body, 0, 1);
 
+        toolConfirmation = new FlowLayoutPanel {
+            AutoSize = true, Dock = DockStyle.Fill, BackColor = Surface,
+            Margin = new Padding(0, 0, 0, 6), Padding = new Padding(8),
+            Visible = false,
+        };
+        toolPreviewText = new TextBox {
+            ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical,
+            Width = 240, Height = 54, BorderStyle = BorderStyle.None,
+            BackColor = ComposerSurface, ForeColor = Foreground, AccessibleName = "Pratinjau tool",
+        };
+        toolConfirmation.Controls.Add(toolPreviewText);
+        toolConfirmation.SetFlowBreak(toolPreviewText, true);
+        var allowTool = MakeButton("Jalankan", "Setujui tool yang ditampilkan",
+            (_, _) => ReplyToToolPreview(true), icon: false);
+        var denyTool = MakeButton("Batal", "Batalkan tool",
+            (_, _) => ReplyToToolPreview(false), icon: false);
+        allowTool.Size = denyTool.Size = new Size(86, 29);
+        allowTool.BackColor = Color.FromArgb(53, 66, 98);
+        toolConfirmation.Controls.Add(allowTool);
+        toolConfirmation.Controls.Add(denyTool);
+        layout.Controls.Add(toolConfirmation, 0, 2);
+        toolConfirmation.SizeChanged += (_, _) =>
+            toolPreviewText.Width = Math.Max(100, toolConfirmation.ClientSize.Width - 24);
+
         var composer = new RoundedPanel(ComposerSurface)
         {
             Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 8),
@@ -223,6 +256,12 @@ internal sealed class ChatPanel : Form
         };
         input.KeyDown += (_, args) =>
         {
+            if (args.KeyCode == Keys.Escape && pathTool != null)
+            {
+                args.SuppressKeyPress = true;
+                ExitPathInput();
+                return;
+            }
             if (args.KeyCode != Keys.Enter) return;
             args.SuppressKeyPress = true;
             SendCurrent();
@@ -234,7 +273,7 @@ internal sealed class ChatPanel : Form
         };
         composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
-        composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 46));
         composerLayout.Controls.Add(input, 0, 0);
         choiceButton = MakeButton("Pilihan ▾", "Pilih saran dari balasan terakhir",
             (_, _) => OpenChoices(), icon: false);
@@ -243,21 +282,32 @@ internal sealed class ChatPanel : Form
         choiceButton.Margin = new Padding(8, 0, 0, 0);
         choiceButton.Visible = false;
         composerLayout.Controls.Add(choiceButton, 1, 0);
-        toolButton = MakeButton("/", "Buka menu tool", (_, _) => OpenToolMenu(), icon: false);
-        toolButton.AutoSize = true;
-        toolButton.MinimumSize = new Size(34, 0);
-        toolButton.Margin = new Padding(8, 0, 0, 0);
-        toolButton.BackColor = Color.FromArgb(53, 66, 98);
-        toolButton.ForeColor = Accent;
+        toolButton = new AvatarToolMenu.SlashButton {
+            Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false,
+            Margin = new Padding(6, 0, 0, 0), BackColor = Color.FromArgb(53, 66, 98),
+            AccessibleName = "Buka menu tool (/)", Cursor = Cursors.Hand,
+        };
+        toolButton.FlatAppearance.BorderSize = 0;
+        toolButton.Click += (_, _) => {
+            if (pathTool != null) ExitPathInput();
+            else OpenToolMenu();
+        };
+        hints.SetToolTip(toolButton, "Buka menu tool");
         composerLayout.Controls.Add(toolButton, 2, 0);
         composer.Controls.Add(composerLayout);
-        layout.Controls.Add(composer, 0, 2);
+        layout.Controls.Add(composer, 0, 3);
 
         responseWatchdog.Tick += (_, _) =>
         {
             responseWatchdog.Stop();
             if (awaitingId == null) return;
             var id = awaitingId;
+            if (toolPreviewToken != null)
+            {
+                ReplyToToolPreview(false);
+                ShowAnswer(id, "Pratinjau tool kedaluwarsa. Pilih tool lagi untuk mencoba ulang.", true);
+                return;
+            }
             ShowAnswer(id, "Tidak ada jawaban dari backend. Periksa koneksi "
                 + "avatar lalu restart mode --voice --avatar.", true);
         };
@@ -354,6 +404,8 @@ internal sealed class ChatPanel : Form
     {
         choiceMenu?.Close();
         toolMenu?.Close();
+        if (toolPreviewToken != null) ReplyToToolPreview(false);
+        if (pathTool != null) ExitPathInput();
         Hide();
         voiceDismissed = true; // No surprise auto-reopen during this F9 turn.
         if (preferences.ReopenMode == "keep") return;
@@ -452,7 +504,7 @@ internal sealed class ChatPanel : Form
 
     private ChatTurn? CurrentChoiceTurn()
     {
-        if (!CanSwitchCharacter || turns.Count == 0 || blankPage || (!showAll && currentPage != turns.Count - 1))
+        if (!CanSwitchCharacter || pathTool != null || turns.Count == 0 || blankPage || (!showAll && currentPage != turns.Count - 1))
             return null;
         var turn = turns[^1];
         return turn.Finished && !turn.IsError && turn.Choices.Count > 0 ? turn : null;
@@ -512,6 +564,7 @@ internal sealed class ChatPanel : Form
 
     public void SwitchCharacter(string name)
     {
+        if (pathTool != null) ExitPathInput();
         if (name is not ("Satou" or "Capri") || name == characterName) return;
         characterTurns[characterName] = turns;
         turns = characterTurns.TryGetValue(name, out var previousTurns)
@@ -544,6 +597,23 @@ internal sealed class ChatPanel : Form
     private void SendCurrent()
     {
         var question = input.Text.Trim();
+        if (pathTool is { } tool)
+        {
+            if (!CanSwitchCharacter) return;
+            if (question.Length is < 1 or > 300 || question.Any(char.IsControl))
+            {
+                hints.Show("Ketik path relatif (maksimum 300 karakter).", input, 0, -32, 3500);
+                return;
+            }
+            ExitPathInput();
+            SendTool(tool, new Dictionary<string, string> { ["path"] = question });
+            return;
+        }
+        if (question == "/" && CanSwitchCharacter)
+        {
+            OpenToolMenu();
+            return;
+        }
         if (CanSwitchCharacter && CalendarRequest.FromText(question, DateOnly.FromDateTime(DateTime.Today)) is { } request)
         {
             var draft = request.IsShortcut ? previousCalendarRequest : request;
@@ -583,7 +653,7 @@ internal sealed class ChatPanel : Form
         foreach (var entry in menuTools)
             AddRow(entry.Id, entry.Description, () => RequestTool(entry));
         if (menuTools.Count > 0)
-            menu.Items.Add(new ToolStripLabel("Tool lokal meminta persetujuan di terminal.") { ForeColor = Muted });
+            menu.Items.Add(new ToolStripLabel("Tool lokal meminta konfirmasi di chat.") { ForeColor = Muted });
         if (researchProvider.Length > 0)
             AddRow("Riset web", "Cari sumber untuk kueri di kotak chat.", ConfirmResearch);
         if (menu.Items.Count == 0)
@@ -594,20 +664,62 @@ internal sealed class ChatPanel : Form
     private void RequestTool(AvatarToolMenu.Entry entry)
     {
         if (!CanSwitchCharacter) return;
-        var arguments = new Dictionary<string, string>();
-        if (entry.NeedsPath)
+        if (!entry.NeedsPath)
         {
-            string? path = AvatarToolMenu.PromptPath(this);
-            if (path == null || !CanSwitchCharacter) return;
-            arguments["path"] = path;
+            SendTool(entry, new Dictionary<string, string>());
+            return;
         }
+        pathTool = entry;
+        draftBeforePath = input.Text;
+        input.Clear();
+        UpdateInputHint();
+        RefreshChoiceButton();
+        input.Focus();
+    }
+
+    private void ExitPathInput()
+    {
+        pathTool = null;
+        input.Text = draftBeforePath;
+        draftBeforePath = "";
+        UpdateInputHint();
+        RefreshChoiceButton();
+    }
+
+    private void SendTool(AvatarToolMenu.Entry entry, Dictionary<string, string> arguments)
+    {
         var id = "chat-" + Guid.NewGuid().ToString("N");
         if (!submitTool(id, entry.Id, arguments))
         {
             hints.Show("Tool perlu mode --voice --avatar.", input, 0, -32, 3500);
             return;
         }
-        BeginRequest(id, entry.Id + " · konfirmasi di terminal", clearDraft: false);
+        BeginRequest(id, entry.Id, clearDraft: false, timeoutMs: 90000);
+    }
+
+    public void ShowToolPreview(string requestId, string token, string text)
+    {
+        if (awaitingId != requestId || toolPreviewToken != null) return;
+        toolPreviewToken = token;
+        if (!Visible || voicePhase != "idle")
+        {
+            ReplyToToolPreview(false);
+            return;
+        }
+        toolPreviewText.Text = text.Replace("\n", Environment.NewLine);
+        toolConfirmation.Visible = true;
+        FitWindow();
+    }
+
+    private void ReplyToToolPreview(bool accepted)
+    {
+        if (awaitingId is not { } id || toolPreviewToken is not { } token) return;
+        toolPreviewToken = null;
+        toolConfirmation.Visible = false;
+        if (!submitToolDecision(id, token, accepted))
+            ShowAnswer(id, "Konfirmasi tool tidak dapat dikirim.", true);
+        else
+            FitWindow();
     }
 
     private void ConfirmResearch()
@@ -653,7 +765,7 @@ internal sealed class ChatPanel : Form
         BeginRequest(id, question, clearDraft);
     }
 
-    private void BeginRequest(string id, string question, bool clearDraft)
+    private void BeginRequest(string id, string question, bool clearDraft, int timeoutMs = 120000)
     {
         awaitingId = id;
         activeTurnId = id;
@@ -661,6 +773,7 @@ internal sealed class ChatPanel : Form
         if (clearDraft) input.Clear();
         input.Enabled = false;
         input.PlaceholderText = $"{characterName} sedang menjawab…";
+        responseWatchdog.Interval = timeoutMs;
         responseWatchdog.Start();
         AddQuestion(id, question);
     }
@@ -796,6 +909,8 @@ internal sealed class ChatPanel : Form
         if (awaitingId == requestId)
         {
             responseWatchdog.Stop();
+            toolPreviewToken = null;
+            toolConfirmation.Visible = false;
             awaitingId = null;
             input.Enabled = !characterSwitchPending;
             UpdateInputHint();
@@ -808,6 +923,8 @@ internal sealed class ChatPanel : Form
     public void NotifyVoicePhase(string phase)
     {
         voicePhase = phase;
+        if (phase != "idle" && toolPreviewToken != null) ReplyToToolPreview(false);
+        if (phase == "recording" && pathTool != null) ExitPathInput();
         if (phase == "recording")
         {
             // Always show a clean voice draft rather than the previous Q/A.
@@ -855,6 +972,7 @@ internal sealed class ChatPanel : Form
             : voicePhase == "recording" ? "Sedang merekam…"
             : voicePhase == "speaking" ? $"{characterName} berbicara… (ESC untuk stop)"
             : voicePhase != "idle" ? $"Tunggu {characterName}…"
+            : pathTool != null ? "Path relatif berkas · Enter lanjut, Esc batal"
             : $"Tanya {characterName}… (Enter)";
     }
 

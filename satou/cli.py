@@ -1103,7 +1103,12 @@ def main():
                     )
                     feed.bind_tool_callback(
                         lambda ident, tool, args: engine.events.put(
-                            ("gui_tool", (ident, tool, args, feed, monotonic()))
+                            ("gui_tool_prepare", (ident, tool, args, feed, monotonic()))
+                        )
+                    )
+                    feed.bind_tool_decision_callback(
+                        lambda ident, token, accepted: engine.events.put(
+                            ("gui_tool_decision", (ident, token, accepted, feed))
                         )
                     )
                     if "research_provider" in visual_options:

@@ -109,8 +109,8 @@ def _gui_envelope(line: str, packet_type: str, fields: set[str]):
     return request_id, payload
 
 
-def validate_gui_tool_run(line: str) -> tuple[str, str, dict] | None:
-    envelope = _gui_envelope(line, "tools.run", {"tool", "arguments"})
+def validate_gui_tool_prepare(line: str) -> tuple[str, str, dict] | None:
+    envelope = _gui_envelope(line, "tools.prepare", {"tool", "arguments"})
     if envelope is None:
         return None
     request_id, payload = envelope
@@ -118,6 +118,17 @@ def validate_gui_tool_run(line: str) -> tuple[str, str, dict] | None:
     if type(tool) is not str or type(arguments) is not dict:
         return None
     return request_id, tool, arguments
+
+
+def validate_gui_tool_decision(line: str) -> tuple[str, str, bool] | None:
+    envelope = _gui_envelope(line, "tools.decision", {"token", "accepted"})
+    if envelope is None:
+        return None
+    request_id, payload = envelope
+    token, accepted = payload["token"], payload["accepted"]
+    if type(token) is not str or not re.fullmatch(r"[a-f0-9]{32}", token) or type(accepted) is not bool:
+        return None
+    return request_id, token, accepted
 
 
 def _validate_gui_question(line: str, *, packet_type: str):
@@ -227,6 +238,9 @@ class VisualVoiceFeed:
 
     def bind_tool_callback(self, callback) -> None:
         self._on_tool = callback
+
+    def bind_tool_decision_callback(self, callback) -> None:
+        self._on_tool_decision = callback
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
@@ -497,9 +511,16 @@ class VisualVoiceFeed:
                         pass
                     continue
                 tool_callback = getattr(self, "_on_tool", None)
-                if tool_callback is not None and (tool_run := validate_gui_tool_run(line)):
+                if tool_callback is not None and (tool_run := validate_gui_tool_prepare(line)):
                     try:
                         tool_callback(*tool_run)
+                    except Exception:
+                        pass
+                    continue
+                decision_callback = getattr(self, "_on_tool_decision", None)
+                if decision_callback is not None and (decision := validate_gui_tool_decision(line)):
+                    try:
+                        decision_callback(*decision)
                     except Exception:
                         pass
                     continue
@@ -513,6 +534,14 @@ class VisualVoiceFeed:
                             pass
         except (OSError, ValueError):
             pass
+
+    def publish_tool_preview(self, request_id: str, token: str, tool: str, arguments: dict) -> None:
+        if not _REQUEST_ID.fullmatch(request_id):
+            return
+        self._enqueue(json.dumps({
+            "version": 1, "type": "tools.preview", "request_id": request_id,
+            "payload": {"token": token, "text": f"{tool}\n{json.dumps(arguments, ensure_ascii=False)}"},
+        }, ensure_ascii=False))
 
     def publish_result(self, request_id: str, answer: str, *, error: bool = False) -> None:
         """Only bound, display-safe text; does not send approvals or tools."""

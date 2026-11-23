@@ -242,7 +242,7 @@ public sealed class AvatarForm : Form
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root, characterName,
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
-            SendToolRequest);
+            SendToolRequest, SendToolDecision);
         characterSwitchWatchdog.Tick += (_, _) => {
             characterSwitchWatchdog.Stop();
             if (pendingCharacterSwitch == null) return;
@@ -2161,7 +2161,15 @@ public sealed class AvatarForm : Form
     {
         if (!assistantEnabled || pendingCharacterSwitch != null || pendingStudioRequest != null) return false;
         return WriteGuiPacket(JsonSerializer.Serialize(new {
-            version = 1, type = "tools.run", request_id = requestId, payload = new { tool, arguments },
+            version = 1, type = "tools.prepare", request_id = requestId, payload = new { tool, arguments },
+        }));
+    }
+
+    private bool SendToolDecision(string requestId, string token, bool accepted)
+    {
+        if (accepted && (!assistantEnabled || pendingCharacterSwitch != null || pendingStudioRequest != null)) return false;
+        return WriteGuiPacket(JsonSerializer.Serialize(new {
+            version = 1, type = "tools.decision", request_id = requestId, payload = new { token, accepted },
         }));
     }
 
@@ -2606,6 +2614,23 @@ public sealed class AvatarForm : Form
                         BeginInvoke((Action)(() => {
                             if (!closing && !IsDisposed)
                                 ApplyCharacterResult(ident, next, success, message);
+                        }));
+                    continue;
+                }
+                if (packetType == "tools.preview")
+                {
+                    if (!root.TryGetProperty("request_id", out var previewId) ||
+                        previewId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("token", out var tokenValue) || tokenValue.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("text", out var previewValue) || previewValue.ValueKind != JsonValueKind.String)
+                        continue;
+                    var requestId = previewId.GetString()!;
+                    var token = tokenValue.GetString()!;
+                    var text = previewValue.GetString()!;
+                    if (requestId.Length <= 48 && token.Length == 32 && text.Length <= 2500 &&
+                        !IsDisposed && !closing && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (!closing && !IsDisposed) chatPanel?.ShowToolPreview(requestId, token, text);
                         }));
                     continue;
                 }

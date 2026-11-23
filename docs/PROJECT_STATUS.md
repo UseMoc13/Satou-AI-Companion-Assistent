@@ -661,6 +661,27 @@ Di Linux, 4 tes menu tool, 240 tes cepat, 2.235 tes penuh, 243 audit
 mock, build lintas target WinForms, dan 436 smoke desktop lulus.
 Tampilan popup dan konfirmasi nyata masih perlu diperiksa di Windows.
 
+### Perbaikan tombol dan konfirmasi di chat avatar
+
+Log Windows `baad49e` menunjukkan popup dapat dibuka, tetapi glyph `/`
+tidak terlihat. Tool lokal juga masih menunggu input terminal dan
+pengguna melaporkan alur baca berkas tersendat. Branch
+`feature/s13-d2d3h34c-avatar-tool-confirmation` memberi tombol `/`
+kolom tetap dan menggambar glyph langsung. Path relatif untuk
+`read_workspace_file` diisi lewat kotak chat, dengan Enter untuk
+melanjutkan dan Esc untuk membatalkan.
+
+Backend menampilkan pratinjau tool dan argumen. Klik **Jalankan** atau
+**Batal** di panel. Keputusan memakai token sekali pakai yang terikat
+ke pratinjau dan kedaluwarsa sesudah 90 detik. Backend menjalankan
+snapshot yang ditampilkan. CLI dan proposal dari suara tetap memakai
+konfirmasi terminal. Jika berkas contoh hilang atau tidak didukung,
+chat menampilkan kegagalan agar input dapat dipakai kembali.
+
+Di Linux, 6 tes alur tool, 240 tes cepat, 2.237 tes penuh, 243 audit
+mock, build lintas target WinForms, dan 436 smoke desktop lulus.
+Verifikasi visual popup dan pratinjau masih perlu dilakukan di Windows.
+
 ## Roadmap aktif
 
 1. **H35-A menyiapkan tool produktivitas dasar.** Gunakan kembali alat
