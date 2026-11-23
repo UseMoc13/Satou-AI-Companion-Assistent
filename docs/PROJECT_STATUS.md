@@ -928,3 +928,44 @@ Test source kontrak UI-R2B/R2C diadaptasi ke geometri baru, dan tujuh
 test UI-R2D ditambahkan untuk menu satu baris, separator, migrasi,
 izin tools, opacity, scroll, dan keyboard. **Belum ada klaim build .NET,
 tes penuh, atau uji visual Windows pada branch UI-R2D.**
+
+
+## UI-R3A — Persona-inspired, Cyberpunk and Normal (implementation, not mockup)
+
+Branch: feature/s13-ui-r3-persona-radial-theme, based on UI-R2D f3f7d341.
+WinForms C# now has a real theme selector in Settings > Appearance > Radial Menu;
+the initial theme on this prototype branch is persona, with Normal and
+Cyberpunk selectable. Settings remain local in workspace/avatar JSON.
+Legacy settings missing Theme are migrated without resetting opacity or sizes.
+
+Persona-inspired draws original red/black/white angular GDI+ wedge polygons,
+red burst shards, halftone shading, glyphs and slanted label plates on a
+per-pixel ARGB layered window. The center remains transparent by default.
+Each hovered wedge grows outward for about 145 ms; hit-test sectors, dead
+zone, press/release and tool authorization remain unchanged. No licensed
+game UI artwork is embedded.
+
+Category box uses existing single-line actions, a modest Persona-only
++24 logical px width and +54 logical px height adjustment, angular
+border/header, a drawn hover expansion without changing real button hit
+areas, and GraphicScrollRail over the native scroll track. Wheel, keyboard,
+focus, paging and scroll position are still owned by FlowLayoutPanel.
+Cyberpunk uses cyan/pink accents; Normal uses the unchanged original renderer.
+
+New tests/test_ui_r3_persona_theme.py adds eight source contracts. These
+tests and static review are not a Windows .NET build or real GUI evidence.
+
+Windows validation commands from project root:
+  git fetch origin
+  git switch --track origin/feature/s13-ui-r3-persona-radial-theme
+  dotnet build apps/satou-desktop/Satou.Desktop.csproj
+  python -m unittest discover -s tests -p "test_ui_r*.py" -v
+  python -m scripts.run_h21_validation --mode full --deep
+  python main.py --voice --avatar --character capri
+
+Manual acceptance: inspect 6 wedges and hover enlargement; center
+cancel and short-right chat; Pose row hover and scrolling all the way to
+last entry; no subtitle; Settings theme + opacity persistence; tablet/dual
+monitor, DPI 100/150%, taskbar edges; Tools must still require backend
+approval and disabled Productivity cannot activate. Windows build, real
+mouse capture and visual pass are pending owner verification.
