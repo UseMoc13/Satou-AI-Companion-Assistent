@@ -57,7 +57,7 @@ class SentenceAccumulator:
 
 
 def speak_token_stream(tokens, settings, cancel: threading.Event,
-                       on_speaking=None, *, engine=None, player=None):
+                       on_speaking=None, *, engine=None, player=None, on_chunk=None):
     """Return metrics and full raw response after Ollama + TTS finish.
 
     On ESC, stop playback and close the token generator. Running Piper ONNX
@@ -107,7 +107,7 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
                     if not wav.is_file() or wav.stat().st_size <= 44:
                         raise RuntimeError(f"Audio Piper kosong pada chunk {idx + 1}")
                     produced += 1
-                    offer((idx, wav, duration))
+                    offer((idx, wav, duration, phrase))
 
                 for token in tokens:
                     if cancel.is_set():
@@ -146,12 +146,17 @@ def speak_token_stream(tokens, settings, cancel: threading.Event,
                     continue
                 if item is _END:
                     break
-                idx, audio, synth_time = item
+                idx, audio, synth_time, phrase = item
                 if first_audio is None:
                     first_audio = time.perf_counter() - started
                     if profile:
                         print(f"[Profile] Ollama-to-Piper first audio: {first_audio:.2f}s")
-                duration = player(audio, cancel, on_speaking if idx == 0 else None)
+                def audio_started():
+                    if idx == 0 and on_speaking:
+                        on_speaking()
+                    if on_chunk:
+                        on_chunk(phrase)
+                duration = player(audio, cancel, audio_started if on_chunk else (on_speaking if idx == 0 else None))
                 totals["playback"] += duration
                 played += 1
                 if profile:

@@ -1,0 +1,142 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text.Json;
+
+namespace Satou.Desktop;
+
+// Local visual preferences only. Never stores user speech, prompts, identity,
+// private memory, tool grants or inferred emotional characteristics.
+internal sealed record BehaviorPreferences(
+    bool EnableReactions = true,
+    bool EnableClickReactions = true,
+    bool EnableBlink = true,
+    string ExpressionMode = "events",
+    bool OnSummoned = true,
+    bool OnChatOpened = true,
+    bool OnModelSwitched = true,
+    bool OnRecording = true,
+    bool OnProcessing = true,
+    bool OnConfirming = true,
+    bool OnSpeaking = true,
+    string CapriDesktopPose = "modern",
+    string CapriMouthMode = "chunk",
+    bool AnimateDockExit = true,
+    string TransitCapriStyle = "electric",
+    string TransitOtherStyle = "fade",
+    string TransitScope = "all",
+    string TransitSpeed = "normal",
+    string TransitIntensity = "medium")
+{
+    internal static BehaviorPreferences Default => new();
+    internal bool Valid =>
+        ExpressionMode is ("events" or "adaptive-preview") &&
+        CapriPoseFamily.IsValid(CapriDesktopPose) &&
+        CapriLipSync.IsValid(CapriMouthMode) &&
+        DockTransitPolicy.ValidStyle(TransitCapriStyle) &&
+        DockTransitPolicy.ValidStyle(TransitOtherStyle) &&
+        DockTransitPolicy.ValidScope(TransitScope) &&
+        DockTransitPolicy.ValidSpeed(TransitSpeed) &&
+        DockTransitPolicy.ValidIntensity(TransitIntensity);
+
+    internal static string PathFor(string root) =>
+        Path.Combine(root, "workspace", "avatar", "behavior-preferences.json");
+
+    internal static BehaviorPreferences Load(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return Default;
+        try
+        {
+            var path = PathFor(root);
+            if (!File.Exists(path) || new FileInfo(path).Length > 2048 ||
+                (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                return Default;
+            var json = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(json,
+                new JsonDocumentOptions { MaxDepth = 4 });
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return Default;
+            var allowed = new HashSet<string>(StringComparer.Ordinal)
+            {
+                "EnableReactions", "EnableClickReactions", "EnableBlink",
+                "ExpressionMode", "OnSummoned", "OnChatOpened",
+                "OnModelSwitched", "OnRecording", "OnProcessing",
+                "OnConfirming", "OnSpeaking", "CapriDesktopPose",
+                "CapriMouthMode", "AnimateDockExit",
+                "TransitCapriStyle", "TransitOtherStyle", "TransitScope",
+                "TransitSpeed", "TransitIntensity"
+            };
+            foreach (var property in doc.RootElement.EnumerateObject())
+            {
+                if (!allowed.Remove(property.Name)) return Default;
+                if (property.Name == "ExpressionMode" ||
+                    property.Name == "CapriDesktopPose" ||
+                    property.Name == "CapriMouthMode" ||
+                    property.Name is ("TransitCapriStyle" or
+                        "TransitOtherStyle" or "TransitScope" or
+                        "TransitSpeed" or "TransitIntensity"))
+                {
+                    if (property.Value.ValueKind != JsonValueKind.String)
+                        return Default;
+                    string? selected = property.Value.GetString();
+                    bool validValue = property.Name switch {
+                        "ExpressionMode" => selected is "events" or "adaptive-preview",
+                        "CapriDesktopPose" => CapriPoseFamily.IsValid(selected),
+                        "CapriMouthMode" => CapriLipSync.IsValid(selected),
+                        "TransitCapriStyle" or "TransitOtherStyle" =>
+                            DockTransitPolicy.ValidStyle(selected),
+                        "TransitScope" => DockTransitPolicy.ValidScope(selected),
+                        "TransitSpeed" => DockTransitPolicy.ValidSpeed(selected),
+                        "TransitIntensity" => DockTransitPolicy.ValidIntensity(selected),
+                        _ => false
+                    };
+                    if (!validValue) return Default;
+                }
+                else if (property.Value.ValueKind is not
+                         (JsonValueKind.True or JsonValueKind.False))
+                    return Default;
+            }
+            var parsed = JsonSerializer.Deserialize<BehaviorPreferences>(json);
+            return parsed is { Valid: true } ? parsed : Default;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                   or JsonException or InvalidDataException)
+        {
+            return Default;
+        }
+    }
+
+    internal static bool Save(string? root, BehaviorPreferences value)
+    {
+        if (string.IsNullOrWhiteSpace(root) || !value.Valid) return false;
+        string? temporary = null;
+        try
+        {
+            var path = PathFor(root);
+            var workspace = Path.Combine(root, "workspace");
+            var folder = Path.GetDirectoryName(path)!;
+            foreach (var candidate in new[] { workspace, folder, path })
+                if ((File.Exists(candidate) || Directory.Exists(candidate)) &&
+                    (File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0)
+                    return false;
+            Directory.CreateDirectory(folder);
+            temporary = Path.Combine(folder, ".behavior-" +
+                Guid.NewGuid().ToString("N") + ".tmp");
+            File.WriteAllText(temporary, JsonSerializer.Serialize(value));
+            File.Move(temporary, path, overwrite: true);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            if (temporary != null)
+            {
+                try { File.Delete(temporary); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+            }
+        }
+    }
+}

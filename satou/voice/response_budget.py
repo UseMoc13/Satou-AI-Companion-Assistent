@@ -96,3 +96,28 @@ def voice_list_guidance(text: str) -> str:
         "jangan tambahkan butir lain atau basa-basi. "
         "Jangan mengarang manfaat yang tidak kamu ketahui."
     )
+
+
+# S8.3-G: apply only when the user explicitly requests bilingual speech.
+# Do not infer a desired language from incidental code/product names.
+_BILINGUAL_ID = re.compile(r"\b(?:bahasa\s+indonesia|in\s+indonesian)\b", re.I)
+_BILINGUAL_EN = re.compile(r"\b(?:bahasa\s+inggris|in\s+english)\b", re.I)
+
+VOICE_BILINGUAL_GUIDANCE = (
+    "Pengguna meminta jawaban dalam dua bahasa. Jawab bagian Indonesia "
+    "dalam bahasa Indonesia, lalu bagian Inggris dalam bahasa Inggris. "
+    "Gunakan kalimat yang ringkas dan selesai, umumnya satu atau dua kalimat "
+    "per bahasa, kecuali jika pengguna meminta penjelasan rinci atau panjang. "
+    "Jangan mengulang seluruh jawaban berulang-ulang, dan jangan mengklaim "
+    "tidak dapat memakai bahasa Inggris."
+)
+
+
+def voice_bilingual_guidance(text: str) -> str:
+    """Optional concise guidance for explicit Indonesian + English requests."""
+    if not isinstance(text, str):
+        return ""
+    if (_BILINGUAL_ID.search(text) and _BILINGUAL_EN.search(text)
+            and not is_explicit_detailed_request(text)):
+        return VOICE_BILINGUAL_GUIDANCE
+    return ""

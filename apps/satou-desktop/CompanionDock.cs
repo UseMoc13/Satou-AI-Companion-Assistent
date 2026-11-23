@@ -1,0 +1,689 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Windows.Forms;
+
+namespace Satou.Desktop;
+
+// Standalone, data-only themed dock. Hiding the avatar must never hide this
+// window or stop the existing voice and chat backend.
+internal sealed class CompanionDock : Form
+{
+    private DockPreferences state;
+    private readonly Action<DockPreferences> changed;
+    private readonly Label grip = new() { Text = "", TextAlign = ContentAlignment.MiddleCenter };
+    private readonly DockNameplate name = new();
+    private readonly Label signal = new() { Text = "", TextAlign = ContentAlignment.MiddleCenter };
+    private readonly DockButton menu = new("menu"), summon = new("summon"), collapse = new("collapse");
+    private readonly ToolTip tips = new();
+    private bool moving, allowClose, layingOut;
+    private Point startMouse, startWindow;
+    private Font? scaledFont;
+    // Keep fonts alive while controls may still receive paint messages.
+    private readonly Dictionary<int, Font> fontCache = new();
+    private string sourceModel = "Satou";
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal int NamePaintFailures => name.PaintFailures;
+    private double fitFactor = 1;
+    private DockGeometry? currentLayout;
+    private DockVisualStyle visual = DockVisualStyle.ForTheme("dark");
+    private Color phaseColor = Color.FromArgb(135, 144, 160);
+
+    // Exact on-screen endpoint of the summon control, even when the dock is
+    // vertical. Collapsed mode uses the dock's center as a safe fallback.
+    internal Point SummonPoint()
+    {
+        if (summon.IsHandleCreated &&
+            ClientRectangle.IntersectsWith(summon.Bounds))
+            return summon.PointToScreen(new Point(summon.Width / 2,
+                summon.Height / 2));
+        return new Point(Left + Width / 2, Top + Height / 2);
+    }
+
+    internal CompanionDock(DockPreferences initial, Action settings, Action chat,
+        Action call, Action<DockPreferences> onChanged)
+    {
+        state = initial;
+        changed = onChanged;
+        Text = "Satou Desktop Dock";
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        ShowInTaskbar = true;
+        AutoScaleMode = AutoScaleMode.None;
+        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
+                 ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+
+        menu.AccessibleName = "Menu: klik kiri settings; klik kanan chat";
+        summon.AccessibleName = "Panggil atau sembunyikan avatar";
+        collapse.AccessibleName = "Ciutkan atau tampilkan dock";
+        menu.Click += (_, _) => settings();
+        menu.MouseUp += (_, e) => { if (e.Button == MouseButtons.Right) chat(); };
+        menu.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.Apps || (e.Shift && e.KeyCode == Keys.F10))
+            {
+                e.SuppressKeyPress = true;
+                chat();
+            }
+        };
+        summon.Click += (_, _) => call();
+        collapse.Click += (_, _) => ChangeCollapsed();
+        collapse.MouseUp += (_, e) =>
+        {
+            if (e.Button == MouseButtons.Right) ChangeCompact();
+        };
+        tips.SetToolTip(menu, "Klik kiri: Settings · klik kanan: Chat");
+        tips.SetToolTip(summon, "Panggil / sembunyikan karakter");
+        tips.SetToolTip(grip, "Geser dock");
+        Controls.AddRange(new Control[] { grip, name, signal, menu, summon, collapse });
+
+        grip.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var dots = new SolidBrush(visual.ContactMetal);
+            float scale = Math.Max(.7f, Math.Min(grip.Width, grip.Height) / 30f);
+            float x = grip.Width / 2f, y = grip.Height / 2f, r = 1.6f * scale;
+            for (int col = 0; col < 2; col++)
+                for (int row = 0; row < 3; row++)
+                    e.Graphics.FillEllipse(dots, x + (col == 0 ? -4f : 4f) * scale - r,
+                        y + (row - 1) * 6f * scale - r, r * 2, r * 2);
+        };
+        signal.Paint += (_, e) =>
+        {
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            float r = Math.Max(2f, Math.Min(signal.Width, signal.Height) * .20f);
+            using var glow = new SolidBrush(Color.FromArgb(45, phaseColor));
+            using var core = new SolidBrush(phaseColor);
+            e.Graphics.FillEllipse(glow, signal.Width / 2f - r * 1.5f,
+                signal.Height / 2f - r * 1.5f, r * 3, r * 3);
+            e.Graphics.FillEllipse(core, signal.Width / 2f - r,
+                signal.Height / 2f - r, r * 2, r * 2);
+        };
+
+        foreach (var control in new Control[] { grip, name, signal, this })
+        {
+            control.MouseDown += (_, e) =>
+            {
+                if (e.Button != MouseButtons.Left || state.LockPosition) return;
+                moving = true;
+                startMouse = MousePosition;
+                startWindow = Location;
+                control.Capture = true;
+            };
+            control.MouseMove += (_, _) =>
+            {
+                if (!moving) return;
+                var p = MousePosition;
+                Location = new Point(startWindow.X + p.X - startMouse.X,
+                    startWindow.Y + p.Y - startMouse.Y);
+            };
+            control.MouseUp += (_, _) =>
+            {
+                if (!moving) return;
+                moving = false;
+                control.Capture = false;
+                SavePosition();
+            };
+            control.MouseCaptureChanged += (_, _) =>
+            {
+                if (moving && !control.Capture)
+                {
+                    moving = false;
+                    SavePosition();
+                }
+            };
+        }
+
+        Apply(initial);
+        Shown += (_, _) => LayoutDock(state.X.HasValue ? Location : null, false);
+        DpiChanged += (_, _) =>
+        {
+            if (!moving && !layingOut && !IsDisposed)
+                BeginInvoke((Action)(() =>
+                {
+                    if (!IsDisposed && !moving) LayoutDock(Location, false);
+                }));
+        };
+        FormClosing += (_, e) =>
+        {
+            if (!allowClose && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                if (!state.Collapsed) ChangeCollapsed();
+            }
+        };
+        Disposed += (_, _) =>
+        {
+            tips.Dispose();
+            foreach (var cached in fontCache.Values) cached.Dispose();
+            fontCache.Clear();
+        };
+    }
+
+    private int Px(int value) =>
+        Math.Max(1, (int)Math.Round(state.Pixels(value, DeviceDpi) * fitFactor));
+
+    internal DockPreferences Apply(DockPreferences value)
+    {
+        if (!value.Valid || IsDisposed) return state;
+        var old = state;
+        bool alreadyLaidOut = scaledFont != null;
+        var oldBounds = Bounds;
+        state = value;
+        visual = DockVisualStyle.ForTheme(value.Theme);
+        TopMost = value.TopMost;
+        Opacity = value.OpacityPercent / 100.0;
+        BackColor = visual.ShellBase;
+        ForeColor = visual.Text;
+        grip.BackColor = visual.ShellBase;
+        signal.BackColor = visual.ShellBase;
+        grip.ForeColor = visual.Text;
+        signal.ForeColor = phaseColor;
+        name.Configure(visual, value.Orientation == "vertical",
+            value.VerticalTextDirection);
+        name.Text = value.DisplayName(sourceModel);
+        grip.Cursor = name.Cursor = signal.Cursor =
+            value.LockPosition ? Cursors.Default : Cursors.SizeAll;
+        tips.SetToolTip(grip, value.LockPosition ? "Posisi terkunci" : "Geser dock");
+
+        bool expanded = !value.Collapsed;
+        collapse.SetExpanded(expanded);
+        tips.SetToolTip(collapse, expanded
+            ? "Klik kiri: ciutkan · klik kanan: Normal/Compact"
+            : "Klik kiri: buka dock · klik kanan: Normal/Compact");
+        foreach (var button in new[] { menu, summon, collapse })
+            button.Configure(visual, value.Glow);
+
+        bool samePosition = old.X == value.X && old.Y == value.Y;
+        bool preserve = alreadyLaidOut && samePosition && value.X.HasValue;
+        Point? proposed = value.X.HasValue && value.Y.HasValue
+            ? (preserve ? oldBounds.Location : new Point(value.X.Value, value.Y.Value))
+            : null;
+        LayoutDock(proposed, preserve);
+        if (value.X.HasValue)
+            state = value with { X = Left, Y = Top };
+        grip.Invalidate();
+        signal.Invalidate();
+        return state;
+    }
+
+    private void LayoutDock(Point? proposed, bool preserveFarEdge)
+    {
+        if (layingOut || IsDisposed) return;
+        layingOut = true;
+        SuspendLayout();
+        try
+        {
+            var previous = Bounds;
+            var work = proposed.HasValue ? Screen.FromPoint(proposed.Value).WorkingArea :
+                Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
+            var geometry = DockLayout.Calculate(state, DeviceDpi, work.Size);
+            currentLayout = geometry;
+            fitFactor = geometry.FontScale * 100d / state.ScalePercent;
+
+            // Previously we disposed oldFont on every layout change. Paint
+            // messages can still refer to it, producing GDI+ "Parameter is
+            // not valid" during Graphics.DrawString. Reuse fonts until close.
+            float size = Math.Max(4.5f, 9f * geometry.FontScale);
+            int fontKey = (int)Math.Round(size * 100f);
+            if (!fontCache.TryGetValue(fontKey, out var font))
+            {
+                font = new Font("Segoe UI", size);
+                fontCache[fontKey] = font;
+            }
+            scaledFont = font;
+            foreach (var control in new Control[] { grip, signal, menu, summon, collapse })
+                if (!ReferenceEquals(control.Font, font)) control.Font = font;
+            name.Configure(visual, geometry.Vertical, state.VerticalTextDirection,
+                geometry.FontScale);
+
+            void Place(Control control, Rectangle bounds)
+            {
+                control.Bounds = bounds.IsEmpty ? new Rectangle(-100, -100, 1, 1) : bounds;
+                control.Visible = !bounds.IsEmpty;
+            }
+            Place(grip, geometry.Grip);
+            Place(signal, geometry.Status);
+            Place(name, geometry.Name);
+            Place(menu, geometry.Menu);
+            Place(summon, geometry.Summon);
+            Place(collapse, geometry.Collapse);
+            Size = geometry.Size;
+            using (var outline = Outline(ClientRectangle, Px(visual.Angular ? 9 : 6),
+                       visual.Angular))
+            {
+                var oldRegion = Region;
+                Region = new Region(outline);
+                oldRegion?.Dispose();
+            }
+            var area = Screen.PrimaryScreen?.WorkingArea ?? new Rectangle(0, 0, 1280, 720);
+            var point = proposed ?? new Point(area.Right - Width - Px(16),
+                area.Bottom - Height - Px(12));
+            if (preserveFarEdge)
+                point = new Point(previous.Right - Width, previous.Bottom - Height);
+            Location = AvatarPreferences.ClampToScreens(point, Size,
+                Array.ConvertAll(Screen.AllScreens, screen => screen.WorkingArea));
+            Invalidate(true);
+        }
+        finally
+        {
+            ResumeLayout();
+            layingOut = false;
+        }
+    }
+
+    // Shared industrial shape: the renderer uses one silhouette in both axes.
+    private static GraphicsPath Outline(Rectangle bounds, int corner, bool angular)
+    {
+        var path = new GraphicsPath();
+        float x = bounds.Left, y = bounds.Top,
+            w = Math.Max(1, bounds.Width), h = Math.Max(1, bounds.Height);
+        float c = Math.Min(corner, Math.Min(w, h) / 2);
+        if (angular)
+        {
+            path.AddPolygon(new[] {
+                new PointF(x + c,y),new PointF(x + w - c,y),new PointF(x + w,y + c),
+                new PointF(x + w,y + h - c),new PointF(x + w - c,y + h),
+                new PointF(x + c,y + h),new PointF(x,y + h - c),new PointF(x,y + c)
+            });
+        }
+        else
+        {
+            float diameter = Math.Max(1, c * 2);
+            path.AddArc(x,y,diameter,diameter,180,90);
+            path.AddArc(x + w - diameter,y,diameter,diameter,270,90);
+            path.AddArc(x + w - diameter,y + h - diameter,diameter,diameter,0,90);
+            path.AddArc(x,y + h - diameter,diameter,diameter,90,90);
+            path.CloseFigure();
+        }
+        return path;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var graphics = e.Graphics;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        var bounds = ClientRectangle;
+        if (bounds.Width < 4 || bounds.Height < 4) return;
+
+        using var path = Outline(new Rectangle(1,1,bounds.Width-2,bounds.Height-2),
+            Px(visual.Angular ? 9 : 6), visual.Angular);
+        using (var fill = new LinearGradientBrush(bounds, visual.ShellShade,
+                   visual.ShellBase, state.Orientation == "vertical" ? 0f : 90f))
+            graphics.FillPath(fill, path);
+        using (var edge = new Pen(visual.Border, Math.Max(1f, Px(1))))
+            graphics.DrawPath(edge, path);
+
+        var layout = currentLayout;
+        if (layout == null) return;
+        if (state.Theme == "capricorn") DrawCapricornShell(graphics, layout);
+        else if (state.Theme == "cyberchip") DrawCyberchipShell(graphics, layout);
+    }
+
+    private void DrawCapricornShell(Graphics g, DockGeometry layout)
+    {
+        DrawIndustrialShell(g, layout, false);
+    }
+
+    private void DrawCyberchipShell(Graphics g, DockGeometry layout)
+    {
+        DrawIndustrialShell(g, layout, true);
+    }
+
+    // Both themes have identical control order and shape in either axis.
+    // Only the theme-provided rails, trace and metal pigments change.
+    private void DrawIndustrialShell(Graphics g, DockGeometry layout, bool cyber)
+    {
+        int inset = Px(7), band = Math.Max(2,Px(4)), lip = Px(21);
+        using var primary = new SolidBrush(visual.RailPrimary);
+        using var secondary = new SolidBrush(visual.RailSecondary);
+        using var contact = new SolidBrush(visual.ContactMetal);
+        using var trace = new Pen(visual.Trace, Math.Max(1f,Px(1)));
+        if (layout.Vertical)
+        {
+            g.FillRectangle(primary,inset,lip,band,Math.Max(1,Height-2*lip));
+            g.FillRectangle(secondary,Width-inset-band,lip,band,
+                Math.Max(1,Height-2*lip));
+            for (int i=0;i<4;i++)
+                g.FillRectangle(contact,Px(8)+i*Px(7),Px(3),Px(5),Px(5));
+            if (!layout.Name.IsEmpty)
+            {
+                var plate = layout.Name;
+                int y = plate.Top + Px(8);
+                int x = plate.Left - Px(3);
+                g.DrawLines(trace,new[] {
+                    new Point(x,y),new Point(x,y+Px(18)),
+                    new Point(x-Px(3),y+Px(23)),
+                    new Point(x-Px(3),Math.Min(Height-lip,plate.Bottom-Px(5)))
+                });
+                if (cyber) g.DrawLine(trace,plate.Right+Px(3),plate.Top+Px(8),
+                    plate.Right+Px(3),plate.Bottom-Px(8));
+            }
+        }
+        else
+        {
+            g.FillRectangle(primary,lip,inset,Math.Max(1,Width-2*lip),band);
+            g.FillRectangle(secondary,lip,Height-inset-band,
+                Math.Max(1,Width-2*lip),band);
+            for (int i=0;i<4;i++)
+                g.FillRectangle(contact,Px(3),Px(12)+i*Px(8),Px(11),Px(5));
+            if (!layout.Name.IsEmpty)
+            {
+                var plate = layout.Name;
+                int y = plate.Top-Px(4);
+                int x = plate.Left-Px(8);
+                g.DrawLines(trace,new[] {
+                    new Point(x,y),new Point(plate.Left+Px(17),y),
+                    new Point(plate.Left+Px(22),y+Px(4)),
+                    new Point(Math.Min(Width-lip,plate.Right+Px(8)),y+Px(4))
+                });
+                if (cyber)
+                    g.DrawLine(trace,plate.Left,plate.Bottom+Px(3),
+                        Math.Min(Width-lip,plate.Right+Px(7)),plate.Bottom+Px(3));
+            }
+        }
+    }
+
+    internal void UpdateStatus(string model, string phase, bool avatarVisible,
+        string expression = "neutral")
+    {
+        sourceModel = model;
+        name.Text = state.DisplayName(model);
+        name.Invalidate();
+        tips.SetToolTip(name, model);
+        summon.SetExpanded(avatarVisible);
+        phaseColor = phase switch
+        {
+            "recording" => Color.FromArgb(55,190,123),
+            "processing" => Color.FromArgb(224,166,65),
+            "confirming" => Color.FromArgb(204,126,190),
+            "speaking" => Color.FromArgb(70,170,221),
+            _ => Color.FromArgb(135,144,160)
+        };
+        signal.Invalidate();
+        tips.SetToolTip(signal, phase + " · " + expression);
+    }
+
+    private void SavePosition()
+    {
+        LayoutDock(Location, false);
+        changed(state with { X = Left, Y = Top });
+    }
+
+    private void ChangeCompact()
+    {
+        var next = state with { Compact = !state.Compact, Collapsed = false,
+            X = Left, Y = Top };
+        var previous = Bounds;
+        Apply(next);
+        Location = AvatarPreferences.ClampToScreens(
+            new Point(previous.Right-Width,previous.Bottom-Height),Size,
+            Array.ConvertAll(Screen.AllScreens,s => s.WorkingArea));
+        SavePosition();
+    }
+
+    private void ChangeCollapsed()
+    {
+        var next = state with { Collapsed = !state.Collapsed, X = Left, Y = Top };
+        var previous = Bounds;
+        Apply(next);
+        Location = AvatarPreferences.ClampToScreens(
+            new Point(previous.Right-Width,previous.Bottom-Height),Size,
+            Array.ConvertAll(Screen.AllScreens,s => s.WorkingArea));
+        SavePosition();
+    }
+
+    internal void ResetPosition() =>
+        changed(state with { X = null, Y = null, Collapsed = false });
+
+    internal void AllowClose() => allowClose = true;
+
+    // A painted data plate retains the same hit-test as the previous Label.
+    // In vertical mode its text rotates; it never forces a wide horizontal row.
+    // Draw text through GDI TextRenderer, never Graphics.DrawString with a
+    // font that WinForms might have replaced during a DPI/layout change.
+    // An off-screen bitmap supplies reliable rotation for the two line modes.
+    private sealed class DockNameplate : Control
+    {
+        private DockVisualStyle palette = DockVisualStyle.ForTheme("dark");
+        private bool vertical;
+        private string direction = "bottom-to-top";
+        private float fontScale = 1f;
+        [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+        internal int PaintFailures { get; private set; }
+        private const TextFormatFlags TextFlags =
+            TextFormatFlags.NoPadding | TextFormatFlags.HorizontalCenter |
+            TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix |
+            TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis;
+
+        internal DockNameplate()
+        {
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
+            TabStop = false;
+        }
+
+        internal void Configure(DockVisualStyle style, bool rotate,
+            string textDirection, float scale = 1f)
+        {
+            palette = style;
+            vertical = rotate;
+            direction = textDirection;
+            fontScale = Math.Clamp(scale, .5f, 4f);
+            BackColor = style.ShellBase;
+            ForeColor = style.Text;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            if (Width < 4 || Height < 4) return;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent?.BackColor ?? palette.ShellBase);
+            var rect = new Rectangle(1, 1, Math.Max(1, Width - 2),
+                Math.Max(1, Height - 2));
+            using (var shape = Outline(rect,
+                       Math.Max(2, Math.Min(Width, Height) / 8), palette.Angular))
+            {
+                using var fill = new SolidBrush(palette.NamePlate);
+                g.FillPath(fill, shape);
+                using var border = new Pen(palette.Trace,
+                    Math.Max(1f, Math.Min(Width, Height) / 35f));
+                g.DrawPath(border, shape);
+            }
+            if (string.IsNullOrWhiteSpace(Text)) return;
+
+            try
+            {
+                // A fresh, locally-owned font prevents the disposed-Font
+                // crash seen on the user's WinForms DrawString stack.
+                using var font = new Font("Segoe UI",
+                    Math.Max(6.5f, 9f * fontScale), FontStyle.Regular,
+                    GraphicsUnit.Point);
+                if (!vertical)
+                {
+                    TextRenderer.DrawText(g, Text, font,
+                        new Rectangle(4, 3, Math.Max(1, Width - 8),
+                            Math.Max(1, Height - 6)), palette.Text, TextFlags);
+                }
+                else if (direction == "stacked")
+                {
+                    DrawStacked(g, font);
+                }
+                else
+                {
+                    int w = Math.Max(1, Height - 8);
+                    int h = Math.Max(1, Width - 8);
+                    using var buffer = new Bitmap(w, h);
+                    using (var offscreen = Graphics.FromImage(buffer))
+                    {
+                        // Opaque plate fill prevents GDI TextRenderer from
+                        // losing alpha on off-screen 32-bit bitmaps.
+                        offscreen.Clear(palette.NamePlate);
+                        TextRenderer.DrawText(offscreen, Text, font,
+                            new Rectangle(0, 0, w, h), palette.Text, TextFlags);
+                    }
+                    var snapshot = g.Save();
+                    try
+                    {
+                        g.TranslateTransform(Width / 2f, Height / 2f);
+                        g.RotateTransform(direction == "top-to-bottom" ? 90f : -90f);
+                        g.DrawImageUnscaled(buffer, -w / 2, -h / 2);
+                    }
+                    finally { g.Restore(snapshot); }
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                // A transient GDI layout failure must not terminate Satou or
+                // display the WinForms unhandled-exception dialog.
+                PaintFailures++;
+                System.Diagnostics.Debug.WriteLine("Dock name paint: " + ex.Message);
+            }
+            catch (System.Runtime.InteropServices.ExternalException ex)
+            {
+                PaintFailures++;
+                System.Diagnostics.Debug.WriteLine("Dock name GDI paint: " + ex.Message);
+            }
+        }
+
+        private void DrawStacked(Graphics g, Font font)
+        {
+            var glyphs = DockNameText.StackedGlyphs(Text, 9);
+            if (glyphs.Length == 0) return;
+            // Tight, intentionally overlapping line boxes: no newline's
+            // default paragraph spacing, even on high-DPI displays.
+            float maxStep = Math.Min(font.GetHeight(g) * .83f,
+                (Height - 10f) / Math.Max(1, glyphs.Length));
+            float step = Math.Max(1f, maxStep);
+            float lineHeight = Math.Max(1f, font.GetHeight(g) + 2f);
+            float total = (glyphs.Length - 1) * step + lineHeight;
+            float y = Math.Max(2f, (Height - total) / 2f);
+            for (int i = 0; i < glyphs.Length; i++)
+            {
+                var region = new Rectangle(3, (int)Math.Round(y + i * step),
+                    Math.Max(1, Width - 6), Math.Max(1, (int)Math.Ceiling(lineHeight)));
+                TextRenderer.DrawText(g, glyphs[i], font, region,
+                    palette.Text, TextFlags);
+            }
+        }
+
+        protected override void OnTextChanged(EventArgs e)
+        {
+            base.OnTextChanged(e);
+            Invalidate();
+        }
+    }
+
+    // Native Button supplies hit-testing, keyboard activation and accessibility.
+    private sealed class DockButton : Button
+    {
+        private readonly string kind;
+        private bool expanded = true, hover, pressed;
+        private DockVisualStyle palette = DockVisualStyle.ForTheme("dark");
+        private string glow = "medium";
+
+        internal DockButton(string kind)
+        {
+            this.kind = kind;
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            UseVisualStyleBackColor = false;
+            Cursor = Cursors.Hand;
+            TabStop = true;
+            SetStyle(ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+        }
+        internal void Configure(DockVisualStyle style, string level)
+        {
+            palette = style;
+            glow = level;
+            BackColor = style.ButtonFill;
+            ForeColor = style.Text;
+            Invalidate();
+        }
+        internal void SetExpanded(bool value)
+        {
+            if (expanded == value) return;
+            expanded = value;
+            Invalidate();
+        }
+
+        protected override void OnMouseEnter(EventArgs e)
+        {
+            base.OnMouseEnter(e); hover = true; Invalidate();
+        }
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e); hover = pressed = false; Invalidate();
+        }
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e); pressed = true; Invalidate();
+        }
+        protected override void OnMouseUp(MouseEventArgs e)
+        {
+            base.OnMouseUp(e); pressed = false; Invalidate();
+        }
+        protected override void OnGotFocus(EventArgs e)
+        {
+            base.OnGotFocus(e); Invalidate();
+        }
+        protected override void OnLostFocus(EventArgs e)
+        {
+            base.OnLostFocus(e); pressed = false; Invalidate();
+        }
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Parent?.BackColor ?? palette.ShellBase);
+            var rect = new Rectangle(1,1,Math.Max(1,Width-2),Math.Max(1,Height-2));
+            using var shape = Outline(rect,Math.Max(2,Math.Min(Width,Height)/7),
+                palette.Angular);
+            using var fill = new SolidBrush(pressed
+                ? ControlPaint.Dark(palette.ButtonFill)
+                : hover ? palette.ButtonHover : palette.ButtonFill);
+            g.FillPath(fill,shape);
+            int alpha = glow switch { "off" => 0, "low" => 75, "high" => 230, _ => 145 };
+            if ((hover && alpha > 0) || Focused || palette.Angular)
+            {
+                int strength = Focused ? 240 : hover ? alpha : 110;
+                using var edge = new Pen(Color.FromArgb(Math.Max(1,strength),
+                    palette.ButtonBorder),Focused ? 1.6f : 1.0f);
+                g.DrawPath(edge,shape);
+            }
+            float x=Width/2f,y=Height/2f,r=Math.Min(Width,Height)*.22f;
+            using var pen = new Pen(palette.Text,Math.Max(1.3f,r/4.1f))
+            {
+                StartCap = LineCap.Round, EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round
+            };
+            if (kind == "menu")
+                for (int i=-1;i<=1;i++)
+                    g.DrawLine(pen,x-r,y+i*r*.65f,x+r,y+i*r*.65f);
+            else if (kind == "collapse")
+            {
+                g.DrawLine(pen,x-r,y,x+r,y);
+                if (!expanded) g.DrawLine(pen,x,y-r,x,y+r);
+            }
+            else if (expanded)
+            {
+                g.DrawLine(pen,x,y+r,x,y-r);
+                g.DrawLines(pen,new[] {
+                    new PointF(x-r*.65f,y-r*.2f),new PointF(x,y-r),
+                    new PointF(x+r*.65f,y-r*.2f)
+                });
+                g.DrawLine(pen,x-r,y+r*1.25f,x+r,y+r*1.25f);
+            }
+            else g.DrawPolygon(pen,new[] {
+                new PointF(x,y-r),new PointF(x+r,y),
+                new PointF(x,y+r),new PointF(x-r,y)
+            });
+        }
+    }
+}

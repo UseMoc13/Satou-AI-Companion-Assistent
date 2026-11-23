@@ -2,6 +2,256 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S11-C2 UI Refinement — owner-requested hotfix (2026-11-21)
+
+**Observed Windows results before this change:** 16/16 .NET preferences/settings
+smoke checks passed, 7/7 targeted Python GUI-chat checks passed,
+1068 full Python tests passed (2 skipped), and the WinForms build
+succeeded after the prior ChatPanel naming fix. However, GUI chat
+stuck at "Memproses pertanyaan" because
+`VisualVoiceFeed._write_loop()` was missing `self`, and some Settings
+labels were nearly invisible due to mismatched colors.
+
+**Fixes committed, awaiting new Windows acceptance:**
+- Restored the Python visual feed writer method and added real
+  JSONL writer/reader regression tests plus chat cancellation feedback.
+- Right-click opens a **minimal dark chat panel** with **one Q/A
+  at a time**, **‹ / ›**, **Show All / 1 Chat** and **Settings**.
+  The full-log view covers only this GUI session's bounded typed chats.
+- Removed the floating chibi resize grip; use **− / slider / +**
+  (volume style) in both the chat panel and Appearance Settings.
+  Dragging the avatar body still moves it.
+- Rebuilt Settings with readable contrast and dedicated tabs:
+  **Appearance, AI Models, Voice, Runtime, Controls**. Extended the
+  strictly allowlisted model/STT/TTS/performance options, not API keys
+  or tool/cloud permissions. Saved .env changes require a restart.
+- Existing terminal F7/F8/F9 voice workflow remains authoritative.
+  Remapping those global hotkeys and multi-skin file picking remain
+  future work.
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+python -m unittest tests.test_gui_text_chat_s11c -v
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m unittest discover -s tests -q
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar
+```
+
+[**S11-C2 UI refinement test guide**](docs/S11_C2_UI_REFINEMENT_20261121.md).
+The new C# UI **has not yet been compiled on the owner's Windows PC**.
+
+## S11-C2 — Initial implementation (superseded by UI Refinement above)
+
+The S11-C1 owner log shows **WinForms build and 1061 Python tests
+passing (2 skipped)**, but the standalone C# smoke test stopped
+at an uncaught `InvalidDataException: invalid_mode`. This
+regression is now fixed in `AvatarPreferences.TrySave/TryLoad`;
+fresh Windows smoke-test validation remains required.
+
+The new optional `--voice --avatar` GUI adds:
+- **Right-click avatar:** open an interactive chat panel
+  with a text field, **Kirim**, **Settings (gear)**, **−**, **+**,
+  and a **⋯** menu for legacy avatar options.
+- **Historical:** the bottom-right resize grip was used in this first
+  implementation but has been removed in the new refinement.
+- **Settings window:** Appearance (Chibi/Full and custom
+  sprite folders), AI & Environment (strict allowlist of
+  non-secret model/STT/TTS/context options saved to `.env`
+  for the next restart), and Controls (current hotkey guide).
+- **Text chat:** sends short typed user questions to the
+  existing VoiceEngine's single-turn queue. Ordinary
+  questions default to the local model and trusted
+  local fast-paths. Tool commands, cloud overrides and
+  permission edits are **not accepted** by this GUI.
+  It waits for voice to become idle rather than allowing
+  parallel mic/model processing. This stage returns
+  complete text responses to the chat panel, no extra TTS.
+- The standalone `dotnet run` preview remains offline
+  and cannot query the model. Use `python main.py --voice --avatar`
+  to test interactive chat.
+
+```powershell
+git pull origin feature/s8-3-supertonic-local-backend
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m unittest tests.test_gui_text_chat_s11c -v
+python -m unittest discover -s tests -q
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar
+```
+
+Read [**S11-C2 Chat & Settings Windows Test Guide**](docs/S11_C2_CHAT_SETTINGS_UI.md)
+for safety boundaries and the full acceptance checklist.
+**This new UI has not yet been built and tested on Windows** and is
+not accepted until the owner verifies it. Editable global hotkeys,
+arbitrary `.env` keys, cloud credentials and GUI tool approvals
+are intentionally out of scope.
+
+## S11-C1 — Remember avatar settings and reduce idle redraws (experimental)
+
+**Windows validation for S11-B is complete:** the owner confirmed
+successful local chibi/full-size sprite loading and voice animations;
+20 focused tests passed and 1061 full Python tests passed (2 skipped),
+with a successful .NET 10 WinForms build.
+
+S11-C1 adds a local-only `workspace/avatar/preferences.json`
+under Git-ignored workspace. On avatar close, it remembers mode,
+separate chibi/full sizes, desktop position (including additional
+monitors), anchor and always-on-top. Restart restores those values,
+with recovery for missing monitors. Idle drawing now follows a lower
+redraw cadence; minimized/hidden windows pause their redraw timer.
+
+After pulling:
+
+```powershell
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -q
+python main.py --voice --avatar
+```
+
+Details: [**S11-C1 Visual Preferences / Windows Validation**](docs/S11_C1_AVATAR_PREFERENCES.md).
+**S11-C1 requires fresh Windows validation**; code is committed but
+this new milestone is not yet accepted. Subtitles are deferred to
+S11-C2 pending explicit opt-in privacy controls. The GUI still
+receives **phase-only** data, not transcript text.
+
+## S11-B — Custom chibi/full-size PNG sprite sheets (experimental)
+
+S11-A voice/phase avatar has passed the owner's Windows acceptance
+checks: **24 focused tests**, **1049 total Python tests (2 skipped)**,
+successful .NET 10 build, and live voice/status/resize/exit checklist.
+The code added in **S11-B still requires fresh Windows testing**.
+
+S11-B replaces the *optional visual layer* with independently loaded
+RGBA PNG sprite strips for `idle`, `recording`, `processing`,
+`confirming` and `speaking`. The two modes load local manifests from
+`workspace/avatar/chibi` and `workspace/avatar/full`; missing or bad
+art falls back to the same safe geometric preview. None of these
+files are automatically copied from Capri or committed to Git.
+
+To try original, simple demo sprites (no Pillow, AI models or network):
+
+```powershell
+python scripts/generate_avatar_demo_s11b.py --mode chibi
+python scripts/generate_avatar_demo_s11b.py --mode full
+python -m satou.desktop_bridge.sprite_manifest workspace/avatar/chibi
+python -m unittest tests.test_avatar_sprite_s11b -v
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar
+```
+
+Change sizes with the wheel, switch Chibi/Full-size via right-click,
+or select **Reload local sprites** after editing images. The generator
+refuses to overwrite existing files unless explicitly told to.
+Full instructions and the manifest schema:
+[**S11-B Avatar Sprite Guide**](docs/AVATAR_SPRITES_S11_B.md).
+
+## S11-A — Voice-linked avatar (opt-in, experimental)
+
+**Owner-confirmed baseline:** WinForms .NET 10.0.404 compiled and
+desktop preview controls worked on Windows 11; targeted bridge tests
+**8/8** and full Python tests **1041, skipped=2** passed. This is
+an acceptance of the *standalone preview*, not the voice-linked mode.
+
+After pulling changes and rebuilding the frontend:
+
+```powershell
+python -m unittest tests.test_voice_avatar_feed_s11 -v
+python -m unittest discover -s tests -q
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python main.py --voice --avatar
+```
+
+The terminal still controls microphone, F7/F8/F9, tool permissions and
+TTS. The optional desktop window only displays **voice phase** (idle,
+recording, processing, confirming, speaking) and chibi/full preview.
+The UI receives no transcript, audio, private memory or tool ability.
+Closing the window does not terminate voice. The original
+`python main.py --voice` and standalone `dotnet run` workflows
+remain unchanged.
+
+See the [S11 Windows voice–avatar test guide](docs/VOICE_AVATAR_FEED_S11.md).
+**S11-A live integration and C# build passed the owner's Windows checks.**
+
+## S10.6 / S10.7 — Resizable chibi desktop companion preview
+
+Satou's **primary future visual mode** is a resizable 2D chibi
+(80–600 px display height, default 200); a separate high-resolution
+full-size profile (300–900 px) will be optional. The **provisional**
+Windows frontend uses **C# WinForms (.NET 10) + Python**, subject to
+benchmarking against PySide6. The current checked-in prototype
+(`apps/satou-desktop`) draws an original geometric placeholder, not
+Capri artwork, and communicates only with the tool-free
+`satou.desktop_bridge.stdio` process. The **standalone** preview does not have AI/voice access; the new **opt-in** `--voice --avatar` mode consumes a read-only phase feed.
+
+Start with the [Windows GUI and bridge test guide](docs/DESKTOP_VISUAL_S10_7_PREVIEW.md).
+See the [revised CapriCore + Capri Desktop adaptation roadmap](docs/ROADMAP_CAPRICORE_ADAPTATION_2026.md)
+and [third-party provenance ledger](docs/THIRD_PARTY_ADAPTATIONS.md).
+The STT experiment remains **deferred**, not removed.
+
+## S10.5-D1 — STT quality benchmark (local, optional)
+
+Latest reported S10.5-C2 Windows checks: **47/47 focused**,
+**1003 full tests (1 skipped)**. The live clarity guard is still
+**NONAKTIF** until explicitly enabled in the private `.env`.
+
+S10.5-D1 adds a *separate* offline WAV profile benchmark comparing
+Whisper `auto`, `fixed-id` and `fixed-en` on the same speech clips.
+Only already-cached local models are allowed. This does not modify the
+running Satou model or trigger any computer tools.
+
+```powershell
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --check
+# Once private WAV samples exist, optionally run:
+python -m scripts.benchmark_stt_audio_s10_5 --manifest "$manifest" --run --model small --profiles auto,fixed-id
+```
+
+[WAV capture, private manifest, safety and validation guide](docs/STT_QUALITY_S10_5_D.md)
+
+For additional samples, `--add-sample` registers an existing private
+WAV in the D1 manifest without editing JSON (unique ID and exact
+reference required). Repeating the benchmark with
+`--profiles fixed-id,auto` checks for profile-order latency bias.
+Neither workflow changes active voice settings.
+
+
+## S10.5-C — STT-aware voice intent reliability (experimental)
+
+The final S10.5-B Windows scorecard was **63/64 validated proposals**
+with **983 tests, 1 skipped**. The remaining noisy utterance
+`Cari pegs error di layar` motivates an **OFF-by-default** speech
+clarity guard: ambiguous screen labels require F7 correction or F9
+retry instead of accepting a guessed OCR search target. F8 confirms
+transcription only; fresh typed TARGET and YA remain mandatory.
+
+```powershell
+# Safe, synthetic-only example. No mic, OCR, Ollama or tool execution:
+python -m scripts.benchmark_stt_intents_s10_5 --demo
+# Untuk evaluasi pribadi: --init-template sekali, lalu --append-pair
+# Lihat docs/VOICE_INTENT_RELIABILITY_S10_5_C.md
+```
+
+For real, manually checked Whisper transcript pairs and Windows
+verification, see [S10.5-C STT reliability guide](docs/VOICE_INTENT_RELIABILITY_S10_5_C.md).
+
+## S10.5-B — Intent quality scorecard (experimental)
+
+Satou now includes a curated, **offline-first 64-case** Indonesian/
+English intent benchmark (screen find, contextual followups, read-only
+status/files, unsafe commands, chat, and noisy STT-like transcripts).
+This evaluates classifier proposals only, never executes tools or
+reads the display:
+
+```powershell
+python -m scripts.benchmark_intents_s10_5 --show-misses
+# Optional: local Ollama comparison, no cloud or screen access:
+python -m scripts.benchmark_intents_s10_5 --local --model qwen3.5:2b
+```
+
+The original voice F8, screen TARGET/YA, and system-tool YA permissions
+are unchanged. [Full benchmark and Windows validation guide](docs/INTENT_QUALITY_S10_5_B.md).
+
 ## Start (Windows PowerShell)
 
 Install Python 3.11/3.12, Git and Ollama, then:

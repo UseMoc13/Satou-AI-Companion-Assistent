@@ -1,0 +1,1322 @@
+using System;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.IO;
+using System.Text.Json;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace Satou.Desktop;
+
+/// <summary>
+/// S11 desktop visual client: optional voice phases and bounded local
+/// typed chat. Python remains authoritative for audio, models and tool grants.
+/// Sprite artwork loads from local user profiles; geometric fallback is original.
+/// </summary>
+public sealed class AvatarForm : Form
+{
+    private static readonly Color TransparentColor = Color.FromArgb(3, 4, 5);
+    private readonly System.Windows.Forms.Timer animation = new() { Interval = 90 };
+    private Process? bridge;
+    private StreamWriter? writer;
+    private bool connected;
+    private string voicePhase = "idle";
+    private bool dragging;
+    private Point mouseStart;
+    private Point windowStart;
+    private string mode = "chibi";
+    private string anchor = "right";
+    private int avatarHeight = 200;
+    private int chibiHeight = 200;
+    private int fullHeight = 450;
+    private int frame;
+    private string motionMode = "balanced";
+    private string packId = "default";
+    private string status = "Preview only";
+    private string spriteStatus = "Geometric fallback";
+    private SpriteAssets? spriteAssets;
+    private CapriVisualAssets? capriVisualAssets;
+    private CapriDesktopAnimations? desktopAnimations;
+    private long reactionStartedAt = -1;
+    // Stable across voice phases: the idle body no longer jumps to frame 0
+    // every time processing/speaking toggles.
+    private long desktopAnimationEpoch = Environment.TickCount64;
+    private long introStartedAt = -1;
+    private long phaseStartedAt = Environment.TickCount64;
+    private long sequence;
+    private bool closing;
+    private ChatPanel? chatPanel;
+    private SettingsForm? settingsPanel;
+    private CompanionDock? dock;
+    private DockPreferences dockPrefs = DockPreferences.Default;
+    private BehaviorPreferences behaviorPreferences = BehaviorPreferences.Default;
+    private readonly CompanionBehavior behavior = new();
+    private readonly CapriLipSync lipSync = new();
+    private readonly CapriDockTransition dockExit = new();
+    private readonly DockTransitSequence transit = new();
+    private DockTransitOverlay? transitOverlay;
+    private readonly object chatOutputLock = new();
+    private Stream? chatOutput;
+
+    public AvatarForm()
+    {
+        Text = "Satou Desktop Preview — no AI/tools";
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        ShowInTaskbar = false;
+        TopMost = true;
+        KeyPreview = true;
+        BackColor = TransparentColor;
+        TransparencyKey = TransparentColor;
+        SetStyle(ControlStyles.AllPaintingInWmPaint |
+                 ControlStyles.UserPaint |
+                 ControlStyles.OptimizedDoubleBuffer, true);
+
+        var root = FindProjectRoot();
+        dockPrefs = DockPreferences.Load(root);
+        behaviorPreferences = BehaviorPreferences.Load(root);
+        var restored = AvatarPreferences.TryLoad(root, out var preference);
+        if (restored)
+        {
+            mode = preference.Mode;
+            anchor = preference.Anchor;
+            chibiHeight = preference.ChibiHeightPx;
+            fullHeight = preference.FullHeightPx;
+            TopMost = preference.AlwaysOnTop;
+            motionMode = preference.MotionMode;
+            packId = preference.PackId;
+        }
+        var primaryArea = Screen.PrimaryScreen?.WorkingArea
+            ?? new Rectangle(0, 0, 1280, 720);
+        avatarHeight = Math.Min(
+            mode == "chibi" ? chibiHeight : fullHeight,
+            Math.Max(mode == "chibi" ? 80 : 300, primaryArea.Height - 48));
+        ReloadSpriteAssets();
+        Size = ComputeSize();
+        var suggested = restored
+            ? new Point(preference.X, preference.Y)
+            : new Point(primaryArea.Right - Width - 24,
+                        primaryArea.Bottom - Height - 24);
+        Location = AvatarPreferences.ClampToScreens(suggested, Size,
+            Screen.AllScreens.Select(screen => screen.WorkingArea).ToArray());
+
+        // Right click always opens the minimal chat. Visual controls live in Settings.
+        chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root);
+
+        animation.Tick += (_, _) => {
+            var now = Environment.TickCount64;
+            if (transit.Active)
+            {
+                if (transit.Finished(now))
+                {
+                    CompleteDockTransit();
+                    return;
+                }
+                UpdateTransitVisual(now);
+            }
+            if (behavior.Expire(now))
+            {
+                RefreshDock();
+                UpdateAnimationCadence();
+            }
+            frame++;
+            Invalidate();
+        };
+        UpdateAnimationCadence();
+        VisibleChanged += (_, _) => UpdateAnimationCadence();
+        Resize += (_, _) => UpdateAnimationCadence();
+        Shown += (_, _) => {
+            dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat, SummonAvatar,
+                ApplyDockPreferences);
+            dock.Show();
+            RefreshDock();
+            if (dockPrefs.StartVisible)
+                RecallAvatar();
+            else
+            {
+                // No entrance FX when the user opted to start hidden:
+                // otherwise the timer stops but the overlay would remain.
+                CancelDockHide();
+                Opacity = 0.0;
+                Location = HomeLocation();
+                Hide();
+                Opacity = 1.0;
+            }
+            RefreshDock();
+            if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
+                StartVoicePhaseFeed();
+            else
+                StartPreviewBridge();
+        };
+        FormClosing += (_, _) => {
+            dock?.AllowClose();
+            SaveVisualPreferences();
+            StopPreviewBridge();
+        };
+        FormClosed += (_, _) => {
+            animation.Dispose();
+            dock?.Dispose();
+            dock = null;
+            try { chatOutput?.Dispose(); } catch (IOException) { }
+            chatPanel?.Dispose();
+            settingsPanel?.Dispose();
+            spriteAssets?.Dispose();
+            capriVisualAssets?.Dispose();
+            desktopAnimations?.Dispose();
+            CloseTransitOverlay();
+            spriteAssets = null;
+            capriVisualAssets = null;
+            desktopAnimations = null;
+        };
+    }
+
+    private void OpenChatPanel()
+    {
+        if (chatPanel == null || chatPanel.IsDisposed)
+            return;
+        chatPanel.ShowNear(this, owner: dock);
+        TriggerVisual("chat.opened");
+    }
+
+    private void OpenDockChat()
+    {
+        if (dock != null && chatPanel != null && !chatPanel.IsDisposed)
+        {
+            chatPanel.ShowNear(dock, owner: dock, above: true);
+            TriggerVisual("chat.opened");
+        }
+    }
+
+    private void RefreshDock()
+    {
+        var expression = behavior.Snapshot(Environment.TickCount64,
+            behaviorPreferences, motionMode).Expression;
+        dock?.UpdateStatus(packId == "default" ? "Satou" : packId == "capri-desktop" ? "Capri Desktop" :
+                packId == "capri-core" ? "CapriCore" : packId,
+            voicePhase, Visible, expression);
+    }
+
+    private void ApplyDockPreferences(DockPreferences value)
+    {
+        if (!value.Valid) return;
+        CancelDockHide();
+        // Keep the avatar visually attached when only the dock's layout,
+        // scale or orientation changes. A freely dragged avatar is untouched.
+        var before = HomeLocation();
+        bool wasDocked = dock != null && Visible &&
+            Math.Abs(Left - before.X) <= 10 && Math.Abs(Top - before.Y) <= 10;
+        dockPrefs = dock?.Apply(value) ?? value;
+        if (wasDocked) Location = HomeLocation();
+        RefreshDock();
+        DockPreferences.Save(FindProjectRoot(), dockPrefs);
+    }
+
+    private void ApplyBehaviorPreferences(BehaviorPreferences preferences)
+    {
+        if (!preferences.Valid) return;
+        bool familyChanged =
+            behaviorPreferences.CapriDesktopPose != preferences.CapriDesktopPose;
+        bool transitConfigurationChanged =
+            behaviorPreferences.TransitCapriStyle != preferences.TransitCapriStyle ||
+            behaviorPreferences.TransitOtherStyle != preferences.TransitOtherStyle ||
+            behaviorPreferences.TransitScope != preferences.TransitScope ||
+            behaviorPreferences.TransitSpeed != preferences.TransitSpeed ||
+            behaviorPreferences.TransitIntensity != preferences.TransitIntensity;
+        behaviorPreferences = preferences;
+        if (transit.Active && !preferences.AnimateDockExit &&
+            packId == "capri-desktop" &&
+            transit.Current is (DockTransitSequence.Stage.DismissOut or
+                DockTransitSequence.Stage.RecallOut))
+            CompleteDockTransit();
+        if (transit.Active && transitConfigurationChanged)
+            CancelDockHide();
+        if (!preferences.EnableReactions) behavior.ClearReaction();
+        if (!preferences.EnableReactions || !preferences.OnSummoned)
+            introStartedAt = -1;
+        BehaviorPreferences.Save(FindProjectRoot(), preferences);
+        if (familyChanged)
+        {
+            behavior.ClearReaction();
+            reactionStartedAt = introStartedAt = -1;
+            desktopAnimationEpoch = Environment.TickCount64;
+            SetHeight(avatarHeight); // apply same-size pose change without a bounce in screen placement
+        }
+        UpdateAnimationCadence();
+        RefreshDock();
+        Invalidate();
+    }
+
+    private void TriggerVisual(string eventName)
+    {
+        // Static mode deliberately has no animation timer. Do not leave a
+        // transient expression visually stuck until an unrelated repaint.
+        if (motionMode == "static") return;
+        if (!behavior.TryReact(eventName, Environment.TickCount64, behaviorPreferences)) return;
+        reactionStartedAt = Environment.TickCount64;
+        if (eventName != "avatar.summoned") introStartedAt = -1;
+        RefreshDock();
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private Point HomeLocation()
+    {
+        if (dock == null) return Location;
+        return DockSpawn.Resolve(dock.Bounds, Size,
+            Screen.FromControl(dock).WorkingArea, dockPrefs.SpawnSide,
+            dockPrefs.Orientation).Position;
+    }
+
+    private Point AvatarTransitAnchor() => new(
+        Left + Width / 2, Top + Height - Math.Max(24, avatarHeight / 2));
+
+    private Point SummonTransitAnchor() =>
+        dock?.SummonPoint() ?? new Point(Left + Width / 2,
+            Top + Height);
+
+    private void CloseTransitOverlay()
+    {
+        if (transitOverlay == null) return;
+        var old = transitOverlay;
+        transitOverlay = null;
+        old.Hide();
+        old.Dispose();
+    }
+
+    private void StartTransitOverlay(string style, bool towardsDock)
+    {
+        CloseTransitOverlay();
+        if (style is not ("electric" or "glitch") || dock == null) return;
+        Point start = towardsDock ? AvatarTransitAnchor() : SummonTransitAnchor();
+        Point end = towardsDock ? SummonTransitAnchor() : AvatarTransitAnchor();
+        try
+        {
+            var virtualBounds = SystemInformation.VirtualScreen;
+            if (DockTransitPolicy.BoundsFor(start, end, virtualBounds).IsEmpty)
+                return;
+            transitOverlay = new DockTransitOverlay(start, end, virtualBounds,
+                packId, style, behaviorPreferences.TransitIntensity,
+                dock.TopMost || TopMost);
+            transitOverlay.Show(); // WS_EX_NOACTIVATE and click-through
+            transitOverlay.SetProgress(0);
+        }
+        catch (Exception ex) when (ex is ArgumentException or
+            System.ComponentModel.Win32Exception or OutOfMemoryException
+            or InvalidOperationException)
+        {
+            CloseTransitOverlay(); // FX must never stop voice/dock controls
+        }
+    }
+
+    private void UpdateTransitVisual(long now)
+    {
+        if (!transit.Active) return;
+        float progress = transit.Progress(now);
+        float eased = progress * progress * (3f - 2f * progress);
+        if (transit.Current is DockTransitSequence.Stage.SummonIn or
+            DockTransitSequence.Stage.RecallIn)
+            Opacity = Math.Clamp(0.02 + 0.98 * eased, 0.02, 1.0);
+        else if (dockExit.Active && dockExit.Sample(now).Sprite is not null)
+            Opacity = 1.0; // Classic leave animation uses its own body frames.
+        else
+            Opacity = Math.Clamp(1.0 - eased, 0.02, 1.0);
+        transitOverlay?.SetProgress(progress);
+    }
+
+    private void PrepareSummonVisual()
+    {
+        // Install the summon event BEFORE Show/relocation so there is no
+        // idle frame painted at the previous or new position.
+        if (packId == AvatarPackStore.CorePackId &&
+            capriVisualAssets?.HasIntro == true &&
+            behaviorPreferences.EnableReactions &&
+            behaviorPreferences.OnSummoned &&
+            motionMode != "static")
+            introStartedAt = Environment.TickCount64;
+        TriggerVisual("avatar.summoned");
+    }
+
+    private void BeginDockEntrance(string action)
+    {
+        var style = DockTransitPolicy.Style(behaviorPreferences, packId, action);
+        if (style == "off" || motionMode == "static" || voicePhase != "idle" ||
+            dock == null)
+        {
+            Opacity = 1.0;
+            UpdateAnimationCadence();
+            Invalidate();
+            return;
+        }
+        var now = Environment.TickCount64;
+        var stage = action == "recall"
+            ? DockTransitSequence.Stage.RecallIn
+            : DockTransitSequence.Stage.SummonIn;
+        transit.Start(stage, now, DockTransitPolicy.DurationMs(
+            behaviorPreferences.TransitSpeed, motionMode));
+        StartTransitOverlay(style, towardsDock: false);
+        UpdateAnimationCadence();
+        UpdateTransitVisual(now);
+        Invalidate();
+    }
+
+    private void RecallAvatar()
+    {
+        CancelDockHide();
+        bool wasVisible = Visible;
+        // Also covers recall from a user-dragged location: move while
+        // completely transparent, then restore only after the new
+        // visual state has been installed.
+        Opacity = 0.0;
+        PrepareSummonVisual();
+        Location = HomeLocation();
+        if (!Visible) Show();
+        BeginDockEntrance(wasVisible ? "recall" : "summon");
+        RefreshDock();
+    }
+
+    private void SummonAvatar()
+    {
+        if (closing) return;
+        if (transit.Active)
+        {
+            var stage = transit.Current;
+            CancelDockHide();
+            if (stage is DockTransitSequence.Stage.DismissOut or
+                DockTransitSequence.Stage.RecallOut)
+                RecallAvatar();
+        }
+        else if (!Visible)
+            RecallAvatar();
+        else if (dockPrefs.SummonMode == "recall-hide" &&
+            (Math.Abs(Left - HomeLocation().X) > 8 ||
+             Math.Abs(Top - HomeLocation().Y) > 8))
+            BeginDockHide(recall: true);
+        else
+            BeginDockHide(recall: false);
+        RefreshDock();
+    }
+
+    private void BeginDockHide(bool recall = false)
+    {
+        if (!Visible || transit.Active || closing) return;
+        var action = recall ? "recall" : "hide";
+        var style = DockTransitPolicy.Style(behaviorPreferences, packId, action);
+        bool enabled = style != "off" && motionMode != "static" &&
+            voicePhase == "idle" &&
+            (packId != "capri-desktop" || behaviorPreferences.AnimateDockExit);
+        if (!enabled)
+        {
+            if (recall) RecallAvatar(); // still relocate without idle flash
+            else
+            {
+                Hide();
+                Opacity = 1.0;
+                RefreshDock();
+            }
+            return;
+        }
+        int duration = DockTransitPolicy.DurationMs(
+            behaviorPreferences.TransitSpeed, motionMode);
+        bool classicLeave = packId == "capri-desktop" &&
+            behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
+            desktopAnimations?.HasClassicLeave == true;
+        if (classicLeave)
+        {
+            duration = Math.Max(duration, motionMode == "eco"
+                ? CapriDockTransition.ClassicEcoMs
+                : CapriDockTransition.ClassicMs);
+            dockExit.Start(packId, behaviorPreferences.CapriDesktopPose,
+                motionMode, voicePhase, true, Environment.TickCount64,
+                duration);
+        }
+        else
+            dockExit.Cancel(); // Modern + other models use same-body opacity.
+
+        long now = Environment.TickCount64;
+        transit.Start(recall ? DockTransitSequence.Stage.RecallOut :
+            DockTransitSequence.Stage.DismissOut, now, duration);
+        behavior.ClearReaction();
+        reactionStartedAt = introStartedAt = -1;
+        Opacity = 1.0;
+        StartTransitOverlay(style, towardsDock: true);
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private void CompleteDockTransit()
+    {
+        if (!transit.Active) return;
+        var stage = transit.Current;
+        transit.Cancel();
+        dockExit.Cancel();
+        CloseTransitOverlay();
+        if (stage == DockTransitSequence.Stage.DismissOut)
+        {
+            Hide();
+            Opacity = 1.0;
+        }
+        else if (stage == DockTransitSequence.Stage.RecallOut)
+        {
+            // Hide BEFORE relocating. RecallAvatar installs summon artwork
+            // while transparent, then begins the return-to-dock FX.
+            Hide();
+            Opacity = 1.0;
+            RecallAvatar();
+        }
+        else
+            Opacity = 1.0;
+        RefreshDock();
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private void FinishDockHide() => CompleteDockTransit();
+
+    private void CancelDockHide()
+    {
+        if (!transit.Active && !dockExit.Active &&
+            transitOverlay == null) return;
+        transit.Cancel();
+        dockExit.Cancel();
+        CloseTransitOverlay();
+        Opacity = 1.0;
+        RefreshDock();
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private void OpenSettingsPanel()
+    {
+        if (settingsPanel == null || settingsPanel.IsDisposed)
+            settingsPanel = new SettingsForm(
+                FindProjectRoot(),
+                SetMode,
+                SetHeight,
+                () => avatarHeight,
+                () => mode,
+                () => { ReloadSpriteAssets(); SetHeight(avatarHeight); },
+                SetAnchor,
+                () => anchor,
+                value => TopMost = value,
+                () => TopMost,
+                ResetPositionToPrimary,
+                () => Close(),
+                () => chatPanel!.Preferences,
+                value => chatPanel!.ApplyPreferences(value),
+                () => motionMode, SetMotionMode,
+                () => packId, SelectPack,
+                () => dockPrefs, ApplyDockPreferences,
+                () => { dock?.ResetPosition(); RecallAvatar(); },
+                () => behaviorPreferences, ApplyBehaviorPreferences
+            );
+        if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
+        settingsPanel.BringToFront();
+        settingsPanel.Focus();
+    }
+
+    private bool SendTypedChat(string requestId, string question)
+    {
+        if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") != "1"
+            || closing)
+            return false;
+        try
+        {
+            var packet = JsonSerializer.Serialize(new {
+                version = 1, type = "chat.submit", request_id = requestId,
+                payload = new { text = question },
+            });
+            if (System.Text.Encoding.UTF8.GetByteCount(packet) > 2048)
+                return false;
+            var stream = chatOutput;
+            if (stream == null || !stream.CanWrite) return false;
+            var bytes = System.Text.Encoding.UTF8.GetBytes(packet + "\n");
+            lock (chatOutputLock)
+            {
+                stream.Write(bytes, 0, bytes.Length);
+                stream.Flush();
+            }
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException
+                                   or ObjectDisposedException)
+        {
+            return false;
+        }
+    }
+
+    private void ReloadSpriteAssets()
+    {
+        var root = FindProjectRoot();
+        SpriteAssets? loaded = null;
+        CapriVisualAssets? core = null;
+        CapriDesktopAnimations? desktop = null;
+        var report = "Missing Satou project root";
+        if (root != null)
+        {
+            if (packId == AvatarPackStore.CorePackId)
+            {
+                if (!CapriVisualAssets.TryOpen(root, out core, out report))
+                    packId = "default";
+            }
+            else if (packId != "default" &&
+                     !AvatarPackStore.TryLoad(root, packId, out loaded, out report))
+                packId = "default";
+
+            if (packId == "default")
+                SpriteAssets.TryLoad(root, mode, out loaded, out report);
+            else if (packId == "capri-desktop")
+            {
+                if (CapriDesktopAnimations.TryOpen(root, out desktop))
+                    report += " | original Desktop animations available";
+                else
+                    report += " | optional Desktop strips unavailable";
+            }
+        }
+        var old = spriteAssets;
+        var oldCore = capriVisualAssets;
+        var oldDesktop = desktopAnimations;
+        spriteAssets = loaded;
+        capriVisualAssets = core;
+        desktopAnimations = desktop;
+        spriteStatus = report;
+        introStartedAt = reactionStartedAt = -1;
+        desktopAnimationEpoch = Environment.TickCount64;
+        RefreshDock();
+        old?.Dispose();
+        oldCore?.Dispose();
+        oldDesktop?.Dispose();
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private bool SelectPack(string id)
+    {
+        CancelDockHide();
+        var root = FindProjectRoot();
+        if (root == null || !AvatarPreferences.ValidPackId(id)) return false;
+        SpriteAssets? loaded = null;
+        CapriVisualAssets? core = null;
+        CapriDesktopAnimations? desktop = null;
+        string report;
+        if (id == AvatarPackStore.CorePackId)
+        {
+            if (!CapriVisualAssets.TryOpen(root, out core, out report))
+                return false;
+        }
+        else if (id == "default")
+            SpriteAssets.TryLoad(root, mode, out loaded, out report);
+        else if (!AvatarPackStore.TryLoad(root, id, out loaded, out report))
+            return false;
+
+        if (id == "capri-desktop")
+        {
+            if (CapriDesktopAnimations.TryOpen(root, out desktop))
+                report += " | original Desktop animations available";
+            else
+                report += " | optional Desktop strips unavailable";
+        }
+        var old = spriteAssets;
+        var oldCore = capriVisualAssets;
+        var oldDesktop = desktopAnimations;
+        spriteAssets = loaded;
+        capriVisualAssets = core;
+        desktopAnimations = desktop;
+        introStartedAt = reactionStartedAt = -1;
+        desktopAnimationEpoch = Environment.TickCount64;
+        spriteStatus = report;
+        packId = id;
+        TriggerVisual("model.switched");
+        RefreshDock();
+        old?.Dispose();
+        oldCore?.Dispose();
+        oldDesktop?.Dispose();
+        frame = 0;
+        phaseStartedAt = Environment.TickCount64;
+        UpdateAnimationCadence();
+        SetHeight(avatarHeight);
+        SaveVisualPreferences();
+        return true;
+    }
+
+    private void SetMotionMode(string value)
+    {
+        if (!AnimationPolicy.IsValid(value) || motionMode == value) return;
+        // Switch the render policy BEFORE ending an exit; RecallOut can
+        // immediately start a return entrance and must see Static already.
+        motionMode = value;
+        if (value == "static" && transit.Active)
+            CompleteDockTransit();
+        if (value == "static")
+        {
+            behavior.ClearReaction();
+            introStartedAt = reactionStartedAt = -1;
+        }
+        RefreshDock();
+        frame = 0;
+        phaseStartedAt = Environment.TickCount64;
+        UpdateAnimationCadence();
+        Invalidate(); // Static still repaints when the user changes a setting.
+        SaveVisualPreferences();
+    }
+
+    private void UpdateAnimationCadence()
+    {
+        int fps = spriteAssets?.FramesPerSecond(voicePhase)
+            ?? (voicePhase is "speaking" or "recording" ? 12 : voicePhase == "idle" ? 4 : 6);
+        string cadencePhase = voicePhase;
+        if (packId == "capri-desktop" && desktopAnimations != null)
+        {
+            fps = desktopAnimations.StandingFps(behaviorPreferences.CapriDesktopPose);
+            // Balanced honors native 24/8 FPS for smooth standing motion.
+            // Eco retains its previous 1 FPS idle cap to save CPU/battery.
+            // Voice speaking/recording can still reach Eco's 6 FPS limit.
+            cadencePhase = motionMode == "eco" && voicePhase == "idle"
+                ? "idle" : "speaking";
+        }
+        if (transit.Active)
+        {
+            fps = packId == "capri-desktop" &&
+                behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
+                ? 15 : 24;
+            cadencePhase = "speaking"; // Eco allows max 6FPS for transit.
+        }
+        int interval = AnimationPolicy.Interval(motionMode, cadencePhase, fps,
+            Visible && WindowState != FormWindowState.Minimized && !closing);
+        if (interval == 0)
+        {
+            animation.Stop();
+            return;
+        }
+        if (animation.Interval != interval) animation.Interval = interval;
+        if (IsHandleCreated && !animation.Enabled) animation.Start();
+    }
+
+    private void SaveVisualPreferences()
+    {
+        var root = FindProjectRoot();
+        var state = new AvatarPreferences(
+            1, mode, chibiHeight, fullHeight, anchor,
+            Left, Top, TopMost, motionMode, packId);
+        // Only visual UI state. Never write voice/chat/tool permissions.
+        AvatarPreferences.TrySave(root, state);
+    }
+
+    private Size ComputeSize()
+    {
+        var width = spriteAssets?.WindowWidth(avatarHeight)
+                    ?? Math.Max(130, (int)(avatarHeight * 0.95) + 28);
+        // CapriCore expression PNGs are full-canvas. Preserve one fixed
+        // window width during expression switches, with no layout jitter.
+        if (packId == AvatarPackStore.CorePackId && capriVisualAssets != null)
+            width = Math.Max(width, avatarHeight + 28);
+        if (packId == "capri-desktop" && desktopAnimations != null)
+            width = Math.Max(width, (int)Math.Ceiling(
+                avatarHeight * CapriPoseFamily.For(behaviorPreferences.CapriDesktopPose)
+                    .CellWidth / 384f + 28));
+        return new Size(width, avatarHeight + 10);
+    }
+
+    private void SetMode(string chosen)
+    {
+        if (chosen != "chibi" && chosen != "full") return;
+        if (mode == chosen) return;
+        mode = chosen;
+        ReloadSpriteAssets();
+        SetHeight(mode == "chibi" ? chibiHeight : fullHeight);
+    }
+
+    private void ResetPositionToPrimary()
+    {
+        var area = Screen.PrimaryScreen?.WorkingArea
+                   ?? new Rectangle(0, 0, 1280, 720);
+        Location = new Point(
+            Math.Clamp(area.Right - Width - 24, area.Left,
+                       Math.Max(area.Left, area.Right - Width)),
+            Math.Clamp(area.Bottom - Height - 24, area.Top,
+                       Math.Max(area.Top, area.Bottom - Height)));
+    }
+
+    private void SetAnchor(string value)
+    {
+        if (value != "left" && value != "right") return;
+        anchor = value;
+        var area = Screen.FromControl(this).WorkingArea;
+        Left = value == "left" ? area.Left + 24 : area.Right - Width - 24;
+        Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
+        SendPreview();
+        Invalidate();
+    }
+
+    private void SetHeight(int proposed)
+    {
+        // User resize/pose changes invalidate screen-to-dock FX anchors.
+        if (transit.Active) CancelDockHide();
+        var minimum = mode == "chibi" ? 80 : 300;
+        var maximum = mode == "chibi" ? 600 : 900;
+        proposed = Math.Clamp(proposed, minimum, maximum);
+        // Do not let the demo avatar exceed its monitor's working area.
+        var usable = Screen.FromControl(this).WorkingArea;
+        proposed = Math.Min(proposed, Math.Max(minimum, usable.Height - 48));
+        // Also refresh bounds when a mode/sprite profile changes at the same height.
+        var previousBottom = Bottom;
+        var previousRight = Right;
+        var previousLeft = Left;
+        avatarHeight = proposed;
+        if (mode == "chibi") chibiHeight = proposed;
+        else fullHeight = proposed;
+        Size = ComputeSize();
+        Location = new Point(anchor == "left" ? previousLeft : previousRight - Width,
+                             previousBottom - Height);
+        var area = Screen.FromControl(this).WorkingArea;
+        Left = Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - Width));
+        Top = Math.Clamp(Top, area.Top, Math.Max(area.Top, area.Bottom - Height));
+        settingsPanel?.NotifyAvatarSize(mode, avatarHeight);
+        SendPreview();
+        Invalidate();
+    }
+
+    private void SendPreview()
+    {
+        if (!connected) return;
+        SendMessage("avatar.preview", new {
+            mode,
+            height_px = avatarHeight,
+            anchor,
+        });
+    }
+
+    private static string? FindProjectRoot()
+    {
+        foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
+        {
+            var current = new DirectoryInfo(start);
+            for (var index = 0; current != null && index < 12; index++, current = current.Parent)
+            {
+                if (File.Exists(Path.Combine(current.FullName, "satou", "settings.py")))
+                    return current.FullName;
+            }
+        }
+        return null;
+    }
+
+    private void StartVoicePhaseFeed()
+    {
+        // One-way status-only stdin, supplied by explicit --voice --avatar.
+        // This GUI cannot send AI, tool, mic, or permission commands upstream.
+        status = "Connected to voice state feed";
+        try {
+            // WinExe can lack Console.Out even when redirected by Python.
+            // The inherited standard output handle is opened explicitly.
+            chatOutput = Console.OpenStandardOutput();
+        }
+        catch (IOException) {
+            chatOutput = null;
+        }
+        Invalidate();
+        _ = Task.Run(ReadVoicePhaseLoopAsync);
+    }
+
+    private async Task ReadVoicePhaseLoopAsync()
+    {
+        try
+        {
+            // Python writes UTF-8 JSONL regardless of the Windows console code page.
+            // Read the redirected pipe explicitly, not Console.In's OEM encoding.
+            using var reader = new StreamReader(Console.OpenStandardInput(),
+                new System.Text.UTF8Encoding(false, true),
+                detectEncodingFromByteOrderMarks: false, bufferSize: 4096);
+            while (await reader.ReadLineAsync() is { } line)
+            {
+                if (line.Length > 12_000) continue;
+                using var packet = JsonDocument.Parse(line);
+                var root = packet.RootElement;
+                if (root.ValueKind != JsonValueKind.Object ||
+                    !root.TryGetProperty("version", out var version) ||
+                    version.ValueKind != JsonValueKind.Number ||
+                    !version.TryGetInt32(out var versionNumber) ||
+                    versionNumber != 1 ||
+                    !root.TryGetProperty("type", out var type) ||
+                    !root.TryGetProperty("payload", out var payload) ||
+                    payload.ValueKind != JsonValueKind.Object)
+                    continue;
+                var packetType = type.GetString();
+                if (packetType is "chat.result" or "chat.error" or "voice.question" or "voice.partial" or "voice.preview")
+                {
+                    if (!root.TryGetProperty("request_id", out var id) ||
+                        id.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("text", out var textPart) ||
+                        textPart.ValueKind != JsonValueKind.String)
+                        continue;
+                    var requestId = root.GetProperty("request_id").GetString();
+                    var response = textPart.GetString() ?? "";
+                    if (requestId == null || response.Length > 5000) continue;
+                    if (!IsDisposed && !closing && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed) return;
+                            if (packetType == "voice.partial")
+                            {
+                                // Playback-start text length only. No words
+                                // or audio bytes are stored by the lip timer.
+                                lipSync.NotePlaybackPartial(response.Length,
+                                    Environment.TickCount64);
+                                if (packId == "capri-desktop") Invalidate();
+                            }
+                            if (chatPanel == null) return;
+                            switch (packetType)
+                            {
+                                case "voice.preview": chatPanel.ShowVoicePreview(response); break;
+                                case "voice.question": chatPanel.ShowVoiceQuestion(requestId, response); break;
+                                case "voice.partial": chatPanel.ShowPartial(requestId, response); break;
+                                default: chatPanel.ShowAnswer(requestId, response, packetType == "chat.error"); break;
+                            }
+                        }));
+                    continue;
+                }
+                if (packetType != "voice.phase" ||
+                    !payload.TryGetProperty("phase", out var phase) ||
+                    phase.ValueKind != JsonValueKind.String)
+                    continue;
+                var value = phase.GetString();
+                if (value is not ("idle" or "recording" or "processing"
+                                  or "confirming" or "speaking"))
+                    continue;
+                if (IsDisposed || closing || !IsHandleCreated) return;
+                BeginInvoke((Action)(() => {
+                    if (closing || IsDisposed) return;
+                    if (voicePhase != value)
+                    {
+                        phaseStartedAt = Environment.TickCount64;
+                        frame = 0;
+                    }
+                    if (value != "idle") CancelDockHide();
+                    lipSync.SetPhase(value, Environment.TickCount64);
+                    voicePhase = value;
+                    if (value != "idle") introStartedAt = -1;
+                    behavior.UpdateVoicePhase(value, Environment.TickCount64);
+                    chatPanel?.NotifyVoicePhase(value);
+                    if (chatPanel?.TakeVoiceAutoOpen(value) == true)
+                    {
+                        Form target = Visible || dock == null ? this : dock;
+                        chatPanel.ShowNear(target, activate: false, owner: dock, above: target == dock);
+                    }
+                    RefreshDock();
+                    status = "Voice: " + value;
+                    UpdateAnimationCadence();
+                    Invalidate();
+                }));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException
+                                   or InvalidOperationException
+                                   or ObjectDisposedException
+                                   or System.Text.DecoderFallbackException)
+        {
+            // A failed display listener cannot modify or interrupt voice.
+        }
+        finally
+        {
+            if (!closing && !IsDisposed && IsHandleCreated)
+                BeginInvoke((Action)(() => {
+                    if (!closing && !IsDisposed) Close();
+                }));
+        }
+    }
+
+    private void StartPreviewBridge()
+    {
+        var root = FindProjectRoot();
+        if (root == null)
+        {
+            status = "Satou root not found";
+            Invalidate();
+            return;
+        }
+        var localPython = Path.Combine(root, ".venv", "Scripts", "python.exe");
+        var python = Environment.GetEnvironmentVariable("SATOU_PYTHON_EXECUTABLE");
+        if (string.IsNullOrWhiteSpace(python))
+            python = File.Exists(localPython) ? localPython : "python";
+        try
+        {
+            var info = new ProcessStartInfo {
+                FileName = python,
+                WorkingDirectory = root,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardInput = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = false,
+            };
+            info.ArgumentList.Add("-m");
+            info.ArgumentList.Add("satou.desktop_bridge.stdio");
+            bridge = Process.Start(info);
+            if (bridge == null) throw new InvalidOperationException("Unable to launch bridge");
+            writer = bridge.StandardInput;
+            writer.AutoFlush = true;
+            status = "Connecting";
+            _ = Task.Run(ReadBridgeLoopAsync);
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception
+                                   or IOException or InvalidOperationException)
+        {
+            status = "Bridge unavailable (preview still works)";
+            Invalidate();
+        }
+    }
+
+    private async Task ReadBridgeLoopAsync()
+    {
+        var source = bridge;
+        if (source == null) return;
+        try
+        {
+            while (await source.StandardOutput.ReadLineAsync() is { } line)
+            {
+                using var message = JsonDocument.Parse(line);
+                if (message.RootElement.GetProperty("version").GetInt32() != 1) continue;
+                var kind = message.RootElement.GetProperty("type").GetString();
+                if (IsDisposed || closing || !IsHandleCreated) return;
+                BeginInvoke((Action)(() => {
+                    if (closing || IsDisposed) return;
+                    switch (kind)
+                    {
+                        case "bridge.ready":
+                            connected = true;
+                            status = "Local bridge ready";
+                            SendPreview();
+                            break;
+                        case "avatar.snapshot":
+                            status = "Avatar preview synced";
+                            break;
+                        case "bridge.error":
+                            status = "Preview request rejected";
+                            break;
+                        case "bridge.stopped":
+                            connected = false;
+                            status = "Bridge stopped";
+                            break;
+                    }
+                    Invalidate();
+                }));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or JsonException
+                                   or InvalidOperationException
+                                   or ObjectDisposedException)
+        {
+            // A failed preview bridge never starts or authorizes any AI action.
+        }
+        finally
+        {
+            if (!IsDisposed && !closing && IsHandleCreated)
+                BeginInvoke((Action)(() => {
+                    connected = false;
+                    status = "Bridge disconnected";
+                    Invalidate();
+                }));
+        }
+    }
+
+    private void SendMessage(string kind, object payload)
+    {
+        if (writer == null || bridge == null || bridge.HasExited) return;
+        try
+        {
+            var id = "gui-" + (++sequence).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            writer.WriteLine(JsonSerializer.Serialize(new {
+                version = 1,
+                type = kind,
+                request_id = id,
+                payload,
+            }));
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException
+                                   or ObjectDisposedException)
+        {
+            connected = false;
+            status = "Bridge disconnected";
+        }
+    }
+
+    private void StopPreviewBridge()
+    {
+        if (closing) return;
+        closing = true;
+        animation.Stop();
+        if (bridge == null) return;
+        try
+        {
+            if (!bridge.HasExited)
+            {
+                SendMessage("bridge.shutdown", new { });
+                writer?.Close();
+                if (!bridge.WaitForExit(350))
+                    bridge.Kill(entireProcessTree: true);
+            }
+        }
+        catch (Exception ex) when (ex is InvalidOperationException
+                                   or System.ComponentModel.Win32Exception
+                                   or IOException)
+        {
+            // The preview child does not own Satou voice or any desktop tools.
+        }
+        finally
+        {
+            bridge.Dispose();
+            bridge = null;
+        }
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left) return;
+        CancelDockHide(); // Manual interaction overrides pending disappearance.
+        mouseStart = MousePosition;
+        windowStart = Location;
+        dragging = true;
+        Capture = true;
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var now = MousePosition;
+        if (dragging)
+            Location = new Point(windowStart.X + now.X - mouseStart.X,
+                                 windowStart.Y + now.Y - mouseStart.Y);
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Right)
+        {
+            OpenChatPanel();
+            return;
+        }
+        if (e.Button == MouseButtons.Left)
+        {
+            bool clicked = dragging &&
+                Math.Abs(MousePosition.X - mouseStart.X) +
+                Math.Abs(MousePosition.Y - mouseStart.Y) <= 6;
+            dragging = false;
+            if (clicked) TriggerVisual("avatar.clicked");
+        }
+        Capture = false;
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        SetHeight(avatarHeight + (e.Delta > 0 ? 20 : -20));
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        var now = Environment.TickCount64;
+        behavior.Expire(now);
+        var visual = behavior.Snapshot(now, behaviorPreferences, motionMode);
+        var g = e.Graphics;
+        g.Clear(TransparentColor);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+        g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+        var size = avatarHeight / 200f;
+        var width = 180f * size;
+        var left = (Width - width) / 2f;
+        var top = Height - avatarHeight - 7f;
+
+        // S11-D2B: the optional CapriCore single-frame expression pack
+        // supplements (never replaces) the original idle/speaking animation.
+        // When the user has not imported extra art, the legacy behavior stays.
+        bool painted = false;
+        if (capriVisualAssets != null && packId == AvatarPackStore.CorePackId &&
+            voicePhase == "idle" && introStartedAt >= 0 &&
+            motionMode != "static")
+        {
+            try
+            {
+                painted = capriVisualAssets.TryDrawIntro(g,
+                    now - introStartedAt, avatarHeight, Width, Height);
+            }
+            catch (Exception exc) when (exc is ArgumentException
+                or System.Runtime.InteropServices.ExternalException
+                or InvalidOperationException or OutOfMemoryException)
+            {
+                painted = false;
+            }
+            if (!painted) introStartedAt = -1;
+        }
+        if (!painted && capriVisualAssets != null && packId == AvatarPackStore.CorePackId)
+        {
+            bool nearVerticalDock = false;
+            string dockSide = "none";
+            if (dock != null && dockPrefs.Orientation == "vertical")
+            {
+                var spawn = DockSpawn.Resolve(dock.Bounds, Size,
+                    Screen.FromControl(dock).WorkingArea, dockPrefs.SpawnSide,
+                    dockPrefs.Orientation);
+                nearVerticalDock = Math.Abs(Left - spawn.Position.X) <= 12 &&
+                                   Math.Abs(Top - spawn.Position.Y) <= 12;
+                dockSide = spawn.Side;
+            }
+            string? asset = CapriVisualPolicy.Pick(voicePhase, visual.Expression,
+                visual.Blink, nearVerticalDock, dockSide);
+            // Core has its own neutral and attentive frames. Never display
+            // Capri Desktop's original idle/speaking strips for this pack.
+            asset ??= voicePhase == "speaking" &&
+                visual.Expression == "attentive"
+                ? "capri-idle-attentive.png" : "capri-neutral.png";
+            if (asset != null)
+            {
+                try { painted = capriVisualAssets.TryDraw(g, asset, avatarHeight, Width, Height); }
+                catch (Exception exc) when (exc is ArgumentException
+                    or System.Runtime.InteropServices.ExternalException
+                    or InvalidOperationException or OutOfMemoryException)
+                {
+                    // Broken optional art falls back to the original sprite.
+                    painted = false;
+                }
+            }
+        }
+
+        // S11-D2B3: one consistent standing pose family. Modern uses only
+        // 116px idle/blink/mouth; Classic only 240px idle_legacy/blink/mouth
+        // and matching grin/arrive. No CapriCore art ever enters this path.
+        if (!painted && packId == "capri-desktop" && desktopAnimations != null)
+        {
+            long age = motionMode == "static" ? 0L
+                : Math.Max(0L, now - desktopAnimationEpoch);
+            long reactionAge = visual.Source == "idle" ||
+                reactionStartedAt < 0 ? -1L
+                : Math.Max(0L, now - reactionStartedAt);
+            try
+            {
+                int mouthFrame = motionMode == "static" ||
+                    !behaviorPreferences.OnSpeaking ? -1 :
+                    lipSync.MouthFrame(behaviorPreferences.CapriMouthMode, now);
+                painted = desktopAnimations.DrawStanding(g,
+                    behaviorPreferences.CapriDesktopPose, voicePhase,
+                    visual.Source, behaviorPreferences.EnableBlink &&
+                    motionMode != "static", age, reactionAge,
+                    avatarHeight, Width, Height, mouthFrame,
+                    dockExit.Active &&
+                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic
+                        ? dockExit.Sample(now) : null);
+            }
+            catch (Exception ex) when (ex is ArgumentException
+                or InvalidOperationException or OutOfMemoryException
+                or System.Runtime.InteropServices.ExternalException)
+            {
+                // An invalid local image never crashes the desktop/voice.
+                painted = false;
+            }
+        }
+
+        // Original Satou / Capri Desktop sprite strips remain the fallback.
+        // The GUI never interprets an image as a tool.
+        if (!painted && spriteAssets != null)
+        {
+            try
+            {
+                var elapsed = motionMode == "static" ? 0L
+                    : Math.Max(0L, Environment.TickCount64 - phaseStartedAt);
+                spriteAssets.Draw(g, voicePhase, avatarHeight, Width, Height, elapsed);
+                painted = true;
+            }
+            catch (Exception exc) when (exc is ArgumentException
+                                        or System.Runtime.InteropServices.ExternalException
+                                        or InvalidOperationException)
+            {
+                spriteAssets.Dispose();
+                spriteAssets = null;
+                spriteStatus = "Sprite render failed (fallback)";
+            }
+        }
+        if (!painted)
+        {
+        // Temporary original geometric character, always available offline.
+        var eyeColor = voicePhase switch
+        {
+            "recording" => Color.FromArgb(39, 177, 117),
+            "processing" => Color.FromArgb(205, 151, 47),
+            "confirming" => Color.FromArgb(196, 111, 167),
+            "speaking" => Color.FromArgb(65, 175, 216),
+            _ => visual.Expression switch
+            {
+                "happy" => Color.FromArgb(113, 188, 134),
+                "surprised" => Color.FromArgb(218, 146, 83),
+                "confused" => Color.FromArgb(172, 125, 183),
+                "concerned" => Color.FromArgb(157, 134, 182),
+                _ => Color.FromArgb(72, 129, 145)
+            },
+        };
+        using (var brush = new SolidBrush(Color.FromArgb(70, 65, 100)))
+        using (var skin = new SolidBrush(Color.FromArgb(250, 215, 206)))
+        using (var coat = new SolidBrush(Color.FromArgb(68, 65, 95)))
+        using (var eye = new SolidBrush(eyeColor))
+        using (var pen = new Pen(Color.FromArgb(57, 54, 77), 2f))
+        {
+            var saved = g.Save();
+            g.TranslateTransform(left, top);
+            g.ScaleTransform(size, size);
+            g.FillEllipse(coat, 54, 125, 72, 70);
+            g.FillEllipse(brush, 23, 5, 134, 134);
+            g.FillEllipse(skin, 33, 23, 114, 111);
+            g.FillPie(brush, 20, 0, 141, 80, 182, 177);
+            if (visual.Blink)
+            {
+                g.DrawLine(pen, 57, 95, 72, 95);
+                g.DrawLine(pen, 108, 95, 123, 95);
+            }
+            else
+            {
+                g.FillEllipse(eye, 57, 83, 15, 21);
+                g.FillEllipse(eye, 108, 83, 15, 21);
+            }
+            if (voicePhase == "speaking")
+            {
+                using var mouth = new SolidBrush(Color.FromArgb(114, 57, 79));
+                g.FillEllipse(mouth, 85, 111, 12, 12 + ((frame / 2) % 3) * 3);
+            }
+            else if (visual.Expression == "surprised")
+            {
+                using var surprisedMouth = new SolidBrush(Color.FromArgb(114, 57, 79));
+                g.FillEllipse(surprisedMouth, 88, 110, 9, 13);
+            }
+            else if (visual.Expression == "happy")
+                g.DrawArc(pen, 79, 105, 24, 18, 0, 180);
+            else if (voicePhase == "processing")
+                g.DrawArc(pen, 81, 112, 20, 9, 180, 180);
+            else
+                g.DrawArc(pen, 81, 109, 20, 10, 0, 180);
+            if (motionMode != "static" && (frame / 6) % 5 == 0)
+            {
+                // A tiny idle motion which costs no AI inference.
+                g.DrawLine(pen, 58, 93, 70, 93);
+            }
+            g.Restore(saved);
+        }
+        }
+        // 'status' is intentionally available in the window title for debugging.
+        var title = "Satou — " + status + " | " + spriteStatus;
+        if (Text != title) Text = title;
+    }
+}
+
+internal static class GeometryDrawing
+{
+    public static void FillRoundedRectangleCompat(this Graphics graphics, Brush brush,
+                                                  float x, float y, float width, float height)
+    {
+        using var path = new GraphicsPath();
+        const float radius = 7;
+        path.AddArc(x, y, radius * 2, radius * 2, 180, 90);
+        path.AddArc(x + width - radius * 2, y, radius * 2, radius * 2, 270, 90);
+        path.AddArc(x + width - radius * 2, y + height - radius * 2, radius * 2, radius * 2, 0, 90);
+        path.AddArc(x, y + height - radius * 2, radius * 2, radius * 2, 90, 90);
+        path.CloseFigure();
+        graphics.FillPath(brush, path);
+    }
+}

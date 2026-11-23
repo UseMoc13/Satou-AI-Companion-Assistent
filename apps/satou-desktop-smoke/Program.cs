@@ -1,0 +1,1019 @@
+using System;
+using System.Drawing;
+using System.IO;
+using Satou.Desktop;
+
+// Dependency-free local S11-C1 preference regression checks.
+// This does not start a GUI, any microphone, Ollama, or desktop tool.
+var checks = 0;
+void Verify(bool valid, string label)
+{
+    if (!valid) throw new InvalidOperationException("FAIL: " + label);
+    checks++;
+    Console.WriteLine("OK: " + label);
+}
+
+var root = Path.Combine(Path.GetTempPath(), "satou-desktop-prefs-smoke-" +
+                         Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(root);
+try
+{
+    Verify(!AvatarPreferences.TryLoad(root, out var absent) &&
+           absent == AvatarPreferences.Default,
+           "missing file returns harmless defaults");
+
+    var chosen = AvatarPreferences.Default with {
+        Mode = "full", ChibiHeightPx = 135, FullHeightPx = 725,
+        Anchor = "left", X = -1180, Y = 55, AlwaysOnTop = false,
+    };
+    Verify(AvatarPreferences.TrySave(root, chosen), "save local visual settings");
+    Verify(AvatarPreferences.TryLoad(root, out var loaded) &&
+           loaded == chosen, "restart restores both mode sizes, placement, topmost");
+
+    var current = File.ReadAllText(AvatarPreferences.FilePath(root));
+    Verify(!current.Contains("tool.execute", StringComparison.Ordinal) &&
+           !current.Contains("transcript", StringComparison.Ordinal) &&
+           !current.Contains("microphone", StringComparison.Ordinal),
+           "preference JSON does not contain tool/audio/conversation data");
+
+    Verify(!AvatarPreferences.TrySave(root, chosen with { Mode = "other" }) &&
+           AvatarPreferences.TryLoad(root, out var preserved) &&
+           preserved == chosen, "invalid setting rejected; prior file unchanged");
+
+    File.WriteAllText(AvatarPreferences.FilePath(root), "{not JSON");
+    Verify(!AvatarPreferences.TryLoad(root, out var corrupt) &&
+           corrupt == AvatarPreferences.Default,
+           "invalid JSON safely returns defaults");
+
+    var duplicate = current.Replace(
+        "\"mode\":\"full\"",
+        "\"mode\":\"full\",\"mode\":\"chibi\"",
+        StringComparison.Ordinal);
+    File.WriteAllText(AvatarPreferences.FilePath(root), duplicate);
+    Verify(!AvatarPreferences.TryLoad(root, out _),
+           "duplicate settings properties rejected");
+
+    File.WriteAllText(AvatarPreferences.FilePath(root),
+                      new string(' ', 5000));
+    Verify(!AvatarPreferences.TryLoad(root, out _),
+           "oversized preferences rejected");
+
+    var screens = new[] {
+        new Rectangle(0, 0, 1920, 1080),
+        new Rectangle(-1600, 0, 1600, 900),
+    };
+    var secondary = AvatarPreferences.ClampToScreens(
+        new Point(-1450, 100), new Size(160, 200), screens);
+    Verify(secondary == new Point(-1450, 100),
+           "negative-coordinate secondary monitor retained");
+
+    var gone = AvatarPreferences.ClampToScreens(
+        new Point(-9000, 6500), new Size(160, 200), screens);
+    Verify(gone.X >= 0 && gone.Y >= 0 &&
+           gone.X + 160 <= 1920 && gone.Y + 200 <= 1080,
+           "disconnected monitor recovers to primary screen");
+
+    var edge = AvatarPreferences.ClampToScreens(
+        new Point(1890, 1060), new Size(210, 280), screens);
+    Verify(edge.X == 1710 && edge.Y == 800,
+           "window clamped to working area after DPI/size changes");
+
+    // S11-C2: .env editing is strictly allowlisted and must never leak keys.
+    var secretEnv = "GEMINI_API_KEY=private_dummy_secret\nSATOU_MODEL_CHAT=qwen3.5:2b\n";
+    File.WriteAllText(Path.Combine(root, ".env"), secretEnv);
+    var inputs = SafeEnvSettings.Read(root);
+    Verify(inputs["SATOU_MODEL_CHAT"] == "qwen3.5:2b",
+           "settings UI reads only allowlisted model values");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["GEMINI_API_KEY"] = "any",
+    }, out _), "secret/key editing denied");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_CHAT"] = "../bad model;rm",
+    }, out _), "unsafe model string rejected");
+
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_CHAT"] = "qwen3.5:4b",
+        ["SATOU_LLM_STREAMING"] = "true",
+    }, out _), "allowlisted settings can be saved");
+    var afterEnv = File.ReadAllText(Path.Combine(root, ".env"));
+    Verify(afterEnv.Contains("GEMINI_API_KEY=private_dummy_secret") &&
+           afterEnv.Contains("SATOU_MODEL_CHAT=qwen3.5:4b"),
+           "unrelated secret line is preserved, not edited or displayed");
+
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MODEL_EMBED"] = "embeddinggemma",
+        ["SATOU_STT_BEAM"] = "4",
+        ["SATOU_SUPERTONIC_SPEED"] = "1.15",
+        ["SATOU_SUPERTONIC_STEPS"] = "8",
+        ["SATOU_OLLAMA_KEEP_ALIVE"] = "30m",
+    }, out _), "expanded non-secret model, STT/TTS and runtime settings accepted");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_SUPERTONIC_SPEED"] = "NaN",
+    }, out _), "unsafe floating point speed rejected");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_VOICE_TOOL_EXECUTE"] = "true",
+    }, out _), "sensitive voice tool permission cannot be enabled from GUI");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_OLLAMA_KEEP_ALIVE"] = "1h;del",
+    }, out _), "unsafe keep-alive value rejected");
+
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_SUPERTONIC_VOICE"] = "F5",
+        ["SATOU_SUPERTONIC_LANGUAGE"] = "auto",
+        ["SATOU_PIPER_SPEED"] = "1.1",
+    }, out _), "custom supported local voice selection accepted");
+
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_SUPERTONIC_VOICE"] = "F6",
+    }, out _), "unsupported Supertonic voice rejected");
+
+    Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "default chat preferences");
+    var chat = ChatPreferences.Default with { RevealMode = "sync", SizeMode = "adaptive",
+        Width = 620, Height = 380, RevealSpeed = 25, AutoOpenVoice = false };
+    chat = chat with { AdaptiveMinHeight = 310 };
+    ChatPreferences.Save(root, chat);
+    Verify(ChatPreferences.Load(root) == chat, "chat settings and adaptive minimum persist across restart");
+    ChatPreferences.Save(root, chat with { AdaptiveMinHeight = 50 });
+    Verify(ChatPreferences.Load(root) == chat, "invalid adaptive minimum rejected");
+    ChatPreferences.Save(root, chat with { Width = -20 });
+    Verify(ChatPreferences.Load(root) == chat, "invalid chat settings preserve previous values");
+    var chatFile = Path.Combine(root, "workspace", "avatar", "chat-preferences.json");
+    var chatJson = File.ReadAllText(chatFile);
+    Verify(!chatJson.Contains("transcript", StringComparison.OrdinalIgnoreCase) &&
+           !chatJson.Contains("permission", StringComparison.OrdinalIgnoreCase),
+           "chat preferences contain visual settings only");
+    File.WriteAllText(chatFile, "{bad");
+    Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "invalid chat file recovers to defaults");
+
+    var behavior = ChatPreferences.Default with { VoiceOpenMode = "answer", ReopenMode = "blank" };
+    ChatPreferences.Save(root, behavior);
+    Verify(ChatPreferences.Load(root) == behavior, "voice open and reopen preferences persist");
+    ChatPreferences.Save(root, behavior with { VoiceOpenMode = "invalid" });
+    Verify(ChatPreferences.Load(root) == behavior, "invalid voice open mode rejected");
+    ChatPreferences.Save(root, behavior with { ReopenMode = "invalid" });
+    Verify(ChatPreferences.Load(root) == behavior, "invalid reopen mode rejected");
+    // Old preferences lack both fields; the previous checkbox remains effective.
+    File.WriteAllText(chatFile, "{\"RevealMode\":\"sync\",\"SizeMode\":\"adaptive\",\"Width\":450,\"Height\":420,\"RevealSpeed\":18,\"AutoOpenVoice\":false,\"AdaptiveMinHeight\":210}");
+    var legacy = ChatPreferences.Load(root);
+    Verify(legacy.EffectiveVoiceOpenMode == "manual" && legacy.ReopenMode == "keep" &&
+           legacy.RevealMode == "sync", "old chat preferences migrate without losing settings");
+    File.WriteAllText(chatFile, File.ReadAllText(chatFile).Replace("\"AutoOpenVoice\":false", "\"AutoOpenVoice\":true"));
+    Verify(ChatPreferences.Load(root).EffectiveVoiceOpenMode == "recording", "legacy enabled voice auto-open retained");
+    ChatPreferences.Save(root, behavior with { VoiceOpenMode = "recording", ReopenMode = "clear" });
+    Verify(ChatPreferences.Load(root).ReopenMode == "clear", "clear-display mode persists");
+
+    Verify(AnimationPolicy.Interval("balanced", "speaking", 12, true) == 83, "balanced uses sprite cadence");
+    Verify(AnimationPolicy.Interval("balanced", "idle", 30, true) >= 165, "balanced idle capped");
+    Verify(AnimationPolicy.Interval("eco", "idle", 30, true) == 1000, "eco idle one update per second");
+    Verify(AnimationPolicy.Interval("eco", "speaking", 30, true) == 166, "eco speech redraw capped");
+    Verify(AnimationPolicy.Interval("eco", "speaking", 2, true) == 500, "eco respects slower sprites");
+    Verify(AnimationPolicy.Interval("static", "speaking", 30, true) == 0, "static stops animation timer");
+    Verify(AnimationPolicy.Interval("balanced", "speaking", 30, false) == 0, "hidden avatar stops animation");
+    Verify(AnimationPolicy.Interval("invalid", "idle", 0, true) == 1000, "invalid mode and fps safe fallback");
+    var animated = AvatarPreferences.Default with { MotionMode = "eco" };
+    Verify(AvatarPreferences.TrySave(root, animated) &&
+        AvatarPreferences.TryLoad(root, out var loadedMotion) && loadedMotion == animated,
+        "animation mode persists");
+    Verify(!AvatarPreferences.TrySave(root, animated with { MotionMode = "bad" }), "invalid motion preference rejected");
+    var legacyVisual = File.ReadAllText(AvatarPreferences.FilePath(root)).Replace(",\"motion_mode\":\"eco\"", "");
+    Verify(AvatarPreferences.Parse(legacyVisual).MotionMode == "balanced", "legacy visual preferences retained");
+    var duplicateMotion = legacyVisual[..^1] + ",\"motion_mode\":\"eco\",\"motion_mode\":\"static\"}";
+    bool rejectedMotion = false;
+    try { AvatarPreferences.Parse(duplicateMotion); } catch (InvalidDataException) { rejectedMotion = true; }
+    Verify(rejectedMotion, "duplicate motion preference rejected");
+
+    var packed = AvatarPreferences.Default with { PackId = "capri-desktop" };
+    Verify(AvatarPreferences.TrySave(root, packed) &&
+        AvatarPreferences.TryLoad(root, out var loadedPack) && loadedPack == packed,
+        "character selection persists");
+    Verify(!AvatarPreferences.TrySave(root, packed with { PackId = "../outside" }), "unsafe character ID rejected");
+    Verify(!AvatarPreferences.TrySave(root, packed with { PackId = "CON/other" }), "invalid character ID rejected");
+    var beforePacks = File.ReadAllText(AvatarPreferences.FilePath(root)).Replace(",\"pack_id\":\"capri-desktop\"", "");
+    Verify(AvatarPreferences.Parse(beforePacks).PackId == "default", "legacy avatar preferences choose original model");
+    bool duplicatePack = false;
+    try { AvatarPreferences.Parse(beforePacks[..^1] + ",\"pack_id\":\"default\",\"pack_id\":\"capri-desktop\"}"); }
+    catch (InvalidDataException) { duplicatePack = true; }
+    Verify(duplicatePack, "duplicate character selection rejected");
+
+    Verify(DockPreferences.Load(root) == DockPreferences.Default, "dock defaults");
+    var dock = DockPreferences.Default with { Theme = "violet", ShowName = false, TopMost = false, StartVisible = false, X = -480, Y = 60, Collapsed = true };
+    Verify(DockPreferences.Save(root, dock) && DockPreferences.Load(root) == dock, "dock settings and negative coordinates persist");
+    Verify(!DockPreferences.Save(root, dock with { Theme = "invalid" }), "invalid dock theme rejected");
+    Verify(!DockPreferences.Save(root, dock with { SummonMode = "invalid" }), "invalid summon mode rejected");
+    Verify(!DockPreferences.Save(root, dock with { Y = null }), "partial dock position rejected");
+    Verify(DockPreferences.Load(root) == dock, "invalid dock updates preserve saved settings");
+    Verify(DockPreferences.Home(new Rectangle(1500, 1010, 250, 42), new Size(150, 300), new Rectangle(0, 0, 1920, 1080)) == new Point(1550, 704), "avatar returns above dock");
+    Verify(DockPreferences.Home(new Rectangle(-1920, 0, 80, 42), new Size(300, 400), new Rectangle(-1920, 0, 1920, 1080)) == new Point(-1920, 0), "recall clamped on secondary monitor");
+    File.WriteAllText(DockPreferences.PathFor(root), "{bad");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default, "corrupt dock preferences recover");
+
+    var cyber = DockPreferences.Default with { Theme = "capricorn", Orientation = "vertical",
+        ScalePercent = 140, ShowStatus = false, OpacityPercent = 85, Glow = "high", LockPosition = true };
+    Verify(DockPreferences.Save(root, cyber) && DockPreferences.Load(root) == cyber, "cyber dock settings persist");
+    Verify(!DockPreferences.Save(root, cyber with { ScalePercent = 69 }), "too-small dock rejected");
+    Verify(!DockPreferences.Save(root, cyber with { ScalePercent = 181 }), "oversized dock rejected");
+    Verify(!DockPreferences.Save(root, cyber with { Orientation = "diagonal" }), "invalid dock orientation rejected");
+    Verify(!DockPreferences.Save(root, cyber with { OpacityPercent = 0 }), "invisible dock rejected");
+    Verify(!DockPreferences.Save(root, cyber with { Glow = "invalid" }), "invalid highlight rejected");
+    Verify(DockPreferences.Load(root) == cyber, "invalid cyber dock settings retain previous value");
+    Verify(DockPreferences.Default.Pixels(32,96) == 32 && cyber.Pixels(32,96) == 45, "user scale applies to controls");
+    Verify(cyber.Pixels(32,144) == 67, "user scale combines with monitor DPI");
+    Verify(DockPreferences.Save(root, cyber with { Theme = "cyberchip" }), "cyberchip palette accepted");
+    File.WriteAllText(DockPreferences.PathFor(root), "{\"Theme\":\"violet\",\"ShowName\":false,\"TopMost\":false,\"StartVisible\":true,\"SummonMode\":\"toggle\",\"Collapsed\":true,\"X\":100,\"Y\":200}");
+    var legacyDock = DockPreferences.Load(root);
+    Verify(legacyDock.Theme == "violet" && !legacyDock.ShowName && !legacyDock.TopMost &&
+        legacyDock.Orientation == "horizontal" && legacyDock.ScalePercent == 100 &&
+        legacyDock.OpacityPercent == 100 && legacyDock.ShowStatus &&
+        legacyDock.X == 100 && legacyDock.Collapsed, "legacy dock settings migrate");
+    File.WriteAllText(DockPreferences.PathFor(root), "{\"ScalePercent\":100,\"ScalePercent\":140}");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default, "duplicate dock fields rejected");
+
+    // S11-D2A0.3: compact and orthogonal layout geometry.
+    var compactPref = DockPreferences.Default with { Theme = "capricorn", Compact = true };
+    Verify(DockPreferences.Save(root, compactPref) && DockPreferences.Load(root) == compactPref,
+        "compact preference persists and remains independent of collapsed");
+    var oldSettings = DockPreferences.Load(root);
+    Verify(!oldSettings.Collapsed && oldSettings.Compact,
+        "compact doesn't force collapsed mode");
+    var normalGeom = DockLayout.Calculate(compactPref with { Compact = false }, 96, new Size(1920,1080));
+    var compactGeom = DockLayout.Calculate(compactPref, 96, new Size(1920,1080));
+    var collapsedGeom = DockLayout.Calculate(compactPref with { Collapsed = true },96,new Size(1920,1080));
+    Verify(normalGeom.Name.Width > 100 && compactGeom.Name.IsEmpty &&
+        compactGeom.Size.Width < normalGeom.Size.Width, "compact hides label and narrows horizontal panel");
+    Verify(collapsedGeom.Menu.IsEmpty && collapsedGeom.Summon.IsEmpty &&
+        !collapsedGeom.Collapse.IsEmpty, "collapsed keeps only grip and expand action");
+    Verify(!compactGeom.Menu.IsEmpty && !compactGeom.Summon.IsEmpty,
+        "compact retains all interactive actions");
+    var verticalFull = DockLayout.Calculate(compactPref with { Compact = false, Orientation = "vertical" },
+        96,new Size(1920,1080));
+    var verticalCompact = DockLayout.Calculate(compactPref with { Orientation = "vertical" },
+        96,new Size(1920,1080));
+    Verify(verticalFull.Name.Height > verticalFull.Name.Width &&
+        verticalFull.Size.Width < normalGeom.Size.Width &&
+        verticalFull.Size.Width <= 100, "vertical name is tall and dock stays narrow");
+    Verify(verticalCompact.Name.IsEmpty && verticalCompact.Size.Width < verticalFull.Size.Width,
+        "vertical compact has a narrow independent column");
+    bool allRegionsSafe = true, controlsNeverOverlap = true;
+    foreach (var compact in new[] { false,true })
+    foreach (var collapsed in new[] { false,true })
+    foreach (var orientation in new[] { "horizontal","vertical" })
+    foreach (var zoom in new[] { 70,100,140,180 })
+    foreach (var dpi in new[] { 96,144,192 })
+    {
+        var preference = compactPref with { Compact=compact, Collapsed=collapsed,
+            Orientation=orientation, ScalePercent=zoom };
+        var g = DockLayout.Calculate(preference,dpi,new Size(960,720));
+        var bounds = new Rectangle(Point.Empty,g.Size);
+        var controls = new System.Collections.Generic.List<Rectangle>(g.VisibleControls());
+        if (g.Size.Width > 936 || g.Size.Height > 696) allRegionsSafe=false;
+        for (int i=0;i<controls.Count;i++)
+        {
+            if (!bounds.Contains(controls[i])) allRegionsSafe=false;
+            for (int j=i+1;j<controls.Count;j++)
+                if (controls[i].IntersectsWith(controls[j])) controlsNeverOverlap=false;
+        }
+    }
+    Verify(allRegionsSafe, "all layout controls remain inside dock and small-screen working area");
+    Verify(controlsNeverOverlap, "no overlap across orientation, compact, collapsed, scale and DPI");
+    var extreme = DockLayout.Calculate(compactPref with { Orientation = "vertical",ScalePercent=180 },
+        192,new Size(480,320));
+    Verify(extreme.Size.Height <= 296 && extreme.Size.Width <= 456,
+        "large vertical layout fits limited monitor working area");
+    File.WriteAllText(DockPreferences.PathFor(root),
+        "{\"Theme\":\"capricorn\",\"Compact\":true,\"Compact\":false}");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default,
+        "duplicate compact field rejected");
+
+    // S11-D2A0.4: independent theme palettes and rotated nameplate layout.
+    var capriStyle = DockVisualStyle.ForTheme("capricorn");
+    var cyberStyle = DockVisualStyle.ForTheme("cyberchip");
+    Verify(capriStyle.Angular && cyberStyle.Angular &&
+        capriStyle.RailPrimary != cyberStyle.RailPrimary &&
+        capriStyle.RailSecondary != cyberStyle.RailSecondary,
+        "Capricorn and Cyberchip use independent primary/secondary rail palettes");
+    Verify(capriStyle.Trace != cyberStyle.Trace &&
+        capriStyle.NamePlate != cyberStyle.NamePlate &&
+        capriStyle.ButtonBorder != cyberStyle.ButtonBorder &&
+        capriStyle.ContactMetal != cyberStyle.ContactMetal,
+        "Cyberchip traces, nameplate, button accents and contacts never borrow Capricorn colors");
+    Verify(cyberStyle.RailPrimary.G > cyberStyle.RailPrimary.R &&
+        cyberStyle.RailSecondary.B > cyberStyle.RailSecondary.R,
+        "Cyberchip stays teal/cyan across both rails");
+    var vertSlim = DockLayout.Calculate(compactPref with {
+        Compact = false, Orientation = "vertical"
+    },96,new Size(1920,1080));
+    Verify(vertSlim.Name.Height >= 110 && vertSlim.Name.Width <= 45 &&
+        vertSlim.Size.Width <= 100 && vertSlim.Size.Height > vertSlim.Size.Width,
+        "vertical normal uses a rotated nameplate footprint");
+    Verify(vertSlim.Grip.Top < vertSlim.Status.Top &&
+        vertSlim.Status.Top < vertSlim.Name.Top &&
+        vertSlim.Name.Top < vertSlim.Menu.Top &&
+        vertSlim.Menu.Top < vertSlim.Summon.Top &&
+        vertSlim.Summon.Top < vertSlim.Collapse.Top,
+        "vertical keeps horizontal control order");
+    var directionPref = DockPreferences.Default with {
+        Orientation = "vertical", Theme = "cyberchip", VerticalTextDirection = "top-to-bottom"
+    };
+    Verify(DockPreferences.Save(root,directionPref) &&
+        DockPreferences.Load(root) == directionPref,
+        "vertical text direction persists in local visual settings");
+    Verify(!DockPreferences.Save(root,directionPref with {VerticalTextDirection = "sideways"}),
+        "invalid text direction rejected");
+    Verify(DockPreferences.Load(root) == directionPref,
+        "invalid text direction does not replace saved preferences");
+    File.WriteAllText(DockPreferences.PathFor(root),
+        "{\"Theme\":\"cyberchip\",\"Orientation\":\"vertical\"}");
+    Verify(DockPreferences.Load(root).VerticalTextDirection == "bottom-to-top",
+        "legacy dock settings default to bottom-to-top");
+    File.WriteAllText(DockPreferences.PathFor(root),
+        "{\"VerticalTextDirection\":\"top-to-bottom\",\"VerticalTextDirection\":\"bottom-to-top\"}");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default,
+        "duplicate direction properties rejected");
+
+    // S11-D2A0.5: name presentation and safe, adaptive avatar spawn.
+    var displayDefault = DockPreferences.Default;
+    Verify(displayDefault.NameMode == "first-word" &&
+        displayDefault.DisplayName("Capri Desktop") == "Capri" &&
+        displayDefault.DisplayName("Satou") == "Satou",
+        "dock defaults to first word of active visual model name");
+    Verify((displayDefault with { NameMode = "full" }).DisplayName("Capri Desktop") ==
+        "Capri Desktop", "full name display remains an option");
+    var renamed = displayDefault with { NameMode = "custom", CustomName = "Neo Capri",
+        SpawnSide = "left", Orientation = "vertical",
+        VerticalTextDirection = "stacked" };
+    Verify(renamed.Valid && renamed.DisplayName("Capri Desktop") == "Neo Capri" &&
+        DockPreferences.Save(root, renamed) && DockPreferences.Load(root) == renamed,
+        "renamed dock label, stacked text and spawn side persist");
+    Verify((renamed with { CustomName = "" }).DisplayName("Capri Desktop") == "Capri",
+        "empty custom label safely falls back to first word");
+    Verify(!DockPreferences.Save(root, renamed with { CustomName = "../outside" }) &&
+        !DockPreferences.Save(root, renamed with { CustomName = new string('a',33) }) &&
+        !DockPreferences.Save(root, renamed with { CustomName = "line\nfeed" }),
+        "invalid, overlong or multiline custom labels rejected");
+    Verify(!DockPreferences.Save(root, renamed with { NameMode = "unknown" }) &&
+        !DockPreferences.Save(root, renamed with { SpawnSide = "diagonal" }),
+        "unknown name and spawn modes rejected without overwriting settings");
+    Verify(DockPreferences.Load(root) == renamed, "invalid dock naming preferences do not overwrite valid ones");
+    var stacked = DockNameText.StackedGlyphs("Capri", 9);
+    Verify(stacked.Length == 5 && stacked[0] == "C" && stacked[1] == "a" &&
+        stacked[2] == "p" && stacked[3] == "r" && stacked[4] == "i",
+        "stacked label displays Capri as close-spaced individual letters");
+    Verify(DockNameText.StackedGlyphs("e\u0301lan", 9).Length == 4,
+        "vertical letter mode preserves combining marks");
+    Verify(DockNameText.StackedGlyphs("VeryLongCustomName", 9).Length == 9 &&
+        DockNameText.StackedGlyphs("VeryLongCustomName", 9)[8] == "…",
+        "long stacked name truncates safely with ellipsis");
+    var scene = new Rectangle(0,0,1000,700);
+    var actor = new Size(100,180);
+    var dockCenter = new Rectangle(350,480,240,48);
+    var topSpawn = DockSpawn.Resolve(dockCenter, actor, scene, "auto", "horizontal");
+    Verify(topSpawn.Side == "top" && topSpawn.Position.Y == 294 &&
+        scene.Contains(new Rectangle(topSpawn.Position,actor)),
+        "horizontal auto-spawn chooses above dock");
+    var leftSpawn = DockSpawn.Resolve(new Rectangle(620,260,70,200), actor, scene,
+        "auto", "vertical");
+    Verify(leftSpawn.Side == "left" && leftSpawn.Position.X == 514,
+        "vertical auto-spawn chooses left side");
+    var bottomSpawn = DockSpawn.Resolve(new Rectangle(350,20,240,48),actor,scene,
+        "auto","horizontal");
+    Verify(bottomSpawn.Side == "bottom" && bottomSpawn.Position.Y == 74,
+        "auto-spawn falls back below when insufficient space above");
+    var rightSpawn = DockSpawn.Resolve(new Rectangle(10,260,70,200),actor,scene,
+        "left","vertical");
+    Verify(rightSpawn.Side == "right" && rightSpawn.Position.X == 86,
+        "requested left spawn falls back right near left screen edge");
+    var explicitRight = DockSpawn.Resolve(new Rectangle(920,240,70,200),actor,scene,
+        "right","horizontal");
+    Verify(explicitRight.Side == "left",
+        "requested right spawn falls back left near right screen edge");
+    var manualBottom = DockSpawn.Resolve(dockCenter,actor,scene,"bottom","horizontal");
+    Verify(manualBottom.Side == "top", "requested bottom spawn falls back above when blocked");
+    var altArea = new Rectangle(-1920,0,1920,1080);
+    var secondarySpawn = DockSpawn.Resolve(new Rectangle(-1860,900,150,50),
+        new Size(280,300),altArea,"auto","horizontal");
+    Verify(altArea.Contains(new Rectangle(secondarySpawn.Position,new Size(280,300))),
+        "spawn stays on negative-coordinate secondary monitor");
+    bool allSpawnSidesSafe = true;
+    foreach (var orientationMode in new[] { "horizontal", "vertical" })
+    foreach (var side in new[] { "auto", "top", "bottom", "left", "right" })
+    foreach (var near in new[] {
+        new Rectangle(10,10,130,50),new Rectangle(850,10,130,50),
+        new Rectangle(10,600,130,50),new Rectangle(850,600,130,50),
+        new Rectangle(425,300,130,50)
+    })
+    {
+        var candidate = DockSpawn.Resolve(near,actor,scene,side,orientationMode);
+        if (!scene.Contains(new Rectangle(candidate.Position,actor)))
+            allSpawnSidesSafe = false;
+    }
+    Verify(allSpawnSidesSafe, "all spawn sides remain within viewport near four corners");
+    File.WriteAllText(DockPreferences.PathFor(root),
+        "{\"NameMode\":\"full\",\"NameMode\":\"custom\"}");
+    Verify(DockPreferences.Load(root) == DockPreferences.Default,
+        "duplicate dock rename fields rejected");
+
+    // S11-D2A1: display-only behavior rules, precedence and cooldown.
+    var defaultBehavior = BehaviorPreferences.Load(root);
+    Verify(defaultBehavior == BehaviorPreferences.Default,
+        "missing behavior preferences use safe visual defaults");
+    var customizedBehavior = defaultBehavior with {
+        EnableReactions = true, EnableClickReactions = false, EnableBlink = false
+    };
+    Verify(BehaviorPreferences.Save(root, customizedBehavior) &&
+        BehaviorPreferences.Load(root) == customizedBehavior,
+        "behavior toggles persist without changing voice or tools");
+    var behaviorJson = File.ReadAllText(BehaviorPreferences.PathFor(root));
+    Verify(!behaviorJson.Contains("token", StringComparison.OrdinalIgnoreCase) &&
+        !behaviorJson.Contains("conversation", StringComparison.OrdinalIgnoreCase) &&
+        !behaviorJson.Contains("permission", StringComparison.OrdinalIgnoreCase),
+        "behavior settings contain visual booleans only");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"EnableBlink\":false,\"EnableBlink\":true}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate behavior preferences fail closed");
+    File.WriteAllText(BehaviorPreferences.PathFor(root), "{\"EnableReactions\":\"true\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "behavior settings reject non-boolean values");
+    File.WriteAllText(BehaviorPreferences.PathFor(root), "{\"ToolPermission\":true}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "behavior settings reject permission-like unknown fields");
+    File.WriteAllText(BehaviorPreferences.PathFor(root), "{not-json");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "corrupt behavior settings recover");
+    var visuals = new CompanionBehavior();
+    Verify(CompanionBehavior.ValidExpression("happy") &&
+        CompanionBehavior.ValidExpression("thinking") &&
+        !CompanionBehavior.ValidExpression("tool.execute") &&
+        !CompanionBehavior.ValidPhase("camera.read"),
+        "visual states are an explicit closed vocabulary");
+    var neutral = visuals.Snapshot(1000,defaultBehavior,"balanced");
+    Verify(neutral.Expression == "neutral" && neutral.Pose == "standing" &&
+        neutral.Gesture == "none" && neutral.Source == "idle",
+        "default companion behavior remains neutral and passive");
+    Verify(visuals.Snapshot(4700,defaultBehavior,"balanced").Blink &&
+        !visuals.Snapshot(4700,defaultBehavior,"static").Blink &&
+        !visuals.Snapshot(4700,customizedBehavior,"balanced").Blink,
+        "idle micro-blink respects static mode and preferences");
+    Verify(visuals.UpdateVoicePhase("recording",10000) &&
+        visuals.Snapshot(10000,defaultBehavior,"balanced").Expression == "attentive" &&
+        !visuals.Snapshot(10000,defaultBehavior,"balanced").Blink,
+        "voice recording takes priority over idle visuals");
+    Verify(!visuals.TryReact("avatar.summoned",10000,defaultBehavior) &&
+        !visuals.UpdateVoicePhase("recording",10001) &&
+        !visuals.UpdateVoicePhase("tool.execute",10001),
+        "busy voice blocks reaction events and invalid phases");
+    Verify(visuals.UpdateVoicePhase("processing",10002) &&
+        visuals.Snapshot(10002,defaultBehavior,"balanced").Expression == "thinking" &&
+        visuals.UpdateVoicePhase("confirming",10003) &&
+        visuals.Snapshot(10003,defaultBehavior,"balanced").Expression == "confused",
+        "processing and confirmation have deterministic expressions");
+    Verify(visuals.UpdateVoicePhase("speaking",10004) &&
+        visuals.Snapshot(10004,defaultBehavior,"balanced").Priority == 100 &&
+        visuals.UpdateVoicePhase("idle",10005),
+        "speech state has maximum visual priority and returns to idle");
+    Verify(!visuals.TryReact("camera.read",12000,defaultBehavior) &&
+        !visuals.TryReact("tool.execute",12000,defaultBehavior),
+        "unsupported events cannot trigger any behavior");
+    Verify(visuals.TryReact("avatar.clicked",15000,defaultBehavior) &&
+        visuals.Snapshot(15010,defaultBehavior,"balanced").Expression == "surprised" &&
+        !visuals.TryReact("avatar.clicked",15100,defaultBehavior),
+        "direct avatar reaction has bounded cooldown");
+    Verify(!visuals.TryReact("chat.opened",15200,defaultBehavior) &&
+        !visuals.Expire(15500) && visuals.Expire(15900) &&
+        visuals.Snapshot(16000,defaultBehavior,"balanced").Expression == "neutral",
+        "lower-priority reactions cannot overwrite and one-shot expires");
+    Verify(!visuals.TryReact("avatar.clicked",16100,customizedBehavior) &&
+        visuals.TryReact("chat.opened",17000,defaultBehavior) &&
+        visuals.TryReact("avatar.summoned",17001,defaultBehavior) &&
+        visuals.Snapshot(17002,defaultBehavior,"balanced").Expression == "happy" &&
+        visuals.Snapshot(17002,defaultBehavior,"balanced").Gesture == "wave",
+        "higher-priority summon supersedes chat, disabled click stays disabled");
+    Verify(visuals.UpdateVoicePhase("recording",17003) &&
+        visuals.Snapshot(17003,defaultBehavior,"balanced").Source == "voice" &&
+        visuals.UpdateVoicePhase("idle",17004) &&
+        visuals.Snapshot(17005,defaultBehavior,"balanced").Expression == "neutral",
+        "new voice turn cancels stale reaction without replay after idle");
+    var offBehavior = defaultBehavior with { EnableReactions = false };
+    Verify(!visuals.TryReact("avatar.summoned",18000,offBehavior) &&
+        visuals.Snapshot(18000,offBehavior,"balanced").Expression == "neutral",
+        "reactions can be disabled locally without disabling voice");
+    Verify(visuals.TryReact("model.switched",19000,defaultBehavior) &&
+        visuals.Snapshot(19000,defaultBehavior,"balanced").Expression == "happy" &&
+        visuals.Expire(20200) &&
+        !visuals.Expire(20201),
+        "visual model switch triggers a one-shot reaction without repeat expiry");
+
+    // S11-D2B1: direct routing to imported CapriCore expression/pose art.
+    Verify(CapriVisualPolicy.Pick("recording", "attentive", false, false, "none") ==
+        "capri-idle-attentive.png", "recording picks real CapriCore attentive frame");
+    Verify(CapriVisualPolicy.Pick("processing", "thinking", false, false, "none") ==
+        "capri-idle-thinking.png", "processing picks real CapriCore thinking frame");
+    Verify(CapriVisualPolicy.Pick("confirming", "confused", false, false, "none") ==
+        "capri-idle-concerned.png", "confirmation picks CapriCore concerned frame");
+    Verify(CapriVisualPolicy.Pick("speaking", "attentive", false, false, "none") == null,
+        "speaking preserves original animated mouth sprite");
+    Verify(CapriVisualPolicy.Pick("idle", "happy", false, false, "none") ==
+        "capri-idle-happy.png" &&
+        CapriVisualPolicy.Pick("idle", "surprised", false, false, "none") ==
+        "capri-idle-surprised.png", "click and summon expressions select imported PNG");
+    Verify(CapriVisualPolicy.Pick("idle", "neutral", true, false, "none") ==
+        "capri-idle-blink_closed.png", "idle blink uses genuine CapriCore blink frame");
+    Verify(CapriVisualPolicy.Pick("idle", "neutral", false, false, "none") == null,
+        "neutral idle preserves preexisting animated sprite");
+    Verify(CapriVisualPolicy.Pick("idle", "neutral", false, true, "left") ==
+        "capri-dock-right.png" &&
+        CapriVisualPolicy.Pick("idle", "neutral", false, true, "right") ==
+        "capri-dock-left.png", "vertical dock selects hand pose facing dock edge");
+    Verify(CapriVisualPolicy.Pick("idle", "neutral", false, false, "left") == null &&
+        CapriVisualPolicy.Pick("idle", "neutral", false, true, "top") == null,
+        "undocked or horizontal actor does not force wall pose");
+    Verify(!CapriVisualPolicy.IsAllowed("evil.exe") &&
+        !CapriVisualPolicy.IsAllowed("../capri-idle-happy.png") &&
+        CapriVisualPolicy.IsAllowed("capri-idle-thinking.png"),
+        "Capri visual policy only selects reviewed local artwork");
+    Verify(CapriVisualPolicy.Pick("invalid", "happy", false, false, "none") == null &&
+        CapriVisualPolicy.Pick("idle", "tool.execute", false, false, "none") == null,
+        "unknown phases and expressions never select external resources");
+
+    // S11-D2B2: per-event expression controls and adaptive-preview guardrails.
+    var eventPreferences = BehaviorPreferences.Default with {
+        OnSummoned = false, OnChatOpened = false, OnModelSwitched = false,
+        OnRecording = false, OnProcessing = false, OnConfirming = false,
+        OnSpeaking = false, EnableClickReactions = false
+    };
+    Verify(eventPreferences.Valid && BehaviorPreferences.Save(root, eventPreferences) &&
+        BehaviorPreferences.Load(root) == eventPreferences,
+        "independent voice and interaction event switches persist");
+    var eventBehavior = new CompanionBehavior();
+    Verify(!eventBehavior.TryReact("avatar.clicked", 5000, eventPreferences) &&
+        !eventBehavior.TryReact("avatar.summoned", 5000, eventPreferences) &&
+        !eventBehavior.TryReact("chat.opened", 5000, eventPreferences) &&
+        !eventBehavior.TryReact("model.switched", 5000, eventPreferences),
+        "individual disabled interaction events do not trigger expressions");
+    Verify(eventBehavior.UpdateVoicePhase("recording", 6000) &&
+        eventBehavior.Snapshot(6000, eventPreferences, "balanced").Expression == "neutral" &&
+        eventBehavior.UpdateVoicePhase("processing", 6001) &&
+        eventBehavior.Snapshot(6001, eventPreferences, "balanced").Expression == "neutral",
+        "disabled voice recording and processing expressions stay neutral");
+    Verify(eventBehavior.UpdateVoicePhase("confirming", 6002) &&
+        eventBehavior.Snapshot(6002, eventPreferences, "balanced").Expression == "neutral" &&
+        eventBehavior.UpdateVoicePhase("speaking", 6003) &&
+        eventBehavior.Snapshot(6003, eventPreferences, "balanced").Expression == "neutral",
+        "disabled confirming and speaking expressions stay neutral");
+    Verify(eventBehavior.Snapshot(6003, eventPreferences, "balanced").Priority == 100 &&
+        eventBehavior.UpdateVoicePhase("idle", 6004),
+        "disabled voice expressions do not lower voice safety priority");
+    var adaptivePreview = BehaviorPreferences.Default with {
+        ExpressionMode = "adaptive-preview", OnChatOpened = false
+    };
+    Verify(adaptivePreview.Valid && BehaviorPreferences.Save(root, adaptivePreview) &&
+        BehaviorPreferences.Load(root) == adaptivePreview,
+        "adaptive preview mode is stored without activating AI inference");
+    Verify(!eventBehavior.TryReact("chat.opened", 8000, adaptivePreview) &&
+        eventBehavior.TryReact("avatar.clicked", 8000, adaptivePreview),
+        "adaptive preview respects current event toggles exactly");
+    Verify(!BehaviorPreferences.Save(root,
+        BehaviorPreferences.Default with { ExpressionMode = "autonomous-tools" }) &&
+        BehaviorPreferences.Load(root) == adaptivePreview,
+        "unrecognized expression mode fails closed without overwriting preferences");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"ExpressionMode\":\"adaptive-preview\",\"ExpressionMode\":\"events\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate adaptive mode JSON properties are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"EnableReactions\":true,\"EnableClickReactions\":false,\"EnableBlink\":true}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { EnableClickReactions = false }),
+        "older three-field behavior JSON migrates without losing preferences");
+    Verify(CapriVisualPolicy.IsAllowed("capri-neutral.png") &&
+        CapriVisualPolicy.Pick("recording", "neutral", false, false, "none") == null &&
+        CapriVisualPolicy.Pick("processing", "neutral", false, false, "none") == null &&
+        CapriVisualPolicy.Pick("confirming", "neutral", false, false, "none") == null,
+        "disabled voice events cannot bypass core expression policy");
+
+
+    // S11-D2B3: two standing pose families, native synchronized blink+mouth.
+    var modernPose = CapriPoseFamily.For("modern");
+    var classicPose = CapriPoseFamily.For("classic");
+    Verify(modernPose.CellWidth == 116 && modernPose.IdleFrames == 60 &&
+        modernPose.IdleFps == 24 && modernPose.IdleFile == "idle.png",
+        "modern Capri body uses 60 artist-authored 116px frames");
+    Verify(classicPose.CellWidth == 240 && classicPose.IdleFrames == 16 &&
+        classicPose.IdleFps == 8 && classicPose.IdleFile == "idle_legacy.png",
+        "classic Capri body uses 16 artist-authored 240px frames");
+    Verify(modernPose.BlinkFile == "idle_blink.png" &&
+        modernPose.BlinkStart == 24 && modernPose.BlinkFrames == 8 &&
+        modernPose.MouthFile == "idle_mouth.png" &&
+        classicPose.BlinkFile == "blink.png" &&
+        classicPose.BlinkStart == 9 && classicPose.BlinkFrames == 4 &&
+        classicPose.MouthFile == "mouth.png",
+        "each pose has its own matching blink and transparent mouth overlay");
+    Verify(CapriPoseFamily.IsValid("modern") &&
+        CapriPoseFamily.IsValid("classic") &&
+        !CapriPoseFamily.IsValid("perch") &&
+        !CapriPoseFamily.IsValid("../other"),
+        "only reviewed standing pose families can be selected");
+    var modernIdle = CapriPoseFamily.Select("modern", "idle", "idle",
+        true, 0, -1);
+    Verify(modernIdle.Family == "modern" && modernIdle.BaseFile == "idle.png" &&
+        modernIdle.BaseIndex == 0 && modernIdle.MouthFile == null,
+        "modern idle stays modern without unrelated classic overlays");
+    var modernBlink = CapriPoseFamily.Select("modern", "idle", "idle",
+        true, 3500, -1);
+    Verify(modernBlink.BaseFile == "idle_blink.png" && modernBlink.BaseIndex == 0 &&
+        CapriPoseFamily.Select("modern", "idle", "idle",
+            false, 3500, -1).BaseFile == "idle.png",
+        "modern blink aligns exactly to idle 24-31 and obeys blink toggle");
+    var classicBlink = CapriPoseFamily.Select("classic", "idle", "idle",
+        true, 3125, -1);
+    Verify(classicBlink.BaseFile == "blink.png" && classicBlink.BaseIndex == 0,
+        "classic blink aligns to legacy idle frames 9-12");
+    var modernClick = CapriPoseFamily.Select("modern", "idle",
+        "avatar.clicked", true, 723, 200);
+    Verify(modernClick.BaseFile == "idle.png" && modernClick.Bounce &&
+        !CapriPoseFamily.Select("modern", "idle",
+            "avatar.clicked", true, 1400, 950).Bounce,
+        "modern click uses same-family micro-motion, never classic grin");
+    var classicClick = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", true, 723, 200);
+    Verify(classicClick.BaseFile == "grin.png" && classicClick.BaseIndex == 1 &&
+        CapriPoseFamily.Select("classic", "idle",
+            "avatar.clicked", true, 1700, 950).BaseFile == "idle_legacy.png",
+        "classic click uses matching grin then returns to legacy idle");
+    Verify(CapriPoseFamily.Select("modern", "idle",
+            "avatar.summoned", true, 1200, 200).BaseFile == "idle.png" &&
+        CapriPoseFamily.Select("classic", "idle",
+            "avatar.summoned", true, 1200, 200).BaseFile == "arrive.png",
+        "summon cannot mix classic arrival with modern base");
+    var modernSpeaking = CapriPoseFamily.Select("modern", "speaking",
+        "voice", true, 4200, -1);
+    var classicSpeaking = CapriPoseFamily.Select("classic", "speaking",
+        "voice", true, 4200, -1);
+    Verify(modernSpeaking.BaseFile == "idle.png" &&
+        modernSpeaking.MouthFile == "idle_mouth.png" &&
+        classicSpeaking.BaseFile == "idle_legacy.png" &&
+        classicSpeaking.MouthFile == "mouth.png",
+        "talking overlays the original body without switching pose");
+    Verify(CapriPoseFamily.Select("modern", "processing",
+            "voice", true, 4200, -1).BaseIndex ==
+        modernSpeaking.BaseIndex &&
+        CapriPoseFamily.Select("modern", "recording",
+            "voice", true, 4200, -1).BaseIndex == modernSpeaking.BaseIndex,
+        "body animation phase stays continuous through voice transitions");
+    var selectedClassic = BehaviorPreferences.Default with { CapriDesktopPose = "classic" };
+    Verify(selectedClassic.Valid && BehaviorPreferences.Save(root, selectedClassic) &&
+        BehaviorPreferences.Load(root) == selectedClassic,
+        "selected standing pose family persists across local settings restart");
+    Verify(!BehaviorPreferences.Save(root,
+        BehaviorPreferences.Default with { CapriDesktopPose = "laydown" }) &&
+        BehaviorPreferences.Load(root) == selectedClassic,
+        "invalid pose preset cannot overwrite saved preferences");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriDesktopPose\":\"modern\",\"CapriDesktopPose\":\"classic\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate pose family properties are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"EnableBlink\":false}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { EnableBlink = false }),
+        "legacy behavior preferences migrate with modern pose as default");
+
+
+    // S11-D2B4: bounded playback-chunk lip timing + Classic clip ease-out.
+    Verify(CapriLipSync.IsValid("chunk") &&
+        CapriLipSync.IsValid("continuous") && CapriLipSync.IsValid("off") &&
+        !CapriLipSync.IsValid("waveform") && !CapriLipSync.IsValid(null),
+        "only three explicit mouth modes are allowed");
+    var mouthPrefs = BehaviorPreferences.Default with { CapriMouthMode = "off" };
+    Verify(mouthPrefs.Valid && BehaviorPreferences.Save(root, mouthPrefs) &&
+        BehaviorPreferences.Load(root) == mouthPrefs,
+        "mouth mode off persists across restart");
+    Verify(!BehaviorPreferences.Save(root,
+        BehaviorPreferences.Default with { CapriMouthMode = "emotion" }) &&
+        BehaviorPreferences.Load(root) == mouthPrefs,
+        "unsafe/unsupported lip modes cannot overwrite saved visual settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriMouthMode\":\"chunk\",\"CapriMouthMode\":\"off\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate lip mode JSON properties fail closed");
+    var speechLips = new CapriLipSync();
+    Verify(speechLips.MouthFrame("chunk", 1000) == -1 &&
+        speechLips.MouthFrame("continuous", 1000) == -1,
+        "idle has no mouth animation");
+    speechLips.SetPhase("processing", 1000);
+    speechLips.NotePlaybackPartial(100, 2000);
+    Verify(speechLips.HasPlaybackChunks &&
+        speechLips.MouthFrame("chunk", 2100) == -1,
+        "playback-start marker can arrive before asynchronous speaking phase");
+    speechLips.SetPhase("speaking", 2005);
+    Verify(speechLips.MouthFrame("chunk", 2000) >= 0 &&
+        speechLips.MouthFrame("chunk", 2100) >= 0,
+        "first playback marker drives chunk-aware mouth without needing raw audio");
+    Verify(speechLips.MouthFrame("chunk", 8179) >= 0 &&
+        speechLips.MouthFrame("chunk", 8180) == -1,
+        "estimated chunk end closes mouth during audio queue gaps");
+    Verify(speechLips.MouthFrame("continuous", 8180) >= 0 &&
+        speechLips.MouthFrame("off", 2200) == -1 &&
+        speechLips.MouthFrame("unknown", 2200) == -1,
+        "continuous fallback and off/unknown modes behave deterministically");
+    speechLips.NotePlaybackPartial(100, 8200);
+    Verify(speechLips.MouthFrame("chunk", 8201) == -1,
+        "duplicate cumulative subtitle length cannot restart lip motion");
+    speechLips.NotePlaybackPartial(240, 8300);
+    Verify(speechLips.MouthFrame("chunk", 8300) >= 0 &&
+        speechLips.MouthFrame("chunk", 16879) >= 0 &&
+        speechLips.MouthFrame("chunk", 16880) == -1,
+        "new playback chunk reopens mouth for a bounded estimated duration");
+    speechLips.SetPhase("idle", 16900);
+    Verify(speechLips.MouthFrame("continuous", 17000) == -1 &&
+        !speechLips.HasPlaybackChunks,
+        "ESC/done idle clears stored chunk timing and closes mouth");
+    speechLips.NotePlaybackPartial(400, 17500);
+    Verify(!speechLips.HasPlaybackChunks,
+        "stale partial after turn end cannot restart lips");
+    speechLips.SetPhase("speaking", 18000);
+    Verify(speechLips.MouthFrame("chunk", 18000) >= 0 &&
+        speechLips.MouthFrame("chunk", 18500) >= 0,
+        "non-streaming TTS uses speaking-phase fallback when no chunks arrive");
+    Verify(speechLips.MouthFrame("chunk", -1) == -1 &&
+        speechLips.MouthFrame("chunk", 17000) == -1,
+        "negative/backwards timestamps do not move mouth");
+    speechLips.Reset();
+    Verify(speechLips.MouthFrame("chunk", 19000) == -1 &&
+        !speechLips.HasPlaybackChunks,
+        "explicit reset is safe even when voice is interrupted");
+    var lipBase = CapriPoseFamily.Select("modern", "speaking",
+        "voice", true, 2500, -1, -1);
+    var lipShown = CapriPoseFamily.Select("classic", "speaking",
+        "voice", true, 2500, -1, 3);
+    Verify(lipBase.MouthFile == null &&
+        lipShown.MouthFile == "mouth.png" &&
+        lipShown.MouthIndex == 3,
+        "lip overlay override can close/open mouth without replacing standing body");
+    var beforeFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", false, 2500, 700);
+    var duringFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", false, 2500, 810);
+    var afterFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", false, 2500, 900);
+    Verify(beforeFade.BlendToIdle == 0f &&
+        duringFade.BlendToIdle == 0f &&
+        afterFade.BaseFile == "idle_legacy.png",
+        "Classic click remains fully opaque and returns to matching idle");
+    var arriveFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.summoned", false, 2500, 870);
+    Verify(arriveFade.BaseFile == "arrive.png" &&
+        arriveFade.BlendToIdle > 0f && arriveFade.BlendToIdle < 1f &&
+        CapriPoseFamily.Select("modern", "idle",
+            "avatar.summoned", false, 2500, 870).BlendToIdle == 0f,
+        "Classic arrival fades without introducing modern/classic sprite mixing");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriDesktopPose\":\"classic\"}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { CapriDesktopPose = "classic" }),
+        "old pose preferences migrate to default chunk-aware lip mode");
+
+
+    // S11-D2B5: dock hide/recall is a cancellable display-only state.
+    var exitPolicy = new CapriDockTransition();
+    Verify(!exitPolicy.Active &&
+        exitPolicy.Sample(0).Opacity == 1f &&
+        !exitPolicy.Sample(0).Finished,
+        "dismiss controller defaults to inert visible appearance");
+    Verify(!exitPolicy.Start("capri-core", "classic", "balanced", "idle",
+        true, 1000) && !exitPolicy.Active,
+        "CapriCore and other visual packs never borrow Desktop leave animation");
+    Verify(!exitPolicy.Start("capri-desktop", "modern", "static", "idle",
+        true, 1000) && !exitPolicy.Start("capri-desktop", "modern",
+        "balanced", "speaking", true, 1000),
+        "Static and active voice bypass dock exit transitions");
+    Verify(!exitPolicy.Start("capri-desktop", "classic", "balanced", "idle",
+        false, 1000) && !exitPolicy.Start("capri-desktop", "perch",
+        "balanced", "idle", true, 1000) &&
+        !exitPolicy.Start("capri-desktop", "modern", "unknown", "idle", true, 1000),
+        "disabled/unknown pose and motion settings never start a transition");
+    Verify(exitPolicy.Start("capri-desktop", "classic", "balanced", "idle",
+        true, 1000) && exitPolicy.DurationMs == CapriDockTransition.ClassicMs,
+        "Classic uses exactly 12 leave frames at 15 FPS");
+    var classicFirst = exitPolicy.Sample(1000);
+    Verify(classicFirst.Sprite == "leave.png" && classicFirst.Index == 0 &&
+        classicFirst.Opacity == 1f && !classicFirst.Finished,
+        "Classic leave starts at the first native frame");
+    Verify(exitPolicy.Sample(1067).Index == 1 &&
+        exitPolicy.Sample(1400).Index == 6 &&
+        exitPolicy.Sample(1799).Index == 11,
+        "Classic leave advances through bounded frame indices");
+    Verify(!exitPolicy.Sample(1799).Finished &&
+        exitPolicy.Sample(1800).Finished &&
+        exitPolicy.Sample(1800).Opacity == 0f,
+        "Classic hides only after finishing the final leave frame");
+    exitPolicy.Cancel();
+    Verify(!exitPolicy.Active && exitPolicy.DurationMs == 0 &&
+        exitPolicy.Sample(1850).Opacity == 1f,
+        "second dock click can cancel hide without losing avatar");
+    Verify(exitPolicy.Start("capri-desktop", "classic", "eco", "idle",
+        true, 2000) &&
+        exitPolicy.DurationMs == CapriDockTransition.ClassicEcoMs &&
+        exitPolicy.Sample(2500).Index == 6 &&
+        exitPolicy.Sample(2999).Index == 11,
+        "Eco Classic stretches leave so the limited FPS retains motion");
+    Verify(exitPolicy.Start("capri-desktop", "modern", "balanced", "idle",
+        true, 3000) && exitPolicy.DurationMs == CapriDockTransition.ModernMs,
+        "Modern uses same-family fade instead of Classic leave art");
+    var modernHalf = exitPolicy.Sample(3180);
+    Verify(modernHalf.Sprite == null &&
+        modernHalf.Opacity > 0.45f && modernHalf.Opacity < 0.55f &&
+        !modernHalf.Finished,
+        "Modern fade eases smoothly through half opacity");
+    Verify(exitPolicy.Sample(3359).Opacity > 0f &&
+        exitPolicy.Sample(3360).Finished,
+        "Modern fades out completely before being hidden");
+    Verify(exitPolicy.Start("capri-desktop", "modern", "eco", "idle",
+        true, 3400) && exitPolicy.DurationMs == CapriDockTransition.ModernEcoMs,
+        "Eco Modern transition lasts long enough for capped animation cadence");
+    exitPolicy.Cancel();
+    Verify(exitPolicy.Start("capri-desktop", "modern", "balanced", "idle",
+        true, 4200) && exitPolicy.Sample(4210).Opacity > 0.9f,
+        "re-show during leave safely resets then allows fresh hide");
+    exitPolicy.Cancel();
+    Verify(!exitPolicy.Active,
+        "model switch, voice start and manual drag can safely cancel exit state");
+    var dockExitOn = BehaviorPreferences.Default;
+    Verify(dockExitOn.AnimateDockExit &&
+        BehaviorPreferences.Save(root, dockExitOn) &&
+        BehaviorPreferences.Load(root).AnimateDockExit,
+        "dock exit animation defaults on and survives restart");
+    var dockExitOff = dockExitOn with { AnimateDockExit = false };
+    Verify(BehaviorPreferences.Save(root, dockExitOff) &&
+        BehaviorPreferences.Load(root) == dockExitOff,
+        "user can disable exit animation without changing voice settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"AnimateDockExit\":\"false\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "non-boolean dock animation preference fails closed");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"AnimateDockExit\":true,\"AnimateDockExit\":false}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate exit animation fields are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriMouthMode\":\"off\"}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { CapriMouthMode = "off" }),
+        "older lip timing preferences migrate with dock animation enabled");
+
+
+    // S11-D2B6: reusable teleport FX policy and no-flash timeline.
+    var fxDefaults = BehaviorPreferences.Default;
+    Verify(fxDefaults.TransitCapriStyle == "electric" &&
+        fxDefaults.TransitOtherStyle == "fade" &&
+        fxDefaults.TransitScope == "all" &&
+        fxDefaults.TransitSpeed == "normal" &&
+        fxDefaults.TransitIntensity == "medium",
+        "Capri electric and other-model minimal fade defaults");
+    Verify(DockTransitPolicy.ValidStyle("off") &&
+        DockTransitPolicy.ValidStyle("fade") &&
+        DockTransitPolicy.ValidStyle("electric") &&
+        DockTransitPolicy.ValidStyle("glitch") &&
+        !DockTransitPolicy.ValidStyle("custom-script"),
+        "FX styles are a strict display-only allowlist");
+    Verify(DockTransitPolicy.ValidScope("all") &&
+        DockTransitPolicy.ValidScope("recall") &&
+        DockTransitPolicy.ValidScope("summon-hide") &&
+        !DockTransitPolicy.ValidScope("tool.execute"),
+        "teleport scopes cannot carry tool or voice permission");
+    Verify(DockTransitPolicy.ValidSpeed("fast") &&
+        DockTransitPolicy.ValidSpeed("normal") &&
+        DockTransitPolicy.ValidSpeed("dramatic") &&
+        !DockTransitPolicy.ValidSpeed("forever") &&
+        DockTransitPolicy.ValidIntensity("low") &&
+        DockTransitPolicy.ValidIntensity("medium") &&
+        DockTransitPolicy.ValidIntensity("high") &&
+        !DockTransitPolicy.ValidIntensity("unlimited"),
+        "teleport speed and spark intensity are bounded");
+    Verify(DockTransitPolicy.Style(fxDefaults, "capri-desktop", "hide") ==
+        "electric" &&
+        DockTransitPolicy.Style(fxDefaults, "capri-core", "hide") == "fade" &&
+        DockTransitPolicy.Style(fxDefaults, "default", "summon") == "fade" &&
+        DockTransitPolicy.Style(fxDefaults, "custom-pack", "recall") == "fade",
+        "FX profile selects Capri-specific or other-model style");
+    var fxRecallOnly = fxDefaults with { TransitScope = "recall" };
+    Verify(DockTransitPolicy.Style(fxRecallOnly, "capri-desktop", "hide") ==
+        "off" && DockTransitPolicy.Style(fxRecallOnly, "capri-desktop", "summon") ==
+        "off" && DockTransitPolicy.Style(fxRecallOnly, "capri-desktop", "recall") ==
+        "electric",
+        "recall-only FX scope filters hide and summon");
+    var fxSummonOnly = fxDefaults with { TransitScope = "summon-hide" };
+    Verify(DockTransitPolicy.Style(fxSummonOnly, "default", "recall") ==
+        "off" && DockTransitPolicy.Style(fxSummonOnly, "default", "summon") ==
+        "fade" && DockTransitPolicy.Style(fxSummonOnly, "capri-desktop",
+            "hide") == "electric",
+        "summon-hide FX scope excludes moved-avatar recall");
+    Verify(DockTransitPolicy.Style(fxDefaults, "capri-desktop",
+        "tool.execute") == "off" &&
+        DockTransitPolicy.Style(fxDefaults, "capri-desktop", "unknown") == "off",
+        "unknown animation events never trigger FX");
+    Verify(DockTransitPolicy.DurationMs("fast", "balanced") == 280 &&
+        DockTransitPolicy.DurationMs("normal", "balanced") == 460 &&
+        DockTransitPolicy.DurationMs("dramatic", "balanced") == 740 &&
+        DockTransitPolicy.DurationMs("normal", "eco") == 690,
+        "FX durations remain bounded and Eco receives more redraw frames");
+    var fxBounds = DockTransitPolicy.BoundsFor(
+        new Point(-500, 300), new Point(800, 900),
+        new Rectangle(-1600, 0, 3520, 1080));
+    Verify(fxBounds.Contains(-500, 300) && fxBounds.Contains(800, 900) &&
+        fxBounds.Left >= -1600 && fxBounds.Right <= 1920,
+        "electric path covers avatar and summon on negative-coordinate monitors");
+    Verify(DockTransitPolicy.BoundsFor(new Point(-5000, -4000),
+        new Point(5000, 4000), new Rectangle(-5000, -4000, 10000, 8000))
+        .IsEmpty,
+        "multi-monitor overlay rejects unbounded giant layered windows");
+    Verify(DockTransitPolicy.BoundsFor(new Point(10, 10),
+        new Point(20, 20), Rectangle.Empty).IsEmpty,
+        "invalid virtual screens fail closed without allocating an overlay");
+    var midpoint = DockTransitPolicy.Position(new Point(0, 0),
+        new Point(300, 500), 0.5f);
+    Verify(midpoint.X == 150f && midpoint.Y == 250f &&
+        DockTransitPolicy.Position(new Point(3, 4),
+            new Point(300, 500), 1f) == new PointF(300f, 500f),
+        "electric endpoint uses deterministic bounded easing");
+    var capriPalette = DockTransitPolicy.Palette("capri-desktop");
+    var corePalette = DockTransitPolicy.Palette("capri-core");
+    var neutralPalette = DockTransitPolicy.Palette("other");
+    Verify(capriPalette.Primary != corePalette.Primary &&
+        corePalette.Primary != neutralPalette.Primary,
+        "palette profiles stay independent across visual models");
+    var transitFlow = new DockTransitSequence();
+    Verify(!transitFlow.Active &&
+        transitFlow.Current == DockTransitSequence.Stage.None &&
+        transitFlow.Progress(1000) == 1f,
+        "transit timeline defaults to inactive without hiding avatar");
+    transitFlow.Start(DockTransitSequence.Stage.RecallOut, 1000, 460);
+    Verify(transitFlow.Active && transitFlow.Progress(1000) == 0f &&
+        transitFlow.Progress(1230) == 0.5f &&
+        !transitFlow.Finished(1459) && transitFlow.Finished(1460),
+        "recall-out remains at original position until exit completes");
+    transitFlow.Cancel();
+    transitFlow.Start(DockTransitSequence.Stage.RecallIn, 1460, 460);
+    Verify(transitFlow.Current == DockTransitSequence.Stage.RecallIn &&
+        transitFlow.Progress(1690) == 0.5f &&
+        transitFlow.Finished(1920),
+        "recall-in starts a separate fade after relocating hidden avatar");
+    transitFlow.Cancel();
+    transitFlow.Start(DockTransitSequence.Stage.SummonIn, 2000, 460);
+    Verify(transitFlow.Current == DockTransitSequence.Stage.SummonIn &&
+        transitFlow.Progress(2000) == 0f &&
+        transitFlow.Progress(2460) == 1f,
+        "summon-in begins hidden and reaches full opacity");
+    transitFlow.Cancel();
+    Verify(!transitFlow.Active && transitFlow.Duration == 0 &&
+        transitFlow.Progress(3000) == 1f,
+        "second summon click and voice interruption cancel transit cleanly");
+    var fxChoice = fxDefaults with {
+        TransitCapriStyle = "glitch", TransitOtherStyle = "electric",
+        TransitScope = "recall", TransitSpeed = "dramatic",
+        TransitIntensity = "high"
+    };
+    Verify(fxChoice.Valid && BehaviorPreferences.Save(root, fxChoice) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "all teleport preferences survive restart");
+    Verify(!BehaviorPreferences.Save(root,
+        fxChoice with { TransitCapriStyle = "../bad.png" }) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "invalid effect style cannot overwrite prior settings");
+    Verify(!BehaviorPreferences.Save(root,
+        fxChoice with { TransitIntensity = "infinite" }) &&
+        BehaviorPreferences.Load(root) == fxChoice,
+        "invalid intensity cannot overwrite prior settings");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"TransitCapriStyle\":\"electric\",\"TransitCapriStyle\":\"glitch\"}");
+    Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
+        "duplicate FX setting properties are rejected");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"AnimateDockExit\":false}");
+    Verify(BehaviorPreferences.Load(root) ==
+        (BehaviorPreferences.Default with { AnimateDockExit = false }),
+        "legacy behavior JSON inherits safe teleport defaults");
+    var reactionNoFade = CapriPoseFamily.Select("classic", "idle",
+        "avatar.clicked", false, 1234, 810);
+    Verify(reactionNoFade.BaseFile == "grin.png" &&
+        reactionNoFade.BlendToIdle == 0f,
+        "Classic clicked avatar retains full sprite opacity until event ends");
+    Verify(exitPolicy.Start("capri-desktop", "classic", "balanced", "idle",
+        true, 20000, 1100) && exitPolicy.DurationMs == 1100 &&
+        exitPolicy.Sample(20550).Index == 6 &&
+        exitPolicy.Sample(21100).Finished,
+        "Classic native leave can extend for dramatic teleport duration");
+
+    Console.WriteLine("PASS: " + checks + " S11-C desktop settings smoke checks.");
+}
+finally
+{
+    try { Directory.Delete(root, recursive: true); }
+    catch (IOException) { }
+    catch (UnauthorizedAccessException) { }
+}

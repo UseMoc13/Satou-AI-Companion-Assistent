@@ -53,6 +53,30 @@ class Settings:
     mic_device: str = os.getenv("SATOU_MIC_DEVICE", "").strip()
     stt_prompt: str = os.getenv("SATOU_STT_PROMPT", "Satou, Ollama, Python, Windows, laptop, jam, cuaca, aplikasi.")
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
+    # S8.3 optional isolated Supertonic CPU worker (paths stay outside Git).
+    supertonic_python: str = os.getenv("SATOU_SUPERTONIC_PYTHON", "").strip()
+    supertonic_source: str = os.getenv("SATOU_SUPERTONIC_SOURCE", "").strip()
+    supertonic_assets: str = os.getenv("SATOU_SUPERTONIC_ASSETS", "").strip()
+    supertonic_voice: str = os.getenv("SATOU_SUPERTONIC_VOICE", "F1").strip().upper()
+    supertonic_language: str = os.getenv("SATOU_SUPERTONIC_LANGUAGE", "auto").strip().lower()
+    supertonic_steps: int = int(os.getenv("SATOU_SUPERTONIC_STEPS", "8"))
+    supertonic_speed: float = float(os.getenv("SATOU_SUPERTONIC_SPEED", "1.05"))
+    supertonic_timeout: int = int(os.getenv("SATOU_SUPERTONIC_TIMEOUT", "90"))
+    # S8.3-C experimental: play each language segment immediately, default OFF.
+    supertonic_progressive: bool = _flag("SATOU_SUPERTONIC_PROGRESSIVE", False)
+    supertonic_volume_gain: float = float(os.getenv("SATOU_SUPERTONIC_VOLUME_GAIN", "1.0"))
+    # S8.3-E opt-in: Ollama token streaming with queued Supertonic WAVs.
+    supertonic_live_stream: bool = _flag("SATOU_SUPERTONIC_LIVE_STREAM", False)
+    # S8.3-F opt-in only: avoid tiny chunks and repeated mixer initialization.
+    supertonic_min_chunk_chars: int = int(os.getenv("SATOU_SUPERTONIC_MIN_CHUNK_CHARS", "0"))
+    supertonic_reuse_audio_device: bool = _flag("SATOU_SUPERTONIC_REUSE_AUDIO_DEVICE", False)
+    # S8.3-H: preserve transient speech onset / ending at chunk boundaries.
+    supertonic_lead_pad_ms: int = int(os.getenv("SATOU_SUPERTONIC_LEAD_PAD_MS", "0"))
+    supertonic_tail_pad_ms: int = int(os.getenv("SATOU_SUPERTONIC_TAIL_PAD_MS", "0"))
+    # S8.3-I opt-in: normalize only speech text, never displayed LLM text.
+    supertonic_speak_code_symbols: bool = _flag("SATOU_SUPERTONIC_SPEAK_CODE_SYMBOLS", False)
+    # S8.3-J: 0 = diagnostics only; otherwise retain this much raw edge silence.
+    supertonic_trim_edge_silence_ms: int = int(os.getenv("SATOU_SUPERTONIC_TRIM_EDGE_SILENCE_MS", "0"))
     piper_model: str = os.getenv("SATOU_PIPER_MODEL", "")
     voice_profile: str = os.getenv("SATOU_VOICE_PROFILE", "default").strip().lower()
     piper_custom_model: str = os.getenv("SATOU_PIPER_CUSTOM_MODEL", "").strip()
@@ -68,6 +92,31 @@ class Settings:
     voice_concise: bool = _flag("SATOU_VOICE_CONCISE", False)
     voice_concise_max_tokens: int = int(os.getenv("SATOU_VOICE_CONCISE_MAX_TOKENS", "160"))
     tts_voice: str = os.getenv("SATOU_TTS_VOICE", "id-ID-GadisNeural")
+    # S9.1: screenshots are opt-in and require explicit per-capture terminal approval.
+    screen_capture_enabled: bool = _flag("SATOU_SCREEN_CAPTURE_ENABLED", False)
+    # S9.3-A: separate opt-in; never enumerate windows during ordinary chat.
+    window_inspection_enabled: bool = _flag("SATOU_WINDOW_INSPECTION_ENABLED", False)
+    # S9.3-B: independent permission gate for manual local OCR.
+    screen_ocr_enabled: bool = _flag("SATOU_SCREEN_OCR_ENABLED", False)
+    # S9 v1.5: fallback stays fast; combined explicitly also runs OCR after UIA hits.
+    screen_search_mode: str = os.getenv("SATOU_SCREEN_SEARCH_MODE", "fallback").strip().lower()
+    # S9 v1.6 opt-in: restrict UIA results and local OCR to selected window.
+    screen_search_scope: str = os.getenv("SATOU_SCREEN_SEARCH_SCOPE", "screen").strip().lower()
+    # S9 v1.9: experimental per-monitor screenshot & coordinates; OFF by default.
+    screen_multi_monitor_enabled: bool = _flag("SATOU_SCREEN_MULTI_MONITOR_ENABLED", False)
+    # S10.1: typed conversational screen-find routing; requires fresh YA.
+    screen_natural_language_enabled: bool = _flag("SATOU_SCREEN_NATURAL_LANGUAGE_ENABLED", False)
+    # S10.2: optional local-only LLM proposal for varied typed screen requests.
+    screen_local_intent_enabled: bool = _flag("SATOU_SCREEN_LOCAL_INTENT_ENABLED", False)
+    screen_intent_model: str = os.getenv("SATOU_SCREEN_INTENT_MODEL", "qwen3.5:2b").strip()
+    # S10.3 explicit /route preview, OFF by default; no autonomous routing.
+    structured_tool_router_enabled: bool = _flag("SATOU_STRUCTURED_TOOL_ROUTER_ENABLED", False)
+    # S10.4: opt-in microphone -> confirmed transcript -> structured proposal.
+    voice_structured_router_enabled: bool = _flag("SATOU_VOICE_STRUCTURED_ROUTER_ENABLED", False)
+    # S10.5-C: require a literal named UI target before model-assisted voice screen routing.
+    voice_intent_clarity_guard_enabled: bool = _flag("SATOU_VOICE_INTENT_CLARITY_GUARD_ENABLED", False)
+    # S10.5-A: volatile 120s target reference, never grants screen access.
+    contextual_screen_followups_enabled: bool = _flag("SATOU_CONTEXTUAL_SCREEN_FOLLOWUPS_ENABLED", False)
     workspace: Path = _path("SATOU_WORKSPACE", "./workspace")
     data_dir: Path = _path("SATOU_DATA_DIR", "./data")
     companion_memory: bool = _flag("SATOU_COMPANION_MEMORY", True)

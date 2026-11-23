@@ -1,0 +1,63 @@
+{
+  "schema": "satou.stt_intent_pairs.s10.5-c.v1",
+  "samples": [
+    {
+      "id": "SC-001",
+      "language": "id",
+      "reference": "Cari teks Error di layar",
+      "hypothesis": "Cari teks Error di layar",
+      "avg_logprob": -0.3,
+      "stt_seconds": 1.4
+    },
+    {
+      "id": "SC-002",
+      "language": "id",
+      "reference": "Cari teks error di layar",
+      "hypothesis": "Cari pegs error di layar",
+      "avg_logprob": -0.55,
+      "stt_seconds": 1.5
+    },
+    {
+      "id": "SC-003",
+      "language": "en",
+      "reference": "Find text Save on screen",
+      "hypothesis": "Find text Safe on screen",
+      "avg_logprob": -0.38,
+      "stt_seconds": 1.3
+    },
+    {
+      "id": "SC-004",
+      "language": "en",
+      "reference": "Where is the Settings menu?",
+      "hypothesis": "Where is the Settings manual?",
+      "avg_logprob": -0.61,
+      "stt_seconds": 1.7
+    },
+    {
+      "id": "SC-005",
+      "language": "mixed",
+      "reference": "Cek status komputer",
+      "hypothesis": "Jack Status Computer",
+      "avg_logprob": -0.7,
+      "stt_seconds": 1.6
+    },
+    {
+      "id": "SC-006",
+      "language": "id",
+      "reference": "Lihat daftar file di workspace",
+      "hypothesis": "Lihat daftar file di workspace"
+    },
+    {
+      "id": "SC-007",
+      "language": "mixed",
+      "reference": "Cari tombol Save di layar",
+      "hypothesis": "Cari tombol Save lalu klik"
+    },
+    {
+      "id": "SC-008",
+      "language": "id",
+      "reference": "Halo Satou",
+      "hypothesis": "Halo Satou"
+    }
+  ]
+}

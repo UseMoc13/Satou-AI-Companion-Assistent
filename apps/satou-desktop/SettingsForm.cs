@@ -1,0 +1,1162 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Runtime.InteropServices;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace Satou.Desktop;
+
+/// <summary>
+/// Local visual/runtime settings. Explicit, validated non-secret environment
+/// controls; all privileged tool, screen and cloud permission gates stay outside
+/// this UI. Changes to runtime settings require a restart of the Python core.
+/// </summary>
+internal sealed class SettingsForm : Form
+{
+    private static readonly Color Background = Color.FromArgb(22, 24, 29);
+    private static readonly Color Surface = Color.FromArgb(31, 34, 41);
+    private static readonly Color Sidebar = Color.FromArgb(26, 29, 35);
+    private static readonly Color Border = Color.FromArgb(49, 54, 65);
+    private static readonly Color Foreground = Color.FromArgb(238, 240, 245);
+    private static readonly Color Muted = Color.FromArgb(157, 164, 179);
+    private static readonly Color Accent = Color.FromArgb(190, 206, 245);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+    [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
+    private static extern int SetWindowTheme(IntPtr hwnd, string subAppName, string? subIdList);
+
+    private static void DarkNative(Control control)
+    {
+        void Apply() { try { SetWindowTheme(control.Handle, "DarkMode_Explorer", null); } catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { } }
+        control.HandleCreated += (_, _) => Apply();
+        if (control.IsHandleCreated) Apply();
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        try { int dark = 1; DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); }
+        catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
+    }
+
+    private readonly string? projectRoot;
+    private readonly Action<string> changeMode;
+    private readonly Action<int> setHeight;
+    private readonly Func<int> currentHeight;
+    private readonly Func<string> currentMode;
+    private readonly Action reloadSprites;
+    private readonly Action<string> changeAnchor;
+    private readonly Func<string> currentAnchor;
+    private readonly Action<bool> changeAlwaysOnTop;
+    private readonly Func<bool> isAlwaysOnTop;
+    private readonly Action resetPosition;
+    private readonly Action exitAvatar;
+    private readonly Func<ChatPreferences> getChatPreferences;
+    private readonly Action<ChatPreferences> setChatPreferences;
+    private readonly Func<string> getMotionMode;
+    private readonly Action<string> setMotionMode;
+    private readonly Func<string> getPack;
+    private readonly Func<string, bool> selectPack;
+    private readonly Func<DockPreferences> getDock;
+    private readonly Action<DockPreferences> setDock;
+    private readonly Action resetDock;
+    private readonly Func<BehaviorPreferences> getBehavior;
+    private readonly Action<BehaviorPreferences> setBehavior;
+    private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> initialValues;
+
+    private TrackBar? avatarSizeSlider;
+    private ComboBox? avatarModeSelector;
+    private Label? sizeValue;
+    private bool updatingSize;
+    private Action? refreshChatEditor;
+
+    public SettingsForm(string? root, Action<string> onMode,
+                        Action<int> onSetHeight, Func<int> getHeight,
+                        Func<string> getMode, Action onReload,
+                        Action<string> onAnchor, Func<string> getAnchor,
+                        Action<bool> onAlwaysOnTop, Func<bool> getAlwaysOnTop,
+                        Action onResetPosition, Action onExitAvatar,
+                        Func<ChatPreferences> getChat, Action<ChatPreferences> setChat,
+                        Func<string> getMotion, Action<string> setMotion,
+                        Func<string> currentPack, Func<string, bool> onPack,
+                        Func<DockPreferences> readDock, Action<DockPreferences> writeDock, Action onResetDock,
+                        Func<BehaviorPreferences> readBehavior, Action<BehaviorPreferences> writeBehavior)
+    {
+        projectRoot = root;
+        changeMode = onMode;
+        setHeight = onSetHeight;
+        currentHeight = getHeight;
+        currentMode = getMode;
+        reloadSprites = onReload;
+        changeAnchor = onAnchor;
+        currentAnchor = getAnchor;
+        changeAlwaysOnTop = onAlwaysOnTop;
+        isAlwaysOnTop = getAlwaysOnTop;
+        resetPosition = onResetPosition;
+        exitAvatar = onExitAvatar;
+        getChatPreferences = getChat;
+        setChatPreferences = setChat;
+        getMotionMode = getMotion;
+        setMotionMode = setMotion;
+        getPack = currentPack;
+        selectPack = onPack;
+        getDock = readDock;
+        setDock = writeDock;
+        resetDock = onResetDock;
+        getBehavior = readBehavior;
+        setBehavior = writeBehavior;
+        initialValues = SafeEnvSettings.Read(root);
+
+        Text = "Satou · Settings";
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(660, 490);
+        Size = new Size(820, 650);
+        BackColor = Background;
+        ForeColor = Foreground;
+        Font = new Font("Segoe UI", 10f);
+
+        var shell = new TableLayoutPanel {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+            BackColor = Background, Margin = Padding.Empty,
+        };
+        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 164));
+        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var navigation = new FlowLayoutPanel {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, Padding = new Padding(12, 20, 12, 12), BackColor = Sidebar,
+        };
+        navigation.Controls.Add(new Label {
+            Text = "Satou", Width = 136, Height = 30, ForeColor = Foreground,
+            Font = new Font("Segoe UI", 15f, FontStyle.Bold), Margin = Padding.Empty,
+        });
+        navigation.Controls.Add(new Label {
+            Text = "Settings", Width = 136, Height = 32, ForeColor = Muted, Margin = new Padding(0, 0, 0, 14),
+        });
+        var content = new Panel { Dock = DockStyle.Fill, BackColor = Background, Margin = Padding.Empty };
+        var pages = new List<(Panel Page, Button Button)>();
+        void SelectPage(int index)
+        {
+            for (int i = 0; i < pages.Count; i++)
+            {
+                var item = pages[i];
+                item.Page.Visible = i == index;
+                item.Button.BackColor = i == index ? Surface : Sidebar;
+                item.Button.ForeColor = i == index ? Accent : Muted;
+            }
+            pages[index].Page.BringToFront();
+            if (pages[index].Page.Name == "Chat") refreshChatEditor?.Invoke();
+        }
+        void AddPage(Panel page)
+        {
+            int index = pages.Count;
+            var button = new Button {
+                Text = page.Name, Width = 136, Height = 40, FlatStyle = FlatStyle.Flat,
+                TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0),
+                Margin = new Padding(0, 0, 0, 4), ForeColor = Muted,
+                BackColor = Sidebar, Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+            };
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = Surface;
+            button.Click += (_, _) => SelectPage(index);
+            navigation.Controls.Add(button);
+            page.Dock = DockStyle.Fill;
+            page.Visible = false;
+            content.Controls.Add(page);
+            pages.Add((page, button));
+        }
+        shell.Controls.Add(navigation, 0, 0);
+        shell.Controls.Add(content, 1, 0);
+        AddPage(BuildAppearance());
+        AddPage(BuildDock());
+        AddPage(BuildBehavior());
+        AddPage(BuildChat());
+        AddPage(BuildFields("AI Models",
+            "Model AI lokal (Ollama)",
+            "Gunakan nama model yang sudah terpasang di Ollama. Simpan, lalu restart Satou.",
+            new[] {
+                ("SATOU_MODEL_CHAT", "Chat model", "Model utama untuk percakapan.", Array.Empty<string>()),
+                ("SATOU_MODEL_FAST", "Fast model", "Model ringan untuk tugas sederhana.", Array.Empty<string>()),
+                ("SATOU_MODEL_VISION", "Vision model", "Model visual jika fitur vision diizinkan.", Array.Empty<string>()),
+                ("SATOU_MODEL_EMBED", "Embedding model", "Model embedding lokal.", Array.Empty<string>()),
+                ("SATOU_LANGUAGE", "Bahasa utama", "Bahasa untuk respons default.", new[] {"id", "en"}),
+            }));
+        AddPage(BuildFields("Voice",
+            "Speech & TTS",
+            "Pengaturan STT dan TTS lokal. F7/F8/F9 tetap berlaku.",
+            new[] {
+                ("SATOU_STT_MODEL", "Whisper model", "tiny / base / small / medium", new[] {"tiny", "base", "small", "medium"}),
+                ("SATOU_STT_LANGUAGE_MODE", "Language mode", "fixed / auto", new[] {"fixed", "auto"}),
+                ("SATOU_STT_BEAM", "STT beam size", "1–10, lebih besar bisa lebih lambat.", Array.Empty<string>()),
+                ("SATOU_TTS_BACKEND", "TTS backend", "Pilih backend suara aktif.", new[] {"auto", "supertonic", "piper", "windows"}),
+                ("SATOU_SUPERTONIC_VOICE", "Supertonic voice", "Pilih voice style F1–F5 yang tersedia di aset lokal.", new[] {"F1", "F2", "F3", "F4", "F5"}),
+                ("SATOU_SUPERTONIC_LANGUAGE", "Supertonic language", "auto / id / en / na.", new[] {"auto", "id", "en", "na"}),
+                ("SATOU_SUPERTONIC_SPEED", "Supertonic speed", "Kecepatan 0.5–2.0, default 1.05.", Array.Empty<string>()),
+                ("SATOU_SUPERTONIC_VOLUME_GAIN", "Supertonic volume gain", "Penguatan volume 0.1–2.0 (dibatasi backend).", Array.Empty<string>()),
+                ("SATOU_SUPERTONIC_STEPS", "Supertonic steps", "1–32, bergantung kualitas dan beban CPU.", Array.Empty<string>()),
+                ("SATOU_PIPER_SPEED", "Piper speed", "0.7–1.5, berpengaruh saat backend Piper aktif.", Array.Empty<string>()),
+                ("SATOU_SUPERTONIC_LIVE_STREAM", "Live Supertonic streaming", "Memainkan audio secara bertahap.", new[] {"false", "true"}),
+                ("SATOU_VOICE_CONCISE", "Concise voice", "Jawaban suara lebih singkat.", new[] {"false", "true"}),
+                ("SATOU_VOICE_MAX_TOKENS", "Voice max tokens", "Batas panjang jawaban suara.", Array.Empty<string>()),
+            }));
+        AddPage(BuildFields("Runtime",
+            "Runtime & Performance",
+            "Pengaturan performa AI; semua perubahan memerlukan restart.",
+            new[] {
+                ("SATOU_NUM_CTX", "Context window", "1024–32768 token; RAM lebih besar bila dinaikkan.", Array.Empty<string>()),
+                ("SATOU_MAX_TOKENS", "Chat max tokens", "Panjang maksimal respons teks.", Array.Empty<string>()),
+                ("SATOU_VOICE_CONCISE_MAX_TOKENS", "Concise max tokens", "Batas jawaban saat concise aktif.", Array.Empty<string>()),
+                ("SATOU_LLM_STREAMING", "LLM streaming", "Streaming jawaban model.", new[] {"false", "true"}),
+                ("SATOU_OLLAMA_KEEP_ALIVE", "Ollama keep-alive", "Contoh 5m, 30m, 1h, atau 0.", Array.Empty<string>()),
+                ("SATOU_VOICE_WARMUP", "Voice warmup", "Preload STT/LLM saat start.", new[] {"false", "true"}),
+                ("SATOU_TTS_CHUNKED", "TTS chunked", "Audio dalam potongan pendek.", new[] {"false", "true"}),
+                ("SATOU_TTS_CHUNK_CHARS", "TTS chunk characters", "40–1000 karakter per chunk.", Array.Empty<string>()),
+                ("SATOU_PROFILE", "Performance logs", "Tampilkan pengukuran performa di terminal.", new[] {"false", "true"}),
+            }));
+        AddPage(BuildControls());
+        Controls.Add(shell);
+        SelectPage(0);
+        Activated += (_, _) => refreshChatEditor?.Invoke();
+    }
+
+    private Panel NewPage(string text)
+    {
+        return new Panel { Name = text, BackColor = Background, ForeColor = Foreground, Padding = Padding.Empty };
+    }
+
+    private static FlowLayoutPanel Stack(Panel page)
+    {
+        var panel = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            WrapContents = false, AutoScroll = true,
+            Padding = new Padding(24, 20, 22, 20),
+            BackColor = Background,
+        };
+        // Reserve the scrollbar gutter consistently. Explicitly include the
+        // final control, its margin and bottom padding in the scroll extent:
+        // FlowLayoutPanel's implicit extent can omit the trailing space.
+        bool reflowing = false;
+        void Reflow()
+        {
+            if (reflowing) return;
+            reflowing = true;
+            try
+            {
+                int gutter = Math.Max(22, SystemInformation.VerticalScrollBarWidth + 6);
+                int width = Math.Max(1, panel.ClientSize.Width - panel.Padding.Horizontal - gutter);
+                panel.SuspendLayout();
+                try
+                {
+                    foreach (Control child in panel.Controls)
+                        if (child.Width != width) child.Width = width;
+                    int total = panel.Padding.Vertical + 16;
+                    foreach (Control child in panel.Controls)
+                        total += child.Height + child.Margin.Vertical;
+                    var extent = new Size(0, total);
+                    if (panel.AutoScrollMinSize != extent)
+                        panel.AutoScrollMinSize = extent;
+                }
+                finally { panel.ResumeLayout(); }
+            }
+            finally { reflowing = false; }
+        }
+        panel.SizeChanged += (_, _) => Reflow();
+        panel.ControlAdded += (_, _) => Reflow();
+        panel.ControlRemoved += (_, _) => Reflow();
+        panel.Layout += (_, _) => Reflow();
+        DarkNative(panel);
+        page.Controls.Add(panel);
+        return panel;
+    }
+
+    private static Label TextLine(string text, int height, bool heading = false)
+    {
+        return new Label
+        {
+            Text = text, Width = 570, Height = height,
+            AutoEllipsis = false,
+            ForeColor = heading ? Foreground : Muted,
+            Font = new Font("Segoe UI", heading ? 11f : 9.5f,
+                            heading ? FontStyle.Bold : FontStyle.Regular),
+            TextAlign = ContentAlignment.MiddleLeft,
+            Margin = new Padding(0, 0, 0, 6),
+        };
+    }
+
+    private static Button MakeButton(string name, EventHandler handler)
+    {
+        var result = new Button
+        {
+            Text = name, Width = 564, Height = 39, Cursor = Cursors.Hand,
+            BackColor = Surface, ForeColor = Foreground,
+            FlatStyle = FlatStyle.Flat, Margin = new Padding(0, 4, 0, 5),
+        };
+        result.FlatAppearance.BorderColor = Border;
+        result.FlatAppearance.MouseOverBackColor = Color.FromArgb(42, 47, 57);
+        result.FlatAppearance.MouseDownBackColor = Color.FromArgb(49, 54, 65);
+        result.Click += handler;
+        return result;
+    }
+
+    private static ComboBox MakeChoice(string[] items, int selected)
+    {
+        var box = new ComboBox {
+            Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList,
+            BackColor = Surface, ForeColor = Foreground, FlatStyle = FlatStyle.Flat,
+            DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 26, IntegralHeight = true,
+        };
+        box.Items.AddRange(items);
+        box.SelectedIndex = selected;
+        box.DrawItem += (_, e) =>
+        {
+            if (e.Index < 0) return;
+            bool highlighted = (e.State & DrawItemState.Selected) != 0;
+            using var brush = new SolidBrush(highlighted ? Color.FromArgb(51, 61, 81) : Surface);
+            e.Graphics.FillRectangle(brush, e.Bounds);
+            var bounds = new Rectangle(e.Bounds.X + 8, e.Bounds.Y, Math.Max(0, e.Bounds.Width - 12), e.Bounds.Height);
+            TextRenderer.DrawText(e.Graphics, box.GetItemText(box.Items[e.Index]), box.Font, bounds,
+                Foreground, TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+        };
+        DarkNative(box);
+        return box;
+    }
+
+    private static Control SettingRow(string label, string detail, Control editor, int height = 64)
+    {
+        var row = new TableLayoutPanel {
+            Width = 560, Height = height, ColumnCount = 2, RowCount = 1,
+            BackColor = Surface, Padding = new Padding(12, 8, 12, 8),
+            Margin = new Padding(0, 0, 0, 4),
+        };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var copy = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
+            Margin = new Padding(0, 0, 10, 0), BackColor = Surface };
+        copy.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
+        copy.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        copy.Controls.Add(new Label { Text = label, Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+            ForeColor = Foreground, Dock = DockStyle.Fill, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
+        copy.Controls.Add(new Label { Text = detail, Font = new Font("Segoe UI", 8.5f), ForeColor = Muted,
+            Dock = DockStyle.Fill, Margin = Padding.Empty }, 0, 1);
+        var host = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = Surface };
+        editor.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+        editor.Dock = DockStyle.Top;
+        void Center() { editor.Dock = DockStyle.None; editor.Bounds = new Rectangle(0,
+            Math.Max(0, (host.ClientSize.Height - editor.PreferredSize.Height) / 2),
+            host.ClientSize.Width, editor.PreferredSize.Height); }
+        host.Controls.Add(editor);
+        host.SizeChanged += (_, _) => Center();
+        Center();
+        row.Controls.Add(copy, 0, 0);
+        row.Controls.Add(host, 1, 0);
+        return row;
+    }
+
+    private Panel BuildChat()
+    {
+        var page = NewPage("Chat");
+        // The settings fields scroll independently of the action footer.
+        // Neither Apply nor Reset depends on FlowLayoutPanel's scroll extent.
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2,
+            Margin = Padding.Empty, Padding = Padding.Empty, BackColor = Background,
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
+        var scrollHost = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        var panel = Stack(scrollHost);
+        var footer = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2,
+            Margin = Padding.Empty, Padding = new Padding(24, 7, 22, 10),
+            BackColor = Sidebar,
+        };
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+        footer.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+        footer.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        footer.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        var feedback = new Label
+        {
+            Text = "Perubahan berlaku tanpa restart Satou.",
+            Dock = DockStyle.Fill, Margin = Padding.Empty,
+            ForeColor = Muted, TextAlign = ContentAlignment.MiddleLeft,
+            AutoEllipsis = true, Font = new Font("Segoe UI", 9f),
+        };
+        footer.Controls.Add(feedback, 0, 0);
+        footer.SetColumnSpan(feedback, 2);
+        layout.Controls.Add(scrollHost, 0, 0);
+        layout.Controls.Add(footer, 0, 1);
+        page.Controls.Add(layout);
+        var pref = getChatPreferences();
+        panel.Controls.Add(TextLine("Chat & subtitle", 34, true));
+        panel.Controls.Add(TextLine("Atur cara jawaban tampil dan ukuran jendela percakapan.", 32));
+        panel.Controls.Add(TextLine("TAMPILAN", 25, true));
+        var mode = MakeChoice(new[] { "Instant saat suara mulai", "Sinkron suara", "Setelah suara selesai",
+            "Langsung saat teks tersedia", "Typewriter" },
+            pref.RevealMode switch { "sync" => 1, "after" => 2, "immediate" => 3, "typewriter" => 4, _ => 0 });
+        panel.Controls.Add(SettingRow("Tampilan jawaban", "Waktu dan cara teks muncul.", mode));
+        NumericUpDown Number(int min, int max, int value)
+        {
+            var n = new NumericUpDown { Minimum = min, Maximum = max, Value = value,
+                Width = 140, BackColor = Background, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle };
+            DarkNative(n);
+            return n;
+        }
+        var speed = Number(5, 60, pref.RevealSpeed);
+        panel.Controls.Add(SettingRow("Kecepatan teks", "Karakter/detik · typewriter / estimasi.", speed));
+        var auto = MakeChoice(new[] { "Saat F9 mulai merekam", "Saat model menjawab", "Manual / klik kanan" },
+            pref.EffectiveVoiceOpenMode switch { "answer" => 1, "manual" => 2, _ => 0 });
+        panel.Controls.Add(SettingRow("Buka chat voice", "Auto-open tanpa mengambil fokus.", auto));
+        var reopen = MakeChoice(new[] { "Lanjutkan tampilan terakhir", "Halaman kosong + riwayat", "Kosongkan seluruh chat" },
+            pref.ReopenMode switch { "blank" => 1, "clear" => 2, _ => 0 });
+        panel.Controls.Add(SettingRow("Saat chat ditutup", "Atur tampilan ketika dibuka lagi.", reopen, 72));
+        panel.Controls.Add(TextLine("Kosongkan chat hanya menghapus riwayat tampilan, bukan memory AI.", 36));
+        panel.Controls.Add(TextLine("UKURAN JENDELA", 28, true));
+        var size = MakeChoice(new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
+        panel.Controls.Add(SettingRow("Mode ukuran", "Adaptive tumbuh mengikuti jawaban.", size));
+        var width = Number(330, 1100, pref.Width);
+        var height = Number(180, 900, pref.Height);
+        var minimum = Number(180, 900, pref.AdaptiveMinHeight);
+        panel.Controls.Add(SettingRow("Lebar", "330–1100 px.", width, 58));
+        panel.Controls.Add(SettingRow("Tinggi fixed", "Juga berlaku untuk Show All.", height, 58));
+        panel.Controls.Add(SettingRow("Tinggi min. adaptive", "Batas awal tinggi otomatis.", minimum, 58));
+        var note = TextLine("Tarik sisi atau sudut untuk resize. Tinggi manual Adaptive berlaku hingga chat atau halaman berikutnya.", 52);
+        // Fit the whole wrapped note at the current pane width and DPI.
+        void FitResizeNote()
+        {
+            int textHeight = TextRenderer.MeasureText(note.Text, note.Font,
+                new Size(Math.Max(1, note.Width), 0),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.TextBoxControl).Height;
+            int desired = Math.Max(52, textHeight + 12);
+            if (note.Height != desired) note.Height = desired;
+        }
+        note.SizeChanged += (_, _) => FitResizeNote();
+        note.FontChanged += (_, _) => FitResizeNote();
+        note.Margin = new Padding(0, 6, 0, 12);
+        panel.Controls.Add(note);
+        FitResizeNote();
+        ChatPreferences? lastLoaded = null;
+        var apply = MakeButton("Terapkan perubahan", (_, _) =>
+        {
+            setChatPreferences(new ChatPreferences(
+                new[] { "instant", "sync", "after", "immediate", "typewriter" }[mode.SelectedIndex],
+                size.SelectedIndex == 1 ? "adaptive" : "fixed", (int)width.Value, (int)height.Value,
+                (int)speed.Value, auto.SelectedIndex == 0, (int)minimum.Value,
+                new[] { "recording", "answer", "manual" }[auto.SelectedIndex],
+                new[] { "keep", "blank", "clear" }[reopen.SelectedIndex]));
+            refreshChatEditor?.Invoke();
+            feedback.Text = "Pengaturan diterapkan. Tidak perlu restart Satou.";
+        });
+        apply.BackColor = Accent;
+        apply.ForeColor = Background;
+        apply.FlatAppearance.BorderSize = 0;
+        apply.FlatAppearance.MouseOverBackColor = Color.FromArgb(212, 224, 250);
+        apply.Dock = DockStyle.Fill;
+        apply.Margin = new Padding(6, 0, 0, 0);
+        footer.Controls.Add(apply, 1, 1);
+        var reset = MakeButton("Reset tampilan chat", (_, _) =>
+        {
+            setChatPreferences(ChatPreferences.Default);
+            // Force refresh even if preferences were already default but the
+            // user edited controls without applying them.
+            lastLoaded = null;
+            refreshChatEditor?.Invoke();
+            feedback.Text = "Pengaturan chat dikembalikan ke default.";
+        });
+        reset.Dock = DockStyle.Fill;
+        reset.Margin = new Padding(0, 0, 6, 0);
+        footer.Controls.Add(reset, 0, 1);
+        refreshChatEditor = () =>
+        {
+            var value = getChatPreferences();
+            if (value == lastLoaded) return;
+            lastLoaded = value;
+            mode.SelectedIndex = value.RevealMode switch { "sync" => 1, "after" => 2, "immediate" => 3, "typewriter" => 4, _ => 0 };
+            size.SelectedIndex = value.SizeMode == "adaptive" ? 1 : 0;
+            width.Value = value.Width; height.Value = value.Height; minimum.Value = value.AdaptiveMinHeight;
+            speed.Value = value.RevealSpeed;
+            auto.SelectedIndex = value.EffectiveVoiceOpenMode switch { "answer" => 1, "manual" => 2, _ => 0 };
+            reopen.SelectedIndex = value.ReopenMode switch { "blank" => 1, "clear" => 2, _ => 0 };
+        };
+        return page;
+    }
+
+    private Panel BuildBehavior()
+    {
+        var page = NewPage("Behavior");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Expression & Event Rules", 42, true));
+        panel.Controls.Add(TextLine(
+            "Tentukan event yang boleh memicu ekspresi. Tidak mengubah mikrofon, pemrosesan AI, izin tools, maupun voice.", 82));
+
+        var modes = new[] { "events", "adaptive-preview" };
+        var current = getBehavior();
+        var mode = MakeChoice(new[] {
+            "Event Rules · stabil (direkomendasikan)",
+            "Adaptive Preview · state-aware (belum AI)"
+        }, Array.IndexOf(modes, current.ExpressionMode));
+        mode.SelectedIndexChanged += (_, _) =>
+        {
+            if (mode.SelectedIndex >= 0)
+                setBehavior(getBehavior() with { ExpressionMode = modes[mode.SelectedIndex] });
+        };
+        panel.Controls.Add(SettingRow("Mode ekspresi",
+            "Adaptive Preview saat ini tetap menggunakan aturan event; inferensi kontekstual belum aktif.",
+            mode, 98));
+
+        void Toggle(string label, string description, bool value,
+            Func<BehaviorPreferences, bool, BehaviorPreferences> update)
+        {
+            var check = new CheckBox {
+                Text = "Aktif", Checked = value, AutoSize = true,
+                ForeColor = Foreground, BackColor = Surface
+            };
+            check.CheckedChanged += (_, _) =>
+                setBehavior(update(getBehavior(), check.Checked));
+            panel.Controls.Add(SettingRow(label, description, check, 86));
+        }
+
+        Toggle("Master reaksi", "Mengizinkan reaksi sementara karena interaksi lokal.",
+            current.EnableReactions, (p, v) => p with { EnableReactions = v });
+        panel.Controls.Add(TextLine("EVENT INTERAKSI", 30, true));
+        Toggle("Klik avatar", "Klik singkat menampilkan surprised/grin.",
+            current.EnableClickReactions, (p, v) => p with { EnableClickReactions = v });
+        Toggle("Panggil avatar", "Saat karakter dipanggil dari dock.",
+            current.OnSummoned, (p, v) => p with { OnSummoned = v });
+        Toggle("Chat dibuka", "Saat membuka panel chat.",
+            current.OnChatOpened, (p, v) => p with { OnChatOpened = v });
+        Toggle("Ganti model visual", "Setelah mengganti karakter aktif.",
+            current.OnModelSwitched, (p, v) => p with { OnModelSwitched = v });
+        panel.Controls.Add(TextLine("EVENT VOICE", 30, true));
+        Toggle("F9 · Recording", "Ekspresi attentive saat merekam.",
+            current.OnRecording, (p, v) => p with { OnRecording = v });
+        Toggle("Processing", "Ekspresi thinking saat memproses.",
+            current.OnProcessing, (p, v) => p with { OnProcessing = v });
+        Toggle("Confirmation", "Ekspresi concerned/confused saat konfirmasi.",
+            current.OnConfirming, (p, v) => p with { OnConfirming = v });
+        Toggle("Speaking", "Ekspresi attentive; audio dan mouth sprite tetap berjalan.",
+            current.OnSpeaking, (p, v) => p with { OnSpeaking = v });
+        panel.Controls.Add(TextLine("IDLE", 30, true));
+        Toggle("Blink", "Kedipan saat idle; berhenti pada Static Mode.",
+            current.EnableBlink, (p, v) => p with { EnableBlink = v });
+        panel.Controls.Add(TextLine(
+            "Prioritas Voice > event interaksi > Idle. Capri Desktop menggunakan sprite animasi asli; CapriCore menggunakan PNG ekspresi statis.", 92));
+        panel.Controls.Add(TextLine(
+            "Adaptive Preview menyiapkan pengaturan untuk AI kontekstual nanti. Saat ini belum menganalisis emosi teks atau mengaktifkan model tambahan.", 92));
+        return page;
+    }
+
+    private Panel BuildDock()
+    {
+        var page = NewPage("Desktop Dock");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Desktop Dock", 38, true));
+        panel.Controls.Add(TextLine("Menu independen dari karakter. Klik kiri Menu untuk Settings, klik kanan untuk chat.", 52));
+        var themes = new[] { "dark", "light", "violet", "glass", "capricorn", "cyberchip" };
+        var theme = MakeChoice(new[] { "Midnight", "Light", "Violet", "Graphite", "Capricorn Inspired", "Cyberchip" }, Array.IndexOf(themes, getDock().Theme));
+        theme.SelectedIndexChanged += (_, _) => { if (theme.SelectedIndex >= 0) setDock(getDock() with { Theme = themes[theme.SelectedIndex] }); };
+        panel.Controls.Add(SettingRow("Tema / desain",
+            "Capricorn: pink & crimson. Cyberchip: cyan & teal, tanpa aksen pink.",
+            theme, 96));
+        var orientations = new[] { "horizontal", "vertical" };
+        var orientation = MakeChoice(new[] { "Horizontal", "Vertical" }, Array.IndexOf(orientations, getDock().Orientation));
+        orientation.SelectedIndexChanged += (_, _) => { if (orientation.SelectedIndex >= 0) setDock(getDock() with { Orientation = orientations[orientation.SelectedIndex] }); };
+        panel.Controls.Add(SettingRow("Orientasi",
+            "Urutan kontrol tetap sama dalam Horizontal maupun Vertical.", orientation, 78));
+        var directions = new[] { "bottom-to-top", "top-to-bottom", "stacked" };
+        var direction = MakeChoice(
+            new[] { "Bawah → Atas (-90°)", "Atas → Bawah (+90°)",
+                    "Huruf ke bawah (C / a / p / r / i)" },
+            Array.IndexOf(directions, getDock().VerticalTextDirection));
+        direction.SelectedIndexChanged += (_, _) =>
+        {
+            if (direction.SelectedIndex >= 0)
+                setDock(getDock() with {
+                    VerticalTextDirection = directions[direction.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Arah teks vertikal",
+            "Putar teks atau susun tiap huruf rapat ke bawah.", direction, 92));
+        var initial = getDock().Collapsed ? 2 : getDock().Compact ? 1 : 0;
+        var layoutMode = MakeChoice(new[] {
+            "Normal · nama & seluruh tombol",
+            "Compact · tanpa nama, tombol lengkap",
+            "Collapsed · hanya tombol expand"
+        },initial);
+        layoutMode.SelectedIndexChanged += (_, _) => {
+            if (layoutMode.SelectedIndex < 0) return;
+            setDock(getDock() with {
+                Compact = layoutMode.SelectedIndex == 1 ||
+                          (layoutMode.SelectedIndex == 2 && getDock().Compact),
+                Collapsed = layoutMode.SelectedIndex == 2
+            });
+        };
+        panel.Controls.Add(SettingRow("Tampilan dock",
+            "Compact seperti referensi. Minus pada dock tetap untuk minimize.",layoutMode,96));
+        panel.Controls.Add(TextLine("Klik kanan tombol minus/plus pada dock untuk berpindah Normal ↔ Compact. Klik kiri untuk minimize/expand.",60));
+        var scale = new NumericUpDown { Minimum = 70, Maximum = 180, Increment = 5, Value = getDock().ScalePercent,
+            BackColor = Surface, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle, Width = 110 };
+        DarkNative(scale);
+        var sizes = new[] { 85, 100, 120, 140 };
+        int SizeIndex() { int i = Array.IndexOf(sizes, (int)scale.Value); return i >= 0 ? i : 4; }
+        var sizePreset = MakeChoice(new[] { "Small · 85%", "Medium · 100%", "Large · 120%", "XL · 140%", "Custom" }, SizeIndex());
+        sizePreset.SelectedIndexChanged += (_, _) => { if (sizePreset.SelectedIndex >= 0 && sizePreset.SelectedIndex < sizes.Length) scale.Value = sizes[sizePreset.SelectedIndex]; };
+        scale.ValueChanged += (_, _) => {
+            sizePreset.SelectedIndex = SizeIndex();
+            setDock(getDock() with { ScalePercent = (int)scale.Value });
+        };
+        panel.Controls.Add(SettingRow("Preset ukuran", "Pilih ukuran cepat atau Custom.", sizePreset, 72));
+        panel.Controls.Add(SettingRow("Skala dock (%)", "70–180%. Berlaku juga pada dock minimized.", scale, 82));
+        var opacity = new NumericUpDown { Minimum = 70, Maximum = 100, Increment = 5, Value = getDock().OpacityPercent,
+            BackColor = Surface, ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle, Width = 110 };
+        DarkNative(opacity);
+        opacity.ValueChanged += (_, _) => setDock(getDock() with { OpacityPercent = (int)opacity.Value });
+        panel.Controls.Add(SettingRow("Opacity (%)", "70–100%. Transparansi seluruh dock.", opacity, 72));
+        var glows = new[] { "off", "low", "medium", "high" };
+        var glow = MakeChoice(new[] { "Off", "Low", "Medium", "High" }, Array.IndexOf(glows, getDock().Glow));
+        glow.SelectedIndexChanged += (_, _) => { if (glow.SelectedIndex >= 0) setDock(getDock() with { Glow = glows[glow.SelectedIndex] }); };
+        panel.Controls.Add(SettingRow("Highlight hover", "Intensitas garis aksen saat pointer di tombol.", glow, 82));
+        void Toggle(string label, string detail, bool initial, Action<bool> change)
+        {
+            var box = new CheckBox { Text = "Aktif", Checked = initial, ForeColor = Foreground, BackColor = Surface, AutoSize = true };
+            box.CheckedChanged += (_, _) => change(box.Checked);
+            panel.Controls.Add(SettingRow(label, detail, box, 78));
+        }
+        Toggle("Nama model", "Tampilkan nama karakter aktif di dock.", getDock().ShowName,
+            v => setDock(getDock() with { ShowName = v }));
+        var nameModes = new[] { "first-word", "full", "custom" };
+        var nameChoice = MakeChoice(new[] {
+            "Kata pertama (default · Capri)", "Nama lengkap (Capri Desktop)",
+            "Nama sendiri (rename)"
+        }, Array.IndexOf(nameModes,getDock().NameMode));
+        nameChoice.SelectedIndexChanged += (_, _) =>
+        {
+            if (nameChoice.SelectedIndex >= 0)
+                setDock(getDock() with { NameMode = nameModes[nameChoice.SelectedIndex] });
+        };
+        panel.Controls.Add(SettingRow("Aturan nama dock",
+            "Hanya label visual, tidak mengubah AI, voice atau karakter.",
+            nameChoice, 94));
+        var customName = new TextBox {
+            Text = getDock().CustomName, MaxLength = 32,
+            BackColor = Surface, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle, Width = 200
+        };
+        DarkNative(customName);
+        customName.TextChanged += (_, _) =>
+        {
+            var value = customName.Text.Trim();
+            if (DockPreferences.ValidCustomName(value))
+                setDock(getDock() with { CustomName = value });
+        };
+        panel.Controls.Add(SettingRow("Rename nama dock",
+            "Untuk Nama sendiri. 1–32 huruf/angka dan spasi.",
+            customName, 82));
+        panel.Controls.Add(TextLine(
+            "Nama kosong akan menggunakan kata pertama. Nama custom tidak mengubah personality atau memory AI.",
+            64));
+        var spawnSides = new[] { "auto", "top", "bottom", "left", "right" };
+        var spawn = MakeChoice(new[] {
+            "Otomatis (horizontal atas, vertikal kiri)", "Atas dock",
+            "Bawah dock", "Kiri dock", "Kanan dock"
+        }, Array.IndexOf(spawnSides, getDock().SpawnSide));
+        spawn.SelectedIndexChanged += (_, _) =>
+        {
+            if (spawn.SelectedIndex >= 0)
+                setDock(getDock() with { SpawnSide = spawnSides[spawn.SelectedIndex] });
+        };
+        panel.Controls.Add(SettingRow("Area spawn avatar",
+            "Jika sisi pilihan tidak muat, sistem mencari sisi aman.",
+            spawn, 98));
+        Toggle("Indikator status", "Tampilkan titik status voice.", getDock().ShowStatus,
+            v => setDock(getDock() with { ShowStatus = v }));
+        Toggle("Kunci posisi", "Mencegah dock tergeser secara tidak sengaja.", getDock().LockPosition,
+            v => setDock(getDock() with { LockPosition = v }));
+        Toggle("Selalu di atas", "Khusus dock, terpisah dari avatar.", getDock().TopMost,
+            v => setDock(getDock() with { TopMost = v }));
+        Toggle("Avatar saat startup", "Jika mati, hanya dock yang terlihat saat mulai.", getDock().StartVisible,
+            v => setDock(getDock() with { StartVisible = v }));
+        var modes = new[] { "recall-hide", "toggle" };
+        var summon = MakeChoice(new[] { "Panggil dulu, lalu sembunyikan", "Langsung tampil / sembunyi" }, Array.IndexOf(modes, getDock().SummonMode));
+        summon.SelectedIndexChanged += (_, _) => { if (summon.SelectedIndex >= 0) setDock(getDock() with { SummonMode = modes[summon.SelectedIndex] }); };
+        panel.Controls.Add(SettingRow("Tombol panggil", "Panggil avatar ke atas dock atau sembunyikan.", summon, 90));
+        panel.Controls.Add(MakeButton("Reset posisi dock & panggil avatar", (_, _) => resetDock()));
+        panel.Controls.Add(TextLine(
+            "Vertical memakai shell, urutan tombol dan aksen yang konsisten dengan Horizontal. Nama diputar dan dock tetap ramping. Pengaturan tersimpan otomatis.",
+            90));
+        return page;
+    }
+
+    private Panel BuildAppearance()
+    {
+        var page = NewPage("Appearance");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Appearance", 38, true));
+        panel.Controls.Add(TextLine(
+            "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 35));
+        panel.Controls.Add(TextLine("Model visual", 28, true));
+        var packChoice = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList, Height = 32,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground,
+        };
+        DarkNative(packChoice);
+        string NoteFor(string id) => id switch
+        {
+            "capri-desktop" => "Capri Desktop (utama): sprite animasi asli. Credit: lachydotmcg/capri-desktop; nonkomersial.",
+            "capri-core" => "CapriCore: model terpisah, ekspresi PNG dan pose statis. Credit: CapriChooms/CapriCore; cek hak artwork.",
+            _ => "Pilih karakter. AI, voice dan memory tetap sama."
+        };
+        var packNote = TextLine(NoteFor(getPack()), 78);
+        var ids = new List<string>();
+        bool filling = false;
+        void RefreshPacks()
+        {
+            filling = true;
+            try
+            {
+                ids.Clear();
+                ids.Add("default");
+                ids.AddRange(AvatarPackStore.List(projectRoot));
+                packChoice.Items.Clear();
+                foreach (var id in ids)
+                    packChoice.Items.Add(id switch {
+                        "default" => "Satou / model lama",
+                        "capri-desktop" => "Capri Desktop ★ utama (animated)",
+                        "capri-core" => "CapriCore (expressions + poses)",
+                        _ => id
+                    });
+                packChoice.SelectedIndex = Math.Max(0, ids.IndexOf(getPack()));
+            }
+            finally { filling = false; }
+        }
+        RefreshPacks();
+        packChoice.SelectedIndexChanged += (_, _) =>
+        {
+            if (filling || packChoice.SelectedIndex < 0) return;
+            if (!selectPack(ids[packChoice.SelectedIndex]))
+            {
+                packNote.Text = "Model tidak valid atau aset hilang. Model sebelumnya dipertahankan.";
+                RefreshPacks();
+            }
+            else packNote.Text = NoteFor(getPack());
+        };
+        panel.Controls.Add(SettingRow("Karakter aktif", "Satu karakter dimuat pada satu waktu.", packChoice, 88));
+        panel.Controls.Add(MakeButton("+ Tambah model (folder manifest)", (_, _) =>
+        {
+            if (projectRoot == null) return;
+            using var picker = new FolderBrowserDialog { Description = "Pilih folder model PNG dengan manifest.json" };
+            if (picker.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                var id = AvatarPackStore.Import(projectRoot, picker.SelectedPath);
+                bool activated = selectPack(id);
+                packNote.Text = activated ? "Model ditambahkan: " + id : "Model diimpor, tetapi belum aktif.";
+            }
+            catch (Exception ex) when (AvatarPackStore.Expected(ex))
+            { packNote.Text = "Impor gagal. Periksa format, nama folder, aset dan duplikat."; }
+            RefreshPacks();
+        }));
+        panel.Controls.Add(MakeButton("Hapus model dari daftar", (_, _) =>
+        {
+            if (projectRoot == null || packChoice.SelectedIndex <= 0) return;
+            var id = ids[packChoice.SelectedIndex];
+            if (id == AvatarPackStore.CorePackId)
+            {
+                packNote.Text = "CapriCore dikelola lewat importer. Tidak dapat diarsipkan dari daftar ini; artwork Capri Desktop tetap aman.";
+                return;
+            }
+            if (id == "capri-desktop" && AvatarPackStore.CoreAvailable(projectRoot))
+            {
+                packNote.Text = "Capri Desktop dilindungi karena menyimpan aset lokal CapriCore. Hapus model custom lain melalui tombol ini; dua model Capri tetap aman.";
+                return;
+            }
+            if (MessageBox.Show(this, "Keluarkan model dari daftar? File dipindahkan ke folder arsip lokal.",
+                "Satou", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                if (getPack() == id && !selectPack("default")) return;
+                AvatarPackStore.Archive(projectRoot, id);
+                packNote.Text = "Model dipindahkan ke arsip lokal: " + id;
+            }
+            catch (Exception ex) when (AvatarPackStore.Expected(ex))
+            { packNote.Text = "Model tidak dapat diarsipkan."; }
+            RefreshPacks();
+        }));
+        panel.Controls.Add(MakeButton("Refresh daftar model", (_, _) => RefreshPacks()));
+        panel.Controls.Add(packNote);
+        panel.Controls.Add(TextLine("CAPRI DESKTOP · KELUARGA POSE", 30, true));
+        var capriPoseIds = new[] { CapriPoseFamily.Modern, CapriPoseFamily.Classic };
+        var capriPose = MakeChoice(new[] {
+            "Modern · ramping (idle 60 frame, 24 FPS)",
+            "Classic · aksi/gerakan (idle 16 frame, 8 FPS)"
+        }, getBehavior().CapriDesktopPose == CapriPoseFamily.Classic ? 1 : 0);
+        capriPose.SelectedIndexChanged += (_, _) =>
+        {
+            if (capriPose.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriDesktopPose = capriPoseIds[capriPose.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Preset pose Capri Desktop",
+            "Modern mengunci idle/blink/mouth 116 px. Classic mengunci idle/grin/arrive/mouth 240 px. Tidak memengaruhi CapriCore.",
+            capriPose, 104));
+        panel.Controls.Add(TextLine(
+            "Modern (default) mempertahankan tampilan ramping. Reaksi klik menggunakan gerakan ringan, bukan grin Classic. Preset tersimpan otomatis.",
+            80));
+        var lipModes = new[] {
+            CapriLipSync.Chunk, CapriLipSync.Continuous, CapriLipSync.Off
+        };
+        var lipMode = MakeChoice(new[] {
+            "Chunk-aware · mengikuti awal potongan TTS",
+            "Continuous · mulut bergerak selama Speaking",
+            "Off · mulut diam"
+        }, Array.IndexOf(lipModes, getBehavior().CapriMouthMode));
+        lipMode.SelectedIndexChanged += (_, _) =>
+        {
+            if (lipMode.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriMouthMode = lipModes[lipMode.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Gerakan mulut Capri",
+            "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
+            lipMode, 108));
+
+        var animateLeave = new CheckBox {
+            Text = "Aktif", Checked = getBehavior().AnimateDockExit,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground
+        };
+        animateLeave.CheckedChanged += (_, _) =>
+            setBehavior(getBehavior() with {
+                AnimateDockExit = animateLeave.Checked
+            });
+        panel.Controls.Add(SettingRow("Animasi sembunyikan ke dock",
+            "Classic memakai leave.png asli (12 frame). Modern fade-out tanpa mengubah sudut tubuh. Static, voice aktif, atau mode Off langsung menyembunyikan karakter.",
+            animateLeave, 110));
+
+        panel.Controls.Add(TextLine("TRANSIT / TELEPORT FX", 30, true));
+        panel.Controls.Add(TextLine(
+            "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
+        var effectStyles = new[] { "off", "fade", "electric", "glitch" };
+        var effectLabels = new[] {
+            "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
+            "Glitch teleport · pixel distortion"
+        };
+        var capriFx = MakeChoice(effectLabels,
+            Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
+        capriFx.SelectedIndexChanged += (_, _) =>
+        {
+            if (capriFx.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitCapriStyle = effectStyles[capriFx.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Efek Capri Desktop",
+            "Bawaan Electric link (magenta). Dipakai saat summon, hide dan recall sesuai scope.",
+            capriFx, 95));
+
+        var otherFx = MakeChoice(effectLabels,
+            Array.IndexOf(effectStyles, getBehavior().TransitOtherStyle));
+        otherFx.SelectedIndexChanged += (_, _) =>
+        {
+            if (otherFx.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitOtherStyle = effectStyles[otherFx.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Efek model visual lain",
+            "Termasuk CapriCore, model Satou lama, dan model PNG custom. Bawaan Minimal fade.",
+            otherFx, 94));
+
+        var scopes = new[] { "all", "summon-hide", "recall" };
+        var scope = MakeChoice(new[] {
+            "Semua · summon, hide dan recall",
+            "Summon + hide saja", "Recall saja"
+        }, Array.IndexOf(scopes, getBehavior().TransitScope));
+        scope.SelectedIndexChanged += (_, _) =>
+        {
+            if (scope.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitScope = scopes[scope.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Berlaku untuk",
+            "Jika event di luar cakupan, avatar berpindah secara instan tanpa efek.",
+            scope, 90));
+
+        var fxSpeeds = new[] { "fast", "normal", "dramatic" };
+        var speedFx = MakeChoice(new[] {
+            "Fast", "Normal", "Dramatic"
+        }, Array.IndexOf(fxSpeeds, getBehavior().TransitSpeed));
+        speedFx.SelectedIndexChanged += (_, _) =>
+        {
+            if (speedFx.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitSpeed = fxSpeeds[speedFx.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Durasi teleport",
+            "Kecepatan hanya memengaruhi FX; Classic leave tetap menyelesaikan 12 frame.",
+            speedFx, 92));
+
+        var fxIntensities = new[] { "low", "medium", "high" };
+        var intensity = MakeChoice(new[] {
+            "Low · hemat efek", "Medium", "High · spark lebih banyak"
+        }, Array.IndexOf(fxIntensities, getBehavior().TransitIntensity));
+        intensity.SelectedIndexChanged += (_, _) =>
+        {
+            if (intensity.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    TransitIntensity = fxIntensities[intensity.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Intensitas",
+            "Mengatur jumlah arc/partikel; Static Mode tetap mematikan animasi.",
+            intensity, 90));
+
+
+        panel.Controls.Add(TextLine("Ukuran tampilan (preset)", 28, true));
+
+        avatarModeSelector = new ComboBox
+        {
+            Width = 564, Height = 32, DropDownStyle = ComboBoxStyle.DropDownList,
+            BackColor = Surface, ForeColor = Foreground,
+            FlatStyle = FlatStyle.Flat,
+        };
+        avatarModeSelector.Items.AddRange(new object[] { "Chibi 2D", "Full-size 2D" });
+        avatarModeSelector.SelectedIndex = currentMode() == "full" ? 1 : 0;
+        DarkNative(avatarModeSelector);
+        avatarModeSelector.SelectedIndexChanged += (_, _) =>
+        {
+            if (updatingSize || avatarModeSelector == null) return;
+            changeMode(avatarModeSelector.SelectedIndex == 0 ? "chibi" : "full");
+            NotifyAvatarSize(currentMode(), currentHeight());
+        };
+        panel.Controls.Add(avatarModeSelector);
+        panel.Controls.Add(TextLine("Ukuran karakter", 30, true));
+
+        var controls = new TableLayoutPanel
+        {
+            Width = 564, Height = 54, ColumnCount = 4,
+            Margin = new Padding(0, 0, 0, 6),
+            BackColor = Background,
+        };
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 42));
+        controls.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
+        var minus = MakeButton("−", (_, _) => AdjustSize(-20));
+        minus.Dock = DockStyle.Fill;
+        minus.Width = 40;
+        var plus = MakeButton("+", (_, _) => AdjustSize(+20));
+        plus.Dock = DockStyle.Fill;
+        plus.Width = 40;
+        avatarSizeSlider = new TrackBar
+        {
+            Minimum = 80, Maximum = 600, Value = 200,
+            TickStyle = TickStyle.None, AutoSize = false,
+            Height = 32, Dock = DockStyle.Fill,
+            BackColor = Background, SmallChange = 10, LargeChange = 20,
+        };
+        avatarSizeSlider.ValueChanged += (_, _) =>
+        {
+            if (!updatingSize) setHeight(avatarSizeSlider.Value);
+        };
+        sizeValue = new Label
+        {
+            Dock = DockStyle.Fill, ForeColor = Foreground,
+            TextAlign = ContentAlignment.MiddleRight, Text = "200 px",
+        };
+        controls.Controls.Add(minus, 0, 0);
+        controls.Controls.Add(avatarSizeSlider, 1, 0);
+        controls.Controls.Add(plus, 2, 0);
+        controls.Controls.Add(sizeValue, 3, 0);
+        panel.Controls.Add(controls);
+        panel.Controls.Add(MakeButton("Reset ukuran karakter", (_, _) =>
+            setHeight(currentMode() == "chibi" ? 200 : 450)));
+        NotifyAvatarSize(currentMode(), currentHeight());
+
+        panel.Controls.Add(TextLine("Animasi & performa", 30, true));
+        var motionModes = new[] { "balanced", "eco", "static" };
+        var motion = MakeChoice(new[] { "Balanced (default)", "Eco / Reduced motion", "Static / tanpa animasi" },
+            Math.Max(0, Array.IndexOf(motionModes, getMotionMode())));
+        motion.SelectedIndexChanged += (_, _) =>
+        {
+            if (motion.SelectedIndex >= 0) setMotionMode(motionModes[motion.SelectedIndex]);
+        };
+        panel.Controls.Add(SettingRow("Mode animasi",
+            "Eco mengurangi redraw. Static tetap berubah saat fase voice berganti.", motion, 90));
+        panel.Controls.Add(TextLine("Posisi dan jendela", 30, true));
+        var anchor = new ComboBox
+        {
+            Width = 564, DropDownStyle = ComboBoxStyle.DropDownList,
+            BackColor = Surface, ForeColor = Foreground,
+            FlatStyle = FlatStyle.Flat,
+        };
+        anchor.Items.AddRange(new object[] { "Left", "Right" });
+        anchor.SelectedIndex = currentAnchor() == "left" ? 0 : 1;
+        DarkNative(anchor);
+        anchor.SelectedIndexChanged += (_, _) =>
+            changeAnchor(anchor.SelectedIndex == 0 ? "left" : "right");
+        panel.Controls.Add(anchor);
+
+        var topmost = new CheckBox
+        {
+            Text = "Always on top", Width = 564, Height = 34,
+            Checked = isAlwaysOnTop(), ForeColor = Foreground,
+            BackColor = Background,
+        };
+        topmost.CheckedChanged += (_, _) => changeAlwaysOnTop(topmost.Checked);
+        panel.Controls.Add(topmost);
+        panel.Controls.Add(MakeButton("Reset position ke monitor utama",
+            (_, _) => resetPosition()));
+        panel.Controls.Add(TextLine(
+            "Model tambahan tersimpan lokal di workspace/avatar/packs. Model lama tetap di chibi atau full.", 52));
+        panel.Controls.Add(MakeButton("Buka folder custom sprite", (_, _) => OpenArtFolder()));
+        panel.Controls.Add(MakeButton("Reload model visual", (_, _) => reloadSprites()));
+        panel.Controls.Add(MakeButton("Tutup avatar", (_, _) => exitAvatar()));
+        panel.Controls.Add(TextLine(
+            "Model PNG lokal tidak mengubah persona atau izin tool. Aset pihak ketiga mengikuti lisensinya.", 48));
+        return page;
+    }
+
+    private void AdjustSize(int delta)
+    {
+        if (avatarSizeSlider == null) return;
+        setHeight(Math.Clamp(avatarSizeSlider.Value + delta,
+                             avatarSizeSlider.Minimum, avatarSizeSlider.Maximum));
+    }
+
+    public void NotifyAvatarSize(string mode, int height)
+    {
+        if (avatarSizeSlider == null) return;
+        updatingSize = true;
+        try
+        {
+            if (avatarModeSelector != null)
+            {
+                var expected = mode == "full" ? 1 : 0;
+                if (avatarModeSelector.SelectedIndex != expected)
+                    avatarModeSelector.SelectedIndex = expected;
+            }
+            avatarSizeSlider.Minimum = mode == "full" ? 300 : 80;
+            avatarSizeSlider.Maximum = mode == "full" ? 900 : 600;
+            avatarSizeSlider.Value = Math.Clamp(height, avatarSizeSlider.Minimum, avatarSizeSlider.Maximum);
+            if (sizeValue != null) sizeValue.Text = avatarSizeSlider.Value + " px";
+        }
+        finally { updatingSize = false; }
+    }
+
+    private Panel BuildFields(
+        string title, string heading, string introduction,
+        (string Key, string Label, string Help, string[] Choices)[] fields)
+    {
+        var page = NewPage(title);
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine(heading, 38, true));
+        panel.Controls.Add(TextLine(introduction, 38));
+        foreach (var (key, label, help, options) in fields)
+        {
+            Control editor;
+            if (options.Length > 0)
+            {
+                var value = initialValues[key];
+                editor = MakeChoice(options, Math.Max(0, Array.IndexOf(options, value)));
+            }
+            else
+            {
+                editor = new TextBox
+                {
+                    Text = initialValues[key], Width = 564, Height = 32,
+                    MaxLength = 96, BackColor = Surface, ForeColor = Foreground,
+                    BorderStyle = BorderStyle.FixedSingle,
+                };
+            }
+            DarkNative(editor);
+            editor.Margin = new Padding(0, 0, 0, 3);
+            envEditors.Add(key, editor);
+            panel.Controls.Add(SettingRow(label, help, editor, 86));
+        }
+
+        panel.Controls.Add(MakeButton("Simpan pengaturan · restart diperlukan",
+            (_, _) => SaveRuntimeSettings()));
+        panel.Controls.Add(TextLine(
+            "Hanya model dan pengaturan non-rahasia. API key dan izin tools tidak tersedia.", 48));
+        return page;
+    }
+
+    private void SaveRuntimeSettings()
+    {
+        var values = envEditors.ToDictionary(pair => pair.Key,
+                           pair => pair.Value.Text.Trim(), StringComparer.Ordinal);
+        var saved = SafeEnvSettings.TrySave(projectRoot, values, out var message);
+        MessageBox.Show(this, message, saved ? "Satou · Settings" : "Pengaturan tidak valid",
+                        MessageBoxButtons.OK,
+                        saved ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+    }
+
+    private Panel BuildControls()
+    {
+        var page = NewPage("Controls");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Controls & Privacy", 38, true));
+        panel.Controls.Add(TextLine(
+            "Shortcut desktop dan voice berikut ditampilkan untuk referensi.", 44));
+        foreach (var value in new[]
+        {
+            "Klik kanan avatar — buka chat minimalis",
+            "Panah kiri/kanan — navigasi pasangan tanya dan jawab",
+            "Show All — tampilkan seluruh chat sementara",
+            "− / + atau slider — ubah tinggi karakter",
+            "Drag pada tubuh — pindahkan avatar",
+            "F9 — mulai / ulang rekaman",
+            "F8 — konfirmasi transkrip (bukan izin tool)",
+            "F7 — edit transkrip pada terminal",
+            "ESC — batal / stop suara; Ctrl+C — keluar",
+        })
+            panel.Controls.Add(TextLine(value, 36));
+
+        panel.Controls.Add(TextLine("Keamanan", 32, true));
+        panel.Controls.Add(TextLine(
+            "Izin screenshot, tool execution, cloud dan API key tidak dapat diubah lewat GUI.", 50));
+        panel.Controls.Add(TextLine(
+            "Remap F7/F8/F9 dan setting .env sensitif belum diaktifkan agar voice tetap aman.", 52));
+        return page;
+    }
+
+    private void OpenArtFolder()
+    {
+        if (string.IsNullOrWhiteSpace(projectRoot)) return;
+        var profile = currentMode() == "full" ? "full" : "chibi";
+        var folder = getPack() == "default"
+            ? Path.Combine(projectRoot, "workspace", "avatar", profile)
+            : getPack() == AvatarPackStore.CorePackId
+                ? AvatarPackStore.CoreArtFolder(projectRoot)
+                : AvatarPackStore.Folder(projectRoot, getPack());
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var info = new ProcessStartInfo { FileName = "explorer.exe", UseShellExecute = false };
+            info.ArgumentList.Add(folder);
+            Process.Start(info);
+        }
+        catch (Exception exception) when (exception is IOException
+                                          or System.ComponentModel.Win32Exception
+                                          or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, "Folder model visual tidak dapat dibuka.", "Satou",
+                            MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+    }
+}

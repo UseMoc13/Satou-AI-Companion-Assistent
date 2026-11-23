@@ -11,12 +11,13 @@ from dataclasses import replace
 import threading
 import time
 
+from satou.voice.tts import speak
+
 DEFAULT_SAMPLE = "Halo! Aku Satou. Senang bisa menemanimu hari ini."
 
 
 def audition(settings, *, profile: str | None = None, text: str = DEFAULT_SAMPLE) -> float:
     from satou.voice.voice_profiles import validate_selected_voice
-    from satou.voice.tts import speak
 
     if not isinstance(text, str) or not 1 <= len(text.strip()) <= 240:
         raise ValueError("Contoh teks harus 1 sampai 240 karakter.")

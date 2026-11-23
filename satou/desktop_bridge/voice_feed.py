@@ -1,0 +1,222 @@
+"""S11: bounded desktop visual events + optional local text Q&A channel.
+
+Opt in with 'python main.py --voice --avatar'. The terminal VoiceEngine
+retains control of mic, audio, memory, and tool permissions. Python->GUI
+carries phase and answer display text. GUI->Python stdout accepts only
+validated, short chat.submit questions; never tool/screen/env commands.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import re
+import queue
+import shutil
+import subprocess
+import threading
+
+ALLOWED_PHASES = frozenset({
+    "idle", "recording", "processing", "confirming", "speaking",
+})
+CHAT_LIMIT = 500
+MAX_CHAT_WIRE_BYTES = 2048
+_REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
+
+
+def validate_gui_chat(line: str) -> tuple[str, str] | None:
+    """Only allow a short user text question; no slash commands or cloud overrides."""
+    if type(line) is not str or len(line.encode("utf-8")) > MAX_CHAT_WIRE_BYTES:
+        return None
+    try:
+        body = json.loads(line)
+    except (ValueError, TypeError):
+        return None
+    if type(body) is not dict or set(body) != {"version", "type", "request_id", "payload"}:
+        return None
+    if type(body["version"]) is not int or body["version"] != 1 or body["type"] != "chat.submit":
+        return None
+    request_id = body["request_id"]
+    payload = body["payload"]
+    if (type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id)
+            or type(payload) is not dict or set(payload) != {"text"}):
+        return None
+    question = payload["text"]
+    if (type(question) is not str or not 1 <= len(question.strip()) <= CHAT_LIMIT
+            or any(ord(ch) < 32 for ch in question)
+            or question.lstrip().startswith(("/", "!"))):
+        return None
+    return request_id, question.strip()
+
+
+class VisualVoiceFeed:
+    """Best-effort one-way phase updates. Failure never stops voice mode."""
+
+    def __init__(self, process: subprocess.Popen):
+        self._process = process
+        self._messages: queue.Queue[str | None] = queue.Queue(maxsize=16)
+        self._closed = False
+        self._sequence = 0
+        self._worker = threading.Thread(target=self._write_loop, daemon=True)
+        self._on_chat = None
+        self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
+        self._worker.start()
+        self._reader.start()
+
+    @classmethod
+    def launch(cls, *, root: Path | None = None) -> "VisualVoiceFeed | None":
+        if os.name != "nt":
+            print("[Satou] Avatar membutuhkan Windows. Voice terminal tetap tersedia.")
+            return None
+        root = Path(root) if root is not None else Path(__file__).resolve().parents[2]
+        dll = root / "apps" / "satou-desktop" / "bin" / "Debug" / "net10.0-windows" / "Satou.Desktop.dll"
+        dotnet = shutil.which("dotnet")
+        if not dotnet or not dll.is_file():
+            print("[Satou] Avatar belum tersedia. Jalankan 'dotnet build apps/satou-desktop/Satou.Desktop.csproj'.")
+            print("[Satou] Voice terminal tetap berjalan tanpa avatar.")
+            return None
+        env = os.environ.copy()
+        env["SATOU_VISUAL_EVENTS_STDIN"] = "1"
+        try:
+            process = subprocess.Popen(
+                [dotnet, str(dll)], cwd=str(root), env=env,
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        except (OSError, ValueError) as exc:
+            print(f"[Satou] Avatar tidak dapat dibuka ({type(exc).__name__}); voice tetap berjalan.")
+            return None
+        if process.stdin is None:
+            process.terminate()
+            return None
+        print("[Satou] Avatar aktif (status + chat lokal; tanpa izin tool).")
+        return cls(process)
+
+    def bind_chat_callback(self, callback) -> None:
+        """Callback only enqueues text in VoiceEngine's authoritative event loop."""
+        self._on_chat = callback
+
+    def _read_gui_loop(self) -> None:
+        stream = self._process.stdout
+        if stream is None:
+            return
+        try:
+            while not self._closed:
+                raw = stream.readline(MAX_CHAT_WIRE_BYTES + 1)
+                if not raw:
+                    break
+                if len(raw) > MAX_CHAT_WIRE_BYTES:
+                    # Drain this oversized line without keeping its contents.
+                    while raw and not raw.endswith(b"\n"):
+                        raw = stream.readline(MAX_CHAT_WIRE_BYTES + 1)
+                    continue
+                try:
+                    incoming = validate_gui_chat(raw.decode("utf-8", errors="strict"))
+                except UnicodeError:
+                    continue
+                if incoming and self._on_chat is not None:
+                    try:
+                        self._on_chat(*incoming)
+                    except Exception:
+                        pass
+        except (OSError, ValueError):
+            pass
+
+    def publish_result(self, request_id: str, answer: str, *, error: bool = False) -> None:
+        """Only bound, display-safe text; does not send approvals or tools."""
+        if self._closed or self._process.poll() is not None:
+            return
+        if type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id):
+            return
+        if type(answer) is not str:
+            return
+        kind = "chat.error" if error else "chat.result"
+        line = json.dumps({
+            "version": 1, "type": kind, "request_id": request_id,
+            "payload": {"text": answer[:4000]},
+        }, ensure_ascii=False, separators=(",", ":"))
+        self._enqueue(line)
+
+    def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
+        """One-way subtitle display, never executable input or approval."""
+        if kind not in {"voice.preview", "voice.question", "voice.partial"}:
+            return
+        if (type(text) is not str or type(request_id) is not str or
+                not (request_id == "voice-preview" if kind == "voice.preview"
+                     else _REQUEST_ID.fullmatch(request_id))):
+            return
+        self._enqueue(json.dumps({"version": 1, "type": kind,
+            "request_id": request_id, "payload": {"text": text[:4000]}},
+            ensure_ascii=False, separators=(",", ":")))
+
+    def _enqueue(self, line: str) -> None:
+        if self._closed or self._process.poll() is not None:
+            return
+        try:
+            self._messages.put_nowait(line)
+        except queue.Full:
+            try:
+                self._messages.get_nowait()
+            except queue.Empty:
+                pass
+            try:
+                self._messages.put_nowait(line)
+            except queue.Full:
+                pass
+
+    def publish(self, phase: object) -> None:
+        """Discard outdated status if GUI is slow; never block the audio loop."""
+        if self._closed or self._process.poll() is not None:
+            return
+        value = getattr(phase, "value", phase)
+        if type(value) is not str or value not in ALLOWED_PHASES:
+            return
+        self._sequence += 1
+        line = json.dumps({
+            "version": 1, "type": "voice.phase",
+            "request_id": "voice-" + str(self._sequence),
+            "payload": {"phase": value},
+        }, separators=(",", ":"))
+        self._enqueue(line)
+
+    def _write_loop(self) -> None:
+        stream = self._process.stdin
+        if stream is None:
+            return
+        while True:
+            item = self._messages.get()
+            if item is None:
+                return
+            try:
+                stream.write((item + "\n").encode("utf-8"))
+                stream.flush()
+            except (OSError, ValueError):
+                return
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        while True:
+            try:
+                self._messages.get_nowait()
+            except queue.Empty:
+                break
+        try:
+            self._messages.put_nowait(None)
+        except queue.Full:
+            pass
+        self._worker.join(timeout=0.4)
+        process = self._process
+        if process.poll() is None and self._worker.is_alive():
+            process.terminate()
+        try:
+            if process.stdin:
+                process.stdin.close()
+        except OSError:
+            pass
+        try:
+            process.wait(timeout=0.75)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=0.75)

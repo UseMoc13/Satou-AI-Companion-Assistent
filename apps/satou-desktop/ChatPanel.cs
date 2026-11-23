@@ -1,0 +1,787 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Linq;
+using System.Globalization;
+using System.Text;
+using System.Windows.Forms;
+
+namespace Satou.Desktop;
+
+/// <summary>
+/// Compact, in-memory desktop companion: one Q/A per page or an optional
+/// all-log view. User text goes only to the validated local chat bridge.
+/// </summary>
+internal sealed class ChatPanel : Form
+{
+    private sealed class ChatTurn
+    {
+        public string Id { get; init; } = "";
+        public string Question { get; init; } = "";
+        public string Answer { get; set; } = "";
+        public string Partial { get; set; } = "";
+        public bool Final { get; set; }
+        public bool IsError { get; set; }
+        public bool Finished { get; set; }
+        public int RevealCount { get; set; }
+        public int[] TextElements { get; set; } = Array.Empty<int>();
+    }
+
+    private static readonly Color Background = Color.FromArgb(22, 24, 29);
+    private static readonly Color Surface = Color.FromArgb(31, 34, 41);
+    private static readonly Color ComposerSurface = Color.FromArgb(42, 46, 55);
+    private static readonly Color Accent = Color.FromArgb(190, 206, 245);
+    private static readonly Color Foreground = Color.FromArgb(238, 240, 245);
+    private static readonly Color Muted = Color.FromArgb(157, 164, 179);
+    private const int MaxVisibleTurns = 50;
+
+    private readonly List<ChatTurn> turns = new();
+    private readonly Font messageFont = new("Segoe UI", 11f);
+    private readonly Font questionFont = new("Segoe UI", 10.5f, FontStyle.Regular);
+    private readonly Font iconFont = new("Segoe UI Symbol", 12f);
+    private readonly Font chromeFont = new("Segoe UI", 9f);
+    private readonly ToolTip hints = new() { InitialDelay = 350, AutoPopDelay = 4000 };
+    private readonly DarkChatText conversation;
+    private readonly ChatScrollTrack scrollTrack;
+    private readonly TextBox input;
+    private readonly Label pageIndicator;
+    private readonly Button previous;
+    private readonly Button next;
+    private readonly Button showAllButton;
+    private readonly Action openSettings;
+    private readonly Func<string, string, bool> submitChat;
+    private readonly System.Windows.Forms.Timer responseWatchdog = new() { Interval = 120000 };
+    private string? awaitingId;
+    private string? activeTurnId;
+    private string preview = "";
+    private ChatPreferences preferences;
+    private readonly string? projectRoot;
+    private readonly System.Windows.Forms.Timer revealTimer = new() { Interval = 100 };
+    private bool resizing;
+    private bool manualAdaptiveHold;
+    private int? anchorBottom;
+    private Rectangle resizeStartBounds;
+    private Point resizeStartMouse;
+    private int resizeEdges;
+    private bool applyingSize;
+    private bool passiveShow;
+    private int elapsedRevealTicks;
+    private string voicePhase = "idle";
+    private bool showAll;
+    private int currentPage;
+    // A blank page is a real navigation destination, not an empty chat record.
+    private bool blankPage;
+    private bool voiceAutoOpened;
+    private bool voiceDismissed;
+    private bool discardPendingVoice;
+    private bool keepBlankOnVoiceResult;
+    private string? acceptedVoiceId;
+
+    public ChatPanel(Action settings, Func<string, string, bool> submit, string? root)
+    {
+        projectRoot = root;
+        preferences = ChatPreferences.Load(root);
+        openSettings = settings;
+        submitChat = submit;
+
+        Text = "Satou Chat";
+        StartPosition = FormStartPosition.Manual;
+        ShowInTaskbar = false;
+        FormBorderStyle = FormBorderStyle.None;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(preferences.Width, preferences.Height);
+        MinimumSize = new Size(330, 180);
+        BackColor = Background;
+        ForeColor = Foreground;
+        Font = chromeFont;
+        Padding = new Padding(10);
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3,
+            BackColor = Background, Margin = Padding.Empty, Padding = Padding.Empty,
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        Controls.Add(layout);
+
+        // One quiet toolbar. No title, status strip, size slider or legacy menu.
+        var toolbar = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 7, RowCount = 1,
+            BackColor = Background, Margin = new Padding(0, 0, 0, 5),
+        };
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 50));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 88));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
+        toolbar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 34));
+        toolbar.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        previous = MakeButton("‹", "Chat sebelumnya", (_, _) => MovePage(-1));
+        next = MakeButton("›", "Chat berikutnya", (_, _) => MovePage(+1));
+        pageIndicator = new Label
+        {
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+            ForeColor = Muted, Text = "0 / 0", Margin = Padding.Empty,
+            AccessibleName = "Halaman chat",
+        };
+        showAllButton = MakeButton("Show All", "Tampilkan semua chat", (_, _) =>
+        {
+            showAll = !showAll;
+            manualAdaptiveHold = false;
+            RenderConversation();
+            FitWindow();
+        }, icon: false);
+        var dragSpace = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty };
+        Point dragStart = Point.Empty;
+        Point windowStart = Point.Empty;
+        dragSpace.MouseDown += (_, e) =>
+        {
+            if (e.Button != MouseButtons.Left) return;
+            dragStart = MousePosition;
+            windowStart = Location;
+            dragSpace.Capture = true;
+        };
+        dragSpace.MouseMove += (_, _) =>
+        {
+            if (!dragSpace.Capture || Control.MouseButtons != MouseButtons.Left) return;
+            var now = MousePosition;
+            Location = new Point(windowStart.X + now.X - dragStart.X,
+                                 windowStart.Y + now.Y - dragStart.Y);
+        };
+        dragSpace.MouseUp += (_, _) => dragSpace.Capture = false;
+
+        toolbar.Controls.Add(previous, 0, 0);
+        toolbar.Controls.Add(pageIndicator, 1, 0);
+        toolbar.Controls.Add(next, 2, 0);
+        toolbar.Controls.Add(dragSpace, 3, 0);
+        toolbar.Controls.Add(showAllButton, 4, 0);
+        toolbar.Controls.Add(MakeButton("⚙", "Settings", (_, _) => openSettings()), 5, 0);
+        toolbar.Controls.Add(MakeButton("×", "Tutup chat", (_, _) => CloseChat()), 6, 0);
+        layout.Controls.Add(toolbar, 0, 0);
+
+        var body = new RoundedPanel(Surface)
+        {
+            Dock = DockStyle.Fill, Padding = new Padding(14, 14, 10, 10),
+            Margin = new Padding(0, 0, 0, 8),
+        };
+        conversation = new DarkChatText
+        {
+            Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
+            ReadOnly = true, BackColor = Surface, ForeColor = Foreground,
+            Font = messageFont, WordWrap = true, ScrollBars = RichTextBoxScrollBars.None,
+            DetectUrls = false, Margin = Padding.Empty,
+            TabStop = false, ShortcutsEnabled = true,
+            AccessibleName = "Percakapan Satou",
+        };
+        scrollTrack = new ChatScrollTrack(conversation) { Dock = DockStyle.Right, Width = 10 };
+        body.Controls.Add(conversation);
+        body.Controls.Add(scrollTrack);
+        layout.Controls.Add(body, 0, 1);
+
+        var composer = new RoundedPanel(ComposerSurface)
+        {
+            Dock = DockStyle.Fill, Padding = new Padding(12, 10, 12, 8),
+            Margin = new Padding(0, 2, 0, 0),
+            Cursor = Cursors.IBeam,
+        };
+        input = new TextBox
+        {
+            Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
+            MaxLength = 500, PlaceholderText = "Tanya Satou… (Enter)",
+            BackColor = ComposerSurface, ForeColor = Foreground,
+            Font = messageFont, Margin = Padding.Empty,
+            AccessibleName = "Pertanyaan untuk Satou, tekan Enter untuk mengirim",
+        };
+        input.KeyDown += (_, args) =>
+        {
+            if (args.KeyCode != Keys.Enter) return;
+            args.SuppressKeyPress = true;
+            SendCurrent();
+        };
+        composer.Click += (_, _) => input.Focus();
+        composer.Controls.Add(input);
+        layout.Controls.Add(composer, 0, 2);
+
+        responseWatchdog.Tick += (_, _) =>
+        {
+            responseWatchdog.Stop();
+            if (awaitingId == null) return;
+            var id = awaitingId;
+            ShowAnswer(id, "Tidak ada jawaban dari backend. Periksa koneksi "
+                + "avatar lalu restart mode --voice --avatar.", true);
+        };
+        revealTimer.Tick += (_, _) => AdvanceReveal();
+        // The outer padding is a real drag target, even on a borderless form.
+        MouseMove += (_, e) => HandleResizeMove(e);
+        MouseDown += (_, e) => HandleResizeStart(e);
+        MouseUp += (_, _) => FinishManualResize();
+        MouseCaptureChanged += (_, _) => { if (resizing && !Capture) FinishManualResize(); };
+        dragSpace.MouseUp += (_, _) => { anchorBottom = Bottom; };
+        Resize += (_, _) => scrollTrack.RefreshTrack();
+        RenderConversation();
+
+        FormClosing += (_, args) =>
+        {
+            if (args.CloseReason == CloseReason.UserClosing)
+            {
+                args.Cancel = true;
+                CloseChat();
+            }
+        };
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            responseWatchdog.Dispose();
+            revealTimer.Dispose();
+            hints.Dispose();
+        }
+        base.Dispose(disposing);
+        if (disposing)
+        {
+            messageFont.Dispose();
+            questionFont.Dispose();
+            iconFont.Dispose();
+            chromeFont.Dispose();
+        }
+    }
+
+    private sealed class RoundedPanel : Panel
+    {
+        public RoundedPanel(Color fill) { BackColor = fill; }
+        protected override void OnSizeChanged(EventArgs e)
+        {
+            base.OnSizeChanged(e);
+            if (Width < 2 || Height < 2) return;
+            var d = Math.Min(Math.Min(Width, Height), Math.Max(2, DeviceDpi * 18 / 96));
+            using var path = new GraphicsPath();
+            path.AddArc(0, 0, d, d, 180, 90);
+            path.AddArc(Width - d, 0, d, d, 270, 90);
+            path.AddArc(Width - d, Height - d, d, d, 0, 90);
+            path.AddArc(0, Height - d, d, d, 90, 90);
+            path.CloseFigure();
+            Region = new Region(path);
+        }
+    }
+
+    private Button MakeButton(string text, string hint, EventHandler handler, bool icon = true)
+    {
+        var result = new Button
+        {
+            Text = text, Dock = DockStyle.Fill, FlatStyle = FlatStyle.Flat,
+            BackColor = Background, ForeColor = Foreground,
+            Font = icon ? iconFont : chromeFont, TabStop = true,
+            Cursor = Cursors.Hand, Margin = new Padding(1), Padding = Padding.Empty,
+            AccessibleName = hint,
+        };
+        result.FlatAppearance.BorderSize = 0;
+        result.FlatAppearance.MouseOverBackColor = ComposerSurface;
+        result.FlatAppearance.MouseDownBackColor = Surface;
+        result.Click += handler;
+        hints.SetToolTip(result, hint);
+        return result;
+    }
+
+    private void MovePage(int direction)
+    {
+        if (showAll || turns.Count == 0 || VoiceDraftVisible) return;
+        int lastPage = blankPage ? turns.Count : turns.Count - 1;
+        currentPage = Math.Clamp(currentPage + direction, 0, lastPage);
+        manualAdaptiveHold = false;
+        RenderConversation();
+        FitWindow();
+    }
+
+    private bool VoiceDraftVisible => voicePhase == "recording" ||
+        (voicePhase == "confirming" && !string.IsNullOrWhiteSpace(preview));
+
+    private void CloseChat()
+    {
+        Hide();
+        voiceDismissed = true; // No surprise auto-reopen during this F9 turn.
+        if (preferences.ReopenMode == "keep") return;
+        input.Clear();
+        preview = "";
+        manualAdaptiveHold = false;
+        showAll = false;
+        blankPage = true;
+        keepBlankOnVoiceResult = true;
+        if (preferences.ReopenMode == "clear")
+        {
+            // Clear only GUI history. An outstanding typed reply still owns
+            // its transport slot; ShowAnswer releases it even if its page is gone.
+            turns.Clear();
+            discardPendingVoice = true;
+        }
+        currentPage = turns.Count;
+        RenderConversation();
+    }
+
+    private void RenderConversation(bool preserveView = false)
+    {
+        var oldPosition = preserveView ? conversation.ScrollOffset : 0;
+        // Follow the tail only in history mode, and only if the reader was
+        // already at the bottom of an overflowing document. Single Q/A
+        // keeps its reading position during progressive speech.
+        bool followEnd = preserveView && showAll && conversation.ScrollLimit > 0
+            && oldPosition >= conversation.ScrollLimit - 8;
+        conversation.BeginUpdate();
+        try
+        {
+        conversation.Clear();
+        var count = turns.Count;
+        if (voicePhase == "recording")
+        {
+            AddLine("Sedang merekam…", Accent);
+            AddLine("F9 selesai · ESC batal", Muted);
+        }
+        else if (voicePhase == "confirming" && !string.IsNullOrWhiteSpace(preview))
+        {
+            AddLine(preview, Accent, question: true);
+            AddLine("F7 koreksi · F8 konfirmasi · F9 ulang · ESC batal", Muted);
+        }
+        else if (showAll && count > 0)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                AddTurn(turns[i]);
+                if (i != count - 1) AddLine("", Muted);
+            }
+        }
+        else if (count == 0 || (blankPage && currentPage == count))
+        {
+            if (voicePhase == "processing" && acceptedVoiceId == null && !voiceDismissed)
+                AddLine("Memproses suara…", Muted);
+            else if (!blankPage)
+                AddLine("Mulai percakapan dengan Satou.", Muted);
+        }
+        else
+        {
+            currentPage = Math.Clamp(currentPage, 0, count - 1);
+            AddTurn(turns[currentPage]);
+        }
+        pageIndicator.Text = VoiceDraftVisible ? "Voice"
+            : showAll ? $"{count}" : count == 0 ? "0 / 0"
+            : blankPage && currentPage == count ? "New"
+            : $"{currentPage + 1} / {count}";
+        previous.Enabled = !VoiceDraftVisible && !showAll && count > 0 && currentPage > 0;
+        next.Enabled = !VoiceDraftVisible && !showAll && count > 0 &&
+            currentPage < (blankPage ? count : count - 1);
+        showAllButton.Enabled = !VoiceDraftVisible && count > 0;
+        showAllButton.Text = showAll ? "Single" : "Show All";
+        showAllButton.AccessibleName = showAll ? "Tampilkan satu chat" : "Tampilkan semua chat";
+        hints.SetToolTip(showAllButton, showAllButton.AccessibleName);
+        conversation.SelectionStart = 0;
+        conversation.SelectionLength = 0;
+        conversation.ScrollOffset = followEnd ? conversation.ScrollLimit : oldPosition;
+        }
+        finally
+        {
+            conversation.EndUpdate();
+            scrollTrack.RefreshTrack();
+        }
+    }
+
+    private void AddTurn(ChatTurn turn)
+    {
+        // Questions on the right, answers on the left. No repeated role labels.
+        AddLine(turn.Question, Accent, question: true);
+        AddLine("", Muted);
+        string displayed = VisibleAnswer(turn);
+        AddLine(displayed, turn.IsError ? Color.FromArgb(240, 160, 168)
+            : displayed == "Menyiapkan jawaban…" ? Muted : Foreground);
+        AddLine("", Muted);
+    }
+
+    private void AddLine(string value, Color color, bool question = false)
+    {
+        conversation.SelectionStart = conversation.TextLength;
+        conversation.SelectionLength = 0;
+        conversation.SelectionAlignment = question ? HorizontalAlignment.Right : HorizontalAlignment.Left;
+        conversation.SelectionIndent = question ? 22 : 0;
+        conversation.SelectionRightIndent = question ? 0 : 8;
+        conversation.SelectionColor = color;
+        conversation.SelectionFont = question ? questionFont : messageFont;
+        conversation.SelectedText = value + Environment.NewLine;
+    }
+
+    private void SendCurrent()
+    {
+        if (awaitingId != null) return;
+        if (voicePhase != "idle")
+        {
+            hints.Show("Satou sedang sibuk. Tunggu atau tekan ESC untuk menghentikan jawaban.",
+                input, 0, -32, 2500);
+            return; // Keep the draft rather than submit an inevitably busy request.
+        }
+        var question = input.Text.Trim();
+        if (question.Length == 0) return;
+        if (question.StartsWith('/') || question.StartsWith('!') ||
+            Encoding.UTF8.GetByteCount(question) > 1400 ||
+            question.Any(char.IsControl))
+        {
+            hints.Show("Pertanyaan terlalu panjang atau mengandung perintah /, ! atau karakter kontrol.",
+                input, 0, -32, 3500);
+            return;
+        }
+        var id = "chat-" + Guid.NewGuid().ToString("N");
+        if (!submitChat(id, question))
+        {
+            hints.Show("Chat perlu mode --voice --avatar.", input, 0, -32, 3500);
+            return;
+        }
+        awaitingId = id;
+        activeTurnId = id;
+        input.Clear();
+        input.Enabled = false;
+        input.PlaceholderText = "Satou sedang menjawab…";
+        responseWatchdog.Start();
+        AddQuestion(id, question);
+    }
+
+    private void AddQuestion(string id, string question, bool preserveBlank = false)
+    {
+        if (turns.Any(x => x.Id == id)) return;
+        bool onBlank = blankPage && currentPage == turns.Count;
+        if (turns.Count >= MaxVisibleTurns)
+        {
+            turns.RemoveAt(0);
+            currentPage = Math.Max(0, currentPage - 1);
+        }
+        turns.Add(new ChatTurn { Id = id, Question = question });
+        activeTurnId = id;
+        manualAdaptiveHold = false;
+        if (preserveBlank && blankPage)
+        {
+            if (onBlank) currentPage = turns.Count;
+        }
+        else
+        {
+            blankPage = false;
+            currentPage = turns.Count - 1;
+            showAll = false;
+        }
+        preview = "";
+        elapsedRevealTicks = 0;
+        RenderConversation();
+        FitWindow();
+    }
+
+    public void ShowVoiceQuestion(string id, string question)
+    {
+        acceptedVoiceId = id;
+        if (discardPendingVoice) return;
+        AddQuestion(id, question, keepBlankOnVoiceResult);
+    }
+
+    public bool TakeVoiceAutoOpen(string phase)
+    {
+        if (voiceDismissed || voiceAutoOpened) return false;
+        var mode = preferences.EffectiveVoiceOpenMode;
+        bool shouldOpen = mode == "recording" && phase == "recording";
+        // Only an accepted microphone Q/A qualifies, never typed playback
+        // or a spoken F7/F8 confirmation. No-audio fallback opens at idle
+        // once a non-error answer actually exists.
+        if (mode == "answer" && acceptedVoiceId != null)
+        {
+            var turn = turns.FirstOrDefault(x => x.Id == acceptedVoiceId);
+            shouldOpen = turn != null && (phase == "speaking" ||
+                (phase == "idle" && turn.Final && !turn.IsError));
+        }
+        if (shouldOpen) voiceAutoOpened = true;
+        return shouldOpen;
+    }
+
+    public void ShowVoicePreview(string text)
+    {
+        preview = text;
+        RenderConversation(true);
+        FitWindow();
+    }
+
+    public void ShowPartial(string id, string text)
+    {
+        var turn = turns.FirstOrDefault(x => x.Id == id);
+        if (turn == null || turn.Finished) return;
+        turn.Partial = text;
+        if (showAll || currentPage == turns.IndexOf(turn))
+        {
+            RenderConversation(true);
+            FitWindow();
+        }
+    }
+
+    private string VisibleAnswer(ChatTurn turn)
+    {
+        if (turn.IsError || turn.Finished || preferences.RevealMode == "immediate")
+            return turn.Final ? turn.Answer : turn.Partial.Length > 0 ? turn.Partial : "Menyiapkan jawaban…";
+        if (preferences.RevealMode == "after") return "Menyiapkan jawaban…";
+        if (voicePhase != "speaking") return "Menyiapkan jawaban…";
+        if (preferences.RevealMode == "instant")
+            return turn.Final ? turn.Answer : turn.Partial.Length > 0 ? turn.Partial : "Menyiapkan jawaban…";
+        // Chunk events track real audio boundaries. Non-streaming backends use
+        // an estimated grapheme rate, starting only at the actual speaking event.
+        if (preferences.RevealMode == "sync" && turn.Partial.Length > 0) return turn.Partial;
+        var source = turn.Final ? turn.Answer : turn.Partial;
+        var elements = turn.Final ? turn.TextElements : StringInfo.ParseCombiningCharacters(source);
+        if (turn.RevealCount == 0) return "";
+        if (turn.RevealCount >= elements.Length) return source;
+        return source[..elements[turn.RevealCount]];
+    }
+
+    private void AdvanceReveal()
+    {
+        var turn = turns.FirstOrDefault(x => x.Id == activeTurnId);
+        if (turn == null || turn.Finished || voicePhase != "speaking")
+        {
+            revealTimer.Stop();
+            return;
+        }
+        if (preferences.RevealMode is not ("sync" or "typewriter") ||
+            (preferences.RevealMode == "sync" && turn.Partial.Length > 0)) return;
+        var source = turn.Final ? turn.Answer : turn.Partial;
+        int length = turn.Final ? turn.TextElements.Length : StringInfo.ParseCombiningCharacters(source).Length;
+        elapsedRevealTicks++;
+        int step = elapsedRevealTicks * preferences.RevealSpeed / 10 -
+            (elapsedRevealTicks - 1) * preferences.RevealSpeed / 10;
+        int target = Math.Min(length, turn.RevealCount + step);
+        if (target == turn.RevealCount) return;
+        turn.RevealCount = target;
+        if (showAll || currentPage == turns.IndexOf(turn))
+        {
+            RenderConversation(true);
+            FitWindow();
+        }
+    }
+
+    public void ShowAnswer(string requestId, string answer, bool isError)
+    {
+        var turn = turns.FirstOrDefault(x => x.Id == requestId);
+        if (turn != null)
+        {
+            turn.Answer = answer;
+            turn.Final = true;
+            turn.TextElements = StringInfo.ParseCombiningCharacters(answer);
+            turn.IsError = isError;
+            if (isError || voicePhase == "idle") turn.Finished = true;
+        }
+        if (awaitingId == requestId)
+        {
+            responseWatchdog.Stop();
+            awaitingId = null;
+            input.Enabled = true;
+            UpdateInputHint();
+            if (Visible && ContainsFocus) input.Focus();
+        }
+        RenderConversation(true);
+        FitWindow();
+    }
+
+    public void NotifyVoicePhase(string phase)
+    {
+        voicePhase = phase;
+        if (phase == "recording")
+        {
+            // Always show a clean voice draft rather than the previous Q/A.
+            blankPage = true;
+            currentPage = turns.Count;
+            showAll = false;
+            manualAdaptiveHold = false;
+            voiceAutoOpened = false;
+            voiceDismissed = false;
+            discardPendingVoice = false;
+            keepBlankOnVoiceResult = false;
+            acceptedVoiceId = null;
+            preview = "";
+        }
+        if (phase == "idle") preview = "";
+        if (phase == "speaking")
+        {
+            elapsedRevealTicks = 0;
+            revealTimer.Start();
+        }
+        if (phase == "idle")
+        {
+            revealTimer.Stop();
+            var turn = turns.FirstOrDefault(x => x.Id == activeTurnId);
+            if (turn != null && turn.Final) turn.Finished = true;
+            else if (turn != null && turn.Id != awaitingId)
+            {
+                turn.Answer = turn.Partial.Length == 0 ? "[Respons tidak tersedia]" : turn.Partial + "\n\n[Respons tidak selesai]";
+                turn.Final = true;
+                turn.Finished = true;
+                turn.IsError = true;
+            }
+            activeTurnId = null;
+        }
+        if (phase == "processing") preview = "";
+        UpdateInputHint();
+        RenderConversation(phase != "recording");
+        FitWindow();
+    }
+
+    private void UpdateInputHint()
+    {
+        input.PlaceholderText = awaitingId != null ? "Satou sedang menjawab…"
+            : voicePhase == "recording" ? "Sedang merekam…"
+            : voicePhase == "speaking" ? "Satou berbicara… (ESC untuk stop)"
+            : voicePhase != "idle" ? "Tunggu Satou…"
+            : "Tanya Satou… (Enter)";
+    }
+
+    public ChatPreferences Preferences => preferences;
+
+    public void ApplyPreferences(ChatPreferences value)
+    {
+        preferences = value;
+        manualAdaptiveHold = false;
+        ChatPreferences.Save(projectRoot, value);
+        RenderConversation();
+        FitWindow();
+    }
+
+    private void FitWindow()
+    {
+        if (resizing || applyingSize || !Visible) return;
+        var area = Screen.FromControl(this).WorkingArea;
+        int width = Math.Max(MinimumSize.Width, Math.Min(preferences.Width, area.Width));
+        bool adaptive = preferences.SizeMode == "adaptive" && !showAll;
+        int height = adaptive && manualAdaptiveHold ? Height : preferences.Height;
+        int scroll = conversation.ScrollOffset;
+        applyingSize = true;
+        try
+        {
+            // Reflow at the actual width before measuring RichEdit's own
+            // wrapped lines; TextRenderer's estimate could miss lines.
+            if (Width != width) Width = width;
+            PerformLayout();
+            if (adaptive && !manualAdaptiveHold)
+            {
+                int chrome = Math.Max(120, Height - conversation.ClientSize.Height);
+                int maximum = Math.Max(MinimumSize.Height, Math.Min(900, area.Height));
+                height = Math.Clamp(conversation.ContentHeight + chrome + 8,
+                    Math.Min(preferences.AdaptiveMinHeight, maximum), maximum);
+            }
+            height = Math.Max(MinimumSize.Height, Math.Min(height, area.Height));
+            int bottom = anchorBottom ?? Bottom;
+            int top = adaptive ? bottom - height : Top;
+            var bounds = new Rectangle(
+                Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - width)),
+                Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - height)),
+                width, height);
+            if (Bounds != bounds) Bounds = bounds;
+            conversation.ScrollOffset = scroll;
+            scrollTrack.RefreshTrack();
+        }
+        finally { applyingSize = false; }
+    }
+
+    protected override bool ShowWithoutActivation => passiveShow;
+
+    private int HitEdges(Point p)
+    {
+        int band = Math.Max(7, DeviceDpi * 8 / 96);
+        return (p.X < band ? 1 : 0) | (p.X >= ClientSize.Width - band ? 2 : 0)
+             | (p.Y < band ? 4 : 0) | (p.Y >= ClientSize.Height - band ? 8 : 0);
+    }
+
+    private void HandleResizeStart(MouseEventArgs e)
+    {
+        if (e.Button != MouseButtons.Left) return;
+        resizeEdges = HitEdges(e.Location);
+        if (resizeEdges == 0) return;
+        resizeStartBounds = Bounds;
+        resizeStartMouse = MousePosition;
+        resizing = true;
+        Capture = true;
+    }
+
+    private void HandleResizeMove(MouseEventArgs e)
+    {
+        int edge = resizing ? resizeEdges : HitEdges(e.Location);
+        Cursor = edge switch
+        {
+            1 or 2 => Cursors.SizeWE,
+            4 or 8 => Cursors.SizeNS,
+            5 or 10 => Cursors.SizeNWSE,
+            6 or 9 => Cursors.SizeNESW,
+            _ => Cursors.Default,
+        };
+        if (!resizing) return;
+        if (Control.MouseButtons != MouseButtons.Left) { FinishManualResize(); return; }
+        var area = Screen.FromRectangle(resizeStartBounds).WorkingArea;
+        int dx = MousePosition.X - resizeStartMouse.X;
+        int dy = MousePosition.Y - resizeStartMouse.Y;
+        int left = resizeStartBounds.Left, right = resizeStartBounds.Right;
+        int top = resizeStartBounds.Top, bottom = resizeStartBounds.Bottom;
+        if ((edge & 1) != 0) left = Math.Clamp(left + dx,
+            Math.Min(right - 330, Math.Max(area.Left, right - 1100)), right - 330);
+        if ((edge & 2) != 0) right = Math.Clamp(right + dx,
+            left + 330, Math.Max(left + 330, Math.Min(area.Right, left + 1100)));
+        if ((edge & 4) != 0) top = Math.Clamp(top + dy,
+            Math.Min(bottom - 180, Math.Max(area.Top, bottom - 900)), bottom - 180);
+        if ((edge & 8) != 0) bottom = Math.Clamp(bottom + dy,
+            top + 180, Math.Max(top + 180, Math.Min(area.Bottom, top + 900)));
+        Bounds = Rectangle.FromLTRB(left, top, right, bottom);
+    }
+
+    private void FinishManualResize()
+    {
+        if (!resizing) return;
+        resizing = false;
+        Capture = false;
+        anchorBottom = Bottom;
+        bool vertical = (resizeEdges & 12) != 0;
+        bool adaptive = preferences.SizeMode == "adaptive" && !showAll;
+        if (adaptive && vertical) manualAdaptiveHold = true;
+        preferences = preferences with {
+            Width = Math.Clamp(Width, 330, 1100),
+            Height = !adaptive && vertical ? Math.Clamp(Height, 180, 900) : preferences.Height,
+            AdaptiveMinHeight = adaptive && vertical ? Math.Clamp(Height, 180, 900) : preferences.AdaptiveMinHeight,
+        };
+        ChatPreferences.Save(projectRoot, preferences);
+        scrollTrack.RefreshTrack();
+        if (adaptive && !manualAdaptiveHold) FitWindow();
+    }
+
+    public void ShowNear(Form avatar, bool activate = true, Form? owner = null, bool above = false)
+    {
+        if (Visible)
+        {
+            if (activate)
+            {
+                BringToFront();
+                Activate();
+                if (input.Enabled) input.Focus();
+            }
+            return;
+        }
+        var area = Screen.FromControl(avatar).WorkingArea;
+        var preferred = above ? avatar.Right - Width : avatar.Left > area.Left + Width + 16
+            ? avatar.Left - Width - 12 : avatar.Right + 12;
+        var x = Math.Clamp(preferred, area.Left, Math.Max(area.Left, area.Right - Width));
+        var y = Math.Clamp(above ? avatar.Top - Height - 8 : avatar.Top,
+            area.Top, Math.Max(area.Top, area.Bottom - Height));
+        Location = new Point(x, y);
+        anchorBottom = Bottom;
+        TopMost = avatar.TopMost;
+        passiveShow = !activate;
+        try { if (!Visible) Show(owner ?? avatar); }
+        finally { passiveShow = false; }
+        FitWindow();
+        if (activate)
+        {
+            BringToFront();
+            Activate();
+            if (input.Enabled) input.Focus();
+        }
+    }
+}

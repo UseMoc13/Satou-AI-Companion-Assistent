@@ -27,7 +27,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
-        print('         /tools, /ask PERMINTAAN, /tool-audit,')
+        print('         /tools, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit, /screen status|capture|crop|crop-ocr,')
+        print('         /screen find-text KATA_ATAU_FRASE, /screen find-crop FRASE, /screen windows,')
+        print('         /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS, /screen find TEKS,')
         print('         /remember-fact PERNYATAAN, /facts, /forget-fact ID,')
         print('         /search KATA_KUNCI, /research PERTANYAAN, /search-usage, /search-cache,')
         print('         /knowledge-stats, /knowledge-search KATA_KUNCI, /knowledge-index [1-12],')
@@ -45,6 +47,371 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /voice (demo rekam 5 detik), /exit')
         print('Mode LLM: !fast TEKS, !local TEKS, !cloud TEKS (opt-in)')
         print('Gunakan python main.py --voice untuk F9/ESC voice mode.')
+        print('Natural Screen Find (opsional): SATOU_SCREEN_NATURAL_LANGUAGE_ENABLED=true;')
+        print('  contoh: Satou, cari tombol Save di layar (teks terminal saja, tetap perlu YA).')
+        print('S10.2 local LLM intent (opsional): SATOU_SCREEN_LOCAL_INTENT_ENABLED=true')
+        print('  usulan target meminta TARGET, lalu izin screenshot meminta YA terpisah.')
+    elif command == '/screen status':
+        state = "enabled" if getattr(s, "screen_capture_enabled", False) else "disabled"
+        print(f"[Satou] S9.1 screen capture: {state}.")
+        print("[Satou] Perintah: /screen capture, /screen crop, /screen crop-ocr, /screen find-text TEKS, /screen find-crop TEKS, /screen windows, /screen windows titles, /screen ui-find TEKS, /screen ui-inspect, /screen ui-highlight TEKS, /screen find TEKS.")
+        ocr_state = "enabled" if getattr(s, "screen_ocr_enabled", False) else "disabled"
+        print(f"[Satou] Screen OCR: {ocr_state}; crop membutuhkan mouse dan persetujuan YA.")
+        windows_state = "enabled" if getattr(s, "window_inspection_enabled", False) else "disabled"
+        print(f"[Satou] S9.3-A window inspection: {windows_state}.")
+        print("[Satou] Screenshot tersimpan lokal di workspace/screenshots; hapus manual saat tidak dibutuhkan.")
+    elif command == '/screen find' or command.startswith('/screen find '):
+        from satou.tools.ui_accessibility import validate_ui_query
+        from satou.tools.unified_screen_search import (
+            UnifiedScreenSearchError, unified_screen_search,
+        )
+        raw = command[len('/screen find'):].strip()
+        query = raw[1:-1] if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_ui_query(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not (getattr(s, "window_inspection_enabled", False)
+                and getattr(s, "screen_capture_enabled", False)
+                and getattr(s, "screen_ocr_enabled", False)):
+            print("[Satou] Unified Search memerlukan SATOU_WINDOW_INSPECTION_ENABLED=true, "
+                  "SATOU_SCREEN_CAPTURE_ENABLED=true dan SATOU_SCREEN_OCR_ENABLED=true.")
+            return True
+        mode = getattr(s, "screen_search_mode", "fallback")
+        if mode not in {"fallback", "combined"}:
+            print("[Satou] SATOU_SCREEN_SEARCH_MODE harus fallback atau combined.")
+            return True
+        scope = getattr(s, "screen_search_scope", "screen")
+        if scope not in {"screen", "window"}:
+            print("[Satou] SATOU_SCREEN_SEARCH_SCOPE harus screen atau window.")
+            return True
+        if scope == "window":
+            print("[Satou] Scope window: hasil UIA dan OCR dibatasi pada "
+                  "jendela di bawah kursor yang terlihat di monitor utama.")
+            print("[Satou] Jendela tertutup sebagian dapat memuat tampilan aplikasi lain "
+                  "pada area yang tertutup; pastikan jendela target terlihat.")
+        multi_monitor = getattr(s, "screen_multi_monitor_enabled", False)
+        if multi_monitor and scope != "window":
+            print("[Satou] Multi-monitor memerlukan SATOU_SCREEN_SEARCH_SCOPE=window.")
+            return True
+        if multi_monitor:
+            print("[Satou] Mode multi-monitor eksperimental: screenshot hanya monitor "
+                  "target; posisi dapat mencakup koordinat negatif.")
+            print("[Satou] Jika geometri DPI/screenshot berbeda, pencarian dibatalkan.")
+        if mode == "combined":
+            print("[Satou] Mode combined: UIA dan OCR Tesseract lokal selalu "
+                  "dijalankan setelah izin, meskipun UIA sudah menemukan hasil.")
+        print("[Satou] Unified Find: periksa label UIA jendela di bawah mouse; "
+              "jika tidak ditemukan di monitor utama, gunakan OCR Tesseract lokal.")
+        print("[Satou] Satou dapat mengambil screenshot monitor target sekali di RAM. "
+              "Highlight muncul pada gambar beku, Esc menutup preview.")
+        print("[Satou] Tidak ada klik, mengetik, AI/cloud, file gambar, atau memori permanen yang disimpan.")
+        print("[Satou] Posisikan kursor di atas aplikasi target sebelum konfirmasi; "
+              "layar dan label UI dapat berisi informasi pribadi.")
+        if input("Izinkan UIA + screenshot + OCR lokal sekali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Unified Find dibatalkan tanpa membaca layar/UI.")
+            return True
+        try:
+            result = unified_screen_search(
+                query, ui_enabled=True, capture_enabled=True, ocr_enabled=True,
+                **({"mode": "combined"} if mode == "combined" else {}),
+                **({"scope": "window"} if scope == "window" else {}),
+                **({"multi_monitor": True} if multi_monitor else {})
+            )
+        except (UnifiedScreenSearchError, ValueError) as exc:
+            print(f"[Satou] Unified Find gagal: {exc}")
+        else:
+            method = {"uia": "UI Automation", "ocr": "OCR Tesseract",
+                      "hybrid": "UIA + OCR (hybrid)"}.get(result.source, "Unknown")
+            print(f"[Satou] Metode: {method} | {len(result.matches)} kecocokan "
+                  f"| {result.elapsed:.2f}s | {result.nodes} node UIA.")
+            if result.monitor_bounds is not None:
+                print(f"[Satou] Monitor terpilih: {result.monitor_bounds} "
+                      "(koordinat global Windows).")
+            if result.scope == "window":
+                print(f"[Satou] Area jendela yang dipindai: {result.scan_region}. "
+                      "Koordinat highlight dalam ruang desktop Windows.")
+            print(f"[Satou] Profil durasi: UIA={result.uia_seconds:.3f}s | "
+                  f"capture={result.capture_seconds:.3f}s | "
+                  f"OCR={result.ocr_seconds:.3f}s | "
+                  f"preview={result.preview_seconds:.3f}s | "
+                  f"processing={result.processing_seconds:.3f}s.")
+            print("[Satou] Total mencakup waktu preview hingga ditutup; "
+                  "processing mengukur waktu sampai hasil siap.")
+            if not result.uia_available:
+                print("[Satou] UI Automation tidak tersedia untuk target; OCR fallback dipakai.")
+            for idx, match in enumerate(result.matches, 1):
+                # For OCR results, print only the user-entered query, not
+                # surrounding screenshot transcription.
+                print(f"  #{idx} [{match.role}] {match.name!r} posisi={match.rectangle}")
+            if result.truncated:
+                print("[Satou] Batas 240 node UIA tercapai; beberapa elemen mungkin terlewat.")
+            if not result.matches:
+                print("[Satou] Tidak ditemukan. Coba /screen find-crop untuk area lebih kecil.")
+            else:
+                from satou.tools.screen_followup_s10 import assistant_screen_context
+                context = assistant_screen_context(ai)
+                if context is not None:
+                    # Only remember a searched label after actual permitted
+                    # UIA/OCR execution produced at least one match.
+                    context.remember_found_target(query)
+                    print("[Satou] S10.5: label pencarian tersedia sementara "
+                          "di RAM (maksimum 120 detik); tidak menyimpan hasil OCR.")
+            print("[Satou] Selesai tanpa mengubah aplikasi.")
+    elif command == '/screen ui-highlight' or command.startswith('/screen ui-highlight '):
+        from satou.tools.ui_accessibility import UIAccessibilityError, validate_ui_query
+        from satou.tools.ui_highlight import find_and_highlight_ui
+        raw = command[len('/screen ui-highlight'):].strip()
+        query = raw[1:-1] if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_ui_query(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not (getattr(s, "window_inspection_enabled", False)
+                and getattr(s, "screen_capture_enabled", False)):
+            print("[Satou] UI Highlight memerlukan SATOU_WINDOW_INSPECTION_ENABLED=true "
+                  "dan SATOU_SCREEN_CAPTURE_ENABLED=true.")
+            return True
+        print("[Satou] UI Highlight membaca label UIA jendela di bawah kursor dan "
+              "mengambil screenshot monitor utama sementara di RAM jika ada hasil.")
+        print("[Satou] Preview berisi gambar layar beku; Esc menutupnya. "
+              "Tidak ada klik, ketik, AI/cloud, atau penyimpanan gambar.")
+        print("[Satou] Pastikan aplikasi target di bawah mouse; screenshot mungkin "
+              "mengandung informasi pribadi.")
+        if input("Izinkan UIA + screenshot preview sekali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] UI Highlight dibatalkan tanpa membaca UI/layar.")
+            return True
+        try:
+            matches, stats = find_and_highlight_ui(
+                query, ui_enabled=True, capture_enabled=True
+            )
+        except (UIAccessibilityError, ValueError) as exc:
+            print(f"[Satou] UI Highlight gagal: {exc}")
+        else:
+            print(f"[Satou] {len(matches)} elemen pada monitor utama, "
+                  f"dari {stats['nodes']} node UIA (maks. 15 hasil).")
+            for idx, match in enumerate(matches, 1):
+                print(f"  #{idx} [{match.role}] {match.name!r} posisi={match.rectangle}")
+            if not matches:
+                print("[Satou] Tidak ada hasil terlihat; coba /screen ui-inspect "
+                      "atau /screen find-crop.")
+            if stats["truncated"]:
+                print("[Satou] UIA mencapai batas pemindaian; hasil mungkin tidak lengkap.")
+            print("[Satou] Hanya membaca layar; tidak melakukan aksi pada aplikasi.")
+    elif command == '/screen ui-inspect':
+        from satou.tools.ui_accessibility import UIAccessibilityError, inspect_ui_under_cursor
+        if not getattr(s, "window_inspection_enabled", False):
+            print("[Satou] UI Accessibility memerlukan SATOU_WINDOW_INSPECTION_ENABLED=true.")
+            return True
+        print("[Satou] UI Inspect: maksimal 15 label UIA jendela di bawah kursor.")
+        print("[Satou] Nama folder/file atau informasi pribadi dapat muncul di terminal.")
+        print("[Satou] Posisikan kursor di atas Explorer; tidak ada klik, screenshot atau AI.")
+        if input("Izinkan membaca nama elemen UI sekali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Dibatalkan tanpa memeriksa UI.")
+            return True
+        try:
+            found, stats = inspect_ui_under_cursor(None, enabled=True)
+        except (UIAccessibilityError, ValueError) as exc:
+            print(f"[Satou] UI Inspect gagal: {exc}")
+        else:
+            print(f"[Satou] {stats['nodes']} node diperiksa, {stats['labeled']} memiliki label.")
+            for i, element in enumerate(found, 1):
+                print(f"  #{i} [{element.role}] {element.name!r} posisi={element.rectangle}")
+            if not found:
+                print("[Satou] Tidak ada label UIA yang terbaca pada target ini.")
+            if stats["truncated"]:
+                print("[Satou] Daftar belum lengkap karena batas pemindaian.")
+            print('[Satou] Gunakan /screen ui-find "NAMA ELEMEN" dengan nama yang benar.')
+    elif command == '/screen ui-find' or command.startswith('/screen ui-find '):
+        from satou.tools.ui_accessibility import (
+            UIAccessibilityError, inspect_ui_under_cursor, validate_ui_query,
+        )
+        raw = command[len('/screen ui-find'):].strip()
+        query = raw[1:-1] if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_ui_query(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not getattr(s, "window_inspection_enabled", False):
+            print("[Satou] UI Accessibility memerlukan SATOU_WINDOW_INSPECTION_ENABLED=true.")
+            return True
+        print("[Satou] UI Find akan membaca label dan posisi kontrol UI di jendela di bawah kursor.")
+        print("[Satou] Tempatkan mouse di atas aplikasi target sebelum menekan Enter untuk persetujuan.")
+        print("[Satou] Hanya metadata UIA lokal; tidak klik, ketik, fokus, screenshot, AI atau internet.")
+        print("[Satou] Label UI dapat memuat informasi pribadi. Jangan bagikan output mentah sembarangan.")
+        if input("Izinkan pemeriksaan UI sekali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Pemeriksaan UI dibatalkan; tidak ada metadata dibaca.")
+            return True
+        try:
+            found, stats = inspect_ui_under_cursor(query, enabled=True)
+        except (UIAccessibilityError, ValueError) as exc:
+            print(f"[Satou] UI Find gagal: {exc}")
+        else:
+            print(f"[Satou] {len(found)} elemen cocok (maks. 15) dari {stats['nodes']} node "
+                  f"dalam {stats['elapsed']:.2f}s.")
+            for idx, element in enumerate(found, 1):
+                print(f"  #{idx} [{element.role}] {element.name!r} posisi={element.rectangle}")
+            if stats['truncated']:
+                print("[Satou] Pemindaian dibatasi; hasil mungkin belum lengkap.")
+            if not found:
+                print("[Satou] Tidak ada label cocok. Coba /screen ui-inspect untuk melihat nama elemen yang tersedia.")
+            print("[Satou] Hasil baca-saja, tidak disimpan dan tidak mengubah aplikasi.")
+    elif command == '/screen find-crop' or command.startswith('/screen find-crop '):
+        from satou.tools.screen_find_text import (
+            ScreenSearchError, find_text_in_selected_crop, validate_search_term,
+        )
+        raw = command[len('/screen find-crop'):].strip()
+        if not raw:
+            print('[Satou] Format: /screen find-crop "KATA ATAU FRASE"')
+            return True
+        query = raw[1:-1] if raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_search_term(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not getattr(s, "screen_capture_enabled", False) or not getattr(s, "screen_ocr_enabled", False):
+            print("[Satou] Find Crop memerlukan SATOU_SCREEN_CAPTURE_ENABLED=true dan SATOU_SCREEN_OCR_ENABLED=true.")
+            return True
+        print("[Satou] Find Crop mengambil satu screenshot sementara di memori.")
+        print("[Satou] Setelah izin, klik-tarik untuk memilih area; Esc membatalkan.")
+        print("[Satou] OCR hanya pada area tersebut. Tidak menyimpan gambar/teks atau menghubungi AI/cloud.")
+        if input("Izinkan pencarian teks di area layar kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Pencarian dibatalkan tanpa membaca layar.")
+            return True
+        try:
+            result = find_text_in_selected_crop(query, enabled=True)
+        except (ScreenSearchError, ValueError) as exc:
+            print(f"[Satou] Find Crop gagal: {exc}")
+        else:
+            if result is None:
+                print("[Satou] Seleksi dibatalkan; tidak ada OCR yang dijalankan.")
+            else:
+                matches, elapsed = result
+                print(f"[Satou] Ditemukan {len(matches)} kecocokan OCR dalam area pilihan (maks. 15) dalam {elapsed:.2f}s.")
+                for i, match in enumerate(matches, 1):
+                    print(f"  #{i} koordinat layar (left, top, right, bottom): {match.box}")
+                if not matches:
+                    print("[Satou] Tidak ditemukan; OCR tidak menjamin semua teks dapat terbaca.")
+                print("[Satou] Highlight hanya pada screenshot beku, tidak mengklik aplikasi.")
+    elif command.startswith('/screen find-text'):
+        from satou.tools.screen_find_text import (
+            ScreenSearchError, find_text_on_primary_screen, validate_search_term,
+        )
+        raw = command[len('/screen find-text'):].strip()
+        if not raw:
+            print('[Satou] Format: /screen find-text "KATA ATAU FRASE"')
+            return True
+        query = raw[1:-1] if raw.startswith('"') and raw.endswith('"') else raw
+        try:
+            query = validate_search_term(query)
+        except ValueError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if not getattr(s, "screen_capture_enabled", False) or not getattr(s, "screen_ocr_enabled", False):
+            print("[Satou] Find Text memerlukan SATOU_SCREEN_CAPTURE_ENABLED=true dan SATOU_SCREEN_OCR_ENABLED=true.")
+            return True
+        print("[Satou] Find Text akan membaca satu screenshot monitor utama di memori dan OCR lokal.")
+        print("[Satou] Preview hasil menggunakan gambar layar beku, dapat ditutup dengan Esc.")
+        print("[Satou] Tidak menyimpan gambar/teks atau mengirim ke AI/cloud. Konten layar mungkin sensitif.")
+        if input("Izinkan pencarian teks di layar kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Pencarian dibatalkan tanpa membaca layar.")
+            return True
+        try:
+            matches, elapsed = find_text_on_primary_screen(query, enabled=True)
+        except (ScreenSearchError, ValueError) as exc:
+            print(f"[Satou] Find Text gagal: {exc}")
+        else:
+            print(f"[Satou] Ditemukan {len(matches)} kecocokan OCR (maks. 15) dalam {elapsed:.2f}s.")
+            for i, match in enumerate(matches, 1):
+                print(f"  #{i} posisi (left, top, right, bottom): {match.box}")
+            if not matches:
+                print("[Satou] Tidak ditemukan; OCR dapat melewatkan teks kecil atau tertutup.")
+            print("[Satou] Kotak highlight hanya preview; tidak ada klik aplikasi yang dilakukan.")
+    elif command in ('/screen windows', '/screen windows titles'):
+        if not getattr(s, "window_inspection_enabled", False):
+            print("[Satou] Pemeriksaan jendela nonaktif. Set SATOU_WINDOW_INSPECTION_ENABLED=true di .env.")
+            return True
+        show_titles = command == '/screen windows titles'
+        print("[Satou] S9.3-A akan membaca metadata jendela lokal sekali ini; tidak mengambil screenshot.")
+        if show_titles:
+            print("[Satou] Judul jendela dapat memuat nama file, halaman, atau informasi pribadi.")
+        print("[Satou] Data hanya ditampilkan di terminal, tidak dikirim ke AI atau internet.")
+        if input("Izinkan pemeriksaan jendela kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Pemeriksaan dibatalkan; metadata jendela tidak dibaca.")
+            return True
+        from satou.tools.window_inventory import (
+            WindowInventoryError, enumerate_desktop_windows, format_window_report,
+        )
+        try:
+            windows = enumerate_desktop_windows(enabled=True, include_titles=show_titles)
+        except WindowInventoryError as exc:
+            print(f"[Satou] {exc}")
+        else:
+            print(f"[Satou] {len(windows)} jendela terdeteksi (maks. 40; termasuk yang diminimalkan).")
+            for line in format_window_report(windows, include_titles=show_titles):
+                print("  " + line)
+            print("[Satou] Hasil tidak disimpan. Windows lain/virtual desktop mungkin ikut terdeteksi.")
+    elif command in ('/screen crop', '/screen crop-ocr'):
+        if not getattr(s, "screen_capture_enabled", False):
+            print("[Satou] Screenshot nonaktif. Set SATOU_SCREEN_CAPTURE_ENABLED=true di .env.")
+            return True
+        use_ocr = command == '/screen crop-ocr'
+        if use_ocr and not getattr(s, "screen_ocr_enabled", False):
+            print("[Satou] OCR nonaktif. Set SATOU_SCREEN_OCR_ENABLED=true di .env.")
+            return True
+        print("[Satou] Screen Tools: screenshot sementara dipakai untuk overlay pemilihan area.")
+        print("[Satou] Klik-tarik dengan mouse untuk memilih crop; ESC untuk membatalkan.")
+        if use_ocr:
+            print("[Satou] Crop akan disimpan ke workspace/screenshots; OCR lokal dapat menampilkan teks sensitif.")
+        else:
+            print("[Satou] Hanya crop yang dipilih akan disimpan, bukan screenshot penuh.")
+        print("[Satou] Tidak ada gambar/teks dikirim ke AI atau internet.")
+        if input("Izinkan screenshot crop kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Screenshot crop dibatalkan tanpa membaca layar.")
+            return True
+        from satou.tools.screen_crop import ScreenCropError, capture_screen_crop
+        try:
+            output = capture_screen_crop(s.workspace, enabled=True)
+        except ScreenCropError as exc:
+            print(f"[Satou] {exc}")
+            return True
+        if output is None:
+            print("[Satou] Seleksi dibatalkan; tidak ada screenshot yang disimpan.")
+            return True
+        print(f"[Satou] Crop tersimpan lokal: {output}")
+        if use_ocr:
+            from satou.tools.screen_ocr import LocalOCRError, extract_text, resolve_tesseract
+            try:
+                binary = resolve_tesseract()
+                ocr_text, elapsed = extract_text(output, binary, language="eng", psm=6)
+            except (LocalOCRError, ValueError) as exc:
+                print(f"[Satou] OCR tidak berhasil: {exc}. Crop tetap tersimpan.")
+            else:
+                print("[Satou] OCR lokal (belum diverifikasi):")
+                print(ocr_text or "(Tidak ada teks yang terbaca)")
+                print(f"[Satou] OCR time: {elapsed:.2f}s.")
+        print("[Satou] File crop dapat dihapus manual dari workspace/screenshots.")
+    elif command == '/screen capture':
+        if not getattr(s, "screen_capture_enabled", False):
+            print("[Satou] Screenshot nonaktif. Set SATOU_SCREEN_CAPTURE_ENABLED=true di .env.")
+            return True
+        print("[Satou] Screenshot akan menyimpan tampilan monitor utama ke workspace/screenshots.")
+        print("[Satou] Periksa data pribadi di layar. Gambar tidak dikirim ke model atau internet.")
+        if input("Izinkan screenshot kali ini? ketik YA: ").strip() != "YA":
+            print("[Satou] Screenshot dibatalkan; layar tidak diambil.")
+            return True
+        from satou.tools.screen_capture import ScreenCaptureError, capture_primary_screen
+        try:
+            output = capture_primary_screen(s.workspace, enabled=True)
+        except ScreenCaptureError as exc:
+            print(f"[Satou] {exc}")
+        else:
+            print(f"[Satou] Screenshot tersimpan lokal: {output}")
+            print("[Satou] Hapus file secara manual jika sudah tidak diperlukan.")
     elif command.startswith('/vocab-add '):
         from satou.voice.vocabulary import load_vocabulary
         from satou.voice.vocabulary_learning import save_approved_alias
@@ -218,6 +585,82 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/tool-audit':
         for name, status, at in ai.memory.recent_tool_audit():
             print(f"  {at} | {name} | {status}")
+    elif command == '/route' or command.startswith('/route '):
+        import json
+        from satou.tools.structured_router_s10 import propose_structured_route
+        if not getattr(s, "structured_tool_router_enabled", False):
+            print("[Satou] Structured Router nonaktif. Atur "
+                  "SATOU_STRUCTURED_TOOL_ROUTER_ENABLED=true.")
+            return True
+        request = command[len('/route'):].strip()
+        if not request:
+            print("[Satou] Format: /route PERMINTAAN")
+            return True
+        registry = SafeToolRegistry(s.workspace)
+        from satou.tools.screen_followup_s10 import assistant_screen_context
+        context = assistant_screen_context(ai)
+        try:
+            route = propose_structured_route(
+                ai.local, getattr(s, "screen_intent_model", s.chat_model),
+                request, registry,
+                num_ctx=getattr(s, "num_ctx", 4096),
+                keep_alive=getattr(s, "keep_alive", "30m"),
+                **({"screen_context": context} if context is not None else {}),
+            )
+        except (ProviderError, RuntimeError, ValueError, OSError):
+            print("[Satou] Proposal router gagal divalidasi. Tidak ada tool dijalankan.")
+            return True
+        if route is None:
+            print("[Satou] Tidak ada rencana tool yang aman. "
+                  "Gunakan /tools atau /screen find secara manual.")
+            return True
+        print(f"[Satou] Usulan tool: {route.tool}")
+        print("Parameter:", json.dumps(route.arguments, ensure_ascii=False))
+        if route.tool == "screen_find":
+            from satou.tools.ui_accessibility import validate_ui_query
+            # Final boundary: even if a future planner accidentally returns
+            # an unsafe query, do not interpolate it into a slash command.
+            try:
+                if set(route.arguments) != {"query"}:
+                    raise ValueError("Unexpected screen parameters")
+                raw_query = route.arguments["query"]
+                if (type(raw_query) is not str
+                        or any(ord(ch) < 32 for ch in raw_query)
+                        or '"' in raw_query or "\\" in raw_query):
+                    raise ValueError("Invalid screen query")
+                query = validate_ui_query(raw_query)
+            except (TypeError, ValueError):
+                print("[Satou] Parameter pencarian tidak valid; dibatalkan.")
+                return True
+            print("[Satou] Usulan ini belum membaca layar. "
+                  "Pastikan target pencarian sesuai.")
+            if route.inferred:
+                print("[Satou] Target disimpulkan model, bukan teks literal pengguna.")
+            if input("Setujui target? ketik TARGET: ").strip() != "TARGET":
+                print("[Satou] Dibatalkan. Tidak ada akses layar.")
+                return True
+            handle_command('/screen find "' + query + '"', ai)
+            return True
+        try:
+            registry.validate(route.tool, route.arguments)
+        except ValueError:
+            print("[Satou] Proposal tidak valid. Tidak ada tool dijalankan.")
+            return True
+        ai.memory.audit_tool(route.tool, "proposed")
+        print("[Satou] Tool baca-saja dapat memuat informasi workspace lokal.")
+        if input("Izinkan menjalankan tool baca-saja ini? ketik YA: ").strip() != "YA":
+            ai.memory.audit_tool(route.tool, "denied")
+            print("[Satou] Tool dibatalkan.")
+            return True
+        ai.memory.audit_tool(route.tool, "approved")
+        try:
+            result = registry.execute(route.tool, route.arguments)
+        except (ValueError, OSError, UnicodeError):
+            ai.memory.audit_tool(route.tool, "failed")
+            print("[Satou] Tool gagal; lihat izin dan parameter lokal.")
+            return True
+        ai.memory.audit_tool(route.tool, "completed")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command.startswith('/ask '):
         import json
         request = command[5:].strip()
@@ -306,11 +749,77 @@ def handle_command(command: str, ai: Assistant) -> bool:
     return True
 
 
+def maybe_handle_natural_screen_text(text: str, ai: Assistant) -> bool:
+    """Typed CLI only. No LLM inference and no screen access without YA.
+
+    A matched utterance follows the exact same /screen find code path.
+    A failed/ambiguous parse leaves normal chat behavior unchanged.
+    """
+    if not getattr(ai.settings, "screen_natural_language_enabled", False):
+        return False
+    from satou.tools.natural_screen_intent import natural_screen_query
+    query = natural_screen_query(text)
+    if query is None:
+        return False
+    print("[Satou] Perintah pencarian layar dikenali (teks yang diketik).")
+    print(f"[Satou] Target: {query!r}. Persetujuan YA masih diperlukan.")
+    # Serialize a quoted command, preserving double quotes inside the
+    # query: handle_command strips only the outer quote pair.
+    handle_command('/screen find "' + query + '"', ai)
+    return True
+
+
+def maybe_handle_local_screen_intent(text: str, ai: Assistant) -> bool:
+    """S10.2: model may propose; humans authorize target and screenshot.
+
+    Applies only to typed text after the S10.1 direct fast path.
+    Ambiguous, invalid or failed LLM proposals never reach screen tools.
+    """
+    if not getattr(ai.settings, "screen_local_intent_enabled", False):
+        return False
+    from satou.tools.local_screen_intent import (
+        may_request_screen_search, propose_screen_intent,
+    )
+    if not may_request_screen_search(text):
+        return False
+    print("[Satou] Memeriksa maksud permintaan menggunakan model lokal saja.")
+    try:
+        proposal = propose_screen_intent(
+            ai.local, getattr(ai.settings, "screen_intent_model", "qwen3.5:2b"),
+            text, num_ctx=getattr(ai.settings, "num_ctx", 4096),
+            keep_alive=getattr(ai.settings, "keep_alive", "30m"),
+        )
+    except (ProviderError, RuntimeError, OSError, ValueError):
+        print("[Satou] Klasifikasi lokal tidak tersedia; tidak ada akses layar.")
+        return True
+    if proposal is None:
+        print("[Satou] Tidak ada target pencarian layar yang dapat divalidasi.")
+        print("[Satou] Gunakan /screen find TEKS untuk menentukan target secara langsung.")
+        return True
+    print(f"[Satou] Usulan target layar (belum diverifikasi): {proposal.target!r}")
+    if proposal.inferred:
+        print("[Satou] Target ini adalah interpretasi model, bukan teks persis "
+              "yang kamu sebutkan. Periksa sebelum melanjutkan.")
+    # A model response can NEVER supply or simulate this terminal-only input.
+    if input("Setujui target usulan? ketik TARGET: ").strip() != "TARGET":
+        print("[Satou] Target ditolak; tidak ada akses layar.")
+        return True
+    print("[Satou] Target diterima. Persetujuan YA untuk UIA/screenshot/OCR "
+          "tetap diminta terpisah.")
+    # Reuse existing, carefully tested consent and permission gates.
+    handle_command('/screen find "' + proposal.target + '"', ai)
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description='Satou AI Assistant & Companion v0.2')
     parser.add_argument('--doctor', action='store_true', help='Check runtime and model installation')
     parser.add_argument('--voice', action='store_true', help='F9/ESC desktop voice engine (optional deps)')
+    parser.add_argument('--avatar', action='store_true',
+                        help='Optional read-only WinForms status avatar (requires --voice and a prebuilt GUI)')
     args = parser.parse_args()
+    if args.avatar and not args.voice:
+        parser.error('--avatar requires --voice')
     s = Settings()
     s.workspace.mkdir(parents=True, exist_ok=True)
     ai = Assistant(s)
@@ -328,7 +837,24 @@ def main():
         return
     if args.voice:
         from satou.voice.engine import VoiceEngine
-        VoiceEngine(ai).run()
+        if args.avatar:
+            from satou.desktop_bridge.voice_feed import VisualVoiceFeed
+            feed = VisualVoiceFeed.launch()
+            engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
+                                 visual_feed=feed)
+            if feed is not None:
+                feed.bind_chat_callback(
+                    lambda request_id, question: engine.events.put(
+                        ("gui_chat", (request_id, question, feed))
+                    )
+                )
+            try:
+                engine.run()
+            finally:
+                if feed is not None:
+                    feed.close()
+        else:
+            VoiceEngine(ai).run()
         return
     print(f'{s.name} v0.2 — /help untuk perintah, /exit untuk keluar')
     while True:
@@ -340,6 +866,12 @@ def main():
                 if not handle_command(text, ai):
                     break
             else:
+                # Explicit opt-in: typed screen requests bypass the LLM but
+                # still require the regular /screen find approval.
+                if maybe_handle_natural_screen_text(text, ai):
+                    continue
+                if maybe_handle_local_screen_intent(text, ai):
+                    continue
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
                 # approval; the model NEVER authorizes network traffic.

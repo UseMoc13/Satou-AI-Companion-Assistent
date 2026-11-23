@@ -7,11 +7,13 @@ from __future__ import annotations
 
 from enum import Enum
 from pathlib import Path
+from typing import Callable
 import queue
 import tempfile
 import threading
 import time
 import wave
+import uuid
 
 
 SAMPLE_RATE = 16000
@@ -41,11 +43,16 @@ class VoiceEngine:
     stream's start/stop logic. The worker owns transcription, inference and TTS.
     """
 
-    def __init__(self, assistant, *, max_seconds: int = 60):
+    def __init__(self, assistant, *, max_seconds: int = 60,
+                 phase_listener: Callable[[VoicePhase], None] | None = None,
+                 visual_feed=None):
         self.assistant = assistant
         self.settings = assistant.settings
         self.max_seconds = max_seconds
-        self.phase = VoicePhase.IDLE
+        self._phase_listener = phase_listener
+        self._visual_feed = visual_feed
+        self._phase = VoicePhase.IDLE
+        self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._chunks: list[bytes] = []
         self._frames = 0
@@ -61,6 +68,29 @@ class VoiceEngine:
         self._confirmation_cancel = threading.Event()
         self._confirmation_worker: threading.Thread | None = None
         self._terminal_editing = False
+        self._confirmation_prompt_started: float | None = None
+
+    @property
+    def phase(self) -> VoicePhase:
+        return self._phase
+
+    @phase.setter
+    def phase(self, value: VoicePhase) -> None:
+        if self._phase == value:
+            return
+        self._phase = value
+        self._notify_phase(value)
+
+    def _notify_phase(self, phase: VoicePhase) -> None:
+        """Optional visual observer, never an authority over voice or tools."""
+        listener = self._phase_listener
+        if listener is None:
+            return
+        try:
+            listener(phase)
+        except Exception:
+            # A disconnected/buggy UI cannot break microphone or approval flow.
+            pass
 
     def _record_callback(self, indata, frames, _time_info, status) -> None:
         if status:
@@ -206,8 +236,32 @@ class VoiceEngine:
         if self.settings.profile and not cancel.is_set():
             print(f"[Profile] TTS backend: {backend}")
 
+    def _visual(self, method, *args, **kwargs):
+        # Display-only observer; never affect the voice or permission path.
+        if getattr(self, "_visual_feed", None) is not None:
+            try:
+                getattr(self._visual_feed, method)(*args, **kwargs)
+            except Exception:
+                pass
+
     def _process_turn(self, audio: bytes | None, cancel: threading.Event,
                       confirmed_text: str | None = None) -> None:
+        visual_id = None
+        visual_final = False
+        visual_parts = []
+
+        def visual_answer(answer):
+            nonlocal visual_final
+            if visual_id is not None:
+                self._visual("publish_result", visual_id, answer)
+                visual_final = True
+
+        def visual_chunk(piece):
+            if visual_id is not None and not cancel.is_set():
+                visual_parts.append(piece)
+                self._visual("publish_voice_text", "voice.partial", visual_id,
+                             " ".join(visual_parts))
+
         try:
             if confirmed_text is not None:
                 transcript = confirmed_text
@@ -245,6 +299,100 @@ class VoiceEngine:
                         threshold=getattr(self.settings, "voice_confirm_logprob", -0.85)):
                     self.events.put(("confirm_required", transcript))
                     return
+            # S10.4: microphone text MUST be confirmed with F8 before
+            # requesting even a local model tool proposal. All permissions
+            # are separately typed on the main voice event thread.
+            voice_router = bool(
+                getattr(self.settings, "voice_structured_router_enabled", False)
+                and getattr(self.settings, "structured_tool_router_enabled", False)
+                and getattr(self.settings, "voice_confirmation", True)
+            )
+            if voice_router:
+                from satou.tools.structured_router_s10 import (
+                    route_candidate, propose_structured_route,
+                )
+                from satou.tools.screen_followup_s10 import assistant_screen_context
+                screen_context = assistant_screen_context(self.assistant)
+                route_kind = route_candidate(
+                    transcript, allow_followup=screen_context is not None
+                )
+                # S10.5-C optional: an ungrounded screen target must be
+                # corrected by the human, not guessed from noisy Whisper.
+                clarity_guard = bool(getattr(
+                    self.settings, "voice_intent_clarity_guard_enabled", False
+                ))
+                if clarity_guard and route_kind == "screen":
+                    from satou.voice.intent_clarity_s10 import (
+                        needs_screen_target_review, target_named_in_transcript,
+                    )
+                    if needs_screen_target_review(transcript):
+                        if confirmed_text is None and not cancel.is_set():
+                            self.events.put(("confirm_required", transcript))
+                        elif not cancel.is_set():
+                            print("[Satou] S10.5-C: label layar belum cukup jelas "
+                                  "dalam transkripsi. Tidak mengusulkan tool. "
+                                  "Rekam ulang dengan F9 dan sebutkan target "
+                                  "teks secara eksplisit.")
+                        return
+                # Referent may be expired/missing: still confirm transcript
+                # before failing closed, never give it to ordinary chat.
+                if route_kind is not None:
+                    if confirmed_text is None:
+                        if not cancel.is_set():
+                            self.events.put(("confirm_required", transcript))
+                        return
+                    from satou.tools.registry import SafeToolRegistry
+                    route_started = time.perf_counter()
+                    try:
+                        plan = propose_structured_route(
+                            self.assistant.local,
+                            getattr(self.settings, "screen_intent_model", "qwen3.5:2b"),
+                            transcript, SafeToolRegistry(self.settings.workspace),
+                            num_ctx=getattr(self.settings, "num_ctx", 4096),
+                            keep_alive=getattr(self.settings, "keep_alive", "30m"),
+                            **({"screen_context": screen_context}
+                               if screen_context is not None else {}),
+                        )
+                    except (ValueError, RuntimeError, OSError):
+                        plan = None
+                    if (clarity_guard and getattr(self.settings, "profile", False)
+                            and not cancel.is_set()):
+                        print(f"[Profile] S10.5-C route proposal: "
+                              f"{time.perf_counter()-route_started:.3f}s")
+                    if not cancel.is_set():
+                        if plan is not None:
+                            # Never let a model or malformed planner change
+                            # the requested category of tool after F8.
+                            if ((route_kind in ("screen", "screen_followup")
+                                 and plan.tool != "screen_find")
+                                    or (route_kind == "local_read"
+                                        and plan.tool not in (
+                                            "system_status", "workspace_files",
+                                            "read_workspace_file",
+                                        ))):
+                                print("[Satou] S10.5-C: kategori tool tidak "
+                                      "sesuai intent. Tidak ada tindakan.")
+                                return
+                            if (clarity_guard and route_kind == "screen"
+                                    and plan.tool == "screen_find"
+                                    and not target_named_in_transcript(
+                                        transcript, plan.arguments.get("query")
+                                    )):
+                                print("[Satou] S10.5-C: target usulan model tidak "
+                                      "disebutkan dalam transkripsi. Tidak ada "
+                                      "akses layar. Rekam ulang atau koreksi "
+                                      "transkripsi sebelum F8.")
+                                return
+                            self.events.put(("voice_structured_approval", (cancel, plan)))
+                        else:
+                            if route_kind == "screen_followup":
+                                print("[Satou] S10.5: tidak ada target pencarian "
+                                      "terbaru yang masih berlaku. Sebutkan teks "
+                                      "secara eksplisit; layar tidak dibaca.")
+                            else:
+                                print("[Satou] S10.4 tidak menemukan proposal tool aman; "
+                                      "tidak ada tindakan komputer dijalankan.")
+                    return
             # S7.2: two explicit read-only intents. Preview remains non-executing.
             # Voice/F8 are NEVER approval; actual execution requires typed YA.
             tool_execution = bool(getattr(self.settings, "voice_tool_execute", False))
@@ -269,6 +417,9 @@ class VoiceEngine:
                         print(retry_voice_tool_message())
                     return
             # Transcribed audio remains chat input, never executable CLI.
+            if getattr(self, "_visual_feed", None) is not None and not cancel.is_set():
+                visual_id = "chat-voice-" + uuid.uuid4().hex[:24]
+                self._visual("publish_voice_text", "voice.question", visual_id, transcript)
             from satou.voice.tts import tts_backend
             from satou.voice.voice_profiles import selected_piper_model
             active_piper_model = selected_piper_model(self.settings)
@@ -291,11 +442,41 @@ class VoiceEngine:
                 )
                 result = speak_token_stream(
                     tokens, self.settings, cancel, on_speaking=on_speaking,
+                    **({"on_chunk": visual_chunk} if visual_id else {}),
                 )
                 if result["complete"] and result["answer"]:
                     print(f"\n{self.settings.name} [stream] > {result['answer']}")
+                    visual_answer(result['answer'])
                 if self.settings.profile:
                     print(f"[Profile] Live response + TTS: {time.perf_counter()-started:.2f}s")
+                return
+
+            # S8.3-E: opt-in streaming for Supertonic (leave Piper unchanged).
+            backend_name = tts_backend(self.settings.tts_backend, active_piper_model)
+            if (streaming and backend_name == "supertonic"
+                    and bool(getattr(self.settings, "supertonic_live_stream", False))):
+                from satou.voice.supertonic_live import speak_supertonic_stream
+
+                def on_speaking():
+                    self.events.put(("speaking", None))
+
+                started = time.perf_counter()
+                concise = bool(getattr(self.settings, "voice_concise", False))
+                tokens = (
+                    self.assistant.reply_stream(
+                        transcript, cancel=cancel, voice_concise=True,
+                    ) if concise else self.assistant.reply_stream(transcript, cancel=cancel)
+                )
+                result = speak_supertonic_stream(
+                    tokens, self.settings, cancel, on_speaking=on_speaking,
+                    **({"on_chunk": visual_chunk} if visual_id else {}),
+                )
+                if result["complete"] and result["answer"]:
+                    print(f"\\n{self.settings.name} [supertonic-stream] > {result['answer']}")
+                    visual_answer(result['answer'])
+                if self.settings.profile:
+                    print(f"[Profile] Live Supertonic response + TTS: "
+                          f"{time.perf_counter()-started:.2f}s")
                 return
 
             # v3 fallback for non-Piper backends or disabled streaming.
@@ -306,6 +487,7 @@ class VoiceEngine:
             if cancel.is_set():
                 return
             print(f"\n{self.settings.name} [{backend}] > {reply}")
+            visual_answer(reply)
             started = time.perf_counter()
             self._speak(reply, cancel)
             if self.settings.profile:
@@ -313,7 +495,31 @@ class VoiceEngine:
         except Exception as exc:
             self.events.put(("warning", f"Voice error: {exc}"))
         finally:
+            if visual_id is not None and not visual_final:
+                # Partial streamed speech is visible, but not represented as a completed answer.
+                partial = " ".join(visual_parts)
+                self._visual("publish_result", visual_id,
+                             (partial + "\n\n" if partial else "") +
+                             ("[Dihentikan]" if cancel.is_set() else "[Respons tidak selesai]"),
+                             error=True)
             self.events.put(("done", cancel))
+
+    def _await_confirmation_audio_idle(self, timeout: float = 12.0) -> bool:
+        """Make terminal approval exclusive of an old spoken confirmation.
+
+        F8 only sets the cancellation flag; the Supertonic synthesizer can
+        still be winding down on its separate thread. Do not display an
+        interactive permission prompt while that thread is alive: it may
+        interleave console output and confuse the operator.
+        """
+        worker = self._confirmation_worker
+        if worker is None:
+            return True
+        if worker is threading.current_thread():
+            return False
+        if worker.is_alive():
+            worker.join(timeout=timeout)
+        return not worker.is_alive()
 
     def _stop_confirmation_audio(self) -> None:
         """Cancel the separate confirmation prompt without touching the AI turn."""
@@ -342,6 +548,106 @@ class VoiceEngine:
             target=play_prompt, daemon=True, name="satou-confirmation-audio"
         )
         self._confirmation_worker.start()
+
+    def _approve_voice_structured_tool(self, cancel: threading.Event, plan) -> None:
+        """S10.4: F8 confirms words, never tool permissions.
+
+        Runs only from the main event thread and revalidates all parameters.
+        A screen route requires a separate TARGET followed by the existing
+        /screen find YA. Other allowed read-only routes require typed YA.
+        """
+        from satou.tools.structured_router_s10 import StructuredRoute
+        from satou.tools.registry import SafeToolRegistry, ToolValidationError
+        if (cancel is not self._cancel or cancel.is_set()
+                or not getattr(self.settings, "voice_structured_router_enabled", False)
+                or not getattr(self.settings, "structured_tool_router_enabled", False)):
+            return
+        if type(plan) is not StructuredRoute:
+            print("[Satou] Proposal suara tidak valid.")
+            return
+        # Voice confirmation audio runs on another thread. F8 cancels it,
+        # but cancellation is not instant during synthesis/playback.
+        # No terminal input (and therefore no tool access) while TTS is alive.
+        self._stop_confirmation_audio()
+        if not self._await_confirmation_audio_idle():
+            print("[Satou] Audio konfirmasi belum berhenti. "
+                  "Permintaan tool dibatalkan; coba rekam ulang.")
+            return
+        if cancel.is_set():
+            return
+        registry = SafeToolRegistry(self.settings.workspace)
+        if plan.tool == "screen_find":
+            from satou.tools.ui_accessibility import validate_ui_query
+            try:
+                if type(plan.arguments) is not dict or set(plan.arguments) != {"query"}:
+                    raise ValueError("bad query arguments")
+                raw = plan.arguments["query"]
+                if (type(raw) is not str or any(ord(c) < 32 for c in raw)
+                        or '"' in raw or "\\" in raw):
+                    raise ValueError("bad query")
+                query = validate_ui_query(raw)
+            except (ValueError, TypeError):
+                print("[Satou] Target layar ditolak.")
+                return
+            print(f"[Satou] S10.4 usulan dari suara: screen_find, target={query!r}")
+            if plan.inferred:
+                print("[Satou] Target disimpulkan model; periksa sebelum menyetujui.")
+            print("[Satou] F8 bukan izin layar. Ketik TARGET untuk menerima target.")
+            self._terminal_editing = True
+            try:
+                answer = input("[Satou] Setujui target? ketik TARGET > ")
+            except (EOFError, OSError, KeyboardInterrupt):
+                answer = ""
+            finally:
+                self._terminal_editing = False
+            if answer != "TARGET" or cancel.is_set():
+                print("[Satou] Dibatalkan, tidak membaca layar.")
+                return
+            # Do not feed untrusted speech into arbitrary slash command.
+            # This exact, validated command invokes its own independent YA.
+            from satou.cli import handle_command
+            self._terminal_editing = True
+            try:
+                handle_command('/screen find "' + query + '"', self.assistant)
+            finally:
+                self._terminal_editing = False
+            return
+        if plan.tool not in ("system_status", "workspace_files", "read_workspace_file"):
+            print("[Satou] Tool suara di luar allowlist.")
+            return
+        try:
+            if type(plan.arguments) is not dict:
+                raise ToolValidationError("Invalid arguments")
+            registry.validate(plan.tool, plan.arguments)
+        except (ToolValidationError, ValueError, TypeError):
+            print("[Satou] Parameter tool tidak diizinkan.")
+            return
+        print(f"[Satou] S10.4 usulan tool baca-saja: {plan.tool}")
+        print(f"[Satou] Parameter: {plan.arguments!r}")
+        print("[Satou] F8 atau ucapan YA tidak memberikan izin eksekusi.")
+        self._terminal_editing = True
+        try:
+            answer = input("[Satou] Izinkan satu eksekusi? ketik YA > ")
+        except (EOFError, OSError, KeyboardInterrupt):
+            answer = ""
+        finally:
+            self._terminal_editing = False
+        if answer != "YA" or cancel.is_set():
+            self.assistant.memory.audit_tool(plan.tool, "denied")
+            print("[Satou] Tool dibatalkan.")
+            return
+        # Validate again inside registry.execute; no model text used as code.
+        self.assistant.memory.audit_tool(plan.tool, "approved")
+        try:
+            result = registry.execute(plan.tool, plan.arguments)
+        except (ToolValidationError, ValueError, OSError, UnicodeError):
+            self.assistant.memory.audit_tool(plan.tool, "failed")
+            print("[Satou] Tool gagal dijalankan.")
+            return
+        self.assistant.memory.audit_tool(plan.tool, "completed")
+        import json
+        print("[Satou] Hasil tool nyata:")
+        print(json.dumps(result, ensure_ascii=False, indent=2))
 
     def _approve_voice_readonly_tool(self, cancel: threading.Event, plan) -> None:
         """Request terminal-only approval for a single read-only tool.
@@ -414,8 +720,86 @@ class VoiceEngine:
                 print("  (daftar dibatasi 100 file)")
         print("[Satou] S7.2 selesai: tool baca-saja dijalankan.")
 
+    def _speak_gui_answer(self, request_id, answer, cancel, feed):
+        # Reuse the configured streaming synthesis backend for already-generated
+        # text. No second LLM call. Other TTS backends retain the existing path.
+        from satou.voice.tts import tts_backend
+        from satou.voice.voice_profiles import selected_piper_model
+        if not getattr(self.settings, "llm_streaming", False):
+            self._speak(answer, cancel)
+            return
+        backend = tts_backend(getattr(self.settings, "tts_backend", "auto"),
+                              selected_piper_model(self.settings))
+        stream = None
+        if backend == "supertonic" and getattr(self.settings, "supertonic_live_stream", False):
+            from satou.voice.supertonic_live import speak_supertonic_stream
+            stream = speak_supertonic_stream
+        elif backend == "piper" and getattr(self.settings, "tts_chunked", True):
+            from satou.voice.live_stream import speak_token_stream
+            from satou.voice.piper_backend import PIPER_ENGINE
+            PIPER_ENGINE.load(selected_piper_model(self.settings))
+            stream = speak_token_stream
+        if stream is None:
+            self._speak(answer, cancel)
+            return
+        parts = []
+        def on_chunk(piece):
+            parts.append(piece)
+            try:
+                feed.publish_voice_text("voice.partial", request_id, " ".join(parts))
+            except Exception:
+                pass
+        import re
+        tokens = iter(re.findall(r"\S+\s*|\s+", answer))
+        stream(tokens, self.settings, cancel,
+               on_speaking=lambda: self.events.put(("speaking", None)),
+               on_chunk=on_chunk)
+
+    def _process_gui_chat(self, request_id: str, text: str, cancel: threading.Event,
+                          feed) -> None:
+        """Run normal local text Q&A, with shared voice/GUI turn exclusion.
+
+        Typed prompts never call the voice tool planner or command dispatcher.
+        GUI validation forbids bang/slash overrides, so the default route
+        remains local and deterministic clock/arithmetic answers still work.
+        """
+        try:
+            chunks = self.assistant.reply_stream(text, cancel=cancel)
+            answer = "".join(chunks)
+            if cancel.is_set():
+                feed.publish_result(request_id, "Pertanyaan teks dibatalkan.", error=True)
+            elif answer.strip():
+                # The visible answer is final independently of audio. Deliver it
+                # before synthesis, and keep the same active turn until playback
+                # completes (or ESC cancels it). Never run the model twice.
+                feed.publish_result(request_id, answer)
+                try:
+                    if not cancel.is_set() and self._await_confirmation_audio_idle():
+                        if not cancel.is_set():
+                            self._speak_gui_answer(request_id, answer, cancel, feed)
+                    elif not cancel.is_set():
+                        self.events.put(("warning", "Audio konfirmasi masih aktif; "
+                                         "jawaban teks tidak dibacakan."))
+                except Exception as exc:
+                    # Audio failure must not overwrite a valid chat.result or
+                    # turn it into a second, contradictory chat.error.
+                    if not cancel.is_set():
+                        self.events.put(("warning", "TTS chat teks gagal: " +
+                                         type(exc).__name__))
+            else:
+                feed.publish_result(request_id, "Respons model kosong.", error=True)
+        except Exception as exc:
+            if cancel.is_set():
+                feed.publish_result(request_id, "Pertanyaan teks dibatalkan.", error=True)
+            else:
+                feed.publish_result(request_id, "Model belum dapat menjawab: " +
+                                    type(exc).__name__, error=True)
+        finally:
+            self.events.put(("done", cancel))
+
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "quit":
+            self._confirmation_prompt_started = None
             self._stop_confirmation_audio()
             self._pending_transcript = None
             self._pending_correction = None
@@ -423,8 +807,42 @@ class VoiceEngine:
                 self._stop_recording(discard=True)
             self._cancel.set()
             return False
+        if action == "gui_chat":
+            # Only the Windows stdout reader can submit a validated tuple.
+            if not isinstance(payload, tuple) or len(payload) != 3:
+                return True
+            request_id, text, feed = payload
+            from satou.desktop_bridge.voice_feed import validate_gui_chat
+            import json
+            line = json.dumps({
+                "version": 1, "type": "chat.submit",
+                "request_id": request_id, "payload": {"text": text},
+            }, ensure_ascii=False)
+            if validate_gui_chat(line) != (request_id, text):
+                return True
+            if self.phase != VoicePhase.IDLE or (
+                    self._worker is not None and self._worker.is_alive()):
+                feed.publish_result(request_id,
+                                    "Satou sedang sibuk; selesaikan voice terlebih dahulu.",
+                                    error=True)
+                return True
+            self._cancel = threading.Event()
+            self.phase = VoicePhase.PROCESSING
+            self._worker = threading.Thread(
+                target=self._process_gui_chat,
+                args=(request_id, text, self._cancel, feed),
+                daemon=True, name="satou-avatar-typed-chat",
+            )
+            self._worker.start()
+            return True
         if action == "warning":
             print(f"[Satou] {payload}")
+        elif action == "voice_structured_approval":
+            if (self.phase == VoicePhase.PROCESSING
+                    and getattr(self.settings, "voice_structured_router_enabled", False)
+                    and isinstance(payload, tuple) and len(payload) == 2
+                    and payload[0] is self._cancel and not self._cancel.is_set()):
+                self._approve_voice_structured_tool(payload[0], payload[1])
         elif action == "voice_tool_approval":
             if (self.phase == VoicePhase.PROCESSING and
                     isinstance(payload, tuple) and len(payload) == 2 and
@@ -439,8 +857,10 @@ class VoiceEngine:
                 from satou.voice.contextual_corrector import CorrectionProposal, proposal_prompt
                 if isinstance(payload, CorrectionProposal):
                     self._pending_transcript = payload.proposed
+                    self._visual("publish_voice_text", "voice.preview", "voice-preview", payload.proposed)
                     self._pending_correction = payload
                     self.phase = VoicePhase.CONFIRMING
+                    self._confirmation_prompt_started = time.perf_counter()
                     print("[Satou] " + proposal_prompt(payload))
                     self._start_confirmation_audio(payload.proposed)
         elif action == "confirm_required":
@@ -448,8 +868,16 @@ class VoiceEngine:
                 from satou.voice.confirmation import confirmation_prompt
                 self._pending_correction = None
                 self._pending_transcript = str(payload)
+                self._visual("publish_voice_text", "voice.preview", "voice-preview", self._pending_transcript)
                 self.phase = VoicePhase.CONFIRMING
+                self._confirmation_prompt_started = time.perf_counter()
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
+                if getattr(self.settings, "voice_intent_clarity_guard_enabled", False):
+                    from satou.voice.intent_clarity_s10 import needs_screen_target_review
+                    if needs_screen_target_review(self._pending_transcript):
+                        print("[Satou] S10.5-C: label pencarian layar tidak jelas. "
+                              "Gunakan F7 untuk memperbaiki kalimat atau F9 untuk "
+                              "rekam ulang. F8 saja tidak menjalankan pencarian.")
                 self._start_confirmation_audio(self._pending_transcript)
         elif action == "f7":
             if self.phase != VoicePhase.CONFIRMING or not self._pending_transcript:
@@ -457,6 +885,12 @@ class VoiceEngine:
             else:
                 from satou.voice.transcript_editor import edit_pending_transcript
                 self._stop_confirmation_audio()
+                # TTS is asynchronous; never show F7 input while the
+                # confirmation voice is still printing/playback-running.
+                if not self._await_confirmation_audio_idle():
+                    print("[Satou] Audio konfirmasi masih aktif; "
+                          "koreksi terminal belum dibuka. Coba F7 lagi.")
+                    return True
                 self._terminal_editing = True
                 try:
                     edited = edit_pending_transcript(self._pending_transcript)
@@ -478,6 +912,7 @@ class VoiceEngine:
                             self._pending_transcript = validated
                             # Manual edits never constitute approval of a suggested alias.
                             self._pending_correction = None
+                        self._visual("publish_voice_text", "voice.preview", "voice-preview", self._pending_transcript)
                         print(f"[Satou] Teks siap: {self._pending_transcript!r}. Tekan F8 untuk mengirim, F9 untuk merekam ulang, ESC untuk batal.")
                 else:
                     print("[Satou] Koreksi dibatalkan; transkrip lama tetap ada.")
@@ -485,6 +920,12 @@ class VoiceEngine:
             if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
                 confirmed = self._pending_transcript
                 proposal = self._pending_correction
+                if (getattr(self.settings, "voice_intent_clarity_guard_enabled", False)
+                        and getattr(self.settings, "profile", False)
+                        and self._confirmation_prompt_started is not None):
+                    print("[Profile] S10.5-C transcript review (incl. F7): "
+                          f"{time.perf_counter()-self._confirmation_prompt_started:.3f}s")
+                self._confirmation_prompt_started = None
                 self._pending_correction = None
                 self._stop_confirmation_audio()
                 if proposal is not None and getattr(self.settings, "stt_vocabulary_learning", False):
@@ -512,6 +953,7 @@ class VoiceEngine:
                 print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
         elif action == "f9":
             if self.phase == VoicePhase.CONFIRMING:
+                self._confirmation_prompt_started = None
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
                 self._pending_correction = None
@@ -524,6 +966,7 @@ class VoiceEngine:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
             if self.phase == VoicePhase.CONFIRMING:
+                self._confirmation_prompt_started = None
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
                 self._pending_correction = None
@@ -589,11 +1032,16 @@ class VoiceEngine:
             piper_time = warmup_piper(self.settings)
             if piper_time is not None and self.settings.profile:
                 print(f"[Profile] Piper preload: {piper_time:.2f}s (CPU)")
+            elif backend == "supertonic":
+                from satou.voice.supertonic_backend import warmup_supertonic
+                load_seconds = warmup_supertonic(self.settings)
+                if self.settings.profile:
+                    print(f"[Profile] Supertonic preload: {load_seconds:.2f}s (CPU)")
             elif backend == "windows":
                 print("[Satou] Piper belum dikonfigurasi. Memakai Windows Speech.")
         except Exception as exc:
             print(f"[Satou] Peringatan TTS: {exc}")
-            print("[Satou] Periksa SATOU_PIPER_MODEL atau ubah SATOU_TTS_BACKEND=windows")
+            print("[Satou] Periksa konfigurasi backend TTS dan jalur model pada .env")
         print("[Satou] Persiapan selesai. Siap menerima input F9.")
 
     def run(self) -> None:
@@ -628,6 +1076,8 @@ class VoiceEngine:
 
         self.warmup()
         print("Satou Voice v6 S6c | F9: rekam / ulang | F8: konfirmasi | F7: edit di terminal | ESC: batal / stop | Ctrl+C: keluar")
+        from satou.voice.intent_clarity_s10 import voice_clarity_status
+        print(voice_clarity_status(self.settings))
         print("Catatan: ESC menghentikan playback. Streaming Ollama berhenti pada token berikutnya.")
         listener = keyboard.Listener(on_press=on_press, on_release=on_release)
         listener.start()
@@ -649,3 +1099,7 @@ class VoiceEngine:
             listener.stop()
             if self._worker is not None:
                 self._worker.join(timeout=2.0)
+            # Release the external ONNX process on voice mode shutdown.
+            if getattr(self.settings, "tts_backend", "").strip().lower() == "supertonic":
+                from satou.voice.supertonic_backend import WORKER
+                WORKER.close()
