@@ -2,6 +2,22 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H8 — Quoted intent and direct-request shadow audit (2026-11-23)
+
+Owner-verified H7 Windows run: **10/10 focused tests OK**, full
+**1,833 tests OK (2 skipped)**, static audit **11/12** matching
+expectations. One quoted third-party sentence created a false
+`local_read` *candidate*; actual voice execution still required
+typed terminal consent. H8 adds a read-only **shadow-only**
+direct-request eligibility comparison over **37 new fictional
+sentences** (reported speech, legitimate direct/indirect read
+requests, chat, screen search and unsafe actions). Nine offline
+tests added, pending Windows verification. Real S10.3 dispatcher,
+voice tool permissions, models, personality and memory remain
+unchanged. The evaluator explicitly tracks the risk of
+rejecting genuine indirect read requests; no production rollout.
+[H8 shadow calibration guide](docs/S13_D2D3H8_QUOTED_ROUTE_SHADOW_CALIBRATION_20261123.md).
+
 ## S13-D2D3H7 — Real dispatch boundary regression (2026-11-23)
 
 H6 Windows verified: 8/8 focused tests passed; 1,823 total
