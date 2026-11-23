@@ -55,12 +55,12 @@ SQLite. Semua kategori harus menghormati fitur yang benar-benar tersedia.
 
 Jalankan dari root repository di branch UI-R1:
 
-\`\`\`powershell
+```powershell
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 python -m unittest discover -s tests -p "test_ui_r1_radial_contract.py" -v
 python -m scripts.run_h21_validation --mode full --deep
 python main.py --voice --avatar --character capri
-\`\`\`
+```
 
 Manual smoke:
 
@@ -86,7 +86,7 @@ Tes Python khusus UI-R1 hanya memeriksa kontrak source/wiring. Tes tersebut
 
 ## UI-R2 — Category menu box (feature branch)
 
-Branch \`feature/s13-ui-r2-category-menu-box\` extends UI-R1 at \`ea7891b\`.
+Branch `feature/s13-ui-r2-category-menu-box` extends UI-R1 at `ea7891b`.
 Category selection opens a reusable dark WinForms box with header, section
 titles, readable descriptions, status-aware rows, keyboard Tab/Enter/Escape,
 a close button, and scrolling. It clamps the box to the current monitor's
@@ -95,7 +95,7 @@ menu. The same callback-based permission rules are checked both at preview
 time and when a row is clicked.
 
 All prior Pose commands, including both walking/teleport toggles, use
-\`RunEmoteAction\` (no new pose implementation); fallback retains the old
+`RunEmoteAction` (no new pose implementation); fallback retains the old
 context menu. Tools opens the *existing* ChatPanel slash palette, which still
 routes through the approved backend. Productivity items remain disabled
 until H35-E/F; choosing a category never executes a tool or writes SQLite.
@@ -106,12 +106,12 @@ contracts; build and manual Windows testing are still required.
 
 Windows validation:
 
-\`\`\`powershell
+```powershell
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 python -m unittest discover -s tests -p "test_ui_r*.py" -v
 python -m scripts.run_h21_validation --mode full --deep
 python main.py --voice --avatar --character capri
-\`\`\`
+```
 
 Manual acceptance: short-right chat, long-right radial, select each of six
 categories; ensure Pose actions work and are disabled where unsupported;
