@@ -147,6 +147,12 @@ class TypedActionContractTests(unittest.TestCase):
             ToolProposalRecord("delete_file", (), "validated_planner", "synthetic")
         with self.assertRaises(ValueError):
             IntentAssessment("no_route", "local_read", "invalid", ())
+        with self.assertRaises(ValueError):
+            ActionReview(IntentAssessment("candidate", "screen", "wrong", ()),
+                         "await_validated_planner", None)
+        with self.assertRaises(ValueError):
+            ActionReview(IntentAssessment("no_route", None, "wrong", ()),
+                         "separate_screen_policy", None)
 
     def test_immutable_records_prevent_mutating_candidate_into_approval(self):
         record = self.inspect("Cek status komputer.")
