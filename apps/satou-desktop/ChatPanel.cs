@@ -50,7 +50,9 @@ internal sealed class ChatPanel : Form
     private readonly TextBox input;
     private readonly Button choiceButton;
     private readonly Button toolButton;
-    private readonly FlowLayoutPanel toolConfirmation;
+    private readonly TableLayoutPanel toolConfirmation;
+    private readonly RowStyle toolConfirmationRow = new(SizeType.Absolute, 0);
+    private Size? normalMinimumSize;
     private readonly TextBox toolPreviewText;
     private readonly Func<string, string, bool, bool> submitToolDecision;
     private string? toolPreviewToken;
@@ -136,7 +138,7 @@ internal sealed class ChatPanel : Form
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(toolConfirmationRow);
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
         Controls.Add(layout);
 
@@ -216,29 +218,33 @@ internal sealed class ChatPanel : Form
         body.Controls.Add(scrollTrack);
         layout.Controls.Add(body, 0, 1);
 
-        toolConfirmation = new FlowLayoutPanel {
-            AutoSize = true, Dock = DockStyle.Fill, BackColor = Surface,
+        toolConfirmation = new TableLayoutPanel {
+            Dock = DockStyle.Fill, BackColor = Surface, ColumnCount = 3, RowCount = 2,
             Margin = new Padding(0, 0, 0, 6), Padding = new Padding(8),
             Visible = false,
         };
+        toolConfirmation.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        toolConfirmation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
+        toolConfirmation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 94));
+        toolConfirmation.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        toolConfirmation.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
         toolPreviewText = new TextBox {
             ReadOnly = true, Multiline = true, ScrollBars = ScrollBars.Vertical,
-            Width = 240, Height = 54, BorderStyle = BorderStyle.None,
+            Dock = DockStyle.Fill, Margin = new Padding(0, 0, 0, 4), BorderStyle = BorderStyle.None,
             BackColor = ComposerSurface, ForeColor = Foreground, AccessibleName = "Pratinjau tool",
         };
-        toolConfirmation.Controls.Add(toolPreviewText);
-        toolConfirmation.SetFlowBreak(toolPreviewText, true);
+        toolConfirmation.Controls.Add(toolPreviewText, 0, 0);
+        toolConfirmation.SetColumnSpan(toolPreviewText, 3);
         var allowTool = MakeButton("Jalankan", "Setujui tool yang ditampilkan",
             (_, _) => ReplyToToolPreview(true), icon: false);
         var denyTool = MakeButton("Batal", "Batalkan tool",
             (_, _) => ReplyToToolPreview(false), icon: false);
-        allowTool.Size = denyTool.Size = new Size(86, 29);
         allowTool.BackColor = Color.FromArgb(53, 66, 98);
-        toolConfirmation.Controls.Add(allowTool);
-        toolConfirmation.Controls.Add(denyTool);
+        allowTool.UseVisualStyleBackColor = false;
+        denyTool.UseVisualStyleBackColor = false;
+        toolConfirmation.Controls.Add(denyTool, 1, 1);
+        toolConfirmation.Controls.Add(allowTool, 2, 1);
         layout.Controls.Add(toolConfirmation, 0, 2);
-        toolConfirmation.SizeChanged += (_, _) =>
-            toolPreviewText.Width = Math.Max(100, toolConfirmation.ClientSize.Width - 24);
 
         var composer = new RoundedPanel(ComposerSurface)
         {
@@ -707,15 +713,44 @@ internal sealed class ChatPanel : Form
             return;
         }
         toolPreviewText.Text = text.Replace("\n", Environment.NewLine);
-        toolConfirmation.Visible = true;
+        SetToolConfirmationVisible(true);
+        UpdateInputHint();
         FitWindow();
+    }
+
+    private void SetToolConfirmationVisible(bool visible)
+    {
+        if (visible)
+        {
+            normalMinimumSize ??= MinimumSize;
+            MinimumSize = new Size(MinimumSize.Width,
+                Math.Max(MinimumSize.Height, (int)Math.Ceiling(232 * DeviceDpi / 96d)));
+        }
+        else if (normalMinimumSize is { } minimum)
+        {
+            MinimumSize = minimum;
+            normalMinimumSize = null;
+        }
+        toolConfirmationRow.Height = visible ? (float)Math.Ceiling(96 * DeviceDpi / 96d) : 0;
+        toolConfirmation.Visible = visible;
+    }
+
+    protected override bool ProcessCmdKey(ref Message message, Keys keyData)
+    {
+        if (keyData == Keys.Escape && toolPreviewToken != null)
+        {
+            ReplyToToolPreview(false);
+            return true;
+        }
+        return base.ProcessCmdKey(ref message, keyData);
     }
 
     private void ReplyToToolPreview(bool accepted)
     {
         if (awaitingId is not { } id || toolPreviewToken is not { } token) return;
         toolPreviewToken = null;
-        toolConfirmation.Visible = false;
+        SetToolConfirmationVisible(false);
+        UpdateInputHint();
         if (!submitToolDecision(id, token, accepted))
             ShowAnswer(id, "Konfirmasi tool tidak dapat dikirim.", true);
         else
@@ -910,7 +945,7 @@ internal sealed class ChatPanel : Form
         {
             responseWatchdog.Stop();
             toolPreviewToken = null;
-            toolConfirmation.Visible = false;
+            SetToolConfirmationVisible(false);
             awaitingId = null;
             input.Enabled = !characterSwitchPending;
             UpdateInputHint();
@@ -968,6 +1003,7 @@ internal sealed class ChatPanel : Form
     private void UpdateInputHint()
     {
         input.PlaceholderText = characterSwitchPending ? "Mengganti karakter…"
+            : toolPreviewToken != null ? "Konfirmasi tool · Esc untuk batal"
             : awaitingId != null ? $"{characterName} sedang menjawab…"
             : voicePhase == "recording" ? "Sedang merekam…"
             : voicePhase == "speaking" ? $"{characterName} berbicara… (ESC untuk stop)"

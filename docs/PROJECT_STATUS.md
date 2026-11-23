@@ -682,6 +682,14 @@ Di Linux, 6 tes alur tool, 240 tes cepat, 2.237 tes penuh, 243 audit
 mock, build lintas target WinForms, dan 436 smoke desktop lulus.
 Verifikasi visual popup dan pratinjau masih perlu dilakukan di Windows.
 
+Screenshot Windows dari `c67dfe2` mengonfirmasi pratinjau mencapai
+panel chat, sementara baris tombol konfirmasi terpotong. Branch
+`feature/s13-d2d3h34c-avatar-tool-layout-fix` memberi baris **Batal**
+dan **Jalankan** ruang tetap terpisah dari teks pratinjau dan menambah
+tinggi minimum panel selama konfirmasi terlihat. Esc membatalkan
+pratinjau saat panel chat fokus. Uji tombol saat panel kecil maupun
+besar di Windows, termasuk pada skala layar yang biasa dipakai.
+
 ## Roadmap aktif
 
 1. **H35-A menyiapkan tool produktivitas dasar.** Gunakan kembali alat
