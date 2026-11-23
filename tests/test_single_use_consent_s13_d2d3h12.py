@@ -1,7 +1,9 @@
 """H12: one-time, expiring, session-scoped MOCK approval; no tools called."""
 from __future__ import annotations
 
+import json
 import unittest
+from scripts.audit_single_use_consent_h12 import audit_mock_leases, main
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -240,6 +242,30 @@ class SingleUseConsentH12Tests(unittest.TestCase):
         execute.assert_not_called()
         planner.assert_not_called()
         screen.assert_not_called()
+
+
+    def test_cli_mock_scenarios_are_read_only_and_all_fifteen_match(self):
+        with patch.object(SafeToolRegistry, "execute") as execute:
+            report = audit_mock_leases()
+        execute.assert_not_called()
+        self.assertEqual(report["total"], 15)
+        self.assertEqual(report["matched"], 15)
+        self.assertTrue(all(row["expected_behavior_met"] for row in report["cases"]))
+        self.assertFalse(report["real_authorization"])
+        self.assertFalse(report["real_execution"])
+
+    def test_cli_json_does_not_expose_mock_tickets_or_claim_authentication(self):
+        display = []
+        self.assertEqual(main(["--all"], emit=display.append), 0)
+        self.assertTrue(any("SIMULATION ONLY" in row for row in display))
+        self.assertTrue(any("cross_session: OK" in row for row in display))
+        output = []
+        self.assertEqual(main(["--json"], emit=output.append), 0)
+        self.assertEqual(len(output), 1)
+        result = json.loads(output[0])
+        self.assertEqual(result["total"], 15)
+        self.assertIn("not authenticated origin", result["warning"])
+        self.assertNotIn("ticket", output[0])
 
 
 if __name__ == "__main__":
