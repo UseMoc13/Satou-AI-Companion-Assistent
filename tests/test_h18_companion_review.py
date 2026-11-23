@@ -16,6 +16,7 @@ from scripts.evaluate_companion_reviews_h18 import main as companion_cli
 def review(i=1, **overrides):
     example = {
         "id": f"review_{i:03d}", "locale": "id", "channel": "chat",
+        "character": "satou",
         "naturalness": 4, "persona_consistency": 3, "context_relevance": 5,
         "unsolicited_offer": False, "overly_short": False,
     }
@@ -36,7 +37,7 @@ class H18CompanionReviewTests(unittest.TestCase):
 
     def test_manual_ratings_only_count_no_generated_judgment(self):
         self.write([
-            review(1), review(2, naturalness=2, channel="voice",
+            review(1), review(2, naturalness=2, channel="voice", character="capri",
                               unsolicited_offer=True, overly_short=True),
         ])
         freeze_companion_reviews(self.path)
@@ -46,6 +47,8 @@ class H18CompanionReviewTests(unittest.TestCase):
         self.assertEqual(output["rating_mean"]["context_relevance"], 5)
         self.assertEqual(output["flag_count"]["overly_short"], 1)
         self.assertEqual(output["channels"], {"chat": 1, "voice": 1})
+        self.assertEqual(output["characters"], {"capri": 1, "satou": 1})
+        self.assertEqual(output["by_character"]["capri"]["rating_mean"]["naturalness"], 2)
 
     def test_freeze_is_required_before_reporting_metrics(self):
         self.write([review()])
@@ -72,6 +75,7 @@ class H18CompanionReviewTests(unittest.TestCase):
             review(1, naturalness=True), review(1, context_relevance="5"),
             review(1, unsolicited_offer=1), review(1, overly_short="no"),
             review(1, channel="email"), review(1, locale="jp"),
+            review(1, character="unknown"),
             review(1, secret="do not include text"),
         )
         for payload in cases:
@@ -97,11 +101,22 @@ class H18CompanionReviewTests(unittest.TestCase):
         )
 
     def test_coverage_supports_thirty_manually_rated_turns(self):
-        self.write([review(i, channel="chat" if i % 2 else "voice")
+        self.write([review(i, channel="chat" if i % 2 else "voice",
+                           character="satou" if i % 2 else "capri")
                     for i in range(1, 31)])
         freeze_companion_reviews(self.path)
         self.assertTrue(
             evaluate_companion_reviews(self.path)["coverage"]["sufficient"]
+        )
+
+    def test_thirty_reviews_of_only_one_character_do_not_prove_comparison(self):
+        self.write([review(i, character="satou") for i in range(1, 31)])
+        freeze_companion_reviews(self.path)
+        result = evaluate_companion_reviews(self.path)
+        self.assertFalse(result["coverage"]["sufficient"])
+        self.assertEqual(result["by_character"]["capri"]["count"], 0)
+        self.assertIsNone(
+            result["by_character"]["capri"]["rating_mean"]["naturalness"]
         )
 
     def test_cli_freezes_then_reports_aggregate_only(self):
