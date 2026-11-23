@@ -237,7 +237,7 @@ public sealed class AvatarForm : Form
         Location = AvatarPreferences.ClampToScreens(suggested, Size,
             Screen.AllScreens.Select(screen => screen.WorkingArea).ToArray());
 
-        // Right click always opens the minimal chat. Visual controls live in Settings.
+        // Short right click opens chat; long right click opens radial categories.
         var researchProvider = assistantEnabled
             ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_RESEARCH_PROVIDER") ?? "" : "";
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root, characterName,

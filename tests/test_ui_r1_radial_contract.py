@@ -23,7 +23,8 @@ class RadialSourceTests(unittest.TestCase):
         self.assertIn("WsExTransparent | WsExNoActivate | WsExToolWindow", self.radial)
         self.assertIn("pointerPoll.Stop();", self.radial)
         self.assertIn("if ((Control.MouseButtons & MouseButtons.Right) == 0)", self.radial)
-        self.assertIn("public", "public")  # standard unittest sanity, no runtime claim
+        self.assertIn("if (category.HasValue)", self.radial)
+        self.assertIn("selectCategory(category.Value, pointer);", self.radial)
 
     def test_six_categories_and_dead_zone(self):
         for name in ("Pose", "Tools", "Productivity", "ChatVoice", "Character", "Settings"):
