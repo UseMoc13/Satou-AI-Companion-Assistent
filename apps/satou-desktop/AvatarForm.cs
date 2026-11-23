@@ -131,6 +131,7 @@ public sealed class AvatarForm : Form
     private ContextMenuStrip? emoteMenu;
     private AvatarRadialMenu? radialMenu;
     private AvatarCategoryMenu? categoryMenu;
+    private ProductivityForm? productivityPanel;
     private bool rightPending, rightHeld;
     private Point rightPressScreen;
     private string scenePose = "idle";
@@ -363,6 +364,7 @@ public sealed class AvatarForm : Form
             dock = null;
             try { chatOutput?.Dispose(); } catch (IOException) { }
             chatPanel?.Dispose();
+            productivityPanel?.Dispose();
             settingsPanel?.Dispose();
             spriteAssets?.Dispose();
             capriVisualAssets?.Dispose();
@@ -909,14 +911,14 @@ public sealed class AvatarForm : Form
                 break;
 
             case AvatarRadialCategory.Productivity:
-                Disabled("Produktivitas lokal", "Calendar",
-                    "Layanan SQLite ada; panel desktop menunggu H35-E");
-                Disabled("Produktivitas lokal", "Notes",
-                    "Layanan SQLite ada; panel desktop menunggu H35-E");
-                Disabled("Produktivitas lokal", "Todo",
-                    "Layanan SQLite ada; panel desktop menunggu H35-E");
-                Disabled("Produktivitas lokal", "Reminders",
-                    "Belum terhubung; menunggu H35-D2 dan H35-E");
+                Add("Produktivitas lokal", "Calendar", "Baca agenda bulan ini",
+                    () => OpenProductivityPanel("calendar"), CanOpenProductivity);
+                Add("Produktivitas lokal", "Notes", "Baca catatan lokal",
+                    () => OpenProductivityPanel("notes"), CanOpenProductivity);
+                Add("Produktivitas lokal", "Todo", "Baca daftar tugas lokal",
+                    () => OpenProductivityPanel("todo"), CanOpenProductivity);
+                Add("Produktivitas lokal", "Reminders", "Baca pengingat lokal",
+                    () => OpenProductivityPanel("reminders"), CanOpenProductivity);
                 break;
 
             case AvatarRadialCategory.ChatVoice:
@@ -2329,6 +2331,7 @@ public sealed class AvatarForm : Form
                 CancelDockHide();
                 StopScene(true);
                 StopWalk();
+                productivityPanel?.Close(); // stale reads never cross character switch
                 managedPack = character == "capri" ? "capri-desktop" : "default";
                 packId = managedPack;
                 characterName = nextName;
@@ -2352,6 +2355,50 @@ public sealed class AvatarForm : Form
         settingsPanel?.UpdateCharacterStatus(message);
         ShowSurfaceHint(message);
         Invalidate();
+    }
+
+    // H35-E: read-only Productivity navigation. GUI cannot touch SQLite.
+    private bool CanOpenProductivity() =>
+        assistantEnabled && managedPack != null && !closing &&
+        voicePhase == "idle" && pendingCharacterSwitch == null &&
+        pendingStudioRequest == null &&
+        chatPanel is { IsDisposed: false, CanSwitchCharacter: true };
+
+    private string? SendProductivityRequest(string category, int offset, int monthDelta)
+    {
+        if (!CanOpenProductivity() ||
+            category is not ("calendar" or "notes" or "todo" or "reminders"))
+            return null;
+        string ident = "productivity-" + Guid.NewGuid().ToString("N");
+        var packet = JsonSerializer.Serialize(new {
+            version = 1, type = "productivity.request", request_id = ident,
+            payload = new { category, offset, month_delta = monthDelta }
+        });
+        return WriteGuiPacket(packet) ? ident : null;
+    }
+
+    private void OpenProductivityPanel(string category)
+    {
+        if (!CanOpenProductivity()) return;
+        if (productivityPanel == null || productivityPanel.IsDisposed)
+        {
+            var panel = new ProductivityForm(SendProductivityRequest);
+            productivityPanel = panel;
+            panel.FormClosed += (_, _) => {
+                if (ReferenceEquals(productivityPanel, panel))
+                    productivityPanel = null;
+            };
+            var area = Screen.FromControl(this).WorkingArea;
+            int preferredX = Right + 12 + panel.Width <= area.Right
+                ? Right + 12 : Left - panel.Width - 12;
+            panel.Location = new Point(
+                Math.Clamp(preferredX, area.Left, Math.Max(area.Left, area.Right - panel.Width)),
+                Math.Clamp(Top - 40, area.Top, Math.Max(area.Top, area.Bottom - panel.Height)));
+        }
+        var view = productivityPanel;
+        if (!view.Visible) view.Show(dock ?? (Form)this);
+        else view.BringToFront();
+        view.ShowCategory(category);
     }
 
     private string? RequestStudio(Dictionary<string, object> payload) => RequestProfile("studio", payload);
@@ -2806,6 +2853,25 @@ public sealed class AvatarForm : Form
                     payload.ValueKind != JsonValueKind.Object)
                     continue;
                 var packetType = type.GetString();
+                if (packetType == "productivity.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var prodId) ||
+                        prodId.ValueKind != JsonValueKind.String)
+                        continue;
+                    string? ident = prodId.GetString();
+                    if (ident == null || ident.Length != 45 ||
+                        !ident.StartsWith("productivity-", StringComparison.Ordinal))
+                        continue;
+                    var result = payload.Clone();
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed ||
+                                productivityPanel is not { IsDisposed: false, Visible: true })
+                                return;
+                            productivityPanel.ApplyResult(ident, result);
+                        }));
+                    continue;
+                }
                 if (packetType is "studio.result" or "persona.result" or "memory.result" or "library.result" or "facts.result" or "suggestions.result" or "perception.result")
                 {
                     if (!root.TryGetProperty("request_id", out var studioId) ||
