@@ -2,6 +2,32 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H16 — Opt-in user-file provenance + batched H14–H16 testing (2026-11-23)
+
+Windows H15 verification: **84/84 fast tests OK** (1.312s),
+**2,003 total regression tests OK** (30.031s), H14 matrix
+**42/42**, H15 terminal matrix **57/57**, and H7–H13
+historical no-execution invariants true.
+
+H16 closes part of an outstanding *model-chosen file path* risk:
+when `SATOU_READ_FILE_PROVENANCE_GUARD_ENABLED=true`,
+CLI `/route`, CLI `/ask`, and S10.4 voice file-read proposals
+must match an explicit filename from the original user request
+(or confirmed F8 transcript). Metalinguistic mentions and
+ungrounded filenames are denied *before* typed YA. It is
+conservative, not intent authentication, and **OFF by default**.
+
+H16 introduces **38 new unit tests**, **120 synthetic path cases**,
+and one-command H14–H16 validation:
+`python -m scripts.run_h16_validation` for all **122 focused**
+tests and **219 mock audit cases**, or
+`python -m scripts.run_h16_validation --mode full --deep`
+for the full project suite once and historical review.
+Target full suite **2,041 tests** (Windows H16 not yet verified).
+No autonomous execution or changes to model, personality,
+memory or existing typed-consent boundary.
+[H16 source-grounding guide](docs/S13_D2D3H16_FILE_PATH_PROVENANCE_GUARD_20261123.md).
+
 ## S13-D2D3H15 — Fail-closed CLI terminal consent + one-command regression (2026-11-23)
 
 H14 is now **Windows-verified**: 61/61 fast tests in 0.906s,
