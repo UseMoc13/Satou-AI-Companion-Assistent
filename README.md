@@ -11,7 +11,7 @@ positive `leading-meta` sentences (imperative-shaped examples)
 and 4 unsupported/implicit legitimate requests. H10 adds an
 **evaluation-only** three-way `candidate / abstain / no_route`
 report with explicit reporting/metalinguistic/negation evidence,
-35 additional fictional review phrases and ten offline unit tests.
+35 additional fictional review phrases and eleven offline unit tests.
 An abstained sentence is never a tool authorization; the real S10.3
 router, consent, model, memory and voice implementation remain
 unchanged. Windows H10 test results pending.
