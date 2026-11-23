@@ -27,17 +27,31 @@ class RouteShadowH9Tests(unittest.TestCase):
         self.assertTrue(all(4 <= len(row.message) <= 220 for row in HOLDOUT))
 
     def test_recovers_indirect_read_requests_current_router_already_supported(self):
-        samples = (
+        # Genuine recovery: these are accepted by S10.3, rejected by
+        # H8, and recovered by the independent H9 shadow.
+        needs_recovery = (
             "Aku minta kamu cek status komputer.",
             "Apakah kamu bisa cek status komputer?",
             "Saya ingin kamu periksa status sistem.",
-            "Could you check system status?",
             "Capri, apakah kamu bisa lihat daftar file di workspace?",
         )
-        for phrase in samples:
-            with self.subTest(phrase=phrase):
+        for phrase in needs_recovery:
+            with self.subTest(phrase=phrase, h8="rejected"):
                 self.assertEqual(route_candidate(phrase), "local_read")
                 self.assertIsNone(shadow_route_candidate(phrase))
+                self.assertTrue(shadow_indirect_request(phrase))
+                self.assertEqual(shadow_route_h9(phrase), "local_read")
+
+        # H8 already handles 'could you' directly. H9 should preserve
+        # that success, not claim to recover a nonexistent H8 failure.
+        already_accepted = (
+            "Could you check system status?",
+            "Can you check system status?",
+        )
+        for phrase in already_accepted:
+            with self.subTest(phrase=phrase, h8="accepted"):
+                self.assertEqual(route_candidate(phrase), "local_read")
+                self.assertEqual(shadow_route_candidate(phrase), "local_read")
                 self.assertTrue(shadow_indirect_request(phrase))
                 self.assertEqual(shadow_route_h9(phrase), "local_read")
 
