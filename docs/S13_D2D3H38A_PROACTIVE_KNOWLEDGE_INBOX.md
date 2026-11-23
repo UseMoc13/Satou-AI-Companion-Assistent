@@ -36,6 +36,10 @@ The owner wants Satou/Capri to *sometimes* initiate conversations naturally:
 
 It does **NOT** store raw chats, user name, personal memory, screenshots,
 credentials, search queries, web result text or verbatim source excerpts.
+The existing research-queue privacy pattern is reused to refuse a watched
+claim containing obvious credentials, personal email, long identifiers or
+Windows personal paths. This is a conservative filter, not complete
+privacy classification.
 
 ### Explicit vs optional follow-ups
 
@@ -175,5 +179,5 @@ review rows remain under their prior schema. Do not upload private
 No asynchronous work occurs just because a file was imported.
 No autonomous chat messages, WinForms popups, voice TTS, background
 polling or automatic web queries are wired in this increment.
-Do not report those features as completed. The 23 new tests are
+Do not report those features as completed. The 25 new tests are
 synthetic local SQLite/mock regression tests; Windows acceptance pending.
