@@ -135,20 +135,13 @@ class ActionTraceH11Tests(unittest.TestCase):
         self.assertEqual(result["state"], "blocked")
 
     def test_mutable_proposal_arguments_are_detected_after_review(self):
-        path_proposal = ProposedRead("read_workspace_file", {"path": "a.txt"},
-                                    "Read named file")
-        proposal_event = TraceEvent("propose", 0, "router", path_proposal)
-        first_binding = proposal_binding(self.text, path_proposal)
-        # We capture a separate proposal snapshot for the first event, then
-        # change the same dict before execute to simulate a stale approval.
-        class ChangingArguments(dict):
-            pass
-        args = ChangingArguments(path="a.txt")
+        # A pure audit runs synchronously. Compare the original binding
+        # with a changed argument object and verify stale consent fails.
+        args = {"path": "a.txt"}
         p = ProposedRead("read_workspace_file", args, "Read named file")
         first = TraceEvent("propose", 0, "router", p)
-        # A custom event object cannot mutate halfway through a pure
-        # audit call. Instead verify that different arguments always
-        # produce different bindings, and swapped bindings fail closed.
+        # No real file is read. The audit only checks a relative path
+        # against the existing tool registry's validation rules.
         before = proposal_binding(self.text, p)
         args["path"] = "b.txt"
         after = proposal_binding(self.text, p)
