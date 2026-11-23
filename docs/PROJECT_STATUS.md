@@ -827,14 +827,14 @@ python -m unittest discover -s tests -p "test_h35[bc]_local_*.py" -v
 python -m scripts.run_h21_validation --mode full --deep
 ```
 
-Windows owner validation and full regression results are not yet recorded.
+Windows owner memvalidasi H35-D1: 8/8 tests Todo, 17/17 Calendar+Notes, H21 full 2.269 tests (2 skipped); H14–H17 243/243. Layanan tetap belum tersambung ke UI/chat.
 
 
 ## UI-R0/UI-R1 — Radial interaction foundation (uji Windows belum dilakukan)
 
 Roadmap baru: [UI-R0–R5 Radial Menu](UI_R0_R5_RADIAL_MENU_ROADMAP_20261123.md).
-Branch \`feature/s13-ui-r1-avatar-radial-menu\` berawal dari H35-D1
-\`d4ceda9\`. Tahan klik kanan 480ms sekarang membuka radial dengan enam kategori;
+Branch `feature/s13-ui-r1-avatar-radial-menu` berawal dari H35-D1
+`d4ceda9`. Tahan klik kanan 480ms sekarang membuka radial dengan enam kategori;
 klik kanan singkat tetap chat, klik kiri tetap drag avatar. Overlay normal
 click-through, mempunyai dead zone, pointer release tracking, dan auto-clamp ke
 working area monitor. Release yang valid membuka menu box dasar, **tidak**
@@ -844,17 +844,16 @@ Character/Settings/Chat menggunakan handler lama. Tema Cyberpunk dan
 Persona-inspired, kategorisasi Pose lengkap, setting radial, dan integrasi
 produktivitas termasuk pekerjaan UI-R2–R5.
 
-Validasi Windows dengan \`dotnet build\`, source smoke, regresi penuh, dan
-pengujian visual/manual masih diperlukan.
+Validasi UI-R1 dari Windows owner: `dotnet build` .NET 10 berhasil, 5/5 source smoke, H21 full 2.274 tests (2 skipped), dan radial terlihat pada avatar. Gerakan hover/release, tepi layar serta kategori lengkap tetap perlu diuji secara manual.
 
 
 ## UI-R2 — Category Menu Box (pending Windows validation)
 
-Branch \`feature/s13-ui-r2-category-menu-box\` builds on verified Windows
+Branch `feature/s13-ui-r2-category-menu-box` builds on verified Windows
 UI-R1 (build succeeded, 5 focused tests and 2,274 full tests with 2 skipped,
 reported by owner). Replaces the six temporary category ContextMenuStrips
 with one styled, scrollable, keyboard-accessible dark menu box. Pose buttons
-reuse existing \`RunEmoteAction\`, toggles, and per-action availability
+reuse existing `RunEmoteAction`, toggles, and per-action availability
 checks; Tools opens the existing chat slash tool palette with existing
 backend consent. Productivity remains disabled until H35-E/F.
 Settings, Chat and Character invoke existing guarded handlers.
