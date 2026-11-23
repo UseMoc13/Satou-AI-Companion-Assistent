@@ -43,14 +43,14 @@ class RadialOpacityCompactTests(unittest.TestCase):
         for name, default in [
             ("OuterOpacityPercent", "78"),
             ("InnerOpacityPercent", "0"),
-            ("BoxWidthPx", "252"),
-            ("BoxHeightPx", "310"),
+            ("BoxWidthPx", "210"),
+            ("BoxHeightPx", "250"),
         ]:
             self.assertIn(f"int {name} = {default}", self.prefs)
         for value in ("OuterOpacityPercent is >= 0 and <= 100",
                       "InnerOpacityPercent is >= 0 and <= 100",
-                      "BoxWidthPx is >= 220 and <= 400",
-                      "BoxHeightPx is >= 240 and <= 480"):
+                      "BoxWidthPx is >= 180 and <= 400",
+                      "BoxHeightPx is >= 200 and <= 480"):
             self.assertIn(value, self.prefs)
         self.assertIn('"radial-menu-preferences.json"', self.prefs)
         self.assertIn("HasUnsafeLink(root, file)", self.prefs)
@@ -72,10 +72,10 @@ class RadialOpacityCompactTests(unittest.TestCase):
     def test_menu_defaults_smaller_but_scrollable_and_clamped(self):
         self.assertIn("P(preferences.BoxWidthPx)", self.box)
         self.assertIn("P(preferences.BoxHeightPx)", self.box)
-        self.assertIn("Height = P(35)", self.box)
-        self.assertIn("Height = P(18)", self.box)
-        self.assertIn("Bounds = new Rectangle(0, 0, width, P(52))", self.box)
-        self.assertIn("Bounds = new Rectangle(0, P(52), width", self.box)
+        self.assertIn("Height = P(27)", self.box)
+        self.assertIn("Height = P(1)", self.box)
+        self.assertIn("Bounds = new Rectangle(0, 0, width, P(38))", self.box)
+        self.assertIn("Bounds = new Rectangle(0, P(38), width", self.box)
         self.assertIn("AutoScroll = true", self.box)
         self.assertIn("body.AutoScrollPosition = Point.Empty", self.box)
         self.assertIn("AvatarCategoryLayout.PreferAdjacent", self.box)
