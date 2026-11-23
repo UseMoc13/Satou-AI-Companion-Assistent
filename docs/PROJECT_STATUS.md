@@ -158,8 +158,14 @@ menyimpulkan koreksi yang implisit.
 
 Di Linux dengan Python 3.12.14, 14 tes cepat recall dan 2.162 tes
 regresi penuh lulus tanpa skip. Mock H14–H17 lulus 243/243 dan
-invariants H7–H13 terpenuhi. Validasi Windows pada branch H22 masih
-terbuka.
+invariants H7–H13 terpenuhi. Pada Windows, owner memvalidasi
+`d28b90e` dengan 14/14 tes recall lulus dalam 0,440 detik dan
+2.160 tes regresi lulus, 2 dilewati, serta 0 gagal dalam 37,297 detik.
+Mock H14–H17 lulus 243/243 dan invariants H7–H13 terpenuhi.
+Fixture H20 tidak diminta dalam run H22 ini. Hasil tersebut mencakup
+restart, koreksi, dan pergantian karakter dengan SQLite sementara
+serta provider mock. Naturalness percakapan dengan model live masih
+perlu dinilai di perangkat target.
 
 ```powershell
 python -m unittest discover -s tests -p "test_dialogue_recall_s13_d2a_1.py" -v
@@ -168,10 +174,10 @@ python -m scripts.run_h21_validation --mode full --deep
 
 ## Roadmap aktif
 
-1. **Validasi percakapan dan memory.** Verifikasi H22 di Windows.
-   Lanjutkan dengan skenario percakapan beberapa giliran, koreksi
-   memory, dan karakter yang berbeda. Nilai naturalness, relevansi,
-   dan perbedaan karakter dengan review manusia.
+1. **Nilai percakapan dan memory dengan model live.** Gunakan
+   skenario beberapa giliran, koreksi memory, dan pergantian
+   karakter. Nilai naturalness, relevansi, dan perbedaan
+   karakter dengan review manusia.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji
