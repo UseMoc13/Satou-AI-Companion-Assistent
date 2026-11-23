@@ -27,10 +27,11 @@ New regression suites:
 | `tests/test_h14_voice_s7_runtime.py` | 14 | `VoiceEngine._approve_voice_readonly_tool` |
 | `tests/test_h14_voice_s10_runtime.py` | 16 | `VoiceEngine._approve_voice_structured_tool` |
 | `tests/test_h14_cli_router_runtime.py` | 16 | `satou.cli.handle_command('/route ...')` |
-| `tests/test_h14_batch_runner.py` | 7 | fast/full subprocess orchestrator |
-| **Total** | **53** | Fully mocked integration/runner test methods |
+| `tests/test_h14_batch_runner.py` | 10 | fast/full/deep subprocess orchestrator |
+| `tests/test_h14_historical_deep_audit.py` | 5 | H7–H13 frozen synthetic reference replay |
+| **Total** | **61** | Fully mocked integration/runner/audit test methods |
 
-Each test can have multiple `subTest` inputs (many more than 53
+Each test can have multiple `subTest` inputs (many more than 61
 individual cases). All methods patch `SafeToolRegistry.execute`
 before reaching a potentially executable operation. No user data,
 mic, real tool invocation, model, app launch, or actual screen access
@@ -69,15 +70,19 @@ git switch --track origin/feature/s13-d2d3h14-batched-runtime-boundary-audit
 
 python -m py_compile scripts/run_h14_validation.py scripts/audit_h14_runtime_boundaries.py tests/test_h14_voice_s7_runtime.py tests/test_h14_voice_s10_runtime.py tests/test_h14_cli_router_runtime.py tests/test_h14_batch_runner.py
 
-# Fast iteration: all 53 H14 tests ONCE plus 42 real-handler mock matrix cases
+# Fast iteration: all 61 H14 tests ONCE plus 42 real-handler mock matrix cases
 python -m scripts.run_h14_validation
 
-# Full checkpoint: all ~1,972 regression tests ONCE plus H14 matrix
+# Full checkpoint + deep historical review: all ~1,980 regression tests
+# ONCE plus H14 42-case matrix plus H7–H13 replay
+python -m scripts.run_h14_validation --mode full --deep
+
+# Or skip history replay for the quickest full check
 python -m scripts.run_h14_validation --mode full
 ```
 
 The expected full regression after 53 new methods is approximately
-**1,972 tests with 2 skips**. This is **not yet verified in Windows**.
+**1,980 tests with 2 skips**. This is **not yet verified in Windows**.
 Failing suites return a non-zero exit code and show the last 100 lines
 of the error/traceback rather than flooding PowerShell with unrelated
 test output. Success prints a short summary and the known review
@@ -95,8 +100,28 @@ does not save anything by default. The run reports timings and a
 case summary; it does not generate an inaccurate quality percentage.
 The complete audit matrix has **42 real-handler, mocked cases**:
 27 typed response combinations (S7/S10/CLI) and 15 forbidden tool
-cases. The 53 unit tests provide independent combinations,
+cases. The 61 unit tests provide additional combinations,
 including concurrency/permission cases inherited from H13.
+
+## Optional deep historical replay (no duplicate full suite)
+
+Use `python -m scripts.run_h14_validation --mode full --deep` to
+run the **entire regression once**, the **42-case real-handler mock
+matrix**, and **seven frozen historical synthetic evaluations**
+(H7, H8, H9, H10, H11 trace, H12 trace and H13 consent).
+The existing H10 retrospective/H11 stage records are also included,
+but **no scores are added together**: test corpora overlap or were
+manually constructed. Historical false positives, unsupported real
+requests, and companion-dialogue limitations are tracked as open
+findings, not suppressed to make the batch appear perfect. H11–H13
+no-authorization invariants must remain true even when historical
+synthetic label mismatches persist.
+
+Standalone historical summary:
+
+```powershell
+python -m scripts.audit_h14_historical_context
+```
 
 ## Acceptance gates
 
