@@ -293,6 +293,26 @@ try
         !Directory.EnumerateFiles(root, ".satou-*.tmp").Any(),
         "calendar export preserves an existing file and clears temporary files");
 
+    var syntheticToday = new DateOnly(2027, 3, 15);
+    var requestedEvent = CalendarRequest.FromText(
+        "Bisa buatkan saja jadwal untuk hari Selasa besok 16/03/2027 saya latihan piano jam 8 pagi", syntheticToday);
+    Verify(requestedEvent == new CalendarRequest("Latihan piano", new DateOnly(2027, 3, 16), new TimeOnly(8, 0)),
+        "typed scheduling request preserves explicit date, time and activity for the draft");
+    Verify(CalendarRequest.FromText("Buat acara kontrol rutin lusa pukul 4.30 sore", syntheticToday) ==
+        new CalendarRequest("Kontrol rutin", syntheticToday.AddDays(2), new TimeOnly(16, 30)) &&
+        CalendarRequest.FromText("Buat jadwal", syntheticToday)?.IsShortcut == true,
+        "calendar drafts support relative dates, afternoon times and the short command");
+    var missingTime = CalendarRequest.FromText("Tolong buat jadwal rapat 31/02/2027 pukul 25:70", syntheticToday);
+    var multi = CalendarRequest.FromText("Buat jadwal rapat besok jam 8 atau jam 9", syntheticToday);
+    Verify(missingTime is { Day: null, Time: null, IsShortcut: false } &&
+        multi is { Day: null, Time: null, IsShortcut: false } &&
+        CalendarRequest.FromText("Buat jadwal rapat besok jam 9 WIB", syntheticToday)?.Time == null,
+        "invalid, ambiguous and explicit time-zone fields need user confirmation");
+    Verify(CalendarRequest.FromText("Jangan buat jadwal rapat besok jam 8", syntheticToday) == null &&
+        CalendarRequest.FromText("Apa maksud ‘buat jadwal’ besok jam 8?", syntheticToday) == null &&
+        CalendarRequest.FromText("Buat jadwal belajar sebulan", syntheticToday) == null,
+        "mentions, negation and general timetable requests stay in chat");
+
     Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "default chat preferences");
     var chat = ChatPreferences.Default with { RevealMode = "sync", SizeMode = "adaptive",
         Width = 620, Height = 380, RevealSpeed = 25, AutoOpenVoice = false };

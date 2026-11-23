@@ -745,6 +745,13 @@ class Assistant:
         return system_prompt(self.settings.name, context)
 
     def _direct_reply(self, prompt) -> tuple[str, str] | None:
+        from satou.tools.web_schedule import is_banner_schedule
+        if is_banner_schedule(prompt):
+            answer = "Jadwal banner itu belum terverifikasi di chat ini."
+            if (getattr(self.settings, "assistant_enabled", True)
+                    and getattr(self.settings, "web_search_mode", "off") == "manual"):
+                answer += " Periksa sumber lewat Riset web di avatar atau /research di terminal."
+            return answer, "web-evidence-needed"
         companion_enabled = getattr(self.settings, "companion_enabled", True)
         answer = self._identity_reply(prompt)
         if not answer and companion_enabled:

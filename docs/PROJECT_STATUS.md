@@ -29,8 +29,10 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
   instruksi saran kontekstual di `429829d`.
 - Branch `feature/s13-d2d3h28-capri-playful-reaction` menambahkan
   emote Capri di `9ff295f`.
-- Branch aktif `feature/s13-d2d3h29-desktop-chat-choices`
-  dimulai dari `9ff295f`.
+- Branch `feature/s13-d2d3h29-desktop-chat-choices` menambahkan
+  pilihan interaktif dan riset desktop di `d600e1e`.
+- Branch aktif `feature/s13-d2d3h30-calendar-grounding`
+  dimulai dari `d600e1e`.
 
 ## Arsitektur yang ada
 
@@ -439,9 +441,13 @@ tetap menggunakan alur chat lokal.
 
 Di Linux, build lintas target WinForms dan 432 pemeriksaan smoke
 desktop lulus. Validasi Python mencatat 240 tes cepat, 2.187 tes
-regresi penuh, dan 243 kasus audit mock lulus. Riset desktop diuji
-dengan provider mock. Popup WinForms, impor `.ics`, dan permintaan
-pencarian nyata masih perlu diperiksa di Windows.
+regresi penuh, dan 243 kasus audit mock lulus. Log Windows owner
+mengonfirmasi build, 432 smoke, dan audit mock. Tes penuh Windows
+menemukan satu assertion startup yang masih mengasumsikan web
+nonaktif, dengan dua tes dilewati. Pengamatan chat dengan provider
+nyata menunjukkan bahwa cuplikan belum cukup untuk memastikan jadwal
+yang diminta, tetapi pertanyaan ulang lewat chat biasa bisa memunculkan
+klaim tentang sumber yang tidak terverifikasi.
 
 1. Jalankan Capri Classic, lalu minta tiga pilihan kegiatan. Setelah
    balasan selesai, buka **Pilihan** dan pilih salah satu. Periksa
@@ -460,10 +466,43 @@ pencarian nyata masih perlu diperiksa di Windows.
    percakapan masih bisa dipakai, editor tidak terbuka dari opsi chat,
    dan tombol Riset web tersembunyi.
 
+## H30 — Draf kalender dari chat dan bukti jadwal banner
+
+Permintaan teks desktop seperti **Buat jadwal** membuka editor saat
+Assistant aktif. Permintaan eksplisit satu acara mengisi judul,
+tanggal numerik `dd/mm/yyyy` atau tanggal relatif seperti `besok`,
+serta jam lokal bila dikenali. Jika tanggal atau jam belum jelas,
+pengguna menandainya di editor. Perintah pendek dapat membuka kembali
+detail permintaan draf terakhir selama belum ada percakapan baru atau
+pergantian karakter. Penyimpanan `.ics` tetap melalui dialog simpan.
+
+Chat biasa untuk jadwal banner menampilkan status belum terverifikasi
+dan mengarahkan ke riset jika tersedia. Jalur riset hanya menggunakan
+interval yang diberi tanggal dan wilayah secara eksplisit di cuplikan.
+Permintaan khusus server Global menyaring interval server lain.
+
+Tes startup kini menentukan pengaturan web sendiri dan menguji mode
+`off`, `manual` dengan Tavily, serta Assistant nonaktif. Linux lulus
+240 tes cepat, 2.190 tes penuh, 243 audit mock, build WinForms lintas
+target, dan 436 pemeriksaan smoke desktop. Suite penuh juga lulus
+dengan mode manual dan Tavily yang ditentukan lewat environment tes.
+Jalur provider dan editor WinForms masih perlu diperiksa di Windows.
+
+1. Jalankan suite penuh dengan konfigurasi web Windows yang biasa
+   dipakai. Pastikan tes startup yang gagal pada H29 kini lulus.
+2. Di panel Capri Classic, ketik permintaan membuat satu acara dengan
+   tanggal `dd/mm/yyyy` dan jam seperti `9 pagi`. Periksa judul, tanggal,
+   serta `09:00`. Batalkan editor dan ketik **Buat jadwal** untuk membuka
+   kembali detailnya. Pilih **Simpan .ics** hanya saat ingin mengekspor.
+3. Ulangi kueri banner dengan Enter dan lewat **Riset web** secara
+   terpisah. Chat biasa melaporkan status bukti. Riset menampilkan
+   sumber dan hanya menyimpulkan tanggal jika ada cuplikan dengan
+   wilayah serta rentang tanggal yang cocok.
+
 ## Roadmap aktif
 
-1. **Validasi alur desktop H29 di Windows dengan Classic.** Catat
-   hasil popup pilihan, editor lokal, dan relevansi sumber riset.
+1. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
+   hasil draf dari chat, popup pilihan, dan relevansi sumber riset.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji

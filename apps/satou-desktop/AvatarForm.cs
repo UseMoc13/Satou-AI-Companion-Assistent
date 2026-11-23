@@ -1991,7 +1991,7 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
-    private bool OpenChoiceTool(ChatChoices.Tool tool)
+    private bool OpenChoiceTool(ChatChoices.Tool tool, CalendarRequest? request)
     {
         if (!assistantEnabled || managedPack == null || chatPanel?.CanSwitchCharacter != true)
             return false;
@@ -2002,7 +2002,7 @@ public sealed class AvatarForm : Form
                 settingsPanel!.ShowMemoryLibrary();
                 return true;
             case ChatChoices.Tool.Calendar:
-                using (var draft = new CalendarDraftForm()) draft.ShowDialog(chatPanel);
+                using (var draft = new CalendarDraftForm(request)) draft.ShowDialog(chatPanel);
                 return true;
             default:
                 return false;

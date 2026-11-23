@@ -8,11 +8,13 @@ namespace Satou.Desktop;
 internal sealed class CalendarDraftForm : Form
 {
     private readonly TextBox title = new() { MaxLength = 120 };
-    private readonly DateTimePicker day = new() { Format = DateTimePickerFormat.Short };
-    private readonly DateTimePicker time = new() { Format = DateTimePickerFormat.Time, ShowUpDown = true };
+    private readonly DateTimePicker day = new() { Format = DateTimePickerFormat.Short, ShowCheckBox = true };
+    private readonly DateTimePicker time = new() {
+        Format = DateTimePickerFormat.Custom, CustomFormat = "HH:mm", ShowUpDown = true, ShowCheckBox = true,
+    };
     private readonly NumericUpDown duration = new() { Minimum = 5, Maximum = 1440, Value = 30 };
 
-    internal CalendarDraftForm()
+    internal CalendarDraftForm(CalendarRequest? request)
     {
         Text = "Buat jadwal";
         StartPosition = FormStartPosition.CenterParent;
@@ -20,6 +22,11 @@ internal sealed class CalendarDraftForm : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         ShowInTaskbar = MaximizeBox = MinimizeBox = false;
         ClientSize = new Size(386, 205);
+        title.Text = request?.Title ?? "";
+        if (request?.Day is { } date) day.Value = date.ToDateTime(TimeOnly.MinValue);
+        if (request?.Time is { } clock) time.Value = DateTime.Today.Add(clock.ToTimeSpan());
+        day.Checked = request?.Day.HasValue == true;
+        time.Checked = request?.Time.HasValue == true;
         var form = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(12) };
         form.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
         form.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
@@ -57,6 +64,8 @@ internal sealed class CalendarDraftForm : Form
     {
         try
         {
+            if (!day.Checked || !time.Checked)
+                throw new ArgumentException("Centang tanggal dan jam acara, lalu periksa nilainya.");
             var clock = time.Value;
             var start = day.Value.Date.AddHours(clock.Hour).AddMinutes(clock.Minute);
             string draft = CalendarDraft.Build(title.Text, start, (int)duration.Value, TimeZoneInfo.Local);

@@ -91,6 +91,19 @@ class SourceBasedBannerScheduleTests(unittest.TestCase):
         self.assertIn("belum dapat memastikan", result)
         self.assertNotIn("Joint Operation #24", result)
 
+    def test_global_request_does_not_treat_cn_entry_as_global_evidence(self):
+        result = banner_schedule_reply("jadwal banner server Global November 2026", [WIKI])
+        self.assertIn("belum dapat memastikan", result)
+        self.assertIn("server Global", result)
+        self.assertNotIn("Joint Operation #24", result)
+
+    def test_global_request_retains_traceable_global_source(self):
+        global_source = SearchResult("Banner list", "https://example.org/global",
+                                     "| [Banner] Aurora Global date: 2026/11/22 – 2026/12/02")
+        result = banner_schedule_reply("jadwal banner server Global November 2026", [WIKI, global_source])
+        self.assertIn("Aurora — server Global, 22 November–2 Desember 2026 [2]", result)
+        self.assertNotIn("Joint Operation #24", result)
+
     def test_no_structured_dates_returns_uncertainty(self):
         result = banner_schedule_reply("kapan jadwal banner berikutnya?", [NO_DATES])
         self.assertIn("belum dapat memastikan", result)
@@ -124,6 +137,22 @@ class SourceBasedBannerScheduleTests(unittest.TestCase):
         self.assertEqual(ai.history[-2]["content"], question)
         self.assertEqual(ai.history[-1]["content"], result)
         ai.local.chat.assert_not_called()
+
+    def test_ordinary_banner_query_and_repeat_do_not_reuse_unverified_model_claims(self):
+        ai = Assistant.__new__(Assistant)
+        ai.settings = SimpleNamespace(name="Capri", enable_cloud=False, companion_memory=False,
+                                      conversation_log=False, web_search_mode="manual")
+        ai.memory = Mock()
+        ai.local = Mock()
+        ai.history = [{"role": "assistant", "content": "Sumber contoh menyebut banner sudah diumumkan."}]
+        question = "Banner server Global Januari 2027 dan sumber pengumumannya"
+        answer, backend = ai.reply(question)
+        self.assertEqual(backend, "web-evidence-needed")
+        self.assertIn("belum terverifikasi", answer)
+        self.assertIn("Riset web", answer)
+        self.assertEqual("".join(ai.reply_stream(question)), answer)
+        ai.local.chat.assert_not_called()
+        ai.local.chat_stream.assert_not_called()
 
 
 if __name__ == "__main__":

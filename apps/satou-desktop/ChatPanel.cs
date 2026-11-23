@@ -57,12 +57,13 @@ internal sealed class ChatPanel : Form
     private readonly Button showAllButton;
     private readonly Action openSettings;
     private readonly Func<string, string, bool> submitChat;
-    private readonly Func<ChatChoices.Tool, bool> openChoiceTool;
+    private readonly Func<ChatChoices.Tool, CalendarRequest?, bool> openChoiceTool;
     private readonly Func<string, string, string, bool> submitResearch;
     private readonly string researchProvider;
     private readonly System.Windows.Forms.Timer responseWatchdog = new() { Interval = 120000 };
     private string? awaitingId;
     private string? activeTurnId;
+    private CalendarRequest? previousCalendarRequest;
     private string preview = "";
     private ChatPreferences preferences;
     private readonly string? projectRoot;
@@ -89,7 +90,7 @@ internal sealed class ChatPanel : Form
     private string? acceptedVoiceId;
 
     public ChatPanel(Action settings, Func<string, string, bool> submit, string? root, string characterName,
-        Func<ChatChoices.Tool, bool> openChoiceTool, string researchProvider,
+        Func<ChatChoices.Tool, CalendarRequest?, bool> openChoiceTool, string researchProvider,
         Func<string, string, string, bool> submitResearch)
     {
         projectRoot = root;
@@ -359,6 +360,7 @@ internal sealed class ChatPanel : Form
             // Clear only GUI history. An outstanding typed reply still owns
             // its transport slot; ShowAnswer releases it even if its page is gone.
             turns.Clear();
+            previousCalendarRequest = null;
             discardPendingVoice = true;
         }
         currentPage = turns.Count;
@@ -458,7 +460,7 @@ internal sealed class ChatPanel : Form
             var item = new ToolStripMenuItem(choice.Label.Replace("&", "&&")) { ForeColor = Foreground };
             item.Click += (_, _) => {
                 if (!ReferenceEquals(CurrentChoiceTurn(), turn)) return;
-                if (choice.OpenTool != ChatChoices.Tool.None && openChoiceTool(choice.OpenTool)) return;
+                if (choice.OpenTool != ChatChoices.Tool.None && openChoiceTool(choice.OpenTool, null)) return;
                 SendQuestion(choice.FollowUp, clearDraft: false);
             };
             menu.Items.Add(item);
@@ -513,6 +515,7 @@ internal sealed class ChatPanel : Form
         revealTimer.Stop();
         awaitingId = null;
         activeTurnId = null;
+        previousCalendarRequest = null;
         acceptedVoiceId = null;
         preview = "";
         input.Clear();
@@ -531,7 +534,18 @@ internal sealed class ChatPanel : Form
 
     private void SendCurrent()
     {
-        SendQuestion(input.Text.Trim(), clearDraft: true);
+        var question = input.Text.Trim();
+        if (CanSwitchCharacter && CalendarRequest.FromText(question, DateOnly.FromDateTime(DateTime.Today)) is { } request)
+        {
+            var draft = request.IsShortcut ? previousCalendarRequest : request;
+            if (openChoiceTool(ChatChoices.Tool.Calendar, draft))
+            {
+                previousCalendarRequest = draft;
+                input.Clear();
+                return;
+            }
+        }
+        SendQuestion(question, clearDraft: true);
     }
 
     private void ConfirmResearch()
@@ -576,6 +590,7 @@ internal sealed class ChatPanel : Form
         }
         awaitingId = id;
         activeTurnId = id;
+        previousCalendarRequest = null;
         if (clearDraft) input.Clear();
         input.Enabled = false;
         input.PlaceholderText = $"{characterName} sedang menjawab…";
@@ -615,6 +630,7 @@ internal sealed class ChatPanel : Form
     {
         acceptedVoiceId = id;
         if (discardPendingVoice) return;
+        previousCalendarRequest = null;
         AddQuestion(id, question, keepBlankOnVoiceResult);
     }
 

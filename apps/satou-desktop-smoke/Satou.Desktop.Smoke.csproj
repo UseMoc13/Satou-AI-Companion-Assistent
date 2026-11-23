@@ -11,6 +11,7 @@
     <Compile Include="../satou-desktop/ChatPreferences.cs" Link="ChatPreferences.cs" />
     <Compile Include="../satou-desktop/ChatChoices.cs" Link="ChatChoices.cs" />
     <Compile Include="../satou-desktop/CalendarDraft.cs" Link="CalendarDraft.cs" />
+    <Compile Include="../satou-desktop/CalendarRequest.cs" Link="CalendarRequest.cs" />
     <Compile Include="../satou-desktop/AnimationPolicy.cs" Link="AnimationPolicy.cs" />
     <Compile Include="../satou-desktop/CompanionBehavior.cs" Link="CompanionBehavior.cs" />
     <Compile Include="../satou-desktop/CapriPoseFamily.cs" Link="CapriPoseFamily.cs" />

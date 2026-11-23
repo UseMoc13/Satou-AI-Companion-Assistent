@@ -31,6 +31,11 @@ _RANGE = re.compile(
     r"(?P<end>20\d{2}[/.-]\d{1,2}[/.-]\d{1,2})\b", re.I,
 )
 _TITLE = re.compile(r"\[[^\]]{2,60}\]\s*([^|\n]{3,130})")
+_REGION = re.compile(r"\b(?:CN|Global|EN|JP)\b", re.I)
+
+
+def is_banner_schedule(question: str) -> bool:
+    return bool(isinstance(question, str) and _BANNER.search(question) and _SCHEDULE.search(question))
 
 
 def _date(value: str) -> date | None:
@@ -54,9 +59,7 @@ def banner_schedule_reply(question: str, results: list) -> str | None:
 
     None signals a non-schedule question which may use regular Qwen research.
     """
-    if (not isinstance(question, str)
-            or not _BANNER.search(question)
-            or not _SCHEDULE.search(question)):
+    if not is_banner_schedule(question):
         return None
 
     requested = _MONTH_YEAR.search(question)
@@ -67,11 +70,15 @@ def banner_schedule_reply(question: str, results: list) -> str | None:
         requested_start = date(year, month, 1)
         requested_end = date(year, month, calendar.monthrange(year, month)[1])
 
+    regions = {region.upper() for region in _REGION.findall(question)}
     entries = []
     seen = set()
     for number, row in enumerate(results[:5], 1):
         excerpt = str(row.snippet)[:2000]
         for match in _RANGE.finditer(excerpt):
+            region = match.group("region").upper()
+            if regions and region not in regions:
+                continue
             start = _date(match.group("start"))
             end = _date(match.group("end"))
             if start is None or end is None or end < start or (end - start).days > 180:
@@ -82,7 +89,6 @@ def banner_schedule_reply(question: str, results: list) -> str | None:
             title = _TITLE.search(prefix)
             if not title:
                 continue
-            region = match.group("region").upper()
             name = re.split(
                 r"\s+" + re.escape(region) + r"\s+",
                 title.group(1), maxsplit=1, flags=re.I,
@@ -99,17 +105,17 @@ def banner_schedule_reply(question: str, results: list) -> str | None:
                 entries.append((start, end, name, region, number))
 
     if not entries:
+        server = " (server Global)" if regions == {"GLOBAL"} else ""
         return (
             "Dari cuplikan hasil pencarian yang tersedia, aku belum dapat "
-            "memastikan jadwal banner yang dimaksud. Aku tidak akan "
-            "menebak tanggal, daftar operator, atau servernya. "
-            "Periksa halaman sumber yang ditampilkan di atas."
+            f"memastikan jadwal banner yang dimaksud{server}. "
+            "Periksa daftar sumber untuk memverifikasi tanggal dan operator."
         )
 
     entries.sort(key=lambda item: (item[0], item[1], item[2]))
     lines = ["Jadwal banner yang tertulis secara eksplisit dalam cuplikan sumber:"]
     for start, end, name, region, number in entries[:5]:
-        server = "CN (Tiongkok)" if region == "CN" else region
+        server = {"CN": "CN (Tiongkok)", "GLOBAL": "Global"}.get(region, region)
         lines.append(f"- {name} — server {server}, {_date_range(start, end)} [{number}].")
     if all(region == "CN" for _, _, _, region, _ in entries):
         lines.append(

@@ -42,19 +42,25 @@ class CharacterStartupTests(unittest.TestCase):
         create.assert_not_called()
 
     def test_avatar_closed_when_engine_construction_interrupted(self):
-        with tempfile.TemporaryDirectory() as directory:
-            config = Settings(character_id="", workspace=Path(directory))
-            feed = Mock()
-            with patch("sys.argv", ["satou", "--voice", "--avatar", "--character", "capri"]), \
-                 patch("satou.cli.Settings", return_value=config), \
-                 patch("satou.cli.Assistant"), \
-                 patch("satou.desktop_bridge.voice_feed.VisualVoiceFeed.launch", return_value=feed) as launch, \
-                 patch("satou.voice.engine.VoiceEngine", side_effect=KeyboardInterrupt), \
-                 redirect_stdout(io.StringIO()) as out:
-                main()
-            launch.assert_called_once_with(character_id="capri")
-            feed.close.assert_called_once_with()
-            self.assertIn("Startup voice/avatar dibatalkan", out.getvalue())
+        for mode, assistant, options in (
+            ("off", True, {}),
+            ("manual", True, {"research_provider": "tavily"}),
+            ("manual", False, {"assistant_enabled": False}),
+        ):
+            with self.subTest(mode=mode, assistant=assistant), tempfile.TemporaryDirectory() as directory:
+                config = Settings(character_id="", workspace=Path(directory), companion_enabled=True,
+                                  assistant_enabled=assistant, web_search_mode=mode, search_provider="tavily")
+                feed = Mock()
+                with patch("sys.argv", ["satou", "--voice", "--avatar", "--character", "capri"]), \
+                     patch("satou.cli.Settings", return_value=config), \
+                     patch("satou.cli.Assistant"), \
+                     patch("satou.desktop_bridge.voice_feed.VisualVoiceFeed.launch", return_value=feed) as launch, \
+                     patch("satou.voice.engine.VoiceEngine", side_effect=KeyboardInterrupt), \
+                     redirect_stdout(io.StringIO()) as out:
+                    main()
+                launch.assert_called_once_with(character_id="capri", **options)
+                feed.close.assert_called_once_with()
+                self.assertIn("Startup voice/avatar dibatalkan", out.getvalue())
 
     def test_avatar_closed_after_interrupted_run(self):
         with tempfile.TemporaryDirectory() as directory:
