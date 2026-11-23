@@ -2,6 +2,23 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H12 — Typed approval lifecycle shadow consolidation (2026-11-23)
+
+Owner-verified H11 Windows regression: **15/15 focused tests OK**,
+**1,878 total tests OK, 2 skipped**. Its 35 fictional cases all
+retained `authorization=not_granted` and `execution=not_performed`.
+H12 consolidates the separate H11 fictional trace-audit prototype
+(12 tests) into the verified typed-contract lineage, and adds an
+evaluation-only bridge ensuring the **exact validated H11 proposal**
+matches the fictional approval/consumption trace (11 more tests).
+It reviews source-claim forgery, F8 vs typed YA, expired/rejected/
+cancelled requests, replay and tool substitution. Trace source labels
+and unkeyed digests **are not authentication**, and the code has no
+permission-grant or real tool execution capability. Target full suite
+1,901 tests (2 skipped) pending Windows verification. Production
+model, voice, routing, tools, memory and consent unchanged.
+[H12 lifecycle review guide](docs/S13_D2D3H12_TYPED_CONSENT_LIFECYCLE_20261123.md).
+
 ## S13-D2D3H11 — Typed action contract without authorization (2026-11-23)
 
 Windows H10 verification: **11/11 focused**, **1,863 full regression
