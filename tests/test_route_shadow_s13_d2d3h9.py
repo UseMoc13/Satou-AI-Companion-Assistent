@@ -122,9 +122,9 @@ class RouteShadowH9Tests(unittest.TestCase):
 
     def test_cli_offline_default_json_and_no_real_tools(self):
         self.assertFalse(hasattr(make_parser().parse_args([]), "live_local"))
-        with patch.object(SafeToolRegistry, "execute") as execute, \\
-             patch("satou.tools.structured_router_s10.propose_tool") as planner, \\
-             patch("satou.tools.structured_router_s10.propose_screen_intent") as screen:
+        with (patch.object(SafeToolRegistry, "execute") as execute,
+              patch("satou.tools.structured_router_s10.propose_tool") as planner,
+              patch("satou.tools.structured_router_s10.propose_screen_intent") as screen):
             emitted = []
             self.assertEqual(main([], emit=emitted.append), 0)
             json_output = []
