@@ -9,8 +9,9 @@ Windows-verified H13: **18/18 focused tests**, **1,919 full tests OK**
 To speed up testing, H14 adds a one-command runner:
 `python -m scripts.run_h14_validation` for **61 new
 mocked integration and audit unit tests** plus a **42-case** real-handler
-approval comparison, or `--mode full --deep` for the full suite **once** plus\nhistorical H7–H13 re-evaluation
-plus the audit, with short output and error traces when needed.
+approval comparison. Use `--mode full --deep` to run the full
+regression suite **once**, the runtime audit and the historical
+H7–H13 re-evaluation, with concise output and traceback on failure.
 No production handler, model, permissions or UI changes. The audit
 also records CLI-vs-voice approval formatting differences and
 unresolved session-ticket and file-path provenance gaps.
