@@ -17,6 +17,7 @@ from satou.research.proactive_followup import (
     nudge_text,
 )
 from satou.tools.web_search import SearchResult
+from scripts.proactive_followup_h38a import main as cli_main
 
 NOW = int(time.time())
 DAY = 86400
@@ -286,6 +287,55 @@ class H38AProactiveTests(unittest.TestCase):
         self.inbox.watch(cid, now=NOW)
         self.assertNotIn(b"Private Synthetic Claim", self.inbox.path.read_bytes())
         self.assertEqual(self.inbox.stats()["waiting"], 1)
+
+
+    def test_cli_end_to_end_preview_does_not_consume_notice(self):
+        cid = self.claim()
+        args = ["--data-dir", str(self.root)]
+        logs = []
+        self.assertEqual(cli_main(args + ["--watch-claim", str(cid)],
+                                  emit=logs.append, now=NOW), 0)
+        self.review_claim(cid)
+        self.assertEqual(cli_main(args + ["--refresh"],
+                                  emit=logs.append, now=NOW), 0)
+        self.assertEqual(cli_main(args + ["--preview", "--mode", "requested"],
+                                  emit=logs.append, now=NOW), 0)
+        self.assertTrue(any("PREVIEW ONLY" in line for line in logs))
+        self.assertEqual(self.inbox.stats()["ready"], 1)
+        self.assertEqual(self.inbox.stats()["delivered"], 0)
+
+    def test_cli_off_by_default_and_no_implicit_notification(self):
+        cid = self.claim()
+        self.inbox.watch(cid, now=NOW)
+        self.review_claim(cid)
+        self.inbox.refresh_local_reviews(now=NOW)
+        logs = []
+        self.assertEqual(cli_main(
+            ["--data-dir", str(self.root), "--preview"],
+            emit=logs.append, now=NOW,
+        ), 0)
+        self.assertTrue(any("No eligible preview" in x for x in logs))
+        self.assertEqual(self.inbox.stats()["ready"], 1)
+
+    def test_cli_invalid_id_fails_without_leaking_claim(self):
+        logs = []
+        self.assertEqual(cli_main(
+            ["--data-dir", str(self.root), "--watch-claim", "99999"],
+            emit=logs.append, now=NOW,
+        ), 2)
+        self.assertTrue(any("STOP" in x for x in logs))
+        self.assertNotIn("claim_text", "\n".join(logs))
+
+    def test_cli_status_does_not_echo_private_claim(self):
+        cid = self.claim("Sensitive synthetic claim must not appear in stdout.")
+        self.inbox.watch(cid, now=NOW)
+        logs = []
+        self.assertEqual(cli_main(
+            ["--data-dir", str(self.root), "--status"],
+            emit=logs.append, now=NOW,
+        ), 0)
+        self.assertTrue(any("waiting: 1" in x for x in logs))
+        self.assertNotIn("Sensitive synthetic claim", "\n".join(logs))
 
 
 if __name__ == "__main__":
