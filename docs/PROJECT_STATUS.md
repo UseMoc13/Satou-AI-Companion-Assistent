@@ -11,10 +11,12 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
 - Baseline Windows H20, `feature/s13-d2d3h20-offline-intent-failure-audit`
   di `d52cad5`. Owner melaporkan 217 fast, 2.136 full, 243/243 mock audit,
   dan invariants no-execution H7–H13 lulus.
-- Branch aktif `feature/s13-d2d3h21-shadow-intent-routing`. Pekerjaan
+- Branch intent `feature/s13-d2d3h21-shadow-intent-routing`. Pekerjaan
   Codex sebelumnya ditemukan di commit `ce733c2`, anak langsung H20.
   Saat audit awal hanya ada satu worktree, bersih, tanpa stash. Branch H21
   tersedia di GitHub. Ref H20 tetap di `d52cad5`.
+- Branch aktif `feature/s13-d2d3h22-dialogue-recall`, bercabang dari
+  dokumentasi hasil Windows H21 di `920ec4a`.
 
 ## Arsitektur yang ada
 
@@ -135,28 +137,49 @@ Jika owner memiliki fixture sintetis H20 asli dan manifest-nya di
 Laporan mengeluarkan metrik dan ID diagnostik. Data pribadi tetap lokal
 dan di luar langkah ini.
 
+## H22 — Recall percakapan dalam bahasa sehari-hari
+
+Recall percakapan Satou/Capri sebelumnya mengenali pertanyaan formal
+seperti “Apakah kamu masih ingat jadwal latihan?” Bentuk seperti “Masih
+inget jadwal latihan?” dan “Kamu inget nggak jadwal latihan kita” jatuh ke
+jalur respons model biasa meski ucapan sebelumnya tersedia. H22
+mengenali bentuk percakapan itu pada jalur recall langsung yang sudah
+ada. Pola singkat memerlukan penanda pertanyaan. Kutipan tetap berasal
+dari pesan pengguna pada karakter aktif dengan kecocokan topik yang kuat.
+
+Tes memakai SQLite sementara dan provider mock. Dengan persistensi
+yang telah diaktifkan, pertanyaan informal setelah restart menampilkan
+koreksi jadwal terbaru dari Satou. Pergantian ke Capri menampilkan
+kutipan dari riwayat Capri pada jalur streaming. Pertanyaan lama,
+instruksi pengingat, dan klaim asisten tetap disaring. H22 tidak
+menambah izin penyimpanan, mengubah fakta terstruktur, atau memerlukan
+model baru. Pemilihan bukti tetap berbasis kata kunci dan tidak
+menyimpulkan koreksi yang implisit.
+
+Di Linux dengan Python 3.12.14, 14 tes cepat recall dan 2.162 tes
+regresi penuh lulus tanpa skip. Mock H14–H17 lulus 243/243 dan
+invariants H7–H13 terpenuhi. Validasi Windows pada branch H22 masih
+terbuka.
+
+```powershell
+python -m unittest discover -s tests -p "test_dialogue_recall_s13_d2a_1.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+```
+
 ## Roadmap aktif
 
-1. **Pulihkan recall H21 dalam shadow.** Tinjau kasus yang masih
-   dikenali S10 dan terlewat H21, dimulai dari pencarian layar.
-   Kelompokkan bentuk permintaan dan target yang terlewat, lalu uji
-   pemulihan dengan pasangan kasus positif dan negatif untuk penyebutan,
-   negasi, dan aksi gabungan. Catat kandidat yang dipulihkan dan kandidat
-   tidak diinginkan pada fixture yang sama. Untuk uji independen gunakan
-   ujaran berlabel yang disimpan lokal dengan persetujuan owner, dengan
-   hasil typed dan STT terpisah.
-2. **Uji peningkatan yang terlihat pengguna.** Jika bukti H21 mendukung,
-   uji integrasi opt-in pada satu jalur baca-saja. Mulai dengan preview
-   dan UX klarifikasi untuk abstain, dengan kontrol persetujuan
-   produksi yang sudah ada. Tetapkan kriteria rollout dari perubahan
-   recall dan kandidat tidak diinginkan. Pertahankan jalur untuk kembali
-   ke S10 jika hasil memburuk.
-3. **Prioritaskan percakapan dan memory setelah batas intent stabil.**
-   Uji pergantian Satou/Capri, recall fakta setelah restart, koreksi
-   memory, dan respons pada percakapan beberapa giliran. Nilai
-   naturalness, relevansi, dan perbedaan karakter dengan review manusia.
-4. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
+1. **Validasi percakapan dan memory.** Verifikasi H22 di Windows.
+   Lanjutkan dengan skenario percakapan beberapa giliran, koreksi
+   memory, dan karakter yang berbeda. Nilai naturalness, relevansi,
+   dan perbedaan karakter dengan review manusia.
+2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji
    screen search pada jendela sintetis. Gunakan hasil untuk memilih
    perbaikan responsivitas, rendering, dan penggunaan model.
+3. **Lanjutkan riset intent saat ada contoh yang langsung relevan.**
+   S10 tetap menjadi router produksi dan H21 tetap di shadow.
+   Gunakan diagnosis per ID dan contoh independen berlabel untuk
+   memilih perluasan yang berarti. Pertimbangkan pilot preview
+   baca-saja saat recall dan tingkat kandidat tidak diinginkan
+   mendukungnya, dengan persetujuan produksi yang sudah ada.

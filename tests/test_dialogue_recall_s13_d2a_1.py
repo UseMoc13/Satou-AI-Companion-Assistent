@@ -45,6 +45,37 @@ class DialogueRecallTests(unittest.TestCase):
         self.assertIn("jeruk biru", dialogue_recall_reply(
             QUESTION, [user(APPLE), ai("OK"), user(ORANGE), ai("OK")]))
 
+    def test_casual_recall_quotes_the_previous_user_message(self):
+        statement = "Jadwal latihan pindah ke Jumat sore."
+        for question in (
+            "Masih inget jadwal latihan?",
+            "Kamu inget nggak jadwal latihan kita",
+            "Apa kamu masih inget soal jadwal latihan?",
+            "Apakah kamu inget jadwal latihan",
+            "Ingat nggak jadwal latihan?",
+        ):
+            with self.subTest(question=question):
+                self.assertIn(statement, dialogue_recall_reply(question, [user(statement)]))
+
+    def test_casual_recall_skips_reminders_and_unreliable_evidence(self):
+        statement = "Jadwal latihan pernah diperiksa hari Jumat."
+        for text in (
+            "Ingat jadwal latihan.",
+            "Kamu ingat untuk periksa jadwal latihan?",
+            "Masih inget jadwal latihan.",
+            "Masih inget jadwal latihan? Ubah jamnya.",
+            "Masih inget password rahasia?",
+        ):
+            with self.subTest(text=text):
+                self.assertIsNone(dialogue_recall_reply(text, [user(statement)]))
+        question = "Masih inget jadwal latihan?"
+        for history in (
+            [user("Kamu masih  inget nggak jadwal latihan Jumat")],
+            [user("Masih inget jadwal latihan Jumat")],
+            [ai(statement)],
+        ):
+            self.assertIsNone(dialogue_recall_reply(question, history))
+
     def test_never_uses_assistant_claim_or_unrelated_user_question(self):
         for history in ([ai(APPLE)], [user(QUESTION)], [user("Aku suka Python.")],
                         [user("Apakah kata kode kita apel hijau?")]):
@@ -100,6 +131,33 @@ class RestoredRecallTests(unittest.TestCase):
         self.ai.manage_character_context("satou","clear")
         self.assertIsNone(self.ai._dialogue_recall(QUESTION))
         self.assertIsNone(Assistant(self.settings)._dialogue_recall(QUESTION))
+
+    def test_casual_recall_after_restart_uses_latest_local_correction(self):
+        before = "Jadwal latihan hari Rabu sore."
+        corrected = "Ralat, jadwal latihan dipindah ke Jumat sore."
+        capri_statement = "Jadwal latihan Capri hari Senin pagi."
+        question = "Masih inget jadwal latihan?"
+        self.ai.manage_character_context("satou", "enable")
+        self.ai.reply(before)
+        self.ai.reply(corrected)
+        self.ai.activate_character(self.ai.prepare_character_switch("capri"))
+        self.ai.manage_character_context("capri", "enable")
+        self.ai.reply(capri_statement)
+
+        restarted = Assistant(self.settings)
+        restarted.local = Mock()
+        answer, backend = restarted.reply(question)
+        self.assertEqual(backend, "companion-memory")
+        self.assertIn(corrected, answer)
+        self.assertNotIn(before, answer)
+        self.assertNotIn(capri_statement, answer)
+        restarted.local.chat.assert_not_called()
+
+        restarted.activate_character(restarted.prepare_character_switch("capri"))
+        answer = "".join(restarted.reply_stream(question, threading.Event()))
+        self.assertIn(capri_statement, answer)
+        self.assertNotIn(corrected, answer)
+        restarted.local.chat_stream.assert_not_called()
 
     def test_model_receives_real_history_and_explicit_context_guidance(self):
         self.ai.manage_character_context("satou","enable")

@@ -7,10 +7,17 @@ new persistent facts or cross-character access.
 import re
 from satou.memory.extraction import _SENSITIVE
 
+_ADDRESSEE = r"(?:(?:apakah |apa )?(?:kamu|kau|anda) )"
+_QUESTION_TAG = r"(?:nggak|enggak|gak)"
+# Casual phrasing needs an addressee, "masih", or an interrogative tag.
 _RECALL = re.compile(
-    r"^(?:(?:apakah |apa )?(?:kamu|kau|anda) (?:masih )?ingat (?:tentang )?"
-    r"|(?:do you|can you) (?:still )?remember (?:about )?)", re.I
+    rf"^(?:{_ADDRESSEE}?(?:masih )?ing[ae]t {_QUESTION_TAG} "
+    rf"|{_ADDRESSEE}(?:masih )?ingat "
+    rf"|(?P<short>(?:{_ADDRESSEE}(?:masih )?|masih )ing[ae]t )"
+    r"|(?:do you|can you) (?:still )?remember )"
+    r"(?:(?:tentang|soal|about) )?", re.I,
 )
+_REMINDER = re.compile(r"^(?:untuk|agar|supaya|jangan|harus|to)\b", re.I)
 _STOP = frozenset("""
 apa apakah kamu kau anda aku saya kita kami pernah masih ingat tentang
 yang mana itu ini tadi dahulu dulu sebelumnya terakhir gunakan memakai
@@ -42,10 +49,15 @@ def dialogue_recall_reply(question, history):
     match = _RECALL.match(query)
     if not match or len(query) > 250 or _SENSITIVE.search(query):
         return None
+    if match["short"] and not (query.endswith("?") or query.casefold().startswith(("apa ", "apakah "))):
+        return None
     # One question, not a mixed request to manipulate files or run tools.
     if any(ch in query.rstrip("?!.") for ch in "?!;:"):
         return None
-    topics = topic_words(query[match.end():])
+    subject = query[match.end():]
+    if _REMINDER.match(subject):
+        return None
+    topics = topic_words(subject)
     if len(topics) < 2:
         return None
     candidates = []
@@ -54,7 +66,7 @@ def dialogue_recall_reply(question, history):
             continue
         text = item.get("content", "").strip()
         if (not text or len(text) > 400 or "?" in text or _QUESTION.match(text)
-                or _RECALL.match(text) or _SENSITIVE.search(text)
+                or _RECALL.match(" ".join(text.split())) or _SENSITIVE.search(text)
                 or text.startswith(("/", "!"))):
             continue
         overlap = topics & topic_words(text)
