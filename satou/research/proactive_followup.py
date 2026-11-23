@@ -15,10 +15,12 @@ from dataclasses import dataclass
 from datetime import datetime, date
 from pathlib import Path
 import hashlib
+import re
 import sqlite3
 import time
 
 from satou.memory.evidence_review import EvidenceReviewStore, _evidence_key
+from satou.memory.claims import ClaimStore
 from satou.memory.knowledge import KnowledgeStore
 from satou.memory.review_quality import ReviewQualityStore
 from satou.memory.natural_initiative import recurring_ready_topics
@@ -34,6 +36,20 @@ QUIET_END = 8
 # Conservative global caps, in addition to existing *reply-time* initiative.
 MAX_TOTAL_24H = 2
 MAX_UNSOLICITED_24H = 1
+_DEFERRED = re.compile(r"\\b(?:nanti.{0,65}(?:kabari|kabarin|beritahu|update)|(?:kabari|kabarin|beritahu).{0,65}(?:nanti|kalau sudah|setelah selesai))\\b", re.I)
+_NO_FOLLOWUP = re.compile(r"\\b(?:jangan|tidak|nggak|enggak|bukan|misalnya|contohnya|seandainya|hypothetically)\\b", re.I)
+
+
+def explicit_followup_requested(text: str) -> bool:
+    """Detect an explicit, unquoted deferred follow-up utterance only.
+
+    A matched phrase is NOT enough to infer the claim ID or to authorize
+    a background search. The caller must link a validated current claim.
+    """
+    return bool(type(text) is str and 6 <= len(text) <= 220
+                and not any(ch in text for ch in (\'"\', "\\n", "\\r", "\\x00"))
+                and not _NO_FOLLOWUP.search(text)
+                and _DEFERRED.search(text))
 
 
 @dataclass(frozen=True)
@@ -114,6 +130,7 @@ class ProactiveKnowledgeInbox:
         if not isinstance(knowledge, KnowledgeStore):
             raise ValueError("Expected an existing KnowledgeStore")
         self.knowledge = knowledge
+        ClaimStore(knowledge)  # Existing additive schema only, no source/model calls.
         self.path = Path(data_dir) / "proactive_followups.db"
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._connect() as db:
@@ -171,6 +188,16 @@ class ProactiveKnowledgeInbox:
                 "SELECT id FROM proactive_events WHERE event_key=?", (key,)
             ).fetchone()
         return int(row[0]), bool(cursor.rowcount)
+
+    def request_from_dialogue(self, claim_id: int, text: str, *, now=None):
+        """A current claim ID must come from a trusted research context.
+
+        Never scan old chat history or guess what "itu" refers to. A GUI
+        or explicit CLI may call this only after the user actually asks.
+        """
+        if not explicit_followup_requested(text):
+            return None
+        return self.watch(claim_id, requested=True, now=now)
 
     def queue_social_if_recurring(self, prior_topics, *, today=None, now=None):
         """One candidate per recurring category per ISO week, no raw text."""
