@@ -68,7 +68,7 @@ Run this from repository root on the H14 feature branch:
 git fetch origin
 git switch --track origin/feature/s13-d2d3h14-batched-runtime-boundary-audit
 
-python -m py_compile scripts/run_h14_validation.py scripts/audit_h14_runtime_boundaries.py tests/test_h14_voice_s7_runtime.py tests/test_h14_voice_s10_runtime.py tests/test_h14_cli_router_runtime.py tests/test_h14_batch_runner.py
+python -m py_compile scripts/run_h14_validation.py scripts/audit_h14_runtime_boundaries.py scripts/audit_h14_historical_context.py tests/test_h14_historical_deep_audit.py tests/test_h14_voice_s7_runtime.py tests/test_h14_voice_s10_runtime.py tests/test_h14_cli_router_runtime.py tests/test_h14_batch_runner.py
 
 # Fast iteration: all 61 H14 tests ONCE plus 42 real-handler mock matrix cases
 python -m scripts.run_h14_validation
@@ -81,7 +81,7 @@ python -m scripts.run_h14_validation --mode full --deep
 python -m scripts.run_h14_validation --mode full
 ```
 
-The expected full regression after 53 new methods is approximately
+The expected full regression after 61 new test methods is approximately
 **1,980 tests with 2 skips**. This is **not yet verified in Windows**.
 Failing suites return a non-zero exit code and show the last 100 lines
 of the error/traceback rather than flooding PowerShell with unrelated
