@@ -642,6 +642,25 @@ ID dan periksa skema di keluaran JSON. Coba `/ask Tampilkan status sistem`
 untuk memastikan eksekusi perintah terminal tetap tidak tersedia di
 panel tersebut.
 
+### Popup tool di kanan input avatar
+
+Branch `feature/s13-d2d3h34c-avatar-tool-menu` mengikuti hasil Windows
+yang menunjukkan katalog CLI dan JSON tampil di panel avatar. Tombol
+`/` menggantikan tombol Riset web di kanan kotak input. Popup menampilkan
+ID dan deskripsi tool baca-saja dari katalog aktif. Riset web tersedia
+di popup saat provider dikonfigurasi dalam mode manual.
+
+Tool lokal meminta konfirmasi terminal `YA` dengan tool dan parameter
+yang ditampilkan oleh backend. Pembacaan berkas membuka isian path
+relatif. Permintaan izin kedaluwarsa setelah 90 detik. Bila terminal
+masih menunggu input, akhiri prompt dengan Enter. Hasil muncul di chat
+dan diberi penanda jika melampaui batas tampilan. `/tools` dan
+`/tools --json` tetap tersedia untuk melihat metadata.
+
+Di Linux, 4 tes menu tool, 240 tes cepat, 2.235 tes penuh, 243 audit
+mock, build lintas target WinForms, dan 436 smoke desktop lulus.
+Tampilan popup dan konfirmasi nyata masih perlu diperiksa di Windows.
+
 ## Roadmap aktif
 
 1. **H35-A menyiapkan tool produktivitas dasar.** Gunakan kembali alat

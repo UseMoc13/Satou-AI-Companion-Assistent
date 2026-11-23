@@ -1,6 +1,7 @@
 """Single entry point; tools only execute on explicit slash commands."""
 import argparse
 import sqlite3
+from time import monotonic
 from satou.core.assistant import Assistant
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
@@ -1099,6 +1100,11 @@ def main():
                     )
                     feed.bind_catalog_callback(
                         lambda ident, command: engine.events.put(("gui_catalog", (ident, command, feed)))
+                    )
+                    feed.bind_tool_callback(
+                        lambda ident, tool, args: engine.events.put(
+                            ("gui_tool", (ident, tool, args, feed, monotonic()))
+                        )
                     )
                     if "research_provider" in visual_options:
                         feed.bind_research_callback(

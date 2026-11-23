@@ -240,7 +240,9 @@ public sealed class AvatarForm : Form
         var researchProvider = assistantEnabled
             ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_RESEARCH_PROVIDER") ?? "" : "";
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root, characterName,
-            OpenChoiceTool, researchProvider, SendResearch);
+            OpenChoiceTool, researchProvider, SendResearch,
+            assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
+            SendToolRequest);
         characterSwitchWatchdog.Tick += (_, _) => {
             characterSwitchWatchdog.Stop();
             if (pendingCharacterSwitch == null) return;
@@ -2152,6 +2154,14 @@ public sealed class AvatarForm : Form
             version = 1, type = ChatPanel.IsCatalogCommand(question) ? "tools.catalog" : "chat.submit",
             request_id = requestId,
             payload = new { text = question },
+        }));
+    }
+
+    private bool SendToolRequest(string requestId, string tool, Dictionary<string, string> arguments)
+    {
+        if (!assistantEnabled || pendingCharacterSwitch != null || pendingStudioRequest != null) return false;
+        return WriteGuiPacket(JsonSerializer.Serialize(new {
+            version = 1, type = "tools.run", request_id = requestId, payload = new { tool, arguments },
         }));
     }
 

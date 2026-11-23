@@ -90,7 +90,7 @@ def validate_gui_research(line: str) -> tuple[str, str, str] | None:
     return _validate_gui_question(line, packet_type="web.research")
 
 
-def _validate_gui_question(line: str, *, packet_type: str):
+def _gui_envelope(line: str, packet_type: str, fields: set[str]):
     if type(line) is not str or len(line.encode("utf-8")) > MAX_CHAT_WIRE_BYTES:
         return None
     try:
@@ -103,11 +103,30 @@ def _validate_gui_question(line: str, *, packet_type: str):
         return None
     request_id = body["request_id"]
     payload = body["payload"]
-    research = packet_type == "web.research"
-    expected_payload = {"text", "provider"} if research else {"text"}
     if (type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id)
-            or type(payload) is not dict or set(payload) != expected_payload):
+            or type(payload) is not dict or set(payload) != fields):
         return None
+    return request_id, payload
+
+
+def validate_gui_tool_run(line: str) -> tuple[str, str, dict] | None:
+    envelope = _gui_envelope(line, "tools.run", {"tool", "arguments"})
+    if envelope is None:
+        return None
+    request_id, payload = envelope
+    tool, arguments = payload["tool"], payload["arguments"]
+    if type(tool) is not str or type(arguments) is not dict:
+        return None
+    return request_id, tool, arguments
+
+
+def _validate_gui_question(line: str, *, packet_type: str):
+    research = packet_type == "web.research"
+    fields = {"text", "provider"} if research else {"text"}
+    envelope = _gui_envelope(line, packet_type, fields)
+    if envelope is None:
+        return None
+    request_id, payload = envelope
     question = payload["text"]
     if packet_type == "tools.catalog":
         return (request_id, question) if question in GUI_CATALOG_COMMANDS else None
@@ -171,6 +190,11 @@ class VisualVoiceFeed:
         env["SATOU_COMPANION_ENABLED"] = "true" if companion_enabled else "false"
         env["SATOU_ASSISTANT_ENABLED"] = "true" if assistant_enabled else "false"
         env["SATOU_DESKTOP_RESEARCH_PROVIDER"] = research_provider if assistant_enabled else ""
+        from satou.tools.catalog import format_tool_catalog
+        from satou.tools.registry import SafeToolRegistry
+        env["SATOU_DESKTOP_TOOL_MENU"] = (
+            format_tool_catalog(SafeToolRegistry(root), as_json=True) if assistant_enabled else ""
+        )
         # Never trust a stale inherited visual identity override.
         env.pop("SATOU_MANAGED_CHARACTER", None)
         if character_id:
@@ -200,6 +224,9 @@ class VisualVoiceFeed:
 
     def bind_catalog_callback(self, callback) -> None:
         self._on_catalog = callback
+
+    def bind_tool_callback(self, callback) -> None:
+        self._on_tool = callback
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
@@ -466,6 +493,13 @@ class VisualVoiceFeed:
                 if catalog_callback is not None and (catalog := validate_gui_catalog(line)):
                     try:
                         catalog_callback(*catalog)
+                    except Exception:
+                        pass
+                    continue
+                tool_callback = getattr(self, "_on_tool", None)
+                if tool_callback is not None and (tool_run := validate_gui_tool_run(line)):
+                    try:
+                        tool_callback(*tool_run)
                     except Exception:
                         pass
                     continue

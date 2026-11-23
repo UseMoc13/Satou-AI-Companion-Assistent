@@ -1260,7 +1260,67 @@ class VoiceEngine:
         self._worker = threading.Thread(target=work, daemon=True, name="satou-studio-preview")
         self._worker.start()
 
+    def _handle_gui_tool(self, payload) -> None:
+        import json
+        from satou.desktop_bridge.voice_feed import MAX_GUI_RESULT_CHARS
+        from satou.tools.permission_gateway import ToolPermissionGateway
+        from satou.tools.registry import SafeToolRegistry
+        from satou.tools.terminal_confirmation_s15 import require_exact_terminal_token
+
+        if not isinstance(payload, tuple) or len(payload) != 5:
+            return
+        request_id, tool, arguments, feed, requested_at = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        deadline = requested_at + 90  # Shorter than the avatar reply watchdog.
+
+        def available() -> bool:
+            return (getattr(self.settings, "assistant_enabled", True)
+                    and self.phase == VoicePhase.IDLE
+                    and (self._worker is None or not self._worker.is_alive())
+                    and time.monotonic() < deadline)
+
+        if not available():
+            feed.publish_result(request_id, "Tool tidak tersedia pada sesi ini.", error=True)
+            return
+        try:
+            gateway = ToolPermissionGateway(SafeToolRegistry(self.settings.workspace), tool,
+                                            arguments, available=available)
+        except (ValueError, TypeError):
+            feed.publish_result(request_id, "Tool atau parameter tidak valid.", error=True)
+            return
+        preview = gateway.preview
+        audit = self.assistant.memory.audit_tool
+        audit(preview.tool, "proposed")
+        print(f"[Satou] Usulan dari menu avatar: {preview.tool}")
+        print("Parameter:", json.dumps(preview.arguments, ensure_ascii=True))
+        self._terminal_editing = True
+        try:
+            accepted = require_exact_terminal_token("Jalankan tool baca-saja ini? Ketik YA: ")
+        finally:
+            self._terminal_editing = False
+        if not gateway.approve(preview, terminal_accepted=accepted):
+            audit(preview.tool, "denied")
+            feed.publish_result(request_id, "Tool dibatalkan.", error=True)
+            return
+        audit(preview.tool, "approved")
+        try:
+            result = gateway.execute(preview)
+        except (ValueError, OSError):
+            audit(preview.tool, "failed")
+            feed.publish_result(request_id, "Tool gagal. Periksa izin dan parameter lokal.", error=True)
+            return
+        audit(preview.tool, "completed")
+        text = json.dumps(result, ensure_ascii=False, indent=2)
+        if len(text) > MAX_GUI_RESULT_CHARS:
+            note = "\n\n[Hasil dipotong. Gunakan CLI untuk melihat hasil lengkap.]"
+            text = text[:MAX_GUI_RESULT_CHARS - len(note)] + note
+        feed.publish_result(request_id, text)
+
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gui_tool":
+            self._handle_gui_tool(payload)
+            return True
         if action == "facts_request":
             self._handle_facts(payload)
             return True
