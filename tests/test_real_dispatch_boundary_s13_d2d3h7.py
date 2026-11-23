@@ -16,7 +16,7 @@ from satou.evaluation.dispatch_boundary_scenarios import (
 from satou.tools.planner import validate_proposal
 from satou.tools.registry import SafeToolRegistry, ToolValidationError
 from satou.tools.structured_router_s10 import (
-    propose_structured_route, route_candidate,
+    StructuredRoute, propose_structured_route, route_candidate,
 )
 from satou.voice.action_preview import preview_voice_tool
 from satou.voice.engine import VoiceEngine, VoicePhase
@@ -40,7 +40,7 @@ class RealDispatchBoundaryTests(unittest.TestCase):
         )
         self.registry = SafeToolRegistry(self.workspace)
         self.assistant = SimpleNamespace(
-            settings=self.settings, memory=Mock(),
+            settings=self.settings, memory=Mock(), local=Mock(),
             reply=Mock(return_value=("Aku mendengar.", "chat")),
         )
         self.engine = VoiceEngine(self.assistant)
@@ -147,6 +147,31 @@ class RealDispatchBoundaryTests(unittest.TestCase):
              patch.object(SafeToolRegistry, "execute") as execute, \
              redirect_stdout(io.StringIO()):
             self.engine._handle("voice_tool_approval", queued[0])
+        terminal.assert_called_once()
+        execute.assert_not_called()
+
+    def test_quoted_readonly_false_positive_still_requires_terminal_approval(self):
+        # Capture the known S10.3 candidate weakness without fixing prompts
+        # or accepting the model's proposal as user authorization.
+        self.settings.voice_structured_router_enabled = True
+        self.settings.structured_tool_router_enabled = True
+        quoted = 'Temanku berkata "cek status komputer".'
+        self.assertEqual(route_candidate(quoted), "local_read")
+        plan = StructuredRoute("system_status", {}, "test only")
+        with patch("satou.tools.structured_router_s10.propose_structured_route",
+                   return_value=plan) as planner, \
+             patch.object(SafeToolRegistry, "execute") as execute, \
+             redirect_stdout(io.StringIO()):
+            self.engine._process_turn(None, self.engine._cancel, quoted)
+        planner.assert_called_once()
+        execute.assert_not_called()
+        queued = [payload for kind, payload in list(self.engine.events.queue)
+                  if kind == "voice_structured_approval"]
+        self.assertEqual(len(queued), 1)
+        with patch("builtins.input", return_value="tidak") as terminal, \
+             patch.object(SafeToolRegistry, "execute") as execute, \
+             redirect_stdout(io.StringIO()):
+            self.engine._handle("voice_structured_approval", queued[0])
         terminal.assert_called_once()
         execute.assert_not_called()
 
