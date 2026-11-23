@@ -26,6 +26,7 @@ _TESTS = {
     "h18": "test_h1[45678]_*.py",  # one process: H14 through H18
     "h19": "test_h1[456789]_*.py",  # one process: H14 through H19
     "h20": "test_h20_*.py",  # special one-process H14-H20 suite below
+    "h21": "test_h21_*.py",  # special one-process H14-H21 suite below
     "full": "test_*.py",
 }
 _TEST_SUMMARY = re.compile(r"Ran\s+(\d+)\s+tests?\s+in\s+([0-9.]+)s")
@@ -38,8 +39,8 @@ def run_suite(mode: str, *, timeout: int = 240) -> dict:
         raise ValueError("Unknown test mode")
     if type(timeout) is not int or not 1 <= timeout <= 900:
         raise ValueError("Invalid timeout")
-    if mode == "h20":
-        cmd = [sys.executable, "-m", "scripts.h20_one_process_tests"]
+    if mode in ("h20", "h21"):
+        cmd = [sys.executable, "-m", f"scripts.{mode}_one_process_tests"]
     else:
         cmd = [
             sys.executable, "-m", "unittest", "discover", "-s", "tests",
@@ -53,16 +54,17 @@ def run_suite(mode: str, *, timeout: int = 240) -> dict:
     except subprocess.TimeoutExpired as exc:
         return {
             "mode": mode, "status": "timeout", "returncode": None,
-            "tests": None, "elapsed_seconds": round(time.monotonic()-started, 3),
+            "tests": None, "skipped": None, "elapsed_seconds": round(time.monotonic()-started, 3),
             "failure_details": [f"Exceeded configured {timeout}s limit"],
         }
     output = (completed.stdout or "") + "\n" + (completed.stderr or "")
     matches = list(_TEST_SUMMARY.finditer(output))
     count = int(matches[-1].group(1)) if matches else None
+    ok_line = re.search(r"(?m)^OK(?:\s*\(skipped=(\d+)\))?\s*$", output)
     success = (
         completed.returncode == 0
         and matches
-        and re.search(r"(?m)^OK(?:\s*\(skipped=\d+\))?\s*$", output)
+        and ok_line
     )
     # On success, do not echo huge console transcripts (including synthetic
     # filenames, captured mic messages or OCR warnings) into user-visible logs.
@@ -71,6 +73,7 @@ def run_suite(mode: str, *, timeout: int = 240) -> dict:
         "mode": mode, "status": "ok" if success else "failed",
         "returncode": completed.returncode,
         "tests": count,
+        "skipped": int(ok_line[1] or 0) if success else None,
         "elapsed_seconds": round(time.monotonic()-started, 3),
         "failure_details": failure_details,
     }
