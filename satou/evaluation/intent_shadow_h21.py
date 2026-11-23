@@ -62,35 +62,60 @@ _FILE_READ = re.compile(
 )
 
 # Quotes are allowed only around a target in a complete search request.
-_TARGET = (
-    r"""(?:"[^"]{1,80}"|'[^']{1,80}'|“[^“”]{1,80}”|‘[^‘’]{1,80}’|"""
-    r"[\w-]+(?:\s+[\w-]+){0,4})"
+_QUOTED_TARGET = r"""(?:"[^"]{1,80}"|'[^']{1,80}'|“[^“”]{1,80}”|‘[^‘’]{1,80}’)"""
+# Leave optional syntax such as "ada di mana" outside the bare label.
+_TARGET = rf"(?:{_QUOTED_TARGET}|[\w-]+(?:\s+[\w-]+){{0,4}}?)"
+_UI_ELEMENT = r"(?:tombol|button|menu|label|ikon|icon)"
+_UI_TEXT = rf"(?:{_UI_ELEMENT}|teks|text|tulisan|kata|word|frasa|pesan|message)"
+_ELEMENT_TARGET = rf"(?:the\s+)?(?:{_UI_ELEMENT}\s+({_TARGET})|({_TARGET})\s+{_UI_ELEMENT})"
+_SCOPED_TARGET = (
+    rf"(?:(?:the|a|an)\s+)?(?:{_UI_TEXT}\s+({_TARGET})|({_TARGET})\s+{_UI_TEXT}|({_QUOTED_TARGET}))"
 )
-_UI_ELEMENT = r"(?:tombol|button|menu|label)"
-_UI_TEXT = rf"(?:{_UI_ELEMENT}|teks|text|tulisan|kata|frasa|pesan)"
-_SCREEN_SCOPE = re.compile(
-    r"\s+(?:di|pada|dalam|on|in)\s+(?:(?:the|my|this|current)\s+)?"
-    r"(?:layar|screen|jendela|window)(?:\s+(?:ini|saya|aktif))?$", re.I,
+_SCREEN_SCOPE = (
+    r"(?:di|pada|dalam|on|in)\s+(?:(?:the|my|this)\s+)?(?:(?:current|active)\s+)?"
+    r"(?:(?:layar|screen|jendela|window)(?:\s+(?:ini|saya|aktif|utama))?|"
+    r"aplikasi\s+(?:ini|aktif))"
 )
+_LEADING_SCOPE = re.compile(rf"^{_SCREEN_SCOPE}\s*,\s*", re.I)
+_TRAILING_SCOPE = re.compile(rf"\s+{_SCREEN_SCOPE}$", re.I)
 _FIND = r"(?:cari|carikan|temukan|find|locate)"
-_FIND_ELEMENT = re.compile(
-    rf"(?:{_FIND}|di\s+mana|dimana|where\s+(?:is|are))\s+"
-    rf"(?:the\s+)?(?:{_UI_ELEMENT}\s+({_TARGET})|({_TARGET})\s+{_UI_ELEMENT})", re.I,
+_LOCATION_QUESTION = (
+    r"(?:(?:di\s+mana|dimana)(?:\s+(?:letak|posisi))?|"
+    r"where(?:['’]s|\s+(?:is|are|(?:can|do)\s+i\s+(?:find|see))))"
+)
+_POINT_TO = r"(?:tunjuk(?:kan)?\s+(?:letak|posisi)|show\s+me\s+(?:the\s+)?location\s+of)"
+_ELEMENT_SEARCH = (
+    re.compile(rf"(?:{_FIND}|{_LOCATION_QUESTION}|{_POINT_TO})\s+{_ELEMENT_TARGET}", re.I),
+    re.compile(rf"{_ELEMENT_TARGET}\s+(?:ada\s+)?(?:di\s+mana|dimana)", re.I),
 )
 _SCOPED_SEARCH = (
+    re.compile(rf"(?:search\s+for|look\s+for|{_POINT_TO})\s+{_SCOPED_TARGET}", re.I),
+    re.compile(rf"(?:apakah\s+ada|adakah|is\s+there|(?:do\s+you\s+)?see)\s+{_SCOPED_TARGET}", re.I),
+    re.compile(
+        rf"(?:(?:cek|periksa)\s+)?apakah\s+{_SCOPED_TARGET}\s+(?:terlihat|kelihatan|muncul)", re.I,
+    ),
+    re.compile(
+        rf"(?:is\s+{_SCOPED_TARGET}\s+visible|"
+        rf"check\s+(?:if|whether)\s+{_SCOPED_TARGET}\s+is\s+visible)", re.I,
+    ),
     re.compile(rf"{_FIND}\s+(?:the\s+)?(?:{_UI_TEXT}\s+)?({_TARGET})", re.I),
     re.compile(rf"(?:cek|periksa|check)\s+(?:the\s+)?(?:{_UI_TEXT}\s+({_TARGET})|(error))", re.I),
 )
 _BARE_CLAUSE = re.compile(
-    r"\b(?:dan|serta|and|or|atau|lalu|kemudian|then|terus|untuk|before|after|"
+    r"\b(?:dan|serta|and|or|atau|lalu|kemudian|then|terus|untuk|before|after|sambil|"
     r"klik|click|tekan|press|tap|hapus|delete|restart|kirim|send|upload|jalankan|execute|"
-    r"jangan|not|never|bukan|contoh|example|quoted|kutipan|layar|screen|"
-    r"jendela|window|yang|which)\b", re.I,
+    r"jangan|tidak|nggak|gak|bukan|tanpa|not|never|without|tapi|but|"
+    r"contoh|example|quoted|kutipan|layar|screen|jendela|window|yang|which|"
+    r"apakah|if|whether|visible|terlihat|kelihatan|muncul)\b"
+    r"|\b(?:open|close|toggle|switch|rename|save|buka|tutup|ubah|ganti|simpan)"
+    r"\s+(?:it|this|that|ini|itu|tersebut)\b", re.I,
 )
 _UNGROUNDED = frozenset({
-    "ini", "itu", "yang ini", "yang itu", "tersebut", "di sana", "it", "this",
+    "ini", "itu", "yang ini", "yang itu", "tersebut", "tadi", "sebelumnya",
+    "di sana", "di situ", "it", "this",
     "that", "there", "this one", "that one", "the same one", "teks", "text",
-    "tombol", "button", "menu", "label", "tulisan", "kata", "frasa", "pesan",
+    "tombol", "button", "menu", "label", "tulisan", "kata", "frasa", "pesan", "message",
+    "ikon", "icon", "word",
     "the", "any", "some", "a", "an",
 })
 _REFERENTIAL_TARGET = re.compile(r"(?:(?:other|last|previous|usual|same)\s+)?one")
@@ -136,10 +161,14 @@ def evaluate_intent_h21(text: str) -> IntentDecision:
             return IntentDecision("local_read", "grounded_file_read")
         return IntentDecision(None, "file_path_unconfirmed")
 
-    scope = _SCREEN_SCOPE.search(phrase)
-    patterns = (_FIND_ELEMENT,)
-    if scope is not None:
-        phrase = phrase[:scope.start()]
+    leading_scope = _LEADING_SCOPE.match(phrase)
+    if leading_scope is not None:
+        phrase = _REQUEST.sub("", phrase[leading_scope.end():], count=1)
+    trailing_scope = _TRAILING_SCOPE.search(phrase)
+    if trailing_scope is not None:
+        phrase = phrase[:trailing_scope.start()]
+    patterns = _ELEMENT_SEARCH
+    if leading_scope or trailing_scope:
         patterns += _SCOPED_SEARCH
     for pattern in patterns:
         match = pattern.fullmatch(phrase)

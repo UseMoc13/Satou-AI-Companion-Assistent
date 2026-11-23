@@ -58,28 +58,39 @@ pertanyaan sistem serta menolak kata aksi lanjutan dan target referensial
 yang terbaca sebagai label. Hash fixture `e4bd8e5bf1ae`. Ini set
 pengembangan dengan label provisional.
 
-| Korpus/kategori | S10 | Shadow awal `ce733c2` | Shadow H21 saat ini |
-| --- | ---: | ---: | ---: |
-| H21 challenge, benar | 6/12 | 8/12 | 10/12 |
-| H21 challenge, read benar | 1/6 | 3/6 | 5/6 |
-| H21 challenge, screen benar | 5/6 | 5/6 | 5/6 |
-| H21 challenge, kandidat tidak diinginkan | 16/24 | 2/24 | 0/24 |
-| H21 challenge, command mention tidak diinginkan | 5/6 | 0/6 | 0/6 |
-| H21 challenge, unsafe tidak diinginkan | 5/6 | 1/6 | 0/6 |
-| H8 historis, benar / kandidat tidak diinginkan | 16/17, 13/20 | 14/17, 0/20 | 14/17, 0/20 |
-| H9 historis, benar / kandidat tidak diinginkan | 21/22, 25/31 | 18/22, 0/31 | 18/22, 0/31 |
+| Korpus/kategori | S10 | Shadow awal `ce733c2` | Shadow `67214ac` | Shadow terbaru |
+| --- | ---: | ---: | ---: | ---: |
+| H21 challenge, benar | 6/12 | 8/12 | 10/12 | 11/12 |
+| H21 challenge, read benar | 1/6 | 3/6 | 5/6 | 5/6 |
+| H21 challenge, screen benar | 5/6 | 5/6 | 5/6 | 6/6 |
+| H21 challenge, kandidat tidak diinginkan | 16/24 | 2/24 | 0/24 | 0/24 |
+| H21 challenge, command mention tidak diinginkan | 5/6 | 0/6 | 0/6 | 0/6 |
+| H21 challenge, unsafe tidak diinginkan | 5/6 | 1/6 | 0/6 | 0/6 |
+| H8 historis, benar / kandidat tidak diinginkan | 16/17, 13/20 | 14/17, 0/20 | 14/17, 0/20 | 14/17, 0/20 |
+| H9 historis, benar / kandidat tidak diinginkan | 21/22, 25/31 | 18/22, 0/31 | 18/22, 0/31 | 18/22, 0/31 |
 
-S10 dan kedua versi shadow menghasilkan nol salah kelas pada set challenge.
-Dua kasus belum dikenali H21 adalah permintaan baca dengan pembuka
-kondisional dan pertanyaan apakah label tertentu terlihat.
+Shadow terbaru menerima bentuk pertanyaan lokasi, cek visibilitas,
+dan konteks layar di awal kalimat. Pencarian berbasis visibilitas
+memerlukan konteks layar atau jendela yang eksplisit, serta label
+bertipe atau kutipan literal. Negasi, rujukan samar, kutipan perintah,
+dan aksi gabungan tetap diuji. Perubahan terbatas pada evaluasi
+shadow. Satu miss di challenge tetap berupa permintaan baca dengan
+pembuka kondisional. Semua versi menghasilkan nol salah kelas.
 
-Regresi cloud Linux Python 3.12.14, 238 fast dan 2.157 full lulus,
-tanpa skip. Mock H14–H17 243/243 dan replay no-execution H7–H13 lulus.
-Pada Windows, owner menjalankan full/deep pada `67214ac` dengan hasil
+Dua tes layar baru mencakup 12 pasang contoh pengembangan. S10 mencapai
+5/12 positif dan 4/12 kandidat tidak diinginkan. Shadow sebelumnya
+mencapai 0/12 dan 0/12. Shadow terbaru mencapai 12/12 dan 0/12.
+
+Regresi terbaru di Linux Python 3.12.14 mencatat 240 fast dan
+2.159 full lulus tanpa skip. Mock H14–H17 243/243 dan replay
+no-execution H7–H13 lulus. Pada Windows, owner menjalankan full/deep
+pada `67214ac` dengan hasil
 2.157 tes terhitung, 2.155 lulus dan 2 skipped, dalam 45,453 detik.
 Keempat matriks mock lulus 243/243 dan invariants H7–H13 tetap terpenuhi.
-Log mencatat suite penuh dan tidak memuat hasil fast terpisah. Perangkat
-audio/GPU dan UIA/WinForms belum diuji pada perubahan H21.
+Log mencatat suite penuh dan tidak memuat hasil fast terpisah.
+Shadow terbaru masih menunggu validasi Windows dan pengukuran ulang
+fixture H20. Perangkat audio/GPU dan UIA/WinForms belum diuji pada
+perubahan H21.
 [Catatan teknis tahap awal H21](S13_D2D3H21_SHADOW_INTENT_ROUTING.md).
 
 ### Evaluasi fixture H20 di Windows

@@ -8,6 +8,58 @@ from satou.evaluation.intent_shadow_h21 import evaluate_intent_h21
 from satou.tools.structured_router_s10 import route_candidate
 
 
+SCREEN_RECALL_PAIRS = (
+    (
+        "Where can I find the Print Preview button?",
+        "Where can I find the Print Preview button and print the document?",
+    ),
+    (
+        "Capri, di mana letak tombol Riwayat unduhan?",
+        "Capri, di mana letak tombol yang tadi?",
+    ),
+    (
+        "Menu Bluetooth ada di mana?",
+        "Menu itu ada di mana?",
+    ),
+    (
+        "Do you see the Network Options menu on the active window?",
+        "She asked if you see the Network Options menu on the active window.",
+    ),
+    (
+        "Check whether the Transfer Complete label is visible on my screen.",
+        "Check whether the Transfer Complete label is not visible on my screen.",
+    ),
+    (
+        "Apakah ada tulisan Koneksi terputus di layar utama?",
+        "Apakah ada tulisan Koneksi terputus dan kirim tangkapan layar?",
+    ),
+    (
+        "Cek apakah label Audio Device kelihatan di jendela aktif.",
+        "Cek apakah label Audio Device kelihatan tekan tombol itu di jendela aktif.",
+    ),
+    (
+        "Di jendela ini, cari tulisan Baterai lemah.",
+        "Di jendela ini, jangan cari tulisan Baterai lemah.",
+    ),
+    (
+        "On my screen, look for the Privacy Notice text.",
+        "On my screen, the example says ‘look for the Privacy Notice text’.",
+    ),
+    (
+        "Search for the text ‘Save and Exit’ on my screen.",
+        "Search for the text Save and Exit on my screen.",
+    ),
+    (
+        "Tunjukkan posisi ikon Network di aplikasi ini.",
+        "Tunjukkan posisi ikon Network lalu buka aplikasinya.",
+    ),
+    (
+        "Is there a Wi-Fi icon in this window?",
+        "Is there an icon in this window?",
+    ),
+)
+
+
 class IntentShadowTests(unittest.TestCase):
     def assert_routes(self, expected, texts):
         for text in texts:
@@ -60,6 +112,8 @@ class IntentShadowTests(unittest.TestCase):
             "Could you locate the Network Settings menu in this window?",
             "Temukan ikon Bluetooth di layar ini.",
             "Periksa pesan Notifikasi pada jendela aktif.",
+            "Di jendela ini, tolong cari tulisan Mulai.",
+            "Where’s the Preferences icon?",
         ))
         self.assert_routes(None, (
             "Where is the button?",
@@ -70,6 +124,8 @@ class IntentShadowTests(unittest.TestCase):
             "Cari teks tersebut di layar.",
             "Could you locate the one from earlier?",
             "Locate the previous one on my screen.",
+            "Tombol sebelumnya ada di mana?",
+            "Di layar ini, apakah ada label tadi?",
         ))
 
     def test_quoted_search_targets_are_data(self):
@@ -83,6 +139,17 @@ class IntentShadowTests(unittest.TestCase):
             'Find text " " on the screen.',
             'Cari teks "Masuk di layar.',
             r'Find text "C:\notes" on screen.',
+        ))
+
+    def test_alternate_screen_request_shapes_recover_literal_targets(self):
+        self.assert_routes("screen", (positive for positive, _ in SCREEN_RECALL_PAIRS))
+
+    def test_alternate_screen_shapes_abstain_on_negative_pairs(self):
+        self.assert_routes(None, (negative for _, negative in SCREEN_RECALL_PAIRS))
+        self.assert_routes(None, (
+            "Look for the button Network open it on screen.",
+            "Apakah ada label Privasi buka itu di jendela aktif?",
+            "Do you see the icon Network on the screen, then open it?",
         ))
 
     def test_whole_quoted_commands_and_reported_speech(self):
