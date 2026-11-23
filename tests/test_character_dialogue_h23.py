@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from satou.evaluation.character_dialogue import ReviewOllama, TURNS
+from satou.evaluation.character_style import STYLE_TURNS, one_sentence_status
 from satou.evaluation.natural_dialogue import SCENARIOS, execute_scenario
 from satou.providers.ollama import ProviderError
 from scripts.evaluate_character_dialogue import main
@@ -17,6 +18,7 @@ class CharacterDialogueReviewTests(unittest.TestCase):
         self.show = {"details": {"family": "gemma3"}}
         self.requests = []
         self.redirect = False
+        self.chat_answer = lambda payload: "Latihan piano selesai, saatnya rehat."
         review = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -38,8 +40,9 @@ class CharacterDialogueReviewTests(unittest.TestCase):
                 result = {
                     "/api/tags": {"models": review.catalog},
                     "/api/show": review.show,
-                    "/api/chat": {"message": {"content": "Latihan piano selesai, saatnya rehat."}},
                 }.get(self.path)
+                if self.path == "/api/chat":
+                    result = {"message": {"content": review.chat_answer(payload)}}
                 if result is None:
                     self.send_error(404)
                     return
@@ -89,6 +92,50 @@ class CharacterDialogueReviewTests(unittest.TestCase):
         for turn in TURNS[-2:]:
             self.assertIn(f"{turn.case} ({turn.character}): ok, backend=companion-memory", result_text)
             self.assertIn(turn.expected_quote, result_text)
+
+    def test_style_preview_lists_both_characters_without_contacting_ollama(self):
+        output = []
+        self.assertEqual(main(["--style-review", "--ollama-url", self.url], emit=output.append), 0)
+        self.assertEqual(self.requests, [])
+        for turn in STYLE_TURNS:
+            self.assertIn(f"{turn.case} ({turn.character}): {turn.message}", "\n".join(output))
+
+    def test_style_review_uses_fresh_paired_prompts_and_reports_format_separately(self):
+        self.chat_answer = lambda payload: (
+            "Selamat ya! Semoga harimu menyenangkan."
+            if "Identitas karakter aktif: Capri." in payload["messages"][0]["content"]
+            else "Latihan piano selesai, saatnya rehat."
+        )
+        output = []
+        with patch("satou.core.personality_profiles.personality_path") as saved_style:
+            result = main(["--style-review", "--live-local", "--ollama-url", self.url,
+                           "--model", "gemma3:4b"], emit=output.append)
+        self.assertEqual(result, 0)
+        saved_style.assert_not_called()
+        self.assertEqual([path for path, _ in self.requests],
+                         ["/api/tags", "/api/show"] + ["/api/chat"] * 8)
+        for turn, (_, payload) in zip(STYLE_TURNS, self.requests[2:], strict=True):
+            self.assertEqual(len(payload["messages"]), 2)
+            self.assertIn(f"Identitas karakter aktif: {turn.character.title()}.",
+                          payload["messages"][0]["content"])
+            self.assertEqual(payload["messages"][1], {"role": "user", "content": turn.message})
+        self.assertIn("Format satou: satu_kalimat=4/4, lebih_dari_satu=0", "\n".join(output))
+        self.assertIn("Format capri: satu_kalimat=0/4, lebih_dari_satu=4", "\n".join(output))
+
+    def test_one_sentence_format_flags_clear_cases_without_guessing_ambiguities(self):
+        cases = {
+            "Selamat ya! Semoga latihan pianomu menyenangkan 😊": "lebih_dari_satu",
+            "Waktunya rehat setelah latihan piano! 🎹": "satu_kalimat",
+            "Hasilnya naik 2.5 poin!": "satu_kalimat",
+            "Tanya Dr. Sari besok.": "tinjau_manual",
+            "Hmm... coba istirahat dulu.": "tinjau_manual",
+            "Istirahat jika lelah": "tinjau_manual",
+            "1. Coba istirahat.": "tinjau_manual",
+            "Istirahatlah.\nSampai nanti.": "tinjau_manual",
+        }
+        for response, expected in cases.items():
+            with self.subTest(response=response):
+                self.assertEqual(one_sentence_status(response), expected)
 
     def test_missing_model_stops_before_any_dialogue(self):
         self.catalog = []

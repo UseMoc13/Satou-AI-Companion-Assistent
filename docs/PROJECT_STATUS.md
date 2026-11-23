@@ -17,8 +17,10 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
   tersedia di GitHub. Ref H20 tetap di `d52cad5`.
 - Branch recall `feature/s13-d2d3h22-dialogue-recall` memuat
   implementasi H22 dan validasi Windows di `9d699e0`.
-- Branch aktif `feature/s13-d2d3h23-character-dialogue-review`
-  dimulai dari `9d699e0`.
+- Branch `feature/s13-d2d3h23-character-dialogue-review` memuat
+  evaluator H23 dan pengamatan Windows di `97f5fdb`.
+- Branch aktif `feature/s13-d2d3h24-character-style-review`
+  dimulai dari `97f5fdb`.
 
 ## Arsitektur yang ada
 
@@ -223,12 +225,38 @@ python -m unittest discover -s tests -p "test_character_dialogue_h23.py" -v
 python -m scripts.run_h21_validation --mode full --deep
 ```
 
+## H24 — Perbandingan gaya dan format jawaban
+
+Mode `--style-review` menjalankan empat prompt berpasangan untuk
+Satou dan Capri, yaitu latihan piano, kelelahan setelah bekerja,
+humor ringan, dan koreksi rencana. Setiap balasan dimulai dengan
+instance dan database sementara yang bersih. Kedua karakter menerima
+teks yang sama dan memakai model lokal yang sama. Karakter yang
+mendapat giliran pertama bergantian antar-prompt.
+
+Laporan memisahkan keberhasilan eksekusi dari kepatuhan terhadap
+permintaan satu kalimat. Pemeriksaan tanda baca menandai
+`satu_kalimat`, `lebih_dari_satu`, atau `tinjau_manual` untuk
+kasus ambigu seperti singkatan dan balasan tanpa tanda akhir.
+Gaya, relevansi, dan naturalness dinilai dari balasan berpasangan.
+Mode H23 tetap tersedia untuk mengecek recall dan pergantian karakter.
+
+Di Linux, 123 tes percakapan dan 2.172 tes regresi penuh lulus tanpa
+skip. Mock H14–H17 lulus 243/243 dan replay H7–H13 terpenuhi. Mode
+H24 diuji dengan Ollama simulasi. Hasil model nyata di Windows
+masih terbuka.
+
+```powershell
+python -m scripts.evaluate_character_dialogue --style-review
+python -m scripts.evaluate_character_dialogue --style-review --live-local --model gemma3:4b
+```
+
 ## Roadmap aktif
 
-1. **Tinjau gaya dan format balasan.** Gunakan lebih dari satu prompt
-   untuk membandingkan persona Satou/Capri dan cek kepatuhan pada
-   format yang diminta. Pertahankan alur recall yang sudah lolos
-   skenario H23.
+1. **Tinjau hasil H24 di Windows.** Periksa apakah kedua karakter
+   terdengar serupa di beberapa situasi dan apakah pelanggaran format
+   berulang. Gunakan pola yang terlihat untuk memilih perubahan
+   persona atau prompt yang kecil, lalu bandingkan dengan hasil awal.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji

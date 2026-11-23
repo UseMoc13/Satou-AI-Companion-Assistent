@@ -14,7 +14,7 @@ from satou.evaluation.natural_dialogue import create_synthetic_assistant, valida
 from satou.providers.ollama import Ollama, ProviderError
 
 
-_SHARED_PROMPT = "Aku baru selesai latihan piano. Temani aku dengan satu kalimat santai."
+PIANO_STYLE_PROMPT = "Aku baru selesai latihan piano. Temani aku dengan satu kalimat santai."
 _BEFORE = "Jadwal latihan kita hari Rabu sore."
 _CORRECTION = "Ralat, jadwal latihan dipindah ke Jumat sore."
 _CAPRI_NOTE = "Jadwal latihan Capri hari Senin pagi."
@@ -33,10 +33,10 @@ class DialogueTurn:
 
 
 TURNS = (
-    DialogueTurn("satou-style", "satou", _SHARED_PROMPT, enable_context=True),
+    DialogueTurn("satou-style", "satou", PIANO_STYLE_PROMPT, enable_context=True),
     DialogueTurn("satou-original", "satou", _BEFORE),
     DialogueTurn("satou-correction", "satou", _CORRECTION),
-    DialogueTurn("capri-style", "capri", _SHARED_PROMPT, enable_context=True),
+    DialogueTurn("capri-style", "capri", PIANO_STYLE_PROMPT, enable_context=True),
     DialogueTurn("capri-note", "capri", _CAPRI_NOTE),
     DialogueTurn("satou-recall", "satou", _RECALL, restart=True,
                  expected_quote=_CORRECTION, excluded_quotes=(_BEFORE, _CAPRI_NOTE)),
@@ -105,15 +105,18 @@ class ReviewOllama(Ollama):
         raise ProviderError("Model belum terpasang. Pilih tag dari ollama list.")
 
 
-def evaluate_character_dialogue(*, provider: ReviewOllama, model: str, on_turn=None) -> list[dict]:
-    """Use the real assistant flow with a temporary DB and a fresh assistant for recall."""
+def evaluate_character_dialogue(*, provider: ReviewOllama, model: str, on_turn=None,
+                                turns: tuple[DialogueTurn, ...] = TURNS,
+                                independent_sessions: bool = False) -> list[dict]:
+    """Run synthetic turns in a temporary shared or per-turn SQLite store."""
     with TemporaryDirectory(prefix="satou-h23-dialogue-") as directory:
         root = Path(directory)
         rows = []
-        for turn in TURNS:
-            if not rows or turn.restart:
+        for index, turn in enumerate(turns, start=1):
+            if independent_sessions or not rows or turn.restart:
+                session_root = root / str(index) if independent_sessions else root
                 assistant = create_synthetic_assistant(
-                    root, url=provider.base_url, model=model, character_id=turn.character,
+                    session_root, url=provider.base_url, model=model, character_id=turn.character,
                 )
                 assistant.local = provider
             if assistant.settings.character_id != turn.character:
