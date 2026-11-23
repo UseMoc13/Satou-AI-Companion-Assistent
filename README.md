@@ -2,6 +2,36 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H19 — Guided local evidence collection, without invented real data (2026-11-23)
+
+**Windows-verified H18**: 181/181 fast tests OK in 2.266s,
+2,100 full regression tests OK in 29.11s, four mocked audit
+matrices **42/42 + 57/57 + 120/120 + 24/24 = 243/243**.
+Engineering passed, but both real utterances and human-rated
+Satou/Capri quality remained `not_provided`.
+
+H19 adds a **local opt-in terminal collector** for those two
+private H18 datasets. No microphone, model, screen, web request or
+real tool runs. Each collection session requires typing `MULAI`.
+All candidate entries use existing H18 validation before saving,
+and already-frozen files cannot be appended to. Nothing is
+auto-scored, auto-frozen or auto-uploaded. Existing `data/*`
+gitignore keeps local datasets out of normal Git commits.
+
+```powershell
+python -m scripts.collect_h19_evidence --kind utterance --limit 10
+python -m scripts.collect_h19_evidence --kind companion --limit 5
+python -m scripts.collect_h19_evidence --status
+```
+
+One-pass regression: `python -m scripts.run_h19_validation`
+or `python -m scripts.run_h19_validation --mode full --deep`.
+Adds **20 test methods**; target **201 focused and 2,120 full**
+tests on Windows, plus the existing 243 mocked cases. Windows H19
+results pending. No changes to production permissions or model
+behavior; no genuine user data was collected as part of this commit.
+[H19 manual collection instructions](docs/S13_D2D3H19_GUIDED_PRIVATE_EVIDENCE_20261123.md).
+
 ## S13-D2D3H18 — Independent private utterance and companion evaluation (2026-11-23)
 
 Windows H17 accepted: **151/151 fast tests** in 1.485s,
