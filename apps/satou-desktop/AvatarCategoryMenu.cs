@@ -359,8 +359,8 @@ internal sealed class AvatarCategoryMenu : Form
                 new PointF(rect.Left, rect.Top + cut)
             });
             using var fill = new SolidBrush(push > .01f && Enabled
-                ? Color.FromArgb(persona ? 110 : 28, persona ? 15 : 80,
-                    persona ? 45 : 100)
+                ? Color.FromArgb(220, persona ? 110 : 22, persona ? 15 : 73,
+                    persona ? 45 : 94)
                 : bg);
             using var stroke = new Pen(Color.FromArgb(
                 (int)(Enabled ? 95 + 160 * push : 35), accent),
