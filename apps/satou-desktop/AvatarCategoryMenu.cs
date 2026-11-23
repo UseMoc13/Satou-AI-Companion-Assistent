@@ -23,7 +23,6 @@ internal sealed class AvatarCategoryMenu : Form
     private static readonly Color Shell = Color.FromArgb(24, 27, 36);
     private static readonly Color Header = Color.FromArgb(31, 36, 49);
     private static readonly Color Ink = Color.FromArgb(237, 242, 250);
-    private static readonly Color Muted = Color.FromArgb(163, 175, 195);
     private static readonly Color Accent = Color.FromArgb(99, 150, 230);
 
     private readonly List<(MenuRow Row, AvatarCategoryItem Item)> rows = new();
@@ -46,10 +45,12 @@ internal sealed class AvatarCategoryMenu : Form
                 groupCount++;
                 previousGroup = item.Section;
             }
-        int desiredHeight = P(56) + items.Count * P(37) + groupCount * P(20) + P(10);
+        // UI-R2D: single-line quick-menu rows and thin separators only.
+        int desiredHeight = P(39) + items.Count * P(29) +
+            Math.Max(0, groupCount - 1) * P(9) + P(8);
         int heightLimit = Math.Min(P(preferences.BoxHeightPx),
-            Math.Max(P(140), work.Height - P(16)));
-        int height = Math.Min(Math.Max(P(160), desiredHeight), heightLimit);
+            Math.Max(P(120), work.Height - P(16)));
+        int height = Math.Min(Math.Max(P(120), desiredHeight), heightLimit);
 
         Text = "Satou · " + category;
         FormBorderStyle = FormBorderStyle.None;
@@ -67,35 +68,28 @@ internal sealed class AvatarCategoryMenu : Form
             AvatarCategoryLayout.PreferAdjacent(anchor, Size, work, P(10)),
             Size, work, P(8));
 
-        var (title, subtitle, glyph) = CategoryLabel(category);
-        // Explicit bounds prevent the header from obscuring scrolled rows:
-        // WinForms Dock order and AutoScroll can otherwise overlap here.
+        var (title, _, glyph) = CategoryLabel(category);
+        // Fixed header and independent scrolling body: always reveal the
+        // very first action, including when opened above the taskbar.
         var heading = new Panel {
-            Bounds = new Rectangle(0, 0, width, P(52)), BackColor = Header
+            Bounds = new Rectangle(0, 0, width, P(38)), BackColor = Header
         };
         heading.Controls.Add(new Label {
             Text = glyph, ForeColor = Accent,
-            Font = new Font("Segoe UI Symbol", P(15), FontStyle.Bold, GraphicsUnit.Pixel),
+            Font = new Font("Segoe UI Symbol", P(13), FontStyle.Bold, GraphicsUnit.Pixel),
             TextAlign = ContentAlignment.MiddleCenter,
-            Bounds = new Rectangle(P(7), P(7), P(28), P(32))
+            Bounds = new Rectangle(P(6), P(6), P(23), P(26))
         });
         heading.Controls.Add(new Label {
             Text = title, ForeColor = Ink,
-            Font = new Font("Segoe UI", P(12.5f), FontStyle.Bold, GraphicsUnit.Pixel),
-            Location = new Point(P(37), P(7)),
-            Size = new Size(Math.Max(58, width - P(78)), P(20)),
-            AutoEllipsis = true
-        });
-        heading.Controls.Add(new Label {
-            Text = subtitle, ForeColor = Muted,
-            Font = new Font("Segoe UI", P(9), FontStyle.Regular, GraphicsUnit.Pixel),
-            Location = new Point(P(38), P(28)),
-            Size = new Size(Math.Max(58, width - P(56)), P(18)),
+            Font = new Font("Segoe UI", P(11.5f), FontStyle.Bold, GraphicsUnit.Pixel),
+            Location = new Point(P(31), P(9)),
+            Size = new Size(Math.Max(55, width - P(60)), P(21)),
             AutoEllipsis = true
         });
         var close = new Button {
             Text = "×", AccessibleName = "Tutup menu kategori",
-            Width = P(24), Height = P(24), Left = width - P(29), Top = P(5),
+            Width = P(22), Height = P(22), Left = width - P(25), Top = P(7),
             FlatStyle = FlatStyle.Flat, TabStop = true,
             BackColor = Header, ForeColor = Ink,
             Font = new Font("Segoe UI", P(14), FontStyle.Regular, GraphicsUnit.Pixel)
@@ -105,34 +99,35 @@ internal sealed class AvatarCategoryMenu : Form
         heading.Controls.Add(close);
 
         var body = new FlowLayoutPanel {
-            Bounds = new Rectangle(0, P(52), width, Math.Max(P(30), height - P(52))),
+            Bounds = new Rectangle(0, P(38), width, Math.Max(P(26), height - P(38))),
             FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, BackColor = Shell,
-            Padding = new Padding(P(6), P(3), P(4), P(6)),
+            Padding = new Padding(P(5), P(3), P(3), P(4)),
             TabStop = false
         };
         // Reserve scrollbar width *even before* WinForms makes it visible.
         // This prevents unexpected horizontal scrolling at high DPI.
-        int rowWidth = Math.Max(P(110), width - P(19) - SystemInformation.VerticalScrollBarWidth);
+        int rowWidth = Math.Max(P(94), width - P(15) - SystemInformation.VerticalScrollBarWidth);
         int index = 0;
         previousGroup = null;
         foreach (var item in items)
         {
             if (item.Section != previousGroup)
             {
+                // Keep groups for internal organization/accessibility, but
+                // show only a subtle context-menu separator (no extra text).
+                if (previousGroup != null)
+                    body.Controls.Add(new Panel {
+                        AccessibleName = "Pemisah " + item.Section,
+                        BackColor = Color.FromArgb(65, 74, 93),
+                        Width = rowWidth - P(8), Height = P(1),
+                        Margin = new Padding(P(4), P(4), 0, P(4)),
+                        TabStop = false
+                    });
                 previousGroup = item.Section;
-                body.Controls.Add(new Label {
-                    Text = item.Section.ToUpperInvariant(),
-                    AccessibleName = item.Section,
-                    Width = rowWidth, Height = P(18),
-                    TextAlign = ContentAlignment.BottomLeft,
-                    ForeColor = Accent,
-                    Font = new Font("Segoe UI", P(8.5f), FontStyle.Bold, GraphicsUnit.Pixel),
-                    Margin = new Padding(P(3), P(1), 0, 0)
-                });
             }
             var row = new MenuRow(item, ratio) {
-                Width = rowWidth, Height = P(35),
+                Width = rowWidth, Height = P(27),
                 Margin = new Padding(0, P(1), 0, P(1)),
                 TabIndex = index++
             };
@@ -216,7 +211,8 @@ internal sealed class AvatarCategoryMenu : Form
             this.scale = scale;
             Text = item.Title;
             AccessibleName = item.Title;
-            AccessibleDescription = item.Description;
+            // Preserve full detail for screen readers, not visual clutter.
+            AccessibleDescription = item.Section + ": " + item.Description;
             FlatStyle = FlatStyle.Flat;
             UseVisualStyleBackColor = false;
             Cursor = Cursors.Hand;
@@ -241,21 +237,17 @@ internal sealed class AvatarCategoryMenu : Form
                 g.FillRectangle(side, 0, 0, Math.Max(2, (int)(3 * scale)), Height);
             }
             using var titleFont = new Font("Segoe UI", Math.Max(9f, 11 * scale),
-                FontStyle.Bold, GraphicsUnit.Pixel);
-            using var detailFont = new Font("Segoe UI", Math.Max(8f, 9 * scale),
                 FontStyle.Regular, GraphicsUnit.Pixel);
-            int left = Math.Max(8, (int)(10 * scale));
-            int right = Math.Max(12, (int)(22 * scale));
-            var titleRect = new Rectangle(left, Math.Max(2, (int)(2 * scale)),
-                Math.Max(10, Width - left - right), Math.Max(12, (int)(16 * scale)));
-            var detailRect = new Rectangle(left, Math.Max(17, (int)(18 * scale)),
-                Math.Max(10, Width - left - right), Math.Max(11, (int)(13 * scale)));
+            int left = Math.Max(7, (int)(9 * scale));
+            int right = item.IsChecked != null
+                ? Math.Max(20, (int)(25 * scale)) : Math.Max(7, (int)(9 * scale));
+            var titleRect = new Rectangle(left, 0,
+                Math.Max(10, Width - left - right), Height);
             var fg = Enabled ? Ink : Color.FromArgb(119, 126, 142);
-            var hint = Enabled ? Muted : Color.FromArgb(96, 103, 119);
+            var hint = Color.FromArgb(96, 103, 119);
             var flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix;
             TextRenderer.DrawText(g, item.Title, titleFont, titleRect, fg, flags);
-            TextRenderer.DrawText(g, item.Description, detailFont, detailRect, hint, flags);
             if (item.IsChecked != null)
             {
                 string check = item.IsChecked() ? "✓" : "○";
