@@ -2,6 +2,21 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H10 — Request evidence and abstention review (2026-11-23)
+
+Owner-verified H9: 10 focused tests OK, **1,852 full tests OK**
+(2 skipped), with provisional candidate agreement **41/53** on
+synthetic phrases. The remaining 12 mismatches included 8 false
+positive `leading-meta` sentences (imperative-shaped examples)
+and 4 unsupported/implicit legitimate requests. H10 adds an
+**evaluation-only** three-way `candidate / abstain / no_route`
+report with explicit reporting/metalinguistic/negation evidence,
+35 additional fictional review phrases and ten offline unit tests.
+An abstained sentence is never a tool authorization; the real S10.3
+router, consent, model, memory and voice implementation remain
+unchanged. Windows H10 test results pending.
+[H10 evidence review guide](docs/S13_D2D3H10_REQUEST_EVIDENCE_ABSTAIN_20261123.md).
+
 ## S13-D2D3H9 — Indirect read-only routing holdout (2026-11-23)
 
 Windows-verified H8: 9/9 focused tests and 1,842 total tests OK
