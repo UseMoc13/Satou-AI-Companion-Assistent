@@ -227,7 +227,8 @@ class PersonaBurstCollageContracts(unittest.TestCase):
         self.assertIn("AutoScroll = true", self.category)
         self.assertIn("keyData == Keys.Escape", self.category)
         self.assertIn("chatPanel?.OpenToolPaletteFromRadial();", self.avatar)
-        self.assertIn('Disabled("Produktivitas lokal", "Todo"', self.avatar)
+        self.assertIn('Add("Produktivitas lokal", "Todo"', self.avatar)
+        self.assertIn("CanOpenProductivity", self.avatar)
 
     def test_gpu_and_network_not_needed_and_gdi_objects_disposed(self):
         self.assertIn("foreach (var shape in shatterHitPaths) shape.Dispose();", self.wheel)
