@@ -969,3 +969,56 @@ last entry; no subtitle; Settings theme + opacity persistence; tablet/dual
 monitor, DPI 100/150%, taskbar edges; Tools must still require backend
 approval and disabled Productivity cannot activate. Windows build, real
 mouse capture and visual pass are pending owner verification.
+
+
+## UI-R3B — Persona-inspired lettering refinement (23 Nov 2026)
+
+Owner's Windows results for UI-R3: .NET 10 desktop build succeeded;
+39/39 UI-R tests passed; H21 full passed 2,308 tests with 2 skips.
+Visual acceptance revealed that the ring geometry looks good but the
+category words are small, flat, and disconnected from its sharp design.
+
+New branch: feature/s13-ui-r3b-persona-typography (based on UI-R3).
+Only AvatarRadialMenu.cs presentation, source tests and documentation change.
+
+- Enlarged font on Persona sectors to 21 px baseline at 100% DPI,
+  with smaller but readable long CHARACTER (15.8px) / SETTINGS (17.3px).
+- Every word uses alternating, restrained angular rotation (-11 to +11
+  degrees) and Arial bold/italic fallback. Cyberpunk retains milder
+  tilt and a neon palette. Normal renderer remains completely unchanged.
+- Rotated asymmetrical black label plates with a second offset red layer,
+  crisp white edges, red diagonal registration bars, and outlined vector
+  letterforms with a tight shadow create a game-like printed sticker feel.
+- On sector hover, type and label plate scale +11% over ~145ms, changing
+  to a high-contrast white panel with black type in Persona styling.
+  This is rendering only; hit-test radius, pointer movement threshold,
+  dead zone, click-through and right-mouse release routing are unchanged.
+- Numbered corner marks 01–06 now live within the corresponding label.
+  The old glyphs no longer float detached at the outside of the ring.
+- Text size uses measured GraphicsPath bounds with affine centering;
+  all label painting is clipped to the sector GraphicsPath, preventing
+  overspill into the avatar's transparent hole or the adjacent wedge.
+- No downloaded game assets, licensed game font, custom font files,
+  model/voice changes, tool calls, memory changes or new permissions.
+- Seven new source contracts in tests/test_ui_r3b_persona_typography.py
+  supplement the existing UI-R1/R2/R3 regression tests.
+
+Windows validation from repo root:
+  git fetch origin
+  git switch --track origin/feature/s13-ui-r3b-persona-typography
+  dotnet build apps/satou-desktop/Satou.Desktop.csproj
+  python -m unittest discover -s tests -p "test_ui_r*.py" -v
+  python -m scripts.run_h21_validation --mode full --deep
+  python main.py --voice --avatar --character capri
+
+Visual checklist: confirm POSE/TOOLS/PLAN/CHAT/CHARACTER/SETTINGS are
+noticeably larger and readable at 100% and 150% display scale, labels
+tilt without touching the character, top and side label words do not
+clip noticeably, and hover appears white-black with pop-out growth.
+Also validate screen edges, Dock radial invocation, mouse-up selection
+vs cancellation, and all three themes. Existing category box, scrollbar,
+pose dispatcher and tool permissions must remain unchanged.
+
+Status: implementation committed; Windows build/visual tests for R3B
+are pending owner verification. Prior UI-R3 Windows results do not
+constitute test evidence for this new branch.
