@@ -20,6 +20,7 @@ import time
 
 _TESTS = {
     "fast": "test_h14_*.py",
+    "h15": "test_h1[45]_*.py",  # one process: H14 + H15, no double runs
     "full": "test_*.py",
 }
 _TEST_SUMMARY = re.compile(r"Ran\s+(\d+)\s+tests?\s+in\s+([0-9.]+)s")
@@ -112,7 +113,7 @@ def validate(mode="fast", *, timeout=240, deep=False) -> dict:
 def make_parser():
     parser = argparse.ArgumentParser(description="H14 batched tests and audit summary.")
     parser.add_argument("--mode", choices=tuple(_TESTS), default="fast",
-                        help="fast: H14 only, full: 1 complete regression.")
+                        help="fast: H14, h15: H14+H15, full: entire suite once.")
     parser.add_argument("--timeout", type=int, default=240,
                         help="Seconds allowed for unittest subprocess.")
     parser.add_argument("--deep", action="store_true",
