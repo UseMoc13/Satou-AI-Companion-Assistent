@@ -207,3 +207,51 @@ Manual acceptance:
 UI-R2C remains **pending .NET 10 build and Windows acceptance**.
 Source-only assertions are not evidence that Windows DWM alpha
 composition and mouse gesture are correct.
+
+
+## UI-R2D — Minimal Context Menu Style
+
+The user confirmed UI-R2C's functionality and asked the category
+menu to resemble the reference Capri quick context menu: title-only
+items, no descriptive text, no long group headings, much smaller box.
+
+Branch: `feature/s13-ui-r2d-minimal-context-menu` based on
+`feature/s13-ui-r2c-radial-opacity-compact`.
+
+Changes:
+- Compact header title and glyph (38px), no subtitle.
+- Single-line item buttons (27px) with ellipsis; descriptions are
+  preserved in `AccessibleDescription` only.
+- Section headings replaced by thin 1px separators (~9px total with
+  margins), avoiding a long vertically stacked list.
+- Default box size 210×250px at 100% DPI; customizable width
+  180–400px, maximum height 200–480px. Long Pose lists remain
+  vertically scrollable and the opening position flips/clamps.
+- `MenuLayoutVersion=2` marks newly persisted preferences. For old
+  UI-R2C JSON lacking this marker, 252px/310px untouched prior
+  defaults migrate to 210px/250px. Custom sizes and outer/inner
+  opacity are preserved; no user data files are rewritten on load.
+- The radial annulus, independent opacity, avatar visibility, pose
+  implementations, backend tool consent and disabled Productivity
+  categories remain unchanged.
+- The existing UI-R2B/R2C geometry-specific source tests were
+  updated and seven dedicated UI-R2D source tests added.
+
+Windows validation commands:
+
+```powershell
+git fetch origin
+git switch --track origin/feature/s13-ui-r2d-minimal-context-menu
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -p "test_ui_r*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+python main.py --voice --avatar --character capri
+```
+
+Visual checks: Pose header + first item fully visible; long menu
+scrolls until last row; no subtext or group labels; toggles show
+their checked state; disabled actions cannot run; tool selection
+opens the existing consent pipeline. Check near taskbar, extreme
+screen edges, alternate DPI, keyboard Tab/Escape, and persistence
+after restart. This branch has not yet passed Windows build or
+manual acceptance.
