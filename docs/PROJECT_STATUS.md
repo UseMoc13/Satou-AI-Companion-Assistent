@@ -1242,3 +1242,38 @@ asli tanpa backup offline.
 Milestone sesudah tes H35-D2: H35-E panel lokal Productivity
 (baca-saja dahulu) lalu H35-F chat/voice, dan UI-R5 wiring
 kategori Productivity ke jalur tool berizin dan UI notifier.
+
+
+## H35-D2 owner acceptance dan H35-E Productivity Desktop — 24 Nov 2026
+
+Owner mengirim log Windows untuk H35-D2 branch: 10/10 reminder,
+8/8 Todo, 17/17 Calendar+Notes, 69/69 UI-R, H21 FULL 2.348
+(2 skip), audit H14–H17 243/243, .NET 10 desktop build berhasil.
+H35-D2 fondasi lokal tervalidasi; tidak membuktikan adanya
+notifikasi Windows atau tool write berbasis percakapan.
+
+H35-E branch aktif:
+`feature/s13-d2d3h35e-productivity-desktop-readonly` dari H35-D2.
+Mode read-only GUI terhubung secara typed:
+PLAN > Calendar/Notes/Todo/Reminders > panel Productivity.
+UI C# meminta halaman 12 item melalui `productivity.request`
+(allowlist kategori, pagination, bulan Calendar) melalui IPC
+`VisualVoiceFeed` ke event loop VoiceEngine, membacanya memakai
+fungsi Python `satou/productivity/desktop_read.py` dan service
+SQLite yang sudah ada, lalu menerima `productivity.result`.
+Tidak ada query SQL langsung di WinForms, tidak ada mutasi state
+untuk operasi tampil/preview, tidak ada LLM/cloud/tool/write baru.
+Hanya mode Assistant aktif dan idle yang boleh melakukan request.
+Saat karakter berganti panel ditutup; balasan lama diabaikan.
+
+Tes baru `tests/test_h35e_productivity_desktop.py` menggunakan
+database sintetis/temp dan pemeriksaan kontrak IPC, serta tes
+lama UI-R yang sebelumnya mengasumsikan Productivity disable permanen
+diperbarui mengikuti jalur baca-saja ber-guard.
+
+Status H35-E **BELUM diterima** sampai build Windows, pengujian
+regresi H21 full, pengujian real GUI screenshot, scroll, user data
+dan batas multi-monitor beres. Lihat:
+`docs/S13_D2D3H35E_PRODUCTIVITY_DESKTOP.md`.
+Berikutnya H35-F adalah perubahan data via preview/approval terpisah,
+lalu UI-R5 integrasi fullscreen/quiet hours/notifikasi.
