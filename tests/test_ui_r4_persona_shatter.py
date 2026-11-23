@@ -68,8 +68,8 @@ class PersonaBurstCollageContracts(unittest.TestCase):
         polygons = []
         for (base_x, base_y), width, height, tilt in zip(
                 cls.centers, cls.widths, cls.heights, cls.tilts):
-            signed_adjustment = math.copysign(
-                inner - 95 * scale, base_x)
+            signed_adjustment = (inner - 95 * scale) * (
+                -1 if base_x < 0 else 1)
             cx = base_x * scale + signed_adjustment
             cy = base_y * scale
             width, height = width * scale, height * scale
