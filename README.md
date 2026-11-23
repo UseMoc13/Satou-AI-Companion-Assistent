@@ -2,6 +2,31 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H17 — Owner-thread consent review without real authorization (2026-11-23)
+
+Windows H16 verified: **14/14 focused tests**, **122 fast tests OK**
+in 1.235s, and **2,041 full regression tests OK** in 33.156s.
+All three mocked matrices passed **42/42 + 57/57 + 120/120**;
+H7-H13 historical no-execution invariants were true.
+
+H17 adds an offline, thread-bound terminal approval **review** state
+machine: a session and read-only proposal must match, confirmation
+is read with builtin `input()` on the owner thread, and TTL,
+cancellation during prompt, single-use atomic consumption, wrong
+sessions and replay are simulated. No returned receipt can grant
+real permission, and no `SafeToolRegistry.execute()` is called.
+Thread ownership and Python `input()` are **not authenticated
+human identity or production security**.
+
+H17 adds **29 unit tests**, **24 mock protocol scenarios**, and
+`python -m scripts.run_h17_validation` for all **151 focused
+H14–H17 tests** plus four independent mocked matrices (**243 total
+cases**). Run `python -m scripts.run_h17_validation --mode full --deep`
+for the complete **2,070-test target** once, matrices and historical
+review. H17 Windows verification pending; existing runtime routing,
+model, memory, avatar, permission prompts and `.env` unchanged.
+[H17 review and validation](docs/S13_D2D3H17_TERMINAL_OWNER_REVIEW_20261123.md).
+
 ## S13-D2D3H16 — Opt-in user-file provenance + batched H14–H16 testing (2026-11-23)
 
 Windows H15 verification: **84/84 fast tests OK** (1.312s),
