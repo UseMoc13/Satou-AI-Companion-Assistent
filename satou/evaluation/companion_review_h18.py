@@ -17,7 +17,7 @@ from satou.evaluation.private_holdout_h18 import freeze_path
 
 
 _KEYS = frozenset((
-    "id", "locale", "channel", "naturalness", "persona_consistency",
+    "id", "locale", "channel", "character", "naturalness", "persona_consistency",
     "context_relevance", "unsolicited_offer", "overly_short",
 ))
 _RATINGS = ("naturalness", "persona_consistency", "context_relevance")
@@ -50,6 +50,8 @@ def load_reviews(path: Path) -> tuple[list[dict], bytes]:
                 or type(entry["locale"]) is not str
                 or entry["channel"] not in ("chat", "voice")
                 or type(entry["channel"]) is not str
+                or type(entry["character"]) is not str
+                or entry["character"] not in ("satou", "capri")
                 or any(type(entry.get(name)) is not int
                        or not 1 <= entry[name] <= 5 for name in _RATINGS)
                 or any(type(entry.get(name)) is not bool for name in _FLAGS)):
@@ -84,6 +86,24 @@ def evaluate_companion_reviews(path: Path) -> dict:
             or manifest.get("sha256") != sha256(raw).hexdigest()):
         raise ValueError("Companion ratings changed after freezing; stop")
     count = len(rows)
+    by_character = {}
+    for character in ("satou", "capri"):
+        subset = [x for x in rows if x["character"] == character]
+        size = len(subset)
+        by_character[character] = {
+            "count": size,
+            "rating_mean": {
+                key: (round(sum(x[key] for x in subset) / size, 3)
+                      if size else None)
+                for key in _RATINGS
+            },
+            "flag_count": {
+                key: sum(x[key] for x in subset) for key in _FLAGS
+            },
+        }
+    comparative_coverage = (count >= 30 and all(
+        by_character[c]["count"] >= 10 for c in ("satou", "capri")
+    ))
     return {
         "scope": "Private self-reported quality ratings, NOT automated model quality.",
         "rows": count,
@@ -98,10 +118,13 @@ def evaluate_companion_reviews(path: Path) -> dict:
             for name in _FLAGS
         },
         "channels": dict(sorted(Counter(x["channel"] for x in rows).items())),
+        "characters": dict(sorted(Counter(x["character"] for x in rows).items())),
+        "by_character": by_character,
         "locales": dict(sorted(Counter(x["locale"] for x in rows).items())),
         "coverage": {
             "minimum_for_initial_review": 30,
-            "sufficient": count >= 30,
+            "minimum_per_character": 10,
+            "sufficient": comparative_coverage,
         },
         "notice": "Ratings do not establish causal improvement or safety.",
     }
