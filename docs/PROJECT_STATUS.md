@@ -198,7 +198,19 @@ latensi STT dan TTS tetap terpisah.
 Linux mencatat 120 tes dialogue dan 2.169 tes regresi penuh lulus tanpa
 skip. Audit mock H14–H17 lulus 243/243 dan invariants H7–H13 terpenuhi.
 Skenario H23 dieksekusi melalui HTTP loopback dengan respons Ollama
-simulasi. Pengukuran Windows dengan model terpasang masih terbuka.
+simulasi. Di Windows, run owner pada branch H23 dengan `gemma3:4b`
+menyelesaikan ketujuh giliran. Lima giliran memakai jalur `chat`.
+Setelah instance dibuat ulang, Satou mengutip koreksi ke Jumat sore
+dan Capri mengutip jadwalnya sendiri pada Senin pagi. Keduanya memakai
+jalur `companion-memory`.
+
+Pada run ini, balasan model pertama memerlukan 20,404 detik dan
+empat balasan berikutnya 1,651–2,128 detik. Recall langsung memerlukan
+2–3 ms. Log ini mengukur waktu balasan total tanpa rincian pemuatan
+model atau waktu audio. Pada prompt latihan piano, kedua karakter
+memberi ucapan selamat dan harapan positif yang serupa. Perbedaan
+gaya masih tipis, dan kedua balasan melebihi permintaan satu kalimat.
+Ini pengamatan dari satu pasangan sintetis dengan satu model.
 
 ```powershell
 # Pratinjau tanpa model
@@ -213,9 +225,10 @@ python -m scripts.run_h21_validation --mode full --deep
 
 ## Roadmap aktif
 
-1. **Coba H23 di Windows dengan model lokal.** Tinjau relevansi dan
-   perbedaan gaya pada prompt yang sama, lalu gunakan temuan nyata
-   untuk memutuskan apakah persona atau alur recall perlu diperbaiki.
+1. **Tinjau gaya dan format balasan.** Gunakan lebih dari satu prompt
+   untuk membandingkan persona Satou/Capri dan cek kepatuhan pada
+   format yang diminta. Pertahankan alur recall yang sudah lolos
+   skenario H23.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji
