@@ -81,13 +81,12 @@ class H14CliRuntimeTests(unittest.TestCase):
                 self.assertEqual(result["execute"], [])
                 self.assertEqual(len(result["input"]), 1)
 
-    def test_cli_strips_whitespace_unlike_voice_exact_ya(self):
-        # Characterize a production UX difference; don't change it
-        # in an isolated evaluation/test branch.
+    def test_cli_requires_exact_ya_consistent_with_voice(self):
+        # H15 resolves the previously observed H14 difference.
         for reply in ("YA ", " YA", "\tYA\t"):
             with self.subTest(reply=reply):
                 result = self.invoke(answer=reply)
-                self.assertEqual(len(result["execute"]), 1)
+                self.assertEqual(len(result["execute"]), 0)
 
     def test_router_disabled_does_not_plan_or_prompt(self):
         self.settings.structured_tool_router_enabled = False
@@ -175,15 +174,14 @@ class H14CliRuntimeTests(unittest.TestCase):
         scan.assert_not_called()
         execute.assert_not_called()
 
-    def test_unavailable_terminal_raises_but_cannot_execute(self):
-        # Observed robustness gap: /route currently does not catch EOFError.
+    def test_unavailable_terminal_denies_without_exception_or_execution(self):
+        # H15 closes the observed H14 EOFError robustness gap.
         with (patch("satou.tools.structured_router_s10.propose_structured_route",
                     return_value=self.status),
               patch("builtins.input", side_effect=EOFError("offline")),
               patch.object(SafeToolRegistry, "execute") as execute,
-              redirect_stdout(io.StringIO()),
-              self.assertRaises(EOFError)):
-            handle_command("/route Cek status komputer", self.ai)
+              redirect_stdout(io.StringIO())):
+            self.assertTrue(handle_command("/route Cek status komputer", self.ai))
         execute.assert_not_called()
 
     def test_tool_failure_is_audited(self):
