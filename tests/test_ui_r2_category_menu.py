@@ -39,10 +39,12 @@ class RadialCategoryContractTests(unittest.TestCase):
         self.assertNotIn("SafeToolRegistry", self.menu)
         self.assertNotIn("WriteGuiPacket", self.menu)
 
-    def test_unavailable_productivity_is_never_activated(self):
+    def test_productivity_is_bounded_read_only_navigation(self):
         for item in ("Calendar", "Notes", "Todo", "Reminders"):
-            self.assertIn('Disabled("Produktivitas lokal", "' + item + '"', self.avatar)
+            self.assertIn('Add("Produktivitas lokal", "' + item + '"', self.avatar)
         self.assertIn("Execute != null && (CanExecute?.Invoke() ?? true)", self.menu)
+        self.assertIn("CanOpenProductivity", self.avatar)
+        self.assertIn('type = "productivity.request"', self.avatar)
 
     def test_escape_focus_loss_and_scroll(self):
         self.assertIn("keyData == Keys.Escape", self.menu)
