@@ -67,6 +67,10 @@ internal sealed class AvatarRadialMenu : Form
     private static readonly string[] Labels = {
         "POSE", "TOOLS", "PLAN", "CHAT", "CHARACTER", "SETTINGS"
     };
+    // Built-in Unicode marks, no external art dependencies.
+    private static readonly string[] CategoryGlyphs = {
+        "✦", "⚒", "▦", "◉", "★", "⚙"
+    };
 
     private readonly System.Windows.Forms.Timer pointerPoll = new() { Interval = 16 };
     private readonly Action<AvatarRadialCategory, Point> selectCategory;
