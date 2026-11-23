@@ -1,101 +1,120 @@
-"""Explicit, read-only tool registry for Satou AI Core v4.
-
-Tool proposals may originate from a model, but execution still requires
-explicit CLI approval; voice transcripts cannot execute tools.
-No arbitrary shell, network, file mutation, or process launch is available.
-"""
+"""Catalog and dispatch for the existing read-only tool allowlist."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from copy import deepcopy
 from pathlib import Path, PureWindowsPath
 import json
 import platform
-import sys
 
+from satou.tools.contracts import BaseTool, PermissionTier, ToolContract, ToolSpec, ToolValidationError
 from satou.tools.pc import read_text
 
 
-class ToolValidationError(ValueError):
-    pass
+def _object_schema(properties, *, required=None):
+    return {"type": "object", "properties": properties,
+            "required": list(properties) if required is None else required,
+            "additionalProperties": False}
 
 
-@dataclass(frozen=True)
-class ToolSpec:
-    name: str
-    description: str
-    parameter: str
-    read_only: bool = True
+class _SystemStatus(BaseTool):
+    contract = ToolContract(
+        tool_id="system_status", description="Baca sistem operasi dan versi Python",
+        category="system", permission_tier=PermissionTier.LOCAL_READ,
+        parameter_schema=_object_schema({}),
+        result_schema=_object_schema({key: {"type": "string"} for key in
+                                      ("os", "release", "python", "architecture")}),
+        side_effects=(), parameter_summary="tidak ada",
+    )
+
+    def run(self, workspace, args):
+        return {"os": platform.system(), "release": platform.release(),
+                "python": platform.python_version(), "architecture": platform.machine()}
 
 
-SPECS = (
-    ToolSpec("system_status", "Baca sistem operasi dan versi Python", "tidak ada"),
-    ToolSpec("workspace_files", "Daftar berkas dalam workspace yang diizinkan", "tidak ada"),
-    ToolSpec("read_workspace_file", "Baca berkas teks di dalam workspace", "path (relatif)"),
-)
+class _WorkspaceFiles(BaseTool):
+    contract = ToolContract(
+        tool_id="workspace_files", description="Daftar berkas dalam workspace yang diizinkan",
+        category="workspace", permission_tier=PermissionTier.LOCAL_READ,
+        parameter_schema=_object_schema({}),
+        result_schema=_object_schema({"files": {"type": "array", "items": {"type": "string"},
+                                               "maxItems": 100},
+                                      "truncated": {"type": "boolean"}}, required=["files"]),
+        side_effects=(), parameter_summary="tidak ada",
+    )
+
+    def run(self, workspace, args):
+        if not workspace.is_dir():
+            return {"files": []}
+        files = sorted(
+            entry.name for entry in workspace.iterdir()
+            if entry.is_file() and not entry.is_symlink()
+            and entry.suffix.lower() in {".txt", ".md", ".py", ".json", ".csv", ".log"}
+        )
+        return {"files": files[:100], "truncated": len(files) > 100}
 
 
-class SafeToolRegistry:
-    """Small allowlist; execute only via an explicit invocation by the user."""
+class _ReadWorkspaceFile(BaseTool):
+    contract = ToolContract(
+        tool_id="read_workspace_file", description="Baca berkas teks di dalam workspace",
+        category="workspace", permission_tier=PermissionTier.LOCAL_READ,
+        parameter_schema=_object_schema({"path": {"type": "string", "minLength": 1, "maxLength": 300}}),
+        result_schema=_object_schema({"path": {"type": "string"}, "content": {"type": "string"}}),
+        side_effects=(), parameter_summary="path (relatif)",
+    )
 
-    def __init__(self, workspace: Path):
-        self.workspace = Path(workspace).resolve()
-        self._specs = {spec.name: spec for spec in SPECS}
-
-    def list_tools(self) -> tuple[ToolSpec, ...]:
-        return SPECS
-
-    def validate(self, name: str, args: dict | None = None) -> None:
-        """Validate proposal without running any tool. Execution revalidates."""
-        if name not in self._specs:
-            raise ToolValidationError(f"Tool tidak dikenal atau tidak diizinkan: {name}")
-        if not isinstance(args, dict):
-            raise ToolValidationError("Parameter tool harus JSON object")
-        if name in {"system_status", "workspace_files"}:
-            self._ensure_args(args, set())
-            return
-        self._ensure_args(args, {"path"})
+    def validate(self, args):
+        super().validate(args)
         path = args["path"]
         if not isinstance(path, str) or not path.strip() or len(path) > 300:
             raise ToolValidationError("path harus teks relatif (maksimum 300 karakter)")
         candidate = Path(path)
         windows_path = PureWindowsPath(path)
         if (candidate.is_absolute() or windows_path.drive or windows_path.root
-                or any(part == ".." for part in candidate.parts)
-                or ".." in windows_path.parts):
+                or ".." in candidate.parts or ".." in windows_path.parts):
             raise ToolValidationError("Hanya path relatif dalam workspace")
-        # Even validated model paths are rechecked by read_text() at execution.
+
+    def run(self, workspace, args):
+        path = args["path"]
+        # The existing reader rechecks containment and file restrictions.
+        return {"path": path, "content": read_text(path, workspace)}
+
+
+_HANDLERS = (_SystemStatus(), _WorkspaceFiles(), _ReadWorkspaceFile())
+_TOOLS = {tool.contract.tool_id: tool for tool in _HANDLERS}
+if len(_TOOLS) != len(_HANDLERS) or any(
+        tool.contract.permission_tier != PermissionTier.LOCAL_READ or tool.contract.side_effects
+        for tool in _HANDLERS):
+    raise RuntimeError("The legacy registry requires unique, read-only tools without side effects")
+
+SPECS: tuple[ToolSpec, ...] = tuple(tool.contract.summary() for tool in _TOOLS.values())
+
+
+class SafeToolRegistry:
+    """Single allowlist. Authorization stays with the existing callers."""
+
+    def __init__(self, workspace: Path):
+        self.workspace = Path(workspace).resolve()
+
+    def list_tools(self) -> tuple[ToolSpec, ...]:
+        return SPECS
+
+    def list_contracts(self) -> tuple[ToolContract, ...]:
+        # Give clients independent schema copies so browsing cannot change validation.
+        return tuple(deepcopy(tool.contract) for tool in _TOOLS.values())
+
+    def _resolve(self, name: str) -> BaseTool:
+        if name not in _TOOLS:
+            raise ToolValidationError(f"Tool tidak dikenal atau tidak diizinkan: {name}")
+        return _TOOLS[name]
+
+    def validate(self, name: str, args: dict | None = None) -> None:
+        """Validate a proposal without performing the read."""
+        self._resolve(name).validate(args)
 
     def execute(self, name: str, args: dict | None = None) -> dict:
-        if args is None:
-            args = {}
+        args = {} if args is None else args
         self.validate(name, args)
-        if name == "system_status":
-            return {
-                "os": platform.system(),
-                "release": platform.release(),
-                "python": platform.python_version(),
-                "architecture": platform.machine(),
-            }
-        if name == "workspace_files":
-            self._ensure_args(args, set())
-            # Only top-level names, no recursive system traversal.
-            if not self.workspace.is_dir():
-                return {"files": []}
-            files = sorted(
-                entry.name for entry in self.workspace.iterdir()
-                if entry.is_file() and not entry.is_symlink()
-                and entry.suffix.lower() in {".txt", ".md", ".py", ".json", ".csv", ".log"}
-            )
-            return {"files": files[:100], "truncated": len(files) > 100}
-        path = args["path"]
-        return {"path": path, "content": read_text(path, self.workspace)}
-
-    @staticmethod
-    def _ensure_args(args: dict, allowed: set[str]) -> None:
-        if set(args) != allowed:
-            raise ToolValidationError(
-                f"Parameter tidak cocok: diharapkan {', '.join(sorted(allowed)) or 'tanpa parameter'}"
-            )
+        return self._resolve(name).run(self.workspace, args)
 
 
 def parse_explicit_tool_command(command: str) -> tuple[str, dict]:

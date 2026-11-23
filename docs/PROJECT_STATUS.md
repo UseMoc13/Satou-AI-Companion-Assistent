@@ -538,16 +538,34 @@ Claim/Evidence Review, quality warning, dan antrean riset harus
 **digunakan kembali secara terkontrol**, bukan dibangun ulang atau
 dianggap otomatis memverifikasi kebenaran hasil web.
 
+## H34-A — Kontrak dan katalog tool modular
+
+Branch `feature/s13-d2d3h34a-modular-tool-foundation` mulai dari H38-A
+`96934d5`. Model proposal dan dispatch memakai satu katalog yang
+mendasari `SafeToolRegistry`. Tiga tool baca yang sudah tersedia punya
+skema parameter dan hasil serta metadata izin. Template tetap di luar
+katalog aktif. Jalur izin, H31, WinForms, dan penyimpanan produktivitas
+belum bagian dari perubahan ini.
+
+Di Linux, 5 tes H34-A, 240 tes cepat, 2.220 tes penuh tanpa skip,
+serta 243 audit mock lulus. Pemeriksaan no-execution H7–H13 terpenuhi.
+Validasi H34-A pada Windows masih menunggu pengujian perangkat.
+
+[Kontrak, template, dan validasi Windows](S13_D2D3H34A_MODULAR_TOOL_FOUNDATION.md).
+
 ## Roadmap aktif
 
-1. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
+1. **H34-B menyiapkan permission gateway.** Gunakan kontrak H34-A
+   untuk memisahkan proposal, persetujuan, dan eksekusi sebelum
+   menambahkan operasi tulis. Google Calendar tetap opsional.
+2. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
    hasil draf dari chat, popup pilihan, dan relevansi sumber riset.
-2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
+3. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji
    screen search pada jendela sintetis. Gunakan hasil untuk memilih
    perbaikan responsivitas, rendering, dan penggunaan model.
-3. **Lanjutkan riset intent saat ada contoh yang langsung relevan.**
+4. **Lanjutkan riset intent saat ada contoh yang langsung relevan.**
    S10 tetap menjadi router produksi dan H21 tetap di shadow.
    Gunakan diagnosis per ID dan contoh independen berlabel untuk
    memilih perluasan yang berarti. Pertimbangkan pilot preview

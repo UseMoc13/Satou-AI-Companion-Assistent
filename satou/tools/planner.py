@@ -9,7 +9,7 @@ from dataclasses import dataclass
 import json
 from typing import Any
 
-from satou.tools.registry import SafeToolRegistry, ToolValidationError
+from satou.tools.registry import SPECS, SafeToolRegistry, ToolValidationError
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,7 @@ PROPOSAL_SCHEMA = {
     "properties": {
         "tool": {
             "type": "string",
-            "enum": ["none", "system_status", "workspace_files", "read_workspace_file"],
+            "enum": ["none", *(spec.name for spec in SPECS)],
         },
         "arguments": {"type": "object"},
         "reason": {"type": "string"},
@@ -65,11 +65,14 @@ def propose_tool(local, model: str, request: str, registry: SafeToolRegistry,
     request = request.strip()
     if not request or len(request) > 1000:
         raise ToolValidationError("Permintaan harus 1 sampai 1000 karakter.")
+    tool_descriptions = "; ".join(
+        f"{spec.name} ({spec.description}, parameter: {spec.parameter})"
+        for spec in registry.list_tools()
+    )
     system = (
         "Kamu adalah perencana tool READ-ONLY. Pilih SATU tool hanya bila "
         "permintaan pengguna jelas membutuhkan pembacaan data komputer. "
-        "Tools: system_status (arguments {}), workspace_files (arguments {}), "
-        'read_workspace_file (arguments {"path":"NAMA_FILE_RELATIF"}). '
+        f"Tools: {tool_descriptions}. Gunakan arguments {{}} jika tanpa parameter. "
         "Jika pertanyaan berupa obrolan, tidak perlu tool, tidak jelas, "
         "meminta internet, modifikasi file, perintah shell, atau aksi aplikasi, "
         'pilih tool "none" dan arguments {}. Jangan menebak nama file. '
