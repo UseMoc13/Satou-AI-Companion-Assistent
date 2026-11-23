@@ -1,7 +1,7 @@
 """S13-D2D3H14 — fast, batched validation from ONE command.
 
 Usage (from project root):
-  python -m scripts.run_h14_validation                  # ~46 H14 tests + audit
+  python -m scripts.run_h14_validation                  # 53 H14 tests + 42-case audit
   python -m scripts.run_h14_validation --mode full      # all tests once + audit
   python -m scripts.run_h14_validation --mode full --json
 
@@ -67,8 +67,8 @@ def run_suite(mode: str, *, timeout: int = 240) -> dict:
     }
 
 
-def validate(mode="fast", *, timeout=240) -> dict:
-    """One suite + one independent audit. Never runs real tools here."""
+def validate(mode="fast", *, timeout=240, deep=False) -> dict:
+    """One suite + real-handler audit, optionally H7-H13 historical replay."""
     suite = run_suite(mode, timeout=timeout)
     from scripts.audit_h14_runtime_boundaries import audit_runtime_matrix
     try:
@@ -84,11 +84,28 @@ def validate(mode="fast", *, timeout=240) -> dict:
             "error_type": type(exc).__name__,
             "message": str(exc)[:250],
         }
+    history = None
+    history_safe = True
+    if deep:
+        try:
+            from scripts.audit_h14_historical_context import evaluate_history
+            history = evaluate_history()
+            flags = history["protocol_invariants"]
+            history_safe = (
+                history["h11_typed_review"]["all_unauthorized_unexecuted"]
+                and flags["h12_all_unauthorized"]
+                and flags["h13_all_unapproved_unexecuted"]
+            )
+            history["invariants_passed"] = bool(history_safe)
+        except Exception as exc:
+            history_safe = False
+            history = {"error_type": type(exc).__name__,
+                       "message": str(exc)[:250], "invariants_passed": False}
     return {
         "scope": "Mocked H14 audit and tests. Not production authorization certification.",
-        "suite": suite,
-        "audit": audit_summary,
-        "passed": suite["status"] == "ok" and audit_summary["status"] == "ok",
+        "suite": suite, "audit": audit_summary, "history": history,
+        "passed": suite["status"] == "ok"
+                  and audit_summary["status"] == "ok" and history_safe,
     }
 
 
@@ -98,6 +115,8 @@ def make_parser():
                         help="fast: H14 only, full: 1 complete regression.")
     parser.add_argument("--timeout", type=int, default=240,
                         help="Seconds allowed for unittest subprocess.")
+    parser.add_argument("--deep", action="store_true",
+                        help="Also replay H7–H13 historical synthetic audits once.")
     parser.add_argument("--json", action="store_true",
                         help="Print one machine-readable report.")
     return parser
@@ -105,7 +124,7 @@ def make_parser():
 
 def main(argv=None, *, emit=print):
     args = make_parser().parse_args(argv)
-    report = validate(args.mode, timeout=args.timeout)
+    report = validate(args.mode, timeout=args.timeout, deep=args.deep)
     if args.json:
         emit(json.dumps(report, ensure_ascii=False, indent=2))
     else:
@@ -128,6 +147,18 @@ def main(argv=None, *, emit=print):
                      f"actual={row['observed_calls']}")
         if audit.get("status") == "error":
             emit(f"[H14] Audit error: {audit['error_type']}: {audit['message']}")
+        history = report.get("history")
+        if history is not None:
+            if "error_type" in history:
+                emit(f"[H14] Historical replay error: {history['error_type']}")
+            else:
+                emit("[H14] Historical H7-H13 synthetic replay:")
+                for row in history["reviews"]:
+                    emit(f"  {row['name']}: {row['matched']}/{row['total']} "
+                         f"(unresolved={row['unresolved']})")
+                emit(f"[H14] Historical no-execution invariants: "
+                     f"{history['invariants_passed']}. "
+                     "Synthetic label mismatches remain open findings.")
         emit(f"[H14] Overall validation: {'PASS' if report['passed'] else 'FAIL'}.")
         emit("[H14] Runtime inputs and tool results are MOCKED; "
              "no real desktop operations performed.")
