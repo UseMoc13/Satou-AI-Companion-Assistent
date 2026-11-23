@@ -302,8 +302,10 @@ class VoiceEngine:
             # S10.4: microphone text MUST be confirmed with F8 before
             # requesting even a local model tool proposal. All permissions
             # are separately typed on the main voice event thread.
+            assistant_enabled = getattr(self.settings, "assistant_enabled", True)
             voice_router = bool(
-                getattr(self.settings, "voice_structured_router_enabled", False)
+                assistant_enabled
+                and getattr(self.settings, "voice_structured_router_enabled", False)
                 and getattr(self.settings, "structured_tool_router_enabled", False)
                 and getattr(self.settings, "voice_confirmation", True)
             )
@@ -402,7 +404,7 @@ class VoiceEngine:
             # S7.2: two explicit read-only intents. Preview remains non-executing.
             # Voice/F8 are NEVER approval; actual execution requires typed YA.
             tool_execution = bool(getattr(self.settings, "voice_tool_execute", False))
-            if getattr(self.settings, "voice_tool_preview", False) or tool_execution:
+            if assistant_enabled and (getattr(self.settings, "voice_tool_preview", False) or tool_execution):
                 from satou.tools.registry import SafeToolRegistry
                 from satou.voice.action_preview import (
                     preview_voice_tool, preview_message,
@@ -566,6 +568,7 @@ class VoiceEngine:
         from satou.tools.structured_router_s10 import StructuredRoute
         from satou.tools.registry import SafeToolRegistry, ToolValidationError
         if (cancel is not self._cancel or cancel.is_set()
+                or not getattr(self.settings, "assistant_enabled", True)
                 or not getattr(self.settings, "voice_structured_router_enabled", False)
                 or not getattr(self.settings, "structured_tool_router_enabled", False)):
             return
@@ -674,7 +677,8 @@ class VoiceEngine:
         from satou.tools.registry import SafeToolRegistry, ToolValidationError
         if cancel is not self._cancel or cancel.is_set():
             return
-        if not getattr(self.settings, "voice_tool_execute", False):
+        if (not getattr(self.settings, "assistant_enabled", True)
+                or not getattr(self.settings, "voice_tool_execute", False)):
             return
         registry = SafeToolRegistry(self.settings.workspace)
         # Defense in depth: only the two original no-argument read-only tools.
@@ -1314,7 +1318,8 @@ class VoiceEngine:
                 self.phase = VoicePhase.CONFIRMING
                 self._confirmation_prompt_started = time.perf_counter()
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
-                if getattr(self.settings, "voice_intent_clarity_guard_enabled", False):
+                if (getattr(self.settings, "assistant_enabled", True)
+                        and getattr(self.settings, "voice_intent_clarity_guard_enabled", False)):
                     from satou.voice.intent_clarity_s10 import needs_screen_target_review
                     if needs_screen_target_review(self._pending_transcript):
                         print("[Satou] S10.5-C: label pencarian layar tidak jelas. "

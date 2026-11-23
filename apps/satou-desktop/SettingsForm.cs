@@ -266,6 +266,7 @@ internal sealed class SettingsForm : Form
                 ("SATOU_VOICE_CONCISE", "Concise voice", "Jawaban suara lebih singkat.", new[] {"false", "true"}),
                 ("SATOU_VOICE_MAX_TOKENS", "Voice max tokens", "Batas panjang jawaban suara.", Array.Empty<string>()),
             }));
+        AddPage(BuildModes());
         AddPage(BuildFields("Runtime",
             "Runtime & Performance",
             "Pengaturan performa AI; semua perubahan memerlukan restart.",
@@ -3289,14 +3290,40 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
-    private void SaveRuntimeSettings()
+    private Panel BuildModes()
     {
-        var values = envEditors.ToDictionary(pair => pair.Key,
+        var page = NewPage("Modes");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Mode Assistant dan Companion", 38, true));
+        panel.Controls.Add(TextLine("Pilih salah satu mode, keduanya, atau chat biasa.", 38));
+
+        const string assistantKey = "SATOU_ASSISTANT_ENABLED";
+        const string companionKey = "SATOU_COMPANION_ENABLED";
+        var assistant = MakeChoice(new[] { "Aktif", "Nonaktif" }, initialValues[assistantKey] == "true" ? 0 : 1);
+        var companion = MakeChoice(new[] { "Aktif", "Nonaktif" }, initialValues[companionKey] == "true" ? 0 : 1);
+        panel.Controls.Add(SettingRow("Assistant", "Tool aplikasi sesuai izin dan persetujuan yang berlaku.", assistant, 86));
+        panel.Controls.Add(SettingRow("Companion", "Persona, riwayat karakter, inisiatif, dan reaksi avatar.", companion, 86));
+        panel.Controls.Add(MakeButton("Simpan mode · restart diperlukan", (_, _) =>
+        {
+            var modes = new Dictionary<string, string>(StringComparer.Ordinal) {
+                [assistantKey] = assistant.SelectedIndex == 0 ? "true" : "false",
+                [companionKey] = companion.SelectedIndex == 0 ? "true" : "false",
+            };
+            if (SaveRuntimeSettings(modes))
+                foreach (var (key, value) in modes) initialValues[key] = value;
+        }));
+        return page;
+    }
+
+    private bool SaveRuntimeSettings(IDictionary<string, string>? updates = null)
+    {
+        var values = updates ?? envEditors.ToDictionary(pair => pair.Key,
                            pair => pair.Value.Text.Trim(), StringComparer.Ordinal);
         var saved = SafeEnvSettings.TrySave(projectRoot, values, out var message);
         MessageBox.Show(this, message, saved ? "Satou · Settings" : "Pengaturan tidak valid",
                         MessageBoxButtons.OK,
                         saved ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+        return saved;
     }
 
     private Panel BuildControls()

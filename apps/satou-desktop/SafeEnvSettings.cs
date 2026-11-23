@@ -16,6 +16,8 @@ internal static class SafeEnvSettings
 {
     internal static readonly IReadOnlyDictionary<string, string> Defaults =
         new Dictionary<string, string>(StringComparer.Ordinal) {
+            ["SATOU_ASSISTANT_ENABLED"] = "true",
+            ["SATOU_COMPANION_ENABLED"] = "true",
             ["SATOU_MODEL_CHAT"] = "qwen3.5:2b",
             ["SATOU_MODEL_FAST"] = "qwen3.5:0.8b",
             ["SATOU_MODEL_VISION"] = "qwen3.5:2b",
@@ -87,6 +89,7 @@ internal static class SafeEnvSettings
             "SATOU_STT_MODEL" => value is "tiny" or "base" or "small" or "medium",
             "SATOU_TTS_BACKEND" => value is "auto" or "supertonic" or "piper" or "windows",
             "SATOU_LLM_STREAMING" or "SATOU_VOICE_CONCISE"
+              or "SATOU_ASSISTANT_ENABLED" or "SATOU_COMPANION_ENABLED"
               or "SATOU_VOICE_WARMUP" or "SATOU_TTS_CHUNKED"
               or "SATOU_SUPERTONIC_LIVE_STREAM" or "SATOU_PROFILE"
               or "SATOU_MEMORY_SUGGEST_ENABLED" or "SATOU_MEMORY_CONVERSATIONAL_ENABLED"

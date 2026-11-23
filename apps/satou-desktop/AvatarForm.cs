@@ -97,6 +97,9 @@ public sealed class AvatarForm : Form
     private CompanionDock? dock;
     private DockPreferences dockPrefs = DockPreferences.Default;
     private BehaviorPreferences behaviorPreferences = BehaviorPreferences.Default;
+    private readonly bool companionEnabled =
+        (Environment.GetEnvironmentVariable("SATOU_COMPANION_ENABLED") ?? "true")
+        .ToLowerInvariant() is "true" or "1" or "yes" or "on";
     private readonly CompanionBehavior behavior = new();
     private readonly CapriLipSync lipSync = new();
     private readonly CapriDockTransition dockExit = new();
@@ -567,7 +570,7 @@ public sealed class AvatarForm : Form
     {
         // Static mode deliberately has no animation timer. Do not leave a
         // transient expression visually stuck until an unrelated repaint.
-        if (motionMode == "static") return;
+        if (!companionEnabled || motionMode == "static") return;
         if (!behavior.TryReact(eventName, Environment.TickCount64, behaviorPreferences)) return;
         reactionStartedAt = Environment.TickCount64;
         if (eventName != "avatar.summoned") introStartedAt = -1;
@@ -1374,7 +1377,7 @@ public sealed class AvatarForm : Form
     // path. No app focus/keyboard/tool/voice actions are ever dispatched.
     private bool CanStartAmbient()
     {
-        return behaviorPreferences.SceneRandomEvents &&
+        return companionEnabled && behaviorPreferences.SceneRandomEvents &&
             packId == "capri-desktop" && desktopAnimations != null &&
             Visible && !closing && voicePhase == "idle" &&
             !walk.Active && !dragging && motionMode != "static" &&
@@ -1575,7 +1578,7 @@ public sealed class AvatarForm : Form
             }
         }
 
-        if (!behaviorPreferences.SceneRandomEvents)
+        if (!companionEnabled || !behaviorPreferences.SceneRandomEvents)
         {
             nextSceneAt = nextIdleGlitchAt =
                 nextRandomMoveAt = nextRandomTurnAt = long.MaxValue;

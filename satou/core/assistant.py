@@ -42,9 +42,10 @@ class Assistant:
             try:
                 from satou.memory.character_context import CharacterContext
                 self._persistent_context = CharacterContext(settings.data_dir / "character_context.db")
-                self.history = self._persistent_context.history(character_id)
-                if getattr(settings, "profile", False):
-                    print(f"[Profile] Character context restored: {character_id}, {len(self.history)//2} turns")
+                if getattr(settings, "companion_enabled", True):
+                    self.history = self._persistent_context.history(character_id)
+                    if getattr(settings, "profile", False):
+                        print(f"[Profile] Character context restored: {character_id}, {len(self.history)//2} turns")
             except (OSError, ValueError, sqlite3.Error):
                 self._persistent_context = None
                 print("[Satou] Persistent context unavailable; continuing in session memory.")
@@ -58,7 +59,8 @@ class Assistant:
         settings = configure_character(self.settings, target)
         memory = MemoryStore(settings.data_dir / "satou.db", character_id=target)
         history = list(self._character_histories.get(target, []))[-24:]
-        if target not in self._character_histories and self._persistent_context is not None:
+        if (getattr(settings, "companion_enabled", True)
+                and target not in self._character_histories and self._persistent_context is not None):
             try:
                 history = self._persistent_context.history(target)
                 if getattr(settings, "profile", False):
@@ -235,6 +237,8 @@ class Assistant:
             return  # Perception is advisory; never break an assistant reply.
 
     def _persist_turn(self, prompt, answer, *, backend="local", topic_eligible=False):
+        if not getattr(self.settings, "companion_enabled", True):
+            return
         self._observe_user_topic(prompt, enabled=topic_eligible, backend=backend)
         # User veto overrides persistent Character Memory, regardless of mode.
         if (getattr(self, "_persistent_context", None) is None or backend == "cloud"
@@ -340,7 +344,8 @@ class Assistant:
         """Separate user opt-in; topic counts required, perception optional."""
         from satou.memory.natural_initiative import MODES
         mode = getattr(self.settings, "initiative_mode", "off")
-        if (type(mode) is not str or mode not in MODES
+        if (not getattr(self.settings, "companion_enabled", True)
+                or type(mode) is not str or mode not in MODES
                 or not getattr(self.settings, "topic_tracking_enabled", False)
                 or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
             return "off"
@@ -503,7 +508,8 @@ class Assistant:
 
     def _conversation_engine(self):
         """Disabled unless BOTH local suggestion and conversational opt-ins are set."""
-        if (getattr(self.settings, "character_id", "") not in {"satou", "capri"}
+        if (not getattr(self.settings, "companion_enabled", True)
+                or getattr(self.settings, "character_id", "") not in {"satou", "capri"}
                 or not getattr(self.settings, "memory_suggest_enabled", False)
                 or not getattr(self.settings, "memory_conversational_enabled", False)):
             return None
@@ -642,7 +648,8 @@ class Assistant:
             self.memory.log("assistant", answer)
 
     def _maybe_suggest_memory(self, prompt, *, backend="local"):
-        if (backend == "cloud" or self._no_memory_requested(prompt)
+        if (not getattr(self.settings, "companion_enabled", True)
+                or backend == "cloud" or self._no_memory_requested(prompt)
                 or not getattr(self.settings, "memory_suggest_enabled", False)
                 or getattr(self.settings, "character_id", "") not in {"satou", "capri"}):
             return
@@ -712,19 +719,53 @@ class Assistant:
             if getattr(self.settings, "profile", False):
                 print("[Profile] Current activity grounding: old memory/dialogue withheld")
             return [], [], CURRENT_ACTIVITY_GUIDANCE, True
+        if not getattr(self.settings, "companion_enabled", True):
+            return [], self._history_for(backend), "", False
         context = self._memory_context(prompt)
         context += self._structured_context(prompt, backend)
         return context, self._history_for(backend), self._dialogue_guidance(backend), False
 
     def _identity_reply(self, prompt):
         from satou.core.character_session import identity_reply
-        return identity_reply(prompt, getattr(self.settings, "character_id", ""))
+        return identity_reply(
+            prompt, getattr(self.settings, "character_id", ""),
+            companion_enabled=getattr(self.settings, "companion_enabled", True),
+        )
 
     def _system_prompt(self, context):
         character_id = getattr(self.settings, "character_id", "")
+        assistant_enabled = getattr(self.settings, "assistant_enabled", True)
+        companion_enabled = getattr(self.settings, "companion_enabled", True)
+        if not (assistant_enabled and companion_enabled):
+            return system_prompt(self.settings.name, context, character_id=character_id,
+                                 assistant_enabled=assistant_enabled, companion_enabled=companion_enabled)
         if character_id:
             return system_prompt(self.settings.name, context, character_id=character_id)
         return system_prompt(self.settings.name, context)
+
+    def _direct_reply(self, prompt) -> tuple[str, str] | None:
+        companion_enabled = getattr(self.settings, "companion_enabled", True)
+        answer = self._identity_reply(prompt)
+        if not answer and companion_enabled:
+            answer = self._structured_recall(prompt) or (
+                memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
+                if (getattr(self.settings, "companion_memory", True)
+                    and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
+            ) or self._dialogue_recall(prompt)
+        if answer:
+            return answer, "companion-memory"
+        if getattr(self.settings, "assistant_enabled", True):
+            answer = arithmetic_reply(prompt)
+            if answer:
+                return answer, "arithmetic"
+            answer = local_clock_reply(prompt)
+            if answer:
+                return answer, "system-clock"
+        if companion_enabled:
+            answer = game_intro_reply(prompt)
+            if answer:
+                return answer, "game-intro"
+        return None
 
     def _free_cloud_chat(self, messages):
         """Explicit, free-tier-gated Gemini; transient failures use local fallback."""
@@ -778,29 +819,21 @@ class Assistant:
                 controller.clear()
             return self._private_turn_answer(prompt, backend)
         if prompt == text.strip():
-            memory_answer = self._identity_reply(prompt) or self._structured_recall(prompt) or (
-                memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
-                if (getattr(self.settings, "companion_memory", True)
-                    and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
-            ) or self._dialogue_recall(prompt)
-            clock_answer = (memory_answer or arithmetic_reply(prompt)
-                            or local_clock_reply(prompt) or game_intro_reply(prompt))
-            if clock_answer is not None:
+            direct = self._direct_reply(prompt)
+            if direct is not None:
+                answer, source = direct
                 self.history += [
                     {'role': 'user', 'content': prompt},
-                    {'role': 'assistant', 'content': clock_answer},
+                    {'role': 'assistant', 'content': answer},
                 ]
                 self.history = self.history[-24:]
                 self._maybe_suggest_memory(prompt, backend=backend)
-                self._persist_turn(prompt, clock_answer, backend=backend,
+                self._persist_turn(prompt, answer, backend=backend,
                                    topic_eligible=topic_eligible)
                 if self.settings.conversation_log and not self._no_memory_requested(prompt):
                     self.memory.log('user', prompt)
-                    self.memory.log('assistant', clock_answer)
-                return clock_answer, ('companion-memory' if memory_answer is not None else
-                                      'arithmetic' if arithmetic_reply(prompt) is not None else
-                                      'game-intro' if game_intro_reply(prompt) is not None else
-                                      'system-clock')
+                    self.memory.log('assistant', answer)
+                return answer, source
         # Never upload personal memory, knowledge snippets or prior dialogue.
         context, prior, dialogue_hint, scoped = self._model_turn_context(prompt, backend)
         initiative_plan = self._initiative_opportunity(
@@ -930,14 +963,9 @@ class Assistant:
 
         started = time.perf_counter()
         if prompt == text.strip():
-            memory_answer = self._identity_reply(prompt) or self._structured_recall(prompt) or (
-                memory_recall_reply(prompt, self.memory, getattr(self.settings, "name", "Satou"))
-                if (getattr(self.settings, "companion_memory", True)
-                    and getattr(self.settings, "memory_response_mode", "direct") == "direct") else None
-            ) or self._dialogue_recall(prompt)
-            quick_answer = (memory_answer or arithmetic_reply(prompt)
-                            or local_clock_reply(prompt) or game_intro_reply(prompt))
-            if quick_answer is not None:
+            direct = self._direct_reply(prompt)
+            if direct is not None:
+                quick_answer, _ = direct
                 if cancel is not None and cancel.is_set():
                     return
                 yield quick_answer
@@ -1078,6 +1106,8 @@ class Assistant:
         The caller obtains explicit network permission before searching.
         Only the user's original question enters conversation history.
         """
+        if not getattr(self.settings, "assistant_enabled", True):
+            raise ValueError("Mode Assistant nonaktif.")
         from datetime import datetime
         from satou.tools.web_search import build_web_context
         from satou.tools.web_grounding import guard_research_answer
@@ -1086,7 +1116,8 @@ class Assistant:
         if not question or not results:
             raise ValueError("Pertanyaan dan hasil pencarian diperlukan")
         web_evidence = build_web_context(results)
-        context = self._memory_context(question)
+        context = (self._memory_context(question)
+                   if getattr(self.settings, "companion_enabled", True) else [])
         # Prior assistant text may contain hallucinations. Only trusted memory
         # and fresh sources are factual evidence for this research turn.
         user_context = [
@@ -1149,7 +1180,8 @@ class Assistant:
         Off by default. This is untrusted source data, not a personal fact,
         and expired evidence is explicitly labelled as requiring recheck.
         """
-        if not (getattr(self.settings, "knowledge_enabled", False)
+        if not (getattr(self.settings, "assistant_enabled", True)
+                and getattr(self.settings, "knowledge_enabled", False)
                 and getattr(self.settings, "knowledge_context_enabled", False)):
             return ""
         directory = getattr(self.settings, "data_dir", None)
@@ -1184,7 +1216,8 @@ class Assistant:
 
     def _maybe_capture_fact(self, prompt: str) -> None:
         """Opt-in, conservative capture after a fully successful AI reply only."""
-        if (not getattr(self.settings, "companion_auto_capture", False)
+        if (not getattr(self.settings, "companion_enabled", True)
+                or not getattr(self.settings, "companion_auto_capture", False)
                 or self._no_memory_requested(prompt)):
             return
         fact = extract_fact(prompt)

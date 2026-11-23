@@ -52,6 +52,8 @@ def voice_clarity_status(settings: object) -> str:
     routing and transcript confirmation must all be enabled. This emits
     only feature flags, not environment values, secrets or transcripts.
     """
+    if not getattr(settings, "assistant_enabled", True):
+        return "[Satou] S10.5-C Clarity Guard: NONAKTIF (mode Assistant mati)."
     if not getattr(settings, "voice_intent_clarity_guard_enabled", False):
         return "[Satou] S10.5-C Clarity Guard: NONAKTIF (opt-in .env)."
     required = (

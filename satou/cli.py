@@ -20,10 +20,21 @@ from satou.tools.research_manager import (
 from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, knowledge_index, maybe_store_web_sources, knowledge_claim_stats, knowledge_extract, knowledge_claim_list, knowledge_claim_audit, knowledge_extract_diagnostics, knowledge_review, knowledge_review_stats, knowledge_review_list, knowledge_review_diagnostics
 
 
+_ASSISTANT_COMMANDS = frozenset({
+    "/app", "/ask", "/open", "/read", "/research", "/route", "/screen",
+    "/search", "/tool", "/tools", "/tool-audit",
+})
+
+
 def handle_command(command: str, ai: Assistant) -> bool:
     s = ai.settings
     if command in {'/quit', '/exit'}:
         return False
+    if not getattr(s, "assistant_enabled", True):
+        name = command.partition(" ")[0]
+        if name in _ASSISTANT_COMMANDS or name.startswith(("/knowledge-", "/research-", "/search-")):
+            print("[Satou] Mode Assistant nonaktif. Aktifkan SATOU_ASSISTANT_ENABLED untuk memakai tool.")
+            return True
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
@@ -937,7 +948,8 @@ def maybe_handle_natural_screen_text(text: str, ai: Assistant) -> bool:
     A matched utterance follows the exact same /screen find code path.
     A failed/ambiguous parse leaves normal chat behavior unchanged.
     """
-    if not getattr(ai.settings, "screen_natural_language_enabled", False):
+    if (not getattr(ai.settings, "assistant_enabled", True)
+            or not getattr(ai.settings, "screen_natural_language_enabled", False)):
         return False
     from satou.tools.natural_screen_intent import natural_screen_query
     query = natural_screen_query(text)
@@ -957,7 +969,8 @@ def maybe_handle_local_screen_intent(text: str, ai: Assistant) -> bool:
     Applies only to typed text after the S10.1 direct fast path.
     Ambiguous, invalid or failed LLM proposals never reach screen tools.
     """
-    if not getattr(ai.settings, "screen_local_intent_enabled", False):
+    if (not getattr(ai.settings, "assistant_enabled", True)
+            or not getattr(ai.settings, "screen_local_intent_enabled", False)):
         return False
     from satou.tools.local_screen_intent import (
         may_request_screen_search, propose_screen_intent,
@@ -1027,6 +1040,8 @@ def main():
     ai = Assistant(s)
     if args.doctor:
         print('Satou doctor')
+        print("Mode Assistant:", "aktif" if getattr(s, "assistant_enabled", True) else "nonaktif")
+        print("Mode Companion:", "aktif" if getattr(s, "companion_enabled", True) else "nonaktif")
         print('Workspace:', s.workspace)
         print('Database:', ai.memory.path)
         try:
@@ -1043,8 +1058,10 @@ def main():
             from satou.desktop_bridge.voice_feed import VisualVoiceFeed
             feed = None
             try:
-                feed = (VisualVoiceFeed.launch(character_id=character_id)
-                        if character_id else VisualVoiceFeed.launch())
+                visual_options = {"character_id": character_id} if character_id else {}
+                if not getattr(s, "companion_enabled", True):
+                    visual_options["companion_enabled"] = False
+                feed = VisualVoiceFeed.launch(**visual_options)
                 engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
                                      visual_feed=feed)
                 if feed is not None:
@@ -1125,7 +1142,8 @@ def main():
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
                 # approval; the model NEVER authorizes network traffic.
-                if (getattr(s, "web_search_mode", "off") == "manual"
+                if (getattr(s, "assistant_enabled", True)
+                        and getattr(s, "web_search_mode", "off") == "manual"
                         and not text.lstrip().startswith(("!local ", "!fast ", "!cloud "))):
                     router_mode = getattr(s, "web_router_mode", "suggest")
                     if router_mode == "smart":

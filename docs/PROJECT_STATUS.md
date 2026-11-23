@@ -19,8 +19,10 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
   implementasi H22 dan validasi Windows di `9d699e0`.
 - Branch `feature/s13-d2d3h23-character-dialogue-review` memuat
   evaluator H23 dan pengamatan Windows di `97f5fdb`.
-- Branch aktif `feature/s13-d2d3h24-character-style-review`
-  dimulai dari `97f5fdb`.
+- Branch `feature/s13-d2d3h24-character-style-review` memuat
+  evaluator H24 dan hasil Windows di `dc694af`.
+- Branch aktif `feature/s13-d2d3h25-assistant-companion-modes`
+  dimulai dari `dc694af`.
 
 ## Arsitektur yang ada
 
@@ -267,6 +269,42 @@ menunjukkan penyebab selisih latensi.
 python -m scripts.evaluate_character_dialogue --style-review
 python -m scripts.evaluate_character_dialogue --style-review --live-local --model gemma3:4b
 ```
+
+## H25 — Mode Assistant dan Companion
+
+Pengguna dapat memilih dua mode secara independen di **Settings → Modes**
+atau melalui `.env`. Simpan pilihan lalu restart Satou. Keduanya aktif
+secara default untuk konfigurasi yang sudah ada.
+
+| Assistant | Companion | Perilaku |
+| --- | --- | --- |
+| Aktif | Aktif | Tool dan fitur Companion sesuai pengaturan masing-masing |
+| Aktif | Nonaktif | Chat netral dan tool aplikasi |
+| Nonaktif | Aktif | Chat dengan persona dan fitur Companion |
+| Nonaktif | Nonaktif | Chat dan suara dasar |
+
+Assistant nonaktif menjeda perintah tool terminal, pencarian layar dari
+teks, tool suara, serta routing dan penggunaan sumber riset aplikasi.
+Saat aktif, mode ini tetap bergantung pada flag fitur, allowlist,
+validasi path, dan persetujuan yang berlaku.
+
+Companion nonaktif menjeda persona, inisiatif, penggunaan riwayat
+karakter persisten, personalisasi dari memori, penangkapan memori
+otomatis, dan reaksi serta event acak avatar. Chat saat ini, kontrol
+memori manual, dan avatar status yang dibuka lewat `--avatar` tetap
+tersedia. Riwayat yang telah tersimpan dapat digunakan kembali setelah
+Companion diaktifkan. Pengaturan conversation log yang eksplisit tetap
+terpisah. Halaman Modes hanya menyimpan dua sakelar tersebut.
+
+```dotenv
+SATOU_ASSISTANT_ENABLED=true
+SATOU_COMPANION_ENABLED=true
+```
+
+Di Linux, 6 tes mode dan 2.178 tes regresi Python lulus, bersama 243/243
+kasus mock H14–H17. Build WinForms lintas target lulus dengan .NET
+10.0.404 dan 417 pemeriksaan smoke desktop lulus. Tampilan dan
+interaksi WinForms langsung masih perlu diverifikasi di Windows.
 
 ## Roadmap aktif
 

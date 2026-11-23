@@ -84,6 +84,21 @@ try
     var inputs = SafeEnvSettings.Read(root);
     Verify(inputs["SATOU_MODEL_CHAT"] == "qwen3.5:2b",
            "settings UI reads only allowlisted model values");
+    Verify(inputs["SATOU_ASSISTANT_ENABLED"] == "true" &&
+           inputs["SATOU_COMPANION_ENABLED"] == "true", "runtime modes default to both enabled");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_ASSISTANT_ENABLED"] = "false",
+        ["SATOU_COMPANION_ENABLED"] = "true",
+    }, out _), "runtime modes can be saved independently");
+    var modeInputs = SafeEnvSettings.Read(root);
+    Verify(modeInputs["SATOU_ASSISTANT_ENABLED"] == "false" &&
+           modeInputs["SATOU_COMPANION_ENABLED"] == "true", "saved runtime modes are read back");
+    Verify(File.ReadLines(Path.Combine(root, ".env")).Take(2)
+           .SequenceEqual(secretEnv.Split('\n', StringSplitOptions.RemoveEmptyEntries)),
+           "saving runtime modes preserves unrelated settings");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_COMPANION_ENABLED"] = "maybe",
+    }, out _), "runtime mode only accepts boolean values");
 
     Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
         ["GEMINI_API_KEY"] = "any",

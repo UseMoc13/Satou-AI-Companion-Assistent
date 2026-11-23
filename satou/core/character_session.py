@@ -48,7 +48,7 @@ def choose_character(initial="satou"):
     return result
 
 
-def identity_reply(text, character_id):
+def identity_reply(text, character_id, *, companion_enabled=True):
     """Exact self-identity questions bypass model and mutable legacy names."""
     import re
     if not character_id:
@@ -64,7 +64,11 @@ def identity_reply(text, character_id):
             return f"{character_profile(other).display_name} adalah karakter lain. Aku {profile.display_name}."
         return f"Namaku {profile.display_name}."
     if query in {"perkenalkan dirimu", "perkenalkan diri kamu", "siapa kamu"}:
+        if not companion_enabled:
+            return f"Aku {profile.display_name}, asisten AI desktop."
         return f"Aku {profile.display_name}, asisten AI dan companion desktop. Aku siap menemani dan membantumu."
     if query in {"who are you", "introduce yourself"}:
+        if not companion_enabled:
+            return f"I'm {profile.display_name}, your desktop AI assistant."
         return f"I'm {profile.display_name}, your desktop AI assistant and companion."
     return None

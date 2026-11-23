@@ -232,3 +232,5 @@ class Settings:
         os.getenv("SATOU_RESEARCH_MAX_WEB_REQUESTS_PER_RUN", "1")
     )
     conversation_log: bool = _flag("SATOU_CONVERSATION_LOG")
+    assistant_enabled: bool = _flag("SATOU_ASSISTANT_ENABLED", True)
+    companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
