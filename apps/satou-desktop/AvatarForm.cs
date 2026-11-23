@@ -38,7 +38,7 @@ public sealed class AvatarForm : Form
         if (restVisualSuppressed || restOcclusionClips.Length != 0 || !TopMost || !Visible || closing || !IsHandleCreated ||
             sceneTeleportStartedAt >= 0 || transit.Active ||
             dockExit.Active || settingsPanel?.Visible == true ||
-            chatPanel?.Visible == true) return;
+            chatPanel?.Visible == true || radialMenu?.Visible == true) return;
         long now = Environment.TickCount64;
         if (!force && now - lastTopmostCheck < 1800) return;
         lastTopmostCheck = now;
@@ -126,6 +126,7 @@ public sealed class AvatarForm : Form
     // camera, screenshot, desktop input or background AI permissions.
     private readonly System.Windows.Forms.Timer rightHold = new() { Interval = 480 };
     private ContextMenuStrip? emoteMenu;
+    private AvatarRadialMenu? radialMenu;
     private bool rightPending, rightHeld;
     private Point rightPressScreen;
     private string scenePose = "idle";
@@ -259,7 +260,7 @@ public sealed class AvatarForm : Form
                 (Control.MouseButtons & MouseButtons.Right) == 0) return;
             rightPending = false;
             rightHeld = true;
-            OpenEmoteMenu(rightPressScreen);
+            OpenRadialMenu(rightPressScreen);
         };
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
@@ -313,7 +314,7 @@ public sealed class AvatarForm : Form
         };
         Shown += (_, _) => {
             dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat,
-                SummonAvatar, QuickRecallHide, OpenEmoteMenu,
+                SummonAvatar, QuickRecallHide, OpenRadialMenu,
                 ApplyDockPreferences);
             dock.Show();
             RefreshDock();
@@ -347,6 +348,7 @@ public sealed class AvatarForm : Form
             characterSwitchWatchdog.Dispose();
             rightHold.Stop();
             rightHold.Dispose();
+            radialMenu?.Cancel();
             emoteMenu?.Dispose();
             surfaceHint.Dispose();
             CancelSceneTeleport();
@@ -730,6 +732,106 @@ public sealed class AvatarForm : Form
         }
         quickRecallHidePending = true;
         BeginDockHide(recall: true);
+    }
+
+
+    // UI-R1: the radial overlay only navigates local UI. It never sends
+    // tool requests, interprets user text, or bypasses the Python gate.
+    private void OpenRadialMenu(Point press)
+    {
+        if (closing || IsDisposed) return;
+        radialMenu?.Cancel();
+        emoteMenu?.Close();
+        AvatarRadialMenu? overlay = null;
+        try
+        {
+            overlay = new AvatarRadialMenu(press, DeviceDpi,
+                (category, point) => OpenRadialCategory(category, point));
+            radialMenu = overlay;
+            overlay.FormClosed += (_, _) => {
+                if (ReferenceEquals(radialMenu, overlay))
+                    radialMenu = null;
+            };
+            overlay.Show();
+        }
+        catch (Exception ex) when (ex is ArgumentException or
+            System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            overlay?.Cancel();
+            radialMenu = null;
+            // Keep right-hold usable on unsupported rendering environments.
+            OpenEmoteMenu(press);
+        }
+    }
+
+    private void OpenRadialCategory(AvatarRadialCategory category, Point point)
+    {
+        if (closing) return;
+        if (category == AvatarRadialCategory.Pose)
+        {
+            // R1 reuses the existing, already guarded pose commands.
+            // UI-R2 will reorganize these into dedicated category boxes.
+            OpenEmoteMenu(point);
+            return;
+        }
+
+        emoteMenu?.Close();
+        emoteMenu?.Dispose();
+        var box = new ContextMenuStrip {
+            BackColor = Color.FromArgb(31, 35, 45),
+            ForeColor = Color.FromArgb(237, 239, 248),
+            ShowImageMargin = false
+        };
+        emoteMenu = box;
+        void Add(string label, Action action, bool enabled = true)
+        {
+            var item = new ToolStripMenuItem(label) {
+                Enabled = enabled, BackColor = box.BackColor,
+                ForeColor = box.ForeColor
+            };
+            item.Click += (_, _) => action();
+            box.Items.Add(item);
+        }
+        void OpenChatIfNeeded()
+        {
+            if (chatPanel is { IsDisposed: false, Visible: true })
+                chatPanel.Activate();
+            else OpenChatPanel();
+        }
+        switch (category)
+        {
+            case AvatarRadialCategory.Tools:
+                Add("Buka menu Tools (/) di chat", OpenChatIfNeeded, assistantEnabled);
+                Add("Tools memakai izin backend dan konfirmasi chat", () => { }, false);
+                break;
+            case AvatarRadialCategory.Productivity:
+                Add("Calendar — integrasi UI menyusul", () => { }, false);
+                Add("Notes — integrasi UI menyusul", () => { }, false);
+                Add("Todo — integrasi UI menyusul", () => { }, false);
+                Add("Reminders — integrasi UI menyusul", () => { }, false);
+                break;
+            case AvatarRadialCategory.ChatVoice:
+                Add("Buka chat", OpenChatIfNeeded);
+                Add("Voice menggunakan kontrol yang sudah tersedia", () => { }, false);
+                break;
+            case AvatarRadialCategory.Character:
+                var next = characterName == "Capri" ? "satou" : "capri";
+                var canSwitch = managedPack != null && pendingCharacterSwitch == null &&
+                    pendingStudioRequest == null && voicePhase == "idle" &&
+                    !dragging && chatPanel?.CanSwitchCharacter == true;
+                Add("Ganti karakter ke " + (next == "capri" ? "Capri" : "Satou"),
+                    () => ShowSurfaceHint(RequestCharacterSwitch(next)), canSwitch);
+                break;
+            case AvatarRadialCategory.Settings:
+                Add("Buka Settings", () => {
+                    if (settingsPanel is { IsDisposed: false, Visible: true })
+                        settingsPanel.Activate();
+                    else ShowSettingsPanel();
+                });
+                break;
+        }
+        if (box.Items.Count != 0) box.Show(point);
+        else { emoteMenu = null; box.Dispose(); }
     }
 
     private void OpenEmoteMenu(Point point)
@@ -2872,6 +2974,7 @@ public sealed class AvatarForm : Form
         base.OnMouseDown(e);
         if (e.Button == MouseButtons.Right)
         {
+            radialMenu?.Cancel();
             rightPressScreen = PointToScreen(e.Location);
             rightPending = true;
             rightHeld = false;
@@ -2987,6 +3090,7 @@ public sealed class AvatarForm : Form
         {
             rightHold.Stop();
             bool shortClick = rightPending && !rightHeld;
+            if (rightHeld) radialMenu?.Complete(Control.MousePosition);
             rightPending = false;
             rightHeld = false;
             if (shortClick) OpenChatPanel();

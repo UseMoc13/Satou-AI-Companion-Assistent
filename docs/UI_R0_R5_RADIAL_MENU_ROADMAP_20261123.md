@@ -1,0 +1,84 @@
+# UI-R — Avatar Radial Interaction System (23 November 2026)
+
+## Tujuan dan scope
+
+Desain input baru: tahan klik kanan pada avatar sekitar 480 ms, gerakkan kursor
+ke kategori radial, lalu lepaskan untuk membuka menu box kategori. Klik kanan
+singkat tetap membuka chat. Klik kiri dan drag tetap menjadi gesture gerak avatar.
+Melepas di pusat/dead zone, di luar lingkaran, atau tanpa gerakan yang cukup
+**membatalkan**; tidak boleh memicu aksi secara tidak sengaja.
+
+Cabang UI-R terpisah dari H35-D2 (Local Reminders). Fondasi menu hanya
+mengganti UI navigasi: tidak mengubah model, memory, izin tools, atau database
+SQLite. Semua kategori harus menghormati fitur yang benar-benar tersedia.
+
+## Enam kategori (urutan searah jarum jam dari atas)
+
+1. **Pose:** animasi, duduk, berbaring, tidur, berpindah, walking, dan opsi
+   diam (memakai menu emote/guard yang sudah ada).
+2. **Tools:** jalur tools di chat; setiap tindakan tetap melewati kontrak
+   tools dan permission gateway. Tidak boleh memberi izin dari pilihan UI.
+3. **Productivity:** Calendar, Notes, Todo, Reminders. Nonaktif hingga jalur
+   GUI / chat tersedia dan disetujui pada H35-E/F.
+4. **Chat/Voice:** chat dan fungsi suara yang benar-benar aktif.
+5. **Character:** pergantian Satou/Capri mengikuti guard dan acknowledgement.
+6. **Settings:** membuka pengaturan aplikasi yang sudah ada.
+
+## Roadmap
+
+| Milestone | Ruang lingkup | Acceptance |
+| --- | --- | --- |
+| UI-R0 | Audit input lama; rancang gesture, six-category contract dan safety | Dokumen roadmap, tanpa merusak H35 |
+| UI-R1 | Normal radial HUD, geometry pure, hover, dead zone, pointer release, cancel, clamp layar, fallback | Short-right chat, long-right radial, highlight benar, release hanya membuka kategori, tidak auto-execute |
+| UI-R2 | Menu box kategori yang konsisten, Pose lengkap, tools registered/disabled, GUI shortcuts, keyboard accessibility | Tidak kehilangan emote dan tetap menghormati izin, Escape/focus loss |
+| UI-R3 | Theme engine: Normal, Cyberpunk, Persona-inspired (original styling, no copyrighted assets) | Fungsi dan gesture identik antar tema, rendering stabil |
+| UI-R4 | Setting ukuran, hold delay, animasi, posisi, reduced motion, persistensi | Data pengaturan valid, migrasi dan fallback aman |
+| UI-R5 | Integrasi H35/H36, docking, fullscreen awareness, Windows 11 real GUI testing | Multi-monitor, mixed DPI, screen edge, alt-tab, avatar drag, voice dan regression |
+
+## UI-R1 (cabang implementasi)
+
+- Overlay WinForms tampil tanpa aktivasi dan melewatkan klik (transparan
+  terhadap hit-test) supaya input avatar/dock tidak tertahan.
+- Input release dipantau selama overlay hidup untuk mencegah menu tertinggal
+  bila mouse bergerak ke luar avatar ketika tombol kanan dilepas.
+- Pilihan memerlukan **pergerakan dari lokasi awal**, berada dalam ring luar,
+  dan tidak berada dalam inner dead zone. Tidak ada dispatch tindakan sampai
+  menu kategori terpilih.
+- Pose memanfaatkan ContextMenuStrip lama agar aksi tidak hilang. Kategori
+  lain menampilkan menu box dasar: Tools mengarah ke chat dan tool approval,
+  Productivity dinonaktifkan hingga H35-E/F, Character memakai runtime
+  guard lama, Settings dan Chat membuka panel lama. Refinement menjadi UI-R2.
+- Ini bukan UI final: belum ada tema Cyberpunk/Persona, configurable hold,
+  shortcut keyboard lengkap, atau panel Productivity.
+
+## Pengujian Windows
+
+Jalankan dari root repository di branch UI-R1:
+
+\`\`\`powershell
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -p "test_ui_r1_radial_contract.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+python main.py --voice --avatar --character capri
+\`\`\`
+
+Manual smoke:
+
+1. Klik kanan singkat di avatar => chat; klik kiri drag => avatar bergerak normal.
+2. Tahan kanan 480 ms => radial muncul, tanpa membuka chat.
+3. Gerakkan ke masing-masing dari enam sektor; periksa hover dan menu box
+   setelah lepas. Pilih Pose dan jalankan emote normal.
+4. Lepaskan pada pusat, tanpa menggeser, atau di luar ring => tidak ada
+   menu kategori atau aksi. Periksa event tidak terduplikasi.
+5. Tahan kanan dari tombol summon dock; lepas saat pointer berada di ring;
+   pastikan tidak melakukan quick hide.
+6. Tools tidak boleh mengeksekusi action sebelum approval; Productivity
+   yang belum aktif tetap disabled.
+7. Uji dekat setiap tepi layar, di dekat taskbar, display scaling 100%/150%,
+   serta dua monitor jika tersedia. Gerakkan kursor keluar avatar saat
+   menahan; setelah lepas overlay harus hilang.
+8. Tutup aplikasi ketika radial terbuka; pastikan tidak ada form tertinggal
+   dan tidak crash.
+
+Tes Python khusus UI-R1 hanya memeriksa kontrak source/wiring. Tes tersebut
+**bukan** pengganti build .NET dan verifikasi interaksi Windows nyata.

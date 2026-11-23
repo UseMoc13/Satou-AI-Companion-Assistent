@@ -828,3 +828,21 @@ python -m scripts.run_h21_validation --mode full --deep
 ```
 
 Windows owner validation and full regression results are not yet recorded.
+
+
+## UI-R0/UI-R1 — Radial interaction foundation (uji Windows belum dilakukan)
+
+Roadmap baru: [UI-R0–R5 Radial Menu](UI_R0_R5_RADIAL_MENU_ROADMAP_20261123.md).
+Branch \`feature/s13-ui-r1-avatar-radial-menu\` berawal dari H35-D1
+\`d4ceda9\`. Tahan klik kanan 480ms sekarang membuka radial dengan enam kategori;
+klik kanan singkat tetap chat, klik kiri tetap drag avatar. Overlay normal
+click-through, mempunyai dead zone, pointer release tracking, dan auto-clamp ke
+working area monitor. Release yang valid membuka menu box dasar, **tidak**
+menjalankan tool secara langsung. Pose memakai menu emote lama, Tools membuka
+chat (approval lama tetap berlaku), Productivity belum aktif dan nonaktif di UI,
+Character/Settings/Chat menggunakan handler lama. Tema Cyberpunk dan
+Persona-inspired, kategorisasi Pose lengkap, setting radial, dan integrasi
+produktivitas termasuk pekerjaan UI-R2–R5.
+
+Validasi Windows dengan \`dotnet build\`, source smoke, regresi penuh, dan
+pengujian visual/manual masih diperlukan.
