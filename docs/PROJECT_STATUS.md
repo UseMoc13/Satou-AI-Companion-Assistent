@@ -718,11 +718,47 @@ berikut di Windows dengan Assistant aktif.
 - `23:30 WIB ke WIT`
 - `Selisih hari antara 2024-02-28 dan 01/03/2024`
 
+Log Windows `ec8269b` mengonfirmasi semua 7 tes H35-A lulus dan
+empat pertanyaan contoh berhasil di CLI Capri.
+
+## H35-B — Service kalender lokal SQLite
+
+Branch `feature/s13-d2d3h35b-local-calendar` mulai dari `ec8269b`.
+`LocalCalendar` menyimpan acara di `<data_dir>/productivity/productivity.db`
+dengan identitas aplikasi dan versi skema. Pembacaan dan pratinjau
+tidak membuat database baru. SQLite v1 berisi tabel `calendar_events`.
+Batas waktu disimpan dalam UTC dan zona acara ikut disimpan. WIB,
+WITA, WIT, dan UTC tersedia offline. Zona IANA memerlukan data zona
+yang tersedia pada instalasi Python. Jam lokal yang ambigu akibat
+perubahan offset perlu diperjelas sebelum membuat draf.
+
+Layanan mendukung daftar per hari, minggu (mulai Senin), atau bulan.
+Buat, edit, dan hapus memakai pratinjau dengan izin sekali pakai.
+Pratinjau juga mencantumkan acara yang bentrok. Jadwal yang berakhir
+tepat ketika jadwal lain mulai tidak dianggap bentrok. Jika acara
+atau bentrok berubah setelah pratinjau, transaksi dibatalkan agar
+pengguna dapat memeriksa versi terbaru sebelum menyetujui lagi.
+
+Planner menerima waktu mulai terstruktur. Durasi dapat menentukan
+waktu selesai, atau waktu mulai aktivitas berikutnya dapat dipakai
+sebagai batas. Aktivitas terakhir harus mempunyai durasi. Integrasi
+chat, voice, UI, dan pengulangan acara tetap tahap lanjutan.
+
+Di Linux, 10 tes H35-B, 240 tes cepat, 2.254 tes penuh, dan 243 audit
+mock lulus. Gunakan tes berikut di Windows. Skenario menggunakan
+database SQLite sementara dan tidak membaca kalender pengguna.
+
+```powershell
+python -m unittest discover -s tests -p "test_h35b_local_calendar.py" -v
+python -m scripts.run_h21_validation
+python -m scripts.run_h21_validation --mode full --deep
+```
+
 ## Roadmap aktif
 
-1. **H35-B menyiapkan kalender lokal.** Mulai dari service SQLite untuk
-   menyimpan acara, memeriksa bentrokan, dan menyiapkan draf jadwal.
-   Google Calendar tetap opsional.
+1. **H35-C menyiapkan catatan lokal.** Gunakan fondasi data produktivitas
+   dan batas persetujuan untuk catatan yang bisa ditambah, dicari,
+   diedit, dan dihapus. Google Calendar tetap opsional.
 2. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
    hasil draf dari chat, popup pilihan, dan relevansi sumber riset.
 3. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
