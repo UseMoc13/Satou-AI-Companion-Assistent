@@ -846,3 +846,18 @@ produktivitas termasuk pekerjaan UI-R2–R5.
 
 Validasi Windows dengan \`dotnet build\`, source smoke, regresi penuh, dan
 pengujian visual/manual masih diperlukan.
+
+
+## UI-R2 — Category Menu Box (pending Windows validation)
+
+Branch \`feature/s13-ui-r2-category-menu-box\` builds on verified Windows
+UI-R1 (build succeeded, 5 focused tests and 2,274 full tests with 2 skipped,
+reported by owner). Replaces the six temporary category ContextMenuStrips
+with one styled, scrollable, keyboard-accessible dark menu box. Pose buttons
+reuse existing \`RunEmoteAction\`, toggles, and per-action availability
+checks; Tools opens the existing chat slash tool palette with existing
+backend consent. Productivity remains disabled until H35-E/F.
+Settings, Chat and Character invoke existing guarded handlers.
+
+Source tests and Windows .NET build/full regression must be run after
+checkout. The UI-R0–R5 roadmap documents interaction acceptance criteria.

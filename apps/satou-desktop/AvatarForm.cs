@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -38,7 +39,8 @@ public sealed class AvatarForm : Form
         if (restVisualSuppressed || restOcclusionClips.Length != 0 || !TopMost || !Visible || closing || !IsHandleCreated ||
             sceneTeleportStartedAt >= 0 || transit.Active ||
             dockExit.Active || settingsPanel?.Visible == true ||
-            chatPanel?.Visible == true || radialMenu?.Visible == true) return;
+            chatPanel?.Visible == true || radialMenu?.Visible == true ||
+            categoryMenu?.Visible == true) return;
         long now = Environment.TickCount64;
         if (!force && now - lastTopmostCheck < 1800) return;
         lastTopmostCheck = now;
@@ -127,6 +129,7 @@ public sealed class AvatarForm : Form
     private readonly System.Windows.Forms.Timer rightHold = new() { Interval = 480 };
     private ContextMenuStrip? emoteMenu;
     private AvatarRadialMenu? radialMenu;
+    private AvatarCategoryMenu? categoryMenu;
     private bool rightPending, rightHeld;
     private Point rightPressScreen;
     private string scenePose = "idle";
@@ -349,6 +352,7 @@ public sealed class AvatarForm : Form
             rightHold.Stop();
             rightHold.Dispose();
             radialMenu?.Cancel();
+            categoryMenu?.Close();
             emoteMenu?.Dispose();
             surfaceHint.Dispose();
             CancelSceneTeleport();
@@ -741,6 +745,7 @@ public sealed class AvatarForm : Form
     {
         if (closing || IsDisposed) return;
         radialMenu?.Cancel();
+        categoryMenu?.Close();
         emoteMenu?.Close();
         AvatarRadialMenu? overlay = null;
         try
@@ -766,72 +771,171 @@ public sealed class AvatarForm : Form
 
     private void OpenRadialCategory(AvatarRadialCategory category, Point point)
     {
-        if (closing) return;
-        if (category == AvatarRadialCategory.Pose)
-        {
-            // R1 reuses the existing, already guarded pose commands.
-            // UI-R2 will reorganize these into dedicated category boxes.
-            OpenEmoteMenu(point);
-            return;
-        }
-
+        if (closing || IsDisposed) return;
+        categoryMenu?.Close();
         emoteMenu?.Close();
-        emoteMenu?.Dispose();
-        var box = new ContextMenuStrip {
-            BackColor = Color.FromArgb(31, 35, 45),
-            ForeColor = Color.FromArgb(237, 239, 248),
-            ShowImageMargin = false
-        };
-        emoteMenu = box;
-        void Add(string label, Action action, bool enabled = true)
+        var entries = BuildRadialCategoryItems(category);
+        AvatarCategoryMenu? box = null;
+        try
         {
-            var item = new ToolStripMenuItem(label) {
-                Enabled = enabled, BackColor = box.BackColor,
-                ForeColor = box.ForeColor
+            box = new AvatarCategoryMenu(category, point, DeviceDpi, entries);
+            categoryMenu = box;
+            box.FormClosed += (_, _) => {
+                if (ReferenceEquals(categoryMenu, box)) categoryMenu = null;
             };
-            item.Click += (_, _) => action();
-            box.Items.Add(item);
+            box.Show(this);
         }
+        catch (Exception ex) when (ex is ArgumentException or
+            InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            box?.Dispose();
+            categoryMenu = null;
+            // Fall back only to the legacy *Pose* menu. Never execute tools.
+            if (category == AvatarRadialCategory.Pose) OpenEmoteMenu(point);
+        }
+    }
+
+    private List<AvatarCategoryItem> BuildRadialCategoryItems(AvatarRadialCategory category)
+    {
+        var items = new List<AvatarCategoryItem>();
+        void Add(string group, string title, string detail, Action execute,
+                 Func<bool>? allowed = null, Func<bool>? check = null,
+                 bool keepOpen = false)
+            => items.Add(new AvatarCategoryItem(group, title, detail,
+                execute, allowed, check, keepOpen));
+        void Disabled(string group, string title, string detail)
+            => items.Add(new AvatarCategoryItem(group, title, detail, null));
+
+        bool CapriClip(string clip) => packId == "capri-desktop" &&
+            desktopAnimations?.HasClip(clip) == true;
+        bool CapriDesktop() => packId == "capri-desktop" && desktopAnimations != null;
+        void Pose(string group, string title, string detail,
+                  string command, Func<bool>? allowed = null)
+            => Add(group, title, detail, () => RunEmoteAction(command), allowed);
         void OpenChatIfNeeded()
         {
             if (chatPanel is { IsDisposed: false, Visible: true })
                 chatPanel.Activate();
             else OpenChatPanel();
         }
+        void OpenTools()
+        {
+            OpenChatIfNeeded();
+            chatPanel?.OpenToolPaletteFromRadial();
+        }
+
         switch (category)
         {
+            case AvatarRadialCategory.Pose:
+                Add("Perilaku", "Diam · jangan berjalan",
+                    "Menahan gerakan otomatis avatar", () => {
+                        stayWalking = !stayWalking;
+                        if (stayWalking) StopWalk();
+                    }, check: () => stayWalking, keepOpen: true);
+                Add("Perilaku", "Diam · jangan teleport",
+                    "Menonaktifkan teleport acak", () => {
+                        stayTeleport = !stayTeleport;
+                        if (stayTeleport) CancelSceneTeleport();
+                    }, check: () => stayTeleport, keepOpen: true);
+                Pose("Pose dasar", "Berdiri / Idle", "Kembali ke pose berdiri", "idle");
+                if (characterName == "Capri")
+                    Pose("Pose dasar", "Lompat jahil", "Reaksi Capri",
+                        CompanionBehavior.CapriPlayfulEvent, CanPlayCapriEmote);
+                Pose("Duduk & berbaring", "Duduk di taskbar",
+                    "Duduk pada tepi taskbar", "perch-taskbar", () => CapriClip("perch"));
+                Pose("Duduk & berbaring", "Duduk di atas jendela acak",
+                    "Mencari permukaan jendela", "perch-window", () => CapriClip("perch"));
+                Pose("Duduk & berbaring", "Berbaring di taskbar",
+                    "Berbaring pada taskbar", "lay-taskbar", () => CapriClip("laydown"));
+                Pose("Duduk & berbaring", "Berbaring di atas jendela acak",
+                    "Mencari permukaan jendela", "lay-window", () => CapriClip("laydown"));
+                Pose("Duduk & berbaring", "Tidur",
+                    "Animasi tidur yang tersedia", "sleep", () => CapriClip("sleep"));
+                Pose("Duduk & berbaring", "Bangun",
+                    "Kembali dari pose istirahat", "wake", CapriDesktop);
+                Pose("Ekspresi & efek", "Menari", "Memainkan animasi dance",
+                    "dance", () => CapriClip("dance"));
+                Pose("Ekspresi & efek", "Glitch", "Memainkan efek glitch",
+                    "glitch", () => CapriClip("glitch"));
+                Pose("Ekspresi & efek", "Teleport ke tempat acak",
+                    "Pindah sesuai aturan avatar", "teleport",
+                    () => CapriDesktop() && !stayTeleport);
+                Pose("Arah & gerakan", "Hadap kiri ←", "Memutar arah hadap",
+                    "face-left", CapriDesktop);
+                Pose("Arah & gerakan", "Hadap kanan →", "Memutar arah hadap",
+                    "face-right", CapriDesktop);
+                Pose("Arah & gerakan", "Naik ↑", "Gerak vertikal ke atas",
+                    "up", () => behaviorPreferences.WalkEnabled && !stayWalking);
+                Pose("Arah & gerakan", "Turun ↓", "Gerak vertikal ke bawah",
+                    "down", () => behaviorPreferences.WalkEnabled && !stayWalking);
+                Pose("Avatar", "Tarik & hide", "Kembalikan avatar ke Dock", "hide");
+                break;
+
             case AvatarRadialCategory.Tools:
-                Add("Buka menu Tools (/) di chat", OpenChatIfNeeded, assistantEnabled);
-                Add("Tools memakai izin backend dan konfirmasi chat", () => { }, false);
+                Add("Tool aman", "Buka Tool Palette (/)",
+                    "Memakai katalog & konfirmasi backend yang sama",
+                    OpenTools, () => assistantEnabled &&
+                        chatPanel is { IsDisposed: false, CanSwitchCharacter: true });
+                Add("Tool aman", "Buka chat",
+                    "Lihat hasil tool dan status persetujuan", OpenChatIfNeeded);
+                Disabled("Catatan", "Eksekusi langsung tidak tersedia",
+                    "Memilih kategori tidak pernah memberi izin tool");
                 break;
+
             case AvatarRadialCategory.Productivity:
-                Add("Calendar — integrasi UI menyusul", () => { }, false);
-                Add("Notes — integrasi UI menyusul", () => { }, false);
-                Add("Todo — integrasi UI menyusul", () => { }, false);
-                Add("Reminders — integrasi UI menyusul", () => { }, false);
+                Disabled("Produktivitas lokal", "Calendar",
+                    "Layanan SQLite ada; panel desktop menunggu H35-E");
+                Disabled("Produktivitas lokal", "Notes",
+                    "Layanan SQLite ada; panel desktop menunggu H35-E");
+                Disabled("Produktivitas lokal", "Todo",
+                    "Layanan SQLite ada; panel desktop menunggu H35-E");
+                Disabled("Produktivitas lokal", "Reminders",
+                    "Belum terhubung; menunggu H35-D2 dan H35-E");
                 break;
+
             case AvatarRadialCategory.ChatVoice:
-                Add("Buka chat", OpenChatIfNeeded);
-                Add("Voice menggunakan kontrol yang sudah tersedia", () => { }, false);
+                Add("Percakapan", "Buka chat", "Panel percakapan aktif",
+                    OpenChatIfNeeded);
+                Disabled("Voice", "Voice Controls",
+                    "Gunakan F9/F8/F7/ESC di voice runtime");
+                Add("Pengaturan", "Pengaturan suara",
+                    "Buka Settings untuk mengatur voice",
+                    () => {
+                        if (settingsPanel is { IsDisposed: false, Visible: true })
+                            settingsPanel.Activate();
+                        else ShowSettingsPanel();
+                    });
                 break;
+
             case AvatarRadialCategory.Character:
-                var next = characterName == "Capri" ? "satou" : "capri";
-                var canSwitch = managedPack != null && pendingCharacterSwitch == null &&
-                    pendingStudioRequest == null && voicePhase == "idle" &&
-                    !dragging && chatPanel?.CanSwitchCharacter == true;
-                Add("Ganti karakter ke " + (next == "capri" ? "Capri" : "Satou"),
-                    () => ShowSurfaceHint(RequestCharacterSwitch(next)), canSwitch);
+                string next = characterName == "Capri" ? "satou" : "capri";
+                bool CanSwitch() => managedPack != null &&
+                    pendingCharacterSwitch == null && pendingStudioRequest == null &&
+                    voicePhase == "idle" && !dragging &&
+                    chatPanel?.CanSwitchCharacter == true &&
+                    (characterName == "Capri" ? "satou" : "capri") == next;
+                Add("Karakter", "Ganti ke " + (next == "capri" ? "Capri" : "Satou"),
+                    "Menggunakan konfirmasi sesi karakter yang tersedia",
+                    () => ShowSurfaceHint(RequestCharacterSwitch(next)), CanSwitch);
+                Disabled("Sesi", "Profil suara dan memori tetap terpisah",
+                    "Pergantian tidak mengubah izin tools");
                 break;
+
             case AvatarRadialCategory.Settings:
-                Add("Buka Settings", () => {
-                    if (settingsPanel is { IsDisposed: false, Visible: true })
-                        settingsPanel.Activate();
-                    else ShowSettingsPanel();
-                });
+                Add("Aplikasi", "Buka Settings",
+                    "Pengaturan avatar dan aplikasi",
+                    () => {
+                        if (settingsPanel is { IsDisposed: false, Visible: true })
+                            settingsPanel.Activate();
+                        else ShowSettingsPanel();
+                    });
+                Disabled("Radial Menu", "Tema Cyberpunk & Persona-inspired",
+                    "Preset visual tersedia pada UI-R3");
+                Disabled("Radial Menu", "Ukuran & sensitivitas",
+                    "Pengaturan radial tersedia pada UI-R4");
                 break;
         }
-        if (box.Items.Count != 0) box.Show(point);
-        else { emoteMenu = null; box.Dispose(); }
+        return items;
     }
 
     private void OpenEmoteMenu(Point point)
@@ -2975,6 +3079,7 @@ public sealed class AvatarForm : Form
         if (e.Button == MouseButtons.Right)
         {
             radialMenu?.Cancel();
+            categoryMenu?.Close();
             rightPressScreen = PointToScreen(e.Location);
             rightPending = true;
             rightHeld = false;

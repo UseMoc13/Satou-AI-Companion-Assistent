@@ -635,6 +635,13 @@ internal sealed class ChatPanel : Form
 
     internal static bool IsCatalogCommand(string question) => question is "/tools" or "/tools --json";
 
+    // UI-R2: opening the same trusted tool palette as the chat slash button.
+    internal void OpenToolPaletteFromRadial()
+    {
+        if (IsDisposed || !Visible || !CanSwitchCharacter) return;
+        OpenToolMenu();
+    }
+
     private void OpenToolMenu()
     {
         if (!CanSwitchCharacter) return;
