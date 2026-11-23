@@ -568,6 +568,7 @@ class VoiceEngine:
         /screen find YA. Other allowed read-only routes require typed YA.
         """
         from satou.tools.structured_router_s10 import StructuredRoute
+        from satou.tools.permission_gateway import ToolPermissionGateway
         from satou.tools.registry import SafeToolRegistry, ToolValidationError
         if (cancel is not self._cancel or cancel.is_set()
                 or not getattr(self.settings, "assistant_enabled", True)
@@ -627,23 +628,30 @@ class VoiceEngine:
         if plan.tool not in ("system_status", "workspace_files", "read_workspace_file"):
             print("[Satou] Tool suara di luar allowlist.")
             return
-        if (plan.tool == "read_workspace_file"
+        def available() -> bool:
+            return (cancel is self._cancel and not cancel.is_set()
+                    and getattr(self.settings, "assistant_enabled", True)
+                    and getattr(self.settings, "voice_structured_router_enabled", False)
+                    and getattr(self.settings, "structured_tool_router_enabled", False))
+
+        try:
+            if type(plan.arguments) is not dict:
+                raise ToolValidationError("Invalid arguments")
+            gateway = ToolPermissionGateway(registry, plan.tool, plan.arguments, available=available)
+            preview = gateway.preview
+        except (ValueError, TypeError):
+            print("[Satou] Parameter tool tidak diizinkan.")
+            return
+        if (preview.tool == "read_workspace_file"
                 and getattr(self.settings, "read_file_provenance_guard_enabled", False)):
             from satou.tools.file_provenance_s16 import allow_file_proposal
-            grounding = allow_file_proposal(source_request, plan.tool, plan.arguments)
+            grounding = allow_file_proposal(source_request, preview.tool, preview.arguments)
             if not grounding.accepted:
                 print("[Satou] H16: path dalam rencana suara tidak disebutkan "
                       "jelas pada transkrip yang dikonfirmasi. Tool dibatalkan.")
                 return
-        try:
-            if type(plan.arguments) is not dict:
-                raise ToolValidationError("Invalid arguments")
-            registry.validate(plan.tool, plan.arguments)
-        except (ToolValidationError, ValueError, TypeError):
-            print("[Satou] Parameter tool tidak diizinkan.")
-            return
-        print(f"[Satou] S10.4 usulan tool baca-saja: {plan.tool}")
-        print(f"[Satou] Parameter: {plan.arguments!r}")
+        print(f"[Satou] S10.4 usulan tool baca-saja: {preview.tool}")
+        print(f"[Satou] Parameter: {preview.arguments!r}")
         print("[Satou] F8 atau ucapan YA tidak memberikan izin eksekusi.")
         self._terminal_editing = True
         try:
@@ -652,19 +660,19 @@ class VoiceEngine:
             answer = ""
         finally:
             self._terminal_editing = False
-        if answer != "YA" or cancel.is_set():
-            self.assistant.memory.audit_tool(plan.tool, "denied")
+        if not gateway.approve(preview, terminal_accepted=type(answer) is str and answer == "YA"):
+            self.assistant.memory.audit_tool(preview.tool, "denied")
             print("[Satou] Tool dibatalkan.")
             return
         # Validate again inside registry.execute; no model text used as code.
-        self.assistant.memory.audit_tool(plan.tool, "approved")
+        self.assistant.memory.audit_tool(preview.tool, "approved")
         try:
-            result = registry.execute(plan.tool, plan.arguments)
+            result = gateway.execute(preview)
         except (ToolValidationError, ValueError, OSError, UnicodeError):
-            self.assistant.memory.audit_tool(plan.tool, "failed")
+            self.assistant.memory.audit_tool(preview.tool, "failed")
             print("[Satou] Tool gagal dijalankan.")
             return
-        self.assistant.memory.audit_tool(plan.tool, "completed")
+        self.assistant.memory.audit_tool(preview.tool, "completed")
         import json
         print("[Satou] Hasil tool nyata:")
         print(json.dumps(result, ensure_ascii=False, indent=2))
@@ -676,6 +684,7 @@ class VoiceEngine:
         Keep approval on the main input thread; the microphone listener is
         ignored while terminal typing is active.
         """
+        from satou.tools.permission_gateway import ToolPermissionGateway
         from satou.tools.registry import SafeToolRegistry, ToolValidationError
         if cancel is not self._cancel or cancel.is_set():
             return
@@ -689,12 +698,18 @@ class VoiceEngine:
                 not isinstance(getattr(plan, "description", None), str)):
             print("[Satou] Perintah tool tidak diizinkan pada S7.2.")
             return
+        def available() -> bool:
+            return (cancel is self._cancel and not cancel.is_set()
+                    and getattr(self.settings, "assistant_enabled", True)
+                    and getattr(self.settings, "voice_tool_execute", False))
+
         try:
-            registry.validate(plan.tool, {})
+            gateway = ToolPermissionGateway(registry, plan.tool, {}, available=available)
+            preview = gateway.preview
         except ToolValidationError:
             print("[Satou] Parameter tool ditolak.")
             return
-        print(f"[Satou] S7.2 rencana tool: {plan.tool} — {plan.description}")
+        print(f"[Satou] S7.2 rencana tool: {preview.tool} — {plan.description}")
         print("[Satou] BELUM dijalankan. Persetujuan hanya berlaku untuk permintaan ini.")
         print("[Satou] S7.2 persetujuan eksekusi baca-saja: ketik YA lalu Enter.")
         print("[Satou] F8, ucapan 'ya', dan gestur BUKAN persetujuan tool.")
@@ -709,23 +724,23 @@ class VoiceEngine:
         def audit(decision: str) -> None:
             if memory is not None and hasattr(memory, "audit_tool"):
                 try:
-                    memory.audit_tool(plan.tool, decision)
+                    memory.audit_tool(preview.tool, decision)
                 except Exception:
                     pass  # Audit errors must not change approval decisions.
-        if cancel.is_set() or cancel is not self._cancel or answer != "YA":
+        if not gateway.approve(preview, terminal_accepted=type(answer) is str and answer == "YA"):
             audit("denied")
             print("[Satou] Eksekusi tool dibatalkan; tidak ada tindakan.")
             return
         audit("approved")
         try:
             # Recheck after consent; never pass untrusted extra arguments.
-            result = registry.execute(plan.tool, {})
+            result = gateway.execute(preview)
         except Exception as exc:
             audit("failed")
             print(f"[Satou] Tool gagal: {type(exc).__name__}.")
             return
         audit("completed")
-        if plan.tool == "system_status":
+        if preview.tool == "system_status":
             print("[Satou] Status komputer (hasil tool nyata):")
             for field in ("os", "release", "python", "architecture"):
                 value = result.get(field, "-")

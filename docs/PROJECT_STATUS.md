@@ -549,15 +549,53 @@ belum bagian dari perubahan ini.
 
 Di Linux, 5 tes H34-A, 240 tes cepat, 2.220 tes penuh tanpa skip,
 serta 243 audit mock lulus. Pemeriksaan no-execution H7–H13 terpenuhi.
-Validasi H34-A pada Windows masih menunggu pengujian perangkat.
+Log Windows owner mengonfirmasi 5 tes H34-A, 240 tes cepat, dan
+2.220 tes penuh dengan dua skip.
 
 [Kontrak, template, dan validasi Windows](S13_D2D3H34A_MODULAR_TOOL_FOUNDATION.md).
 
+## H34-B — Permission gateway untuk proposal baca-saja
+
+Branch `feature/s13-d2d3h34b-tool-permission-gateway` mulai dari
+H34-A `17d9324` dengan checkout terpisah dari H31. Gateway menyimpan
+snapshot tool dan parameter yang ditampilkan oleh `/ask`, `/route`
+untuk tool baca-saja, dan jalur proposal suara S7.2/S10.4. Persetujuan
+terminal terikat ke satu snapshot dan dikonsumsi sebelum handler
+dipanggil. Percobaan ulang setelah eksekusi gagal membutuhkan proposal
+dan persetujuan baru. Mode Assistant dan status batal pada jalur suara
+diperiksa kembali saat persetujuan serta sebelum dispatch.
+
+H16 memeriksa argumen dari snapshot yang sama. Perintah layar tetap
+melalui konfirmasi target dan akses layar yang sudah ada. Perintah
+`/tool` eksplisit tetap memanggil registry baca-saja secara langsung.
+Gateway ini masih bekerja di dalam proses aplikasi dan membatasi
+dispatch awal. Pembatalan setelah handler dimulai bergantung pada
+kemampuan handler.
+
+Di Linux, 5 tes H34-B, 240 tes cepat, 2.225 tes penuh tanpa skip,
+dan 243 kasus audit mock lulus. Pemeriksaan no-execution H7–H13
+terpenuhi. WinForms tidak digunakan dalam validasi ini.
+
+### Pengujian Windows H34-B
+
+```powershell
+python -m unittest discover -s tests -p "test_h34b_permission_gateway.py" -v
+python -m scripts.run_h21_validation
+python -m scripts.run_h21_validation --mode full --deep
+python main.py --character capri
+```
+
+Di CLI, coba `/ask Tampilkan status sistem`. Jika muncul proposal,
+cek tool dan parameter yang ditampilkan, lalu masukkan `TIDAK`.
+Ulangi permintaan dan bandingkan dengan `YA`. Hasil tool hanya muncul
+setelah persetujuan. Cek `/tool-audit` untuk keputusan dan hasil.
+Dukungan model lokal untuk mengenali permintaan dapat bervariasi.
+
 ## Roadmap aktif
 
-1. **H34-B menyiapkan permission gateway.** Gunakan kontrak H34-A
-   untuk memisahkan proposal, persetujuan, dan eksekusi sebelum
-   menambahkan operasi tulis. Google Calendar tetap opsional.
+1. **H34-C melengkapi panduan pengembangan tool.** Tambahkan contoh
+   penggunaan kontrak dan gateway sebelum perluasan tool H35.
+   Google Calendar tetap opsional.
 2. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
    hasil draf dari chat, popup pilihan, dan relevansi sumber riset.
 3. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,

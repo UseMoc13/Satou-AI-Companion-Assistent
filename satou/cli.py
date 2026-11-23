@@ -5,6 +5,7 @@ from satou.core.assistant import Assistant
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
 from satou.tools.pc import open_app, open_website, read_text
+from satou.tools.permission_gateway import ToolPermissionGateway
 from satou.tools.registry import SafeToolRegistry, parse_explicit_tool_command
 from satou.tools.planner import propose_tool
 from satou.memory.extraction import extract_fact
@@ -630,23 +631,35 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("[Satou] Tidak ada rencana tool yang aman. "
                   "Gunakan /tools atau /screen find secara manual.")
             return True
+        tool, arguments = route.tool, route.arguments
+        if tool != "screen_find":
+            try:
+                gateway = ToolPermissionGateway(
+                    registry, tool, arguments,
+                    available=lambda: getattr(ai.settings, "assistant_enabled", True),
+                )
+                preview = gateway.preview
+                tool, arguments = preview.tool, preview.arguments
+            except (ValueError, TypeError):
+                print("[Satou] Proposal tidak valid. Tidak ada tool dijalankan.")
+                return True
         if getattr(s, "read_file_provenance_guard_enabled", False):
             from satou.tools.file_provenance_s16 import allow_file_proposal
-            source_check = allow_file_proposal(request, route.tool, route.arguments)
+            source_check = allow_file_proposal(request, tool, arguments)
             if not source_check.accepted:
                 print("[Satou] H16: nama file dalam proposal tidak terbukti "
                       "berasal dari permintaan baca isi pengguna. Tidak dijalankan.")
                 return True
-        print(f"[Satou] Usulan tool: {route.tool}")
-        print("Parameter:", json.dumps(route.arguments, ensure_ascii=False))
-        if route.tool == "screen_find":
+        print(f"[Satou] Usulan tool: {tool}")
+        print("Parameter:", json.dumps(arguments, ensure_ascii=False))
+        if tool == "screen_find":
             from satou.tools.ui_accessibility import validate_ui_query
             # Final boundary: even if a future planner accidentally returns
             # an unsafe query, do not interpolate it into a slash command.
             try:
-                if set(route.arguments) != {"query"}:
+                if set(arguments) != {"query"}:
                     raise ValueError("Unexpected screen parameters")
-                raw_query = route.arguments["query"]
+                raw_query = arguments["query"]
                 if (type(raw_query) is not str
                         or any(ord(ch) < 32 for ch in raw_query)
                         or '"' in raw_query or "\\" in raw_query):
@@ -667,25 +680,21 @@ def handle_command(command: str, ai: Assistant) -> bool:
             except (EOFError, OSError, KeyboardInterrupt):
                 print("[Satou] Terminal tidak tersedia; pencarian layar dibatalkan.")
             return True
-        try:
-            registry.validate(route.tool, route.arguments)
-        except ValueError:
-            print("[Satou] Proposal tidak valid. Tidak ada tool dijalankan.")
-            return True
-        ai.memory.audit_tool(route.tool, "proposed")
+        ai.memory.audit_tool(preview.tool, "proposed")
         print("[Satou] Tool baca-saja dapat memuat informasi workspace lokal.")
-        if not require_exact_terminal_token("Izinkan menjalankan tool baca-saja ini? ketik YA: "):
-            ai.memory.audit_tool(route.tool, "denied")
+        accepted = require_exact_terminal_token("Izinkan menjalankan tool baca-saja ini? ketik YA: ")
+        if not gateway.approve(preview, terminal_accepted=accepted):
+            ai.memory.audit_tool(preview.tool, "denied")
             print("[Satou] Tool dibatalkan.")
             return True
-        ai.memory.audit_tool(route.tool, "approved")
+        ai.memory.audit_tool(preview.tool, "approved")
         try:
-            result = registry.execute(route.tool, route.arguments)
+            result = gateway.execute(preview)
         except (ValueError, OSError, UnicodeError):
-            ai.memory.audit_tool(route.tool, "failed")
+            ai.memory.audit_tool(preview.tool, "failed")
             print("[Satou] Tool gagal; lihat izin dan parameter lokal.")
             return True
-        ai.memory.audit_tool(route.tool, "completed")
+        ai.memory.audit_tool(preview.tool, "completed")
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command.startswith('/ask '):
         import json
@@ -699,33 +708,42 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("Satou tidak menemukan tool read-only yang sesuai. "
                   "Coba percakapan biasa atau /tools.")
             return True
+        try:
+            gateway = ToolPermissionGateway(
+                registry, plan.name, plan.arguments,
+                available=lambda: getattr(ai.settings, "assistant_enabled", True),
+            )
+            preview = gateway.preview
+        except (ValueError, TypeError):
+            print("[Satou] Proposal tidak valid. Tidak ada tool dijalankan.")
+            return True
         if getattr(s, "read_file_provenance_guard_enabled", False):
             from satou.tools.file_provenance_s16 import allow_file_proposal
-            source_check = allow_file_proposal(request, plan.name, plan.arguments)
+            source_check = allow_file_proposal(request, preview.tool, preview.arguments)
             if not source_check.accepted:
                 print("[Satou] H16: path baca file belum didukung bukti "
                       "permintaan eksplisit. Tool tidak dijalankan.")
                 return True
-        ai.memory.audit_tool(plan.name, "proposed")
-        print(f"[Satou] Rencana tool: {plan.name}")
-        print("Parameter:", json.dumps(plan.arguments, ensure_ascii=False))
+        ai.memory.audit_tool(preview.tool, "proposed")
+        print(f"[Satou] Rencana tool: {preview.tool}")
+        print("Parameter:", json.dumps(preview.arguments, ensure_ascii=False))
         print("Alasan:", plan.reason or "(tidak ada)")
         print("Tool ini hanya membaca informasi lokal dan dapat menampilkan isi file.")
         # Explicit human input. No approval is inferred from LLM or microphone.
         from satou.tools.terminal_confirmation_s15 import require_exact_terminal_token
-        if not require_exact_terminal_token("Setujui menjalankan tool ini? ketik YA: "):
-            ai.memory.audit_tool(plan.name, "denied")
+        accepted = require_exact_terminal_token("Setujui menjalankan tool ini? ketik YA: ")
+        if not gateway.approve(preview, terminal_accepted=accepted):
+            ai.memory.audit_tool(preview.tool, "denied")
             print("[Satou] Tool dibatalkan; tidak ada tool yang dijalankan.")
             return True
-        ai.memory.audit_tool(plan.name, "approved")
+        ai.memory.audit_tool(preview.tool, "approved")
         try:
-            # Validation is performed again at execution, after approval.
-            result = registry.execute(plan.name, plan.arguments)
+            result = gateway.execute(preview)
         except (ValueError, OSError, UnicodeError) as exc:
-            ai.memory.audit_tool(plan.name, "failed")
+            ai.memory.audit_tool(preview.tool, "failed")
             print(f"[Satou] Tool gagal: {exc}")
             return True
-        ai.memory.audit_tool(plan.name, "completed")
+        ai.memory.audit_tool(preview.tool, "completed")
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command.startswith('/tool '):
         import json
