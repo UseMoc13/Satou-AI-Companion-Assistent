@@ -68,7 +68,7 @@ internal sealed class AvatarCategoryMenu : Form
             AvatarCategoryLayout.PreferAdjacent(anchor, Size, work, P(10)),
             Size, work, P(8));
 
-        var (title, _, glyph) = CategoryLabel(category);
+        var (title, glyph) = CategoryLabel(category);
         // Fixed header and independent scrolling body: always reveal the
         // very first action, including when opened above the taskbar.
         var heading = new Panel {
@@ -154,16 +154,16 @@ internal sealed class AvatarCategoryMenu : Form
         };
     }
 
-    internal static (string Title, string Subtitle, string Glyph) CategoryLabel(
+    internal static (string Title, string Glyph) CategoryLabel(
         AvatarRadialCategory category) => category switch
     {
-        AvatarRadialCategory.Pose => ("Pose & Gerakan", "Atur pose dan perilaku avatar", "✦"),
-        AvatarRadialCategory.Tools => ("Assistant Tools", "Aksi berjalan melalui izin backend", "⚒"),
-        AvatarRadialCategory.Productivity => ("Productivity", "Jadwal, catatan, dan tugas lokal", "▣"),
-        AvatarRadialCategory.ChatVoice => ("Chat & Voice", "Berinteraksi dengan Satou atau Capri", "◉"),
-        AvatarRadialCategory.Character => ("Character", "Identitas dan sesi companion", "★"),
-        AvatarRadialCategory.Settings => ("Settings", "Pengaturan desktop companion", "⚙"),
-        _ => ("Menu", "Kategori tidak dikenal", "•")
+        AvatarRadialCategory.Pose => ("Pose & Gerakan", "✦"),
+        AvatarRadialCategory.Tools => ("Assistant Tools", "⚒"),
+        AvatarRadialCategory.Productivity => ("Productivity", "▣"),
+        AvatarRadialCategory.ChatVoice => ("Chat & Voice", "◉"),
+        AvatarRadialCategory.Character => ("Character", "★"),
+        AvatarRadialCategory.Settings => ("Settings", "⚙"),
+        _ => ("Menu", "•")
     };
 
     private void Execute(AvatarCategoryItem item)
