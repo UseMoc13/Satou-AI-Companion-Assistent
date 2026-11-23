@@ -188,10 +188,12 @@ class H17TerminalOwnerTests(unittest.TestCase):
         ticket = self.start()
         self.clock.value = 99.0
         self.assertEqual(self.gate.state(session=self.session, ticket=ticket), "expired")
-        with self.assertRaises(ValueError):
-            TerminalOwnerReviewH17(
-                workspace=self.workspace, clock=lambda: float("nan")
-            ).begin(session="missing", text=self.request)
+        faulty = TerminalOwnerReviewH17(
+            workspace=self.workspace, clock=lambda: float("nan"),
+        )
+        bad_session = faulty.open_session()
+        with self.assertRaisesRegex(ValueError, "Invalid monotonic clock"):
+            faulty.begin(session=bad_session, text=self.request)
         with self.assertRaises(ValueError):
             TerminalOwnerReviewH17(
                 workspace=self.workspace, ttl_seconds=0,
