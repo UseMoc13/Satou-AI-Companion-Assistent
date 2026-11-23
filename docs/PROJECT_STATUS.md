@@ -1090,3 +1090,66 @@ geometri dalam JavaScript untuk 6 bentuk menunjukkan: center 0 hit,
 6 titik tengah sektor tepat satu hit, 6 celah antar sektor 0 hit,
 900 sampel sudut tanpa overlap. Ini tidak menggantikan build .NET,
 pengujian GDI+ dan mouse Windows yang belum dilakukan pada branch R4.
+
+
+## UI-R4B — Koreksi visual: detached Persona Burst Collage
+
+**Alasan revisi:** owner melaporkan screenshot UI-R4 masih terlihat
+seperti cincin. Penyebabnya: \`CreateSlice\` menggambar enam bilah
+berdasarkan sudut 60 derajat dengan busur/garis radius dalam yang sama,
+sehingga gerigi di luar tidak benar-benar mengubah layout menjadi
+kolase acak seperti gambar referensi.
+
+**Perubahan di branch**
+\`feature/s13-ui-r4b-persona-burst-collage\`:
+- \`PersonaShatterGeometry\` tidak lagi memiliki sektor, busur,
+  \`CreateSlice\`, atau annulus. Setiap kategori sekarang sebuah
+  \`PersonaBurstCard\` dengan *koordinat, radius, ukuran, kemiringan*
+  berbeda, dan bentuk kartu enam titik bersudut/tak beraturan.
+- \`DrawShatterFrame\` tidak membuat wedge. Ia menggambar potongan
+  merah dekoratif yang memancar dari pusat, *enam banner hitam/putih
+  dengan backplate merah* berposisi tidak simetris, huruf Arial
+  bold/italic berskala besar dan sedikit nomor label. Tidak ada
+  lingkaran luar atau garis pembatas sektor. Area avatar tetap
+  transparan secara default dan dilindungi dari drawing oleh
+  \`Graphics.SetClip(..., CombineMode.Exclude)\`.
+- Hit testing memakai \`CreatePlate\` yang sama dengan renderer
+  depan; bukan hit-test radius/sudut terdekat. Ini tidak menambah
+  permission atau memengaruhi dispatcher Python. Di sela kartu,
+  tengah avatar, dan di luar seluruh kartu adalah cancel.
+  Jika ada overlap, kartu yang digambar belakangan dipilih.
+- Hover memperbesar/menjauhkan banner hanya secara visual;
+  hit area precomputed yang stabil tidak berubah. Tooltip/palette
+  dan klik kanan singkat tidak diubah.
+- Nested menu row dan scrollbar khusus sekarang menganggap
+  \`persona_shatter\` sebagai varian Persona (sebelumnya sempat
+  jatuh ke gaya non-Persona).
+- Tes sumber \`tests/test_ui_r4_persona_shatter.py\` diganti:
+  sekarang 14 tests, termasuk pemeriksaan numerik geometri
+  untuk memastikan pusat avatar kosong, 6 label dapat diklik
+  secara independen, dan layout tidak berupa cincin yang tersambung.
+- Tema \`persona\` ring, \`cyberpunk\` dan \`normal\` tetap utuh.
+  Shatter adalah pilihan terpisah di Settings.
+
+Windows owner sebelumnya: **UI-R4 57 source tests OK, H21 FULL
+2326 OK**, berdasarkan hasil yang dikirim owner. Itu adalah baseline
+R4, **bukan** hasil validasi R4B. R4B masih harus di-build dan
+diuji pada Windows 11.
+
+**Uji Windows:**
+
+\`\`\`powershell
+git fetch origin
+git switch --track origin/feature/s13-ui-r4b-persona-burst-collage
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -p "test_ui_r*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+python main.py --voice --avatar --character capri
+\`\`\`
+
+Pilih tema \`Persona-inspired / Shattered Burst\`, tahan klik kanan
+pada avatar, lalu lepaskan kursor di tiap banner, sela banner,
+avatar, dan luar menu. Periksa teks bergerak/hit test tepat,
+menu box panjang/scroll, transparansi, avatar tetap terlihat,
+serta tepi layar dan DPI 100%/150%. Kirim screenshot hasil
+sebelum menyatakan desain selesai.
