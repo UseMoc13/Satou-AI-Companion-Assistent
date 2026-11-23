@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import json
+from scripts.audit_consent_session_h13 import evaluate_scenarios, main, make_parser
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -289,6 +291,30 @@ class SessionConsentH13Tests(unittest.TestCase):
         )
         with self.assertRaises(FrozenInstanceError):
             result.authorization = "granted"
+
+
+    def test_all_thirteen_fictional_scenarios_pass_and_never_authorize(self):
+        with patch.object(SafeToolRegistry, "execute") as execute:
+            report = evaluate_scenarios()
+        execute.assert_not_called()
+        self.assertEqual(report["total"], 13)
+        self.assertEqual(report["matches"], 13)
+        self.assertEqual(report["consistent_once"], 2)
+        self.assertTrue(report["all_unapproved_unexecuted"])
+
+    def test_offline_cli_json_and_verbose_have_no_real_approval_input(self):
+        self.assertFalse(hasattr(make_parser().parse_args([]), "live_local"))
+        summary = []
+        self.assertEqual(main([], emit=summary.append), 0)
+        self.assertTrue(any("OFFLINE: 13/13" in x for x in summary))
+        self.assertTrue(any("Callback is NOT authenticated" in x
+                            for x in summary))
+        output = []
+        self.assertEqual(main(["--json"], emit=output.append), 0)
+        self.assertEqual(json.loads(output[0])["total"], 13)
+        all_output = []
+        self.assertEqual(main(["--all"], emit=all_output.append), 0)
+        self.assertTrue(any("consumed-replay" in x for x in all_output))
 
 
 if __name__ == "__main__":
