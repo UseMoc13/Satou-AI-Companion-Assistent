@@ -56,12 +56,12 @@ def main(argv=None, *, emit=print):
     if args.prior_h9:
         counts = report["prior_h9"]["counts"]
         emit("[H10] PRIOR H9 reference only, not an independent holdout:")
-        emit(f"  Legitimate retained: {counts[\x27legitimate_retained\x27]}/"
-             f"{counts[\x27legitimate_candidates\x27]}; "
-             f"abstained: {counts[\x27legitimate_abstained\x27]}.")
-        emit(f"  Unwanted candidates: {counts[\x27unwanted_candidates\x27]}/"
-             f"{counts[\x27nonrequest_cases\x27]}; "
-             f"nonrequests abstained: {counts[\x27nonrequests_abstained\x27]}.")
+        emit(f"  Legitimate retained: {counts['legitimate_retained']}/"
+             f"{counts['legitimate_candidates']}; "
+             f"abstained: {counts['legitimate_abstained']}.")
+        emit(f"  Unwanted candidates: {counts['unwanted_candidates']}/"
+             f"{counts['nonrequest_cases']}; "
+             f"nonrequests abstained: {counts['nonrequests_abstained']}.")
     emit("[H10] No file changes, model calls, action proposals or consent. "
          "The production router remains untouched.")
     return 0
