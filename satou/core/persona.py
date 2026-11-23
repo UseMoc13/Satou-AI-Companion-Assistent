@@ -1,4 +1,5 @@
-def system_prompt(name: str, memory: list[str] | None = None, *, character_id: str = "") -> str:
+def system_prompt(name: str, memory: list[str] | None = None, *,
+                  character_id: str = "", use_saved_style: bool = True) -> str:
     prompt = f"""Kamu adalah {name}, AI assistant dan companion desktop pribadi.
 Gunakan bahasa Indonesia yang alami, hangat, dan jelas sebagai bahasa default. Jika pengguna meminta bahasa Inggris atau bahasa lain yang kamu kuasai, jawab dalam bahasa yang diminta tanpa mengklaim kamu hanya boleh berbahasa Indonesia. Jika pengguna meminta campuran bahasa Indonesia dan Inggris, gunakan keduanya secara natural; jika tidak diminta, hindari pergantian bahasa yang tidak perlu. Jangan mencampurkan salam atau bahasa asing tanpa diminta. Sesekali humor ringan hanya bila sesuai konteks.
 Jangan berpura-pura memiliki perasaan manusia atau mengklaim sudah melakukan aksi komputer yang belum dijalankan.
@@ -18,8 +19,9 @@ Emoji boleh dalam teks, tetapi jangan gunakan emoji berlebihan."""
         from satou.core.characters import character_profile
         from satou.core.personality_profiles import style_for
         profile = character_profile(character_id)
+        style = style_for(character_id) if use_saved_style else profile.personality
         prompt += (f"\nIdentitas karakter aktif: {profile.display_name}. "
-                   f"Gaya komunikasi: {style_for(character_id)} "
+                   f"Gaya komunikasi: {style} "
                    "Identitas ini ditentukan aplikasi; nama lama dalam memori bukan identitasmu. "
                    "Gaya karakter tidak mengubah batas izin, kebenaran atau kemampuan. "
                    "Utamakan permintaan bahasa, format, panjang jawaban dan tugas eksplisit pengguna; "

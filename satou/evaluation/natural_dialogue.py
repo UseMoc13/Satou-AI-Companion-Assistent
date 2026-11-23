@@ -18,6 +18,7 @@ from time import perf_counter
 
 from satou.core.assistant import Assistant
 from satou.core.character_session import configure_character
+from satou.core.persona import system_prompt
 from satou.memory.perception_ledger import PerceptionLedger
 from satou.memory.perception_signals import PerceptionSignals
 from satou.settings import Settings
@@ -167,9 +168,17 @@ def validate_loopback_url(url: str) -> str:
     return url.rstrip("/")
 
 
-def _synthetic_assistant(root: Path, scenario: DialogueScenario,
-                         *, url: str, model: str,
-                         character_id: str = "satou") -> Assistant:
+class _SyntheticAssistant(Assistant):
+    def _system_prompt(self, context):
+        return system_prompt(self.settings.name, context,
+                             character_id=self.settings.character_id, use_saved_style=False)
+
+
+def create_synthetic_assistant(root: Path, *, url: str, model: str,
+                               character_id: str = "satou", initiative_mode: str = "off",
+                               topic_tracking_enabled: bool = False,
+                               perception_enabled: bool = False) -> Assistant:
+    """Create a character with built-in style and storage under the fixture root."""
     if character_id not in {"satou", "capri"}:
         raise ValueError("Unsupported synthetic character")
     settings = configure_character(Settings(
@@ -186,12 +195,11 @@ def _synthetic_assistant(root: Path, scenario: DialogueScenario,
         memory_auto_save_enabled=False,
         conversation_log=False,
         knowledge_enabled=False,
-        topic_tracking_enabled=True,
+        topic_tracking_enabled=topic_tracking_enabled,
         topic_categories="projects,studies,work,coding,games",
         topic_retention_days=7,
-        perception_enabled=(
-            scenario.rejected_perception or scenario.tentative_perception),
-        initiative_mode=scenario.mode,
+        perception_enabled=perception_enabled,
+        initiative_mode=initiative_mode,
         profile=False,
         screen_capture_enabled=False,
         screen_ocr_enabled=False,
@@ -199,7 +207,17 @@ def _synthetic_assistant(root: Path, scenario: DialogueScenario,
         web_cache_enabled=False,
         web_search_mode="off",
     ), character_id)
-    assistant = Assistant(settings)
+    return _SyntheticAssistant(settings)
+
+
+def _synthetic_assistant(root: Path, scenario: DialogueScenario,
+                         *, url: str, model: str,
+                         character_id: str = "satou") -> Assistant:
+    assistant = create_synthetic_assistant(
+        root, url=url, model=model, character_id=character_id,
+        topic_tracking_enabled=True, initiative_mode=scenario.mode,
+        perception_enabled=scenario.rejected_perception or scenario.tentative_perception,
+    )
     if scenario.prior_topic:
         seed = _SEED[scenario.prior_topic]
         tracker = assistant._topic_tracker()

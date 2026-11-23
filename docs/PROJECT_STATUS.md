@@ -15,8 +15,10 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
   Codex sebelumnya ditemukan di commit `ce733c2`, anak langsung H20.
   Saat audit awal hanya ada satu worktree, bersih, tanpa stash. Branch H21
   tersedia di GitHub. Ref H20 tetap di `d52cad5`.
-- Branch aktif `feature/s13-d2d3h22-dialogue-recall`, bercabang dari
-  dokumentasi hasil Windows H21 di `920ec4a`.
+- Branch recall `feature/s13-d2d3h22-dialogue-recall` memuat
+  implementasi H22 dan validasi Windows di `9d699e0`.
+- Branch aktif `feature/s13-d2d3h23-character-dialogue-review`
+  dimulai dari `9d699e0`.
 
 ## Arsitektur yang ada
 
@@ -172,12 +174,48 @@ python -m unittest discover -s tests -p "test_dialogue_recall_s13_d2a_1.py" -v
 python -m scripts.run_h21_validation --mode full --deep
 ```
 
+## H23 — Review percakapan Satou dan Capri dengan Ollama lokal
+
+Skenario terisolasi menjalankan prompt gaya yang sama untuk kedua
+karakter, mencatat jadwal berbeda, dan memberi koreksi jadwal ke Satou.
+Setelah membuat ulang instance asisten, skenario memeriksa bahwa Satou
+mengutip koreksi dan Capri mengutip riwayatnya sendiri. Lima giliran
+memakai jalur chat model dan dua giliran memakai recall langsung.
+
+Evaluator memakai database sementara, persona bawaan, dan prompt
+sintetis. Mode pratinjau menampilkan skenario tanpa menghubungi Ollama.
+Mode `--live-local` memeriksa bahwa model sudah terpasang di Ollama pada
+loopback, lalu menolak tag atau metadata model remote. Evaluator
+percakapan sintetis sebelumnya juga kini memakai persona bawaan,
+sehingga profil gaya dari workspace pengguna berada di luar prompt.
+
+Bandingkan balasan `satou-style` dan `capri-style` untuk menilai apakah
+keduanya relevan, terasa wajar, dan punya gaya yang berbeda. Pemeriksaan
+otomatis hanya memeriksa jalur respons, kutipan recall, dan isolasi
+riwayat. Durasi per giliran mencakup `Assistant.reply`; pengukuran
+latensi STT dan TTS tetap terpisah.
+
+Linux mencatat 120 tes dialogue dan 2.169 tes regresi penuh lulus tanpa
+skip. Audit mock H14–H17 lulus 243/243 dan invariants H7–H13 terpenuhi.
+Skenario H23 dieksekusi melalui HTTP loopback dengan respons Ollama
+simulasi. Pengukuran Windows dengan model terpasang masih terbuka.
+
+```powershell
+# Pratinjau tanpa model
+python -m scripts.evaluate_character_dialogue
+
+# Pakai tag lokal yang sudah tersedia dari ollama list
+python -m scripts.evaluate_character_dialogue --live-local --model gemma3:4b
+
+python -m unittest discover -s tests -p "test_character_dialogue_h23.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+```
+
 ## Roadmap aktif
 
-1. **Nilai percakapan dan memory dengan model live.** Gunakan
-   skenario beberapa giliran, koreksi memory, dan pergantian
-   karakter. Nilai naturalness, relevansi, dan perbedaan
-   karakter dengan review manusia.
+1. **Coba H23 di Windows dengan model lokal.** Tinjau relevansi dan
+   perbedaan gaya pada prompt yang sama, lalu gunakan temuan nyata
+   untuk memutuskan apakah persona atau alur recall perlu diperbaiki.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji
