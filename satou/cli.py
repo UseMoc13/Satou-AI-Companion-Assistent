@@ -592,6 +592,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
     elif command == '/route' or command.startswith('/route '):
         import json
         from satou.tools.structured_router_s10 import propose_structured_route
+        from satou.tools.terminal_confirmation_s15 import require_exact_terminal_token
         if not getattr(s, "structured_tool_router_enabled", False):
             print("[Satou] Structured Router nonaktif. Atur "
                   "SATOU_STRUCTURED_TOOL_ROUTER_ENABLED=true.")
@@ -640,7 +641,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
                   "Pastikan target pencarian sesuai.")
             if route.inferred:
                 print("[Satou] Target disimpulkan model, bukan teks literal pengguna.")
-            if input("Setujui target? ketik TARGET: ").strip() != "TARGET":
+            if not require_exact_terminal_token("Setujui target? ketik TARGET: ", expected="TARGET"):
                 print("[Satou] Dibatalkan. Tidak ada akses layar.")
                 return True
             handle_command('/screen find "' + query + '"', ai)
@@ -652,7 +653,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
             return True
         ai.memory.audit_tool(route.tool, "proposed")
         print("[Satou] Tool baca-saja dapat memuat informasi workspace lokal.")
-        if input("Izinkan menjalankan tool baca-saja ini? ketik YA: ").strip() != "YA":
+        if not require_exact_terminal_token("Izinkan menjalankan tool baca-saja ini? ketik YA: "):
             ai.memory.audit_tool(route.tool, "denied")
             print("[Satou] Tool dibatalkan.")
             return True
@@ -683,8 +684,8 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print("Alasan:", plan.reason or "(tidak ada)")
         print("Tool ini hanya membaca informasi lokal dan dapat menampilkan isi file.")
         # Explicit human input. No approval is inferred from LLM or microphone.
-        response = input("Setujui menjalankan tool ini? ketik YA: ").strip()
-        if response != "YA":
+        from satou.tools.terminal_confirmation_s15 import require_exact_terminal_token
+        if not require_exact_terminal_token("Setujui menjalankan tool ini? ketik YA: "):
             ai.memory.audit_tool(plan.name, "denied")
             print("[Satou] Tool dibatalkan; tidak ada tool yang dijalankan.")
             return True
