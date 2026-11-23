@@ -90,7 +90,8 @@ class TerminalOwnerReviewH17:
     def begin(self, *, session: str, text: str,
               review: ActionReview | None = None) -> str:
         """Bind an existing H11 *read-only* proposal and request to a ticket."""
-        if type(text) is not str or not 4 <= len(text) <= 1000:
+        if (type(text) is not str or not 4 <= len(text) <= 1000
+                or any(ord(c) < 32 or ord(c) == 127 for c in text)):
             raise ValueError("Invalid request")
         with self._lock:
             owner = self._sessions.get(session)
@@ -105,6 +106,7 @@ class TerminalOwnerReviewH17:
                     or review.intent.route != "local_read"
                     or review.proposal is None
                     or review.proposal.tool not in ("system_status", "workspace_files")
+                    or review.proposal.arguments != ()
                     or review.authorization != "not_granted"
                     or review.execution != "not_performed"):
                 raise ValueError("No eligible H11 read-only proposal")
