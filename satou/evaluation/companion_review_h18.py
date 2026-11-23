@@ -30,7 +30,7 @@ def load_reviews(path: Path) -> tuple[list[dict], bytes]:
     if not 1 <= len(raw) <= 2_000_000:
         raise ValueError("Review file must be between 1 and 2,000,000 bytes")
     try:
-        lines = raw.decode("utf-8").splitlines()
+        lines = raw.decode("utf-8-sig").splitlines()
     except UnicodeError as exc:
         raise ValueError("Review file must be valid UTF-8") from exc
     if not 1 <= len(lines) <= 5000:
