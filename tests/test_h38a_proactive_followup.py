@@ -282,6 +282,34 @@ class H38AProactiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.inbox.snooze(1, seconds=12)
 
+
+    def test_private_secret_claim_cannot_be_watched(self):
+        cid = self.claim("API_KEY=private-secret-value should never be announced.")
+        with self.assertRaises(ValueError):
+            self.inbox.watch(cid, now=NOW)
+        self.assertEqual(self.inbox.stats()["waiting"], 0)
+
+    def test_missing_review_schema_never_created_by_idle_peek(self):
+        with TemporaryDirectory() as root:
+            other = KnowledgeStore(Path(root))
+            ClaimStore(other)
+            inbox = ProactiveKnowledgeInbox(Path(root), other)
+            with other._connect() as db:
+                before = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='knowledge_evidence_reviews'"
+                ).fetchone()
+            self.assertIsNone(before)
+            self.assertEqual(inbox.refresh_local_reviews(now=NOW)["checked"], 0)
+            self.assertIsNone(inbox.peek(
+                mode="requested", now=NOW, idle_seconds=120,
+                local_hour=14, voice_idle=True, user_busy=False,
+            ))
+            with other._connect() as db:
+                after = db.execute(
+                    "SELECT 1 FROM sqlite_master WHERE name='knowledge_evidence_reviews'"
+                ).fetchone()
+            self.assertIsNone(after)
+
     def test_inbox_database_has_only_ids_and_state_not_facts(self):
         cid = self.claim("This Is A Private Synthetic Claim Used Only In Test.")
         self.inbox.watch(cid, now=NOW)
