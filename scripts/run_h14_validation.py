@@ -25,6 +25,7 @@ _TESTS = {
     "h17": "test_h1[4567]_*.py",  # one process: H14 through H17
     "h18": "test_h1[45678]_*.py",  # one process: H14 through H18
     "h19": "test_h1[456789]_*.py",  # one process: H14 through H19
+    "h20": "test_h20_*.py",  # special one-process H14-H20 suite below
     "full": "test_*.py",
 }
 _TEST_SUMMARY = re.compile(r"Ran\s+(\d+)\s+tests?\s+in\s+([0-9.]+)s")
@@ -37,10 +38,13 @@ def run_suite(mode: str, *, timeout: int = 240) -> dict:
         raise ValueError("Unknown test mode")
     if type(timeout) is not int or not 1 <= timeout <= 900:
         raise ValueError("Invalid timeout")
-    cmd = [
-        sys.executable, "-m", "unittest", "discover", "-s", "tests",
-        "-p", _TESTS[mode], "-q",
-    ]
+    if mode == "h20":
+        cmd = [sys.executable, "-m", "scripts.h20_one_process_tests"]
+    else:
+        cmd = [
+            sys.executable, "-m", "unittest", "discover", "-s", "tests",
+            "-p", _TESTS[mode], "-q",
+        ]
     started = time.monotonic()
     try:
         completed = subprocess.run(
