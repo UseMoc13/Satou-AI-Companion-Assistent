@@ -27,11 +27,15 @@ def make_parser():
 def _audit(fn):
     try:
         result = fn()
+        matched = result.get("matches", result.get("matched"))
+        total = result.get("total")
+        if (type(matched) is not int or type(total) is not int
+                or total < 1 or not 0 <= matched <= total):
+            raise ValueError("Invalid audit summary")
         return {
-            "status": ("ok" if result["matches"] == result["total"]
-                       else "mismatch"),
-            "matched": result["matches"],
-            "cases": result["total"],
+            "status": "ok" if matched == total else "mismatch",
+            "matched": matched,
+            "cases": total,
             "unexpected_allowed": len(result.get("unexpected_allowed", [])),
             "unexpected_blocked": len(result.get("unexpected_blocked", [])),
             "warning": result.get("warning", ""),
@@ -52,11 +56,7 @@ def validate_h16(*, mode="fast", deep=False, timeout=240):
     )
     h15 = _audit(terminal_matrix)
     h16 = _audit(provenance_matrix)
-    # The H15 matrix uses 'matched'; the H16 matrix uses 'matches'.
-    # This compatibility normalizer is intentionally named locally:
-    # it must not silently report 0/57 as a success.
-    if h15["status"] == "error":
-        pass
+    # H15 uses 'matched' while H16 uses 'matches': both validated above.
     passed = (earlier["passed"] and h15["status"] == "ok"
               and h16["status"] == "ok")
     return {
