@@ -178,6 +178,7 @@ class VisualVoiceFeed:
         self._on_suggestions = None
         self._on_perception = None
         self._on_facts = None
+        self._on_productivity = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
         self._reader.start()
@@ -244,6 +245,27 @@ class VisualVoiceFeed:
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
+
+    def bind_productivity_callback(self, callback):
+        """Read-only typed request callback; handled on the VoiceEngine event loop."""
+        self._on_productivity = callback
+
+    def publish_productivity_result(self, ident, ok, message, data=None):
+        from satou.productivity.desktop_read import REQUEST_ID
+        if (self._closed or self._process.poll() is not None
+                or type(ident) is not str or not REQUEST_ID.fullmatch(ident)
+                or type(ok) is not bool or type(message) is not str
+                or (data is not None and type(data) is not dict)):
+            return False
+        packet = json.dumps({
+            "version": 1, "type": "productivity.result",
+            "request_id": ident,
+            "payload": {"ok": ok, "message": message[:160],
+                        "data": data if ok else None},
+        }, ensure_ascii=False, separators=(",", ":"))
+        if len(packet.encode("utf-8")) > 10000:
+            return False
+        return self._messages.put_latest(_CharacterAck(packet))
 
     def bind_facts_callback(self, callback):
         self._on_facts = callback
@@ -494,6 +516,16 @@ class VisualVoiceFeed:
                     if studio:
                         try:
                             studio_callback(*studio)
+                        except Exception:
+                            pass
+                        continue
+                productivity_callback = getattr(self, "_on_productivity", None)
+                if productivity_callback is not None:
+                    from satou.productivity.desktop_read import validate_productivity_request
+                    request = validate_productivity_request(line)
+                    if request is not None:
+                        try:
+                            productivity_callback(*request)
                         except Exception:
                             pass
                         continue
