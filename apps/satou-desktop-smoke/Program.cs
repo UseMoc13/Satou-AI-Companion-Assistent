@@ -259,6 +259,40 @@ try
         ["SATOU_SUPERTONIC_VOICE"] = "F6",
     }, out _), "unsupported Supertonic voice rejected");
 
+    var choices = ChatChoices.FromAnswer("Ini beberapa saran:\r\n\r\n1. **Baca komik:** Pilih satu bab.\r\n2. Main puzzle sebentar.\r\n\r\nMana yang menarik?");
+    Verify(choices.Count == 2 && choices[0].Label == "Baca komik" &&
+        choices[0].FollowUp.Contains("Baca komik: Pilih satu bab.", StringComparison.Ordinal) &&
+        choices[0].OpenTool == ChatChoices.Tool.None,
+        "a proposed numbered choice carries its full context to ordinary chat");
+    var toolChoices = ChatChoices.FromAnswer("Ini pilihannya:\n1. **Buat jadwal**: Tentukan waktu.\n2) **Buat catatan:** Simpan idenya.\n3. Lihat jadwal.");
+    Verify(toolChoices.Count == 3 && toolChoices[0].OpenTool == ChatChoices.Tool.Calendar &&
+        toolChoices[1].OpenTool == ChatChoices.Tool.Notes && toolChoices[2].OpenTool == ChatChoices.Tool.None,
+        "only fixed choice labels can open local editors");
+    Verify(ChatChoices.FromAnswer("Daftar provinsi:\n1. Aceh\n2. Bali").Count == 0 &&
+        ChatChoices.FromAnswer("Saran langkah-langkah:\n1. Buka aplikasi\n2. Tekan Enter").Count == 0 &&
+        ChatChoices.FromAnswer("Opsi:\n1. /tool x\n2. Menulis").Count == 0 &&
+        ChatChoices.FromAnswer("Opsi:\n1. Memasak\n2. [Baca](https://example.org)").Count == 0 &&
+        ChatChoices.FromAnswer("Opsi:\n1. Membaca\n3. Menulis").Count == 0,
+        "informational lists, procedures and command-like entries do not offer choices");
+    var calendarStart = new DateTime(2027, 3, 16, 15, 30, 0);
+    var calendarZone = TimeZoneInfo.CreateCustomTimeZone("Synthetic +07", TimeSpan.FromHours(7), "Synthetic +07", "Synthetic +07");
+    var calendarDraft = CalendarDraft.Build("Simulasi; uji, jadwal", calendarStart, 45, calendarZone);
+    Verify(calendarDraft.Contains("DTSTART:20270316T083000Z\r\nDTEND:20270316T091500Z\r\n", StringComparison.Ordinal) &&
+        calendarDraft.Contains("SUMMARY:Simulasi\\; uji\\, jadwal\r\n", StringComparison.Ordinal),
+        "calendar export encodes a local event as an escaped UTC calendar draft");
+    var calendarLong = CalendarDraft.Build(new string('é', 80), calendarStart, 45, calendarZone);
+    Verify(calendarLong.Contains("\r\n é", StringComparison.Ordinal) && calendarLong.Split("\r\n")
+        .All(line => System.Text.Encoding.UTF8.GetByteCount(line) <= 75),
+        "calendar export folds UTF-8 without splitting a character");
+    var calendarPath = Path.Combine(root, "schedule.ics");
+    CalendarDraft.SaveNew(calendarPath, calendarDraft);
+    bool refusedOverwrite = false;
+    try { CalendarDraft.SaveNew(calendarPath, calendarLong); }
+    catch (IOException) { refusedOverwrite = true; }
+    Verify(refusedOverwrite && File.ReadAllText(calendarPath) == calendarDraft &&
+        !Directory.EnumerateFiles(root, ".satou-*.tmp").Any(),
+        "calendar export preserves an existing file and clears temporary files");
+
     Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "default chat preferences");
     var chat = ChatPreferences.Default with { RevealMode = "sync", SizeMode = "adaptive",
         Width = 620, Height = 380, RevealSpeed = 25, AutoOpenVoice = false };

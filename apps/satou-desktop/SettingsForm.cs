@@ -79,6 +79,9 @@ internal sealed class SettingsForm : Form
     private Action<string, JsonElement>? receivePerception;
     private readonly Func<Dictionary<string, object>, string?>? requestFacts;
     private Action<string, JsonElement>? receiveFacts;
+    private Action? selectMemoryLibrary;
+    internal void ShowMemoryLibrary() => selectMemoryLibrary?.Invoke();
+
     public void ApplyFactsResult(string id, JsonElement payload) => receiveFacts?.Invoke(id, payload);
     public void ApplyLibraryResult(string id, JsonElement payload) => receiveLibrary?.Invoke(id, payload);
     public void ApplySuggestionsResult(string id, JsonElement payload) => receiveSuggestions?.Invoke(id, payload);
@@ -230,7 +233,12 @@ internal sealed class SettingsForm : Form
         if (requestSuggestions != null) AddPage(BuildMemorySuggestions());
         if (requestSuggestions != null) AddPage(BuildTopicAwareness());
         if (requestPerception != null) AddPage(BuildPerceptionReview());
-        if (requestLibrary != null) AddPage(BuildMemoryLibrary());
+        if (requestLibrary != null)
+        {
+            int libraryIndex = pages.Count;
+            AddPage(BuildMemoryLibrary());
+            selectMemoryLibrary = () => SelectPage(libraryIndex);
+        }
         AddPage(BuildCapri());
         AddPage(BuildPoseCalibration());
         AddPage(BuildDock());

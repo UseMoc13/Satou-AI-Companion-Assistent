@@ -100,6 +100,8 @@ public sealed class AvatarForm : Form
     private readonly bool companionEnabled =
         (Environment.GetEnvironmentVariable("SATOU_COMPANION_ENABLED") ?? "true")
         .ToLowerInvariant() is "true" or "1" or "yes" or "on";
+    private readonly bool assistantEnabled =
+        Environment.GetEnvironmentVariable("SATOU_ASSISTANT_ENABLED") == "true";
     private readonly CompanionBehavior behavior = new();
     private readonly CapriLipSync lipSync = new();
     private readonly CapriDockTransition dockExit = new();
@@ -235,7 +237,10 @@ public sealed class AvatarForm : Form
             Screen.AllScreens.Select(screen => screen.WorkingArea).ToArray());
 
         // Right click always opens the minimal chat. Visual controls live in Settings.
-        chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root, characterName);
+        var researchProvider = assistantEnabled
+            ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_RESEARCH_PROVIDER") ?? "" : "";
+        chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root, characterName,
+            OpenChoiceTool, researchProvider, SendResearch);
         characterSwitchWatchdog.Tick += (_, _) => {
             characterSwitchWatchdog.Stop();
             if (pendingCharacterSwitch == null) return;
@@ -1986,6 +1991,24 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
+    private bool OpenChoiceTool(ChatChoices.Tool tool)
+    {
+        if (!assistantEnabled || managedPack == null || chatPanel?.CanSwitchCharacter != true)
+            return false;
+        switch (tool)
+        {
+            case ChatChoices.Tool.Notes:
+                ShowSettingsPanel();
+                settingsPanel!.ShowMemoryLibrary();
+                return true;
+            case ChatChoices.Tool.Calendar:
+                using (var draft = new CalendarDraftForm()) draft.ShowDialog(chatPanel);
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private void OpenSettingsPanel()
     {
         // The dock menu and the Chat settings button both toggle the same
@@ -1995,6 +2018,11 @@ public sealed class AvatarForm : Form
             settingsPanel.Hide();
             return;
         }
+        ShowSettingsPanel();
+    }
+
+    private void ShowSettingsPanel()
+    {
         if (settingsPanel == null || settingsPanel.IsDisposed)
             settingsPanel = new SettingsForm(
                 FindProjectRoot(),
@@ -2123,6 +2151,15 @@ public sealed class AvatarForm : Form
         return WriteGuiPacket(JsonSerializer.Serialize(new {
             version = 1, type = "chat.submit", request_id = requestId,
             payload = new { text = question },
+        }));
+    }
+
+    private bool SendResearch(string requestId, string question, string provider)
+    {
+        if (!assistantEnabled || pendingCharacterSwitch != null || pendingStudioRequest != null) return false;
+        return WriteGuiPacket(JsonSerializer.Serialize(new {
+            version = 1, type = "web.research", request_id = requestId,
+            payload = new { text = question, provider },
         }));
     }
 

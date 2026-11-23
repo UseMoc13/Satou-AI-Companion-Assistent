@@ -840,6 +840,36 @@ class VoiceEngine:
         finally:
             self.events.put(("done", cancel))
 
+    def _process_gui_research(self, request_id, question, cancel, feed):
+        from satou.tools.web_manager import search_with_consent
+
+        try:
+            notices = []
+            if cancel.is_set():
+                return
+            results = search_with_consent(
+                question, self.settings, exact_query=True,
+                approve=lambda _: "YA" if not cancel.is_set() else "",
+                emit=notices.append,
+            )
+            if cancel.is_set():
+                return
+            if not results:
+                feed.publish_result(request_id, notices[-1] if notices else
+                                    "Hasil web yang relevan belum ditemukan.", error=True)
+                return
+            answer = self.assistant.reply_with_web(question, results, cancel=cancel)
+            if not cancel.is_set():
+                sources = "\n".join(f"[{index}] {row.url}" for index, row in enumerate(results, 1))
+                feed.publish_result(request_id, f"{answer}\n\nSumber yang ditemukan\n{sources}")
+        except Exception as exc:
+            if not cancel.is_set():
+                feed.publish_result(request_id, f"Riset web gagal: {type(exc).__name__}.", error=True)
+        finally:
+            if cancel.is_set():
+                feed.publish_result(request_id, "Riset dibatalkan.", error=True)
+            self.events.put(("done", cancel))
+
     def _handle_character_switch(self, payload):
         # The UI can request identity only; the main loop decides. No tool
         # approval, model reload, inference, or speech starts on this path.
@@ -1249,18 +1279,28 @@ class VoiceEngine:
                 self._stop_recording(discard=True)
             self._cancel.set()
             return False
-        if action == "gui_chat":
+        if action in ("gui_chat", "gui_research"):
             # Only the Windows stdout reader can submit a validated tuple.
-            if not isinstance(payload, tuple) or len(payload) != 3:
+            research = action == "gui_research"
+            if not isinstance(payload, tuple) or len(payload) != (4 if research else 3):
                 return True
-            request_id, text, feed = payload
-            from satou.desktop_bridge.voice_feed import validate_gui_chat
+            request_id, text, *extra, feed = payload
+            if research and (feed is None or feed is not self._visual_feed):
+                return True
+            from satou.desktop_bridge.voice_feed import validate_gui_chat, validate_gui_research
             import json
+            data = {"text": text, "provider": extra[0]} if research else {"text": text}
             line = json.dumps({
-                "version": 1, "type": "chat.submit",
-                "request_id": request_id, "payload": {"text": text},
+                "version": 1, "type": "web.research" if research else "chat.submit",
+                "request_id": request_id, "payload": data,
             }, ensure_ascii=False)
-            if validate_gui_chat(line) != (request_id, text):
+            validate = validate_gui_research if research else validate_gui_chat
+            if validate(line) != (request_id, text, *extra):
+                return True
+            if research and (not getattr(self.settings, "assistant_enabled", True)
+                             or getattr(self.settings, "web_search_mode", "off") != "manual"
+                             or extra[0] != getattr(self.settings, "search_provider", "")):
+                feed.publish_result(request_id, "Riset web tidak tersedia pada sesi ini.", error=True)
                 return True
             if self.phase != VoicePhase.IDLE or (
                     self._worker is not None and self._worker.is_alive()):
@@ -1271,7 +1311,7 @@ class VoiceEngine:
             self._cancel = threading.Event()
             self.phase = VoicePhase.PROCESSING
             self._worker = threading.Thread(
-                target=self._process_gui_chat,
+                target=self._process_gui_research if research else self._process_gui_chat,
                 args=(request_id, text, self._cancel, feed),
                 daemon=True, name="satou-avatar-typed-chat",
             )

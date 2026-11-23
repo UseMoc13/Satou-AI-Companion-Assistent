@@ -27,8 +27,10 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
   persona Capri dan pemilihan model per karakter di `248055b`.
 - Branch `feature/s13-d2d3h27-contextual-suggestions` menambahkan
   instruksi saran kontekstual di `429829d`.
-- Branch aktif `feature/s13-d2d3h28-capri-playful-reaction`
-  dimulai dari `429829d`.
+- Branch `feature/s13-d2d3h28-capri-playful-reaction` menambahkan
+  emote Capri di `9ff295f`.
+- Branch aktif `feature/s13-d2d3h29-desktop-chat-choices`
+  dimulai dari `9ff295f`.
 
 ## Arsitektur yang ada
 
@@ -385,8 +387,10 @@ suara mengambil alih bila dimulai saat emote berlangsung.
 
 Di Linux, build lintas target WinForms dan 426 pemeriksaan smoke
 desktop lulus. Validasi Python mencatat 240 tes cepat, 2.184 tes
-regresi penuh, dan 243 kasus audit mock lulus. Tampilan dan playback
-audio pada WinForms masih perlu diperiksa di Windows.
+regresi penuh, dan 243 kasus audit mock lulus. Log Windows owner
+mengonfirmasi build, 426 smoke desktop, 240 tes cepat, dan 2.184 tes
+penuh (dua skip), serta sesi Capri dengan Gemma dan Supertonic.
+Owner memilih pose Classic sebagai acuan pengujian berikutnya.
 
 ```powershell
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
@@ -412,10 +416,54 @@ python main.py --voice --avatar --character capri
    pilihan game yang beragam dengan alasan singkat dan memakai
    preferensi tersimpan bila relevan.
 
+## H29 — Pilihan yang bisa diklik dan riset web di chat desktop
+
+Tombol **Pilihan** muncul untuk balasan terakhir yang selesai dan
+memuat dua hingga lima opsi bernomor dengan bahasa penawaran.
+Memilih saran mengirim pesan lanjutan lewat chat biasa. Saat Assistant
+aktif, label **Buat jadwal** membuka draf kalender lokal dengan judul,
+tanggal, jam, dan durasi. Pengguna memilih sendiri nama serta lokasi
+berkas `.ics` untuk diimpor ke aplikasi kalender. **Buat catatan**
+membuka Memory Library. Penyimpanan tetap melalui aksi pengguna di
+masing-masing editor.
+
+**Riset web** tersedia di panel chat jika Assistant aktif dan
+`SATOU_WEB_SEARCH_MODE=manual`. Klik tombol setelah mengetik kueri,
+lalu periksa kueri dan nama provider sebelum menyetujui. Backend
+menggunakan provider yang dikonfirmasi dan kueri yang ditampilkan.
+Jawaban memakai cuplikan yang lolos filter dan menampilkan URL
+sumber. Saat bukti relevan kosong, chat menampilkan informasi bahwa
+riset belum menghasilkan jawaban. Konfigurasi API dan kuota memakai
+pengaturan web yang sudah ada. Pesan biasa yang dikirim dengan Enter
+tetap menggunakan alur chat lokal.
+
+Di Linux, build lintas target WinForms dan 432 pemeriksaan smoke
+desktop lulus. Validasi Python mencatat 240 tes cepat, 2.187 tes
+regresi penuh, dan 243 kasus audit mock lulus. Riset desktop diuji
+dengan provider mock. Popup WinForms, impor `.ics`, dan permintaan
+pencarian nyata masih perlu diperiksa di Windows.
+
+1. Jalankan Capri Classic, lalu minta tiga pilihan kegiatan. Setelah
+   balasan selesai, buka **Pilihan** dan pilih salah satu. Periksa
+   bahwa pesan lanjutan mengikuti opsi yang dipilih.
+2. Minta opsi bernomor **Buat jadwal** dan **Buat catatan**. Periksa
+   bahwa keduanya membuka editor yang sesuai dengan Assistant aktif.
+   Coba batalkan draf kalender, lalu simpan acara contoh memakai nama
+   baru dan periksa judul serta waktu saat diimpor ke kalender.
+3. Konfigurasi provider dan kredensial pencarian di perangkat,
+   aktifkan `SATOU_WEB_SEARCH_MODE=manual`, lalu restart. Ketik kueri
+   terbaru dengan bulan, tahun, dan wilayah yang eksplisit. Klik
+   **Riset web**, periksa kueri dan provider, lalu coba **No** dan
+   **Yes** pada dua percobaan terpisah. Cek URL sumber atau pesan
+   bahwa bukti yang relevan belum ditemukan.
+4. Nonaktifkan Assistant dan restart. Pengecekan selesai saat pilihan
+   percakapan masih bisa dipakai, editor tidak terbuka dari opsi chat,
+   dan tombol Riset web tersembunyi.
+
 ## Roadmap aktif
 
-1. **Validasi emote H28 dan saran H27 di Windows.** Catat hasil
-   lompatan, prioritas audio, dan kualitas rekomendasi model lokal.
+1. **Validasi alur desktop H29 di Windows dengan Classic.** Catat
+   hasil popup pilihan, editor lokal, dan relevansi sumber riset.
 2. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
    ukur latensi STT, waktu audio pertama, cancel playback, serta CPU/VRAM
    dengan avatar aktif dan headless. Jalankan smoke WinForms dan uji

@@ -26,6 +26,7 @@ internal sealed class ChatPanel : Form
         public bool Finished { get; set; }
         public int RevealCount { get; set; }
         public int[] TextElements { get; set; } = Array.Empty<int>();
+        public IReadOnlyList<ChatChoices.Choice> Choices { get; set; } = Array.Empty<ChatChoices.Choice>();
     }
 
     private static readonly Color Background = Color.FromArgb(22, 24, 29);
@@ -47,12 +48,18 @@ internal sealed class ChatPanel : Form
     private readonly DarkChatText conversation;
     private readonly ChatScrollTrack scrollTrack;
     private readonly TextBox input;
+    private readonly Button choiceButton;
+    private readonly Button researchButton;
+    private ContextMenuStrip? choiceMenu;
     private readonly Label pageIndicator;
     private readonly Button previous;
     private readonly Button next;
     private readonly Button showAllButton;
     private readonly Action openSettings;
     private readonly Func<string, string, bool> submitChat;
+    private readonly Func<ChatChoices.Tool, bool> openChoiceTool;
+    private readonly Func<string, string, string, bool> submitResearch;
+    private readonly string researchProvider;
     private readonly System.Windows.Forms.Timer responseWatchdog = new() { Interval = 120000 };
     private string? awaitingId;
     private string? activeTurnId;
@@ -81,13 +88,18 @@ internal sealed class ChatPanel : Form
     private bool keepBlankOnVoiceResult;
     private string? acceptedVoiceId;
 
-    public ChatPanel(Action settings, Func<string, string, bool> submit, string? root, string characterName = "Satou")
+    public ChatPanel(Action settings, Func<string, string, bool> submit, string? root, string characterName,
+        Func<ChatChoices.Tool, bool> openChoiceTool, string researchProvider,
+        Func<string, string, string, bool> submitResearch)
     {
         projectRoot = root;
         this.characterName = characterName;
         preferences = ChatPreferences.Load(root);
         openSettings = settings;
         submitChat = submit;
+        this.openChoiceTool = openChoiceTool;
+        this.researchProvider = researchProvider;
+        this.submitResearch = submitResearch;
 
         Text = $"{characterName} Chat";
         StartPosition = FormStartPosition.Manual;
@@ -209,7 +221,29 @@ internal sealed class ChatPanel : Form
             SendCurrent();
         };
         composer.Click += (_, _) => input.Focus();
-        composer.Controls.Add(input);
+        var composerLayout = new TableLayoutPanel {
+            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
+            Margin = Padding.Empty, Padding = Padding.Empty,
+        };
+        composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        composerLayout.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        composerLayout.Controls.Add(input, 0, 0);
+        choiceButton = MakeButton("Pilihan ▾", "Pilih saran dari balasan terakhir",
+            (_, _) => OpenChoices(), icon: false);
+        choiceButton.AutoSize = true;
+        choiceButton.MinimumSize = new Size(76, 0);
+        choiceButton.Margin = new Padding(8, 0, 0, 0);
+        choiceButton.Visible = false;
+        composerLayout.Controls.Add(choiceButton, 1, 0);
+        researchButton = MakeButton("Riset web", "Cari sumber web untuk pertanyaan ini",
+            (_, _) => ConfirmResearch(), icon: false);
+        researchButton.AutoSize = true;
+        researchButton.MinimumSize = new Size(76, 0);
+        researchButton.Margin = new Padding(8, 0, 0, 0);
+        researchButton.Visible = researchProvider.Length > 0;
+        composerLayout.Controls.Add(researchButton, 2, 0);
+        composer.Controls.Add(composerLayout);
         layout.Controls.Add(composer, 0, 2);
 
         responseWatchdog.Tick += (_, _) =>
@@ -246,6 +280,7 @@ internal sealed class ChatPanel : Form
         {
             responseWatchdog.Dispose();
             revealTimer.Dispose();
+            choiceMenu?.Dispose();
             hints.Dispose();
         }
         base.Dispose(disposing);
@@ -309,6 +344,7 @@ internal sealed class ChatPanel : Form
 
     private void CloseChat()
     {
+        choiceMenu?.Close();
         Hide();
         voiceDismissed = true; // No surprise auto-reopen during this F9 turn.
         if (preferences.ReopenMode == "keep") return;
@@ -392,6 +428,42 @@ internal sealed class ChatPanel : Form
             conversation.EndUpdate();
             scrollTrack.RefreshTrack();
         }
+        RefreshChoiceButton();
+    }
+
+    private void RefreshChoiceButton()
+    {
+        bool available = CurrentChoiceTurn() != null;
+        choiceButton.Visible = available;
+        if (!available) choiceMenu?.Close();
+        researchButton.Enabled = CanSwitchCharacter;
+    }
+
+    private ChatTurn? CurrentChoiceTurn()
+    {
+        if (!CanSwitchCharacter || turns.Count == 0 || blankPage || (!showAll && currentPage != turns.Count - 1))
+            return null;
+        var turn = turns[^1];
+        return turn.Finished && !turn.IsError && turn.Choices.Count > 0 ? turn : null;
+    }
+
+    private void OpenChoices()
+    {
+        if (CurrentChoiceTurn() is not { } turn) return;
+        choiceMenu?.Dispose();
+        var menu = new ContextMenuStrip { BackColor = Surface, ForeColor = Foreground, ShowImageMargin = false };
+        choiceMenu = menu;
+        foreach (var choice in turn.Choices)
+        {
+            var item = new ToolStripMenuItem(choice.Label.Replace("&", "&&")) { ForeColor = Foreground };
+            item.Click += (_, _) => {
+                if (!ReferenceEquals(CurrentChoiceTurn(), turn)) return;
+                if (choice.OpenTool != ChatChoices.Tool.None && openChoiceTool(choice.OpenTool)) return;
+                SendQuestion(choice.FollowUp, clearDraft: false);
+            };
+            menu.Items.Add(item);
+        }
+        menu.Show(choiceButton, new Point(choiceButton.Width, 0), ToolStripDropDownDirection.AboveLeft);
     }
 
     private void AddTurn(ChatTurn turn)
@@ -424,6 +496,7 @@ internal sealed class ChatPanel : Form
         characterSwitchPending = pending;
         input.Enabled = !pending && awaitingId == null;
         UpdateInputHint();
+        RefreshChoiceButton();
     }
 
     public void SwitchCharacter(string name)
@@ -458,6 +531,27 @@ internal sealed class ChatPanel : Form
 
     private void SendCurrent()
     {
+        SendQuestion(input.Text.Trim(), clearDraft: true);
+    }
+
+    private void ConfirmResearch()
+    {
+        if (!CanSwitchCharacter || researchProvider.Length == 0) return;
+        var query = string.Join(' ', input.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (query.EnumerateRunes().Count() is < 2 or > 220 || query.StartsWith('/') || query.StartsWith('!') || query.Any(char.IsControl))
+        {
+            hints.Show("Ketik kueri web 2–220 karakter di kotak chat.", input, 0, -32, 3500);
+            input.Focus();
+            return;
+        }
+        if (MessageBox.Show(this, $"Kirim kueri ini ke {researchProvider}?\n\n{query}",
+            "Konfirmasi riset web", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+            SendQuestion(query, clearDraft: true, research: true);
+    }
+
+    private void SendQuestion(string question, bool clearDraft, bool research = false)
+    {
         if (awaitingId != null || characterSwitchPending) return;
         if (voicePhase != "idle")
         {
@@ -465,7 +559,6 @@ internal sealed class ChatPanel : Form
                 input, 0, -32, 2500);
             return; // Keep the draft rather than submit an inevitably busy request.
         }
-        var question = input.Text.Trim();
         if (question.Length == 0) return;
         if (question.StartsWith('/') || question.StartsWith('!') ||
             Encoding.UTF8.GetByteCount(question) > 1400 ||
@@ -476,14 +569,14 @@ internal sealed class ChatPanel : Form
             return;
         }
         var id = "chat-" + Guid.NewGuid().ToString("N");
-        if (!submitChat(id, question))
+        if (!(research ? submitResearch(id, question, researchProvider) : submitChat(id, question)))
         {
             hints.Show("Chat perlu mode --voice --avatar.", input, 0, -32, 3500);
             return;
         }
         awaitingId = id;
         activeTurnId = id;
-        input.Clear();
+        if (clearDraft) input.Clear();
         input.Enabled = false;
         input.PlaceholderText = $"{characterName} sedang menjawab…";
         responseWatchdog.Start();
@@ -614,6 +707,7 @@ internal sealed class ChatPanel : Form
             turn.Final = true;
             turn.TextElements = StringInfo.ParseCombiningCharacters(answer);
             turn.IsError = isError;
+            turn.Choices = isError ? Array.Empty<ChatChoices.Choice>() : ChatChoices.FromAnswer(answer);
             if (isError || voicePhase == "idle") turn.Finished = true;
         }
         if (awaitingId == requestId)

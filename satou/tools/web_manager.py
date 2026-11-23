@@ -26,21 +26,22 @@ def _ledger(settings):
 
 
 def search_with_consent(question, settings, *, search_fn=search_web,
-                        approve=input, emit=print, required_entity=""):
+                        approve=input, emit=print, required_entity="", exact_query=False):
     """Return relevant sources, or [] if denied/error/insufficient.
 
     The local cache may satisfy a query without a network prompt, but users
     never authorize a different query or provider implicitly.
     """
     question = validate_query(question)
-    query = prepare_web_query(question)
+    # The desktop confirms the exact query and one provider in advance.
+    query = question if exact_query else prepare_web_query(question)
     primary = getattr(settings, "search_provider", "brave")
     if primary not in PROVIDERS:
         emit("[Satou] Provider tidak dikenal. Pilih tavily, serpapi, google_legacy, atau brave.")
         return []
     fallback = getattr(settings, "web_fallback_provider", "off")
     providers = [primary]
-    if fallback in PROVIDERS and fallback != primary:
+    if not exact_query and fallback in PROVIDERS and fallback != primary:
         providers.append(fallback)
     ledger = _ledger(settings)
     cache_enabled = bool(getattr(settings, "web_cache_enabled", False)) and ledger is not None

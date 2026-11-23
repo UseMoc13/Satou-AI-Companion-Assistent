@@ -1101,7 +1101,7 @@ class Assistant:
             self._save_stream_turn(prompt, answer)
         self._initiative_complete(prompt, backend, topic_eligible, initiative_plan)
 
-    def reply_with_web(self, question: str, results) -> str:
+    def reply_with_web(self, question: str, results, *, cancel=None) -> str:
         """Qwen summarizes consented search snippets; never stores snippets as facts.
 
         The caller obtains explicit network permission before searching.
@@ -1165,6 +1165,8 @@ class Assistant:
             answer = guard_research_answer(question, results, answer)
             from satou.tools.web_validation import validate_web_answer
             answer = validate_web_answer(answer, results)
+        if cancel is not None and cancel.is_set():
+            return ""
         self.history += [
             {"role": "user", "content": question},
             {"role": "assistant", "content": answer},

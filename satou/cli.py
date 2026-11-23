@@ -1062,6 +1062,13 @@ def main():
                 visual_options = {"character_id": character_id} if character_id else {}
                 if not getattr(s, "companion_enabled", True):
                     visual_options["companion_enabled"] = False
+                if not getattr(s, "assistant_enabled", True):
+                    visual_options["assistant_enabled"] = False
+                elif getattr(s, "web_search_mode", "off") == "manual":
+                    from satou.tools.web_manager import PROVIDERS
+                    provider = getattr(s, "search_provider", "")
+                    if provider in PROVIDERS:
+                        visual_options["research_provider"] = provider
                 feed = VisualVoiceFeed.launch(**visual_options)
                 engine = VoiceEngine(ai, phase_listener=feed.publish if feed else None,
                                      visual_feed=feed)
@@ -1071,6 +1078,12 @@ def main():
                             ("gui_chat", (request_id, question, feed))
                         )
                     )
+                    if "research_provider" in visual_options:
+                        feed.bind_research_callback(
+                            lambda ident, question, provider: engine.events.put(
+                                ("gui_research", (ident, question, provider, feed))
+                            )
+                        )
                     if character_id:
                         feed.bind_character_callback(
                             lambda ident, current, target: engine.events.put(

@@ -74,6 +74,15 @@ class _VisualQueue(queue.Queue):
 
 def validate_gui_chat(line: str) -> tuple[str, str] | None:
     """Only allow a short user text question; no slash commands or cloud overrides."""
+    return _validate_gui_question(line, research=False)
+
+
+def validate_gui_research(line: str) -> tuple[str, str, str] | None:
+    """Research is a separate, explicitly confirmed GUI action."""
+    return _validate_gui_question(line, research=True)
+
+
+def _validate_gui_question(line: str, *, research: bool):
     if type(line) is not str or len(line.encode("utf-8")) > MAX_CHAT_WIRE_BYTES:
         return None
     try:
@@ -82,19 +91,33 @@ def validate_gui_chat(line: str) -> tuple[str, str] | None:
         return None
     if type(body) is not dict or set(body) != {"version", "type", "request_id", "payload"}:
         return None
-    if type(body["version"]) is not int or body["version"] != 1 or body["type"] != "chat.submit":
+    expected_type = "web.research" if research else "chat.submit"
+    if type(body["version"]) is not int or body["version"] != 1 or body["type"] != expected_type:
         return None
     request_id = body["request_id"]
     payload = body["payload"]
+    expected_payload = {"text", "provider"} if research else {"text"}
     if (type(request_id) is not str or not _REQUEST_ID.fullmatch(request_id)
-            or type(payload) is not dict or set(payload) != {"text"}):
+            or type(payload) is not dict or set(payload) != expected_payload):
         return None
     question = payload["text"]
     if (type(question) is not str or not 1 <= len(question.strip()) <= CHAT_LIMIT
             or any(ord(ch) < 32 for ch in question)
             or question.lstrip().startswith(("/", "!"))):
         return None
-    return request_id, question.strip()
+    if not research:
+        return request_id, question.strip()
+    from satou.tools.web_manager import PROVIDERS
+    from satou.tools.web_search import validate_query
+    provider = payload["provider"]
+    if type(provider) is not str or provider not in PROVIDERS:
+        return None
+    try:
+        if validate_query(question) != question:
+            return None
+    except ValueError:
+        return None
+    return request_id, question, provider
 
 
 class VisualVoiceFeed:
@@ -121,7 +144,8 @@ class VisualVoiceFeed:
 
     @classmethod
     def launch(cls, *, root: Path | None = None, character_id: str = "",
-               companion_enabled: bool = True) -> "VisualVoiceFeed | None":
+               companion_enabled: bool = True, assistant_enabled: bool = True,
+               research_provider: str = "") -> "VisualVoiceFeed | None":
         if os.name != "nt":
             print("[Satou] Avatar membutuhkan Windows. Voice terminal tetap tersedia.")
             return None
@@ -135,6 +159,8 @@ class VisualVoiceFeed:
         env = os.environ.copy()
         env["SATOU_VISUAL_EVENTS_STDIN"] = "1"
         env["SATOU_COMPANION_ENABLED"] = "true" if companion_enabled else "false"
+        env["SATOU_ASSISTANT_ENABLED"] = "true" if assistant_enabled else "false"
+        env["SATOU_DESKTOP_RESEARCH_PROVIDER"] = research_provider if assistant_enabled else ""
         # Never trust a stale inherited visual identity override.
         env.pop("SATOU_MANAGED_CHARACTER", None)
         if character_id:
@@ -158,6 +184,9 @@ class VisualVoiceFeed:
     def bind_chat_callback(self, callback) -> None:
         """Callback only enqueues text in VoiceEngine's authoritative event loop."""
         self._on_chat = callback
+
+    def bind_research_callback(self, callback) -> None:
+        self._on_research = callback
 
     def bind_character_callback(self, callback) -> None:
         self._on_character = callback
@@ -419,6 +448,15 @@ class VisualVoiceFeed:
                         self._on_chat(*incoming)
                     except Exception:
                         pass
+                    continue
+                research_callback = getattr(self, "_on_research", None)
+                if research_callback is not None:
+                    research = validate_gui_research(line)
+                    if research:
+                        try:
+                            research_callback(*research)
+                        except Exception:
+                            pass
         except (OSError, ValueError):
             pass
 
