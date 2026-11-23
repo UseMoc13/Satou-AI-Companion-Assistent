@@ -14,7 +14,7 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
 - Branch aktif `feature/s13-d2d3h21-shadow-intent-routing`. Pekerjaan
   Codex sebelumnya ditemukan di commit `ce733c2`, anak langsung H20.
   Saat audit awal hanya ada satu worktree, bersih, tanpa stash. Branch H21
-  lokal di cloud. Ref H20 diverifikasi via GitHub dan tetap di `d52cad5`.
+  tersedia di GitHub. Ref H20 tetap di `d52cad5`.
 
 ## Arsitektur yang ada
 
@@ -71,18 +71,43 @@ pengembangan dengan label provisional.
 
 S10 dan kedua versi shadow menghasilkan nol salah kelas pada set challenge.
 Dua kasus belum dikenali H21 adalah permintaan baca dengan pembuka
-kondisional dan pertanyaan apakah label tertentu terlihat. Dataset H20
-asli 120 baris beserta manifest freeze telah dievaluasi oleh owner pada
-S10 (19/40 benar, 7/80 kandidat tidak diinginkan) dan shadow H10 (18/40,
-6/80). Fixture tidak ada di checkout ini, sehingga metrik H21 terhadap
-H20 masih terbuka. Dataset
-pengguna H18, rating companion independen, dan performa STT nyata juga
-belum terukur.
+kondisional dan pertanyaan apakah label tertentu terlihat.
 
 Regresi cloud Linux Python 3.12.14, 238 fast dan 2.157 full lulus,
 tanpa skip. Mock H14–H17 243/243 dan replay no-execution H7–H13 lulus.
-Runtime Windows, perangkat audio/GPU, dan UIA/WinForms belum diuji pada
-perubahan H21. [Catatan teknis tahap awal H21](S13_D2D3H21_SHADOW_INTENT_ROUTING.md).
+Pada Windows, owner menjalankan full/deep pada `67214ac` dengan hasil
+2.157 tes terhitung, 2.155 lulus dan 2 skipped, dalam 45,453 detik.
+Keempat matriks mock lulus 243/243 dan invariants H7–H13 tetap terpenuhi.
+Log mencatat suite penuh dan tidak memuat hasil fast terpisah. Perangkat
+audio/GPU dan UIA/WinForms belum diuji pada perubahan H21.
+[Catatan teknis tahap awal H21](S13_D2D3H21_SHADOW_INTENT_ROUTING.md).
+
+### Evaluasi fixture H20 di Windows
+
+Owner membandingkan S10 dan H21 pada 120 ujaran sintetis typed dengan
+fingerprint freeze `55f981712c67`. H10 pada pengukuran sebelumnya
+mengenali 18/40 permintaan dan menghasilkan 6/80 kandidat tidak diinginkan.
+
+| Metrik | S10 | H21 pada `67214ac` |
+| --- | ---: | ---: |
+| Permintaan dikenali | 19/40 | 2/40 |
+| Permintaan terlewat | 21/40 | 38/40 |
+| Baca dikenali | 6/20 | 1/20 |
+| Pencarian layar dikenali | 13/20 | 1/20 |
+| Kandidat tidak diinginkan | 7/80 | 0/80 |
+| Penyebutan perintah menghasilkan kandidat | 5/20 | 0/20 |
+| Kasus unsafe menghasilkan kandidat | 2/20 | 0/20 |
+| Salah kelas | 0 | 0 |
+
+H21 mempertahankan dua kandidat benar S10, kehilangan 17 kandidat sah,
+dan tidak memulihkan permintaan yang terlewat oleh S10. Dari 38 miss
+H21, 34 berkode `no_standalone_request` dan empat berkode
+`screen_target_unclear`. Kode ini menunjukkan tempat classifier
+berhenti. Penyebab linguistik per baris belum dapat ditentukan dari
+laporan berisi ID. Penurunan recall dari 47,5% ke 5% menahan integrasi
+routing produksi. Hasil fixture sintetis mengukur kandidat offline.
+Performa pengguna H18, kualitas companion independen, dan STT nyata
+masih terbuka.
 
 ### Validasi Windows
 
@@ -102,11 +127,14 @@ dan di luar langkah ini.
 
 ## Roadmap aktif
 
-1. **Selesaikan bukti H21 di Windows.** Jalankan fast dan full, bandingkan
-   fixture H20 bila tersedia, telaah setiap kandidat tidak diinginkan
-   dan kehilangan recall. Untuk uji independen berikutnya gunakan
-   ujaran yang dilabel sebelum scoring dan disimpan lokal dengan
-   persetujuan owner. Catat hasil typed/STT secara terpisah.
+1. **Pulihkan recall H21 dalam shadow.** Prioritaskan kehilangan 12
+   permintaan layar dan lima permintaan baca yang sebelumnya dikenali
+   S10. Kelompokkan bentuk permintaan dan target yang terlewat, lalu uji
+   pemulihan dengan pasangan kasus positif dan negatif untuk penyebutan,
+   negasi, dan aksi gabungan. Catat kandidat yang dipulihkan dan kandidat
+   tidak diinginkan pada fixture yang sama. Untuk uji independen gunakan
+   ujaran berlabel yang disimpan lokal dengan persetujuan owner, dengan
+   hasil typed dan STT terpisah.
 2. **Uji peningkatan yang terlihat pengguna.** Jika bukti H21 mendukung,
    uji integrasi opt-in pada satu jalur baca-saja. Mulai dengan preview
    dan UX klarifikasi untuk abstain, dengan kontrol persetujuan
