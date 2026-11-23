@@ -876,3 +876,30 @@ UI-R2's safe tool palette and disabled local Todo semantics.
 
 Windows .NET build, real mouse/scroll tests and full H21 validation
 are still required on this new branch; no unsafe backend changes.
+
+
+## UI-R2C — Opacity terpisah dan category box ekstra ringkas (menunggu Windows)
+
+Owner memvalidasi UI-R2B pada Windows 11: build .NET 10 **PASS**,
+18/18 focused source tests **PASS**, regresi H21 full **2.287 tes,
+2 skipped, 0 failed**; audit H14–H17 **243/243**. Screenshot memperlihatkan
+cincin radial transparan yang menempatkan avatar di tengah dan menu box
+yang masih terasa terlalu besar. Permintaan lanjutan: kontrol opacity
+terpisah untuk cincin luar/lingkaran tengah dan menu box lebih kecil lagi.
+
+Branch: `feature/s13-ui-r2c-radial-opacity-compact` dari UI-R2B
+`95bb0928`. Radial memakai per-pixel layered window (32-bit premultiplied
+ARGB) mengikuti pola DockTransitOverlay, bukan TransparencyKey/Opacity
+global, agar dua bagian benar-benar independen. Perhitungan alpha hanya
+untuk fill; label tetap jelas. Default cincin luar 78%, pusat 0% (sprite
+terlihat penuh). Settings > Appearance kini menyediakan empat numeric
+controls (dua opacity, lebar dan tinggi box). Pengaturan lokal disimpan
+di `workspace/avatar/radial-menu-preferences.json`, bukan .env/database.
+Default box 252 px × maksimal 310 px pada 100% DPI; baris 35 px,
+header 52 px, section 18 px; scroll dan penempatan di tepi tetap ada.
+
+Penolakan izin tools tidak berubah; pengaturan ini hanya UI visual.
+Tests source UI-R1/R2B telah disesuaikan agar memeriksa layered renderer
+dan ukuran dinamis, serta enam tes UI-R2C ditambahkan. Belum ada klaim
+build .NET, rendering layered nyata, full regression, atau persetujuan
+pengguna pada branch ini; uji semua pada Windows sebelum lanjut UI-R3.
