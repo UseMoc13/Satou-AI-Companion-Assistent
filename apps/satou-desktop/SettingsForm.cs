@@ -3212,9 +3212,10 @@ internal sealed class SettingsForm : Form
         // A valid number persists locally to workspace/avatar, never .env.
         panel.Controls.Add(TextLine("Radial Menu", 30, true));
         panel.Controls.Add(TextLine("Tema radial & menu", 30, true));
-        var radialThemeNames = new[] { "normal", "cyberpunk", "persona" };
+        var radialThemeNames = new[] { "normal", "cyberpunk", "persona", "persona_shatter" };
         var radialThemeChoice = MakeChoice(
-            new[] { "Normal / Classic", "Cyberpunk / Neon", "Persona-inspired / Red-Black" },
+            new[] { "Normal / Classic", "Cyberpunk / Neon", "Persona-inspired / Ring",
+                "Persona-inspired / Shattered Burst" },
             Math.Max(0, Array.IndexOf(radialThemeNames, getRadial().Theme)));
         radialThemeChoice.SelectedIndexChanged += (_, _) => {
             if (radialThemeChoice.SelectedIndex >= 0)
