@@ -89,8 +89,70 @@ class H14BatchRunnerTests(unittest.TestCase):
             lines = []
             self.assertEqual(main(["--mode", "full", "--json"],
                                   emit=lines.append), 0)
-        check.assert_called_once_with("full", timeout=240)
+        check.assert_called_once_with("full", timeout=240, deep=False)
         self.assertEqual(json.loads(lines[0])["suite"]["mode"], "full")
+
+
+    def test_deep_mode_adds_one_history_replay_and_preserves_unresolved_labels(self):
+        fake_history = {
+            "reviews": [{"name": "H9", "matched": 41, "total": 53, "unresolved": 12}],
+            "needs_review": [{"name": "H9"}],
+            "h11_typed_review": {"all_unauthorized_unexecuted": True},
+            "protocol_invariants": {
+                "h12_all_unauthorized": True,
+                "h13_all_unapproved_unexecuted": True,
+            },
+        }
+        with (patch("scripts.run_h14_validation.run_suite",
+                    return_value={"mode": "full", "status": "ok",
+                                  "tests": 1975, "elapsed_seconds": 20.0,
+                                  "failure_details": []}),
+              patch("scripts.audit_h14_runtime_boundaries.audit_runtime_matrix",
+                    return_value={"matched": 42, "total_cases": 42,
+                                  "findings": [], "mismatches": []}),
+              patch("scripts.audit_h14_historical_context.evaluate_history",
+                    return_value=fake_history) as history):
+            report = validate("full", deep=True)
+        history.assert_called_once()
+        self.assertTrue(report["passed"])
+        self.assertEqual(report["history"]["reviews"][0]["unresolved"], 12)
+        self.assertTrue(report["history"]["invariants_passed"])
+
+    def test_deep_mode_fails_on_broken_no_execution_invariant(self):
+        with (patch("scripts.run_h14_validation.run_suite",
+                    return_value={"mode": "fast", "status": "ok",
+                                  "tests": 56, "elapsed_seconds": 0.3,
+                                  "failure_details": []}),
+              patch("scripts.audit_h14_runtime_boundaries.audit_runtime_matrix",
+                    return_value={"matched": 42, "total_cases": 42,
+                                  "findings": [], "mismatches": []}),
+              patch("scripts.audit_h14_historical_context.evaluate_history",
+                    return_value={
+                        "h11_typed_review": {"all_unauthorized_unexecuted": True},
+                        "protocol_invariants": {
+                            "h12_all_unauthorized": False,
+                            "h13_all_unapproved_unexecuted": True,
+                        },
+                    })):
+            report = validate("fast", deep=True)
+        self.assertFalse(report["passed"])
+        self.assertFalse(report["history"]["invariants_passed"])
+
+    def test_deep_cli_flag_and_json_reports_history(self):
+        self.assertTrue(make_parser().parse_args(["--deep"]).deep)
+        with patch("scripts.run_h14_validation.validate", return_value={
+            "suite": {"mode": "fast", "status": "ok", "tests": 56,
+                      "elapsed_seconds": 0.3, "failure_details": []},
+            "audit": {"status": "ok", "matched": 42, "cases": 42,
+                      "findings": [], "mismatches": []},
+            "history": {"reviews": [], "invariants_passed": True},
+            "passed": True,
+        }) as check:
+            lines = []
+            self.assertEqual(main(["--mode", "fast", "--deep", "--json"],
+                                  emit=lines.append), 0)
+        check.assert_called_once_with("fast", timeout=240, deep=True)
+        self.assertTrue(json.loads(lines[0])["history"]["invariants_passed"])
 
 
 if __name__ == "__main__":
