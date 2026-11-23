@@ -150,3 +150,60 @@ scroll to last Pose item; try all six radial sectors, center cancel,
 avatar and Dock holds, multiple display scales and near-taskbar placement.
 Source tests are not runtime GUI tests. The virtual-screen edge can
 still clip the external ring when the avatar touches the extreme corner.
+
+
+## UI-R2C — Independent opacity + extra compact configurable menu
+
+Owner's Windows UI-R2B results (2026-11-23):
+`dotnet build` PASS, `test_ui_r*.py` 18/18 PASS, full H21 2,287 tests
+(2 skipped; no failures); 243/243 mock audit PASS. Visual feedback:
+ring covers a large screen area; box is still too big. Opacity of the
+outer ring and the center must be individually adjustable.
+
+Branch `feature/s13-ui-r2c-radial-opacity-compact`:
+- New safe, local `RadialMenuPreferences` JSON, validated and atomic saved.
+  Defaults OuterOpacity=78%, InnerOpacity=0%, BoxWidth=252px,
+  BoxHeight=310px. Allowed opacity 0–100%, width 220–400px,
+  height 240–480px. Preferences live under
+  `workspace/avatar/radial-menu-preferences.json`.
+- WinForms Appearance has numeric controls for both opacities and
+  both box dimensions. Changes apply to the *next* right-hold/menu open.
+- True independent opacity uses premultiplied 32-bit ARGB
+  `UpdateLayeredWindow`, the same native approach already used by
+  DockTransitOverlay. Avoid `TransparencyKey` or global Form.Opacity:
+  both would fail to preserve a fully transparent avatar-centered hole
+  while independently fading other pixels. Overlay is prepainted before
+  Show and remains click-through; native failures fall back to the
+  prior local emote menu without AI/tool execution.
+- Category box uses smaller fixed 52px header, 35px rows, 18px
+  category headings, independent scrollable body and monitor edge clamp.
+  Reuses all existing pose actions and backend permissions.
+- Added UI-R2C source tests and updated old presentation-sensitive
+  assertions (R1/R2B) to match actual functional contracts.
+
+Windows acceptance commands from repository root:
+
+```powershell
+git fetch origin
+git switch --track origin/feature/s13-ui-r2c-radial-opacity-compact
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -p "test_ui_r*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+python main.py --voice --avatar --character capri
+```
+
+Manual acceptance:
+1. Appearance: test Outer 0/50/78/100% with Inner 0%, avatar must remain
+   visible at the center and labels legible; then test Inner 0/40/100%.
+2. Change Width to 220 and Height to 240, reopen menu and confirm
+   compact dimensions, unclipped header, natural scrollbar and last item.
+3. Restart app; settings persist locally; no voice/memory/backend change.
+4. Right-click short→chat, hold→radial, hover/release→category; center
+   cancel, Dock long-right, near-screen edge and 100/150% display scaling.
+5. Verify Tools still requires backend consent and inactive Productivity
+   remains disabled. No duplicated pose action or accidental click-through
+   invocation of desktop context menu.
+
+UI-R2C remains **pending .NET 10 build and Windows acceptance**.
+Source-only assertions are not evidence that Windows DWM alpha
+composition and mouse gesture are correct.
