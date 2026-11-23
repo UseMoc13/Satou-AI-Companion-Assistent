@@ -82,6 +82,8 @@ internal sealed class AvatarRadialMenu : Form
     private readonly float scale;
     private readonly RadialMenuPreferences preferences;
     private readonly RadialLayeredSurface surface = new();
+    // UI-R4: shapes are baseline hit areas; animated paint does not mutate them.
+    private readonly GraphicsPath[]? shatterHitPaths;
     private bool completed;
     private AvatarRadialCategory? hovering;
     private long hoverStartedAt;
@@ -108,7 +110,10 @@ internal sealed class AvatarRadialMenu : Form
         innerRadius = Math.Clamp(holeFromAvatar, minHole, maxHole);
         outerRadius = innerRadius + (int)Math.Round(75 * scale);
         movementThreshold = (int)Math.Round(24 * scale);
-        int paddedRadius = outerRadius + (int)Math.Round((preferences.Theme == "normal" ? 8 : 23) * scale);
+        int ornamentPadding = preferences.Theme switch {
+            "normal" => 8, "persona_shatter" => 100, _ => 23
+        };
+        int paddedRadius = outerRadius + (int)Math.Round(ornamentPadding * scale);
         var fitted = AvatarRadialPolicy.ClampCenter(visualCenter, work, paddedRadius);
         // Keep the avatar inside its own hole near taskbars/edges. At an
         // extreme corner, some outer ring may be clipped rather than
@@ -127,6 +132,14 @@ internal sealed class AvatarRadialMenu : Form
         Bounds = new Rectangle(
             centerOnScreen.X - paddedRadius, centerOnScreen.Y - paddedRadius,
             2 * paddedRadius, 2 * paddedRadius);
+        if (preferences.Theme == "persona_shatter")
+        {
+            shatterHitPaths = new GraphicsPath[AvatarRadialPolicy.Sectors.Length];
+            var localCenter = new PointF(paddedRadius, paddedRadius);
+            for (int i = 0; i < shatterHitPaths.Length; i++)
+                shatterHitPaths[i] = PersonaShatterGeometry.CreateSlice(
+                    localCenter, innerRadius, outerRadius, scale, i);
+        }
         SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint |
                  ControlStyles.UserPaint, true);
 
@@ -164,6 +177,14 @@ internal sealed class AvatarRadialMenu : Form
     {
         if (!AvatarRadialPolicy.HasMoved(pressPoint, pointer, movementThreshold))
             return null;
+        if (preferences.Theme == "persona_shatter" && shatterHitPaths != null)
+        {
+            // The polygon and the visible menu item are the same silhouette.
+            // Blank gaps, decorative shards and avatar core cancel selection.
+            var local = new PointF(pointer.X - Bounds.Left, pointer.Y - Bounds.Top);
+            int hit = PersonaShatterGeometry.HitTest(local, shatterHitPaths);
+            return hit < 0 ? null : AvatarRadialPolicy.Sectors[hit];
+        }
         return AvatarRadialPolicy.HitTest(pointer, centerOnScreen, innerRadius, outerRadius);
     }
 
@@ -203,6 +224,8 @@ internal sealed class AvatarRadialMenu : Form
         {
             pointerPoll.Stop();
             pointerPoll.Dispose();
+            if (shatterHitPaths != null)
+                foreach (var shape in shatterHitPaths) shape.Dispose();
             surface.Dispose();
         }
         base.Dispose(disposing);
@@ -218,6 +241,11 @@ internal sealed class AvatarRadialMenu : Form
     private void DrawFrame(Graphics g)
     {
         int cx = ClientSize.Width / 2, cy = ClientSize.Height / 2;
+        if (preferences.Theme == "persona_shatter")
+        {
+            DrawShatterFrame(g, cx, cy);
+            return;
+        }
         if (preferences.Theme is "persona" or "cyberpunk")
         {
             DrawGraphicFrame(g, cx, cy);
@@ -278,6 +306,94 @@ internal sealed class AvatarRadialMenu : Form
         double radians = degrees * Math.PI / 180;
         return new PointF(cx + radius * (float)Math.Cos(radians),
                           cy + radius * (float)Math.Sin(radians));
+    }
+
+
+    // UI-R4: unlike a classic circular pie, every visible category is a
+    // discrete jagged polygonal blade. Labels reuse the R3B vector artist
+    // language; interaction reads stable precomputed polygon hit areas.
+    private void DrawShatterFrame(Graphics g, int cx, int cy)
+    {
+        var center = new PointF(cx, cy);
+        int outerAlpha = (int)Math.Round(
+            preferences.OuterOpacityPercent * 255 / 100.0);
+        int coreAlpha = (int)Math.Round(
+            preferences.InnerOpacityPercent * 255 / 100.0);
+        Color red = Color.FromArgb(255, 22, 67);
+        g.SmoothingMode = SmoothingMode.AntiAlias;
+
+        // The explosion is deliberately decorative, not an actionable
+        // pointer area. Keep the tips inside the layered overlay margins.
+        for (int n = 0; n < 26; n++)
+        {
+            float angle = -153 + n * 14.2f;
+            float root = outerRadius + (n % 3 == 0 ? 28f : 18f) * scale;
+            float tip = outerRadius + (n % 4 == 0 ? 92f :
+                n % 3 == 0 ? 73f : 48f) * scale;
+            var triangle = new[] {
+                Polar(cx, cy, root, angle - 1.9f),
+                Polar(cx, cy, tip, angle + (n % 2 == 0 ? -1.9f : 2.1f)),
+                Polar(cx, cy, root, angle + 2.8f)
+            };
+            using var spike = new SolidBrush(Color.FromArgb(
+                Math.Min(outerAlpha, n % 4 == 0 ? 185 : 115), red));
+            g.FillPolygon(spike, triangle);
+        }
+
+        using var baseFill = new SolidBrush(Color.FromArgb(
+            outerAlpha, 12, 10, 18));
+        using var hoverFill = new SolidBrush(Color.FromArgb(
+            outerAlpha, 238, 233, 240));
+        using var stipple = new HatchBrush(HatchStyle.Percent10,
+            Color.FromArgb(Math.Min(outerAlpha, 120), red),
+            Color.Transparent);
+        using var edge = new Pen(Color.FromArgb(235, red),
+            Math.Max(1.3f, 2.1f * scale));
+        using var hotEdge = new Pen(Color.FromArgb(240, Color.White),
+            Math.Max(1.7f, 2.5f * scale));
+        using var coreFill = new SolidBrush(Color.FromArgb(
+            coreAlpha, 9, 8, 16));
+
+        for (int i = 0; i < AvatarRadialPolicy.Sectors.Length; i++)
+        {
+            bool over = hovering == AvatarRadialPolicy.Sectors[i];
+            float ease = over
+                ? (float)Math.Clamp((Environment.TickCount64 -
+                    hoverStartedAt) / 145.0, 0, 1)
+                : 0f;
+            ease = ease * ease * (3f - 2f * ease);
+            using var blade = PersonaShatterGeometry.CreateSlice(center,
+                innerRadius, outerRadius, scale, i,
+                hoverExtension: 10f * scale * ease);
+            g.FillPath(over ? hoverFill : baseFill, blade);
+            if (!over) g.FillPath(stipple, blade);
+            g.DrawPath(over ? hotEdge : edge, blade);
+
+            // Asymmetric white speed marks sharpen each blade visually.
+            float mid = -90f + i * 60f;
+            PointF a = Polar(cx, cy, outerRadius + 19f * scale, mid - 7f);
+            PointF b = Polar(cx, cy,
+                outerRadius + (over ? 52f : 42f) * scale, mid - 7f);
+            using var speedMark = new Pen(over ? Color.Black : Color.White,
+                Math.Max(1.5f, 2.2f * scale));
+            g.DrawLine(speedMark, a, b);
+
+            // The normal R3B typography also renders on each blade.
+            // Its plate is rotated along the outer tangent and clipped
+            // against the real polygon (never into the avatar core).
+            float labelRadius = innerRadius +
+                (outerRadius - innerRadius) * .84f + 8f * scale;
+            PointF anchor = Polar(cx, cy, labelRadius, mid);
+            DrawGraphicLabel(g, blade, i, anchor, ease,
+                persona: true, accent: red);
+        }
+
+        // A faint optional center is allowed, but it is NEVER a hit area.
+        if (coreAlpha > 0)
+            g.FillEllipse(coreFill, cx - innerRadius, cy - innerRadius,
+                innerRadius * 2, innerRadius * 2);
+        // No circular border: the shattered silhouette must feel open and
+        // asymmetric, while the avatar stays fully visible by default.
     }
 
     // UI-R3B: original vector typography. Off-axis, thick, outlined labels
