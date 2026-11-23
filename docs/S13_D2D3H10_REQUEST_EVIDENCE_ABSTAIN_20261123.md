@@ -60,7 +60,7 @@ Three new files:
   mentions, reported speech, ambiguity, unsafe actions and screen)
 - `scripts/evaluate_request_evidence_h10.py`: prints review reasons
   and all mismatches; optional `--all` or `--json`
-- `tests/test_request_evidence_s13_d2d3h10.py`: ten tests, including
+- `tests/test_request_evidence_s13_d2d3h10.py`: eleven tests, including
   no-new-route invariants, observed metadata conflicts, direct
   request preservation, screens, and mocked no-tool execution.
 
@@ -74,7 +74,10 @@ or user data. H10 must not be imported by production code.
 categories under consideration. This is not an independent real
 spoken-conversation benchmark or a proof the rule generalizes.
 The evaluator intentionally prints failures rather than forcing all
-cases to pass. New support for tool actions would require separate
+cases to pass. The optional \`--prior-h9\` view reuses the old 53 H9
+reference inputs to count retained legitimate requests, suppressed
+legitimate requests, and unwanted candidates. These are **retrospective**
+figures and must not be treated as independent validation. New support for tool actions would require separate
 production review, STT tests, permission-flow tests, and rollback.
 
 ## Windows validation
@@ -90,10 +93,11 @@ python -m unittest discover -s tests -q
 
 python -m scripts.evaluate_request_evidence_h10
 python -m scripts.evaluate_request_evidence_h10 --errors
+python -m scripts.evaluate_request_evidence_h10 --prior-h9
 ```
 
-After ten new unit tests, target full regression is approximately
-**1,862 tests, 2 skipped** (not yet verified on the user's Windows
+After eleven new unit tests, target full regression is approximately
+**1,863 tests, 2 skipped** (not yet verified on the user's Windows
 machine). The script only prints synthetic evidence and does not
 call a model, run PC commands, ask for approval or modify files.
 
