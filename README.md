@@ -2,6 +2,23 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H7 — Real dispatch boundary regression (2026-11-23)
+
+H6 Windows verified: 8/8 focused tests passed; 1,823 total
+tests OK (2 skipped). H7 goes beyond the speech-act labels
+to inspect the **actual** read-only registry, S10.3 structured route
+candidates, S7.2 voice previews and terminal consent flow. Ten new
+offline tests use mocked VoiceEngine/CLI and no actual tool execution.
+A new 12-case static audit also surfaces a genuine candidate
+false positive: third-party speech quoting "cek status komputer"
+may be tagged `local_read`, although it still requires a separate
+typed human approval before any allowed read-only tool can run.
+This is a review finding, **not** a successful tool execution
+or a license to change regexes based on one sentence. Production
+model, prompts, tool permissions and memory are unchanged.
+H7 Windows verification pending.
+[H7 boundary guide](docs/S13_D2D3H7_REAL_DISPATCH_BOUNDARY_20261123.md).
+
 ## S13-D2D3H6 — Intent disagreement and action-boundary audit (2026-11-23)
 
 Windows-verified H5: 8/8 focused tests OK, full 1,815 tests OK
