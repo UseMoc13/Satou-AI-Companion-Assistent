@@ -58,7 +58,7 @@ def _private_report(path, evaluator):
 def validate_h18(*, mode="fast", deep=False, timeout=240,
                  holdout=None, companion=None, require_evidence=False,
                  focus="h18"):
-    if mode not in ("fast", "full") or focus not in ("h18", "h19"):
+    if mode not in ("fast", "full") or focus not in ("h18", "h19", "h20"):
         raise ValueError("Invalid H18/H19 test mode")
     # Exactly ONE unittest subprocess; never run fast before full.
     old = family_validation(
