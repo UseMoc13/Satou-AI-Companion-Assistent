@@ -26,17 +26,23 @@ internal sealed class AvatarCategoryMenu : Form
     private static readonly Color Accent = Color.FromArgb(99, 150, 230);
 
     private readonly List<(MenuRow Row, AvatarCategoryItem Item)> rows = new();
+    private readonly bool persona;
+    private readonly bool neon;
 
     internal AvatarCategoryMenu(AvatarRadialCategory category, Point anchor, int sourceDpi,
         IReadOnlyList<AvatarCategoryItem> items, RadialMenuPreferences preferences)
     {
         if (!preferences.Valid) throw new ArgumentException("Menu settings invalid");
+        persona = preferences.Theme == "persona";
+        neon = preferences.Theme == "cyberpunk";
         var ratio = Math.Clamp(sourceDpi / 96f, .75f, 2.0f);
         int P(float value) => Math.Max(1, (int)Math.Round(value * ratio));
 
         var work = Screen.FromPoint(anchor).WorkingArea;
         // Compact window. Never resize to the complete length of the Pose list.
         int width = Math.Min(P(preferences.BoxWidthPx), Math.Max(P(160), work.Width - P(16)));
+        if (persona) width = Math.Min(P(preferences.BoxWidthPx + 24),
+            Math.Max(P(160), work.Width - P(16)));
         int groupCount = 0;
         string? previousGroup = null;
         foreach (var item in items)
@@ -50,6 +56,8 @@ internal sealed class AvatarCategoryMenu : Form
             Math.Max(0, groupCount - 1) * P(9) + P(8);
         int heightLimit = Math.Min(P(preferences.BoxHeightPx),
             Math.Max(P(120), work.Height - P(16)));
+        if (persona) heightLimit = Math.Min(P(preferences.BoxHeightPx + 54),
+            Math.Max(P(120), work.Height - P(16)));
         int height = Math.Min(Math.Max(P(120), desiredHeight), heightLimit);
 
         Text = "Satou · " + category;
@@ -59,7 +67,8 @@ internal sealed class AvatarCategoryMenu : Form
         AutoScaleMode = AutoScaleMode.None;
         TopMost = true;
         KeyPreview = true;
-        BackColor = Shell;
+        BackColor = persona ? Color.FromArgb(17, 13, 22)
+            : neon ? Color.FromArgb(14, 22, 32) : Shell;
         ForeColor = Ink;
         Size = new Size(width, height);
         // Prefer opening alongside the pointer; flip to the other side
@@ -72,17 +81,38 @@ internal sealed class AvatarCategoryMenu : Form
         // Fixed header and independent scrolling body: always reveal the
         // very first action, including when opened above the taskbar.
         var heading = new Panel {
-            Bounds = new Rectangle(0, 0, width, P(38)), BackColor = Header
+            Bounds = new Rectangle(0, 0, width, P(38)),
+            BackColor = persona ? Color.FromArgb(24, 17, 28)
+                : neon ? Color.FromArgb(14, 29, 40) : Header
+        };
+        if (persona || neon) heading.Paint += (_, ev) => {
+            var g = ev.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Color tint = persona ? Color.FromArgb(255, 19, 66)
+                : Color.FromArgb(0, 214, 242);
+            using var pen = new Pen(tint, Math.Max(1.5f, P(2)));
+            g.DrawLine(pen, P(7), P(37), width - P(12), P(37));
+            using var slash = new SolidBrush(tint);
+            for (int k = 0; k < 3; k++) {
+                int x = width - P(72) + k * P(12);
+                g.FillPolygon(slash, new[] {
+                    new Point(x, P(31)), new Point(x + P(6), P(24)),
+                    new Point(x + P(9), P(24)), new Point(x + P(3), P(31))
+                });
+            }
         };
         heading.Controls.Add(new Label {
-            Text = glyph, ForeColor = Accent,
+            Text = glyph, ForeColor = persona ? Color.FromArgb(255, 26, 77)
+                : neon ? Color.FromArgb(0, 222, 240) : Accent,
             Font = new Font("Segoe UI Symbol", P(13), FontStyle.Bold, GraphicsUnit.Pixel),
             TextAlign = ContentAlignment.MiddleCenter,
             Bounds = new Rectangle(P(6), P(6), P(23), P(26))
         });
         heading.Controls.Add(new Label {
             Text = title, ForeColor = Ink,
-            Font = new Font("Segoe UI", P(11.5f), FontStyle.Bold, GraphicsUnit.Pixel),
+            Font = new Font(persona ? "Arial" : "Segoe UI", P(11.5f),
+                persona ? FontStyle.Bold | FontStyle.Italic : FontStyle.Bold,
+                GraphicsUnit.Pixel),
             Location = new Point(P(31), P(9)),
             Size = new Size(Math.Max(55, width - P(60)), P(21)),
             AutoEllipsis = true
@@ -91,7 +121,7 @@ internal sealed class AvatarCategoryMenu : Form
             Text = "×", AccessibleName = "Tutup menu kategori",
             Width = P(22), Height = P(22), Left = width - P(25), Top = P(7),
             FlatStyle = FlatStyle.Flat, TabStop = true,
-            BackColor = Header, ForeColor = Ink,
+            BackColor = heading.BackColor, ForeColor = Ink,
             Font = new Font("Segoe UI", P(14), FontStyle.Regular, GraphicsUnit.Pixel)
         };
         close.FlatAppearance.BorderSize = 0;
@@ -101,7 +131,9 @@ internal sealed class AvatarCategoryMenu : Form
         var body = new FlowLayoutPanel {
             Bounds = new Rectangle(0, P(38), width, Math.Max(P(26), height - P(38))),
             FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, BackColor = Shell,
+            WrapContents = false, AutoScroll = true,
+            BackColor = persona ? Color.FromArgb(17, 13, 22)
+                : neon ? Color.FromArgb(14, 22, 32) : Shell,
             Padding = new Padding(P(5), P(3), P(3), P(4)),
             TabStop = false
         };
@@ -119,14 +151,16 @@ internal sealed class AvatarCategoryMenu : Form
                 if (previousGroup != null)
                     body.Controls.Add(new Panel {
                         AccessibleName = "Pemisah " + item.Section,
-                        BackColor = Color.FromArgb(65, 74, 93),
+                        BackColor = persona ? Color.FromArgb(116, 28, 51)
+                            : neon ? Color.FromArgb(35, 90, 109)
+                            : Color.FromArgb(65, 74, 93),
                         Width = rowWidth - P(8), Height = P(1),
                         Margin = new Padding(P(4), P(4), 0, P(4)),
                         TabStop = false
                     });
                 previousGroup = item.Section;
             }
-            var row = new MenuRow(item, ratio) {
+            var row = new MenuRow(item, ratio, preferences.Theme) {
                 Width = rowWidth, Height = P(27),
                 Margin = new Padding(0, P(1), 0, P(1)),
                 TabIndex = index++
@@ -139,6 +173,18 @@ internal sealed class AvatarCategoryMenu : Form
         Controls.Add(body);
         Controls.Add(heading);
         heading.BringToFront();
+        GraphicScrollRail? graphicRail = null;
+        if (persona || neon)
+        {
+            // The track sits directly over the native WinForms scrollbar.
+            // AutoScroll, wheel, keyboard and focus remain owned by body.
+            graphicRail = new GraphicScrollRail(body, preferences.Theme, ratio) {
+                Bounds = new Rectangle(width - P(19), P(40),
+                    P(18), Math.Max(P(20), height - P(42)))
+            };
+            Controls.Add(graphicRail);
+            graphicRail.BringToFront();
+        }
         Deactivate += (_, _) => { if (!IsDisposed) Close(); };
         Shown += (_, _) => {
             RefreshAvailability();
@@ -150,6 +196,12 @@ internal sealed class AvatarCategoryMenu : Form
                 ActiveControl = close;
                 close.Focus();
                 body.AutoScrollPosition = Point.Empty;
+                if (graphicRail != null)
+                {
+                    graphicRail.Visible = body.DisplayRectangle.Height >
+                        body.ClientSize.Height;
+                    graphicRail.Invalidate();
+                }
             }));
         };
     }
@@ -194,10 +246,27 @@ internal sealed class AvatarCategoryMenu : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        using var pen = new Pen(Color.FromArgb(91, 104, 130), 1f);
+        Color trim = persona ? Color.FromArgb(246, 20, 69)
+            : neon ? Color.FromArgb(0, 218, 239) : Color.FromArgb(91, 104, 130);
+        using var pen = new Pen(trim, persona ? 1.7f : 1f);
         var bounds = ClientRectangle;
         bounds.Width--; bounds.Height--;
         e.Graphics.DrawRectangle(pen, bounds);
+        if (persona || neon)
+        {
+            // Angular outer corners and three racing stripes are all native
+            // GDI+ primitives. No copyrighted artwork or downloaded assets.
+            using var brush = new SolidBrush(trim);
+            e.Graphics.FillPolygon(brush, new[] {
+                new Point(0, 0), new Point(12, 0),
+                new Point(0, 12)
+            });
+            e.Graphics.FillPolygon(brush, new[] {
+                new Point(Width, Height - 13),
+                new Point(Width, Height),
+                new Point(Width - 13, Height)
+            });
+        }
     }
 
     private sealed class MenuRow : Button
