@@ -452,7 +452,7 @@ kolase acak seperti gambar referensi.
   \`persona_shatter\` sebagai varian Persona (sebelumnya sempat
   jatuh ke gaya non-Persona).
 - Tes sumber \`tests/test_ui_r4_persona_shatter.py\` diganti:
-  sekarang 14 tests, termasuk pemeriksaan numerik geometri
+  sekarang 15 tests, termasuk pemeriksaan numerik geometri
   untuk memastikan pusat avatar kosong, 6 label dapat diklik
   secara independen, dan layout tidak berupa cincin yang tersambung.
 - Tema \`persona\` ring, \`cyberpunk\` dan \`normal\` tetap utuh.
@@ -480,3 +480,5 @@ avatar, dan luar menu. Periksa teks bergerak/hit test tepat,
 menu box panjang/scroll, transparansi, avatar tetap terlihat,
 serta tepi layar dan DPI 100%/150%. Kirim screenshot hasil
 sebelum menyatakan desain selesai.
+
+UI-R4B geometry final: enam banner disusun bertingkat kiri/kanan (3 + 3) dengan sudut dan radius tak beraturan, bukan enam posisi 60° yang merata. Tes sumber sekarang mencakup 15 kontrak termasuk larangan pola orbit simetris. Build dan visual Windows tetap perlu validasi owner.
