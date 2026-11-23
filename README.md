@@ -2,6 +2,24 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H11 — Typed action trace and consent-boundary audit (2026-11-23)
+
+Windows-verified H10: **11/11 focused tests** and **1,863 total tests**
+OK (2 skipped). The read-only H10 evidence study had 33/35 matching
+synthetic dispositions; a retrospective review of H9's previous 53
+utterances retained 18/22 legitimate read candidates and proposed
+0/31 nonrequest candidates. H11 introduces an **evaluation-only**
+typed trace audit for request -> validated read-only proposal ->
+separate terminal YA -> one matching execution event. Eighteen
+fictional scenarios test F8/voice vs terminal, cancellation,
+expiry, replay, proposal-argument mismatch, quotes, unsafe requests
+and screen separation. Twelve offline regression tests added;
+Windows H11 validation pending. Trace event source labels and
+unkeyed SHA digests are **NOT** authenticated approvals, and
+H11's result must not be wired to real tool execution.
+Production model, prompt, memory, voice and permissions unchanged.
+[H11 trace audit guide](docs/S13_D2D3H11_TYPED_ACTION_TRACE_AUDIT_20261123.md).
+
 ## S13-D2D3H10 — Request evidence and abstention review (2026-11-23)
 
 Owner-verified H9: 10 focused tests OK, **1,852 full tests OK**
