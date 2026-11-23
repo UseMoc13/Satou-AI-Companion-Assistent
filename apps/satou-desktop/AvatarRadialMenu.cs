@@ -231,8 +231,8 @@ internal sealed class AvatarRadialMenu : Form
         {
             float start = -120 + 60 * index;
             var selected = hovering == AvatarRadialPolicy.Sectors[index];
-            // Closed annular sector: paint the ring itself, never paint the
-            // center with an opaque disc. TransparencyKey exposes avatar art.
+            // Closed annular sector: only ring pixels are painted here.
+            // The layered ARGB center shows the avatar when its alpha is 0.
             using var path = new GraphicsPath();
             path.AddArc(outerCircle, start, 60);
             path.AddArc(innerCircle, start + 60, -60);
