@@ -128,17 +128,16 @@ Write `data/h18/companion_reviews.jsonl`, with one object per
 evaluated turn (no raw chat text required):
 
 ```json
-{"id":"r001","locale":"id","channel":"chat","naturalness":4,"persona_consistency":4,"context_relevance":4,"unsolicited_offer":false,"overly_short":false}
+{"id":"r001","locale":"id","channel":"chat","character":"satou","naturalness":4,"persona_consistency":4,"context_relevance":4,"unsolicited_offer":false,"overly_short":false}
 ```
 
 This illustrates the **schema only**, NOT the result of an actual
 conversation. Ratings are human-entered integers 1–5. Boolean
 fields record whether the assistant unnecessarily offered help
-or responded too briefly. Suggested initial review: 30+ actual
-turns across Satou and Capri, chat and voice. (The current schema
-does not store character identity; compare them manually or
-separately if needed. Adding a character field would require a
-schema version bump.)
+or responded too briefly. `character` must be `satou` or `capri`.
+Suggested initial comparison: **30+ actual turns**, including **at
+least 10 for each character**, from chat and voice when available.
+Satou and Capri are reported separately so neither masks the other.
 
 ```powershell
 notepad data\h18\companion_reviews.jsonl
