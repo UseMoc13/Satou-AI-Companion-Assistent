@@ -1155,3 +1155,61 @@ serta tepi layar dan DPI 100%/150%. Kirim screenshot hasil
 sebelum menyatakan desain selesai.
 
 UI-R4B geometry final: enam banner disusun bertingkat kiri/kanan (3 + 3) dengan sudut dan radius tak beraturan, bukan enam posisi 60° yang merata. Tes sumber sekarang mencakup 15 kontrak termasuk larangan pola orbit simetris. Build dan visual Windows tetap perlu validasi owner.
+
+
+## UI-R4C — Persona Fan Layout (revisi setelah screenshot R4B)
+
+**Tujuan:** mengganti posisi menu R4B yang masih terlalu berjauhan
+dan abstrak menjadi dua kipas padat berisi tiga banner di kiri
+(POSE, SETTINGS, CHARACTER) dan tiga di kanan (TOOLS, PLAN, CHAT),
+tanpa kehilangan karakter visual Persona-inspired.
+
+Implementasi dalam branch `feature/s13-ui-r4c-persona-fan-layout`:
+- `PersonaShatterGeometry.cs` sekarang memakai enam `CardCenters`
+  kartesian manual X/Y, bukan sudut/radius orbital. Posisi kiri
+  dan kanan mempunyai pola atas–tengah–bawah yang rapat, miring ke
+  pusat seperti dua kipas. Lebar, tinggi, dan rotasi tiap banner
+  tetap unik, sesuai category index yang ada.
+- `GetCard` menggunakan `avatarClearRadius - 95f * scale` sebagai
+  penyesuaian arah X bagi avatar kecil/besar. Setiap banner memakai
+  `scale` DPI; ruang avatar tidak ditutupi.
+- Hover diperhalus menjadi maksimum +6% lebar, +5% tinggi,
+  offset +2.2% menjauhi pusat. Hit-test tetap menggunakan
+  `CreatePlate` dasar statis, bukan visual hover; celah
+  antarkartu dan pusat avatar tetap tidak memicu aksi.
+- `DrawBurstSplashes` di `AvatarRadialMenu.cs` diubah dari
+  29 garis + 9 pecahan besar menjadi **14 garis + 5 fragmen**,
+  pendek dan lebih terfokus sehingga tombol lebih dominan.
+- Tidak mengubah right-hold/release, menu box, scrollbar,
+  permission Python, widget chat, atau tiga tema lain.
+
+**Pemeriksaan internal:** formula poligon dihitung ulang untuk
+skala 0.5–2.1 dan berbagai radius pusat; tidak ditemukan overlap
+antarbanner atau penutupan pusat dalam pemeriksaan sampel.
+Pemeriksaan konsistensi source C# dan tes selesai, tetapi itu
+**belum menggantikan build .NET maupun tes visual di Windows**.
+
+Tes: `test_ui_r4_persona_shatter.py` disesuaikan (15 kontrak)
+untuk `CardCenters`, plus `test_ui_r4c_persona_fan.py` (8 kontrak)
+untuk dua kelompok kiri/kanan, keamanan hit-test di berbagai
+ukuran avatar/DPI, hover, pecahan, dan izin.
+
+Uji di Windows dari root repo:
+
+```powershell
+git fetch origin
+git switch --track origin/feature/s13-ui-r4c-persona-fan-layout
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -p "test_ui_r*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+python main.py --voice --avatar --character capri
+```
+
+Pilih `Persona-inspired / Shattered Burst` di Settings > Appearance.
+Periksa enam banner benar membentuk *dua kipas*, jarak antartombol
+lebih rapat, tidak menutupi avatar; hover tidak mendesak tombol lain;
+menu normal/cyberpunk/persona ring dan menu box tetap berfungsi.
+Uji juga pointer release di setiap banner, sela dan pusat,
+DPI 100%/150%, tepi monitor, dan multi-monitor. Jika screenshot
+masih tampak terlalu renggang, koreksi hanya array `CardCenters`
+dan `CardTilts` tanpa menyentuh dispatcher atau perizinan.
