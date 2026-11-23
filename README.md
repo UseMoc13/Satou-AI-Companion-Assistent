@@ -2,6 +2,39 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H18 — Independent private utterance and companion evaluation (2026-11-23)
+
+Windows H17 accepted: **151/151 fast tests** in 1.485s,
+**2,070 full regression tests OK** in 27.281s; four mocked matrices
+passed **42/42 + 57/57 + 120/120 + 24/24 = 243/243**. Historic
+H7–H10 synthetic label differences remain open. The H17
+owner-thread review does **not** authenticate a person or execute
+a real tool.
+
+H18 introduces a deliberately different evaluation stage:
+**independently collected, pre-labeled, pre-frozen, private user
+utterances** for comparing existing S10.3 route candidates against
+the H10 shadow, plus a **separate human-rated companion rubric**
+for response naturalness/persona/relevance. It rejects duplicate
+utterances and exact reused H7–H10 synthetic examples; all
+privacy-sensitive text remains in gitignored `data/h18/` and
+is **never included in report output**. Freeze hashes lock labels
+before scoring, but cannot authenticate the reviewer or real
+data provenance. No actual user utterances or ratings have been
+provided or scored as part of this commit.
+
+`python -m scripts.run_h18_validation` runs H14–H18 fast
+engineering tests once and all four older mocked matrices.
+`python -m scripts.run_h18_validation --mode full --deep` runs
+all regression tests once and the historical audit.
+Use `--holdout data/h18/holdout.jsonl --companion
+data/h18/companion_reviews.jsonl --require-evidence` only
+after locally labeling and freezing both datasets. Without
+private evidence the runner explicitly says `not_provided`,
+even when engineering tests pass. Target **180 focused,
+2,099 total tests** pending Windows validation.
+[H18 private holdout guide](docs/S13_D2D3H18_PRIVATE_HOLDOUT_COMPANION_20261123.md).
+
 ## S13-D2D3H17 — Owner-thread consent review without real authorization (2026-11-23)
 
 Windows H16 verified: **14/14 focused tests**, **122 fast tests OK**
