@@ -245,11 +245,14 @@ internal sealed class ProductivityForm : Form
         if (!success || !payload.TryGetProperty("data", out var data) ||
             data.ValueKind != JsonValueKind.Object ||
             !data.TryGetProperty("category", out var returnedCategory) ||
+            returnedCategory.ValueKind != JsonValueKind.String ||
             returnedCategory.GetString() != category ||
             !data.TryGetProperty("offset", out var returnedOffset) ||
-            returnedOffset.GetInt32() != offset ||
+            returnedOffset.ValueKind != JsonValueKind.Number ||
+            !returnedOffset.TryGetInt32(out int pageOffset) || pageOffset != offset ||
             !data.TryGetProperty("month_delta", out var returnedMonth) ||
-            returnedMonth.GetInt32() != monthDelta ||
+            returnedMonth.ValueKind != JsonValueKind.Number ||
+            !returnedMonth.TryGetInt32(out int pageMonth) || pageMonth != monthDelta ||
             !data.TryGetProperty("items", out var items) ||
             items.ValueKind != JsonValueKind.Array)
         {
