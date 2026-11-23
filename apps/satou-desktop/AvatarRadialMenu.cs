@@ -63,8 +63,7 @@ internal sealed class AvatarRadialMenu : Form
     private const int WsExTransparent = 0x00000020;
     private const int WsExNoActivate = 0x08000000;
     private const int WsExToolWindow = 0x00000080;
-
-    private static readonly Color Key = Color.FromArgb(2, 3, 7);
+    private const int WsExLayered = 0x00080000;
     private static readonly string[] Labels = {
         "POSE", "TOOLS", "PLAN", "CHAT", "CHARACTER", "SETTINGS"
     };
@@ -77,12 +76,17 @@ internal sealed class AvatarRadialMenu : Form
     private readonly int innerRadius;
     private readonly int movementThreshold;
     private readonly float scale;
+    private readonly RadialMenuPreferences preferences;
+    private readonly RadialLayeredSurface surface = new();
     private bool completed;
     private AvatarRadialCategory? hovering;
 
     internal AvatarRadialMenu(Point press, Point visualCenter, int avatarDiameter,
-        int sourceDpi, Action<AvatarRadialCategory, Point> onSelection)
+        int sourceDpi, RadialMenuPreferences visualPreferences,
+        Action<AvatarRadialCategory, Point> onSelection)
     {
+        if (!visualPreferences.Valid) throw new ArgumentException("Radial settings invalid");
+        preferences = visualPreferences;
         selectCategory = onSelection;
         pressPoint = press;
         var work = Screen.FromPoint(visualCenter).WorkingArea;
@@ -113,13 +117,13 @@ internal sealed class AvatarRadialMenu : Form
         ShowInTaskbar = false;
         AutoScaleMode = AutoScaleMode.None;
         TopMost = true;
-        BackColor = Key;
-        TransparencyKey = Key;
+        // This is a per-pixel layered surface. Neither TransparencyKey nor
+        // Form.Opacity can express independent ring and center opacity.
         Bounds = new Rectangle(
             centerOnScreen.X - paddedRadius, centerOnScreen.Y - paddedRadius,
             2 * paddedRadius, 2 * paddedRadius);
-        SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
-                 ControlStyles.OptimizedDoubleBuffer, true);
+        SetStyle(ControlStyles.Opaque | ControlStyles.AllPaintingInWmPaint |
+                 ControlStyles.UserPaint, true);
 
         pointerPoll.Tick += (_, _) => {
             if (IsDisposed || completed) return;
@@ -138,7 +142,8 @@ internal sealed class AvatarRadialMenu : Form
         get
         {
             var parameters = base.CreateParams;
-            parameters.ExStyle |= WsExTransparent | WsExNoActivate | WsExToolWindow;
+            parameters.ExStyle |= WsExTransparent | WsExNoActivate | WsExToolWindow |
+                WsExLayered;
             return parameters;
         }
     }
@@ -155,7 +160,7 @@ internal sealed class AvatarRadialMenu : Form
         var next = Candidate(pointer);
         if (hovering == next) return;
         hovering = next;
-        Invalidate();
+        if (!RenderNow()) Cancel();
     }
 
     internal void Complete(Point pointer)
@@ -185,15 +190,20 @@ internal sealed class AvatarRadialMenu : Form
         {
             pointerPoll.Stop();
             pointerPoll.Dispose();
+            surface.Dispose();
         }
         base.Dispose(disposing);
     }
 
-    protected override void OnPaint(PaintEventArgs e)
+    // Pre-render on the UI thread before Show(): a failed layered update
+    // must never create an uninitialized opaque Windows window.
+    internal bool RenderNow() => !completed && surface.Render(this, DrawFrame);
+
+    protected override void OnPaintBackground(PaintEventArgs e) { }
+    protected override void OnPaint(PaintEventArgs e) { }
+
+    private void DrawFrame(Graphics g)
     {
-        base.OnPaint(e);
-        var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
         int cx = ClientSize.Width / 2, cy = ClientSize.Height / 2;
         var outerCircle = new RectangleF(cx - outerRadius, cy - outerRadius,
                                          2 * outerRadius, 2 * outerRadius);
@@ -201,10 +211,22 @@ internal sealed class AvatarRadialMenu : Form
                                          2 * innerRadius, 2 * innerRadius);
         float stroke = Math.Max(1f, 1.3f * scale);
         using var segmentBorder = new Pen(Color.FromArgb(103, 115, 142), stroke);
-        using var background = new SolidBrush(Color.FromArgb(34, 39, 52));
-        using var active = new SolidBrush(Color.FromArgb(69, 112, 197));
+        // These are true per-pixel alpha values in a premultiplied DIB;
+        // labels/borders are rendered separately at full readability.
+        int outerAlpha = (int)Math.Round(preferences.OuterOpacityPercent * 255 / 100.0);
+        int innerAlpha = (int)Math.Round(preferences.InnerOpacityPercent * 255 / 100.0);
+        using var background = new SolidBrush(Color.FromArgb(outerAlpha, 34, 39, 52));
+        using var active = new SolidBrush(Color.FromArgb(outerAlpha, 69, 112, 197));
+        using var center = new SolidBrush(Color.FromArgb(innerAlpha, 19, 23, 34));
+        using var ink = new SolidBrush(Color.FromArgb(235, 237, 248));
+        using var highlight = new SolidBrush(Color.White);
         using var textFont = new Font("Segoe UI", Math.Max(8.5f, 11.5f * scale),
                                       FontStyle.Bold, GraphicsUnit.Pixel);
+        using var labelFormat = new StringFormat {
+            Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center,
+            FormatFlags = StringFormatFlags.NoWrap, Trimming = StringTrimming.EllipsisCharacter
+        };
+        if (innerAlpha > 0) g.FillEllipse(center, innerCircle);
         for (int index = 0; index < AvatarRadialPolicy.Sectors.Length; index++)
         {
             float start = -120 + 60 * index;
@@ -226,12 +248,10 @@ internal sealed class AvatarRadialMenu : Form
             int labelHeight = (int)Math.Round(27 * scale);
             var rectangle = new Rectangle(px - labelWidth / 2, py - labelHeight / 2,
                                           labelWidth, labelHeight);
-            TextRenderer.DrawText(g, Labels[index], textFont, rectangle,
-                selected ? Color.White : Color.FromArgb(230, 237, 248),
-                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
-                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            g.DrawString(Labels[index], textFont,
+                selected ? highlight : ink, rectangle, labelFormat);
         }
-        // Center remains the transparent form key. Releasing here still
-        // cancels via HitTest without hiding the character under "BATAL".
+        // The center is transparent by default (0% inner opacity).
+        // Releasing there still cancels via HitTest, without auto-action.
     }
 }
