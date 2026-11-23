@@ -903,3 +903,28 @@ Tests source UI-R1/R2B telah disesuaikan agar memeriksa layered renderer
 dan ukuran dinamis, serta enam tes UI-R2C ditambahkan. Belum ada klaim
 build .NET, rendering layered nyata, full regression, atau persetujuan
 pengguna pada branch ini; uji semua pada Windows sebelum lanjut UI-R3.
+
+
+## UI-R2D — Minimal context menu, single-line (menunggu validasi Windows)
+
+Owner menunjukkan UI-R2C sudah dapat digunakan dan meminta revisi agar menu
+kategori meniru menu konteks Capri pada screenshot: tanpa teks deskripsi,
+tanpa subjudul, lebih ramping. Branch
+`feature/s13-ui-r2d-minimal-context-menu` dibuat dari UI-R2C
+`a4affe7c`.
+
+UI-R2D mengubah `AvatarCategoryMenu.cs`: header satu baris setinggi
+38px, setiap aksi satu baris setinggi 27px tanpa detail kecil, judul
+kelompok diganti garis pemisah tipis. Deskripsi tetap dimiliki data
+aksi hanya untuk aksesibilitas, tidak digambar. Hover, indikator toggle,
+disabled states, fokus keyboard, Esc, scrolling, clamping tepi, dan
+action guards tetap digunakan. Default box menjadi 210px lebar dan
+maksimal 250px tinggi (100% DPI). Preferensi lebar 180–400px dan
+tinggi 200–480px di Settings > Appearance. Penanda MenuLayoutVersion=2
+migrasi hanya dimensi lama yang masih tepat sama dengan default 252x310,
+sementara dimensi kustom lain dan opacity lama tidak diubah.
+
+Test source kontrak UI-R2B/R2C diadaptasi ke geometri baru, dan tujuh
+test UI-R2D ditambahkan untuk menu satu baris, separator, migrasi,
+izin tools, opacity, scroll, dan keyboard. **Belum ada klaim build .NET,
+tes penuh, atau uji visual Windows pada branch UI-R2D.**
