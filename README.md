@@ -2,6 +2,24 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H12 — Session-bound one-use approval simulation (2026-11-23)
+
+**Windows-verified H11:** 15/15 focused tests; 1,878 full tests OK
+(2 skipped). The 35-case read-only H11 stage audit had 4 already
+validated literal proposals, 4 awaiting model planning, 16 ambiguity
+reviews, 7 conversational turns, 1 unsupported request and 3
+separate screen routes; none granted real authorization or executed
+a tool. H12 adds a **stateful, evaluation-only** approval lease with
+session and exact-proposal binding, 1–300s synthetic TTL,
+cancellation, denial, replay protection and one simulated
+consumption. A forged `mock_terminal` label CAN be constructed
+by untrusted code; the simulated result is **not authenticated
+human consent**. Only existing deterministic literal read-only
+proposals are eligible. 18 new mock-based unit tests and 15
+fictional CLI scenarios added, pending Windows validation.
+Production model, router, voice, memory and tools are unchanged.
+[H12 simulation design and tests](docs/S13_D2D3H12_SINGLE_USE_CONSENT_SIMULATION_20261123.md).
+
 ## S13-D2D3H11 — Typed action contract without authorization (2026-11-23)
 
 Windows H10 verification: **11/11 focused**, **1,863 full regression
