@@ -36,20 +36,25 @@ QUIET_END = 8
 # Conservative global caps, in addition to existing *reply-time* initiative.
 MAX_TOTAL_24H = 2
 MAX_UNSOLICITED_24H = 1
-_DEFERRED = re.compile(r"\\b(?:nanti.{0,65}(?:kabari|kabarin|beritahu|update)|(?:kabari|kabarin|beritahu).{0,65}(?:nanti|kalau sudah|setelah selesai))\\b", re.I)
-_NO_FOLLOWUP = re.compile(r"\\b(?:jangan|tidak|nggak|enggak|bukan|misalnya|contohnya|seandainya|hypothetically)\\b", re.I)
+_DEFERRED = re.compile(
+    r"\b(?:nanti.{0,65}(?:kabari|kabarin|beritahu|update)|"
+    r"(?:kabari|kabarin|beritahu).{0,65}(?:nanti|kalau sudah|setelah selesai))\b",
+    re.I,
+)
+_NO_FOLLOWUP = re.compile(
+    r"\b(?:jangan|tidak|nggak|enggak|bukan|misalnya|contohnya|"
+    r"seandainya|hypothetically)\b", re.I,
+)
 
 
 def explicit_followup_requested(text: str) -> bool:
-    """Detect an explicit, unquoted deferred follow-up utterance only.
-
-    A matched phrase is NOT enough to infer the claim ID or to authorize
-    a background search. The caller must link a validated current claim.
-    """
-    return bool(type(text) is str and 6 <= len(text) <= 220
-                and not any(ch in text for ch in (\'"\', "\\n", "\\r", "\\x00"))
-                and not _NO_FOLLOWUP.search(text)
-                and _DEFERRED.search(text))
+    """Strict, unquoted user request; does not infer or authorize a claim."""
+    return bool(
+        type(text) is str and 6 <= len(text) <= 220
+        and not any(ch in text for ch in ('"', "'", "\n", "\r", "\x00"))
+        and not _NO_FOLLOWUP.search(text)
+        and _DEFERRED.search(text)
+    )
 
 
 @dataclass(frozen=True)
