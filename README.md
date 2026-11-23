@@ -2,6 +2,23 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H11 — Typed action contract without authorization (2026-11-23)
+
+Windows H10 verification: **11/11 focused**, **1,863 full regression
+tests OK (2 skipped)**. H10's 35 synthetic examples matched 33/35
+provisional dispositions; the two differences were between
+`abstain` and `no_route`, neither producing a tool candidate.
+Retrospective H9 review retained 18/22 legitimate candidates with
+0/31 unwanted candidates; four legitimate commands were suppressed.
+H11 therefore introduces an **evaluation-only, immutable typed
+contract** separating intent assessment, validated read-only proposal,
+and external approval requirement. It provides **no** approval
+capture or tool execution function. Fifteen new offline tests
+and a read-only stage-distribution CLI are provided; Windows H11
+verification pending. Production model, prompt, voice, memory,
+screen search and dispatcher unchanged.
+[H11 contract guide](docs/S13_D2D3H11_TYPED_ACTION_CONTRACT_20261123.md).
+
 ## S13-D2D3H10 — Request evidence and abstention review (2026-11-23)
 
 Owner-verified H9: 10 focused tests OK, **1,852 full tests OK**
