@@ -295,10 +295,15 @@ internal sealed class AvatarRadialMenu : Form
         float plateWidth = (index switch {
             4 => 153f, 5 => 145f, _ => 121f }) * scale * boost;
         float plateHeight = (persona ? 41f : 35f) * scale * boost;
+        // Side sectors need near-tangential text: a horizontal 153px
+        // CHARACTER plate would intersect the inner hole when painted
+        // at radius (inner+40). The tilt is intentionally large at the
+        // four sides, and restrained at top/bottom for readability.
         float tilt = persona
-            ? (index switch { 0 => -9f, 1 => 11f, 2 => -8f,
-                               3 => 8f, 4 => -11f, _ => 10f })
-            : (index % 2 == 0 ? -4f : 4f);
+            ? (index switch { 0 => -9f, 1 => 48f, 2 => -48f,
+                               3 => 8f, 4 => 48f, _ => -48f })
+            : (index switch { 0 => 0f, 1 => 52f, 2 => -52f,
+                               3 => 0f, 4 => 52f, _ => -52f });
         bool inverted = ease > .65f;
 
         var saved = g.Save();
