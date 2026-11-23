@@ -20,9 +20,9 @@ internal static class PersonaShatterGeometry
     // Independent cards can be moved and tilted without changing a sector.
     // Keep category ordering compatible with AvatarRadialPolicy.Sectors.
     private static readonly float[] CardDirections =
-        { -114f, -47f, 5f, 78f, 140f, 205f };
+        { -136f, -39f, 0f, 56f, 132f, 190f };
     private static readonly float[] CardOffsets =
-        { 91f, 106f, 112f, 111f, 124f, 110f };
+        { 130f, 99f, 127f, 93f, 115f, 127f };
     private static readonly float[] CardWidths =
         { 154f, 164f, 156f, 143f, 200f, 171f };
     private static readonly float[] CardHeights =
