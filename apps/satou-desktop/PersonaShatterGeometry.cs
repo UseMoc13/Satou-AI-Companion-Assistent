@@ -16,39 +16,44 @@ internal readonly record struct PersonaBurstCard(
 
 internal static class PersonaShatterGeometry
 {
-    // No arcs, continuous annulus, or evenly sized radial wedges.
-    // Independent cards can be moved and tilted without changing a sector.
-    // Keep category ordering compatible with AvatarRadialPolicy.Sectors.
-    private static readonly float[] CardDirections =
-        { -136f, -39f, 0f, 56f, 132f, 190f };
-    private static readonly float[] CardOffsets =
-        { 130f, 99f, 127f, 93f, 115f, 127f };
+    // UI-R4C: two deliberately compact, asymmetric three-card fans.
+    // The order is authoritative: POSE, TOOLS, PLAN, CHAT, CHARACTER,
+    // SETTINGS. Left: POSE / SETTINGS / CHARACTER. Right: TOOLS /
+    // PLAN / CHAT. All coordinates are authored at 100% / 95px hole;
+    // use an X-axis radius correction for larger/smaller avatar sprites.
+    // Unlike an orbit, these are explicit local X,Y coordinates.
+    private static readonly PointF[] CardCenters = {
+        new(-175f, -95f),  // POSE        left / upper
+        new( 175f, -95f),  // TOOLS       right / upper
+        new( 202f,  -2f),  // PLAN        right / middle
+        new( 177f,  95f),  // CHAT        right / lower
+        new(-183f,  95f),  // CHARACTER   left / lower
+        new(-206f,  -3f)   // SETTINGS    left / middle
+    };
     private static readonly float[] CardWidths =
-        { 154f, 164f, 156f, 143f, 200f, 171f };
+        { 157f, 164f, 157f, 150f, 193f, 176f };
     private static readonly float[] CardHeights =
-        { 49f, 52f, 53f, 46f, 52f, 49f };
+        { 47f, 50f, 50f, 46f, 51f, 48f };
+    // Top rows angle toward center, middle almost horizontal, bottom
+    // rows angle back up toward the burst: two compact paper fans.
     private static readonly float[] CardTilts =
-        { -12f, 28f, -16f, 13f, -22f, 24f };
-
-    private static PointF Polar(PointF center, float radius, float degrees)
-    {
-        double radians = Math.PI * degrees / 180;
-        return new PointF(
-            center.X + radius * (float)Math.Cos(radians),
-            center.Y + radius * (float)Math.Sin(radians));
-    }
+        { 21f, -21f, -2f, 20f, -20f, 2f };
 
     internal static PersonaBurstCard GetCard(PointF center,
         int avatarClearRadius, float scale, int index)
     {
-        if ((uint)index >= CardDirections.Length)
+        if ((uint)index >= CardCenters.Length)
             throw new ArgumentOutOfRangeException(nameof(index));
         if (avatarClearRadius < 1 || scale <= 0)
             throw new ArgumentOutOfRangeException(nameof(scale));
 
+        var card = CardCenters[index];
+        float radiusAdjustment = avatarClearRadius - 95f * scale;
+        float signedOffset = card.X < 0 ? -radiusAdjustment : radiusAdjustment;
         return new PersonaBurstCard(
-            Polar(center, avatarClearRadius + CardOffsets[index] * scale,
-                CardDirections[index]),
+            new PointF(
+                center.X + card.X * scale + signedOffset,
+                center.Y + card.Y * scale),
             CardWidths[index] * scale,
             CardHeights[index] * scale,
             CardTilts[index], index);
@@ -64,12 +69,14 @@ internal static class PersonaShatterGeometry
         PointF center, float ease)
     {
         ease = Math.Clamp(ease, 0f, 1f);
-        float dx = (card.Center.X - center.X) * (.037f * ease);
-        float dy = (card.Center.Y - center.Y) * (.037f * ease);
+        // The fans sit close together; keep hover expansion restrained
+        // so adjacent card silhouettes remain legible.
+        float dx = (card.Center.X - center.X) * (.022f * ease);
+        float dy = (card.Center.Y - center.Y) * (.022f * ease);
         return card with {
             Center = new PointF(card.Center.X + dx, card.Center.Y + dy),
-            Width = card.Width * (1f + .10f * ease),
-            Height = card.Height * (1f + .08f * ease)
+            Width = card.Width * (1f + .06f * ease),
+            Height = card.Height * (1f + .05f * ease)
         };
     }
 
