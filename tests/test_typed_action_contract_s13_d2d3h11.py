@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import unittest
+from scripts.evaluate_typed_action_contract_h11 import compile_audit, main
 from dataclasses import FrozenInstanceError
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -169,6 +170,33 @@ class TypedActionContractTests(unittest.TestCase):
         execute.assert_not_called()
         planner.assert_not_called()
         screen.assert_not_called()
+
+
+    def test_cli_audit_is_read_only_and_all_35_records_unauthorized(self):
+        with patch.object(SafeToolRegistry, "execute") as execute:
+            audit = compile_audit()
+        execute.assert_not_called()
+        self.assertEqual(audit["total"], 35)
+        self.assertEqual(sum(audit["stages"].values()), 35)
+        self.assertTrue(all(row["approval"] == "not_granted" and
+                            row["execution"] == "not_performed"
+                            for row in audit["cases"]))
+        self.assertTrue(any(row["next_step"] == "await_validated_planner"
+                            for row in audit["cases"]))
+
+    def test_cli_json_and_all_display_do_not_forge_authorization(self):
+        lines = []
+        self.assertEqual(main([], emit=lines.append), 0)
+        self.assertTrue(any("OFFLINE contract review" in line for line in lines))
+        self.assertTrue(any("NO model, files" in line for line in lines))
+        structured = []
+        self.assertEqual(main(["--json"], emit=structured.append), 0)
+        self.assertEqual(len(structured), 1)
+        data = json.loads(structured[0])
+        self.assertEqual(data["total"], 35)
+        all_output = []
+        self.assertEqual(main(["--all"], emit=all_output.append), 0)
+        self.assertTrue(any("d01 [clear_read]" in line for line in all_output))
 
 
 if __name__ == "__main__":
