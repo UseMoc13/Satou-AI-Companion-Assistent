@@ -388,12 +388,14 @@ internal sealed class AvatarRadialMenu : Form
         // Strong variable-length red speed lines originate near the
         // avatar. Their gaps and angular offsets are intentional.
         // No sixfold repeating silhouettes or circular sector fills.
-        for (int n = 0; n < 29; n++)
+        // UI-R4C: fewer, shorter fragments leave the two card fans
+        // as the dominant visual elements instead of a chaotic starburst.
+        for (int n = 0; n < 14; n++)
         {
-            float angle = -177f + n * 12.7f + (n % 4 - 1.5f) * 3.4f;
-            float root = innerRadius - (8f + n % 5 * 6f) * scale;
-            float tip = innerRadius + (n % 7 == 0 ? 174f :
-                n % 4 == 0 ? 139f : n % 3 == 0 ? 95f : 57f) * scale;
+            float angle = -171f + n * 25.7f + (n % 4 - 1.5f) * 2.8f;
+            float root = innerRadius - (8f + n % 4 * 5f) * scale;
+            float tip = innerRadius + (n % 5 == 0 ? 138f :
+                n % 3 == 0 ? 104f : 73f) * scale;
             var splash = new[] {
                 Polar(cx, cy, root, angle - (n % 3 == 0 ? 8f : 3.8f)),
                 Polar(cx, cy, tip, angle + (n % 2 == 0 ? -1.4f : 2.9f)),
@@ -406,11 +408,11 @@ internal sealed class AvatarRadialMenu : Form
 
         // Several broad, offset ink fragments give the composition a
         // graphic explosion rather than a symmetric wheel silhouette.
-        for (int n = 0; n < 9; n++)
+        for (int n = 0; n < 5; n++)
         {
-            float a = -152f + n * 43f;
-            float inner = innerRadius + (21 + n % 4 * 8) * scale;
-            float outer = innerRadius + (94 + n % 3 * 30) * scale;
+            float a = -158f + n * 79f;
+            float inner = innerRadius + (15 + n % 3 * 7) * scale;
+            float outer = innerRadius + (62 + n % 3 * 26) * scale;
             var fragment = new[] {
                 Polar(cx, cy, inner, a - 4),
                 Polar(cx, cy, outer, a - 9),
