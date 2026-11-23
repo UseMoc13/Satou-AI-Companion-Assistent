@@ -499,6 +499,30 @@ Jalur provider dan editor WinForms masih perlu diperiksa di Windows.
    sumber dan hanya menyimpulkan tanggal jika ada cuplikan dengan
    wilayah serta rentang tanggal yang cocok.
 
+## H38-A — Fondasi Proactive Knowledge Follow-up (2026-11-23)
+
+Dalam branch terpisah dari baseline H30:
+`feature/s13-d2d3h38a-proactive-knowledge-inbox`.
+Terdapat modul lokal `satou/research/proactive_followup.py`,
+skrip preview `scripts/proactive_followup_h38a.py`, dan **25 tes baru**
+`tests/test_h38a_proactive_followup.py`.
+
+Antrean SQLite terpisah menyimpan ID klaim dan state, bukan teks dialog.
+Pengguna bisa meminta tindak lanjut atas ID klaim yang valid,
+melakukan preview/notifikasi satu kali, tunda, atau abaikan.
+Kesiapan berdasarkan Evidence Review tersimpan dengan fingerprint
+masih cocok, sumber HTTPS masih segar, dan tidak ada peringatan
+kualitas yang jelas. **Entails bukan verifikasi kebenaran sumber.**
+Contoh undangan percakapan sosial hanya berdasarkan kategori topik
+berulang yang netral; tidak menganggapnya sebagai kesukaan.
+
+**Belum aktif di aplikasi**: tidak ada background LLM, web otomatis,
+popup, suara spontan atau integrasi pengaitan ID klaim ke chat biasa.
+H38-B dan H38-C adalah tahap integrasi setelah H31/H32 stabil.
+Semua tes H38-A masih perlu diverifikasi di Windows owner.
+
+Dokumentasi: [S13_D2D3H38A_PROACTIVE_KNOWLEDGE_INBOX.md](S13_D2D3H38A_PROACTIVE_KNOWLEDGE_INBOX.md).
+
 ## Roadmap produk terintegrasi H31–H40 — direncanakan, belum diimplementasikan (2026-11-23)
 
 Rencana terbaru menyatukan slash menu dan pilihan percakapan (H31),
