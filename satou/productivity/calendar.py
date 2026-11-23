@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from contextlib import closing, contextmanager
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -11,21 +10,9 @@ from typing import Literal
 from uuid import uuid4
 
 from satou.productivity.calendar_models import CalendarEvent, EventDraft, local_to_utc, resolve_zone
-from satou.tools.permission_gateway import ApprovalGate
+from satou.productivity.changes import ProductivityChange
+from satou.productivity.storage import CALENDAR_SCHEMA, ProductivityDatabase
 
-_APPLICATION_ID = 0x53415443
-_SCHEMA_VERSION = 1
-_CREATE_TABLE = """
-    CREATE TABLE calendar_events (
-        event_id TEXT PRIMARY KEY,
-        title TEXT NOT NULL,
-        description TEXT NOT NULL,
-        start_utc TEXT NOT NULL,
-        end_utc TEXT NOT NULL CHECK(end_utc > start_utc),
-        zone TEXT NOT NULL,
-        revision INTEGER NOT NULL CHECK(revision > 0)
-    )
-"""
 _Operation = Literal["create", "update", "delete"]
 
 
@@ -41,23 +28,8 @@ class CalendarPreview:
     conflicts: tuple[CalendarEvent, ...]
 
 
-class CalendarChange:
-    """A single-use confirmation for a preview from a trusted UI."""
-
-    def __init__(self, preview: CalendarPreview, apply: Callable[[CalendarPreview], CalendarEvent],
-                 available: Callable[[], bool]):
-        self._gate = ApprovalGate(preview, available)
-        self._apply = apply
-
-    @property
-    def preview(self) -> CalendarPreview:
-        return self._gate.preview
-
-    def confirm(self, preview: CalendarPreview, *, accepted: bool) -> CalendarEvent | None:
-        if not self._gate.approve(preview, confirmed=accepted):
-            return None
-        self._gate.consume(preview)
-        return self._apply(preview)
+class CalendarChange(ProductivityChange[CalendarPreview, CalendarEvent]):
+    """A single-use confirmation for a calendar preview."""
 
 
 def _stamp(value: datetime) -> str:
@@ -74,33 +46,9 @@ def _event(row: sqlite3.Row) -> CalendarEvent:
 
 class LocalCalendar:
     def __init__(self, data_dir: Path, *, available: Callable[[], bool] = lambda: True):
-        self.path = Path(data_dir).resolve() / "productivity" / "productivity.db"
+        self._db = ProductivityDatabase(data_dir)
+        self.path = self._db.path
         self._available = available
-
-    @staticmethod
-    def _check_schema(db: sqlite3.Connection, *, initialize: bool) -> None:
-        app_id = db.execute("PRAGMA application_id").fetchone()[0]
-        version = db.execute("PRAGMA user_version").fetchone()[0]
-        if initialize and (app_id, version) == (0, 0):
-            if db.execute("SELECT 1 FROM sqlite_schema WHERE name NOT LIKE 'sqlite_%' LIMIT 1").fetchone():
-                raise ValueError("Database ini bukan kalender Satou.")
-            db.execute(_CREATE_TABLE)
-            db.execute("CREATE INDEX calendar_events_start ON calendar_events(start_utc)")
-            db.execute(f"PRAGMA application_id = {_APPLICATION_ID}")
-            db.execute(f"PRAGMA user_version = {_SCHEMA_VERSION}")
-        elif (app_id, version) != (_APPLICATION_ID, _SCHEMA_VERSION):
-            raise ValueError("Versi database kalender tidak didukung.")
-
-    @contextmanager
-    def _read(self):
-        if not self.path.exists():
-            yield None
-            return
-        with closing(sqlite3.connect(self.path.as_uri() + "?mode=ro", uri=True)) as db:
-            db.row_factory = sqlite3.Row
-            db.execute("BEGIN")
-            self._check_schema(db, initialize=False)
-            yield db
 
     @staticmethod
     def _find(db, start: str, end: str, *, excluding: str = "") -> tuple[CalendarEvent, ...]:
@@ -126,7 +74,7 @@ class LocalCalendar:
         start_stamp, end_stamp = _stamp(start), _stamp(end)
         if start_stamp >= end_stamp:
             raise ValueError("Batas akhir harus melewati batas awal.")
-        with self._read() as db:
+        with self._db.read(CALENDAR_SCHEMA) as db:
             return self._find(db, start_stamp, end_stamp)
 
     def list_period(self, day: date, period: Literal["day", "week", "month"], *,
@@ -162,7 +110,7 @@ class LocalCalendar:
             raise ValueError("Draf acara tidak valid.")
         if operation != "create" and (type(event_id) is not str or not event_id):
             raise ValueError("ID acara tidak valid.")
-        with self._read() as db:
+        with self._db.read(CALENDAR_SCHEMA) as db:
             before = self._get(db, event_id) if event_id else None
             if event_id and before is None:
                 raise ValueError("Acara tidak ditemukan.")
@@ -176,13 +124,7 @@ class LocalCalendar:
 
     def _apply(self, preview: CalendarPreview) -> CalendarEvent:
         creating = preview.operation == "create"
-        if creating:
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-        mode = "rwc" if creating else "rw"
-        with closing(sqlite3.connect(self.path.as_uri() + f"?mode={mode}", uri=True)) as db, db:
-            db.row_factory = sqlite3.Row
-            db.execute("BEGIN IMMEDIATE")
-            self._check_schema(db, initialize=creating)
+        with self._db.write(CALENDAR_SCHEMA, creating=creating) as db:
             before = preview.before
             event_id = before.event_id if before else uuid4().hex
             current = self._get(db, event_id) if before else None

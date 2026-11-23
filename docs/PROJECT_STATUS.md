@@ -754,11 +754,39 @@ python -m scripts.run_h21_validation
 python -m scripts.run_h21_validation --mode full --deep
 ```
 
+Log Windows `8f6ac98` mengonfirmasi 10 tes H35-B lulus dan 2.254 tes
+regresi tercatat dengan dua skip. Audit mock dan pemeriksaan
+no-execution H7–H13 juga lulus.
+
+## H35-C — Catatan lokal SQLite
+
+Branch `feature/s13-d2d3h35c-local-notes` mulai dari `8f6ac98`.
+`LocalNotes` mendukung membuat, membuka, mencari, mengedit, dan
+menghapus catatan. Pencarian literal mengabaikan kapitalisasi di
+judul dan isi serta mendukung filter tag dan pagination. Catatan
+menyimpan waktu pembuatan dan perubahan dalam UTC, serta revisi untuk
+mendeteksi perubahan setelah pratinjau. Persetujuan sekali pakai
+berlaku untuk setiap penulisan, pengeditan, atau penghapusan.
+
+Catatan berbagi database produktivitas dengan kalender. Migrasi
+transaksional versi 1 ke 2 menambah `notes` dan `note_tags`. Migrasi
+berjalan saat pembuatan catatan pertama disetujui. Kalender di branch
+ini bisa membaca kedua versi. Checkout H35-B yang hanya mendukung
+versi 1 akan menolak database yang telah dimigrasi ke versi 2.
+Catatan belum terhubung ke chat, avatar, memory, atau layanan cloud.
+
+Di Linux, 17 tes catatan dan kalender, 240 tes cepat, 2.261 tes penuh,
+dan 243 audit mock lulus. Tes memakai database SQLite sementara.
+
+```powershell
+python -m unittest discover -s tests -p "test_h35[bc]_local_*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+```
+
 ## Roadmap aktif
 
-1. **H35-C menyiapkan catatan lokal.** Gunakan fondasi data produktivitas
-   dan batas persetujuan untuk catatan yang bisa ditambah, dicari,
-   diedit, dan dihapus. Google Calendar tetap opsional.
+1. **H35-D menyiapkan Todo dan Reminders.** Gunakan fondasi SQLite
+   dan pratinjau dengan izin sekali pakai. Google Calendar tetap opsional.
 2. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
    hasil draf dari chat, popup pilihan, dan relevansi sumber riset.
 3. **Ukur voice dan avatar di perangkat target.** Dengan persetujuan,
