@@ -1278,8 +1278,13 @@ class VoiceEngine:
                     and getattr(self.settings, "voice_structured_router_enabled", False)
                     and isinstance(payload, tuple) and len(payload) in (2, 3)
                     and payload[0] is self._cancel and not self._cancel.is_set()):
-                source = payload[2] if len(payload) == 3 else None
-                self._approve_voice_structured_tool(payload[0], payload[1], source)
+                if len(payload) == 2:
+                    # Preserve legacy callback signature when guard is OFF.
+                    self._approve_voice_structured_tool(payload[0], payload[1])
+                else:
+                    self._approve_voice_structured_tool(
+                        payload[0], payload[1], payload[2]
+                    )
         elif action == "voice_tool_approval":
             if (self.phase == VoicePhase.PROCESSING and
                     isinstance(payload, tuple) and len(payload) == 2 and
