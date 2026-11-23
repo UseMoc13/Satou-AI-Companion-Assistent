@@ -80,6 +80,7 @@ internal sealed class AvatarRadialMenu : Form
     private readonly RadialLayeredSurface surface = new();
     private bool completed;
     private AvatarRadialCategory? hovering;
+    private long hoverStartedAt;
 
     internal AvatarRadialMenu(Point press, Point visualCenter, int avatarDiameter,
         int sourceDpi, RadialMenuPreferences visualPreferences,
@@ -103,7 +104,7 @@ internal sealed class AvatarRadialMenu : Form
         innerRadius = Math.Clamp(holeFromAvatar, minHole, maxHole);
         outerRadius = innerRadius + (int)Math.Round(75 * scale);
         movementThreshold = (int)Math.Round(24 * scale);
-        int paddedRadius = outerRadius + (int)Math.Round(8 * scale);
+        int paddedRadius = outerRadius + (int)Math.Round((preferences.Theme == "normal" ? 8 : 23) * scale);
         var fitted = AvatarRadialPolicy.ClampCenter(visualCenter, work, paddedRadius);
         // Keep the avatar inside its own hole near taskbars/edges. At an
         // extreme corner, some outer ring may be clipped rather than
@@ -130,7 +131,14 @@ internal sealed class AvatarRadialMenu : Form
             Point pointer = Control.MousePosition;
             if ((Control.MouseButtons & MouseButtons.Right) == 0)
                 Complete(pointer);
-            else UpdateHover(pointer);
+            else {
+                UpdateHover(pointer);
+                // Animate the selected wedge for only 150ms. No continuous
+                // redraw while idle, and never change the hit-test geometry.
+                if (preferences.Theme != "normal" && hovering.HasValue &&
+                    Environment.TickCount64 - hoverStartedAt < 150)
+                    if (!RenderNow()) Cancel();
+            }
         };
         Shown += (_, _) => pointerPoll.Start();
     }
@@ -160,6 +168,7 @@ internal sealed class AvatarRadialMenu : Form
         var next = Candidate(pointer);
         if (hovering == next) return;
         hovering = next;
+        hoverStartedAt = Environment.TickCount64;
         if (!RenderNow()) Cancel();
     }
 
@@ -205,6 +214,11 @@ internal sealed class AvatarRadialMenu : Form
     private void DrawFrame(Graphics g)
     {
         int cx = ClientSize.Width / 2, cy = ClientSize.Height / 2;
+        if (preferences.Theme is "persona" or "cyberpunk")
+        {
+            DrawGraphicFrame(g, cx, cy);
+            return;
+        }
         var outerCircle = new RectangleF(cx - outerRadius, cy - outerRadius,
                                          2 * outerRadius, 2 * outerRadius);
         var innerCircle = new RectangleF(cx - innerRadius, cy - innerRadius,
@@ -253,5 +267,124 @@ internal sealed class AvatarRadialMenu : Form
         }
         // The center is transparent by default (0% inner opacity).
         // Releasing there still cancels via HitTest, without auto-action.
+    }
+
+    private static PointF Polar(int cx, int cy, float radius, float degrees)
+    {
+        double radians = degrees * Math.PI / 180;
+        return new PointF(cx + radius * (float)Math.Cos(radians),
+                          cy + radius * (float)Math.Sin(radians));
+    }
+
+    // Original vector language inspired by angular action-game UI:
+    // no game artwork, trademarks, sprite copies or external assets.
+    // Draw everything in the same bounded, premultiplied ARGB layered DIB.
+    private void DrawGraphicFrame(Graphics g, int cx, int cy)
+    {
+        bool persona = preferences.Theme == "persona";
+        int alpha = (int)Math.Round(preferences.OuterOpacityPercent * 255 / 100.0);
+        int innerAlpha = (int)Math.Round(preferences.InnerOpacityPercent * 255 / 100.0);
+        Color accent = persona ? Color.FromArgb(255, 18, 66)
+                               : Color.FromArgb(0, 225, 242);
+        Color secondary = persona ? Color.White
+                                  : Color.FromArgb(255, 64, 192);
+        using var dark = new SolidBrush(Color.FromArgb(alpha, 16, 15, 23));
+        using var hot = new SolidBrush(Color.FromArgb(alpha, accent));
+        using var hotOutline = new Pen(Color.FromArgb(225, accent), Math.Max(1.1f, 2f * scale));
+        using var whiteBorder = new Pen(Color.FromArgb(235, secondary), Math.Max(1.1f, 1.7f * scale));
+        using var darkBorder = new Pen(Color.FromArgb(210, 5, 6, 14), Math.Max(2f, 3f * scale));
+        using var texture = new HatchBrush(HatchStyle.Percent10,
+            Color.FromArgb(persona ? 100 : 90, accent), Color.Transparent);
+        using var textBrush = new SolidBrush(Color.White);
+        using var centerFill = new SolidBrush(Color.FromArgb(innerAlpha, 14, 13, 22));
+        using var centerBorder = new Pen(Color.FromArgb(190, accent), Math.Max(1, 2f * scale));
+        using var labelFormat = new StringFormat {
+            Alignment = StringAlignment.Center,
+            LineAlignment = StringAlignment.Center,
+            FormatFlags = StringFormatFlags.NoWrap,
+            Trimming = StringTrimming.EllipsisCharacter
+        };
+
+        // Small original red/neon bursts sit outside the actionable annulus.
+        // These are decorative only; pointer classification stays unchanged.
+        for (int i = 0; i < 18; i++)
+        {
+            float angle = -120 + i * 23;
+            float tip = outerRadius + (i % 3 == 0 ? 21f : 12f) * scale;
+            PointF[] shard = {
+                Polar(cx, cy, outerRadius - 3f * scale, angle - 2.2f),
+                Polar(cx, cy, tip, angle + (i % 2 == 0 ? -3f : 3f)),
+                Polar(cx, cy, outerRadius - 2f * scale, angle + 2.2f)
+            };
+            using var shardBrush = new SolidBrush(Color.FromArgb(
+                Math.Min(alpha, i % 3 == 0 ? 210 : 115), accent));
+            g.FillPolygon(shardBrush, shard);
+        }
+
+        for (int i = 0; i < AvatarRadialPolicy.Sectors.Length; i++)
+        {
+            bool over = hovering == AvatarRadialPolicy.Sectors[i];
+            float eased = over
+                ? (float)Math.Clamp((Environment.TickCount64 - hoverStartedAt) / 145.0, 0, 1)
+                : 0f;
+            eased = eased * eased * (3f - 2f * eased);
+            float bump = (3f + 7f * eased) * scale;
+            float start = -120f + 60f * i;
+            // Jagged, asymmetric outer silhouette; inner arc remains a
+            // perfect circular hole to avoid drawing over the avatar.
+            using var wedge = new GraphicsPath();
+            var corners = new[] {
+                Polar(cx, cy, outerRadius + (over ? bump : 0), start + 0.4f),
+                Polar(cx, cy, outerRadius + (over ? bump : 0) + 3 * scale, start + 8f),
+                Polar(cx, cy, outerRadius + (over ? bump : 0) - 4 * scale, start + 24f),
+                Polar(cx, cy, outerRadius + (over ? bump : 0) + 4 * scale, start + 39f),
+                Polar(cx, cy, outerRadius + (over ? bump : 0) - 1 * scale, start + 59.6f)
+            };
+            wedge.AddLines(corners);
+            // GraphicsPath's last arc returns from end to start of the
+            // segment along the INNER radius, preserving the open center.
+            var innerCircle = new RectangleF(cx - innerRadius, cy - innerRadius,
+                2 * innerRadius, 2 * innerRadius);
+            wedge.AddArc(innerCircle, start + 60, -60);
+            wedge.CloseFigure();
+            g.FillPath(over ? hot : dark, wedge);
+            if (!over) g.FillPath(texture, wedge);
+            g.DrawPath(darkBorder, wedge);
+            g.DrawPath(over ? whiteBorder : hotOutline, wedge);
+
+            float mid = -90 + i * 60;
+            float labelRadius = innerRadius + (outerRadius - innerRadius) * .59f;
+            PointF labelPoint = Polar(cx, cy, labelRadius, mid);
+            float boost = 1f + .095f * eased;
+            float fontSize = Math.Max(8.6f, (i is 4 or 5 ? 10.3f : 12.4f) * scale * boost);
+            using var labelFont = new Font("Arial", fontSize,
+                FontStyle.Bold | FontStyle.Italic, GraphicsUnit.Pixel);
+            // Black underlay turns labels into graphic callouts rather than
+            // plain text hovering on a wheel.
+            var label = new RectangleF(labelPoint.X - 56 * scale,
+                labelPoint.Y - 14 * scale, 112 * scale, 28 * scale);
+            using var plate = new SolidBrush(Color.FromArgb(over ? 235 : 190, 7, 8, 16));
+            PointF[] labelPlate = {
+                new(label.Left + 6 * scale, label.Top),
+                new(label.Right, label.Top),
+                new(label.Right - 6 * scale, label.Bottom),
+                new(label.Left, label.Bottom)
+            };
+            g.FillPolygon(plate, labelPlate);
+            g.DrawString(Labels[i], labelFont, textBrush, label, labelFormat);
+            if (over)
+            {
+                using var slash = new Pen(Color.White, Math.Max(1.5f, 2.2f * scale));
+                PointF a = Polar(cx, cy, outerRadius + bump - 4f * scale, mid - 11f);
+                PointF b = Polar(cx, cy, outerRadius + bump + 6f * scale, mid - 11f);
+                g.DrawLine(slash, a, b);
+            }
+        }
+        // The original avatar and desktop stay visible by default (0%).
+        if (innerAlpha > 0)
+            g.FillEllipse(centerFill, cx - innerRadius, cy - innerRadius,
+                2 * innerRadius, 2 * innerRadius);
+        g.DrawEllipse(centerBorder, cx - innerRadius, cy - innerRadius,
+            2 * innerRadius, 2 * innerRadius);
     }
 }
