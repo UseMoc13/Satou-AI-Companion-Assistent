@@ -1213,3 +1213,32 @@ Uji juga pointer release di setiap banner, sela dan pusat,
 DPI 100%/150%, tepi monitor, dan multi-monitor. Jika screenshot
 masih tampak terlalu renggang, koreksi hanya array `CardCenters`
 dan `CardTilts` tanpa menyentuh dispatcher atau perizinan.
+
+
+## Validasi UI-R4C dan pengembangan H35-D2 — 24 November 2026
+
+Owner telah mengonfirmasi tampilan Persona Fan Layout sesuai harapan.
+Windows branch UI-R4C: dotnet build net10.0-windows BERHASIL;
+69/69 test_ui_r*.py lulus; H21 FULL 2338 tests (2 skipped),
+H14-H17 mock audit 243/243; Capri voice/avatar siap dengan
+Ollama, Whisper dan Supertonic. Peringatan requests dependency
+muncul tetapi tidak menghentikan startup. UI-R4C dinyatakan diterima
+oleh owner untuk desain, tanpa klaim bahwa semua pengujian manual
+multi-monitor/DPI telah dilakukan.
+
+Branch lanjutan: feature/s13-d2d3h35d2-local-reminders-foundation.
+H35-D2 service-only reminder lokal baru dibangun pada SQLite schema v4:
+create/update/delete/snooze/dismiss memerlukan immutable approval preview
+sekali pakai, pembacaan due read-only, penautan Todo opsional,
+dan acknowledgement setelah pemberitahuan benar-benar tampil.
+Tidak ada Windows notification worker, penjadwal, tool write model,
+chat/voice atau panel GUI pada tahap ini. Dokumentasi khusus:
+docs/S13_D2D3H35D2_LOCAL_REMINDERS.md.
+Status: menunggu pengujian Windows pemilik, bukan fitur user-facing selesai.
+Peringatan penting: database skema v4 tidak kompatibel dengan versi
+kode storage lama H35-D1 dan sebelumnya. Jangan downgrade DB produktivitas
+asli tanpa backup offline.
+
+Milestone sesudah tes H35-D2: H35-E panel lokal Productivity
+(baca-saja dahulu) lalu H35-F chat/voice, dan UI-R5 wiring
+kategori Productivity ke jalur tool berizin dan UI notifier.
