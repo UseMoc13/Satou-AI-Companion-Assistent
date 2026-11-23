@@ -30,7 +30,7 @@ Code inspection confirms three separate layers:
    and `/open URL` are different explicit CLI commands; no
    generic spoken conversation becomes an `/app` command.
 
-These code paths need independent regression. H7 includes nine
+These code paths need independent regression. H7 includes ten
 offline, mock-backed tests exercising candidate routes, voice
 approval events, explicit CLI boundaries, registry rejection, and
 the absence of an actual tool execution for untrusted transcripts.
@@ -74,10 +74,12 @@ python -m unittest discover -s tests -p "test_real_dispatch_boundary_s13_d2d3h7.
 python -m unittest discover -s tests -q
 ```
 
-Target after nine new tests: approximately **1,832 tests,
+Target after ten new tests: approximately **1,833 tests,
 2 skipped**, subject to Windows validation. The mocked tests never
 launch apps, write/delete files, capture screen, request model
-generation, or run a real PC tool.
+generation, or run a real PC tool. One test explicitly verifies that
+a wrongly quoted local-read proposal still cannot run on F8 alone
+or after a rejected terminal consent.
 
 Then run:
 
