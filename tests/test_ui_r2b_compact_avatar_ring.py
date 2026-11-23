@@ -16,15 +16,15 @@ class CompactAvatarRingTests(unittest.TestCase):
         cls.avatar = (ROOT / "AvatarForm.cs").read_text(encoding="utf-8")
 
     def test_menu_compact_dimensions_and_scroll(self):
-        self.assertIn("P(300)", self.menu)
-        self.assertIn("P(440)", self.menu)
-        self.assertIn("Height = P(42)", self.menu)
-        self.assertIn("Height = P(20)", self.menu)
+        self.assertIn("P(preferences.BoxWidthPx)", self.menu)
+        self.assertIn("P(preferences.BoxHeightPx)", self.menu)
+        self.assertIn("Height = P(35)", self.menu)
+        self.assertIn("Height = P(18)", self.menu)
         self.assertIn("AutoScroll = true", self.menu)
 
     def test_header_and_scroll_body_have_nonoverlapping_bounds(self):
-        self.assertIn("Bounds = new Rectangle(0, 0, width, P(62))", self.menu)
-        self.assertIn("Bounds = new Rectangle(0, P(62), width", self.menu)
+        self.assertIn("Bounds = new Rectangle(0, 0, width, P(52))", self.menu)
+        self.assertIn("Bounds = new Rectangle(0, P(52), width", self.menu)
         self.assertNotIn("Dock = DockStyle.Fill", self.menu)
         self.assertIn("body.AutoScrollPosition = Point.Empty", self.menu)
         self.assertIn("ActiveControl = close", self.menu)
@@ -42,7 +42,9 @@ class CompactAvatarRingTests(unittest.TestCase):
         self.assertNotIn("g.FillPie(", self.radial)
         self.assertNotIn("g.FillEllipse(inner, hole)", self.radial)
         self.assertNotIn('TextRenderer.DrawText(g, "BATAL"', self.radial)
-        self.assertIn("TransparencyKey = Key;", self.radial)
+        self.assertIn("WsExLayered", self.radial)
+        self.assertIn("surface.Render(this, DrawFrame)", self.radial)
+        self.assertNotIn("TransparencyKey = Key;", self.radial)
 
     def test_avatar_center_and_dock_fallback(self):
         self.assertIn("bool overAvatar = Visible && Bounds.Contains(press);", self.avatar)
