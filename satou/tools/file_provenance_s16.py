@@ -59,14 +59,12 @@ def check_explicit_read_path(request: str, proposed_path: str) -> GroundingDecis
     verb = _READ_CONTENT.search(request)
     if verb is None:
         return GroundingDecision(False, "no_explicit_content_read")
-    text = request.casefold()
-    target = proposed_path.casefold()
-    start = 0
-    while True:
-        index = text.find(target, start)
-        if index < 0:
-            break
-        end = index + len(target)
+    # Regex spans refer to the ORIGINAL string. Using casefold() indices
+    # would be unsafe for Unicode characters that expand in casefolding.
+    for candidate in re.finditer(re.escape(proposed_path), request, re.I):
+        if candidate.group().casefold() != proposed_path.casefold():
+            continue
+        index, end = candidate.span()
         before = request[index-1] if index else ""
         after = request[end] if end < len(request) else ""
         # A period at end of a sentence is okay. A period joining
@@ -80,7 +78,6 @@ def check_explicit_read_path(request: str, proposed_path: str) -> GroundingDecis
                     or trailing_sentence_period)
         if before_ok and after_ok and verb.end() <= index and index - verb.end() <= 220:
             return GroundingDecision(True, "explicit_path_after_read_verb")
-        start = index+1
     return GroundingDecision(False, "path_not_grounded_to_request")
 
 
