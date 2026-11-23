@@ -389,7 +389,7 @@ def nudge_text(offer: FollowupOffer, *, character="satou") -> str:
         )
     elif offer.kind == "requested":
         variants = (
-            "Tadi kamu minta aku mengabari perkembangan risetnya. Aku sudah meninjau bukti yang tersimpan; mau lihat ringkasannya?",
+            "Kamu pernah minta aku mengabari perkembangan riset itu. Aku sudah meninjau bukti yang tersimpan; mau lihat ringkasannya?",
             "Aku punya perkembangan dari pemeriksaan sumber yang kamu minta. Mau aku jelaskan beserta batas kepastiannya?",
             "Pemeriksaan lokal untuk permintaanmu sudah menghasilkan catatan baru. Mau membahasnya sekarang?",
         )
