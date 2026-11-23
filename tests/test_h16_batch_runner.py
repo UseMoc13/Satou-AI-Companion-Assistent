@@ -16,7 +16,7 @@ def _previous(mode="h16", passed=True):
         "passed": passed,
         "suite": {
             "mode": mode, "status": "ok" if passed else "failed",
-            "tests": 121 if mode == "h16" else 2040,
+            "tests": 122 if mode == "h16" else 2041,
             "elapsed_seconds": 1.0, "failure_details": [],
         },
         "audit": {
