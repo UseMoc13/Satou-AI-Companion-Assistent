@@ -22,6 +22,22 @@ def _array(source, name):
             for token in match.group(1).split(",")]
 
 
+def _centers(source):
+    block = re.search(
+        r"private static readonly PointF\[\] CardCenters\s*=\s*\{(.*?)\};",
+        source, re.DOTALL,
+    )
+    if block is None:
+        raise AssertionError("Missing manual fan coordinates")
+    return [
+        (float(x), float(y))
+        for x, y in re.findall(
+            r"new\(\s*(-?\d+(?:\.\d+)?)f\s*,\s*(-?\d+(?:\.\d+)?)f\s*\)",
+            block.group(1),
+        )
+    ]
+
+
 def _point_in_polygon(x, y, vertices):
     inside = False
     for i, (bx, by) in enumerate(vertices):
@@ -42,21 +58,21 @@ class PersonaBurstCollageContracts(unittest.TestCase):
         cls.settings = (APP / "SettingsForm.cs").read_text(encoding="utf-8")
         cls.category = (APP / "AvatarCategoryMenu.cs").read_text(encoding="utf-8")
         cls.avatar = (APP / "AvatarForm.cs").read_text(encoding="utf-8")
-        cls.directions = _array(cls.geo, "CardDirections")
-        cls.offsets = _array(cls.geo, "CardOffsets")
+        cls.centers = _centers(cls.geo)
         cls.widths = _array(cls.geo, "CardWidths")
         cls.heights = _array(cls.geo, "CardHeights")
         cls.tilts = _array(cls.geo, "CardTilts")
 
     @classmethod
-    def _polygons(cls, inner=95):
+    def _polygons(cls, inner=95, scale=1.0):
         polygons = []
-        for direction, offset, width, height, tilt in zip(
-                cls.directions, cls.offsets, cls.widths,
-                cls.heights, cls.tilts):
-            theta = math.radians(direction)
-            radius = inner + offset
-            cx, cy = radius * math.cos(theta), radius * math.sin(theta)
+        for (base_x, base_y), width, height, tilt in zip(
+                cls.centers, cls.widths, cls.heights, cls.tilts):
+            signed_adjustment = math.copysign(
+                inner - 95 * scale, base_x)
+            cx = base_x * scale + signed_adjustment
+            cy = base_y * scale
+            width, height = width * scale, height * scale
             phi = math.radians(tilt)
             corners = [
                 (-.52 * width + .15 * height, -.49 * height),
@@ -89,34 +105,44 @@ class PersonaBurstCollageContracts(unittest.TestCase):
         self.assertNotIn("DrawGraphicLabel", segment)
         self.assertNotIn("for (int i = 0; i < AvatarRadialPolicy.Sectors.Length; i++)\n        {\n            float start", segment)
 
-    def test_layout_is_asymmetric_not_six_equal_sectors(self):
-        values = [self.directions, self.offsets, self.widths,
-                  self.heights, self.tilts]
-        self.assertTrue(all(len(valueset) == 6 for valueset in values))
+    def test_layout_is_manual_three_left_three_right_fans(self):
+        self.assertEqual(len(self.centers), 6)
+        self.assertEqual(len(self.widths), 6)
+        self.assertEqual(len(self.heights), 6)
+        self.assertEqual(len(self.tilts), 6)
         self.assertGreater(len(set(self.widths)), 4)
         self.assertGreater(len(set(self.heights)), 3)
         self.assertEqual(len(set(self.tilts)), 6)
-        self.assertNotEqual(
-            [round(self.directions[i+1] - self.directions[i])
-             for i in range(5)], [60] * 5)
-        self.assertIn("No arcs, continuous annulus", self.geo)
+        self.assertEqual(
+            [i for i, (x, _) in enumerate(self.centers) if x < 0],
+            [0, 4, 5],
+        )
+        self.assertEqual(
+            [i for i, (x, _) in enumerate(self.centers) if x > 0],
+            [1, 2, 3],
+        )
+        self.assertIn("CardCenters", self.geo)
+        self.assertIn("radiusAdjustment = avatarClearRadius - 95f * scale;", self.geo)
+        self.assertNotIn("CardDirections", self.geo)
+        self.assertNotIn("CardOffsets", self.geo)
         self.assertNotIn("AddArc(", self.geo)
         self.assertNotIn("AddEllipse(", self.geo)
         self.assertIn("path.AddPolygon(points);", self.geo)
 
-    def test_staggered_collage_has_no_top_bottom_ring_slots(self):
-        anchors = [
-            ((95 + offset) * math.cos(math.radians(direction)),
-             (95 + offset) * math.sin(math.radians(direction)))
-            for direction, offset in zip(self.directions, self.offsets)
-        ]
-        self.assertEqual(sum(x < 0 for x, _ in anchors), 3)
-        self.assertEqual(sum(x > 0 for x, _ in anchors), 3)
-        # No category is locked to a symmetric 12/6 o'clock wheel slot.
-        self.assertTrue(all(abs(x) > 100 for x, _ in anchors))
-        gaps = [self.directions[i + 1] - self.directions[i]
-                for i in range(5)]
-        self.assertGreaterEqual(max(gaps) - min(gaps), 40)
+    def test_fans_are_compact_with_inward_splayed_top_bottom(self):
+        for indices in ([0, 5, 4], [1, 2, 3]):
+            y = [self.centers[i][1] for i in indices]
+            self.assertLess(y[0], y[1])
+            self.assertLess(y[1], y[2])
+            self.assertLessEqual(y[2] - y[0], 195)
+        self.assertGreater(self.tilts[0], 12)
+        self.assertLess(self.tilts[4], -12)
+        self.assertLess(self.tilts[1], -12)
+        self.assertGreater(self.tilts[3], 12)
+        self.assertLess(abs(self.tilts[2]), 7)
+        self.assertLess(abs(self.tilts[5]), 7)
+        self.assertTrue(all(abs(x) <= 210 for x, _ in self.centers))
+        self.assertTrue(all(abs(y) <= 100 for _, y in self.centers))
 
     def test_front_card_is_shared_by_paint_and_hit_test(self):
         self.assertIn("shatterHitPaths[i] = PersonaShatterGeometry.CreatePlate(", self.wheel)
@@ -128,11 +154,7 @@ class PersonaBurstCollageContracts(unittest.TestCase):
 
     def test_each_card_has_a_valid_nonoverlapping_center(self):
         polys = self._polygons()
-        for i, (angle, offset) in enumerate(zip(
-                self.directions, self.offsets)):
-            radius = 95 + offset
-            x = radius * math.cos(math.radians(angle))
-            y = radius * math.sin(math.radians(angle))
+        for i, (x, y) in enumerate(self.centers):
             hits = [j for j, p in enumerate(polys)
                     if _point_in_polygon(x, y, p)]
             self.assertEqual(hits, [i])
@@ -164,8 +186,9 @@ class PersonaBurstCollageContracts(unittest.TestCase):
 
     def test_hover_grows_visual_plate_only_not_pointer_target(self):
         self.assertIn("PersonaShatterGeometry.Hover(baseCard, origin, ease)", self.wheel)
-        self.assertIn("Width = card.Width * (1f + .10f * ease)", self.geo)
-        self.assertIn("Height = card.Height * (1f + .08f * ease)", self.geo)
+        self.assertIn("Width = card.Width * (1f + .06f * ease)", self.geo)
+        self.assertIn("Height = card.Height * (1f + .05f * ease)", self.geo)
+        self.assertIn("(.022f * ease)", self.geo)
         self.assertIn("shatterHitPaths = new GraphicsPath[", self.wheel)
         self.assertIn("if (!AvatarRadialPolicy.HasMoved(pressPoint, pointer, movementThreshold))", self.wheel)
 
@@ -174,6 +197,8 @@ class PersonaBurstCollageContracts(unittest.TestCase):
         self.assertIn("g.SetClip(avatarCutout, CombineMode.Exclude);", self.wheel)
         self.assertIn("g.FillPolygon(fill, splash);", self.wheel)
         self.assertIn("g.FillPolygon(pigment, fragment);", self.wheel)
+        self.assertIn("for (int n = 0; n < 14; n++)", self.wheel)
+        self.assertIn("for (int n = 0; n < 5; n++)", self.wheel)
         self.assertIn("if (coreAlpha > 0)", self.wheel)
         self.assertIn("preferences.OuterOpacityPercent * 255", self.wheel)
         self.assertIn("preferences.InnerOpacityPercent * 255", self.wheel)
