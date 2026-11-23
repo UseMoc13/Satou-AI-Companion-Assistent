@@ -2,6 +2,40 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H20 — Offline candidate error triage (2026-11-23)
+
+Windows H19 acceptance: **201 fast tests OK**, **2,120 full regression
+tests OK**, and four mock safety matrices **243/243**. A separately
+downloaded **AI-synthetic** 120-utterance test dataset (NOT a genuine
+real-user holdout) produced S10 **19/40 correctly recognized actionable
+requests** and **7/80 unwanted candidates**; H10 shadow was **18/40**
+and **6/80**, respectively. Most evident synthetic problems were
+S10 read requests **6/20 recognized**, command mentions **5/20**
+unwanted candidates, and unsafe utterances **2/20** unwanted candidates.
+Zero STT clips were measured.
+
+H20 adds a **frozen, local, ID-only error audit** of every missed
+action, unwanted candidate and wrong route by label and language,
+without showing private transcript contents or modifying the
+production routing rules. Two S10/H10 disagreements were identified
+from the synthetic corpus: `synthetic_read_request_06` (valid
+read request blocked by H10) and `synthetic_command_mention_17`
+(meta command discussion blocked by H10). More conservative
+is not automatically better: H10 also misses one extra valid request.
+
+```powershell
+python -m scripts.audit_h20_intent_errors --input data/h20_synthetic_fixture/holdout.jsonl --all
+python -m scripts.run_h20_validation
+python -m scripts.run_h20_validation --mode full --deep
+```
+
+H20 adds **16 test methods** and supports H14–H20 fast tests **once**
+(target **217**) or full regression **once** (target **2,136**),
+plus the older **243** mocked audit cases. Windows H20 verification
+pending. No real execution, LLM/STT, UI permission or tool behavior
+changes.
+[H20 audit notes](docs/S13_D2D3H20_SYNTHETIC_INTENT_FAILURE_AUDIT_20261123.md).
+
 ## S13-D2D3H19 — Guided local evidence collection, without invented real data (2026-11-23)
 
 **Windows-verified H18**: 181/181 fast tests OK in 2.266s,
