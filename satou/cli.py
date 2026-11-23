@@ -1153,6 +1153,13 @@ def main():
                                 ("perception_request", (ident, data, feed))
                             )
                         )
+                        feed.bind_productivity_callback(
+                            lambda ident, category, offset, month_delta:
+                                engine.events.put((
+                                    "productivity_request",
+                                    (ident, category, offset, month_delta, feed),
+                                ))
+                        )
                         feed.bind_facts_callback(
                             lambda ident, data: engine.events.put(
                                 ("facts_request", (ident, data, feed))
