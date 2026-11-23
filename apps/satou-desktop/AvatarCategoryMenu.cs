@@ -26,14 +26,12 @@ internal sealed class AvatarCategoryMenu : Form
     private static readonly Color Muted = Color.FromArgb(163, 175, 195);
     private static readonly Color Accent = Color.FromArgb(99, 150, 230);
 
-    private readonly int scalePx;
     private readonly List<(MenuRow Row, AvatarCategoryItem Item)> rows = new();
 
     internal AvatarCategoryMenu(AvatarRadialCategory category, Point anchor, int sourceDpi,
         IReadOnlyList<AvatarCategoryItem> items)
     {
         var ratio = Math.Clamp(sourceDpi / 96f, .75f, 2.0f);
-        scalePx = Math.Max(1, (int)Math.Round(12 * ratio));
         int P(float value) => Math.Max(1, (int)Math.Round(value * ratio));
 
         var work = Screen.FromPoint(anchor).WorkingArea;
@@ -146,7 +144,8 @@ internal sealed class AvatarCategoryMenu : Form
         AvatarRadialCategory.Productivity => ("Productivity", "Jadwal, catatan, dan tugas lokal", "▣"),
         AvatarRadialCategory.ChatVoice => ("Chat & Voice", "Berinteraksi dengan Satou atau Capri", "◉"),
         AvatarRadialCategory.Character => ("Character", "Identitas dan sesi companion", "★"),
-        _ => ("Settings", "Pengaturan desktop companion", "⚙")
+        AvatarRadialCategory.Settings => ("Settings", "Pengaturan desktop companion", "⚙"),
+        _ => ("Menu", "Kategori tidak dikenal", "•")
     };
 
     private void Execute(AvatarCategoryItem item)
