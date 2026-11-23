@@ -98,6 +98,7 @@ public sealed class AvatarForm : Form
     private SettingsForm? settingsPanel;
     private CompanionDock? dock;
     private DockPreferences dockPrefs = DockPreferences.Default;
+    private RadialMenuPreferences radialPreferences = RadialMenuPreferences.Default;
     private BehaviorPreferences behaviorPreferences = BehaviorPreferences.Default;
     private readonly bool companionEnabled =
         (Environment.GetEnvironmentVariable("SATOU_COMPANION_ENABLED") ?? "true")
@@ -203,6 +204,7 @@ public sealed class AvatarForm : Form
 
         var root = FindProjectRoot();
         dockPrefs = DockPreferences.Load(root);
+        radialPreferences = RadialMenuPreferences.Load(root);
         behaviorPreferences = BehaviorPreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);
         if (restored)
@@ -417,6 +419,15 @@ public sealed class AvatarForm : Form
         if (wasDocked) Location = HomeLocation();
         RefreshDock();
         DockPreferences.Save(FindProjectRoot(), dockPrefs);
+    }
+
+    private void ApplyRadialPreferences(RadialMenuPreferences preferences)
+    {
+        if (!preferences.Valid) return;
+        radialPreferences = preferences;
+        // Local-only UI configuration, not an AI/voice/tool permission.
+        RadialMenuPreferences.Save(FindProjectRoot(), preferences);
+        // The next radial invocation picks up the new independent alpha.
     }
 
     private void ApplyBehaviorPreferences(BehaviorPreferences preferences)
@@ -757,7 +768,15 @@ public sealed class AvatarForm : Form
                 : press;
             int avatarDiameter = overAvatar ? Math.Min(avatarHeight, Width) : 0;
             overlay = new AvatarRadialMenu(press, visualCenter, avatarDiameter,
-                DeviceDpi, (category, point) => OpenRadialCategory(category, point));
+                DeviceDpi, radialPreferences,
+                (category, point) => OpenRadialCategory(category, point));
+            if (!overlay.RenderNow())
+            {
+                overlay.Dispose();
+                overlay = null;
+                OpenEmoteMenu(press); // safe fallback if layered API unavailable
+                return;
+            }
             radialMenu = overlay;
             overlay.FormClosed += (_, _) => {
                 if (ReferenceEquals(radialMenu, overlay))
@@ -784,7 +803,8 @@ public sealed class AvatarForm : Form
         AvatarCategoryMenu? box = null;
         try
         {
-            box = new AvatarCategoryMenu(category, point, DeviceDpi, entries);
+            box = new AvatarCategoryMenu(category, point, DeviceDpi, entries,
+                radialPreferences);
             categoryMenu = box;
             box.FormClosed += (_, _) => {
                 if (ReferenceEquals(categoryMenu, box)) categoryMenu = null;
@@ -2259,6 +2279,7 @@ public sealed class AvatarForm : Form
                 () => { dock?.ResetPosition(); RecallAvatar(); },
                 () => behaviorPreferences, ApplyBehaviorPreferences,
                 RequestWalk, RequestVerticalMove, StopWalk, PreviewCalibrationPose,
+                () => radialPreferences, ApplyRadialPreferences,
                 managedPack == null ? null : RequestCharacterSwitch,
                 managedPack == null ? null : RequestStudio,
                 managedPack == null ? null : RequestPersonality,
