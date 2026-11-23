@@ -1024,3 +1024,69 @@ pose dispatcher and tool permissions must remain unchanged.
 Status: implementation committed; Windows build/visual tests for R3B
 are pending owner verification. Prior UI-R3 Windows results do not
 constitute test evidence for this new branch.
+
+
+## UI-R4 — Persona Shatter (varian Burst, terpisah dari Persona Ring)
+
+Branch `feature/s13-ui-r4-persona-shatter` berasal dari
+`feature/s13-ui-r3b-persona-typography` (`d80575a9`). User
+meminta alternatif pie menu Persona 5 yang tidak melingkar penuh,
+menyerupai panel-panel meledak/pecah dengan tulisan bergaya game.
+
+**Sudah diimplementasikan pada kode WinForms (belum diverifikasi di Windows):**
+- `persona_shatter` ditambahkan sebagai opsi keempat pada
+  `Settings > Appearance > Radial Menu`. Default `persona`
+  dipertahankan, begitu juga `normal` dan `cyberpunk`.
+- Enam bilah poligon asimetris yang memancar dari avatar, dengan
+  profil ujung luar berbeda per kategori dan celah nyata antar-bilah.
+  Shards dekoratif tidak menjadi target klik. Tidak ada outline lingkaran
+  utuh pada varian ini.
+- `PersonaShatterGeometry.CreateSlice` adalah sumber geometri bersama
+  untuk penggambaran dan target klik; `HitTest` memakai
+  `GraphicsPath.IsVisible`. Mouse-up di bagian tengah, sela, di luar
+  poligon, maupun bilah dekoratif menghasilkan cancel. Posisi pointer
+  diperiksa setelah ambang gerak yang sama seperti mode sebelumnya.
+- Bentuk hover dapat melebar hanya secara visual; enam GraphicsPath
+  dasar dibuat sekali untuk hit-test dan dilepas saat Form dispose.
+  Label dan shadow meminjam renderer tipografi vektor UI-R3B dan tetap
+  di-clip ke poligon masing-masing. Pengaturan opacity outer/inner tetap.
+- Menu box Persona yang sedikit lebih tinggi, animasi hover, scrollbar
+  khusus, backend authorization tools, dan gesture right-hold/release
+  dari tahap sebelumnya tidak diubah.
+
+File utama: `apps/satou-desktop/PersonaShatterGeometry.cs`,
+`AvatarRadialMenu.cs`, `RadialMenuPreferences.cs`,
+`SettingsForm.cs`, `AvatarCategoryMenu.cs`.
+Regresi lama `test_ui_r3_persona_theme.py` diperbarui untuk opsi
+keempat dan tes sumber baru `test_ui_r4_persona_shatter.py` berisi
+11 kontrak untuk geometri, cancel, hover, disposal, opacity, dan izin.
+
+### Validasi dari owner Windows
+
+```powershell
+git fetch origin
+git switch --track origin/feature/s13-ui-r4-persona-shatter
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m unittest discover -s tests -p "test_ui_r*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+python main.py --voice --avatar --character capri
+```
+
+1. Pilih Persona Shatter dari Settings > Appearance > Radial Menu.
+   Periksa bentuk tidak bulat, 6 bilah, tulisan besar, avatar di tengah.
+2. Tahan klik kanan, arahkan pada masing-masing panel lalu lepaskan;
+   cek enam kategori benar. Lepaskan pada tengah/antar-panel/ujung
+   shard dekorasi harus membatalkan pilihan.
+3. Hover memperbesar panel namun mouse-up di luar bentuk asli tidak
+   memilih aksi. Klik kanan singkat tetap membuka chat.
+4. Uji ketika avatar dekat taskbar, tiap sudut layar, ukuran avatar
+   kecil/besar, DPI 100%/150%, serta multi-monitor.
+5. Ganti kembali ke Persona Ring, Cyberpunk, dan Normal; pastikan
+   tampilannya tidak berubah. Menu box/scrollbar tetap bekerja, Tools
+   tetap butuh izin backend dan Productivity belum bisa dipicu.
+
+**Status:** Kode telah dikomit, source review dilakukan, dan simulasi
+geometri dalam JavaScript untuk 6 bentuk menunjukkan: center 0 hit,
+6 titik tengah sektor tepat satu hit, 6 celah antar sektor 0 hit,
+900 sampel sudut tanpa overlap. Ini tidak menggantikan build .NET,
+pengujian GDI+ dan mouse Windows yang belum dilakukan pada branch R4.
