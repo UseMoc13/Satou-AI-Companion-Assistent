@@ -59,6 +59,12 @@ internal sealed record RadialMenuPreferences(
                 if (!names.Add(field.Name)) return Default;
             var value = JsonSerializer.Deserialize<RadialMenuPreferences>(json);
             if (value == null) return Default;
+            // Existing UI-R2C/R2D JSON has no Theme field. System.Text.Json
+            // may deserialize an absent constructor argument as null, so
+            // explicitly supply the UI-R3 default without resetting any
+            // saved opacity or geometry customization.
+            if (!doc.RootElement.TryGetProperty(nameof(Theme), out _))
+                value = value with { Theme = "persona" };
             // UI-R2C had no version marker. Upgrade its untouched default
             // dimensions only, preserving custom width/height and opacity.
             // New saves include MenuLayoutVersion and are never re-migrated.
