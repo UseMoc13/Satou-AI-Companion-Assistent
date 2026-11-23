@@ -310,9 +310,11 @@ Only AvatarRadialMenu.cs presentation, source tests and documentation change.
 
 - Enlarged font on Persona sectors to 21 px baseline at 100% DPI,
   with smaller but readable long CHARACTER (15.8px) / SETTINGS (17.3px).
-- Every word uses alternating, restrained angular rotation (-11 to +11
-  degrees) and Arial bold/italic fallback. Cyberpunk retains milder
-  tilt and a neon palette. Normal renderer remains completely unchanged.
+- Top/bottom words use a restrained ~-9/+8 degree tilt, while the
+  four side labels follow the ring tangent at about +/-48 degrees.
+  This avoids long CHARACTER/SETTINGS labels being cut by the avatar hole.
+  Type uses system Arial bold/italic fallback. Cyberpunk follows the
+  radial arc with neon accents; Normal rendering stays unchanged.
 - Rotated asymmetrical black label plates with a second offset red layer,
   crisp white edges, red diagonal registration bars, and outlined vector
   letterforms with a tight shadow create a game-like printed sticker feel.
