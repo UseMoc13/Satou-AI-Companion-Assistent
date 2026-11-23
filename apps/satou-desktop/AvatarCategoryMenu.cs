@@ -273,11 +273,15 @@ internal sealed class AvatarCategoryMenu : Form
     {
         private readonly AvatarCategoryItem item;
         private readonly float scale;
+        private readonly string theme;
+        private readonly System.Windows.Forms.Timer? hoverTimer;
+        private float hoverProgress;
 
-        internal MenuRow(AvatarCategoryItem item, float scale)
+        internal MenuRow(AvatarCategoryItem item, float scale, string theme)
         {
             this.item = item;
             this.scale = scale;
+            this.theme = theme;
             Text = item.Title;
             AccessibleName = item.Title;
             // Preserve full detail for screen readers, not visual clutter.
@@ -289,10 +293,122 @@ internal sealed class AvatarCategoryMenu : Form
             FlatAppearance.BorderSize = 0;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer, true);
+            if (theme != "normal")
+            {
+                hoverTimer = new System.Windows.Forms.Timer { Interval = 16 };
+                hoverTimer.Tick += (_, _) => {
+                    if (IsDisposed) { hoverTimer.Stop(); return; }
+                    float target = Enabled &&
+                        (ClientRectangle.Contains(PointToClient(Control.MousePosition)) ||
+                         Focused) ? 1f : 0f;
+                    // Ease the graphic bounds and type size, not the actual
+                    // Button dimensions; hit-testing and scroll stay stable.
+                    hoverProgress += (target - hoverProgress) * .26f;
+                    if (Math.Abs(hoverProgress - target) < .015f)
+                    {
+                        hoverProgress = target;
+                        hoverTimer.Stop();
+                    }
+                    Invalidate();
+                };
+                MouseEnter += (_, _) => BeginHover();
+                MouseLeave += (_, _) => BeginHover();
+                GotFocus += (_, _) => BeginHover();
+                LostFocus += (_, _) => BeginHover();
+                EnabledChanged += (_, _) => BeginHover();
+            }
+        }
+
+        private void BeginHover()
+        {
+            if (hoverTimer == null || IsDisposed) return;
+            hoverTimer.Start();
+            Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && hoverTimer != null)
+            {
+                hoverTimer.Stop();
+                hoverTimer.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+
+        private void PaintGraphicRow(Graphics g)
+        {
+            bool persona = theme == "persona";
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Color accent = persona ? Color.FromArgb(255, 25, 74)
+                : Color.FromArgb(0, 219, 243);
+            Color bg = !Enabled ? Color.FromArgb(28, 28, 34)
+                : persona ? Color.FromArgb(29, 20, 37)
+                : Color.FromArgb(18, 33, 44);
+            float push = Math.Clamp(hoverProgress, 0, 1);
+            float inset = Math.Max(1f, (3f - push * 2f) * scale);
+            var rect = new RectangleF(inset, Math.Max(1f, (2f - push) * scale),
+                Width - inset * 2 - 1, Height - Math.Max(2f, (4f - push * 2) * scale));
+            using var slab = new GraphicsPath();
+            float cut = Math.Max(3f, 5f * scale);
+            slab.AddPolygon(new[] {
+                new PointF(rect.Left + cut, rect.Top),
+                new PointF(rect.Right, rect.Top),
+                new PointF(rect.Right - cut, rect.Bottom),
+                new PointF(rect.Left, rect.Bottom),
+                new PointF(rect.Left, rect.Top + cut)
+            });
+            using var fill = new SolidBrush(push > .01f && Enabled
+                ? Color.FromArgb(persona ? 110 : 28, persona ? 15 : 80,
+                    persona ? 45 : 100)
+                : bg);
+            using var stroke = new Pen(Color.FromArgb(
+                (int)(Enabled ? 95 + 160 * push : 35), accent),
+                Math.Max(1f, 1.7f * scale * (1f + .22f * push)));
+            g.FillPath(fill, slab);
+            g.DrawPath(stroke, slab);
+            if (push > .05f && Enabled)
+            {
+                using var flare = new Pen(Color.FromArgb(
+                    (int)(255 * push), Color.White), Math.Max(1f, 1.4f * scale));
+                g.DrawLine(flare, rect.Left + cut, rect.Bottom - 1,
+                    rect.Right - cut, rect.Bottom - 1);
+            }
+            // The hovered entry visually grows ~5%, but its real bounds
+            // never change; therefore mouse-up cannot jump to another action.
+            using var titleFont = new Font(persona ? "Arial" : "Segoe UI",
+                Math.Max(9f, (11f + 1.0f * push) * scale),
+                persona ? FontStyle.Bold | FontStyle.Italic : FontStyle.Bold,
+                GraphicsUnit.Pixel);
+            int left = Math.Max(7, (int)(10 * scale));
+            int right = item.IsChecked != null
+                ? Math.Max(20, (int)(25 * scale)) : Math.Max(7, (int)(9 * scale));
+            var titleRect = new Rectangle(left, 0,
+                Math.Max(10, Width - left - right), Height);
+            var flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
+                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis |
+                TextFormatFlags.NoPrefix;
+            var fg = Enabled ? Color.White : Color.FromArgb(114, 114, 123);
+            TextRenderer.DrawText(g, item.Title, titleFont, titleRect, fg, flags);
+            if (item.IsChecked != null)
+            {
+                string check = item.IsChecked() ? "✓" : "○";
+                using var checkFont = new Font("Segoe UI Symbol",
+                    Math.Max(10f, 14 * scale), FontStyle.Bold, GraphicsUnit.Pixel);
+                TextRenderer.DrawText(g, check, checkFont,
+                    new Rectangle(Width - right, 0, right, Height),
+                    Enabled ? accent : Color.FromArgb(96, 103, 119),
+                    TextFormatFlags.VerticalCenter | TextFormatFlags.HorizontalCenter);
+            }
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
+            if (theme != "normal")
+            {
+                PaintGraphicRow(e.Graphics);
+                return;
+            }
             var g = e.Graphics;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             bool over = ClientRectangle.Contains(PointToClient(Control.MousePosition)) || Focused;
