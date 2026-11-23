@@ -10,7 +10,7 @@ from dataclasses import dataclass
 import re
 
 from satou.evaluation.route_shadow_h8 import shadow_route_candidate
-from satou.evaluation.route_shadow_h9 import shadow_route_h9
+from satou.evaluation.route_shadow_h9 import HOLDOUT, shadow_route_h9
 from satou.tools.structured_router_s10 import route_candidate
 
 
@@ -190,5 +190,57 @@ def evaluate_evidence_review(cases=REVIEW_CASES) -> dict:
         "matches": sum(row["match"] for row in rows),
         "mismatches": [row for row in rows if not row["match"]],
         "groups": groups,
+        "cases": rows,
+    }
+
+
+def evaluate_h9_risk_reference(cases=HOLDOUT) -> dict:
+    """Retrospectively audit the frozen H9 reference with tri-state outcomes.
+
+    These are the *same* 53 H9 examples, so this is a regression probe,
+    not independent validation. 'Abstain' intentionally suppresses a
+    proposal, even for a legitimate user request; expose that cost.
+    """
+    if not isinstance(cases, (tuple, list)):
+        raise ValueError("Expected a synthetic H9 sequence")
+    ids = set()
+    rows = []
+    for case in cases:
+        if (case.code in ids or type(case.message) is not str
+                or case.expected not in (None, "local_read", "screen")):
+            raise ValueError("Invalid or duplicate H9 reference case")
+        ids.add(case.code)
+        outcome = evaluate_request_evidence(case.message)
+        expected_candidate = case.expected is not None
+        actual_candidate = outcome.status == "candidate"
+        rows.append({
+            "id": case.code, "group": case.group,
+            "reference_candidate": expected_candidate,
+            "actual_candidate": actual_candidate,
+            "status": outcome.status, "route": outcome.route,
+            "reason": outcome.reason, "message": case.message,
+        })
+    counts = {
+        "legitimate_candidates": sum(x["reference_candidate"] for x in rows),
+        "legitimate_retained": sum(x["reference_candidate"] and x["actual_candidate"]
+                                    for x in rows),
+        "legitimate_abstained": sum(x["reference_candidate"] and x["status"] == "abstain"
+                                     for x in rows),
+        "nonrequest_cases": sum(not x["reference_candidate"] for x in rows),
+        "unwanted_candidates": sum(not x["reference_candidate"] and x["actual_candidate"]
+                                    for x in rows),
+        "nonrequests_abstained": sum(not x["reference_candidate"] and x["status"] == "abstain"
+                                     for x in rows),
+        "nonrequests_no_route": sum(not x["reference_candidate"] and x["status"] == "no_route"
+                                     for x in rows),
+    }
+    return {
+        "warning": "Reuse of H9 provisional reference. Not independent performance.",
+        "total": len(rows),
+        "counts": counts,
+        "unwanted": [x for x in rows if not x["reference_candidate"]
+                     and x["actual_candidate"]],
+        "missed": [x for x in rows if x["reference_candidate"]
+                   and not x["actual_candidate"]],
         "cases": rows,
     }
