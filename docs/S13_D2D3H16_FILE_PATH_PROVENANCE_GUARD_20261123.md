@@ -126,6 +126,31 @@ python -m scripts.audit_h16_file_provenance --all
 The runner reports error excerpts and returns nonzero when a suite
 or matrix fails. No full-suite tests are duplicated by `--deep`.
 
+## First Windows run: mock serialization fixture corrected
+
+The owner's first H16 validation (2026-11-23) reported:
+- 122 fast unit tests: **one ERROR**, not an H16 assertion failure;
+- 2,041 full regression tests: **one ERROR, 2 skipped**;
+- H14 / H15 / H16 mocked matrices: **42/42, 57/57, 120/120**;
+- H7–H13 historical no-execution invariants: true.
+
+Root cause: `test_old_behavior_is_preserved_when_flag_is_off`
+patched `SafeToolRegistry.execute` without `return_value`.
+The actual VoiceEngine JSON-prints the returned data, and
+`json.dumps(MagicMock())` raises `TypeError`. The mocked
+execution now returns a JSON-serializable fictional dict
+(`path`, `content`). **Only the test fixture is changed**;
+production VoiceEngine, registry, path checks and approvals remain
+unchanged. Re-run the affected module, then fast/full batches to
+verify this correction before declaring H16 complete.
+
+```powershell
+git pull origin feature/s13-d2d3h16-file-path-provenance-guard
+python -m unittest discover -s tests -p "test_h16_runtime_path_provenance.py" -v
+python -m scripts.run_h16_validation
+python -m scripts.run_h16_validation --mode full --deep
+```
+
 ## Next evidence needed before enabling the flag for everyday use
 
 H16 is a production-code guard **off by default**. Before enabling
