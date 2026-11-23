@@ -6,6 +6,7 @@ import sqlite3
 _APPLICATION_ID = 0x53415443
 CALENDAR_SCHEMA = 1
 NOTES_SCHEMA = 2
+TODOS_SCHEMA = 3
 _MIGRATIONS = {
     CALENDAR_SCHEMA: (
         """CREATE TABLE calendar_events (
@@ -35,6 +36,29 @@ _MIGRATIONS = {
         )""",
         "CREATE INDEX notes_updated ON notes(updated_utc DESC, note_id)",
         "CREATE INDEX note_tags_tag ON note_tags(tag, note_id)",
+    ),
+    TODOS_SCHEMA: (
+        """CREATE TABLE todos (
+            todo_id TEXT PRIMARY KEY,
+            title TEXT NOT NULL,
+            description TEXT NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('pending', 'in_progress', 'completed')),
+            priority TEXT NOT NULL CHECK(priority IN ('low', 'normal', 'high')),
+            due_utc TEXT,
+            created_utc TEXT NOT NULL,
+            updated_utc TEXT NOT NULL,
+            revision INTEGER NOT NULL CHECK(revision > 0)
+        )""",
+        """CREATE TABLE todo_items (
+            item_id TEXT PRIMARY KEY,
+            todo_id TEXT NOT NULL REFERENCES todos(todo_id) ON DELETE CASCADE,
+            position INTEGER NOT NULL CHECK(position >= 0),
+            label TEXT NOT NULL,
+            is_done INTEGER NOT NULL CHECK(is_done IN (0, 1)),
+            UNIQUE(todo_id, position)
+        )""",
+        "CREATE INDEX todos_status_due ON todos(status, due_utc)",
+        "CREATE INDEX todo_items_parent ON todo_items(todo_id, position)",
     ),
 }
 

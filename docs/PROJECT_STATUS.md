@@ -800,3 +800,31 @@ python -m scripts.run_h21_validation --mode full --deep
    memilih perluasan yang berarti. Pertimbangkan pilot preview
    baca-saja saat recall dan tingkat kandidat tidak diinginkan
    mendukungnya, dengan persetujuan produksi yang sudah ada.
+
+ 
+## H35-D1 — Local Todo service (foundation, pending Windows acceptance)
+
+Branch `feature/s13-d2d3h35d1-local-todos` extends H35-C `fdf818f`.
+`satou/productivity/todos.py` adds isolated Todo CRUD, priorities, statuses,
+UTC deadlines, ordered checklist entries with persistent IDs, pagination,
+and read filters. All mutations use an immutable `TodoPreview`, the
+existing once-only `ApprovalGate`, and an optimistic revision check.
+SQLite `productivity.db` migrates transactionally to schema v3 on the
+first **approved** Todo creation. Calendar and Notes remain available
+after the migration; checkout H35-C with older schema support must not
+be used against a v3 database. Back up user data before downgrading.
+
+This stage is *service-only*. It does not register write-capable tools in
+`SafeToolRegistry`, expose chat/voice/WinForms Todo commands, or create
+reminder schedulers/Windows notifications. H35-D2 will add local reminders
+as a separate schema/behavior increment.
+
+Synthetic tests (temporary database only):
+
+```powershell
+python -m unittest discover -s tests -p "test_h35d1_local_todos.py" -v
+python -m unittest discover -s tests -p "test_h35[bc]_local_*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+```
+
+Windows owner validation and full regression results are not yet recorded.
