@@ -127,6 +127,8 @@ class Settings:
     screen_intent_model: str = os.getenv("SATOU_SCREEN_INTENT_MODEL", "qwen3.5:2b").strip()
     # S10.3 explicit /route preview, OFF by default; no autonomous routing.
     structured_tool_router_enabled: bool = _flag("SATOU_STRUCTURED_TOOL_ROUTER_ENABLED", False)
+    # S13-D2D3H16: optional stricter grounding for model-selected file reads.
+    read_file_provenance_guard_enabled: bool = _flag("SATOU_READ_FILE_PROVENANCE_GUARD_ENABLED", False)
     # S10.4: opt-in microphone -> confirmed transcript -> structured proposal.
     voice_structured_router_enabled: bool = _flag("SATOU_VOICE_STRUCTURED_ROUTER_ENABLED", False)
     # S10.5-C: require a literal named UI target before model-assisted voice screen routing.
