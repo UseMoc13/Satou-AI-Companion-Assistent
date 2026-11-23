@@ -31,6 +31,14 @@ class IntentAssessment:
     reason: str
     evidence: tuple[str, ...]
 
+    def __post_init__(self):
+        if (self.status not in ("candidate", "abstain", "no_route")
+                or (self.status != "candidate" and self.route is not None)
+                or (self.status == "candidate" and self.route is None)
+                or not isinstance(self.reason, str)
+                or not isinstance(self.evidence, tuple)):
+            raise ValueError("Invalid action intent assessment")
+
 
 @dataclass(frozen=True)
 class ToolProposalRecord:
@@ -59,6 +67,19 @@ class ActionReview:
     # These are invariant constants; not stateful authorization flags.
     authorization: Literal["not_granted"] = "not_granted"
     execution: Literal["not_performed"] = "not_performed"
+
+    def __post_init__(self):
+        if (not isinstance(self.intent, IntentAssessment)
+                or self.authorization != "not_granted"
+                or self.execution != "not_performed"
+                or self.next_step not in (
+                    "conversation_only", "review_ambiguity", "review_unsupported",
+                    "separate_screen_policy", "await_validated_planner",
+                    "await_external_typed_approval",
+                )
+                or ((self.next_step == "await_external_typed_approval")
+                    != (self.proposal is not None))):
+            raise ValueError("Review cannot approve/execute or have invalid proposal stage")
 
 
 def _record(name: str, args: dict, reason: str, source: str,
