@@ -15,7 +15,7 @@ H18 introduces a deliberately different evaluation stage:
 **independently collected, pre-labeled, pre-frozen, private user
 utterances** for comparing existing S10.3 route candidates against
 the H10 shadow, plus a **separate human-rated companion rubric**
-for response naturalness/persona/relevance. It rejects duplicate
+for Satou/Capri response naturalness, persona and relevance. It rejects duplicate
 utterances and exact reused H7–H10 synthetic examples; all
 privacy-sensitive text remains in gitignored `data/h18/` and
 is **never included in report output**. Freeze hashes lock labels
@@ -31,8 +31,8 @@ Use `--holdout data/h18/holdout.jsonl --companion
 data/h18/companion_reviews.jsonl --require-evidence` only
 after locally labeling and freezing both datasets. Without
 private evidence the runner explicitly says `not_provided`,
-even when engineering tests pass. Target **180 focused,
-2,099 total tests** pending Windows validation.
+even when engineering tests pass. Target **181 focused,
+2,100 total tests** pending Windows validation.
 [H18 private holdout guide](docs/S13_D2D3H18_PRIVATE_HOLDOUT_COMPANION_20261123.md).
 
 ## S13-D2D3H17 — Owner-thread consent review without real authorization (2026-11-23)
