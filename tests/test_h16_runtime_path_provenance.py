@@ -193,7 +193,11 @@ class H16PathRuntimeTests(unittest.TestCase):
               patch.object(self.engine, "_await_confirmation_audio_idle",
                            return_value=True),
               patch("builtins.input", return_value="YA"),
-              patch.object(SafeToolRegistry, "execute") as execute,
+              # VoiceEngine prints the JSON tool result; an unconfigured
+              # MagicMock cannot be serialized by json.dumps().
+              patch.object(SafeToolRegistry, "execute",
+                           return_value={"path": "notes.txt",
+                                         "content": "synthetic"}) as execute,
               redirect_stdout(io.StringIO())):
             self.engine._approve_voice_structured_tool(self.engine._cancel, self.plan)
         execute.assert_called_once_with("read_workspace_file", {"path": "notes.txt"})
