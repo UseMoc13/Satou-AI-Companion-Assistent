@@ -25,7 +25,7 @@ internal sealed record RadialMenuPreferences(
         BoxWidthPx is >= 180 and <= 400 &&
         BoxHeightPx is >= 200 and <= 480 &&
         MenuLayoutVersion == 2 &&
-        Theme is "normal" or "cyberpunk" or "persona";
+        Theme is "normal" or "cyberpunk" or "persona" or "persona_shatter";
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar", "radial-menu-preferences.json");
