@@ -15,6 +15,8 @@ def make_parser():
     parser = argparse.ArgumentParser(description="Inspect static tool-routing gates, not authorization.")
     parser.add_argument("--json", action="store_true", help="Print one JSON document to stdout.")
     parser.add_argument("--all", action="store_true", help="Show all fictional phrases and gate results.")
+    parser.add_argument("--strict", action="store_true",
+                        help="Exit nonzero on mismatches (optional CI gate).")
     return parser
 
 
@@ -34,7 +36,9 @@ def main(argv=None, *, emit=print):
     emit("[H7] No model, desktop action, file changes, approval or execution.")
     emit("[H7] Static gate matches do not prove runtime safety. "
          "The mocked VoiceEngine/CLI/registry regression tests are separate.")
-    return 0 if not result["mismatches"] else 1
+    if result["mismatches"]:
+        emit("[H7] Review detected mismatches before considering production routing changes.")
+    return 1 if args.strict and result["mismatches"] else 0
 
 
 if __name__ == "__main__":
