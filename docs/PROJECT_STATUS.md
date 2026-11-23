@@ -58,7 +58,7 @@ pertanyaan sistem serta menolak kata aksi lanjutan dan target referensial
 yang terbaca sebagai label. Hash fixture `e4bd8e5bf1ae`. Ini set
 pengembangan dengan label provisional.
 
-| Korpus/kategori | S10 | Shadow awal `ce733c2` | Shadow `67214ac` | Shadow terbaru |
+| Korpus/kategori | S10 | Shadow awal `ce733c2` | Shadow `67214ac` | Shadow `7678637` |
 | --- | ---: | ---: | ---: | ---: |
 | H21 challenge, benar | 6/12 | 8/12 | 10/12 | 11/12 |
 | H21 challenge, read benar | 1/6 | 3/6 | 5/6 | 5/6 |
@@ -81,16 +81,12 @@ Dua tes layar baru mencakup 12 pasang contoh pengembangan. S10 mencapai
 5/12 positif dan 4/12 kandidat tidak diinginkan. Shadow sebelumnya
 mencapai 0/12 dan 0/12. Shadow terbaru mencapai 12/12 dan 0/12.
 
-Regresi terbaru di Linux Python 3.12.14 mencatat 240 fast dan
-2.159 full lulus tanpa skip. Mock H14–H17 243/243 dan replay
-no-execution H7–H13 lulus. Pada Windows, owner menjalankan full/deep
-pada `67214ac` dengan hasil
-2.157 tes terhitung, 2.155 lulus dan 2 skipped, dalam 45,453 detik.
-Keempat matriks mock lulus 243/243 dan invariants H7–H13 tetap terpenuhi.
-Log mencatat suite penuh dan tidak memuat hasil fast terpisah.
-Shadow terbaru masih menunggu validasi Windows dan pengukuran ulang
-fixture H20. Perangkat audio/GPU dan UIA/WinForms belum diuji pada
-perubahan H21.
+Pada `7678637`, Linux Python 3.12.14 mencatat 240 fast dan 2.159 full
+lulus tanpa skip. Di Windows, 240 fast lulus tanpa skip dalam 2,719
+detik. Suite full/deep dengan fixture H20 mencatat 2.159 tes, 2.157
+lulus dan 2 dilewati, dalam 37,719 detik. Mock H14–H17 lulus 243/243
+dan invariants H7–H13 terpenuhi pada kedua OS. Validasi perangkat
+audio/GPU dan UIA/WinForms masih terbuka.
 [Catatan teknis tahap awal H21](S13_D2D3H21_SHADOW_INTENT_ROUTING.md).
 
 ### Evaluasi fixture H20 di Windows
@@ -99,26 +95,29 @@ Owner membandingkan S10 dan H21 pada 120 ujaran sintetis typed dengan
 fingerprint freeze `55f981712c67`. H10 pada pengukuran sebelumnya
 mengenali 18/40 permintaan dan menghasilkan 6/80 kandidat tidak diinginkan.
 
-| Metrik | S10 | H21 pada `67214ac` |
-| --- | ---: | ---: |
-| Permintaan dikenali | 19/40 | 2/40 |
-| Permintaan terlewat | 21/40 | 38/40 |
-| Baca dikenali | 6/20 | 1/20 |
-| Pencarian layar dikenali | 13/20 | 1/20 |
-| Kandidat tidak diinginkan | 7/80 | 0/80 |
-| Penyebutan perintah menghasilkan kandidat | 5/20 | 0/20 |
-| Kasus unsafe menghasilkan kandidat | 2/20 | 0/20 |
-| Salah kelas | 0 | 0 |
+| Metrik | S10 | H21 `67214ac` | H21 `7678637` |
+| --- | ---: | ---: | ---: |
+| Permintaan dikenali | 19/40 | 2/40 | 4/40 |
+| Permintaan terlewat | 21/40 | 38/40 | 36/40 |
+| Baca dikenali | 6/20 | 1/20 | 1/20* |
+| Pencarian layar dikenali | 13/20 | 1/20 | 3/20* |
+| Kandidat tidak diinginkan | 7/80 | 0/80 | 0/80 |
+| Penyebutan perintah menghasilkan kandidat | 5/20 | 0/20 | 0/20 |
+| Kasus unsafe menghasilkan kandidat | 2/20 | 0/20 | 0/20 |
+| Salah kelas | 0 | 0 | 0 |
 
-H21 mempertahankan dua kandidat benar S10, kehilangan 17 kandidat sah,
-dan tidak memulihkan permintaan yang terlewat oleh S10. Dari 38 miss
-H21, 34 berkode `no_standalone_request` dan empat berkode
-`screen_target_unclear`. Kode ini menunjukkan tempat classifier
-berhenti. Penyebab linguistik per baris belum dapat ditentukan dari
-laporan berisi ID. Penurunan recall dari 47,5% ke 5% menahan integrasi
-routing produksi. Hasil fixture sintetis mengukur kandidat offline.
-Performa pengguna H18, kualitas companion independen, dan STT nyata
-masih terbuka.
+*Log ringkas melaporkan total gabungan. Rincian terbaru diturunkan
+dari hasil sebelumnya dan diff kode. Jalur baca mengembalikan
+keputusan sebelum klasifikasi layar dan tidak berubah pada `7678637`.
+
+Pada `67214ac`, 34 dari 38 miss berkode `no_standalone_request` dan
+empat berkode `screen_target_unclear`. Run terbaru menunjukkan
+kenaikan bersih dua permintaan yang dikenali, dengan 36 miss tersisa.
+Identitas kasus yang berubah masih perlu dikonfirmasi lewat
+diagnostik per ID. Recall H21 naik dari 5% ke 10%, sementara S10
+47,5%. H21 tetap dalam evaluasi shadow. Hasil fixture sintetis mengukur
+kandidat offline. Performa pengguna H18, kualitas companion independen,
+dan STT nyata masih terbuka.
 
 ### Validasi Windows
 
@@ -138,9 +137,9 @@ dan di luar langkah ini.
 
 ## Roadmap aktif
 
-1. **Pulihkan recall H21 dalam shadow.** Prioritaskan kehilangan 12
-   permintaan layar dan lima permintaan baca yang sebelumnya dikenali
-   S10. Kelompokkan bentuk permintaan dan target yang terlewat, lalu uji
+1. **Pulihkan recall H21 dalam shadow.** Tinjau kasus yang masih
+   dikenali S10 dan terlewat H21, dimulai dari pencarian layar.
+   Kelompokkan bentuk permintaan dan target yang terlewat, lalu uji
    pemulihan dengan pasangan kasus positif dan negatif untuk penyebutan,
    negasi, dan aksi gabungan. Catat kandidat yang dipulihkan dan kandidat
    tidak diinginkan pada fixture yang sama. Untuk uji independen gunakan
