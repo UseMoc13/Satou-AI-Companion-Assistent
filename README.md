@@ -2,6 +2,31 @@
 
 **Version 0.2 — local-first foundation / refactor + migration.** Windows 11 / Python 3.11–3.12 recommended; RTX 3050 4 GB, RAM 32 GB. Currently in development, not a complete autonomous agent or animated companion.
 
+## S13-D2D3H15 — Fail-closed CLI terminal consent + one-command regression (2026-11-23)
+
+H14 is now **Windows-verified**: 61/61 fast tests in 0.906s,
+**1,980 full tests OK** in 29.109s (2 skipped), and 42/42
+real-handler mock cases matched. Historical H7–H10 intent-label
+mismatches remain open.
+
+H15 makes a **small production safety change** to existing CLI
+`/route` and `/ask`: exact `YA` required (no whitespace trim),
+exact `TARGET` required for `/route` screen targets, and a
+missing/interrupted terminal fails closed rather than raising
+`EOFError`. The existing registry tool allowlist, model, memory,
+VoiceEngine and independent screen permission remain unchanged.
+
+For faster testing, H15 adds **23 new test methods**, a **57-case
+mocked CLI matrix**, and `python -m scripts.run_h15_validation` for
+H14+H15 tests together in one process. Use
+`python -m scripts.run_h15_validation --mode full --deep` for
+the entire regression only once, both runtime matrices and H7–H13
+historical synthetic audits. Target **2,003 tests** (normally 2
+skipped), Windows H15 verification pending. This is **not**
+authenticated human consent or session-token deployment; trust
+origin, one-use runtime and model-file-path grounding remain open.
+[H15 documentation](docs/S13_D2D3H15_TERMINAL_CONSENT_HARDENING_20261123.md).
+
 ## S13-D2D3H14 — Batched real-handler runtime approval audit (2026-11-23)
 
 Windows-verified H13: **18/18 focused tests**, **1,919 full tests OK**
