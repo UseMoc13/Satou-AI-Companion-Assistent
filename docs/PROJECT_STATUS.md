@@ -499,6 +499,21 @@ Jalur provider dan editor WinForms masih perlu diperiksa di Windows.
    sumber dan hanya menyimpulkan tanggal jika ada cuplikan dengan
    wilayah serta rentang tanggal yang cocok.
 
+## Roadmap produk terintegrasi H31–H40 — direncanakan, belum diimplementasikan (2026-11-23)
+
+Rencana terbaru menyatukan slash menu dan pilihan percakapan (H31),
+web search dibantu model dengan validasi sumber (H32), **Google Calendar**
+langsung (H33), ekspansi tool dan izin (H34–H35), orkestrasi tugas
+(H36), screen/camera opsional (H37), validasi sumber multi-bukti
+(H38), kualitas companion (H39), dan kesiapan rilis (H40).
+
+Gunakan dokumen [ROADMAP_H31_H40_TOOLS_WEB_EVIDENCE_20261123.md](ROADMAP_H31_H40_TOOLS_WEB_EVIDENCE_20261123.md)
+sebagai sumber tujuan produk. Ini **dokumen perencanaan**, bukan hasil
+testing H31 atau perubahan produksi. Sistem lama Knowledge Store,
+Claim/Evidence Review, quality warning, dan antrean riset harus
+**digunakan kembali secara terkontrol**, bukan dibangun ulang atau
+dianggap otomatis memverifikasi kebenaran hasil web.
+
 ## Roadmap aktif
 
 1. **Validasi alur desktop H30 di Windows dengan Classic.** Catat
