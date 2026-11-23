@@ -84,7 +84,8 @@ class RadialOpacityCompactTests(unittest.TestCase):
         self.assertIn("if (shortClick) OpenChatPanel();", self.avatar)
         self.assertIn("if (rightHeld) radialMenu?.Complete(Control.MousePosition);", self.avatar)
         self.assertIn("chatPanel?.OpenToolPaletteFromRadial();", self.avatar)
-        self.assertIn('Disabled("Produktivitas lokal", "Todo"', self.avatar)
+        self.assertIn('Add("Produktivitas lokal", "Todo"', self.avatar)
+        self.assertIn("CanOpenProductivity", self.avatar)
         for source in (self.radial, self.layered, self.prefs, self.box):
             self.assertNotIn("WriteGuiPacket", source)
 
