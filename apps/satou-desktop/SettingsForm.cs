@@ -3211,6 +3211,18 @@ internal sealed class SettingsForm : Form
         // UI-R2C: independent actual per-pixel fill alpha; text remains opaque.
         // A valid number persists locally to workspace/avatar, never .env.
         panel.Controls.Add(TextLine("Radial Menu", 30, true));
+        panel.Controls.Add(TextLine("Tema radial & menu", 30, true));
+        var radialThemeNames = new[] { "normal", "cyberpunk", "persona" };
+        var radialThemeChoice = MakeChoice(
+            new[] { "Normal / Classic", "Cyberpunk / Neon", "Persona-inspired / Red-Black" },
+            Math.Max(0, Array.IndexOf(radialThemeNames, getRadial().Theme)));
+        radialThemeChoice.SelectedIndexChanged += (_, _) => {
+            if (radialThemeChoice.SelectedIndex >= 0)
+                setRadial(getRadial() with { Theme = radialThemeNames[radialThemeChoice.SelectedIndex] });
+        };
+        panel.Controls.Add(SettingRow("Tema antarmuka",
+            "Normal tetap tersedia. Persona menggunakan merah-hitam-putih, scrollbar khusus, dan efek hover.", radialThemeChoice, 90));
+
         panel.Controls.Add(TextLine(
             "Opacity cincin dan pusat independen. 0% pusat = avatar terlihat penuh. Berlaku ketika radial dibuka berikutnya.", 65));
         void RadialNumber(string label, string note, int min, int max, int step,
