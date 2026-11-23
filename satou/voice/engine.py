@@ -383,7 +383,13 @@ class VoiceEngine:
                                       "akses layar. Rekam ulang atau koreksi "
                                       "transkripsi sebelum F8.")
                                 return
-                            self.events.put(("voice_structured_approval", (cancel, plan)))
+                            if getattr(self.settings, "read_file_provenance_guard_enabled", False):
+                                # Carry the F8-confirmed transcript for the optional
+                                # source check. This is not a trusted identity token.
+                                self.events.put(("voice_structured_approval",
+                                                 (cancel, plan, transcript)))
+                            else:
+                                self.events.put(("voice_structured_approval", (cancel, plan)))
                         else:
                             if route_kind == "screen_followup":
                                 print("[Satou] S10.5: tidak ada target pencarian "
@@ -549,7 +555,8 @@ class VoiceEngine:
         )
         self._confirmation_worker.start()
 
-    def _approve_voice_structured_tool(self, cancel: threading.Event, plan) -> None:
+    def _approve_voice_structured_tool(self, cancel: threading.Event, plan,
+                                       source_request: str | None = None) -> None:
         """S10.4: F8 confirms words, never tool permissions.
 
         Runs only from the main event thread and revalidates all parameters.
@@ -615,6 +622,14 @@ class VoiceEngine:
         if plan.tool not in ("system_status", "workspace_files", "read_workspace_file"):
             print("[Satou] Tool suara di luar allowlist.")
             return
+        if (plan.tool == "read_workspace_file"
+                and getattr(self.settings, "read_file_provenance_guard_enabled", False)):
+            from satou.tools.file_provenance_s16 import allow_file_proposal
+            grounding = allow_file_proposal(source_request, plan.tool, plan.arguments)
+            if not grounding.accepted:
+                print("[Satou] H16: path dalam rencana suara tidak disebutkan "
+                      "jelas pada transkrip yang dikonfirmasi. Tool dibatalkan.")
+                return
         try:
             if type(plan.arguments) is not dict:
                 raise ToolValidationError("Invalid arguments")
@@ -1261,9 +1276,10 @@ class VoiceEngine:
         elif action == "voice_structured_approval":
             if (self.phase == VoicePhase.PROCESSING
                     and getattr(self.settings, "voice_structured_router_enabled", False)
-                    and isinstance(payload, tuple) and len(payload) == 2
+                    and isinstance(payload, tuple) and len(payload) in (2, 3)
                     and payload[0] is self._cancel and not self._cancel.is_set()):
-                self._approve_voice_structured_tool(payload[0], payload[1])
+                source = payload[2] if len(payload) == 3 else None
+                self._approve_voice_structured_tool(payload[0], payload[1], source)
         elif action == "voice_tool_approval":
             if (self.phase == VoicePhase.PROCESSING and
                     isinstance(payload, tuple) and len(payload) == 2 and
