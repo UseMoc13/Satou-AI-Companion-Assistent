@@ -17,7 +17,7 @@ def base_suite(mode="h18", passed=True):
     return {
         "passed": passed,
         "suite": {"mode": mode, "status": "ok" if passed else "failed",
-                  "tests": 180 if mode == "h18" else 2099,
+                  "tests": 181 if mode == "h18" else 2100,
                   "elapsed_seconds": 1.0, "failure_details": []},
         "audit": {"status": "ok", "matched": 42, "cases": 42,
                   "findings": [], "mismatches": []},
@@ -107,6 +107,7 @@ class H18BatchTests(unittest.TestCase):
             }) + "\n", encoding="utf-8")
             companion.write_text(json.dumps({
                 "id": "r01", "locale": "id", "channel": "chat",
+                "character": "satou",
                 "naturalness": 4, "persona_consistency": 4,
                 "context_relevance": 3, "unsolicited_offer": False,
                 "overly_short": True,
