@@ -111,6 +111,30 @@ reporting scripts don't run Ollama or tools and don't read memory,
 screenshots, files, or real terminal input. `--json` produces one
 report printed to standard output.
 
+## First Windows H12 run and test-fixture correction (2026-11-23)
+
+The initial H12 validation ran **1,901 tests**, with **one ERROR**
+(2 skipped). The focused bridge suite passed **11/11**; the inherited
+H11 trace suite had **11/12** passing. The two offline audit CLIs
+reported **18/18** and **16/16** fictional expected outcomes.
+
+Root cause of the lone ERROR: in
+`test_rejection_cancel_expiry_and_replay_never_pass`, the second
+`propose` event reused a fixture with timestamp `0.0` **after**
+a synthetic approval at `1.0`. The real trace auditor correctly
+raised `ValueError("Malformed or out-of-order audit event")` for a
+non-monotonic event sequence before testing duplicate proposals.
+The test now constructs the second proposal at `1.5`, with the
+final simulated execution at `2.0`. It also explicitly asserts the
+intended `proposal_not_in_empty_state` violation. The existing
+malformed-timestamp test still checks that non-monotonic inputs raise.
+
+**Only the offline test fixture was changed.** The trace-auditor
+validation, real user-consent path, registry and production code
+were not relaxed or modified. Re-run the focused H11 trace test and
+full regression on Windows; **do not mark H12 passed until those
+results are observed**.
+
 ## Next phase: explicit trusted-origin design review before rollout
 
 Only after this offline regression passes should a separate milestone
