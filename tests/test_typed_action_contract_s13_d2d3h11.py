@@ -103,6 +103,7 @@ class TypedActionContractTests(unittest.TestCase):
             ("powershell", {}),
             ("system_status", {"path": "anywhere"}),
             ("read_workspace_file", {"path": "../private.txt"}),
+            ("read_workspace_file", {"path": "example.txt"}),
             ("read_workspace_file", {"path": "C:\\secrets.txt"}),
         ):
             with self.subTest(tool=tool, args=args), self.assertRaises(ToolValidationError):
