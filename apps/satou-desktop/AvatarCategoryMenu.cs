@@ -35,7 +35,8 @@ internal sealed class AvatarCategoryMenu : Form
         int P(float value) => Math.Max(1, (int)Math.Round(value * ratio));
 
         var work = Screen.FromPoint(anchor).WorkingArea;
-        int width = Math.Min(P(396), Math.Max(P(180), work.Width - P(16)));
+        // Compact window. Never resize to the complete length of the Pose list.
+        int width = Math.Min(P(300), Math.Max(P(160), work.Width - P(16)));
         int groupCount = 0;
         string? previousGroup = null;
         foreach (var item in items)
@@ -44,8 +45,9 @@ internal sealed class AvatarCategoryMenu : Form
                 groupCount++;
                 previousGroup = item.Section;
             }
-        int desiredHeight = P(88) + items.Count * P(58) + groupCount * P(30) + P(22);
-        int height = Math.Min(Math.Max(P(236), desiredHeight), Math.Max(P(140), work.Height - P(20)));
+        int desiredHeight = P(66) + items.Count * P(46) + groupCount * P(23) + P(12);
+        int heightLimit = Math.Min(P(440), Math.Max(P(140), work.Height - P(16)));
+        int height = Math.Min(Math.Max(P(210), desiredHeight), heightLimit);
 
         Text = "Satou · " + category;
         FormBorderStyle = FormBorderStyle.None;
@@ -57,51 +59,59 @@ internal sealed class AvatarCategoryMenu : Form
         BackColor = Shell;
         ForeColor = Ink;
         Size = new Size(width, height);
+        // Prefer opening alongside the pointer; flip to the other side
+        // before clamping, so the top options stay visible near a taskbar.
         Location = AvatarCategoryLayout.Clamp(
-            new Point(anchor.X - P(24), anchor.Y + P(14)),
+            AvatarCategoryLayout.PreferAdjacent(anchor, Size, work, P(10)),
             Size, work, P(8));
 
         var (title, subtitle, glyph) = CategoryLabel(category);
+        // Explicit bounds prevent the header from obscuring scrolled rows:
+        // WinForms Dock order and AutoScroll can otherwise overlap here.
         var heading = new Panel {
-            Dock = DockStyle.Top, Height = P(80), BackColor = Header
+            Bounds = new Rectangle(0, 0, width, P(62)), BackColor = Header
         };
         heading.Controls.Add(new Label {
             Text = glyph, ForeColor = Accent,
-            Font = new Font("Segoe UI Symbol", P(21), FontStyle.Bold, GraphicsUnit.Pixel),
+            Font = new Font("Segoe UI Symbol", P(17), FontStyle.Bold, GraphicsUnit.Pixel),
             TextAlign = ContentAlignment.MiddleCenter,
-            Bounds = new Rectangle(P(12), P(14), P(42), P(42))
+            Bounds = new Rectangle(P(8), P(10), P(34), P(36))
         });
         heading.Controls.Add(new Label {
             Text = title, ForeColor = Ink,
-            Font = new Font("Segoe UI", P(16), FontStyle.Bold, GraphicsUnit.Pixel),
-            Location = new Point(P(58), P(13)),
-            Size = new Size(Math.Max(65, width - P(115)), P(26)),
+            Font = new Font("Segoe UI", P(14), FontStyle.Bold, GraphicsUnit.Pixel),
+            Location = new Point(P(44), P(10)),
+            Size = new Size(Math.Max(60, width - P(93)), P(23)),
             AutoEllipsis = true
         });
         heading.Controls.Add(new Label {
             Text = subtitle, ForeColor = Muted,
-            Font = new Font("Segoe UI", P(10), FontStyle.Regular, GraphicsUnit.Pixel),
-            Location = new Point(P(59), P(43)),
-            Size = new Size(Math.Max(65, width - P(94)), P(25)),
+            Font = new Font("Segoe UI", P(9.5f), FontStyle.Regular, GraphicsUnit.Pixel),
+            Location = new Point(P(45), P(34)),
+            Size = new Size(Math.Max(60, width - P(64)), P(20)),
             AutoEllipsis = true
         });
         var close = new Button {
             Text = "×", AccessibleName = "Tutup menu kategori",
-            Width = P(32), Height = P(30), Left = width - P(42), Top = P(11),
+            Width = P(28), Height = P(27), Left = width - P(34), Top = P(6),
             FlatStyle = FlatStyle.Flat, TabStop = true,
             BackColor = Header, ForeColor = Ink,
-            Font = new Font("Segoe UI", P(17), FontStyle.Regular, GraphicsUnit.Pixel)
+            Font = new Font("Segoe UI", P(16), FontStyle.Regular, GraphicsUnit.Pixel)
         };
         close.FlatAppearance.BorderSize = 0;
         close.Click += (_, _) => Close();
         heading.Controls.Add(close);
 
         var body = new FlowLayoutPanel {
-            Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
+            Bounds = new Rectangle(0, P(62), width, Math.Max(P(30), height - P(62))),
+            FlowDirection = FlowDirection.TopDown,
             WrapContents = false, AutoScroll = true, BackColor = Shell,
-            Padding = new Padding(P(10), P(6), P(8), P(12))
+            Padding = new Padding(P(8), P(4), P(6), P(7)),
+            TabStop = false
         };
-        int rowWidth = Math.Max(P(145), width - P(34));
+        // Reserve scrollbar width *even before* WinForms makes it visible.
+        // This prevents unexpected horizontal scrolling at high DPI.
+        int rowWidth = Math.Max(P(115), width - P(25) - SystemInformation.VerticalScrollBarWidth);
         int index = 0;
         previousGroup = null;
         foreach (var item in items)
@@ -112,16 +122,16 @@ internal sealed class AvatarCategoryMenu : Form
                 body.Controls.Add(new Label {
                     Text = item.Section.ToUpperInvariant(),
                     AccessibleName = item.Section,
-                    Width = rowWidth, Height = P(29),
+                    Width = rowWidth, Height = P(20),
                     TextAlign = ContentAlignment.BottomLeft,
                     ForeColor = Accent,
-                    Font = new Font("Segoe UI", P(10), FontStyle.Bold, GraphicsUnit.Pixel),
-                    Margin = new Padding(P(3), P(2), 0, 0)
+                    Font = new Font("Segoe UI", P(9), FontStyle.Bold, GraphicsUnit.Pixel),
+                    Margin = new Padding(P(3), P(1), 0, 0)
                 });
             }
             var row = new MenuRow(item, ratio) {
-                Width = rowWidth, Height = P(54),
-                Margin = new Padding(0, P(2), 0, P(2)),
+                Width = rowWidth, Height = P(42),
+                Margin = new Padding(0, P(1), 0, P(1)),
                 TabIndex = index++
             };
             row.Click += (_, _) => Execute(item);
@@ -133,7 +143,18 @@ internal sealed class AvatarCategoryMenu : Form
         Controls.Add(heading);
         heading.BringToFront();
         Deactivate += (_, _) => { if (!IsDisposed) Close(); };
-        Shown += (_, _) => RefreshAvailability();
+        Shown += (_, _) => {
+            RefreshAvailability();
+            // Do not auto-focus a row far below the viewport; WinForms
+            // may then scroll it into view and clip the first section.
+            if (!IsHandleCreated) return;
+            BeginInvoke((Action)(() => {
+                if (IsDisposed || body.IsDisposed || close.IsDisposed) return;
+                ActiveControl = close;
+                close.Focus();
+                body.AutoScrollPosition = Point.Empty;
+            }));
+        };
     }
 
     internal static (string Title, string Subtitle, string Glyph) CategoryLabel(
@@ -217,16 +238,16 @@ internal sealed class AvatarCategoryMenu : Form
                 using var side = new SolidBrush(Accent);
                 g.FillRectangle(side, 0, 0, Math.Max(2, (int)(3 * scale)), Height);
             }
-            using var titleFont = new Font("Segoe UI", Math.Max(10f, 13 * scale),
+            using var titleFont = new Font("Segoe UI", Math.Max(9.5f, 12 * scale),
                 FontStyle.Bold, GraphicsUnit.Pixel);
-            using var detailFont = new Font("Segoe UI", Math.Max(9f, 10.5f * scale),
+            using var detailFont = new Font("Segoe UI", Math.Max(8.5f, 9.5f * scale),
                 FontStyle.Regular, GraphicsUnit.Pixel);
-            int left = Math.Max(10, (int)(13 * scale));
-            int right = Math.Max(13, (int)(24 * scale));
-            var titleRect = new Rectangle(left, Math.Max(3, (int)(7 * scale)),
-                Math.Max(10, Width - left - right), Math.Max(14, (int)(21 * scale)));
-            var detailRect = new Rectangle(left, Math.Max(22, (int)(29 * scale)),
+            int left = Math.Max(8, (int)(10 * scale));
+            int right = Math.Max(12, (int)(22 * scale));
+            var titleRect = new Rectangle(left, Math.Max(3, (int)(4 * scale)),
                 Math.Max(10, Width - left - right), Math.Max(12, (int)(18 * scale)));
+            var detailRect = new Rectangle(left, Math.Max(19, (int)(23 * scale)),
+                Math.Max(10, Width - left - right), Math.Max(11, (int)(16 * scale)));
             var fg = Enabled ? Ink : Color.FromArgb(119, 126, 142);
             var hint = Enabled ? Muted : Color.FromArgb(96, 103, 119);
             var flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
@@ -254,12 +275,24 @@ internal sealed class AvatarCategoryMenu : Form
 
 internal static class AvatarCategoryLayout
 {
+    internal static Point PreferAdjacent(Point anchor, Size size, Rectangle work, int gap)
+    {
+        int x = anchor.X + gap;
+        if (x + size.Width + gap > work.Right)
+            x = anchor.X - size.Width - gap;
+        int y = anchor.Y - gap;
+        if (y + size.Height + gap > work.Bottom)
+            y = anchor.Y - size.Height + gap;
+        return new Point(x, y);
+    }
+
     internal static Point Clamp(Point desired, Size size, Rectangle work, int padding)
     {
-        int maxX = Math.Max(work.Left, work.Right - size.Width - padding);
-        int maxY = Math.Max(work.Top, work.Bottom - size.Height - padding);
+        int minX = work.Left + padding, minY = work.Top + padding;
+        int maxX = Math.Max(minX, work.Right - size.Width - padding);
+        int maxY = Math.Max(minY, work.Bottom - size.Height - padding);
         return new Point(
-            Math.Clamp(desired.X, work.Left, maxX),
-            Math.Clamp(desired.Y, work.Top, maxY));
+            Math.Clamp(desired.X, minX, maxX),
+            Math.Clamp(desired.Y, minY, maxY));
     }
 }

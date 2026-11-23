@@ -80,21 +80,34 @@ internal sealed class AvatarRadialMenu : Form
     private bool completed;
     private AvatarRadialCategory? hovering;
 
-    internal AvatarRadialMenu(Point press, int sourceDpi,
-        Action<AvatarRadialCategory, Point> onSelection)
+    internal AvatarRadialMenu(Point press, Point visualCenter, int avatarDiameter,
+        int sourceDpi, Action<AvatarRadialCategory, Point> onSelection)
     {
         selectCategory = onSelection;
         pressPoint = press;
-        var work = Screen.FromPoint(press).WorkingArea;
-        // Fit the menu on small displays, and scale with the avatar's DPI.
+        var work = Screen.FromPoint(visualCenter).WorkingArea;
+        // Enclose the character in the transparent hole. Dock invocation
+        // uses a smaller neutral hole because no avatar is under its cursor.
         float dpiScale = Math.Clamp(sourceDpi / 96f, .75f, 2.1f);
-        float fit = (Math.Min(work.Width, work.Height) - 24) / 320f;
-        scale = Math.Clamp(Math.Min(dpiScale, fit), .56f, 2.1f);
-        outerRadius = (int)Math.Round(142 * scale);
-        innerRadius = (int)Math.Round(51 * scale);
+        float fit = (Math.Min(work.Width, work.Height) - 24) / 390f;
+        scale = Math.Clamp(Math.Min(dpiScale, fit), .50f, 2.1f);
+        int holeFromAvatar = avatarDiameter > 0
+            ? (int)Math.Round(avatarDiameter * .47f)
+            : (int)Math.Round(55 * scale);
+        int minHole = Math.Max(22, (int)Math.Round(50 * scale));
+        int maxHole = Math.Max(minHole, (int)Math.Round(145 * scale));
+        innerRadius = Math.Clamp(holeFromAvatar, minHole, maxHole);
+        outerRadius = innerRadius + (int)Math.Round(75 * scale);
         movementThreshold = (int)Math.Round(24 * scale);
-        int paddedRadius = outerRadius + (int)Math.Round(10 * scale);
-        centerOnScreen = AvatarRadialPolicy.ClampCenter(press, work, paddedRadius);
+        int paddedRadius = outerRadius + (int)Math.Round(8 * scale);
+        var fitted = AvatarRadialPolicy.ClampCenter(visualCenter, work, paddedRadius);
+        // Keep the avatar inside its own hole near taskbars/edges. At an
+        // extreme corner, some outer ring may be clipped rather than
+        // covering the avatar with an off-center opaque circle.
+        int maxShift = avatarDiameter > 0 ? (int)(innerRadius * .65f) : paddedRadius;
+        centerOnScreen = new Point(
+            Math.Clamp(fitted.X, visualCenter.X - maxShift, visualCenter.X + maxShift),
+            Math.Clamp(fitted.Y, visualCenter.Y - maxShift, visualCenter.Y + maxShift));
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
@@ -182,24 +195,28 @@ internal sealed class AvatarRadialMenu : Form
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
         int cx = ClientSize.Width / 2, cy = ClientSize.Height / 2;
-        var circle = new Rectangle(cx - outerRadius, cy - outerRadius,
-                                   2 * outerRadius, 2 * outerRadius);
-        float stroke = Math.Max(1f, 1.4f * scale);
+        var outerCircle = new RectangleF(cx - outerRadius, cy - outerRadius,
+                                         2 * outerRadius, 2 * outerRadius);
+        var innerCircle = new RectangleF(cx - innerRadius, cy - innerRadius,
+                                         2 * innerRadius, 2 * innerRadius);
+        float stroke = Math.Max(1f, 1.3f * scale);
         using var segmentBorder = new Pen(Color.FromArgb(103, 115, 142), stroke);
         using var background = new SolidBrush(Color.FromArgb(34, 39, 52));
         using var active = new SolidBrush(Color.FromArgb(69, 112, 197));
-        using var inner = new SolidBrush(Color.FromArgb(19, 23, 34));
-        using var centerBorder = new Pen(Color.FromArgb(138, 150, 170), stroke);
         using var textFont = new Font("Segoe UI", Math.Max(8.5f, 11.5f * scale),
                                       FontStyle.Bold, GraphicsUnit.Pixel);
-        using var centerFont = new Font("Segoe UI", Math.Max(8f, 10.5f * scale),
-                                        FontStyle.Bold, GraphicsUnit.Pixel);
         for (int index = 0; index < AvatarRadialPolicy.Sectors.Length; index++)
         {
             float start = -120 + 60 * index;
             var selected = hovering == AvatarRadialPolicy.Sectors[index];
-            g.FillPie(selected ? active : background, circle, start, 60);
-            g.DrawPie(segmentBorder, circle, start, 60);
+            // Closed annular sector: paint the ring itself, never paint the
+            // center with an opaque disc. TransparencyKey exposes avatar art.
+            using var path = new GraphicsPath();
+            path.AddArc(outerCircle, start, 60);
+            path.AddArc(innerCircle, start + 60, -60);
+            path.CloseFigure();
+            g.FillPath(selected ? active : background, path);
+            g.DrawPath(segmentBorder, path);
 
             double theta = (-90 + 60 * index) * Math.PI / 180.0;
             float distance = (innerRadius + outerRadius) / 2f;
@@ -214,15 +231,7 @@ internal sealed class AvatarRadialMenu : Form
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
         }
-        var hole = new Rectangle(cx - innerRadius, cy - innerRadius,
-                                 innerRadius * 2, innerRadius * 2);
-        g.FillEllipse(inner, hole);
-        g.DrawEllipse(centerBorder, hole);
-        var centerLabel = new Rectangle(cx - innerRadius + 3, cy - 12,
-                                        innerRadius * 2 - 6, 24);
-        TextRenderer.DrawText(g, "BATAL", centerFont, centerLabel,
-            Color.FromArgb(181, 194, 212),
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
-            TextFormatFlags.NoPrefix);
+        // Center remains the transparent form key. Releasing here still
+        // cancels via HitTest without hiding the character under "BATAL".
     }
 }

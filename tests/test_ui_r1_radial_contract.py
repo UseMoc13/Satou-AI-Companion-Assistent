@@ -35,8 +35,16 @@ class RadialSourceTests(unittest.TestCase):
     def test_tools_and_productivity_cannot_bypass_permission(self):
         self.assertNotIn("SafeToolRegistry", self.radial)
         self.assertNotIn("WriteGuiPacket", self.radial)
-        self.assertIn('Add("Buka menu Tools (/) di chat", OpenChatIfNeeded, assistantEnabled);', self.avatar)
-        self.assertIn('Add("Todo — integrasi UI menyusul", () => { }, false);', self.avatar)
+        # UI-R2 replaced R1's temporary ContextMenuStrip lines with a
+        # shared category box. Assert the current consent/disabled contract,
+        # rather than exact strings from a removed presentation layer.
+        self.assertIn("chatPanel?.OpenToolPaletteFromRadial();", self.avatar)
+        self.assertIn('Disabled("Produktivitas lokal", "Todo"', self.avatar)
+        menu = (ROOT / "AvatarCategoryMenu.cs").read_text(encoding="utf-8")
+        chat = (ROOT / "ChatPanel.cs").read_text(encoding="utf-8")
+        self.assertIn("if (!item.Available)", menu)
+        self.assertIn("OpenToolMenu();", chat)
+        self.assertNotIn("WriteGuiPacket", menu)
 
 
 if __name__ == "__main__":

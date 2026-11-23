@@ -750,8 +750,14 @@ public sealed class AvatarForm : Form
         AvatarRadialMenu? overlay = null;
         try
         {
-            overlay = new AvatarRadialMenu(press, DeviceDpi,
-                (category, point) => OpenRadialCategory(category, point));
+            bool overAvatar = Visible && Bounds.Contains(press);
+            Point visualCenter = overAvatar
+                ? new Point(Left + Width / 2,
+                    Top + Height - Math.Min(avatarHeight, Height - 10) / 2 - 7)
+                : press;
+            int avatarDiameter = overAvatar ? Math.Min(avatarHeight, Width) : 0;
+            overlay = new AvatarRadialMenu(press, visualCenter, avatarDiameter,
+                DeviceDpi, (category, point) => OpenRadialCategory(category, point));
             radialMenu = overlay;
             overlay.FormClosed += (_, _) => {
                 if (ReferenceEquals(radialMenu, overlay))

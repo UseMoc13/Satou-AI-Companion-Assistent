@@ -119,3 +119,34 @@ Tools opens the chat permission palette; Productivity rows cannot be clicked.
 Escape, close X and outside-click close the box. Test scrolling, focused
 keyboard navigation, edge placement, changing character/voice state, and
 mixed-DPI Windows monitor layouts.
+
+
+## UI-R2B — Compact category box, avatar-centered transparent ring
+
+Owner Windows evidence 2026-11-23: UI-R2 .NET 10 build PASS and radial
+visible; full run had **one test failure** in the UI-R1 source contract,
+because it still expected a deleted R1-only ContextMenuStrip string.
+UI-R2 Pose menu was too tall, its first entries scrolled/cut under the
+header, and the radial had an opaque "BATAL" center covering Capri.
+
+The UI-R2B branch implements:
+- menu width about 300px and maximum height about 440px at 96 DPI;
+  row heights 42px, group heights 20px, real scroll viewport;
+- fixed nonoverlapping header/body bounds; on opening, initial scroll reset
+  to top and focus placed on the header close control;
+- category box opens next to the selection, flips left/up before clamping
+  to the active monitor working area;
+- radial drawn as six annular GraphicsPath segments, no opaque center,
+  allowing the animated sprite to show through the TransparencyKey hole;
+- radial center follows the visual center of the avatar if invoked on it;
+  Dock-triggered radial stays near the Dock press; near edges it may
+  shift partially, capped to keep the avatar within the hole;
+- UI-R1 source test updated to assert current behavior, *not* removed
+  R1 presentation strings; new UI-R2B static contracts added.
+
+Windows acceptance: build .NET 10, run all test_ui_r*.py and full H21,
+then visually confirm header and both top toggles are never clipped;
+scroll to last Pose item; try all six radial sectors, center cancel,
+avatar and Dock holds, multiple display scales and near-taskbar placement.
+Source tests are not runtime GUI tests. The virtual-screen edge can
+still clip the external ring when the avatar touches the extreme corner.

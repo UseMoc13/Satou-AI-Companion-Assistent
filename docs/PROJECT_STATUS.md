@@ -860,3 +860,19 @@ Settings, Chat and Character invoke existing guarded handlers.
 
 Source tests and Windows .NET build/full regression must be run after
 checkout. The UI-R0–R5 roadmap documents interaction acceptance criteria.
+
+
+## UI-R2B — Compact menu & transparent avatar-centered radial (pending Windows)
+
+Branch `feature/s13-ui-r2b-compact-avatar-ring` extends UI-R2
+`b5412099`. User Windows UI-R2 build succeeded, but H21 run failed due
+to one obsolete UI-R1 source assertion (2,281 tests run, 2 skipped).
+Screenshots show Pose menu too large/top cut; radial solid center covers
+avatar. Fix: compact 300x440-max category box, initial top scroll reset,
+fixed header/body boundaries, edge-aware placement and a true transparent
+radial hole. Avatar right-hold centers ring on the avatar visual;
+Dock holds remain centered on Dock. The R1 assertion now validates
+UI-R2's safe tool palette and disabled local Todo semantics.
+
+Windows .NET build, real mouse/scroll tests and full H21 validation
+are still required on this new branch; no unsafe backend changes.
