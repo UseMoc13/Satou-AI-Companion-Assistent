@@ -24,7 +24,7 @@ class PersonaThemeContracts(unittest.TestCase):
         self.assertIn('Theme is "normal" or "cyberpunk" or "persona"', self.prefs)
         self.assertIn("File.Move(temp, file, true)", self.prefs)
         self.assertIn("HasUnsafeLink(root, file)", self.prefs)
-        self.assertIn('radialThemeNames = new[] { "normal", "cyberpunk", "persona" }', self.settings)
+        self.assertIn('radialThemeNames = new[] { "normal", "cyberpunk", "persona", "persona_shatter" }', self.settings)
         self.assertIn("getRadial() with { Theme =", self.settings)
         self.assertIn("setRadial(", self.settings)
         self.assertIn("RadialMenuPreferences.Load(root)", self.avatar)
