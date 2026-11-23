@@ -212,6 +212,22 @@ not general real-time fact-checking middleware. Do not claim otherwise.
 
 ### H38 — Knowledge/evidence deep review + multi-source validation (P1–P2)
 
+**H38-A early foundation (separate branch, NOT active in app):**
+`satou/research/proactive_followup.py` adds an opt-in,
+local-only follow-up inbox for explicit "nanti kabari aku" requests,
+infrequent source-review discoveries and occasional social
+conversation invitations from neutral recurring topic counts.
+It checks existing source-linked Evidence Review fingerprints,
+freshness and quality warnings. It never promotes an `entails`
+result to verified truth, or automatically browses/speaks/displays UI.
+
+**H38-B** will add bounded opt-in idle local processing using existing
+Knowledge/Claim/Review modules. **H38-C** will wire one-shot
+foreground WinForms notifications, voice/character integration,
+post-click sourced answers, snooze/dismiss and preferences.
+These are not completed in H38-A. See
+[H38-A architecture and tests](S13_D2D3H38A_PROACTIVE_KNOWLEDGE_INBOX.md).
+
 - Evolve existing local v5.10/v5.11 claim ledger into an **optional,
   latency-bounded** review/research workflow; do not duplicate tables
   or falsely promote candidate claims to verified.
