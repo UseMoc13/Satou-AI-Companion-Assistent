@@ -374,8 +374,19 @@ internal sealed class AvatarRadialMenu : Form
                 new(label.Right - 6 * scale, label.Bottom),
                 new(label.Left, label.Bottom)
             };
+            // Clip both labels and their black plates to the wedge:
+            // no graphics should spill into the transparent avatar hole.
+            var clipped = g.Save();
+            g.SetClip(wedge, CombineMode.Intersect);
             g.FillPolygon(plate, labelPlate);
+            using var glyphFont = new Font("Segoe UI Symbol",
+                Math.Max(9f, 13.5f * scale), FontStyle.Bold, GraphicsUnit.Pixel);
+            PointF glyphPoint = Polar(cx, cy, labelRadius + 23f * scale, mid);
+            var glyphBox = new RectangleF(glyphPoint.X - 13 * scale,
+                glyphPoint.Y - 13 * scale, 26 * scale, 26 * scale);
+            g.DrawString(CategoryGlyphs[i], glyphFont, textBrush, glyphBox, labelFormat);
             g.DrawString(Labels[i], labelFont, textBrush, label, labelFormat);
+            g.Restore(clipped);
             if (over)
             {
                 using var slash = new Pen(Color.White, Math.Max(1.5f, 2.2f * scale));
