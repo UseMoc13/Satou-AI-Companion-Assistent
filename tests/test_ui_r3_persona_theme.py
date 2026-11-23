@@ -89,7 +89,8 @@ class PersonaThemeContracts(unittest.TestCase):
 
     def test_tools_and_persona_have_no_new_privileged_apis(self):
         self.assertIn("chatPanel?.OpenToolPaletteFromRadial();", self.avatar)
-        self.assertIn('Disabled("Produktivitas lokal", "Todo"', self.avatar)
+        self.assertIn('Add("Produktivitas lokal", "Todo"', self.avatar)
+        self.assertIn("CanOpenProductivity", self.avatar)
         self.assertIn("if (!item.KeepOpen) Close();", self.category)
         for source in (self.radial, self.scroll, self.category, self.prefs):
             self.assertNotIn("WriteGuiPacket", source)
