@@ -619,6 +619,13 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("[Satou] Tidak ada rencana tool yang aman. "
                   "Gunakan /tools atau /screen find secara manual.")
             return True
+        if getattr(s, "read_file_provenance_guard_enabled", False):
+            from satou.tools.file_provenance_s16 import allow_file_proposal
+            source_check = allow_file_proposal(request, route.tool, route.arguments)
+            if not source_check.accepted:
+                print("[Satou] H16: nama file dalam proposal tidak terbukti "
+                      "berasal dari permintaan baca isi pengguna. Tidak dijalankan.")
+                return True
         print(f"[Satou] Usulan tool: {route.tool}")
         print("Parameter:", json.dumps(route.arguments, ensure_ascii=False))
         if route.tool == "screen_find":
@@ -681,6 +688,13 @@ def handle_command(command: str, ai: Assistant) -> bool:
             print("Satou tidak menemukan tool read-only yang sesuai. "
                   "Coba percakapan biasa atau /tools.")
             return True
+        if getattr(s, "read_file_provenance_guard_enabled", False):
+            from satou.tools.file_provenance_s16 import allow_file_proposal
+            source_check = allow_file_proposal(request, plan.name, plan.arguments)
+            if not source_check.accepted:
+                print("[Satou] H16: path baca file belum didukung bukti "
+                      "permintaan eksplisit. Tool tidak dijalankan.")
+                return True
         ai.memory.audit_tool(plan.name, "proposed")
         print(f"[Satou] Rencana tool: {plan.name}")
         print("Parameter:", json.dumps(plan.arguments, ensure_ascii=False))
