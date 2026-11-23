@@ -644,7 +644,10 @@ def handle_command(command: str, ai: Assistant) -> bool:
             if not require_exact_terminal_token("Setujui target? ketik TARGET: ", expected="TARGET"):
                 print("[Satou] Dibatalkan. Tidak ada akses layar.")
                 return True
-            handle_command('/screen find "' + query + '"', ai)
+            try:
+                handle_command('/screen find "' + query + '"', ai)
+            except (EOFError, OSError, KeyboardInterrupt):
+                print("[Satou] Terminal tidak tersedia; pencarian layar dibatalkan.")
             return True
         try:
             registry.validate(route.tool, route.arguments)
