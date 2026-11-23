@@ -23,8 +23,10 @@ Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
   evaluator H24 dan hasil Windows di `dc694af`.
 - Branch `feature/s13-d2d3h25-assistant-companion-modes` memuat
   pengaturan mode yang dikonfirmasi owner di Windows pada `89a8fae`.
-- Branch aktif `feature/s13-d2d3h26-character-presets`
-  dimulai dari `89a8fae`.
+- Branch `feature/s13-d2d3h26-character-presets` menambahkan
+  persona Capri dan pemilihan model per karakter di `248055b`.
+- Branch aktif `feature/s13-d2d3h27-contextual-suggestions`
+  dimulai dari `248055b`.
 
 ## Arsitektur yang ada
 
@@ -345,8 +347,29 @@ python -m scripts.evaluate_character_dialogue --style-review --live-local --mode
 Di Linux, 58 tes karakter dan 2.183 tes Python penuh lulus. Build
 WinForms lintas target dan 422 pemeriksaan smoke desktop lulus.
 Pemilihan model dan isolasi preferensi diuji dengan provider mock.
-Respons persona baru dengan model nyata dan tampilan field baru masih
-perlu diperiksa di Windows.
+Log Windows owner mengonfirmasi build dan sesi Capri dengan avatar,
+`gemma3:4b`, serta output suara Supertonic. Log startup belum
+menunjukkan apakah model bersama atau override Capri menghasilkan
+tag tersebut.
+
+## H27 — Saran yang mengikuti percakapan
+
+Pengamatan owner pada H26 menunjukkan contoh ketika pengguna mempersempit
+permintaan ide ke sebuah kategori tetapi asisten kembali menawarkan
+bantuan sebelum memberi pilihan konkret. Sumber personalisasi pada
+balasan tersebut belum teridentifikasi dari log.
+
+Instruksi dialog bersama kini meminta satu sapaan wajar, tanggapan
+yang proporsional pada suasana hati, dan saran konkret saat pengguna
+memintanya. Jawaban mengikuti kategori terbaru, memberi dua atau
+tiga opsi jika jumlahnya bebas, dan memakai minat yang diingat
+untuk membantu salah satu opsi bila relevan. Instruksi ini dipakai
+oleh jalur teks dan streaming.
+
+Di Linux, 240 tes cepat, 39 tes saran, dan 2.184 tes regresi penuh
+lulus. Tes H27 memeriksa instruksi dan riwayat yang diteruskan ke
+provider mock dengan percakapan sintetis. Pengaruh pada pilihan kata
+dan kualitas balasan Gemma di Windows masih perlu diperiksa langsung.
 
 ## Roadmap aktif
 
