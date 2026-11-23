@@ -19,12 +19,13 @@ import re
 import sqlite3
 import time
 
-from satou.memory.evidence_review import EvidenceReviewStore, _evidence_key
+from satou.memory.evidence_review import _evidence_key
 from satou.memory.claims import ClaimStore
 from satou.memory.knowledge import KnowledgeStore
 from satou.memory.review_quality import ReviewQualityStore
 from satou.memory.natural_initiative import recurring_ready_topics
 from satou.memory.topic_engagement import TOPICS
+from satou.research.queue import _PRIVATE
 
 MODES = ("off", "requested", "gentle", "balanced")
 KINDS = ("requested", "discovery", "social")
@@ -84,8 +85,7 @@ def _claim_evidence_signal(knowledge: KnowledgeStore, claim_id: int, now: int):
     """
     if type(claim_id) is not int or claim_id < 1:
         raise ValueError("Claim ID must be a positive integer")
-    # Existing stores can be empty. Never make an LLM call here.
-    EvidenceReviewStore(knowledge)
+    # A lookup must not create new evidence/review tables or call an LLM.
     sql = (
         "SELECT r.id,r.verdict,r.reason_code,r.evidence_fingerprint,"
         "c.claim_text,c.status,k.title,k.excerpt,e.quote,k.fresh_until,"
@@ -98,6 +98,12 @@ def _claim_evidence_signal(knowledge: KnowledgeStore, claim_id: int, now: int):
         "WHERE r.claim_id=? ORDER BY r.id DESC LIMIT 25"
     )
     with knowledge._connect() as db:
+        table = db.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' "
+            "AND name='knowledge_evidence_reviews'"
+        ).fetchone()
+        if table is None:
+            return None
         entries = db.execute(sql, (claim_id,)).fetchall()
     valid = []
     for rid, verdict, reason, fingerprint, claim, status, title, excerpt, quote, fresh, url in entries:
@@ -166,9 +172,10 @@ class ProactiveKnowledgeInbox:
             raise ValueError("Invalid claim ID")
         with self.knowledge._connect() as db:
             row = db.execute(
-                "SELECT status FROM knowledge_claims WHERE id=?", (claim_id,)
+                "SELECT status,claim_text FROM knowledge_claims WHERE id=?", (claim_id,)
             ).fetchone()
-        return row is not None and row[0] == "candidate"
+        return (row is not None and row[0] == "candidate"
+                and not _PRIVATE.search(str(row[1])))
 
     def watch(self, claim_id: int, *, requested=True, now=None) -> tuple[int, bool]:
         """Called only after explicit user follow-up request / user opt-in.
