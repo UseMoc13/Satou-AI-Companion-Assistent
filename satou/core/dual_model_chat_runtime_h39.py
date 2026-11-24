@@ -48,6 +48,11 @@ def choose_mode(ai, target: str) -> str:
     )
     if outcome.status not in ("changed", "unchanged"):
         raise ValueError("Perubahan mode ditolak: " + outcome.reason)
+    # A new trusted manual dual-mode selection supersedes Qwen-only mode.
+    # Reset only AFTER the new mode event is accepted.
+    if getattr(getattr(ai, "_groq_chat_h39", None), "local_only", False):
+        from satou.core.groq_chat_gateway_h39 import reset
+        reset(ai)
     ai._dual_model_chat_state = outcome.state
     ai._dual_model_session_active = True
     return outcome.state.active_mode
