@@ -16,7 +16,7 @@ _SOCIAL_PREFIX = re.compile(
     r"(?:halo|hai|hey|hei|pagi|malam|selamat\s+(?:pagi|malam))\b"
     r"|(?:aku|gue|gw|saya)\s+(?:"
     r"baru|barusan|tadi|akhirnya|berhasil|kalah|capek|lelah|"
-    r"sedih|kesal|senang|lagi\s+(?:sedih|capek|kesal|senang)"
+    r"sedih|kesal|senang|bosan|jenuh|lagi\s+(?:sedih|capek|kesal|senang|bosan|jenuh)"
     r")\b"
     r"|(?:akhirnya|yes|yeay|yah|aduh)\b"
     r"|(?:kucing|anjing|hewan\s+peliharaan)(?:ku|ku\s+)?\b"
@@ -28,13 +28,26 @@ _BLOCKED = re.compile(
     r"buatkan|membuat|jelaskan|carikan|hitung|"
     r"ubah|mengubah|edit|hapus|menghapus|simpan|menyimpan|"
     r"catat|mencatat|ingatkan|jadwalkan|atur|booking|"
-    r"buka\s+(?:file|aplikasi)|screenshot|layar|monitor|"
+    r"buka\s+(?:file|aplikasi)|screenshot|layar(?:ku|mu|nya)?|"
+    r"monitor(?:ku|mu|nya)?|screen|kamera|gambar|foto|"
     r"terminal|perintah|command|kode|script|python|laravel|"
     r"database|error|traceback|api|url|website|web|"
     r"jadwal|kalender|reminder|todo|notes?|catatan|"
     r"file|folder|password|kata\s+sandi|token|"
     r"minta|bisakah|bagaimana|mengapa|kenapa|apa|siapa|"
     r"berapa|kapan|dimana|di\s+mana)\b)",
+    re.IGNORECASE,
+)
+
+# Only full-sentence matches qualify: this allows ordinary companion questions
+# without allowing a second instruction to ride along after the question.
+_SOCIAL_QUESTION = re.compile(
+    r"^\s*(?:"
+    r"(?:kamu|capri|satou)\s+(?:sedang\s+apa|lagi\s+(?:apa|ngapain)|ngapain)"
+    r"|(?:kalo|kalau)\s+(?:game\s+)?(?:serunya|enaknya)\s+(?:main\s+)?(?:apa|game\s+apa)"
+    r"|game\s+apa\s+(?:yang\s+)?(?:seru|bagus)"
+    r"|(?:kalo|kalau)\s+main\s+game\s+apa"
+    r")\s*[?？!.]*\s*$",
     re.IGNORECASE,
 )
 
@@ -49,6 +62,10 @@ def is_social_turn(text: str) -> bool:
         return False
     if any(mark in text for mark in ("\n", "`", "{", "}", "<", ">", "/")):
         return False
+    # A fully recognized conversational question is safe; all other questions
+    # still fall back to the established assistant runtime.
+    if _SOCIAL_QUESTION.fullmatch(text.strip()):
+        return True
     return bool(_SOCIAL_PREFIX.search(text) and not _BLOCKED.search(text))
 
 
@@ -97,8 +114,16 @@ def companion_first_prompt(name: str, memory: list[str] | None, *,
         "tawaran bantuan, atau pertanyaan penutup otomatis. Boleh jenaka "
         "jika tepat; ketika pengguna lelah atau berduka, jadilah hangat dan lugas. "
         "Jangan meniru contoh ungkapan secara persis atau mengulang pembuka "
-        "dari respons sebelumnya. Jika pengguna meminta penjelasan lengkap, "
-        "ikuti kebutuhannya tanpa batas singkat ini.\n"
+        "dari respons sebelumnya. Hindari mengawali dengan seruan seperti "
+        "Wah atau Aduh; mulailah dari detail yang benar-benar khas. "
+        "Saat pengguna bosan, cukup respons seperti teman, bukan membuat "
+        "menu aktivitas yang tidak diminta. Jika ditanya game seru, "
+        "pilih satu rekomendasi konkret dengan alasan singkat, bukan "
+        "daftar panjang dan pertanyaan penutup. Saat ditanya apa yang "
+        "sedang kamu lakukan, boleh santai tetapi jangan mengaku "
+        "mengelola memori, membuka program, atau menjalankan proses "
+        "komputer yang tidak terverifikasi. Jika pengguna meminta penjelasan "
+        "lengkap, ikuti kebutuhannya tanpa batas singkat ini.\n"
         "Bahasa default Indonesia yang luwes; ikuti permintaan bahasa pengguna. "
         "Kamu AI yang menggunakan cerita karakter sebagai roleplay, "
         "bukan manusia sungguhan. Utamakan kebenaran, empati, dan kejelasan.\n"
