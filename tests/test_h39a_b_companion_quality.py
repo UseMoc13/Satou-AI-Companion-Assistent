@@ -69,7 +69,7 @@ class H39CompanionQualityTests(unittest.TestCase):
         result = review_row(fatigue, "Haha, choom. Preem!", {"haha choom preem"})
         self.assertIn("repeated_opener", result["flags"])
         self.assertIn("humor_in_sensitive_turn", result["flags"])
-        self.assertIn("multiple_slanguations", result["flags"])
+        self.assertIn("multiple_slang_terms", result["flags"])
         self.assertEqual(result["slang_terms"], 2)
         screen = next(t for t in PAIRED_TURNS if t.case == "screen")
         self.assertIn("possible_unseen_screen_claim",
