@@ -4,7 +4,12 @@ These complement .NET build and live Windows drag/drop acceptance. A Python
 source check alone does NOT prove WinForms mouse behavior.
 """
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+import io
 import unittest
+
+from satou.desktop_bridge.voice_feed import VisualVoiceFeed
 
 
 APP = Path(__file__).resolve().parents[1] / "apps" / "satou-desktop"
@@ -68,6 +73,18 @@ class BrowserToolWorkspaceContracts(unittest.TestCase):
         self.assertIn("productivity.request", self.avatar)
         self.assertIn("productivity.result", self.avatar)
         self.assertIn("page is ProductivityPage", self.shell)
+
+    def test_python_voice_survives_child_exit_and_reports_diagnostic(self):
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._closed = False
+        feed._process = SimpleNamespace(
+            stdout=io.BytesIO(b""), poll=lambda: 3,
+        )
+        with patch("builtins.print") as output:
+            feed._read_gui_loop()
+        output.assert_called_once()
+        self.assertIn("Avatar GUI berhenti", output.call_args.args[0])
+        self.assertIn("Voice masih berjalan", output.call_args.args[0])
 
     def test_unhandled_ui_exception_logged_locally(self):
         self.assertIn("Application.ThreadException", self.program)
