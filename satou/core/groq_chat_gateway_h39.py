@@ -41,6 +41,10 @@ class GroqChatState:
     last_social_flags: tuple[str, ...] = ()
     personality_variant: str = "current"
     last_total_tokens: int | None = None
+    qa_reviewed_turns: int = 0
+    qa_flag_counts: dict[str, int] = field(default_factory=dict)
+    qa_known_token_turns: int = 0
+    qa_token_sum: int = 0
 
 
 def state(ai) -> GroqChatState:
@@ -62,6 +66,14 @@ def _persona(ai, *, latest_text: str = "",
         latest_text=latest_text,
         previous_assistant=previous_assistant,
     )
+
+
+def _clear_session_qa(current: GroqChatState) -> None:
+    """All QA aggregates are anonymous in-memory counters only."""
+    current.qa_reviewed_turns = 0
+    current.qa_flag_counts.clear()
+    current.qa_known_token_turns = 0
+    current.qa_token_sum = 0
 
 
 def start(ai) -> str:
@@ -86,6 +98,7 @@ def start(ai) -> str:
     active.last_social_flags = ()
     active.personality_variant = "current"
     active.last_total_tokens = None
+    _clear_session_qa(active)
     return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
 
 
@@ -101,6 +114,7 @@ def stop(ai) -> str:
     current.last_social_flags = ()
     current.personality_variant = "current"
     current.last_total_tokens = None
+    _clear_session_qa(current)
     return ("Groq nonaktif; Qwen3.5 4B lokal aktif untuk sesi ini."
             if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
 
@@ -116,6 +130,7 @@ def reset(ai) -> str:
     current.last_social_flags = ()
     current.personality_variant = "current"
     current.last_total_tokens = None
+    _clear_session_qa(current)
     return "Routing kembali ke konfigurasi lama; riwayat cloud dibersihkan."
 
 
@@ -220,10 +235,13 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
             60 if exc.category == "rate_limited" else 30
         )
         return _local_fallback(ai, text), "qwen-local-" + exc.category
-    from satou.core.social_turn_policy_h39 import social_reply_review
-    current.last_social_flags = social_reply_review(
+    from satou.evaluation.groq_conversation_quality_h39 import audit_social_turn
+    current.last_social_flags = audit_social_turn(
         text, reply, character_id=getattr(ai.settings, "character_id", ""),
     )
+    current.qa_reviewed_turns += 1
+    for flag in current.last_social_flags:
+        current.qa_flag_counts[flag] = current.qa_flag_counts.get(flag, 0) + 1
     current.history.extend([{"role": "user", "content": text},
                             {"role": "assistant", "content": reply[:550]}])
     from satou.core.groq_personality_ab_h39 import history_message_cap
@@ -234,6 +252,9 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
     current.last_total_tokens = (
         token_value if type(token_value) is int and token_value >= 0 else None
     )
+    if current.last_total_tokens is not None:
+        current.qa_known_token_turns += 1
+        current.qa_token_sum += current.last_total_tokens
     current.last_failure = ""
     return reply, "groq"
 
@@ -250,12 +271,17 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
         from satou.core.groq_dialogue_grounding_h39 import GROQ_MODEL, QWEN_MODEL
         model = (GROQ_MODEL if current.active else
                  QWEN_MODEL if current.local_only else "legacy-config")
+        from satou.evaluation.groq_conversation_quality_h39 import safe_quality_summary
         emit(f"[Satou] Groq chat {'aktif' if current.active else 'nonaktif'}; "
              f"route={route}; model={model}; cloud_history_turns={len(current.history)//2}; "
              f"last_failure={current.last_failure or 'none'}; "
              f"social_flags={','.join(current.last_social_flags) or 'none'}; "
              f"persona_variant={current.personality_variant}; "
              f"last_tokens={current.last_total_tokens if current.last_total_tokens is not None else 'unknown'}; "
+             f"qa_reviewed={current.qa_reviewed_turns}; "
+             f"qa_flags={safe_quality_summary(current.qa_flag_counts)}; "
+             f"qa_token_sum={current.qa_token_sum}; "
+             f"qa_token_turns={current.qa_known_token_turns}; "
              "tidak mengubah izin tool.")
         return True
     if len(parts) != 2 or parts[1] not in ("on", "off", "reset"):
@@ -309,6 +335,7 @@ def handle_groq_style_command(command: str, ai, *, emit=print) -> bool:
     current.history.clear()
     current.last_total_tokens = None
     current.last_social_flags = ()
+    _clear_session_qa(current)
     # Preserve last_failure and cooldown; a style switch is not a retry grant.
     # A/B selection must never bypass rate-limit or network-failure cooldown.
     emit("[Satou] Groq A/B/C persona=" + variant
