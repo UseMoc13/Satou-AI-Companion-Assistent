@@ -160,6 +160,36 @@ Verify(CapriLandingGeometry.TrySeat(
        Math.Abs(correctedIconSeat.X + 120 - 419) <= 2,
        "narrow file-icon perch aligns to visible ledge midpoint instead of overflowing");
 
+// V7: the seating point is stored in *supporting HWND coordinates*.
+var movingWindowA = new Rectangle(100, 310, 580, 410);
+var movingWindowB = new Rectangle(385, 365, 580, 410);
+bool anchorsValid =
+    CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar, 210,
+        movingWindowA.Left + 165, out Point fixedSeatA, edgePadding: 10) &&
+    CapriLandingGeometry.TrySeat(movingWindowB, monitor, avatar, 210,
+        movingWindowB.Left + 165, out Point fixedSeatB, edgePadding: 10);
+Verify(anchorsValid &&
+       fixedSeatB.X - fixedSeatA.X == movingWindowB.Left - movingWindowA.Left &&
+       fixedSeatB.Y - fixedSeatA.Y == movingWindowB.Top - movingWindowA.Top,
+       "seated avatar follows the original local anchor when a window is moved");
+Verify(CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar,
+           210, movingWindowA.Left + 10, out Point leftSeat,
+           edgePadding: 10) &&
+       CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar,
+           210, movingWindowA.Right - 10, out Point rightSeat,
+           edgePadding: 10) &&
+       rightSeat.X > leftSeat.X &&
+       Math.Abs(leftSeat.X + avatar.Width / 2 -
+           (movingWindowA.Left + 10)) <= 2 &&
+       Math.Abs(rightSeat.X + avatar.Width / 2 -
+           (movingWindowA.Right - 10)) <= 2,
+       "window perch can reach either end of the titlebar");
+Verify(CapriDesktopAnimations.Clips.TryGetValue("perch_blink_flipped",
+        out var flippedPerchAsset) &&
+       flippedPerchAsset.File == "perch_blink_flipped.png" &&
+       flippedPerchAsset.Frames == 8,
+       "optional left-facing perch blink asset has explicit native clip mapping");
+
 Verify(ReminderNoticePolicy.IsQuiet(new(22, 0), new(22, 0), new(7, 0)) &&
        ReminderNoticePolicy.IsQuiet(new(0, 0), new(22, 0), new(7, 0)) &&
        !ReminderNoticePolicy.IsQuiet(new(7, 0), new(22, 0), new(7, 0)),
@@ -857,6 +887,32 @@ try
     Verify(CapriShadowStyle.EffectiveLayers(customShadow)[0].Opacity == 65 &&
         CapriShadowStyle.EffectiveLayers(customShadow)[1].Color == "#BC47A5",
         "old V5 global shadow settings remain accessible during V6 migration");
+
+    var companionV7 = BehaviorPreferences.Default with {
+        CapriPerchWindowEdgeMode = 2, CapriPerchFacingMode = 1,
+        CapriPerchFolderX = -32, CapriPerchFolderY = 17,
+        CapriMicroGlitchEnabled = true, CapriMicroGlitchSeconds = 17,
+        CapriMicroGlitchChance = 65
+    };
+    Verify(companionV7.Valid && BehaviorPreferences.Save(root, companionV7) &&
+        BehaviorPreferences.Load(root) == companionV7,
+        "V7 edge, direction, folder offsets and cosmetic glitch preferences persist");
+    Verify(!BehaviorPreferences.Save(root,
+            companionV7 with { CapriPerchWindowEdgeMode = 3 }) &&
+        !BehaviorPreferences.Save(root,
+            companionV7 with { CapriPerchFacingMode = 4 }) &&
+        !BehaviorPreferences.Save(root,
+            companionV7 with { CapriPerchFolderY = 450 }) &&
+        !BehaviorPreferences.Save(root,
+            companionV7 with { CapriMicroGlitchSeconds = 1 }) &&
+        !BehaviorPreferences.Save(root,
+            companionV7 with { CapriMicroGlitchChance = 101 }) &&
+        BehaviorPreferences.Load(root) == companionV7,
+        "V7 folder/edge/facing/glitch preferences enforce safe bounds");
+    Verify(CompanionScenePolicy.NextGlitchDelayMs(17, 0.45) > 0 &&
+        !CompanionScenePolicy.Chance(0, .1) &&
+        CompanionScenePolicy.Chance(100, .9),
+        "isolated cosmetic glitch honors bounded random cadence and chance");
 
     var visuals = new CompanionBehavior();
     Verify(CompanionBehavior.ValidExpression("happy") &&
