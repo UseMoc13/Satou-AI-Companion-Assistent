@@ -1907,6 +1907,7 @@ public sealed class AvatarForm : Form
             if (CompanionDesktopIconSurfaces.TryCrossing(screen, horizontalBody,
                 feet, nextFeet, now, out Rectangle iconBounds,
                 startingTolerance: contactTolerance) &&
+                CompanionWindowSurfaces.DesktopIconExposed(screen, iconBounds) &&
                 CapriLandingGeometry.TrySeat(iconBounds, screen.Bounds,
                     Size, perchHeight, centerX, out Point onIcon))
                 options.Add((iconBounds.Top, "icon", onIcon, IntPtr.Zero, iconBounds));
