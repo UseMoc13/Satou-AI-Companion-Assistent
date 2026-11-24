@@ -762,8 +762,13 @@ class Assistant:
             return ""
         from satou.core.personality_runtime import (
             social_context_guidance, social_response_calibration,
+            social_reference_guidance,
         )
-        return social_context_guidance(prior, prompt) + social_response_calibration(prompt)
+        return (
+            social_context_guidance(prior, prompt)
+            + social_response_calibration(prompt)
+            + social_reference_guidance(prior, prompt)
+        )
 
     def _social_model_history(self, prior, prompt, backend):
         """Experiment-only model-view history. Never alters persisted context."""
