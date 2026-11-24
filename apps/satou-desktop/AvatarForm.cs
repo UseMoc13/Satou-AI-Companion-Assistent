@@ -3843,14 +3843,23 @@ public sealed class AvatarForm : Form
                 // standing only when selected and locally available.
                 // Speaking while seated selects perch_talk/laydown_talk;
                 // those clips keep the same seated silhouette and pivot.
+                bool modernShadow =
+                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Modern &&
+                    behaviorPreferences.CapriShadowOpacity > 0;
                 if (dragging && dragDangle &&
                     desktopAnimations.HasClip("dangle"))
                 {
+                    long dangleAge = Math.Max(0L, now - dragDangleStartedAt);
+                    bool flipDangle = AvatarWalkController.FlipStanding(lastFacingDirection);
+                    if (modernShadow)
+                        desktopAnimations.DrawShadowForClip(g, "dangle", dangleAge,
+                            avatarHeight, Width, Height, flipDangle, now,
+                            capriGravity.Floating, behaviorPreferences.CapriShadowColor,
+                            behaviorPreferences.CapriShadowOpacity,
+                            behaviorPreferences.CapriShadowLayers);
                     painted = desktopAnimations.Draw(g, "dangle",
-                        now - dragDangleStartedAt, avatarHeight,
-                        Width, Height,
-                        flipHorizontal: AvatarWalkController.FlipStanding(
-                            lastFacingDirection));
+                        dangleAge, avatarHeight, Width, Height,
+                        flipHorizontal: flipDangle);
                 }
                 if (!painted && scenePose != "idle" &&
                     sceneTeleportStartedAt < 0)
@@ -3884,12 +3893,22 @@ public sealed class AvatarForm : Form
                         _ => ""
                     };
                     if (poseClip.Length > 0)
-                        painted = desktopAnimations.Draw(g, poseClip,
-                            Math.Max(0L, (restOcclusionPaused ? restSuppressedAt : now) - scenePoseStartedAt),
-                            ClipDisplayHeight(poseClip, scenePose), Width, Height,
-                            flipHorizontal: AvatarWalkController.FlipStanding(
-                                lastFacingDirection),
-                            holdFrame: poseClip == "perch_blink" ? 4 : null);
+                    {
+                        long poseAge = Math.Max(0L,
+                            (restOcclusionPaused ? restSuppressedAt : now) - scenePoseStartedAt);
+                        int poseHeight = ClipDisplayHeight(poseClip, scenePose);
+                        bool flipPose = AvatarWalkController.FlipStanding(lastFacingDirection);
+                        int? frame = poseClip == "perch_blink" ? 4 : null;
+                        if (modernShadow)
+                            desktopAnimations.DrawShadowForClip(g, poseClip, poseAge,
+                                poseHeight, Width, Height, flipPose, now,
+                                capriGravity.Floating, behaviorPreferences.CapriShadowColor,
+                                behaviorPreferences.CapriShadowOpacity,
+                                behaviorPreferences.CapriShadowLayers, holdFrame: frame);
+                        painted = desktopAnimations.Draw(g, poseClip, poseAge,
+                            poseHeight, Width, Height,
+                            flipHorizontal: flipPose, holdFrame: frame);
+                    }
                 }
                 if (!painted)
                 {
@@ -3916,14 +3935,21 @@ public sealed class AvatarForm : Form
                 // avatar does not blink or vanish.
                 // Give walking frames priority for the actual movement.
                 // Do not let the idle-blend path conceal a short step.
-                if (!movingWithArt && scenePose == "idle" &&
-                    !dragging && voicePhase == "idle" &&
-                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Modern &&
-                    motionMode != "static" && sceneTeleportStartedAt < 0)
+                if (!movingWithArt && modernShadow &&
+                    scenePose == "idle" && sceneTeleportStartedAt < 0)
                     desktopAnimations.DrawModernShadowAura(g, now, age,
                         avatarHeight, Width, Height,
                         AvatarWalkController.FlipStanding(lastFacingDirection),
-                        floating: capriGravity.Floating);
+                        capriGravity.Floating, behaviorPreferences.CapriShadowColor,
+                        behaviorPreferences.CapriShadowOpacity,
+                        behaviorPreferences.CapriShadowLayers);
+                if (movingWithArt && modernShadow)
+                    desktopAnimations.DrawShadowForClip(g, "walk", walkAge,
+                        avatarHeight, Width, Height,
+                        FlipWalkSprite(walkFacing), now, capriGravity.Floating,
+                        behaviorPreferences.CapriShadowColor,
+                        behaviorPreferences.CapriShadowOpacity,
+                        behaviorPreferences.CapriShadowLayers);
                 painted = movingWithArt &&
                     desktopAnimations.Draw(g, "walk", walkAge,
                         avatarHeight, Width, Height,
