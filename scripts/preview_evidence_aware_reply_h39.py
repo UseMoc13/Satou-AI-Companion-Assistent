@@ -23,8 +23,11 @@ def main(*, emit=print) -> int:
     emit("[H39-C3] OFFLINE: synthetic workspace, mocked Ollama.chat; no cloud.")
     with TemporaryDirectory() as temp:
         workspace = Path(temp)
-        (workspace / "demo.txt").write_text(
-            "Alpha beta gamma.\nPRIVATE-DO-NOT-OUTPUT\n", encoding="utf-8",
+        # H39-C3a: deliberately mirror Windows PowerShell 5.1
+        # Set-Content -Encoding UTF8 (UTF-8 BOM + CRLF), while keeping
+        # all bytes synthetic and never opening the user's actual files.
+        (workspace / "demo.txt").write_bytes(
+            b"\xef\xbb\xbf" + "Alpha beta gamma.\r\nPRIVATE-DO-NOT-OUTPUT\r\n".encode("utf-8")
         )
         registry = SafeToolRegistry(workspace)
         gateway = ToolPermissionGateway(
