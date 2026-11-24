@@ -372,7 +372,18 @@ internal sealed record BehaviorPreferences(
                     return Default;
             }
             var parsed = JsonSerializer.Deserialize<BehaviorPreferences>(json);
-            return parsed is { Valid: true } ? parsed : Default;
+            if (parsed == null) return Default;
+            // .NET may supply zero for constructor arguments missing in old
+            // saved JSON. Upgrade only absent fields, preserving explicit 0.
+            if (!doc.RootElement.TryGetProperty("CapriShadowOffsetX", out _))
+                parsed = parsed with {
+                    CapriShadowOffsetX = CapriShadowStyle.DefaultOffsetX
+                };
+            if (!doc.RootElement.TryGetProperty("CapriShadowOffsetY", out _))
+                parsed = parsed with {
+                    CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY
+                };
+            return parsed.Valid ? parsed : Default;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                    or JsonException or InvalidDataException)
