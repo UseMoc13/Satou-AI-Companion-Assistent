@@ -172,7 +172,8 @@ class DesktopProductivityTests(unittest.TestCase):
     def test_productivity_panel_is_readonly_navigation(self):
         root = Path(__file__).resolve().parents[1]
         avatar = (root / "apps/satou-desktop/AvatarForm.cs").read_text(encoding="utf-8")
-        panel = (root / "apps/satou-desktop/ProductivityForm.cs").read_text(encoding="utf-8")
+        panel = (root / "apps/satou-desktop/ProductivityPage.cs").read_text(encoding="utf-8")
+        host = (root / "apps/satou-desktop/ProductivityForm.cs").read_text(encoding="utf-8")
         self.assertIn('case AvatarRadialCategory.Productivity:', avatar)
         self.assertIn('OpenProductivityPanel("reminders")', avatar)
         self.assertIn('type = "productivity.request"', avatar)
@@ -180,6 +181,8 @@ class DesktopProductivityTests(unittest.TestCase):
         self.assertIn('ReadOnly = true', panel)
         self.assertNotIn("SqliteConnection", panel)
         self.assertNotIn("tools.prepare", panel)
+        self.assertIn("internal sealed class ProductivityWorkspace", host)
+        self.assertIn("internal sealed class ProductivityForm", host)
 
 
 if __name__ == "__main__":
