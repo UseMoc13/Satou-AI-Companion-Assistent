@@ -760,8 +760,8 @@ class Assistant:
     def _social_context_hint(self, prior, prompt, backend):
         if not self._social_runtime_active(prompt, backend):
             return ""
-        from satou.core.personality_runtime import recent_opener_guidance
-        return recent_opener_guidance(prior)
+        from satou.core.personality_runtime import social_context_guidance
+        return social_context_guidance(prior, prompt)
 
     def _system_prompt(self, context, *, prompt="", backend=""):
         character_id = getattr(self.settings, "character_id", "")
