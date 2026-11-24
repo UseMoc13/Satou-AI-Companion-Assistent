@@ -101,8 +101,10 @@ internal sealed class CapriGravityMotion
         float shifted = BobY(now - (layer + 1) * 170L, floating);
         float current = BobY(now, floating);
         int direction = layer % 2 == 0 ? -1 : 1;
-        int spread = 4 + layer / 2 * 3;
+        // V3's 4-7px offset was almost completely concealed by Capri's
+        // opaque idle sheet. Keep colored outlines visibly outside the body.
+        int spread = 12 + layer / 2 * 7;
         return new Point(direction * spread,
-            (int)Math.Round(shifted - current + direction * 2));
+            (int)Math.Round(shifted - current + direction * (4 + layer / 2 * 2)));
     }
 }
