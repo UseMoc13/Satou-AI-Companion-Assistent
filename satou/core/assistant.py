@@ -738,6 +738,17 @@ class Assistant:
         from satou.core.personality_runtime import experimental_social_mode
         return experimental_social_mode(self.settings, prompt, backend)
 
+    def _log_personality_route(self, prompt, backend):
+        # Diagnostics only; no prompt/history contents or private tokens printed.
+        if (getattr(self.settings, "profile", False)
+                and getattr(self.settings, "personality_runtime_mode",
+                            "legacy") == "experiment"):
+            mode = ("personality-first" if self._social_runtime_active(
+                prompt, backend) else "legacy")
+            print(f"[H39-B3] response_runtime={mode}; "
+                  f"character={getattr(self.settings, 'character_id', '')}; "
+                  f"backend={backend}")
+
     def _local_sampling_kwargs(self, prompt, backend):
         # Keep existing provider call signatures when experiment is disabled,
         # or when handling tools, private requests, cloud, or technical tasks.
@@ -872,6 +883,7 @@ class Assistant:
             prompt, backend, initiative_plan, unmodified=prompt == text.strip())
         from satou.memory.dialogue_intent import compatible_initiative_guidance
         initiative_hint = compatible_initiative_guidance(prompt, initiative_plan)
+        self._log_personality_route(prompt, runtime_backend)
         msgs = [{'role':'system','content':self._system_prompt(
             context, prompt=prompt, backend=runtime_backend
         ) + dialogue_hint + initiative_hint + natural_hint}]
@@ -1031,6 +1043,7 @@ class Assistant:
             prompt, backend, initiative_plan, unmodified=prompt == text.strip())
         from satou.memory.dialogue_intent import compatible_initiative_guidance
         initiative_hint = compatible_initiative_guidance(prompt, initiative_plan)
+        self._log_personality_route(prompt, runtime_backend)
         msgs = [
             {'role': 'system', 'content': self._system_prompt(
                 context, prompt=prompt, backend=runtime_backend
