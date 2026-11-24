@@ -204,6 +204,47 @@ Verify(CapriPerchFacingPolicy.Resolve(1, 1) == -1 &&
            c => false) == "perch",
        "left/right perch selects shipped alternate strips and mirrors actual art safely");
 
+Verify(!CapriSeatStabilityPolicy.AttachedWindowLost(1000, 2500, 4) &&
+       !CapriSeatStabilityPolicy.AttachedWindowLost(1000, 1200, 20) &&
+       CapriSeatStabilityPolicy.AttachedWindowLost(1000, 2600, 10) &&
+       CapriSeatStabilityPolicy.SupportLost(1000, 1850, 3),
+       "moving-window perches debounce longer than dock/icon geometry failures");
+
+var glitchPrefs = BehaviorPreferences.Default with {
+    CapriIdleGlitchChance = 100, CapriFloatingGlitchChance = 0,
+    CapriPerchGlitchChance = 100, CapriPerchBlinkGlitchChance = 0,
+    CapriLaydownGlitchChance = 100, CapriLaydownBlinkGlitchChance = 0
+};
+Verify(CapriMicroGlitchPolicy.SelectClip("idle", false, glitchPrefs,
+           .5, .5) == "idle_blink_glitch" &&
+       CapriMicroGlitchPolicy.SelectClip("idle", true, glitchPrefs,
+           .5, .5) == "" &&
+       CapriMicroGlitchPolicy.SelectClip("perch", false, glitchPrefs,
+           .5, .5) == "perch_glitch" &&
+       CapriMicroGlitchPolicy.SelectClip("laydown", false, glitchPrefs,
+           .5, .5) == "laydown_glitch",
+       "micro glitch selects the correct native sprite for each pose");
+var blinkGlitchPrefs = glitchPrefs with {
+    CapriPerchBlinkGlitchChance = 100,
+    CapriLaydownBlinkGlitchChance = 100
+};
+Verify(CapriMicroGlitchPolicy.SelectClip("perch", false,
+           blinkGlitchPrefs, .5, .5) == "perch_blink_glitch" &&
+       CapriMicroGlitchPolicy.SelectClip("laydown", false,
+           blinkGlitchPrefs, .5, .5) == "laydown_blink_glitch" &&
+       CapriMicroGlitchPolicy.Fallback("idle_blink_glitch",
+           _ => false) == "" &&
+       CapriMicroGlitchPolicy.Fallback("perch_blink_glitch",
+           name => name == "perch_glitch") == "perch_glitch" &&
+       CapriMicroGlitchPolicy.SelectClip("sleep", false,
+           glitchPrefs, .1, .1) == "",
+       "blink effects have independent chance and never substitute wrong-size idle sprite");
+Verify(!CapriMicroGlitchPolicy.Valid(-1) &&
+       !CapriMicroGlitchPolicy.Valid(101) &&
+       CapriMicroGlitchPolicy.Valid(0) &&
+       CapriMicroGlitchPolicy.Valid(100),
+       "all glitch-specific probabilities remain in 0..100 percent");
+
 Verify(ReminderNoticePolicy.IsQuiet(new(22, 0), new(22, 0), new(7, 0)) &&
        ReminderNoticePolicy.IsQuiet(new(0, 0), new(22, 0), new(7, 0)) &&
        !ReminderNoticePolicy.IsQuiet(new(7, 0), new(22, 0), new(7, 0)),
@@ -943,6 +984,40 @@ try
         migratedV7.CapriMicroGlitchSeconds == 24 &&
         migratedV7.CapriMicroGlitchChance == 45,
         "V6 settings upgrade preserves seat calibration and defaults new cosmetic glitch");
+
+    var v71Prefs = companionV7 with {
+        CapriIdleGlitchChance = 71, CapriFloatingGlitchChance = 25,
+        CapriPerchGlitchChance = 53, CapriPerchBlinkGlitchChance = 33,
+        CapriLaydownGlitchChance = 64, CapriLaydownBlinkGlitchChance = 19
+    };
+    Verify(BehaviorPreferences.Save(root, v71Prefs) &&
+        BehaviorPreferences.Load(root) == v71Prefs,
+        "six per-effect probabilities persist without changing existing V7 pose settings");
+    Verify(!BehaviorPreferences.Save(root,
+            v71Prefs with { CapriIdleGlitchChance = 101 }) &&
+        !BehaviorPreferences.Save(root,
+            v71Prefs with { CapriPerchBlinkGlitchChance = -1 }) &&
+        !BehaviorPreferences.Save(root,
+            v71Prefs with { CapriLaydownGlitchChance = 125 }),
+        "each new glitch probability rejects invalid values");
+    var legacyV7Json = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(BehaviorPreferences.PathFor(root)))!.AsObject();
+    foreach (string key in new[] {
+        "CapriIdleGlitchChance", "CapriFloatingGlitchChance",
+        "CapriPerchGlitchChance", "CapriPerchBlinkGlitchChance",
+        "CapriLaydownGlitchChance", "CapriLaydownBlinkGlitchChance"
+    }) legacyV7Json.Remove(key);
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        legacyV7Json.ToJsonString());
+    var upgradedV71 = BehaviorPreferences.Load(root);
+    Verify(upgradedV71.CapriPerchFolderX == -32 &&
+        upgradedV71.CapriPerchFacingMode == 1 &&
+        upgradedV71.CapriMicroGlitchSeconds == 17 &&
+        upgradedV71.CapriIdleGlitchChance ==
+            BehaviorPreferences.Default.CapriIdleGlitchChance &&
+        upgradedV71.CapriPerchBlinkGlitchChance ==
+            BehaviorPreferences.Default.CapriPerchBlinkGlitchChance,
+        "V7 JSON upgrades to V7.1 without losing existing folder or facing settings");
 
     var visuals = new CompanionBehavior();
     Verify(CompanionBehavior.ValidExpression("happy") &&
