@@ -253,6 +253,8 @@ class Settings:
     workspace_receipts_enabled: bool = _flag("SATOU_WORKSPACE_RECEIPTS_ENABLED", False)
     # H39-C2a: independent opt-in for bounded, local file-content receipts.
     file_content_receipts_enabled: bool = _flag("SATOU_FILE_CONTENT_RECEIPTS_ENABLED", False)
+    # H39-C2b: independent explicit terminal opt-in for literal local evidence.
+    literal_file_evidence_enabled: bool = _flag("SATOU_LITERAL_FILE_EVIDENCE_ENABLED", False)
     companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
     satou_chat_model: str = os.getenv("SATOU_MODEL_CHAT_SATOU", "").strip()
     capri_chat_model: str = os.getenv("SATOU_MODEL_CHAT_CAPRI", "").strip()
