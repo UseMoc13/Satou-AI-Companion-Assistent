@@ -146,6 +146,14 @@ class DualModelChatRuntimeTests(unittest.TestCase):
         self.assertIn("answer = client.chat(", source)
         self.assertIn("answer = self.local.chat(", source)  # non-chat paths stay
 
+    def test_cli_command_is_routed_before_legacy_tool_commands(self):
+        import inspect
+        from satou.cli import handle_command
+        source = inspect.getsource(handle_command)
+        self.assertIn("handle_dual_model_command(command, ai)", source)
+        self.assertLess(source.index("handle_dual_model_command(command, ai)"),
+                        source.index("if not getattr(s, \"assistant_enabled\""))
+
     def test_modes_do_not_change_existing_permissions(self):
         ai = FakeAssistant()
         choose_mode(ai, "companion")
