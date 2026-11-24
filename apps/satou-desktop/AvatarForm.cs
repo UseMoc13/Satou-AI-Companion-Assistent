@@ -2873,6 +2873,30 @@ public sealed class AvatarForm : Form
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed) return;
+                            if (result.TryGetProperty("data", out var workspaceData) &&
+                                workspaceData.ValueKind == JsonValueKind.Object)
+                            {
+                                if (workspaceData.TryGetProperty("open_category", out var category))
+                                {
+                                    OpenProductivityPanel(category.GetString() ?? "");
+                                    return;
+                                }
+                                if (workspaceData.TryGetProperty("offer_error", out _))
+                                {
+                                    MessageBox.Show(this, result.GetProperty("message").GetString(),
+                                                    "Workspace");
+                                    return;
+                                }
+                                if (workspaceData.TryGetProperty("offer", out _))
+                                {
+                                    if (!CanOpenProductivity()) return;
+                                    string target = workspaceData.GetProperty("category").GetString() ?? "";
+                                    bool accepted = WorkspacePreview.Review(this, workspaceData);
+                                    OpenProductivityPanel(target);
+                                    productivityWorkspace?.ConfirmOffer(target, workspaceData, accepted);
+                                    return;
+                                }
+                            }
                             productivityWorkspace?.ApplyResult(ident, result);
                         }));
                     continue;

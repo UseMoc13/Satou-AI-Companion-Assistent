@@ -218,6 +218,12 @@ internal sealed class ProductivityWorkspace : IDisposable
             if (!window.IsDisposed) window.RefreshWindowActions();
     }
 
+    internal void ConfirmOffer(string category, JsonElement data, bool accepted)
+    {
+        if (pages.TryGetValue(category, out var control) && control is ProductivityPage page)
+            page.ConfirmOffer(data, accepted);
+    }
+
     internal void ApplyResult(string requestId, JsonElement payload)
     {
         if (disposed) return;

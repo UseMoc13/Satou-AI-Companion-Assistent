@@ -252,6 +252,7 @@ class VoiceEngine:
         visual_id = None
         visual_final = False
         visual_parts = []
+        workspace_candidate = None
 
         def visual_answer(answer):
             nonlocal visual_final
@@ -306,6 +307,18 @@ class VoiceEngine:
             # requesting even a local model tool proposal. All permissions
             # are separately typed on the main voice event thread.
             assistant_enabled = getattr(self.settings, "assistant_enabled", True)
+            if assistant_enabled and self._visual_feed is not None:
+                from satou.productivity.intent import workspace_intent
+                candidate = workspace_intent(transcript)
+                if candidate:
+                    if confirmed_text is None:
+                        if getattr(self.settings, "voice_confirmation", True):
+                            self.events.put(("confirm_required", transcript))
+                        else:
+                            print("[Satou] Gunakan Workspace atau chat untuk perubahan lokal.")
+                        return
+                    workspace_candidate = candidate
+                    return
             voice_router = bool(
                 assistant_enabled
                 and getattr(self.settings, "voice_structured_router_enabled", False)
@@ -514,6 +527,8 @@ class VoiceEngine:
                              ("[Dihentikan]" if cancel.is_set() else "[Respons tidak selesai]"),
                              error=True)
             self.events.put(("done", cancel))
+            if workspace_candidate is not None:
+                self.events.put(("workspace_voice", (cancel, workspace_candidate)))
 
     def _await_confirmation_audio_idle(self, timeout: float = 12.0) -> bool:
         """Make terminal approval exclusive of an old spoken confirmation.
@@ -991,7 +1006,31 @@ class VoiceEngine:
                 and (self._confirmation_worker is None
                      or not self._confirmation_worker.is_alive()))
 
-    def _handle_workspace_change(self, payload):
+    def _offer_workspace_intent(self, data, feed, chat_id=None):
+        from uuid import uuid4
+        if feed is None or feed is not self._visual_feed or not self._workspace_idle():
+            return False
+        action = data["action"]
+        if action == "help":
+            message = ("Buka Workspace untuk memilih item atau masukkan satu judul. "
+                       "Agenda/pengingat memakai 'pada YYYY-MM-DD HH:MM'; "
+                       "agenda juga memakai 'sampai YYYY-MM-DD HH:MM'.")
+        else:
+            message = ("Membuka Workspace." if action == "open"
+                       else "Tinjau perubahan di pratinjau Workspace.")
+        if chat_id:
+            feed.publish_result(chat_id, message)
+        else:
+            print(f"[Satou] {message}")
+        ident = "productivity-" + uuid4().hex
+        if action == "open":
+            feed.publish_productivity_result(ident, True, message,
+                                             {"open_category": data["category"]})
+        elif action == "create":
+            self._handle_workspace_change((ident, data, feed), offer=True)
+        return True
+
+    def _handle_workspace_change(self, payload, *, offer=False):
         import sqlite3
         from satou.productivity.workspace import WorkspaceChanges
 
@@ -1009,8 +1048,13 @@ class VoiceEngine:
             result = self._workspace_changes.handle(data)
         except (ValueError, OverflowError, OSError, sqlite3.Error) as exc:
             message = str(exc) if isinstance(exc, ValueError) else "Perubahan tidak dapat disimpan."
-            feed.publish_productivity_result(ident, False, message)
+            if offer:
+                feed.publish_productivity_result(ident, True, message, {"offer_error": True})
+            else:
+                feed.publish_productivity_result(ident, False, message)
             return
+        if offer:
+            result["offer"] = True
         message = ("Perubahan disimpan." if result["saved"] else "Perubahan dibatalkan."
                    ) if "saved" in result else "Tinjau perubahan."
         feed.publish_productivity_result(ident, True, message, result)
@@ -1417,6 +1461,12 @@ class VoiceEngine:
         if action == "facts_request":
             self._handle_facts(payload)
             return True
+        if action == "workspace_voice":
+            cancel, data = payload
+            if (cancel is self._cancel and not cancel.is_set()
+                    and getattr(self.settings, "assistant_enabled", True)):
+                self._offer_workspace_intent(data, self._visual_feed)
+            return True
         if action == "workspace_change":
             self._handle_workspace_change(payload)
             return True
@@ -1506,6 +1556,14 @@ class VoiceEngine:
                                     f"{getattr(self.settings, 'name', 'Satou')} sedang sibuk; selesaikan voice terlebih dahulu.",
                                     error=True)
                 return True
+            if (not research and feed is self._visual_feed
+                    and getattr(self.settings, "assistant_enabled", True)):
+                from satou.productivity.intent import workspace_intent
+                candidate = workspace_intent(text)
+                if candidate:
+                    if not self._offer_workspace_intent(candidate, feed, request_id):
+                        feed.publish_result(request_id, "Workspace sedang tidak tersedia.", error=True)
+                    return True
             self._cancel = threading.Event()
             self.phase = VoicePhase.PROCESSING
             self._worker = threading.Thread(

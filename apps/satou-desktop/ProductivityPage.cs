@@ -365,6 +365,9 @@ internal sealed class ProductivityPage : UserControl
         UpdateButtons();
     }
 
+    internal void ConfirmOffer(JsonElement data, bool accepted) =>
+        SendChange(new { action = "confirm", token = data.GetProperty("token").GetString(), accepted });
+
     private void ApplyChangeResult(JsonElement response)
     {
         changeId = null;
