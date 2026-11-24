@@ -3,6 +3,8 @@ import json
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
+from satou.providers.sampling import apply_sampling_options
+
 class ProviderError(RuntimeError):
     pass
 
@@ -32,7 +34,8 @@ class Ollama:
 
     def chat(self, model: str, messages: list[dict], num_ctx: int = 4096,
              max_tokens: int = 128, keep_alive: str = "30m",
-             *, format_schema: dict | None = None) -> str:
+             *, format_schema: dict | None = None,
+             sampling_options: dict | None = None) -> str:
         """Local chat; optional Ollama JSON Schema structured-output format.
 
         Existing callers retain their previous payload when omitted.
@@ -40,7 +43,10 @@ class Ollama:
         payload = {
             "model": model, "messages": messages,
             "stream": False, "think": False,
-            "options": {"num_ctx": num_ctx, "num_predict": max_tokens},
+            "options": apply_sampling_options(
+                {"num_ctx": num_ctx, "num_predict": max_tokens},
+                sampling_options,
+            ),
             "keep_alive": keep_alive,
         }
         if format_schema is not None:
@@ -57,11 +63,12 @@ class Ollama:
         return answer
 
     def chat_stream(self, model: str, messages: list[dict], num_ctx: int = 4096,
-                    max_tokens: int = 128, keep_alive: str = "30m", cancel=None):
+                    max_tokens: int = 128, keep_alive: str = "30m", cancel=None,
+                    *, sampling_options: dict | None = None):
         from satou.providers.ollama_stream import stream_chat
         yield from stream_chat(self, model, messages, num_ctx=num_ctx,
                                max_tokens=max_tokens, keep_alive=keep_alive,
-                               cancel=cancel)
+                               cancel=cancel, sampling_options=sampling_options)
 
     def embed(self, model: str, text: str) -> list[float]:
         result = self._post("/api/embed", {"model": model, "input": text, "keep_alive": "30s"})
