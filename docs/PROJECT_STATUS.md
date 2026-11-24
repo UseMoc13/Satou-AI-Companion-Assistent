@@ -3,6 +3,27 @@
 Pembaruan 23 November 2026. Dokumen ini menjadi titik masuk untuk sesi
 Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
 
+## H39-A/B — Capri personality & repeatable quality baseline (2026-11-24)
+
+Branch `feature/s13-h39a-b-capri-personality-quality` berbasis `feature/s13-h35f-ui-r5`.
+Persona bawaan Capri diperluas dari konsep fiksi yang diberikan owner: playful,
+penasaran, humor yang tidak memaksa, empati pada situasi serius, slang hemat,
+jawaban ringkas serta tidak mengaku melihat layar tanpa input. Satou tetap
+menggunakan profil aslinya. Gaya pribadi yang aktif di `personality.json`
+tetap prioritas; file pengguna tidak ditimpa.
+
+Evaluator `scripts/evaluate_companion_quality_h39.py` menambah skenario
+perbandingan berpasangan + laporan heuristik yang dapat ditinjau manual;
+mode default tidak mengakses Ollama atau internet, sedangkan `--live-local`
+hanya menggunakan model Ollama lokal terpasang dan data SQLite sementara.
+Hasil kualitas model **belum divalidasi di Windows**; metrik/flag bukan skor
+kebenaran maupun naturalness yang otomatis teruji.
+
+Lihat `docs/S13_H39A_B_CAPRI_COMPANION_QUALITY.md` untuk uji dan batasan.
+Tahap lanjutan setelah penerimaan owner: H39-C memory, H39-D local initiative,
+H39-E voice/avatar polish, kemudian H40 stability/privacy/release.
+H36–H38 dan integrasi opsional tetap ditunda.
+
 ## Fokus aktif berikutnya - H39–H40 Companion & Stability
 
 Branch feature/s13-h35f-ui-r5 berbasis H35-E3b (b70b7c0). Owner melaporkan
