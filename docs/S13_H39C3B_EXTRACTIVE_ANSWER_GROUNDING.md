@@ -24,7 +24,7 @@ An answer is accepted only if it equals the original bounded excerpt **byte-for-
 
 If the model adds anything else—examples include `tiga huruf Yunani pertama`, invented dates, conclusions, citations, negations, or even unsupported introductory descriptions—its candidate is **not printed or returned in the outcome**. The user instead receives a deterministic fallback:
 
-> Pada kutipan file yang dibaca (baris 1), tertulis: “Alpha beta gamma.”. Makna tambahan dan kebenaran faktanya belum dapat dipastikan dari kutipan ini saja.
+> Kutipan yang dibaca pada baris 1: “Alpha beta gamma.” (belum memverifikasi makna atau kebenaran faktualnya).
 
 The fallback attributes only exactly observed source text and explicitly refuses to claim its factual truth. It does not describe the entire file or infer semantics. The original source line is shown separately with the approved filename, as before.
 
