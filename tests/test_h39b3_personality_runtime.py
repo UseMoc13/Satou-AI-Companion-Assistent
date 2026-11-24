@@ -315,6 +315,58 @@ class H39B3RuntimeTests(unittest.TestCase):
         self.assertIn("self_activity (capri)", joined)
         self.assertIn("game_reco (capri)", joined)
 
+    def test_latest_actual_voice_transcripts_use_personality_runtime(self):
+        from satou.evaluation.companion_quality_h39 import CHAT_SEQUENCE_LATEST
+        self.assertEqual(
+            [turn.message for turn in CHAT_SEQUENCE_LATEST],
+            ["halo", "kamu sedang apa", "aku sedang bosan",
+             "sesuatu tentang game"],
+        )
+        self.assertTrue(all(is_social_turn(turn.message)
+                            for turn in CHAT_SEQUENCE_LATEST))
+        self.assertEqual(
+            {turn.character for turn in CHAT_SEQUENCE_LATEST}, {"capri"},
+        )
+        output = []
+        self.assertEqual(
+            main(["--conversation-latest", "--compare-runtime"],
+                 emit=output.append), 0,
+        )
+        self.assertIn("game_topic (capri)", "\n".join(output))
+
+    def test_latest_voice_fixture_is_single_session_with_ab(self):
+        from satou.evaluation.companion_quality_h39 import CHAT_SEQUENCE_LATEST
+        mock_provider = SimpleNamespace(
+            base_url="http://127.0.0.1:11434",
+            installed_model=lambda name: name,
+        )
+
+        def fake_eval(*, turns, independent_sessions, runtime_mode, **_):
+            self.assertFalse(independent_sessions)
+            self.assertEqual(tuple(turns), CHAT_SEQUENCE_LATEST)
+            return [
+                {"turn": turn, "response": "Balasan " + runtime_mode,
+                 "latency_ms": 8.0, "backend": "chat",
+                 "check_passed": True}
+                for turn in turns
+            ]
+        with patch("scripts.evaluate_companion_quality_h39.ReviewOllama",
+                   return_value=mock_provider), patch(
+            "scripts.evaluate_companion_quality_h39.evaluate_character_dialogue",
+            side_effect=fake_eval,
+        ) as run:
+            output = []
+            self.assertEqual(
+                main(["--live-local", "--conversation-latest",
+                      "--compare-runtime"], emit=output.append), 0,
+            )
+        self.assertEqual(run.call_count, 2)
+        self.assertEqual(
+            [call.kwargs["runtime_mode"] for call in run.call_args_list],
+            ["legacy", "experiment"],
+        )
+        self.assertIn("route=personality-first", "\n".join(output))
+
     def test_connected_conversation_remains_one_session_in_ab(self):
         from satou.evaluation.companion_quality_h39 import CHAT_SEQUENCE
         provider = SimpleNamespace(
