@@ -1,310 +1,596 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.Linq;
 using System.Text.Json;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
 
 /// <summary>
-/// H35-E: local read-only Productivity viewer. All data is supplied by
-/// the authoritative Python IPC; no SQLite reads or file writes in C#.
+/// H35-E2: one window per feature by default; windows can merge as browser tabs.
+/// Owns only WinForms views, not SQLite, AI tools, permission or model state.
+/// </summary>
+internal sealed class ProductivityWorkspace : IDisposable
+{
+    private static readonly string[] AllowedCategories = {
+        "calendar", "notes", "todo", "reminders"
+    };
+    private readonly Func<string, int, int, string?> request;
+    private readonly Func<Rectangle> avatarBounds;
+    private readonly List<ProductivityForm> windows = new();
+    private readonly Dictionary<string, ProductivityPage> pages =
+        new(StringComparer.Ordinal);
+    private bool disposed;
+
+    internal ProductivityWorkspace(Func<string, int, int, string?> request,
+                                   Func<Rectangle> avatarBounds)
+    {
+        this.request = request;
+        this.avatarBounds = avatarBounds;
+    }
+
+    internal static bool IsCategory(string category) =>
+        AllowedCategories.Contains(category, StringComparer.Ordinal);
+
+    internal static string DisplayName(string category) => category switch {
+        "calendar" => "Calendar",
+        "notes" => "Notes",
+        "todo" => "Todo",
+        "reminders" => "Reminders",
+        _ => throw new ArgumentOutOfRangeException(nameof(category))
+    };
+
+    internal IEnumerable<string> Categories => AllowedCategories;
+
+    internal IReadOnlyList<ProductivityForm> OtherWindows(ProductivityForm source) =>
+        windows.Where(w => w != source && !w.IsDisposed && w.TabCount > 0)
+               .ToArray();
+
+    /// <summary>Radial PLAN opens a standalone window unless already open.</summary>
+    internal void OpenCategory(string category)
+    {
+        if (disposed || !IsCategory(category)) return;
+        if (pages.TryGetValue(category, out _))
+        {
+            FindWindow(category)?.SelectAndFocus(category);
+            return;
+        }
+        var host = CreateWindow(null);
+        host.AttachPage(NewPage(category));
+        host.Show();
+        host.SelectAndFocus(category);
+        host.EnsurePageLoaded(category);
+    }
+
+    /// <summary>Plus tab: create there, or bring an existing feature into this host.</summary>
+    internal void OpenInWindow(string category, ProductivityForm destination)
+    {
+        if (disposed || !IsCategory(category) || !windows.Contains(destination) ||
+            destination.IsDisposed) return;
+        var existing = FindWindow(category);
+        if (existing != null)
+        {
+            if (existing != destination)
+                MoveCategory(category, existing, destination);
+            else destination.SelectAndFocus(category);
+            return;
+        }
+        destination.AttachPage(NewPage(category));
+        destination.SelectAndFocus(category);
+        destination.EnsurePageLoaded(category);
+    }
+
+    internal void MoveCategory(string category, ProductivityForm source,
+                               ProductivityForm target)
+    {
+        if (disposed || !windows.Contains(source) || !windows.Contains(target) ||
+            source.IsDisposed || target.IsDisposed || !source.HasCategory(category))
+            return;
+        if (source == target)
+        {
+            source.SelectAndFocus(category);
+            return;
+        }
+        if (target.HasCategory(category) || !source.TryExtractPage(category, out var page))
+            return;
+        target.AttachPage(page);
+        target.SelectAndFocus(category);
+        if (source.TabCount == 0)
+            source.Close();
+    }
+
+    internal void MergeAll(ProductivityForm source, ProductivityForm target)
+    {
+        if (source == target || disposed || !windows.Contains(source) ||
+            !windows.Contains(target)) return;
+        foreach (var category in source.TabCategories.ToArray())
+            MoveCategory(category, source, target);
+    }
+
+    internal void DetachCategory(string category, ProductivityForm source)
+    {
+        // A one-tab window is already detached.
+        if (disposed || !windows.Contains(source) || source.IsDisposed ||
+            source.TabCount < 2 || !source.HasCategory(category)) return;
+        var destination = CreateWindow(source.Bounds);
+        if (!source.TryExtractPage(category, out var page))
+        {
+            destination.Close();
+            return;
+        }
+        destination.AttachPage(page);
+        destination.Show();
+        destination.SelectAndFocus(category);
+    }
+
+    internal void CloseCategory(string category, ProductivityForm source)
+    {
+        if (disposed || !windows.Contains(source) || source.IsDisposed ||
+            !source.TryExtractPage(category, out var page)) return;
+        pages.Remove(category);
+        page.Dispose();
+        if (source.TabCount == 0)
+            source.Close();
+    }
+
+    internal void WindowClosing(ProductivityForm source, IEnumerable<string> categories)
+    {
+        // Closing a whole window closes its tabs. Moved pages are no longer
+        // in the source window and are not accidentally unregistered.
+        foreach (var category in categories)
+            pages.Remove(category);
+        windows.Remove(source);
+    }
+
+    internal void ApplyResult(string requestId, JsonElement payload)
+    {
+        if (disposed) return;
+        foreach (var page in pages.Values.ToArray())
+        {
+            if (!page.IsDisposed)
+                page.ApplyResult(requestId, payload);
+        }
+    }
+
+    internal void CloseAll()
+    {
+        foreach (var host in windows.ToArray())
+        {
+            if (!host.IsDisposed) host.Close();
+        }
+        windows.Clear();
+        pages.Clear();
+    }
+
+    public void Dispose()
+    {
+        if (disposed) return;
+        CloseAll();
+        disposed = true;
+    }
+
+    private ProductivityPage NewPage(string category)
+    {
+        var page = new ProductivityPage(category, request);
+        pages.Add(category, page);
+        return page;
+    }
+
+    private ProductivityForm? FindWindow(string category) =>
+        windows.FirstOrDefault(w => !w.IsDisposed && w.HasCategory(category));
+
+    private ProductivityForm CreateWindow(Rectangle? sourceBounds)
+    {
+        var host = new ProductivityForm(this);
+        var origin = sourceBounds ?? avatarBounds();
+        var area = Screen.FromRectangle(origin).WorkingArea;
+        int index = windows.Count;
+        int x = sourceBounds.HasValue
+            ? origin.Left + 34
+            : origin.Right + 14 + host.Width <= area.Right
+                ? origin.Right + 14 : origin.Left - host.Width - 14;
+        int y = sourceBounds.HasValue ? origin.Top + 34 : origin.Top - 36 + 32 * index;
+        host.Location = new Point(
+            Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - host.Width)),
+            Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
+        windows.Add(host);
+        return host;
+    }
+}
+
+internal sealed record ProductivityTabDrag(
+    ProductivityWorkspace Workspace, ProductivityForm Source, string Category);
+
+/// <summary>
+/// Independent native window with detachable / mergeable tabs.
+/// Drag a tab onto another Productivity window's tab strip, or use the explicit
+/// "Gabung" menu. Each tab retains its own read-only page, scroll and IPC ID.
 /// </summary>
 internal sealed class ProductivityForm : Form
 {
-    private sealed record Entry(string Id, string Title, string Summary, string Detail)
+    private static readonly Color Background = Color.FromArgb(17, 19, 27);
+    private static readonly Color Accent = Color.FromArgb(239, 34, 83);
+    private readonly ProductivityWorkspace workspace;
+    private readonly TabControl tabControl = new();
+    private readonly Button addTab = new();
+    private readonly Button merge = new();
+    private readonly Button detach = new();
+    private Point dragStart;
+    private string? dragCategory;
+    private bool dragCancelled;
+
+    internal int TabCount => tabControl.TabPages.Count;
+    internal IEnumerable<string> TabCategories =>
+        tabControl.TabPages.Cast<TabPage>().Select(tab => tab.Name);
+
+    internal ProductivityForm(ProductivityWorkspace workspace)
     {
-        public override string ToString() => Title;
-    }
-
-    private readonly Func<string, int, int, string?> request;
-    private readonly Dictionary<string, Button> tabs = new();
-    private readonly ListBox entries = new();
-    private readonly TextBox details = new();
-    private readonly Label status = new();
-    private readonly Label heading = new();
-    private readonly Button previous = new();
-    private readonly Button next = new();
-    private readonly Button priorMonth = new();
-    private readonly Button followingMonth = new();
-
-    private string category = "calendar";
-    private string? pendingId;
-    private int offset;
-    private int monthDelta;
-    private bool hasMore;
-
-    public ProductivityForm(Func<string, int, int, string?> request)
-    {
-        this.request = request;
+        this.workspace = workspace;
         Text = "Productivity — Satou / Capri";
-        FormBorderStyle = FormBorderStyle.FixedSingle;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        ShowInTaskbar = false;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MinimumSize = new Size(495, 455);
+        Size = new Size(510, 590);
+        MaximizeBox = true;
+        MinimizeBox = true;
+        ShowInTaskbar = true; // separate windows behave like normal apps
         StartPosition = FormStartPosition.Manual;
-        ClientSize = new Size(466, 525);
-        MinimumSize = Size;
-        MaximumSize = Size;
         AutoScaleMode = AutoScaleMode.Dpi;
-        BackColor = Color.FromArgb(18, 20, 30);
+        BackColor = Background;
         ForeColor = Color.FromArgb(240, 243, 249);
         Font = new Font("Segoe UI", 9f);
 
-        var shell = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6,
-            Padding = new Padding(12, 9, 12, 11),
-            BackColor = BackColor
+        var header = new Panel {
+            Height = 55, Dock = DockStyle.Top,
+            BackColor = Color.FromArgb(27, 29, 40),
+            Padding = new Padding(10, 6, 10, 5)
         };
-        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 53));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 47));
-        shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
-        Controls.Add(shell);
+        var heading = new Label {
+            Text = "PRODUCTIVITY", Dock = DockStyle.Left, Width = 137,
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI Semibold", 11f, FontStyle.Bold),
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        header.Controls.Add(heading);
 
-        var top = new Panel { Dock = DockStyle.Fill };
-        var title = new Label {
-            Text = "PRODUCTIVITY  /  LOCAL",
-            ForeColor = Color.FromArgb(247, 250, 255),
-            Font = new Font("Segoe UI Semibold", 12f, FontStyle.Bold),
-            Dock = DockStyle.Top, Height = 28
-        };
-        var note = new Label {
-            Text = "Baca-saja · Semua data tersimpan di perangkat",
-            ForeColor = Color.FromArgb(141, 158, 189),
-            Dock = DockStyle.Bottom, Height = 20
-        };
-        top.Controls.Add(title);
-        top.Controls.Add(note);
-        shell.Controls.Add(top, 0, 0);
-
-        var tabsPanel = new FlowLayoutPanel {
-            Dock = DockStyle.Fill, WrapContents = false,
-            Margin = Padding.Empty, AutoScroll = false
-        };
-        foreach (var pair in new[] {
-            ("calendar", "Calendar"), ("notes", "Notes"),
-            ("todo", "Todo"), ("reminders", "Reminders")
-        })
+        Button HeaderButton(string name, int width)
         {
-            string target = pair.Item1;
             var button = new Button {
-                Text = pair.Item2, FlatStyle = FlatStyle.Flat,
-                Width = 104, Height = 33, Margin = new Padding(2, 2, 3, 2),
-                ForeColor = ForeColor, BackColor = Color.FromArgb(37, 42, 58),
-                Cursor = Cursors.Hand,
-                AccessibleName = "Buka " + pair.Item2
+                Text = name, Width = width, Height = 30,
+                FlatStyle = FlatStyle.Flat,
+                BackColor = Color.FromArgb(40, 46, 61),
+                ForeColor = Color.FromArgb(236, 241, 248),
+                Cursor = Cursors.Hand, Margin = new Padding(3, 2, 3, 2)
             };
             button.FlatAppearance.BorderSize = 0;
-            button.Click += (_, _) => ShowCategory(target);
-            tabsPanel.Controls.Add(button);
-            tabs[target] = button;
+            return button;
         }
-        shell.Controls.Add(tabsPanel, 0, 1);
 
-        var listing = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 0, 7) };
-        heading.Text = "Belum dimuat";
-        heading.ForeColor = Color.FromArgb(124, 177, 255);
-        heading.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
-        heading.Dock = DockStyle.Top;
-        heading.Height = 25;
-        entries.Dock = DockStyle.Fill;
-        entries.DrawMode = DrawMode.OwnerDrawFixed;
-        entries.ItemHeight = 50;
-        entries.IntegralHeight = false;
-        entries.BorderStyle = BorderStyle.None;
-        entries.BackColor = Color.FromArgb(29, 33, 45);
-        entries.ForeColor = ForeColor;
-        entries.DrawItem += DrawEntry;
-        entries.SelectedIndexChanged += (_, _) => {
-            details.Text = entries.SelectedItem is Entry selected
-                ? selected.Detail : "Pilih item untuk melihat ringkasannya.";
+        // Right-docked controls are added in reverse visual order.
+        detach.Text = "Pisahkan";
+        detach.Width = 80;
+        detach.Height = 30;
+        detach.Dock = DockStyle.Right;
+        merge.Text = "Gabung ▾";
+        merge.Width = 87;
+        merge.Height = 30;
+        merge.Dock = DockStyle.Right;
+        addTab.Text = "+ Tab";
+        addTab.Width = 69;
+        addTab.Height = 30;
+        addTab.Dock = DockStyle.Right;
+        foreach (var b in new[] { detach, merge, addTab })
+        {
+            b.FlatStyle = FlatStyle.Flat;
+            b.FlatAppearance.BorderSize = 0;
+            b.BackColor = Color.FromArgb(43, 49, 65);
+            b.ForeColor = ForeColor;
+            b.Cursor = Cursors.Hand;
+            b.Padding = Padding.Empty;
+            header.Controls.Add(b);
+        }
+        detach.Click += (_, _) => {
+            if (tabControl.SelectedTab is { } selected)
+                workspace.DetachCategory(selected.Name, this);
         };
-        listing.Controls.Add(entries);
-        listing.Controls.Add(heading);
-        shell.Controls.Add(listing, 0, 2);
+        merge.Click += (_, _) => ShowMergeMenu();
+        addTab.Click += (_, _) => ShowAddMenu();
 
-        details.Dock = DockStyle.Fill;
-        details.Multiline = true;
-        details.ReadOnly = true;
-        details.WordWrap = true;
-        details.ScrollBars = ScrollBars.Vertical;
-        details.BackColor = Color.FromArgb(32, 37, 52);
-        details.ForeColor = Color.FromArgb(225, 231, 244);
-        details.BorderStyle = BorderStyle.FixedSingle;
-        details.Text = "Pilih item untuk melihat ringkasannya.";
-        details.TabStop = false;
-        shell.Controls.Add(details, 0, 3);
-
-        status.Dock = DockStyle.Fill;
-        status.ForeColor = Color.FromArgb(148, 170, 198);
-        status.TextAlign = ContentAlignment.MiddleLeft;
-        status.Text = "Baca-saja. Tidak ada perubahan yang dilakukan.";
-        shell.Controls.Add(status, 0, 4);
-
-        var controls = new FlowLayoutPanel {
-            Dock = DockStyle.Fill, WrapContents = false,
-            Margin = Padding.Empty
+        tabControl.Dock = DockStyle.Fill;
+        tabControl.AllowDrop = true;
+        tabControl.DrawMode = TabDrawMode.OwnerDrawFixed;
+        tabControl.SizeMode = TabSizeMode.Fixed;
+        tabControl.ItemSize = new Size(105, 35);
+        tabControl.Padding = new Point(11, 5);
+        tabControl.BackColor = Background;
+        tabControl.ForeColor = ForeColor;
+        tabControl.DrawItem += DrawTab;
+        tabControl.SelectedIndexChanged += (_, _) => UpdateCaption();
+        tabControl.MouseDown += StartTabDragOrClose;
+        tabControl.MouseMove += DragTab;
+        tabControl.MouseUp += (_, _) => dragCategory = null;
+        tabControl.QueryContinueDrag += (_, e) => {
+            if (e.EscapePressed) dragCancelled = true;
         };
-        Button CreatePagingButton(string text, Action action)
+        tabControl.DragEnter += AcceptTabDrag;
+        tabControl.DragOver += AcceptTabDrag;
+        tabControl.DragDrop += DropTab;
+        tabControl.MouseClick += (_, e) => {
+            if (e.Button != MouseButtons.Right) return;
+            int i = HitTab(e.Location);
+            if (i < 0) return;
+            tabControl.SelectedIndex = i;
+            ShowTabMenu(e.Location);
+        };
+        FormClosing += (_, _) => workspace.WindowClosing(this, TabCategories.ToArray());
+
+        Controls.Add(tabControl);
+        Controls.Add(header);
+        UpdateCaption();
+    }
+
+    internal bool HasCategory(string category) =>
+        tabControl.TabPages.ContainsKey(category);
+
+    internal void AttachPage(ProductivityPage page)
+    {
+        if (HasCategory(page.Category))
+            throw new InvalidOperationException("Feature tab already exists.");
+        var tab = new TabPage(ProductivityWorkspace.DisplayName(page.Category)) {
+            Name = page.Category, BackColor = Background,
+            ForeColor = ForeColor,
+            ToolTipText = "Klik kanan untuk memindah atau menutup tab"
+        };
+        page.Dock = DockStyle.Fill;
+        tab.Controls.Add(page);
+        tabControl.TabPages.Add(tab);
+        tabControl.SelectedTab = tab;
+        UpdateCaption();
+    }
+
+    internal bool TryExtractPage(string category, out ProductivityPage page)
+    {
+        page = null!;
+        if (!HasCategory(category)) return false;
+        var tab = tabControl.TabPages[category];
+        if (tab.Controls.OfType<ProductivityPage>().FirstOrDefault() is not { } content)
+            return false;
+        tab.Controls.Remove(content);
+        tabControl.TabPages.Remove(tab);
+        tab.Dispose();
+        page = content;
+        UpdateCaption();
+        return true;
+    }
+
+    internal void SelectAndFocus(string category)
+    {
+        if (IsDisposed || !HasCategory(category)) return;
+        tabControl.SelectedTab = tabControl.TabPages[category];
+        if (!Visible) Show();
+        if (WindowState == FormWindowState.Minimized)
+            WindowState = FormWindowState.Normal;
+        BringToFront();
+        Activate();
+    }
+
+    internal void EnsurePageLoaded(string category)
+    {
+        if (HasCategory(category) &&
+            tabControl.TabPages[category].Controls.OfType<ProductivityPage>()
+                .FirstOrDefault() is { } page)
+            page.EnsureLoaded();
+    }
+
+    private void UpdateCaption()
+    {
+        int n = TabCount;
+        Text = n == 1 ? ProductivityWorkspace.DisplayName(TabCategories.First()) +
+             " — Productivity" : $"Productivity — {n} tab";
+        detach.Enabled = n > 1;
+        merge.Enabled = workspace.OtherWindows(this).Count > 0;
+        Invalidate();
+    }
+
+    private void ShowAddMenu()
+    {
+        var menu = NewMenu();
+        foreach (var category in workspace.Categories)
         {
-            var b = new Button {
-                Text = text, Width = 104, Height = 30,
-                Margin = new Padding(2, 2, 3, 2),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 40, 56),
-                ForeColor = ForeColor,
-                Cursor = Cursors.Hand
-            };
-            b.FlatAppearance.BorderColor = Color.FromArgb(62, 76, 107);
-            b.Click += (_, _) => action();
-            controls.Controls.Add(b);
-            return b;
+            string target = category;
+            var action = menu.Items.Add(ProductivityWorkspace.DisplayName(target));
+            action.Enabled = !HasCategory(target);
+            action.Click += (_, _) => workspace.OpenInWindow(target, this);
         }
-        priorMonth = CreatePagingButton("‹ Bulan", () => ChangeMonth(-1));
-        followingMonth = CreatePagingButton("Bulan ›", () => ChangeMonth(+1));
-        previous = CreatePagingButton("‹ Halaman", () => ChangePage(-12));
-        next = CreatePagingButton("Halaman ›", () => ChangePage(+12));
-        shell.Controls.Add(controls, 0, 5);
-        UpdateButtons();
+        menu.Show(addTab, new Point(0, addTab.Height));
     }
 
-    public void ShowCategory(string nextCategory)
+    private void ShowMergeMenu()
     {
-        if (nextCategory is not ("calendar" or "notes" or "todo" or "reminders"))
-            return;
-        category = nextCategory;
-        offset = 0;
-        monthDelta = 0;
-        RefreshItems();
-    }
-
-    private void ChangePage(int step)
-    {
-        offset = Math.Clamp(offset + step, 0, 9996);
-        RefreshItems();
-    }
-
-    private void ChangeMonth(int step)
-    {
-        if (category != "calendar") return;
-        monthDelta = Math.Clamp(monthDelta + step, -12, 12);
-        offset = 0;
-        RefreshItems();
-    }
-
-    private void UpdateButtons()
-    {
-        foreach (var pair in tabs)
+        var menu = NewMenu();
+        var others = workspace.OtherWindows(this);
+        if (others.Count == 0)
         {
-            bool selected = pair.Key == category;
-            pair.Value.BackColor = selected
-                ? Color.FromArgb(66, 91, 141) : Color.FromArgb(37, 42, 58);
+            menu.Items.Add("Belum ada jendela lain").Enabled = false;
         }
-        bool loading = pendingId != null;
-        previous.Enabled = !loading && offset > 0;
-        next.Enabled = !loading && hasMore;
-        priorMonth.Enabled = !loading && category == "calendar" && monthDelta > -12;
-        followingMonth.Enabled = !loading && category == "calendar" && monthDelta < 12;
-    }
-
-    private void RefreshItems()
-    {
-        pendingId = null;
-        hasMore = false;
-        entries.Items.Clear();
-        details.Text = "Pilih item untuk melihat ringkasannya.";
-        heading.Text = "Mengambil data " + category + "...";
-        status.Text = "Membaca database lokal melalui Python...";
-        pendingId = request(category, offset, monthDelta);
-        if (pendingId == null)
-            status.Text = "Tidak terhubung: jalankan voice + avatar dengan Assistant aktif.";
-        UpdateButtons();
-    }
-
-    public void ApplyResult(string requestId, JsonElement payload)
-    {
-        // A reply from another category, character or closed panel is stale.
-        if (pendingId == null || pendingId != requestId || IsDisposed) return;
-        pendingId = null;
-        if (payload.ValueKind != JsonValueKind.Object ||
-            !payload.TryGetProperty("ok", out var ok) ||
-            ok.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+        else
         {
-            status.Text = "Format jawaban Productivity tidak valid.";
-            UpdateButtons();
-            return;
-        }
-        bool success = ok.GetBoolean();
-        status.Text = payload.TryGetProperty("message", out var message) &&
-                      message.ValueKind == JsonValueKind.String
-            ? message.GetString() ?? "" : "";
-        if (!success || !payload.TryGetProperty("data", out var data) ||
-            data.ValueKind != JsonValueKind.Object ||
-            !data.TryGetProperty("category", out var returnedCategory) ||
-            returnedCategory.ValueKind != JsonValueKind.String ||
-            returnedCategory.GetString() != category ||
-            !data.TryGetProperty("offset", out var returnedOffset) ||
-            returnedOffset.ValueKind != JsonValueKind.Number ||
-            !returnedOffset.TryGetInt32(out int pageOffset) || pageOffset != offset ||
-            !data.TryGetProperty("month_delta", out var returnedMonth) ||
-            returnedMonth.ValueKind != JsonValueKind.Number ||
-            !returnedMonth.TryGetInt32(out int pageMonth) || pageMonth != monthDelta ||
-            !data.TryGetProperty("items", out var items) ||
-            items.ValueKind != JsonValueKind.Array)
-        {
-            if (success) status.Text = "Data tidak cocok. Muat ulang.";
-            UpdateButtons();
-            return;
-        }
-        heading.Text = data.TryGetProperty("label", out var label) &&
-                       label.ValueKind == JsonValueKind.String
-            ? label.GetString() ?? category : category;
-        entries.BeginUpdate();
-        try
-        {
-            entries.Items.Clear();
-            foreach (var item in items.EnumerateArray())
+            foreach (var window in others)
             {
-                if (item.ValueKind != JsonValueKind.Object) continue;
-                string Field(string name) =>
-                    item.TryGetProperty(name, out var v) &&
-                    v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-                entries.Items.Add(new Entry(Field("id"), Field("title"),
-                                             Field("summary"), Field("detail")));
+                var source = window;
+                var title = string.Join(" + ", source.TabCategories
+                    .Select(ProductivityWorkspace.DisplayName));
+                var item = menu.Items.Add("Gabungkan " + title + " ke sini");
+                item.Click += (_, _) => workspace.MergeAll(source, this);
             }
         }
-        finally { entries.EndUpdate(); }
-        hasMore = data.TryGetProperty("has_more", out var more) &&
-                  more.ValueKind == JsonValueKind.True;
-        if (entries.Items.Count == 0)
-            details.Text = "Belum ada item untuk kategori atau periode ini.";
-        status.Text = $"{entries.Items.Count} item · Halaman {offset / 12 + 1} · Baca-saja";
-        UpdateButtons();
+        menu.Show(merge, new Point(0, merge.Height));
     }
 
-    private void DrawEntry(object? sender, DrawItemEventArgs e)
+    private void ShowTabMenu(Point point)
     {
-        if (e.Index < 0 || e.Index >= entries.Items.Count) return;
-        if (entries.Items[e.Index] is not Entry item) return;
-        bool selected = (e.State & DrawItemState.Selected) != 0;
+        if (tabControl.SelectedTab is not { } tab) return;
+        string category = tab.Name;
+        var menu = NewMenu();
+        var separate = menu.Items.Add("Pisahkan ke jendela baru");
+        separate.Enabled = TabCount > 1;
+        separate.Click += (_, _) => workspace.DetachCategory(category, this);
+        var targets = workspace.OtherWindows(this);
+        if (targets.Count > 0)
+        {
+            var mergeInto = new ToolStripMenuItem("Pindahkan ke jendela");
+            foreach (var target in targets)
+            {
+                var destination = target;
+                var t = mergeInto.DropDownItems.Add(
+                    string.Join(" + ", target.TabCategories
+                        .Select(ProductivityWorkspace.DisplayName)));
+                t.Click += (_, _) => workspace.MoveCategory(category, this, destination);
+            }
+            menu.Items.Add(mergeInto);
+        }
+        menu.Items.Add(new ToolStripSeparator());
+        var close = menu.Items.Add("Tutup tab");
+        close.Click += (_, _) => workspace.CloseCategory(category, this);
+        menu.Show(tabControl, point);
+    }
+
+    private static ContextMenuStrip NewMenu()
+    {
+        var menu = new ContextMenuStrip {
+            BackColor = Color.FromArgb(27, 31, 43),
+            ForeColor = Color.White,
+            ShowImageMargin = false
+        };
+        menu.Closed += (_, _) => menu.Dispose();
+        return menu;
+    }
+
+    private void DrawTab(object? sender, DrawItemEventArgs e)
+    {
+        if (e.Index < 0 || e.Index >= TabCount) return;
+        var rect = tabControl.GetTabRect(e.Index);
+        bool selected = e.Index == tabControl.SelectedIndex;
         using var bg = new SolidBrush(selected
-            ? Color.FromArgb(54, 76, 116) : Color.FromArgb(29, 33, 45));
-        e.Graphics.FillRectangle(bg, e.Bounds);
-        using var nameFont = new Font(Font, FontStyle.Bold);
-        var titleBounds = new Rectangle(e.Bounds.Left + 10, e.Bounds.Top + 5,
-                                        Math.Max(30, e.Bounds.Width - 20), 20);
-        var subtitleBounds = new Rectangle(titleBounds.Left, e.Bounds.Top + 25,
-                                           titleBounds.Width, 18);
-        var flags = TextFormatFlags.Left | TextFormatFlags.VerticalCenter |
-                    TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine;
-        TextRenderer.DrawText(e.Graphics, item.Title, nameFont, titleBounds,
-                              Color.White, flags);
-        TextRenderer.DrawText(e.Graphics, item.Summary, Font, subtitleBounds,
-                              Color.FromArgb(168, 187, 213), flags);
-        e.DrawFocusRectangle();
+            ? Color.FromArgb(49, 55, 74) : Color.FromArgb(29, 32, 44));
+        e.Graphics.FillRectangle(bg, rect);
+        if (selected)
+        {
+            using var accent = new SolidBrush(Accent);
+            e.Graphics.FillRectangle(accent,
+                new Rectangle(rect.Left + 2, rect.Bottom - 3, rect.Width - 4, 3));
+        }
+        TextRenderer.DrawText(
+            e.Graphics, tabControl.TabPages[e.Index].Text, Font,
+            new Rectangle(rect.Left + 10, rect.Top + 4, rect.Width - 30, rect.Height - 8),
+            Color.White, TextFormatFlags.VerticalCenter | TextFormatFlags.Left |
+                         TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+        TextRenderer.DrawText(
+            e.Graphics, "×", Font,
+            new Rectangle(rect.Right - 23, rect.Top + 4, 16, rect.Height - 8),
+            Color.FromArgb(179, 185, 203), TextFormatFlags.HorizontalCenter |
+                         TextFormatFlags.VerticalCenter);
+    }
+
+    private int HitTab(Point point)
+    {
+        for (int i = 0; i < TabCount; i++)
+            if (tabControl.GetTabRect(i).Contains(point))
+                return i;
+        return -1;
+    }
+
+    private Rectangle CloseBox(int index)
+    {
+        var rect = tabControl.GetTabRect(index);
+        return new Rectangle(rect.Right - 25, rect.Top + 4, 21, rect.Height - 8);
+    }
+
+    private void StartTabDragOrClose(object? sender, MouseEventArgs e)
+    {
+        dragCategory = null;
+        if (e.Button != MouseButtons.Left) return;
+        int i = HitTab(e.Location);
+        if (i < 0) return;
+        string category = tabControl.TabPages[i].Name;
+        if (CloseBox(i).Contains(e.Location))
+        {
+            workspace.CloseCategory(category, this);
+            return;
+        }
+        dragStart = e.Location;
+        dragCategory = category;
+    }
+
+    private void DragTab(object? sender, MouseEventArgs e)
+    {
+        if (dragCategory == null || (e.Button & MouseButtons.Left) == 0)
+            return;
+        int movement = Math.Abs(e.X - dragStart.X) +
+                       Math.Abs(e.Y - dragStart.Y);
+        if (movement < 10) return;
+        string category = dragCategory;
+        dragCategory = null;
+        dragCancelled = false;
+        var result = tabControl.DoDragDrop(
+            new ProductivityTabDrag(workspace, this, category), DragDropEffects.Move);
+        // Drop outside any Productivity window -> detach like a browser tab.
+        // Escape cancels safely without detaching.
+        if (result == DragDropEffects.None && !dragCancelled &&
+            !Bounds.Contains(Control.MousePosition))
+            workspace.DetachCategory(category, this);
+    }
+
+    private void AcceptTabDrag(object? sender, DragEventArgs e)
+    {
+        if (e.Data?.GetDataPresent(typeof(ProductivityTabDrag)) != true ||
+            e.Data.GetData(typeof(ProductivityTabDrag)) is not ProductivityTabDrag item ||
+            !ReferenceEquals(item.Workspace, workspace) ||
+            item.Source.IsDisposed || !item.Source.HasCategory(item.Category))
+        {
+            e.Effect = DragDropEffects.None;
+            return;
+        }
+        // The same tab strip also accepts same-window reordering.
+        e.Effect = DragDropEffects.Move;
+    }
+
+    private void DropTab(object? sender, DragEventArgs e)
+    {
+        if (e.Data?.GetData(typeof(ProductivityTabDrag)) is not ProductivityTabDrag item ||
+            !ReferenceEquals(item.Workspace, workspace) ||
+            item.Source.IsDisposed || !item.Source.HasCategory(item.Category))
+            return;
+        if (item.Source != this)
+        {
+            workspace.MoveCategory(item.Category, item.Source, this);
+            return;
+        }
+
+        // Reorder tabs locally without disposing their per-feature views.
+        var original = tabControl.TabPages[item.Category];
+        var point = tabControl.PointToClient(new Point(e.X, e.Y));
+        int target = HitTab(point);
+        if (target < 0 || target == tabControl.TabPages.IndexOf(original)) return;
+        tabControl.TabPages.Remove(original);
+        tabControl.TabPages.Insert(Math.Clamp(target, 0, TabCount), original);
+        tabControl.SelectedTab = original;
+    }
+
+    protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
+    {
+        if (keyData == (Keys.Control | Keys.W))
+        {
+            if (tabControl.SelectedTab is { } tab)
+                workspace.CloseCategory(tab.Name, this);
+            return true;
+        }
+        if (keyData == (Keys.Control | Keys.Shift | Keys.N))
+        {
+            if (tabControl.SelectedTab is { } tab)
+                workspace.DetachCategory(tab.Name, this);
+            return true;
+        }
+        return base.ProcessCmdKey(ref msg, keyData);
     }
 }
