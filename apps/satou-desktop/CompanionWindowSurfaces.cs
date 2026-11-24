@@ -192,6 +192,16 @@ internal static class CompanionWindowSurfaces
     internal static bool AttachedWindowExists(IntPtr handle) =>
         handle != IntPtr.Zero && IsWindow(handle);
 
+    // True minimization is a reliable, immediate reason to release a seat.
+    // Do not confuse it with temporary missing/partial window rectangles.
+    internal static bool AttachedWindowMinimized(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero) return false;
+        try { return IsWindow(handle) && IsIconic(handle); }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        { return false; }
+    }
+
     // Only inspect the foreground HWND and rectangle, not its title,
     // content or application identity. Never activate or modify it.
     internal static bool ForegroundCoversRest(IntPtr supportingWindow, Screen screen, Rectangle actor)
