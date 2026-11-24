@@ -235,6 +235,8 @@ class Settings:
     assistant_enabled: bool = _flag("SATOU_ASSISTANT_ENABLED", True)
     # H39-B3.20: optional in-memory /mode-preview, no production routing changes.
     interaction_mode_preview_enabled: bool = _flag("SATOU_INTERACTION_MODE_PREVIEW_ENABLED", False)
+    # H39-B3.24: off by default; local chat only, never changes tool permissions.
+    dual_model_chat_enabled: bool = _flag("SATOU_DUAL_MODEL_CHAT_ENABLED", False)
     companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
     satou_chat_model: str = os.getenv("SATOU_MODEL_CHAT_SATOU", "").strip()
     capri_chat_model: str = os.getenv("SATOU_MODEL_CHAT_CAPRI", "").strip()
