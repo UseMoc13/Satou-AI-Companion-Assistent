@@ -62,6 +62,7 @@ class EvidenceReplyOutcome:
     shadow_review_status: str = "disabled"
     shadow_verdict_proposal: str = "unknown"
     shadow_local_call: bool = False
+    shadow_invalid_reason: str = "none"
 
 
 def _validate_question(question: str) -> str:
@@ -206,6 +207,7 @@ def execute_approved_evidence_reply(
     shadow_review_status = "disabled"
     shadow_verdict_proposal = "unknown"
     shadow_local_call = False
+    shadow_invalid_reason = "none"
     try:
         try:
             _preflight_bounded_file(gateway._registry, args["path"])
@@ -287,6 +289,7 @@ def execute_approved_evidence_reply(
                                 else:
                                     shadow_review_status = proposal.status
                                     shadow_verdict_proposal = proposal.proposed_verdict
+                                    shadow_invalid_reason = proposal.invalid_reason
                             # Never surface rejected candidate in output,
                             # return object, logs, history or memory.
                             model_reply = ""
@@ -309,6 +312,7 @@ def execute_approved_evidence_reply(
         shadow_review_status=shadow_review_status,
         shadow_verdict_proposal=shadow_verdict_proposal,
         shadow_local_call=shadow_local_call,
+        shadow_invalid_reason=shadow_invalid_reason,
     )
 
 
@@ -441,6 +445,10 @@ def handle_evidence_reply_command(command: str, ai, *, emit=print) -> bool:
             "; shadow_review=" + summary.shadow_review_status
             + "; shadow_verdict_proposal=" + summary.shadow_verdict_proposal
             + "; shadow_local_call=" + str(summary.shadow_local_call).lower()
+            + (
+                "; shadow_invalid_reason=" + summary.shadow_invalid_reason
+                if summary.shadow_review_status == "invalid_response" else ""
+            )
             + "; shadow_semantic_verified=false"
             if shadow_claim_review else ""
         )
