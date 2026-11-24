@@ -1,3 +1,27 @@
+## Avatar V7.3 — stable HWND follow, real perch facing and immediate minimize (2026-11-25; owner QA pending)
+
+On the owner's actual V7.2 Windows visual test, **window/file-icon seating
+works**, but moving the supporting app window resets Capri to idle,
+left/right perched sprite orientation remains unchanged, and minimizing
+the HWND leaves Capri seated for roughly a second. Branch
+`feature/s13-avatar-v7-3-stable-window-follow-facing-minimize` addresses
+these reports by suppressing spurious obstruction transitions while the
+attached HWND moves/resizes or is itself the active app, preserving the
+geometry-only 33ms follower, and releasing confirmed minimized windows
+immediately rather than applying the 1.2-second transient-HWND debounce.
+Automatic perch direction now follows the seated position within the
+window; explicit edge and facing modes take priority, including blink.
+The renderer uses canonical seated art with one GDI mirror to avoid
+accidental double mirroring by optional `*_flipped` PNGs. Held-rest
+window seating now marks its physics anchor persistently. Existing V6
+behavior and V7 glitch probabilities are preserved.
+
+**No Windows build, smoke or live GUI QA has been run for this branch by
+the assistant.** Review `docs/S13_AVATAR_V7_3_STABLE_FOLLOW_FACING_MINIMIZE.md`
+and complete owner visual acceptance before merging.
+
+---
+
 ## Avatar V7.2 — Follow Timer, Explicit Folder Drop and Edge-Facing (2026-11-25, Windows QA pending)
 
 Branch `feature/s13-avatar-v7-2-window-icon-edge-fixes` extends the owner's
