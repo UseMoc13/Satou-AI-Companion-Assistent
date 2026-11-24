@@ -1,3 +1,30 @@
+## H39-B3 — Personality-first runtime A/B (Windows acceptance pending)
+
+Branch `feature/s13-h39b3-personality-runtime` dibuat dari
+`feature/s13-h39a-b-capri-personality-quality` untuk menguji apakah
+struktur prompt dan sampling (bukan sekadar menambah aturan ke persona)
+memperbaiki kualitas karakter Capri/Satou. Default `legacy` tetap tidak
+berubah. `SATOU_PERSONALITY_RUNTIME=experiment` hanya berlaku saat
+obrolan ringan lokal yang lolos filter ketat; voice streaming dan text
+menggunakan eligibility gate yang sama. Teknis, tool, cloud, privasi
+dan permintaan lain tidak berubah. Profil kustom tidak ditimpa.
+
+Sampling awal eksperimen: Capri temp .85/top_p .90/repeat .108;
+Satou temp .68/top_p .90/repeat .106. Nilai di kode adalah 1.08/1.06
+untuk `repeat_penalty`, bukan .108/.106.
+
+Evaluator H39 dapat menjalankan `--compare-runtime --pairs 9` secara
+offline preview, atau `--live-local` untuk dua kelompok respons
+menggunakan model Ollama lokal yang sama. Menjalankan A/B penuh berarti
+36 respons model, dan tetap memerlukan pemeriksaan manusia serta
+pengulangan untuk menilai variasi. `tests/test_h39b3_personality_runtime.py`
+menguji policy, prompt, opsi Ollama/streaming, dan isolasi data evaluasi.
+
+**Belum ada bukti pengujian Windows atau Ollama untuk branch H39-B3**;
+lihat `docs/S13_H39B3_PERSONALITY_RUNTIME_AB.md`.
+Variety Controller tidak disatukan ke cabang ini; menunggu hasil A/B
+agar aman untuk jalur output, TTS dan kode.
+
 # Satou AI Assistant & Companion — Status dan roadmap aktif
 
 Pembaruan 23 November 2026. Dokumen ini menjadi titik masuk untuk sesi
