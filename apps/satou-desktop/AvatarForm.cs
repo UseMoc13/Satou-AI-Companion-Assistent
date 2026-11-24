@@ -1343,6 +1343,7 @@ public sealed class AvatarForm : Form
         sceneOnTaskbar = false;
         sceneOnDock = false;
         sceneIconBounds = Rectangle.Empty;
+        microGlitchStartedAt = -1;
         physicsSeatActive = false;
         physicsSeatAt = -1;
         physicsSeatForeground = IntPtr.Zero;
@@ -2045,6 +2046,47 @@ public sealed class AvatarForm : Form
         }
     }
 
+    private void TickMicroGlitch(long now)
+    {
+        if (microGlitchStartedAt >= 0 &&
+            now - microGlitchStartedAt >= 670)
+        {
+            microGlitchStartedAt = -1;
+            microGlitchClip = "";
+        }
+        bool canPlay = companionEnabled && CapriPhysicsActive &&
+            behaviorPreferences.CapriMicroGlitchEnabled && Visible &&
+            !closing && !dragging && !walk.Active && !transit.Active &&
+            !dockExit.Active && voicePhase == "idle" &&
+            motionMode != "static" && sceneTeleportStartedAt < 0 &&
+            settingsPanel?.Visible != true &&
+            chatPanel?.Visible != true &&
+            ((scenePose == "idle" && !capriGravity.Falling) ||
+             (scenePose == "perch" && sceneSeated));
+        if (!canPlay)
+        {
+            microGlitchStartedAt = -1;
+            nextMicroGlitchAt = long.MaxValue;
+            return;
+        }
+        if (nextMicroGlitchAt == long.MaxValue)
+            nextMicroGlitchAt = now + CompanionScenePolicy.NextGlitchDelayMs(
+                behaviorPreferences.CapriMicroGlitchSeconds,
+                sceneRandom.NextDouble());
+        if (now < nextMicroGlitchAt || microGlitchStartedAt >= 0) return;
+        nextMicroGlitchAt = now + CompanionScenePolicy.NextGlitchDelayMs(
+            behaviorPreferences.CapriMicroGlitchSeconds,
+            sceneRandom.NextDouble());
+        string clip = scenePose == "perch" ? "perch_glitch" : "glitch";
+        if (!CompanionScenePolicy.Chance(
+                behaviorPreferences.CapriMicroGlitchChance,
+                sceneRandom.NextDouble()) ||
+            desktopAnimations?.HasClip(clip) != true) return;
+        microGlitchClip = clip;
+        microGlitchStartedAt = now;
+        Invalidate();
+    }
+
     private void TickScene(long now)
     {
         if (TickDropRest(now)) return;
@@ -2225,6 +2267,9 @@ public sealed class AvatarForm : Form
             }
         }
 
+        // V7 cosmetic glitch is separate from large random emotes:
+        // it never calls SetScenePose and cannot break a physics seat.
+        TickMicroGlitch(now);
         if (!companionEnabled || !avatarPoseEventsEnabled ||
             !behaviorPreferences.SceneRandomEvents)
         {
@@ -3992,10 +4037,22 @@ public sealed class AvatarForm : Form
                 bool modernShadow = CapriPhysicsActive &&
                     capriGravity.Floating && !dragging && !walk.Active &&
                     scenePose == "idle" && voicePhase == "idle" &&
-                    sceneTeleportStartedAt < 0;
+                    sceneTeleportStartedAt < 0 && microGlitchStartedAt < 0;
                 CapriShadowLayerSettings[] shadowStyles = modernShadow
                     ? CapriShadowStyle.EffectiveLayers(behaviorPreferences)
                     : Array.Empty<CapriShadowLayerSettings>();
+                if (!painted && !dragging && microGlitchStartedAt >= 0 &&
+                    now - microGlitchStartedAt < 670 &&
+                    desktopAnimations.HasClip(microGlitchClip))
+                {
+                    painted = desktopAnimations.Draw(g, microGlitchClip,
+                        now - microGlitchStartedAt,
+                        ClipDisplayHeight(microGlitchClip, scenePose),
+                        Width, Height,
+                        flipHorizontal: sceneSeated
+                            ? lastFacingDirection == -1
+                            : AvatarWalkController.FlipStanding(lastFacingDirection));
+                }
                 if (dragging && dragDangle &&
                     desktopAnimations.HasClip("dangle"))
                 {
