@@ -221,6 +221,7 @@ def scoped_social_history(history: list[dict], prompt: str = "") -> list[dict]:
     text = prev_reply["content"].strip()
     if (
         not text or len(text) > 240 or "\n" in text or "\r" in text
+        or "://" in text or "www." in text.casefold()
         or _UNSAFE_ASSISTANT_REFERENCE.search(text)
         or not _GAME_MENTION.search(text)
         or re.search(r"(?m)^\s*(?:\d+[.)]|[-*]\s)", text)
