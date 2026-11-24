@@ -52,7 +52,8 @@ class SocialCalibrationTests(unittest.TestCase):
         ]
         unchanged = [dict(turn) for turn in prior]
         hint = self.ai._social_context_hint(prior, "Aku lagi bosan", "chat")
-        self.assertIn("TUJUAN GILIRAN", hint)
+        self.assertIn("GILIRAN INI PENGGUNA BOSAN", hint)
+        self.assertIn("tanpa wawancara", hint)
         self.assertEqual(prior, unchanged)
 
     def test_legacy_and_cloud_retain_empty_guidance(self):
