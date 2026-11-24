@@ -273,7 +273,7 @@ def _process_public_concept_turn(ai, current: GroqChatState, text: str,
 
 
 def process_typed_turn(ai, text: str, *, cloud=None, now=None,
-                       concept_cloud=None, trusted_terminal=False) -> tuple[str, str]:
+                       concept_cloud=None) -> tuple[str, str]:
     """Return (answer, backend); no automatic retries or permission changes."""
     current = state(ai)
     if not current.active:
@@ -294,7 +294,8 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         from satou.core.groq_public_concept_h39 import canonical_public_concept
         exact = canonical_public_concept(text)
         flexible = None
-        if (exact is None and trusted_terminal is True
+        from satou.core.groq_terminal_scope_h39 import in_trusted_groq_terminal_turn
+        if (exact is None and in_trusted_groq_terminal_turn()
                 and current.public_concept_active
                 and current.public_paraphrase_active
                 and getattr(ai.settings, "groq_public_concept_enabled", False) is True
