@@ -1,3 +1,14 @@
+## H39-B3.28c — Guarded public paraphrases (2026-11-24; Windows validation pending)
+
+Owner confirmed H39-B3.28b1 CLI bug fixed: focused 6/6, public-concept family 23/23, all H39 316/316, H21 full 2707 (2 skipped), and live `/groq-concept on/status/off` no longer printed `Command tidak dikenal`. This closes B3.28b/B3.28b1 technical validation on observed paths.
+
+New branch `feature/s13-h39b328c-guarded-public-paraphrase` adds guarded, terminal-only recognition for natural Indonesian paraphrases of the same **four fixed public concept questions**, while the final Groq HTTPS payload remains exactly the source-controlled public question plus fixed public system instruction. The original normal `cloud_text_allowed` filter and final public-concept provider allowlist are unchanged. Trust is scoped by `trusted_groq_terminal_turn` inside CLI, and requires `SATOU_GROQ_CONCEPT_PARAPHRASE_ENABLED=true` plus `/groq-concept flex on` in addition to existing opt-in `SATOU_GROQ_CHAT_ENABLED` and `SATOU_GROQ_PUBLIC_CONCEPT_ENABLED` with both `/groq-mode on` and `/groq-concept on`.
+
+Unknown/device-specific/private or mixed requests stay Qwen-local. Off/reset/variant switching revoke the flexible permission and do not bypass cooldown. New isolated tests, command dispatcher checks, and offline preview are in `tests/test_h39b328c_guarded_public_paraphrase.py` and `scripts/preview_public_paraphrases_h39.py`; details in `docs/S13_H39B328C_GUARDED_PUBLIC_PARAPHRASE.md`.
+
+**Windows focused/H39/H21 regression and live tests of B3.28c remain pending.** This is still a finite safe grammar, not broad free-form public question authorization, and does not enable real screen/camera/file/SQLite upload or tool access. Later stages may explore one-time consented open educational queries, but must preserve provenance and avoid promoting the shadow regex into network authority.
+
+---
 ## H39-B3.28b1 — `/groq-concept on` CLI dispatch fix (2026-11-24; Windows verification pending)
 
 Owner verified B3.28b Windows tests: preview 4/4 canonical + 4/4 rejected edge cases, focused 17/17, all H39 310/310, H21 full 2701 tests (2 skipped) OK. Live Groq served two canonical conceptual questions (`groq-public-concept`), while a user-specific screen question and disabled-mode concept stayed Qwen-local. There was one observable CLI bug: `/groq-concept on` printed an activation message followed by `Command tidak dikenal, ketik /help`.
