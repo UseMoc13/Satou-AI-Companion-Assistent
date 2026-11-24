@@ -2097,6 +2097,86 @@ internal sealed class SettingsForm : Form
             "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
             lipMode, 108));
 
+        panel.Controls.Add(TextLine("CAPRI MODERN · SHADOW / AFTERIMAGE", 30, true));
+        panel.Controls.Add(TextLine(
+            "Bayangan mengikuti frame dan gerakan Capri. Selalu tampil saat sprite terlihat (bukan timer glitch); warna, opacity, dan jumlah lapisan dapat diatur. Nilai awal lebih halus.", 92));
+        bool syncingShadow = false;
+        var shadowColor = new Button {
+            Width = 118, Height = 32, FlatStyle = FlatStyle.Flat,
+            ForeColor = Foreground
+        };
+        void RefreshShadowColor()
+        {
+            var color = CapriShadowStyle.ParseColor(getBehavior().CapriShadowColor);
+            shadowColor.BackColor = color;
+            shadowColor.ForeColor = (color.R * 299 + color.G * 587 + color.B * 114) / 1000 < 150
+                ? Color.White : Color.Black;
+            shadowColor.Text = getBehavior().CapriShadowColor;
+            shadowColor.FlatAppearance.BorderColor = Border;
+        }
+        RefreshShadowColor();
+        shadowColor.Click += (_, _) => {
+            using var dialog = new ColorDialog {
+                Color = CapriShadowStyle.ParseColor(getBehavior().CapriShadowColor),
+                FullOpen = true, AnyColor = true
+            };
+            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            setBehavior(getBehavior() with {
+                CapriShadowColor = CapriShadowStyle.ToHex(dialog.Color)
+            });
+            RefreshShadowColor();
+        };
+        panel.Controls.Add(SettingRow("Warna bayangan",
+            "Pilih warna melalui Color Picker Windows. Disimpan sebagai #RRGGBB lokal untuk Capri Modern.",
+            shadowColor, 102));
+
+        NumericUpDown ShadowNumber(int min, int max, int value,
+            Func<BehaviorPreferences, int, BehaviorPreferences> update)
+        {
+            var control = new NumericUpDown {
+                Minimum = min, Maximum = max, Increment = 1,
+                Value = value, Width = 118, Height = 30,
+                BackColor = Surface, ForeColor = Foreground
+            };
+            DarkNative(control);
+            control.ValueChanged += (_, _) => {
+                if (!syncingShadow)
+                    setBehavior(update(getBehavior(), (int)control.Value));
+            };
+            return control;
+        }
+        var shadowOpacity = ShadowNumber(0, CapriShadowStyle.MaximumOpacity,
+            getBehavior().CapriShadowOpacity,
+            (p, v) => p with { CapriShadowOpacity = v });
+        panel.Controls.Add(SettingRow("Opacity bayangan (%)",
+            "0 menyembunyikan efek. 8% default; tiap lapisan tambahan dibuat semakin transparan.",
+            shadowOpacity, 93));
+        var shadowLayers = ShadowNumber(1, CapriShadowStyle.MaximumLayers,
+            getBehavior().CapriShadowLayers,
+            (p, v) => p with { CapriShadowLayers = v });
+        panel.Controls.Add(SettingRow("Jumlah bayangan",
+            "1–4 lapisan di belakang sprite. Banyak lapisan dapat meningkatkan beban render.",
+            shadowLayers, 90));
+        var resetShadow = MakeButton("Reset bayangan", (_, _) => {
+            syncingShadow = true;
+            try
+            {
+                setBehavior(getBehavior() with {
+                    CapriShadowColor = CapriShadowStyle.DefaultColor,
+                    CapriShadowOpacity = CapriShadowStyle.DefaultOpacity,
+                    CapriShadowLayers = CapriShadowStyle.DefaultLayers
+                });
+                shadowOpacity.Value = getBehavior().CapriShadowOpacity;
+                shadowLayers.Value = getBehavior().CapriShadowLayers;
+                RefreshShadowColor();
+            }
+            finally { syncingShadow = false; }
+        });
+        resetShadow.Width = 118;
+        panel.Controls.Add(SettingRow("Reset shadow",
+            "Kembalikan warna, transparansi dan jumlah shadow ke nilai awal.",
+            resetShadow, 80));
+
         var animateLeave = new CheckBox {
             Text = "Aktif", Checked = getBehavior().AnimateDockExit,
             AutoSize = true, BackColor = Surface, ForeColor = Foreground
