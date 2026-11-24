@@ -88,7 +88,8 @@ class ReceiptLedger:
     def __init__(self):
         self._pending: dict[str, PendingOperation] = {}
         self._receipts: dict[str, RuntimeReceipt] = {}
-        self._closed_turns: set[EvidenceScope] = set()
+        self._active_scope: EvidenceScope | None = None
+        self._closed: bool = False
 
     def begin_operation(
         self, scope: EvidenceScope, domain: EvidenceDomain,
@@ -101,10 +102,14 @@ class ReceiptLedger:
         if type(scope) is not EvidenceScope or type(domain) is not EvidenceDomain:
             raise TypeError("typed scope and domain required")
         _require_id(approval_id, "approval_id")
-        if scope in self._closed_turns:
-            raise ValueError("closed turn cannot start another operation")
+        if self._closed:
+            raise ValueError("closed ledger cannot start another operation")
+        if self._active_scope is not None and scope != self._active_scope:
+            raise ValueError("one receipt ledger can serve only one turn and character")
         if len(self._pending) + len(self._receipts) >= _MAX_RECORDS:
             raise ValueError("in-memory receipt capacity reached")
+        if self._active_scope is None:
+            self._active_scope = scope
         operation_id = token_urlsafe(18)
         operation = PendingOperation(operation_id, scope, domain, approval_id)
         self._pending[operation_id] = operation
@@ -123,8 +128,8 @@ class ReceiptLedger:
             raise TypeError("typed operation and execution status required")
         if self._pending.get(operation.operation_id) is not operation:
             raise ValueError("unknown, forged, replayed or completed operation")
-        if operation.scope in self._closed_turns:
-            raise ValueError("turn has ended")
+        if self._closed or operation.scope != self._active_scope:
+            raise ValueError("turn has ended or operation scope changed")
         if status is ExecutionStatus.SUCCEEDED:
             if (type(source_ref) is not str or ":" not in source_ref
                     or source_ref.split(":", 1)[0] != operation.domain.value
@@ -151,7 +156,7 @@ class ReceiptLedger:
         """Only matching successful operations are recorded, not content truth."""
         if type(scope) is not EvidenceScope or type(domain) is not EvidenceDomain:
             return False
-        if scope in self._closed_turns:
+        if self._closed or self._active_scope != scope:
             return False
         if receipt is not None:
             return self._matches(receipt, scope, domain)
@@ -174,24 +179,22 @@ class ReceiptLedger:
         )
 
     def end_turn(self, scope: EvidenceScope) -> None:
-        """Revoke all results from this turn; never reuse on another turn."""
+        """Revoke all turn results and close this single-turn ledger."""
         if type(scope) is not EvidenceScope:
             raise TypeError("typed scope required")
-        self._pending = {
-            key: value for key, value in self._pending.items()
-            if value.scope != scope
-        }
-        self._receipts = {
-            key: value for key, value in self._receipts.items()
-            if value.scope != scope
-        }
-        self._closed_turns.add(scope)
-
-    def reset(self) -> None:
-        """Discard all proof metadata, e.g. on session/character change."""
+        if self._active_scope is not None and scope != self._active_scope:
+            raise ValueError("cannot close a different turn")
         self._pending.clear()
         self._receipts.clear()
-        self._closed_turns.clear()
+        self._active_scope = scope
+        self._closed = True
+
+    def reset(self) -> None:
+        """Discard all proof metadata; never preserves a verified receipt."""
+        self._pending.clear()
+        self._receipts.clear()
+        self._active_scope = None
+        self._closed = False
 
     def stats(self) -> tuple[int, int]:
         """Anonymous counts only. Do not serialize receipts or identifiers."""
