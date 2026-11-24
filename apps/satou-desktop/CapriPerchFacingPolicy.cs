@@ -7,6 +7,16 @@ internal static class CapriPerchFacingPolicy
     internal static int Resolve(int mode, int prior) => mode switch {
         1 => -1, 2 => 1, _ => prior is -1 or 1 ? prior : -1
     };
+    // Edge seating is spatial: the left ledge must face left and the right
+    // ledge must face right, regardless of the last walking direction.
+    // Auto edge preserves the user's separate explicit facing preference.
+    internal static int ResolveForSeat(int edgeMode, int facingMode, int prior) =>
+        edgeMode switch {
+            1 => -1,
+            2 => 1,
+            _ => Resolve(facingMode, prior)
+        };
+
     internal static bool FlipPerch(int facing) => facing == -1;
     // Artist-provided _flipped strips are NOT pre-mirrored. Select their
     // alternate art when present, then still mirror at drawing time.
