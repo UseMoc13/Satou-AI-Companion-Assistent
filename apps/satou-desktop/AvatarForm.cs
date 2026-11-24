@@ -911,6 +911,9 @@ public sealed class AvatarForm : Form
                 break;
 
             case AvatarRadialCategory.Productivity:
+                Add("Workspace", "Console model",
+                    "Buka console Satou bertab (bukan PowerShell)",
+                    () => OpenProductivityPanel("terminal"), CanOpenToolWorkspace);
                 Add("Produktivitas lokal", "Calendar", "Baca agenda bulan ini",
                     () => OpenProductivityPanel("calendar"), CanOpenProductivity);
                 Add("Produktivitas lokal", "Notes", "Baca catatan lokal",
@@ -2357,6 +2360,13 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
+    // A tool workspace can be visible while the model speaks; backend
+    // permissions and the existing typed IPC still govern tool execution.
+    private bool CanOpenToolWorkspace() =>
+        assistantEnabled && managedPack != null && !closing &&
+        pendingCharacterSwitch == null && pendingStudioRequest == null &&
+        chatPanel is { IsDisposed: false, CanSwitchCharacter: true };
+
     // H35-E: read-only Productivity navigation. GUI cannot touch SQLite.
     private bool CanOpenProductivity() =>
         assistantEnabled && managedPack != null && !closing &&
@@ -2379,9 +2389,12 @@ public sealed class AvatarForm : Form
 
     private void OpenProductivityPanel(string category)
     {
-        if (!CanOpenProductivity()) return;
+        if (category == "terminal") {
+            if (!CanOpenToolWorkspace()) return;
+        }
+        else if (!CanOpenProductivity()) return;
         productivityWorkspace ??= new ProductivityWorkspace(
-            SendProductivityRequest, () => Bounds);
+            SendProductivityRequest, () => Bounds, SendTypedChat);
         productivityWorkspace.OpenCategory(category);
     }
 
@@ -2936,6 +2949,9 @@ public sealed class AvatarForm : Form
                                     Environment.TickCount64);
                                 if (packId == "capri-desktop") Invalidate();
                             }
+                            if (packetType is "chat.result" or "chat.error")
+                                productivityWorkspace?.ApplyChatResult(
+                                    requestId, response, packetType == "chat.error");
                             if (chatPanel == null) return;
                             switch (packetType)
                             {
