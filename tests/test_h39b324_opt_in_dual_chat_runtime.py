@@ -72,6 +72,17 @@ class DualModelChatRuntimeTests(unittest.TestCase):
         self.assertIsNone(select_chat_backend(
             ai, backend="chat", runtime_backend="chat", ordinary_turn=False))
 
+    def test_existing_tool_provider_is_never_replaced(self):
+        ai = FakeAssistant()
+        original_client = ai.local
+        choose_mode(ai, "companion")
+        with patch("satou.core.dual_model_chat_runtime_h39.Ollama") as Client:
+            Client.return_value.base_url = "http://127.0.0.1:11435"
+            select_chat_backend(ai, backend="chat", runtime_backend="chat")
+        self.assertIs(ai.local, original_client)
+        choose_mode(ai, "assistant")
+        self.assertIs(ai.local, original_client)
+
     def test_off_restores_legacy_in_memory(self):
         ai = FakeAssistant()
         choose_mode(ai, "assistant")
