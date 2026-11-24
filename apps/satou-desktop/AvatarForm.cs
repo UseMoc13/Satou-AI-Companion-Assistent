@@ -178,6 +178,8 @@ public sealed class AvatarForm : Form
     private long physicsSeatAt = -1;
     private IntPtr physicsSeatForeground;
     private int physicsSupportMisses;
+    private bool physicsSeatOverlapInitialized;
+    private bool physicsSeatPreviousOverlap;
     private long dropRestDue = -1, holdRestProbeAt = -1;
     private bool holdRestSettled;
     private Point dropRestOrigin, dropRestPointer;
@@ -1328,6 +1330,8 @@ public sealed class AvatarForm : Form
         physicsSeatAt = -1;
         physicsSeatForeground = IntPtr.Zero;
         physicsSupportMisses = 0;
+        physicsSeatOverlapInitialized = false;
+        physicsSeatPreviousOverlap = false;
         CancelSceneTeleport();
         if (returnToDock && wasSeated && Visible && !closing)
         {
@@ -1786,19 +1790,32 @@ public sealed class AvatarForm : Form
         physicsSeatAt = now;
         physicsSeatForeground = CompanionWindowSurfaces.ForegroundHandle();
         physicsSupportMisses = 0;
+        physicsSeatOverlapInitialized = false;
+        physicsSeatPreviousOverlap = false;
         scenePoseUntil = -1; // persistent until genuine support loss/event
         nextSurfaceCheck = now + 200;
     }
 
     private bool NewlyCoveredPhysicsSeat(long now, bool overlapping)
     {
-        if (!physicsSeatActive) return false;
+        if (!physicsSeatActive || now - physicsSeatAt <
+            CapriSeatStabilityPolicy.MinimumSeatMs) return false;
         IntPtr current = CompanionWindowSurfaces.ForegroundHandle();
-        if (!CapriSeatStabilityPolicy.NewlyObstructed(
-            physicsSeatAt, now, physicsSeatForeground, current, overlapping))
+        // Establish a post-landing baseline. Existing overlapping windows
+        // should not undo a newly seated pose on the first physics tick.
+        if (!physicsSeatOverlapInitialized)
+        {
+            physicsSeatOverlapInitialized = true;
+            physicsSeatPreviousOverlap = overlapping;
+            physicsSeatForeground = current;
             return false;
+        }
+        bool newlyObstructed = CapriSeatStabilityPolicy.NewlyObstructed(
+            physicsSeatAt, now, physicsSeatForeground, current, overlapping,
+            physicsSeatPreviousOverlap);
+        physicsSeatPreviousOverlap = overlapping;
         physicsSeatForeground = current;
-        return true;
+        return newlyObstructed;
     }
 
     // Explorer refreshes and minimized-window geometry can briefly report
