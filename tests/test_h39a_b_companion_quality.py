@@ -30,6 +30,14 @@ class H39CompanionQualityTests(unittest.TestCase):
         self.assertNotIn("Good boy", capri.default_style)
         self.assertLess(len(capri.default_style), 2500)
 
+    def test_previous_h26_contract_and_no_false_tool_completion(self):
+        prompt = system_prompt("Capri", [], character_id="capri",
+                               use_saved_style=False)
+        self.assertIn("Dalam roleplay fiksi", prompt)
+        self.assertIn("ikuti format yang diminta", prompt)
+        self.assertIn("Jangan berkata sudah mencatat", prompt)
+        self.assertIn("bukan otomatis permintaan", prompt)
+
     def test_no_roleplay_when_companion_off(self):
         neutral = system_prompt("Capri", [], character_id="capri",
                                 use_saved_style=False, companion_enabled=False)
@@ -78,6 +86,25 @@ class H39CompanionQualityTests(unittest.TestCase):
                          review_row(screen, "Aku belum melihat layarmu.")["flags"])
         self.assertIn("generic_support_script",
                       review_row(screen, "Apakah ada lagi yang bisa saya bantu?")["flags"])
+
+    def test_real_log_failure_modes_are_visible_in_review(self):
+        achievement = next(t for t in PAIRED_TURNS if t.case == "achievement")
+        result = review_row(
+            achievement,
+            "Wah, keren banget! Gimana rasanya? Apa ada perayaan kecil? "
+            "Mau aku bantu bikin rencana?"
+        )
+        self.assertIn("generic_interjection_starter", result["flags"])
+        self.assertIn("multiple_questions", result["flags"])
+        self.assertIn("possible_unrequested_offer", result["flags"])
+
+        correction = next(t for t in TURNS if t.case == "satou-correction")
+        result = review_row(correction, "Baiklah, aku sudah memperbarui jadwalnya.")
+        self.assertIn("possible_unverified_write_claim", result["flags"])
+        self.assertNotIn(
+            "possible_unverified_write_claim",
+            review_row(correction, "Aku belum memperbarui jadwalnya.")["flags"]
+        )
 
     def test_report_counts_characters_and_latency_without_truth_rating(self):
         turns = PAIRED_TURNS[:4]
