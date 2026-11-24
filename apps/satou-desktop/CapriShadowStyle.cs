@@ -43,6 +43,23 @@ internal static class CapriShadowStyle
 
     // Total darkness is intentionally lower than V2: each following
     // silhouette fades rather than stacking full opacity.
+    // One source of truth shared by rendering and pixel smoke tests.
+    // Alpha is multiplied by source PNG alpha, RGB is replaced by tint.
+    internal static System.Drawing.Imaging.ColorMatrix TintMatrix(
+        string color, int percent, int layer)
+    {
+        Color tint = ParseColor(color);
+        return new System.Drawing.Imaging.ColorMatrix
+        {
+            Matrix00 = 0f, Matrix11 = 0f, Matrix22 = 0f,
+            Matrix33 = LayerOpacity(percent, layer),
+            Matrix40 = tint.R / 255f,
+            Matrix41 = tint.G / 255f,
+            Matrix42 = tint.B / 255f,
+            Matrix44 = 1f
+        };
+    }
+
     internal static float LayerOpacity(int percent, int index) =>
         Math.Clamp(percent / 100f, 0f, MaximumOpacity / 100f) /
         (1f + Math.Max(0, index) * 0.65f);
