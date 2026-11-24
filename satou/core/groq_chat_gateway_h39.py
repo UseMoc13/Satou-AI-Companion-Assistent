@@ -49,6 +49,8 @@ class GroqChatState:
     intent_shadow_overblocked_concepts: int = 0
     public_concept_active: bool = False
     public_concept_successes: int = 0
+    public_paraphrase_active: bool = False
+    public_paraphrase_successes: int = 0
 
 
 def state(ai) -> GroqChatState:
@@ -83,6 +85,8 @@ def _clear_session_qa(current: GroqChatState) -> None:
 def _clear_public_concept(current: GroqChatState) -> None:
     current.public_concept_active = False
     current.public_concept_successes = 0
+    current.public_paraphrase_active = False
+    current.public_paraphrase_successes = 0
 
 
 def _clear_intent_shadow(current: GroqChatState) -> None:
@@ -224,11 +228,12 @@ def process_local_only_turn(ai, text: str) -> tuple[str, str]:
 
 
 def _process_public_concept_turn(ai, current: GroqChatState, text: str,
-                                 *, concept_cloud=None, now=None) -> tuple[str, str]:
+                                 *, canonical: str | None = None,
+                                 concept_cloud=None, now=None) -> tuple[str, str]:
     """One separately approved canonical question, no history or tools."""
     from satou.core.groq_public_concept_h39 import build_public_concept_messages
     messages = build_public_concept_messages(
-        getattr(ai.settings, "character_id", ""), text,
+        getattr(ai.settings, "character_id", ""), canonical or text,
     )
     # Public-only requests must never carry earlier general chat context.
     current.history.clear()
@@ -257,6 +262,8 @@ def _process_public_concept_turn(ai, current: GroqChatState, text: str,
     # Groq history. Keep QA social counters separate from concept usage.
     current.history.clear()
     current.public_concept_successes += 1
+    if canonical is not None:
+        current.public_paraphrase_successes += 1
     value = result.get("total_tokens")
     current.last_total_tokens = (
         value if type(value) is int and value >= 0 else None
@@ -266,7 +273,7 @@ def _process_public_concept_turn(ai, current: GroqChatState, text: str,
 
 
 def process_typed_turn(ai, text: str, *, cloud=None, now=None,
-                       concept_cloud=None) -> tuple[str, str]:
+                       concept_cloud=None, trusted_terminal=False) -> tuple[str, str]:
     """Return (answer, backend); no automatic retries or permission changes."""
     current = state(ai)
     if not current.active:
@@ -285,14 +292,24 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None,
         # Only fixed public templates have a narrowly reviewed exception.
         # An ordinary fake transport must not accidentally trigger LIVE HTTP.
         from satou.core.groq_public_concept_h39 import canonical_public_concept
+        exact = canonical_public_concept(text)
+        flexible = None
+        if (exact is None and trusted_terminal is True
+                and current.public_concept_active
+                and current.public_paraphrase_active
+                and getattr(ai.settings, "groq_public_concept_enabled", False) is True
+                and getattr(ai.settings, "groq_concept_paraphrase_enabled", False) is True):
+            from satou.core.groq_public_paraphrase_h39 import resolve_public_paraphrase
+            flexible = resolve_public_paraphrase(text)
         eligible = (
             current.public_concept_active
             and getattr(ai.settings, "groq_public_concept_enabled", False) is True
-            and canonical_public_concept(text) is not None
+            and (exact is not None or flexible is not None)
         )
         if eligible and (cloud is None or concept_cloud is not None):
             return _process_public_concept_turn(
-                ai, current, text, concept_cloud=concept_cloud, now=now,
+                ai, current, text, canonical=flexible,
+                concept_cloud=concept_cloud, now=now,
             )
         # All other device mentions and personal data stay on local Qwen.
         return _local_fallback(ai, text), "qwen-local-privacy"
@@ -378,6 +395,8 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
              f"qa_token_turns={current.qa_known_token_turns}; "
              f"public_concepts={'on' if current.public_concept_active else 'off'}; "
              f"concept_successes={current.public_concept_successes}; "
+             f"paraphrases={'on' if current.public_paraphrase_active else 'off'}; "
+             f"paraphrase_successes={current.public_paraphrase_successes}; "
              "tidak mengubah izin tool.")
         return True
     if len(parts) != 2 or parts[1] not in ("on", "off", "reset"):
@@ -484,13 +503,41 @@ def handle_groq_concept_command(command: str, ai, *, emit=print) -> bool:
              + ("aktif" if current.public_concept_active else "nonaktif")
              + "; allowlist=" + str(public_concept_count())
              + "; successes=" + str(current.public_concept_successes)
-             + "; fixed public prompts only; no device permissions.")
+             + "; paraphrases=" + ("on" if current.public_paraphrase_active else "off")
+             + "; paraphrase_successes=" + str(current.public_paraphrase_successes)
+             + "; fixed canonical prompts only; no device permissions.")
+        return True
+    if len(parts) == 3 and parts[1] == "flex":
+        if parts[2] == "off":
+            current.public_paraphrase_active = False
+            emit("[Satou] Public concept paraphrase dinonaktifkan.")
+            return True
+        if parts[2] == "status":
+            emit("[Satou] Public concept paraphrase "
+                 + ("aktif" if current.public_paraphrase_active else "nonaktif")
+                 + "; successes=" + str(current.public_paraphrase_successes)
+                 + "; never uploads free-text or device data.")
+            return True
+        if parts[2] != "on":
+            emit("[Satou] Format: /groq-concept flex [on|off|status]")
+            return True
+        if not (current.active and current.public_concept_active):
+            emit("[Satou] Aktifkan /groq-mode on dan /groq-concept on dahulu.")
+            return True
+        if getattr(ai.settings, "groq_concept_paraphrase_enabled", False) is not True:
+            emit("[Satou] Set SATOU_GROQ_CONCEPT_PARAPHRASE_ENABLED=true dahulu.")
+            return True
+        current.public_paraphrase_active = True
+        emit("[Satou] Parafrase konsep publik aktif untuk chat terminal ini. "
+             "Hanya pertanyaan kanonis publik yang dikirim ke Groq.")
         return True
     if len(parts) != 2 or parts[1] not in ("on", "off"):
-        emit("[Satou] Format: /groq-concept [on|off|status]")
+        emit("[Satou] Format: /groq-concept [on|off|status] atau "
+             "/groq-concept flex [on|off|status]")
         return True
     if parts[1] == "off":
         current.public_concept_active = False
+        current.public_paraphrase_active = False
         emit("[Satou] Public concept cloud routing dinonaktifkan.")
         return True
     if getattr(ai.settings, "groq_public_concept_enabled", False) is not True:
@@ -500,6 +547,7 @@ def handle_groq_concept_command(command: str, ai, *, emit=print) -> bool:
         emit("[Satou] Aktifkan /groq-mode on dahulu.")
         return True
     current.public_concept_active = True
+    current.public_paraphrase_active = False
     emit("[Satou] Public concept routing aktif. Hanya empat pertanyaan "
          "template publik yang cocok persis dapat dikirim ke Groq. "
          "Tidak mengirim kamera, screenshot nyata, isi file, atau memori. "
