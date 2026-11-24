@@ -34,7 +34,8 @@ internal static class CapriLandingGeometry
     // Icon and dock are narrower than application windows. Use the native
     // seated hip anchor without changing the 196x384 Capri perch clip.
     internal static bool TrySeat(Rectangle ledge, Rectangle screen, Size actor,
-        int displayHeight, int centerX, out Point location)
+        int displayHeight, int centerX, out Point location,
+        int edgePadding = -1)
     {
         location = Point.Empty;
         if (ledge.Width < 28 || ledge.Height < 8 ||
@@ -43,8 +44,10 @@ internal static class CapriLandingGeometry
         // Keep the visible perched body near the ledge instead of letting
         // a transparent form's center hang far outside window/icon edges.
         // Small icons clamp naturally to their midpoint.
-        int visualPadding = Math.Min(ledge.Width / 2,
-            Math.Max(10, (int)Math.Round(displayHeight * .24)));
+        int visualPadding = edgePadding >= 0
+            ? Math.Min(ledge.Width / 2, Math.Clamp(edgePadding, 0, 100))
+            : Math.Min(ledge.Width / 2,
+                Math.Max(10, (int)Math.Round(displayHeight * .24)));
         int center = Math.Clamp(centerX,
             ledge.Left + visualPadding, ledge.Right - visualPadding);
         int left = Math.Clamp(center - actor.Width / 2,
