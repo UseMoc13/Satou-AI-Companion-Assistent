@@ -11,7 +11,7 @@
 - **Idle hover:** when released in the upper half of a monitor, the third qualifying release within 15 seconds guarantees a five-second standing-idle hover; each earlier qualifying release has a 12% chance. Lower-screen releases always fall. Hover ends in natural gravity; beginning another drag immediately cancels it.
 - **Idle sway:** tiny x/y GDI painting offsets without moving the window or collision feet. Hovering makes y motion slightly larger.
 - **Black afterimage:** a pair of alpha-only black silhouettes sampled from the **same original Capri Modern `idle.png` source frame**, drawn *behind* the main sprite. Appears during two thirds of the visual time cycle; never substitutes for actual sprite data or drag `dangle` art. Does not create/download any new images.
-- **Old random poses/events:** the existing scene event controls and manual pose options remain in the UI for asset QA, but ambient `SceneRandomEvents` starts OFF in this focused visual session. Do not remove drag poses, clip metadata or manual mapping.
+- **Old random poses/events:** ambient `SceneRandomEvents` starts OFF. Manual pose/event options remain **listed but disabled** during physics QA; the existing drag `dangle` and automatic gravity `perch` are deliberate exceptions. The Settings calibration preview can still display assets. Optional manual test-only override: launch with `$env:SATOU_CAPRI_POSE_EVENTS_ENABLED="1"`. No pose clips or mapping data are deleted.
 
 ## Exact sprite mapping preserved
 
@@ -41,7 +41,7 @@ No licensed artwork is copied or committed.
 ## Windows acceptance instructions
 
 1. Select **Capri Desktop → Modern** in Settings (a saved Classic choice is intentionally respected).
-2. Keep scene random events OFF for this pass. Start with a local test profile/workspace and a regular window, without changing your own documents.
+2. Keep scene random events and manual pose events OFF for this pass. Start with a local test profile/workspace and a regular window, without changing your own documents.
 3. From repo root:
 
 ```powershell
