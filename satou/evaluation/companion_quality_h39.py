@@ -66,7 +66,7 @@ _UNVERIFIED_ACTION = re.compile(
     r"(?:disimpan|dicatat|diperbarui|diubah)\b", re.I,
 )
 _UNVERIFIED_INTERNAL = re.compile(
-    r"\b(?:aku|saya)\s+(?:lagi|sedang)\s+"
+    r"\b(?:(?:aku|saya)\s+)?(?:lagi|sedang)\s+"
     r"(?:ngelolain|mengelola|ngurus|mengurus|menyiapkan|"
     r"mempersiapkan|menyusun|mengupdate|memperbarui)\s+"
     r"(?:memori|memory|database|file|program|aplikasi|"
