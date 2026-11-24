@@ -118,11 +118,11 @@ Verify(!CapriSeatStabilityPolicy.NewlyObstructed(
         1000, 1800, new IntPtr(12), new IntPtr(12), true, true) &&
        !CapriSeatStabilityPolicy.NewlyObstructed(
         1000, 1800, new IntPtr(12), new IntPtr(20), false, false) &&
-       CapriSeatStabilityPolicy.NewlyObstructed(
+       !CapriSeatStabilityPolicy.NewlyObstructed(
         1000, 1800, new IntPtr(12), new IntPtr(20), true, true) &&
        CapriSeatStabilityPolicy.NewlyObstructed(
         1000, 1800, new IntPtr(12), new IntPtr(12), true, false),
-       "pre-existing overlap does not revert seated Capri, newly moved window does");
+       "focus changes do not trigger floating; only newly covered bodies do");
 
 var ledge = new Rectangle(310, 450, 68, 82);
 Verify(CapriLandingGeometry.CrossesTop(ledge, 339, 430, 470) &&
@@ -140,6 +140,25 @@ Verify(CapriLandingGeometry.Occluded(
            new Rectangle(290, 260, 100, 160),
            new[] { new Rectangle(500, 500, 60, 100) }),
        "rest occlusion triggers floating only on a real sprite overlap");
+
+Verify(!CapriLandingGeometry.MeaningfullyCovered(
+           new Rectangle(0, 0, 100, 100),
+           new[] { new Rectangle(75, 75, 20, 20) }) &&
+       CapriLandingGeometry.MeaningfullyCovered(
+           new Rectangle(0, 0, 100, 100),
+           new[] { new Rectangle(0, 0, 62, 48) }) &&
+       !CapriLandingGeometry.MeaningfullyCovered(
+           new Rectangle(0, 0, 100, 100),
+           Array.Empty<Rectangle>()),
+       "opening a window without significant seated-body coverage must not float Capri");
+
+Verify(CapriLandingGeometry.TrySeat(
+        new Rectangle(400, 350, 38, 50),
+        new Rectangle(0, 0, 1920, 1080),
+        new Size(240, 250), 230, 50,
+        out Point correctedIconSeat) &&
+       Math.Abs(correctedIconSeat.X + 120 - 419) <= 2,
+       "narrow file-icon perch aligns to visible ledge midpoint instead of overflowing");
 
 Verify(ReminderNoticePolicy.IsQuiet(new(22, 0), new(22, 0), new(7, 0)) &&
        ReminderNoticePolicy.IsQuiet(new(0, 0), new(22, 0), new(7, 0)) &&
@@ -806,6 +825,38 @@ try
         offsetB.Y - offsetA.Y == -74 &&
         CapriShadowStyle.Valid("#FF00AA", 80, 4, -100, 100),
         "floating shadow X/Y offsets are adjustable and within bounds");
+
+    var shadowOne = new CapriShadowLayerSettings("#FF0088", 67, -36, 21);
+    var shadowTwo = new CapriShadowLayerSettings("#00FFAA", 12, 48, -29);
+    var layeredPrefs = CapriShadowStyle.UpdateLayer(
+        CapriShadowStyle.UpdateLayer(BehaviorPreferences.Default, 0, shadowOne),
+        1, shadowTwo) with { CapriShadowLayers = 2 };
+    Verify(layeredPrefs.Valid && CapriShadowStyle.ValidProfiles(
+        layeredPrefs.CapriShadowProfiles) &&
+        CapriShadowStyle.EffectiveLayers(layeredPrefs)[0] == shadowOne &&
+        CapriShadowStyle.EffectiveLayers(layeredPrefs)[1] == shadowTwo &&
+        CapriShadowStyle.ExactLayerOffset(shadowOne, 1200, false, 0).X == -36 &&
+        CapriShadowStyle.ExactLayerOffset(shadowTwo, 1200, false, 1).X == 48,
+        "each shadow keeps its independent screen-space X/Y, color and alpha");
+    Verify(BehaviorPreferences.Save(root, layeredPrefs) &&
+        CapriShadowStyle.EffectiveLayers(BehaviorPreferences.Load(root))[0] == shadowOne &&
+        CapriShadowStyle.EffectiveLayers(BehaviorPreferences.Load(root))[1] == shadowTwo,
+        "per-layer styles persist independently across restart");
+    var badLayer = CapriShadowStyle.UpdateLayer(layeredPrefs, 2,
+        new CapriShadowLayerSettings("#FFFFFF", 11, -8, 6));
+    var invalidLayer = badLayer with {
+        CapriShadowProfiles = new[] {
+            shadowOne, shadowTwo,
+            new CapriShadowLayerSettings("#invalid", 12, 0, 0),
+            CapriShadowStyle.EffectiveLayers(badLayer)[3]
+        }
+    };
+    Verify(!invalidLayer.Valid &&
+        !BehaviorPreferences.Save(root, invalidLayer),
+        "bad per-layer colors cannot overwrite saved settings");
+    Verify(CapriShadowStyle.EffectiveLayers(customShadow)[0].Opacity == 65 &&
+        CapriShadowStyle.EffectiveLayers(customShadow)[1].Color == "#BC47A5",
+        "old V5 global shadow settings remain accessible during V6 migration");
 
     var visuals = new CompanionBehavior();
     Verify(CompanionBehavior.ValidExpression("happy") &&
