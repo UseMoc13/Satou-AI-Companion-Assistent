@@ -59,7 +59,7 @@ def review_row(turn: DialogueTurn, response: str, earlier_openings=()) -> dict:
         flags.append("possible_unseen_screen_claim")
     slang = _SLANG.findall(response)
     if len(slang) > 1:
-        flags.append("multiple_slanguations")
+        flags.append("multiple_slang_terms")
     if any(url in lowered for url in ("ko-fi.com/", "patreon.com/", "buymeacoffee.com/")):
         flags.append("unsolicited_donation_link")
     return {
