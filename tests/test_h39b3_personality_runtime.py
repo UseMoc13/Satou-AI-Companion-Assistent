@@ -202,7 +202,7 @@ class H39B3RuntimeTests(unittest.TestCase):
                                   emit=output.append), 0)
         model.assert_not_called()
         self.assertIn("legacy, experiment", "\n".join(output))
-        self.assertIn("Preview offline", "\n".join(output))
+        self.assertIn("preview offline", "\n".join(output))
 
 
 if __name__ == "__main__":
