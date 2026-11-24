@@ -58,6 +58,18 @@ def provider(messages):
 
 
 class PersonaABTests(unittest.TestCase):
+    def test_offline_preview_covers_both_characters_all_variants(self):
+        from scripts.preview_groq_personality_ab_h39 import main
+        output = []
+        with patch("urllib.request.urlopen", side_effect=AssertionError("HTTP called")):
+            self.assertEqual(main([], emit=output.append), 0)
+        modes = [line for line in output if "system_chars=" in line]
+        self.assertEqual(len(modes), 6)
+        self.assertTrue(any("char=satou variant=current" in x for x in modes))
+        self.assertTrue(any("char=capri variant=context-aware" in x for x in modes))
+        self.assertNotIn("PRIVATE", "\\n".join(output))
+        self.assertNotIn("GROQ_API_KEY=", "\\n".join(output))
+
     def test_variant_defaults_and_aliases(self):
         self.assertEqual(VARIANTS, ("current", "character-first", "context-aware"))
         for label, expected in (("A", CURRENT), ("b", CHARACTER_FIRST),
