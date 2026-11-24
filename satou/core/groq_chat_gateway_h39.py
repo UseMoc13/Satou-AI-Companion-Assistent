@@ -1,0 +1,201 @@
+"""H39-B3.27: explicit-consent typed-chat boundary, isolated from PC tools.
+
+Balanced preview: only user-typed, bounded chat; no screen/camera/file,
+memory retrieval, session logs or arbitrary model/tool output may be uploaded.
+The heuristic privacy guard is *not* a guarantee against all personal data.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import re
+from time import monotonic
+
+from satou.core.characters import character_profile
+from satou.providers.groq_preview_h39 import GroqPreviewError
+
+# Block obvious sensitive content and attempts to ask the cloud to ingest
+# device state. This is deliberately conservative, not a general PII detector.
+_CLOUD_DENY = re.compile(
+    r"(?i)(?:"
+    r"\b(?:password|passwd|passphrase|api[\s_-]?key|bearer|secret|token|otp|"
+    r"nik|nim|ktp|rekening|kartu\s+kredit|nomor\s+(?:telepon|hp)|"
+    r"alamat\s+rumah|dokumen|screenshot|screen|layar|kamera|camera|"
+    r"folder|berkas|file|lampiran|attachment|unggah|upload|"
+    r"download|database|rahasia|privat|pribadi)\b"
+    r"|gsk_[a-z0-9]+|sk-[a-z0-9_-]+"
+    r"|[a-z]:[\\/]|\\\\|/(?:home|users|mnt|etc)/"
+    r"|\.env\b|[\w.+-]+@[\w.-]+\.[a-z]{2,}"
+    r"|\b\d{8,}\b"
+    r")"
+)
+_LOCAL_URL = "http://127.0.0.1:11434"
+_LOCAL_MODEL = "qwen3.5:4b-q4_K_M"
+
+
+@dataclass
+class GroqChatState:
+    active: bool = False
+    history: list[dict] = field(default_factory=list)
+    cooldown_until: float = 0.0
+    last_failure: str = ""
+
+
+def state(ai) -> GroqChatState:
+    existing = getattr(ai, "_groq_chat_h39", None)
+    if isinstance(existing, GroqChatState):
+        return existing
+    new = GroqChatState()
+    ai._groq_chat_h39 = new
+    return new
+
+
+def _persona(ai) -> str:
+    char = getattr(ai.settings, "character_id", "")
+    profile = character_profile(char)  # only managed IDs allowed for opt-in
+    # Use a brief public character preset only; do NOT read settings.name
+    # custom profiles, saved history, project facts or personal style.
+    description = (
+        "hangat, tenang, singkat, dan tidak mengajukan pertanyaan berulang"
+        if char == "satou" else
+        "energik, playful dengan humor ringan, tetap ringkas dan empatik"
+    )
+    return (
+        f"Identitasmu {profile.display_name}, AI companion desktop. "
+        f"Berbahasa Indonesia. Gaya: {description}. "
+        "Jangan mengarang memori pengguna atau mengaku sudah melihat layar, "
+        "kamera, file, atau menjalankan tool. "
+        "Balas percakapan ini secara natural. Kamu tidak diberi akses perangkat."
+    )
+
+
+def start(ai) -> str:
+    if getattr(ai.settings, "groq_chat_enabled", False) is not True:
+        raise ValueError("Set SATOU_GROQ_CHAT_ENABLED=true untuk mengaktifkan preview.")
+    if getattr(ai.settings, "character_id", "") not in ("satou", "capri"):
+        raise ValueError("Pilih --character satou atau --character capri.")
+    from satou.core.dual_model_chat_runtime_h39 import enabled
+    if enabled(ai):
+        raise ValueError("Matikan /dual-mode off dahulu agar jalur model tidak ambigu.")
+    # Do not log keys or send a validation request at session startup.
+    import os
+    key = os.environ.get("GROQ_API_KEY", "")
+    if not key.startswith("gsk_") or len(key) < 16:
+        raise ValueError("GROQ_API_KEY belum tersedia atau formatnya tidak sesuai.")
+    active = state(ai)
+    active.active = True
+    active.history.clear()
+    active.cooldown_until = 0.0
+    active.last_failure = ""
+    return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
+
+
+def stop(ai) -> str:
+    active = state(ai)
+    active.active = False
+    active.history.clear()
+    active.cooldown_until = 0.0
+    active.last_failure = ""
+    return "Groq chat nonaktif; sesi cloud sementara dibersihkan."
+
+
+def cloud_text_allowed(text: str) -> bool:
+    if type(text) is not str or not 1 <= len(text) <= 450:
+        return False
+    if text != text.strip() or text.startswith(("/", "!")):
+        return False
+    if any(ord(c) < 32 for c in text):
+        return False
+    return _CLOUD_DENY.search(text) is None
+
+
+def _bounded_messages(ai, text: str) -> list[dict]:
+    session = state(ai)
+    # Only prior cloud-consented user messages and remote model responses
+    # are eligible for reuse; never import Assistant.history/SQLite memory.
+    history = session.history[-4:]
+    result = [{"role": "system", "content": _persona(ai)}]
+    for message in history:
+        if (type(message) is not dict or
+                message.get("role") not in ("user", "assistant") or
+                type(message.get("content")) is not str or
+                len(message["content"]) > 550):
+            raise ValueError("Unsafe in-memory cloud history")
+        result.append(dict(message))
+    result.append({"role": "user", "content": text})
+    return result
+
+
+def _local_fallback(ai, text: str) -> str:
+    from urllib.parse import urlsplit
+    from satou.evaluation.natural_dialogue import validate_loopback_url
+    actual = urlsplit(validate_loopback_url(ai.local.base_url))
+    if actual.scheme != "http" or actual.hostname != "127.0.0.1" or actual.port != 11434:
+        raise ValueError("Qwen fallback requires local Ollama at 127.0.0.1:11434")
+    return ai.local.chat(
+        _LOCAL_MODEL,
+        [{"role": "system", "content": _persona(ai)},
+         {"role": "user", "content": text}],
+        num_ctx=2048, max_tokens=160, keep_alive="10m",
+    )
+
+
+def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str]:
+    """Return (answer, backend); no automatic retries or permission changes."""
+    current = state(ai)
+    if not current.active:
+        raise ValueError("Groq chat belum aktif")
+    if not cloud_text_allowed(text):
+        # Never transmit even to the provider; local execution has no tool call.
+        return _local_fallback(ai, text), "qwen-local-privacy"
+    clock = monotonic() if now is None else now
+    if clock < current.cooldown_until:
+        return _local_fallback(ai, text), "qwen-local-cooldown"
+    if cloud is None:
+        from satou.providers.groq_chat_h39 import groq_chat
+        cloud = groq_chat
+    messages = _bounded_messages(ai, text)
+    try:
+        result = cloud(messages)
+        reply = result["answer"]
+        if type(reply) is not str or not reply.strip():
+            raise GroqPreviewError("invalid_response")
+    except GroqPreviewError as exc:
+        current.last_failure = exc.category
+        # Mark cooldown and discard remote-only context to avoid stale
+        # continuity and accidental re-upload of local fallback answers.
+        current.history.clear()
+        current.cooldown_until = clock + (
+            60 if exc.category == "rate_limited" else 30
+        )
+        return _local_fallback(ai, text), "qwen-local-" + exc.category
+    current.history.extend([{"role": "user", "content": text},
+                            {"role": "assistant", "content": reply[:550]}])
+    current.history = current.history[-4:]
+    current.last_failure = ""
+    return reply, "groq"
+
+
+def handle_groq_command(command: str, ai, *, emit=print) -> bool:
+    if not (command == "/groq-mode" or command.startswith("/groq-mode ")):
+        return False
+    parts = command.split()
+    if len(parts) == 1 or parts == ["/groq-mode", "status"]:
+        current = state(ai)
+        emit(f"[Satou] Groq chat {'aktif' if current.active else 'nonaktif'}; "
+             f"cloud_history_turns={len(current.history)//2}; "
+             f"last_failure={current.last_failure or 'none'}; "
+             "tidak mengubah izin tool.")
+        return True
+    if len(parts) != 2 or parts[1] not in ("on", "off"):
+        emit("[Satou] Format: /groq-mode [on|off|status]")
+        return True
+    try:
+        emit("[Satou] " + (start(ai) if parts[1] == "on" else stop(ai)))
+        if parts[1] == "on":
+            emit("[Satou] PENTING: pesan teks umum dalam sesi ini akan "
+                 "dikirim ke Groq. Jangan ketik rahasia atau data sensitif; "
+                 "penyaring otomatis tidak sempurna. "
+                 "Gunakan /groq-mode off untuk menghentikan.")
+    except ValueError as exc:
+        emit("[Satou] " + str(exc))
+    return True
