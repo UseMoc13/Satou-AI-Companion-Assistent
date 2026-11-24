@@ -1,4 +1,4 @@
-## Avatar V5 — Floating-Only Shadow & Contact Reliability (2026-11-25, Windows QA pending)
+## Avatar V5 — Permanent Shadow Controls & Contact Reliability (2026-11-25, Windows QA pending)
 
 Owner's V4 report: desktop build succeeded and **460 smoke checks passed**.
 Live visual acceptance still failed: shadow color/opacity controls were not
@@ -7,7 +7,7 @@ taskbar/dock perching did work; a window covering a seated Capri appeared
 to leave an ordinary idle, rather than always-on-top locked floating.
 
 Branch `feature/s13-avatar-v5-floating-shadow-surface-reliability`
-updates shadow to **floating idle only**, configurable tint/opacity 0–100%,
+restores permanent shadow across active Modern poses, with tint/opacity 0–100%,
 count and X/Y position via Settings, with saved backward-compatible values.
 It adds a consistent window landing/follow fallback, bounded Explorer
 icon POSITION fallback when ITEMRECT fails, bounded forgiving contact
