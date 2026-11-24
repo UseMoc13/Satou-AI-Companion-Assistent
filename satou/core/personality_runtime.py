@@ -295,19 +295,23 @@ def social_response_calibration(prompt: str) -> str:
                 "tanpa mengasumsikan pengguna sedang membahas game atau emosi. "
                 "Jangan awali 'Wah' dan jangan wajib bertanya.")
     if _BORE_STATEMENT.fullmatch(prompt):
-        return ("\nGILIRAN INI PENGGUNA BOSAN: Tanggapi kebosanan dengan "
-                "satu reaksi ringan yang spesifik; tidak perlu menanyakan "
-                "dua hal sekaligus atau membuka dengan 'Wah'.")
+        return ("\nTUJUAN GILIRAN: Tanggapi kebosanan seperti teman "
+                "dengan komentar ringan. Bukan sesi wawancara; "
+                "tak perlu memberi pertanyaan atau daftar ide. "
+                "Tidak perlu mengulang sapaan.")
     if _GAME_RECOMMENDATION_QUESTION.fullmatch(prompt):
-        return ("\nGILIRAN INI MINTA REKOMENDASI GAME: Respons santai. "
-                "Boleh sebut satu game yang relevan atau ajukan tepat "
-                "satu pertanyaan ringan soal selera/genre, bukan beberapa. Jangan "
-                "menganggap pengguna suka game tertentu tanpa dasar. "
-                "Tidak harus menjawab lengkap setiap giliran.")
+        return ("\nGILIRAN INI MINTA REKOMENDASI GAME: Pilih salah satu: "
+                "sebut satu game yang relevan ATAU ajukan satu pertanyaan "
+                "preferensi. Jangan lakukan keduanya pada giliran ini. "
+                "Jangan mengarang selera pengguna atau memaksakan lore. "
+                "Tidak perlu mengulang reaksi kebosanan sebelumnya.")
     if _CHOICE_FOLLOWUP.fullmatch(prompt):
-        return ("\nGILIRAN INI MEMINTA ALASAN: Rujuk rekomendasi pada "
-                "giliran sebelumnya jika terlihat. Jelaskan alasannya "
-                "singkat tanpa berpura-pura pernah memainkan game tersebut.")
+        return ("\nGILIRAN INI MEMINTA ALASAN: Ini lanjutan, bukan "
+                "sapaan atau permintaan rekomendasi baru. Bila ada pilihan "
+                "sebelumnya, jelaskan alasan pilihan yang sama secara "
+                "langsung; tidak perlu menyarankan ulang atau bertanya. "
+                "Bila belum ada pilihan, akui secara singkat. "
+                "Jangan mengklaim pengalaman bermain pribadi.")
     return ""
 
 
