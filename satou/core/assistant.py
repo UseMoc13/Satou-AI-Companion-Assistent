@@ -603,8 +603,11 @@ class Assistant:
                 return guard_privacy_answer(answer), "cloud"
             backend = "chat"  # explicit cloud failed; use isolated local model
         model = self.settings.fast_model if backend == "fast" else chat_model_for(self.settings)
+        from satou.core.dual_model_chat_runtime_h39 import select_chat_backend
+        selected = select_chat_backend(self, backend=backend, runtime_backend=backend)
+        client, model = selected if selected is not None else (self.local, model)
         if not stream:
-            answer = self.local.chat(
+            answer = client.chat(
                 model, messages, num_ctx=self.settings.num_ctx,
                 max_tokens=self.settings.max_tokens,
                 keep_alive=self.settings.keep_alive,
@@ -616,7 +619,7 @@ class Assistant:
             getattr(self.settings, "voice_concise_max_tokens", 160),
             enabled=voice_concise,
         )
-        iterator = self.local.chat_stream(
+        iterator = client.chat_stream(
             model, messages, num_ctx=self.settings.num_ctx,
             max_tokens=budget, keep_alive=self.settings.keep_alive,
             cancel=cancel,
@@ -927,14 +930,18 @@ class Assistant:
                 msgs += prior + [{'role':'user','content':prompt}]
         if backend != 'cloud':
             model = self.settings.fast_model if backend == 'fast' else chat_model_for(self.settings)
-            answer = self.local.chat(
+            from satou.core.dual_model_chat_runtime_h39 import select_chat_backend
+            selected = select_chat_backend(
+                self, backend=backend, runtime_backend=runtime_backend)
+            client, model = selected if selected is not None else (self.local, model)
+            answer = client.chat(
                 model, msgs, num_ctx=self.settings.num_ctx,
                 max_tokens=self.settings.max_tokens,
                 keep_alive=self.settings.keep_alive,
                 **self._local_sampling_kwargs(prompt, runtime_backend),
             )
             if self.settings.profile:
-                stats = self.local.last_stats
+                stats = client.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
                 print(f"[Profile] Ollama {model}: load={convert('load_duration'):.2f}s, prompt={convert('prompt_eval_duration'):.2f}s, generate={convert('eval_duration'):.2f}s, output={stats.get('eval_count',0)} tokens")
         proposal = (self._conversational_followup(prompt, answer, backend)
@@ -1117,10 +1124,14 @@ class Assistant:
                 yield answer
         if backend != "cloud":
             model = self.settings.fast_model if backend == "fast" else chat_model_for(self.settings)
+            from satou.core.dual_model_chat_runtime_h39 import select_chat_backend
+            selected = select_chat_backend(
+                self, backend=backend, runtime_backend=runtime_backend)
+            client, model = selected if selected is not None else (self.local, model)
             chunks = []
             first_token = True
             from satou.voice.response_budget import voice_budget
-            iterator = self.local.chat_stream(
+            iterator = client.chat_stream(
                 model, msgs, num_ctx=self.settings.num_ctx,
                 max_tokens=(
                     voice_budget(
@@ -1148,7 +1159,7 @@ class Assistant:
                     close()
             answer = "".join(chunks)
             if self.settings.profile and not (cancel is not None and cancel.is_set()):
-                stats = getattr(self.local, 'last_stats', {})
+                stats = getattr(client, 'last_stats', {})
                 print(f"[Profile] Ollama streaming complete: "
                       f"{time.perf_counter()-started:.2f}s, "
                       f"output={stats.get('eval_count', 0)} tokens")
