@@ -571,7 +571,8 @@ class VisualVoiceFeed:
             # voice. Surface an unexpected exit in the owning terminal,
             # without attempting an unapproved automatic UI relaunch.
             if not self._closed:
-                code = self._process.poll()
+                poll = getattr(self._process, "poll", None)
+                code = poll() if callable(poll) else None
                 if code is not None and code != 0:
                     print(
                         f"[Satou] Avatar GUI berhenti (exit code {code}). "
