@@ -1277,3 +1277,15 @@ dan batas multi-monitor beres. Lihat:
 `docs/S13_D2D3H35E_PRODUCTIVITY_DESKTOP.md`.
 Berikutnya H35-F adalah perubahan data via preview/approval terpisah,
 lalu UI-R5 integrasi fullscreen/quiet hours/notifikasi.
+
+
+## H35-E2 — Dockable Productivity Windows (pending Windows acceptance)
+
+User confirmed H35-E acceptance on Windows: 12/12 new tests, 69/69 UI-R,
+H21 FULL 2360 tests (2 skipped), successful .NET build and voice/avatar launch.
+The next UI iteration opens Calendar, Notes, Todo and Reminders as independent
+resizable desktop windows, with optional browser-style tab grouping and separation.
+Backend remains existing Python read-only IPC and SQLite services, with no new
+permissions or mutations. Follow
+`docs/S13_D2D3H35E2_DOCKABLE_PRODUCTIVITY.md` for the manual test matrix.
+H35-E2 is **not** owner-validated yet.
