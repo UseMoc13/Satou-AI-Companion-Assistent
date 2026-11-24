@@ -86,7 +86,7 @@ _AVATAR_ACTION = re.compile(
 # still does NOT establish semantic entailment.
 _USER_PREFERENCE = re.compile(
     r"\b(?:kamu|kau)\s+(?:pernah|suka|sering|biasanya)\b"
-    r"|\b(?:aku|saya)\s+(?:ingat|inget|tahu|tau)\s+"
+    r"|\b(?:aku|saya)\s+(?:ingat|inget|tahu|tau|lihat|dengar)\s+"
     r"(?:kalau\s+)?(?:kamu|kau)\b",
     re.I,
 )
