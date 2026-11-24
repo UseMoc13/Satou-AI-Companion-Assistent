@@ -35,15 +35,19 @@ internal sealed class CapriDesktopAnimations : IDisposable
             // metadata: desktop perch 60x(196x384) is one row,
             // laydown 60x(372x250); laydown_glitch 10x(440x250).
             ["perch"] = new("perch.png", 60, 30, true, 196, 60, 1),
+            ["perch_flipped"] = new("perch_flipped.png", 60, 30, true, 196, 60, 1),
             ["perch_blink"] = new("perch_blink.png", 8, 30, false, 196),
-            // Optional ship asset: its original right-facing art needs a
-            // *render-time horizontal flip* for Capri to face left.
+            // Uploaded sprite pack review: _flipped strips retain the same
+            // original facing; the renderer must still mirror them for left.
             ["perch_blink_flipped"] = new("perch_blink_flipped.png", 8, 30, false, 196),
             ["perch_talk"] = new("perch_talk.png", 60, 30, true, 196, 60, 1),
+            ["perch_talk_flipped"] = new("perch_talk_flipped.png", 60, 30, true, 196, 60, 1),
             ["perch_arrive"] = new("perch_arrive.png", 14, 15, false, 288),
             ["perch_leave"] = new("perch_leave.png", 12, 15, false, 288),
             ["perch_glitch"] = new("perch_glitch.png", 10, 15, false, 288),
+            ["perch_glitch_flipped"] = new("perch_glitch_flipped.png", 10, 15, false, 288),
             ["perch_music"] = new("perch_music.png", 60, 30, true, 196, 60, 1),
+            ["perch_music_flipped"] = new("perch_music_flipped.png", 60, 30, true, 196, 60, 1),
             ["glitch"] = new("glitch.png", 10, 15, false),
             ["laydown"] = new("laydown.png", 60, 30, true, 372, 60, 1, 250),
             ["laydown_talk"] = new("laydown_talk.png", 60, 30, true, 372, 60, 1, 250),
