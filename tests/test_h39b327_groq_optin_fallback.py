@@ -124,6 +124,27 @@ class GroqOptInTests(unittest.TestCase):
         self.assertEqual(backend, "qwen-local-cooldown")
         self.assertEqual(len(calls), 1)
 
+    def test_local_memory_is_never_pulled_into_cloud_messages(self):
+        ai = FakeAI()
+        ai.history = [{"role": "user", "content": "DONOTUPLOAD-PRIVATE"}]
+        ai.memory = object()
+        state(ai).active = True
+        observed = []
+        def provider(messages):
+            observed.extend(messages)
+            return {"answer": "OK", "total_tokens": 12}
+        process_typed_turn(ai, "Halo", cloud=provider, now=100)
+        self.assertNotIn("DONOTUPLOAD-PRIVATE", str(observed))
+        self.assertEqual(len(ai.history), 1)
+
+    def test_cannot_enable_local_dual_mode_while_groq_active(self):
+        from satou.core.dual_model_chat_runtime_h39 import choose_mode
+        ai = FakeAI()
+        ai.settings.dual_model_chat_enabled = True
+        state(ai).active = True
+        with self.assertRaises(ValueError):
+            choose_mode(ai, "assistant")
+
     def test_network_error_fallback_without_cloud_memory_upload(self):
         ai = FakeAI()
         state(ai).active = True
