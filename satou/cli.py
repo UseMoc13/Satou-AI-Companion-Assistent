@@ -771,7 +771,11 @@ def handle_command(command: str, ai: Assistant) -> bool:
         ai.memory.audit_tool(preview.tool, "completed")
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command == '/tool-receipt' or command.startswith('/tool-receipt '):
-        if (command == '/tool-receipt match_file_quote'
+        if (command == '/tool-receipt reply_file_quote'
+                or command.startswith('/tool-receipt reply_file_quote ')):
+            from satou.core.trusted_file_evidence_reply_h39 import handle_evidence_reply_command
+            handle_evidence_reply_command(command, ai)
+        elif (command == '/tool-receipt match_file_quote'
                 or command.startswith('/tool-receipt match_file_quote ')):
             from satou.core.trusted_literal_file_evidence_h39 import handle_literal_file_evidence_command
             handle_literal_file_evidence_command(command, ai)
