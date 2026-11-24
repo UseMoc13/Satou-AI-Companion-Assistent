@@ -79,3 +79,87 @@ Then restart the application so `Settings` reads the flag. A casual local messag
 - Only then consider H39-B3 complete and H39-B4 / H39-C.
 
 After H39 quality is accepted, return to H39-C memory, H39-D local-only initiative, H39-E voice/avatar and H40 stability; H36–H38 and Google Calendar remain deferred.
+
+
+## H39-B3 owner trial follow-up — 24 Nov 2026
+
+Owner's first Windows run of this branch confirmed H23 (10/10), H26
+(5/5), Ollama streaming (5/5) and desktop .NET build passed. H39-B3
+focused tests **11/12 passed** and H21 full/deep **1 failed / 2,414 run,
+2 skipped**. Both failures were the *same* classifier assertion:
+`is_social_turn("Aku baru lihat layarku.")` incorrectly returned true,
+because `\blayar\b` did not match the suffixed `layarku`.
+
+Nine paired prompts on local `gemma3:4b` yielded:
+- Capri legacy: median 20 words, 3,356ms, 0 questions, 6/9 generic openers,
+  1 slang term.
+- Capri experiment: median 16 words, 2,545ms, 4 questions, 6/9 generic
+  openers, 6 slang terms.
+
+This was **not** a personality-quality win. The experiment was faster in
+that single run but repeated the same opener rate and raised question/slang
+frequency. The user also reported a four-turn live conversation:
+`halo` -> `kamu sedang apa` -> `aku lagi bosan` ->
+`kalo game serunya main apa`. Replies were generic, frequently offered
+unrequested activities, and one claimed it was "managing memory" without a
+corresponding verified operation. The voice startup log did not show the
+personality runtime flag, so it did not establish which runtime was used
+for those live turns.
+
+### Corrections committed after that Windows log
+
+- Recognize suffixed screen/monitor terms `layarku/layarmu/layarnya`
+  and reject such messages from social-only routing.
+- Explicitly handle **only fully matched** casual questions like
+  `kamu sedang apa`, `kalo game serunya main apa`, and safe boredom
+  statements. Extra commands after those sentences cannot be smuggled into
+  the social route.
+- Persona-first conversation guidance now prioritizes one concrete game
+  suggestion when asked, reacts to boredom without a menu of activities,
+  and forbids claims about real-time memory/file work without evidence.
+- Add privacy-safe optional runtime tracing (only when
+  `SATOU_PROFILE=true` and mode is `experiment`): log
+  `[H39-B3] response_runtime=personality-first` or `legacy` with
+  character/backend, **not user prompt or memory contents**.
+- Add a fixed, non-mutating conversational variation hint only when the
+  last few assistant messages repeatedly open with generic interjections.
+  It does not rewrite streamed speech, model text, code, or tool responses.
+- Add a `--conversation` benchmark using the same four **connected**
+  Capri turns with temporary synthetic memory; `--compare-runtime`
+  executes 4 turns in each runtime, preserving within-run dialogue history.
+  Review flags include possible fabricated ongoing memory processing.
+- Expand focused unit tests for the originally failing sentence, safe
+  casual messages, compound action requests, runtime tracing, fake
+  activity and session-preserving A/B.
+
+### Retest on Windows after pulling
+
+```powershell
+git pull --ff-only origin feature/s13-h39b3-personality-runtime
+
+python -m unittest discover -s tests -p "test_h39b3*.py" -v
+python -m unittest discover -s tests -p "test_h39*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+
+# Compact A/B: actual four-turn chat, preserving context (4+4 model calls)
+python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b --conversation --compare-runtime
+
+# Optional wider A/B; nine pairs with independent history (18+18 calls)
+python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b --pairs 9 --compare-runtime
+
+# Confirm local .env mode (prints only mode, never keys)
+python -c "from satou.settings import Settings; print('Personality runtime:', Settings().personality_runtime_mode)"
+
+python main.py --voice --avatar --character capri
+```
+
+If `SATOU_PERSONALITY_RUNTIME=experiment` is set in the local
+`.env` and profiling is on, the new log line tells you whether a
+particular turn used `personality-first` or the legacy prompt. A
+`legacy` label is normal for tool/technical/unsupported requests and
+for explicitly overridden backend calls. Set `legacy` again to roll
+back without changing personality data.
+
+**Owner Windows rerun and naturalness comparison are still pending.**
+The previous A/B was one run, and no source-level test proves that
+`gemma3:4b` will stop using "Wah" in real conversation.
