@@ -289,11 +289,10 @@ class ContentReceiptTests(unittest.TestCase):
         self.assertEqual(summary.outcome, "failed")
 
     def test_path_escape_and_unsupported_file_type_not_accepted(self):
-        for path in ("../secret.txt", "C:\\private\\secret.txt", "/etc/passwd",
-                     "notes.exe"):
+        for path in ("../secret.txt", "C:\\private\\secret.txt", "/etc/passwd"):
             with self.subTest(path=path):
                 with self.assertRaises((ToolValidationError, ValueError)):
-                    preapproved(self.root, path) if path != "notes.exe" else None
+                    preapproved(self.root, path)
         (self.root / "notes.exe").write_text("SECRET", encoding="utf-8")
         gateway, preview = preapproved(self.root, "notes.exe")
         summary = execute_approved_content_read(gateway, preview, scope=SCOPE)
