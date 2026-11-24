@@ -131,6 +131,42 @@ internal static class CompanionWindowSurfaces
         { return Array.Empty<Rectangle>(); }
     }
 
+    // Icons belong to the Explorer desktop, not the foreground window.
+    // A fullscreen/maximized application or a regular window physically
+    // covering the icon makes it ineligible as a gravity support.
+    // Only rectangles are inspected; no titles or file contents.
+    internal static bool DesktopIconExposed(Screen screen, Rectangle icon)
+    {
+        if (icon.IsEmpty || !icon.IntersectsWith(screen.Bounds)) return false;
+        try
+        {
+            IntPtr foreground = GetForegroundWindow();
+            if (foreground != IntPtr.Zero && foreground != GetShellWindow() &&
+                !IsDesktopShellSurface(foreground))
+            {
+                GetWindowThreadProcessId(foreground, out uint pid);
+                if (pid != (uint)Environment.ProcessId &&
+                    TryOccluderBounds(foreground, out Rectangle bounds))
+                {
+                    var work = screen.WorkingArea;
+                    Rectangle onWork = Rectangle.Intersect(bounds, work);
+                    bool coversWorkArea = onWork.Width >= work.Width * .94 &&
+                        onWork.Height >= work.Height * .94;
+                    if (coversWorkArea &&
+                        Rectangle.Intersect(bounds, icon).Width > 0)
+                        return false;
+                }
+            }
+            // Desktop occlusion rectangles are local to the icon bounds.
+            Rectangle local = new Rectangle(Point.Empty, icon.Size);
+            return !CapriLandingGeometry.MeaningfullyCovered(local,
+                DesktopOcclusionRects(icon), threshold: .24);
+        }
+        catch (Exception e) when (e is DllNotFoundException or
+            EntryPointNotFoundException or System.ComponentModel.Win32Exception)
+        { return false; }
+    }
+
     // Read a HWND only, not a caption or app content. Used to avoid treating
     // pre-existing window overlap as a *new* obstruction on the first rest tick.
     internal static IntPtr ForegroundHandle()
