@@ -32,8 +32,17 @@ Verify(!gravity.Release(upper, avatar, monitor, 2100, .99) &&
        gravity.Hovering(3200) && !gravity.Falling,
        "third consecutive high release triggers idle hover");
 Verify(gravity.NextFeet(3400, initialFeet) == initialFeet &&
-       gravity.ExpireHover(8200) && gravity.Falling,
-       "hover holds still then resumes gravity");
+       gravity.Hovering(82000) && !gravity.Falling,
+       "floating lock stays active across long idle periods"); 
+gravity.Suspend();
+Verify(gravity.Release(new Point(500, 700), avatar, monitor,
+       83000, .99, wasFloating: true) &&
+       gravity.Floating && !gravity.Falling,
+       "dragging a floating avatar preserves lock on release");
+gravity.BeginFall(84000);
+Verify(!gravity.Floating && gravity.Falling &&
+       gravity.NextFeet(84090, initialFeet) > initialFeet,
+       "explicit teleport/event reset leaves floating for gravity");
 var lucky = new CapriGravityMotion();
 Verify(lucky.Release(upper, avatar, monitor, 100, .05) &&
        lucky.Hovering(100), "rare upper release may hover");
@@ -41,8 +50,27 @@ var lower = new CapriGravityMotion();
 Verify(!lower.Release(new Point(500, 700), avatar, monitor, 100, 0) &&
        lower.Falling, "lower drops never trigger idle hover");
 Verify(float.IsFinite(CapriGravityMotion.BobY(1200, true)) &&
-       float.IsFinite(CapriGravityMotion.SwayX(1200)),
-       "sprite sway uses bounded finite offsets");
+       float.IsFinite(CapriGravityMotion.SwayX(1200)) &&
+       CapriGravityMotion.ShadowTrail(1200, true, 0) !=
+       CapriGravityMotion.ShadowTrail(1600, true, 0),
+       "sprite sway and black shadow trail track floating movement");
+
+var ledge = new Rectangle(310, 450, 68, 82);
+Verify(CapriLandingGeometry.CrossesTop(ledge, 339, 430, 470) &&
+       !CapriLandingGeometry.CrossesTop(ledge, 250, 430, 470) &&
+       !CapriLandingGeometry.CrossesTop(ledge, 339, 480, 520),
+       "small desktop icons collide only when crossed from above");
+Verify(CapriLandingGeometry.TrySeat(ledge, monitor, avatar, 210,
+       338, out Point onIcon) &&
+       onIcon.Y < ledge.Y && onIcon.Y + avatar.Height > ledge.Top,
+       "desktop icon and dock seating reuse native perch hip anchor");
+Verify(CapriLandingGeometry.Occluded(
+           new Rectangle(290, 260, 100, 160),
+           new[] { new Rectangle(305, 280, 60, 100) }) &&
+       !CapriLandingGeometry.Occluded(
+           new Rectangle(290, 260, 100, 160),
+           new[] { new Rectangle(500, 500, 60, 100) }),
+       "rest occlusion triggers floating only on a real sprite overlap");
 
 Verify(ReminderNoticePolicy.IsQuiet(new(22, 0), new(22, 0), new(7, 0)) &&
        ReminderNoticePolicy.IsQuiet(new(0, 0), new(22, 0), new(7, 0)) &&
