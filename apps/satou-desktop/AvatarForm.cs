@@ -120,7 +120,7 @@ public sealed class AvatarForm : Form
     // Calibration preview can still explicitly play its selected asset.
     private readonly bool avatarPoseEventsEnabled =
         Environment.GetEnvironmentVariable("SATOU_CAPRI_POSE_EVENTS_ENABLED") == "1";
-    private bool CapriPhysicsActive => capriPhysicsEnabled &&
+    private bool CapriPhysicsActive => companionEnabled && capriPhysicsEnabled &&
         packId == "capri-desktop" &&
         behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Modern &&
         desktopAnimations != null;
@@ -534,6 +534,9 @@ public sealed class AvatarForm : Form
             reactionStartedAt = introStartedAt = -1;
             desktopAnimationEpoch = Environment.TickCount64;
             SetHeight(avatarHeight); // apply same-size pose change without a bounce in screen placement
+            if (CapriPhysicsActive && scenePose == "idle")
+                capriGravity.BeginFall(Environment.TickCount64);
+            else capriGravity.Suspend();
         }
         UpdateAnimationCadence();
         RefreshDock();
@@ -1157,7 +1160,13 @@ public sealed class AvatarForm : Form
             RequestVerticalMove(action == "up" ? -1 : 1);
             return;
         }
-        if (action == "idle") { StopWalk(); StopScene(true); return; }
+        if (action == "idle")
+        {
+            StopWalk();
+            StopScene(true);
+            if (CapriPhysicsActive) capriGravity.BeginFall(Environment.TickCount64);
+            return;
+        }
         if (packId != "capri-desktop" || desktopAnimations == null)
             return;
         if (action == "teleport")
