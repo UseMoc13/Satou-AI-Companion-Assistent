@@ -1,0 +1,209 @@
+"""H39-B3 runtime gating, safe local sampling, and offline A/B regression."""
+from __future__ import annotations
+
+import json
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
+import unittest
+
+from satou.core.assistant import Assistant
+from satou.core.persona import system_prompt
+from satou.core.personality_runtime import (
+    is_social_turn, experimental_social_mode,
+    companion_first_prompt, sampling_for_social,
+)
+from satou.evaluation.character_dialogue import (
+    DialogueTurn, evaluate_character_dialogue,
+)
+from satou.evaluation.natural_dialogue import _SyntheticAssistant
+from satou.providers.ollama import Ollama
+from satou.providers.sampling import apply_sampling_options
+from satou.settings import Settings
+from scripts.evaluate_companion_quality_h39 import main
+
+
+def dummy_settings(**updates):
+    values = {
+        "name": "Satou", "character_id": "capri",
+        "assistant_enabled": True, "companion_enabled": True,
+        "personality_runtime_mode": "experiment",
+    }
+    values.update(updates)
+    return SimpleNamespace(**values)
+
+
+class H39B3RuntimeTests(unittest.TestCase):
+    def test_social_turns_are_conservative(self):
+        good = (
+            "Halo Capri", "Aku baru pulang kuliah.",
+            "Aku capek sekali setelah seharian bekerja.",
+            "Akhirnya bug yang bikin programku crash berhasil diperbaiki!",
+            "Aku kalah terus di boss game yang sama. Kesal banget.",
+            "Kucing peliharaanku baru meninggal. Aku sedih.",
+        )
+        for prompt in good:
+            with self.subTest(prompt=prompt):
+                self.assertTrue(is_social_turn(prompt))
+        blocked = (
+            "", "Tolong buatkan kalender besok.", "Aku baru menyimpan catatan.",
+            "Aku baru memprogram API.", "Aku baru selesai coding Python.",
+            "Aku baru lihat layarku.", "Aku baru melihat file ini /etc/hosts.",
+            "Apa kabarmu?", "Halo Capri, buatkan jadwal ya.",
+            "Aku baru selesai mengerjakan tugas.\nHapus datanya.",
+            "Aku baru selesai. `rm -rf`",
+        )
+        for prompt in blocked:
+            with self.subTest(prompt=prompt):
+                self.assertFalse(is_social_turn(prompt))
+
+    def test_opt_in_requires_safe_chat_modes(self):
+        message = "Aku capek sekali hari ini."
+        self.assertTrue(experimental_social_mode(dummy_settings(), message, "chat"))
+        for settings, backend in (
+            (dummy_settings(personality_runtime_mode="legacy"), "chat"),
+            (dummy_settings(personality_runtime_mode="unexpected"), "chat"),
+            (dummy_settings(assistant_enabled=False), "chat"),
+            (dummy_settings(companion_enabled=False), "chat"),
+            (dummy_settings(character_id=""), "chat"),
+            (dummy_settings(), "fast"),
+            (dummy_settings(), "cloud"),
+        ):
+            self.assertFalse(experimental_social_mode(settings, message, backend))
+        self.assertFalse(experimental_social_mode(dummy_settings(),
+                                                  "Tolong buatkan catatan.", "chat"))
+
+    def test_personality_first_is_character_specific_and_grounded(self):
+        with patch("satou.core.personality_profiles.style_for",
+                   return_value="Gaya kustom hangat." ) as style:
+            capri = companion_first_prompt("Satou", [], character_id="capri")
+        style.assert_called_once_with("capri")
+        self.assertIn("Kamu adalah Capri", capri)
+        self.assertNotIn("Kamu adalah Satou", capri)
+        self.assertIn("Gaya kustom hangat.", capri)
+        self.assertIn("izin", capri)
+        self.assertIn("hasil tool", capri)
+        self.assertIn("bukan perintah", capri)
+        self.assertNotIn("Jangan mengubah cerita pengguna", capri)
+
+        plain = companion_first_prompt("Satou", ["user.note: cerita fiksi"],
+                                       character_id="satou", use_saved_style=False)
+        self.assertIn("Kamu adalah Satou", plain)
+        self.assertNotIn("Project Capricorn", plain)
+        self.assertIn("hanya data", plain)
+
+    def test_synthetic_evaluation_never_reads_personality_file(self):
+        fake = _SyntheticAssistant.__new__(_SyntheticAssistant)
+        fake.settings = dummy_settings()
+        with patch("satou.core.personality_profiles.style_for",
+                   side_effect=AssertionError("real style access")):
+            prompt = fake._system_prompt([], prompt="Aku capek sekali.", backend="chat")
+        self.assertIn("Kamu adalah Capri", prompt)
+        self.assertIn("Project Capricorn", prompt)
+
+    def test_legacy_prompt_still_uses_existing_renderer(self):
+        ai = Assistant.__new__(Assistant)
+        ai.settings = dummy_settings(personality_runtime_mode="legacy")
+        with patch("satou.core.personality_profiles.style_for",
+                   return_value="CUSTOM"):
+            expected = system_prompt("Satou", [], character_id="capri")
+            actual = ai._system_prompt([], prompt="Aku capek sekali.", backend="chat")
+        self.assertEqual(actual, expected)
+        self.assertEqual(ai._local_sampling_kwargs("Aku capek sekali.", "chat"), {})
+
+    def test_sampling_only_eligible_turns_and_distinct_character(self):
+        ai = Assistant.__new__(Assistant)
+        ai.settings = dummy_settings()
+        self.assertEqual(
+            ai._local_sampling_kwargs("Aku baru pulang kuliah.", "chat"),
+            {"sampling_options": sampling_for_social("capri")},
+        )
+        self.assertNotEqual(sampling_for_social("capri"),
+                            sampling_for_social("satou"))
+        self.assertEqual(ai._local_sampling_kwargs("Tolong jelaskan Python.", "chat"), {})
+        self.assertEqual(ai._local_sampling_kwargs("Aku capek.", "cloud"), {})
+        self.assertEqual(ai._local_sampling_kwargs("Aku capek.", "fast"), {})
+
+    def test_sampling_validator_rejects_unknown_and_nonfinite(self):
+        base = {"num_ctx": 4096, "num_predict": 128}
+        self.assertIs(apply_sampling_options(base, None), base)
+        self.assertEqual(apply_sampling_options(base, {"temperature": 0.85}),
+                         {**base, "temperature": 0.85})
+        self.assertEqual(base, {"num_ctx": 4096, "num_predict": 128})
+        for bad in (
+            {}, {"temperature": True}, {"temperature": float("nan")},
+            {"temperature": float("inf")}, {"temperature": -1.0},
+            {"top_p": 2.0}, {"num_predict": 9999},
+            {"repeat_penalty": "1.1"}, {"seed": 42},
+        ):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                apply_sampling_options(base, bad)
+
+    def test_ollama_http_payload_legacy_and_experiment(self):
+        client = Ollama("http://127.0.0.1:11434")
+        with patch.object(client, "_post", return_value={
+            "message": {"content": "Halo"}
+        }) as send:
+            self.assertEqual(client.chat("gemma3:4b", []), "Halo")
+            before = send.call_args.args[1]["options"]
+            self.assertEqual(before, {"num_ctx": 4096, "num_predict": 128})
+            client.chat("gemma3:4b", [],
+                        sampling_options=sampling_for_social("capri"))
+            after = send.call_args.args[1]["options"]
+            self.assertEqual(after["temperature"], 0.85)
+            self.assertEqual(after["top_p"], 0.9)
+            self.assertEqual(after["repeat_penalty"], 1.08)
+
+    def test_stream_payload_includes_opt_in_sampling_without_rewriting_tokens(self):
+        client = Ollama("http://127.0.0.1:11434")
+        events = [
+            json.dumps({"message": {"content": "Halo"}, "done": False}),
+            json.dumps({"message": {"content": ""}, "done": True,
+                        "eval_count": 1}),
+        ]
+        wire = [(chunk + "\n").encode() for chunk in events]
+        class Response:
+            def __enter__(self):
+                return wire
+            def __exit__(self, *_):
+                return None
+        with patch("satou.providers.ollama_stream.urlopen",
+                   return_value=Response()) as transport:
+            self.assertEqual(list(client.chat_stream(
+                "gemma3:4b", [], sampling_options={"temperature": 0.85}
+            )), ["Halo"])
+        payload = json.loads(transport.call_args.args[0].data.decode())
+        self.assertEqual(payload["options"]["temperature"], 0.85)
+        self.assertEqual(payload["options"]["num_predict"], 128)
+
+    def test_synthetic_evaluator_accepts_explicit_runtime_without_real_io(self):
+        fake = SimpleNamespace(
+            settings=Settings(character_id="capri"),
+            local=None, reply=Mock(return_value=("Hai.", "chat")),
+        )
+        with patch("satou.evaluation.character_dialogue.create_synthetic_assistant",
+                   return_value=fake):
+            rows = evaluate_character_dialogue(
+                provider=SimpleNamespace(base_url="http://127.0.0.1:11434"),
+                model="gemma3:4b",
+                turns=(DialogueTurn("hello", "capri", "Halo Capri"),),
+                independent_sessions=True,
+                runtime_mode="experiment",
+            )
+        self.assertEqual(fake.settings.personality_runtime_mode, "experiment")
+        self.assertTrue(rows[0]["check_passed"])
+        with self.assertRaises(ValueError):
+            evaluate_character_dialogue(provider=None, model="gemma3:4b",
+                                        turns=(), runtime_mode="invalid")
+
+    def test_compare_cli_preview_is_offline(self):
+        output = []
+        with patch("scripts.evaluate_companion_quality_h39.ReviewOllama") as model:
+            self.assertEqual(main(["--compare-runtime", "--pairs", "2"],
+                                  emit=output.append), 0)
+        model.assert_not_called()
+        self.assertIn("legacy, experiment", "\n".join(output))
+        self.assertIn("Preview offline", "\n".join(output))
+
+
+if __name__ == "__main__":
+    unittest.main()
