@@ -149,6 +149,21 @@ class IdentityAuditTests(unittest.TestCase):
         handle_groq_command("/groq-mode status", ai, emit=status.append)
         self.assertIn("social_flags=none", status[0])
 
+    def test_observed_satou_capri_responses_are_flagged_without_rewrites(self):
+        prompt = "Aku sedang bosan, temani aku ngobrol sebentar."
+        observed_satou = (
+            "Bosan, ya? Kalau mau, kita ngobrol tentang film yang baru "
+            "kamu tonton atau musik yang lagi hits? Bisa juga cerita soal kuliah."
+        )
+        observed_capri = (
+            "Mulai cerita tentang kucing yang suka menulis novel atau "
+            "bagaimana pizza bisa jadi guru kehidupan?"
+        )
+        self.assertIn("topic_menu", social_reply_review(
+            prompt, observed_satou, character_id="satou"))
+        self.assertIn("topic_menu", social_reply_review(
+            prompt, observed_capri, character_id="capri"))
+
     def test_review_flags_never_rewrite_reply(self):
         bad_reply = "Bosan? Kalau mau, kita bahas film atau game? Atau musik?"
         flags = social_reply_review(
