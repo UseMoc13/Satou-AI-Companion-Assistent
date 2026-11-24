@@ -1,3 +1,25 @@
+## Avatar V7.1 — Window Attachment, Folder Icons and Native Glitch (2026-11-25, Windows QA pending)
+
+Branch `feature/s13-avatar-v7-1-window-seat-glitch-assets` extends V7.
+The owner's V7 visual checklist found detached perches when moving
+an attached window, missing folder icon/Explorer window seats, and wrong
+idle glitch sprite. This increment keeps the seated HWND-local anchor
+through window motion/resize and debounces temporary geometry failures,
+supports near-release desktop-folder contact with bounded tolerance,
+recognizes File Explorer folder-window classes without accessing
+folder names or contents, and applies immediate perched facing changes.
+Micro-glitch now chooses the native `idle_blink_glitch.png` for idle
+(8×116×384) with native perch/laydown blink/glitch alternatives and six
+independent chance sliders. The existing global chance and enable toggle
+remain, and random movement/teleport/pose events remain OFF.
+V7 preferences migrate safely; concise smoke assertions were expanded.
+
+**.NET build, desktop smoke and Windows visual QA have NOT been run for V7.1.**
+Do not treat source checks or the old V7 smoke result as acceptance.
+Checklist: `docs/S13_AVATAR_V7_1_FOLLOW_FOLDER_NATIVE_GLITCH.md`.
+
+---
+
 ### V7 owner smoke-test compile hotfix and sprite audit (2026-11-25)
 
 The owner reports the main V7 `.NET` app **builds successfully**,
