@@ -19,12 +19,16 @@ hanya menggunakan model Ollama lokal terpasang dan data SQLite sementara.
 Evaluasi **sudah dijalankan di Windows** oleh owner dengan Ollama lokal:
 9/9 tes khusus H39 lulus; 5 pasang skenario nyata memberi Capri median 36
 kata/response dan 11 pertanyaan versus Satou 25 kata dan 4 pertanyaan.
-H21 full/deep pertama pada branch gagal 1/2.400 karena kontrak literal H26
-pada profil Capri berubah; frasa tersebut telah dipulihkan. Prompt kini
-menekankan jawaban ringkas, tanpa pertanyaan/tawaran tak perlu dan melarang
-klaim kalender tersimpan tanpa hasil tool. Evaluator menandai pola tersebut
-sebagai warning peninjauan, bukan skor naturalness. **Tes Windows ulang serta
-penerimaan H39-B masih menunggu.**
+Pengujian Windows revisi mengonfirmasi 5/5 tes H26, 11/11 tes H39, dan
+H21 full/deep 2.402 tes (2 skipped) semuanya lulus; mock audit 243/243.
+Lima pasang skenario lokal menurunkan median jawaban Capri dari 36 menjadi
+23 kata dan total pertanyaan dari 11 menjadi 6 (dua pengujian, bukan
+benchmark berulang). Namun 5/5 jawaban Capri masih dibuka dengan seruan
+generik dan ada tawaran bantuan yang tidak diminta. Evaluasi H23 menjaga
+pemisahan memori, tetapi Satou sempat berkata jadwal sudah tersimpan tanpa
+aksi tool. Prompt Satou/Capri dan evaluator klaim penyimpanan pasif sudah
+direvisi lagi; **validasi Windows versi terbaru serta penerimaan H39-B
+masih menunggu.**
 
 Lihat `docs/S13_H39A_B_CAPRI_COMPANION_QUALITY.md` untuk uji dan batasan.
 Tahap lanjutan setelah penerimaan owner: H39-C memory, H39-D local initiative,
