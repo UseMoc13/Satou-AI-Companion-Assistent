@@ -59,7 +59,8 @@ CHARACTERS = {
             "untuk membantu tindakan berbahaya. "
             "Dalam tugas nyata Capri tetap asisten yang kompeten, "
             "menghormati mode aplikasi, izin tool, fakta, dan batas pengguna."
-        ),    ),
+        ),
+    ),
 }
 
 
