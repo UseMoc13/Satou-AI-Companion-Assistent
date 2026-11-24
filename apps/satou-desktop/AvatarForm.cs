@@ -2001,14 +2001,25 @@ public sealed class AvatarForm : Form
                     out Point next);
                 // Never fight the mouse during a completed hold. Follow after release.
                 if (valid && !dragging && Location != next) Location = next;
-                if (dragging) SetRestVisualSuppressed(false, now);
+                if (CapriPhysicsActive && !dragging)
+                {
+                    var occluders = CompanionWindowSurfaces.RestOcclusionRects(
+                        sceneWindow, Bounds);
+                    if (!valid ||
+                        CompanionWindowSurfaces.ForegroundCoversRest(
+                            sceneWindow, screen, Bounds) ||
+                        CapriLandingGeometry.Occluded(PhysicsBodyLocal, occluders))
+                        FloatAfterObstruction(now);
+                    else
+                        ApplyRestOcclusion(Array.Empty<Rectangle>(), false, now);
+                }
+                else if (dragging) SetRestVisualSuppressed(false, now);
                 else if (!valid || CompanionWindowSurfaces.ForegroundCoversRest(sceneWindow, screen, Bounds))
                     SetRestVisualSuppressed(true, now);
                 else
                 {
                     Rectangle[] clips = CompanionWindowSurfaces.RestOcclusionRects(sceneWindow, Bounds);
-                    // Screen bounds may clip an avatar resting at the top of
-                    // a monitor; use only its actually visible portion here.
+                    // Legacy seated clipping for non-physics character modes.
                     var visibleParts = Screen.AllScreens
                         .Select(monitor => CompanionScenePolicy.LocalOcclusion(Bounds, monitor.Bounds))
                         .Where(part => !part.IsEmpty).ToArray();
@@ -2025,6 +2036,7 @@ public sealed class AvatarForm : Form
             }
             else SetRestVisualSuppressed(!dragging, now);
         }
+        TickNonWindowRest(now);
         if (restOcclusionPaused)
         {
             if (WindowRest && !dragging) return;
