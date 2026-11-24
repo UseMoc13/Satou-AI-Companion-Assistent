@@ -1,3 +1,27 @@
+## H39-B3 second owner Windows test — status (2026-11-24)
+
+H39-B3 17/17 dan total H39 28/28 lulus. H21 full/deep masih
+gagal 1 dari 2.419 tes (2 skipped): tes S13-C1 memerlukan marker literal
+`Identitas karakter aktif: Capri` dalam prompt. Marker telah dikembalikan
+ke personality-first prompt tanpa menghapus identitas atau izin aplikasi.
+
+Voice logging membuktikan dua pesan awal menggunakan personality-first,
+sedangkan "aku sedang bosan" dan "sesuatu tentang game" kembali ke
+legacy karena filter percakapan terlalu sempit. Filter kini mencakup
+kedua ungkapan dan memblokir instruksi/akses komputer gabungan.
+Benchmark A/B empat giliran sebelumnya menunjukkan durasi eksperimen
+lebih singkat pada satu run tetapi respons masih generik dan berisi
+aktivitas/lore tanpa bukti. Profil sosial bawaan telah dipadatkan,
+tanpa mengubah `personality.json` pengguna.
+
+Evaluator baru `--conversation-latest --compare-runtime` memakai
+empat pesan terbaru dalam sesi sintetis yang berkelanjutan. Flag
+peringatan menandai klaim pemrosesan data internal dan sapaan
+customer-support yang tidak relevan.
+
+**Belum ada pengujian Windows terhadap revisi terbaru. H39-B3 masih
+belum diterima.** Lihat `docs/S13_H39B3_PERSONALITY_RUNTIME_AB.md`.
+
 ## H39-B3 owner test — filter and real four-turn chat follow-up
 
 Owner tested H39-B3 on Windows: H23 10/10, H26 5/5, Ollama stream 5/5,
