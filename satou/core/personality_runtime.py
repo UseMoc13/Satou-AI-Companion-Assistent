@@ -231,6 +231,51 @@ def scoped_social_history(history: list[dict], prompt: str = "") -> list[dict]:
     return selected + [{"role": "assistant", "content": text}]
 
 
+_SIMPLE_GREETING = re.compile(
+    r"^\s*(?:halo|hai|hey|hei)(?:\s+(?:capri|satou))?\s*[?!.]*\s*$",
+    re.IGNORECASE,
+)
+_BORE_STATEMENT = re.compile(
+    r"^\s*(?:kebetulan\s+)?(?:aku|saya|gue|gw)\s+"
+    r"(?:(?:lagi|sedang)\s+)?(?:bosan|jenuh|gabut)\s*[?!.]*\s*$",
+    re.IGNORECASE,
+)
+_GAME_RECOMMENDATION_QUESTION = re.compile(
+    r"^\s*(?:game\s+apa\s+(?:yang\s+)?(?:seru|bagus)|"
+    r"(?:kalo|kalau)\s+(?:game\s+)?(?:serunya|enaknya)\s+"
+    r"(?:main\s+)?(?:apa|game\s+apa)|"
+    r"(?:kalo|kalau)\s+main\s+game\s+apa)\s*[?!.]*\s*$",
+    re.IGNORECASE,
+)
+
+
+def social_response_calibration(prompt: str) -> str:
+    """One bounded conversational instruction for specific simple social turns.
+
+    Advisory only. Does not rewrite streamed text, modify sampling, access
+    history, or authorize actions. Technical and mixed requests return empty.
+    """
+    if not isinstance(prompt, str):
+        return ""
+    if _SIMPLE_GREETING.fullmatch(prompt):
+        return ("\nGILIRAN INI HANYA SALAM: Balas sapaan secara wajar, "
+                "tanpa mengasumsikan pengguna sedang membahas game atau emosi. "
+                "Jangan awali 'Wah' dan jangan wajib bertanya.")
+    if _BORE_STATEMENT.fullmatch(prompt):
+        return ("\nGILIRAN INI PENGGUNA BOSAN: Tanggapi kebosanan dengan "
+                "satu reaksi ringan yang spesifik; tidak perlu menanyakan "
+                "dua hal sekaligus atau membuka dengan 'Wah'.")
+    if _GAME_RECOMMENDATION_QUESTION.fullmatch(prompt):
+        return ("\nGILIRAN INI MINTA REKOMENDASI GAME: Sebut satu game yang "
+                "kamu ketahui dan alasan singkat yang membumi. Jangan "
+                "mengawali 'Wah', membuat daftar, atau menutup dengan pertanyaan.")
+    if _CHOICE_FOLLOWUP.fullmatch(prompt):
+        return ("\nGILIRAN INI MEMINTA ALASAN: Rujuk rekomendasi pada "
+                "giliran sebelumnya jika terlihat. Jelaskan alasannya "
+                "singkat tanpa berpura-pura pernah memainkan game tersebut.")
+    return ""
+
+
 def companion_first_prompt(name: str, memory: list[str] | None, *,
                            character_id: str, use_saved_style: bool = True) -> str:
     """Small social-only system prompt. Behavioral style first; guardrails after.
