@@ -1923,7 +1923,11 @@ public sealed class AvatarForm : Form
         }
         if (options.Count > 0)
         {
-            options.Sort((a, b) => a.Y.CompareTo(b.Y));
+            // For a fresh release, near-missed ledges above Capri's feet
+            // are eligible too: choose the NEAREST contact rather than
+            // jumping to an unrelated higher window in the same sweep.
+            options.Sort((a, b) =>
+                Math.Abs(a.Y - feet).CompareTo(Math.Abs(b.Y - feet)));
             var selected = options[0];
             capriGravity.Land();
             SetScenePose("perch", seated: true, window: selected.Window,
