@@ -100,7 +100,9 @@ internal sealed class CapriGravityMotion
         // Follow the current bob with a gently delayed silhouette.
         float shifted = BobY(now - (layer + 1) * 170L, floating);
         float current = BobY(now, floating);
-        return new Point(layer == 0 ? -6 : 6,
-            (int)Math.Round(shifted - current + (layer == 0 ? -2 : 2)));
+        int direction = layer % 2 == 0 ? -1 : 1;
+        int spread = 4 + layer / 2 * 3;
+        return new Point(direction * spread,
+            (int)Math.Round(shifted - current + direction * 2));
     }
 }
