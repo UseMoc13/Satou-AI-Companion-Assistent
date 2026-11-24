@@ -315,7 +315,8 @@ internal static class CompanionWindowSurfaces
     internal static bool TryGravityPlacement(Screen screen, Size actor,
         int displayHeight, Rectangle horizontalBody,
         int previousFeet, int proposedFeet, Point offset, int inset,
-        out IntPtr handle, out int ledgeTop, out Point placement)
+        out IntPtr handle, out int ledgeTop, out Point placement,
+        int startingTolerance = 12)
     {
         handle = IntPtr.Zero;
         ledgeTop = int.MaxValue;
@@ -336,7 +337,8 @@ internal static class CompanionWindowSurfaces
                 GetWindowThreadProcessId(candidate, out uint pid);
                 if (pid == 0 || pid == (uint)Environment.ProcessId) return true;
                 if (!CapriLandingGeometry.CrossesTop(bounds,
-                    horizontalBody, previousFeet, proposedFeet)) return true;
+                    horizontalBody, previousFeet, proposedFeet,
+                    startingTolerance)) return true;
                 int center = horizontalBody.Left + horizontalBody.Width / 2;
                 if (!TryDropPlacement(candidate, screen, actor,
                     displayHeight, center, offset, inset, out var point))
