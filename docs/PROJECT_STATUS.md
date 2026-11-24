@@ -14,8 +14,11 @@ afterimages sample only the original 116px `idle.png`, not Classic/CapriCore art
 
 **NOT delivered:** desktop file/icon collision (Windows Shell icon geometry),
 SFX/audio mixer, additional artist sprites, settings sliders, or a measured full
-physics engine. Existing manual pose entries remain available for asset QA but
-ambient scheduling is frozen OFF on startup for this pass.
+physics engine. Manual pose entries remain listed but are disabled by default for this
+mapping pass, except the separate Settings asset calibration preview;
+drag dangle and physics perching remain active. The optional local override
+SATOU_CAPRI_POSE_EVENTS_ENABLED=1 allows explicit manual QA, while ambient
+scheduling starts OFF on startup.
 The additional C# smoke cases are authored but **have not run** because
 this environment lacks .NET Windows build tools. No claim of successful Windows
 build, visual smoothness, CPU cost, or multi-monitor behavior is made.
