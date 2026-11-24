@@ -35,6 +35,7 @@ _LOCAL_MODEL = "qwen3.5:4b-q4_K_M"
 @dataclass
 class GroqChatState:
     active: bool = False
+    local_only: bool = False
     history: list[dict] = field(default_factory=list)
     cooldown_until: float = 0.0
     last_failure: str = ""
@@ -64,7 +65,11 @@ def _persona(ai) -> str:
         f"Berbahasa Indonesia. Gaya: {description}. "
         "Jangan mengarang memori pengguna atau mengaku sudah melihat layar, "
         "kamera, file, atau menjalankan tool. "
-        "Balas percakapan ini secara natural. Kamu tidak diberi akses perangkat."
+        "Jangan membuka dengan sapaan formal atau selalu menawarkan bantuan. "
+        "Ketika pengguna lelah atau bosan, tanggapi detail pesannya dengan "
+        "komentar hangat atau ide ringan yang relevan, bukan pertanyaan rutin. "
+        "Jangan memaksa percakapan lanjut; bertanya hanya bila diperlukan. "
+        "Kamu tidak diberi akses perangkat."
     )
 
 
@@ -83,6 +88,7 @@ def start(ai) -> str:
         raise ValueError("GROQ_API_KEY belum tersedia atau formatnya tidak sesuai.")
     active = state(ai)
     active.active = True
+    active.local_only = False
     active.history.clear()
     active.cooldown_until = 0.0
     active.last_failure = ""
@@ -90,12 +96,27 @@ def start(ai) -> str:
 
 
 def stop(ai) -> str:
-    active = state(ai)
-    active.active = False
-    active.history.clear()
-    active.cooldown_until = 0.0
-    active.last_failure = ""
-    return "Groq chat nonaktif; sesi cloud sementara dibersihkan."
+    current = state(ai)
+    # After an opt-in Groq session, turning cloud off means Qwen-only for
+    # this process, not silently falling back to legacy gemma3:4b.
+    current.local_only = current.active or current.local_only
+    current.active = False
+    current.history.clear()
+    current.cooldown_until = 0.0
+    current.last_failure = ""
+    return ("Groq nonaktif; Qwen3.5 4B lokal aktif untuk sesi ini."
+            if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
+
+
+def reset(ai) -> str:
+    """Explicitly restore legacy routing; no cloud data survives."""
+    current = state(ai)
+    current.active = False
+    current.local_only = False
+    current.history.clear()
+    current.cooldown_until = 0.0
+    current.last_failure = ""
+    return "Routing kembali ke konfigurasi lama; riwayat cloud dibersihkan."
 
 
 def cloud_text_allowed(text: str) -> bool:
@@ -137,6 +158,13 @@ def _local_fallback(ai, text: str) -> str:
          {"role": "user", "content": text}],
         num_ctx=2048, max_tokens=160, keep_alive="10m",
     )
+
+
+def process_local_only_turn(ai, text: str) -> tuple[str, str]:
+    """Manual Groq-off local route: never contacts Groq or reads memory."""
+    if not state(ai).local_only or state(ai).active:
+        raise ValueError("Qwen-only session belum aktif")
+    return _local_fallback(ai, text), "qwen-local-manual"
 
 
 def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str]:
@@ -181,16 +209,18 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
     parts = command.split()
     if len(parts) == 1 or parts == ["/groq-mode", "status"]:
         current = state(ai)
+        route = "groq" if current.active else ("qwen-only" if current.local_only else "legacy")
         emit(f"[Satou] Groq chat {'aktif' if current.active else 'nonaktif'}; "
-             f"cloud_history_turns={len(current.history)//2}; "
+             f"route={route}; cloud_history_turns={len(current.history)//2}; "
              f"last_failure={current.last_failure or 'none'}; "
              "tidak mengubah izin tool.")
         return True
-    if len(parts) != 2 or parts[1] not in ("on", "off"):
-        emit("[Satou] Format: /groq-mode [on|off|status]")
+    if len(parts) != 2 or parts[1] not in ("on", "off", "reset"):
+        emit("[Satou] Format: /groq-mode [on|off|reset|status]")
         return True
     try:
-        emit("[Satou] " + (start(ai) if parts[1] == "on" else stop(ai)))
+        action = {"on": start, "off": stop, "reset": reset}[parts[1]]
+        emit("[Satou] " + action(ai))
         if parts[1] == "on":
             emit("[Satou] PENTING: pesan teks umum dalam sesi ini akan "
                  "dikirim ke Groq. Jangan ketik rahasia atau data sensitif; "
