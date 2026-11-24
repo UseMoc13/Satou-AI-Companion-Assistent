@@ -92,7 +92,10 @@ internal sealed record BehaviorPreferences(
     int SceneTurnChance = 100,
     bool CapriDropRestEnabled = true,
     int CapriDropRestDelay = 2,
-    int CapriDropRestMode = 0)
+    int CapriDropRestMode = 0,
+    string CapriShadowColor = CapriShadowStyle.DefaultColor,
+    int CapriShadowOpacity = CapriShadowStyle.DefaultOpacity,
+    int CapriShadowLayers = CapriShadowStyle.DefaultLayers)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -156,6 +159,8 @@ internal sealed record BehaviorPreferences(
         SceneTurnChance is >= 0 and <= 100 &&
         CapriDropRestDelay is >= 1 and <= 10 &&
         CapriDropRestMode is >= 0 and <= 2 &&
+        CapriShadowStyle.Valid(CapriShadowColor,
+            CapriShadowOpacity, CapriShadowLayers) &&
         ExpressionMode is ("events" or "adaptive-preview") &&
         CapriPoseFamily.IsValid(CapriDesktopPose) &&
         CapriLipSync.IsValid(CapriMouthMode) &&
@@ -274,7 +279,8 @@ internal sealed record BehaviorPreferences(
                 "SceneGlitchChance",
                 "SceneMoveChance",
                 "SceneTurnChance", "CapriDropRestEnabled",
-                "CapriDropRestDelay", "CapriDropRestMode"
+                "CapriDropRestDelay", "CapriDropRestMode",
+                "CapriShadowColor", "CapriShadowOpacity", "CapriShadowLayers"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -282,6 +288,7 @@ internal sealed record BehaviorPreferences(
                 if (property.Name == "ExpressionMode" ||
                     property.Name == "CapriDesktopPose" ||
                     property.Name == "CapriMouthMode" ||
+                    property.Name == "CapriShadowColor" ||
                     property.Name is ("TransitCapriStyle" or
                         "TransitOtherStyle" or "TransitScope" or
                         "TransitSpeed" or "TransitIntensity" or
@@ -295,6 +302,7 @@ internal sealed record BehaviorPreferences(
                         "ExpressionMode" => selected is "events" or "adaptive-preview",
                         "CapriDesktopPose" => CapriPoseFamily.IsValid(selected),
                         "CapriMouthMode" => CapriLipSync.IsValid(selected),
+                        "CapriShadowColor" => CapriShadowStyle.ValidColor(selected),
                         "TransitCapriStyle" or "TransitOtherStyle" =>
                             DockTransitPolicy.ValidStyle(selected),
                         "TransitScope" => DockTransitPolicy.ValidScope(selected),
@@ -348,7 +356,8 @@ internal sealed record BehaviorPreferences(
                          "SceneLandingGlitch" or
                          "SceneGlitchChance" or
                          "SceneMoveChance" or
-                         "SceneTurnChance" or "CapriDropRestDelay" or "CapriDropRestMode"))
+                         "SceneTurnChance" or "CapriDropRestDelay" or "CapriDropRestMode" or
+                         "CapriShadowOpacity" or "CapriShadowLayers"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
