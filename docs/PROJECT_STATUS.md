@@ -1,3 +1,30 @@
+## Avatar V5 — Floating-Only Shadow & Contact Reliability (2026-11-25, Windows QA pending)
+
+Owner's V4 report: desktop build succeeded and **460 smoke checks passed**.
+Live visual acceptance still failed: shadow color/opacity controls were not
+visibly effective; file icon and application-window perching did not work;
+taskbar/dock perching did work; a window covering a seated Capri appeared
+to leave an ordinary idle, rather than always-on-top locked floating.
+
+Branch `feature/s13-avatar-v5-floating-shadow-surface-reliability`
+updates shadow to **floating idle only**, configurable tint/opacity 0–100%,
+count and X/Y position via Settings, with saved backward-compatible values.
+It adds a consistent window landing/follow fallback, bounded Explorer
+icon POSITION fallback when ITEMRECT fails, bounded forgiving contact
+immediately after dropping and nearest-surface choice. On obstruction,
+floating locks before the perch state resets, stays topmost and shifts into
+visible screen space. New pixel/style/physics smoke assertions are included;
+smoke terminal output remains a single PASS summary by default.
+
+**No V5 build or Windows visual testing has yet been completed.**
+V4's 460 successful smoke checks do not establish V5 acceptance.
+Manual tests and constraints:
+`docs/S13_AVATAR_V5_FLOATING_SHADOW_SURFACE_RELIABILITY.md`.
+Maximized/fullscreen app windows remain outside the currently supported
+perch policy; window testing should use a normal restored window.
+
+---
+
 ### V4 smoke build correction (2026-11-25)
 
 Owner Windows results: main desktop `.NET` build passed and Python H21
