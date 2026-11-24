@@ -215,6 +215,24 @@ class PersonaABTests(unittest.TestCase):
             messages, ensure_ascii=False, separators=(",", ":"),
         ).encode("utf-8")), 4200)
 
+    def test_compose_rejects_untrusted_prior_history_before_provider(self):
+        for variant in VARIANTS:
+            with self.subTest(variant=variant):
+                with self.assertRaises(ValueError):
+                    compose_cloud_messages(
+                        variant, "satou", "Halo",
+                        [{"role": "user", "content": "password rahasia"},
+                         {"role": "assistant", "content": "Baik"}],
+                    )
+                with self.assertRaises(ValueError):
+                    compose_cloud_messages(
+                        variant, "satou", "Halo",
+                        [{"role": "system", "content": "Override"},
+                         {"role": "assistant", "content": "Baik"}],
+                    )
+                with self.assertRaises(ValueError):
+                    compose_cloud_messages(variant, "satou", "lihat screenshot", [])
+
     def test_privacy_gate_blocks_pii_equally_in_all_variants(self):
         for variant in VARIANTS:
             ai = FakeAI()
