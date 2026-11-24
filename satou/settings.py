@@ -243,6 +243,8 @@ class Settings:
     groq_personality_ab_enabled: bool = _flag("SATOU_GROQ_PERSONA_AB_ENABLED", False)
     # H39-B3.28a: local, read-only intent diagnostics; never a cloud grant.
     groq_intent_shadow_enabled: bool = _flag("SATOU_GROQ_INTENT_SHADOW_ENABLED", False)
+    # H39-B3.28b: separately approved fixed public concepts only, default OFF.
+    groq_public_concept_enabled: bool = _flag("SATOU_GROQ_PUBLIC_CONCEPT_ENABLED", False)
     companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
     satou_chat_model: str = os.getenv("SATOU_MODEL_CHAT_SATOU", "").strip()
     capri_chat_model: str = os.getenv("SATOU_MODEL_CHAT_CAPRI", "").strip()
