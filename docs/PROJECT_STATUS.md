@@ -1305,3 +1305,22 @@ unchanged. Full lifecycle isolation, restart, all-tool catalog, shell/TTY
 embedding and restored workspace layout remain future work.
 Reference: `docs/S13_D2D3H35E3_UNIVERSAL_TOOL_WORKSPACE.md`.
 **No owner Windows build/interaction success has been reported for H35-E3 yet.**
+
+
+## H35-E3b — Workspace polish and cursor-aligned detach (Windows acceptance pending)
+
+Owner's 24 Nov 2026 screenshot confirms H35-E3 tabs and model Console respond on Windows.
+Review of attached tests: initial H35-E2 legacy contract had 2 stale source assertions;
+H35-E3 reduced focused failure to 1 **false-positive** rejecting `cmd.exe` in a comment;
+Windows .NET build succeeded with 3 nullable warnings. H35-E3b corrects that test,
+adds explicit null lookup handling in WinForms, a modernized dark titlebar/tab treatment,
+single centered Productivity empty state, contextual detail/pagination, and Console
+status without duplicate stale `[Memproses...]` transcript lines.
+
+On drag, a non-activating, click-through preview now tracks cursor position using
+the tab's original mouse-down offset; on release outside the tab bar, the real new
+workspace uses the same preview-aligned position, clamped to pointer monitor. The
+backend, permission checks and local-only data remain unchanged.
+
+Docs: `docs/S13_D2D3H35E3B_WORKSPACE_POLISH_DRAG.md`.
+**H35-E3b build + manual Windows drag behavior not yet verified**.
