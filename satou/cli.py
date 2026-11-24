@@ -769,8 +769,13 @@ def handle_command(command: str, ai: Assistant) -> bool:
         ai.memory.audit_tool(preview.tool, "completed")
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command == '/tool-receipt' or command.startswith('/tool-receipt '):
-        from satou.core.trusted_workspace_listing_h39 import handle_workspace_receipt_command
-        handle_workspace_receipt_command(command, ai)
+        if (command == '/tool-receipt read_workspace_file'
+                or command.startswith('/tool-receipt read_workspace_file ')):
+            from satou.core.trusted_file_content_receipt_h39 import handle_content_receipt_command
+            handle_content_receipt_command(command, ai)
+        else:
+            from satou.core.trusted_workspace_listing_h39 import handle_workspace_receipt_command
+            handle_workspace_receipt_command(command, ai)
     elif command.startswith('/tool '):
         import json
         name, args = parse_explicit_tool_command(command)
