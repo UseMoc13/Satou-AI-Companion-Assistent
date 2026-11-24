@@ -2097,7 +2097,7 @@ public sealed class AvatarForm : Form
         }
         bool poseAllowed =
             (scenePose == "idle" && !capriGravity.Falling) ||
-            (scenePose is "perch" or "laydown" && sceneSeated);
+            ((scenePose is "perch" or "laydown") && sceneSeated);
         bool canPlay = companionEnabled && CapriPhysicsActive &&
             behaviorPreferences.CapriMicroGlitchEnabled && Visible &&
             !closing && !dragging && !walk.Active && !transit.Active &&
