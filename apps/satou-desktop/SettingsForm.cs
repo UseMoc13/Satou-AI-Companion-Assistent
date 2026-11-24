@@ -2364,7 +2364,7 @@ internal sealed class SettingsForm : Form
                 CapriDropRestMode = restMode.SelectedIndex });
         };
         panel.Controls.Add(SettingRow("Pose saat tahan drag", "Tidak memakai peluang event ambient; ini merupakan aksi drag yang eksplisit.", restMode, 90));
-        panel.Controls.Add(TextLine("Always on Top tetap mengikuti setting. Avatar mengikuti jendela dan bagian yang bertumpuk dengan jendela di depannya akan tertutup.", 70));
+        panel.Controls.Add(TextLine("Capri Desktop selalu berada di lapisan terdepan. Duduk pada jendela mengikuti titik pijakan saat jendela digeser; hanya overlap nyata yang memicu floating.", 85));
         panel.Controls.Add(TextLine("UKURAN SPRITE EVENT", 30, true));
         Number("Duduk (%)", "50–150%; 100% = skala asli dari ukuran avatar global.",
             50, 150, p => p.CapriPerchScale, (p, v) => p with { CapriPerchScale = v });
@@ -2391,16 +2391,47 @@ internal sealed class SettingsForm : Form
             -200, 200, p => p.CapriPerchWindowX, (p, v) => p with { CapriPerchWindowX = v });
         Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
             -200, 200, p => p.CapriPerchWindowY, (p, v) => p with { CapriPerchWindowY = v });
-        Number("Jarak dari ujung (px)", "Batas minimum pusat pose dari ujung kiri/kanan; otomatis diperkecil pada jendela sempit.",
+        Number("Jarak dari ujung (px)", "Batas minimum pusat pose untuk mode bebas; pilih mode Ujung untuk duduk tepat di sisi jendela.",
             0, 400, p => p.CapriPerchWindowInset, (p, v) => p with { CapriPerchWindowInset = v });
+        var windowEdge = MakeChoice(new[] {
+            "Posisi saat jatuh / bebas", "Ujung kiri", "Ujung kanan"
+        }, getBehavior().CapriPerchWindowEdgeMode);
+        windowEdge.SelectedIndexChanged += (_, _) => {
+            if (!syncing && windowEdge.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriPerchWindowEdgeMode = windowEdge.SelectedIndex
+                });
+        };
+        facingControls.Add((windowEdge, p => p.CapriPerchWindowEdgeMode));
+        panel.Controls.Add(SettingRow("Lokasi duduk di jendela",
+            "Boleh duduk di ujung kiri/kanan tanpa batas inset lama.",
+            windowEdge, 90));
+        var perchFacing = MakeChoice(new[] {
+            "Ikuti arah sebelumnya", "Selalu hadap kiri", "Selalu hadap kanan"
+        }, getBehavior().CapriPerchFacingMode);
+        perchFacing.SelectedIndexChanged += (_, _) => {
+            if (!syncing && perchFacing.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriPerchFacingMode = perchFacing.SelectedIndex
+                });
+        };
+        facingControls.Add((perchFacing, p => p.CapriPerchFacingMode));
+        panel.Controls.Add(SettingRow("Arah duduk seluruh permukaan",
+            "Kiri/kanan memakai flip horizontal aktual, termasuk blink khusus.",
+            perchFacing, 86));
         Facing("Arah hadap", p => p.CapriPerchWindowFacing,
             (p, v) => p with { CapriPerchWindowFacing = v });
         Preview("perch-window", "Uji pose acak");
         panel.Controls.Add(TextLine("DUDUK · FILE / ICON DESKTOP", 30, true));
-        Number("Offset X ikon", "Minus kiri, plus kanan; hanya untuk pijakan file/icon Explorer.",
+        Number("Offset X ikon", "Minus kiri, plus kanan; mencakup file dan folder di desktop.",
             -200, 200, p => p.CapriPerchIconX, (p, v) => p with { CapriPerchIconX = v });
         Number("Offset Y ikon", "Minus naik, plus turun; agar pose duduk tepat di puncak ikon.",
             -200, 200, p => p.CapriPerchIconY, (p, v) => p with { CapriPerchIconY = v });
+        panel.Controls.Add(TextLine("DUDUK · JENDELA FOLDER EXPLORER", 30, true));
+        Number("Offset X folder", "Khusus jendela folder File Explorer; ikon folder di desktop memakai offset ikon.",
+            -200, 200, p => p.CapriPerchFolderX, (p, v) => p with { CapriPerchFolderX = v });
+        Number("Offset Y folder", "Atur ketinggian duduk pada atas jendela folder Explorer.",
+            -200, 200, p => p.CapriPerchFolderY, (p, v) => p with { CapriPerchFolderY = v });
         panel.Controls.Add(TextLine("BERBARING · JENDELA", 30, true));
         Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
             -200, 200, p => p.CapriLaydownWindowX, (p, v) => p with { CapriLaydownWindowX = v });
@@ -2422,6 +2453,8 @@ internal sealed class SettingsForm : Form
                 CapriLaydownTaskbarX = 0, CapriLaydownTaskbarY = 0,
                 CapriPerchWindowX = 0, CapriPerchWindowY = 0,
                 CapriPerchIconX = 0, CapriPerchIconY = 0,
+                CapriPerchFolderX = 0, CapriPerchFolderY = 0,
+                CapriPerchWindowEdgeMode = 0, CapriPerchFacingMode = 0,
                 CapriLaydownWindowX = 0, CapriLaydownWindowY = 0,
                 CapriPerchWindowInset = 100, CapriLaydownWindowInset = 160,
                 CapriPerchWindowFacing = 1, CapriLaydownWindowFacing = 1
