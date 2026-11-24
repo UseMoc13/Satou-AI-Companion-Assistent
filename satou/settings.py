@@ -255,6 +255,8 @@ class Settings:
     file_content_receipts_enabled: bool = _flag("SATOU_FILE_CONTENT_RECEIPTS_ENABLED", False)
     # H39-C2b: independent explicit terminal opt-in for literal local evidence.
     literal_file_evidence_enabled: bool = _flag("SATOU_LITERAL_FILE_EVIDENCE_ENABLED", False)
+    # H39-C3: two-consent terminal-only local evidence explanation (OFF).
+    evidence_aware_reply_enabled: bool = _flag("SATOU_EVIDENCE_AWARE_REPLY_ENABLED", False)
     companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
     satou_chat_model: str = os.getenv("SATOU_MODEL_CHAT_SATOU", "").strip()
     capri_chat_model: str = os.getenv("SATOU_MODEL_CHAT_CAPRI", "").strip()
