@@ -22,6 +22,10 @@ internal sealed class ProductivityPage : UserControl
     private readonly TextBox details = new();
     private readonly Label status = new();
     private readonly Label heading = new();
+    private readonly Label emptyState = new();
+    private readonly RowStyle detailRow = new(SizeType.Absolute, 0);
+    private readonly RowStyle pagingRow = new(SizeType.Absolute, 0);
+    private readonly FlowLayoutPanel pagingControls = new();
     private readonly Button previous = new();
     private readonly Button next = new();
     private readonly Button priorMonth = new();
@@ -44,46 +48,46 @@ internal sealed class ProductivityPage : UserControl
         this.request = request;
         Dock = DockStyle.Fill;
         AutoScaleMode = AutoScaleMode.Dpi;
-        BackColor = Color.FromArgb(18, 20, 30);
+        BackColor = Color.FromArgb(18, 21, 28);
         ForeColor = Color.FromArgb(240, 243, 249);
         Font = new Font("Segoe UI", 9f);
 
         var shell = new TableLayoutPanel {
             Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5,
-            Padding = new Padding(12, 9, 12, 11),
+            Padding = new Padding(18, 15, 18, 14),
             BackColor = BackColor
         };
         shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 52));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 100));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 45));
+        shell.RowStyles.Add(detailRow);
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
+        shell.RowStyles.Add(pagingRow);
         Controls.Add(shell);
 
         var top = new Panel { Dock = DockStyle.Fill };
         var title = new Label {
             Text = category switch {
-                "calendar" => "CALENDAR / LOCAL",
-                "notes" => "NOTES / LOCAL",
-                "todo" => "TODO / LOCAL",
-                _ => "REMINDERS / LOCAL",
+                "calendar" => "Calendar",
+                "notes" => "Notes",
+                "todo" => "Todo",
+                _ => "Reminders",
             },
             ForeColor = Color.FromArgb(247, 250, 255),
             Font = new Font("Segoe UI Semibold", 12f, FontStyle.Bold),
-            Dock = DockStyle.Top, Height = 28
+            Dock = DockStyle.Top, Height = 29
         };
         var note = new Label {
-            Text = "Baca-saja · data privat tetap di perangkat",
-            ForeColor = Color.FromArgb(141, 158, 189),
+            Text = "LOCAL  ·  Baca-saja  ·  Disimpan di perangkat",
+            ForeColor = Color.FromArgb(140, 149, 167),
             Dock = DockStyle.Bottom, Height = 20
         };
         top.Controls.Add(title);
         top.Controls.Add(note);
         var reload = new Button {
-            Text = "↻ Muat", Dock = DockStyle.Right,
-            Width = 82, Height = 29, FlatStyle = FlatStyle.Flat,
-            ForeColor = ForeColor, BackColor = Color.FromArgb(40, 48, 65),
+            Text = "↻", Dock = DockStyle.Right,
+            Width = 37, Height = 30, FlatStyle = FlatStyle.Flat,
+            ForeColor = ForeColor, BackColor = Color.FromArgb(34, 39, 51),
             Cursor = Cursors.Hand
         };
         reload.FlatAppearance.BorderSize = 0;
@@ -93,25 +97,36 @@ internal sealed class ProductivityPage : UserControl
         shell.Controls.Add(top, 0, 0);
 
 
-        var listing = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 0, 7) };
-        heading.Text = "Belum dimuat";
-        heading.ForeColor = Color.FromArgb(124, 177, 255);
-        heading.Font = new Font("Segoe UI", 9f, FontStyle.Bold);
+        var listing = new Panel { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 0, 3) };
+        heading.Text = "Data lokal";
+        heading.ForeColor = Color.FromArgb(162, 177, 195);
+        heading.Font = new Font("Segoe UI", 9f, FontStyle.Regular);
         heading.Dock = DockStyle.Top;
-        heading.Height = 25;
+        heading.Height = 27;
         entries.Dock = DockStyle.Fill;
         entries.DrawMode = DrawMode.OwnerDrawFixed;
-        entries.ItemHeight = 50;
+        entries.ItemHeight = 54;
         entries.IntegralHeight = false;
         entries.BorderStyle = BorderStyle.None;
-        entries.BackColor = Color.FromArgb(29, 33, 45);
+        entries.BackColor = Color.FromArgb(22, 25, 34);
         entries.ForeColor = ForeColor;
         entries.DrawItem += DrawEntry;
         entries.SelectedIndexChanged += (_, _) => {
             details.Text = entries.SelectedItem is Entry selected
-                ? selected.Detail : "Pilih item untuk melihat ringkasannya.";
+                ? selected.Detail : "";
+            bool showDetail = entries.SelectedItem is Entry;
+            detailRow.Height = showDetail ? 108 : 0;
+            details.Visible = showDetail;
         };
+        emptyState.Dock = DockStyle.Fill;
+        emptyState.Font = new Font("Segoe UI", 10.5f);
+        emptyState.TextAlign = ContentAlignment.MiddleCenter;
+        emptyState.ForeColor = Color.FromArgb(139, 152, 176);
+        emptyState.Text = "Memuat data lokal...";
+        emptyState.Visible = true;
+        entries.Visible = false;
         listing.Controls.Add(entries);
+        listing.Controls.Add(emptyState);
         listing.Controls.Add(heading);
         shell.Controls.Add(listing, 0, 1);
 
@@ -120,43 +135,44 @@ internal sealed class ProductivityPage : UserControl
         details.ReadOnly = true;
         details.WordWrap = true;
         details.ScrollBars = ScrollBars.Vertical;
-        details.BackColor = Color.FromArgb(32, 37, 52);
+        details.BackColor = Color.FromArgb(29, 34, 46);
         details.ForeColor = Color.FromArgb(225, 231, 244);
-        details.BorderStyle = BorderStyle.FixedSingle;
-        details.Text = "Pilih item untuk melihat ringkasannya.";
+        details.BorderStyle = BorderStyle.None;
+        details.Text = "";
+        details.Visible = false;
         details.TabStop = false;
         shell.Controls.Add(details, 0, 2);
 
         status.Dock = DockStyle.Fill;
-        status.ForeColor = Color.FromArgb(148, 170, 198);
+        status.ForeColor = Color.FromArgb(147, 157, 177);
         status.TextAlign = ContentAlignment.MiddleLeft;
         status.Text = "Baca-saja. Tidak ada perubahan yang dilakukan.";
         shell.Controls.Add(status, 0, 3);
 
-        var controls = new FlowLayoutPanel {
-            Dock = DockStyle.Fill, WrapContents = false,
-            Margin = Padding.Empty
-        };
+        pagingControls.Dock = DockStyle.Fill;
+        pagingControls.WrapContents = false;
+        pagingControls.Margin = Padding.Empty;
+        pagingControls.BackColor = BackColor;
         Button CreatePagingButton(string text, Action action)
         {
             var b = new Button {
-                Text = text, Width = 104, Height = 30,
-                Margin = new Padding(2, 2, 3, 2),
+                Text = text, Width = 95, Height = 30,
+                Margin = new Padding(2, 2, 6, 2),
                 FlatStyle = FlatStyle.Flat,
-                BackColor = Color.FromArgb(35, 40, 56),
+                BackColor = Color.FromArgb(36, 41, 53),
                 ForeColor = ForeColor,
                 Cursor = Cursors.Hand
             };
-            b.FlatAppearance.BorderColor = Color.FromArgb(62, 76, 107);
+            b.FlatAppearance.BorderSize = 0;
             b.Click += (_, _) => action();
-            controls.Controls.Add(b);
+            pagingControls.Controls.Add(b);
             return b;
         }
         priorMonth = CreatePagingButton("‹ Bulan", () => ChangeMonth(-1));
         followingMonth = CreatePagingButton("Bulan ›", () => ChangeMonth(+1));
         previous = CreatePagingButton("‹ Halaman", () => ChangePage(-12));
         next = CreatePagingButton("Halaman ›", () => ChangePage(+12));
-        shell.Controls.Add(controls, 0, 4);
+        shell.Controls.Add(pagingControls, 0, 4);
         UpdateButtons();
     }
 
@@ -187,6 +203,14 @@ internal sealed class ProductivityPage : UserControl
         next.Enabled = !loading && hasMore;
         priorMonth.Enabled = !loading && category == "calendar" && monthDelta > -12;
         followingMonth.Enabled = !loading && category == "calendar" && monthDelta < 12;
+        bool calendar = category == "calendar";
+        bool pagesAvailable = offset > 0 || hasMore;
+        priorMonth.Visible = calendar;
+        followingMonth.Visible = calendar;
+        previous.Visible = pagesAvailable;
+        next.Visible = pagesAvailable;
+        pagingRow.Height = calendar || pagesAvailable ? 39 : 0;
+        pagingControls.Visible = pagingRow.Height > 0;
     }
 
     private void RefreshItems()
@@ -195,12 +219,20 @@ internal sealed class ProductivityPage : UserControl
         pendingId = null;
         hasMore = false;
         entries.Items.Clear();
-        details.Text = "Pilih item untuk melihat ringkasannya.";
-        heading.Text = "Mengambil data " + category + "...";
+        entries.Visible = false;
+        emptyState.Visible = true;
+        emptyState.Text = "Mengambil data lokal...";
+        detailRow.Height = 0;
+        details.Visible = false;
+        details.Text = "";
+        heading.Text = "Memuat " + category + "...";
         status.Text = "Membaca database lokal melalui Python...";
         pendingId = request(category, offset, monthDelta);
         if (pendingId == null)
-            status.Text = "Tidak terhubung: jalankan voice + avatar dengan Assistant aktif.";
+        {
+            status.Text = "Koneksi tidak tersedia.";
+            emptyState.Text = "Tidak terhubung ke Satou.\nJalankan voice + avatar dengan Assistant aktif.";
+        }
         UpdateButtons();
     }
 
@@ -214,6 +246,7 @@ internal sealed class ProductivityPage : UserControl
             ok.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
         {
             status.Text = "Format jawaban Productivity tidak valid.";
+            emptyState.Text = "Data tidak dapat ditampilkan.";
             UpdateButtons();
             return;
         }
@@ -236,6 +269,7 @@ internal sealed class ProductivityPage : UserControl
             items.ValueKind != JsonValueKind.Array)
         {
             if (success) status.Text = "Data tidak cocok. Muat ulang.";
+            emptyState.Text = "Tidak dapat memuat data.\nCoba tekan ↻ untuk mengulang.";
             UpdateButtons();
             return;
         }
@@ -259,8 +293,14 @@ internal sealed class ProductivityPage : UserControl
         finally { entries.EndUpdate(); }
         hasMore = data.TryGetProperty("has_more", out var more) &&
                   more.ValueKind == JsonValueKind.True;
-        if (entries.Items.Count == 0)
-            details.Text = "Belum ada item untuk kategori atau periode ini.";
+        bool hasItems = entries.Items.Count > 0;
+        entries.Visible = hasItems;
+        emptyState.Visible = !hasItems;
+        emptyState.Text = category == "calendar"
+            ? "Belum ada jadwal di periode ini.\nAgenda yang disimpan akan muncul di sini."
+            : "Belum ada " + ProductivityWorkspace.DisplayName(category).ToLowerInvariant() +
+              " tersimpan.\nItem lokal akan muncul di sini.";
+        if (hasItems) entries.SelectedIndex = 0;
         status.Text = $"{entries.Items.Count} item · Halaman {offset / 12 + 1} · Baca-saja";
         UpdateButtons();
     }
@@ -271,7 +311,7 @@ internal sealed class ProductivityPage : UserControl
         if (entries.Items[e.Index] is not Entry item) return;
         bool selected = (e.State & DrawItemState.Selected) != 0;
         using var bg = new SolidBrush(selected
-            ? Color.FromArgb(54, 76, 116) : Color.FromArgb(29, 33, 45));
+            ? Color.FromArgb(39, 49, 67) : Color.FromArgb(22, 25, 34));
         e.Graphics.FillRectangle(bg, e.Bounds);
         using var nameFont = new Font(Font, FontStyle.Bold);
         var titleBounds = new Rectangle(e.Bounds.Left + 10, e.Bounds.Top + 5,
@@ -283,7 +323,7 @@ internal sealed class ProductivityPage : UserControl
         TextRenderer.DrawText(e.Graphics, item.Title, nameFont, titleBounds,
                               Color.White, flags);
         TextRenderer.DrawText(e.Graphics, item.Summary, Font, subtitleBounds,
-                              Color.FromArgb(168, 187, 213), flags);
+                              Color.FromArgb(155, 169, 190), flags);
         e.DrawFocusRectangle();
     }
 }
