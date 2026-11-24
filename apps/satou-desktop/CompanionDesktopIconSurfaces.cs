@@ -169,6 +169,30 @@ internal static class CompanionDesktopIconSurfaces
         return ClientToScreen(list, ref point);
     }
 
+    // Drag-release contact is different from falling: a desktop folder
+    // icon may already sit above Capri's standing-form feet. Use pointer
+    // and visible-body geometry without requiring a downward Y crossing.
+    // This handles folders, shortcuts and files identically in Explorer.
+    internal static bool TryDropIcon(Screen screen, Rectangle visibleBody,
+        Point pointer, long now, out Rectangle selected)
+    {
+        selected = Rectangle.Empty;
+        int bestDistance = int.MaxValue;
+        foreach (var icon in Snapshot(now))
+        {
+            if (!icon.IntersectsWith(screen.Bounds) ||
+                !CapriDropContactPolicy.OnDesktopIcon(icon, visibleBody, pointer) ||
+                !CompanionWindowSurfaces.DesktopIconExposed(screen, icon))
+                continue;
+            int distance = Math.Abs(pointer.X - (icon.Left + icon.Width / 2)) +
+                Math.Abs(pointer.Y - icon.Top);
+            if (distance >= bestDistance) continue;
+            bestDistance = distance;
+            selected = icon;
+        }
+        return !selected.IsEmpty;
+    }
+
     internal static bool TryCrossing(Screen screen, Rectangle horizontalBody,
         int previousFeet, int nextFeet, long now, out Rectangle selected,
         int startingTolerance = 12)
