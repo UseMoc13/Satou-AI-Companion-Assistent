@@ -17,11 +17,20 @@ internal sealed class WorkspaceTerminalPage : UserControl
     private readonly TextBox input = new();
     private readonly Button send = new();
     private string? pending;
+    private readonly System.Windows.Forms.Timer responseWatchdog = new() { Interval = 120000 };
     private const int MaxHistoryChars = 50_000;
 
     internal WorkspaceTerminalPage(Func<string, string, bool> submit)
     {
         this.submit = submit;
+        responseWatchdog.Tick += (_, _) => {
+            responseWatchdog.Stop();
+            if (pending == null) return;
+            pending = null;
+            AppendLine("[Tidak ada respons dari backend. Periksa koneksi dan coba lagi.]");
+            input.Enabled = true;
+            send.Enabled = true;
+        };
         Dock = DockStyle.Fill;
         BackColor = Surface;
         ForeColor = Color.FromArgb(222, 227, 237);
@@ -93,16 +102,26 @@ internal sealed class WorkspaceTerminalPage : UserControl
         if (IsDisposed || pending != null) return;
         string question = input.Text.Trim();
         if (question.Length == 0) return;
-        if (question.Length > 2000) {
-            AppendLine("[Input terlalu panjang; batas 2000 karakter.]");
+        if (question.Length > 500) {
+            AppendLine("[Input terlalu panjang; batas 500 karakter.]");
             return;
         }
-        string id = "workspace-" + Guid.NewGuid().ToString("N");
+        if (question.StartsWith("/") && question is not ("/tools" or "/tools --json")) {
+            AppendLine("[Gunakan /tools untuk melihat katalog. Tool lain memerlukan palette dan persetujuan backend.]");
+            return;
+        }
+        if (question.StartsWith("!")) {
+            AppendLine("[Console model tidak menjalankan perintah shell.]");
+            return;
+        }
+        // Python's authoritative _REQUEST_ID validator requires ^chat-...
+        string id = "chat-ws-" + Guid.NewGuid().ToString("N");
         if (!submit(id, question)) {
             AppendLine("[Koneksi chat tidak tersedia atau sesi sedang terkunci.]");
             return;
         }
         pending = id;
+        responseWatchdog.Start();
         AppendLine("Kamu > " + question);
         AppendLine("Satou > [Memproses...]");
         input.Clear();
@@ -114,11 +133,18 @@ internal sealed class WorkspaceTerminalPage : UserControl
     {
         if (IsDisposed || pending != requestId) return;
         pending = null;
+        responseWatchdog.Stop();
         AppendLine((error ? "Kesalahan > " : "Satou > ") + answer);
         AppendLine("");
         input.Enabled = true;
         send.Enabled = true;
         if (Visible) input.Focus();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) responseWatchdog.Dispose();
+        base.Dispose(disposing);
     }
 
     private void AppendLine(string value)
