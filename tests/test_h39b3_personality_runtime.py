@@ -321,6 +321,37 @@ class H39B3RuntimeTests(unittest.TestCase):
         self.assertNotIn("Bandingkan satou", "\n".join(lines))
         self.assertIn("route=personality-first", "\n".join(lines))
 
+    def test_repeated_opener_hint_is_bounded_and_contains_no_private_chat(self):
+        from satou.core.personality_runtime import recent_opener_guidance
+        previous = [
+            {"role": "user", "content": "TOP_SECRET_UNRELATED_TEXT"},
+            {"role": "assistant", "content": "Wah, selamat datang."},
+            {"role": "user", "content": "Aku lagi bosan."},
+            {"role": "assistant", "content": "Aduh, pasti berat."},
+        ]
+        hint = recent_opener_guidance(previous)
+        self.assertIn("PANDUAN VARIASI", hint)
+        self.assertNotIn("TOP_SECRET_UNRELATED_TEXT", hint)
+        self.assertNotIn("selamat datang", hint)
+        self.assertNotIn("pasti berat", hint)
+        self.assertEqual(recent_opener_guidance(previous[:2]), "")
+        self.assertEqual(recent_opener_guidance("bad type"), "")
+        ai = Assistant.__new__(Assistant)
+        ai.settings = dummy_settings()
+        self.assertEqual(
+            ai._social_context_hint(previous, "aku lagi bosan", "chat"), hint
+        )
+        self.assertEqual(
+            ai._social_context_hint(previous, "buatkan file", "chat"), ""
+        )
+        self.assertEqual(
+            ai._social_context_hint(previous, "aku lagi bosan", "cloud"), ""
+        )
+        ai.settings = dummy_settings(personality_runtime_mode="legacy")
+        self.assertEqual(
+            ai._social_context_hint(previous, "aku lagi bosan", "chat"), ""
+        )
+
     def test_response_review_flags_fake_internal_work(self):
         from satou.evaluation.companion_quality_h39 import (
             CHAT_SEQUENCE, review_row,
