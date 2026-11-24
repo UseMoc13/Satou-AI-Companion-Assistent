@@ -34,7 +34,8 @@ public sealed class AvatarForm : Form
 
     private void EnsureTopmost(bool force = false)
     {
-        bool effective = CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
+        bool effective = (CapriPhysicsActive && (capriGravity.Floating || sceneSeated)) ||
+            CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
         if (restVisualSuppressed || restOcclusionClips.Length != 0 || !TopMost || !Visible || closing || !IsHandleCreated ||
             sceneTeleportStartedAt >= 0 || transit.Active ||
@@ -167,7 +168,10 @@ public sealed class AvatarForm : Form
     private bool randomStepActive;
     private bool stayWalking, stayTeleport; // session-local emote constraints
     private bool sceneOnTaskbar;
-    private bool dragMoved, dragDangle;
+    private bool dragMoved, dragDangle, dragWasFloating;
+    private bool sceneOnDock;
+    private Rectangle sceneIconBounds = Rectangle.Empty;
+    private long nextSurfaceCheck;
     private long dropRestDue = -1, holdRestProbeAt = -1;
     private bool holdRestSettled;
     private Point dropRestOrigin, dropRestPointer;
@@ -1312,6 +1316,8 @@ public sealed class AvatarForm : Form
         sceneWindow = IntPtr.Zero;
         sceneSeated = false;
         sceneOnTaskbar = false;
+        sceneOnDock = false;
+        sceneIconBounds = Rectangle.Empty;
         CancelSceneTeleport();
         if (returnToDock && wasSeated && Visible && !closing)
         {
@@ -3371,6 +3377,7 @@ public sealed class AvatarForm : Form
             if (!dragSurface.IsEmpty)
                 dragSurfaceAnchorY = dragSurface.Top - Top;
         }
+        dragWasFloating = capriGravity.Floating;
         capriGravity.Suspend();
         dragging = true;
         Capture = true;
@@ -3480,10 +3487,16 @@ public sealed class AvatarForm : Form
             }
             // Do not modify dangle artwork or facing during mouse hold.
             // Only the release chooses fall vs rare/repeated idle-hover.
-            if (CapriPhysicsActive && dragMoved && scenePose == "idle")
-                capriGravity.Release(Location, Size,
-                    Screen.FromControl(this).Bounds,
-                    Environment.TickCount64, sceneRandom.NextDouble());
+            if (CapriPhysicsActive && scenePose == "idle")
+            {
+                if (dragMoved)
+                    capriGravity.Release(Location, Size,
+                        Screen.FromControl(this).Bounds,
+                        Environment.TickCount64, sceneRandom.NextDouble(),
+                        wasFloating: dragWasFloating);
+                else if (dragWasFloating) capriGravity.LockFloating();
+            }
+            dragWasFloating = false;
             if (dragMoved && !exceeded && sceneWindow != IntPtr.Zero)
             {
                 RememberWindowAnchor();
@@ -3511,8 +3524,12 @@ public sealed class AvatarForm : Form
         dragSurfaceWindow = IntPtr.Zero;
         if (detached) StopScene(false);
         else if (sceneWindow != IntPtr.Zero) RememberWindowAnchor();
-        if (CapriPhysicsActive && dragMoved && scenePose == "idle")
-            capriGravity.BeginFall(Environment.TickCount64);
+        if (CapriPhysicsActive && scenePose == "idle")
+        {
+            if (dragWasFloating) capriGravity.LockFloating();
+            else if (dragMoved) capriGravity.BeginFall(Environment.TickCount64);
+        }
+        dragWasFloating = false;
         EnsureTopmost(force: true);
         UpdateAnimationCadence();
         Invalidate();
@@ -3763,7 +3780,8 @@ public sealed class AvatarForm : Form
                     motionMode != "static" && sceneTeleportStartedAt < 0)
                     desktopAnimations.DrawModernShadowAura(g, now, age,
                         avatarHeight, Width, Height,
-                        AvatarWalkController.FlipStanding(lastFacingDirection));
+                        AvatarWalkController.FlipStanding(lastFacingDirection),
+                        floating: capriGravity.Floating);
                 painted = movingWithArt &&
                     desktopAnimations.Draw(g, "walk", walkAge,
                         avatarHeight, Width, Height,
