@@ -3953,27 +3953,20 @@ public sealed class AvatarForm : Form
                 // standing only when selected and locally available.
                 // Speaking while seated selects perch_talk/laydown_talk;
                 // those clips keep the same seated silhouette and pivot.
-                // Owner's standing requirement: keep the shadow persistent
-                // behind the matching Modern sprite, including drag/perch,
-                // instead of limiting it to floating idle.
-                bool modernShadow =
-                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Modern &&
-                    behaviorPreferences.CapriShadowOpacity > 0 &&
+                // V6: show shadows ONLY for the standing Modern floating
+                // idle. No effect while falling, dragging, seated or walking.
+                bool modernShadow = CapriPhysicsActive &&
+                    capriGravity.Floating && !dragging && !walk.Active &&
+                    scenePose == "idle" && voicePhase == "idle" &&
                     sceneTeleportStartedAt < 0;
+                CapriShadowLayerSettings[] shadowStyles = modernShadow
+                    ? CapriShadowStyle.EffectiveLayers(behaviorPreferences)
+                    : Array.Empty<CapriShadowLayerSettings>();
                 if (dragging && dragDangle &&
                     desktopAnimations.HasClip("dangle"))
                 {
                     long dangleAge = Math.Max(0L, now - dragDangleStartedAt);
                     bool flipDangle = AvatarWalkController.FlipStanding(lastFacingDirection);
-                    if (modernShadow)
-                        desktopAnimations.DrawShadowForClip(g, "dangle",
-                            dangleAge, avatarHeight, Width, Height,
-                            flipDangle, now, capriGravity.Floating,
-                            behaviorPreferences.CapriShadowColor,
-                            behaviorPreferences.CapriShadowOpacity,
-                            behaviorPreferences.CapriShadowLayers,
-                            behaviorPreferences.CapriShadowOffsetX,
-                            behaviorPreferences.CapriShadowOffsetY);
                     painted = desktopAnimations.Draw(g, "dangle",
                         dangleAge, avatarHeight, Width, Height,
                         flipHorizontal: flipDangle);
@@ -4016,16 +4009,6 @@ public sealed class AvatarForm : Form
                         int poseHeight = ClipDisplayHeight(poseClip, scenePose);
                         bool flipPose = AvatarWalkController.FlipStanding(lastFacingDirection);
                         int? frame = poseClip == "perch_blink" ? 4 : null;
-                        if (modernShadow)
-                            desktopAnimations.DrawShadowForClip(g, poseClip,
-                                poseAge, poseHeight, Width, Height,
-                                flipPose, now, capriGravity.Floating,
-                                behaviorPreferences.CapriShadowColor,
-                                behaviorPreferences.CapriShadowOpacity,
-                                behaviorPreferences.CapriShadowLayers,
-                                behaviorPreferences.CapriShadowOffsetX,
-                                behaviorPreferences.CapriShadowOffsetY,
-                                holdFrame: frame);
                         painted = desktopAnimations.Draw(g, poseClip, poseAge,
                             poseHeight, Width, Height,
                             flipHorizontal: flipPose, holdFrame: frame);
@@ -4060,20 +4043,8 @@ public sealed class AvatarForm : Form
                     desktopAnimations.DrawModernShadowAura(g, now, age,
                         avatarHeight, Width, Height,
                         AvatarWalkController.FlipStanding(lastFacingDirection),
-                        capriGravity.Floating, behaviorPreferences.CapriShadowColor,
-                        behaviorPreferences.CapriShadowOpacity,
-                        behaviorPreferences.CapriShadowLayers,
-                        behaviorPreferences.CapriShadowOffsetX,
-                        behaviorPreferences.CapriShadowOffsetY);
-                if (movingWithArt && modernShadow)
-                    desktopAnimations.DrawShadowForClip(g, "walk",
-                        walkAge, avatarHeight, Width, Height,
-                        FlipWalkSprite(walkFacing), now, capriGravity.Floating,
-                        behaviorPreferences.CapriShadowColor,
-                        behaviorPreferences.CapriShadowOpacity,
-                        behaviorPreferences.CapriShadowLayers,
-                        behaviorPreferences.CapriShadowOffsetX,
-                        behaviorPreferences.CapriShadowOffsetY);
+                        true, shadowStyles,
+                        behaviorPreferences.CapriShadowLayers);
                 painted = movingWithArt &&
                     desktopAnimations.Draw(g, "walk", walkAge,
                         avatarHeight, Width, Height,
