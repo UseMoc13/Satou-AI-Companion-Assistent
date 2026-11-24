@@ -43,18 +43,20 @@ python -m scripts.run_h21_validation --mode full --deep
 
 No real device data or screen content should be pasted into cloud chat. The canonical/public concept switches are **not needed** for this test. You can stay entirely Qwen-only:
 
-**Run A (legacy Qwen grounding OFF):**
+**Run A (Qwen grounding OFF):**
 
 ~~~powershell
+$env:SATOU_GROQ_CHAT_ENABLED="true"
 $env:SATOU_QWEN_DEVICE_GROUNDING_ENABLED="false"
 python main.py --character satou
 ~~~
 
 ~~~text
+/groq-mode on
 /groq-mode off
 ~~~
 
-**Important:** On a new process with Groq never enabled, `/groq-mode off` may keep the legacy model rather than activate manual Qwen-only. For a guaranteed controlled local-Qwen run, use `/groq-mode on` followed by `/groq-mode off`, with the existing Groq session enabled in the environment and a valid local key. This merely activates session routing; **do not send a chat message while Groq is on**. If you already used `/groq-mode on` then `/groq-mode off`, the backend is `qwen-local-manual`.
+A new process starts with legacy routing. The **on then off** sequence explicitly selects Qwen-only for this test. It requires your existing valid Groq key in the same PowerShell environment, but sends **no conversation to Groq** because no chat prompt is entered while Groq is on. From this point, example messages are answered by the local `qwen-local-manual` backend.
 
 Then ask only general device-context questions, not secrets or real screen contents:
 
@@ -65,7 +67,7 @@ Apa bedanya screenshot dengan foto layar?
 /exit
 ~~~
 
-**Run B (grounding ON):** restart with `$env:SATOU_QWEN_DEVICE_GROUNDING_ENABLED="true"`, set the same `/groq-mode on` and `/groq-mode off` sequence, and submit the **identical** sample questions in a fresh session. Look for statements inventing a mobile device, fake icon positions, apps/security notifications, or prior screen observation. Inspect `qwen_grounding_reviews` and `qwen_grounding_flags` (last reviewed Qwen turn only). Both runs remain local after Groq is switched off.
+**Run B (grounding ON):** restart the process after setting `$env:SATOU_QWEN_DEVICE_GROUNDING_ENABLED="true"` (and keep `SATOU_GROQ_CHAT_ENABLED=true`), enter `/groq-mode on` followed immediately by `/groq-mode off`, and submit the **identical** sample questions in a fresh session. Look for statements inventing a mobile device, fake icon positions, apps/security notifications, or prior screen observation. Inspect `qwen_grounding_reviews` and `qwen_grounding_flags` (last reviewed Qwen turn only). Both runs remain local after Groq is switched off.
 
 If running with Groq ON to test a privacy fallback instead, ask `Apa itu screenshot di layar saya?`; it remains `[qwen-local-privacy]`. Never enable public concept routing as a workaround for a private device question.
 
