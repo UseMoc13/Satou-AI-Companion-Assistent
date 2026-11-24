@@ -10,7 +10,10 @@ internal static class CapriShadowStyle
     internal const string DefaultColor = "#30283F";
     internal const int DefaultOpacity = 8;
     internal const int DefaultLayers = 2;
-    internal const int MaximumOpacity = 35;
+    internal const int MaximumOpacity = 100;
+    internal const int DefaultOffsetX = 22;
+    internal const int DefaultOffsetY = 4;
+    internal const int MaximumOffset = 100;
     internal const int MaximumLayers = 4;
 
     internal static bool ValidColor(string? hex)
@@ -25,9 +28,12 @@ internal static class CapriShadowStyle
         return true;
     }
 
-    internal static bool Valid(string? color, int opacity, int layers) =>
+    internal static bool Valid(string? color, int opacity, int layers,
+        int offsetX = DefaultOffsetX, int offsetY = DefaultOffsetY) =>
         ValidColor(color) && opacity is >= 0 and <= MaximumOpacity &&
-        layers is >= 1 and <= MaximumLayers;
+        layers is >= 1 and <= MaximumLayers &&
+        offsetX is >= -MaximumOffset and <= MaximumOffset &&
+        offsetY is >= -MaximumOffset and <= MaximumOffset;
 
     internal static Color ParseColor(string color)
     {
@@ -58,6 +64,12 @@ internal static class CapriShadowStyle
             Matrix42 = tint.B / 255f,
             Matrix44 = 1f
         };
+    }
+
+    internal static Point TrailOffset(long now, int layer,
+        int offsetX, int offsetY) {
+        Point trailing = CapriGravityMotion.ShadowTrail(now, floating: true, layer);
+        return new Point(offsetX + trailing.X, offsetY + trailing.Y);
     }
 
     internal static float LayerOpacity(int percent, int index) =>
