@@ -115,3 +115,33 @@ python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b 
 
 Acceptance for H39-B remains **pending owner recheck and manual quality comparison**; automated flags/tests alone cannot prove natural dialogue. H39-C is still scheduled afterward.
 
+
+
+## H39-B follow-up 2 — Windows test results and remaining response-style defects
+
+The owner's second Windows test, after the preceding H26 compatibility repair, confirmed:
+- H26 **5/5**, H39 **11/11**, H21 full/deep **2,402 total (2 skipped)**, and H14–H17 mock audit **243/243** all pass.
+- Live 5-pair `gemma3:4b`: Capri median **23 words / 2,906ms**, **6 total questions**, down from **36 words / 4,801ms** and **11 questions** in the first run. These are *observations from two runs*, not repeated benchmark confidence intervals.
+- Capri still begins **5/5** of those replies with "Wah"/"Aduh", offers unrequested help in at least two, and repeats a first-three-word opener. Satou still sounds similar.
+- The 7-turn synthetic memory replay routes correctly and preserves separate corrected schedules, but Satou said **"Jadwal latihan Rabu sore sudah tersimpan"** without a write tool. The earlier reviewer only detected first-person active `aku sudah menyimpan`, so this unverified *passive* claim was missed.
+
+Changes committed **after these Windows results**:
+- `satou/core/persona.py`: clearer instruction that sharing news/moods isn't a request for follow-up questions or assistance; declarative schedule mentions don't imply stored records and passive "already saved" claims require tool proof.
+- `satou/core/characters.py`: positive, scene-specific Capri reaction guidance for success, games, fatigue and grief (no word-for-word response templates); slightly clearer calm Satou contrast.
+- `satou/evaluation/companion_quality_h39.py`: reviewer catches active **and passive** saved/updated schedule/note claims in synthetic no-tool scenarios. This is a **review flag only**; runtime does not censor or mutate generated model text.
+- `tests/test_h39a_b_companion_quality.py`: regression cases for the owner's passive-write example and non-claim negative examples.
+
+**Status:** latest changes have *not* been evaluated by the owner on Windows yet. H39-B remains open pending repeated live-model quality results; do not infer perfect personality from passing unit tests. Test with `--pairs 9` to include opinion, unseen screen, Python explanation and Cyberpunk lore, not just the initial five paired scenarios.
+
+### Windows validation
+
+```powershell
+git pull --ff-only origin feature/s13-h39a-b-capri-personality-quality
+python -m unittest discover -s tests -p "test_character_presets_h26.py" -v
+python -m unittest discover -s tests -p "test_h39*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b --pairs 9
+python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b --recall
+```
+
+Please compare Capri's reactions to Satou's rather than evaluating word count alone. The benchmark currently uses independent synthetic one-turn sessions for `--pairs`; long-running conversation adaptation and live voice response quality are separate milestones.
