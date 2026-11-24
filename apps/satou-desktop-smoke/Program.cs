@@ -34,11 +34,15 @@ Verify(!gravity.Release(upper, avatar, monitor, 2100, .99) &&
 Verify(gravity.NextFeet(3400, initialFeet) == initialFeet &&
        gravity.Hovering(82000) && !gravity.Falling,
        "floating lock stays active across long idle periods"); 
-gravity.Suspend();
-Verify(gravity.Release(new Point(500, 700), avatar, monitor,
-       83000, .99, wasFloating: true) &&
-       gravity.Floating && !gravity.Falling,
-       "dragging a floating avatar preserves lock on release");
+// A real new drag cancels an existing float: ordinary drop falls,
+ // but high-screen streak or chance can select floating again.
+Verify(!gravity.Release(new Point(500, 700), avatar, monitor,
+       83000, .99) &&
+       !gravity.Floating && gravity.Falling,
+       "new drag cancels floating and ordinary drop falls");
+Verify(gravity.Release(upper, avatar, monitor,
+       83500, .05) && gravity.Floating,
+       "new high drag can re-enter floating through chance");
 gravity.BeginFall(84000);
 Verify(!gravity.Floating && gravity.Falling &&
        gravity.NextFeet(84090, initialFeet) > initialFeet,
@@ -694,6 +698,40 @@ try
     File.WriteAllText(BehaviorPreferences.PathFor(root), "{not-json");
     Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
         "corrupt behavior settings recover");
+    var defaultShadow = BehaviorPreferences.Default;
+    Verify(CapriShadowStyle.Valid(defaultShadow.CapriShadowColor,
+        defaultShadow.CapriShadowOpacity, defaultShadow.CapriShadowLayers) &&
+        defaultShadow.CapriShadowOpacity == 8 &&
+        defaultShadow.CapriShadowLayers == 2,
+        "shadow defaults are subtle, always available and bounded");
+    var customShadow = BehaviorPreferences.Default with {
+        CapriShadowColor = "#BC47A5", CapriShadowOpacity = 17,
+        CapriShadowLayers = 3
+    };
+    Verify(BehaviorPreferences.Save(root, customShadow) &&
+        BehaviorPreferences.Load(root) == customShadow &&
+        CapriShadowStyle.ToHex(CapriShadowStyle.ParseColor("#bc47a5")) == "#BC47A5",
+        "custom shadow color opacity and count survive restart");
+    Verify(!CapriShadowStyle.ValidColor("red") &&
+        !CapriShadowStyle.ValidColor("#GG1122") &&
+        !CapriShadowStyle.ValidColor("#00FFAA\n") &&
+        !CapriShadowStyle.Valid("#FFFFFF", 99, 2) &&
+        !CapriShadowStyle.Valid("#FFFFFF", 10, 7),
+        "shadow settings reject unsupported colors and out-of-range values");
+    Verify(!BehaviorPreferences.Save(root,
+            customShadow with { CapriShadowColor = "#BadInput" }) &&
+        !BehaviorPreferences.Save(root,
+            customShadow with { CapriShadowOpacity = -1 }) &&
+        !BehaviorPreferences.Save(root,
+            customShadow with { CapriShadowLayers = 6 }) &&
+        BehaviorPreferences.Load(root) == customShadow,
+        "invalid shadow edits cannot overwrite saved preferences");
+    Verify(CapriShadowStyle.LayerOpacity(8, 0) < .10f &&
+        CapriShadowStyle.LayerOpacity(8, 1) <
+            CapriShadowStyle.LayerOpacity(8, 0) &&
+        CapriShadowStyle.LayerOpacity(0, 0) == 0,
+        "additional shadow layers taper in opacity");
+
     var visuals = new CompanionBehavior();
     Verify(CompanionBehavior.ValidExpression("happy") &&
         CompanionBehavior.ValidExpression("thinking") &&
