@@ -39,7 +39,8 @@ class NaturalCompanionDialogueTests(unittest.TestCase):
 
     def test_game_recommendation_hint_remains_opt_in(self):
         hint = self.ai._social_context_hint([], "Game apa yang seru?", "chat")
-        self.assertIn("satu pertanyaan", hint)
+        self.assertIn("satu preferensi", hint)
+        self.assertIn("Jangan menggabungkan keduanya", hint)
         self.assertEqual(
             self.ai._social_context_hint([], "Tolong carikan game di web", "chat"), "")
         self.ai.settings.personality_runtime_mode = "legacy"
