@@ -1,7 +1,7 @@
 """Synthetic multi-turn character review, isolated from saved user data."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from http.client import HTTPConnection, HTTPException
 import json
 from pathlib import Path
@@ -107,8 +107,11 @@ class ReviewOllama(Ollama):
 
 def evaluate_character_dialogue(*, provider: ReviewOllama, model: str, on_turn=None,
                                 turns: tuple[DialogueTurn, ...] = TURNS,
-                                independent_sessions: bool = False) -> list[dict]:
+                                independent_sessions: bool = False,
+                                runtime_mode: str = "legacy") -> list[dict]:
     """Run synthetic turns in a temporary shared or per-turn SQLite store."""
+    if runtime_mode not in {"legacy", "experiment"}:
+        raise ValueError("Unsupported personality runtime mode")
     with TemporaryDirectory(prefix="satou-h23-dialogue-") as directory:
         root = Path(directory)
         rows = []
@@ -117,6 +120,9 @@ def evaluate_character_dialogue(*, provider: ReviewOllama, model: str, on_turn=N
                 session_root = root / str(index) if independent_sessions else root
                 assistant = create_synthetic_assistant(
                     session_root, url=provider.base_url, model=model, character_id=turn.character,
+                )
+                assistant.settings = replace(
+                    assistant.settings, personality_runtime_mode=runtime_mode,
                 )
                 assistant.local = provider
             if assistant.settings.character_id != turn.character:
