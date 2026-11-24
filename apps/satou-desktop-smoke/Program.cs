@@ -59,6 +59,41 @@ Verify(float.IsFinite(CapriGravityMotion.BobY(1200, true)) &&
        CapriGravityMotion.ShadowTrail(1600, true, 0),
        "sprite sway and black shadow trail track floating movement");
 
+// V4: the visible body is wider than the old single-pixel center;
+ // a narrow ledge crossing the flank must still catch a falling Capri.
+var standingBody = new Rectangle(320, 0, 74, 1);
+Verify(CapriLandingGeometry.CrossesTop(
+        new Rectangle(305, 460, 24, 70), standingBody, 435, 480) &&
+       !CapriLandingGeometry.CrossesTop(
+        new Rectangle(410, 460, 24, 70), standingBody, 435, 480) &&
+       !CapriLandingGeometry.CrossesTop(
+        new Rectangle(305, 460, 24, 70), standingBody, 480, 500),
+       "swept body lands on narrow icon/window edges, not distant/below surfaces");
+
+static Color ShadowRenderedPixel(string tint, int opacity)
+{
+    using var source = new Bitmap(2, 2);
+    using (var paint = Graphics.FromImage(source))
+        paint.Clear(Color.Red);
+    using var output = new Bitmap(6, 6);
+    using (var paint = Graphics.FromImage(output))
+    {
+        paint.Clear(Color.Transparent);
+        using var attributes = new System.Drawing.Imaging.ImageAttributes();
+        attributes.SetColorMatrix(CapriShadowStyle.TintMatrix(tint, opacity, 0));
+        paint.DrawImage(source, new Rectangle(1, 1, 4, 4),
+            0, 0, 2, 2, GraphicsUnit.Pixel, attributes);
+    }
+    return output.GetPixel(2, 2);
+}
+var shadowTeal = ShadowRenderedPixel("#00FF88", 35);
+var shadowPink = ShadowRenderedPixel("#FF0088", 35);
+var shadowLow = ShadowRenderedPixel("#00FF88", 8);
+Verify(shadowTeal.G > 150 && shadowTeal.R < 90 &&
+       shadowPink.R > 150 && shadowPink.G < 90 &&
+       shadowLow.A < shadowTeal.A && shadowLow.A > 0,
+       "actual GDI rendered pixels respond to custom shadow tint and opacity");
+
 var ledge = new Rectangle(310, 450, 68, 82);
 Verify(CapriLandingGeometry.CrossesTop(ledge, 339, 430, 470) &&
        !CapriLandingGeometry.CrossesTop(ledge, 250, 430, 470) &&
