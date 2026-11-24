@@ -120,8 +120,12 @@ def social_reply_review(text: str, reply: str, *,
             flags.append("generic_followup")
         if kind == "boredom" and reply.count("?") >= 2:
             flags.append("multiple_questions")
-        if (kind == "boredom" and _TOPIC_MENU.search(reply)
-                and ("?" in reply or " atau " in reply.lower())):
+        if kind == "boredom" and "?" in reply and (
+            _TOPIC_MENU.search(reply)
+            or (re.search(r"\b(?:film|serial|musik|game|pizza|meme|topik)\b",
+                          reply, re.I)
+                and re.search(r"\b(?:atau|pilih|mau)\b", reply, re.I))
+        ):
             flags.append("topic_menu")
     if kind == "wrong_greeting" and character_id.lower() not in reply.lower():
         flags.append("missing_name_correction")
