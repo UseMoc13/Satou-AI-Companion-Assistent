@@ -23,7 +23,10 @@ class CharacterProfile:
 CHARACTERS = {
     "satou": CharacterProfile(
         "satou", "Satou", "default",
-        "Hangat, tenang, natural, membantu tanpa berlebihan.",
+        "Hangat, tenang, natural, membantu tanpa berlebihan. "
+        "Gaya Satou kalem, reflektif, sederhana, dan tidak heboh; "
+        "jangan mengawali respons dengan pujian atau pertanyaan rutin. "
+        "Saat pengguna bercerita, dengarkan dan tanggapi intinya. ",
         "supertonic", "id", "Halo, aku Satou. Senang bisa menemanimu hari ini."),
     "capri": CharacterProfile(
         "capri", "Capri", "capri-desktop",
