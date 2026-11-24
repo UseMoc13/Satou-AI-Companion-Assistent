@@ -45,6 +45,8 @@ class GroqChatState:
     qa_flag_counts: dict[str, int] = field(default_factory=dict)
     qa_known_token_turns: int = 0
     qa_token_sum: int = 0
+    intent_shadow_counts: dict[str, int] = field(default_factory=dict)
+    intent_shadow_overblocked_concepts: int = 0
 
 
 def state(ai) -> GroqChatState:
@@ -76,6 +78,25 @@ def _clear_session_qa(current: GroqChatState) -> None:
     current.qa_token_sum = 0
 
 
+def _clear_intent_shadow(current: GroqChatState) -> None:
+    current.intent_shadow_counts.clear()
+    current.intent_shadow_overblocked_concepts = 0
+
+
+def _record_intent_shadow(ai, current: GroqChatState, text: str) -> None:
+    # H39-B3.28a never grants cloud access. Purely diagnostic labels;
+    # no raw user text, secrets or tool outputs are retained or printed.
+    if getattr(ai.settings, "groq_intent_shadow_enabled", False) is not True:
+        return
+    from satou.core.privacy_intent_shadow_h39 import classify_typed_intent
+    category = classify_typed_intent(text, origin="typed_terminal").category
+    current.intent_shadow_counts[category] = (
+        current.intent_shadow_counts.get(category, 0) + 1
+    )
+    if category == "conceptual_device_question" and not cloud_text_allowed(text):
+        current.intent_shadow_overblocked_concepts += 1
+
+
 def start(ai) -> str:
     if getattr(ai.settings, "groq_chat_enabled", False) is not True:
         raise ValueError("Set SATOU_GROQ_CHAT_ENABLED=true untuk mengaktifkan preview.")
@@ -99,6 +120,7 @@ def start(ai) -> str:
     active.personality_variant = "current"
     active.last_total_tokens = None
     _clear_session_qa(active)
+    _clear_intent_shadow(active)
     return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
 
 
@@ -115,6 +137,7 @@ def stop(ai) -> str:
     current.personality_variant = "current"
     current.last_total_tokens = None
     _clear_session_qa(current)
+    _clear_intent_shadow(current)
     return ("Groq nonaktif; Qwen3.5 4B lokal aktif untuk sesi ini."
             if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
 
@@ -131,6 +154,7 @@ def reset(ai) -> str:
     current.personality_variant = "current"
     current.last_total_tokens = None
     _clear_session_qa(current)
+    _clear_intent_shadow(current)
     return "Routing kembali ke konfigurasi lama; riwayat cloud dibersihkan."
 
 
@@ -194,6 +218,7 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
     current = state(ai)
     if not current.active:
         raise ValueError("Groq chat belum aktif")
+    _record_intent_shadow(ai, current, text)
     current.last_social_flags = ()
     current.last_total_tokens = None
     from satou.core.groq_dialogue_grounding_h39 import locally_grounded_model_reply
@@ -260,6 +285,8 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
 
 
 def handle_groq_command(command: str, ai, *, emit=print) -> bool:
+    if command == "/groq-intent" or command.startswith("/groq-intent "):
+        return handle_groq_intent_command(command, ai, emit=emit)
     if command == "/groq-style" or command.startswith("/groq-style "):
         return handle_groq_style_command(command, ai, emit=emit)
     if not (command == "/groq-mode" or command.startswith("/groq-mode ")):
@@ -341,4 +368,28 @@ def handle_groq_style_command(command: str, ai, *, emit=print) -> bool:
     emit("[Satou] Groq A/B/C persona=" + variant
          + "; riwayat cloud sementara dibersihkan untuk perbandingan adil. "
          "Semua pesan teks yang lolos Privacy Gateway tetap dikirim ke Groq.")
+    return True
+
+
+
+def handle_groq_intent_command(command: str, ai, *, emit=print) -> bool:
+    """Read-only status: no user text, device data or cloud calls."""
+    if not (command == "/groq-intent" or command.startswith("/groq-intent ")):
+        return False
+    parts = command.split()
+    if parts not in (["/groq-intent"], ["/groq-intent", "status"]):
+        emit("[Satou] Format: /groq-intent status")
+        return True
+    current = state(ai)
+    enabled = getattr(ai.settings, "groq_intent_shadow_enabled", False) is True
+    from satou.core.privacy_intent_shadow_h39 import safe_shadow_summary
+    emit(
+        "[Satou] Privacy Intent SHADOW ONLY; "
+        + "enabled=" + str(enabled).lower()
+        + "; observed=" + str(sum(current.intent_shadow_counts.values()))
+        + "; categories=" + safe_shadow_summary(current.intent_shadow_counts)
+        + "; legacy_conceptual_denials="
+        + str(current.intent_shadow_overblocked_concepts)
+        + "; no change to cloud/tool permissions."
+    )
     return True
