@@ -10,7 +10,6 @@ from dataclasses import dataclass, field
 import re
 from time import monotonic
 
-from satou.core.characters import character_profile
 from satou.providers.groq_preview_h39 import GroqPreviewError
 
 # Block obvious sensitive content and attempts to ask the cloud to ingest
@@ -50,26 +49,12 @@ def state(ai) -> GroqChatState:
     return new
 
 
-def _persona(ai) -> str:
-    char = getattr(ai.settings, "character_id", "")
-    profile = character_profile(char)  # only managed IDs allowed for opt-in
-    # Use a brief public character preset only; do NOT read settings.name
-    # custom profiles, saved history, project facts or personal style.
-    description = (
-        "hangat, tenang, singkat, dan tidak mengajukan pertanyaan berulang"
-        if char == "satou" else
-        "energik, playful dengan humor ringan, tetap ringkas dan empatik"
-    )
-    return (
-        f"Identitasmu {profile.display_name}, AI companion desktop. "
-        f"Berbahasa Indonesia. Gaya: {description}. "
-        "Jangan mengarang memori pengguna atau mengaku sudah melihat layar, "
-        "kamera, file, atau menjalankan tool. "
-        "Jangan membuka dengan sapaan formal atau selalu menawarkan bantuan. "
-        "Ketika pengguna lelah atau bosan, tanggapi detail pesannya dengan "
-        "komentar hangat atau ide ringan yang relevan, bukan pertanyaan rutin. "
-        "Jangan memaksa percakapan lanjut; bertanya hanya bila diperlukan. "
-        "Kamu tidak diberi akses perangkat."
+def _persona(ai, *, latest_text: str = "") -> str:
+    # Built-in public character style only; no custom profile or user memory.
+    from satou.core.groq_dialogue_grounding_h39 import public_chat_persona
+    return public_chat_persona(
+        getattr(ai.settings, "character_id", ""),
+        latest_text=latest_text,
     )
 
 
@@ -134,7 +119,7 @@ def _bounded_messages(ai, text: str) -> list[dict]:
     # Only prior cloud-consented user messages and remote model responses
     # are eligible for reuse; never import Assistant.history/SQLite memory.
     history = session.history[-4:]
-    result = [{"role": "system", "content": _persona(ai)}]
+    result = [{"role": "system", "content": _persona(ai, latest_text=text)}]
     for message in history:
         if (type(message) is not dict or
                 message.get("role") not in ("user", "assistant") or
@@ -154,7 +139,7 @@ def _local_fallback(ai, text: str) -> str:
         raise ValueError("Qwen fallback requires local Ollama at 127.0.0.1:11434")
     return ai.local.chat(
         _LOCAL_MODEL,
-        [{"role": "system", "content": _persona(ai)},
+        [{"role": "system", "content": _persona(ai, latest_text=text)},
          {"role": "user", "content": text}],
         num_ctx=2048, max_tokens=160, keep_alive="10m",
     )
@@ -164,6 +149,13 @@ def process_local_only_turn(ai, text: str) -> tuple[str, str]:
     """Manual Groq-off local route: never contacts Groq or reads memory."""
     if not state(ai).local_only or state(ai).active:
         raise ValueError("Qwen-only session belum aktif")
+    from satou.core.groq_dialogue_grounding_h39 import locally_grounded_model_reply
+    direct = locally_grounded_model_reply(
+        text, character_id=getattr(ai.settings, "character_id", ""),
+        route="qwen-only",
+    )
+    if direct is not None:
+        return direct, "local-runtime-status"
     return _local_fallback(ai, text), "qwen-local-manual"
 
 
@@ -172,6 +164,13 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
     current = state(ai)
     if not current.active:
         raise ValueError("Groq chat belum aktif")
+    from satou.core.groq_dialogue_grounding_h39 import locally_grounded_model_reply
+    direct = locally_grounded_model_reply(
+        text, character_id=getattr(ai.settings, "character_id", ""),
+        route="groq",
+    )
+    if direct is not None:
+        return direct, "local-runtime-status"
     if not cloud_text_allowed(text):
         # Never transmit even to the provider; local execution has no tool call.
         return _local_fallback(ai, text), "qwen-local-privacy"
@@ -210,8 +209,11 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
     if len(parts) == 1 or parts == ["/groq-mode", "status"]:
         current = state(ai)
         route = "groq" if current.active else ("qwen-only" if current.local_only else "legacy")
+        from satou.core.groq_dialogue_grounding_h39 import GROQ_MODEL, QWEN_MODEL
+        model = (GROQ_MODEL if current.active else
+                 QWEN_MODEL if current.local_only else "legacy-config")
         emit(f"[Satou] Groq chat {'aktif' if current.active else 'nonaktif'}; "
-             f"route={route}; cloud_history_turns={len(current.history)//2}; "
+             f"route={route}; model={model}; cloud_history_turns={len(current.history)//2}; "
              f"last_failure={current.last_failure or 'none'}; "
              "tidak mengubah izin tool.")
         return True
