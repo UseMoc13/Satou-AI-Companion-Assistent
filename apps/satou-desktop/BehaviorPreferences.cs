@@ -97,7 +97,8 @@ internal sealed record BehaviorPreferences(
     int CapriShadowOpacity = CapriShadowStyle.DefaultOpacity,
     int CapriShadowLayers = CapriShadowStyle.DefaultLayers,
     int CapriShadowOffsetX = CapriShadowStyle.DefaultOffsetX,
-    int CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY)
+    int CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY,
+    CapriShadowLayerSettings[]? CapriShadowProfiles = null)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -164,6 +165,7 @@ internal sealed record BehaviorPreferences(
         CapriShadowStyle.Valid(CapriShadowColor,
             CapriShadowOpacity, CapriShadowLayers,
             CapriShadowOffsetX, CapriShadowOffsetY) &&
+        CapriShadowStyle.ValidProfiles(CapriShadowProfiles) &&
         ExpressionMode is ("events" or "adaptive-preview") &&
         CapriPoseFamily.IsValid(CapriDesktopPose) &&
         CapriLipSync.IsValid(CapriMouthMode) &&
@@ -284,7 +286,8 @@ internal sealed record BehaviorPreferences(
                 "SceneTurnChance", "CapriDropRestEnabled",
                 "CapriDropRestDelay", "CapriDropRestMode",
                 "CapriShadowColor", "CapriShadowOpacity", "CapriShadowLayers",
-                "CapriShadowOffsetX", "CapriShadowOffsetY"
+                "CapriShadowOffsetX", "CapriShadowOffsetY",
+                "CapriShadowProfiles"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -319,6 +322,14 @@ internal sealed record BehaviorPreferences(
                         _ => false
                     };
                     if (!validValue) return Default;
+                }
+                else if (property.Name == "CapriShadowProfiles")
+                {
+                    // New V6 array. Nested values are deserialized into
+                    // strictly validated per-layer records below.
+                    if (property.Value.ValueKind != JsonValueKind.Null &&
+                        property.Value.ValueKind != JsonValueKind.Array)
+                        return Default;
                 }
                 else if (property.Name is ("TransitLineCount" or
                          "TransitLineWidth" or "TransitJitter" or
