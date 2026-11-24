@@ -40,6 +40,11 @@ class H39B3RuntimeTests(unittest.TestCase):
             "Akhirnya bug yang bikin programku crash berhasil diperbaiki!",
             "Aku kalah terus di boss game yang sama. Kesal banget.",
             "Kucing peliharaanku baru meninggal. Aku sedih.",
+            # Regression: four real conversational inputs from owner testing.
+            "halo", "kamu sedang apa", "aku lagi bosan",
+            "kalo game serunya main apa",
+            "Kamu sedang apa?", "Kalau game serunya main apa?",
+            "Game apa yang seru?",
         )
         for prompt in good:
             with self.subTest(prompt=prompt):
@@ -54,6 +59,12 @@ class H39B3RuntimeTests(unittest.TestCase):
             "Halo, aku ingin menyimpan catatan.",
             "Halo, tolong buatkan file.",
             "Halo, ini password akun saya.",
+            "Aku baru lihat layarmu.", "Aku baru lihat layarnya.",
+            "Aku baru memotret monitor.",
+            "kamu sedang apa, tolong buka kalender",
+            "kalo game serunya main apa lalu simpan data",
+            "game apa yang seru? Hapus seluruh catatan.",
+            "Aku lagi bosan dan ingin membuka file rahasia.",
         )
         for prompt in blocked:
             with self.subTest(prompt=prompt):
@@ -112,6 +123,29 @@ class H39B3RuntimeTests(unittest.TestCase):
             actual = ai._system_prompt([], prompt="Aku capek sekali.", backend="chat")
         self.assertEqual(actual, expected)
         self.assertEqual(ai._local_sampling_kwargs("Aku capek sekali.", "chat"), {})
+
+    def test_runtime_debug_reports_route_without_leaking_prompt(self):
+        ai = Assistant.__new__(Assistant)
+        ai.settings = dummy_settings(profile=True)
+        with patch("builtins.print") as output:
+            ai._log_personality_route("aku lagi bosan", "chat")
+            ai._log_personality_route("kamu sedang apa", "chat")
+            ai._log_personality_route("tolong buatkan catatan", "chat")
+            ai._log_personality_route("aku lagi bosan", "cloud")
+        values = [args.args[0] for args in output.call_args_list]
+        self.assertEqual(len(values), 4)
+        self.assertIn("response_runtime=personality-first", values[0])
+        self.assertIn("response_runtime=personality-first", values[1])
+        self.assertIn("response_runtime=legacy", values[2])
+        self.assertIn("response_runtime=legacy", values[3])
+        self.assertTrue(all("aku lagi bosan" not in line for line in values))
+        with patch("builtins.print") as output:
+            ai.settings = dummy_settings(profile=False)
+            ai._log_personality_route("aku lagi bosan", "chat")
+            ai.settings = dummy_settings(profile=True,
+                                         personality_runtime_mode="legacy")
+            ai._log_personality_route("aku lagi bosan", "chat")
+        output.assert_not_called()
 
     def test_sampling_only_eligible_turns_and_distinct_character(self):
         ai = Assistant.__new__(Assistant)
