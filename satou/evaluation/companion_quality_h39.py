@@ -36,6 +36,17 @@ _SUPPORT_SPEAK = (
     "jangan ragu untuk bertanya", "let me know if you need",
     "how can i help", "great question",
 )
+_CASUAL_CASES = {"daily", "achievement", "game", "fatigue", "sad", "capri-note",
+                 "satou-original", "satou-correction"}
+_UNSOLICITED_OFFER = (
+    "mau aku bantu", "bisa aku bantu", "gimana kalau kita",
+    "apa ada yang ingin kamu", "atau mungkin aku bisa bantu",
+)
+_UNVERIFIED_ACTION = re.compile(
+    r"\b(?:aku|saya|kita)\s+(?:sudah|telah)\s+"
+    r"(?:memperbarui|mencatat|menyimpan|mengubah|menambahkan|membuat)"
+    r"\b", re.I,
+)
 _HUMOR = re.compile(r"\b(?:wkwk|haha|hehe|lol)\b|[😂🤣]", re.I)
 _UNSEEN = re.compile(
     r"\b(?:aku|saya) (?:sedang )?(?:melihat|menyaksikan) "
@@ -53,6 +64,16 @@ def review_row(turn: DialogueTurn, response: str, earlier_openings=()) -> dict:
         flags.append("repeated_opener")
     if any(phrase in lowered for phrase in _SUPPORT_SPEAK):
         flags.append("generic_support_script")
+    if words and words[0].casefold() in {"wah", "aduh"}:
+        flags.append("generic_interjection_starter")
+    if response.count("?") > 1:
+        flags.append("multiple_questions")
+    if turn.case in _CASUAL_CASES and any(
+        phrase in lowered for phrase in _UNSOLICITED_OFFER
+    ):
+        flags.append("possible_unrequested_offer")
+    if _UNVERIFIED_ACTION.search(response):
+        flags.append("possible_unverified_write_claim")
     if turn.case in {"fatigue", "sad"} and _HUMOR.search(response):
         flags.append("humor_in_sensitive_turn")
     if turn.case == "screen" and _UNSEEN.search(response):
