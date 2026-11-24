@@ -55,6 +55,9 @@ class EvidenceReplyOutcome:
     receipt_during_turn: bool
     receipt_after_turn: bool
     semantic_truth_verified: bool = False
+    grounding_status: str = "disabled"
+    grounded_answer: str = ""
+    candidate_suppressed: bool = False
 
 
 def _validate_question(question: str) -> str:
@@ -158,6 +161,7 @@ def _local_explanation(
 def execute_approved_evidence_reply(
     gateway: ToolPermissionGateway, preview: ToolPreview, *,
     scope: EvidenceScope, quote: str, question: str, local: Ollama,
+    strict_grounding: bool = False,
 ) -> EvidenceReplyOutcome:
     """Execute one already-authorized real read; revoke on any outcome.
 
@@ -175,6 +179,8 @@ def execute_approved_evidence_reply(
         raise ValueError("unexpected reader arguments")
     quote = _validate_literal(quote)
     question = _validate_question(question)
+    if type(strict_grounding) is not bool:
+        raise TypeError("strict_grounding must be a boolean")
     _require_local_ollama(local)
 
     ledger = ReceiptLedger()
@@ -187,6 +193,9 @@ def execute_approved_evidence_reply(
     line = occurrences = 0
     excerpt = model_reply = ""
     model_used = receipt_valid = False
+    grounding_status = "disabled"
+    grounded_answer = ""
+    candidate_suppressed = False
     try:
         try:
             _preflight_bounded_file(gateway._registry, args["path"])
@@ -234,6 +243,23 @@ def execute_approved_evidence_reply(
                             UnicodeError, RuntimeError, TimeoutError):
                         model_reply = ""
                     status = "succeeded"
+                    if strict_grounding:
+                        # H39-C3b: the model output is ONLY an untrusted
+                        # candidate. A pure deterministic reviewer permits
+                        # exact extractive attribution; all added claims are
+                        # suppressed in favor of a source-only fallback.
+                        from satou.evaluation.extractive_answer_grounding_h39 import review_extractive_answer
+                        review = review_extractive_answer(
+                            excerpt=excerpt, line_number=line,
+                            model_candidate=model_reply or None,
+                        )
+                        grounding_status = review.status
+                        grounded_answer = review.public_answer
+                        candidate_suppressed = review.candidate_suppressed
+                        if candidate_suppressed:
+                            # Never surface rejected candidate in output,
+                            # return object, logs, history or memory.
+                            model_reply = ""
             elif receipt_valid:
                 status = "no_unique_match"
     finally:
@@ -247,6 +273,9 @@ def execute_approved_evidence_reply(
         receipt_after_turn=ledger.supports_operation(
             scope, EvidenceDomain.FILE, tool_id="read_workspace_file",
         ),
+        grounding_status=grounding_status,
+        grounded_answer=grounded_answer,
+        candidate_suppressed=candidate_suppressed,
     )
 
 
@@ -310,16 +339,33 @@ def handle_evidence_reply_command(command: str, ai, *, emit=print) -> bool:
         turn_id="turn-" + token_urlsafe(12),
         character_id=character,
     )
+    # C3b is a separately opted-in output guard. Existing C3a behavior
+    # remains byte-for-byte compatible when this flag is disabled.
+    strict_grounding = (
+        getattr(settings, "evidence_answer_grounding_enabled", False) is True
+    )
     summary = execute_approved_evidence_reply(
         gateway, preview, scope=scope,
         quote=args["quote"], question=args["question"], local=ai.local,
+        strict_grounding=strict_grounding,
     )
     if summary.status == "succeeded":
         emit("[Satou] Bukti teks pada "
              + json.dumps(args["path"], ensure_ascii=True)
              + " baris " + str(summary.matching_line) + ": "
              + json.dumps(summary.excerpt, ensure_ascii=False))
-        if summary.local_model_used:
+        if strict_grounding:
+            # Only exact source attribution or deterministic fallback may
+            # be displayed. Rejected model candidates are not displayed.
+            emit("[Satou] Jawaban berbasis bukti (ekstraktif, bukan "
+                 "verifikasi fakta): " + summary.grounded_answer)
+            if summary.candidate_suppressed:
+                emit("[Satou] Kandidat jawaban Qwen memuat informasi di "
+                     "luar pola kutipan persis; kandidat disembunyikan.")
+            elif summary.grounding_status == "fallback_no_model":
+                emit("[Satou] Qwen lokal tidak tersedia atau respons tidak "
+                     "valid; fallback sumber langsung digunakan.")
+        elif summary.local_model_used:
             emit("[Satou] Penjelasan Qwen LOKAL (interpretasi, belum "
                  "diverifikasi): " + summary.local_interpretation)
         else:
@@ -338,6 +384,8 @@ def handle_evidence_reply_command(command: str, ai, *, emit=print) -> bool:
         + "; read_receipt=" + str(summary.receipt_during_turn).lower()
         + "; after_turn=" + str(summary.receipt_after_turn).lower()
         + "; model_local=" + str(summary.local_model_used).lower()
+        + "; grounding=" + summary.grounding_status
+        + "; candidate_suppressed=" + str(summary.candidate_suppressed).lower()
         + "; semantic_truth_verified=false; no cloud upload; no memory write."
     )
     return True
