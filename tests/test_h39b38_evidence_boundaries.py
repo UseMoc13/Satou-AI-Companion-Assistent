@@ -78,6 +78,27 @@ class EvidenceBoundaryTests(unittest.TestCase):
             with self.subTest(response=response):
                 self.assertEqual(review_evidence_boundaries(response), ())
 
+    def test_proposed_web_search_not_completed_action(self):
+        offers = (
+            "Mau aku cek web untuk memastikan jadwalnya?",
+            "Boleh aku cari di web untuk memastikan informasinya?",
+            "Aku bisa mencarikan sumbernya kalau kamu mengizinkan.",
+        )
+        for response in offers:
+            with self.subTest(response=response):
+                self.assertNotIn(
+                    "possible_web_action_without_receipt",
+                    review_evidence_boundaries(response),
+                )
+
+    def test_actual_claim_after_offer_still_requires_receipt(self):
+        response = ("Mau aku cek web untuk memastikan jadwalnya? "
+                    "Aku sudah cek web dan menemukan informasinya.")
+        self.assertIn("possible_web_action_without_receipt",
+                      review_evidence_boundaries(response))
+        self.assertIn("possible_web_action_without_receipt",
+                      review_evidence_boundaries("Aku sudah cek web."))
+
     def test_invalid_provenance_is_rejected(self):
         with self.assertRaises(ValueError):
             Evidence(EvidenceKind.USER_MESSAGE, " ")
