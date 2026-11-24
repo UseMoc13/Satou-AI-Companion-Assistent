@@ -53,9 +53,10 @@ class BrowserToolWorkspaceContracts(unittest.TestCase):
     def test_model_console_routes_through_existing_chat_ipc(self):
         self.assertIn("WorkspaceTerminalPage", self.terminal)
         self.assertIn("RichTextBox", self.terminal)
-        self.assertIn('string id = "workspace-"', self.terminal)
+        self.assertIn('string id = "chat-ws-"', self.terminal)
         self.assertIn("submit(id, question)", self.terminal)
         self.assertIn("ApplyReply", self.terminal)
+        self.assertIn("responseWatchdog.Start()", self.terminal)
         self.assertIn("SendTypedChat", self.avatar)
         self.assertIn("ApplyChatResult", self.avatar)
         self.assertNotIn("Process.Start(", self.terminal)
