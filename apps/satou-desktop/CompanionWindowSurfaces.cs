@@ -107,6 +107,15 @@ internal static class CompanionWindowSurfaces
         return clips.ToArray();
     }
 
+    // Shell z-order for taskbar/icon seating: only rectangle intersections,
+    // never icon labels or window contents.
+    internal static Rectangle[] DesktopOcclusionRects(Rectangle actor)
+    {
+        try { return RestOcclusionRects(GetShellWindow(), actor); }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
+        { return Array.Empty<Rectangle>(); }
+    }
+
     internal static bool ForegroundIsFullscreen()
     {
         IntPtr window = GetForegroundWindow();
