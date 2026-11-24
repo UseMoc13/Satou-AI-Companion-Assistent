@@ -1,3 +1,12 @@
+## H39-B3.27f — Anonymous conversation-quality audit (2026-11-24; Windows verification pending)
+
+Owner verified H39-B3.27e A/B/C on Windows: **64/64 B3.27 tests**, **269/269 H39 tests**, **2660 H21 full (2 skipped)** all passed. The actual Satou 4-turn A/B/C dialogues did **not** show a clear winner: A was comparatively restrained but generic, B produced a three-item menu despite 'satu ide', C offered one collaborative storytelling idea but still responded to boredom with topic questions. Last-turn provider usage was 340/494/492 tokens for A/B/C respectively; this is **not** total-session usage or a repeated quality benchmark. No Capri A/B/C trace was provided.
+
+New branch `feature/s13-h39b327f-conversation-qa` is a **non-mutating quality audit**: it adds fixed-category reviews for generic greeting questions, boredom topic redirects, unsolicited offers after completed work and multiple numbered answers to 'satu ide'. `/groq-mode status` reports anonymous per-variant in-memory `qa_reviewed`, `qa_flags`, `qa_token_sum`, and `qa_token_turns` in addition to last-turn `social_flags`. Variant switching/off/reset clears QA counters. **No change** to Groq prompts, provider, Qwen fallback, tool permissions, consent, automatic retries, voice or avatar. See `docs/S13_H39B327F_GROQ_CONVERSATION_QA.md`.
+
+**Windows tests and a second live A/B/C review remain pending**. Do not treat a zero-flag output as a human-rated success or automatically promote A, B or C. H39-B3.28 Privacy & Intent Gateway remains planned after this evaluation.
+
+---
 ## H39-B3.27e — Groq personality A/B/C (2026-11-24; Windows QA pending)
 
 Branch: `feature/s13-h39b327e-personality-ab`, based on previously owner-verified B3.27d.
