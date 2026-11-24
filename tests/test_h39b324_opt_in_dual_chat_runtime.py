@@ -66,6 +66,12 @@ class DualModelChatRuntimeTests(unittest.TestCase):
             self.assertIsNone(select_chat_backend(
                 ai, backend=backend, runtime_backend=original))
 
+    def test_explicit_local_override_stays_on_legacy_backend(self):
+        ai = FakeAssistant()
+        choose_mode(ai, "companion")
+        self.assertIsNone(select_chat_backend(
+            ai, backend="chat", runtime_backend="chat", ordinary_turn=False))
+
     def test_off_restores_legacy_in_memory(self):
         ai = FakeAssistant()
         choose_mode(ai, "assistant")
