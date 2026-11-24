@@ -47,8 +47,8 @@ _UNSOLICITED_OFFER = (
 _UNVERIFIED_ACTION = re.compile(
     r"\b(?:aku|saya|kita)\s+(?:sudah|telah)\s+(?:berhasil\s+)?"
     r"(?:memperbarui|mencatat|menyimpan|mengubah|menambahkan|membuat)\b"
-    r"|\b(?:jadwal(?:nya)?|agenda(?:nya)?|pengingat(?:nya)?|"
-    r"reminder(?:nya)?|tugas(?:nya)?|todo|catatan(?:nya)?|notes?)\b"
+    r"|\b(?:jadwal(?:nya|mu)?|agenda(?:nya|mu)?|pengingat(?:nya|mu)?|"
+    r"reminder(?:nya|mu)?|tugas(?:nya|mu)?|todo|catatan(?:nya|mu)?|notes?)\b"
     r"[^.!?\n]{0,80}\b(?:sudah|telah)\s+(?:berhasil\s+)?"
     r"(?:tersimpan|tercatat|terjadwal|diperbarui|diubah|"
     r"ditambah|dibuat|disimpan|dicatat)\b"
