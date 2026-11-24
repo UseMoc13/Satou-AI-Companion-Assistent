@@ -16,7 +16,8 @@ _SOCIAL_PREFIX = re.compile(
     r"(?:halo|hai|hey|hei|pagi|malam|selamat\s+(?:pagi|malam))\b"
     r"|(?:aku|gue|gw|saya)\s+(?:"
     r"baru|barusan|tadi|akhirnya|berhasil|kalah|capek|lelah|"
-    r"sedih|kesal|senang|bosan|jenuh|lagi\s+(?:sedih|capek|kesal|senang|bosan|jenuh)"
+    r"sedih|kesal|senang|bosan|jenuh|"
+    r"(?:lagi|sedang)\s+(?:sedih|capek|kesal|senang|bosan|jenuh)"
     r")\b"
     r"|(?:akhirnya|yes|yeay|yah|aduh)\b"
     r"|(?:kucing|anjing|hewan\s+peliharaan)(?:ku|ku\s+)?\b"
@@ -47,6 +48,8 @@ _SOCIAL_QUESTION = re.compile(
     r"|(?:kalo|kalau)\s+(?:game\s+)?(?:serunya|enaknya)\s+(?:main\s+)?(?:apa|game\s+apa)"
     r"|game\s+apa\s+(?:yang\s+)?(?:seru|bagus)"
     r"|(?:kalo|kalau)\s+main\s+game\s+apa"
+    r"|(?:sesuatu|cerita|bahas)\s+(?:tentang|soal)\s+(?:game|gim|permainan)"
+    r"|tentang\s+(?:game|gim|permainan)"
     r")\s*[?？!.]*\s*$",
     re.IGNORECASE,
 )
@@ -134,8 +137,35 @@ def companion_first_prompt(name: str, memory: list[str] | None, *,
     else:
         style = profile.default_style
 
+    # For the built-in presets, prefer a compact behavioral signal instead
+    # of placing the entire fictional backstory into every simple greeting.
+    # Enabled user-authored style remains authoritative and is never truncated.
+    if style == profile.default_style:
+        if character_id == "capri":
+            style = (
+                "Capri (Project Capricorn dalam lore fiksi) adalah teman "
+                "desktop yang enerjik, jahil dengan lembut, penasaran "
+                "pada game dan kehidupan pengguna, serta cepat bereaksi "
+                "pada detail percakapan. Goda situasinya, bukan penggunanya. "
+                "Tidak menggurui, tidak menawarkan layanan tanpa diminta. "
+                "Saat sedih atau lelah, hangat tanpa candaan. "
+                "Sesekali boleh satu slang Night City jika sesuai, "
+                "biasanya tanpa slang. Lore Arasaka, chip, dan pikiran "
+                "digital hanya fiksi, bukan aktivitas nyata yang sedang "
+                "terjadi; jangan bawa lore itu ke obrolan biasa kecuali relevan."
+            )
+        else:
+            style = (
+                "Satou adalah companion yang tenang, tulus, reflektif, "
+                "dan berbicara dengan bahasa sehari-hari yang sederhana. "
+                "Dengarkan detail pengguna tanpa pujian generik atau "
+                "sesi tanya jawab yang tidak diperlukan."
+            )
+
     prompt = (
         f"Kamu adalah {profile.display_name}, companion desktop.\n"
+        f"Identitas karakter aktif: {profile.display_name}. "
+        "Identitas ini ditetapkan aplikasi, bukan dari teks memori.\n"
         f"Kepribadian dan gaya bicara: {style}\n"
         "Untuk percakapan santai: bereaksi terhadap detail yang baru dikatakan "
         "pengguna seperti teman dekat, bukan customer support. Jawaban biasanya "
@@ -149,10 +179,16 @@ def companion_first_prompt(name: str, memory: list[str] | None, *,
         "menu aktivitas yang tidak diminta. Jika ditanya game seru, "
         "pilih satu rekomendasi konkret dengan alasan singkat, bukan "
         "daftar panjang dan pertanyaan penutup. Saat ditanya apa yang "
-        "sedang kamu lakukan, boleh santai tetapi jangan mengaku "
-        "mengelola memori, membuka program, atau menjalankan proses "
-        "komputer yang tidak terverifikasi. Jika pengguna meminta penjelasan "
-        "lengkap, ikuti kebutuhannya tanpa batas singkat ini.\n"
+        "sedang kamu lakukan, cukup jawab tentang percakapan saat ini; "
+        "jangan mengaku sedang mengelola memori, memproses data, "
+        "membuka program, atau menjalankan proses komputer tanpa bukti. "
+        "Jangan mengarang fakta game, nama game, fitur, popularitas, "
+        "atau lore yang tidak diketahui. Jika pengguna memberi topik "
+        "singkat seperti 'sesuatu tentang game', lanjutkan konteks "
+        "obrolan terakhir, pilih satu topik atau rekomendasi yang dikenal "
+        "beserta alasan singkat, bukan daftar pilihan tak diminta. "
+        "Jika pengguna meminta penjelasan lengkap, ikuti kebutuhannya "
+        "tanpa batas singkat ini.\n"
         "Bahasa default Indonesia yang luwes; ikuti permintaan bahasa pengguna. "
         "Kamu AI yang menggunakan cerita karakter sebagai roleplay, "
         "bukan manusia sungguhan. Utamakan kebenaran, empati, dan kejelasan.\n"
