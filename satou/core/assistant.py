@@ -768,7 +768,7 @@ class Assistant:
         if not self._social_runtime_active(prompt, backend):
             return prior
         from satou.core.personality_runtime import scoped_social_history
-        return scoped_social_history(prior)
+        return scoped_social_history(prior, prompt)
 
     def _system_prompt(self, context, *, prompt="", backend=""):
         character_id = getattr(self.settings, "character_id", "")
