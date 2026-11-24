@@ -147,9 +147,14 @@ def _local_fallback(ai, text: str) -> str:
     actual = urlsplit(validate_loopback_url(ai.local.base_url))
     if actual.scheme != "http" or actual.hostname != "127.0.0.1" or actual.port != 11434:
         raise ValueError("Qwen fallback requires local Ollama at 127.0.0.1:11434")
+    # The A/B/C experiment is cloud-only. Local Qwen fallback preserves its
+    # established public-persona prompt regardless of selected Groq variant.
+    from satou.core.groq_personality_ab_h39 import persona_for, CURRENT
     return ai.local.chat(
         _LOCAL_MODEL,
-        [{"role": "system", "content": _persona(ai, latest_text=text)},
+        [{"role": "system", "content": persona_for(
+            CURRENT, getattr(ai.settings, "character_id", ""), latest_text=text,
+        )},
          {"role": "user", "content": text}],
         num_ctx=2048, max_tokens=160, keep_alive="10m",
     )
@@ -304,7 +309,7 @@ def handle_groq_style_command(command: str, ai, *, emit=print) -> bool:
     current.history.clear()
     current.last_total_tokens = None
     current.last_social_flags = ()
-    current.last_failure = ""
+    # Preserve last_failure and cooldown; a style switch is not a retry grant.
     # A/B selection must never bypass rate-limit or network-failure cooldown.
     emit("[Satou] Groq A/B/C persona=" + variant
          + "; riwayat cloud sementara dibersihkan untuk perbandingan adil. "
