@@ -1748,6 +1748,10 @@ public sealed class AvatarForm : Form
             capriGravity.Land();
             SetScenePose("perch", seated: true, window: window,
                 target: perch);
+            // Physics landing remains attached until the window moves
+            // or disappears; it must not expire like a manual emote.
+            if (sceneSeated && sceneWindow == window)
+                scenePoseUntil = -1;
             return;
         }
         Location = new Point(Left, Top + nextFeet - feet);
@@ -1868,7 +1872,13 @@ public sealed class AvatarForm : Form
                     ApplyRestOcclusion(clips, fullyCovered, now);
                 }
             }
-            else SetRestVisualSuppressed(!dragging, now); // temporarily minimized
+            else if (CapriPhysicsActive && !dragging)
+            {
+                // Minimized/hidden support is no longer a physical ledge.
+                StopScene(false);
+                capriGravity.BeginFall(now);
+            }
+            else SetRestVisualSuppressed(!dragging, now);
         }
         if (restOcclusionPaused)
         {
