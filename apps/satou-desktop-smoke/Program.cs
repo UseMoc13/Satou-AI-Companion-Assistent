@@ -94,6 +94,20 @@ Verify(shadowTeal.G > 150 && shadowTeal.R < 90 &&
        shadowLow.A < shadowTeal.A && shadowLow.A > 0,
        "actual GDI rendered pixels respond to custom shadow tint and opacity");
 
+Verify(!CapriSeatStabilityPolicy.SupportLost(1000, 1190, 3) &&
+       !CapriSeatStabilityPolicy.SupportLost(1000, 1800, 2) &&
+       CapriSeatStabilityPolicy.SupportLost(1000, 1800, 3),
+       "physics perch survives transient icon/window/dock geometry misses");
+Verify(!CapriSeatStabilityPolicy.NewlyObstructed(
+        1000, 1200, new IntPtr(12), new IntPtr(20), true) &&
+       !CapriSeatStabilityPolicy.NewlyObstructed(
+        1000, 1800, new IntPtr(12), new IntPtr(12), true) &&
+       !CapriSeatStabilityPolicy.NewlyObstructed(
+        1000, 1800, new IntPtr(12), new IntPtr(20), false) &&
+       CapriSeatStabilityPolicy.NewlyObstructed(
+        1000, 1800, new IntPtr(12), new IntPtr(20), true),
+       "pre-existing overlap cannot instantly revert a physics seat to idle");
+
 var ledge = new Rectangle(310, 450, 68, 82);
 Verify(CapriLandingGeometry.CrossesTop(ledge, 339, 430, 470) &&
        !CapriLandingGeometry.CrossesTop(ledge, 250, 430, 470) &&
