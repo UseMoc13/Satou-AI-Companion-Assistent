@@ -172,6 +172,11 @@ public sealed class AvatarForm : Form
     private bool sceneOnDock;
     private Rectangle sceneIconBounds = Rectangle.Empty;
     private long nextSurfaceCheck;
+    // Physics landing owns a stable seat; old random emote expiry/occlusion
+    // must not snap it immediately back to upright idle.
+    private bool physicsSeatActive;
+    private long physicsSeatAt = -1;
+    private IntPtr physicsSeatForeground;
     private long dropRestDue = -1, holdRestProbeAt = -1;
     private bool holdRestSettled;
     private Point dropRestOrigin, dropRestPointer;
@@ -1318,6 +1323,9 @@ public sealed class AvatarForm : Form
         sceneOnTaskbar = false;
         sceneOnDock = false;
         sceneIconBounds = Rectangle.Empty;
+        physicsSeatActive = false;
+        physicsSeatAt = -1;
+        physicsSeatForeground = IntPtr.Zero;
         CancelSceneTeleport();
         if (returnToDock && wasSeated && Visible && !closing)
         {
@@ -1385,7 +1393,8 @@ public sealed class AvatarForm : Form
             Location = target.Value;
             Opacity = 1;
         }
-        // A new explicit pose replaces any previous dock/icon anchor.
+        // A new explicit pose replaces any previous physics/dock/icon anchor.
+        physicsSeatActive = false;
         sceneOnDock = false;
         sceneIconBounds = Rectangle.Empty;
         if (pose != "idle" && CapriPhysicsActive) capriGravity.Land();
@@ -1768,6 +1777,27 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
+    private void MarkPhysicsSeat(long now)
+    {
+        if (!sceneSeated) return;
+        physicsSeatActive = true;
+        physicsSeatAt = now;
+        physicsSeatForeground = CompanionWindowSurfaces.ForegroundHandle();
+        scenePoseUntil = -1; // persistent until genuine support loss/event
+        nextSurfaceCheck = now + 200;
+    }
+
+    private bool NewlyCoveredPhysicsSeat(long now, bool overlapping)
+    {
+        if (!overlapping || !physicsSeatActive ||
+            now - physicsSeatAt < 650) return false;
+        IntPtr current = CompanionWindowSurfaces.ForegroundHandle();
+        if (current == IntPtr.Zero ||
+            current == physicsSeatForeground) return false;
+        physicsSeatForeground = current;
+        return true;
+    }
+
     private Rectangle PhysicsBodyLocal =>
         CapriLandingGeometry.VisibleBody(new Rectangle(Point.Empty, Size),
             avatarHeight);
@@ -1790,6 +1820,10 @@ public sealed class AvatarForm : Form
         int feet = Top + Height - 7;
         int floor = screen.WorkingArea.Bottom;
         int centerX = Left + Width / 2;
+        // Use the visible torso span, not a single point in a mostly
+        // transparent WinForms canvas. The foot anchor remains unchanged.
+        var body = CapriLandingGeometry.VisibleBody(Bounds, avatarHeight);
+        var horizontalBody = new Rectangle(body.Left, 0, body.Width, 1);
         if (feet >= floor)
         {
             SeatAtScreenFloor(screen, now);
@@ -1802,20 +1836,21 @@ public sealed class AvatarForm : Form
         int perchHeight = PoseHeight("perch");
         if (desktopAnimations?.HasClip("perch") == true)
         {
-            if (CompanionWindowSurfaces.TryGravityLedge(screen, centerX,
-                feet, nextFeet, out IntPtr window, out int top) &&
-                CompanionWindowSurfaces.TryDropPlacement(window, screen, Size,
-                    perchHeight, centerX, PoseOffset("perch", false),
-                    behaviorPreferences.WindowInset("perch"), out Point onWindow))
+            if (CompanionWindowSurfaces.TryGravityPlacement(screen, Size,
+                perchHeight, horizontalBody, feet, nextFeet,
+                PoseOffset("perch", false),
+                behaviorPreferences.WindowInset("perch"),
+                out IntPtr window, out int top, out Point onWindow))
                 options.Add((top, "window", onWindow, window, Rectangle.Empty));
 
             if (dock is { Visible: true, IsDisposed: false } &&
-                CapriLandingGeometry.CrossesTop(dock.Bounds, centerX, feet, nextFeet, 3) &&
+                CapriLandingGeometry.CrossesTop(dock.Bounds,
+                    horizontalBody, feet, nextFeet) &&
                 CapriLandingGeometry.TrySeat(dock.Bounds, screen.Bounds,
                     Size, perchHeight, centerX, out Point onDock))
                 options.Add((dock.Top, "dock", onDock, IntPtr.Zero, Rectangle.Empty));
 
-            if (CompanionDesktopIconSurfaces.TryCrossing(screen, centerX,
+            if (CompanionDesktopIconSurfaces.TryCrossing(screen, horizontalBody,
                 feet, nextFeet, now, out Rectangle iconBounds) &&
                 !CapriLandingGeometry.Occluded(
                     new Rectangle(0, 0, iconBounds.Width, iconBounds.Height),
@@ -1828,7 +1863,7 @@ public sealed class AvatarForm : Form
             if (work.Bottom < screen.Bounds.Bottom &&
                 CapriLandingGeometry.CrossesTop(Rectangle.FromLTRB(work.Left,
                     work.Bottom, work.Right, screen.Bounds.Bottom),
-                    centerX, feet, nextFeet) &&
+                    horizontalBody, feet, nextFeet) &&
                 CompanionWindowSurfaces.TryTaskbar(screen, Size, perchHeight,
                     out Point onTaskbar, Location, offset: PoseOffset("perch", true)))
                 options.Add((work.Bottom, "taskbar", onTaskbar,
@@ -1843,7 +1878,7 @@ public sealed class AvatarForm : Form
                 target: selected.At, onTaskbar: selected.Kind == "taskbar");
             if (sceneSeated)
             {
-                scenePoseUntil = -1;
+                MarkPhysicsSeat(now);
                 sceneOnDock = selected.Kind == "dock";
                 sceneIconBounds = selected.Kind == "icon" ?
                     selected.Icon : Rectangle.Empty;
@@ -1881,8 +1916,7 @@ public sealed class AvatarForm : Form
             onTaskbar: taskbar);
         if (sceneSeated)
         {
-            scenePoseUntil = -1;
-            nextSurfaceCheck = now + 140;
+            MarkPhysicsSeat(now);
             EnsureTopmost(force: true);
         }
     }
@@ -1894,7 +1928,7 @@ public sealed class AvatarForm : Form
         nextSurfaceCheck = now + 180;
         // A different app obscuring Capri makes her float in front
         // immediately; no timer, no hiding of the sprite.
-        if (DesktopRestObstructed())
+        if (NewlyCoveredPhysicsSeat(now, DesktopRestObstructed()))
         {
             FloatAfterObstruction(now);
             return;
@@ -2015,10 +2049,10 @@ public sealed class AvatarForm : Form
                 {
                     var occluders = CompanionWindowSurfaces.RestOcclusionRects(
                         sceneWindow, Bounds);
-                    if (!valid ||
-                        CompanionWindowSurfaces.ForegroundCoversRest(
-                            sceneWindow, screen, Bounds) ||
-                        CapriLandingGeometry.Occluded(PhysicsBodyLocal, occluders))
+                    bool blocked = CompanionWindowSurfaces.ForegroundCoversRest(
+                        sceneWindow, screen, Bounds) ||
+                        CapriLandingGeometry.Occluded(PhysicsBodyLocal, occluders);
+                    if (!valid || NewlyCoveredPhysicsSeat(now, blocked))
                         FloatAfterObstruction(now);
                     else
                         ApplyRestOcclusion(Array.Empty<Rectangle>(), false, now);
