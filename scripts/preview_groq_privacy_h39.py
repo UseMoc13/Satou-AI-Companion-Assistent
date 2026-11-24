@@ -8,10 +8,8 @@ from __future__ import annotations
 import argparse
 from time import perf_counter
 
-from satou.core.cloud_privacy_gateway_h39 import prepare_synthetic_messages
+from satou.core.cloud_privacy_gateway_h39 import prepare_synthetic_messages, FIXTURE
 from satou.providers.groq_preview_h39 import call_synthetic_groq, GroqPreviewError, MODEL
-
-FIXTURE = "Jelaskan dalam satu kalimat mengapa langit tampak biru."
 
 
 def main(argv=None, *, emit=print, provider=call_synthetic_groq):
