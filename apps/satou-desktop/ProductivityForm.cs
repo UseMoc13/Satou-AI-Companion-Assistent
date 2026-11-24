@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows.Forms;
 
@@ -24,6 +25,7 @@ internal sealed class ProductivityWorkspace : IDisposable
         new(StringComparer.Ordinal);
     private bool disposed;
     private ProductivityTabDrag? activeDrag;
+    private WorkspaceDragPreview? dragPreview;
 
     internal ProductivityWorkspace(Func<string, int, int, string?> request,
                                    Func<Rectangle> avatarBounds,
@@ -50,13 +52,47 @@ internal sealed class ProductivityWorkspace : IDisposable
 
     // Drag/drop uses a temporary random text token instead of serializing
     // .NET controls through Windows OLE. External text cannot move a tab.
-    internal string? BeginTabDrag(string category, ProductivityForm source)
+    internal string? BeginTabDrag(string category, ProductivityForm source,
+                                  Point grabOffset)
     {
-        if (disposed || !windows.Contains(source) || !source.HasCategory(category))
-            return null;
+        if (disposed || activeDrag != null || !windows.Contains(source) ||
+            !source.HasCategory(category)) return null;
         string token = "satou-productivity-tab:" + Guid.NewGuid().ToString("N");
-        activeDrag = new ProductivityTabDrag(token, source, category);
+        activeDrag = new ProductivityTabDrag(token, source, category, grabOffset, source.Size);
         return token;
+    }
+
+    // A non-activating preview follows the cursor DURING OLE drag.
+    // Do not reparent live controls until the drop is resolved.
+    internal void UpdateTabDragPreview(Point pointer)
+    {
+        if (activeDrag is not { } drag || drag.Source.IsDisposed) return;
+        bool overStrip = windows.Any(w => !w.IsDisposed && w.IsTabStripAt(pointer));
+        if (drag.Source.TabCount < 2 ||
+            overStrip || !drag.Source.IsOutsideDragStrip(pointer))
+        {
+            if (dragPreview is { IsDisposed: false }) dragPreview.Hide();
+            return;
+        }
+        var area = Screen.FromPoint(pointer).WorkingArea;
+        var bounds = WorkspaceDragGeometry.DetachedBounds(
+            pointer, drag.GrabOffset, drag.SourceSize, area);
+        if (dragPreview == null || dragPreview.IsDisposed)
+            dragPreview = new WorkspaceDragPreview();
+        dragPreview.ShowAt(bounds, DisplayName(drag.Category));
+    }
+
+    internal Rectangle? DetachDropBounds(string token, Point pointer)
+    {
+        if (activeDrag is not { } drag || drag.Token != token ||
+            drag.Source.IsDisposed || drag.Source.TabCount < 2 ||
+            !drag.Source.IsOutsideDragStrip(pointer) ||
+            windows.Any(w => !w.IsDisposed && w != drag.Source &&
+                             w.IsTabStripAt(pointer)))
+            return null;
+        return WorkspaceDragGeometry.DetachedBounds(
+            pointer, drag.GrabOffset, drag.SourceSize,
+            Screen.FromPoint(pointer).WorkingArea);
     }
 
     internal ProductivityTabDrag? ResolveTabDrag(IDataObject? data)
@@ -71,7 +107,9 @@ internal sealed class ProductivityWorkspace : IDisposable
 
     internal void EndTabDrag(string token)
     {
-        if (activeDrag?.Token == token) activeDrag = null;
+        if (activeDrag?.Token != token) return;
+        activeDrag = null;
+        dragPreview?.Hide();
     }
 
     internal IReadOnlyList<ProductivityForm> OtherWindows(ProductivityForm source) =>
@@ -139,12 +177,13 @@ internal sealed class ProductivityWorkspace : IDisposable
             MoveCategory(category, source, target);
     }
 
-    internal void DetachCategory(string category, ProductivityForm source)
+    internal void DetachCategory(string category, ProductivityForm source,
+                                 Rectangle? dropBounds = null)
     {
         // A one-tab window is already detached.
         if (disposed || !windows.Contains(source) || source.IsDisposed ||
             source.TabCount < 2 || !source.HasCategory(category)) return;
-        var destination = CreateWindow(source.Bounds);
+        var destination = CreateWindow(source.Bounds, dropBounds);
         if (!source.TryExtractPage(category, out var page))
         {
             destination.Close();
@@ -203,6 +242,8 @@ internal sealed class ProductivityWorkspace : IDisposable
         windows.Clear();
         pages.Clear();
         activeDrag = null;
+        dragPreview?.Dispose();
+        dragPreview = null;
     }
 
     public void Dispose()
@@ -224,29 +265,113 @@ internal sealed class ProductivityWorkspace : IDisposable
     private ProductivityForm? FindWindow(string category) =>
         windows.FirstOrDefault(w => !w.IsDisposed && w.HasCategory(category));
 
-    private ProductivityForm CreateWindow(Rectangle? sourceBounds)
+    private ProductivityForm CreateWindow(Rectangle? sourceBounds,
+                                           Rectangle? exactDropBounds = null)
     {
         var host = new ProductivityForm(this);
-        var origin = sourceBounds ?? avatarBounds();
-        var area = Screen.FromRectangle(origin).WorkingArea;
-        int index = windows.Count;
-        int x = sourceBounds.HasValue
-            ? origin.Left + 34
-            : origin.Right + 14 + host.Width <= area.Right
-                ? origin.Right + 14 : origin.Left - host.Width - 14;
-        int y = sourceBounds.HasValue ? origin.Top + 34 : origin.Top - 36 + 32 * index;
-        host.Location = new Point(
-            Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - host.Width)),
-            Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
+        if (exactDropBounds.HasValue)
+        {
+            // Already clamped against the pointer's actual monitor;
+            // use the same bounds for preview and the final real window.
+            host.Bounds = exactDropBounds.Value;
+        }
+        else
+        {
+            var origin = sourceBounds ?? avatarBounds();
+            var area = Screen.FromRectangle(origin).WorkingArea;
+            int index = windows.Count;
+            int x = sourceBounds.HasValue
+                ? origin.Left + 34
+                : origin.Right + 14 + host.Width <= area.Right
+                    ? origin.Right + 14 : origin.Left - host.Width - 14;
+            int y = sourceBounds.HasValue ? origin.Top + 34
+                                          : origin.Top - 36 + 32 * index;
+            host.Location = new Point(
+                Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - host.Width)),
+                Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
+        }
         windows.Add(host);
         foreach (var window in windows.ToArray())
             if (!window.IsDisposed) window.RefreshWindowActions();
         return host;
     }
+
 }
 
 internal sealed record ProductivityTabDrag(
-    string Token, ProductivityForm Source, string Category);
+    string Token, ProductivityForm Source, string Category,
+    Point GrabOffset, Size SourceSize);
+
+// Pure geometry shared by preview and final drop. Work area is chosen from
+// the pointer monitor, not the source window; multi-monitor moves stay local.
+internal static class WorkspaceDragGeometry
+{
+    internal static Rectangle DetachedBounds(Point pointer, Point grabOffset,
+                                              Size size, Rectangle work)
+    {
+        int width = Math.Min(Math.Max(size.Width, 1), Math.Max(work.Width, 1));
+        int height = Math.Min(Math.Max(size.Height, 1), Math.Max(work.Height, 1));
+        int offsetX = Math.Clamp(grabOffset.X, 0, Math.Max(0, width - 1));
+        int offsetY = Math.Clamp(grabOffset.Y, 0, Math.Max(0, height - 1));
+        int x = Math.Clamp(pointer.X - offsetX, work.Left,
+                           Math.Max(work.Left, work.Right - width));
+        int y = Math.Clamp(pointer.Y - offsetY, work.Top,
+                           Math.Max(work.Top, work.Bottom - height));
+        return new Rectangle(x, y, width, height);
+    }
+}
+
+// Visual-only ghost: never copy private tool data and never capture a screenshot.
+// Click-through prevents it from blocking the source or destination drag target.
+internal sealed class WorkspaceDragPreview : Form
+{
+    private string caption = "";
+
+    internal WorkspaceDragPreview()
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        StartPosition = FormStartPosition.Manual;
+        TopMost = true;
+        Opacity = 0.77;
+        DoubleBuffered = true;
+        BackColor = Color.FromArgb(23, 27, 37);
+        ForeColor = Color.FromArgb(235, 239, 246);
+    }
+
+    protected override bool ShowWithoutActivation => true;
+
+    protected override CreateParams CreateParams
+    {
+        get
+        {
+            var cp = base.CreateParams;
+            cp.ExStyle |= 0x08000000 | 0x00000080 | 0x00000020;
+            return cp;
+        }
+    }
+
+    internal void ShowAt(Rectangle bounds, string title)
+    {
+        caption = title;
+        Bounds = bounds;
+        if (!Visible) Show();
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        using var outline = new Pen(Color.FromArgb(104, 121, 153), 2f);
+        e.Graphics.DrawRectangle(outline, 1, 1,
+            Math.Max(1, ClientSize.Width - 3), Math.Max(1, ClientSize.Height - 3));
+        using var header = new SolidBrush(Color.FromArgb(38, 44, 60));
+        e.Graphics.FillRectangle(header, 3, 3, Math.Max(1, Width - 6), 42);
+        TextRenderer.DrawText(e.Graphics, caption + "  ·  Satou Workspace",
+            Font, new Rectangle(18, 10, Math.Max(20, Width - 40), 27),
+            ForeColor, TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter);
+    }
+}
 
 /// <summary>
 /// Independent native window with detachable / mergeable tabs.
