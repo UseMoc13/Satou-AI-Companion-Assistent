@@ -93,11 +93,11 @@ _USER_PREFERENCE = re.compile(
 # A whole-sentence offer is not a completed web action. Scope this narrowly:
 # never let a proposed action suppress a completed-action claim after it.
 _PROPOSED_WEB_SEARCH = re.compile(
-    r"^\\s*(?:(?:mau|boleh)\\s+aku|(?:apakah|apa)\\s+(?:aku|saya)\\s+boleh)\\s+"
-    r"(?:cek|mengecek|cari|mencari|buka|membuka)\\s+"
-    r"(?:[\\w-]+\\s+){0,5}?"
+    r"^\s*(?:(?:mau|boleh)\s+aku|(?:apakah|apa)\s+(?:aku|saya)\s+boleh)\s+"
+    r"(?:cek|mengecek|cari|mencari|buka|membuka)\s+"
+    r"(?:di\s+)?(?:[\w-]+\s+){0,4}?"
     r"(?:web|internet|online|website|situs)"
-    r"(?:\\s+(?:untuk|biar|supaya|agar)\\s+[^.!?\\n]{1,120})?\\s*[?？]\\s*$",
+    r"(?:\s+(?:untuk|biar|supaya|agar)\s+[^.!?\n]{1,120})?\s*[?？]\s*$",
     re.I,
 )
 _QUOTED_OR_HYPOTHETICAL = re.compile(
