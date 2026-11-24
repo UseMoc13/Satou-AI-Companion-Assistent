@@ -18,7 +18,7 @@ USER_AGENT = "SatouAI-Companion/0.2 (Groq-OptIn-Chat)"
 
 
 def groq_chat(messages: list[dict], *, key=None, transport=None,
-              timeout: int = 20) -> dict:
+              timeout: int = 20, public_concept: bool = False) -> dict:
     # C uses at most three consented prior pairs plus system/new user.
     if type(messages) is not list or not 2 <= len(messages) <= 8:
         raise ValueError("Invalid bounded Groq chat messages")
@@ -36,11 +36,19 @@ def groq_chat(messages: list[dict], *, key=None, transport=None,
     for i, message in enumerate(messages[1:-1]):
         if message["role"] != ("user" if i % 2 == 0 else "assistant"):
             raise ValueError("Invalid Groq chat history ordering")
-    # Defense in depth: validate every user message at the last HTTP boundary.
-    from satou.core.groq_chat_gateway_h39 import cloud_text_allowed
-    for msg in messages:
-        if msg["role"] == "user" and not cloud_text_allowed(msg["content"]):
-            raise PermissionError("Private/unsafe chat rejected from cloud")
+    # Existing ordinary chat policy is unchanged. Public concepts use a
+    # separate exact source-controlled 2-message policy; no arbitrary bypass.
+    if type(public_concept) is not bool:
+        raise ValueError("Invalid public concept request flag")
+    if public_concept:
+        from satou.core.groq_public_concept_h39 import is_exact_public_concept_payload
+        if not is_exact_public_concept_payload(messages):
+            raise PermissionError("Unapproved public concept payload")
+    else:
+        from satou.core.groq_chat_gateway_h39 import cloud_text_allowed
+        for msg in messages:
+            if msg["role"] == "user" and not cloud_text_allowed(msg["content"]):
+                raise PermissionError("Private/unsafe chat rejected from cloud")
     api_key = key if key is not None else os.environ.get("GROQ_API_KEY", "")
     if not isinstance(api_key, str) or not api_key.startswith("gsk_") or len(api_key) < 16:
         raise GroqPreviewError("missing_api_key")
