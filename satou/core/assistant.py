@@ -763,6 +763,13 @@ class Assistant:
         from satou.core.personality_runtime import social_context_guidance
         return social_context_guidance(prior, prompt)
 
+    def _social_model_history(self, prior, prompt, backend):
+        """Experiment-only model-view history. Never alters persisted context."""
+        if not self._social_runtime_active(prompt, backend):
+            return prior
+        from satou.core.personality_runtime import scoped_social_history
+        return scoped_social_history(prior)
+
     def _system_prompt(self, context, *, prompt="", backend=""):
         character_id = getattr(self.settings, "character_id", "")
         assistant_enabled = getattr(self.settings, "assistant_enabled", True)
@@ -897,7 +904,7 @@ class Assistant:
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
-        msgs += prior + [{'role':'user','content':prompt}]
+        msgs += self._social_model_history(prior, prompt, runtime_backend) + [{'role':'user','content':prompt}]
         used_local_fallback = False
         if backend == 'cloud':
             answer = self._free_cloud_chat(msgs)
@@ -1082,7 +1089,7 @@ class Assistant:
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role': 'system', 'content': knowledge})
-        msgs += prior + [{'role': 'user', 'content': prompt}]
+        msgs += self._social_model_history(prior, prompt, runtime_backend) + [{'role': 'user', 'content': prompt}]
 
         if backend == "cloud":
             answer = self._free_cloud_chat(msgs)
@@ -1099,7 +1106,7 @@ class Assistant:
                 local_knowledge = '' if fallback_scoped else self._knowledge_context(prompt)
                 if local_knowledge:
                     msgs.insert(-1, {'role': 'system', 'content': local_knowledge})
-                msgs[-1:-1] = prior
+                msgs[-1:-1] = self._social_model_history(prior, prompt, runtime_backend)
             else:
                 yield answer
         if backend != "cloud":
