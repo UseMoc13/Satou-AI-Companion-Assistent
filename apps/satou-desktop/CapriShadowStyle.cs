@@ -4,6 +4,17 @@ using System.Globalization;
 
 namespace Satou.Desktop;
 
+// Individual shadow settings. X/Y stay in screen-space (not mirrored
+// when the body flips), so each layer keeps the artist-chosen direction.
+internal sealed record CapriShadowLayerSettings(
+    string Color, int Opacity, int X, int Y)
+{
+    internal bool Valid => CapriShadowStyle.ValidColor(Color) &&
+        Opacity is >= 0 and <= CapriShadowStyle.MaximumOpacity &&
+        X is >= -CapriShadowStyle.MaximumOffset and <= CapriShadowStyle.MaximumOffset &&
+        Y is >= -CapriShadowStyle.MaximumOffset and <= CapriShadowStyle.MaximumOffset;
+}
+
 // Data-only shadow style: bounded values, no files or network access.
 internal static class CapriShadowStyle
 {
@@ -46,6 +57,54 @@ internal static class CapriShadowStyle
 
     internal static string ToHex(Color color) =>
         $"#{color.R:X2}{color.G:X2}{color.B:X2}";
+
+    // Null profiles mean a V5/older file. Preserve its saved tint/opacity
+    // while constructing two independently directed layers. Persist only
+    // after the user edits a layer.
+    internal static CapriShadowLayerSettings[] EffectiveLayers(BehaviorPreferences p)
+    {
+        if (p.CapriShadowProfiles is { Length: MaximumLayers } saved &&
+            Array.TrueForAll(saved, layer => layer is { Valid: true }))
+            return (CapriShadowLayerSettings[])saved.Clone();
+        int x = p.CapriShadowOffsetX;
+        int y = p.CapriShadowOffsetY;
+        return new[] {
+            new CapriShadowLayerSettings(p.CapriShadowColor,
+                p.CapriShadowOpacity, x, y),
+            new CapriShadowLayerSettings(p.CapriShadowColor,
+                p.CapriShadowOpacity, -x, -y),
+            new CapriShadowLayerSettings(p.CapriShadowColor,
+                p.CapriShadowOpacity, x, -y),
+            new CapriShadowLayerSettings(p.CapriShadowColor,
+                p.CapriShadowOpacity, -x, y)
+        };
+    }
+
+    internal static bool ValidProfiles(CapriShadowLayerSettings[]? profiles) =>
+        profiles == null ||
+        (profiles.Length == MaximumLayers &&
+         Array.TrueForAll(profiles, layer => layer is { Valid: true }));
+
+    internal static BehaviorPreferences UpdateLayer(BehaviorPreferences p,
+        int index, CapriShadowLayerSettings layer)
+    {
+        if (index < 0 || index >= MaximumLayers || !layer.Valid)
+            return p;
+        var layers = EffectiveLayers(p);
+        layers[index] = layer;
+        return p with { CapriShadowProfiles = layers };
+    }
+
+    internal static Point ExactLayerOffset(CapriShadowLayerSettings layer,
+        long now, bool floating, int index)
+    {
+        if (!floating) return new Point(layer.X, layer.Y);
+        float delayed = CapriGravityMotion.BobY(
+            now - 140L * (index + 1), true);
+        float current = CapriGravityMotion.BobY(now, true);
+        return new Point(layer.X, layer.Y +
+            (int)Math.Round(delayed - current));
+    }
 
     // Total darkness is intentionally lower than V2: each following
     // silhouette fades rather than stacking full opacity.
