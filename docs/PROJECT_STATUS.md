@@ -1,3 +1,17 @@
+## H39-B3.27e — Groq personality A/B/C (2026-11-24; Windows QA pending)
+
+Branch: `feature/s13-h39b327e-personality-ab`, based on previously owner-verified B3.27d.
+Owner baseline: H39-B3.27d focused 48/48, H39 253/253, H21 full 2644 (2 skipped), all pass; Groq live and Qwen fallback worked, but conversational quality remains uneven.
+
+This new branch adds explicitly enabled `/groq-style A|B|C|status` within the existing `/groq-mode on` session:
+- A = unchanged current persona and social hints (2 consented cloud pairs).
+- B = compact character-first public persona without per-intent social rules (2 pairs).
+- C = character-first plus generic continuity guidance and at most 3 recent, previously consented cloud pairs.
+Changing variants clears cloud-only comparison history, not memory or local chat. It does not authorize tool access, bypass API cooldown, or change Qwen fallback persona. The default A and opt-in privacy remain unchanged. Offline preview: `python -m scripts.preview_groq_personality_ab_h39`. More tests and manual A/B protocol are documented in `docs/S13_H39B327E_GROQ_PERSONALITY_AB.md`.
+
+**Acceptance pending:** user-side focused and full Windows tests, followed by comparable live Satou/Capri dialogue reviews. No variant has been accepted as a quality winner, and this branch has not been merged into the legacy baseline.
+
+---
 ## H39-B3 second owner Windows test — status (2026-11-24)
 
 H39-B3 17/17 dan total H39 28/28 lulus. H21 full/deep masih
