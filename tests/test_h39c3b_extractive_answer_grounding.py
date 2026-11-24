@@ -205,6 +205,16 @@ class ExtractiveGroundingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     safe_source_fallback(excerpt, line_number=line)
 
+    def test_source_outer_whitespace_is_preserved_in_fallback(self):
+        excerpt = "  Alpha beta gamma.  "
+        fallback = safe_source_fallback(excerpt, line_number=1)
+        self.assertIn("“  Alpha beta gamma.  ”", fallback)
+        accepted = review_extractive_answer(
+            excerpt=excerpt, line_number=1,
+            model_candidate='Kutipan berbunyi: “  Alpha beta gamma.  ”',
+        )
+        self.assertEqual(accepted.status, "exact_extractive")
+
     def test_unicode_excerpt_only_exact_match_passes(self):
         quote = "Halo, dunia 👋."
         passed = review_extractive_answer(
