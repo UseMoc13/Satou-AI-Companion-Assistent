@@ -9,7 +9,7 @@ from satou.core.dual_model_character_voice_h39 import (
     dual_session_label, dual_session_snapshot, start_dual_model_session,
 )
 from satou.core.dual_model_chat_runtime_h39 import (
-    choose_mode, select_chat_backend, session_state,
+    select_chat_backend, session_state,
 )
 from satou.settings import Settings
 
@@ -76,14 +76,14 @@ class CharacterVoiceStartTests(unittest.TestCase):
         self.assertFalse(dual_session_snapshot(ai)["enabled"])
 
     def test_streaming_config_reported_without_mutation(self):
-        config = self.settings()
-        ai = FakeAI(replace(config, llm_streaming=True,
-                            personality_runtime_mode="experiment"))
+        config = replace(self.settings(), llm_streaming=True,
+                         personality_runtime_mode="experiment")
+        ai = FakeAI(config)
         start_dual_model_session(ai, "companion")
         result = dual_session_snapshot(ai)
         self.assertTrue(result["voice_streaming"])
         self.assertEqual(result["personality_runtime"], "experiment")
-        self.assertIs(ai.settings, config) if False else None
+        self.assertIs(ai.settings, config)
 
     def test_cli_startup_invokes_mode_before_voice_engine(self):
         from satou.cli import main
