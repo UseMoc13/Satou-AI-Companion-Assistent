@@ -47,6 +47,8 @@ class GroqChatState:
     qa_token_sum: int = 0
     intent_shadow_counts: dict[str, int] = field(default_factory=dict)
     intent_shadow_overblocked_concepts: int = 0
+    public_concept_active: bool = False
+    public_concept_successes: int = 0
 
 
 def state(ai) -> GroqChatState:
@@ -76,6 +78,11 @@ def _clear_session_qa(current: GroqChatState) -> None:
     current.qa_flag_counts.clear()
     current.qa_known_token_turns = 0
     current.qa_token_sum = 0
+
+
+def _clear_public_concept(current: GroqChatState) -> None:
+    current.public_concept_active = False
+    current.public_concept_successes = 0
 
 
 def _clear_intent_shadow(current: GroqChatState) -> None:
@@ -121,6 +128,7 @@ def start(ai) -> str:
     active.last_total_tokens = None
     _clear_session_qa(active)
     _clear_intent_shadow(active)
+    _clear_public_concept(active)
     return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
 
 
@@ -138,6 +146,7 @@ def stop(ai) -> str:
     current.last_total_tokens = None
     _clear_session_qa(current)
     _clear_intent_shadow(current)
+    _clear_public_concept(current)
     return ("Groq nonaktif; Qwen3.5 4B lokal aktif untuk sesi ini."
             if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
 
@@ -155,6 +164,7 @@ def reset(ai) -> str:
     current.last_total_tokens = None
     _clear_session_qa(current)
     _clear_intent_shadow(current)
+    _clear_public_concept(current)
     return "Routing kembali ke konfigurasi lama; riwayat cloud dibersihkan."
 
 
@@ -213,7 +223,46 @@ def process_local_only_turn(ai, text: str) -> tuple[str, str]:
     return _local_fallback(ai, text), "qwen-local-manual"
 
 
-def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str]:
+def _process_public_concept_turn(ai, current: GroqChatState, text: str,
+                                 *, concept_cloud=None, now=None) -> tuple[str, str]:
+    """One separately approved canonical question, no history or tools."""
+    from satou.core.groq_public_concept_h39 import build_public_concept_messages
+    messages = build_public_concept_messages(
+        getattr(ai.settings, "character_id", ""), text,
+    )
+    clock = monotonic() if now is None else now
+    if clock < current.cooldown_until:
+        return _local_fallback(ai, text), "qwen-local-cooldown"
+    try:
+        if concept_cloud is None:
+            from satou.providers.groq_chat_h39 import groq_chat
+            result = groq_chat(messages, public_concept=True)
+        else:
+            result = concept_cloud(messages)
+        answer = result["answer"]
+        if type(answer) is not str or not answer.strip():
+            raise GroqPreviewError("invalid_response")
+    except GroqPreviewError as exc:
+        current.last_failure = exc.category
+        current.history.clear()
+        current.cooldown_until = clock + (
+            60 if exc.category == "rate_limited" else 30
+        )
+        return _local_fallback(ai, text), "qwen-local-" + exc.category
+    # Deliberately do not append canonical question or answer to general
+    # Groq history. Keep QA social counters separate from concept usage.
+    current.history.clear()
+    current.public_concept_successes += 1
+    value = result.get("total_tokens")
+    current.last_total_tokens = (
+        value if type(value) is int and value >= 0 else None
+    )
+    current.last_failure = ""
+    return answer, "groq-public-concept"
+
+
+def process_typed_turn(ai, text: str, *, cloud=None, now=None,
+                       concept_cloud=None) -> tuple[str, str]:
     """Return (answer, backend); no automatic retries or permission changes."""
     current = state(ai)
     if not current.active:
@@ -229,7 +278,19 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
     if direct is not None:
         return direct, "local-runtime-status"
     if not cloud_text_allowed(text):
-        # Never transmit even to the provider; local execution has no tool call.
+        # Only fixed public templates have a narrowly reviewed exception.
+        # An ordinary fake transport must not accidentally trigger LIVE HTTP.
+        from satou.core.groq_public_concept_h39 import canonical_public_concept
+        eligible = (
+            current.public_concept_active
+            and getattr(ai.settings, "groq_public_concept_enabled", False) is True
+            and canonical_public_concept(text) is not None
+        )
+        if eligible and (cloud is None or concept_cloud is not None):
+            return _process_public_concept_turn(
+                ai, current, text, concept_cloud=concept_cloud, now=now,
+            )
+        # All other device mentions and personal data stay on local Qwen.
         return _local_fallback(ai, text), "qwen-local-privacy"
     # Exact wrong-name greetings are corrected locally, never entered into
     # Groq history as a misleading user-name signal. Not a general reply bot.
@@ -285,6 +346,8 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
 
 
 def handle_groq_command(command: str, ai, *, emit=print) -> bool:
+    if command == "/groq-concept" or command.startswith("/groq-concept "):
+        return handle_groq_concept_command(command, ai, emit=emit)
     if command == "/groq-intent" or command.startswith("/groq-intent "):
         return handle_groq_intent_command(command, ai, emit=emit)
     if command == "/groq-style" or command.startswith("/groq-style "):
@@ -309,6 +372,8 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
              f"qa_flags={safe_quality_summary(current.qa_flag_counts)}; "
              f"qa_token_sum={current.qa_token_sum}; "
              f"qa_token_turns={current.qa_known_token_turns}; "
+             f"public_concepts={'on' if current.public_concept_active else 'off'}; "
+             f"concept_successes={current.public_concept_successes}; "
              "tidak mengubah izin tool.")
         return True
     if len(parts) != 2 or parts[1] not in ("on", "off", "reset"):
@@ -363,6 +428,8 @@ def handle_groq_style_command(command: str, ai, *, emit=print) -> bool:
     current.last_total_tokens = None
     current.last_social_flags = ()
     _clear_session_qa(current)
+    # Separate consent is dropped when comparing persona modes.
+    _clear_public_concept(current)
     # Preserve last_failure and cooldown; a style switch is not a retry grant.
     # A/B selection must never bypass rate-limit or network-failure cooldown.
     emit("[Satou] Groq A/B/C persona=" + variant
@@ -393,3 +460,43 @@ def handle_groq_intent_command(command: str, ai, *, emit=print) -> bool:
         + "; no change to cloud/tool permissions."
     )
     return True
+
+
+
+def handle_groq_concept_command(command: str, ai, *, emit=print) -> bool:
+    """Explicit terminal permission for fixed public education templates.
+
+    Does not change tool permissions, camera/screen/file access, or the
+    generic cloud text/privacy policy. No model-generated command routing.
+    """
+    if not (command == "/groq-concept"
+            or command.startswith("/groq-concept ")):
+        return False
+    parts = command.split()
+    current = state(ai)
+    from satou.core.groq_public_concept_h39 import public_concept_count
+    if len(parts) == 1 or parts == ["/groq-concept", "status"]:
+        emit("[Satou] Public concepts "
+             + ("aktif" if current.public_concept_active else "nonaktif")
+             + "; allowlist=" + str(public_concept_count())
+             + "; successes=" + str(current.public_concept_successes)
+             + "; fixed public prompts only; no device permissions.")
+        return True
+    if len(parts) != 2 or parts[1] not in ("on", "off"):
+        emit("[Satou] Format: /groq-concept [on|off|status]")
+        return True
+    if parts[1] == "off":
+        current.public_concept_active = False
+        emit("[Satou] Public concept cloud routing dinonaktifkan.")
+        return True
+    if getattr(ai.settings, "groq_public_concept_enabled", False) is not True:
+        emit("[Satou] Set SATOU_GROQ_PUBLIC_CONCEPT_ENABLED=true dahulu.")
+        return True
+    if not current.active:
+        emit("[Satou] Aktifkan /groq-mode on dahulu.")
+        return True
+    current.public_concept_active = True
+    emit("[Satou] Public concept routing aktif. Hanya empat pertanyaan "
+         "template publik yang cocok persis dapat dikirim ke Groq. "
+         "Tidak mengirim kamera, screenshot nyata, isi file, atau memori. "
+         "Gunakan /groq-concept off untuk menghentikan.")
