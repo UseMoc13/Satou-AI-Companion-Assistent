@@ -212,6 +212,47 @@ Verify(CapriPerchFacingPolicy.ResolveForSeat(1, 2, 1) == -1 &&
        CapriPerchFacingPolicy.ResolveForSeat(0, 2, -1) == 1 &&
        CapriPerchFacingPolicy.ResolveForSeat(0, 0, -1) == -1,
        "left and right window edge seats determine sprite direction and blink");
+// V7.3: use the actual left/right HWND-relative position in Auto mode.
+// Both ordinary perch and blink must render one canonical base strip,
+// mirrored exactly once by GDI for a left-facing seat.
+Verify(CapriPerchFacingPolicy.ResolveForWindowSeat(0, 0, 1,
+           movingWindowA, movingWindowA.Left + 30) == -1 &&
+       CapriPerchFacingPolicy.ResolveForWindowSeat(0, 0, -1,
+           movingWindowA, movingWindowA.Right - 30) == 1 &&
+       CapriPerchFacingPolicy.ResolveForWindowSeat(1, 2, 1,
+           movingWindowA, movingWindowA.Right - 30) == -1 &&
+       CapriPerchFacingPolicy.ResolveForWindowSeat(2, 1, -1,
+           movingWindowA, movingWindowA.Left + 30) == 1 &&
+       CapriPerchFacingPolicy.ResolveForWindowSeat(0, 1, 1,
+           movingWindowA, movingWindowA.Right - 30) == -1 &&
+       CapriPerchFacingPolicy.ResolveForWindowSeat(0, 2, -1,
+           movingWindowA, movingWindowA.Left + 30) == 1 &&
+       CapriPerchFacingPolicy.CanonicalFacingClip(
+           "perch_blink_flipped", x => x == "perch_blink") == "perch_blink" &&
+       CapriPerchFacingPolicy.CanonicalFacingClip(
+           "perch_flipped", x => x == "perch") == "perch" &&
+       CapriPerchFacingPolicy.CanonicalFacingClip(
+           "perch_talk_flipped", x => x == "perch_talk") == "perch_talk" &&
+       CapriPerchFacingPolicy.CanonicalFacingClip(
+           "perch_glitch_flipped", x => x == "perch_glitch") == "perch_glitch" &&
+       CapriPerchFacingPolicy.CanonicalFacingClip(
+           "perch_glitch_flipped", _ => false) == "perch_glitch_flipped",
+       "perch auto direction follows actual window side; canonical sprites avoid double mirror");
+
+Verify(CapriSeatStabilityPolicy.WindowGeometryChanged(
+           movingWindowA, movingWindowB) &&
+       !CapriSeatStabilityPolicy.WindowGeometryChanged(
+           movingWindowA, movingWindowA) &&
+       !CapriSeatStabilityPolicy.WindowGeometryChanged(
+           Rectangle.Empty, movingWindowA) &&
+       CapriSeatStabilityPolicy.IgnoreOcclusionDuringWindowMove(1000, 1650) &&
+       !CapriSeatStabilityPolicy.IgnoreOcclusionDuringWindowMove(1000, 1651) &&
+       !CapriSeatStabilityPolicy.IgnoreOcclusionDuringWindowMove(-1, 1200) &&
+       CapriSeatStabilityPolicy.ReleaseOnMinimize(true) &&
+       !CapriSeatStabilityPolicy.ReleaseOnMinimize(false) &&
+       !CapriSeatStabilityPolicy.AttachedWindowLost(1000, 1050, 1),
+       "live HWND motion does not detach perch; minimize bypasses transient debounce");
+
 Verify(CapriDropContactPolicy.OnDesktopIcon(
            new Rectangle(40, 30, 70, 90),
            new Rectangle(300, 300, 50, 50), new Point(65, 50)) &&
