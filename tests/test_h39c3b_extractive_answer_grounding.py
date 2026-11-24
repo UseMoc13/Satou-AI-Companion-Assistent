@@ -315,7 +315,9 @@ class ExtractiveGroundingTests(unittest.TestCase):
         self.assertEqual(called, 1)
         self.assertIn("Penjelasan Qwen LOKAL (interpretasi, belum diverifikasi)", output)
         self.assertIn("Model menduga maknanya.", output)
-        self.assertIn("grounding=disabled", output)
+        self.assertNotIn("grounding=", output)
+        self.assertNotIn("candidate_suppressed=", output)
+        self.assertIn("semantic_truth_verified=false; no cloud upload; no memory write.", output)
 
     def test_both_consents_still_required_when_strict(self):
         for approvals, expected_asks in (((False,), 1), ((True, False), 2)):
