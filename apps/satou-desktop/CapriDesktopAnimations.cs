@@ -170,7 +170,8 @@ internal sealed class CapriDesktopAnimations : IDisposable
     internal bool DrawShadowForClip(Graphics g, string clipName,
         long elapsedMs, int displayHeight, int windowWidth, int windowHeight,
         bool flipHorizontal, long now, bool floating,
-        string color, int opacity, int layers, int? holdFrame = null)
+        string color, int opacity, int layers,
+        int shadowOffsetX, int shadowOffsetY, int? holdFrame = null)
     {
         if (!Clips.TryGetValue(clipName, out var clip) ||
             elapsedMs < 0 || opacity <= 0) return false;
@@ -197,7 +198,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
             (int)(index / columns) * clip.CellHeight, cellWidth, clip.CellHeight);
         return DrawShadowLayers(g, image, source, dest,
             flipHorizontal, now, floating, color, opacity, layers,
-            CapriShadowStyle.DefaultOffsetX, CapriShadowStyle.DefaultOffsetY);
+            shadowOffsetX, shadowOffsetY);
     }
 
     private static bool DrawShadowLayers(Graphics g, Bitmap sourceBitmap,
@@ -210,9 +211,8 @@ internal sealed class CapriDesktopAnimations : IDisposable
             return false;
         for (int layer = layers - 1; layer >= 0; layer--)
         {
-            Point offset = floating
-                ? CapriShadowStyle.TrailOffset(now, layer, offsetX, offsetY)
-                : new Point(offsetX, offsetY);
+            Point offset = CapriShadowStyle.TrailOffset(
+                now, layer, offsetX, offsetY, floating);
             var destination = new Rectangle(
                 originalDest.X + offset.X, originalDest.Y + offset.Y,
                 originalDest.Width, originalDest.Height);
