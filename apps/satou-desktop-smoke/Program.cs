@@ -184,11 +184,15 @@ Verify(CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar,
        Math.Abs(rightSeat.X + avatar.Width / 2 -
            (movingWindowA.Right - 10)) <= 2,
        "window perch can reach either end of the titlebar");
-Verify(CapriDesktopAnimations.Clips.TryGetValue("perch_blink_flipped",
-        out var flippedPerchAsset) &&
-       flippedPerchAsset.File == "perch_blink_flipped.png" &&
-       flippedPerchAsset.Frames == 8,
-       "optional left-facing perch blink asset has explicit native clip mapping");
+Verify(CapriPerchFacingPolicy.Resolve(1, 1) == -1 &&
+       CapriPerchFacingPolicy.Resolve(2, -1) == 1 &&
+       CapriPerchFacingPolicy.Resolve(0, 1) == 1 &&
+       CapriPerchFacingPolicy.FlipPerch(-1) &&
+       !CapriPerchFacingPolicy.FlipPerch(1) &&
+       CapriPerchFacingPolicy.BlinkAsset(-1, true) ==
+           "perch_blink_flipped" &&
+       CapriPerchFacingPolicy.BlinkAsset(-1, false) == "perch_blink",
+       "left/right perch rotates native art and selects optional mirrored blink safely");
 
 Verify(ReminderNoticePolicy.IsQuiet(new(22, 0), new(22, 0), new(7, 0)) &&
        ReminderNoticePolicy.IsQuiet(new(0, 0), new(22, 0), new(7, 0)) &&
