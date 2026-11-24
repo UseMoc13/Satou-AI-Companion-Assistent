@@ -295,7 +295,7 @@ def social_response_calibration(prompt: str) -> str:
                 "tanpa mengasumsikan pengguna sedang membahas game atau emosi. "
                 "Jangan awali 'Wah' dan jangan wajib bertanya.")
     if _BORE_STATEMENT.fullmatch(prompt):
-        return ("\nTUJUAN GILIRAN: Tanggapi kebosanan seperti teman "
+        return ("\nGILIRAN INI PENGGUNA BOSAN — TUJUAN GILIRAN: Tanggapi kebosanan seperti teman "
                 "dengan komentar ringan. Bukan sesi wawancara; "
                 "tak perlu memberi pertanyaan atau daftar ide. "
                 "Tidak perlu mengulang sapaan.")
