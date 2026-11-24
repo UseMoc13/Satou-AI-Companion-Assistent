@@ -1888,6 +1888,13 @@ public sealed class AvatarForm : Form
             physicsSeatAt, now, ++physicsSupportMisses);
     }
 
+    private bool ConfirmAttachedWindowLost(long now)
+    {
+        if (!physicsSeatActive) return true;
+        return CapriSeatStabilityPolicy.AttachedWindowLost(
+            physicsSeatAt, now, ++physicsSupportMisses);
+    }
+
     private void ConfirmPhysicsSupportPresent() =>
         physicsSupportMisses = 0;
 
@@ -2213,7 +2220,7 @@ public sealed class AvatarForm : Form
             nextWindowCheck = now + 120;
             if (!CompanionWindowSurfaces.AttachedWindowExists(sceneWindow))
             {
-                if (!CapriPhysicsActive || ConfirmPhysicsSupportLost(now))
+                if (!CapriPhysicsActive || ConfirmAttachedWindowLost(now))
                 {
                     StopScene(!CapriPhysicsActive);
                     if (CapriPhysicsActive) capriGravity.BeginFall(now);
@@ -2275,7 +2282,7 @@ public sealed class AvatarForm : Form
             else if (CapriPhysicsActive && !dragging)
             {
                 // Delay transient shell/window visibility failures.
-                if (ConfirmPhysicsSupportLost(now))
+                if (ConfirmAttachedWindowLost(now))
                 {
                     StopScene(false);
                     capriGravity.BeginFall(now);
