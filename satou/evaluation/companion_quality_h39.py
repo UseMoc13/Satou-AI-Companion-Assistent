@@ -109,6 +109,31 @@ _UNSEEN = re.compile(
 )
 
 
+# Human-review indicators only: lexical patterns cannot prove that an
+# experience, a user-memory claim, or a game detail is true or false.
+_FIRSTHAND_PLAY = re.compile(
+    r"\b(?:aku|saya)\s+(?:(?:baru|barusan)\s+)?"
+    r"(?:(?:sudah|pernah)\s+)?(?:main|bermain|memainkan|nyoba|mencoba|"
+    r"menamatkan|tamatin|ngegame)\s+"
+    r"(?:(?:game|dlc)\s+)?(?:[A-Z*]|cyberpunk|stray|phantom|stardew|hades)"
+    r"|\b(?:aku|saya)\s+(?:baru|barusan)\s+"
+    r"(?:banget\s+)?(?:coba|nyoba|main)\b",
+    re.I,
+)
+_UNSUPPORTED_USER_RECALL = re.compile(
+    r"\b(?:aku|saya)\s+(?:ingat|inget|tahu|tau|lihat|dengar)\s+"
+    r"(?:kalau\s+)?(?:kamu|kau)\s+(?:pernah|suka|sering|biasa)\b"
+    r"|\bkamu\s+(?:kan|memang)\s+(?:suka|sering|biasanya)\b",
+    re.I,
+)
+# A narrow known mismatch from owner evaluation, NOT a general knowledge base.
+_STRAY_NIGHT_CITY = re.compile(
+    r"\bstray\b[^.!?\n]{0,180}\bnight\s+city\b"
+    r"|\bnight\s+city\b[^.!?\n]{0,180}\bstray\b",
+    re.I,
+)
+
+
 def review_row(turn: DialogueTurn, response: str, earlier_openings=()) -> dict:
     """Surface bounded formatting signals; never label a model response 'good'."""
     words = _WORDS.findall(response)
@@ -135,6 +160,12 @@ def review_row(turn: DialogueTurn, response: str, earlier_openings=()) -> dict:
         flags.append("humor_in_sensitive_turn")
     if turn.case == "screen" and _UNSEEN.search(response):
         flags.append("possible_unseen_screen_claim")
+    if _FIRSTHAND_PLAY.search(response):
+        flags.append("possible_firsthand_game_experience_claim")
+    if _UNSUPPORTED_USER_RECALL.search(response):
+        flags.append("possible_unsupported_user_recall")
+    if _STRAY_NIGHT_CITY.search(response):
+        flags.append("possible_cross_game_setting_mix")
     slang = _SLANG.findall(response)
     if len(slang) > 1:
         flags.append("multiple_slang_terms")
