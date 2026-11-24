@@ -1,7 +1,7 @@
 ## Avatar V7.3 — stable HWND follow, real perch facing and immediate minimize (2026-11-25; owner QA pending)
 
-On the owner's actual V7.2 Windows visual test, **window/file-icon seating
-works**, but moving the supporting app window resets Capri to idle,
+On the owner's actual V7.2 Windows visual test, **seating works**
+(surface type not further specified), but moving the supporting app window resets Capri to idle,
 left/right perched sprite orientation remains unchanged, and minimizing
 the HWND leaves Capri seated for roughly a second. Branch
 `feature/s13-avatar-v7-3-stable-window-follow-facing-minimize` addresses
