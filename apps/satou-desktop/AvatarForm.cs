@@ -131,7 +131,7 @@ public sealed class AvatarForm : Form
     private ContextMenuStrip? emoteMenu;
     private AvatarRadialMenu? radialMenu;
     private AvatarCategoryMenu? categoryMenu;
-    private ProductivityForm? productivityPanel;
+    private ProductivityWorkspace? productivityWorkspace;
     private bool rightPending, rightHeld;
     private Point rightPressScreen;
     private string scenePose = "idle";
@@ -364,7 +364,7 @@ public sealed class AvatarForm : Form
             dock = null;
             try { chatOutput?.Dispose(); } catch (IOException) { }
             chatPanel?.Dispose();
-            productivityPanel?.Dispose();
+            productivityWorkspace?.Dispose();
             settingsPanel?.Dispose();
             spriteAssets?.Dispose();
             capriVisualAssets?.Dispose();
@@ -2331,7 +2331,7 @@ public sealed class AvatarForm : Form
                 CancelDockHide();
                 StopScene(true);
                 StopWalk();
-                productivityPanel?.Close(); // stale reads never cross character switch
+                productivityWorkspace?.CloseAll(); // stale reads never cross character switch
                 managedPack = character == "capri" ? "capri-desktop" : "default";
                 packId = managedPack;
                 characterName = nextName;
@@ -2380,25 +2380,9 @@ public sealed class AvatarForm : Form
     private void OpenProductivityPanel(string category)
     {
         if (!CanOpenProductivity()) return;
-        if (productivityPanel == null || productivityPanel.IsDisposed)
-        {
-            var panel = new ProductivityForm(SendProductivityRequest);
-            productivityPanel = panel;
-            panel.FormClosed += (_, _) => {
-                if (ReferenceEquals(productivityPanel, panel))
-                    productivityPanel = null;
-            };
-            var area = Screen.FromControl(this).WorkingArea;
-            int preferredX = Right + 12 + panel.Width <= area.Right
-                ? Right + 12 : Left - panel.Width - 12;
-            panel.Location = new Point(
-                Math.Clamp(preferredX, area.Left, Math.Max(area.Left, area.Right - panel.Width)),
-                Math.Clamp(Top - 40, area.Top, Math.Max(area.Top, area.Bottom - panel.Height)));
-        }
-        var view = productivityPanel;
-        if (!view.Visible) view.Show(dock ?? (Form)this);
-        else view.BringToFront();
-        view.ShowCategory(category);
+        productivityWorkspace ??= new ProductivityWorkspace(
+            SendProductivityRequest, () => Bounds);
+        productivityWorkspace.OpenCategory(category);
     }
 
     private string? RequestStudio(Dictionary<string, object> payload) => RequestProfile("studio", payload);
@@ -2865,10 +2849,8 @@ public sealed class AvatarForm : Form
                     var result = payload.Clone();
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
-                            if (closing || IsDisposed ||
-                                productivityPanel is not { IsDisposed: false, Visible: true })
-                                return;
-                            productivityPanel.ApplyResult(ident, result);
+                            if (closing || IsDisposed) return;
+                            productivityWorkspace?.ApplyResult(ident, result);
                         }));
                     continue;
                 }
