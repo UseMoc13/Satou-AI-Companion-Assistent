@@ -177,6 +177,7 @@ public sealed class AvatarForm : Form
     private bool physicsSeatActive;
     private long physicsSeatAt = -1;
     private IntPtr physicsSeatForeground;
+    private int physicsSupportMisses;
     private long dropRestDue = -1, holdRestProbeAt = -1;
     private bool holdRestSettled;
     private Point dropRestOrigin, dropRestPointer;
@@ -1326,6 +1327,7 @@ public sealed class AvatarForm : Form
         physicsSeatActive = false;
         physicsSeatAt = -1;
         physicsSeatForeground = IntPtr.Zero;
+        physicsSupportMisses = 0;
         CancelSceneTeleport();
         if (returnToDock && wasSeated && Visible && !closing)
         {
@@ -1783,6 +1785,7 @@ public sealed class AvatarForm : Form
         physicsSeatActive = true;
         physicsSeatAt = now;
         physicsSeatForeground = CompanionWindowSurfaces.ForegroundHandle();
+        physicsSupportMisses = 0;
         scenePoseUntil = -1; // persistent until genuine support loss/event
         nextSurfaceCheck = now + 200;
     }
@@ -1797,6 +1800,18 @@ public sealed class AvatarForm : Form
         physicsSeatForeground = current;
         return true;
     }
+
+    // Explorer refreshes and minimized-window geometry can briefly report
+    // missing support. Require three consecutive checks after landing grace.
+    private bool ConfirmPhysicsSupportLost(long now)
+    {
+        if (!physicsSeatActive) return true;
+        if (now - physicsSeatAt < 650) return false;
+        return ++physicsSupportMisses >= 3;
+    }
+
+    private void ConfirmPhysicsSupportPresent() =>
+        physicsSupportMisses = 0;
 
     private Rectangle PhysicsBodyLocal =>
         CapriLandingGeometry.VisibleBody(new Rectangle(Point.Empty, Size),
@@ -1939,12 +1954,23 @@ public sealed class AvatarForm : Form
                 !CapriLandingGeometry.TrySeat(dock.Bounds,
                     Screen.FromControl(this).Bounds, Size, PoseHeight("perch"),
                     Left + Width / 2, out Point following))
-                FloatAfterObstruction(now);
-            else if (Location != following) Location = following;
+            {
+                if (ConfirmPhysicsSupportLost(now)) FloatAfterObstruction(now);
+            }
+            else
+            {
+                ConfirmPhysicsSupportPresent();
+                if (Location != following) Location = following;
+            }
         }
-        else if (!sceneIconBounds.IsEmpty &&
-                 !CompanionDesktopIconSurfaces.StillPresent(sceneIconBounds, now))
-            FloatAfterObstruction(now);
+        else if (!sceneIconBounds.IsEmpty)
+        {
+            if (!CompanionDesktopIconSurfaces.StillPresent(sceneIconBounds, now))
+            {
+                if (ConfirmPhysicsSupportLost(now)) FloatAfterObstruction(now);
+            }
+            else ConfirmPhysicsSupportPresent();
+        }
     }
 
     private void TickScene(long now)
@@ -2031,9 +2057,11 @@ public sealed class AvatarForm : Form
             nextWindowCheck = now + 120;
             if (!CompanionWindowSurfaces.AttachedWindowExists(sceneWindow))
             {
-                StopScene(!CapriPhysicsActive);
-                if (CapriPhysicsActive)
-                    capriGravity.BeginFall(now);
+                if (!CapriPhysicsActive || ConfirmPhysicsSupportLost(now))
+                {
+                    StopScene(!CapriPhysicsActive);
+                    if (CapriPhysicsActive) capriGravity.BeginFall(now);
+                }
             }
             else if (CompanionWindowSurfaces.TryBounds(sceneWindow, out var support))
             {
@@ -2044,6 +2072,7 @@ public sealed class AvatarForm : Form
                     behaviorPreferences.WindowInset(SurfacePose), PoseOffset(SurfacePose, false),
                     out Point next);
                 // Never fight the mouse during a completed hold. Follow after release.
+                if (valid) ConfirmPhysicsSupportPresent();
                 if (valid && !dragging && Location != next) Location = next;
                 if (CapriPhysicsActive && !dragging)
                 {
@@ -2052,7 +2081,8 @@ public sealed class AvatarForm : Form
                     bool blocked = CompanionWindowSurfaces.ForegroundCoversRest(
                         sceneWindow, screen, Bounds) ||
                         CapriLandingGeometry.Occluded(PhysicsBodyLocal, occluders);
-                    if (!valid || NewlyCoveredPhysicsSeat(now, blocked))
+                    if (NewlyCoveredPhysicsSeat(now, blocked) ||
+                        (!valid && ConfirmPhysicsSupportLost(now)))
                         FloatAfterObstruction(now);
                     else
                         ApplyRestOcclusion(Array.Empty<Rectangle>(), false, now);
@@ -2074,9 +2104,12 @@ public sealed class AvatarForm : Form
             }
             else if (CapriPhysicsActive && !dragging)
             {
-                // Minimized/hidden support is no longer a physical ledge.
-                StopScene(false);
-                capriGravity.BeginFall(now);
+                // Delay transient shell/window visibility failures.
+                if (ConfirmPhysicsSupportLost(now))
+                {
+                    StopScene(false);
+                    capriGravity.BeginFall(now);
+                }
             }
             else SetRestVisualSuppressed(!dragging, now);
         }
