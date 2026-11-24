@@ -1225,7 +1225,15 @@ def main():
             if not text:
                 continue
             if text.startswith('/'):
-                if not handle_command(text, ai):
+                if text == '/tool-receipt' or text.startswith('/tool-receipt '):
+                    # H39-C1: only a directly typed terminal slash turn can
+                    # enter the scoped workspace-receipt experiment.
+                    from satou.core.trusted_workspace_listing_h39 import trusted_receipt_terminal_turn
+                    with trusted_receipt_terminal_turn():
+                        handled = handle_command(text, ai)
+                else:
+                    handled = handle_command(text, ai)
+                if not handled:
                     break
             else:
                 # Explicit opt-in: typed screen requests bypass the LLM but
