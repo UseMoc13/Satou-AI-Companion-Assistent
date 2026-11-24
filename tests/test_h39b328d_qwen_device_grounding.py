@@ -1,6 +1,7 @@
 """H39-B3.28d: Qwen local-only grounding experiments, offline with no API."""
 import unittest
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from satou.core.groq_chat_gateway_h39 import (
     cloud_text_allowed, handle_groq_command, process_local_only_turn,
@@ -195,6 +196,16 @@ class QwenDeviceGroundingTests(unittest.TestCase):
         self.assertNotIn("PRIVATE-LOCAL-MEMORY", status)
         self.assertEqual(safe_device_grounding_status(
             ("arbitrary-PRIVATE-USER-TEXT",)), "none")
+
+    def test_offline_preview_never_contacts_provider(self):
+        from scripts.preview_qwen_device_grounding_h39 import main
+        lines = []
+        with patch("urllib.request.urlopen",
+                   side_effect=AssertionError("Network must stay off")):
+            self.assertEqual(main(emit=lines.append), 0)
+        self.assertIn("fixture_matches=4/4", lines[-1])
+        self.assertIn("observed_claims_detected=true", lines[-1])
+        self.assertNotIn("PRIVATE-LOCAL-MEMORY", "\\n".join(lines))
 
     def test_stop_purges_local_review_metadata(self):
         ai = FakeAI(enabled=True)
