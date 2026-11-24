@@ -45,7 +45,7 @@ def main(argv=None, *, emit=print):
         if args.report_json is not None:
             emit("[H39] --report-json hanya tersedia dengan --live-local.")
             return 2
-        emit("[H39] Preview offline; --live-local menjalankan Ollama lokal.")
+        emit("[H39] Mode preview offline; --live-local menjalankan Ollama lokal.")
         return 0
 
     try:
