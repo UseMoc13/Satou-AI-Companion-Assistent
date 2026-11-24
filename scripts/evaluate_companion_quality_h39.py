@@ -75,6 +75,7 @@ def main(argv=None, *, emit=print):
                 turn = row["turn"]
                 review = by_key[(turn.case, turn.character)]
                 selected = ("personality-first" if mode == "experiment"
+                            and row["backend"] == "chat"
                             and is_social_turn(turn.message) else "legacy")
                 emit(f"[H39] {mode} {turn.case}/{turn.character}: "
                      f"route={selected}, backend={row['backend']}, "
