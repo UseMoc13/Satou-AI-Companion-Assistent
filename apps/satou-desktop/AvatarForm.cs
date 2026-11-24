@@ -1776,6 +1776,9 @@ public sealed class AvatarForm : Form
     {
         if (!CapriPhysicsActive || dragging) return;
         var monitor = Screen.FromControl(this);
+        // Lock before clearing the seat so the topmost state never briefly
+        // demotes while the active foreground window is moving.
+        capriGravity.LockFloating();
         StopScene(false);
         // Upright idle needs more visible room than native perch art.
         // Move gently upward from a seat instead of flashing idle behind
@@ -1784,7 +1787,6 @@ public sealed class AvatarForm : Form
             monitor.WorkingArea.Bottom - Height + 10);
         desiredTop = Math.Max(monitor.Bounds.Top - Height / 3, desiredTop);
         Location = new Point(Left, desiredTop);
-        capriGravity.LockFloating(); // until a new drag / explicit event
         nextSurfaceCheck = now + 180;
         EnsureTopmost(force: true);
         UpdateAnimationCadence();
