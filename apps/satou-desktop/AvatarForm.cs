@@ -1792,11 +1792,11 @@ public sealed class AvatarForm : Form
 
     private bool NewlyCoveredPhysicsSeat(long now, bool overlapping)
     {
-        if (!overlapping || !physicsSeatActive ||
-            now - physicsSeatAt < 650) return false;
+        if (!physicsSeatActive) return false;
         IntPtr current = CompanionWindowSurfaces.ForegroundHandle();
-        if (current == IntPtr.Zero ||
-            current == physicsSeatForeground) return false;
+        if (!CapriSeatStabilityPolicy.NewlyObstructed(
+            physicsSeatAt, now, physicsSeatForeground, current, overlapping))
+            return false;
         physicsSeatForeground = current;
         return true;
     }
@@ -1806,8 +1806,8 @@ public sealed class AvatarForm : Form
     private bool ConfirmPhysicsSupportLost(long now)
     {
         if (!physicsSeatActive) return true;
-        if (now - physicsSeatAt < 650) return false;
-        return ++physicsSupportMisses >= 3;
+        return CapriSeatStabilityPolicy.SupportLost(
+            physicsSeatAt, now, ++physicsSupportMisses);
     }
 
     private void ConfirmPhysicsSupportPresent() =>
