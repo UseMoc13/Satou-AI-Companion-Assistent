@@ -100,7 +100,14 @@ internal sealed record BehaviorPreferences(
     int CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY,
     CapriShadowLayerSettings[]? CapriShadowProfiles = null,
     int CapriPerchIconX = 0,
-    int CapriPerchIconY = 0)
+    int CapriPerchIconY = 0,
+    int CapriPerchFolderX = 0,
+    int CapriPerchFolderY = 0,
+    int CapriPerchWindowEdgeMode = 0,
+    int CapriPerchFacingMode = 0,
+    bool CapriMicroGlitchEnabled = true,
+    int CapriMicroGlitchSeconds = 24,
+    int CapriMicroGlitchChance = 45)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -134,6 +141,9 @@ internal sealed record BehaviorPreferences(
         CapriPerchWindowY != previous.CapriPerchWindowY ||
         CapriPerchIconX != previous.CapriPerchIconX ||
         CapriPerchIconY != previous.CapriPerchIconY ||
+        CapriPerchFolderX != previous.CapriPerchFolderX ||
+        CapriPerchFolderY != previous.CapriPerchFolderY ||
+        CapriPerchWindowEdgeMode != previous.CapriPerchWindowEdgeMode ||
         CapriLaydownWindowX != previous.CapriLaydownWindowX ||
         CapriLaydownWindowY != previous.CapriLaydownWindowY ||
         CapriPerchWindowInset != previous.CapriPerchWindowInset ||
@@ -146,6 +156,12 @@ internal sealed record BehaviorPreferences(
     internal bool Valid =>
         CapriPerchIconX is >= -200 and <= 200 &&
         CapriPerchIconY is >= -200 and <= 200 &&
+        CapriPerchFolderX is >= -200 and <= 200 &&
+        CapriPerchFolderY is >= -200 and <= 200 &&
+        CapriPerchWindowEdgeMode is >= 0 and <= 2 &&
+        CapriPerchFacingMode is >= 0 and <= 2 &&
+        CapriMicroGlitchSeconds is >= 6 and <= 120 &&
+        CapriMicroGlitchChance is >= 0 and <= 100 &&
         CapriPerchWindowInset is >= 0 and <= 400 &&
         CapriLaydownWindowInset is >= 0 and <= 400 &&
         CapriPerchWindowFacing is >= 0 and <= 5 &&
@@ -293,7 +309,11 @@ internal sealed record BehaviorPreferences(
                 "CapriDropRestDelay", "CapriDropRestMode",
                 "CapriShadowColor", "CapriShadowOpacity", "CapriShadowLayers",
                 "CapriShadowOffsetX", "CapriShadowOffsetY",
-                "CapriShadowProfiles", "CapriPerchIconX", "CapriPerchIconY"
+                "CapriShadowProfiles", "CapriPerchIconX", "CapriPerchIconY",
+                "CapriPerchFolderX", "CapriPerchFolderY",
+                "CapriPerchWindowEdgeMode", "CapriPerchFacingMode",
+                "CapriMicroGlitchEnabled", "CapriMicroGlitchSeconds",
+                "CapriMicroGlitchChance"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -380,7 +400,10 @@ internal sealed record BehaviorPreferences(
                          "SceneTurnChance" or "CapriDropRestDelay" or "CapriDropRestMode" or
                          "CapriShadowOpacity" or "CapriShadowLayers" or
                          "CapriShadowOffsetX" or "CapriShadowOffsetY" or
-                         "CapriPerchIconX" or "CapriPerchIconY"))
+                         "CapriPerchIconX" or "CapriPerchIconY" or
+                         "CapriPerchFolderX" or "CapriPerchFolderY" or
+                         "CapriPerchWindowEdgeMode" or "CapriPerchFacingMode" or
+                         "CapriMicroGlitchSeconds" or "CapriMicroGlitchChance"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
