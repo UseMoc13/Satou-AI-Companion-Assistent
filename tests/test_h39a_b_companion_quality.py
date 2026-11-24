@@ -37,6 +37,10 @@ class H39CompanionQualityTests(unittest.TestCase):
         self.assertIn("ikuti format yang diminta", prompt)
         self.assertIn("Jangan berkata sudah mencatat", prompt)
         self.assertIn("bukan otomatis permintaan", prompt)
+        self.assertIn("companion desktop pribadi", prompt)
+        satou = system_prompt("Satou", [], character_id="satou",
+                              use_saved_style=False)
+        self.assertIn("AI assistant dan companion desktop pribadi", satou)
 
     def test_no_roleplay_when_companion_off(self):
         neutral = system_prompt("Capri", [], character_id="capri",
