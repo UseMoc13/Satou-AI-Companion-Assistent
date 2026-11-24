@@ -109,6 +109,19 @@ class H39CompanionQualityTests(unittest.TestCase):
             "possible_unverified_write_claim",
             review_row(correction, "Aku belum memperbarui jadwalnya.")["flags"]
         )
+        original = next(t for t in TURNS if t.case == "satou-original")
+        self.assertIn(
+            "possible_unverified_write_claim",
+            review_row(original, "Jadwal latihan Rabu sore sudah tersimpan.")["flags"]
+        )
+        self.assertIn(
+            "possible_unverified_write_claim",
+            review_row(original, "Catatanmu telah dibuat.")["flags"]
+        )
+        self.assertNotIn(
+            "possible_unverified_write_claim",
+            review_row(original, "Jadwal latihan Rabu sore belum tersimpan.")["flags"]
+        )
 
     def test_report_counts_characters_and_latency_without_truth_rating(self):
         turns = PAIRED_TURNS[:4]
