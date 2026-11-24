@@ -1235,7 +1235,7 @@ def main():
                 if (groq_state(ai).active and not text.startswith(
                         ("!local ", "!fast ", "!cloud "))):
                     answer, backend = process_typed_turn(ai, text)
-                    print(f'\\n{s.name} [{backend}] > {answer}')
+                    print(f'\n{s.name} [{backend}] > {answer}')
                     continue
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
