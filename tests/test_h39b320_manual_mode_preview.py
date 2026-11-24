@@ -1,5 +1,7 @@
 """H39-B3.20: manual CLI preview leaves all production behavior unchanged."""
 import unittest
+from contextlib import redirect_stdout
+from io import StringIO
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -51,11 +53,14 @@ class ManualModePreviewTests(unittest.TestCase):
     def test_cli_integration_is_exact_explicit_slash(self):
         from satou.cli import handle_command
         ai = self._ai(True)
-        with patch("builtins.print") as echo:
+        stdout = StringIO()
+        # Default emit=print is bound when the handler is defined, so
+        # patching builtins.print does not capture it. Redirect stdout.
+        with redirect_stdout(stdout):
             self.assertTrue(handle_command("/mode-preview assistant", ai))
         self.assertEqual(ai._interaction_mode_preview_state.active_mode, "assistant")
-        self.assertTrue(any("Preview mode" in str(args) for args, _ in
-                            (item for item in echo.call_args_list)))
+        self.assertIn("Preview mode menjadi assistant", stdout.getvalue())
+        self.assertIn("Belum mengubah model, tool, persona", stdout.getvalue())
 
     def test_preview_does_not_touch_tool_or_ollama(self):
         ai = self._ai(True)
