@@ -98,6 +98,7 @@ class H39B3RuntimeTests(unittest.TestCase):
             use_saved_style=False,
         )
         self.assertIn("Identitas karakter aktif: Capri", prompt)
+        self.assertIn("Energik, playful", prompt)
         self.assertIn("Project Capricorn", prompt)
         self.assertNotIn("Unit 734", prompt)
         self.assertNotIn("King's Crew", prompt)
