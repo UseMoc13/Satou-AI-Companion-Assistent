@@ -191,8 +191,18 @@ Verify(CapriPerchFacingPolicy.Resolve(1, 1) == -1 &&
        !CapriPerchFacingPolicy.FlipPerch(1) &&
        CapriPerchFacingPolicy.BlinkAsset(-1, true) ==
            "perch_blink_flipped" &&
-       CapriPerchFacingPolicy.BlinkAsset(-1, false) == "perch_blink",
-       "left/right perch rotates native art and selects optional mirrored blink safely");
+       CapriPerchFacingPolicy.BlinkAsset(-1, false) == "perch_blink" &&
+       CapriPerchFacingPolicy.SourceClip("perch", -1,
+           c => c == "perch_flipped") == "perch_flipped" &&
+       CapriPerchFacingPolicy.SourceClip("perch_talk", -1,
+           c => c == "perch_talk_flipped") == "perch_talk_flipped" &&
+       CapriPerchFacingPolicy.SourceClip("perch_glitch", -1,
+           c => c == "perch_glitch_flipped") == "perch_glitch_flipped" &&
+       CapriPerchFacingPolicy.SourceClip("perch", 1,
+           c => c == "perch_flipped") == "perch" &&
+       CapriPerchFacingPolicy.SourceClip("perch", -1,
+           c => false) == "perch",
+       "left/right perch selects shipped alternate strips and mirrors actual art safely");
 
 Verify(ReminderNoticePolicy.IsQuiet(new(22, 0), new(22, 0), new(7, 0)) &&
        ReminderNoticePolicy.IsQuiet(new(0, 0), new(22, 0), new(7, 0)) &&
