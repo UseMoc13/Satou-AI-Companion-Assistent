@@ -218,6 +218,12 @@ internal sealed class ProductivityWorkspace : IDisposable
             if (!window.IsDisposed) window.RefreshWindowActions();
     }
 
+    internal bool PrepareReminderAction(string action, string id, int revision)
+    {
+        return pages.TryGetValue("reminders", out var control) && control is ProductivityPage page &&
+            page.PrepareReminderAction(action, id, revision);
+    }
+
     internal void ConfirmOffer(string category, JsonElement data, bool accepted)
     {
         if (pages.TryGetValue(category, out var control) && control is ProductivityPage page)

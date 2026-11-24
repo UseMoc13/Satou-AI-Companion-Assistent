@@ -210,8 +210,10 @@ class LocalReminders:
             before = self.get(reminder_id)
             if before is None:
                 raise ValueError("Pengingat tidak ditemukan.")
-        if operation in ("update", "dismiss", "snooze") and before.state != "pending":
+        if operation == "update" and before.state != "pending":
             raise ValueError("Pengingat sudah selesai atau dibatalkan.")
+        if operation in ("dismiss", "snooze") and before.state == "dismissed":
+            raise ValueError("Pengingat sudah dibatalkan.")
         if operation == "snooze" and until_utc <= max(
                 datetime.now(timezone.utc), before.details.trigger_utc):
             raise ValueError("Waktu tunda harus setelah waktu pengingat dan saat ini.")
@@ -250,7 +252,7 @@ class LocalReminders:
                 details = before.details
                 state = "dismissed"
                 snoozed = before.snoozed_until_utc
-                delivered = None
+                delivered = before.delivered_utc
             else:
                 assert preview.operation == "snooze"
                 details = before.details

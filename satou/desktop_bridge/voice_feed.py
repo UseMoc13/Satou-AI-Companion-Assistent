@@ -538,7 +538,10 @@ class VisualVoiceFeed:
                     from satou.productivity.workspace import validate_workspace_request
                     workspace = validate_workspace_request(line)
                     if workspace is not None:
-                        workspace_callback(*workspace)
+                        try:
+                            workspace_callback(*workspace)
+                        except Exception:
+                            pass
                         continue
                 if incoming and self._on_chat is not None:
                     try:

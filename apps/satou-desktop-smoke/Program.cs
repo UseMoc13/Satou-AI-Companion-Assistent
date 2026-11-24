@@ -13,6 +13,15 @@ void Verify(bool valid, string label)
     Console.WriteLine("OK: " + label);
 }
 
+Verify(ReminderNoticePolicy.IsQuiet(new(22, 0), new(22, 0), new(7, 0)) &&
+       ReminderNoticePolicy.IsQuiet(new(0, 0), new(22, 0), new(7, 0)) &&
+       !ReminderNoticePolicy.IsQuiet(new(7, 0), new(22, 0), new(7, 0)),
+       "reminder quiet hours wrap midnight and exclude the end");
+Verify(!ReminderNoticePolicy.IsQuiet(new(12, 0), new(12, 0), new(12, 0)) &&
+       ReminderNoticePolicy.IsQuiet(new(13, 0), new(12, 0), new(14, 0)) &&
+       !ReminderNoticePolicy.IsQuiet(new(14, 0), new(12, 0), new(14, 0)),
+       "reminder quiet hours support daytime and can be disabled");
+
 var root = Path.Combine(Path.GetTempPath(), "satou-desktop-prefs-smoke-" +
                          Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(root);

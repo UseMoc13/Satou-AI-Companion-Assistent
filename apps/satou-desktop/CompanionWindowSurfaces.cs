@@ -107,6 +107,19 @@ internal static class CompanionWindowSurfaces
         return clips.ToArray();
     }
 
+    internal static bool ForegroundIsFullscreen()
+    {
+        IntPtr window = GetForegroundWindow();
+        if (window == IntPtr.Zero) return true;
+        if (window == GetShellWindow()) return false;
+        GetWindowThreadProcessId(window, out uint pid);
+        if (pid == (uint)Environment.ProcessId) return false;
+        if (!TryOccluderBounds(window, out var bounds)) return true;
+        var screen = Screen.FromHandle(window);
+        return CompanionScenePolicy.CoversRestingAvatar(bounds, screen.Bounds,
+            screen.WorkingArea, screen.Bounds, maximized: false);
+    }
+
     internal static bool AttachedWindowExists(IntPtr handle) =>
         handle != IntPtr.Zero && IsWindow(handle);
 

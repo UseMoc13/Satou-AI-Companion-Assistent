@@ -2,6 +2,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+from satou.voice.engine import VoiceEngine, VoicePhase
 
 from satou.productivity.desktop_read import snapshot
 from satou.productivity.notes import LocalNotes, NoteDraft
@@ -63,6 +67,33 @@ class WorkspaceTests(unittest.TestCase):
         self.now += 120
         with self.assertRaises(ValueError):
             self.confirm(preview)
+        self.assertFalse(LocalNotes(self.path).path.exists())
+
+    def test_engine_accepts_current_feed_only_and_drops_preview_if_busy(self):
+        feed = Mock()
+        engine = VoiceEngine.__new__(VoiceEngine)
+        engine._visual_feed = feed
+        engine.settings = SimpleNamespace(data_dir=self.path, assistant_enabled=True)
+        engine._phase = VoicePhase.IDLE
+        engine._terminal_editing = False
+        engine._pending_transcript = None
+        engine._pending_correction = None
+        engine._worker = None
+        engine._confirmation_worker = None
+        data = {"action": "create", "category": "notes",
+                "fields": {"title": "Guarded"}, "id": "", "revision": 0}
+        ident = "productivity-" + "a" * 32
+        self.assertTrue(engine._handle("workspace_change", (ident, data, Mock())))
+        feed.publish_productivity_result.assert_not_called()
+        self.assertTrue(engine._handle("workspace_change", (ident, data, feed)))
+        token = feed.publish_productivity_result.call_args.args[3]["token"]
+        approval = {"action": "confirm", "token": token, "accepted": True}
+        engine._phase = VoicePhase.PROCESSING
+        self.assertTrue(engine._handle("workspace_change", (ident, approval, feed)))
+        self.assertFalse(feed.publish_productivity_result.call_args.args[1])
+        engine._phase = VoicePhase.IDLE
+        self.assertTrue(engine._handle("workspace_change", (ident, approval, feed)))
+        self.assertFalse(feed.publish_productivity_result.call_args.args[1])
         self.assertFalse(LocalNotes(self.path).path.exists())
 
     def test_validator_rejects_ambiguous_and_untyped_packets(self):

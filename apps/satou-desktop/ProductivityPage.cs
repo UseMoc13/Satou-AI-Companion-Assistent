@@ -365,6 +365,13 @@ internal sealed class ProductivityPage : UserControl
         UpdateButtons();
     }
 
+    internal bool PrepareReminderAction(string action, string id, int revision)
+    {
+        if (changeId is not null) return false;
+        SendChange(new { action, category, id, revision, fields = new Dictionary<string, string>() });
+        return changeId is not null;
+    }
+
     internal void ConfirmOffer(JsonElement data, bool accepted) =>
         SendChange(new { action = "confirm", token = data.GetProperty("token").GetString(), accepted });
 

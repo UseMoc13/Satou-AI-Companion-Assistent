@@ -50,6 +50,13 @@ def validate_workspace_request(line):
     data = packet["payload"]
     if type(data) is not dict or type(data.get("action")) is not str:
         return None
+    if data["action"] == "notification.poll":
+        return (packet["request_id"], data) if set(data) == {"action"} else None
+    if data["action"] == "notification.shown":
+        if (set(data) == {"action", "ticket"} and type(data["ticket"]) is str
+                and HEX.fullmatch(data["ticket"])):
+            return packet["request_id"], data
+        return None
     if data["action"] == "confirm":
         if (set(data) == {"action", "token", "accepted"} and type(data["token"]) is str
                 and HEX.fullmatch(data["token"]) and type(data["accepted"]) is bool):
@@ -155,7 +162,8 @@ class WorkspaceChanges:
             "after": (_display(preview.after, fields.keys() if action != "complete" else {"status"})
                       if preview.after else None),
             "conflicts": len(getattr(preview, "conflicts", ())),
-            "snooze_until": (preview.snooze_until_utc.isoformat()
-                             if action == "snooze" else None),
+            "snooze_until": (preview.snooze_until_utc
+                             .astimezone(resolve_zone(before.details.zone))
+                             .isoformat(timespec="seconds") if action == "snooze" else None),
         }
 

@@ -1030,12 +1030,36 @@ class VoiceEngine:
             self._handle_workspace_change((ident, data, feed), offer=True)
         return True
 
+    def _handle_reminder_delivery(self, ident, data, feed):
+        import os
+        import sqlite3
+        from satou.productivity.notifications import ReminderDelivery
+
+        if (os.getenv("SATOU_REMINDER_NOTIFICATIONS") != "1"
+                or not getattr(self.settings, "assistant_enabled", True)):
+            feed.publish_productivity_result(ident, False, "Notifikasi nonaktif.")
+            return
+        if getattr(self, "_reminder_delivery", None) is None:
+            self._reminder_delivery = ReminderDelivery(self.settings.data_dir)
+        try:
+            if data["action"] == "notification.poll":
+                result = self._reminder_delivery.poll() if self._workspace_idle() else {}
+            else:
+                result = self._reminder_delivery.shown(data["ticket"])
+        except (ValueError, OSError, sqlite3.Error):
+            feed.publish_productivity_result(ident, False, "Notifikasi tidak dapat dikonfirmasi.")
+            return
+        feed.publish_productivity_result(ident, True, "", result)
+
     def _handle_workspace_change(self, payload, *, offer=False):
         import sqlite3
         from satou.productivity.workspace import WorkspaceChanges
 
         ident, data, feed = payload
         if feed is None or feed is not self._visual_feed:
+            return
+        if data["action"] in ("notification.poll", "notification.shown"):
+            self._handle_reminder_delivery(ident, data, feed)
             return
         if not getattr(self.settings, "assistant_enabled", True) or not self._workspace_idle():
             if getattr(self, "_workspace_changes", None):
@@ -1085,12 +1109,7 @@ class VoiceEngine:
         if not getattr(self.settings, "assistant_enabled", True):
             respond(False, "Mode Assistant nonaktif.")
             return
-        if (self.phase != VoicePhase.IDLE or self._terminal_editing
-                or self._pending_transcript is not None
-                or self._pending_correction is not None
-                or (self._worker is not None and self._worker.is_alive())
-                or (self._confirmation_worker is not None
-                    and self._confirmation_worker.is_alive())):
+        if not self._workspace_idle():
             respond(False, "Selesaikan respons suara terlebih dahulu.")
             return
         import sqlite3

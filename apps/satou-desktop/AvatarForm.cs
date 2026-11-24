@@ -132,6 +132,7 @@ public sealed class AvatarForm : Form
     private AvatarRadialMenu? radialMenu;
     private AvatarCategoryMenu? categoryMenu;
     private ProductivityWorkspace? productivityWorkspace;
+    private ReminderNotifications? reminderNotifications;
     private bool rightPending, rightHeld;
     private Point rightPressScreen;
     private string scenePose = "idle";
@@ -339,7 +340,11 @@ public sealed class AvatarForm : Form
             RefreshDock();
             EnsureTopmost(force: true);
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
+            {
                 StartVoicePhaseFeed();
+                reminderNotifications = ReminderNotifications.Start(
+                    SendWorkspacePacket, CanShowReminder, () => Bounds, ActOnReminder);
+            }
             else
                 StartPreviewBridge();
         };
@@ -364,6 +369,7 @@ public sealed class AvatarForm : Form
             dock = null;
             try { chatOutput?.Dispose(); } catch (IOException) { }
             chatPanel?.Dispose();
+            reminderNotifications?.Dispose();
             productivityWorkspace?.Dispose();
             settingsPanel?.Dispose();
             spriteAssets?.Dispose();
@@ -2389,12 +2395,31 @@ public sealed class AvatarForm : Form
 
     private string? SendWorkspaceChange(object payload)
     {
-        if (!CanOpenProductivity()) return null;
+        return CanOpenProductivity() ? SendWorkspacePacket(payload) : null;
+    }
+
+    private string? SendWorkspacePacket(object payload)
+    {
         string ident = "productivity-" + Guid.NewGuid().ToString("N");
         var packet = JsonSerializer.Serialize(new {
             version = 1, type = "workspace.change", request_id = ident, payload
         });
         return WriteGuiPacket(packet, 4095) ? ident : null;
+    }
+
+    private bool CanShowReminder()
+    {
+        if (!CanOpenProductivity()) return false;
+        foreach (Form form in Application.OpenForms)
+            if (form.Modal) return false;
+        return true;
+    }
+
+    private bool ActOnReminder(string action, string id, int revision)
+    {
+        if (!CanOpenProductivity()) return false;
+        OpenProductivityPanel("reminders");
+        return action == "open" || productivityWorkspace?.PrepareReminderAction(action, id, revision) == true;
     }
 
     private void OpenProductivityPanel(string category)
@@ -2873,6 +2898,7 @@ public sealed class AvatarForm : Form
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed) return;
+                            if (reminderNotifications?.ApplyResult(ident, result) == true) return;
                             if (result.TryGetProperty("data", out var workspaceData) &&
                                 workspaceData.ValueKind == JsonValueKind.Object)
                             {
