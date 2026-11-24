@@ -66,9 +66,11 @@ class Ollama:
                     max_tokens: int = 128, keep_alive: str = "30m", cancel=None,
                     *, sampling_options: dict | None = None):
         from satou.providers.ollama_stream import stream_chat
+        extra = ({"sampling_options": sampling_options}
+                 if sampling_options is not None else {})
         yield from stream_chat(self, model, messages, num_ctx=num_ctx,
                                max_tokens=max_tokens, keep_alive=keep_alive,
-                               cancel=cancel, sampling_options=sampling_options)
+                               cancel=cancel, **extra)
 
     def embed(self, model: str, text: str) -> list[float]:
         result = self._post("/api/embed", {"model": model, "input": text, "keep_alive": "30s"})
