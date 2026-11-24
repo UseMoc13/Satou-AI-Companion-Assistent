@@ -164,6 +164,26 @@ def social_context_guidance(history: list[dict], prompt: str) -> str:
     )
 
 
+def scoped_social_history(history: list[dict]) -> list[dict]:
+    """Social-only model-view history; retain user context, not old model claims.
+
+    Prior assistant text may be ungrounded or repetitive, and is not evidence
+    of facts or actions. Keep up to four recent user utterances for continuity.
+    No change to stored memory, live history, or non-social assistant traffic.
+    """
+    if not isinstance(history, list):
+        return []
+    selected = [
+        {"role": "user", "content": item["content"]}
+        for item in history[-12:]
+        if isinstance(item, dict)
+        and item.get("role") == "user"
+        and isinstance(item.get("content"), str)
+        and item["content"].strip()
+    ]
+    return selected[-4:]
+
+
 def companion_first_prompt(name: str, memory: list[str] | None, *,
                            character_id: str, use_saved_style: bool = True) -> str:
     """Small social-only system prompt. Behavioral style first; guardrails after.
