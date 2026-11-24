@@ -1,15 +1,43 @@
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
 
 internal static class Program
 {
+    private static int warningShown;
+
     [STAThread]
     private static int Main(string[] args)
     {
         ApplicationConfiguration.Initialize();
+
+        // A recoverable WinForms UI exception must not silently terminate the
+        // avatar while the authoritative Python voice process keeps running.
+        // Never log chat packets or user content: only local exception details.
+        Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
+        Application.ThreadException += (_, e) => {
+            LogDesktopException("WinForms UI", e.Exception);
+            if (Interlocked.Exchange(ref warningShown, 1) == 0)
+                MessageBox.Show(
+                    "Antarmuka Satou mengalami error tetapi proses desktop masih berjalan." +
+                    "\nLog lokal tersedia di %LOCALAPPDATA%\\Satou\\desktop-errors.log." +
+                    "\nJika tampilan tidak responsif, tutup lalu jalankan ulang secara normal.",
+                    "Satou — Kesalahan antarmuka",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        };
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => {
+            if (e.ExceptionObject is Exception exception)
+                LogDesktopException("Unhandled (fatal)", exception);
+        };
+        TaskScheduler.UnobservedTaskException += (_, e) => {
+            LogDesktopException("Background task", e.Exception);
+            e.SetObserved();
+        };
+
         if (args.Length == 1 && args[0] == "--check-capri-render")
         {
             foreach (var start in new[] { Directory.GetCurrentDirectory(), AppContext.BaseDirectory })
@@ -25,5 +53,25 @@ internal static class Program
         }
         Application.Run(new AvatarForm());
         return 0;
+    }
+
+    private static void LogDesktopException(string source, Exception error)
+    {
+        try
+        {
+            var root = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                "Satou");
+            Directory.CreateDirectory(root);
+            var path = Path.Combine(root, "desktop-errors.log");
+            if (File.Exists(path) && new FileInfo(path).Length > 256_000)
+                File.Move(path, path + ".previous", overwrite: true);
+            File.AppendAllText(path, DateTimeOffset.Now.ToString("O") + " " +
+                source + " " + error.GetType().FullName + Environment.NewLine +
+                error.ToString() + Environment.NewLine + Environment.NewLine);
+        }
+        catch (Exception) {
+            // Logging must not trigger a second unhandled UI exception.
+        }
     }
 }
