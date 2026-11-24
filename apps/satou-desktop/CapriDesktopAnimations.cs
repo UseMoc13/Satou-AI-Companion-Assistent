@@ -36,6 +36,9 @@ internal sealed class CapriDesktopAnimations : IDisposable
             // laydown 60x(372x250); laydown_glitch 10x(440x250).
             ["perch"] = new("perch.png", 60, 30, true, 196, 60, 1),
             ["perch_blink"] = new("perch_blink.png", 8, 30, false, 196),
+            // Optional ship asset: its original right-facing art needs a
+            // *render-time horizontal flip* for Capri to face left.
+            ["perch_blink_flipped"] = new("perch_blink_flipped.png", 8, 30, false, 196),
             ["perch_talk"] = new("perch_talk.png", 60, 30, true, 196, 60, 1),
             ["perch_arrive"] = new("perch_arrive.png", 14, 15, false, 288),
             ["perch_leave"] = new("perch_leave.png", 12, 15, false, 288),
