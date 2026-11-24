@@ -1,3 +1,14 @@
+## H39-B3.28a — Privacy & Intent Gateway SHADOW (2026-11-24; Windows QA pending)
+
+The owner validated branch H39-B3.27f (76/76 focused, 281/281 H39, 2672 H21 full with 2 skipped, all pass). Satou A/B/C second live test found A comparatively less repetitive but still generic; B/C each continued offering menus or unsolicited help. Anonymous QA aggregation worked: A had no detected categories (not necessarily natural), B four categories, C three. Four-turn provider token sums: A 1125, B 1286, C 1365. **Keep A default** pending additional Satou/Capri human review; do not mistake token counts for speed benchmarks.
+
+New branch `feature/s13-h39b328a-privacy-intent-shadow` implements the next approved architecture stage as an **offline/local-only, non-authoritative privacy intent shadow**. It labels bounded typed prompts as conceptual device questions, device operations, sensitive, ambiguous or ordinary. Opt-in `SATOU_GROQ_INTENT_SHADOW_ENABLED=true` collects anonymous in-memory category counts during already consented Groq typed terminal sessions; `/groq-intent status` reports only category counts and legacy conceptual denials. `python -m scripts.preview_privacy_intent_h39` compares fixed public synthetic cases offline.
+
+**Critical privacy contract:** neither intent labels nor counters ever override `cloud_text_allowed`, enable Groq for screenshot/camera/file texts, grant tool/device access, or transmit local memory. Existing conceptual requests like 'Apa itu screenshot?' still use the Qwen-local privacy route until a separately reviewed policy is implemented. No new network calls, provider changes, or automatic replies were added.
+
+Documentation: `docs/S13_H39B328A_PRIVACY_INTENT_SHADOW.md`. Windows focused/full tests and human boundary review remain **pending**. Next possible substage H39-B3.28b would evaluate provenance-aware, opt-in narrowly safe conceptual routing only after shadow evaluation.
+
+---
 ## H39-B3.27f — Anonymous conversation-quality audit (2026-11-24; Windows verification pending)
 
 Owner verified H39-B3.27e A/B/C on Windows: **64/64 B3.27 tests**, **269/269 H39 tests**, **2660 H21 full (2 skipped)** all passed. The actual Satou 4-turn A/B/C dialogues did **not** show a clear winner: A was comparatively restrained but generic, B produced a three-item menu despite 'satu ide', C offered one collaborative storytelling idea but still responded to boredom with topic questions. Last-turn provider usage was 340/494/492 tokens for A/B/C respectively; this is **not** total-session usage or a repeated quality benchmark. No Capri A/B/C trace was provided.
