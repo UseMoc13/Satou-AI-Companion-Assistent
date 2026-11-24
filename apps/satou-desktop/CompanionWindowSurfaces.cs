@@ -181,8 +181,12 @@ internal static class CompanionWindowSurfaces
         if (!TryBounds(handle, out var bounds) ||
             !CompanionScenePolicy.EligibleWindow(bounds, screen.Bounds, IsZoomed(handle))) return false;
         int center = CompanionScenePolicy.FollowLedgeCenter(bounds, screen.Bounds, fraction, inset);
-        if (!CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds, actor, displayHeight,
-            out position, center, anchorOnly: true)) return false;
+        if (!CompanionScenePolicy.TryPlaceOnTop(bounds, screen.Bounds, actor,
+            displayHeight, out position, center, anchorOnly: true))
+        {
+            if (!CapriLandingGeometry.TrySeat(bounds, screen.Bounds, actor,
+                displayHeight, center, out position)) return false;
+        }
         // Fraction already represents the calibrated X. Do not apply it twice.
         position.Offset(0, offset.Y);
         return true;
@@ -333,10 +337,17 @@ internal static class CompanionWindowSurfaces
                 if (pid == 0 || pid == (uint)Environment.ProcessId) return true;
                 if (!CapriLandingGeometry.CrossesTop(bounds,
                     horizontalBody, previousFeet, proposedFeet)) return true;
+                int center = horizontalBody.Left + horizontalBody.Width / 2;
                 if (!TryDropPlacement(candidate, screen, actor,
-                    displayHeight, horizontalBody.Left +
-                    horizontalBody.Width / 2, offset, inset,
-                    out var point)) return true;
+                    displayHeight, center, offset, inset, out var point))
+                {
+                    // Fallback for narrow/low titlebars where the legacy
+                    // arbitrary full-form bounds rejected a visible perch.
+                    if (!CapriLandingGeometry.TrySeat(bounds,
+                        screen.Bounds, actor, displayHeight, center,
+                        out point)) return true;
+                    point.Offset(offset.X, offset.Y);
+                }
                 if (bounds.Top < bestTop)
                 {
                     best = candidate;
