@@ -11,6 +11,7 @@ internal sealed class CapriGravityMotion
     private long previousTick = -1;
     private double velocity;
     private long upperDropWindow = -1;
+    private long fallStartedAt = -1;
     private int upperDropCount;
 
     internal bool Falling { get; private set; }
@@ -23,6 +24,7 @@ internal sealed class CapriGravityMotion
         Floating = false;
         previousTick = -1;
         velocity = 0;
+        fallStartedAt = -1;
     }
 
     internal void BeginFall(long now)
@@ -30,6 +32,7 @@ internal sealed class CapriGravityMotion
         Floating = false;
         Falling = true;
         previousTick = now;
+        fallStartedAt = now;
         velocity = 0;
     }
 
@@ -78,6 +81,12 @@ internal sealed class CapriGravityMotion
         LockFloating();
         return true;
     }
+
+    // Immediately after a drag release, allow a small contact correction
+    // when the standing sprite is visually overlapping a narrow ledge.
+    internal bool RecentlyReleased(long now) =>
+        Falling && fallStartedAt >= 0 &&
+        now >= fallStartedAt && now - fallStartedAt <= 380;
 
     internal int NextFeet(long now, int currentFeet)
     {
