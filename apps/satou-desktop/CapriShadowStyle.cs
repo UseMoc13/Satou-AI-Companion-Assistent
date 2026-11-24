@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Globalization;
 
 namespace Satou.Desktop;
 
@@ -28,9 +29,14 @@ internal static class CapriShadowStyle
         ValidColor(color) && opacity is >= 0 and <= MaximumOpacity &&
         layers is >= 1 and <= MaximumLayers;
 
-    internal static Color ParseColor(string color) =>
-        ValidColor(color) ? ColorTranslator.FromHtml(color) :
-            ColorTranslator.FromHtml(DefaultColor);
+    internal static Color ParseColor(string color)
+    {
+        string hex = ValidColor(color) ? color : DefaultColor;
+        return Color.FromArgb(
+            byte.Parse(hex.Substring(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            byte.Parse(hex.Substring(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+            byte.Parse(hex.Substring(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+    }
 
     internal static string ToHex(Color color) =>
         $"#{color.R:X2}{color.G:X2}{color.B:X2}";
