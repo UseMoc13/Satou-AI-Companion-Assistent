@@ -2077,6 +2077,9 @@ public sealed class AvatarForm : Form
             behaviorPreferences.CapriMicroGlitchSeconds,
             sceneRandom.NextDouble());
         string clip = scenePose == "perch" ? "perch_glitch" : "glitch";
+        if (scenePose == "perch" && desktopAnimations != null)
+            clip = CapriPerchFacingPolicy.SourceClip(
+                clip, lastFacingDirection, desktopAnimations.HasClip);
         if (!CompanionScenePolicy.Chance(
                 behaviorPreferences.CapriMicroGlitchChance,
                 sceneRandom.NextDouble()) ||
@@ -4111,6 +4114,10 @@ public sealed class AvatarForm : Form
                                 poseAge %= 6400L;
                             }
                         }
+                        // Keep optional *_flipped alternate sheets aligned
+                        // with the actual selected left/right perch direction.
+                        poseClip = CapriPerchFacingPolicy.SourceClip(
+                            poseClip, lastFacingDirection, desktopAnimations.HasClip);
                         int poseHeight = ClipDisplayHeight(poseClip, scenePose);
                         bool flipPose = poseClip.StartsWith("perch",
                             StringComparison.Ordinal) ? leftPerch
