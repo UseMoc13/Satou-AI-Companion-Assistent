@@ -1,3 +1,20 @@
+### V7 owner smoke-test compile hotfix and sprite audit (2026-11-25)
+
+The owner reports the main V7 `.NET` app **builds successfully**,
+but the first smoke run failed with `CS0165` for `fixedSeatB` in
+`apps/satou-desktop-smoke/Program.cs`. The test's short-circuit `&&`
+could skip assigning the second `out Point`. Both seating calls (and
+left/right edge seating calls) now execute separately on the **same V7
+branch**. Rerun is pending. The attached `sprites.zip` contains 53
+PNGs; verified perch, blink, talk and music 196px-wide frames and
+perch-glitch 288px-wide frames. Alternate `*_flipped` artwork requires
+an actual horizontal mirror, so optional clip mappings plus renderer
+selection have been extended. No PNG files were pushed into GitHub;
+users keep artist-supplied assets in local workspace.
+See `docs/S13_AVATAR_V7_FOLLOW_TOPMOST_FOLDER_FACING_GLITCH.md`.
+
+---
+
 ## Avatar V7 — Window Following, Topmost, Folder, Facing, Micro-Glitch (2026-11-25; owner QA pending)
 
 Owner visually checked all **8/8 V6 acceptance tasks**. The new V7 branch
