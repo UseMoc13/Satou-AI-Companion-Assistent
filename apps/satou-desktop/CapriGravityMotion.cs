@@ -3,11 +3,10 @@ using System.Drawing;
 
 namespace Satou.Desktop;
 
-// Pure, local-only vertical movement state. This never reads screen pixels,
-// sends inputs, starts an AI tool, or infers user intent.
+// Pure, testable visual physics. No screen capture, files, tools, or input synthesis.
 internal sealed class CapriGravityMotion
 {
-    private const double Acceleration = 1150.0; // pixels/second^2
+    private const double Acceleration = 1150.0;
     private const double MaximumSpeed = 850.0;
     private long previousTick = -1;
     private double velocity;
@@ -15,38 +14,51 @@ internal sealed class CapriGravityMotion
     private int upperDropCount;
 
     internal bool Falling { get; private set; }
-    internal long HoverUntil { get; private set; } = -1;
-    internal bool Hovering(long now) => HoverUntil >= 0 && now < HoverUntil;
+    internal bool Floating { get; private set; }
+    internal bool Hovering(long now) => Floating;
 
     internal void Suspend()
     {
         Falling = false;
+        Floating = false;
         previousTick = -1;
         velocity = 0;
-        HoverUntil = -1;
     }
 
     internal void BeginFall(long now)
     {
+        Floating = false;
         Falling = true;
         previousTick = now;
         velocity = 0;
-        HoverUntil = -1;
     }
 
     internal void Land()
     {
         Falling = false;
+        Floating = false;
         previousTick = -1;
         velocity = 0;
     }
 
-    // Repeated deliberate releases in the upper half can hold Capri in
-    // standing-idle for five seconds. A rare first upper release can also
-    // trigger the same effect. The passed random sample is testable.
-    internal bool Release(Point location, Size avatar, Rectangle monitor,
-        long now, double chance)
+    // Floating is a LOCKED visual mode, with no timeout. Only an explicit
+    // action (e.g. teleport, summon, pose change) or deliberate reset exits.
+    internal void LockFloating()
     {
+        Land();
+        Floating = true;
+    }
+
+    // Three deliberate high-screen releases within 15 seconds OR a 12% chance.
+    // Releasing an already-floating avatar maintains its locked state.
+    internal bool Release(Point location, Size avatar, Rectangle monitor,
+        long now, double chance, bool wasFloating = false)
+    {
+        if (wasFloating)
+        {
+            LockFloating();
+            return true;
+        }
         BeginFall(now);
         if (monitor.Width <= 0 || monitor.Height <= 0 ||
             location.X + avatar.Width / 2 < monitor.Left ||
@@ -63,37 +75,36 @@ internal sealed class CapriGravityMotion
             upperDropCount = 0;
         }
         upperDropCount++;
-        bool hover = upperDropCount >= 3 || chance < 0.12;
-        if (!hover) return false;
+        bool selected = upperDropCount >= 3 || chance < 0.12;
+        if (!selected) return false;
         upperDropCount = 0;
         upperDropWindow = -1;
-        HoverUntil = now + 5000;
-        Falling = false;
+        LockFloating();
         return true;
     }
 
     internal int NextFeet(long now, int currentFeet)
     {
-        if (!Falling || Hovering(now)) return currentFeet;
+        if (!Falling || Floating) return currentFeet;
         if (previousTick < 0) { previousTick = now; return currentFeet; }
-        // Clamp elapsed time so debugging pauses do not tunnel past ledges.
         double seconds = Math.Clamp((now - previousTick) / 1000.0, 0.0, 0.12);
         previousTick = now;
         velocity = Math.Min(MaximumSpeed, velocity + Acceleration * seconds);
         return currentFeet + Math.Max(1, (int)Math.Ceiling(velocity * seconds));
     }
 
-    internal bool ExpireHover(long now)
-    {
-        if (HoverUntil < 0 || now < HoverUntil) return false;
-        BeginFall(now);
-        return true;
-    }
-
-    // Visual-only bobbing. The form location and contact feet remain fixed.
-    internal static float BobY(long now, bool hovering) =>
-        (float)(Math.Sin(now / (hovering ? 260.0 : 450.0)) *
-            (hovering ? 4.5 : 2.0));
+    // Pure visual offsets; physics collision coordinates are unchanged.
+    internal static float BobY(long now, bool floating) =>
+        (float)(Math.Sin(now / (floating ? 260.0 : 450.0)) *
+            (floating ? 4.5 : 2.0));
     internal static float SwayX(long now) =>
         (float)(Math.Sin(now / 710.0) * 1.7);
+    internal static Point ShadowTrail(long now, bool floating, int layer)
+    {
+        // Follow the current bob with a gently delayed silhouette.
+        float shifted = BobY(now - (layer + 1) * 170L, floating);
+        float current = BobY(now, floating);
+        return new Point(layer == 0 ? -6 : 6,
+            (int)Math.Round(shifted - current + (layer == 0 ? -2 : 2)));
+    }
 }
