@@ -1856,6 +1856,7 @@ public sealed class AvatarForm : Form
         // transparent WinForms canvas. The foot anchor remains unchanged.
         var body = CapriLandingGeometry.VisibleBody(Bounds, avatarHeight);
         var horizontalBody = new Rectangle(body.Left, 0, body.Width, 1);
+        int contactTolerance = capriGravity.RecentlyReleased(now) ? 56 : 12;
         if (feet >= floor)
         {
             SeatAtScreenFloor(screen, now);
@@ -1872,21 +1873,20 @@ public sealed class AvatarForm : Form
                 perchHeight, horizontalBody, feet, nextFeet,
                 PoseOffset("perch", false),
                 behaviorPreferences.WindowInset("perch"),
-                out IntPtr window, out int top, out Point onWindow))
+                out IntPtr window, out int top, out Point onWindow,
+                startingTolerance: contactTolerance))
                 options.Add((top, "window", onWindow, window, Rectangle.Empty));
 
             if (dock is { Visible: true, IsDisposed: false } &&
                 CapriLandingGeometry.CrossesTop(dock.Bounds,
-                    horizontalBody, feet, nextFeet) &&
+                    horizontalBody, feet, nextFeet, contactTolerance) &&
                 CapriLandingGeometry.TrySeat(dock.Bounds, screen.Bounds,
                     Size, perchHeight, centerX, out Point onDock))
                 options.Add((dock.Top, "dock", onDock, IntPtr.Zero, Rectangle.Empty));
 
             if (CompanionDesktopIconSurfaces.TryCrossing(screen, horizontalBody,
-                feet, nextFeet, now, out Rectangle iconBounds) &&
-                !CapriLandingGeometry.Occluded(
-                    new Rectangle(0, 0, iconBounds.Width, iconBounds.Height),
-                    CompanionWindowSurfaces.DesktopOcclusionRects(iconBounds)) &&
+                feet, nextFeet, now, out Rectangle iconBounds,
+                startingTolerance: contactTolerance) &&
                 CapriLandingGeometry.TrySeat(iconBounds, screen.Bounds,
                     Size, perchHeight, centerX, out Point onIcon))
                 options.Add((iconBounds.Top, "icon", onIcon, IntPtr.Zero, iconBounds));
@@ -1895,7 +1895,7 @@ public sealed class AvatarForm : Form
             if (work.Bottom < screen.Bounds.Bottom &&
                 CapriLandingGeometry.CrossesTop(Rectangle.FromLTRB(work.Left,
                     work.Bottom, work.Right, screen.Bounds.Bottom),
-                    horizontalBody, feet, nextFeet) &&
+                    horizontalBody, feet, nextFeet, contactTolerance) &&
                 CompanionWindowSurfaces.TryTaskbar(screen, Size, perchHeight,
                     out Point onTaskbar, Location, offset: PoseOffset("perch", true)))
                 options.Add((work.Bottom, "taskbar", onTaskbar,
