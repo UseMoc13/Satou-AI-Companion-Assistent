@@ -1750,45 +1750,157 @@ public sealed class AvatarForm : Form
 
     // A single local physics step. Window geometry is queried only while
     // falling across a ledge, not during normal idle or dragged dangle.
+    private void FloatAfterObstruction(long now)
+    {
+        if (!CapriPhysicsActive || dragging) return;
+        StopScene(false); // stay precisely where Capri was sitting
+        capriGravity.LockFloating(); // until explicit teleport/event
+        nextSurfaceCheck = now + 180;
+        EnsureTopmost(force: true);
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
+    private Rectangle PhysicsBodyLocal =>
+        CapriLandingGeometry.VisibleBody(new Rectangle(Point.Empty, Size),
+            avatarHeight);
+
+    private bool DesktopRestObstructed() =>
+        CapriLandingGeometry.Occluded(PhysicsBodyLocal,
+            CompanionWindowSurfaces.DesktopOcclusionRects(Bounds));
+
+    // Physics seats onto the closest crossed surface *above* the current
+    // work-area floor: visible window, dock, or desktop Shell icon.
     private void TickCapriGravity(long now)
     {
         if (!CapriPhysicsActive || !Visible || closing || dragging ||
             motionMode == "static" || walk.Active || transit.Active ||
             dockExit.Active || sceneTeleportStartedAt >= 0 ||
             scenePose != "idle") return;
-        capriGravity.ExpireHover(now);
         if (!capriGravity.Falling) return;
-        var screen = Screen.FromControl(this);
+
+        Screen screen = Screen.FromControl(this);
         int feet = Top + Height - 7;
         int floor = screen.WorkingArea.Bottom;
+        int centerX = Left + Width / 2;
         if (feet >= floor)
         {
-            if (feet != floor) Location = new Point(Left, Top + floor - feet);
-            capriGravity.Land();
+            SeatAtScreenFloor(screen, now);
             return;
         }
         int nextFeet = Math.Min(floor, capriGravity.NextFeet(now, feet));
         if (nextFeet <= feet) return;
-        int bodyCenter = Left + Width / 2;
-        if (desktopAnimations?.HasClip("perch") == true &&
-            CompanionWindowSurfaces.TryGravityLedge(screen, bodyCenter,
-                feet, nextFeet, out IntPtr window, out _) &&
-            CompanionWindowSurfaces.TryDropPlacement(window, screen, Size,
-                PoseHeight("perch"), bodyCenter,
-                PoseOffset("perch", false),
-                behaviorPreferences.WindowInset("perch"), out Point perch))
+        var options = new List<(int Y, string Kind, Point At,
+            IntPtr Window, Rectangle Icon)>();
+        int perchHeight = PoseHeight("perch");
+        if (desktopAnimations?.HasClip("perch") == true)
         {
+            if (CompanionWindowSurfaces.TryGravityLedge(screen, centerX,
+                feet, nextFeet, out IntPtr window, out int top) &&
+                CompanionWindowSurfaces.TryDropPlacement(window, screen, Size,
+                    perchHeight, centerX, PoseOffset("perch", false),
+                    behaviorPreferences.WindowInset("perch"), out Point onWindow))
+                options.Add((top, "window", onWindow, window, Rectangle.Empty));
+
+            if (dock is { Visible: true, IsDisposed: false } &&
+                CapriLandingGeometry.CrossesTop(dock.Bounds, centerX, feet, nextFeet, 3) &&
+                CapriLandingGeometry.TrySeat(dock.Bounds, screen.Bounds,
+                    Size, perchHeight, centerX, out Point onDock))
+                options.Add((dock.Top, "dock", onDock, IntPtr.Zero, Rectangle.Empty));
+
+            if (CompanionDesktopIconSurfaces.TryCrossing(screen, centerX,
+                feet, nextFeet, now, out Rectangle iconBounds) &&
+                CapriLandingGeometry.TrySeat(iconBounds, screen.Bounds,
+                    Size, perchHeight, centerX, out Point onIcon))
+                options.Add((iconBounds.Top, "icon", onIcon, IntPtr.Zero, iconBounds));
+
+            var work = screen.WorkingArea;
+            if (work.Bottom < screen.Bounds.Bottom &&
+                CapriLandingGeometry.CrossesTop(Rectangle.FromLTRB(work.Left,
+                    work.Bottom, work.Right, screen.Bounds.Bottom),
+                    centerX, feet, nextFeet) &&
+                CompanionWindowSurfaces.TryTaskbar(screen, Size, perchHeight,
+                    out Point onTaskbar, Location, offset: PoseOffset("perch", true)))
+                options.Add((work.Bottom, "taskbar", onTaskbar,
+                    IntPtr.Zero, Rectangle.Empty));
+        }
+        if (options.Count > 0)
+        {
+            options.Sort((a, b) => a.Y.CompareTo(b.Y));
+            var selected = options[0];
             capriGravity.Land();
-            SetScenePose("perch", seated: true, window: window,
-                target: perch);
-            // Physics landing remains attached until the window moves
-            // or disappears; it must not expire like a manual emote.
-            if (sceneSeated && sceneWindow == window)
+            SetScenePose("perch", seated: true, window: selected.Window,
+                target: selected.At, onTaskbar: selected.Kind == "taskbar");
+            if (sceneSeated)
+            {
                 scenePoseUntil = -1;
+                sceneOnDock = selected.Kind == "dock";
+                sceneIconBounds = selected.Kind == "icon" ?
+                    selected.Icon : Rectangle.Empty;
+                nextSurfaceCheck = now + 140;
+                EnsureTopmost(force: true);
+            }
             return;
         }
         Location = new Point(Left, Top + nextFeet - feet);
-        if (nextFeet == floor) capriGravity.Land();
+        if (nextFeet == floor) SeatAtScreenFloor(screen, now);
+    }
+
+    private void SeatAtScreenFloor(Screen screen, long now)
+    {
+        if (desktopAnimations?.HasClip("perch") != true)
+        {
+            capriGravity.Land();
+            return;
+        }
+        Point landing;
+        bool taskbar = CompanionWindowSurfaces.TryTaskbar(screen, Size,
+            PoseHeight("perch"), out landing, Location,
+            offset: PoseOffset("perch", true));
+        if (!taskbar &&
+            !CapriLandingGeometry.TrySeat(
+                new Rectangle(screen.Bounds.Left, screen.WorkingArea.Bottom,
+                    screen.Bounds.Width, 32), screen.Bounds, Size,
+                PoseHeight("perch"), Left + Width / 2, out landing))
+        {
+            capriGravity.Land();
+            return;
+        }
+        capriGravity.Land();
+        SetScenePose("perch", seated: true, target: landing,
+            onTaskbar: taskbar);
+        if (sceneSeated)
+        {
+            scenePoseUntil = -1;
+            nextSurfaceCheck = now + 140;
+            EnsureTopmost(force: true);
+        }
+    }
+
+    private void TickNonWindowRest(long now)
+    {
+        if (!CapriPhysicsActive || dragging || !sceneSeated ||
+            sceneWindow != IntPtr.Zero || now < nextSurfaceCheck) return;
+        nextSurfaceCheck = now + 180;
+        // A different app obscuring Capri makes her float in front
+        // immediately; no timer, no hiding of the sprite.
+        if (DesktopRestObstructed())
+        {
+            FloatAfterObstruction(now);
+            return;
+        }
+        if (sceneOnDock)
+        {
+            if (dock is not { Visible: true, IsDisposed: false } ||
+                !CapriLandingGeometry.TrySeat(dock.Bounds,
+                    Screen.FromControl(this).Bounds, Size, PoseHeight("perch"),
+                    Left + Width / 2, out Point following))
+                FloatAfterObstruction(now);
+            else if (Location != following) Location = following;
+        }
+        else if (!sceneIconBounds.IsEmpty &&
+                 !CompanionDesktopIconSurfaces.StillPresent(sceneIconBounds, now))
+            FloatAfterObstruction(now);
     }
 
     private void TickScene(long now)
