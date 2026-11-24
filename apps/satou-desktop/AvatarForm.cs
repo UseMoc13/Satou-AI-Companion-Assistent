@@ -111,6 +111,16 @@ public sealed class AvatarForm : Form
     private readonly DockTransitSequence transit = new();
     private DockTransitOverlay? transitOverlay;
     private readonly AvatarWalkController walk = new();
+    private readonly CapriGravityMotion capriGravity = new();
+    // Switch off via environment only when checking a regression. Other
+    // visual packs and existing drag sprite selection remain untouched.
+    private readonly bool capriPhysicsEnabled =
+        Environment.GetEnvironmentVariable("SATOU_CAPRI_GRAVITY_ENABLED") != "0";
+    private bool CapriPhysicsActive => capriPhysicsEnabled &&
+        packId == "capri-desktop" &&
+        behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Modern &&
+        desktopAnimations != null;
+
     // Original Capri Desktop standing art faces left. Right steps mirror
     // standing pose too, and the direction is retained after walking stops.
     // Only accepted manual steps change this UI-only orientation state.
@@ -207,7 +217,11 @@ public sealed class AvatarForm : Form
         var root = FindProjectRoot();
         dockPrefs = DockPreferences.Load(root);
         radialPreferences = RadialMenuPreferences.Load(root);
-        behaviorPreferences = BehaviorPreferences.Load(root);
+        // Keep the existing pose menu/assets for manual mapping, but do not
+        // automatically trigger old scene events during physics QA.
+        behaviorPreferences = BehaviorPreferences.Load(root) with {
+            SceneRandomEvents = false
+        };
         var restored = AvatarPreferences.TryLoad(root, out var preference);
         if (restored)
         {
@@ -272,6 +286,7 @@ public sealed class AvatarForm : Form
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
             TickScene(now);
+            TickCapriGravity(now);
             if (walk.Active)
             {
                 if (voicePhase != "idle" || motionMode == "static" ||
@@ -339,6 +354,8 @@ public sealed class AvatarForm : Form
             }
             RefreshDock();
             EnsureTopmost(force: true);
+            if (CapriPhysicsActive && Visible)
+                capriGravity.BeginFall(Environment.TickCount64);
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
             {
                 StartVoicePhaseFeed();
@@ -1698,6 +1715,45 @@ public sealed class AvatarForm : Form
         return false;
     }
 
+    // A single local physics step. Window geometry is queried only while
+    // falling across a ledge, not during normal idle or dragged dangle.
+    private void TickCapriGravity(long now)
+    {
+        if (!CapriPhysicsActive || !Visible || closing || dragging ||
+            motionMode == "static" || walk.Active || transit.Active ||
+            dockExit.Active || sceneTeleportStartedAt >= 0 ||
+            scenePose != "idle") return;
+        capriGravity.ExpireHover(now);
+        if (!capriGravity.Falling) return;
+        var screen = Screen.FromControl(this);
+        int feet = Top + Height - 7;
+        int floor = screen.WorkingArea.Bottom;
+        if (feet >= floor)
+        {
+            if (feet != floor) Location = new Point(Left, Top + floor - feet);
+            capriGravity.Land();
+            return;
+        }
+        int nextFeet = Math.Min(floor, capriGravity.NextFeet(now, feet));
+        if (nextFeet <= feet) return;
+        int bodyCenter = Left + Width / 2;
+        if (desktopAnimations?.HasClip("perch") == true &&
+            CompanionWindowSurfaces.TryGravityLedge(screen, bodyCenter,
+                feet, nextFeet, out IntPtr window, out _) &&
+            CompanionWindowSurfaces.TryDropPlacement(window, screen, Size,
+                PoseHeight("perch"), bodyCenter,
+                PoseOffset("perch", false),
+                behaviorPreferences.WindowInset("perch"), out Point perch))
+        {
+            capriGravity.Land();
+            SetScenePose("perch", seated: true, window: window,
+                target: perch);
+            return;
+        }
+        Location = new Point(Left, Top + nextFeet - feet);
+        if (nextFeet == floor) capriGravity.Land();
+    }
+
     private void TickScene(long now)
     {
         if (TickDropRest(now)) return;
@@ -1781,7 +1837,11 @@ public sealed class AvatarForm : Form
         {
             nextWindowCheck = now + 120;
             if (!CompanionWindowSurfaces.AttachedWindowExists(sceneWindow))
-                StopScene(true);
+            {
+                StopScene(!CapriPhysicsActive);
+                if (CapriPhysicsActive)
+                    capriGravity.BeginFall(now);
+            }
             else if (CompanionWindowSurfaces.TryBounds(sceneWindow, out var support))
             {
                 var screen = Screen.FromRectangle(support);
@@ -3267,6 +3327,7 @@ public sealed class AvatarForm : Form
             if (!dragSurface.IsEmpty)
                 dragSurfaceAnchorY = dragSurface.Top - Top;
         }
+        capriGravity.Suspend();
         dragging = true;
         Capture = true;
         EnsureTopmost(force: true);
@@ -3373,6 +3434,12 @@ public sealed class AvatarForm : Form
                 // restore normal standing, not replay dangle for 1.8s.
                 StopScene(false);
             }
+            // Do not modify dangle artwork or facing during mouse hold.
+            // Only the release chooses fall vs rare/repeated idle-hover.
+            if (CapriPhysicsActive && dragMoved && scenePose == "idle")
+                capriGravity.Release(Location, Size,
+                    Screen.FromControl(this).Bounds,
+                    Environment.TickCount64, sceneRandom.NextDouble());
             if (dragMoved && !exceeded && sceneWindow != IntPtr.Zero)
             {
                 RememberWindowAnchor();
@@ -3400,6 +3467,8 @@ public sealed class AvatarForm : Form
         dragSurfaceWindow = IntPtr.Zero;
         if (detached) StopScene(false);
         else if (sceneWindow != IntPtr.Zero) RememberWindowAnchor();
+        if (CapriPhysicsActive && dragMoved && scenePose == "idle")
+            capriGravity.BeginFall(Environment.TickCount64);
         EnsureTopmost(force: true);
         UpdateAnimationCadence();
         Invalidate();
@@ -3424,6 +3493,16 @@ public sealed class AvatarForm : Form
         var width = 180f * size;
         var left = (Width - width) / 2f;
         var top = Height - avatarHeight - 7f;
+        GraphicsState? idleSwayPaint = null;
+        if (CapriPhysicsActive && scenePose == "idle" &&
+            voicePhase == "idle" && !dragging && !walk.Active &&
+            !capriGravity.Falling && !transit.Active && !dockExit.Active &&
+            sceneTeleportStartedAt < 0 && motionMode != "static")
+        {
+            idleSwayPaint = g.Save();
+            g.TranslateTransform(CapriGravityMotion.SwayX(now),
+                CapriGravityMotion.BobY(now, capriGravity.Hovering(now)));
+        }
         GraphicsState? playfulPaint = null;
         if (visual.Source == CompanionBehavior.CapriPlayfulEvent && reactionStartedAt >= 0)
         {
@@ -3634,6 +3713,13 @@ public sealed class AvatarForm : Form
                 // avatar does not blink or vanish.
                 // Give walking frames priority for the actual movement.
                 // Do not let the idle-blend path conceal a short step.
+                if (!movingWithArt && scenePose == "idle" &&
+                    !dragging && voicePhase == "idle" &&
+                    behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Modern &&
+                    motionMode != "static" && sceneTeleportStartedAt < 0)
+                    desktopAnimations.DrawModernShadowAura(g, now, age,
+                        avatarHeight, Width, Height,
+                        AvatarWalkController.FlipStanding(lastFacingDirection));
                 painted = movingWithArt &&
                     desktopAnimations.Draw(g, "walk", walkAge,
                         avatarHeight, Width, Height,
@@ -3766,6 +3852,7 @@ public sealed class AvatarForm : Form
         }
         }
         if (playfulPaint != null) g.Restore(playfulPaint);
+        if (idleSwayPaint != null) g.Restore(idleSwayPaint);
         // 'status' is intentionally available in the window title for debugging.
         var title = characterName + " — " + status + " | " + spriteStatus;
         if (Text != title) Text = title;
