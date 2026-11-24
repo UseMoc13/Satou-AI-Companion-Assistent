@@ -1,3 +1,14 @@
+## H39-B3.28d — Qwen device evidence grounding experiment (2026-11-24; Windows validation pending)
+
+The owner validated H39-B3.28c: offline preview **9/9 mapped and 6/6 rejected**, focused **14/14**, previous public-concept family **23/23**, all H39 **330/330**, full H21 **2721 tests (2 skipped)**. Live Groq served 4 canonical public concept paraphrases and `paraphrase_successes=4`; the private-context query `Apa itu screenshot di layar saya?` and a paraphrase after `flex off` correctly used Qwen local. No routing defects were observed in the provided log.
+
+The **unresolved quality issue** is Qwen 4B inventing device context while answering private-context screen questions, e.g. assuming the user is on a phone, speculating about security notices and invoking a screen 'we saw together' without actual evidence. The routing is correct, but unsupported statements should not be confused with observed screen/file/tool data.
+
+Experimental branch `feature/s13-h39b328d-qwen-device-grounding` adds an optional fixed/public Qwen grounding hint only for bounded personal device-context text (`di layar saya`, `kamera saya`, `file saya`, etc.), controlled by **`SATOU_QWEN_DEVICE_GROUNDING_ENABLED=true`**. It remains **OFF by default**, preserving previous prompt bytes and model settings for all existing routes. A local, read-only heuristic flags a few unsupported device observations/mobile assumptions and prints only fixed flag IDs through `/groq-mode status`. It does not rewrite LLM output, access device files/screens or send anything to Groq. All memory/tool permissions, cloud privacy, public concept catalog, voice and GUI paths remain unchanged.
+
+New offline test module: `tests/test_h39b328d_qwen_device_grounding.py`. Human comparison guide: `docs/S13_H39B328D_QWEN_DEVICE_GROUNDING.md`. This branch **has not been validated on Windows**, and no improvement in the actual model's output should be claimed until an A/B run. Future work should use real device evidence receipts rather than expanding brittle keyword rules.
+
+---
 ## H39-B3.28c — Guarded public paraphrases (2026-11-24; Windows validation pending)
 
 Owner confirmed H39-B3.28b1 CLI bug fixed: focused 6/6, public-concept family 23/23, all H39 316/316, H21 full 2707 (2 skipped), and live `/groq-concept on/status/off` no longer printed `Command tidak dikenal`. This closes B3.28b/B3.28b1 technical validation on observed paths.
