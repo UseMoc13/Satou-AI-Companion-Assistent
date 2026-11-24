@@ -91,6 +91,35 @@ def sampling_for_social(character_id: str) -> dict[str, float]:
     raise ValueError("Unsupported character for social sampling")
 
 
+_GENERIC_OPENING = re.compile(
+    r'^\s*["“]?(?:wah|aduh)\b', re.IGNORECASE,
+)
+
+
+def recent_opener_guidance(history: list[dict]) -> str:
+    """Fixed, privacy-safe style cue from current character's recent replies.
+
+    No raw history is interpolated; no model call, file access or response
+    modification. Only repeated generic interjections generate a cue.
+    """
+    if not isinstance(history, list):
+        return ""
+    recent = [
+        item["content"] for item in history[-16:]
+        if isinstance(item, dict) and item.get("role") == "assistant"
+        and isinstance(item.get("content"), str)
+    ][-4:]
+    if sum(bool(_GENERIC_OPENING.match(reply)) for reply in recent) < 2:
+        return ""
+    return (
+        "\nPANDUAN VARIASI PERCAKAPAN: Beberapa balasan terkini "
+        "menggunakan pembuka seruan yang serupa. Untuk giliran ini, "
+        "mulailah langsung dengan reaksi yang spesifik terhadap pesan "
+        "pengguna; hindari seruan pembuka dan pujian kosong. "
+        "Jangan mengubah fakta atau tugas demi variasi."
+    )
+
+
 def companion_first_prompt(name: str, memory: list[str] | None, *,
                            character_id: str, use_saved_style: bool = True) -> str:
     """Small social-only system prompt. Behavioral style first; guardrails after.
