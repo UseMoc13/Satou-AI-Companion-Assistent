@@ -13,6 +13,34 @@ void Verify(bool valid, string label)
     Console.WriteLine("OK: " + label);
 }
 
+// Avatar V1: deterministic no-window/no-image physics checks.
+var gravity = new CapriGravityMotion();
+var upper = new Point(500, 25);
+var monitor = new Rectangle(0, 0, 1920, 1080);
+var avatar = new Size(120, 210);
+Verify(!gravity.Release(upper, avatar, monitor, 1000, .99) &&
+       gravity.Falling, "first upper release normally falls");
+int initialFeet = 25 + avatar.Height - 7;
+Verify(gravity.NextFeet(1090, initialFeet) > initialFeet,
+       "gravity accelerates vertically after release");
+gravity.Suspend();
+Verify(!gravity.Release(upper, avatar, monitor, 2100, .99) &&
+       gravity.Release(upper, avatar, monitor, 3200, .99) &&
+       gravity.Hovering(3200) && !gravity.Falling,
+       "third consecutive high release triggers idle hover");
+Verify(gravity.NextFeet(3400, initialFeet) == initialFeet &&
+       gravity.ExpireHover(8200) && gravity.Falling,
+       "hover holds still then resumes gravity");
+var lucky = new CapriGravityMotion();
+Verify(lucky.Release(upper, avatar, monitor, 100, .05) &&
+       lucky.Hovering(100), "rare upper release may hover");
+var lower = new CapriGravityMotion();
+Verify(!lower.Release(new Point(500, 700), avatar, monitor, 100, 0) &&
+       lower.Falling, "lower drops never trigger idle hover");
+Verify(float.IsFinite(CapriGravityMotion.BobY(1200, true)) &&
+       float.IsFinite(CapriGravityMotion.SwayX(1200)),
+       "sprite sway uses bounded finite offsets");
+
 Verify(ReminderNoticePolicy.IsQuiet(new(22, 0), new(22, 0), new(7, 0)) &&
        ReminderNoticePolicy.IsQuiet(new(0, 0), new(22, 0), new(7, 0)) &&
        !ReminderNoticePolicy.IsQuiet(new(7, 0), new(22, 0), new(7, 0)),
