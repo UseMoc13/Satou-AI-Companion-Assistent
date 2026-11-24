@@ -13,6 +13,23 @@ internal static class CapriLandingGeometry
         centerX >= ledge.Left + inset && centerX < ledge.Right - inset &&
         ledge.Top + 3 >= previousFeet && ledge.Top - 3 <= nextFeet;
 
+    // Bounded swept AABB: the standing sprite's visible body is not a single
+    // pixel at form-center. A support crossed by ANY meaningful horizontal
+    // portion of the sprite can receive the native perch pose.
+    internal static bool CrossesTop(Rectangle ledge, Rectangle body,
+        int previousFeet, int nextFeet)
+    {
+        if (ledge.Width <= 0 || ledge.Height <= 0 || body.Width <= 0 ||
+            nextFeet < previousFeet) return false;
+        int overlap = Math.Min(body.Right, ledge.Right) -
+            Math.Max(body.Left, ledge.Left);
+        int required = Math.Min(12, Math.Min(body.Width, ledge.Width));
+        // +/- 12px allows transparent idle feet and screen DPI rounding.
+        return overlap >= required &&
+            ledge.Top >= previousFeet - 12 &&
+            ledge.Top <= nextFeet + 12;
+    }
+
     // Icon and dock are narrower than application windows. Use the native
     // seated hip anchor without changing the 196x384 Capri perch clip.
     internal static bool TrySeat(Rectangle ledge, Rectangle screen, Size actor,
