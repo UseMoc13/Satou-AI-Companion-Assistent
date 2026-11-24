@@ -1,3 +1,14 @@
+## H39-C1 — Trusted workspace listing receipt (2026-11-24; Windows QA pending)
+
+Owner verified H39-C0 contract baseline: synthetic preview 5/5, C0 focused **23/23**, legacy Evidence Boundaries **9/9**, all H39 **363/363**, H21 full **2754 tests (2 skipped)**, with H14-H17 mock audits and no-execution invariants passing. This validates scoped synthetic contract only, not real operations.
+
+Branch `feature/s13-h39c1-trusted-workspace-listing-receipt` introduces a **separate experimental**, environment-gated terminal-only `/tool-receipt workspace_files` command. `SATOU_WORKSPACE_RECEIPTS_ENABLED=true`, Assistant mode, valid character, direct CLI terminal-origin context, immutable `ToolPermissionGateway` preview, and manual exact `YA` are required before the existing read-only `SafeToolRegistry.execute('workspace_files', {})` is invoked on the configured workspace. A successful listing produces an opaque, same-turn `EvidenceDomain.FILE` receipt with `tool_id='workspace_files'`; it is verified only during the active turn, revoked immediately afterward, and never stores filenames/content. Summary output includes only counts/status and no cloud data. The ordinary `/tool`, `/ask`, `/route`, Groq/Qwen, screen, camera, and memory paths are unchanged.
+
+Receipt ledger now accepts an optional **tool-specific ID** without breaking the C0 API. A workspace *listing* is NOT a `read_workspace_file` contents receipt and does not support file-contents claims; legacy synthetic generic FILE receipts remain backward compatible. Rejections, malformed results, failures, cloned previews, cross-character and cross-turn reuse are covered in offline tests using isolated temporary workspaces, without external API or actual user files.
+
+New tests `tests/test_h39c1_trusted_workspace_listing_receipt.py` and offline preview `python -m scripts.preview_workspace_listing_receipt_h39` (expected checks=5/5). Instructions and security contract: `docs/S13_H39C1_TRUSTED_WORKSPACE_LISTING_RECEIPT.md`. **Windows validation of H39-C1 has not yet been performed**, no real user-workspace tool result has been verified, and no content-level claim grounding is supported. H39-C2 will address approved file-content evidence handles, not automatically extend permission to camera/screen/cloud.
+
+---
 ## H39-C0 — Scoped Evidence Provenance Contract (2026-11-24; Windows QA pending)
 
 Owner-verified H39-B3.28d baseline: offline preview **4/4**, new feature **10/10**, H39 **340/340**, H21 full **2731 tests (2 skipped)** all pass. Real Qwen A/B feedback: device grounding ON expressed lack of actual screen access and avoided strong observational hallucinations, but still suggested HP-specific screenshot steps without knowing device type; `qwen_grounding_flags=none` is only a limited heuristic result, not proof of correctness.
