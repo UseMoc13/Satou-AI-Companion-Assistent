@@ -95,7 +95,9 @@ internal sealed record BehaviorPreferences(
     int CapriDropRestMode = 0,
     string CapriShadowColor = CapriShadowStyle.DefaultColor,
     int CapriShadowOpacity = CapriShadowStyle.DefaultOpacity,
-    int CapriShadowLayers = CapriShadowStyle.DefaultLayers)
+    int CapriShadowLayers = CapriShadowStyle.DefaultLayers,
+    int CapriShadowOffsetX = CapriShadowStyle.DefaultOffsetX,
+    int CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -160,7 +162,8 @@ internal sealed record BehaviorPreferences(
         CapriDropRestDelay is >= 1 and <= 10 &&
         CapriDropRestMode is >= 0 and <= 2 &&
         CapriShadowStyle.Valid(CapriShadowColor,
-            CapriShadowOpacity, CapriShadowLayers) &&
+            CapriShadowOpacity, CapriShadowLayers,
+            CapriShadowOffsetX, CapriShadowOffsetY) &&
         ExpressionMode is ("events" or "adaptive-preview") &&
         CapriPoseFamily.IsValid(CapriDesktopPose) &&
         CapriLipSync.IsValid(CapriMouthMode) &&
@@ -280,7 +283,8 @@ internal sealed record BehaviorPreferences(
                 "SceneMoveChance",
                 "SceneTurnChance", "CapriDropRestEnabled",
                 "CapriDropRestDelay", "CapriDropRestMode",
-                "CapriShadowColor", "CapriShadowOpacity", "CapriShadowLayers"
+                "CapriShadowColor", "CapriShadowOpacity", "CapriShadowLayers",
+                "CapriShadowOffsetX", "CapriShadowOffsetY"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -357,7 +361,8 @@ internal sealed record BehaviorPreferences(
                          "SceneGlitchChance" or
                          "SceneMoveChance" or
                          "SceneTurnChance" or "CapriDropRestDelay" or "CapriDropRestMode" or
-                         "CapriShadowOpacity" or "CapriShadowLayers"))
+                         "CapriShadowOpacity" or "CapriShadowLayers" or
+                         "CapriShadowOffsetX" or "CapriShadowOffsetY"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
