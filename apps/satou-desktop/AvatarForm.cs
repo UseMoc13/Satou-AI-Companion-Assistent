@@ -520,6 +520,16 @@ public sealed class AvatarForm : Form
             behaviorPreferences.SceneIdleGlitchEnabled != preferences.SceneIdleGlitchEnabled ||
             behaviorPreferences.SceneIdleGlitchSeconds != preferences.SceneIdleGlitchSeconds)
             nextIdleGlitchAt = long.MaxValue;
+        if (behaviorPreferences.CapriMicroGlitchEnabled != preferences.CapriMicroGlitchEnabled ||
+            behaviorPreferences.CapriMicroGlitchSeconds != preferences.CapriMicroGlitchSeconds ||
+            behaviorPreferences.CapriMicroGlitchChance != preferences.CapriMicroGlitchChance ||
+            behaviorPreferences.CapriIdleGlitchChance != preferences.CapriIdleGlitchChance ||
+            behaviorPreferences.CapriFloatingGlitchChance != preferences.CapriFloatingGlitchChance ||
+            behaviorPreferences.CapriPerchGlitchChance != preferences.CapriPerchGlitchChance ||
+            behaviorPreferences.CapriPerchBlinkGlitchChance != preferences.CapriPerchBlinkGlitchChance ||
+            behaviorPreferences.CapriLaydownGlitchChance != preferences.CapriLaydownGlitchChance ||
+            behaviorPreferences.CapriLaydownBlinkGlitchChance != preferences.CapriLaydownBlinkGlitchChance)
+            nextMicroGlitchAt = long.MaxValue;
         if (behaviorPreferences.SceneRandomEvents != preferences.SceneRandomEvents ||
             behaviorPreferences.SceneRandomMovement != preferences.SceneRandomMovement ||
             behaviorPreferences.SceneMoveIntervalSeconds != preferences.SceneMoveIntervalSeconds)
@@ -2047,24 +2057,27 @@ public sealed class AvatarForm : Form
 
     private void TickMicroGlitch(long now)
     {
+        const long durationMs = 670; // all selected native strips last ~2/3 sec
         if (microGlitchStartedAt >= 0 &&
-            now - microGlitchStartedAt >= 670)
+            now - microGlitchStartedAt >= durationMs)
         {
             microGlitchStartedAt = -1;
             microGlitchClip = "";
         }
+        bool poseAllowed =
+            (scenePose == "idle" && !capriGravity.Falling) ||
+            (scenePose is "perch" or "laydown" && sceneSeated);
         bool canPlay = companionEnabled && CapriPhysicsActive &&
             behaviorPreferences.CapriMicroGlitchEnabled && Visible &&
             !closing && !dragging && !walk.Active && !transit.Active &&
             !dockExit.Active && voicePhase == "idle" &&
             motionMode != "static" && sceneTeleportStartedAt < 0 &&
             settingsPanel?.Visible != true &&
-            chatPanel?.Visible != true &&
-            ((scenePose == "idle" && !capriGravity.Falling) ||
-             (scenePose == "perch" && sceneSeated));
+            chatPanel?.Visible != true && poseAllowed;
         if (!canPlay)
         {
             microGlitchStartedAt = -1;
+            microGlitchClip = "";
             nextMicroGlitchAt = long.MaxValue;
             return;
         }
@@ -2076,15 +2089,25 @@ public sealed class AvatarForm : Form
         nextMicroGlitchAt = now + CompanionScenePolicy.NextGlitchDelayMs(
             behaviorPreferences.CapriMicroGlitchSeconds,
             sceneRandom.NextDouble());
-        string clip = scenePose == "perch" ? "perch_glitch" : "glitch";
-        if (scenePose == "perch" && desktopAnimations != null)
-            clip = CapriPerchFacingPolicy.SourceClip(
-                clip, lastFacingDirection, desktopAnimations.HasClip);
+
+        // The master chance gates all effects; each native clip then has
+        // its own independent 0-100% roll. No SetScenePose/StopScene here.
         if (!CompanionScenePolicy.Chance(
-                behaviorPreferences.CapriMicroGlitchChance,
-                sceneRandom.NextDouble()) ||
-            desktopAnimations?.HasClip(clip) != true) return;
-        microGlitchClip = clip;
+            behaviorPreferences.CapriMicroGlitchChance,
+            sceneRandom.NextDouble())) return;
+        string selected = CapriMicroGlitchPolicy.SelectClip(
+            scenePose, capriGravity.Floating, behaviorPreferences,
+            sceneRandom.NextDouble(), sceneRandom.NextDouble());
+        if (desktopAnimations == null) return;
+        selected = CapriMicroGlitchPolicy.Fallback(
+            selected, desktopAnimations.HasClip);
+        if (selected.Length == 0) return;
+        if (scenePose is "perch" or "laydown")
+            selected = CapriPerchFacingPolicy.SourceClip(
+                selected, lastFacingDirection, desktopAnimations.HasClip);
+        if (!desktopAnimations.HasClip(selected)) return;
+
+        microGlitchClip = selected;
         microGlitchStartedAt = now;
         Invalidate();
     }
