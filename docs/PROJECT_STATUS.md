@@ -1,3 +1,27 @@
+## Avatar V6 — Independent Floating Shadow Layers, Occlusion & Seating (2026-11-25; Windows QA pending)
+
+Based on owner's V5 Windows run: build succeeded, **462/462 compact desktop
+smoke** checks passed, but manual QA still found nonfunctional shadow
+tint/opacity, direction inversion when multiple shadows were active, shadow
+outside the desired mode, false floating upon window open/close, hidden
+desktop-icon contact behind fullscreen apps and seat alignment drift.
+
+V6 branch `feature/s13-avatar-v6-layered-shadow-occlusion-seating`
+adds **four independently customizable shadow profiles** (screen-space
+X/Y, RGB, opacity), validated/persisted via BehaviorPreferences with
+legacy V5 fallback. Shadow now draws **only** in Modern standing-idle
+floating state, not on drag/perch/walk/fall. Window visibility policy
+filters hidden desktop icon contact under maximized/fullscreen apps.
+A newly covered transition now depends on real visible-body intersection
+rather than foreground focus change. File/icon perch has independent
+calibration X/Y; window physics landing/follow share the same seated
+anchor and clamp the visible body within narrow ledges. Existing taskbar/
+dock mechanics, dangle drag and terminal compact smoke are retained.
+Smoke assertions added; **V6 Windows .NET build and visual tests pending**.
+Owner checklist: `docs/S13_AVATAR_V6_SHADOW_OCCLUSION_SEAT_CALIBRATION.md`.
+
+---
+
 ## Avatar V5 — Permanent Shadow Controls & Contact Reliability (2026-11-25, Windows QA pending)
 
 Owner's V4 report: desktop build succeeded and **460 smoke checks passed**.
