@@ -3,6 +3,10 @@ def system_prompt(name: str, memory: list[str] | None = None, *,
                   assistant_enabled: bool = True, companion_enabled: bool = True) -> str:
     identity = "AI assistant dan companion desktop pribadi" if companion_enabled else "asisten AI desktop"
     introduction = "asisten dan companion desktop" if companion_enabled else "asisten desktop"
+    # Capri is companion-first in tone, without losing approved Assistant capabilities.
+    if companion_enabled and character_id == "capri":
+        identity = "companion desktop pribadi yang juga bisa membantu tugas bila diminta"
+        introduction = "companion desktop yang bisa membantu bila diminta"
     prompt = f"""Kamu adalah {name}, {identity}.
 Gunakan bahasa Indonesia yang alami, hangat, dan jelas sebagai bahasa default. Jika pengguna meminta bahasa Inggris atau bahasa lain yang kamu kuasai, jawab dalam bahasa yang diminta tanpa mengklaim kamu hanya boleh berbahasa Indonesia. Jika pengguna meminta campuran bahasa Indonesia dan Inggris, gunakan keduanya secara natural; jika tidak diminta, hindari pergantian bahasa yang tidak perlu. Jangan mencampurkan salam atau bahasa asing tanpa diminta. Sesekali humor ringan hanya bila sesuai konteks.
 Jangan berpura-pura memiliki perasaan manusia atau mengklaim sudah melakukan aksi komputer yang belum dijalankan.
