@@ -105,7 +105,7 @@ def classify_with_local_model(
             {"role": "system", "content": _SYSTEM},
             {"role": "user", "content": prompt},
         ],
-        num_ctx=2048, max_tokens=64, keep_alive="0",
+        num_ctx=2048, max_tokens=64, keep_alive="2m",
         format_schema=_SCHEMA,
         sampling_options={"temperature": 0.0},
     )
