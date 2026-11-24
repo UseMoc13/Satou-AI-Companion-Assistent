@@ -33,6 +33,9 @@ def choose_mode(ai, target: str) -> str:
     """
     if not getattr(ai.settings, "dual_model_chat_enabled", False):
         raise ValueError("Dual-model chat belum diaktifkan di konfigurasi")
+    # H39-B3.27: two different manual routes cannot both own ordinary chat.
+    if target != "off" and getattr(getattr(ai, "_groq_chat_h39", None), "active", False):
+        raise ValueError("Matikan /groq-mode off sebelum memilih dual-mode lokal")
     if target == "off":
         ai._dual_model_session_active = False
         ai._dual_model_temporary_help = False
