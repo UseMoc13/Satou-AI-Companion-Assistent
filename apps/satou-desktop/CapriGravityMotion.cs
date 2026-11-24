@@ -49,16 +49,12 @@ internal sealed class CapriGravityMotion
         Floating = true;
     }
 
-    // Three deliberate high-screen releases within 15 seconds OR a 12% chance.
-    // Releasing an already-floating avatar maintains its locked state.
+    // Drag always cancels an existing floating lock. A fresh release
+    // either falls or enters a NEW lock from three high releases in 15s
+    // or a 12% sample. Passive floating never expires on a timer.
     internal bool Release(Point location, Size avatar, Rectangle monitor,
-        long now, double chance, bool wasFloating = false)
+        long now, double chance)
     {
-        if (wasFloating)
-        {
-            LockFloating();
-            return true;
-        }
         BeginFall(now);
         if (monitor.Width <= 0 || monitor.Height <= 0 ||
             location.X + avatar.Width / 2 < monitor.Left ||
