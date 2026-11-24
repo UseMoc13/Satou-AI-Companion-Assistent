@@ -46,6 +46,7 @@ _SOCIAL_QUESTION = re.compile(
     r"^\s*(?:"
     r"(?:kamu|capri|satou)\s+(?:sedang\s+apa|lagi\s+(?:apa|ngapain)|ngapain)"
     r"|apa\s+(?:sesuatu|hal)\s+yang\s+menarik"
+    r"|kenapa\s+kamu\s+(?:memilih|menyarankan)\s+game\s+itu"
     r"|(?:kalo|kalau)\s+(?:game\s+)?(?:serunya|enaknya)\s+(?:main\s+)?(?:apa|game\s+apa)"
     r"|game\s+apa\s+(?:yang\s+)?(?:seru|bagus)"
     r"|(?:kalo|kalau)\s+main\s+game\s+apa"
@@ -164,24 +165,69 @@ def social_context_guidance(history: list[dict], prompt: str) -> str:
     )
 
 
-def scoped_social_history(history: list[dict]) -> list[dict]:
-    """Social-only model-view history; retain user context, not old model claims.
+# Explicit conversational-reference questions only, never tool or fact queries.
+_CHOICE_FOLLOWUP = re.compile(
+    r"^\s*kenapa\s+kamu\s+(?:memilih|menyarankan)\s+game\s+itu\s*[?？!.]*\s*$",
+    re.IGNORECASE,
+)
+_UNSAFE_ASSISTANT_REFERENCE = re.compile(
+    r"\b(?:memproses|mengelola|ngelolain|mengoptimalkan|menyimpan|"
+    r"mencatat|mengubah|menjalankan|membuka|melihat|menyaksikan|"
+    r"database|memori|memory|layar|screen|kamera|"
+    r"file|folder|screenshot|token|password|"
+    r"www\.|https?://|sudah\s+(?:aku|saya)\s+)\b",
+    re.IGNORECASE,
+)
+_GAME_MENTION = re.compile(
+    r"\b(?:game|gim|main|bermain|cyberpunk|arknights|valorant|"
+    r"minecraft|stardew|genshin|celeste|hollow\s+knight)\b",
+    re.IGNORECASE,
+)
 
-    Prior assistant text may be ungrounded or repetitive, and is not evidence
-    of facts or actions. Keep up to four recent user utterances for continuity.
-    No change to stored memory, live history, or non-social assistant traffic.
+
+def scoped_social_history(history: list[dict], prompt: str = "") -> list[dict]:
+    """Minimal model-view history, with one safe conversational reference.
+
+    Keep four recent user utterances. For a narrow direct follow-up about the
+    assistant's *last game suggestion*, allow only the immediately preceding
+    short assistant answer if it is free of obvious unverified activity claims.
+    The answer is conversational context, never independent factual evidence.
+    The stored source history is unchanged. This does not grant tool access.
     """
     if not isinstance(history, list):
         return []
+    trailing = history[-12:]
     selected = [
         {"role": "user", "content": item["content"]}
-        for item in history[-12:]
+        for item in trailing
         if isinstance(item, dict)
         and item.get("role") == "user"
         and isinstance(item.get("content"), str)
         and item["content"].strip()
-    ]
-    return selected[-4:]
+    ][-4:]
+    if not isinstance(prompt, str) or not _CHOICE_FOLLOWUP.fullmatch(prompt):
+        return selected
+    # Only the most recent complete user/assistant pair. Older replies are
+    # not searched; we must not pull a distant unrelated model guess.
+    if len(trailing) < 2:
+        return selected
+    prev_user, prev_reply = trailing[-2:]
+    if not (
+        isinstance(prev_user, dict) and prev_user.get("role") == "user"
+        and isinstance(prev_reply, dict) and prev_reply.get("role") == "assistant"
+        and isinstance(prev_reply.get("content"), str)
+    ):
+        return selected
+    text = prev_reply["content"].strip()
+    if (
+        not text or len(text) > 240 or "\n" in text or "\r" in text
+        or _UNSAFE_ASSISTANT_REFERENCE.search(text)
+        or not _GAME_MENTION.search(text)
+        or re.search(r"(?m)^\s*(?:\d+[.)]|[-*]\s)", text)
+    ):
+        return selected
+    # Preserve the last user/assistant turn together, in chronological order.
+    return selected + [{"role": "assistant", "content": text}]
 
 
 def companion_first_prompt(name: str, memory: list[str] | None, *,
