@@ -257,6 +257,9 @@ class Settings:
     literal_file_evidence_enabled: bool = _flag("SATOU_LITERAL_FILE_EVIDENCE_ENABLED", False)
     # H39-C3: two-consent terminal-only local evidence explanation (OFF).
     evidence_aware_reply_enabled: bool = _flag("SATOU_EVIDENCE_AWARE_REPLY_ENABLED", False)
+    # H39-C3b: opt-in strict source-only review of LOCAL Qwen response.
+    # Existing C3a responses remain unchanged when this flag is off.
+    evidence_answer_grounding_enabled: bool = _flag("SATOU_EVIDENCE_ANSWER_GROUNDING_ENABLED", False)
     companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
     satou_chat_model: str = os.getenv("SATOU_MODEL_CHAT_SATOU", "").strip()
     capri_chat_model: str = os.getenv("SATOU_MODEL_CHAT_CAPRI", "").strip()
