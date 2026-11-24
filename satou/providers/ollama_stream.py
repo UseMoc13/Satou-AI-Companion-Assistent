@@ -9,16 +9,21 @@ import time
 from urllib.request import Request, urlopen
 from urllib.error import HTTPError, URLError
 
+from satou.providers.sampling import apply_sampling_options
+
 
 class StreamProviderError(RuntimeError):
     pass
 
 
 def stream_chat(client, model, messages, *, num_ctx=4096, max_tokens=128,
-                keep_alive="30m", cancel=None):
+                keep_alive="30m", cancel=None, sampling_options=None):
     payload = {
         "model": model, "messages": messages, "stream": True, "think": False,
-        "options": {"num_ctx": num_ctx, "num_predict": max_tokens},
+        "options": apply_sampling_options(
+            {"num_ctx": num_ctx, "num_predict": max_tokens},
+            sampling_options,
+        ),
         "keep_alive": keep_alive,
     }
     request = Request(
