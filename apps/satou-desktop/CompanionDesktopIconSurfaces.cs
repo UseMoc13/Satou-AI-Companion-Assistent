@@ -18,7 +18,7 @@ internal static class CompanionDesktopIconSurfaces
         ProcessVmWrite = 0x0020;
     private const uint MemCommitReserve = 0x3000, MemRelease = 0x8000,
         PageReadWrite = 0x04;
-    private const int MaximumIcons = 160;
+    private const int MaximumIcons = 400;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT { public int Left, Top, Right, Bottom; }
@@ -109,7 +109,7 @@ internal static class CompanionDesktopIconSurfaces
                     {
                         // A stalled Explorer must never block avatar redraw
                         // across the full icon collection.
-                        if (Environment.TickCount64 - started > 100) break;
+                        if (Environment.TickCount64 - started > 180) break;
                         if (!WriteProcessMemory(process, remote, request,
                             (UIntPtr)16, out var written) || written.ToUInt64() != 16)
                             break;
@@ -151,14 +151,15 @@ internal static class CompanionDesktopIconSurfaces
     }
 
     internal static bool TryCrossing(Screen screen, Rectangle horizontalBody,
-        int previousFeet, int nextFeet, long now, out Rectangle selected)
+        int previousFeet, int nextFeet, long now, out Rectangle selected,
+        int startingTolerance = 12)
     {
         selected = Rectangle.Empty;
         foreach (var icon in Snapshot(now))
         {
             if (!icon.IntersectsWith(screen.Bounds) ||
                 !CapriLandingGeometry.CrossesTop(icon, horizontalBody,
-                    previousFeet, nextFeet)) continue;
+                    previousFeet, nextFeet, startingTolerance)) continue;
             if (selected.IsEmpty || icon.Top < selected.Top)
                 selected = icon;
         }
