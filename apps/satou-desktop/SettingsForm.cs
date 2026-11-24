@@ -2529,6 +2529,33 @@ internal sealed class SettingsForm : Form
             "0% tidak pernah; 100% setiap interval. Default 45%.",
             0, 100, 1, current.CapriMicroGlitchChance,
             (p, v) => p with { CapriMicroGlitchChance = v });
+        panel.Controls.Add(TextLine("PELUANG SETIAP EFEK GLITCH", 30, true));
+        panel.Controls.Add(TextLine(
+            "Persentase tiap efek adalah peluang tersendiri setelah lolos peluang micro glitch global. Jika dua efek perch/laydown sama-sama terpilih, blink didahulukan.", 95));
+        Number("Idle glitch (%)",
+            "Sprite idle_blink_glitch.png saat Capri idle biasa.",
+            0, 100, 1, current.CapriIdleGlitchChance,
+            (p, v) => p with { CapriIdleGlitchChance = v });
+        Number("Floating idle glitch (%)",
+            "Sprite idle_blink_glitch.png saat Capri mengambang terkunci.",
+            0, 100, 1, current.CapriFloatingGlitchChance,
+            (p, v) => p with { CapriFloatingGlitchChance = v });
+        Number("Duduk / perch glitch (%)",
+            "Sprite perch_glitch.png / *_flipped sesuai arah Capri.",
+            0, 100, 1, current.CapriPerchGlitchChance,
+            (p, v) => p with { CapriPerchGlitchChance = v });
+        Number("Duduk / perch blink glitch (%)",
+            "Sprite perch_blink_glitch.png / *_flipped; prioritas ketika terpilih.",
+            0, 100, 1, current.CapriPerchBlinkGlitchChance,
+            (p, v) => p with { CapriPerchBlinkGlitchChance = v });
+        Number("Berbaring / laydown glitch (%)",
+            "Sprite laydown_glitch.png / *_flipped jika pose tersedia.",
+            0, 100, 1, current.CapriLaydownGlitchChance,
+            (p, v) => p with { CapriLaydownGlitchChance = v });
+        Number("Berbaring / laydown blink glitch (%)",
+            "Sprite laydown_blink_glitch.png / *_flipped, khusus saat berbaring.",
+            0, 100, 1, current.CapriLaydownBlinkGlitchChance,
+            (p, v) => p with { CapriLaydownBlinkGlitchChance = v });
         panel.Controls.Add(TextLine("GLITCH SAAT IDLE", 30, true));
         Number("Peluang glitch timer (%)", "0 = tidak pernah; 100 = setiap kesempatan valid.", 0, 100, 1, current.SceneGlitchChance, (p, v) => p with { SceneGlitchChance = v });
         Toggle("Glitch otomatis",
