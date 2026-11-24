@@ -218,9 +218,10 @@ internal static class CompanionWindowSurfaces
         int edgeMode, Point offset, out Point position)
     {
         position = Point.Empty;
-        if (!TryBounds(handle, out Rectangle bounds) ||
-            !CompanionScenePolicy.EligibleWindow(bounds,
-                screen.Bounds, IsZoomed(handle))) return false;
+        // The window was validated before seating. During an OS move or
+        // resize, its bounds can temporarily cross an Eligibility boundary.
+        // Do not detach Capri because a valid supporting HWND is in motion.
+        if (!TryBounds(handle, out Rectangle bounds)) return false;
         int targetCenter = edgeMode switch {
             1 => bounds.Left + 10,
             2 => bounds.Right - 10,
