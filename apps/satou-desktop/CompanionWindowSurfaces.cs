@@ -229,6 +229,49 @@ internal static class CompanionWindowSurfaces
         }
     }
 
+    // Bounded, geometry-only gravity collision against visible app titlebars.
+    // It does not inspect window titles, UI content, files, or the screen.
+    internal static bool TryGravityLedge(Screen screen, int bodyCenterX,
+        int previousFeet, int proposedFeet, out IntPtr handle, out int ledgeTop)
+    {
+        handle = IntPtr.Zero;
+        ledgeTop = int.MaxValue;
+        if (proposedFeet < previousFeet) return false;
+        IntPtr nearest = IntPtr.Zero;
+        int nearestTop = int.MaxValue;
+        int visited = 0;
+        try
+        {
+            EnumWindows((candidate, _) =>
+            {
+                if (++visited > 160) return false;
+                if (!TryBounds(candidate, out var bounds) ||
+                    !CompanionScenePolicy.EligibleWindow(bounds, screen.Bounds,
+                        IsZoomed(candidate))) return true;
+                GetWindowThreadProcessId(candidate, out uint pid);
+                if (pid == (uint)Environment.ProcessId) return true;
+                if (bodyCenterX < bounds.Left + 12 ||
+                    bodyCenterX >= bounds.Right - 12) return true;
+                if (bounds.Top + 3 < previousFeet ||
+                    bounds.Top - 3 > proposedFeet) return true;
+                if (bounds.Top < nearestTop)
+                {
+                    nearestTop = bounds.Top;
+                    nearest = candidate;
+                }
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or
+            EntryPointNotFoundException or System.ComponentModel.Win32Exception)
+        {
+            return false;
+        }
+        handle = nearest;
+        ledgeTop = nearestTop;
+        return nearest != IntPtr.Zero;
+    }
+
     // Explicit drag-and-drop only. Choose the closest eligible ledge to
     // the drop, not an arbitrary random application.
     internal static bool TryDropWindow(Screen screen, int bodyX, int feetY,
