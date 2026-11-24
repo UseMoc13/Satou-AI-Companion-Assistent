@@ -321,6 +321,32 @@ class ExplicitPublicConceptTests(unittest.TestCase):
         handle_groq_command("/groq-concept off", ai, emit=out.append)
         self.assertFalse(state(ai).public_concept_active)
 
+    def test_invalid_public_response_fails_closed_to_qwen(self):
+        ai = AssistantFake()
+        current = state(ai)
+        current.active = True
+        current.public_concept_active = True
+        answer, backend = process_typed_turn(
+            ai, "Apa fungsi kamera?",
+            concept_cloud=lambda messages: {"unexpected": "no answer"},
+            now=100,
+        )
+        self.assertEqual((answer, backend),
+                         ("Jawaban Qwen lokal.", "qwen-local-invalid_response"))
+        self.assertEqual(current.public_concept_successes, 0)
+        self.assertEqual(current.history, [])
+        self.assertEqual(current.cooldown_until, 130)
+
+    def test_no_network_preview_and_public_catalog_contract(self):
+        from scripts.preview_groq_public_concepts_h39 import main
+        results = []
+        with patch("urllib.request.urlopen",
+                   side_effect=AssertionError("HTTP not permitted")):
+            self.assertEqual(main(emit=results.append), 0)
+        self.assertIn("approved=4/4", results[-1])
+        self.assertIn("rejected_edges=4/4", results[-1])
+        self.assertNotIn("PRIVATE-LOCAL-HISTORY", "\\n".join(results))
+
     def test_provider_403_is_categorized_without_exposing_contents(self):
         def block(request, timeout):
             raise HTTPError(
