@@ -146,7 +146,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
     internal bool DrawModernShadowAura(Graphics g, long now, long elapsedMs,
         int displayHeight, int windowWidth, int windowHeight,
         bool flipHorizontal, bool floating,
-        string color, int opacity, int layers)
+        string color, int opacity, int layers, int offsetX, int offsetY)
     {
         if (!Clips.TryGetValue("idle", out var clip) ||
             Get("idle", clip) is not { } image || opacity <= 0) return false;
@@ -161,7 +161,8 @@ internal sealed class CapriDesktopAnimations : IDisposable
             Math.Max(1, (int)Math.Round(clip.CellWidth * scale)),
             Math.Max(1, (int)Math.Round(384f * scale)));
         return DrawShadowLayers(g, image, source, dest,
-            flipHorizontal, now, floating, color, opacity, layers);
+            flipHorizontal, now, floating, color, opacity, layers,
+            offsetX, offsetY);
     }
 
     // Use the matching native frame for drag/perch/walk. Drag DANGLE
@@ -195,18 +196,23 @@ internal sealed class CapriDesktopAnimations : IDisposable
         var source = new Rectangle((int)(index % columns) * cellWidth,
             (int)(index / columns) * clip.CellHeight, cellWidth, clip.CellHeight);
         return DrawShadowLayers(g, image, source, dest,
-            flipHorizontal, now, floating, color, opacity, layers);
+            flipHorizontal, now, floating, color, opacity, layers,
+            CapriShadowStyle.DefaultOffsetX, CapriShadowStyle.DefaultOffsetY);
     }
 
     private static bool DrawShadowLayers(Graphics g, Bitmap sourceBitmap,
         Rectangle source, Rectangle originalDest, bool flip,
-        long now, bool floating, string colorHex, int opacity, int layers)
+        long now, bool floating, string colorHex, int opacity, int layers,
+        int offsetX, int offsetY)
     {
-        if (!CapriShadowStyle.Valid(colorHex, opacity, layers) || opacity == 0)
+        if (!CapriShadowStyle.Valid(colorHex, opacity, layers,
+            offsetX, offsetY) || opacity == 0)
             return false;
         for (int layer = layers - 1; layer >= 0; layer--)
         {
-            Point offset = CapriGravityMotion.ShadowTrail(now, floating, layer);
+            Point offset = floating
+                ? CapriShadowStyle.TrailOffset(now, layer, offsetX, offsetY)
+                : new Point(offsetX, offsetY);
             var destination = new Rectangle(
                 originalDest.X + offset.X, originalDest.Y + offset.Y,
                 originalDest.Width, originalDest.Height);
