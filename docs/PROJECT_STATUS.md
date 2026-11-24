@@ -1,3 +1,17 @@
+### V4 smoke build correction (2026-11-25)
+
+Owner Windows results: main desktop `.NET` build passed and Python H21
+full `2,898` tests passed (`3` skipped), but the V4 C# smoke suite
+**did not run**: compiler error `CS1069` for `ColorMatrix` in
+`CapriShadowStyle.cs`. The smoke csproj was targeting `net10.0`
+without the Windows Forms/GDI reference. The same V4 branch now sets
+`net10.0-windows`, `UseWindowsForms=true`,
+`EnableWindowsTargeting=true`, and reconciles the narrow-edge
+swept-collision synthetic assertion with an 8px overlap threshold.
+Windows rerun and visual acceptance remain pending.
+
+---
+
 ## Avatar V4 — Stable Perching, Swept Contact and Shadow Pixel Tests (2026-11-25; Windows QA pending)
 
 User's V3 Windows run: `.NET` build succeeded; desktop smoke **456/456**
