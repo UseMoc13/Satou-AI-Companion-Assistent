@@ -25,9 +25,9 @@ _PUBLIC_DEVICE_HINT = (
     "atau hasil tool pada giliran ini. Jangan mengaku telah melihatnya. "
     "Jangan menebak apakah perangkat pengguna HP atau PC, posisi ikon, "
     "notifikasi, aplikasi, kejadian keamanan, atau isi tampilan. "
-    "Jelaskan konsep umum bila relevan, lalu nyatakan dengan ringkas bahwa "
-    "kondisi aktual belum dapat dipastikan tanpa pemeriksaan terpisah "
-    "yang diminta dan diizinkan pengguna."
+    "Jelaskan konsep umum bila relevan dalam 2-3 kalimat tanpa daftar "
+    "spekulasi; kondisi aktual belum dapat dipastikan tanpa pemeriksaan "
+    "terpisah yang diminta dan diizinkan pengguna."
 )
 
 # Strict diagnostics: narrow examples that are observable in real transcripts.
