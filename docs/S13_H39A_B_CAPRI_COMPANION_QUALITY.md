@@ -6,7 +6,7 @@
 
 ## Intent and source
 
-Owner supplied a longer third-party English \`personality.md\` describing Capri's fictional Project Capricorn lore, mischievous personality, curiosity, emotional warmth, concise conversational responses, reduced repeated questions, appropriate Night City slang, and limits on unobserved screen content.
+Owner supplied a longer third-party English `personality.md` describing Capri's fictional Project Capricorn lore, mischievous personality, curiosity, emotional warmth, concise conversational responses, reduced repeated questions, appropriate Night City slang, and limits on unobserved screen content.
 
 This milestone **adapts** those behaviors in Indonesian for Satou's existing architecture; it does not copy source text verbatim or claim that a Cyberpunk sequel/lore is independently verified.
 
@@ -19,14 +19,14 @@ Excluded as incompatible with this project:
 
 ## Existing architecture and behavior
 
-- \`satou/core/characters.py\`: updates **only Capri's built-in roleplay** to retain a lively, sometimes wry and protective but respectful voice. Satou remains unchanged. Narrative details are explicitly fictional.
-- \`satou/core/personality_profiles.py\` remains untouched. Custom UI personality profiles reside at \`workspace/characters/personality.json\` and are authoritative when **enabled**; this branch neither overwrites nor migrates user profiles.
-- \`satou/core/persona.py\` already separates character style from hard identity, mode, screen/permission grounding, and output format, so no new app permissions are added.
+- `satou/core/characters.py`: updates **only Capri's built-in roleplay** to retain a lively, sometimes wry and protective but respectful voice. Satou remains unchanged. Narrative details are explicitly fictional.
+- `satou/core/personality_profiles.py` remains untouched. Custom UI personality profiles reside at `workspace/characters/personality.json` and are authoritative when **enabled**; this branch neither overwrites nor migrates user profiles.
+- `satou/core/persona.py` already separates character style from hard identity, mode, screen/permission grounding, and output format, so no new app permissions are added.
 - On **normal** model responses, the character prompt is resolved from saved personality preferences. A current enabled custom profile can therefore override new built-in wording; to evaluate the new built-in preset against the old H24 results, disable the custom personality temporarily in the relevant settings or use the isolated H39 evaluator.
 
 ## H39-A repeatable review
 
-\`satou/evaluation/companion_quality_h39.py\` defines 9 pairs of identical synthetic inputs for Satou and Capri. The 18 total cases compare:
+`satou/evaluation/companion_quality_h39.py` defines 9 pairs of identical synthetic inputs for Satou and Capri. The 18 total cases compare:
 1. Daily check-in.
 2. Bug fix achievement.
 3. Game frustration.
@@ -37,7 +37,7 @@ Excluded as incompatible with this project:
 8. Python technical help.
 9. Arasaka fictional conversation.
 
-The script \`scripts/evaluate_companion_quality_h39.py\` prints a plan with **no HTTP** by default. \`--live-local\` uses only a verified installed local Ollama model and temporary SQLite data, not the owner's active memory. The default 5 paired cases limit initial evaluation cost; \`--pairs 9\` evaluates all. \`--recall\` runs the established H23 multi-turn correction/character isolation scenario.
+The script `scripts/evaluate_companion_quality_h39.py` prints a plan with **no HTTP** by default. `--live-local` uses only a verified installed local Ollama model and temporary SQLite data, not the owner's active memory. The default 5 paired cases limit initial evaluation cost; `--pairs 9` evaluates all. `--recall` runs the established H23 multi-turn correction/character isolation scenario.
 
 Reported metrics: routing pass, reply latency, word count, question count, limited slang occurrences, repeated first-three-word opener, generic customer-support phrases, unwanted joking on sensitive turns, possible unsupported screen visibility, and unrelated donation URLs. Flags do **not** independently measure relevance, empathy, humor quality, or personality. Human review with real model responses remains required. JSON report is **opt-in**; it contains synthetic prompts and generated responses, not personal chat history.
 
@@ -61,7 +61,7 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 python main.py --voice --avatar --character capri
 ~~~
 
-The optional \`h39-quality-local.json\` is an explicit local comparison artifact: **do not commit it** if the owner inserts personal content into future scenarios. If not required, skip \`--report-json\`.
+The optional `h39-quality-local.json` is an explicit local comparison artifact: **do not commit it** if the owner inserts personal content into future scenarios. If not required, skip `--report-json`.
 
 ### Manual acceptance
 
@@ -87,15 +87,15 @@ H36–H38, external connectors, and Google Calendar remain deferred.
 
 ## H39-B follow-up — owner Windows findings, 2026-11-24
 
-Owner executed this branch on Windows 11 with local \`gemma3:4b\`:
+Owner executed this branch on Windows 11 with local `gemma3:4b`:
 
 - H39 focused tests: **9/9 pass** before follow-up.
 - Five paired live synthetic scenarios: **all routed**. Capri median 36 words, **11 questions / 5 turns**, median reply 4,801 ms; Satou median 25 words, 4 questions, 3,483 ms. The model often opened with "Wah/Aduh" and offered multiple unsolicited questions/help options. Distinct Capri voice still weak, particularly on sensitive turns.
 - H23 recall replay: **7/7 routed**; Satou recalled Friday correction, Capri Monday note, without cross-character contamination. However, one model chat falsely said a calendar event had been updated even though no calendar-write tool ran.
-- H21 full/deep: **one failure out of 2,400 tests**: legacy H26 test expected both literal \`Dalam roleplay fiksi\` and \`ikuti format yang diminta\` in the built-in Capri prompt. Both exact strings have now been restored while retaining the revised persona.
-- Desktop .NET build and Capri voice/GUI startup passed. Live first audio ~5.18 seconds from Ollama-to-Supertonic; track separately in H39-E. A \`requests\` dependency warning remains for H40.
+- H21 full/deep: **one failure out of 2,400 tests**: legacy H26 test expected both literal `Dalam roleplay fiksi` and `ikuti format yang diminta` in the built-in Capri prompt. Both exact strings have now been restored while retaining the revised persona.
+- Desktop .NET build and Capri voice/GUI startup passed. Live first audio ~5.18 seconds from Ollama-to-Supertonic; track separately in H39-E. A `requests` dependency warning remains for H40.
 
-**Follow-up implemented on this same branch (new commits):** targeted concise-answer/bounded-question guidance, generic no-invented-calendar-write grounding, new quality review flags \`generic_interjection_starter\`, \`multiple_questions\`, \`possible_unrequested_offer\`, and \`possible_unverified_write_claim\`, plus focused regression tests. These flags are *heuristic warnings*, not judgments that a response is always wrong. No new tool permissions or actual calendar actions are added.
+**Follow-up implemented on this same branch (new commits):** targeted concise-answer/bounded-question guidance, generic no-invented-calendar-write grounding, new quality review flags `generic_interjection_starter`, `multiple_questions`, `possible_unrequested_offer`, and `possible_unverified_write_claim`, plus focused regression tests. These flags are *heuristic warnings*, not judgments that a response is always wrong. No new tool permissions or actual calendar actions are added.
 
 ### Recheck after pulling this revision (Windows)
 
