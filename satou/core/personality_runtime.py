@@ -14,7 +14,7 @@ from satou.core.characters import character_profile
 _SOCIAL_PREFIX = re.compile(
     r"^\s*(?:"
     r"(?:halo|hai|hey|hei|pagi|malam|selamat\s+(?:pagi|malam))\b"
-    r"|(?:aku|gue|gw|saya)\s+(?:"
+    r"|(?:kebetulan\s+)?(?:aku|gue|gw|saya)\s+(?:"
     r"baru|barusan|tadi|akhirnya|berhasil|kalah|capek|lelah|"
     r"sedih|kesal|senang|bosan|jenuh|"
     r"(?:lagi|sedang)\s+(?:sedih|capek|kesal|senang|bosan|jenuh)"
@@ -45,6 +45,7 @@ _BLOCKED = re.compile(
 _SOCIAL_QUESTION = re.compile(
     r"^\s*(?:"
     r"(?:kamu|capri|satou)\s+(?:sedang\s+apa|lagi\s+(?:apa|ngapain)|ngapain)"
+    r"|apa\s+(?:sesuatu|hal)\s+yang\s+menarik"
     r"|(?:kalo|kalau)\s+(?:game\s+)?(?:serunya|enaknya)\s+(?:main\s+)?(?:apa|game\s+apa)"
     r"|game\s+apa\s+(?:yang\s+)?(?:seru|bagus)"
     r"|(?:kalo|kalau)\s+main\s+game\s+apa"
@@ -123,6 +124,46 @@ def recent_opener_guidance(history: list[dict]) -> str:
     )
 
 
+# Only a small, closed vocabulary of social intentions is inferred from
+# history. Never embed raw user messages or assistant replies into these hints.
+_IDEA_FOLLOWUP = re.compile(
+    r"^\s*apa\s+(?:sesuatu|hal)\s+yang\s+menarik\s*[?？!.]*\s*$",
+    re.IGNORECASE,
+)
+_BOREDOM = re.compile(r"\b(?:bosan|jenuh|gabut)\b", re.IGNORECASE)
+_GAME = re.compile(r"\b(?:game|gim|permainan|arknights)\b", re.IGNORECASE)
+
+
+def social_context_guidance(history: list[dict], prompt: str) -> str:
+    """Bounded continuity hint from the current character's prior user turns."""
+    opener = recent_opener_guidance(history)
+    if not isinstance(history, list) or not isinstance(prompt, str):
+        return opener
+    if not _IDEA_FOLLOWUP.fullmatch(prompt):
+        return opener
+    user_turns = [
+        turn.get("content", "") for turn in history[-12:]
+        if isinstance(turn, dict) and turn.get("role") == "user"
+        and isinstance(turn.get("content"), str)
+    ][-4:]
+    if not any(_BOREDOM.search(turn) for turn in user_turns):
+        return opener
+    topic = (
+        "Bila topik game sudah muncul, sambungkan dengan satu ide game konkret "
+        "tanpa mengklaim minat pengguna yang belum diketahui. "
+        if any(_GAME.search(turn) for turn in user_turns) else
+        "Berikan satu ide santai yang bisa dicoba sekarang, bukan kategori umum. "
+    )
+    return opener + (
+        "\nKONTEKS SOSIAL GILIRAN INI: Pengguna tadi menyampaikan kebosanan "
+        "dan sekarang meminta ide. Tanggapi sebagai kelanjutan obrolan, "
+        + topic +
+        "Jangan membuat daftar bernomor atau bertanya berulang. "
+        "Jangan mengaku melakukan pencarian, memproses data, "
+        "atau menjalankan tool tanpa hasil nyata."
+    )
+
+
 def companion_first_prompt(name: str, memory: list[str] | None, *,
                            character_id: str, use_saved_style: bool = True) -> str:
     """Small social-only system prompt. Behavioral style first; guardrails after.
@@ -177,7 +218,8 @@ def companion_first_prompt(name: str, memory: list[str] | None, *,
         "dari respons sebelumnya. Hindari mengawali dengan seruan seperti "
         "Wah atau Aduh; mulailah dari detail yang benar-benar khas. "
         "Saat pengguna bosan, cukup respons seperti teman, bukan membuat "
-        "menu aktivitas yang tidak diminta. Jika ditanya game seru, "
+        "menu aktivitas yang tidak diminta. Jika diminta ide, beri satu contoh "
+        "spesifik yang terkait konteks, bukan kategori umum. Jika ditanya game seru, "
         "pilih satu rekomendasi konkret dengan alasan singkat, bukan "
         "daftar panjang dan pertanyaan penutup. Saat ditanya apa yang "
         "sedang kamu lakukan, cukup jawab tentang percakapan saat ini; "
