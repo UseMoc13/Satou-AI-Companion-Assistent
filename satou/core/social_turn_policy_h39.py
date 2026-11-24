@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import re
 
-_GREETING = re.compile(r"^(?:halo|hai|hei|hey|pagi|selamat\s+(?:pagi|siang|sore|malam))\b", re.I)
 _SIMPLE_GREETING = re.compile(
     r"^(?:halo|hai|hei|hey|pagi|selamat\s+(?:pagi|siang|sore|malam))"
     r"(?:[!,. ]+(?:satou|capri))?[!,. ]*$", re.I,
@@ -17,6 +16,10 @@ _BORED = re.compile(r"\b(?:bosan|gabut|jenuh)\b", re.I)
 _SELF = re.compile(r"\b(?:aku|saya|gue|gw|gua|ku|lagi|sedang|temani|nemenin)\b", re.I)
 _NEWS = re.compile(r"\b(?:selesai|beres|kelar|berhasil|rampung)\b", re.I)
 _NEWS_CONTEXT = re.compile(r"\b(?:tugas|kuliah|kerjaan|kerja|proyek|project|coding|bug|ujian)\b", re.I)
+_TOPIC_MENU = re.compile(
+    r"\b(?:kalau\s+mau|bisa\s+juga|mau\s+(?:bahas|ngobrol)|"
+    r"pilih\s+(?:salah\s+satu|topik)|kita\s+ngobrol\s+tentang)\b", re.I
+)
 _REPEATED_PROMPT = re.compile(
     r"\b(?:apa\s+kabar|ada\s+yang\s+bisa|mau\s+(?:ngobrol|bahas|cerita)|"
     r"apa\s+yang\s+(?:mau|ingin)\s+dibahas|film\s+atau\s+game)\b",
@@ -42,9 +45,8 @@ def social_turn_type(text: str, *, character_id: str) -> str:
     ):
         return "ordinary"
     other_name = "capri" if character_id == "satou" else "satou"
-    if (_GREETING.match(stripped)
-            and re.search(r"\b" + other_name + r"\b", stripped, re.I)
-            and len(stripped) <= 80):
+    if (_SIMPLE_GREETING.fullmatch(stripped)
+            and re.search(r"\b" + other_name + r"\b", stripped, re.I)):
         return "wrong_greeting"
     if _BORED.search(stripped) and _SELF.search(stripped) and "?" not in stripped:
         return "boredom"
@@ -76,6 +78,22 @@ _PUBLIC_HINTS = {
 }
 
 
+def local_character_identity_reply(text: str, *, character_id: str) -> str | None:
+    """Only correct a short, exact wrong-character greeting locally.
+
+    The wrong name never enters cloud conversation history, preventing the
+    model from mistaking that character name for the user's name later.
+    All other inputs pass through their normal model/privacy pathways.
+    """
+    if social_turn_type(text, character_id=character_id) != "wrong_greeting":
+        return None
+    if character_id == "capri":
+        return "Hei! Aku Capri, bukan Satou 😄 Senang kamu mampir."
+    if character_id == "satou":
+        return "Hei, aku Satou, bukan Capri. Senang kamu di sini."
+    return None
+
+
 def public_turn_hint(text: str, *, character_id: str,
                      previous_assistant: str = "") -> str:
     """Only pre-authored public instructions, never quotes from user input."""
@@ -102,6 +120,9 @@ def social_reply_review(text: str, reply: str, *,
             flags.append("generic_followup")
         if kind == "boredom" and reply.count("?") >= 2:
             flags.append("multiple_questions")
+        if (kind == "boredom" and _TOPIC_MENU.search(reply)
+                and ("?" in reply or " atau " in reply.lower())):
+            flags.append("topic_menu")
     if kind == "wrong_greeting" and character_id.lower() not in reply.lower():
         flags.append("missing_name_correction")
     return tuple(flags)
