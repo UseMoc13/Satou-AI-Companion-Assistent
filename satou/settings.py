@@ -251,6 +251,8 @@ class Settings:
     qwen_device_grounding_enabled: bool = _flag("SATOU_QWEN_DEVICE_GROUNDING_ENABLED", False)
     # H39-C1: opt-in one-turn trusted workspace listing receipts; no cloud.
     workspace_receipts_enabled: bool = _flag("SATOU_WORKSPACE_RECEIPTS_ENABLED", False)
+    # H39-C2a: independent opt-in for bounded, local file-content receipts.
+    file_content_receipts_enabled: bool = _flag("SATOU_FILE_CONTENT_RECEIPTS_ENABLED", False)
     companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
     satou_chat_model: str = os.getenv("SATOU_MODEL_CHAT_SATOU", "").strip()
     capri_chat_model: str = os.getenv("SATOU_MODEL_CHAT_CAPRI", "").strip()
