@@ -22,6 +22,7 @@ internal sealed class ProductivityWorkspace : IDisposable
     private readonly Dictionary<string, ProductivityPage> pages =
         new(StringComparer.Ordinal);
     private bool disposed;
+    private ProductivityTabDrag? activeDrag;
 
     internal ProductivityWorkspace(Func<string, int, int, string?> request,
                                    Func<Rectangle> avatarBounds)
@@ -42,6 +43,32 @@ internal sealed class ProductivityWorkspace : IDisposable
     };
 
     internal IEnumerable<string> Categories => AllowedCategories;
+
+    // Drag/drop uses a temporary random text token instead of serializing
+    // .NET controls through Windows OLE. External text cannot move a tab.
+    internal string? BeginTabDrag(string category, ProductivityForm source)
+    {
+        if (disposed || !windows.Contains(source) || !source.HasCategory(category))
+            return null;
+        string token = "satou-productivity-tab:" + Guid.NewGuid().ToString("N");
+        activeDrag = new ProductivityTabDrag(token, source, category);
+        return token;
+    }
+
+    internal ProductivityTabDrag? ResolveTabDrag(IDataObject? data)
+    {
+        if (disposed || activeDrag == null || data == null) return null;
+        string? token = data.GetDataPresent(DataFormats.UnicodeText)
+            ? data.GetData(DataFormats.UnicodeText) as string : null;
+        token ??= data.GetDataPresent(DataFormats.Text)
+            ? data.GetData(DataFormats.Text) as string : null;
+        return token == activeDrag.Token ? activeDrag : null;
+    }
+
+    internal void EndTabDrag(string token)
+    {
+        if (activeDrag?.Token == token) activeDrag = null;
+    }
 
     internal IReadOnlyList<ProductivityForm> OtherWindows(ProductivityForm source) =>
         windows.Where(w => w != source && !w.IsDisposed && w.TabCount > 0)
@@ -141,6 +168,8 @@ internal sealed class ProductivityWorkspace : IDisposable
         foreach (var category in categories)
             pages.Remove(category);
         windows.Remove(source);
+        foreach (var window in windows.ToArray())
+            if (!window.IsDisposed) window.RefreshWindowActions();
     }
 
     internal void ApplyResult(string requestId, JsonElement payload)
@@ -161,6 +190,7 @@ internal sealed class ProductivityWorkspace : IDisposable
         }
         windows.Clear();
         pages.Clear();
+        activeDrag = null;
     }
 
     public void Dispose()
@@ -195,12 +225,14 @@ internal sealed class ProductivityWorkspace : IDisposable
             Math.Clamp(x, area.Left, Math.Max(area.Left, area.Right - host.Width)),
             Math.Clamp(y, area.Top, Math.Max(area.Top, area.Bottom - host.Height)));
         windows.Add(host);
+        foreach (var window in windows.ToArray())
+            if (!window.IsDisposed) window.RefreshWindowActions();
         return host;
     }
 }
 
 internal sealed record ProductivityTabDrag(
-    ProductivityWorkspace Workspace, ProductivityForm Source, string Category);
+    string Token, ProductivityForm Source, string Category);
 
 /// <summary>
 /// Independent native window with detachable / mergeable tabs.
@@ -382,6 +414,8 @@ internal sealed class ProductivityForm : Form
             page.EnsureLoaded();
     }
 
+    internal void RefreshWindowActions() => UpdateCaption();
+
     private void UpdateCaption()
     {
         int n = TabCount;
@@ -532,8 +566,17 @@ internal sealed class ProductivityForm : Form
         string category = dragCategory;
         dragCategory = null;
         dragCancelled = false;
-        var result = tabControl.DoDragDrop(
-            new ProductivityTabDrag(workspace, this, category), DragDropEffects.Move);
+        string? token = workspace.BeginTabDrag(category, this);
+        if (token == null) return;
+        DragDropEffects result;
+        try
+        {
+            result = tabControl.DoDragDrop(token, DragDropEffects.Move);
+        }
+        finally
+        {
+            workspace.EndTabDrag(token);
+        }
         // Drop outside any Productivity window -> detach like a browser tab.
         // Escape cancels safely without detaching.
         if (result == DragDropEffects.None && !dragCancelled &&
@@ -543,9 +586,7 @@ internal sealed class ProductivityForm : Form
 
     private void AcceptTabDrag(object? sender, DragEventArgs e)
     {
-        if (e.Data?.GetDataPresent(typeof(ProductivityTabDrag)) != true ||
-            e.Data.GetData(typeof(ProductivityTabDrag)) is not ProductivityTabDrag item ||
-            !ReferenceEquals(item.Workspace, workspace) ||
+        if (workspace.ResolveTabDrag(e.Data) is not { } item ||
             item.Source.IsDisposed || !item.Source.HasCategory(item.Category))
         {
             e.Effect = DragDropEffects.None;
@@ -557,8 +598,7 @@ internal sealed class ProductivityForm : Form
 
     private void DropTab(object? sender, DragEventArgs e)
     {
-        if (e.Data?.GetData(typeof(ProductivityTabDrag)) is not ProductivityTabDrag item ||
-            !ReferenceEquals(item.Workspace, workspace) ||
+        if (workspace.ResolveTabDrag(e.Data) is not { } item ||
             item.Source.IsDisposed || !item.Source.HasCategory(item.Category))
             return;
         if (item.Source != this)
