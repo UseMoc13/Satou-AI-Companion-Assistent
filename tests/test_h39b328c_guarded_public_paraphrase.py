@@ -89,6 +89,16 @@ class GuardedParaphraseTests(unittest.TestCase):
         self.assertEqual(resolve_public_paraphrase("apa itu screenshot?"),
                          "Apa itu screenshot?")
 
+    def test_offline_preview_does_not_call_network_or_access_private_sources(self):
+        from scripts.preview_public_paraphrases_h39 import main
+        lines = []
+        with patch("urllib.request.urlopen",
+                   side_effect=AssertionError("No live HTTP in preview")):
+            self.assertEqual(main(emit=lines.append), 0)
+        self.assertIn("mapped=9/9", lines[-1])
+        self.assertIn("rejected=6/6", lines[-1])
+        self.assertNotIn("PRIVATE-SQLITE-PROFILE", "\\n".join(lines))
+
     def test_unsafe_context_private_text_injection_and_long_strings_fail_closed(self):
         bad = (
             "Jelaskan screenshot ini.",
