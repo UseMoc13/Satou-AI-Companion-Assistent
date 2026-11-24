@@ -236,3 +236,8 @@ class Settings:
     companion_enabled: bool = _flag("SATOU_COMPANION_ENABLED", True)
     satou_chat_model: str = os.getenv("SATOU_MODEL_CHAT_SATOU", "").strip()
     capri_chat_model: str = os.getenv("SATOU_MODEL_CHAT_CAPRI", "").strip()
+    # H39-B3 opt-in local conversational style experiment.
+    # "legacy" is the unchanged production path; "experiment" is social-only.
+    personality_runtime_mode: str = os.getenv(
+        "SATOU_PERSONALITY_RUNTIME", "legacy"
+    ).strip().lower()
