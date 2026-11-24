@@ -2396,6 +2396,11 @@ internal sealed class SettingsForm : Form
         Facing("Arah hadap", p => p.CapriPerchWindowFacing,
             (p, v) => p with { CapriPerchWindowFacing = v });
         Preview("perch-window", "Uji pose acak");
+        panel.Controls.Add(TextLine("DUDUK · FILE / ICON DESKTOP", 30, true));
+        Number("Offset X ikon", "Minus kiri, plus kanan; hanya untuk pijakan file/icon Explorer.",
+            -200, 200, p => p.CapriPerchIconX, (p, v) => p with { CapriPerchIconX = v });
+        Number("Offset Y ikon", "Minus naik, plus turun; agar pose duduk tepat di puncak ikon.",
+            -200, 200, p => p.CapriPerchIconY, (p, v) => p with { CapriPerchIconY = v });
         panel.Controls.Add(TextLine("BERBARING · JENDELA", 30, true));
         Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
             -200, 200, p => p.CapriLaydownWindowX, (p, v) => p with { CapriLaydownWindowX = v });
@@ -2416,6 +2421,7 @@ internal sealed class SettingsForm : Form
                 CapriPerchTaskbarX = 0, CapriPerchTaskbarY = 0,
                 CapriLaydownTaskbarX = 0, CapriLaydownTaskbarY = 0,
                 CapriPerchWindowX = 0, CapriPerchWindowY = 0,
+                CapriPerchIconX = 0, CapriPerchIconY = 0,
                 CapriLaydownWindowX = 0, CapriLaydownWindowY = 0,
                 CapriPerchWindowInset = 100, CapriLaydownWindowInset = 160,
                 CapriPerchWindowFacing = 1, CapriLaydownWindowFacing = 1
