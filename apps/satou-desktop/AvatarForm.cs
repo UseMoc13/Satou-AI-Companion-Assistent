@@ -165,6 +165,7 @@ public sealed class AvatarForm : Form
     private int windowSeatLocalX;
     private bool windowSeatIsFolder;
     private Rectangle windowSeatPreviousBounds = Rectangle.Empty;
+    private long windowSeatLastMovedAt = -1;
     private bool restVisualSuppressed;
     private bool restOcclusionPaused;
     private Rectangle[] restOcclusionClips = Array.Empty<Rectangle>();
@@ -313,10 +314,17 @@ public sealed class AvatarForm : Form
             OpenRadialMenu(rightPressScreen);
         };
         windowFollowTimer.Tick += (_, _) => {
-            if (!CapriPhysicsActive || !WindowRest || dragging || closing ||
-                !Visible || !CompanionWindowSurfaces.TryBounds(sceneWindow, out var ledge))
+            if (!CapriPhysicsActive || !WindowRest || dragging || closing || !Visible)
                 return;
-            UpdateAttachedWindowPosition(ledge);
+            long now = Environment.TickCount64;
+            if (CapriSeatStabilityPolicy.ReleaseOnMinimize(
+                    CompanionWindowSurfaces.AttachedWindowMinimized(sceneWindow)))
+            {
+                ReleaseMinimizedWindowSeat(now);
+                return;
+            }
+            if (CompanionWindowSurfaces.TryBounds(sceneWindow, out var ledge))
+                UpdateAttachedWindowPosition(ledge);
         };
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
@@ -561,9 +569,14 @@ public sealed class AvatarForm : Form
             (previousBehavior.CapriPerchFacingMode != preferences.CapriPerchFacingMode ||
              previousBehavior.CapriPerchWindowEdgeMode != preferences.CapriPerchWindowEdgeMode))
         {
-            lastFacingDirection = CapriPerchFacingPolicy.ResolveForSeat(
-                sceneWindow != IntPtr.Zero ? preferences.CapriPerchWindowEdgeMode : 0,
-                preferences.CapriPerchFacingMode, lastFacingDirection);
+            lastFacingDirection = sceneWindow != IntPtr.Zero &&
+                CompanionWindowSurfaces.TryBounds(sceneWindow, out var currentSeatWindow)
+                ? CapriPerchFacingPolicy.ResolveForWindowSeat(
+                    preferences.CapriPerchWindowEdgeMode,
+                    preferences.CapriPerchFacingMode, lastFacingDirection,
+                    currentSeatWindow, Left + Width / 2)
+                : CapriPerchFacingPolicy.ResolveForSeat(0,
+                    preferences.CapriPerchFacingMode, lastFacingDirection);
         }
         if (preferences.CalibrationDiffers(previousBehavior) &&
             packId == "capri-desktop" && desktopAnimations != null)
@@ -660,13 +673,18 @@ public sealed class AvatarForm : Form
                             Location = new Point(Math.Clamp(Location.X + Width / 2, min, max) - Width / 2, Location.Y);
                         }
                     }
-                    if ((surfacePose != "perch" || behaviorPreferences.CapriPerchWindowEdgeMode == 0) &&
+                    if (surfacePose != "perch" &&
                         (behaviorPreferences.WindowFacing(surfacePose) != previous.WindowFacing(surfacePose) ||
                          (behaviorPreferences.WindowInset(surfacePose) != previous.WindowInset(surfacePose) &&
                           behaviorPreferences.WindowFacing(surfacePose) is 1 or 2)))
                         lastFacingDirection = CompanionScenePolicy.RestFacing(behaviorPreferences.WindowFacing(surfacePose),
                             Location.X + Width / 2, ledge, lastFacingDirection, sceneRandom.NextDouble());
                     RememberWindowAnchor();
+                    if (surfacePose == "perch")
+                        lastFacingDirection = CapriPerchFacingPolicy.ResolveForWindowSeat(
+                            behaviorPreferences.CapriPerchWindowEdgeMode,
+                            behaviorPreferences.CapriPerchFacingMode,
+                            lastFacingDirection, ledge, Left + Width / 2);
                 }
             }
             else Location = new Point(Location.X + newOffset.X - oldOffset.X,
@@ -1374,6 +1392,7 @@ public sealed class AvatarForm : Form
         windowSeatLocalX = 0;
         windowSeatIsFolder = false;
         windowSeatPreviousBounds = Rectangle.Empty;
+        windowSeatLastMovedAt = -1;
         microGlitchStartedAt = -1;
         bool wasSeated = sceneSeated;
         scenePose = "idle";
@@ -1492,8 +1511,17 @@ public sealed class AvatarForm : Form
         }
         if (sceneWindow != IntPtr.Zero && (sceneWindow != priorWindow || target.HasValue ||
             relativeAnchorWindow != sceneWindow))
+        {
+            windowSeatLastMovedAt = -1;
             RememberWindowAnchor();
+        }
         else if (sceneWindow == IntPtr.Zero) relativeAnchorWindow = IntPtr.Zero;
+        if (sceneSeated && scenePose == "perch" && sceneWindow != IntPtr.Zero &&
+            CompanionWindowSurfaces.TryBounds(sceneWindow, out var seatedWindow))
+            lastFacingDirection = CapriPerchFacingPolicy.ResolveForWindowSeat(
+                behaviorPreferences.CapriPerchWindowEdgeMode,
+                behaviorPreferences.CapriPerchFacingMode, lastFacingDirection,
+                seatedWindow, Left + Width / 2);
         nextWindowCheck = scenePoseStartedAt;
         if (WindowRest && CapriPhysicsActive) windowFollowTimer.Start();
         else windowFollowTimer.Stop();
