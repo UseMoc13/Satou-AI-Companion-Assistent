@@ -153,6 +153,16 @@ class ShadowTests(unittest.TestCase):
         self.assertNotIn("PRIVATE-HISTORY", str(args[1]))
         self.assertNotIn(str(self.root), str(args[1]))
 
+    def test_source_edge_whitespace_is_preserved_in_review_context(self):
+        excerpt = "  Alpha beta gamma.  "
+        with patch.object(self.local, "chat", return_value=proposal()) as model:
+            result = propose_local_claim_review(
+                self.local, excerpt=excerpt, candidate=CANDIDATE,
+                source_line=1,
+            )
+        self.assertEqual(result.status, "proposed")
+        self.assertIn(excerpt, model.call_args.args[1][1]["content"])
+
     def test_bad_local_endpoint_rejected(self):
         for url in ("http://localhost:11434",
                     "http://127.0.0.1:11435",
