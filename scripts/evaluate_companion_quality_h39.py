@@ -11,6 +11,7 @@ from satou.evaluation.character_dialogue import (
 from satou.evaluation.companion_quality_h39 import (
     CASES, CHAT_SEQUENCE, CHAT_SEQUENCE_LATEST, CHAT_SEQUENCE_OWNER, CHAT_SEQUENCE_GAME_FOLLOWUP, PAIRED_TURNS, review_rows,
 )
+from satou.evaluation.evidence_boundaries_h39 import review_evidence_boundaries
 from satou.core.personality_runtime import is_social_turn
 from satou.evaluation.natural_dialogue import validate_loopback_url
 from satou.providers.ollama import ProviderError
@@ -88,17 +89,20 @@ def main(argv=None, *, emit=print):
                 selected = ("personality-first" if mode == "experiment"
                             and row["backend"] == "chat"
                             and is_social_turn(turn.message) else "legacy")
+                grounding_flags = review_evidence_boundaries(row["response"])
                 emit(f"[H39] {mode} {turn.case}/{turn.character}: "
                      f"route={selected}, backend={row['backend']}, "
                      f"latency={row['latency_ms']:.0f}ms, "
                      f"words={review['words']}, questions={review['questions']}, "
-                     f"flags={','.join(review['flags']) or '-'}")
+                     f"flags={','.join(review['flags']) or '-'}, "
+                     f"evidence_review={','.join(grounding_flags) or '-'}")
                 emit("  Balasan: " + row["response"].replace("\r", " ").replace("\n", " ")[:600])
                 samples.append({
                     "case": turn.case, "character": turn.character,
                     "prompt": turn.message, "response": row["response"],
                     "latency_ms": round(row["latency_ms"], 2),
                     "backend": row["backend"], "routing_ok": row["check_passed"],
+                    "evidence_review_flags": list(grounding_flags),
                 })
             for character, metrics in report["overview"].items():
                 emit(f"[H39] {mode}/{character}: {metrics}")
@@ -119,6 +123,8 @@ def main(argv=None, *, emit=print):
                  f"{before['questions']} -> {after['questions']}; "
                  f"median kata {before['median_words']} -> {after['median_words']}; "
                  f"median ms {before['median_reply_ms']} -> {after['median_reply_ms']}.")
+    emit("[H39] Evidence review adalah sinyal heuristik tanpa receipt runtime; "
+         "tidak membuktikan fakta salah atau benar.")
     emit("[H39] Hasil satu kali tidak membuktikan keunggulan. "
          "Ulangi dan nilai humor, empati, akurasi, serta perbedaan karakter manual.")
 
