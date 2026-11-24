@@ -504,3 +504,4 @@ def handle_groq_concept_command(command: str, ai, *, emit=print) -> bool:
          "template publik yang cocok persis dapat dikirim ke Groq. "
          "Tidak mengirim kamera, screenshot nyata, isi file, atau memori. "
          "Gunakan /groq-concept off untuk menghentikan.")
+    return True
