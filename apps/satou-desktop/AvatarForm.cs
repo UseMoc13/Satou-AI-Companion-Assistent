@@ -1427,9 +1427,8 @@ public sealed class AvatarForm : Form
         if (pose == "perch" || pose == "laydown")
             sceneSeated = true;
         if (pose == "perch" && sceneSeated)
-            lastFacingDirection = behaviorPreferences.CapriPerchFacingMode switch {
-                1 => -1, 2 => 1, _ => lastFacingDirection
-            };
+            lastFacingDirection = CapriPerchFacingPolicy.Resolve(
+                behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
         scenePoseAmbient = ambient;
         if (pose == "dangle") sceneOnTaskbar = false;
@@ -4099,13 +4098,13 @@ public sealed class AvatarForm : Form
                             (restOcclusionPaused ? restSuppressedAt : now) - scenePoseStartedAt);
                         // Left-facing perch sprites are not truly left in
                         // the original asset; mirror the image in GDI.
-                        bool leftPerch = lastFacingDirection == -1;
+                        bool leftPerch = CapriPerchFacingPolicy.FlipPerch(lastFacingDirection);
                         if (scenePose == "perch" && voicePhase == "idle" &&
                             poseAge > 1200 && poseAge % 6400L < 255L)
                         {
-                            string blinking = leftPerch &&
-                                desktopAnimations.HasClip("perch_blink_flipped")
-                                ? "perch_blink_flipped" : "perch_blink";
+                            string blinking = CapriPerchFacingPolicy.BlinkAsset(
+                                lastFacingDirection,
+                                desktopAnimations.HasClip("perch_blink_flipped"));
                             if (desktopAnimations.HasClip(blinking))
                             {
                                 poseClip = blinking;
