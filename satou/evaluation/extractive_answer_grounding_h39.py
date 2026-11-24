@@ -54,9 +54,8 @@ def safe_source_fallback(excerpt: str, *, line_number: int) -> str:
             or any(not char.isprintable() for char in excerpt)
             or type(line_number) is not int or not 1 <= line_number <= 400):
         raise ValueError("invalid bounded source")
-    return (f'Pada kutipan file yang dibaca (baris {line_number}), tertulis: '
-            f'“{excerpt}” Makna tambahan dan kebenaran faktanya belum '
-            'dapat dipastikan dari kutipan ini saja.')
+    return (f'Kutipan yang dibaca pada baris {line_number}: '
+            f'“{excerpt}” (belum memverifikasi makna atau kebenaran faktualnya).')
 
 
 def review_extractive_answer(
