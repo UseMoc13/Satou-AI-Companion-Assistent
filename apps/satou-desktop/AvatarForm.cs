@@ -1802,7 +1802,7 @@ public sealed class AvatarForm : Form
         // afterward: a newly opened window during the grace period must
         // count as a *new* obstruction rather than the baseline.
         physicsSeatOverlapInitialized = true;
-        physicsSeatPreviousOverlap = DesktopRestObstructed();
+        physicsSeatPreviousOverlap = CurrentSeatObstructed();
         scenePoseUntil = -1; // persistent until genuine support loss/event
         nextSurfaceCheck = now + 200;
     }
@@ -1844,6 +1844,15 @@ public sealed class AvatarForm : Form
     private Rectangle PhysicsBodyLocal =>
         CapriLandingGeometry.VisibleBody(new Rectangle(Point.Empty, Size),
             avatarHeight);
+
+    private bool CurrentSeatObstructed()
+    {
+        if (sceneWindow == IntPtr.Zero) return DesktopRestObstructed();
+        return CompanionWindowSurfaces.ForegroundCoversRest(
+                sceneWindow, Screen.FromControl(this), Bounds) ||
+            CapriLandingGeometry.Occluded(PhysicsBodyLocal,
+                CompanionWindowSurfaces.RestOcclusionRects(sceneWindow, Bounds));
+    }
 
     private bool DesktopRestObstructed() =>
         CapriLandingGeometry.Occluded(PhysicsBodyLocal,
