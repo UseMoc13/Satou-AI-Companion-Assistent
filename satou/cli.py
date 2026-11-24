@@ -29,6 +29,11 @@ _ASSISTANT_COMMANDS = frozenset({
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
+    # H39-B3.20: user-entered slash command only, disabled by default.
+    # This preview never changes the real model, tool routes or permissions.
+    from satou.core.manual_mode_preview_h39 import handle_mode_preview
+    if handle_mode_preview(command, ai):
+        return True
     s = ai.settings
     if command in {'/quit', '/exit'}:
         return False
@@ -39,6 +44,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
             return True
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
+        print('         /mode-preview [status|assistant|companion] (opt-in, hanya simulasi),')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
         print('         /screen status|capture|crop|crop-ocr,')
