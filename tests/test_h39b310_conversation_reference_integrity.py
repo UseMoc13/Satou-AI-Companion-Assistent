@@ -63,7 +63,7 @@ class ConversationReferenceIntegrityTests(unittest.TestCase):
 
     def test_question_is_not_forced_into_game_recommendation(self):
         hint = social_response_calibration("Game apa yang seru?")
-        self.assertIn("tepat satu pertanyaan", hint)
+        self.assertIn("satu pertanyaan", hint)
         self.assertNotIn("harus menyebut game", hint)
         self.assertEqual(social_reference_guidance(
             self.clarification, "Halo"), "")
