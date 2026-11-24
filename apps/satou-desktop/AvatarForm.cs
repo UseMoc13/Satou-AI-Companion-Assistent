@@ -4035,7 +4035,7 @@ public sealed class AvatarForm : Form
                     desktopAnimations.DrawModernShadowAura(g, now, age,
                         avatarHeight, Width, Height,
                         AvatarWalkController.FlipStanding(lastFacingDirection),
-                        floating: true, behaviorPreferences.CapriShadowColor,
+                        true, behaviorPreferences.CapriShadowColor,
                         behaviorPreferences.CapriShadowOpacity,
                         behaviorPreferences.CapriShadowLayers,
                         behaviorPreferences.CapriShadowOffsetX,
