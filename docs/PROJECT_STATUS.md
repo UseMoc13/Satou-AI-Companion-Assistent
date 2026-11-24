@@ -1,3 +1,27 @@
+## Avatar V4 — Stable Perching, Swept Contact and Shadow Pixel Tests (2026-11-25; Windows QA pending)
+
+User's V3 Windows run: `.NET` build succeeded; desktop smoke **456/456**
+passed; H21 full **2,898 tests, 3 skipped** passed. Live visual QA
+still found key failures: sitting flashed then reset to idle, collision
+missed desktop icons/dock/windows, and shadow color/opacity changes
+were visually ineffective. Unit tests alone had missed these behaviors.
+
+Branch `feature/s13-avatar-v4-landing-shadow-diagnostics` adds
+visible-body swept collision and validates each candidate application
+window seat before selecting it. Introduces persistent physics-seat
+status, brief landing stabilization, temporary missing-geometry
+debounce for windows/dock/icons, and new obstruction detection after
+the landing baseline. Shadow offset is wider so custom RGB/opacity
+is visible, and smoke now checks actual rendered GDI Bitmap pixels
+against chosen color and alpha. Drag `dangle`, Capri Modern default,
+floating chance, frozen random events and short terminal smoke remain.
+
+**V4 .NET build/smoke and real Windows visual testing remain pending.**
+No assertion that V4 fixes the owner's live issue is made yet.
+Guide: `docs/S13_AVATAR_V4_STABLE_LANDING_SHADOW.md`.
+
+---
+
 ## Avatar V3 — Permanent Custom Shadow and Fresh Drag-to-Fall (2026-11-25; Windows QA pending)
 
 Branch `feature/s13-avatar-v3-shadow-controls-drag-reset` extends Avatar V2.
