@@ -443,9 +443,18 @@ class H39B3RuntimeTests(unittest.TestCase):
         )
         self.assertIn("possible_unverified_internal_activity",
                       observed["flags"])
+        data_claim = review_row(
+            turn, "Aku sedang memproses beberapa data untuk membantu pengguna."
+        )
+        self.assertIn("possible_unverified_internal_activity",
+                      data_claim["flags"])
         normal = review_row(turn, "Lagi ngobrol sama kamu.")
         self.assertNotIn("possible_unverified_internal_activity",
                          normal["flags"])
+        generic = review_row(
+            CHAT_SEQUENCE[0], "Halo! Ada yang bisa aku bantu hari ini, choom?"
+        )
+        self.assertIn("generic_support_script", generic["flags"])
 
     def test_compare_cli_preview_is_offline(self):
         output = []
