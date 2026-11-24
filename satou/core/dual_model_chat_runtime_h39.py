@@ -65,7 +65,10 @@ def select_chat_backend(ai, *, backend: str, runtime_backend: str,
     target = _TARGETS[role]
     if role == "assistant":
         # Reuse existing client; keep tool / embedding / web provider intact.
-        if ai.local.base_url.rstrip("/") != target.url:
+        from urllib.parse import urlsplit
+        from satou.evaluation.natural_dialogue import validate_loopback_url
+        actual = urlsplit(validate_loopback_url(ai.local.base_url))
+        if actual.port != 11434:
             raise ValueError("Assistant Ollama endpoint tidak cocok dengan profil H39")
         return ai.local, target.model
     provider = getattr(ai, "_dual_model_companion_client", None)
