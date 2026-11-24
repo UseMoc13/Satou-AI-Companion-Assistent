@@ -1,4 +1,4 @@
-# Avatar V5 — floating-only shadow and reliable surface contact
+# Avatar V5 — persistent customizable shadow and reliable surface contact
 
 **Base:** `feature/s13-avatar-v4-landing-shadow-diagnostics`
 
@@ -7,8 +7,8 @@
 ## Requested behavior
 
 - **Capri Modern default** and original held-drag `dangle` art/facing remain unchanged.
-- **Shadow is drawn exclusively when Capri is in locked floating + standing idle** (not while falling, walking, sitting, talking, or held-drag). Its colored silhouette follows idle bobbing; the effect has no random on/off timer.
-- Settings → Capri → **FLOATING SHADOW** provides a color picker, opacity **0–100%**, count **1–4**, and X/Y displacement **-100..100px**. Changing values triggers avatar redraw; all are stored in local `workspace/avatar/behavior-preferences.json` and validated on load. `Reset bayangan` restores all five settings. Prior V4 preferences remain compatible; new X/Y values default to (22, 4).
+- **Shadow is continuously available on native Capri Modern idle, floating, walking, falling, seated and held-drag poses**, matching the active sprite frame. It does not have a random on/off timer; teleport transitions may hide it briefly. Its offsets can follow floating bobbing.
+- Settings → Capri → **SHADOW / AFTERIMAGE** provides a color picker, opacity **0–100%**, count **1–4**, and X/Y displacement **-100..100px**. Changing values triggers avatar redraw; all are stored in local `workspace/avatar/behavior-preferences.json` and validated on load. `Reset bayangan` restores all five settings. Prior V4 preferences remain compatible; new X/Y values default to (22, 4).
 - **Landing on windows** now has a native-geometry fallback when legacy `TryPlaceOnTop` rejects a narrow/low titlebar, and both landing and follow use consistent fallbacks. Maximized/fullscreen windows are still excluded by the existing policy (testing should use a regular restored window).
 - **Landing on desktop icons** adds a bounded fallback to `LVM_GETITEMPOSITION` if Explorer does not return a full item rectangle, expands the scan from 160 to 400 icons with a 180ms time budget, and does not reject a candidate based on potentially misleading window-occlusion geometry. **Names, contents and images of the user's files are never read.**
 - Fresh drops allow up to 56px vertical correction when the visible body barely passes a window, icon, dock or taskbar ledge. Ordinary falling remains strict at 12px; candidate selection prefers the nearest contact.
@@ -32,7 +32,7 @@ The smoke test prints only **one PASS line** by default. Use `-- --verbose` for 
 
 ### Manual acceptance (record each independently)
 
-1. Float Capri in upper screen using the existing 12% chance/three-release rule; leave it idle. Change shadow to `#FF00AA`, then `#00FF88`, opacity 0 then 85%, X from -50 to +50 and Y from -40 to +40. Confirm the **actual shadow** moves and changes, persists after restart, and is absent when seated/falling/dragging.
+1. Float Capri in upper screen using the existing 12% chance/three-release rule; leave it idle. Change shadow to `#FF00AA`, then `#00FF88`, opacity 0 then 85%, X from -50 to +50 and Y from -40 to +40. Confirm the **actual shadow** moves and changes and persists after restart. Verify the matching afterimage also appears during seated, falling, walking and drag poses.
 2. Drag from upper screen above a **regular non-maximized application window**, release near its top edge. Confirm perched pose persists, then move the window and confirm Capri follows.
 3. Drag above a visible Explorer desktop icon/shortcut and release near its top edge. Confirm `perch` triggers and stays on the icon. Try left/right portions of the icon as well.
 4. Confirm taskbar and Satou dock landing still work. While Capri sits on taskbar, open/move a covering app window: Capri should rise into always-on-top locked floating (not an ordinary idle/fall), and remain hovering after the app closes. If the window does not actually cover Capri, it should remain seated.
