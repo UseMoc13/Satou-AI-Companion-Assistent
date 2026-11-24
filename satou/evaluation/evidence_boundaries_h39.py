@@ -90,6 +90,16 @@ _USER_PREFERENCE = re.compile(
     r"(?:kalau\s+)?(?:kamu|kau)\b",
     re.I,
 )
+# A whole-sentence offer is not a completed web action. Scope this narrowly:
+# never let a proposed action suppress a completed-action claim after it.
+_PROPOSED_WEB_SEARCH = re.compile(
+    r"^\\s*(?:(?:mau|boleh)\\s+aku|(?:apakah|apa)\\s+(?:aku|saya)\\s+boleh)\\s+"
+    r"(?:cek|mengecek|cari|mencari|buka|membuka)\\s+"
+    r"(?:[\\w-]+\\s+){0,5}?"
+    r"(?:web|internet|online|website|situs)"
+    r"(?:\\s+(?:untuk|biar|supaya|agar)\\s+[^.!?\\n]{1,120})?\\s*[?？]\\s*$",
+    re.I,
+)
 _QUOTED_OR_HYPOTHETICAL = re.compile(
     r"^\s*(?:[\"“']|contoh\s+kalimat\s*:|misalnya\s*:|"
     r"dalam\s+cerita\s+fiksi\b)",
@@ -112,7 +122,7 @@ def review_evidence_boundaries(
         not isinstance(item, Evidence) for item in evidence
     ):
         raise TypeError("evidence must be a tuple of Evidence")
-    if _QUOTED_OR_HYPOTHETICAL.match(response):
+    if _QUOTED_OR_HYPOTHETICAL.match(response) or _PROPOSED_WEB_SEARCH.fullmatch(response):
         return ()
     found = []
     web_receipt = (
