@@ -242,18 +242,18 @@ internal static class CompanionWindowSurfaces
         if (handle == IntPtr.Zero) return false;
         try
         {
-            GetWindowThreadProcessId(handle, out uint pid);
-            if (pid == 0) return false;
+            // Windows 11 Explorer windows can run under different shell
+            // processes and restricted tokens. Their public HWND class
+            // suffices for selecting folder-window *seat calibration*;
+            // never inspect directories, item text or process contents.
             var className = new StringBuilder(80);
             if (GetClassName(handle, className, className.Capacity) <= 0)
                 return false;
-            if (className.ToString() is not ("CabinetWClass" or "ExploreWClass"))
-                return false;
-            using var process = System.Diagnostics.Process.GetProcessById((int)pid);
-            return process.ProcessName.Equals("explorer",
-                StringComparison.OrdinalIgnoreCase);
+            return className.ToString() is
+                "CabinetWClass" or "ExploreWClass" or "ExplorerWClass";
         }
-        catch (Exception) { return false; }
+        catch (Exception e) when (e is DllNotFoundException or
+            EntryPointNotFoundException) { return false; }
     }
 
     internal static bool TryFollowRelative(IntPtr handle, Screen screen, Size actor,
