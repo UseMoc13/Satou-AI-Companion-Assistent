@@ -146,7 +146,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
     // No extra artwork, timers, persistent textures, or model calls.
     internal bool DrawModernShadowAura(Graphics g, long now, long elapsedMs,
         int displayHeight, int windowWidth, int windowHeight,
-        bool flipHorizontal)
+        bool flipHorizontal, bool floating = false)
     {
         if ((now / 1650L) % 3L == 2L ||
             !Clips.TryGetValue("idle", out var clip) ||
@@ -166,16 +166,19 @@ internal sealed class CapriDesktopAnimations : IDisposable
             {
                 float flicker = (float)Math.Abs(Math.Sin(now / 275.0 + layer));
                 float alpha = Math.Clamp(.10f + flicker * .13f, 0f, .25f);
-                int dx = layer == 0 ? -7 : 6;
-                int dy = layer == 0 ? -2 : 3;
+                Point trail = CapriGravityMotion.ShadowTrail(now, floating, layer);
+                int dx = trail.X;
+                int dy = trail.Y;
                 var dest = new Rectangle(x + dx, y + dy,
                     Math.Max(1, (int)Math.Round(clip.CellWidth * scale)),
                     Math.Max(1, (int)Math.Round(384f * scale)));
                 using var attributes = new ImageAttributes();
+                // True BLACK silhouette (not a faded pink/green body).
+                // RGB output is zero; only original source alpha is scaled.
                 attributes.SetColorMatrix(new ColorMatrix
                 {
-                    Matrix33 = alpha,
-                    Matrix44 = 1f
+                    Matrix00 = 0f, Matrix11 = 0f, Matrix22 = 0f,
+                    Matrix33 = alpha, Matrix44 = 1f
                 }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
                 var paint = g.Save();
                 try
