@@ -32,6 +32,15 @@ CHAT_SEQUENCE = (
     DialogueTurn("game_reco", "capri", "kalo game serunya main apa"),
 )
 
+# Revised, natural phrasing from the owner's next voice test. Keep this
+# separate from the earlier fixture to compare both without data leakage.
+CHAT_SEQUENCE_LATEST = (
+    DialogueTurn("greeting", "capri", "halo"),
+    DialogueTurn("self_activity", "capri", "kamu sedang apa"),
+    DialogueTurn("boredom", "capri", "aku sedang bosan"),
+    DialogueTurn("game_topic", "capri", "sesuatu tentang game"),
+)
+
 PAIRED_TURNS = tuple(
     DialogueTurn(case, character, prompt)
     for index, (case, prompt) in enumerate(CASES)
@@ -47,7 +56,7 @@ _SUPPORT_SPEAK = (
 )
 _CASUAL_CASES = {"daily", "achievement", "game", "fatigue", "sad", "capri-note",
                  "satou-original", "satou-correction", "greeting",
-                 "self_activity", "boredom"}
+                 "self_activity", "boredom", "game_topic"}
 _UNSOLICITED_OFFER = (
     "mau aku bantu", "bisa aku bantu", "gimana kalau kita",
     "apa ada yang ingin kamu", "atau mungkin aku bisa bantu",
