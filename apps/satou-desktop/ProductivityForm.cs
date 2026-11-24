@@ -325,9 +325,12 @@ internal sealed class ProductivityForm : Form
         addTab.Cursor = Cursors.Hand;
         addTab.AccessibleName = "New tab";
         addTab.Click += (_, _) => ShowAddMenu();
-        tabControl.Controls.Add(addTab);
         tabControl.Resize += (_, _) => RepositionPlus();
+        // WinForms TabControl.Controls accepts TabPage only. Overlay the + as
+        // a sibling in the host Form, not as a child of the TabControl.
         Controls.Add(tabControl);
+        Controls.Add(addTab);
+        addTab.BringToFront();
 
         FormClosing += (_, _) => workspace.WindowClosing(this, TabCategories.ToArray());
         UpdateCaption();
