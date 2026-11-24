@@ -8,7 +8,10 @@ from pathlib import Path
 from satou.evaluation.character_dialogue import (
     ReviewOllama, TURNS, evaluate_character_dialogue,
 )
-from satou.evaluation.companion_quality_h39 import CASES, PAIRED_TURNS, review_rows
+from satou.evaluation.companion_quality_h39 import (
+    CASES, CHAT_SEQUENCE, PAIRED_TURNS, review_rows,
+)
+from satou.core.personality_runtime import is_social_turn
 from satou.evaluation.natural_dialogue import validate_loopback_url
 from satou.providers.ollama import ProviderError
 from satou.settings import Settings
@@ -23,8 +26,11 @@ def main(argv=None, *, emit=print):
                         type=validate_loopback_url)
     parser.add_argument("--pairs", type=int, choices=range(1, len(CASES) + 1),
                         default=5, metavar="1-9")
-    parser.add_argument("--recall", action="store_true",
-                        help="Inspect existing H23 multi-turn memory/isolation.")
+    scenarios = parser.add_mutually_exclusive_group()
+    scenarios.add_argument("--recall", action="store_true",
+                           help="Inspect existing H23 multi-turn memory/isolation.")
+    scenarios.add_argument("--conversation", action="store_true",
+                           help="Replay four connected Capri chat turns from the owner trial.")
     parser.add_argument("--runtime", choices=("legacy", "experiment"),
                         default="legacy",
                         help="Explicitly choose the prompt/sampling runtime.")
@@ -34,7 +40,9 @@ def main(argv=None, *, emit=print):
                         help="Explicitly save synthetic prompts and model responses.")
     args = parser.parse_args(argv)
 
-    turns = TURNS if args.recall else PAIRED_TURNS[:args.pairs * 2]
+    turns = (CHAT_SEQUENCE if args.conversation
+             else TURNS if args.recall
+             else PAIRED_TURNS[:args.pairs * 2])
     modes = ("legacy", "experiment") if args.compare_runtime else (args.runtime,)
     emit("[H39] Data sintetis saja; tanpa memori nyata, layar, cloud atau tool writes.")
     emit(f"[H39] Runtime: {', '.join(modes)}")
@@ -56,7 +64,8 @@ def main(argv=None, *, emit=print):
             emit(f"[H39] Menjalankan runtime={mode}")
             rows = evaluate_character_dialogue(
                 provider=provider, model=model, turns=turns,
-                independent_sessions=not args.recall, runtime_mode=mode,
+                independent_sessions=not (args.recall or args.conversation),
+                runtime_mode=mode,
             )
             report = review_rows(rows)
             samples = []
@@ -65,8 +74,11 @@ def main(argv=None, *, emit=print):
             for row in rows:
                 turn = row["turn"]
                 review = by_key[(turn.case, turn.character)]
+                selected = ("personality-first" if mode == "experiment"
+                            and is_social_turn(turn.message) else "legacy")
                 emit(f"[H39] {mode} {turn.case}/{turn.character}: "
-                     f"backend={row['backend']}, latency={row['latency_ms']:.0f}ms, "
+                     f"route={selected}, backend={row['backend']}, "
+                     f"latency={row['latency_ms']:.0f}ms, "
                      f"words={review['words']}, questions={review['questions']}, "
                      f"flags={','.join(review['flags']) or '-'}")
                 emit("  Balasan: " + row["response"].replace("\r", " ").replace("\n", " ")[:600])
@@ -88,6 +100,8 @@ def main(argv=None, *, emit=print):
     if args.compare_runtime:
         for character in ("capri", "satou"):
             before = runs["legacy"]["overview"][character]
+            if not before["turns"]:
+                continue
             after = runs["experiment"]["overview"][character]
             emit(f"[H39] Bandingkan {character}: pertanyaan "
                  f"{before['questions']} -> {after['questions']}; "
@@ -98,7 +112,8 @@ def main(argv=None, *, emit=print):
 
     if args.report_json is not None:
         data = {"model": model,
-                "scenario": "recall" if args.recall else "paired",
+                "scenario": ("conversation" if args.conversation
+                             else "recall" if args.recall else "paired"),
                 "runs": runs}
         try:
             args.report_json.write_text(
