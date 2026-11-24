@@ -65,6 +65,15 @@ def _bounded_line(value: str, limit: int) -> bool:
     )
 
 
+def _bounded_source_excerpt(value: str) -> bool:
+    """Source whitespace is data: C3b allows it and so must C3c."""
+    return (
+        type(value) is str and bool(value.strip())
+        and len(value) <= 250 and len(value.splitlines()) == 1
+        and all(char.isprintable() for char in value)
+    )
+
+
 def parse_shadow_proposal(
     raw: str, *, candidate: str, source_line: int,
 ) -> ClaimShadowReview:
@@ -110,7 +119,7 @@ def propose_local_claim_review(
     """
     if type(local) is not Ollama or local.base_url != _URL:
         raise ValueError("shadow requires fixed local Ollama instance")
-    if (not _bounded_line(excerpt, 250)
+    if (not _bounded_source_excerpt(excerpt)
             or not _bounded_line(candidate, 480)
             or type(source_line) is not int or not 1 <= source_line <= 400):
         raise ValueError("invalid shadow inputs")
