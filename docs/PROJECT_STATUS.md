@@ -1,3 +1,24 @@
+## Avatar V7.2 — Follow Timer, Explicit Folder Drop and Edge-Facing (2026-11-25, Windows QA pending)
+
+Branch `feature/s13-avatar-v7-2-window-icon-edge-fixes` extends the owner's
+V7.1 checklist with **three still-open groups**: seated HWND follow while
+moving/resizing, folder icon / Explorer folder-window seating, and
+left/right edge perch orientation. A geometry-only 33ms seat follower now
+works independently of Eco render cadence; invalid first-frame anchor
+cannot jump to (0,0). A deliberate drag release can snap to visible
+Explorer desktop item rectangles or eligible application titlebars even
+without a downward gravity-crossing, preserving the ordinary fall/float
+fallback. Choosing the left/right window edge now forces perch facing
+left/right and blink uses the existing sprite mirror. Pure contact/facing
+checks were added to desktop smoke. **No glitch probabilities, glitch
+renderer, or V6 shadow/dangle/floating rules were changed.**
+
+**C# build, desktop smoke and Windows visual QA have not run here**; the
+new code must not be treated as accepted until the owner runs them.
+Guide: `docs/S13_AVATAR_V7_2_WINDOW_ICON_EDGE_FIXES.md`.
+
+---
+
 ## Avatar V7.1 — Window Attachment, Folder Icons and Native Glitch (2026-11-25, Windows QA pending)
 
 Branch `feature/s13-avatar-v7-1-window-seat-glitch-assets` extends V7.
