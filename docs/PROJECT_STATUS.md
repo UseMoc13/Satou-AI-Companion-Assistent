@@ -9,9 +9,9 @@ obrolan ringan lokal yang lolos filter ketat; voice streaming dan text
 menggunakan eligibility gate yang sama. Teknis, tool, cloud, privasi
 dan permintaan lain tidak berubah. Profil kustom tidak ditimpa.
 
-Sampling awal eksperimen: Capri temp .85/top_p .90/repeat .108;
-Satou temp .68/top_p .90/repeat .106. Nilai di kode adalah 1.08/1.06
-untuk `repeat_penalty`, bukan .108/.106.
+Sampling awal eksperimen: Capri temperature=0.85, top_p=0.90,
+repeat_penalty=1.08; Satou temperature=0.68, top_p=0.90,
+repeat_penalty=1.06. Semuanya kandidat A/B, bukan setelan teruji.
 
 Evaluator H39 dapat menjalankan `--compare-runtime --pairs 9` secara
 offline preview, atau `--live-local` untuk dua kelompok respons
