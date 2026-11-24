@@ -42,10 +42,18 @@ _UNSOLICITED_OFFER = (
     "mau aku bantu", "bisa aku bantu", "gimana kalau kita",
     "apa ada yang ingin kamu", "atau mungkin aku bisa bantu",
 )
+# Review-only indicators. Synthetic evaluation has no approved write action,
+# so both active and passive completed-write wording warrant human inspection.
 _UNVERIFIED_ACTION = re.compile(
-    r"\b(?:aku|saya|kita)\s+(?:sudah|telah)\s+"
-    r"(?:memperbarui|mencatat|menyimpan|mengubah|menambahkan|membuat)"
-    r"\b", re.I,
+    r"\b(?:aku|saya|kita)\s+(?:sudah|telah)\s+(?:berhasil\s+)?"
+    r"(?:memperbarui|mencatat|menyimpan|mengubah|menambahkan|membuat)\b"
+    r"|\b(?:jadwal(?:nya)?|agenda(?:nya)?|pengingat(?:nya)?|"
+    r"reminder(?:nya)?|tugas(?:nya)?|todo|catatan(?:nya)?|notes?)\b"
+    r"[^.!?\n]{0,80}\b(?:sudah|telah)\s+(?:berhasil\s+)?"
+    r"(?:tersimpan|tercatat|terjadwal|diperbarui|diubah|"
+    r"ditambah|dibuat|disimpan|dicatat)\b"
+    r"|\b(?:sudah|telah)\s+(?:berhasil\s+)?"
+    r"(?:disimpan|dicatat|diperbarui|diubah)\b", re.I,
 )
 _HUMOR = re.compile(r"\b(?:wkwk|haha|hehe|lol)\b|[😂🤣]", re.I)
 _UNSEEN = re.compile(
