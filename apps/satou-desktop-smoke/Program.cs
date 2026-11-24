@@ -5,12 +5,15 @@ using Satou.Desktop;
 
 // Dependency-free local S11-C1 preference regression checks.
 // This does not start a GUI, any microphone, Ollama, or desktop tool.
+// Default output: one concise summary. --verbose prints each passed check.
+var verbose = Array.Exists(args, arg =>
+    string.Equals(arg, "--verbose", StringComparison.OrdinalIgnoreCase));
 var checks = 0;
 void Verify(bool valid, string label)
 {
     if (!valid) throw new InvalidOperationException("FAIL: " + label);
     checks++;
-    Console.WriteLine("OK: " + label);
+    if (verbose) Console.WriteLine("OK: " + label);
 }
 
 // Avatar V1: deterministic no-window/no-image physics checks.
@@ -2201,7 +2204,8 @@ try
         !dimDock.OnlyOpacityDiffers(dimDock with { X = 1, Y = 2 }) &&
         !dimDock.OnlyOpacityDiffers(dimDock with { ScalePercent = 120 }),
         "opacity-only changes are isolated from dock position and layout");
-    Console.WriteLine("PASS: " + checks + " S11-D3C12 desktop settings smoke checks.");
+    Console.WriteLine("[AVATAR SMOKE] PASS | checks=" + checks + " | failures=0" +
+        (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
 finally
 {
