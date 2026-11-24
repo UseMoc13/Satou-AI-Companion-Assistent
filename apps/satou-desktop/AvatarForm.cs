@@ -1850,14 +1850,12 @@ public sealed class AvatarForm : Form
     private bool CurrentSeatObstructed()
     {
         if (sceneWindow == IntPtr.Zero) return DesktopRestObstructed();
-        return CompanionWindowSurfaces.ForegroundCoversRest(
-                sceneWindow, Screen.FromControl(this), Bounds) ||
-            CapriLandingGeometry.Occluded(PhysicsBodyLocal,
-                CompanionWindowSurfaces.RestOcclusionRects(sceneWindow, Bounds));
+        return CapriLandingGeometry.MeaningfullyCovered(PhysicsBodyLocal,
+            CompanionWindowSurfaces.RestOcclusionRects(sceneWindow, Bounds));
     }
 
     private bool DesktopRestObstructed() =>
-        CapriLandingGeometry.Occluded(PhysicsBodyLocal,
+        CapriLandingGeometry.MeaningfullyCovered(PhysicsBodyLocal,
             CompanionWindowSurfaces.DesktopOcclusionRects(Bounds));
 
     // Physics seats onto the closest crossed surface *above* the current
@@ -2121,9 +2119,8 @@ public sealed class AvatarForm : Form
                 {
                     var occluders = CompanionWindowSurfaces.RestOcclusionRects(
                         sceneWindow, Bounds);
-                    bool blocked = CompanionWindowSurfaces.ForegroundCoversRest(
-                        sceneWindow, screen, Bounds) ||
-                        CapriLandingGeometry.Occluded(PhysicsBodyLocal, occluders);
+                    bool blocked = CapriLandingGeometry.MeaningfullyCovered(
+                        PhysicsBodyLocal, occluders);
                     if (NewlyCoveredPhysicsSeat(now, blocked) ||
                         (!valid && ConfirmPhysicsSupportLost(now)))
                         FloatAfterObstruction(now);
