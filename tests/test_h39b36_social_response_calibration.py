@@ -26,7 +26,7 @@ class SocialCalibrationTests(unittest.TestCase):
         for prompt in ("Aku lagi bosan.", "Kebetulan aku lagi bosan.",
                        "Saya sedang jenuh", "Gue gabut"):
             with self.subTest(prompt=prompt):
-                self.assertIn("PENGGUNA BOSAN", social_response_calibration(prompt))
+                self.assertIn("TUJUAN GILIRAN", social_response_calibration(prompt))
         self.assertEqual(social_response_calibration("Aku lagi bosan dan ingin membuka file"), "")
 
     def test_game_and_immediate_reference_calibration(self):
@@ -52,7 +52,7 @@ class SocialCalibrationTests(unittest.TestCase):
         ]
         unchanged = [dict(turn) for turn in prior]
         hint = self.ai._social_context_hint(prior, "Aku lagi bosan", "chat")
-        self.assertIn("PENGGUNA BOSAN", hint)
+        self.assertIn("TUJUAN GILIRAN", hint)
         self.assertEqual(prior, unchanged)
 
     def test_legacy_and_cloud_retain_empty_guidance(self):
