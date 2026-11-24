@@ -58,7 +58,7 @@ _DEVICE_ACTION = re.compile(
 # Explicit references to user-specific inputs cannot be downgraded merely
 # because the user prefixes them with an explanatory/educational verb.
 _INSTANCE = re.compile(
-    r"\b(?:ini|itu|sekarang|punyaku|milikku|"
+    r"\b(?:ini|sekarang|punyaku|milikku|"
     r"layarku|kameraku|komputerku|laptopku|fileku|"
     r"di\s+layar|dari\s+layar|layar\s+saya|"
     r"file\s+saya|kamera\s+saya|foto\s+saya)\b", re.I
