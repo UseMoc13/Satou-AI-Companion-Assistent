@@ -96,6 +96,8 @@ def propose_mode(
     elif _CHAT_REQUEST.fullmatch(spoken):
         target, intent = "companion", "explicit_social_request"
     elif _ACTION_REQUEST.fullmatch(spoken):
+        if message.rstrip().endswith(("?", "？")):
+            return result(current_mode, "confirm", "ambiguous_tool_request", "question_requires_clarification")
         target, intent = "assistant", "explicit_tool_request"
     elif _SENSITIVE_REQUEST.fullmatch(spoken):
         return result(current_mode, "confirm", "sensitive_request", "permission_required")
