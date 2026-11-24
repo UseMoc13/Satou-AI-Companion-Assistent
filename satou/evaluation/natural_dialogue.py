@@ -169,7 +169,16 @@ def validate_loopback_url(url: str) -> str:
 
 
 class _SyntheticAssistant(Assistant):
-    def _system_prompt(self, context):
+    def _system_prompt(self, context, *, prompt="", backend=""):
+        # Synthetic A/B never reads the user's personality.json. Preserve the
+        # built-in-only H23/H39 fixture in BOTH runtime modes.
+        if self._social_runtime_active(prompt, backend):
+            from satou.core.personality_runtime import companion_first_prompt
+            return companion_first_prompt(
+                self.settings.name, context,
+                character_id=self.settings.character_id,
+                use_saved_style=False,
+            )
         return system_prompt(self.settings.name, context,
                              character_id=self.settings.character_id, use_saved_style=False)
 
