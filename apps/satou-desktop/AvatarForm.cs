@@ -34,7 +34,9 @@ public sealed class AvatarForm : Form
 
     private void EnsureTopmost(bool force = false)
     {
-        bool effective = (CapriPhysicsActive && (capriGravity.Floating || sceneSeated)) ||
+        // Capri Desktop is a user-controlled desktop pet: always keep it
+        // in the topmost band, even while seated on taskbar/dock/windows.
+        bool effective = packId == "capri-desktop" ||
             CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
         if (restVisualSuppressed || restOcclusionClips.Length != 0 || !TopMost || !Visible || closing || !IsHandleCreated ||
@@ -43,7 +45,7 @@ public sealed class AvatarForm : Form
             chatPanel?.Visible == true || radialMenu?.Visible == true ||
             categoryMenu?.Visible == true) return;
         long now = Environment.TickCount64;
-        if (!force && now - lastTopmostCheck < 1800) return;
+        if (!force && now - lastTopmostCheck < 330) return;
         lastTopmostCheck = now;
         try {
             SetWindowPos(Handle, HwndTopmost, 0, 0, 0, 0,
@@ -157,6 +159,8 @@ public sealed class AvatarForm : Form
     private long nextWindowCheck;
     private IntPtr relativeAnchorWindow;
     private double relativeWindowAnchor = .5;
+    private int windowSeatLocalX;
+    private bool windowSeatIsFolder;
     private bool restVisualSuppressed;
     private bool restOcclusionPaused;
     private Rectangle[] restOcclusionClips = Array.Empty<Rectangle>();
@@ -164,6 +168,11 @@ public sealed class AvatarForm : Form
     private long restSuppressedAt;
     private long nextSceneAt = long.MaxValue;
     private long nextIdleGlitchAt = long.MaxValue;
+    // Isolated micro-glitch never starts or stops a physics seat, unlike
+    // the legacy ambient event scheduler (which remains OFF).
+    private long nextMicroGlitchAt = long.MaxValue;
+    private long microGlitchStartedAt = -1;
+    private string microGlitchClip = "";
     private long nextRandomMoveAt = long.MaxValue;
     private bool randomStepActive;
     private bool stayWalking, stayTeleport; // session-local emote constraints
@@ -354,6 +363,7 @@ public sealed class AvatarForm : Form
             dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat,
                 SummonAvatar, QuickRecallHide, OpenRadialMenu,
                 ApplyDockPreferences);
+            dock.Activated += (_, _) => EnsureTopmost(force: true);
             dock.Show();
             RefreshDock();
             if (dockPrefs.StartVisible)
@@ -1263,10 +1273,14 @@ public sealed class AvatarForm : Form
 
     private void RememberWindowAnchor()
     {
-        if (sceneWindow != IntPtr.Zero && CompanionWindowSurfaces.TryBounds(sceneWindow, out var bounds))
+        if (sceneWindow != IntPtr.Zero &&
+            CompanionWindowSurfaces.TryBounds(sceneWindow, out var bounds))
         {
             relativeAnchorWindow = sceneWindow;
-            relativeWindowAnchor = CompanionScenePolicy.RelativeLedgeAnchor(bounds, Left + Width / 2);
+            relativeWindowAnchor = CompanionScenePolicy.RelativeLedgeAnchor(
+                bounds, Left + Width / 2);
+            windowSeatLocalX = Left + Width / 2 - bounds.Left;
+            windowSeatIsFolder = CompanionWindowSurfaces.IsExplorerFolderWindow(sceneWindow);
         }
     }
 
@@ -1316,6 +1330,9 @@ public sealed class AvatarForm : Form
         CancelHoldRest();
         SetRestVisualSuppressed(false, Environment.TickCount64);
         relativeAnchorWindow = IntPtr.Zero;
+        windowSeatLocalX = 0;
+        windowSeatIsFolder = false;
+        microGlitchStartedAt = -1;
         bool wasSeated = sceneSeated;
         scenePose = "idle";
         sceneResumePose = null;
@@ -1894,7 +1911,10 @@ public sealed class AvatarForm : Form
                 PoseOffset("perch", false),
                 behaviorPreferences.WindowInset("perch"),
                 out IntPtr window, out int top, out Point onWindow,
-                startingTolerance: contactTolerance))
+                startingTolerance: contactTolerance,
+                edgeMode: behaviorPreferences.CapriPerchWindowEdgeMode,
+                folderOffset: new Point(behaviorPreferences.CapriPerchFolderX,
+                    behaviorPreferences.CapriPerchFolderY)))
                 options.Add((top, "window", onWindow, window, Rectangle.Empty));
 
             if (dock is { Visible: true, IsDisposed: false } &&
@@ -2115,10 +2135,16 @@ public sealed class AvatarForm : Form
             {
                 var screen = Screen.FromRectangle(support);
                 if (relativeAnchorWindow != sceneWindow) RememberWindowAnchor();
-                bool valid = CompanionWindowSurfaces.TryFollowRelative(sceneWindow, screen,
-                    Size, PoseHeight(SurfacePose), relativeWindowAnchor,
-                    behaviorPreferences.WindowInset(SurfacePose), PoseOffset(SurfacePose, false),
-                    out Point next);
+                Point followOffset = windowSeatIsFolder
+                    ? new Point(behaviorPreferences.CapriPerchFolderX,
+                        behaviorPreferences.CapriPerchFolderY)
+                    : PoseOffset(SurfacePose, false);
+                // Preserve the actual landing X relative to the same HWND;
+                // do not reset to a newly chosen percentage on each move.
+                bool valid = CompanionWindowSurfaces.TryFollowPerchAnchor(
+                    sceneWindow, screen, Size, PoseHeight(SurfacePose),
+                    windowSeatLocalX, behaviorPreferences.CapriPerchWindowEdgeMode,
+                    followOffset, out Point next);
                 // Never fight the mouse during a completed hold. Follow after release.
                 if (valid) ConfirmPhysicsSupportPresent();
                 if (valid && !dragging && Location != next) Location = next;
