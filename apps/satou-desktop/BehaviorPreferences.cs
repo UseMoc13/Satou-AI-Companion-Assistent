@@ -107,7 +107,13 @@ internal sealed record BehaviorPreferences(
     int CapriPerchFacingMode = 0,
     bool CapriMicroGlitchEnabled = true,
     int CapriMicroGlitchSeconds = 24,
-    int CapriMicroGlitchChance = 45)
+    int CapriMicroGlitchChance = 45,
+    int CapriIdleGlitchChance = 75,
+    int CapriFloatingGlitchChance = 60,
+    int CapriPerchGlitchChance = 45,
+    int CapriPerchBlinkGlitchChance = 35,
+    int CapriLaydownGlitchChance = 45,
+    int CapriLaydownBlinkGlitchChance = 35)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -162,6 +168,12 @@ internal sealed record BehaviorPreferences(
         CapriPerchFacingMode is >= 0 and <= 2 &&
         CapriMicroGlitchSeconds is >= 6 and <= 120 &&
         CapriMicroGlitchChance is >= 0 and <= 100 &&
+        CapriMicroGlitchPolicy.Valid(CapriIdleGlitchChance) &&
+        CapriMicroGlitchPolicy.Valid(CapriFloatingGlitchChance) &&
+        CapriMicroGlitchPolicy.Valid(CapriPerchGlitchChance) &&
+        CapriMicroGlitchPolicy.Valid(CapriPerchBlinkGlitchChance) &&
+        CapriMicroGlitchPolicy.Valid(CapriLaydownGlitchChance) &&
+        CapriMicroGlitchPolicy.Valid(CapriLaydownBlinkGlitchChance) &&
         CapriPerchWindowInset is >= 0 and <= 400 &&
         CapriLaydownWindowInset is >= 0 and <= 400 &&
         CapriPerchWindowFacing is >= 0 and <= 5 &&
@@ -313,7 +325,10 @@ internal sealed record BehaviorPreferences(
                 "CapriPerchFolderX", "CapriPerchFolderY",
                 "CapriPerchWindowEdgeMode", "CapriPerchFacingMode",
                 "CapriMicroGlitchEnabled", "CapriMicroGlitchSeconds",
-                "CapriMicroGlitchChance"
+                "CapriMicroGlitchChance",
+                "CapriIdleGlitchChance", "CapriFloatingGlitchChance",
+                "CapriPerchGlitchChance", "CapriPerchBlinkGlitchChance",
+                "CapriLaydownGlitchChance", "CapriLaydownBlinkGlitchChance"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -403,7 +418,10 @@ internal sealed record BehaviorPreferences(
                          "CapriPerchIconX" or "CapriPerchIconY" or
                          "CapriPerchFolderX" or "CapriPerchFolderY" or
                          "CapriPerchWindowEdgeMode" or "CapriPerchFacingMode" or
-                         "CapriMicroGlitchSeconds" or "CapriMicroGlitchChance"))
+                         "CapriMicroGlitchSeconds" or "CapriMicroGlitchChance" or
+                         "CapriIdleGlitchChance" or "CapriFloatingGlitchChance" or
+                         "CapriPerchGlitchChance" or "CapriPerchBlinkGlitchChance" or
+                         "CapriLaydownGlitchChance" or "CapriLaydownBlinkGlitchChance"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
@@ -439,6 +457,20 @@ internal sealed record BehaviorPreferences(
                 parsed = parsed with {
                     CapriMicroGlitchChance = Default.CapriMicroGlitchChance
                 };
+            // Missing v7.1 per-effect sliders must not reset existing V7
+            // shadow, perch anchors or voice appearance preferences.
+            if (!doc.RootElement.TryGetProperty("CapriIdleGlitchChance", out _))
+                parsed = parsed with { CapriIdleGlitchChance = Default.CapriIdleGlitchChance };
+            if (!doc.RootElement.TryGetProperty("CapriFloatingGlitchChance", out _))
+                parsed = parsed with { CapriFloatingGlitchChance = Default.CapriFloatingGlitchChance };
+            if (!doc.RootElement.TryGetProperty("CapriPerchGlitchChance", out _))
+                parsed = parsed with { CapriPerchGlitchChance = Default.CapriPerchGlitchChance };
+            if (!doc.RootElement.TryGetProperty("CapriPerchBlinkGlitchChance", out _))
+                parsed = parsed with { CapriPerchBlinkGlitchChance = Default.CapriPerchBlinkGlitchChance };
+            if (!doc.RootElement.TryGetProperty("CapriLaydownGlitchChance", out _))
+                parsed = parsed with { CapriLaydownGlitchChance = Default.CapriLaydownGlitchChance };
+            if (!doc.RootElement.TryGetProperty("CapriLaydownBlinkGlitchChance", out _))
+                parsed = parsed with { CapriLaydownBlinkGlitchChance = Default.CapriLaydownBlinkGlitchChance };
             return parsed.Valid ? parsed : Default;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
