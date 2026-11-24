@@ -24,8 +24,10 @@ var avatar = new Size(120, 210);
 Verify(!gravity.Release(upper, avatar, monitor, 1000, .99) &&
        gravity.Falling, "first upper release normally falls");
 int initialFeet = 25 + avatar.Height - 7;
-Verify(gravity.NextFeet(1090, initialFeet) > initialFeet,
-       "gravity accelerates vertically after release");
+Verify(gravity.NextFeet(1090, initialFeet) > initialFeet &&
+       gravity.RecentlyReleased(1100) &&
+       !gravity.RecentlyReleased(1600),
+       "gravity accelerates and tracks a bounded new-release contact window");
 gravity.Suspend();
 Verify(!gravity.Release(upper, avatar, monitor, 2100, .99) &&
        gravity.Release(upper, avatar, monitor, 3200, .99) &&
@@ -69,6 +71,14 @@ Verify(CapriLandingGeometry.CrossesTop(
        !CapriLandingGeometry.CrossesTop(
         new Rectangle(305, 460, 24, 70), standingBody, 480, 500),
        "swept body lands on narrow icon/window edges, not distant/below surfaces");
+
+Verify(CapriLandingGeometry.CrossesTop(
+        new Rectangle(305, 460, 24, 70),
+        standingBody, 480, 500, startingTolerance: 56) &&
+       !CapriLandingGeometry.CrossesTop(
+        new Rectangle(305, 460, 24, 70),
+        standingBody, 480, 500),
+       "newly released Capri can correct near-edge misses without affecting normal fall");
 
 static Color ShadowRenderedPixel(string tint, int opacity)
 {
@@ -756,17 +766,20 @@ try
         defaultShadow.CapriShadowLayers == 2,
         "shadow defaults are subtle, always available and bounded");
     var customShadow = BehaviorPreferences.Default with {
-        CapriShadowColor = "#BC47A5", CapriShadowOpacity = 17,
-        CapriShadowLayers = 3
+        CapriShadowColor = "#BC47A5", CapriShadowOpacity = 65,
+        CapriShadowLayers = 3, CapriShadowOffsetX = -42,
+        CapriShadowOffsetY = 34
     };
     Verify(BehaviorPreferences.Save(root, customShadow) &&
         BehaviorPreferences.Load(root) == customShadow &&
         CapriShadowStyle.ToHex(CapriShadowStyle.ParseColor("#bc47a5")) == "#BC47A5",
         "custom shadow color opacity and count survive restart");
     Verify(!CapriShadowStyle.ValidColor("red") &&
+        !CapriShadowStyle.Valid("#00FF88", 30, 2, 120, 0) &&
+        !CapriShadowStyle.Valid("#00FF88", 30, 2, 0, -101) &&
         !CapriShadowStyle.ValidColor("#GG1122") &&
         !CapriShadowStyle.ValidColor("#00FFAA\n") &&
-        !CapriShadowStyle.Valid("#FFFFFF", 99, 2) &&
+        !CapriShadowStyle.Valid("#FFFFFF", 101, 2) &&
         !CapriShadowStyle.Valid("#FFFFFF", 10, 7),
         "shadow settings reject unsupported colors and out-of-range values");
     Verify(!BehaviorPreferences.Save(root,
@@ -780,8 +793,15 @@ try
     Verify(CapriShadowStyle.LayerOpacity(8, 0) < .10f &&
         CapriShadowStyle.LayerOpacity(8, 1) <
             CapriShadowStyle.LayerOpacity(8, 0) &&
-        CapriShadowStyle.LayerOpacity(0, 0) == 0,
-        "additional shadow layers taper in opacity");
+        CapriShadowStyle.LayerOpacity(0, 0) == 0 &&
+        CapriShadowStyle.LayerOpacity(100, 0) > .9f,
+        "custom opacity supports full visual range and tapered layers");
+    var offsetA = CapriShadowStyle.TrailOffset(1500, 0, -48, 37);
+    var offsetB = CapriShadowStyle.TrailOffset(1500, 0, 48, -37);
+    Verify(offsetB.X - offsetA.X == 96 &&
+        offsetB.Y - offsetA.Y == -74 &&
+        CapriShadowStyle.Valid("#FF00AA", 80, 4, -100, 100),
+        "floating shadow X/Y offsets are adjustable and within bounds");
 
     var visuals = new CompanionBehavior();
     Verify(CompanionBehavior.ValidExpression("happy") &&
