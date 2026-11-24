@@ -360,6 +360,12 @@ class H39B3RuntimeTests(unittest.TestCase):
         flagged = review_row(turn, "Aku lagi ngelolain memori juga.")
         self.assertIn("possible_unverified_internal_activity",
                       flagged["flags"])
+        observed = review_row(
+            turn, "Aku lagi siapin diri buat bantuin kamu, nich. "
+                  "Lagi ngelolain memori juga."
+        )
+        self.assertIn("possible_unverified_internal_activity",
+                      observed["flags"])
         normal = review_row(turn, "Lagi ngobrol sama kamu.")
         self.assertNotIn("possible_unverified_internal_activity",
                          normal["flags"])
