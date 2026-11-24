@@ -59,6 +59,28 @@ internal static class CapriLandingGeometry
             actor.Bottom - visibleHeight - 7, visibleWidth, visibleHeight);
     }
 
+    // Only a significant overlap with the actually rendered body counts
+    // as an obstruction. Merely opening/focusing another window does not.
+    internal static bool MeaningfullyCovered(Rectangle actorBody,
+        Rectangle[] occluders, double threshold = 0.18)
+    {
+        if (actorBody.Width <= 0 || actorBody.Height <= 0 ||
+            !double.IsFinite(threshold)) return false;
+        double area = (double)actorBody.Width * actorBody.Height;
+        double covered = 0;
+        foreach (Rectangle clip in occluders)
+        {
+            Rectangle intersection = Rectangle.Intersect(actorBody, clip);
+            if (intersection.Width < 10 || intersection.Height < 10)
+                continue;
+            covered += (double)intersection.Width * intersection.Height;
+            // Accumulated overlap is bounded by body area (conservative).
+            if (covered / area >= Math.Clamp(threshold, 0.01, 1.0))
+                return true;
+        }
+        return false;
+    }
+
     internal static bool Occluded(Rectangle actorBody,
         Rectangle[] occluders, int minPixels = 12)
     {
