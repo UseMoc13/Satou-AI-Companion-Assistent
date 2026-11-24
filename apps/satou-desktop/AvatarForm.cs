@@ -1385,6 +1385,10 @@ public sealed class AvatarForm : Form
             Location = target.Value;
             Opacity = 1;
         }
+        // A new explicit pose replaces any previous dock/icon anchor.
+        sceneOnDock = false;
+        sceneIconBounds = Rectangle.Empty;
+        if (pose != "idle" && CapriPhysicsActive) capriGravity.Land();
         sceneSeated = seated || (sceneSeated &&
             (pose is "sleep" or "wake" or "dance" or "glitch"));
         if (pose == "perch" || pose == "laydown")
@@ -1574,6 +1578,8 @@ public sealed class AvatarForm : Form
             sceneTeleportStartedAt >= 0 ||
             packId != "capri-desktop" || desktopAnimations == null)
             return;
+        // Teleport is an explicit event that releases permanent float lock.
+        if (CapriPhysicsActive) capriGravity.BeginFall(Environment.TickCount64);
         Point destination;
         string after = "idle";
         IntPtr landingWindow = IntPtr.Zero;
@@ -1692,7 +1698,8 @@ public sealed class AvatarForm : Form
     // path. No app focus/keyboard/tool/voice actions are ever dispatched.
     private bool CanStartAmbient()
     {
-        return companionEnabled && behaviorPreferences.SceneRandomEvents &&
+        return companionEnabled && avatarPoseEventsEnabled &&
+            behaviorPreferences.SceneRandomEvents &&
             packId == "capri-desktop" && desktopAnimations != null &&
             Visible && !closing && voicePhase == "idle" &&
             !walk.Active && !dragging && motionMode != "static" &&
@@ -2071,7 +2078,8 @@ public sealed class AvatarForm : Form
             }
         }
 
-        if (!companionEnabled || !behaviorPreferences.SceneRandomEvents)
+        if (!companionEnabled || !avatarPoseEventsEnabled ||
+            !behaviorPreferences.SceneRandomEvents)
         {
             nextSceneAt = nextIdleGlitchAt =
                 nextRandomMoveAt = nextRandomTurnAt = long.MaxValue;
@@ -3491,6 +3499,10 @@ public sealed class AvatarForm : Form
                 dragSurfaceWindow = sceneWindow;
                 CompanionWindowSurfaces.TryBounds(sceneWindow, out dragSurface);
             }
+            else if (sceneOnDock && dock is { Visible: true, IsDisposed: false })
+                dragSurface = dock.Bounds;
+            else if (!sceneIconBounds.IsEmpty)
+                dragSurface = sceneIconBounds;
             else if (sceneOnTaskbar)
             {
                 var screen = Screen.FromControl(this);
@@ -3562,6 +3574,8 @@ public sealed class AvatarForm : Form
             sceneWindow = IntPtr.Zero;
             relativeAnchorWindow = IntPtr.Zero;
             sceneOnTaskbar = false;
+            sceneOnDock = false;
+            sceneIconBounds = Rectangle.Empty;
             SetRestVisualSuppressed(false, Environment.TickCount64);
             if (CanHoldRest() && (Location != priorLocation || changedDangle ||
                 (dropRestDue >= 0 && pointer != dropRestPointer)))
