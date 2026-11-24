@@ -9,7 +9,7 @@ from satou.evaluation.character_dialogue import (
     ReviewOllama, TURNS, evaluate_character_dialogue,
 )
 from satou.evaluation.companion_quality_h39 import (
-    CASES, CHAT_SEQUENCE, CHAT_SEQUENCE_LATEST, CHAT_SEQUENCE_OWNER, PAIRED_TURNS, review_rows,
+    CASES, CHAT_SEQUENCE, CHAT_SEQUENCE_LATEST, CHAT_SEQUENCE_OWNER, CHAT_SEQUENCE_GAME_FOLLOWUP, PAIRED_TURNS, review_rows,
 )
 from satou.core.personality_runtime import is_social_turn
 from satou.evaluation.natural_dialogue import validate_loopback_url
@@ -35,6 +35,8 @@ def main(argv=None, *, emit=print):
                            help="Replay the second owner trial with sedang bosan / sesuatu tentang game.")
     scenarios.add_argument("--conversation-owner", action="store_true",
                            help="Replay exact third owner boredom/idea follow-up in a fresh isolated session.")
+    scenarios.add_argument("--dialogue-followup", action="store_true",
+                           help="Run a connected game suggestion and immediate reason follow-up.")
     parser.add_argument("--runtime", choices=("legacy", "experiment"),
                         default="legacy",
                         help="Explicitly choose the prompt/sampling runtime.")
@@ -44,7 +46,8 @@ def main(argv=None, *, emit=print):
                         help="Explicitly save synthetic prompts and model responses.")
     args = parser.parse_args(argv)
 
-    turns = (CHAT_SEQUENCE_OWNER if args.conversation_owner
+    turns = (CHAT_SEQUENCE_GAME_FOLLOWUP if args.dialogue_followup
+             else CHAT_SEQUENCE_OWNER if args.conversation_owner
              else CHAT_SEQUENCE_LATEST if args.conversation_latest
              else CHAT_SEQUENCE if args.conversation
              else TURNS if args.recall
@@ -71,7 +74,7 @@ def main(argv=None, *, emit=print):
             rows = evaluate_character_dialogue(
                 provider=provider, model=model, turns=turns,
                 independent_sessions=not (
-                    args.recall or args.conversation or args.conversation_latest or args.conversation_owner
+                    args.recall or args.conversation or args.conversation_latest or args.conversation_owner or args.dialogue_followup
                 ),
                 runtime_mode=mode,
             )
@@ -121,7 +124,8 @@ def main(argv=None, *, emit=print):
 
     if args.report_json is not None:
         data = {"model": model,
-                "scenario": ("conversation-owner" if args.conversation_owner
+                "scenario": ("dialogue-followup" if args.dialogue_followup
+                             else "conversation-owner" if args.conversation_owner
                              else "conversation-latest" if args.conversation_latest
                              else "conversation" if args.conversation
                              else "recall" if args.recall else "paired"),
