@@ -161,6 +161,7 @@ public sealed class AvatarForm : Form
     private double relativeWindowAnchor = .5;
     private int windowSeatLocalX;
     private bool windowSeatIsFolder;
+    private Rectangle windowSeatPreviousBounds = Rectangle.Empty;
     private bool restVisualSuppressed;
     private bool restOcclusionPaused;
     private Rectangle[] restOcclusionClips = Array.Empty<Rectangle>();
@@ -1291,6 +1292,7 @@ public sealed class AvatarForm : Form
                 bounds, Left + Width / 2);
             windowSeatLocalX = Left + Width / 2 - bounds.Left;
             windowSeatIsFolder = CompanionWindowSurfaces.IsExplorerFolderWindow(sceneWindow);
+            windowSeatPreviousBounds = bounds;
         }
     }
 
@@ -1342,6 +1344,7 @@ public sealed class AvatarForm : Form
         relativeAnchorWindow = IntPtr.Zero;
         windowSeatLocalX = 0;
         windowSeatIsFolder = false;
+        windowSeatPreviousBounds = Rectangle.Empty;
         microGlitchStartedAt = -1;
         bool wasSeated = sceneSeated;
         scenePose = "idle";
@@ -2216,17 +2219,26 @@ public sealed class AvatarForm : Form
                     sceneWindow, screen, Size, PoseHeight(SurfacePose),
                     windowSeatLocalX, behaviorPreferences.CapriPerchWindowEdgeMode,
                     followOffset, out Point next);
-                // Never fight the mouse during a completed hold. Follow after release.
-                if (valid) ConfirmPhysicsSupportPresent();
-                if (valid && !dragging && Location != next) Location = next;
+                // When the OS is actively moving/resizing a window,
+                // TrySeat can briefly reject a partial-offscreen geometry.
+                // Translate by the HWND's actual delta and *keep perch*;
+                // do not reset to idle simply because eligibility changed.
+                if (!valid && windowSeatPreviousBounds != Rectangle.Empty)
+                {
+                    next = new Point(
+                        Left + support.Left - windowSeatPreviousBounds.Left,
+                        Top + support.Top - windowSeatPreviousBounds.Top);
+                }
+                windowSeatPreviousBounds = support;
+                ConfirmPhysicsSupportPresent(); // the supporting HWND still exists
+                if (!dragging && Location != next) Location = next;
                 if (CapriPhysicsActive && !dragging)
                 {
                     var occluders = CompanionWindowSurfaces.RestOcclusionRects(
                         sceneWindow, Bounds);
                     bool blocked = CapriLandingGeometry.MeaningfullyCovered(
                         PhysicsBodyLocal, occluders);
-                    if (NewlyCoveredPhysicsSeat(now, blocked) ||
-                        (!valid && ConfirmPhysicsSupportLost(now)))
+                    if (NewlyCoveredPhysicsSeat(now, blocked))
                         FloatAfterObstruction(now);
                     else
                         ApplyRestOcclusion(Array.Empty<Rectangle>(), false, now);
