@@ -206,6 +206,26 @@ Verify(CapriPerchFacingPolicy.Resolve(1, 1) == -1 &&
            c => c == "laydown_glitch_flipped") == "laydown_glitch_flipped",
        "left/right perch and laydown select alternate strips with real horizontal mirror");
 
+Verify(CapriPerchFacingPolicy.ResolveForSeat(1, 2, 1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForSeat(2, 1, -1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForSeat(0, 1, 1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForSeat(0, 2, -1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForSeat(0, 0, -1) == -1,
+       "left and right window edge seats determine sprite direction and blink");
+Verify(CapriDropContactPolicy.OnDesktopIcon(
+           new Rectangle(40, 30, 70, 90),
+           new Rectangle(300, 300, 50, 50), new Point(65, 50)) &&
+       CapriDropContactPolicy.OnDesktopIcon(
+           new Rectangle(40, 30, 70, 90),
+           new Rectangle(50, 70, 60, 70), new Point(200, 200)) &&
+       !CapriDropContactPolicy.OnDesktopIcon(
+           new Rectangle(40, 30, 70, 90),
+           new Rectangle(300, 300, 50, 50), new Point(200, 200)) &&
+       !CapriDropContactPolicy.OnDesktopIcon(
+           Rectangle.Empty,
+           new Rectangle(50, 70, 60, 70), new Point(65, 50)),
+       "explicit desktop icon drop works by pointer/body contact, not the transparent canvas");
+
 // Generic Explorer item geometry includes desktop folders as well as
 // file/shortcut icons. Fresh release tolerates transparent form feet.
 Verify(CapriLandingGeometry.CrossesTop(
