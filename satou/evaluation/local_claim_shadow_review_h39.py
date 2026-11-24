@@ -45,6 +45,14 @@ class ClaimShadowReview:
     attempted_local_call: bool
     semantic_support_verified: bool = False
     factual_truth_verified: bool = False
+    # One static category only, with NO candidate/source/model text.
+    invalid_reason: str = "none"
+
+
+def _invalid(reason: str) -> ClaimShadowReview:
+    """Only fixed diagnostic labels; no exception or private text."""
+    return ClaimShadowReview("invalid_response", "unknown", False,
+                             invalid_reason=reason)
 
 
 def _no_duplicate_keys(pairs: list[tuple[str, object]]) -> dict:
@@ -86,27 +94,27 @@ def parse_shadow_proposal(
             or type(source_line) is not int
             or not 1 <= source_line <= 400):
         raise ValueError("invalid trusted review context")
-    invalid = ClaimShadowReview("invalid_response", "unknown", False)
     if (type(raw) is not str or len(raw) > _MAX_SHADOW_RESPONSE
             or not raw.strip().startswith("{")
             or not raw.strip().endswith("}")):
-        return invalid
+        return _invalid("response_format")
     try:
         parsed = json.loads(raw, object_pairs_hook=_no_duplicate_keys)
     except (TypeError, ValueError, RecursionError, OverflowError):
-        return invalid
-    if (type(parsed) is not dict
-            or set(parsed) != {"claim", "verdict", "source_line"}
-            or type(parsed["source_line"]) is not int
-            or parsed["source_line"] != source_line
-            or type(parsed["verdict"]) is not str
-            or parsed["verdict"] not in _VERDICTS
-            or not _bounded_line(parsed["claim"], 240)
-            or parsed["claim"] not in candidate):
-        return invalid
-    return ClaimShadowReview(
-        "proposed", parsed["verdict"], False,
-    )
+        return _invalid("invalid_json")
+    if type(parsed) is not dict or set(parsed) != {"claim", "verdict", "source_line"}:
+        return _invalid("schema_keys")
+    if type(parsed["source_line"]) is not int:
+        return _invalid("source_line_type")
+    if parsed["source_line"] != source_line:
+        return _invalid("source_line_mismatch")
+    if type(parsed["verdict"]) is not str or parsed["verdict"] not in _VERDICTS:
+        return _invalid("invalid_verdict")
+    if not _bounded_line(parsed["claim"], 240):
+        return _invalid("invalid_claim")
+    if parsed["claim"] not in candidate:
+        return _invalid("claim_not_in_candidate")
+    return ClaimShadowReview("proposed", parsed["verdict"], False)
 
 
 def propose_local_claim_review(
@@ -162,4 +170,5 @@ def propose_local_claim_review(
         status=parsed.status,
         proposed_verdict=parsed.proposed_verdict,
         attempted_local_call=True,
+        invalid_reason=parsed.invalid_reason,
     )
