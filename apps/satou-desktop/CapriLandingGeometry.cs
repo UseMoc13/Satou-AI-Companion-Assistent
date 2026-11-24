@@ -23,7 +23,8 @@ internal static class CapriLandingGeometry
             nextFeet < previousFeet) return false;
         int overlap = Math.Min(body.Right, ledge.Right) -
             Math.Max(body.Left, ledge.Left);
-        int required = Math.Min(12, Math.Min(body.Width, ledge.Width));
+        // Narrow desktop-icon edges need only a small visible-body overlap.
+        int required = Math.Min(8, Math.Min(body.Width, ledge.Width));
         // +/- 12px allows transparent idle feet and screen DPI rounding.
         return overlap >= required &&
             ledge.Top >= previousFeet - 12 &&
