@@ -106,6 +106,8 @@ def propose_mode(
 
     if target == current_mode:
         return result(current_mode, "stay", intent, "already_in_target_mode")
+    if intent == "explicit_mode_command" and message.rstrip().endswith(("?", "？")):
+        return result(current_mode, "confirm", intent, "interrogative_mode_request")
     if task_active:
         return result(current_mode, "confirm", intent, "active_task_must_not_be_interrupted")
     if policy == "manual" and intent != "explicit_mode_command":
