@@ -21,6 +21,8 @@ def groq_chat(messages: list[dict], *, key=None, transport=None,
               timeout: int = 20) -> dict:
     if type(messages) is not list or not 2 <= len(messages) <= 6:
         raise ValueError("Invalid bounded Groq chat messages")
+    if type(messages[0]) is not dict or type(messages[-1]) is not dict:
+        raise ValueError("Malformed Groq chat messages")
     if messages[0].get("role") != "system" or messages[-1].get("role") != "user":
         raise ValueError("Invalid Groq chat role sequence")
     if not all(
