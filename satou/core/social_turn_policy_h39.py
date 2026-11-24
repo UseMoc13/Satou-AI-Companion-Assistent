@@ -65,9 +65,9 @@ _PUBLIC_HINTS = {
         "dengan namamu sendiri saat menyapa balik, tanpa ikut salah nama."
     ),
     "boredom": (
-        "Pengguna bosan dan ingin ditemani: berikan satu obrolan mini "
-        "konkret secara spontan dalam 1-2 kalimat. Jangan minta dia "
-        "pilih topik, jangan daftar opsi, jangan tanya 'apa kabar?'."
+        "Pengguna bosan ingin ditemani: mulai satu obrolan mini yang "
+        "konkret, bukan bertanya balik atau memberi menu topik. "
+        "Jawab 1-2 kalimat santai."
     ),
     "shared_news": (
         "Pengguna berbagi kabar sesuatu selesai. Tanggapi detail "
