@@ -19,6 +19,7 @@ internal sealed class ProductivityWorkspace : IDisposable
     };
     private readonly Func<string, int, int, string?> request;
     private readonly Func<Rectangle> avatarBounds;
+    private readonly Func<object, string?> change;
     private readonly Func<string, string, bool> sendChat;
     private readonly List<ProductivityForm> windows = new();
     private readonly Dictionary<string, Control> pages =
@@ -29,9 +30,11 @@ internal sealed class ProductivityWorkspace : IDisposable
 
     internal ProductivityWorkspace(Func<string, int, int, string?> request,
                                    Func<Rectangle> avatarBounds,
-                                   Func<string, string, bool> sendChat)
+                                   Func<string, string, bool> sendChat,
+                                   Func<object, string?> change)
     {
         this.request = request;
+        this.change = change;
         this.avatarBounds = avatarBounds;
         this.sendChat = sendChat;
     }
@@ -257,7 +260,7 @@ internal sealed class ProductivityWorkspace : IDisposable
     {
         Control page = category == "terminal"
             ? new WorkspaceTerminalPage(sendChat)
-            : new ProductivityPage(category, request);
+            : new ProductivityPage(category, request, change);
         pages.Add(category, page);
         return page;
     }

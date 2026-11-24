@@ -2387,6 +2387,16 @@ public sealed class AvatarForm : Form
         return WriteGuiPacket(packet) ? ident : null;
     }
 
+    private string? SendWorkspaceChange(object payload)
+    {
+        if (!CanOpenProductivity()) return null;
+        string ident = "productivity-" + Guid.NewGuid().ToString("N");
+        var packet = JsonSerializer.Serialize(new {
+            version = 1, type = "workspace.change", request_id = ident, payload
+        });
+        return WriteGuiPacket(packet, 4095) ? ident : null;
+    }
+
     private void OpenProductivityPanel(string category)
     {
         if (category == "terminal") {
@@ -2394,7 +2404,7 @@ public sealed class AvatarForm : Form
         }
         else if (!CanOpenProductivity()) return;
         productivityWorkspace ??= new ProductivityWorkspace(
-            SendProductivityRequest, () => Bounds, SendTypedChat);
+            SendProductivityRequest, () => Bounds, SendTypedChat, SendWorkspaceChange);
         productivityWorkspace.OpenCategory(category);
     }
 

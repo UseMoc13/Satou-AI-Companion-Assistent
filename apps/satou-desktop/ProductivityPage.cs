@@ -7,17 +7,21 @@ using System.Windows.Forms;
 namespace Satou.Desktop;
 
 /// <summary>
-/// H35-E2: independently movable read-only feature view. Data supplied by
+/// Independently movable local productivity view. Data supplied by
 /// the authoritative Python IPC; no SQLite reads or file writes in C#.
 /// </summary>
 internal sealed class ProductivityPage : UserControl
 {
-    private sealed record Entry(string Id, string Title, string Summary, string Detail)
+    private sealed record Entry(string Id, int Revision, string Title, string Summary, string Detail)
     {
         public override string ToString() => Title;
     }
 
     private readonly Func<string, int, int, string?> request;
+    private readonly Func<object, string?> change;
+    private readonly FlowLayoutPanel actions = new();
+    private string? changeId;
+    private readonly List<Button> selectionActions = new();
     private readonly ListBox entries = new();
     private readonly TextBox details = new();
     private readonly Label status = new();
@@ -40,12 +44,14 @@ internal sealed class ProductivityPage : UserControl
     private int monthDelta;
     private bool hasMore;
 
-    public ProductivityPage(string category, Func<string, int, int, string?> request)
+    public ProductivityPage(string category, Func<string, int, int, string?> request,
+                            Func<object, string?> change)
     {
         if (category is not ("calendar" or "notes" or "todo" or "reminders"))
             throw new ArgumentOutOfRangeException(nameof(category));
         this.category = category;
         this.request = request;
+        this.change = change;
         Dock = DockStyle.Fill;
         AutoScaleMode = AutoScaleMode.Dpi;
         BackColor = Color.FromArgb(18, 21, 28);
@@ -53,7 +59,7 @@ internal sealed class ProductivityPage : UserControl
         Font = new Font("Segoe UI", 9f);
 
         var shell = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5,
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 6,
             Padding = new Padding(18, 15, 18, 14),
             BackColor = BackColor
         };
@@ -63,6 +69,7 @@ internal sealed class ProductivityPage : UserControl
         shell.RowStyles.Add(detailRow);
         shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
         shell.RowStyles.Add(pagingRow);
+        shell.RowStyles.Add(new RowStyle(SizeType.Absolute, 37));
         Controls.Add(shell);
 
         var top = new Panel { Dock = DockStyle.Fill };
@@ -78,7 +85,7 @@ internal sealed class ProductivityPage : UserControl
             Dock = DockStyle.Top, Height = 29
         };
         var note = new Label {
-            Text = "LOCAL  ·  Baca-saja  ·  Disimpan di perangkat",
+            Text = "Disimpan di perangkat",
             ForeColor = Color.FromArgb(140, 149, 167),
             Dock = DockStyle.Bottom, Height = 20
         };
@@ -117,6 +124,7 @@ internal sealed class ProductivityPage : UserControl
             bool showDetail = entries.SelectedItem is Entry;
             detailRow.Height = showDetail ? 108 : 0;
             details.Visible = showDetail;
+            UpdateButtons();
         };
         emptyState.Dock = DockStyle.Fill;
         emptyState.Font = new Font("Segoe UI", 10.5f);
@@ -146,7 +154,7 @@ internal sealed class ProductivityPage : UserControl
         status.Dock = DockStyle.Fill;
         status.ForeColor = Color.FromArgb(147, 157, 177);
         status.TextAlign = ContentAlignment.MiddleLeft;
-        status.Text = "Baca-saja. Tidak ada perubahan yang dilakukan.";
+        status.Text = "Data lokal";
         shell.Controls.Add(status, 0, 3);
 
         pagingControls.Dock = DockStyle.Fill;
@@ -173,6 +181,26 @@ internal sealed class ProductivityPage : UserControl
         previous = CreatePagingButton("‹ Halaman", () => ChangePage(-12));
         next = CreatePagingButton("Halaman ›", () => ChangePage(+12));
         shell.Controls.Add(pagingControls, 0, 4);
+        actions.Dock = DockStyle.Fill;
+        actions.WrapContents = false;
+        void AddAction(string label, string operation)
+        {
+            var button = new Button { Text = label, AutoSize = true, Height = 28,
+                FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(36, 41, 53) };
+            button.Click += (_, _) => BeginChange(operation);
+            actions.Controls.Add(button);
+            if (operation != "create") selectionActions.Add(button);
+        }
+        AddAction("Tambah", "create");
+        AddAction("Edit", "update");
+        AddAction("Hapus", "delete");
+        if (category == "todo") AddAction("Selesai", "complete");
+        if (category == "reminders")
+        {
+            AddAction("Tunda", "snooze");
+            AddAction("Abaikan", "dismiss");
+        }
+        shell.Controls.Add(actions, 0, 5);
         UpdateButtons();
     }
 
@@ -199,6 +227,9 @@ internal sealed class ProductivityPage : UserControl
     private void UpdateButtons()
     {
         bool loading = pendingId != null;
+        actions.Enabled = changeId is null && !loading;
+        foreach (var button in selectionActions)
+            button.Enabled = entries.SelectedItem is Entry;
         previous.Enabled = !loading && offset > 0;
         next.Enabled = !loading && hasMore;
         priorMonth.Enabled = !loading && category == "calendar" && monthDelta > -12;
@@ -216,6 +247,7 @@ internal sealed class ProductivityPage : UserControl
     private void RefreshItems()
     {
         loaded = true;
+        changeId = null;
         pendingId = null;
         hasMore = false;
         entries.Items.Clear();
@@ -238,6 +270,11 @@ internal sealed class ProductivityPage : UserControl
 
     public void ApplyResult(string requestId, JsonElement payload)
     {
+        if (changeId == requestId && !IsDisposed)
+        {
+            ApplyChangeResult(payload);
+            return;
+        }
         // A reply from another category, character or closed panel is stale.
         if (pendingId == null || pendingId != requestId || IsDisposed) return;
         pendingId = null;
@@ -286,7 +323,10 @@ internal sealed class ProductivityPage : UserControl
                 string Field(string name) =>
                     item.TryGetProperty(name, out var v) &&
                     v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
-                entries.Items.Add(new Entry(Field("id"), Field("title"),
+                if (!item.TryGetProperty("revision", out var revision) ||
+                    revision.ValueKind != JsonValueKind.Number ||
+                    !revision.TryGetInt32(out int version) || version < 1) continue;
+                entries.Items.Add(new Entry(Field("id"), version, Field("title"),
                                              Field("summary"), Field("detail")));
             }
         }
@@ -301,8 +341,47 @@ internal sealed class ProductivityPage : UserControl
             : "Belum ada " + ProductivityWorkspace.DisplayName(category).ToLowerInvariant() +
               " tersimpan.\nItem lokal akan muncul di sini.";
         if (hasItems) entries.SelectedIndex = 0;
-        status.Text = $"{entries.Items.Count} item · Halaman {offset / 12 + 1} · Baca-saja";
+        status.Text = $"{entries.Items.Count} item · Halaman {offset / 12 + 1}";
         UpdateButtons();
+    }
+
+    private void BeginChange(string action)
+    {
+        var selected = entries.SelectedItem as Entry;
+        if (action != "create" && selected is null) return;
+        var fields = action is "create" or "update"
+            ? WorkspacePreview.Edit(this, category, action == "create", selected?.Title)
+            : new Dictionary<string, string>();
+        if (fields is null || IsDisposed) return;
+        SendChange(new { action, category, id = action == "create" ? "" : selected!.Id,
+                         revision = action == "create" ? 0 : selected!.Revision, fields });
+    }
+
+    private void SendChange(object payload)
+    {
+        changeId = change(payload);
+        status.Text = changeId is null ? "Permintaan terlalu panjang atau koneksi tidak tersedia."
+                                       : "Menunggu Satou...";
+        UpdateButtons();
+    }
+
+    private void ApplyChangeResult(JsonElement response)
+    {
+        changeId = null;
+        UpdateButtons();
+        if (response.TryGetProperty("message", out var message))
+            status.Text = message.GetString() ?? "";
+        if (!response.TryGetProperty("data", out var data) || data.ValueKind != JsonValueKind.Object)
+            return;
+        if (data.TryGetProperty("saved", out var saved))
+        {
+            if (saved.ValueKind == JsonValueKind.True) RefreshItems();
+            return;
+        }
+        if (!data.TryGetProperty("token", out var token)) return;
+        var accepted = WorkspacePreview.Review(this, data);
+        if (!IsDisposed)
+            SendChange(new { action = "confirm", token = token.GetString(), accepted });
     }
 
     private void DrawEntry(object? sender, DrawItemEventArgs e)

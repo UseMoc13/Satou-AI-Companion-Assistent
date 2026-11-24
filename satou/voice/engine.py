@@ -983,6 +983,38 @@ class VoiceEngine:
                        "edit": "Fakta lama berhasil diperbarui.",
                        "delete": "Fakta lama berhasil dihapus."}[data["action"]], profile)
 
+    def _workspace_idle(self):
+        return (self.phase == VoicePhase.IDLE and not self._terminal_editing
+                and self._pending_transcript is None
+                and self._pending_correction is None
+                and (self._worker is None or not self._worker.is_alive())
+                and (self._confirmation_worker is None
+                     or not self._confirmation_worker.is_alive()))
+
+    def _handle_workspace_change(self, payload):
+        import sqlite3
+        from satou.productivity.workspace import WorkspaceChanges
+
+        ident, data, feed = payload
+        if feed is None or feed is not self._visual_feed:
+            return
+        if not getattr(self.settings, "assistant_enabled", True) or not self._workspace_idle():
+            if getattr(self, "_workspace_changes", None):
+                self._workspace_changes.clear()
+            feed.publish_productivity_result(ident, False, "Workspace sedang tidak tersedia.")
+            return
+        if getattr(self, "_workspace_changes", None) is None:
+            self._workspace_changes = WorkspaceChanges(self.settings.data_dir)
+        try:
+            result = self._workspace_changes.handle(data)
+        except (ValueError, OverflowError, OSError, sqlite3.Error) as exc:
+            message = str(exc) if isinstance(exc, ValueError) else "Perubahan tidak dapat disimpan."
+            feed.publish_productivity_result(ident, False, message)
+            return
+        message = ("Perubahan disimpan." if result["saved"] else "Perubahan dibatalkan."
+                   ) if "saved" in result else "Tinjau perubahan."
+        feed.publish_productivity_result(ident, True, message, result)
+
     def _handle_productivity_request(self, payload):
         """H35-E: explicitly requested, read-only desktop list while idle."""
         if not isinstance(payload, tuple) or len(payload) != 5:
@@ -1385,6 +1417,9 @@ class VoiceEngine:
         if action == "facts_request":
             self._handle_facts(payload)
             return True
+        if action == "workspace_change":
+            self._handle_workspace_change(payload)
+            return True
         if action == "productivity_request":
             self._handle_productivity_request(payload)
             return True
@@ -1407,6 +1442,8 @@ class VoiceEngine:
             self._handle_studio(payload)
             return True
         if action == "character_switch":
+            if getattr(self, "_workspace_changes", None):
+                self._workspace_changes.clear()
             self._handle_character_switch(payload)
             return True
         if action == "quit":

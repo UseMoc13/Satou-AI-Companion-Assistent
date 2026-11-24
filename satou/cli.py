@@ -1160,6 +1160,11 @@ def main():
                                     (ident, category, offset, month_delta, feed),
                                 ))
                         )
+                        feed.bind_workspace_callback(
+                            lambda ident, data: engine.events.put(
+                                ("workspace_change", (ident, data, feed))
+                            )
+                        )
                         feed.bind_facts_callback(
                             lambda ident, data: engine.events.put(
                                 ("facts_request", (ident, data, feed))

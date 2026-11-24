@@ -68,6 +68,12 @@ class LocalCalendar:
         row = db.execute("SELECT * FROM calendar_events WHERE event_id = ?", (event_id,)).fetchone()
         return _event(row) if row else None
 
+    def get(self, event_id: str) -> CalendarEvent | None:
+        if not self._available():
+            raise ValueError("Kalender lokal tidak tersedia.")
+        with self._db.read(CALENDAR_SCHEMA) as db:
+            return self._get(db, event_id)
+
     def list_events(self, start: datetime, end: datetime) -> tuple[CalendarEvent, ...]:
         if not self._available():
             raise ValueError("Kalender lokal tidak tersedia.")

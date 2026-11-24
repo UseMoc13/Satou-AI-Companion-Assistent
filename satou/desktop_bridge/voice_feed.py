@@ -179,6 +179,7 @@ class VisualVoiceFeed:
         self._on_perception = None
         self._on_facts = None
         self._on_productivity = None
+        self._on_workspace = None
         self._reader = threading.Thread(target=self._read_gui_loop, daemon=True)
         self._worker.start()
         self._reader.start()
@@ -266,6 +267,9 @@ class VisualVoiceFeed:
         if len(packet.encode("utf-8")) > 10000:
             return False
         return self._messages.put_latest(_CharacterAck(packet))
+
+    def bind_workspace_callback(self, callback):
+        self._on_workspace = callback
 
     def bind_facts_callback(self, callback):
         self._on_facts = callback
@@ -528,6 +532,13 @@ class VisualVoiceFeed:
                             productivity_callback(*request)
                         except Exception:
                             pass
+                        continue
+                workspace_callback = getattr(self, "_on_workspace", None)
+                if workspace_callback is not None:
+                    from satou.productivity.workspace import validate_workspace_request
+                    workspace = validate_workspace_request(line)
+                    if workspace is not None:
+                        workspace_callback(*workspace)
                         continue
                 if incoming and self._on_chat is not None:
                     try:

@@ -82,7 +82,7 @@ def snapshot(data_dir, category: str, *, offset: int = 0,
         for event in records:
             details = event.details
             items.append({
-                "id": event.event_id, "title": _brief(details.title, 120),
+                "id": event.event_id, "revision": event.revision, "title": _brief(details.title, 120),
                 "summary": details.local_start.strftime("%d/%m %H:%M") + "–" +
                            details.local_end.strftime("%H:%M") + " " + details.zone,
                 "detail": _brief(details.description, 300) or "Tidak ada deskripsi.",
@@ -92,7 +92,7 @@ def snapshot(data_dir, category: str, *, offset: int = 0,
         records = LocalNotes(data_dir).search(limit=PAGE_SIZE + 1, offset=offset)
         for note in records:
             items.append({
-                "id": note.note_id, "title": _brief(note.details.title, 120),
+                "id": note.note_id, "revision": note.revision, "title": _brief(note.details.title, 120),
                 "summary": note.updated_utc.astimezone().strftime("%d/%m %H:%M")
                            + (" · " + ", ".join(note.details.tags[:3]) if note.details.tags else ""),
                 "detail": _brief(note.details.body, 320) or "Catatan kosong.",
@@ -106,7 +106,7 @@ def snapshot(data_dir, category: str, *, offset: int = 0,
                       "completed": "Selesai"}[d.status]
             due = " · " + d.due_utc.astimezone().strftime("%d/%m %H:%M") if d.due_utc else ""
             items.append({
-                "id": todo.todo_id, "title": _brief(d.title, 120),
+                "id": todo.todo_id, "revision": todo.revision, "title": _brief(d.title, 120),
                 "summary": status + " · " + d.priority + due,
                 "detail": _brief(d.description, 320) or
                           f"Checklist: {sum(i.is_done for i in d.checklist)}/{len(d.checklist)}",
@@ -117,7 +117,7 @@ def snapshot(data_dir, category: str, *, offset: int = 0,
         for reminder in records:
             d = reminder.details
             items.append({
-                "id": reminder.reminder_id,
+                "id": reminder.reminder_id, "revision": reminder.revision,
                 "title": _brief(d.title, 120),
                 "summary": reminder.state + " · " +
                     reminder.effective_trigger_utc.astimezone().strftime("%d/%m %H:%M"),
