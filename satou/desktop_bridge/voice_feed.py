@@ -566,6 +566,18 @@ class VisualVoiceFeed:
                             pass
         except (OSError, ValueError):
             pass
+        finally:
+            # The GUI is a best-effort child: its crash must not terminate
+            # voice. Surface an unexpected exit in the owning terminal,
+            # without attempting an unapproved automatic UI relaunch.
+            if not self._closed:
+                code = self._process.poll()
+                if code is not None and code != 0:
+                    print(
+                        f"[Satou] Avatar GUI berhenti (exit code {code}). "
+                        "Voice masih berjalan; periksa %LOCALAPPDATA%\\Satou\\desktop-errors.log.",
+                        flush=True,
+                    )
 
     def publish_tool_preview(self, request_id: str, token: str, tool: str, arguments: dict) -> None:
         if not _REQUEST_ID.fullmatch(request_id):
