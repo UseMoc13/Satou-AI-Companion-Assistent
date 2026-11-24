@@ -169,11 +169,9 @@ def execute_approved_content_read(
                     "Aku sudah membaca isi file kamu.", ledger, scope,
                 )
             )
-        finally:
-            # Do not retain file result beyond local validation. Python may
-            # leave copies in memory; this is NOT guaranteed sanitization.
-            pass
     finally:
+        # No content is added to the receipt; revoke operation metadata.
+        # Python still does not guarantee automatic memory zeroization.
         ledger.end_turn(scope)
     return FileReadReceiptSummary(
         outcome=outcome, bytes_read=size, lines_read=lines,
