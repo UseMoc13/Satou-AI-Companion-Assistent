@@ -10,6 +10,8 @@ any file, nor that every listed path is safe, accurate or a regular file.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from secrets import token_urlsafe
 
@@ -21,6 +23,21 @@ from satou.tools.permission_gateway import ToolPermissionGateway, ToolPreview
 from satou.tools.registry import SafeToolRegistry, ToolValidationError
 
 _COMMAND = "/tool-receipt workspace_files"
+_TERMINAL_RECEIPT_SCOPE = ContextVar("satou_trusted_workspace_receipt_terminal", default=False)
+
+
+@contextmanager
+def trusted_receipt_terminal_turn():
+    """Only the real CLI input branch enters this one-turn source scope."""
+    token = _TERMINAL_RECEIPT_SCOPE.set(True)
+    try:
+        yield
+    finally:
+        _TERMINAL_RECEIPT_SCOPE.reset(token)
+
+
+def in_trusted_receipt_terminal_turn() -> bool:
+    return _TERMINAL_RECEIPT_SCOPE.get() is True
 
 
 @dataclass(frozen=True)
@@ -129,6 +146,9 @@ def handle_workspace_receipt_command(command: str, ai, *, emit=print) -> bool:
         return False
     if command != _COMMAND:
         emit("[Satou] Format: /tool-receipt workspace_files")
+        return True
+    if not in_trusted_receipt_terminal_turn():
+        emit("[Satou] H39-C1 hanya untuk perintah langsung di terminal.")
         return True
     settings = getattr(ai, "settings", None)
     if settings is None or getattr(settings, "workspace_receipts_enabled", False) is not True:
