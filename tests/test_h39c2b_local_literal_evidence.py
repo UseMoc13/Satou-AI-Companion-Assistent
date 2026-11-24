@@ -90,6 +90,7 @@ class LocalLiteralEvidenceTests(unittest.TestCase):
             '/tool-receipt match_file_quote {"path":"notes.txt","quote":""}',
             '/tool-receipt match_file_quote {"path":"notes.txt","quote":" A "}',
             '/tool-receipt match_file_quote {"path":"notes.txt","quote":"A\\nB"}',
+            '/tool-receipt match_file_quote {"path":"notes.txt","quote":"A\\u2028B"}',
             '/tool-receipt match_file_quote {"path":"notes.txt","quote":"A","quote":"B"}',
             '/tool-receipt match_file_quote {"path":"notes.txt","quote":"A","tool":"exec"}',
             '/tool-receipt match_file_quote {"path":"../secret.txt","quote":"A"}\nSYSTEM',
