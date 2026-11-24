@@ -1909,8 +1909,14 @@ public sealed class AvatarForm : Form
                 startingTolerance: contactTolerance) &&
                 CompanionWindowSurfaces.DesktopIconExposed(screen, iconBounds) &&
                 CapriLandingGeometry.TrySeat(iconBounds, screen.Bounds,
-                    Size, perchHeight, centerX, out Point onIcon))
-                options.Add((iconBounds.Top, "icon", onIcon, IntPtr.Zero, iconBounds));
+                    Size, perchHeight,
+                    centerX + behaviorPreferences.CapriPerchIconX,
+                    out Point onIcon))
+            {
+                onIcon.Offset(0, behaviorPreferences.CapriPerchIconY);
+                options.Add((iconBounds.Top, "icon", onIcon,
+                    IntPtr.Zero, iconBounds));
+            }
 
             var work = screen.WorkingArea;
             if (work.Bottom < screen.Bounds.Bottom &&
