@@ -17,7 +17,7 @@ internal static class CapriLandingGeometry
     // pixel at form-center. A support crossed by ANY meaningful horizontal
     // portion of the sprite can receive the native perch pose.
     internal static bool CrossesTop(Rectangle ledge, Rectangle body,
-        int previousFeet, int nextFeet)
+        int previousFeet, int nextFeet, int startingTolerance = 12)
     {
         if (ledge.Width <= 0 || ledge.Height <= 0 || body.Width <= 0 ||
             nextFeet < previousFeet) return false;
@@ -27,7 +27,7 @@ internal static class CapriLandingGeometry
         int required = Math.Min(8, Math.Min(body.Width, ledge.Width));
         // +/- 12px allows transparent idle feet and screen DPI rounding.
         return overlap >= required &&
-            ledge.Top >= previousFeet - 12 &&
+            ledge.Top >= previousFeet - Math.Clamp(startingTolerance, 0, 64) &&
             ledge.Top <= nextFeet + 12;
     }
 
