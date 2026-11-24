@@ -65,6 +65,7 @@ class PendingOperation:
     scope: EvidenceScope
     domain: EvidenceDomain
     approval_id: str
+    tool_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -80,6 +81,7 @@ class RuntimeReceipt:
     domain: EvidenceDomain
     status: ExecutionStatus
     source_ref: str = ""
+    tool_id: str = ""
 
 
 class ReceiptLedger:
@@ -93,7 +95,7 @@ class ReceiptLedger:
 
     def begin_operation(
         self, scope: EvidenceScope, domain: EvidenceDomain,
-        *, approval_id: str,
+        *, approval_id: str, tool_id: str = "",
     ) -> PendingOperation:
         """Trusted runtime adapter only: record an ALREADY-authorized action.
 
@@ -102,6 +104,10 @@ class ReceiptLedger:
         if type(scope) is not EvidenceScope or type(domain) is not EvidenceDomain:
             raise TypeError("typed scope and domain required")
         _require_id(approval_id, "approval_id")
+        if type(tool_id) is not str:
+            raise TypeError("tool_id must be a plain string")
+        if tool_id:
+            _require_id(tool_id, "tool_id")
         if self._closed:
             raise ValueError("closed ledger cannot start another operation")
         if self._active_scope is not None and scope != self._active_scope:
@@ -111,7 +117,8 @@ class ReceiptLedger:
         if self._active_scope is None:
             self._active_scope = scope
         operation_id = token_urlsafe(18)
-        operation = PendingOperation(operation_id, scope, domain, approval_id)
+        operation = PendingOperation(operation_id, scope, domain, approval_id,
+                                     tool_id)
         self._pending[operation_id] = operation
         return operation
 
@@ -144,6 +151,7 @@ class ReceiptLedger:
             domain=operation.domain,
             status=status,
             source_ref=source_ref,
+            tool_id=operation.tool_id,
         )
         del self._pending[operation.operation_id]
         self._receipts[receipt.receipt_id] = receipt
@@ -152,28 +160,32 @@ class ReceiptLedger:
     def supports_operation(
         self, scope: EvidenceScope, domain: EvidenceDomain, *,
         receipt: RuntimeReceipt | None = None,
+        tool_id: str | None = None,
     ) -> bool:
         """Only matching successful operations are recorded, not content truth."""
         if type(scope) is not EvidenceScope or type(domain) is not EvidenceDomain:
             return False
+        if tool_id is not None and type(tool_id) is not str:
+            return False
         if self._closed or self._active_scope != scope:
             return False
         if receipt is not None:
-            return self._matches(receipt, scope, domain)
+            return self._matches(receipt, scope, domain, tool_id)
         return any(
-            self._matches(candidate, scope, domain)
+            self._matches(candidate, scope, domain, tool_id)
             for candidate in self._receipts.values()
         )
 
     def _matches(
         self, receipt: RuntimeReceipt, scope: EvidenceScope,
-        domain: EvidenceDomain,
+        domain: EvidenceDomain, tool_id: str | None = None,
     ) -> bool:
         return (
             type(receipt) is RuntimeReceipt
             and self._receipts.get(receipt.receipt_id) is receipt
             and receipt.scope == scope
             and receipt.domain is domain
+            and (tool_id is None or receipt.tool_id == tool_id)
             and receipt.status is ExecutionStatus.SUCCEEDED
             and bool(receipt.source_ref)
         )
@@ -247,7 +259,13 @@ def review_scoped_operation_claims(
     if (_CAMERA_CLAIM.search(answer) and
             not ledger.supports_operation(scope, EvidenceDomain.CAMERA)):
         flags.append("possible_camera_claim_without_receipt")
-    if (_FILE_CLAIM.search(answer) and
-            not ledger.supports_operation(scope, EvidenceDomain.FILE)):
+    if _FILE_CLAIM.search(answer) and not (
+        ledger.supports_operation(
+            scope, EvidenceDomain.FILE, tool_id="read_workspace_file"
+        ) or ledger.supports_operation(
+            scope, EvidenceDomain.FILE, tool_id=""
+        )
+    ):
+        # A directory listing does not prove file contents were read.
         flags.append("possible_file_claim_without_receipt")
     return tuple(dict.fromkeys(flags))
