@@ -639,7 +639,7 @@ public sealed class AvatarForm : Form
                 Location = adjusted;
                 if (!sceneOnTaskbar && CompanionWindowSurfaces.TryBounds(sceneWindow, out var ledge))
                 {
-                    if (behaviorPreferences.CapriPerchWindowEdgeMode == 0 &&
+                    if ((surfacePose != "perch" || behaviorPreferences.CapriPerchWindowEdgeMode == 0) &&
                         behaviorPreferences.WindowInset(surfacePose) != previous.WindowInset(surfacePose))
                     {
                         int left = Math.Max(ledge.Left, screen.Bounds.Left), right = Math.Min(ledge.Right, screen.Bounds.Right);
@@ -650,9 +650,10 @@ public sealed class AvatarForm : Form
                             Location = new Point(Math.Clamp(Location.X + Width / 2, min, max) - Width / 2, Location.Y);
                         }
                     }
-                    if (behaviorPreferences.WindowFacing(surfacePose) != previous.WindowFacing(surfacePose) ||
-                        (behaviorPreferences.WindowInset(surfacePose) != previous.WindowInset(surfacePose) &&
-                         behaviorPreferences.WindowFacing(surfacePose) is 1 or 2))
+                    if ((surfacePose != "perch" || behaviorPreferences.CapriPerchWindowEdgeMode == 0) &&
+                        (behaviorPreferences.WindowFacing(surfacePose) != previous.WindowFacing(surfacePose) ||
+                         (behaviorPreferences.WindowInset(surfacePose) != previous.WindowInset(surfacePose) &&
+                          behaviorPreferences.WindowFacing(surfacePose) is 1 or 2)))
                         lastFacingDirection = CompanionScenePolicy.RestFacing(behaviorPreferences.WindowFacing(surfacePose),
                             Location.X + Width / 2, ledge, lastFacingDirection, sceneRandom.NextDouble());
                     RememberWindowAnchor();
