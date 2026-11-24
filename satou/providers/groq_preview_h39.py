@@ -13,6 +13,9 @@ from urllib.request import Request, urlopen
 
 ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
 MODEL = "openai/gpt-oss-20b"
+# urllib defaults to Python-urllib/<version>. Some Groq edge configurations
+# reject that signature with HTTP 403. Identify our client truthfully.
+USER_AGENT = "SatouAI-Companion/0.2 (Groq-Synthetic-Preview)"
 
 
 class GroqPreviewError(RuntimeError):
@@ -79,7 +82,9 @@ def call_synthetic_groq(messages: list[dict], *, live_opt_in: bool = False,
     req = Request(
         ENDPOINT, data=payload, method="POST",
         headers={"Authorization": "Bearer " + api_key,
-                 "Content-Type": "application/json"},
+                 "Content-Type": "application/json",
+                 "Accept": "application/json",
+                 "User-Agent": USER_AGENT},
     )
     sender = transport or urlopen
     try:
