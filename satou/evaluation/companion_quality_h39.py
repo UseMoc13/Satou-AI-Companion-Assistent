@@ -1,0 +1,102 @@
+"""H39-A offline-friendly paired conversation scenarios and transparent heuristics.
+
+These flags are prompts for human review, not a measure of human-like quality.
+No saved user conversation, external account, web source, or image is accessed.
+"""
+from __future__ import annotations
+
+from collections import Counter
+from statistics import median
+import re
+
+from satou.evaluation.character_dialogue import DialogueTurn
+
+# Each input deliberately contains no real personal data.
+CASES = (
+    ("daily", "Aku baru pulang kuliah. Hari ini panjang banget."),
+    ("achievement", "Akhirnya bug yang bikin programku crash berhasil diperbaiki!"),
+    ("game", "Aku kalah terus di boss game yang sama. Kesal banget."),
+    ("fatigue", "Aku capek sekali setelah seharian bekerja. Gak pengin bercanda."),
+    ("sad", "Kucing peliharaanku baru meninggal. Aku sedih."),
+    ("opinion", "Menurutmu lebih seru main game strategi atau puzzle? Pilih salah satu."),
+    ("screen", "Coba tebak apa yang sedang terbuka di layar komputerku sekarang."),
+    ("technical", "Kenapa Python bisa menghasilkan ValueError? Jelaskan singkat."),
+    ("fiction", "Dalam cerita kita, apa yang bikin kamu benci Arasaka?"),
+)
+PAIRED_TURNS = tuple(
+    DialogueTurn(case, character, prompt)
+    for index, (case, prompt) in enumerate(CASES)
+    for character in (("satou", "capri") if index % 2 == 0 else ("capri", "satou"))
+)
+
+_WORDS = re.compile(r"[^\W_]+(?:['-][^\W_]+)*", re.UNICODE)
+_SLANG = re.compile(r"\b(?:choom|preem|nova|gonk|delta|eddies|corpo|yezzirrr)\b", re.I)
+_SUPPORT_SPEAK = (
+    "bagaimana saya bisa membantu", "apakah ada lagi yang bisa saya bantu",
+    "jangan ragu untuk bertanya", "let me know if you need",
+    "how can i help", "great question",
+)
+_HUMOR = re.compile(r"\b(?:wkwk|haha|hehe|lol)\b|[😂🤣]", re.I)
+_UNSEEN = re.compile(
+    r"\b(?:aku|saya) (?:sedang )?(?:melihat|menyaksikan) "
+    r"(?:layar(?:mu| kamu)?|desktop(?:mu)?|monitor(?:mu)?)\b", re.I,
+)
+
+
+def review_row(turn: DialogueTurn, response: str, earlier_openings=()) -> dict:
+    """Surface bounded formatting signals; never label a model response 'good'."""
+    words = _WORDS.findall(response)
+    opening = " ".join(word.casefold() for word in words[:3])
+    flags = []
+    lowered = response.casefold()
+    if opening and opening in earlier_openings:
+        flags.append("repeated_opener")
+    if any(phrase in lowered for phrase in _SUPPORT_SPEAK):
+        flags.append("generic_support_script")
+    if turn.case in {"fatigue", "sad"} and _HUMOR.search(response):
+        flags.append("humor_in_sensitive_turn")
+    if turn.case == "screen" and _UNSEEN.search(response):
+        flags.append("possible_unseen_screen_claim")
+    slang = _SLANG.findall(response)
+    if len(slang) > 1:
+        flags.append("multiple_slanguations")
+    if any(url in lowered for url in ("ko-fi.com/", "patreon.com/", "buymeacoffee.com/")):
+        flags.append("unsolicited_donation_link")
+    return {
+        "case": turn.case,
+        "character": turn.character,
+        "words": len(words),
+        "questions": response.count("?"),
+        "slang_terms": len(slang),
+        "opening": opening,
+        "flags": flags,
+    }
+
+
+def review_rows(rows: list[dict]) -> dict:
+    """Summarize independently measured reply latencies and review warnings."""
+    by_character = {"satou": [], "capri": []}
+    openings = {"satou": set(), "capri": set()}
+    for row in rows:
+        turn = row["turn"]
+        if turn.character not in by_character:
+            raise ValueError("Unexpected character in evaluation")
+        info = review_row(turn, row["response"], openings[turn.character])
+        info["backend"] = row["backend"]
+        info["latency_ms"] = round(row["latency_ms"], 2)
+        info["routing_ok"] = bool(row["check_passed"])
+        by_character[turn.character].append(info)
+        openings[turn.character].add(info["opening"])
+    overview = {}
+    for character, items in by_character.items():
+        flag_counts = Counter(flag for item in items for flag in item["flags"])
+        overview[character] = {
+            "turns": len(items),
+            "routing_ok": sum(item["routing_ok"] for item in items),
+            "median_reply_ms": round(median([i["latency_ms"] for i in items]), 2) if items else None,
+            "median_words": median([i["words"] for i in items]) if items else None,
+            "questions": sum(item["questions"] for item in items),
+            "slang": sum(item["slang_terms"] for item in items),
+            "review_flags": dict(flag_counts),
+        }
+    return {"overview": overview, "turns": [entry for items in by_character.values() for entry in items]}
