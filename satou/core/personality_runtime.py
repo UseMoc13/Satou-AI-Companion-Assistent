@@ -24,12 +24,15 @@ _SOCIAL_PREFIX = re.compile(
     re.IGNORECASE,
 )
 _BLOCKED = re.compile(
-    r"(?:[?？]|\b(?:tolong|bantu|buatkan|jelaskan|carikan|hitung|"
-    r"ubah|hapus|simpan|catat|ingatkan|jadwalkan|atur|booking|"
+    r"(?:[?？]|\b(?:tolong|mohon|bantu|butuh|perlu|ingin|"
+    r"buatkan|membuat|jelaskan|carikan|hitung|"
+    r"ubah|mengubah|edit|hapus|menghapus|simpan|menyimpan|"
+    r"catat|mencatat|ingatkan|jadwalkan|atur|booking|"
     r"buka\s+(?:file|aplikasi)|screenshot|layar|monitor|"
     r"terminal|perintah|command|kode|script|python|laravel|"
     r"database|error|traceback|api|url|website|web|"
-    r"jadwal|kalender|reminder|todo|notes?|"
+    r"jadwal|kalender|reminder|todo|notes?|catatan|"
+    r"file|folder|password|kata\s+sandi|token|"
     r"minta|bisakah|bagaimana|mengapa|kenapa|apa|siapa|"
     r"berapa|kapan|dimana|di\s+mana)\b)",
     re.IGNORECASE,
