@@ -20,4 +20,11 @@ internal static class CapriSeatStabilityPolicy
     internal static bool SupportLost(long seatedAt, long now, int misses) =>
         now - seatedAt >= MinimumSeatMs &&
         misses >= ConsecutiveMissingChecks;
+
+    // During live Windows titlebar dragging/resize, GetWindowRect and
+    // IsWindowVisible can briefly report incomplete geometry. Keep the
+    // attached perch much longer than an icon snapshot's debounce, and
+    // detach only on repeated missing HWND observations.
+    internal static bool AttachedWindowLost(long seatedAt, long now, int misses) =>
+        now - seatedAt >= 1200 && misses >= 10;
 }
