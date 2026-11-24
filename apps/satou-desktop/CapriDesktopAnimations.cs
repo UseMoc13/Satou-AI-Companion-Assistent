@@ -141,60 +141,102 @@ internal sealed class CapriDesktopAnimations : IDisposable
     // Satou pack is NOT used here because its relationship to the original
     // Capri Desktop art was not verified. This method uses the source PNGs
     // imported by the user and draws the native matching mouth overlay.
-    // Modern-only shadow aura: derive transparent silhouettes from the
-    // exact loaded idle frame, never from another sprite pack/family.
-    // No extra artwork, timers, persistent textures, or model calls.
+    // Stable, user-colored afterimage from the exact source sprite frame.
+    // Never pauses or randomly disappears; fade and tint are settings-only.
     internal bool DrawModernShadowAura(Graphics g, long now, long elapsedMs,
         int displayHeight, int windowWidth, int windowHeight,
-        bool flipHorizontal, bool floating = false)
+        bool flipHorizontal, bool floating,
+        string color, int opacity, int layers)
     {
-        if ((now / 1650L) % 3L == 2L ||
-            !Clips.TryGetValue("idle", out var clip) ||
-            Get("idle", clip) is not { } image) return false;
-        int frameIndex = (int)((Math.Max(0L, elapsedMs) *
+        if (!Clips.TryGetValue("idle", out var clip) ||
+            Get("idle", clip) is not { } image || opacity <= 0) return false;
+        int frame = (int)((Math.Max(0L, elapsedMs) *
             clip.Fps / 1000L) % clip.Frames);
         float scale = displayHeight / 384f;
         int x = (int)Math.Round(windowWidth / 2f -
             (clip.CellWidth / 2f - 11) * scale);
         int y = CompanionScenePolicy.StandingTop(windowHeight, displayHeight);
-        var source = new Rectangle(frameIndex * clip.CellWidth, 0,
-            clip.CellWidth, 384);
-        var state = g.Save();
-        try
+        var source = new Rectangle(frame * clip.CellWidth, 0, clip.CellWidth, 384);
+        var dest = new Rectangle(x, y,
+            Math.Max(1, (int)Math.Round(clip.CellWidth * scale)),
+            Math.Max(1, (int)Math.Round(384f * scale)));
+        return DrawShadowLayers(g, image, source, dest,
+            flipHorizontal, now, floating, color, opacity, layers);
+    }
+
+    // Use the matching native frame for drag/perch/walk. Drag DANGLE
+    // selection itself stays unchanged; the shadow is drawn behind it.
+    internal bool DrawShadowForClip(Graphics g, string clipName,
+        long elapsedMs, int displayHeight, int windowWidth, int windowHeight,
+        bool flipHorizontal, long now, bool floating,
+        string color, int opacity, int layers, int? holdFrame = null)
+    {
+        if (!Clips.TryGetValue(clipName, out var clip) ||
+            elapsedMs < 0 || opacity <= 0) return false;
+        long index = (long?)holdFrame ?? elapsedMs * clip.Fps / 1000L;
+        if (holdFrame == null && !clip.Loop && index >= clip.Frames)
+            return false;
+        if (clip.Loop && holdFrame == null) index %= clip.Frames;
+        if (index < 0 || index >= clip.Frames) return false;
+        var image = Get(clipName, clip);
+        if (image == null || !Layout(clip, image.Width, image.Height,
+                out int columns, out _, out int cellWidth)) return false;
+        float scale = displayHeight / 384f;
+        float offsetX = clipName.StartsWith("perch", StringComparison.Ordinal)
+            ? 26f : 0f;
+        int top = CompanionScenePolicy.EventTop(clipName, windowHeight,
+            displayHeight, clip.CellHeight);
+        var dest = new Rectangle(
+            (int)Math.Round(windowWidth / 2f -
+                (cellWidth / 2f + (flipHorizontal ? -offsetX : offsetX)) * scale),
+            top,
+            Math.Max(1, (int)Math.Round(cellWidth * scale)),
+            Math.Max(1, (int)Math.Round(clip.CellHeight * scale)));
+        var source = new Rectangle((int)(index % columns) * cellWidth,
+            (int)(index / columns) * clip.CellHeight, cellWidth, clip.CellHeight);
+        return DrawShadowLayers(g, image, source, dest,
+            flipHorizontal, now, floating, color, opacity, layers);
+    }
+
+    private static bool DrawShadowLayers(Graphics g, Bitmap sourceBitmap,
+        Rectangle source, Rectangle originalDest, bool flip,
+        long now, bool floating, string colorHex, int opacity, int layers)
+    {
+        if (!CapriShadowStyle.Valid(colorHex, opacity, layers) || opacity == 0)
+            return false;
+        Color tint = CapriShadowStyle.ParseColor(colorHex);
+        for (int layer = layers - 1; layer >= 0; layer--)
         {
-            for (int layer = 0; layer < 2; layer++)
+            Point offset = CapriGravityMotion.ShadowTrail(now, floating, layer);
+            var destination = new Rectangle(
+                originalDest.X + offset.X, originalDest.Y + offset.Y,
+                originalDest.Width, originalDest.Height);
+            using var attributes = new ImageAttributes();
+            // Zero source RGB; inject the selected color while retaining
+            // each PNG pixel's original alpha as the silhouette mask.
+            attributes.SetColorMatrix(new ColorMatrix
             {
-                float flicker = (float)Math.Abs(Math.Sin(now / 275.0 + layer));
-                float alpha = Math.Clamp(.10f + flicker * .13f, 0f, .25f);
-                Point trail = CapriGravityMotion.ShadowTrail(now, floating, layer);
-                int dx = trail.X;
-                int dy = trail.Y;
-                var dest = new Rectangle(x + dx, y + dy,
-                    Math.Max(1, (int)Math.Round(clip.CellWidth * scale)),
-                    Math.Max(1, (int)Math.Round(384f * scale)));
-                using var attributes = new ImageAttributes();
-                // True BLACK silhouette (not a faded pink/green body).
-                // RGB output is zero; only original source alpha is scaled.
-                attributes.SetColorMatrix(new ColorMatrix
+                Matrix00 = 0, Matrix11 = 0, Matrix22 = 0,
+                Matrix33 = CapriShadowStyle.LayerOpacity(opacity, layer),
+                Matrix40 = tint.R / 255f,
+                Matrix41 = tint.G / 255f,
+                Matrix42 = tint.B / 255f,
+                Matrix44 = 1f
+            }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+            var saved = g.Save();
+            try
+            {
+                if (flip)
                 {
-                    Matrix00 = 0f, Matrix11 = 0f, Matrix22 = 0f,
-                    Matrix33 = alpha, Matrix44 = 1f
-                }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
-                var paint = g.Save();
-                try
-                {
-                    if (flipHorizontal)
-                    {
-                        g.TranslateTransform(dest.Left + dest.Right, 0);
-                        g.ScaleTransform(-1, 1);
-                    }
-                    g.DrawImage(image, dest, source.X, source.Y,
-                        source.Width, source.Height, GraphicsUnit.Pixel, attributes);
+                    g.TranslateTransform(destination.Left + destination.Right, 0);
+                    g.ScaleTransform(-1, 1);
                 }
-                finally { g.Restore(paint); }
+                g.DrawImage(sourceBitmap, destination,
+                    source.X, source.Y, source.Width, source.Height,
+                    GraphicsUnit.Pixel, attributes);
             }
+            finally { g.Restore(saved); }
         }
-        finally { g.Restore(state); }
         return true;
     }
 
