@@ -819,6 +819,7 @@ class Assistant:
 
     def reply(self, text: str) -> tuple[str, str]:
         backend, prompt = route(text, self.settings.enable_cloud)
+        runtime_backend = backend  # Preserve explicit !cloud/!fast routing on fallback.
         if not prompt:
             raise ValueError('Pesan kosong')
         topic_eligible = backend == "chat" and prompt == text.strip()
@@ -872,7 +873,7 @@ class Assistant:
         from satou.memory.dialogue_intent import compatible_initiative_guidance
         initiative_hint = compatible_initiative_guidance(prompt, initiative_plan)
         msgs = [{'role':'system','content':self._system_prompt(
-            context, prompt=prompt, backend=backend
+            context, prompt=prompt, backend=runtime_backend
         ) + dialogue_hint + initiative_hint + natural_hint}]
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
@@ -886,7 +887,7 @@ class Assistant:
                 backend = 'chat'
                 local_context, prior, hint, fallback_scoped = self._model_turn_context(prompt, backend)
                 msgs = [{'role':'system','content':self._system_prompt(
-                    local_context, prompt=prompt, backend=backend
+                    local_context, prompt=prompt, backend=runtime_backend
                 ) + hint}]
                 local_knowledge = '' if fallback_scoped else self._knowledge_context(prompt)
                 if local_knowledge:
@@ -898,7 +899,7 @@ class Assistant:
                 model, msgs, num_ctx=self.settings.num_ctx,
                 max_tokens=self.settings.max_tokens,
                 keep_alive=self.settings.keep_alive,
-                **self._local_sampling_kwargs(prompt, backend),
+                **self._local_sampling_kwargs(prompt, runtime_backend),
             )
             if self.settings.profile:
                 stats = self.local.last_stats
@@ -932,6 +933,7 @@ class Assistant:
         import time
 
         backend, prompt = route(text, self.settings.enable_cloud)
+        runtime_backend = backend  # A failed cloud request must not opt in.
         if not prompt:
             raise ValueError("Pesan kosong")
         topic_eligible = backend == "chat" and prompt == text.strip()
@@ -1031,7 +1033,7 @@ class Assistant:
         initiative_hint = compatible_initiative_guidance(prompt, initiative_plan)
         msgs = [
             {'role': 'system', 'content': self._system_prompt(
-                context, prompt=prompt, backend=backend
+                context, prompt=prompt, backend=runtime_backend
             ) + dialogue_hint + initiative_hint + natural_hint},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
@@ -1071,7 +1073,7 @@ class Assistant:
                 local_context, prior, hint, fallback_scoped = self._model_turn_context(prompt, backend)
                 msgs[0] = {'role': 'system', 'content':
                            self._system_prompt(
-                               local_context, prompt=prompt, backend=backend
+                               local_context, prompt=prompt, backend=runtime_backend
                            ) + hint}
                 local_knowledge = '' if fallback_scoped else self._knowledge_context(prompt)
                 if local_knowledge:
@@ -1094,7 +1096,7 @@ class Assistant:
                     )
                 ),
                 keep_alive=self.settings.keep_alive, cancel=cancel,
-                **self._local_sampling_kwargs(prompt, backend),
+                **self._local_sampling_kwargs(prompt, runtime_backend),
             )
             try:
                 for part in iterator:
