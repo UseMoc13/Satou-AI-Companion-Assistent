@@ -210,6 +210,51 @@ internal static class CompanionWindowSurfaces
         { return false; }
     }
 
+    // Stable app-window anchor: preserve the horizontal position in the
+    // supporting window's local coordinate system, even as that HWND moves.
+    // Edge modes deliberately bypass 100px inset to allow left/right edges.
+    internal static bool TryFollowPerchAnchor(IntPtr handle, Screen screen,
+        Size actor, int displayHeight, int localCenterX,
+        int edgeMode, Point offset, out Point position)
+    {
+        position = Point.Empty;
+        if (!TryBounds(handle, out Rectangle bounds) ||
+            !CompanionScenePolicy.EligibleWindow(bounds,
+                screen.Bounds, IsZoomed(handle))) return false;
+        int targetCenter = edgeMode switch {
+            1 => bounds.Left + 10,
+            2 => bounds.Right - 10,
+            _ => bounds.Left + localCenterX
+        };
+        if (!CapriLandingGeometry.TrySeat(bounds, screen.Bounds, actor,
+            displayHeight, targetCenter, out position, edgePadding: 10))
+            return false;
+        position.Offset(0, offset.Y);
+        return true;
+    }
+
+    // Recognize Explorer folder *windows* without reading current folder
+    // path, names, visible files, or document contents. Desktop folder icons
+    // are handled by the shared Explorer item geometry reader.
+    internal static bool IsExplorerFolderWindow(IntPtr handle)
+    {
+        if (handle == IntPtr.Zero) return false;
+        try
+        {
+            GetWindowThreadProcessId(handle, out uint pid);
+            if (pid == 0) return false;
+            var className = new StringBuilder(80);
+            if (GetClassName(handle, className, className.Capacity) <= 0)
+                return false;
+            if (className.ToString() is not ("CabinetWClass" or "ExploreWClass"))
+                return false;
+            using var process = System.Diagnostics.Process.GetProcessById((int)pid);
+            return process.ProcessName.Equals("explorer",
+                StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception) { return false; }
+    }
+
     internal static bool TryFollowRelative(IntPtr handle, Screen screen, Size actor,
         int displayHeight, double fraction, int inset, Point offset, out Point position)
     {
@@ -349,7 +394,8 @@ internal static class CompanionWindowSurfaces
         int displayHeight, Rectangle horizontalBody,
         int previousFeet, int proposedFeet, Point offset, int inset,
         out IntPtr handle, out int ledgeTop, out Point placement,
-        int startingTolerance = 12)
+        int startingTolerance = 12, int edgeMode = 0,
+        Point folderOffset = default)
     {
         handle = IntPtr.Zero;
         ledgeTop = int.MaxValue;
@@ -378,13 +424,19 @@ internal static class CompanionWindowSurfaces
                     left, right, inset, 0.0);
                 int maxCenter = CompanionScenePolicy.LedgeCenter(
                     left, right, inset, 1.0);
-                int center = Math.Clamp(
-                    horizontalBody.Left + horizontalBody.Width / 2 + offset.X,
-                    minCenter, maxCenter);
+                bool folderWindow = IsExplorerFolderWindow(candidate);
+                Point actualOffset = folderWindow ? folderOffset : offset;
+                int center = edgeMode switch {
+                    1 => bounds.Left + 10,
+                    2 => bounds.Right - 10,
+                    _ => Math.Clamp(
+                        horizontalBody.Left + horizontalBody.Width / 2 +
+                            actualOffset.X, minCenter, maxCenter)
+                };
                 if (!CapriLandingGeometry.TrySeat(bounds,
                     screen.Bounds, actor, displayHeight, center,
-                    out var point)) return true;
-                point.Offset(0, offset.Y);
+                    out var point, edgePadding: 10)) return true;
+                point.Offset(0, actualOffset.Y);
                 if (bounds.Top < bestTop)
                 {
                     best = candidate;
