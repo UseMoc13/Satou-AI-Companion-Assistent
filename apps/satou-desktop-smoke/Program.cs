@@ -917,6 +917,22 @@ try
         !CompanionScenePolicy.Chance(0, .1) &&
         CompanionScenePolicy.Chance(100, .9),
         "isolated cosmetic glitch honors bounded random cadence and chance");
+    // A V6 preference file lacks V7 fields. Its other custom settings must
+    // survive migration instead of resetting the whole preference record.
+    var legacyV6Json = System.Text.Json.Nodes.JsonNode.Parse(
+        File.ReadAllText(BehaviorPreferences.PathFor(root)))!.AsObject();
+    legacyV6Json.Remove("CapriMicroGlitchEnabled");
+    legacyV6Json.Remove("CapriMicroGlitchSeconds");
+    legacyV6Json.Remove("CapriMicroGlitchChance");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        legacyV6Json.ToJsonString());
+    var migratedV7 = BehaviorPreferences.Load(root);
+    Verify(migratedV7.CapriPerchFolderX == -32 &&
+        migratedV7.CapriPerchWindowEdgeMode == 2 &&
+        migratedV7.CapriMicroGlitchEnabled &&
+        migratedV7.CapriMicroGlitchSeconds == 24 &&
+        migratedV7.CapriMicroGlitchChance == 45,
+        "V6 settings upgrade preserves seat calibration and defaults new cosmetic glitch");
 
     var visuals = new CompanionBehavior();
     Verify(CompanionBehavior.ValidExpression("happy") &&
