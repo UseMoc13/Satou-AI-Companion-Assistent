@@ -547,6 +547,12 @@ public sealed class AvatarForm : Form
             StopWalk();
         var previousBehavior = behaviorPreferences;
         behaviorPreferences = preferences;
+        if (sceneSeated && scenePose == "perch" &&
+            previousBehavior.CapriPerchFacingMode != preferences.CapriPerchFacingMode)
+        {
+            lastFacingDirection = CapriPerchFacingPolicy.Resolve(
+                preferences.CapriPerchFacingMode, lastFacingDirection);
+        }
         if (preferences.CalibrationDiffers(previousBehavior) &&
             packId == "capri-desktop" && desktopAnimations != null)
             ApplyPoseCalibration(previousBehavior);
@@ -616,8 +622,16 @@ public sealed class AvatarForm : Form
             bool found = sceneOnTaskbar
                 ? CompanionWindowSurfaces.TryTaskbar(screen, Size, height,
                     out adjusted, near, surfacePose == "laydown", newOffset)
-                : CompanionWindowSurfaces.TryFollow(sceneWindow, screen, Size,
-                    height, out adjusted, near, newOffset);
+                : CapriPhysicsActive && sceneWindow != IntPtr.Zero
+                    ? CompanionWindowSurfaces.TryFollowPerchAnchor(
+                        sceneWindow, Screen.FromHandle(sceneWindow), Size, height,
+                        windowSeatLocalX, behaviorPreferences.CapriPerchWindowEdgeMode,
+                        windowSeatIsFolder
+                            ? new Point(behaviorPreferences.CapriPerchFolderX,
+                                behaviorPreferences.CapriPerchFolderY)
+                            : newOffset, out adjusted)
+                    : CompanionWindowSurfaces.TryFollow(sceneWindow, screen, Size,
+                        height, out adjusted, near, newOffset);
             if (found)
             {
                 Location = adjusted;
