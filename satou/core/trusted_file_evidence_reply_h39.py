@@ -384,8 +384,11 @@ def handle_evidence_reply_command(command: str, ai, *, emit=print) -> bool:
         + "; read_receipt=" + str(summary.receipt_during_turn).lower()
         + "; after_turn=" + str(summary.receipt_after_turn).lower()
         + "; model_local=" + str(summary.local_model_used).lower()
-        + "; grounding=" + summary.grounding_status
-        + "; candidate_suppressed=" + str(summary.candidate_suppressed).lower()
+        + (
+            "; grounding=" + summary.grounding_status
+            + "; candidate_suppressed=" + str(summary.candidate_suppressed).lower()
+            if strict_grounding else ""
+        )
         + "; semantic_truth_verified=false; no cloud upload; no memory write."
     )
     return True
