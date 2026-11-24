@@ -59,6 +59,9 @@ public sealed class AvatarForm : Form
     }
 
     private readonly System.Windows.Forms.Timer animation = new() { Interval = 90 };
+    // Only follows the HWND's rectangle; renderer and expensive occlusion
+    // checks retain their existing cadence. Also works in Eco mode.
+    private readonly System.Windows.Forms.Timer windowFollowTimer = new() { Interval = 33 };
     private readonly ToolTip surfaceHint = new() {
         AutoPopDelay = 2600, InitialDelay = 0, ReshowDelay = 0,
         ShowAlways = true
@@ -309,6 +312,12 @@ public sealed class AvatarForm : Form
             rightHeld = true;
             OpenRadialMenu(rightPressScreen);
         };
+        windowFollowTimer.Tick += (_, _) => {
+            if (!CapriPhysicsActive || !WindowRest || dragging || closing ||
+                !Visible || !CompanionWindowSurfaces.TryBounds(sceneWindow, out var ledge))
+                return;
+            UpdateAttachedWindowPosition(ledge);
+        };
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
             TickScene(now);
@@ -408,6 +417,7 @@ public sealed class AvatarForm : Form
             emoteMenu?.Dispose();
             surfaceHint.Dispose();
             CancelSceneTeleport();
+            windowFollowTimer.Dispose();
             animation.Dispose();
             dock?.Dispose();
             dock = null;
@@ -1357,6 +1367,7 @@ public sealed class AvatarForm : Form
 
     private void StopScene(bool returnToDock = false)
     {
+        windowFollowTimer.Stop();
         CancelHoldRest();
         SetRestVisualSuppressed(false, Environment.TickCount64);
         relativeAnchorWindow = IntPtr.Zero;
@@ -1484,6 +1495,8 @@ public sealed class AvatarForm : Form
             RememberWindowAnchor();
         else if (sceneWindow == IntPtr.Zero) relativeAnchorWindow = IntPtr.Zero;
         nextWindowCheck = scenePoseStartedAt;
+        if (WindowRest && CapriPhysicsActive) windowFollowTimer.Start();
+        else windowFollowTimer.Stop();
         EnsureTopmost(force: true);
         UpdateAnimationCadence();
         Invalidate();
@@ -1970,6 +1983,35 @@ public sealed class AvatarForm : Form
         return true;
     }
 
+    private bool UpdateAttachedWindowPosition(Rectangle support)
+    {
+        if (relativeAnchorWindow != sceneWindow) RememberWindowAnchor();
+        var screen = Screen.FromRectangle(support);
+        Point offset = windowSeatIsFolder
+            ? new Point(behaviorPreferences.CapriPerchFolderX,
+                behaviorPreferences.CapriPerchFolderY)
+            : PoseOffset(SurfacePose, false);
+        // Keep the first seat's HWND-local X, rather than recentering on
+        // every movement. Right-edge mode derives from the live right edge.
+        bool valid = CompanionWindowSurfaces.TryFollowPerchAnchor(
+            sceneWindow, screen, Size, PoseHeight(SurfacePose),
+            windowSeatLocalX, behaviorPreferences.CapriPerchWindowEdgeMode,
+            offset, out Point next);
+        if (!valid)
+        {
+            // During partial-offscreen move/resize, retain the current seat
+            // and translate by observed HWND delta. Never snap to (0,0).
+            next = windowSeatPreviousBounds == Rectangle.Empty
+                ? Location : new Point(
+                    Left + support.Left - windowSeatPreviousBounds.Left,
+                    Top + support.Top - windowSeatPreviousBounds.Top);
+        }
+        windowSeatPreviousBounds = support;
+        ConfirmPhysicsSupportPresent();
+        if (!dragging && Location != next) Location = next;
+        return valid;
+    }
+
     // Physics seats onto the closest crossed surface *above* the current
     // work-area floor: visible window, dock, or desktop Shell icon.
     private void TickCapriGravity(long now)
@@ -2295,33 +2337,7 @@ public sealed class AvatarForm : Form
             else if (CompanionWindowSurfaces.TryBounds(sceneWindow, out var support))
             {
                 var screen = Screen.FromRectangle(support);
-                if (relativeAnchorWindow != sceneWindow) RememberWindowAnchor();
-                Point followOffset = windowSeatIsFolder
-                    ? new Point(behaviorPreferences.CapriPerchFolderX,
-                        behaviorPreferences.CapriPerchFolderY)
-                    : PoseOffset(SurfacePose, false);
-                // Preserve the actual landing X relative to the same HWND;
-                // do not reset to a newly chosen percentage on each move.
-                bool valid = CompanionWindowSurfaces.TryFollowPerchAnchor(
-                    sceneWindow, screen, Size, PoseHeight(SurfacePose),
-                    windowSeatLocalX, behaviorPreferences.CapriPerchWindowEdgeMode,
-                    followOffset, out Point next);
-                // When the OS is actively moving/resizing a window,
-                // TrySeat can briefly reject a partial-offscreen geometry.
-                // Translate by the HWND's actual delta and *keep perch*;
-                // do not reset to idle simply because eligibility changed.
-                if (!valid)
-                {
-                    // An uninitialized anchor must NEVER teleport Capri to
-                    // Point.Empty (0,0) after a transient resize failure.
-                    next = windowSeatPreviousBounds == Rectangle.Empty
-                        ? Location : new Point(
-                            Left + support.Left - windowSeatPreviousBounds.Left,
-                            Top + support.Top - windowSeatPreviousBounds.Top);
-                }
-                windowSeatPreviousBounds = support;
-                ConfirmPhysicsSupportPresent(); // the supporting HWND still exists
-                if (!dragging && Location != next) Location = next;
+                bool valid = UpdateAttachedWindowPosition(support);
                 if (CapriPhysicsActive && !dragging)
                 {
                     var occluders = CompanionWindowSurfaces.RestOcclusionRects(
