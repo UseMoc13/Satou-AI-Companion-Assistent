@@ -2478,7 +2478,7 @@ internal sealed class SettingsForm : Form
         var current = getBehavior();
         panel.Controls.Add(TextLine("Capri · Random Events", 38, true));
         panel.Controls.Add(TextLine(
-            "Semua event otomatis adalah animasi lokal, hanya saat idle. Tidak memberi akses LLM, input sistem, screenshot atau keyboard. OFF pada instalasi lama sampai diaktifkan.", 98));
+            "Semua efek adalah animasi lokal tanpa tool/LLM/screenshot. Micro glitch idle/duduk memiliki toggle sendiri; event gerak, teleport dan emote lain tetap OFF kecuali master dinyalakan.", 98));
         void Toggle(string label, string description, bool initial,
             Func<BehaviorPreferences, bool, BehaviorPreferences> update)
         {
@@ -2510,7 +2510,7 @@ internal sealed class SettingsForm : Form
         }
 
         Toggle("Master random events",
-            "Jika OFF, tidak ada glitch, langkah, teleport, atau emote otomatis.",
+            "Jika OFF, tidak ada langkah, teleport atau emote ambient. Micro glitch memiliki toggle terpisah.",
             current.SceneRandomEvents,
             (p, v) => p with { SceneRandomEvents = v });
 
