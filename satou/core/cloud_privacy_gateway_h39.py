@@ -11,6 +11,7 @@ from dataclasses import dataclass
 import re
 
 _ALLOWED = {"public_synthetic"}
+FIXTURE = "Jelaskan dalam satu kalimat mengapa langit tampak biru."
 _SECRET = re.compile(
     r"(?i)(?:\b(?:sk[-_][a-z0-9_-]{12,}|gsk_[a-z0-9_-]{8,})\b"
     r"|\b(?:api[_ -]?key|password|passwd|token|authorization|secret|otp)\s*[:=]\s*\S+"
@@ -39,8 +40,8 @@ def authorize_cloud_text(item: CloudContext) -> str:
         raise TypeError("CloudContext required")
     if not item.explicit_cloud_consent:
         raise PermissionError("Explicit cloud consent required")
-    if item.origin not in _ALLOWED:
-        raise PermissionError("Only public synthetic fixtures allowed in H39-B3.26")
+    if item.origin not in _ALLOWED or item.text != FIXTURE:
+        raise PermissionError("Only exact fixed fixture allowed in H39-B3.26")
     if _SECRET.search(item.text):
         raise PermissionError("Possible credential in cloud payload")
     if any(ord(char) < 32 and char not in "\n\t" for char in item.text):
