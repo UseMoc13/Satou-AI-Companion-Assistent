@@ -34,6 +34,10 @@ def handle_command(command: str, ai: Assistant) -> bool:
     from satou.core.manual_mode_preview_h39 import handle_mode_preview
     if handle_mode_preview(command, ai):
         return True
+    # H39-B3.24: only explicit slash commands; no natural-language mode inference.
+    from satou.core.dual_model_chat_runtime_h39 import handle_dual_model_command
+    if handle_dual_model_command(command, ai):
+        return True
     s = ai.settings
     if command in {'/quit', '/exit'}:
         return False
@@ -45,6 +49,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if command == '/help':
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /mode-preview [status|assistant|companion] (opt-in, hanya simulasi),')
+        print('         /dual-mode [status|assistant|companion|off], /dual-help TEKS (opt-in chat lokal),')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
         print('         /screen status|capture|crop|crop-ocr,')
