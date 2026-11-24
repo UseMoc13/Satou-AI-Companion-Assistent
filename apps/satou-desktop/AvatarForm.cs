@@ -4258,9 +4258,17 @@ public sealed class AvatarForm : Form
                     now - microGlitchStartedAt < 670 &&
                     desktopAnimations.HasClip(microGlitchClip))
                 {
-                    painted = desktopAnimations.Draw(g, microGlitchClip,
+                    // The original left-facing alternate strip may already
+                    // contain mirrored pixels. Use canonical seated artwork
+                    // and apply only ONE GDI horizontal flip, also for glitch.
+                    string glitchArt = CapriPhysicsActive && sceneSeated &&
+                        microGlitchClip.StartsWith("perch", StringComparison.Ordinal)
+                        ? CapriPerchFacingPolicy.CanonicalFacingClip(
+                            microGlitchClip, desktopAnimations.HasClip)
+                        : microGlitchClip;
+                    painted = desktopAnimations.Draw(g, glitchArt,
                         now - microGlitchStartedAt,
-                        ClipDisplayHeight(microGlitchClip, scenePose),
+                        ClipDisplayHeight(glitchArt, scenePose),
                         Width, Height,
                         flipHorizontal: sceneSeated
                             ? lastFacingDirection == -1
@@ -4329,6 +4337,10 @@ public sealed class AvatarForm : Form
                         // with the actual selected left/right perch direction.
                         poseClip = CapriPerchFacingPolicy.SourceClip(
                             poseClip, lastFacingDirection, desktopAnimations.HasClip);
+                        if (CapriPhysicsActive && sceneSeated &&
+                            poseClip.StartsWith("perch", StringComparison.Ordinal))
+                            poseClip = CapriPerchFacingPolicy.CanonicalFacingClip(
+                                poseClip, desktopAnimations.HasClip);
                         int poseHeight = ClipDisplayHeight(poseClip, scenePose);
                         bool flipPose = poseClip.StartsWith("perch",
                             StringComparison.Ordinal) ? leftPerch
