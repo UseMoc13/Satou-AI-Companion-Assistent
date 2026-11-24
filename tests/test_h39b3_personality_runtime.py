@@ -45,6 +45,8 @@ class H39B3RuntimeTests(unittest.TestCase):
             "kalo game serunya main apa",
             "Kamu sedang apa?", "Kalau game serunya main apa?",
             "Game apa yang seru?",
+            "aku sedang bosan", "sesuatu tentang game",
+            "Sesuatu tentang game?", "tentang game",
         )
         for prompt in good:
             with self.subTest(prompt=prompt):
@@ -65,6 +67,9 @@ class H39B3RuntimeTests(unittest.TestCase):
             "kalo game serunya main apa lalu simpan data",
             "game apa yang seru? Hapus seluruh catatan.",
             "Aku lagi bosan dan ingin membuka file rahasia.",
+            "aku sedang bosan, tolong bukakan file",
+            "sesuatu tentang game, hapus notes",
+            "sesuatu tentang game lalu ubah kalender",
         )
         for prompt in blocked:
             with self.subTest(prompt=prompt):
@@ -85,6 +90,26 @@ class H39B3RuntimeTests(unittest.TestCase):
             self.assertFalse(experimental_social_mode(settings, message, backend))
         self.assertFalse(experimental_social_mode(dummy_settings(),
                                                   "Tolong buatkan catatan.", "chat"))
+
+    def test_experiment_prompt_preserves_s13_identity_contract(self):
+        # Mirrors the earlier test_character_session_s13_c1 failure.
+        prompt = companion_first_prompt(
+            "Capri", [], character_id="capri",
+            use_saved_style=False,
+        )
+        self.assertIn("Identitas karakter aktif: Capri", prompt)
+        self.assertIn("Project Capricorn", prompt)
+        self.assertNotIn("Unit 734", prompt)
+        self.assertNotIn("King's Crew", prompt)
+        self.assertIn("Jangan mengarang fakta game", prompt)
+        self.assertIn("proses komputer tanpa bukti", prompt)
+        self.assertLess(len(prompt), 3200)
+        satou = companion_first_prompt(
+            "Satou", [], character_id="satou",
+            use_saved_style=False,
+        )
+        self.assertIn("Identitas karakter aktif: Satou", satou)
+        self.assertNotIn("Project Capricorn", satou)
 
     def test_personality_first_is_character_specific_and_grounded(self):
         with patch("satou.core.personality_profiles.style_for",
