@@ -2232,7 +2232,7 @@ try
         !dimDock.OnlyOpacityDiffers(dimDock with { X = 1, Y = 2 }) &&
         !dimDock.OnlyOpacityDiffers(dimDock with { ScalePercent = 120 }),
         "opacity-only changes are isolated from dock position and layout");
-    Console.WriteLine("[AVATAR SMOKE] PASS | checks=" + checks + " | failures=0" +
+    Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
 finally
