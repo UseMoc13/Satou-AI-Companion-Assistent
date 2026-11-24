@@ -51,6 +51,8 @@ class GroqChatState:
     public_concept_successes: int = 0
     public_paraphrase_active: bool = False
     public_paraphrase_successes: int = 0
+    last_qwen_grounding_flags: tuple[str, ...] = ()
+    qwen_grounding_reviews: int = 0
 
 
 def state(ai) -> GroqChatState:
@@ -72,6 +74,11 @@ def _persona(ai, *, latest_text: str = "",
         latest_text=latest_text,
         previous_assistant=previous_assistant,
     )
+
+
+def _clear_qwen_grounding_qa(current: GroqChatState) -> None:
+    current.last_qwen_grounding_flags = ()
+    current.qwen_grounding_reviews = 0
 
 
 def _clear_session_qa(current: GroqChatState) -> None:
@@ -133,6 +140,7 @@ def start(ai) -> str:
     _clear_session_qa(active)
     _clear_intent_shadow(active)
     _clear_public_concept(active)
+    _clear_qwen_grounding_qa(active)
     return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
 
 
@@ -151,6 +159,7 @@ def stop(ai) -> str:
     _clear_session_qa(current)
     _clear_intent_shadow(current)
     _clear_public_concept(current)
+    _clear_qwen_grounding_qa(current)
     return ("Groq nonaktif; Qwen3.5 4B lokal aktif untuk sesi ini."
             if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
 
@@ -169,6 +178,7 @@ def reset(ai) -> str:
     _clear_session_qa(current)
     _clear_intent_shadow(current)
     _clear_public_concept(current)
+    _clear_qwen_grounding_qa(current)
     return "Routing kembali ke konfigurasi lama; riwayat cloud dibersihkan."
 
 
@@ -203,14 +213,31 @@ def _local_fallback(ai, text: str) -> str:
     # The A/B/C experiment is cloud-only. Local Qwen fallback preserves its
     # established public-persona prompt regardless of selected Groq variant.
     from satou.core.groq_personality_ab_h39 import persona_for, CURRENT
-    return ai.local.chat(
+    from satou.core.qwen_device_grounding_h39 import (
+        fixed_device_grounding_hint, needs_device_grounding,
+        review_qwen_device_claims,
+    )
+    public_persona = persona_for(
+        CURRENT, getattr(ai.settings, "character_id", ""), latest_text=text,
+    )
+    current = state(ai)
+    current.last_qwen_grounding_flags = ()
+    active = getattr(ai.settings, "qwen_device_grounding_enabled", False) is True
+    hint = fixed_device_grounding_hint(text) if active else ""
+    if hint:
+        public_persona += " " + hint
+    reply = ai.local.chat(
         _LOCAL_MODEL,
-        [{"role": "system", "content": persona_for(
-            CURRENT, getattr(ai.settings, "character_id", ""), latest_text=text,
-        )},
+        [{"role": "system", "content": public_persona},
          {"role": "user", "content": text}],
         num_ctx=2048, max_tokens=160, keep_alive="10m",
     )
+    if active and needs_device_grounding(text):
+        current.qwen_grounding_reviews += 1
+        current.last_qwen_grounding_flags = review_qwen_device_claims(
+            text, reply,
+        )
+    return reply
 
 
 def process_local_only_turn(ai, text: str) -> tuple[str, str]:
@@ -398,6 +425,9 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
              f"concept_successes={current.public_concept_successes}; "
              f"paraphrases={'on' if current.public_paraphrase_active else 'off'}; "
              f"paraphrase_successes={current.public_paraphrase_successes}; "
+             f"qwen_device_grounding={'on' if getattr(ai.settings, 'qwen_device_grounding_enabled', False) is True else 'off'}; "
+             f"qwen_grounding_reviews={current.qwen_grounding_reviews}; "
+             f"qwen_grounding_flags={__import__('satou.core.qwen_device_grounding_h39', fromlist=['safe_device_grounding_status']).safe_device_grounding_status(current.last_qwen_grounding_flags)}; "
              "tidak mengubah izin tool.")
         return True
     if len(parts) != 2 or parts[1] not in ("on", "off", "reset"):
