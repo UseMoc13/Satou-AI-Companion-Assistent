@@ -579,7 +579,8 @@ class Assistant:
         return self._conversational_followup(prompt, "", backend)
 
     def _private_turn_answer(self, prompt, backend, *, stream=False,
-                             cancel=None, voice_concise=False):
+                             cancel=None, voice_concise=False,
+                             ordinary_turn=True):
         """Opt-out reply with no memory read/write, previous history or LLM claims.
 
         For ordinary statements, do not load an LLM at all. For substantive
@@ -605,7 +606,9 @@ class Assistant:
             backend = "chat"  # explicit cloud failed; use isolated local model
         model = self.settings.fast_model if backend == "fast" else chat_model_for(self.settings)
         from satou.core.dual_model_chat_runtime_h39 import select_chat_backend
-        selected = select_chat_backend(self, backend=backend, runtime_backend=request_backend)
+        selected = select_chat_backend(
+            self, backend=backend, runtime_backend=request_backend,
+            ordinary_turn=ordinary_turn)
         client, model = selected if selected is not None else (self.local, model)
         if not stream:
             answer = client.chat(
@@ -881,7 +884,8 @@ class Assistant:
             controller = getattr(self, "_game_conversation", None)
             if controller is not None:
                 controller.clear()
-            return self._private_turn_answer(prompt, backend)
+            return self._private_turn_answer(
+                prompt, backend, ordinary_turn=(prompt == text.strip()))
         if prompt == text.strip():
             direct = self._direct_reply(prompt)
             if direct is not None:
@@ -933,7 +937,8 @@ class Assistant:
             model = self.settings.fast_model if backend == 'fast' else chat_model_for(self.settings)
             from satou.core.dual_model_chat_runtime_h39 import select_chat_backend
             selected = select_chat_backend(
-                self, backend=backend, runtime_backend=runtime_backend)
+                self, backend=backend, runtime_backend=runtime_backend,
+                ordinary_turn=(prompt == text.strip()))
             client, model = selected if selected is not None else (self.local, model)
             answer = client.chat(
                 model, msgs, num_ctx=self.settings.num_ctx,
@@ -1034,6 +1039,7 @@ class Assistant:
             answer, _ = self._private_turn_answer(
                 prompt, backend, stream=True, cancel=cancel,
                 voice_concise=voice_concise,
+                ordinary_turn=(prompt == text.strip()),
             )
             if answer is not None and not (cancel is not None and cancel.is_set()):
                 yield answer
@@ -1127,7 +1133,8 @@ class Assistant:
             model = self.settings.fast_model if backend == "fast" else chat_model_for(self.settings)
             from satou.core.dual_model_chat_runtime_h39 import select_chat_backend
             selected = select_chat_backend(
-                self, backend=backend, runtime_backend=runtime_backend)
+                self, backend=backend, runtime_backend=runtime_backend,
+                ordinary_turn=(prompt == text.strip()))
             client, model = selected if selected is not None else (self.local, model)
             chunks = []
             first_token = True
