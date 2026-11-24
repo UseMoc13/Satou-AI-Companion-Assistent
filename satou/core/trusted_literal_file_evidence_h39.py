@@ -43,6 +43,19 @@ class LiteralEvidenceSummary:
     semantic_truth_verified: bool = False
 
 
+def _validate_literal(quote: str) -> str:
+    if (type(quote) is not str or not 1 <= len(quote) <= _MAX_LITERAL_CHARS
+            or quote != quote.strip()
+            or any(ord(c) < 32 or ord(c) == 127 for c in quote)):
+        raise ValueError("invalid literal")
+    try:
+        if len(quote.encode("utf-8")) > _MAX_LITERAL_BYTES:
+            raise ValueError("literal too long")
+    except UnicodeError as exc:
+        raise ValueError("invalid unicode") from exc
+    return quote
+
+
 def parse_literal_command(command: str) -> dict[str, str]:
     """Exact source path + literal in one bounded, duplicate-free JSON."""
     if (type(command) is not str or not command.startswith(_PREFIX)
@@ -63,16 +76,7 @@ def parse_literal_command(command: str) -> dict[str, str]:
             or path != path.strip()
             or any(ord(c) < 32 for c in path)):
         raise ValueError("invalid relative path")
-    if (type(quote) is not str or not 1 <= len(quote) <= _MAX_LITERAL_CHARS
-            or quote != quote.strip()
-            or any(ord(c) < 32 or ord(c) == 127 for c in quote)):
-        raise ValueError("invalid literal")
-    try:
-        if len(quote.encode("utf-8")) > _MAX_LITERAL_BYTES:
-            raise ValueError("literal too long")
-    except UnicodeError as exc:
-        raise ValueError("invalid unicode") from exc
-    return {"path": path, "quote": quote}
+    return {"path": path, "quote": _validate_literal(quote)}
 
 
 def _literal_metadata(content: str, literal: str) -> tuple[int, int]:
@@ -104,13 +108,9 @@ def execute_approved_literal_check(
     if (type(args) is not dict or set(args) != {"path"}
             or type(args["path"]) is not str):
         raise ValueError("unexpected read parameters")
-    # Reuse exactly the same literal validation as the terminal path.
-    literal = parse_literal_command(
-        _PREFIX + json.dumps(
-            {"path": args["path"], "quote": literal}, ensure_ascii=True,
-            separators=(",", ":"),
-        )
-    )["quote"]
+    # Validate the literal directly, avoiding JSON re-encoding of Unicode.
+    # The approved immutable preview remains authoritative for the path.
+    literal = _validate_literal(literal)
 
     ledger = ReceiptLedger()
     operation = ledger.begin_operation(
