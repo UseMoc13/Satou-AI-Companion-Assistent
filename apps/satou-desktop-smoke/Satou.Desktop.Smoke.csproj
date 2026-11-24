@@ -25,6 +25,7 @@
     <Compile Include="../satou-desktop/CapriShadowStyle.cs" Link="CapriShadowStyle.cs" />
     <Compile Include="../satou-desktop/CapriLandingGeometry.cs" Link="CapriLandingGeometry.cs" />
     <Compile Include="../satou-desktop/CapriPerchFacingPolicy.cs" Link="CapriPerchFacingPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriMicroGlitchPolicy.cs" Link="CapriMicroGlitchPolicy.cs" />
     <Compile Include="../satou-desktop/CapriSeatStabilityPolicy.cs" Link="CapriSeatStabilityPolicy.cs" />
     <Compile Include="../satou-desktop/CompanionScenePolicy.cs" Link="CompanionScenePolicy.cs" />
     <Compile Include="../satou-desktop/ReminderNoticePolicy.cs" Link="ReminderNoticePolicy.cs" />
