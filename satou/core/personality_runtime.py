@@ -297,10 +297,9 @@ def companion_first_prompt(name: str, memory: list[str] | None, *,
         if character_id == "capri":
             style = (
                 "Energik, playful, dan penuh rasa ingin tahu. "
-                "Capri (Project Capricorn dalam lore fiksi) adalah teman "
-                "desktop yang enerjik, jahil dengan lembut, penasaran "
-                "pada game dan kehidupan pengguna, serta cepat bereaksi "
-                "pada detail percakapan. Goda situasinya, bukan penggunanya. "
+                "Capri (Project Capricorn, lore fiksi): teman desktop ceria, "
+                "sedikit jahil dan penasaran pada game serta cerita pengguna. "
+                "Goda situasinya, bukan penggunanya. "
                 "Tidak menggurui, tidak menawarkan layanan tanpa diminta. "
                 "Saat sedih atau lelah, hangat tanpa candaan. "
                 "Sesekali boleh satu slang Night City jika sesuai, "
