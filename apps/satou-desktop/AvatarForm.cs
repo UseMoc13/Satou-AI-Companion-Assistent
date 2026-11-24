@@ -753,6 +753,7 @@ public sealed class AvatarForm : Form
         Location = HomeLocation();
         if (!Visible) Show();
         BeginDockEntrance(wasVisible ? "recall" : "summon");
+        if (CapriPhysicsActive) capriGravity.BeginFall(Environment.TickCount64);
         RefreshDock();
     }
 
@@ -2271,6 +2272,8 @@ public sealed class AvatarForm : Form
         walkSettleStartedAt = classic ? now : -1;
         randomStepActive = false;
         walk.Cancel();
+        // After a deliberate walk, unsupported height resumes falling.
+        if (CapriPhysicsActive && scenePose == "idle") capriGravity.BeginFall(now);
         // Persist the finished position once, never each animation frame.
         SaveVisualPreferences();
         UpdateAnimationCadence();
@@ -2286,7 +2289,12 @@ public sealed class AvatarForm : Form
         walkSettleStartedAt = -1;
         walkVisualEpoch = walkEnterStartedAt = -1;
         // Persist a manually interrupted step, including current position.
-        if (wasMoving) SaveVisualPreferences();
+        if (wasMoving)
+        {
+            if (CapriPhysicsActive && scenePose == "idle" && !dragging)
+                capriGravity.BeginFall(Environment.TickCount64);
+            SaveVisualPreferences();
+        }
         UpdateAnimationCadence();
         Invalidate();
     }
