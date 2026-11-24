@@ -548,9 +548,11 @@ public sealed class AvatarForm : Form
         var previousBehavior = behaviorPreferences;
         behaviorPreferences = preferences;
         if (sceneSeated && scenePose == "perch" &&
-            previousBehavior.CapriPerchFacingMode != preferences.CapriPerchFacingMode)
+            (previousBehavior.CapriPerchFacingMode != preferences.CapriPerchFacingMode ||
+             previousBehavior.CapriPerchWindowEdgeMode != preferences.CapriPerchWindowEdgeMode))
         {
-            lastFacingDirection = CapriPerchFacingPolicy.Resolve(
+            lastFacingDirection = CapriPerchFacingPolicy.ResolveForSeat(
+                sceneWindow != IntPtr.Zero ? preferences.CapriPerchWindowEdgeMode : 0,
                 preferences.CapriPerchFacingMode, lastFacingDirection);
         }
         if (preferences.CalibrationDiffers(previousBehavior) &&
@@ -637,7 +639,8 @@ public sealed class AvatarForm : Form
                 Location = adjusted;
                 if (!sceneOnTaskbar && CompanionWindowSurfaces.TryBounds(sceneWindow, out var ledge))
                 {
-                    if (behaviorPreferences.WindowInset(surfacePose) != previous.WindowInset(surfacePose))
+                    if (behaviorPreferences.CapriPerchWindowEdgeMode == 0 &&
+                        behaviorPreferences.WindowInset(surfacePose) != previous.WindowInset(surfacePose))
                     {
                         int left = Math.Max(ledge.Left, screen.Bounds.Left), right = Math.Min(ledge.Right, screen.Bounds.Right);
                         if (right > left)
@@ -1454,7 +1457,8 @@ public sealed class AvatarForm : Form
         if (pose == "perch" || pose == "laydown")
             sceneSeated = true;
         if (pose == "perch" && sceneSeated)
-            lastFacingDirection = CapriPerchFacingPolicy.Resolve(
+            lastFacingDirection = CapriPerchFacingPolicy.ResolveForSeat(
+                window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
         scenePoseAmbient = ambient;
@@ -1913,6 +1917,58 @@ public sealed class AvatarForm : Form
         CapriLandingGeometry.MeaningfullyCovered(PhysicsBodyLocal,
             CompanionWindowSurfaces.DesktopOcclusionRects(Bounds));
 
+    // Explicit mouse release, not an ambient action. A sprite dropped
+    // *onto* an icon/window can already overlap the ledge and therefore
+    // never cross it while falling. Snap that deliberate contact first;
+    // normal free-fall and rare floating retain their V6 behavior.
+    private bool TrySnapSurfaceOnRelease(Point pointer, long now)
+    {
+        if (!CapriPhysicsActive || desktopAnimations?.HasClip("perch") != true)
+            return false;
+        var screen = Screen.FromPoint(pointer);
+        int centerX = Left + Width / 2;
+        int perchHeight = PoseHeight("perch");
+        var visible = CapriLandingGeometry.VisibleBody(Bounds, avatarHeight);
+        Point placement;
+        IntPtr support = IntPtr.Zero;
+        Rectangle icon = Rectangle.Empty;
+        if (CompanionDesktopIconSurfaces.TryDropIcon(
+                screen, visible, pointer, now, out var item) &&
+            CapriLandingGeometry.TrySeat(item, screen.Bounds, Size,
+                perchHeight, centerX + behaviorPreferences.CapriPerchIconX,
+                out placement))
+        {
+            placement.Offset(0, behaviorPreferences.CapriPerchIconY);
+            icon = item;
+        }
+        else if (CompanionWindowSurfaces.TryDropWindow(screen,
+                     centerX, Top + Height - 7, pointer,
+                     out support, out _) &&
+                 CompanionWindowSurfaces.TryBounds(support, out var window))
+        {
+            bool folder = CompanionWindowSurfaces.IsExplorerFolderWindow(support);
+            Point offset = folder
+                ? new Point(behaviorPreferences.CapriPerchFolderX,
+                    behaviorPreferences.CapriPerchFolderY)
+                : PoseOffset("perch", false);
+            if (!CompanionWindowSurfaces.TryFollowPerchAnchor(support,
+                    Screen.FromHandle(support), Size, perchHeight,
+                    centerX - window.Left + offset.X,
+                    behaviorPreferences.CapriPerchWindowEdgeMode,
+                    offset, out placement)) return false;
+        }
+        else return false;
+
+        capriGravity.Land();
+        SetScenePose("perch", seated: true, window: support, target: placement);
+        if (!sceneSeated || scenePose != "perch") return false;
+        MarkPhysicsSeat(now);
+        sceneIconBounds = icon;
+        nextSurfaceCheck = now + 140;
+        EnsureTopmost(force: true);
+        return true;
+    }
+
     // Physics seats onto the closest crossed surface *above* the current
     // work-area floor: visible window, dock, or desktop Shell icon.
     private void TickCapriGravity(long now)
@@ -2224,7 +2280,9 @@ public sealed class AvatarForm : Form
 
         if (WindowRest && now >= nextWindowCheck)
         {
-            nextWindowCheck = now + 120;
+            // Balanced desktop mode already paints at 30 FPS. Follow the
+            // HWND at that rate instead of lagging 120 ms behind a live drag.
+            nextWindowCheck = now + (CapriPhysicsActive ? 33 : 120);
             if (!CompanionWindowSurfaces.AttachedWindowExists(sceneWindow))
             {
                 if (!CapriPhysicsActive || ConfirmAttachedWindowLost(now))
@@ -2251,11 +2309,14 @@ public sealed class AvatarForm : Form
                 // TrySeat can briefly reject a partial-offscreen geometry.
                 // Translate by the HWND's actual delta and *keep perch*;
                 // do not reset to idle simply because eligibility changed.
-                if (!valid && windowSeatPreviousBounds != Rectangle.Empty)
+                if (!valid)
                 {
-                    next = new Point(
-                        Left + support.Left - windowSeatPreviousBounds.Left,
-                        Top + support.Top - windowSeatPreviousBounds.Top);
+                    // An uninitialized anchor must NEVER teleport Capri to
+                    // Point.Empty (0,0) after a transient resize failure.
+                    next = windowSeatPreviousBounds == Rectangle.Empty
+                        ? Location : new Point(
+                            Left + support.Left - windowSeatPreviousBounds.Left,
+                            Top + support.Top - windowSeatPreviousBounds.Top);
                 }
                 windowSeatPreviousBounds = support;
                 ConfirmPhysicsSupportPresent(); // the supporting HWND still exists
@@ -3885,9 +3946,13 @@ public sealed class AvatarForm : Form
             if (CapriPhysicsActive && scenePose == "idle")
             {
                 if (dragMoved)
-                    capriGravity.Release(Location, Size,
-                        Screen.FromControl(this).Bounds,
-                        Environment.TickCount64, sceneRandom.NextDouble());
+                {
+                    long releaseTime = Environment.TickCount64;
+                    if (!TrySnapSurfaceOnRelease(Control.MousePosition, releaseTime))
+                        capriGravity.Release(Location, Size,
+                            Screen.FromControl(this).Bounds,
+                            releaseTime, sceneRandom.NextDouble());
+                }
                 else if (dragWasFloating) capriGravity.LockFloating();
             }
             dragWasFloating = false;
