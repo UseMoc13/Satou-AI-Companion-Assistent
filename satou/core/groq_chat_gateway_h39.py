@@ -305,7 +305,7 @@ def handle_groq_style_command(command: str, ai, *, emit=print) -> bool:
     current.last_total_tokens = None
     current.last_social_flags = ()
     current.last_failure = ""
-    current.cooldown_until = 0.0
+    # A/B selection must never bypass rate-limit or network-failure cooldown.
     emit("[Satou] Groq A/B/C persona=" + variant
          + "; riwayat cloud sementara dibersihkan untuk perbandingan adil. "
          "Semua pesan teks yang lolos Privacy Gateway tetap dikirim ke Groq.")
