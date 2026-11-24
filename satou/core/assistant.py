@@ -760,8 +760,10 @@ class Assistant:
     def _social_context_hint(self, prior, prompt, backend):
         if not self._social_runtime_active(prompt, backend):
             return ""
-        from satou.core.personality_runtime import social_context_guidance
-        return social_context_guidance(prior, prompt)
+        from satou.core.personality_runtime import (
+            social_context_guidance, social_response_calibration,
+        )
+        return social_context_guidance(prior, prompt) + social_response_calibration(prompt)
 
     def _social_model_history(self, prior, prompt, backend):
         """Experiment-only model-view history. Never alters persisted context."""
