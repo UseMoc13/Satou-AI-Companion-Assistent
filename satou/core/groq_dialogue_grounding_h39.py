@@ -73,10 +73,13 @@ def locally_grounded_model_reply(text: str, *, character_id: str,
     return None
 
 
-def public_chat_persona(character_id: str, *, latest_text: str = "") -> str:
-    """Public static persona only, no user profile or historical memory."""
+def public_chat_persona(character_id: str, *, latest_text: str = "",
+                        previous_assistant: str = "") -> str:
+    """Only fixed public instructions. Never concatenate private user text."""
     if character_id not in ("satou", "capri"):
         raise ValueError("Unknown managed character")
+    from satou.core.social_turn_policy_h39 import public_turn_hint
+
     name = "Satou" if character_id == "satou" else "Capri"
     style = (
         "Kalem, hangat, empatik, sederhana; jangan terlalu formal."
@@ -85,18 +88,16 @@ def public_chat_persona(character_id: str, *, latest_text: str = "") -> str:
     )
     base = (
         f"Kamu {name}, teman digital berbahasa Indonesia. "
-        f"{style} Tanggapi isi pesan, bukan gaya customer service. "
-        "Hindari pujian kosong, pertanyaan rutin, dan menu pilihan. "
-        "Jangan selalu akhiri dengan pertanyaan. "
-        "Jika salah dipanggil, koreksi nama singkat tanpa berganti identitas. "
-        "Jangan mengarang akses layar, kamera, file, tool, atau memori pengguna."
+        f"{style} Tanggapi detail pesan dengan natural, bukan customer service. "
+        "Hindari pujian kosong, pertanyaan rutin, menu pilihan dan tawaran "
+        "bantuan tanpa diminta. Jangan mengaku akses layar, kamera, file, "
+        "tool, atau memori pengguna."
     )
-    # The only dynamic part is a predefined public style hint, never quote
-    # or include text from the user; applies to benign everyday small talk.
-    if (isinstance(latest_text, str) and len(latest_text) <= 450
-            and re.search(r"\b(?:bosan|gabut|jenuh)\b", latest_text, re.I)):
-        base += (
-            " Saat pengguna bosan, beri satu komentar atau ide santai "
-            "yang relevan; jangan jawab dengan 'apa kabar' atau menu topik."
-        )
-    return base
+    hint = public_turn_hint(
+        latest_text, character_id=character_id,
+        previous_assistant=previous_assistant,
+    )
+    result = base + (" " + hint if hint else "")
+    if len(result) > 550:
+        raise ValueError("Public persona exceeds bounded Groq system prompt")
+    return result
