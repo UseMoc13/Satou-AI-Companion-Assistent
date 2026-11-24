@@ -1,9 +1,15 @@
 """H39-B3.3 synthetic-only context isolation regression tests."""
 import unittest
+from dataclasses import dataclass
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from scripts.evaluate_h39b33_context import main, run_mode, seed_history
+
+
+@dataclass(frozen=True)
+class FakeSettings:
+    personality_runtime_mode: str = 'legacy'
 
 
 class ContextIsolationTests(unittest.TestCase):
@@ -31,7 +37,7 @@ class ContextIsolationTests(unittest.TestCase):
         created = []
         class FakeAssistant:
             def __init__(self):
-                self.settings = SimpleNamespace(personality_runtime_mode="legacy")
+                self.settings = FakeSettings()
                 self.history = []
                 self.local = None
 
@@ -63,7 +69,7 @@ class ContextIsolationTests(unittest.TestCase):
 
     def test_stream_parity_mismatch_is_detected(self):
         class FakeAssistant:
-            settings = SimpleNamespace(personality_runtime_mode="legacy")
+            settings = FakeSettings()
             local = None
             def __init__(self):
                 self.history = []
