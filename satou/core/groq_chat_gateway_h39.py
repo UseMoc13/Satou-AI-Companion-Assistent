@@ -230,6 +230,8 @@ def _process_public_concept_turn(ai, current: GroqChatState, text: str,
     messages = build_public_concept_messages(
         getattr(ai.settings, "character_id", ""), text,
     )
+    # Public-only requests must never carry earlier general chat context.
+    current.history.clear()
     clock = monotonic() if now is None else now
     if clock < current.cooldown_until:
         return _local_fallback(ai, text), "qwen-local-cooldown"
@@ -239,7 +241,9 @@ def _process_public_concept_turn(ai, current: GroqChatState, text: str,
             result = groq_chat(messages, public_concept=True)
         else:
             result = concept_cloud(messages)
-        answer = result["answer"]
+        if type(result) is not dict:
+            raise GroqPreviewError("invalid_response")
+        answer = result.get("answer")
         if type(answer) is not str or not answer.strip():
             raise GroqPreviewError("invalid_response")
     except GroqPreviewError as exc:
