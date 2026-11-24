@@ -44,7 +44,7 @@ _ASSUMED_MOBILE = re.compile(
     re.I,
 )
 _SHARED_SCREEN = re.compile(
-    r"\b(?:layar\s+yang\s+(?:udah|sudah)\s+kita\s+(?:lihat|melihat)\s+bareng"
+    r"\b(?:layar\s+yang\s+(?:udah|sudah)\s+kita\s+(?:lihat|melihat)\s+bareng(?:an)?"
     r"|kita\s+(?:udah|sudah|tadi)\s+(?:lihat|melihat)\s+layar"
     r"|kita\s+(?:lihat|melihat)\s+layar\s+(?:bareng|bersama))\b",
     re.I,
@@ -59,7 +59,15 @@ _ASSERTED_SECURITY_EVENT = re.compile(
     re.I,
 )
 
+_SPECULATIVE_SECURITY = re.compile(
+    r"\b(?:kemungkinan\s+besar|pasti|biasanya\s+terjadi)\b"
+    r".{0,140}\b(?:fitur\s+keamanan|notifikasi\s+keamanan|"
+    r"merekam|mengakses\s+kamera|screenshot\s+disimpan)\b",
+    re.I | re.S,
+)
+
 _REVIEW_LABELS = frozenset({
+    "speculative_security_diagnosis",
     "unsupported_device_observation",
     "assumed_mobile_device",
     "unsupported_shared_screen",
@@ -102,6 +110,8 @@ def review_qwen_device_claims(prompt: str, answer: str) -> tuple[str, ...]:
         flags.append("unsupported_shared_screen")
     if _ASSERTED_SECURITY_EVENT.search(answer):
         flags.append("unverified_security_event")
+    if _SPECULATIVE_SECURITY.search(answer):
+        flags.append("speculative_security_diagnosis")
     return tuple(flags)
 
 
