@@ -102,3 +102,16 @@ def classify_typed_intent(text: str, *, origin: str = "typed_terminal") -> Inten
                                  "possible_device_operation")
     return IntentObservation("ambiguous_device_mention",
                              "device_reference_needs_context")
+
+
+
+def safe_shadow_summary(counts: dict[str, int]) -> str:
+    """Return only predefined category IDs and nonnegative counts."""
+    if type(counts) is not dict:
+        return "none"
+    elements = []
+    for name in sorted(CATEGORIES):
+        count = counts.get(name)
+        if type(count) is int and 0 < count <= 1000000:
+            elements.append(name + ":" + str(count))
+    return ",".join(elements) if elements else "none"
