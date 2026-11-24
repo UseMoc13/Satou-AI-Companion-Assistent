@@ -19,7 +19,8 @@ USER_AGENT = "SatouAI-Companion/0.2 (Groq-OptIn-Chat)"
 
 def groq_chat(messages: list[dict], *, key=None, transport=None,
               timeout: int = 20) -> dict:
-    if type(messages) is not list or not 2 <= len(messages) <= 6:
+    # C uses at most three consented prior pairs plus system/new user.
+    if type(messages) is not list or not 2 <= len(messages) <= 8:
         raise ValueError("Invalid bounded Groq chat messages")
     if type(messages[0]) is not dict or type(messages[-1]) is not dict:
         raise ValueError("Malformed Groq chat messages")
