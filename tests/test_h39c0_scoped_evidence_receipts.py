@@ -195,6 +195,31 @@ class ScopedEvidenceReceiptTests(unittest.TestCase):
                     wrong, EvidenceDomain.SCREEN,
                 ))
 
+    def test_one_ledger_cannot_mix_two_turns_even_before_end_turn(self):
+        ledger = ReceiptLedger()
+        issued(ledger)
+        other = EvidenceScope("session-001", "turn-002", "satou")
+        with self.assertRaises(ValueError):
+            ledger.begin_operation(
+                other, EvidenceDomain.WEB, approval_id="approval-002",
+            )
+        another_character = EvidenceScope("session-001", "turn-001", "capri")
+        with self.assertRaises(ValueError):
+            ledger.begin_operation(
+                another_character, EvidenceDomain.WEB,
+                approval_id="approval-003",
+            )
+        self.assertEqual(ledger.stats(), (0, 1))
+
+    def test_wrong_end_turn_does_not_clear_active_receipts(self):
+        ledger = ReceiptLedger()
+        receipt = issued(ledger)
+        with self.assertRaises(ValueError):
+            ledger.end_turn(EvidenceScope("session-001", "turn-002", "satou"))
+        self.assertTrue(ledger.supports_operation(
+            SCOPE, EvidenceDomain.SCREEN, receipt=receipt,
+        ))
+
     def test_end_turn_revokes_results_and_pending_tasks(self):
         ledger = ReceiptLedger()
         receipt = issued(ledger)
