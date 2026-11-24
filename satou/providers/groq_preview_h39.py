@@ -36,7 +36,7 @@ def classify_http_error(code: int) -> str:
 
 def call_synthetic_groq(messages: list[dict], *, live_opt_in: bool = False,
                         key: str | None = None, timeout: float = 25.0,
-                        transport=None) -> dict:
+                        transport=None, request_variant: str = "full") -> dict:
     """Return only bounded answer and token usage, no raw request metadata."""
     if live_opt_in is not True:
         raise PermissionError("Groq request requires explicit live opt-in")
@@ -58,11 +58,22 @@ def call_synthetic_groq(messages: list[dict], *, live_opt_in: bool = False,
         raise GroqPreviewError("missing_api_key")
     if not isinstance(timeout, (int, float)) or not 1 <= timeout <= 60:
         raise ValueError("Invalid bounded timeout")
-    payload = json.dumps({
-        "model": MODEL, "messages": messages, "stream": False,
-        "reasoning_effort": "low", "include_reasoning": False,
-        "max_completion_tokens": 192,
-    }).encode("utf-8")
+    if request_variant not in ("full", "minimal"):
+        raise ValueError("Unknown request variant")
+    # The minimal variant matches the successful PowerShell shape but only
+    # transmits the already-authorized exact public synthetic fixture.
+    if request_variant == "minimal":
+        request_data = {
+            "model": MODEL, "messages": [messages[1]],
+            "max_completion_tokens": 128,
+        }
+    else:
+        request_data = {
+            "model": MODEL, "messages": messages, "stream": False,
+            "reasoning_effort": "low", "include_reasoning": False,
+            "max_completion_tokens": 192,
+        }
+    payload = json.dumps(request_data).encode("utf-8")
     if len(payload) > 4000:
         raise ValueError("Oversized preview request")
     req = Request(
