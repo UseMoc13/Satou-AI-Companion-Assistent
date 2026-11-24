@@ -597,6 +597,7 @@ class Assistant:
             {"role": "system", "content": self._system_prompt([]) + PRIVACY_GUIDANCE},
             {"role": "user", "content": prompt},
         ]
+        request_backend = backend  # preserve explicit override on cloud fallback
         if backend == "cloud":
             answer = self._free_cloud_chat(messages)
             if answer is not None:
@@ -604,7 +605,7 @@ class Assistant:
             backend = "chat"  # explicit cloud failed; use isolated local model
         model = self.settings.fast_model if backend == "fast" else chat_model_for(self.settings)
         from satou.core.dual_model_chat_runtime_h39 import select_chat_backend
-        selected = select_chat_backend(self, backend=backend, runtime_backend=backend)
+        selected = select_chat_backend(self, backend=backend, runtime_backend=request_backend)
         client, model = selected if selected is not None else (self.local, model)
         if not stream:
             answer = client.chat(
