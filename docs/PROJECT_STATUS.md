@@ -1,3 +1,24 @@
+## Avatar V7 — Window Following, Topmost, Folder, Facing, Micro-Glitch (2026-11-25; owner QA pending)
+
+Owner visually checked all **8/8 V6 acceptance tasks**. The new V7 branch
+`feature/s13-avatar-v7-window-follow-facing-glitch` addresses subsequent
+issues without changing Groq/Qwen, speech, tools or the V6 shadow pipeline.
+A seated Capri now keeps an HWND-local anchor and follows moved window
+geometry; topmost Z-order is enforced for Capri/Desktop, including dock
+clicks. Explorer desktop folders retain icon collision, and Explorer folder
+windows receive separate X/Y calibration. Window perch can select left or
+right titlebar edge and mirror native seated sprites; optional
+`perch_blink_flipped.png` is mapped and mirrored for the genuinely
+left-facing pose. An independent cosmetic random glitch overlays idle or
+perch for ~670ms without resetting gravity, window anchor or seated state;
+other ambient events remain OFF. V6 stored preferences gain the new fields
+through safe migration. Concise desktop smoke assertions were extended.
+
+**V7 .NET build, smoke and Windows visual QA have not yet been run.**
+Guide: `docs/S13_AVATAR_V7_FOLLOW_TOPMOST_FOLDER_FACING_GLITCH.md`.
+
+---
+
 ## Avatar V6 — Independent Floating Shadow Layers, Occlusion & Seating (2026-11-25; Windows QA pending)
 
 Based on owner's V5 Windows run: build succeeded, **462/462 compact desktop
