@@ -54,7 +54,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /mode-preview [status|assistant|companion] (opt-in, hanya simulasi),')
         print('         /dual-mode [status|assistant|companion|off], /dual-help TEKS (opt-in chat lokal),')
-        print('         /groq-mode [on|off|status] (opt-in cloud chat teks; fallback Qwen),')
+        print('         /groq-mode [on|off|reset|status] (Groq, Qwen-only, atau legacy),')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
         print('         /screen status|capture|crop|crop-ocr,')
@@ -1231,10 +1231,15 @@ def main():
                 # intents and before model/web recommendations; never tool calls.
                 from satou.core.groq_chat_gateway_h39 import (
                     state as groq_state, process_typed_turn,
+                    process_local_only_turn,
                 )
-                if (groq_state(ai).active and not text.startswith(
-                        ("!local ", "!fast ", "!cloud "))):
-                    answer, backend = process_typed_turn(ai, text)
+                current_groq = groq_state(ai)
+                if ((current_groq.active or current_groq.local_only)
+                        and not text.startswith(("!local ", "!fast ", "!cloud "))):
+                    if current_groq.active:
+                        answer, backend = process_typed_turn(ai, text)
+                    else:
+                        answer, backend = process_local_only_turn(ai, text)
                     print(f'\n{s.name} [{backend}] > {answer}')
                     continue
                 # Smart routing is opt-in and classification is local-only.
