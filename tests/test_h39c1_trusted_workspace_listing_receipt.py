@@ -287,6 +287,27 @@ class TrustedWorkspaceListingTests(unittest.TestCase):
                 self.assertEqual(count, 0)
                 self.assertIn("Format: /tool-receipt workspace_files", output)
 
+    def test_synthetic_preview_executes_without_network(self):
+        from scripts.preview_workspace_listing_receipt_h39 import main
+        logs = []
+        with patch("urllib.request.urlopen",
+                   side_effect=AssertionError("Cloud HTTP prohibited")):
+            self.assertEqual(main(emit=logs.append), 0)
+        self.assertIn("checks=5/5", logs[-1])
+        self.assertNotIn("demo.txt", "\\n".join(logs))
+        self.assertNotIn("Synthetic test content", "\\n".join(logs))
+
+    def test_invalid_tool_identifier_does_not_issue_receipt(self):
+        from satou.evaluation.scoped_evidence_receipts_h39 import ExecutionStatus
+        ledger = ReceiptLedger()
+        for value in ("bad tool", "C:\\private", object()):
+            with self.assertRaises((ValueError, TypeError)):
+                ledger.begin_operation(
+                    _SCOPE, EvidenceDomain.FILE,
+                    approval_id="approved-test-001", tool_id=value,
+                )
+        self.assertEqual(ledger.stats(), (0, 0))
+
     def test_status_is_ephemeral_no_local_memory_or_cloud_added(self):
         previous_history = list(self.ai.history)
         original_memory = self.ai.memory
