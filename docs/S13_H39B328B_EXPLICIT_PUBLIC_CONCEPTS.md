@@ -35,6 +35,7 @@ git fetch origin
 git switch feature/s13-h39b328b-explicit-public-concepts
 git pull --ff-only origin feature/s13-h39b328b-explicit-public-concepts
 
+python -m scripts.preview_groq_public_concepts_h39
 python -m unittest discover -s tests -p "test_h39b328b*.py" -v
 python -m unittest discover -s tests -p "test_h39*.py" -v
 python -m scripts.run_h21_validation --mode full --deep
