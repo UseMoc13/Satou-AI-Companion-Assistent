@@ -424,6 +424,21 @@ internal sealed record BehaviorPreferences(
                 parsed = parsed with {
                     CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY
                 };
+            // V7 adds a micro-glitch scheduler independent of legacy
+            // SceneRandomEvents. Missing fields on a V6 JSON file must not
+            // invalidate other saved avatar/voice appearance preferences.
+            if (!doc.RootElement.TryGetProperty("CapriMicroGlitchEnabled", out _))
+                parsed = parsed with {
+                    CapriMicroGlitchEnabled = Default.CapriMicroGlitchEnabled
+                };
+            if (!doc.RootElement.TryGetProperty("CapriMicroGlitchSeconds", out _))
+                parsed = parsed with {
+                    CapriMicroGlitchSeconds = Default.CapriMicroGlitchSeconds
+                };
+            if (!doc.RootElement.TryGetProperty("CapriMicroGlitchChance", out _))
+                parsed = parsed with {
+                    CapriMicroGlitchChance = Default.CapriMicroGlitchChance
+                };
             return parsed.Valid ? parsed : Default;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
