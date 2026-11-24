@@ -78,6 +78,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /knowledge-quality-scan [1-20], /knowledge-quality-audit [1-20],')
         print('         /research-status, /research-queue [1-20], /research-plan ID,')
         print('         /research-enqueue ID, /research-local JOB_ID, /research-cancel JOB_ID,')
+        print('         /tool-receipt workspace_files (H39-C1 opt-in + izin YA),')
         print('         /tool system_status, /tool workspace_files,')
         print('         /tool read_workspace_file {"path":"notes.txt"}')
         print('         /vocab-add FRASA | NAMA, /vocab-learned, /vocab-forget NOMOR,')
