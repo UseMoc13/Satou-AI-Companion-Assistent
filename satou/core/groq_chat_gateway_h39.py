@@ -38,6 +38,7 @@ class GroqChatState:
     history: list[dict] = field(default_factory=list)
     cooldown_until: float = 0.0
     last_failure: str = ""
+    last_social_flags: tuple[str, ...] = ()
 
 
 def state(ai) -> GroqChatState:
@@ -79,6 +80,7 @@ def start(ai) -> str:
     active.history.clear()
     active.cooldown_until = 0.0
     active.last_failure = ""
+    active.last_social_flags = ()
     return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
 
 
@@ -91,6 +93,7 @@ def stop(ai) -> str:
     current.history.clear()
     current.cooldown_until = 0.0
     current.last_failure = ""
+    current.last_social_flags = ()
     return ("Groq nonaktif; Qwen3.5 4B lokal aktif untuk sesi ini."
             if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
 
@@ -103,6 +106,7 @@ def reset(ai) -> str:
     current.history.clear()
     current.cooldown_until = 0.0
     current.last_failure = ""
+    current.last_social_flags = ()
     return "Routing kembali ke konfigurasi lama; riwayat cloud dibersihkan."
 
 
@@ -172,6 +176,7 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
     current = state(ai)
     if not current.active:
         raise ValueError("Groq chat belum aktif")
+    current.last_social_flags = ()
     from satou.core.groq_dialogue_grounding_h39 import locally_grounded_model_reply
     direct = locally_grounded_model_reply(
         text, character_id=getattr(ai.settings, "character_id", ""),
@@ -182,6 +187,14 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
     if not cloud_text_allowed(text):
         # Never transmit even to the provider; local execution has no tool call.
         return _local_fallback(ai, text), "qwen-local-privacy"
+    # Exact wrong-name greetings are corrected locally, never entered into
+    # Groq history as a misleading user-name signal. Not a general reply bot.
+    from satou.core.social_turn_policy_h39 import local_character_identity_reply
+    character_reply = local_character_identity_reply(
+        text, character_id=getattr(ai.settings, "character_id", ""),
+    )
+    if character_reply is not None:
+        return character_reply, "local-character-identity"
     clock = monotonic() if now is None else now
     if clock < current.cooldown_until:
         return _local_fallback(ai, text), "qwen-local-cooldown"
@@ -203,6 +216,10 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
             60 if exc.category == "rate_limited" else 30
         )
         return _local_fallback(ai, text), "qwen-local-" + exc.category
+    from satou.core.social_turn_policy_h39 import social_reply_review
+    current.last_social_flags = social_reply_review(
+        text, reply, character_id=getattr(ai.settings, "character_id", ""),
+    )
     current.history.extend([{"role": "user", "content": text},
                             {"role": "assistant", "content": reply[:550]}])
     current.history = current.history[-4:]
@@ -223,6 +240,7 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
         emit(f"[Satou] Groq chat {'aktif' if current.active else 'nonaktif'}; "
              f"route={route}; model={model}; cloud_history_turns={len(current.history)//2}; "
              f"last_failure={current.last_failure or 'none'}; "
+             f"social_flags={','.join(current.last_social_flags) or 'none'}; "
              "tidak mengubah izin tool.")
         return True
     if len(parts) != 2 or parts[1] not in ("on", "off", "reset"):
