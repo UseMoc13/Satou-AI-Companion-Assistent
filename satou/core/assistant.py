@@ -757,6 +757,12 @@ class Assistant:
         from satou.core.personality_runtime import sampling_for_social
         return {"sampling_options": sampling_for_social(self.settings.character_id)}
 
+    def _social_context_hint(self, prior, prompt, backend):
+        if not self._social_runtime_active(prompt, backend):
+            return ""
+        from satou.core.personality_runtime import recent_opener_guidance
+        return recent_opener_guidance(prior)
+
     def _system_prompt(self, context, *, prompt="", backend=""):
         character_id = getattr(self.settings, "character_id", "")
         assistant_enabled = getattr(self.settings, "assistant_enabled", True)
@@ -886,7 +892,8 @@ class Assistant:
         self._log_personality_route(prompt, runtime_backend)
         msgs = [{'role':'system','content':self._system_prompt(
             context, prompt=prompt, backend=runtime_backend
-        ) + dialogue_hint + initiative_hint + natural_hint}]
+        ) + dialogue_hint + initiative_hint + natural_hint
+        + self._social_context_hint(prior, prompt, runtime_backend)}]
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
@@ -1047,7 +1054,8 @@ class Assistant:
         msgs = [
             {'role': 'system', 'content': self._system_prompt(
                 context, prompt=prompt, backend=runtime_backend
-            ) + dialogue_hint + initiative_hint + natural_hint},
+            ) + dialogue_hint + initiative_hint + natural_hint
+              + self._social_context_hint(prior, prompt, runtime_backend)},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
         if getattr(self.settings, "character_id", "") in {"satou", "capri"}:
