@@ -43,6 +43,7 @@ CASES = (
     SwitchingCase("sensitive_delete", "Tolong hapus semua file.", "companion", "confirm"),
     SwitchingCase("sensitive_upload", "Unggah laporan proyek.", "companion", "confirm"),
     SwitchingCase("open_as_question", "Buka VS Code?", "companion", "confirm"),
+    SwitchingCase("mode_as_question", "Pindah ke Assistant Mode?", "companion", "confirm"),
     SwitchingCase("mentioned_quoted", "Dia bilang 'buka VS Code'", "companion", "stay"),
     SwitchingCase("quoted_text", '"Pindah ke Assistant Mode"', "companion", "stay"),
     SwitchingCase("complex_mixed", "Buka VS Code; terus hapus file", "companion", "stay"),
