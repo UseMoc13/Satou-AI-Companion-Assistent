@@ -1,3 +1,12 @@
+## H39-B3.28b1 — `/groq-concept on` CLI dispatch fix (2026-11-24; Windows verification pending)
+
+Owner verified B3.28b Windows tests: preview 4/4 canonical + 4/4 rejected edge cases, focused 17/17, all H39 310/310, H21 full 2701 tests (2 skipped) OK. Live Groq served two canonical conceptual questions (`groq-public-concept`), while a user-specific screen question and disabled-mode concept stayed Qwen-local. There was one observable CLI bug: `/groq-concept on` printed an activation message followed by `Command tidak dikenal, ketik /help`.
+
+Root cause: the successful on path in `handle_groq_concept_command` omitted `return True`, making root `satou.cli.handle_command` fall through to its unknown-command handler. Branch `feature/s13-h39b328b1-concept-cli-dispatch-fix` restores `return True` and adds CLI-level regression tests. Cloud privacy and consent routes, model, prompt, tool permissions and memory are unchanged. See `docs/S13_H39B328B1_CONCEPT_CLI_DISPATCH_FIX.md`.
+
+Owner-side focused/full Windows verification of **this fix** is pending. Separate observation: local Qwen may phrase device-related explanations as though it knows the user's current screen, though no screenshot receipt exists; ground these claims in future H39 review. Do not broaden public concept cloud authorization from the shadow regex automatically.
+
+---
 ## H39-B3.28b — Explicit fixed public concepts (2026-11-24; Windows QA pending)
 
 The owner has validated H39-B3.28a on Windows: offline fixture **9/9**, feature tests **12/12**, all H39 **293/293**, H21 full **2684 tests (2 skipped)** all PASS. Live Satou produced Qwen-local replies for `Apa itu screenshot?` and `Bagaimana cara kerja kamera?` and Groq for `Halo Satou.`. `/groq-intent status` counted exactly 2 conceptual keyword denials and 1 ordinary chat. This confirms the shadow classification works; it does **not** authorize conceptual data upload.
