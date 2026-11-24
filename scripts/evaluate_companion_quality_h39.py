@@ -12,6 +12,10 @@ from satou.evaluation.companion_quality_h39 import (
     CASES, CHAT_SEQUENCE, CHAT_SEQUENCE_LATEST, CHAT_SEQUENCE_OWNER, CHAT_SEQUENCE_GAME_FOLLOWUP, PAIRED_TURNS, review_rows,
 )
 from satou.evaluation.evidence_boundaries_h39 import review_evidence_boundaries
+from satou.evaluation.dialogue_state_h39 import (
+    GameChoiceState, observe_game_choice, review_game_followup,
+    review_game_choice_question_count,
+)
 from satou.core.personality_runtime import is_social_turn
 from satou.evaluation.natural_dialogue import validate_loopback_url
 from satou.providers.ollama import ProviderError
@@ -81,6 +85,7 @@ def main(argv=None, *, emit=print):
             )
             report = review_rows(rows)
             samples = []
+            last_game_choice = GameChoiceState()
             by_key = {(item["case"], item["character"]): item
                       for item in report["turns"]}
             for row in rows:
@@ -90,12 +95,25 @@ def main(argv=None, *, emit=print):
                             and row["backend"] == "chat"
                             and is_social_turn(turn.message) else "legacy")
                 grounding_flags = review_evidence_boundaries(row["response"])
+                dialogue_flags = ()
+                dialogue_kind = ""
+                if turn.case == "game_choice":
+                    last_game_choice = observe_game_choice(row["response"])
+                    dialogue_kind = last_game_choice.kind
+                    dialogue_flags = review_game_choice_question_count(row["response"])
+                elif turn.case == "game_reason":
+                    dialogue_kind = last_game_choice.kind
+                    dialogue_flags = review_game_followup(
+                        last_game_choice, row["response"]
+                    )
                 emit(f"[H39] {mode} {turn.case}/{turn.character}: "
                      f"route={selected}, backend={row['backend']}, "
                      f"latency={row['latency_ms']:.0f}ms, "
                      f"words={review['words']}, questions={review['questions']}, "
                      f"flags={','.join(review['flags']) or '-'}, "
-                     f"evidence_review={','.join(grounding_flags) or '-'}")
+                     f"evidence_review={','.join(grounding_flags) or '-'}, "
+                     f"dialogue_review={','.join(dialogue_flags) or '-'}, "
+                     f"choice_state={dialogue_kind or '-'}")
                 emit("  Balasan: " + row["response"].replace("\r", " ").replace("\n", " ")[:600])
                 samples.append({
                     "case": turn.case, "character": turn.character,
@@ -103,6 +121,8 @@ def main(argv=None, *, emit=print):
                     "latency_ms": round(row["latency_ms"], 2),
                     "backend": row["backend"], "routing_ok": row["check_passed"],
                     "evidence_review_flags": list(grounding_flags),
+                    "dialogue_review_flags": list(dialogue_flags),
+                    "dialogue_choice_state": dialogue_kind,
                 })
             for character, metrics in report["overview"].items():
                 emit(f"[H39] {mode}/{character}: {metrics}")
@@ -123,6 +143,8 @@ def main(argv=None, *, emit=print):
                  f"{before['questions']} -> {after['questions']}; "
                  f"median kata {before['median_words']} -> {after['median_words']}; "
                  f"median ms {before['median_reply_ms']} -> {after['median_reply_ms']}.")
+    emit("[H39] Dialogue review hanya memeriksa referensi judul game "
+         "yang dikenal dan jumlah pertanyaan; bukan skor kebenaran umum.")
     emit("[H39] Evidence review adalah sinyal heuristik tanpa receipt runtime; "
          "tidak membuktikan fakta salah atau benar.")
     emit("[H39] Hasil satu kali tidak membuktikan keunggulan. "
