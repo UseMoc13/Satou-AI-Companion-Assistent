@@ -45,7 +45,7 @@ class LiteralEvidenceSummary:
 
 def _validate_literal(quote: str) -> str:
     if (type(quote) is not str or not 1 <= len(quote) <= _MAX_LITERAL_CHARS
-            or quote != quote.strip()
+            or quote != quote.strip() or len(quote.splitlines()) != 1
             or any(ord(c) < 32 or ord(c) == 127 for c in quote)):
         raise ValueError("invalid literal")
     try:
