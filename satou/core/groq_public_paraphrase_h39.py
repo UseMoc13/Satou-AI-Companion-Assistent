@@ -23,7 +23,7 @@ _CANONICAL = (
 _PATTERNS = (
     re.compile(
         r"(?:"
-        r"apa\s+(?:itu|pengertian|maksud(?:nya)?)\s+screenshot"
+        r"(?:apa\s+(?:itu|pengertian|maksud(?:nya)?)|pengertian)\s+screenshot"
         r"|(?:jelaskan|coba\s+jelaskan|tolong\s+jelaskan|bisa\s+jelaskan)"
         r"\s+(?:apa\s+itu\s+|pengertian\s+)?screenshot"
         r"|screenshot\s+(?:itu\s+)?(?:apa|apa\s+sih|maksudnya\s+apa)"
@@ -44,7 +44,7 @@ _PATTERNS = (
         r"(?:apa|jelaskan)\s+(?:perbedaan|beda)\s+(?:antara\s+)?"
         r"file\s+(?:dan|dengan)\s+folder"
         r"|file\s+(?:dan|dengan)\s+folder\s+(?:itu\s+)?"
-        r"(?:bedanya|beda(?:nya)?\s+apa)"
+        r"(?:bedanya(?:\s+apa)?|beda\s+apa)"
         r")",
         re.I,
     ),
