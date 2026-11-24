@@ -264,6 +264,75 @@ class H39B3RuntimeTests(unittest.TestCase):
         )
         self.assertIn("Bandingkan capri", "\n".join(output))
 
+    def test_four_turn_boredom_conversation_fixture_and_cli(self):
+        from satou.evaluation.companion_quality_h39 import CHAT_SEQUENCE
+        self.assertEqual(
+            [turn.case for turn in CHAT_SEQUENCE],
+            ["greeting", "self_activity", "boredom", "game_reco"],
+        )
+        self.assertEqual(
+            [turn.message for turn in CHAT_SEQUENCE],
+            ["halo", "kamu sedang apa", "aku lagi bosan",
+             "kalo game serunya main apa"],
+        )
+        self.assertEqual({turn.character for turn in CHAT_SEQUENCE},
+                         {"capri"})
+        self.assertTrue(all(is_social_turn(turn.message)
+                            for turn in CHAT_SEQUENCE))
+        output = []
+        with patch("scripts.evaluate_companion_quality_h39.ReviewOllama") as provider:
+            self.assertEqual(
+                main(["--conversation", "--compare-runtime"],
+                     emit=output.append), 0
+            )
+        provider.assert_not_called()
+        joined = "\n".join(output)
+        self.assertIn("self_activity (capri)", joined)
+        self.assertIn("game_reco (capri)", joined)
+
+    def test_connected_conversation_remains_one_session_in_ab(self):
+        from satou.evaluation.companion_quality_h39 import CHAT_SEQUENCE
+        provider = SimpleNamespace(
+            base_url="http://127.0.0.1:11434",
+            installed_model=lambda model: model,
+        )
+        def mocked(*, turns, independent_sessions, runtime_mode, **_):
+            self.assertFalse(independent_sessions)
+            self.assertEqual(tuple(turns), CHAT_SEQUENCE)
+            return [
+                {"turn": turn, "response": "Balasan " + runtime_mode,
+                 "latency_ms": 10.0, "backend": "chat",
+                 "check_passed": True}
+                for turn in turns
+            ]
+        with patch("scripts.evaluate_companion_quality_h39.ReviewOllama",
+                   return_value=provider), patch(
+            "scripts.evaluate_companion_quality_h39.evaluate_character_dialogue",
+            side_effect=mocked
+        ) as ev:
+            lines = []
+            self.assertEqual(
+                main(["--live-local", "--compare-runtime",
+                      "--conversation", "--model", "gemma3:4b"],
+                     emit=lines.append), 0
+            )
+        self.assertEqual(ev.call_count, 2)
+        self.assertIn("Bandingkan capri", "\n".join(lines))
+        self.assertNotIn("Bandingkan satou", "\n".join(lines))
+        self.assertIn("route=personality-first", "\n".join(lines))
+
+    def test_response_review_flags_fake_internal_work(self):
+        from satou.evaluation.companion_quality_h39 import (
+            CHAT_SEQUENCE, review_row,
+        )
+        turn = CHAT_SEQUENCE[1]
+        flagged = review_row(turn, "Aku lagi ngelolain memori juga.")
+        self.assertIn("possible_unverified_internal_activity",
+                      flagged["flags"])
+        normal = review_row(turn, "Lagi ngobrol sama kamu.")
+        self.assertNotIn("possible_unverified_internal_activity",
+                         normal["flags"])
+
     def test_compare_cli_preview_is_offline(self):
         output = []
         with patch("scripts.evaluate_companion_quality_h39.ReviewOllama") as model:
