@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
@@ -52,6 +53,20 @@ internal static class CompanionWindowSurfaces
     [DllImport("user32.dll")]
     private static extern IntPtr GetShellWindow();
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr hwnd, StringBuilder text, int maxLength);
+
+    private static bool IsDesktopShellSurface(IntPtr hwnd)
+    {
+        // Exclude the taskbar and shell background itself from 'obstacles';
+        // otherwise landing on the taskbar would instantly appear blocked.
+        var cls = new StringBuilder(80);
+        if (GetClassName(hwnd, cls, cls.Capacity) <= 0) return false;
+        return cls.ToString() is "Progman" or "WorkerW" or
+            "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or
+            "SHELLDLL_DefView" or "SysListView32";
+    }
+
     [DllImport("dwmapi.dll", EntryPoint = "DwmGetWindowAttribute")]
     private static extern int DwmGetRect(IntPtr hwnd, int attribute, out RECT value, int size);
 
@@ -94,7 +109,7 @@ internal static class CompanionWindowSurfaces
             {
                 cursor = GetWindow(cursor, GwHwndPrev);
                 if (cursor == IntPtr.Zero || !visited.Add(cursor)) break;
-                if (cursor == shell) continue;
+                if (cursor == shell || IsDesktopShellSurface(cursor)) continue;
                 GetWindowThreadProcessId(cursor, out uint pid);
                 if (pid == 0 || pid == (uint)Environment.ProcessId ||
                     !TryOccluderBounds(cursor, out var bounds)) continue;
