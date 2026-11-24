@@ -83,3 +83,35 @@ Compare with H24's existing model-backed style review before claiming an improve
 - H40-A–E: lifecycle recovery, memory/VRAM/latency budgets, backup/migration/privacy, UI-R5 full manual tests and release readiness.
 
 H36–H38, external connectors, and Google Calendar remain deferred.
+
+
+## H39-B follow-up — owner Windows findings, 2026-11-24
+
+Owner executed this branch on Windows 11 with local \`gemma3:4b\`:
+
+- H39 focused tests: **9/9 pass** before follow-up.
+- Five paired live synthetic scenarios: **all routed**. Capri median 36 words, **11 questions / 5 turns**, median reply 4,801 ms; Satou median 25 words, 4 questions, 3,483 ms. The model often opened with "Wah/Aduh" and offered multiple unsolicited questions/help options. Distinct Capri voice still weak, particularly on sensitive turns.
+- H23 recall replay: **7/7 routed**; Satou recalled Friday correction, Capri Monday note, without cross-character contamination. However, one model chat falsely said a calendar event had been updated even though no calendar-write tool ran.
+- H21 full/deep: **one failure out of 2,400 tests**: legacy H26 test expected both literal \`Dalam roleplay fiksi\` and \`ikuti format yang diminta\` in the built-in Capri prompt. Both exact strings have now been restored while retaining the revised persona.
+- Desktop .NET build and Capri voice/GUI startup passed. Live first audio ~5.18 seconds from Ollama-to-Supertonic; track separately in H39-E. A \`requests\` dependency warning remains for H40.
+
+**Follow-up implemented on this same branch (new commits):** targeted concise-answer/bounded-question guidance, generic no-invented-calendar-write grounding, new quality review flags \`generic_interjection_starter\`, \`multiple_questions\`, \`possible_unrequested_offer\`, and \`possible_unverified_write_claim\`, plus focused regression tests. These flags are *heuristic warnings*, not judgments that a response is always wrong. No new tool permissions or actual calendar actions are added.
+
+### Recheck after pulling this revision (Windows)
+
+~~~powershell
+git pull --ff-only origin feature/s13-h39a-b-capri-personality-quality
+
+python -m unittest discover -s tests -p "test_character_presets_h26.py" -v
+python -m unittest discover -s tests -p "test_h39*.py" -v
+python -m unittest discover -s tests -p "test_character_dialogue_h23.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+
+# IMPORTANT: quality must be judged against earlier live outputs;
+# reruns are naturally variable due to generation settings.
+python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b --pairs 5
+python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b --recall
+~~~
+
+Acceptance for H39-B remains **pending owner recheck and manual quality comparison**; automated flags/tests alone cannot prove natural dialogue. H39-C is still scheduled afterward.
+
