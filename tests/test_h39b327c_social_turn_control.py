@@ -40,7 +40,11 @@ class SocialTurnControlTests(unittest.TestCase):
                 character_id=char,
             )
             self.assertIn("satu obrolan mini", hint)
-            self.assertIn("jangan", hint.lower())
+            # Verify the meaning, not the specific Indonesian negation word.
+            self.assertTrue(
+                "bukan bertanya balik" in hint.lower()
+                or "jangan bertanya" in hint.lower()
+            )
             self.assertIn("menu topik", hint)
         greeting = public_turn_hint("Halo Satou.", character_id="satou")
         self.assertIn("sapaan", greeting)
