@@ -58,6 +58,10 @@ class EvidenceReplyOutcome:
     grounding_status: str = "disabled"
     grounded_answer: str = ""
     candidate_suppressed: bool = False
+    # C3c shadow proposal is always untrusted and never a release decision.
+    shadow_review_status: str = "disabled"
+    shadow_verdict_proposal: str = "unknown"
+    shadow_local_call: bool = False
 
 
 def _validate_question(question: str) -> str:
@@ -162,6 +166,7 @@ def execute_approved_evidence_reply(
     gateway: ToolPermissionGateway, preview: ToolPreview, *,
     scope: EvidenceScope, quote: str, question: str, local: Ollama,
     strict_grounding: bool = False,
+    shadow_claim_review: bool = False,
 ) -> EvidenceReplyOutcome:
     """Execute one already-authorized real read; revoke on any outcome.
 
@@ -179,8 +184,10 @@ def execute_approved_evidence_reply(
         raise ValueError("unexpected reader arguments")
     quote = _validate_literal(quote)
     question = _validate_question(question)
-    if type(strict_grounding) is not bool:
-        raise TypeError("strict_grounding must be a boolean")
+    if type(strict_grounding) is not bool or type(shadow_claim_review) is not bool:
+        raise TypeError("grounding controls must be plain booleans")
+    if shadow_claim_review and not strict_grounding:
+        raise ValueError("C3c shadow cannot bypass strict C3b gate")
     _require_local_ollama(local)
 
     ledger = ReceiptLedger()
@@ -196,6 +203,9 @@ def execute_approved_evidence_reply(
     grounding_status = "disabled"
     grounded_answer = ""
     candidate_suppressed = False
+    shadow_review_status = "disabled"
+    shadow_verdict_proposal = "unknown"
+    shadow_local_call = False
     try:
         try:
             _preflight_bounded_file(gateway._registry, args["path"])
@@ -257,6 +267,26 @@ def execute_approved_evidence_reply(
                         grounded_answer = review.public_answer
                         candidate_suppressed = review.candidate_suppressed
                         if candidate_suppressed:
+                            if shadow_claim_review and model_reply:
+                                # H39-C3c: ONE optional second LOCAL Ollama
+                                # call, restricted to same source excerpt and
+                                # rejected candidate. Review is untrusted
+                                # diagnostic metadata, NEVER a release gate.
+                                from satou.evaluation.local_claim_shadow_review_h39 import propose_local_claim_review
+                                shadow_local_call = True
+                                try:
+                                    proposal = propose_local_claim_review(
+                                        local, excerpt=excerpt,
+                                        candidate=model_reply,
+                                        source_line=line,
+                                    )
+                                except (ProviderError, ValueError, TypeError,
+                                        OSError, UnicodeError, RuntimeError,
+                                        TimeoutError):
+                                    shadow_review_status = "unavailable"
+                                else:
+                                    shadow_review_status = proposal.status
+                                    shadow_verdict_proposal = proposal.proposed_verdict
                             # Never surface rejected candidate in output,
                             # return object, logs, history or memory.
                             model_reply = ""
@@ -276,6 +306,9 @@ def execute_approved_evidence_reply(
         grounding_status=grounding_status,
         grounded_answer=grounded_answer,
         candidate_suppressed=candidate_suppressed,
+        shadow_review_status=shadow_review_status,
+        shadow_verdict_proposal=shadow_verdict_proposal,
+        shadow_local_call=shadow_local_call,
     )
 
 
@@ -316,9 +349,26 @@ def handle_evidence_reply_command(command: str, ai, *, emit=print) -> bool:
          + "; satu kutipan persis; maksimum "
          + str(_MAX_CONTENT_BYTES // 1024) + " KiB / " + str(_MAX_LINES)
          + " baris.")
-    emit("[Satou] Izin 1: baca file lokal. Izin 2: kirim HANYA satu "
-         "potongan baris (maks 250 karakter) + pertanyaan ke Qwen lokal "
-         "127.0.0.1:11434. Bukan Groq. Jawaban model belum terverifikasi.")
+    # C3c discloses the bounded excerpt/candidate to the SAME local Qwen
+    # for at most one extra review call. Say so before either approval.
+    strict_grounding = (
+        getattr(settings, "evidence_answer_grounding_enabled", False) is True
+    )
+    shadow_claim_review = (
+        strict_grounding and
+        getattr(settings, "evidence_claim_shadow_enabled", False) is True
+    )
+    if shadow_claim_review:
+        emit("[Satou] Izin 1: baca file lokal. Izin 2: kirim potongan "
+             "maks 250 karakter + pertanyaan ke Qwen LOKAL "
+             "127.0.0.1:11434 (1 panggilan), dan bila kandidat ditolak "
+             "C3b, kirim potongan + kandidat ke Qwen LOKAL yang sama "
+             "(maks 1 panggilan review tambahan). Hanya proposal; "
+             "tidak mengubah fallback, tidak ke Groq, tidak ke memori.")
+    else:
+        emit("[Satou] Izin 1: baca file lokal. Izin 2: kirim HANYA satu "
+             "potongan baris (maks 250 karakter) + pertanyaan ke Qwen lokal "
+             "127.0.0.1:11434. Bukan Groq. Jawaban model belum terverifikasi.")
     read_approved = require_exact_terminal_token(
         "Setujui pembacaan file untuk giliran ini? ketik YA: "
     )
@@ -341,13 +391,11 @@ def handle_evidence_reply_command(command: str, ai, *, emit=print) -> bool:
     )
     # C3b is a separately opted-in output guard. Existing C3a behavior
     # remains byte-for-byte compatible when this flag is disabled.
-    strict_grounding = (
-        getattr(settings, "evidence_answer_grounding_enabled", False) is True
-    )
     summary = execute_approved_evidence_reply(
         gateway, preview, scope=scope,
         quote=args["quote"], question=args["question"], local=ai.local,
         strict_grounding=strict_grounding,
+        shadow_claim_review=shadow_claim_review,
     )
     if summary.status == "succeeded":
         emit("[Satou] Bukti teks pada "
@@ -388,6 +436,13 @@ def handle_evidence_reply_command(command: str, ai, *, emit=print) -> bool:
             "; grounding=" + summary.grounding_status
             + "; candidate_suppressed=" + str(summary.candidate_suppressed).lower()
             if strict_grounding else ""
+        )
+        + (
+            "; shadow_review=" + summary.shadow_review_status
+            + "; shadow_verdict_proposal=" + summary.shadow_verdict_proposal
+            + "; shadow_local_call=" + str(summary.shadow_local_call).lower()
+            + "; shadow_semantic_verified=false"
+            if shadow_claim_review else ""
         )
         + "; semantic_truth_verified=false; no cloud upload; no memory write."
     )
