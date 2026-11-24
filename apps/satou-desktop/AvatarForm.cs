@@ -116,6 +116,10 @@ public sealed class AvatarForm : Form
     // visual packs and existing drag sprite selection remain untouched.
     private readonly bool capriPhysicsEnabled =
         Environment.GetEnvironmentVariable("SATOU_CAPRI_GRAVITY_ENABLED") != "0";
+    // Local scene emotes remain listed but paused for sprite/physics QA.
+    // Calibration preview can still explicitly play its selected asset.
+    private readonly bool avatarPoseEventsEnabled =
+        Environment.GetEnvironmentVariable("SATOU_CAPRI_POSE_EVENTS_ENABLED") == "1";
     private bool CapriPhysicsActive => capriPhysicsEnabled &&
         packId == "capri-desktop" &&
         behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Modern &&
@@ -863,7 +867,12 @@ public sealed class AvatarForm : Form
         bool CapriDesktop() => packId == "capri-desktop" && desktopAnimations != null;
         void Pose(string group, string title, string detail,
                   string command, Func<bool>? allowed = null)
-            => Add(group, title, detail, () => RunEmoteAction(command), allowed);
+        {
+            if (!avatarPoseEventsEnabled && command != "idle")
+                Disabled(group, title, detail + " (sementara OFF)");
+            else Add(group, title, detail,
+                () => RunEmoteAction(command), allowed);
+        }
         void OpenChatIfNeeded()
         {
             if (chatPanel is { IsDisposed: false, Visible: true })
@@ -1022,8 +1031,10 @@ public sealed class AvatarForm : Form
         bool capri = packId == "capri-desktop" && desktopAnimations != null;
         void Add(string title, string action, bool enabled = true)
         {
-            var item = new ToolStripMenuItem(title) {
-                Enabled = enabled,
+            bool paused = !avatarPoseEventsEnabled &&
+                action is not ("idle" or "hide" or "face-left" or "face-right");
+            var item = new ToolStripMenuItem(paused ? title + " (OFF)" : title) {
+                Enabled = enabled && !paused,
                 BackColor = menu.BackColor,
                 ForeColor = menu.ForeColor,
                 CheckOnClick = false
@@ -1107,7 +1118,7 @@ public sealed class AvatarForm : Form
         if (action == "sleep" && voicePhase == "idle" && !dragging &&
             motionMode != "static" && sceneTeleportStartedAt < 0)
             StopScene(false);
-        RunEmoteAction(action);
+        RunEmoteAction(action, calibrationPreview: true);
     }
 
     private bool CanPlayCapriEmote() =>
@@ -1117,9 +1128,15 @@ public sealed class AvatarForm : Form
         !dragging && !walk.Active && walkSettleStartedAt < 0 &&
         pendingCharacterSwitch == null && chatPanel?.CanSwitchCharacter != false;
 
-    private void RunEmoteAction(string action)
+    private void RunEmoteAction(string action, bool calibrationPreview = false)
     {
         if (closing) return;
+        if (!calibrationPreview && !avatarPoseEventsEnabled &&
+            action is not ("idle" or "hide" or "face-left" or "face-right"))
+        {
+            ShowSurfaceHint("Pose dan event manual sementara OFF saat mapping aset.");
+            return;
+        }
         if (action == CompanionBehavior.CapriPlayfulEvent)
         {
             if (CanPlayCapriEmote()) TriggerVisual(action);
