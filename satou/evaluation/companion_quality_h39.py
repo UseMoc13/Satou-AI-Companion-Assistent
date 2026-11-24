@@ -41,6 +41,15 @@ CHAT_SEQUENCE_LATEST = (
     DialogueTurn("game_topic", "capri", "sesuatu tentang game"),
 )
 
+# Exact connected inputs from the third owner Windows voice test. Unlike the
+# desktop session, this fixture uses an empty, isolated synthetic SQLite store.
+CHAT_SEQUENCE_OWNER = (
+    DialogueTurn("owner_greeting", "capri", "Halo"),
+    DialogueTurn("owner_self_activity", "capri", "Kamu sedang apa?"),
+    DialogueTurn("owner_boredom", "capri", "Kebetulan aku lagi bosan"),
+    DialogueTurn("owner_idea_followup", "capri", "Apa sesuatu yang menarik?"),
+)
+
 PAIRED_TURNS = tuple(
     DialogueTurn(case, character, prompt)
     for index, (case, prompt) in enumerate(CASES)
