@@ -50,13 +50,15 @@ def choose_mode(ai, target: str) -> str:
     return outcome.state.active_mode
 
 
-def select_chat_backend(ai, *, backend: str, runtime_backend: str):
+def select_chat_backend(ai, *, backend: str, runtime_backend: str,
+                        ordinary_turn: bool = True):
     """(client, model) only for an ordinary chat turn, never tool/cloud/fast.
 
     Callers pass their EXISTING backend and original backend to ensure explicit
     !cloud and !fast requests do not silently change to the dual-mode route.
     """
-    if backend != "chat" or runtime_backend != "chat" or not enabled(ai):
+    if (backend != "chat" or runtime_backend != "chat"
+            or ordinary_turn is not True or not enabled(ai)):
         return None
     role = ("assistant" if getattr(ai, "_dual_model_temporary_help", False)
             else session_state(ai).active_mode)
