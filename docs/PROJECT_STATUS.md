@@ -1,3 +1,32 @@
+## Avatar V2 — Floating Lock, Surface Seats and Compact Terminal Test (2026-11-24; Windows QA pending)
+
+Branch `feature/s13-avatar-v2-grounded-float-lock-surfaces` extends Avatar V1.
+Owner's previous V1 Windows log: .NET build success, 445 smoke checks passed
+(per-check verbose output), and H21 full 2,898 tests with 3 skips (zero failures).
+Owner visual feedback: original drag/dangle correct, but float expired after
+5 seconds, shadow did not follow bob naturally, screen/taskbar/window/dock/
+desktop-icon seating was incomplete, and seated occlusion could hide Capri.
+
+V2 replaces timed hover with a **persistent float lock** until explicit event,
+retains float across dragging, and makes the silhouette truly black with
+delayed bob-following movement. Adds deterministic ledge geometry for dock,
+taskbar, visible app windows and Windows Shell desktop-icon rectangles
+(without reading icon names/contents). Falling Capri uses existing perch art
+on landing. Physics-seated Capri forced always-on-top and switches to
+permanent floating when another application covers her body; shell taskbar
+and desktop layers are not treated as obstructions. Random scene events
+stay OFF; manual pose list disabled except calibration preview; existing
+drag/dangle is unchanged. SFX is out of scope.
+
+`apps/satou-desktop-smoke/Program.cs` now prints **one PASS summary**
+by default; `--verbose` opts back into every test line. Pure tests cover
+persistent float, reset, small-ledge seating, occlusion and shadow offsets.
+**V2 has not yet been built or visually tested on Windows**. The previous
+V1 logs must not be used as proof V2 passed. Owner test instructions:
+`docs/S13_AVATAR_V2_FLOAT_LOCK_SURFACE_SEATING.md`.
+
+---
+
 ## Avatar V1 — Capri Modern Physics, Floating Idle and Shadow Aura (2026-11-24; Windows acceptance pending)
 
 Branch `feature/s13-avatar-v1-capri-modern-physics-aura` is based on the validated
