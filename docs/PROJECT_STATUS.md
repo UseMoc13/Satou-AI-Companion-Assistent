@@ -1,3 +1,27 @@
+## H39-B3 owner test — filter and real four-turn chat follow-up
+
+Owner tested H39-B3 on Windows: H23 10/10, H26 5/5, Ollama stream 5/5,
+.NET build successful. H39-B3 11/12 and H21 1 failed/2.414 run (2 skipped),
+both due to the same social classifier bug: `layarku` was not excluded.
+Local Gemma3:4b A/B: Capri legacy 6/9 generic interjection starters vs
+experiment 6/9, while experiment had 4 questions vs legacy 0.
+The experiment did not yet improve opener variety.
+
+A four-message voice/chat test ("halo", "kamu sedang apa",
+"aku lagi bosan", "kalo game serunya main apa") exposed narrow
+social routing, generic offers and a claim of managing memory without
+evidence. Follow-up commits repair the screen suffix filter, recognize
+safe casual questions/boredom, add privacy-safe route tracing,
+history-aware non-mutating opener cues and an explicit connected
+`--conversation --compare-runtime` benchmark. The active .env flag
+was not shown in the original voice log, so actual routing is not
+assumed.
+
+**After these commits, Windows regression and model-quality tests remain pending.**
+No change to tool permissions, local memory, personal styles, or default
+`legacy` mode. See
+`docs/S13_H39B3_PERSONALITY_RUNTIME_AB.md` for retest instructions.
+
 ## H39-B3 — Personality-first runtime A/B (Windows acceptance pending)
 
 Branch `feature/s13-h39b3-personality-runtime` dibuat dari
