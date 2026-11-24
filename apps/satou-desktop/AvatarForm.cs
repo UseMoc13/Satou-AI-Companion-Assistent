@@ -2011,9 +2011,25 @@ public sealed class AvatarForm : Form
         return true;
     }
 
+    private void ReleaseMinimizedWindowSeat(long now)
+    {
+        if (!CapriPhysicsActive || !WindowRest || dragging) return;
+        // A minimized HWND still *exists*, so a missing-HWND debounce would
+        // keep Capri seated on empty desktop for about 1.2 seconds. This
+        // explicit transition releases the old support on the next 33ms tick.
+        StopScene(false);
+        capriGravity.BeginFall(now);
+        nextWindowCheck = now;
+        UpdateAnimationCadence();
+        Invalidate();
+    }
+
     private bool UpdateAttachedWindowPosition(Rectangle support)
     {
         if (relativeAnchorWindow != sceneWindow) RememberWindowAnchor();
+        long now = Environment.TickCount64;
+        if (CapriSeatStabilityPolicy.WindowGeometryChanged(
+                windowSeatPreviousBounds, support)) windowSeatLastMovedAt = now;
         var screen = Screen.FromRectangle(support);
         Point offset = windowSeatIsFolder
             ? new Point(behaviorPreferences.CapriPerchFolderX,
@@ -2037,6 +2053,13 @@ public sealed class AvatarForm : Form
         windowSeatPreviousBounds = support;
         ConfirmPhysicsSupportPresent();
         if (!dragging && Location != next) Location = next;
+        // Spatial Auto follows the current seated side, even if the
+        // supporting window is resized around its original local anchor.
+        if (sceneSeated && scenePose == "perch")
+            lastFacingDirection = CapriPerchFacingPolicy.ResolveForWindowSeat(
+                behaviorPreferences.CapriPerchWindowEdgeMode,
+                behaviorPreferences.CapriPerchFacingMode,
+                lastFacingDirection, support, next.X + Width / 2);
         return valid;
     }
 
@@ -2354,7 +2377,13 @@ public sealed class AvatarForm : Form
             // Balanced desktop mode already paints at 30 FPS. Follow the
             // HWND at that rate instead of lagging 120 ms behind a live drag.
             nextWindowCheck = now + (CapriPhysicsActive ? 33 : 120);
-            if (!CompanionWindowSurfaces.AttachedWindowExists(sceneWindow))
+            if (CapriSeatStabilityPolicy.ReleaseOnMinimize(
+                    CompanionWindowSurfaces.AttachedWindowMinimized(sceneWindow)) &&
+                CapriPhysicsActive && !dragging)
+            {
+                ReleaseMinimizedWindowSeat(now);
+            }
+            else if (!CompanionWindowSurfaces.AttachedWindowExists(sceneWindow))
             {
                 if (!CapriPhysicsActive || ConfirmAttachedWindowLost(now))
                 {
@@ -2372,7 +2401,16 @@ public sealed class AvatarForm : Form
                         sceneWindow, Bounds);
                     bool blocked = CapriLandingGeometry.MeaningfullyCovered(
                         PhysicsBodyLocal, occluders);
-                    if (NewlyCoveredPhysicsSeat(now, blocked))
+                    if (CapriSeatStabilityPolicy.IgnoreOcclusionDuringWindowMove(
+                            windowSeatLastMovedAt, now))
+                    {
+                        // A window changing position/size may cross other
+                        // app windows. This is not a NEW obscuring app, and
+                        // must never convert a valid perch into idle/float.
+                        physicsSeatPreviousOverlap = blocked;
+                        ApplyRestOcclusion(Array.Empty<Rectangle>(), false, now);
+                    }
+                    else if (NewlyCoveredPhysicsSeat(now, blocked))
                         FloatAfterObstruction(now);
                     else
                         ApplyRestOcclusion(Array.Empty<Rectangle>(), false, now);
