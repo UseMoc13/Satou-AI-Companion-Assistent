@@ -27,7 +27,10 @@ internal static class CapriLandingGeometry
         int required = Math.Min(8, Math.Min(body.Width, ledge.Width));
         // +/- 12px allows transparent idle feet and screen DPI rounding.
         return overlap >= required &&
-            ledge.Top >= previousFeet - Math.Clamp(startingTolerance, 0, 64) &&
+            // High desktop folders need a wider *fresh release only*
+            // tolerance because the standing form includes transparent feet.
+            // Callers keep ordinary falling at 12px.
+            ledge.Top >= previousFeet - Math.Clamp(startingTolerance, 0, 192) &&
             ledge.Top <= nextFeet + 12;
     }
 
