@@ -2097,100 +2097,153 @@ internal sealed class SettingsForm : Form
             "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
             lipMode, 108));
 
-        panel.Controls.Add(TextLine("CAPRI MODERN · SHADOW / AFTERIMAGE", 30, true));
+        panel.Controls.Add(TextLine("CAPRI MODERN · SHADOW PER LAYER", 30, true));
         panel.Controls.Add(TextLine(
-            "Bayangan mengikuti sprite Capri saat idle, mengambang, berjalan, duduk, dan drag. Atur posisi X/Y, warna, opacity, dan jumlah lapisan secara langsung.", 92));
+            "Efek ini hanya muncul saat Capri Modern idle mengambang. Masing-masing shadow memiliki warna, opacity, arah dan offset tersendiri; perubahan langsung berlaku.", 98));
         bool syncingShadow = false;
-        var shadowColor = new Button {
-            Width = 118, Height = 32, FlatStyle = FlatStyle.Flat,
-            ForeColor = Foreground
+        var shadowRows = new List<(Button Color, NumericUpDown Alpha,
+            NumericUpDown X, NumericUpDown Y)>();
+        var shadowCount = new NumericUpDown {
+            Minimum = 1, Maximum = CapriShadowStyle.MaximumLayers, Increment = 1,
+            Value = getBehavior().CapriShadowLayers, Width = 118,
+            Height = 30, BackColor = Surface, ForeColor = Foreground
         };
-        void RefreshShadowColor()
-        {
-            var color = CapriShadowStyle.ParseColor(getBehavior().CapriShadowColor);
-            shadowColor.BackColor = color;
-            shadowColor.ForeColor = (color.R * 299 + color.G * 587 + color.B * 114) / 1000 < 150
-                ? Color.White : Color.Black;
-            shadowColor.Text = getBehavior().CapriShadowColor;
-            shadowColor.FlatAppearance.BorderColor = Border;
-        }
-        RefreshShadowColor();
-        shadowColor.Click += (_, _) => {
-            using var dialog = new ColorDialog {
-                Color = CapriShadowStyle.ParseColor(getBehavior().CapriShadowColor),
-                FullOpen = true, AnyColor = true
-            };
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
-            setBehavior(getBehavior() with {
-                CapriShadowColor = CapriShadowStyle.ToHex(dialog.Color)
-            });
-            RefreshShadowColor();
-        };
-        panel.Controls.Add(SettingRow("Warna bayangan",
-            "Pilih warna melalui Color Picker Windows. Disimpan sebagai #RRGGBB lokal untuk Capri Modern.",
-            shadowColor, 102));
+        DarkNative(shadowCount);
+        panel.Controls.Add(SettingRow("Jumlah shadow aktif",
+            "1 sampai 4. Pengaturan layer yang disembunyikan tetap tersimpan.",
+            shadowCount, 86));
 
-        NumericUpDown ShadowNumber(int min, int max, int value,
-            Func<BehaviorPreferences, int, BehaviorPreferences> update)
+        void ApplyLayer(int index, Func<CapriShadowLayerSettings,
+            CapriShadowLayerSettings> change)
+        {
+            if (syncingShadow) return;
+            BehaviorPreferences current = getBehavior();
+            var layer = CapriShadowStyle.EffectiveLayers(current)[index];
+            setBehavior(CapriShadowStyle.UpdateLayer(
+                current, index, change(layer)));
+        }
+        NumericUpDown ShadowNumber(int min, int max, int initial,
+            Action<int> onChanged)
         {
             var control = new NumericUpDown {
                 Minimum = min, Maximum = max, Increment = 1,
-                Value = value, Width = 118, Height = 30,
+                Value = Math.Clamp(initial, min, max),
+                Width = 118, Height = 30,
                 BackColor = Surface, ForeColor = Foreground
             };
             DarkNative(control);
             control.ValueChanged += (_, _) => {
-                if (!syncingShadow)
-                    setBehavior(update(getBehavior(), (int)control.Value));
+                if (!syncingShadow) onChanged((int)control.Value);
             };
             return control;
         }
-        var shadowOpacity = ShadowNumber(0, CapriShadowStyle.MaximumOpacity,
-            getBehavior().CapriShadowOpacity,
-            (p, v) => p with { CapriShadowOpacity = v });
-        panel.Controls.Add(SettingRow("Opacity bayangan (%)",
-            "0 menyembunyikan efek, 100 paling terlihat. Efek tersedia untuk berbagai pose Modern.",
-            shadowOpacity, 93));
-        var shadowLayers = ShadowNumber(1, CapriShadowStyle.MaximumLayers,
-            getBehavior().CapriShadowLayers,
-            (p, v) => p with { CapriShadowLayers = v });
-        panel.Controls.Add(SettingRow("Jumlah bayangan",
-            "1–4 lapisan di belakang sprite. Banyak lapisan dapat meningkatkan beban render.",
-            shadowLayers, 90));
-        var shadowOffsetX = ShadowNumber(-CapriShadowStyle.MaximumOffset,
-            CapriShadowStyle.MaximumOffset, getBehavior().CapriShadowOffsetX,
-            (p, v) => p with { CapriShadowOffsetX = v });
-        panel.Controls.Add(SettingRow("Posisi shadow X",
-            "Geser bayangan secara horizontal: minus = kiri, plus = kanan.",
-            shadowOffsetX, 85));
-        var shadowOffsetY = ShadowNumber(-CapriShadowStyle.MaximumOffset,
-            CapriShadowStyle.MaximumOffset, getBehavior().CapriShadowOffsetY,
-            (p, v) => p with { CapriShadowOffsetY = v });
-        panel.Controls.Add(SettingRow("Posisi shadow Y",
-            "Geser bayangan secara vertikal: minus = atas, plus = bawah.",
-            shadowOffsetY, 85));
+        void RefreshColor(Button button, string hex)
+        {
+            var tint = CapriShadowStyle.ParseColor(hex);
+            button.Text = hex.ToUpperInvariant();
+            button.BackColor = tint;
+            button.ForeColor = (tint.R * 299 + tint.G * 587 +
+                tint.B * 114) / 1000 < 150 ? Color.White : Color.Black;
+            button.FlatAppearance.BorderColor = Border;
+        }
+        void UpdateActiveShadowControls()
+        {
+            for (int index = 0; index < shadowRows.Count; index++)
+            {
+                var row = shadowRows[index];
+                bool enabled = index < (int)shadowCount.Value;
+                row.Color.Enabled = enabled;
+                row.Alpha.Enabled = enabled;
+                row.X.Enabled = enabled;
+                row.Y.Enabled = enabled;
+            }
+        }
+        for (int i = 0; i < CapriShadowStyle.MaximumLayers; i++)
+        {
+            int index = i;
+            var saved = CapriShadowStyle.EffectiveLayers(getBehavior())[index];
+            panel.Controls.Add(TextLine($"SHADOW {index + 1}", 26, true));
+            var color = new Button {
+                Width = 118, Height = 32, FlatStyle = FlatStyle.Flat,
+                ForeColor = Foreground
+            };
+            RefreshColor(color, saved.Color);
+            color.Click += (_, _) => {
+                var current = CapriShadowStyle.EffectiveLayers(getBehavior())[index];
+                using var dialog = new ColorDialog {
+                    Color = CapriShadowStyle.ParseColor(current.Color),
+                    FullOpen = true, AnyColor = true
+                };
+                if (dialog.ShowDialog(this) != DialogResult.OK) return;
+                string selected = CapriShadowStyle.ToHex(dialog.Color);
+                ApplyLayer(index, layer => layer with { Color = selected });
+                RefreshColor(color, selected);
+            };
+            panel.Controls.Add(SettingRow($"Warna shadow {index + 1}",
+                "Warna layer ini saja. Pilih warna melalui Color Picker.",
+                color, 84));
+
+            var alpha = ShadowNumber(0, CapriShadowStyle.MaximumOpacity,
+                saved.Opacity, v => ApplyLayer(index,
+                    layer => layer with { Opacity = v }));
+            panel.Controls.Add(SettingRow($"Opacity shadow {index + 1} (%)",
+                "0 menghilangkan layer, 100 paling terlihat.",
+                alpha, 80));
+
+            var x = ShadowNumber(-CapriShadowStyle.MaximumOffset,
+                CapriShadowStyle.MaximumOffset, saved.X,
+                v => ApplyLayer(index, layer => layer with { X = v }));
+            panel.Controls.Add(SettingRow($"Arah/offset X shadow {index + 1}",
+                "Minus = kiri, plus = kanan; tidak ikut terbalik saat Capri berubah arah.",
+                x, 85));
+
+            var y = ShadowNumber(-CapriShadowStyle.MaximumOffset,
+                CapriShadowStyle.MaximumOffset, saved.Y,
+                v => ApplyLayer(index, layer => layer with { Y = v }));
+            panel.Controls.Add(SettingRow($"Arah/offset Y shadow {index + 1}",
+                "Minus = atas, plus = bawah. Independen dari layer lain.",
+                y, 85));
+            shadowRows.Add((color, alpha, x, y));
+        }
+        shadowCount.ValueChanged += (_, _) => {
+            UpdateActiveShadowControls();
+            if (!syncingShadow)
+                setBehavior(getBehavior() with {
+                    CapriShadowLayers = (int)shadowCount.Value
+                });
+        };
+        UpdateActiveShadowControls();
+
         var resetShadow = MakeButton("Reset bayangan", (_, _) => {
             syncingShadow = true;
             try
             {
-                setBehavior(getBehavior() with {
+                var next = getBehavior() with {
                     CapriShadowColor = CapriShadowStyle.DefaultColor,
                     CapriShadowOpacity = CapriShadowStyle.DefaultOpacity,
                     CapriShadowLayers = CapriShadowStyle.DefaultLayers,
                     CapriShadowOffsetX = CapriShadowStyle.DefaultOffsetX,
-                    CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY
-                });
-                shadowOpacity.Value = getBehavior().CapriShadowOpacity;
-                shadowLayers.Value = getBehavior().CapriShadowLayers;
-                shadowOffsetX.Value = getBehavior().CapriShadowOffsetX;
-                shadowOffsetY.Value = getBehavior().CapriShadowOffsetY;
-                RefreshShadowColor();
+                    CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY,
+                    CapriShadowProfiles = null
+                };
+                setBehavior(next);
+                shadowCount.Value = next.CapriShadowLayers;
+                var defaults = CapriShadowStyle.EffectiveLayers(next);
+                for (int i = 0; i < shadowRows.Count; i++)
+                {
+                    var row = shadowRows[i];
+                    RefreshColor(row.Color, defaults[i].Color);
+                    row.Alpha.Value = defaults[i].Opacity;
+                    row.X.Value = defaults[i].X;
+                    row.Y.Value = defaults[i].Y;
+                }
+                UpdateActiveShadowControls();
             }
             finally { syncingShadow = false; }
         });
         resetShadow.Width = 118;
-        panel.Controls.Add(SettingRow("Reset shadow",
-            "Kembalikan warna, opacity, lapisan dan posisi bayangan ke nilai awal.",
+        panel.Controls.Add(SettingRow("Reset semua shadow",
+            "Reset warna, opacity, posisi dan jumlah bayangan.",
             resetShadow, 80));
 
         var animateLeave = new CheckBox {
