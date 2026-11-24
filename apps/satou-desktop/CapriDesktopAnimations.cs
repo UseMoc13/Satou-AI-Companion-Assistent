@@ -146,10 +146,10 @@ internal sealed class CapriDesktopAnimations : IDisposable
     internal bool DrawModernShadowAura(Graphics g, long now, long elapsedMs,
         int displayHeight, int windowWidth, int windowHeight,
         bool flipHorizontal, bool floating,
-        string color, int opacity, int layers, int offsetX, int offsetY)
+        IReadOnlyList<CapriShadowLayerSettings> styles, int count)
     {
         if (!Clips.TryGetValue("idle", out var clip) ||
-            Get("idle", clip) is not { } image || opacity <= 0) return false;
+            Get("idle", clip) is not { } image || count <= 0) return false;
         int frame = (int)((Math.Max(0L, elapsedMs) *
             clip.Fps / 1000L) % clip.Frames);
         float scale = displayHeight / 384f;
@@ -161,8 +161,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
             Math.Max(1, (int)Math.Round(clip.CellWidth * scale)),
             Math.Max(1, (int)Math.Round(384f * scale)));
         return DrawShadowLayers(g, image, source, dest,
-            flipHorizontal, now, floating, color, opacity, layers,
-            offsetX, offsetY);
+            flipHorizontal, now, floating, styles, count);
     }
 
     // Use the matching native frame for drag/perch/walk. Drag DANGLE
@@ -170,11 +169,11 @@ internal sealed class CapriDesktopAnimations : IDisposable
     internal bool DrawShadowForClip(Graphics g, string clipName,
         long elapsedMs, int displayHeight, int windowWidth, int windowHeight,
         bool flipHorizontal, long now, bool floating,
-        string color, int opacity, int layers,
-        int shadowOffsetX, int shadowOffsetY, int? holdFrame = null)
+        IReadOnlyList<CapriShadowLayerSettings> styles, int count,
+        int? holdFrame = null)
     {
         if (!Clips.TryGetValue(clipName, out var clip) ||
-            elapsedMs < 0 || opacity <= 0) return false;
+            elapsedMs < 0 || count <= 0) return false;
         long index = (long?)holdFrame ?? elapsedMs * clip.Fps / 1000L;
         if (holdFrame == null && !clip.Loop && index >= clip.Frames)
             return false;
@@ -197,22 +196,24 @@ internal sealed class CapriDesktopAnimations : IDisposable
         var source = new Rectangle((int)(index % columns) * cellWidth,
             (int)(index / columns) * clip.CellHeight, cellWidth, clip.CellHeight);
         return DrawShadowLayers(g, image, source, dest,
-            flipHorizontal, now, floating, color, opacity, layers,
-            shadowOffsetX, shadowOffsetY);
+            flipHorizontal, now, floating, styles, count);
     }
 
     private static bool DrawShadowLayers(Graphics g, Bitmap sourceBitmap,
         Rectangle source, Rectangle originalDest, bool flip,
-        long now, bool floating, string colorHex, int opacity, int layers,
-        int offsetX, int offsetY)
+        long now, bool floating,
+        IReadOnlyList<CapriShadowLayerSettings> styles, int count)
     {
-        if (!CapriShadowStyle.Valid(colorHex, opacity, layers,
-            offsetX, offsetY) || opacity == 0)
-            return false;
-        for (int layer = layers - 1; layer >= 0; layer--)
+        if (styles == null || count < 1 ||
+            count > CapriShadowStyle.MaximumLayers ||
+            styles.Count < count) return false;
+        bool painted = false;
+        for (int layer = count - 1; layer >= 0; layer--)
         {
-            Point offset = CapriShadowStyle.TrailOffset(
-                now, layer, offsetX, offsetY, floating);
+            CapriShadowLayerSettings style = styles[layer];
+            if (style is not { Valid: true } || style.Opacity == 0) continue;
+            Point offset = CapriShadowStyle.ExactLayerOffset(
+                style, now, floating, layer);
             var destination = new Rectangle(
                 originalDest.X + offset.X, originalDest.Y + offset.Y,
                 originalDest.Width, originalDest.Height);
@@ -220,7 +221,7 @@ internal sealed class CapriDesktopAnimations : IDisposable
             // Source alpha remains the mask. Tint and opacity share the
             // exact matrix used by pixel-level WinForms smoke tests.
             attributes.SetColorMatrix(
-                CapriShadowStyle.TintMatrix(colorHex, opacity, layer),
+                CapriShadowStyle.TintMatrix(style.Color, style.Opacity, 0),
                 ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
             var saved = g.Save();
             try
@@ -235,8 +236,9 @@ internal sealed class CapriDesktopAnimations : IDisposable
                     GraphicsUnit.Pixel, attributes);
             }
             finally { g.Restore(saved); }
+            painted = true;
         }
-        return true;
+        return painted;
     }
 
     internal bool DrawStanding(Graphics g, string preset, string voicePhase,
