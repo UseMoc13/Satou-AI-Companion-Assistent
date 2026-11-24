@@ -1643,6 +1643,7 @@ public sealed class AvatarForm : Form
         SetScenePose(pose, seated: true, window: dropRestWindow, target: target,
             onTaskbar: dropRestTaskbar);
         if (scenePose != pose || !sceneSeated) return false;
+        if (CapriPhysicsActive) MarkPhysicsSeat(now);
         // Remain grabbed. Rebase the drag origin and its real ledge so
         // releasing preserves the pose, or a subsequent move can detach.
         dragDangle = false;
@@ -2402,7 +2403,8 @@ public sealed class AvatarForm : Form
                     bool blocked = CapriLandingGeometry.MeaningfullyCovered(
                         PhysicsBodyLocal, occluders);
                     if (CapriSeatStabilityPolicy.IgnoreOcclusionDuringWindowMove(
-                            windowSeatLastMovedAt, now))
+                            windowSeatLastMovedAt, now) ||
+                        CompanionWindowSurfaces.ForegroundHandle() == sceneWindow)
                     {
                         // A window changing position/size may cross other
                         // app windows. This is not a NEW obscuring app, and
