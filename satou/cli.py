@@ -1041,6 +1041,8 @@ def main():
     parser = argparse.ArgumentParser(description='Satou AI Assistant & Companion v0.2')
     parser.add_argument('--doctor', action='store_true', help='Check runtime and model installation')
     parser.add_argument('--voice', action='store_true', help='F9/ESC desktop voice engine (optional deps)')
+    parser.add_argument('--dual-start-mode', choices=('assistant', 'companion'),
+                        help='Opt-in H39-B3.25: initial manual dual-model mode (text/voice)')
     parser.add_argument('--avatar', action='store_true',
                         help='Optional read-only WinForms status avatar (requires --voice and a prebuilt GUI)')
     group = parser.add_mutually_exclusive_group()
@@ -1070,6 +1072,17 @@ def main():
               f"preset={character_id} | model={chat_model_for(s)}")
     s.workspace.mkdir(parents=True, exist_ok=True)
     ai = Assistant(s)
+    if args.dual_start_mode:
+        from satou.core.dual_model_character_voice_h39 import (
+            start_dual_model_session, dual_session_label,
+        )
+        try:
+            start_dual_model_session(ai, args.dual_start_mode)
+        except ValueError as exc:
+            parser.error(str(exc))
+        print('[Satou] H39-B3.25 session: ' + dual_session_label(ai))
+        print('[Satou] Voice/UI tidak boleh mengganti mode dari ucapan model; '
+              'tool permission tidak berubah.')
     if args.doctor:
         print('Satou doctor')
         print("Mode Assistant:", "aktif" if getattr(s, "assistant_enabled", True) else "nonaktif")
