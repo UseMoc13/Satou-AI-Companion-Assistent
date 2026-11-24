@@ -56,6 +56,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /dual-mode [status|assistant|companion|off], /dual-help TEKS (opt-in chat lokal),')
         print('         /groq-mode [on|off|reset|status] (Groq, Qwen-only, atau legacy),')
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
+        print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
         print('         /screen status|capture|crop|crop-ocr,')
