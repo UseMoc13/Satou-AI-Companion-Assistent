@@ -141,6 +141,60 @@ internal sealed class CapriDesktopAnimations : IDisposable
     // Satou pack is NOT used here because its relationship to the original
     // Capri Desktop art was not verified. This method uses the source PNGs
     // imported by the user and draws the native matching mouth overlay.
+    // Modern-only shadow aura: derive transparent silhouettes from the
+    // exact loaded idle frame, never from another sprite pack/family.
+    // No extra artwork, timers, persistent textures, or model calls.
+    internal bool DrawModernShadowAura(Graphics g, long now, long elapsedMs,
+        int displayHeight, int windowWidth, int windowHeight,
+        bool flipHorizontal)
+    {
+        if ((now / 1650L) % 3L == 2L ||
+            !Clips.TryGetValue("idle", out var clip) ||
+            Get("idle", clip) is not { } image) return false;
+        int frameIndex = (int)((Math.Max(0L, elapsedMs) *
+            clip.Fps / 1000L) % clip.Frames);
+        float scale = displayHeight / 384f;
+        int x = (int)Math.Round(windowWidth / 2f -
+            (clip.CellWidth / 2f - 11) * scale);
+        int y = CompanionScenePolicy.StandingTop(windowHeight, displayHeight);
+        var source = new Rectangle(frameIndex * clip.CellWidth, 0,
+            clip.CellWidth, 384);
+        var state = g.Save();
+        try
+        {
+            for (int layer = 0; layer < 2; layer++)
+            {
+                float flicker = (float)Math.Abs(Math.Sin(now / 275.0 + layer));
+                float alpha = Math.Clamp(.10f + flicker * .13f, 0f, .25f);
+                int dx = layer == 0 ? -7 : 6;
+                int dy = layer == 0 ? -2 : 3;
+                var dest = new Rectangle(x + dx, y + dy,
+                    Math.Max(1, (int)Math.Round(clip.CellWidth * scale)),
+                    Math.Max(1, (int)Math.Round(384f * scale)));
+                using var attributes = new ImageAttributes();
+                attributes.SetColorMatrix(new ColorMatrix
+                {
+                    Matrix33 = alpha,
+                    Matrix44 = 1f
+                }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+                var paint = g.Save();
+                try
+                {
+                    if (flipHorizontal)
+                    {
+                        g.TranslateTransform(dest.Left + dest.Right, 0);
+                        g.ScaleTransform(-1, 1);
+                    }
+                    g.DrawImage(image, dest, source.X, source.Y,
+                        source.Width, source.Height, GraphicsUnit.Pixel, attributes);
+                }
+                finally { g.Restore(paint); }
+            }
+        }
+        finally { g.Restore(state); }
+        return true;
+    }
+
     internal bool DrawStanding(Graphics g, string preset, string voicePhase,
         string reactionSource, bool blinkEnabled, long elapsedMs,
         long reactionElapsedMs, int displayHeight, int windowWidth, int windowHeight,
