@@ -1,3 +1,29 @@
+## Avatar V3 — Permanent Custom Shadow and Fresh Drag-to-Fall (2026-11-25; Windows QA pending)
+
+Branch `feature/s13-avatar-v3-shadow-controls-drag-reset` extends Avatar V2.
+User's real V2 Windows baseline: `.NET net10.0-windows` build succeeded,
+`450` desktop smoke checks passed with compact default terminal output,
+and H21 full `2,898` Python tests passed (`3` skipped).
+Visual feedback: V2 black shadow was too dark/intermittent, needed
+permanent color/opacity/layer settings, and dragging a floating Capri
+should re-enable gravity/landing rather than always retaining float.
+
+V3 keeps floating locked indefinitely when untouched; an actual drag
+cancels the lock and samples drop rules anew (3 upper releases within
+15s, or 12% chance). Ordinary drops fall toward existing support surfaces.
+Click without drag preserves floating. Original `dangle` artwork/facing
+unchanged. Modern shadow now continuously renders behind matching
+native sprite poses with validated custom color (#RRGGBB), 0–35%
+opacity (default 8%), and 1–4 layers (default 2), with tapered alpha.
+Windows color picker and reset are available in Settings → Capri.
+The style persists only in local behavior-preferences.json. Random
+pose/event schedule remains paused and terminal smoke output stays
+compact by default. Additional deterministic smoke assertions were
+authored, but **V3 has not yet been built or tested on Windows**.
+Instructions: `docs/S13_AVATAR_V3_SHADOW_CONTROLS_DRAG_RESET.md`.
+
+---
+
 ## Avatar V2 — Floating Lock, Surface Seats and Compact Terminal Test (2026-11-24; Windows QA pending)
 
 Branch `feature/s13-avatar-v2-grounded-float-lock-surfaces` extends Avatar V1.
