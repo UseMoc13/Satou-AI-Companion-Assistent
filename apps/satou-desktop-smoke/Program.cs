@@ -201,8 +201,22 @@ Verify(CapriPerchFacingPolicy.Resolve(1, 1) == -1 &&
        CapriPerchFacingPolicy.SourceClip("perch", 1,
            c => c == "perch_flipped") == "perch" &&
        CapriPerchFacingPolicy.SourceClip("perch", -1,
-           c => false) == "perch",
-       "left/right perch selects shipped alternate strips and mirrors actual art safely");
+           c => false) == "perch" &&
+       CapriPerchFacingPolicy.SourceClip("laydown_glitch", -1,
+           c => c == "laydown_glitch_flipped") == "laydown_glitch_flipped",
+       "left/right perch and laydown select alternate strips with real horizontal mirror");
+
+// Generic Explorer item geometry includes desktop folders as well as
+// file/shortcut icons. Fresh release tolerates transparent form feet.
+Verify(CapriLandingGeometry.CrossesTop(
+        new Rectangle(20, 20, 68, 92),
+        new Rectangle(24, 0, 70, 1), 200, 214,
+        startingTolerance: 185) &&
+       !CapriLandingGeometry.CrossesTop(
+        new Rectangle(20, 20, 68, 92),
+        new Rectangle(24, 0, 70, 1), 200, 214,
+        startingTolerance: 56),
+       "desktop folder icon contact accepts high-row drop only at fresh release");
 
 Verify(!CapriSeatStabilityPolicy.AttachedWindowLost(1000, 2500, 4) &&
        !CapriSeatStabilityPolicy.AttachedWindowLost(1000, 1200, 20) &&
