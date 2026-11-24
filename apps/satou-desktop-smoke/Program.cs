@@ -99,10 +99,14 @@ static Color ShadowRenderedPixel(string tint, int opacity)
 var shadowTeal = ShadowRenderedPixel("#00FF88", 35);
 var shadowPink = ShadowRenderedPixel("#FF0088", 35);
 var shadowLow = ShadowRenderedPixel("#00FF88", 8);
+var shadowHigh = ShadowRenderedPixel("#00FF88", 85);
+var shadowOff = ShadowRenderedPixel("#00FF88", 0);
 Verify(shadowTeal.G > 150 && shadowTeal.R < 90 &&
        shadowPink.R > 150 && shadowPink.G < 90 &&
-       shadowLow.A < shadowTeal.A && shadowLow.A > 0,
-       "actual GDI rendered pixels respond to custom shadow tint and opacity");
+       shadowLow.A < shadowTeal.A && shadowLow.A > 0 &&
+       shadowHigh.A > shadowTeal.A &&
+       shadowOff.A == 0,
+       "GDI shadow pixels visibly change color/opacity across 0-85%");
 
 Verify(!CapriSeatStabilityPolicy.SupportLost(1000, 1190, 3) &&
        !CapriSeatStabilityPolicy.SupportLost(1000, 1800, 2) &&
