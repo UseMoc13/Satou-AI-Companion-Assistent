@@ -208,6 +208,14 @@ def execute_approved_evidence_reply(
             if receipt_valid and occurrences == 1:
                 try:
                     source_line = result["content"].splitlines()[first_line - 1]
+                    # H39-C3a: Windows PowerShell 5.1 Set-Content -Encoding UTF8
+                    # writes a UTF-8 BOM. The allowlisted reader decodes it
+                    # as U+FEFF, which is non-printable and previously made
+                    # this otherwise valid first-line evidence fail. Remove
+                    # ONLY the signature at byte-zero / beginning of the
+                    # first source line; preserve all other control checks.
+                    if first_line == 1 and result["content"].startswith("\ufeff"):
+                        source_line = source_line.removeprefix("\ufeff")
                     excerpt = _bounded_excerpt(source_line, quote)
                     line = first_line
                 except (ValueError, IndexError):
