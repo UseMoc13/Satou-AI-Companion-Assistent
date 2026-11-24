@@ -1,3 +1,14 @@
+## H39-C0 — Scoped Evidence Provenance Contract (2026-11-24; Windows QA pending)
+
+Owner-verified H39-B3.28d baseline: offline preview **4/4**, new feature **10/10**, H39 **340/340**, H21 full **2731 tests (2 skipped)** all pass. Real Qwen A/B feedback: device grounding ON expressed lack of actual screen access and avoided strong observational hallucinations, but still suggested HP-specific screenshot steps without knowing device type; `qwen_grounding_flags=none` is only a limited heuristic result, not proof of correctness.
+
+New branch `feature/s13-h39c0-scoped-evidence-receipts` begins H39-C, reusing the existing `satou/evaluation/evidence_boundaries_h39.py` without altering its legacy API. Module `satou/evaluation/scoped_evidence_receipts_h39.py` adds in-memory one-active-turn scope (`session_id`, `turn_id`, managed `character_id`); separate `screen`, `camera`, `file`, `web`, `audio`, `avatar` receipt domains; typed successful/failed/cancelled outcomes; opaque source identifiers; replay/forgery-resistant ledger-instance membership; domain-appropriate read-only action-claim diagnostics; and explicit revocation on end-turn/reset. A caller-created legacy `Evidence(verified=True)` cannot serve as a new scoped receipt.
+
+Important: **a receipt does not itself grant consent, prove actual tool execution, or verify the contents of a screenshot/web source**. Trusted executor issuance is not integrated; no new tool execution, screen/camera/file capture, web API, cloud upload, Qwen/Groq prompt, database writes, memory lookup, or GUI changes occur in C0. This is contract/test groundwork and must not be represented as an operational evidence pipeline.
+
+New tests: `tests/test_h39c0_scoped_evidence_receipts.py`; offline preview: `python -m scripts.preview_scoped_evidence_receipts_h39` (`checks=5/5` expected), design and threat model: `docs/S13_H39C0_SCOPED_EVIDENCE_RECEIPTS.md`. **Windows tests of this new branch are pending**. Upon passing, H39-C1 should integrate a single actually approved, read-only runtime tool with an evidence source reference, then add content-to-claim linkage in H39-C2; maintain existing privacy/permission boundaries.
+
+---
 ## H39-B3.28d — Qwen device evidence grounding experiment (2026-11-24; Windows validation pending)
 
 The owner validated H39-B3.28c: offline preview **9/9 mapped and 6/6 rejected**, focused **14/14**, previous public-concept family **23/23**, all H39 **330/330**, full H21 **2721 tests (2 skipped)**. Live Groq served 4 canonical public concept paraphrases and `paraphrase_successes=4`; the private-context query `Apa itu screenshot di layar saya?` and a paraphrase after `flex off` correctly used Qwen local. No routing defects were observed in the provided log.
