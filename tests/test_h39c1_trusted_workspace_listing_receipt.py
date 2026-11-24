@@ -15,6 +15,7 @@ from unittest.mock import patch
 from satou.cli import handle_command
 from satou.core.trusted_workspace_listing_h39 import (
     execute_approved_workspace_listing, handle_workspace_receipt_command,
+    trusted_receipt_terminal_turn, in_trusted_receipt_terminal_turn,
 )
 from satou.evaluation.scoped_evidence_receipts_h39 import (
     EvidenceDomain, EvidenceScope, ReceiptLedger,
@@ -75,6 +76,7 @@ class TrustedWorkspaceListingTests(unittest.TestCase):
                 return_value=accepted,
             ) as confirm,
             redirect_stdout(buf),
+            trusted_receipt_terminal_turn(),
         ):
             handled = handle_command(command, self.ai)
         return handled, buf.getvalue(), confirm.call_count
@@ -321,6 +323,25 @@ class TrustedWorkspaceListingTests(unittest.TestCase):
         self.assertFalse(hasattr(self.ai, "tool_permission"))
         self.assertFalse(hasattr(self.ai, "receipt_ledger"))
         self.assertNotIn("alpha.txt", output)
+
+    def test_untrusted_dispatch_cannot_invoke_receipt_or_confirmation(self):
+        self.assertFalse(in_trusted_receipt_terminal_turn())
+        emitted = []
+        with patch("satou.tools.terminal_confirmation_s15.require_exact_terminal_token",
+                   side_effect=AssertionError("No prompt for untrusted source")):
+            self.assertTrue(handle_workspace_receipt_command(
+                "/tool-receipt workspace_files", self.ai, emit=emitted.append,
+            ))
+        self.assertIn("hanya untuk perintah langsung di terminal", emitted[-1])
+        with trusted_receipt_terminal_turn():
+            self.assertTrue(in_trusted_receipt_terminal_turn())
+        self.assertFalse(in_trusted_receipt_terminal_turn())
+
+    def test_terminal_source_context_revokes_even_on_exception(self):
+        with self.assertRaises(RuntimeError):
+            with trusted_receipt_terminal_turn():
+                raise RuntimeError("synthetic exception")
+        self.assertFalse(in_trusted_receipt_terminal_turn())
 
     def test_command_source_stays_manual_not_voice_or_chat_text(self):
         self.assertFalse(handle_workspace_receipt_command(
