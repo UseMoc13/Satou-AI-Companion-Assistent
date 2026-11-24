@@ -21,7 +21,7 @@ _MODE_TO_COMPANION = re.compile(
 )
 _CHAT_REQUEST = re.compile(
     r"(?:ayo|yuk|mau|ingin|pengen|sekarang\s+ayo)\s+"
-    r"(?:ngobrol|cerita|nyantai|santai)(?:\s+(?:aja|dulu|bareng|yuk))?", re.I,
+    r"(?:ngobrol|cerita|nyantai|santai)(?:\s+(?:santai|aja|dulu|bareng|yuk))?", re.I,
 )
 _ACTION_REQUEST = re.compile(
     r"(?:tolong\s+|coba\s+|bisa\s+(?:tolong\s+)?|bisakah\s+)?"
