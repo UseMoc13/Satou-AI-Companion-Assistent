@@ -35,6 +35,13 @@ _DIRECT_MODEL = (
         r"(?:pakai|gunakan|memakai|menggunakan)\s*(?:apa)?$",
         re.I,
     ),
+    re.compile(
+        r"^(?:model|llm|backend)\s+(?:kamu|kau)\s+(?:apa|yang mana)$", re.I
+    ),
+    re.compile(
+        r"^apa\s+(?:model|llm|backend)\s+(?:yang\s+)?(?:kamu|kau)\s+"
+        r"(?:pakai|gunakan|memakai|menggunakan)(?:\s+sekarang)?$", re.I
+    ),
 )
 
 
@@ -43,6 +50,7 @@ def asks_current_model(text: str) -> bool:
         return False
     normalized = re.sub(r"\s+", " ", text.strip().lower())
     normalized = re.sub(r"[\s?!.,]+$", "", normalized)
+    normalized = re.sub(r"^(?:halo|hai|hei)[,!]?\s+", "", normalized)
     return any(pattern.fullmatch(normalized) for pattern in _DIRECT_MODEL)
 
 
@@ -54,7 +62,7 @@ def locally_grounded_model_reply(text: str, *, character_id: str,
     if character_id not in ("satou", "capri"):
         return None
     if route == "groq":
-        return (f"Saat ini chat teksku memakai Groq {GROQ_MODEL}. "
+        return (f"Mode utama chat teksku adalah Groq {GROQ_MODEL}. "
                 f"Kalau cloud tidak bisa dipakai atau pesannya perlu tetap lokal, "
                 f"aku beralih ke Qwen3.5 4B ({QWEN_MODEL}) melalui Ollama. "
                 "Status ini berasal dari aplikasi, bukan tebakan model.")
@@ -76,13 +84,12 @@ def public_chat_persona(character_id: str, *, latest_text: str = "") -> str:
         "Lincah, playful, hangat, sedikit jenaka tanpa berlebihan."
     )
     base = (
-        f"Kamu {name}, companion desktop yang berbicara bahasa Indonesia. "
-        f"{style} Jawab isi pesan terbaru secara spesifik seperti teman, "
-        "bukan customer service. Hindari sapaan generik, pertanyaan rutin, "
-        "pujian kosong, dan daftar pilihan yang tidak diminta. "
-        "Jangan menutup setiap jawaban dengan pertanyaan. "
-        "Jika salah dipanggil nama lain, koreksi ringan; identitasmu tetap. "
-        "Jangan mengklaim akses layar, kamera, file, tool, atau memori pengguna."
+        f"Kamu {name}, teman digital berbahasa Indonesia. "
+        f"{style} Tanggapi detail terbaru seperti teman, bukan customer service. "
+        "Hindari pujian kosong, pertanyaan rutin, dan menu pilihan tanpa diminta. "
+        "Jangan selalu mengakhiri jawaban dengan pertanyaan. "
+        "Jika salah dipanggil, koreksi namamu singkat tanpa ganti karakter. "
+        "Jangan mengarang akses layar, kamera, file, tool, atau memori pengguna."
     )
     # The only dynamic part is a predefined public style hint, never quote
     # or include text from the user; applies to benign everyday small talk.
