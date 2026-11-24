@@ -16,8 +16,15 @@ Evaluator `scripts/evaluate_companion_quality_h39.py` menambah skenario
 perbandingan berpasangan + laporan heuristik yang dapat ditinjau manual;
 mode default tidak mengakses Ollama atau internet, sedangkan `--live-local`
 hanya menggunakan model Ollama lokal terpasang dan data SQLite sementara.
-Hasil kualitas model **belum divalidasi di Windows**; metrik/flag bukan skor
-kebenaran maupun naturalness yang otomatis teruji.
+Evaluasi **sudah dijalankan di Windows** oleh owner dengan Ollama lokal:
+9/9 tes khusus H39 lulus; 5 pasang skenario nyata memberi Capri median 36
+kata/response dan 11 pertanyaan versus Satou 25 kata dan 4 pertanyaan.
+H21 full/deep pertama pada branch gagal 1/2.400 karena kontrak literal H26
+pada profil Capri berubah; frasa tersebut telah dipulihkan. Prompt kini
+menekankan jawaban ringkas, tanpa pertanyaan/tawaran tak perlu dan melarang
+klaim kalender tersimpan tanpa hasil tool. Evaluator menandai pola tersebut
+sebagai warning peninjauan, bukan skor naturalness. **Tes Windows ulang serta
+penerimaan H39-B masih menunggu.**
 
 Lihat `docs/S13_H39A_B_CAPRI_COMPANION_QUALITY.md` untuk uji dan batasan.
 Tahap lanjutan setelah penerimaan owner: H39-C memory, H39-D local initiative,
