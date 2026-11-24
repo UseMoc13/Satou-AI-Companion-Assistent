@@ -1,3 +1,30 @@
+## Avatar V1 — Capri Modern Physics, Floating Idle and Shadow Aura (2026-11-24; Windows acceptance pending)
+
+Branch `feature/s13-avatar-v1-capri-modern-physics-aura` is based on the validated
+H39-C3c1 branch; it changes **only the WinForms avatar** and smoke suite.
+Capri Modern and disabled-by-default random scene events were already project defaults.
+This branch additionally starts the active visual session with ambient scene events OFF,
+preserves all native drag/dangle art and its existing pose handling, and adds a
+bounded vertical fall after release/summon/manual walk. A falling Capri can perch on
+an eligible visible application titlebar or land at the monitor working-area bottom.
+A vanished/minimized window restarts gravity instead of forcing a dock-home warp.
+Upper-screen repeated (3 in 15s) or rare (12%) drag releases can trigger a
+five-second standing-idle hover. Modern sprite sway and black translucent
+afterimages sample only the original 116px `idle.png`, not Classic/CapriCore art.
+
+**NOT delivered:** desktop file/icon collision (Windows Shell icon geometry),
+SFX/audio mixer, additional artist sprites, settings sliders, or a measured full
+physics engine. Existing manual pose entries remain available for asset QA but
+ambient scheduling is frozen OFF on startup for this pass.
+The additional C# smoke cases are authored but **have not run** because
+this environment lacks .NET Windows build tools. No claim of successful Windows
+build, visual smoothness, CPU cost, or multi-monitor behavior is made.
+Guide: `docs/S13_AVATAR_V1_CAPRI_MODERN_GRAVITY_AURA.md`.
+Before merging, owner must run .NET build, smoke, Python deep regressions and
+visual drag/dangle/window/hover tests on Windows.
+
+---
+
 ## H39-C3c1 — Private-safe Shadow Review Failure Diagnostics (2026-11-24; Windows QA pending)
 
 Owner validated **H39-C3c** on Windows: offline synthetic preview **10/10**, C3c focused **19/19**, C3b **25/25**, C3a **7/7**, all H39 **499 tests (1 skipped, zero failures)**, H21 full **2890 tests (3 skipped, zero failures)**, with H14–H17 audits and no-execution invariants still green. The direct live Satou synthetic file test confirmed two explicit terminal `YA` approvals, a source line 1 quote and C3b safe fallback, but the optional local second Qwen review yielded `shadow_review=invalid_response`, `shadow_verdict_proposal=unknown`, `shadow_local_call=true`. This is a **safe failure** but **not a successful structured reviewer proposal**. The existing log does not reveal which structural validation rule failed.
