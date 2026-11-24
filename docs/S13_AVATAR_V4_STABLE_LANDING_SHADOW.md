@@ -2,7 +2,7 @@
 
 **Base:** `feature/s13-avatar-v3-shadow-controls-drag-reset`
 
-**Status:** Committed prototype. Windows .NET build, smoke, and live visual checks **pending**. V3 owner baseline: build success, 456 smoke checks passed, 2,898 Python tests passed (3 skipped), but **real avatar behavior failed acceptance**. Do not count V3 tests as proof this V4 fix works.
+**Status:** Committed prototype; smoke build hotfix committed after owner-reported CS1069. Windows smoke and live visual checks **pending**. V3 owner baseline: build success, 456 smoke checks passed, 2,898 Python tests passed (3 skipped), but **real avatar behavior failed acceptance**. Do not count V3 tests as proof this V4 fix works.
 
 ## Why V3 looked broken
 
@@ -22,6 +22,28 @@ These are code-path findings; precise Windows reproduction still needs the owner
 - Shadow layer offsets widened to 12px+ for visibility. Tint/opacity now share a single `CapriShadowStyle.TintMatrix` method between renderer and **real GDI bitmap pixel tests**, which check that changing tint changes RGB and changing opacity changes alpha. Existing Windows Color Picker, opacity, layer count and persistence are preserved.
 - Compact one-line terminal smoke is still default. Use `--verbose` only to inspect individual checks.
 - No new sprite assets/audio, no shell file names or contents, and no changes to Groq/Qwen, TTS, memory, or tool permissions.
+
+## V4 smoke build hotfix (2026-11-25)
+
+The owner confirmed the **main Windows desktop project builds successfully** and the
+Python full suite passes (`2,898` tests, `3` skipped), but the V4 smoke project
+failed at compile time:
+
+```text
+CapriShadowStyle.cs(48,44): error CS1069: ColorMatrix requires System.Drawing.Common
+```
+
+Cause: the standalone smoke project was targeting `net10.0` and did not
+reference the Windows Desktop framework containing GDI+/WinForms types.
+The smoke project now targets `net10.0-windows`, enables
+`UseWindowsForms=true` and `EnableWindowsTargeting=true`. It remains
+a **console** smoke executable and does not open a GUI. The visible-body
+collision regression also now permits an 8px overlap at a narrow icon
+edge, matching its synthetic test case. Both are committed on this
+**same branch** and require a fresh Windows `git pull` and rerun.
+Do not claim the smoke suite passed based on the earlier failed run.
+
+---
 
 ## Windows test
 
