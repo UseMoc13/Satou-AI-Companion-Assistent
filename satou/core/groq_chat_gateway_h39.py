@@ -49,12 +49,14 @@ def state(ai) -> GroqChatState:
     return new
 
 
-def _persona(ai, *, latest_text: str = "") -> str:
-    # Built-in public character style only; no custom profile or user memory.
+def _persona(ai, *, latest_text: str = "",
+             previous_assistant: str = "") -> str:
+    # Only public, predefined style hints. No custom profile or user memory.
     from satou.core.groq_dialogue_grounding_h39 import public_chat_persona
     return public_chat_persona(
         getattr(ai.settings, "character_id", ""),
         latest_text=latest_text,
+        previous_assistant=previous_assistant,
     )
 
 
@@ -119,16 +121,22 @@ def _bounded_messages(ai, text: str) -> list[dict]:
     # Only prior cloud-consented user messages and remote model responses
     # are eligible for reuse; never import Assistant.history/SQLite memory.
     history = session.history[-4:]
-    result = [{"role": "system", "content": _persona(ai, latest_text=text)}]
+    approved = []
     for message in history:
         if (type(message) is not dict or
                 message.get("role") not in ("user", "assistant") or
                 type(message.get("content")) is not str or
                 len(message["content"]) > 550):
             raise ValueError("Unsafe in-memory cloud history")
-        result.append(dict(message))
-    result.append({"role": "user", "content": text})
-    return result
+        approved.append(dict(message))
+    recent = (approved[-1]["content"] if approved
+              and approved[-1]["role"] == "assistant" else "")
+    # Reduce repeated questions using a local boolean-style hint only.
+    # The previous assistant output is NEVER copied into the system prompt.
+    return ([{"role": "system", "content": _persona(
+                ai, latest_text=text, previous_assistant=recent,
+            )}]
+            + approved + [{"role": "user", "content": text}])
 
 
 def _local_fallback(ai, text: str) -> str:
