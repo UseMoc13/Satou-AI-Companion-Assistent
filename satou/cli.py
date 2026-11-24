@@ -769,8 +769,9 @@ def handle_command(command: str, ai: Assistant) -> bool:
         ai.memory.audit_tool(preview.tool, "completed")
         print(json.dumps(result, ensure_ascii=False, indent=2))
     elif command == '/tool-receipt' or command.startswith('/tool-receipt '):
-        if (command == '/tool-receipt read_workspace_file'
-                or command.startswith('/tool-receipt read_workspace_file ')):
+        # H39-C2a1: retain C1's legacy formatting for a missing path;
+        # only an actual parameter-bearing read command enters C2a.
+        if command.startswith('/tool-receipt read_workspace_file '):
             from satou.core.trusted_file_content_receipt_h39 import handle_content_receipt_command
             handle_content_receipt_command(command, ai)
         else:
