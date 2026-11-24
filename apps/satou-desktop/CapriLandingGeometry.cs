@@ -40,7 +40,13 @@ internal static class CapriLandingGeometry
         if (ledge.Width < 28 || ledge.Height < 8 ||
             actor.Width < 1 || actor.Height < 1 ||
             !ledge.IntersectsWith(screen) || screen.Width < actor.Width) return false;
-        int center = Math.Clamp(centerX, ledge.Left + 10, ledge.Right - 10);
+        // Keep the visible perched body near the ledge instead of letting
+        // a transparent form's center hang far outside window/icon edges.
+        // Small icons clamp naturally to their midpoint.
+        int visualPadding = Math.Min(ledge.Width / 2,
+            Math.Max(10, (int)Math.Round(displayHeight * .24)));
+        int center = Math.Clamp(centerX,
+            ledge.Left + visualPadding, ledge.Right - visualPadding);
         int left = Math.Clamp(center - actor.Width / 2,
             screen.Left - actor.Width / 3, screen.Right - actor.Width * 2 / 3);
         int top = ledge.Top - CompanionScenePolicy.SurfaceAnchorOffset(actor, displayHeight);
