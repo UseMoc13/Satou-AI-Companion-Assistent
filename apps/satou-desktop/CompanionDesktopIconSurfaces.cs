@@ -12,7 +12,8 @@ namespace Satou.Desktop;
 internal static class CompanionDesktopIconSurfaces
 {
     private const uint LvmFirst = 0x1000, LvmGetItemCount = LvmFirst + 4,
-        LvmGetItemRect = LvmFirst + 14;
+        LvmGetItemRect = LvmFirst + 14,
+        LvmGetItemPosition = LvmFirst + 16;
     private const uint SmtoAbortIfHung = 0x0002;
     private const uint ProcessVmOperation = 0x0008, ProcessVmRead = 0x0010,
         ProcessVmWrite = 0x0020;
@@ -113,17 +114,35 @@ internal static class CompanionDesktopIconSurfaces
                         if (!WriteProcessMemory(process, remote, request,
                             (UIntPtr)16, out var written) || written.ToUInt64() != 16)
                             break;
-                        if (SendMessageTimeout(list, LvmGetItemRect,
+                        bool gotRect = SendMessageTimeout(list, LvmGetItemRect,
                             (UIntPtr)(uint)index, remote, SmtoAbortIfHung, 30,
-                            out UIntPtr ok) == IntPtr.Zero || ok == UIntPtr.Zero)
-                            continue;
-                        if (!ReadProcessMemory(process, remote, result,
-                            (UIntPtr)16, out var read) || read.ToUInt64() != 16)
-                            break;
-                        int left = BitConverter.ToInt32(result, 0) + origin.X;
-                        int top = BitConverter.ToInt32(result, 4) + origin.Y;
-                        int right = BitConverter.ToInt32(result, 8) + origin.X;
-                        int bottom = BitConverter.ToInt32(result, 12) + origin.Y;
+                            out UIntPtr ok) != IntPtr.Zero && ok != UIntPtr.Zero;
+                        int left, top, right, bottom;
+                        if (gotRect)
+                        {
+                            if (!ReadProcessMemory(process, remote, result,
+                                (UIntPtr)16, out var read) || read.ToUInt64() != 16)
+                                break;
+                            left = BitConverter.ToInt32(result, 0) + origin.X;
+                            top = BitConverter.ToInt32(result, 4) + origin.Y;
+                            right = BitConverter.ToInt32(result, 8) + origin.X;
+                            bottom = BitConverter.ToInt32(result, 12) + origin.Y;
+                        }
+                        else
+                        {
+                            // Explorer implementations can refuse LVIR_BOUNDS.
+                            // LVM_GETITEMPOSITION returns only the icon's
+                            // client-space POINT, never its name or contents.
+                            if (SendMessageTimeout(list, LvmGetItemPosition,
+                                (UIntPtr)(uint)index, remote, SmtoAbortIfHung, 30,
+                                out ok) == IntPtr.Zero || ok == UIntPtr.Zero ||
+                                !ReadProcessMemory(process, remote, result,
+                                    (UIntPtr)8, out var read) || read.ToUInt64() != 8)
+                                continue;
+                            left = BitConverter.ToInt32(result, 0) + origin.X;
+                            top = BitConverter.ToInt32(result, 4) + origin.Y;
+                            right = left + 84; bottom = top + 96;
+                        }
                         // Reject nonsensical geometry, empty cells and giant
                         // rectangles that could be a desktop window itself.
                         if (right > left + 16 && bottom > top + 8 &&
