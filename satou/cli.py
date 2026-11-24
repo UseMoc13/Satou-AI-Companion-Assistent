@@ -24,7 +24,7 @@ from satou.tools.knowledge_manager import knowledge_stats, knowledge_search, kno
 
 _ASSISTANT_COMMANDS = frozenset({
     "/app", "/ask", "/open", "/read", "/research", "/route", "/screen",
-    "/search", "/tool", "/tools", "/tool-audit",
+    "/search", "/tool", "/tools", "/tool-audit", "/tool-receipt",
 })
 
 
