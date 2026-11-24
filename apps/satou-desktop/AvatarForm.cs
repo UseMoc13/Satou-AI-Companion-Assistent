@@ -1962,9 +1962,16 @@ public sealed class AvatarForm : Form
                     Size, perchHeight, centerX, out Point onDock))
                 options.Add((dock.Top, "dock", onDock, IntPtr.Zero, Rectangle.Empty));
 
+            // Explorer desktop folders/icons may sit in the upper rows.
+            // On a fresh drag release, Capri's *form* bottom can be far
+            // below the visible body. Use a larger bounded correction only
+            // for desktop items; subsequent falling remains pixel-strict.
+            int iconTolerance = capriGravity.RecentlyReleased(now)
+                ? Math.Max(contactTolerance, Math.Min(avatarHeight, 185))
+                : contactTolerance;
             if (CompanionDesktopIconSurfaces.TryCrossing(screen, horizontalBody,
                 feet, nextFeet, now, out Rectangle iconBounds,
-                startingTolerance: contactTolerance) &&
+                startingTolerance: iconTolerance) &&
                 CompanionWindowSurfaces.DesktopIconExposed(screen, iconBounds) &&
                 CapriLandingGeometry.TrySeat(iconBounds, screen.Bounds,
                     Size, perchHeight,
