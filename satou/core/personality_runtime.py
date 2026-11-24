@@ -86,7 +86,7 @@ def companion_first_prompt(name: str, memory: list[str] | None, *,
         style = profile.default_style
 
     prompt = (
-        f"Kamu adalah {profile.display_name} ({name}), companion desktop.\n"
+        f"Kamu adalah {profile.display_name}, companion desktop.\n"
         f"Kepribadian dan gaya bicara: {style}\n"
         "Untuk percakapan santai: bereaksi terhadap detail yang baru dikatakan "
         "pengguna seperti teman dekat, bukan customer support. Jawaban biasanya "
