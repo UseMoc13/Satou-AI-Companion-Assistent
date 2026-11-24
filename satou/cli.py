@@ -38,6 +38,10 @@ def handle_command(command: str, ai: Assistant) -> bool:
     from satou.core.dual_model_chat_runtime_h39 import handle_dual_model_command
     if handle_dual_model_command(command, ai):
         return True
+    # H39-B3.27: trusted typed command; no voice, GUI or LLM origin.
+    from satou.core.groq_chat_gateway_h39 import handle_groq_command
+    if handle_groq_command(command, ai):
+        return True
     s = ai.settings
     if command in {'/quit', '/exit'}:
         return False
@@ -50,6 +54,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('Perintah: /help, /models, /reset, /remember TEKS, /memories, /forget ID,')
         print('         /mode-preview [status|assistant|companion] (opt-in, hanya simulasi),')
         print('         /dual-mode [status|assistant|companion|off], /dual-help TEKS (opt-in chat lokal),')
+        print('         /groq-mode [on|off|status] (opt-in cloud chat teks; fallback Qwen),')
         print('         /open https://..., /app notepad|calculator|explorer, /read NAMA_FILE,')
         print('         /tools, /tools --json, /ask PERMINTAAN, /route PERMINTAAN, /tool-audit,')
         print('         /screen status|capture|crop|crop-ocr,')
@@ -1221,6 +1226,16 @@ def main():
                 if maybe_handle_natural_screen_text(text, ai):
                     continue
                 if maybe_handle_local_screen_intent(text, ai):
+                    continue
+                # H39-B3.27: explicit cloud session only, after local screen
+                # intents and before model/web recommendations; never tool calls.
+                from satou.core.groq_chat_gateway_h39 import (
+                    state as groq_state, process_typed_turn,
+                )
+                if (groq_state(ai).active and not text.startswith(
+                        ("!local ", "!fast ", "!cloud "))):
+                    answer, backend = process_typed_turn(ai, text)
+                    print(f'\\n{s.name} [{backend}] > {answer}')
                     continue
                 # Smart routing is opt-in and classification is local-only.
                 # Reuse existing /research implementation for mandatory YA
