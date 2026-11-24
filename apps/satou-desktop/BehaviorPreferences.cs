@@ -98,7 +98,9 @@ internal sealed record BehaviorPreferences(
     int CapriShadowLayers = CapriShadowStyle.DefaultLayers,
     int CapriShadowOffsetX = CapriShadowStyle.DefaultOffsetX,
     int CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY,
-    CapriShadowLayerSettings[]? CapriShadowProfiles = null)
+    CapriShadowLayerSettings[]? CapriShadowProfiles = null,
+    int CapriPerchIconX = 0,
+    int CapriPerchIconY = 0)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -130,6 +132,8 @@ internal sealed record BehaviorPreferences(
         CapriLaydownTaskbarY != previous.CapriLaydownTaskbarY ||
         CapriPerchWindowX != previous.CapriPerchWindowX ||
         CapriPerchWindowY != previous.CapriPerchWindowY ||
+        CapriPerchIconX != previous.CapriPerchIconX ||
+        CapriPerchIconY != previous.CapriPerchIconY ||
         CapriLaydownWindowX != previous.CapriLaydownWindowX ||
         CapriLaydownWindowY != previous.CapriLaydownWindowY ||
         CapriPerchWindowInset != previous.CapriPerchWindowInset ||
@@ -140,6 +144,8 @@ internal sealed record BehaviorPreferences(
     internal int WindowFacing(string pose) => pose == "laydown" ? CapriLaydownWindowFacing : CapriPerchWindowFacing;
 
     internal bool Valid =>
+        CapriPerchIconX is >= -200 and <= 200 &&
+        CapriPerchIconY is >= -200 and <= 200 &&
         CapriPerchWindowInset is >= 0 and <= 400 &&
         CapriLaydownWindowInset is >= 0 and <= 400 &&
         CapriPerchWindowFacing is >= 0 and <= 5 &&
@@ -287,7 +293,7 @@ internal sealed record BehaviorPreferences(
                 "CapriDropRestDelay", "CapriDropRestMode",
                 "CapriShadowColor", "CapriShadowOpacity", "CapriShadowLayers",
                 "CapriShadowOffsetX", "CapriShadowOffsetY",
-                "CapriShadowProfiles"
+                "CapriShadowProfiles", "CapriPerchIconX", "CapriPerchIconY"
             };
             foreach (var property in doc.RootElement.EnumerateObject())
             {
@@ -373,7 +379,8 @@ internal sealed record BehaviorPreferences(
                          "SceneMoveChance" or
                          "SceneTurnChance" or "CapriDropRestDelay" or "CapriDropRestMode" or
                          "CapriShadowOpacity" or "CapriShadowLayers" or
-                         "CapriShadowOffsetX" or "CapriShadowOffsetY"))
+                         "CapriShadowOffsetX" or "CapriShadowOffsetY" or
+                         "CapriPerchIconX" or "CapriPerchIconY"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.Number ||
                         !property.Value.TryGetInt32(out _)) return Default;
