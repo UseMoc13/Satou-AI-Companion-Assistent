@@ -380,13 +380,17 @@ internal sealed class WorkspaceDragPreview : Form
 /// </summary>
 internal sealed class ProductivityForm : Form
 {
-    private static readonly Color Background = Color.FromArgb(17, 19, 27);
-    private static readonly Color Accent = Color.FromArgb(239, 34, 83);
+    private static readonly Color Background = Color.FromArgb(18, 21, 28);
+    private static readonly Color Accent = Color.FromArgb(222, 94, 124);
+    [DllImport("dwmapi.dll", PreserveSig = true)]
+    private static extern int DwmSetWindowAttribute(
+        IntPtr hwnd, int attribute, ref int value, int valueSize);
     private readonly ProductivityWorkspace workspace;
     private readonly TabControl tabControl = new();
     private readonly Button addTab = new();
     private readonly List<ContextMenuStrip> menus = new();
     private Point dragStart;
+    private Point dragGrabOffset;
     private string? dragCategory;
     private bool dragCancelled;
 
@@ -417,7 +421,7 @@ internal sealed class ProductivityForm : Form
         tabControl.AllowDrop = true;
         tabControl.DrawMode = TabDrawMode.OwnerDrawFixed;
         tabControl.SizeMode = TabSizeMode.Fixed;
-        tabControl.ItemSize = new Size(132, 34);
+        tabControl.ItemSize = new Size(124, 32);
         tabControl.Padding = new Point(9, 4);
         tabControl.BackColor = Background;
         tabControl.ForeColor = ForeColor;
@@ -428,6 +432,11 @@ internal sealed class ProductivityForm : Form
         tabControl.MouseUp += (_, _) => dragCategory = null;
         tabControl.QueryContinueDrag += (_, e) => {
             if (e.EscapePressed) dragCancelled = true;
+            if (!dragCancelled) workspace.UpdateTabDragPreview(Control.MousePosition);
+        };
+        tabControl.GiveFeedback += (_, e) => {
+            e.UseDefaultCursors = true;
+            if (!dragCancelled) workspace.UpdateTabDragPreview(Control.MousePosition);
         };
         tabControl.DragEnter += AcceptTabDrag;
         tabControl.DragOver += AcceptTabDrag;
@@ -441,11 +450,11 @@ internal sealed class ProductivityForm : Form
         };
 
         addTab.Text = "+";
-        addTab.Width = 33;
-        addTab.Height = 27;
+        addTab.Width = 29;
+        addTab.Height = 26;
         addTab.FlatStyle = FlatStyle.Flat;
         addTab.FlatAppearance.BorderSize = 0;
-        addTab.BackColor = Color.FromArgb(35, 39, 50);
+        addTab.BackColor = Color.FromArgb(33, 38, 50);
         addTab.ForeColor = Color.FromArgb(237, 240, 247);
         addTab.Cursor = Cursors.Hand;
         addTab.AccessibleName = "New tab";
@@ -459,6 +468,41 @@ internal sealed class ProductivityForm : Form
 
         FormClosing += (_, _) => workspace.WindowClosing(this, TabCategories.ToArray());
         UpdateCaption();
+    }
+
+    // Keep the Windows system caption buttons and resize behavior,
+    // but ask DWM for a matching dark titlebar (Windows 10/11).
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        try
+        {
+            int dark = 1;
+            if (DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)) != 0)
+                DwmSetWindowAttribute(Handle, 19, ref dark, sizeof(int));
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or
+                                   EntryPointNotFoundException)
+        {
+            // Older Windows versions keep the native system titlebar.
+        }
+    }
+
+    internal bool IsTabStripAt(Point screenPoint)
+    {
+        if (!Visible || IsDisposed || !tabControl.IsHandleCreated) return false;
+        Rectangle rect = tabControl.RectangleToScreen(
+            new Rectangle(0, 0, tabControl.ClientSize.Width, 40));
+        return rect.Contains(screenPoint);
+    }
+
+    internal bool IsOutsideDragStrip(Point screenPoint)
+    {
+        if (IsDisposed || !tabControl.IsHandleCreated) return false;
+        Rectangle rect = tabControl.RectangleToScreen(
+            new Rectangle(0, 0, tabControl.ClientSize.Width, 40));
+        rect.Inflate(16, 26); // prevent accidental detach near tab edge
+        return !rect.Contains(screenPoint);
     }
 
     private void RepositionPlus()
@@ -510,7 +554,7 @@ internal sealed class ProductivityForm : Form
         page = null!;
         if (!HasCategory(category)) return false;
         var tab = tabControl.TabPages[category];
-        if (tab.Controls.Count == 0) return false;
+        if (tab == null || tab.Controls.Count == 0) return false;
         var content = tab.Controls[0];
         tab.Controls.Remove(content);
         tabControl.TabPages.Remove(tab);
@@ -523,7 +567,8 @@ internal sealed class ProductivityForm : Form
     internal void SelectAndFocus(string category)
     {
         if (IsDisposed || !HasCategory(category)) return;
-        tabControl.SelectedTab = tabControl.TabPages[category];
+        if (tabControl.TabPages[category] is not { } target) return;
+        tabControl.SelectedTab = target;
         if (!Visible) Show();
         if (WindowState == FormWindowState.Minimized)
             WindowState = FormWindowState.Normal;
@@ -534,8 +579,8 @@ internal sealed class ProductivityForm : Form
     internal void EnsurePageLoaded(string category)
     {
         if (HasCategory(category) &&
-            tabControl.TabPages[category].Controls.OfType<ProductivityPage>()
-                .FirstOrDefault() is { } page)
+            tabControl.TabPages[category] is { } tab &&
+            tab.Controls.OfType<ProductivityPage>().FirstOrDefault() is { } page)
             page.EnsureLoaded();
     }
 
@@ -627,14 +672,26 @@ internal sealed class ProductivityForm : Form
         if (e.Index < 0 || e.Index >= TabCount) return;
         var rect = tabControl.GetTabRect(e.Index);
         bool selected = e.Index == tabControl.SelectedIndex;
-        using var bg = new SolidBrush(selected
-            ? Color.FromArgb(49, 55, 74) : Color.FromArgb(29, 32, 44));
-        e.Graphics.FillRectangle(bg, rect);
+        var fill = selected
+            ? Color.FromArgb(42, 47, 61)
+            : Color.FromArgb(29, 33, 43);
+        var inner = Rectangle.Inflate(rect, -2, -2);
+        if (inner.Width > 9 && inner.Height > 9)
+        {
+            using var curve = new System.Drawing.Drawing2D.GraphicsPath();
+            int rad = 7;
+            curve.AddArc(inner.Left, inner.Top, rad * 2, rad * 2, 180, 90);
+            curve.AddArc(inner.Right - rad * 2, inner.Top, rad * 2, rad * 2, 270, 90);
+            curve.AddLine(inner.Right, inner.Bottom, inner.Left, inner.Bottom);
+            curve.CloseFigure();
+            using var bg = new SolidBrush(fill);
+            e.Graphics.FillPath(bg, curve);
+        }
         if (selected)
         {
             using var accent = new SolidBrush(Accent);
             e.Graphics.FillRectangle(accent,
-                new Rectangle(rect.Left + 2, rect.Bottom - 3, rect.Width - 4, 3));
+                new Rectangle(rect.Left + 12, rect.Bottom - 2, rect.Width - 24, 2));
         }
         TextRenderer.DrawText(
             e.Graphics, tabControl.TabPages[e.Index].Text, Font,
@@ -675,6 +732,8 @@ internal sealed class ProductivityForm : Form
             return;
         }
         dragStart = e.Location;
+        var grabbed = tabControl.PointToScreen(e.Location);
+        dragGrabOffset = new Point(grabbed.X - Left, grabbed.Y - Top);
         dragCategory = category;
     }
 
@@ -688,22 +747,24 @@ internal sealed class ProductivityForm : Form
         string category = dragCategory;
         dragCategory = null;
         dragCancelled = false;
-        string? token = workspace.BeginTabDrag(category, this);
+        string? token = workspace.BeginTabDrag(category, this, dragGrabOffset);
         if (token == null) return;
-        DragDropEffects result;
+        DragDropEffects result = DragDropEffects.None;
+        Rectangle? detachedBounds = null;
         try
         {
             result = tabControl.DoDragDrop(token, DragDropEffects.Move);
+            if (result == DragDropEffects.None && !dragCancelled)
+                detachedBounds = workspace.DetachDropBounds(token, Control.MousePosition);
         }
         finally
         {
             workspace.EndTabDrag(token);
         }
-        // Drop outside any Productivity window -> detach like a browser tab.
-        // Escape cancels safely without detaching.
-        if (result == DragDropEffects.None && !dragCancelled &&
-            !Bounds.Contains(Control.MousePosition))
-            workspace.DetachCategory(category, this);
+        // The preview's release position becomes the real window's location;
+        // a canceled drag never materializes a new window.
+        if (detachedBounds.HasValue && !IsDisposed && !Disposing)
+            workspace.DetachCategory(category, this, detachedBounds.Value);
     }
 
     private void AcceptTabDrag(object? sender, DragEventArgs e)
@@ -730,7 +791,7 @@ internal sealed class ProductivityForm : Form
         }
 
         // Reorder tabs locally without disposing their per-feature views.
-        var original = tabControl.TabPages[item.Category];
+        if (tabControl.TabPages[item.Category] is not { } original) return;
         var point = tabControl.PointToClient(new Point(e.X, e.Y));
         int target = HitTab(point);
         if (target < 0 || target == tabControl.TabPages.IndexOf(original)) return;
