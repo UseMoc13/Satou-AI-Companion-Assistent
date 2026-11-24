@@ -185,12 +185,45 @@ _GAME_MENTION = re.compile(
 )
 
 
+# Narrow previous-turn context for a direct "why that game?" question.
+# A generic preference question is not itself a named recommendation.
+_NAMED_GAME_TITLE = re.compile(
+    r"\b(?:cyberpunk(?:\s+2077)?|stardew\s+valley|arknights|valorant|"
+    r"minecraft|genshin(?:\s+impact)?|celeste|hollow\s+knight|"
+    r"red\s+dead\s+redemption|hades|stray)\b", re.IGNORECASE,
+)
+_GAME_PREFERENCE_CUE = re.compile(
+    r"\b(?:game|gim|genre|santai|action|aksi|strategi|puzzle|"
+    r"petualangan|horor|rame|ramai|underrated)\b", re.IGNORECASE,
+)
+
+
+def _safe_recent_game_clarification(text: str) -> bool:
+    """A short ordinary question about game preferences, not a selected title.
+
+    This only admits one preceding assistant turn to *model-view context*;
+    it never promotes that turn to a knowledge claim or permits any action.
+    """
+    return bool(
+        text and len(text) <= 240 and "\n" not in text and "\r" not in text
+        and 1 <= text.count("?") <= 3
+        and text.rstrip().endswith("?")
+        and _GAME_PREFERENCE_CUE.search(text)
+        and not _NAMED_GAME_TITLE.search(text)
+        and not _UNSAFE_ASSISTANT_REFERENCE.search(text)
+        and "://" not in text and "www." not in text.casefold()
+        and not re.search(r"(?m)^\s*(?:\d+[.)]|[-*]\s)", text)
+    )
+
+
 def scoped_social_history(history: list[dict], prompt: str = "") -> list[dict]:
     """Minimal model-view history, with one safe conversational reference.
 
     Keep four recent user utterances. For a narrow direct follow-up about the
     assistant's *last game suggestion*, allow only the immediately preceding
     short assistant answer if it is free of obvious unverified activity claims.
+    A short preference clarification is also preserved for the same narrow
+    follow-up, so the model can see that no game was previously chosen.
     The answer is conversational context, never independent factual evidence.
     The stored source history is unchanged. This does not grant tool access.
     """
@@ -223,7 +256,7 @@ def scoped_social_history(history: list[dict], prompt: str = "") -> list[dict]:
         not text or len(text) > 240 or "\n" in text or "\r" in text
         or "://" in text or "www." in text.casefold()
         or _UNSAFE_ASSISTANT_REFERENCE.search(text)
-        or not _GAME_MENTION.search(text)
+        or not (_GAME_MENTION.search(text) or _safe_recent_game_clarification(text))
         or re.search(r"(?m)^\s*(?:\d+[.)]|[-*]\s)", text)
     ):
         return selected
@@ -309,7 +342,7 @@ def social_reference_guidance(history: list[dict], prompt: str) -> str:
         or _UNSAFE_ASSISTANT_REFERENCE.search(previous)
     ):
         return "\nKONTEKS REFERENSI: Tidak ada rekomendasi tepercaya yang bisa dirujuk; jangan mengarang judul."
-    if "?" in previous and not _SUGGESTION_VERB.search(previous):
+    if _safe_recent_game_clarification(previous):
         return (
             "\nKONTEKS REFERENSI: Balasanmu sebelumnya hanya meminta "
             "preferensi game, belum memilih judul. Akui dengan singkat "
