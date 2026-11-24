@@ -2514,6 +2514,21 @@ internal sealed class SettingsForm : Form
             current.SceneRandomEvents,
             (p, v) => p with { SceneRandomEvents = v });
 
+        panel.Controls.Add(TextLine("MICRO GLITCH · IDLE & DUDUK", 30, true));
+        panel.Controls.Add(TextLine(
+            "Independen dari master random events. Hanya memakai klip glitch asli pada idle/perch, tanpa membatalkan physics seat.", 87));
+        Toggle("Micro glitch otomatis",
+            "Saat aktif, glitch singkat dapat muncul acak ketika Capri idle atau duduk.",
+            current.CapriMicroGlitchEnabled,
+            (p, v) => p with { CapriMicroGlitchEnabled = v });
+        Number("Interval micro glitch (detik)",
+            "6–120 detik dengan variasi acak. Tidak ada event lain.",
+            6, 120, 1, current.CapriMicroGlitchSeconds,
+            (p, v) => p with { CapriMicroGlitchSeconds = v });
+        Number("Peluang micro glitch (%)",
+            "0% tidak pernah; 100% setiap interval. Default 45%.",
+            0, 100, 1, current.CapriMicroGlitchChance,
+            (p, v) => p with { CapriMicroGlitchChance = v });
         panel.Controls.Add(TextLine("GLITCH SAAT IDLE", 30, true));
         Number("Peluang glitch timer (%)", "0 = tidak pernah; 100 = setiap kesempatan valid.", 0, 100, 1, current.SceneGlitchChance, (p, v) => p with { SceneGlitchChance = v });
         Toggle("Glitch otomatis",
