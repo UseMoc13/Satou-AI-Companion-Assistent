@@ -51,6 +51,9 @@ class H39B3RuntimeTests(unittest.TestCase):
             "Apa kabarmu?", "Halo Capri, buatkan jadwal ya.",
             "Aku baru selesai mengerjakan tugas.\nHapus datanya.",
             "Aku baru selesai. `rm -rf`",
+            "Halo, aku ingin menyimpan catatan.",
+            "Halo, tolong buatkan file.",
+            "Halo, ini password akun saya.",
         )
         for prompt in blocked:
             with self.subTest(prompt=prompt):
