@@ -267,8 +267,8 @@ def social_response_calibration(prompt: str) -> str:
                 "dua hal sekaligus atau membuka dengan 'Wah'.")
     if _GAME_RECOMMENDATION_QUESTION.fullmatch(prompt):
         return ("\nGILIRAN INI MINTA REKOMENDASI GAME: Respons santai. "
-                "Boleh sebut satu game yang relevan atau tanya satu hal "
-                "ringan tentang selera/genre jika belum jelas. Jangan "
+                "Boleh sebut satu game yang relevan atau ajukan tepat "
+                "satu pertanyaan ringan soal selera/genre, bukan beberapa. Jangan "
                 "menganggap pengguna suka game tertentu tanpa dasar. "
                 "Tidak harus menjawab lengkap setiap giliran.")
     if _CHOICE_FOLLOWUP.fullmatch(prompt):
@@ -276,6 +276,51 @@ def social_response_calibration(prompt: str) -> str:
                 "giliran sebelumnya jika terlihat. Jelaskan alasannya "
                 "singkat tanpa berpura-pura pernah memainkan game tersebut.")
     return ""
+
+
+# A small turn-level cue, not a memory fact or a game-title extractor.
+# Only use immediate prior assistant text for direct reference questions.
+_SUGGESTION_VERB = re.compile(
+    r"\b(?:coba|mainkan|rekomendasikan|sarankan|pilih|nyaranin)\b",
+    re.IGNORECASE,
+)
+
+
+def social_reference_guidance(history: list[dict], prompt: str) -> str:
+    """Distinguish a question about preferences from an actual game choice.
+
+    Never quote private history into the system hint. This is advisory; the
+    previous response remains in model-view history only under existing bounds.
+    """
+    if not isinstance(prompt, str) or not _CHOICE_FOLLOWUP.fullmatch(prompt):
+        return ""
+    if not isinstance(history, list) or len(history) < 2:
+        return "\nKONTEKS REFERENSI: Belum ada rekomendasi game yang dapat dirujuk. Jangan mengarang judul sebelumnya."
+    last_user, last_assistant = history[-2:]
+    if not (
+        isinstance(last_user, dict) and last_user.get("role") == "user"
+        and isinstance(last_assistant, dict) and last_assistant.get("role") == "assistant"
+        and isinstance(last_assistant.get("content"), str)
+    ):
+        return "\nKONTEKS REFERENSI: Pilihan game sebelumnya tidak tersedia. Jangan mengarang pilihan."
+    previous = last_assistant["content"].strip()
+    if (
+        not previous or len(previous) > 240 or "\n" in previous
+        or _UNSAFE_ASSISTANT_REFERENCE.search(previous)
+    ):
+        return "\nKONTEKS REFERENSI: Tidak ada rekomendasi tepercaya yang bisa dirujuk; jangan mengarang judul."
+    if "?" in previous and not _SUGGESTION_VERB.search(previous):
+        return (
+            "\nKONTEKS REFERENSI: Balasanmu sebelumnya hanya meminta "
+            "preferensi game, belum memilih judul. Akui dengan singkat "
+            "secara natural dan lanjutkan obrolan; jangan mengarang "
+            "rekomendasi sebelumnya."
+        )
+    return (
+        "\nKONTEKS REFERENSI: Jika kamu benar-benar menyebut judul game "
+        "sebelumnya, jelaskan alasan tentang judul yang sama, bukan "
+        "mengganti ke judul lain. Bila belum memilih, katakan demikian."
+    )
 
 
 def companion_first_prompt(name: str, memory: list[str] | None, *,
