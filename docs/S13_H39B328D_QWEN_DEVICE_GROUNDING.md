@@ -33,6 +33,7 @@ git fetch origin
 git switch feature/s13-h39b328d-qwen-device-grounding
 git pull --ff-only origin feature/s13-h39b328d-qwen-device-grounding
 
+python -m scripts.preview_qwen_device_grounding_h39
 python -m unittest discover -s tests -p "test_h39b328d*.py" -v
 python -m unittest discover -s tests -p "test_h39b328c*.py" -v
 python -m unittest discover -s tests -p "test_h39*.py" -v
