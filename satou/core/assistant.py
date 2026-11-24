@@ -760,14 +760,13 @@ class Assistant:
     def _social_context_hint(self, prior, prompt, backend):
         if not self._social_runtime_active(prompt, backend):
             return ""
-        from satou.core.personality_runtime import (
-            social_context_guidance, social_response_calibration,
-            social_reference_guidance,
-        )
+        from satou.core.personality_runtime import social_context_guidance
+        from satou.core.conversation_state_planner import plan_social_turn
+        # One derived turn purpose replaces the overlapping calibration and
+        # reference prompts. This remains inside the opt-in local chat gate.
         return (
             social_context_guidance(prior, prompt)
-            + social_response_calibration(prompt)
-            + social_reference_guidance(prior, prompt)
+            + plan_social_turn(prior, prompt).guidance()
         )
 
     def _social_model_history(self, prior, prompt, backend):
