@@ -1775,8 +1775,16 @@ public sealed class AvatarForm : Form
     private void FloatAfterObstruction(long now)
     {
         if (!CapriPhysicsActive || dragging) return;
-        StopScene(false); // stay precisely where Capri was sitting
-        capriGravity.LockFloating(); // until explicit teleport/event
+        var monitor = Screen.FromControl(this);
+        StopScene(false);
+        // Upright idle needs more visible room than native perch art.
+        // Move gently upward from a seat instead of flashing idle behind
+        // the taskbar; preserve approximate horizontal position.
+        int desiredTop = Math.Min(Top - 30,
+            monitor.WorkingArea.Bottom - Height + 10);
+        desiredTop = Math.Max(monitor.Bounds.Top - Height / 3, desiredTop);
+        Location = new Point(Left, desiredTop);
+        capriGravity.LockFloating(); // until a new drag / explicit event
         nextSurfaceCheck = now + 180;
         EnsureTopmost(force: true);
         UpdateAnimationCadence();
@@ -1790,8 +1798,11 @@ public sealed class AvatarForm : Form
         physicsSeatAt = now;
         physicsSeatForeground = CompanionWindowSurfaces.ForegroundHandle();
         physicsSupportMisses = 0;
-        physicsSeatOverlapInitialized = false;
-        physicsSeatPreviousOverlap = false;
+        // Snapshot existing obstacles at the moment of landing, not 650ms
+        // afterward: a newly opened window during the grace period must
+        // count as a *new* obstruction rather than the baseline.
+        physicsSeatOverlapInitialized = true;
+        physicsSeatPreviousOverlap = DesktopRestObstructed();
         scenePoseUntil = -1; // persistent until genuine support loss/event
         nextSurfaceCheck = now + 200;
     }
