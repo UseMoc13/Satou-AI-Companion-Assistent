@@ -131,6 +131,15 @@ internal static class CompanionWindowSurfaces
         { return Array.Empty<Rectangle>(); }
     }
 
+    // Read a HWND only, not a caption or app content. Used to avoid treating
+    // pre-existing window overlap as a *new* obstruction on the first rest tick.
+    internal static IntPtr ForegroundHandle()
+    {
+        try { return GetForegroundWindow(); }
+        catch (Exception e) when (e is DllNotFoundException or EntryPointNotFoundException)
+        { return IntPtr.Zero; }
+    }
+
     internal static bool ForegroundIsFullscreen()
     {
         IntPtr window = GetForegroundWindow();
@@ -294,6 +303,56 @@ internal static class CompanionWindowSurfaces
         handle = nearest;
         ledgeTop = nearestTop;
         return nearest != IntPtr.Zero;
+    }
+
+    // Sweep all eligible app ledges and validate their actual seated
+    // placement BEFORE selecting. The old two-stage lookup picked a window
+    // whose placement could fail, causing Capri to pass through all surfaces.
+    internal static bool TryGravityPlacement(Screen screen, Size actor,
+        int displayHeight, Rectangle horizontalBody,
+        int previousFeet, int proposedFeet, Point offset, int inset,
+        out IntPtr handle, out int ledgeTop, out Point placement)
+    {
+        handle = IntPtr.Zero;
+        ledgeTop = int.MaxValue;
+        placement = Point.Empty;
+        if (proposedFeet < previousFeet) return false;
+        IntPtr best = IntPtr.Zero;
+        int bestTop = int.MaxValue;
+        Point bestPoint = Point.Empty;
+        int visited = 0;
+        try
+        {
+            EnumWindows((candidate, _) =>
+            {
+                if (++visited > 200) return false;
+                if (!TryBounds(candidate, out var bounds) ||
+                    !CompanionScenePolicy.EligibleWindow(bounds,
+                        screen.Bounds, IsZoomed(candidate))) return true;
+                GetWindowThreadProcessId(candidate, out uint pid);
+                if (pid == 0 || pid == (uint)Environment.ProcessId) return true;
+                if (!CapriLandingGeometry.CrossesTop(bounds,
+                    horizontalBody, previousFeet, proposedFeet)) return true;
+                if (!TryDropPlacement(candidate, screen, actor,
+                    displayHeight, horizontalBody.Left +
+                    horizontalBody.Width / 2, offset, inset,
+                    out var point)) return true;
+                if (bounds.Top < bestTop)
+                {
+                    best = candidate;
+                    bestTop = bounds.Top;
+                    bestPoint = point;
+                }
+                return true;
+            }, IntPtr.Zero);
+        }
+        catch (Exception e) when (e is DllNotFoundException or
+            EntryPointNotFoundException or System.ComponentModel.Win32Exception)
+        { return false; }
+        handle = best;
+        ledgeTop = bestTop;
+        placement = bestPoint;
+        return best != IntPtr.Zero;
     }
 
     // Explicit drag-and-drop only. Choose the closest eligible ledge to
