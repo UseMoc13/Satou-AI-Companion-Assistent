@@ -104,8 +104,12 @@ internal static class CompanionDesktopIconSurfaces
                     var icons = new List<Rectangle>(count);
                     byte[] request = new byte[16]; // RECT.Left = LVIR_BOUNDS (0)
                     byte[] result = new byte[16];
+                    long started = Environment.TickCount64;
                     for (int index = 0; index < count; index++)
                     {
+                        // A stalled Explorer must never block avatar redraw
+                        // across the full icon collection.
+                        if (Environment.TickCount64 - started > 100) break;
                         if (!WriteProcessMemory(process, remote, request,
                             (UIntPtr)16, out var written) || written.ToUInt64() != 16)
                             break;
