@@ -93,6 +93,10 @@ def compose_cloud_messages(variant: str, character_id: str,
         raise ValueError("Invalid typed prompt")
     if type(history) is not list:
         raise ValueError("Invalid isolated chat history")
+    # Validate at this boundary as well as at the final HTTP provider.
+    from satou.core.groq_chat_gateway_h39 import cloud_text_allowed
+    if not cloud_text_allowed(text):
+        raise ValueError("Unsafe current cloud message")
     # Avoid evaluating any user-configured/saved character profile or memory.
     selected = history[-history_message_cap(variant):]
     approved = []
@@ -103,6 +107,9 @@ def compose_cloud_messages(variant: str, character_id: str,
                 or type(message["content"]) is not str
                 or not 0 < len(message["content"]) <= 550):
             raise ValueError("Untrusted Groq-only dialogue history")
+        if (message["role"] == "user"
+                and not cloud_text_allowed(message["content"])):
+            raise ValueError("Unsafe previous cloud user message")
         approved.append(dict(message))
     previous_assistant = (
         approved[-1]["content"] if approved
