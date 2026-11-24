@@ -45,6 +45,10 @@ class GroqPrivacyPreviewTests(unittest.TestCase):
         self.assertEqual(authorize_cloud_text(
             CloudContext(FIXTURE, "public_synthetic", True)), FIXTURE)
 
+    def test_arbitrary_text_is_denied_even_when_labeled_synthetic(self):
+        with self.assertRaises(PermissionError):
+            prepare_synthetic_messages("Halo ini informasi pribadi saya.", consent=True)
+
     def test_obvious_credentials_blocked(self):
         for text in ("password=abc123", "api_key: my-secret",
                      "token=some-token", "Bearer some-token",
