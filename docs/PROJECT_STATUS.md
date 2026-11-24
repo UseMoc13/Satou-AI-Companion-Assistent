@@ -1,3 +1,14 @@
+## H39-C2a — Bounded file-content read receipt (2026-11-24; Windows validation pending)
+
+The owner validated H39-C1 on Windows: preview **5/5**, focused **20/20**, H39-C0 **23/23**, all H39 **383/383**, H21 full **2774 tests (2 skipped)**, mock audits and no-execution invariants passed. Live terminal `/tool-receipt workspace_files` with exact `YA` returned `outcome=succeeded; files=1; scoped_receipt=true; after_turn=false; file_contents_supported=false; no cloud upload`.
+
+New branch `feature/s13-h39c2a-bounded-file-content-receipts` introduces a separate disabled-by-default **`SATOU_FILE_CONTENT_RECEIPTS_ENABLED=true`** experiment. Explicit trusted terminal command `/tool-receipt read_workspace_file {"path":"notes.txt"}` uses the existing `ToolPermissionGateway`, the exact one-time `YA` permission, and real allowlisted `SafeToolRegistry` read. New C2a policy checks workspace containment, rejects symlinks, enforces **16 KiB and 400 lines**, matches actual result path, and treats malformed/failed content as **no success receipt**. A matching `EvidenceDomain.FILE` / `tool_id='read_workspace_file'` receipt exists only during the current turn and immediately expires. User-facing summary exposes only counts and whether a read operation occurred, never file contents or path (except explicit approval preview). **A read receipt does not establish factual truth of contents**, and `semantic_contents_verified=false` is explicit.
+
+Existing C1 listing route, cloud privacy, voice/GUI, memory and model prompts are unchanged. New module `satou/core/trusted_file_content_receipt_h39.py`, isolated offline demo `scripts/preview_file_content_receipt_h39.py`, focused tests `tests/test_h39c2a_bounded_file_content_receipts.py`, and guide `docs/S13_H39C2A_BOUNDED_FILE_CONTENT_RECEIPTS.md`.
+
+**H39-C2a code has not been validated on Windows**; do not claim acceptance or content-aware answers yet. Next potential stage H39-C2b: explicit user-consented, local-only range/claim binding for file contents, not blind upload to Groq or permanent user memory.
+
+---
 ## H39-C1 — Trusted workspace listing receipt (2026-11-24; Windows QA pending)
 
 Owner verified H39-C0 contract baseline: synthetic preview 5/5, C0 focused **23/23**, legacy Evidence Boundaries **9/9**, all H39 **363/363**, H21 full **2754 tests (2 skipped)**, with H14-H17 mock audits and no-execution invariants passing. This validates scoped synthetic contract only, not real operations.
