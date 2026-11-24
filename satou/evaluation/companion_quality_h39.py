@@ -50,6 +50,15 @@ CHAT_SEQUENCE_OWNER = (
     DialogueTurn("owner_idea_followup", "capri", "Apa sesuatu yang menarik?"),
 )
 
+# The last turn explicitly refers to the assistant's immediately prior game
+# suggestion; this tests dialogue coherence, not correctness of game facts.
+CHAT_SEQUENCE_GAME_FOLLOWUP = (
+    DialogueTurn("greeting", "capri", "Halo"),
+    DialogueTurn("boredom", "capri", "Aku lagi bosan"),
+    DialogueTurn("game_choice", "capri", "Game apa yang seru?"),
+    DialogueTurn("game_reason", "capri", "Kenapa kamu memilih game itu?"),
+)
+
 PAIRED_TURNS = tuple(
     DialogueTurn(case, character, prompt)
     for index, (case, prompt) in enumerate(CASES)
