@@ -15,7 +15,8 @@ internal static class CapriPerchFacingPolicy
     {
         if (!FlipPerch(facing) ||
             original.EndsWith("_flipped", System.StringComparison.Ordinal) ||
-            !original.StartsWith("perch", System.StringComparison.Ordinal))
+            !(original.StartsWith("perch", System.StringComparison.Ordinal) ||
+              original.StartsWith("laydown", System.StringComparison.Ordinal)))
             return original;
         string alternate = original + "_flipped";
         return available(alternate) ? alternate : original;
