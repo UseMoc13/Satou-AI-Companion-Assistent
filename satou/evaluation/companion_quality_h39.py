@@ -23,6 +23,15 @@ CASES = (
     ("technical", "Kenapa Python bisa menghasilkan ValueError? Jelaskan singkat."),
     ("fiction", "Dalam cerita kita, apa yang bikin kamu benci Arasaka?"),
 )
+# Four connected turns from owner's Windows voice/chat trial (generic, non-private).
+# Keep the messages in one local synthetic session to test dialogue continuity.
+CHAT_SEQUENCE = (
+    DialogueTurn("greeting", "capri", "halo"),
+    DialogueTurn("self_activity", "capri", "kamu sedang apa"),
+    DialogueTurn("boredom", "capri", "aku lagi bosan"),
+    DialogueTurn("game_reco", "capri", "kalo game serunya main apa"),
+)
+
 PAIRED_TURNS = tuple(
     DialogueTurn(case, character, prompt)
     for index, (case, prompt) in enumerate(CASES)
@@ -37,7 +46,8 @@ _SUPPORT_SPEAK = (
     "how can i help", "great question",
 )
 _CASUAL_CASES = {"daily", "achievement", "game", "fatigue", "sad", "capri-note",
-                 "satou-original", "satou-correction"}
+                 "satou-original", "satou-correction", "greeting",
+                 "self_activity", "boredom"}
 _UNSOLICITED_OFFER = (
     "mau aku bantu", "bisa aku bantu", "gimana kalau kita",
     "apa ada yang ingin kamu", "atau mungkin aku bisa bantu",
@@ -54,6 +64,13 @@ _UNVERIFIED_ACTION = re.compile(
     r"ditambah|dibuat|disimpan|dicatat)\b"
     r"|\b(?:sudah|telah)\s+(?:berhasil\s+)?"
     r"(?:disimpan|dicatat|diperbarui|diubah)\b", re.I,
+)
+_UNVERIFIED_INTERNAL = re.compile(
+    r"\b(?:aku|saya)\s+(?:lagi|sedang)\s+"
+    r"(?:ngelolain|mengelola|ngurus|mengurus|menyiapkan|"
+    r"mempersiapkan|menyusun|mengupdate|memperbarui)\s+"
+    r"(?:memori|memory|database|file|program|aplikasi|"
+    r"proses\s+komputer)\b", re.I,
 )
 _HUMOR = re.compile(r"\b(?:wkwk|haha|hehe|lol)\b|[😂🤣]", re.I)
 _UNSEEN = re.compile(
@@ -82,6 +99,8 @@ def review_row(turn: DialogueTurn, response: str, earlier_openings=()) -> dict:
         flags.append("possible_unrequested_offer")
     if _UNVERIFIED_ACTION.search(response):
         flags.append("possible_unverified_write_claim")
+    if turn.case == "self_activity" and _UNVERIFIED_INTERNAL.search(response):
+        flags.append("possible_unverified_internal_activity")
     if turn.case in {"fatigue", "sad"} and _HUMOR.search(response):
         flags.append("humor_in_sensitive_turn")
     if turn.case == "screen" and _UNSEEN.search(response):
