@@ -107,6 +107,18 @@ class DualModelChatRuntimeTests(unittest.TestCase):
                                           emit=lines.append)
         self.assertFalse(ai._dual_model_temporary_help)
 
+    def test_help_cannot_bypass_disabled_assistant_or_model_override(self):
+        ai = FakeAssistant()
+        choose_mode(ai, "companion")
+        for text in ("/dual-help !cloud something", "/dual-help !fast something",
+                     "/dual-help !local something"):
+            self.assertTrue(handle_dual_model_command(text, ai, emit=lambda _: None))
+        self.assertEqual(ai.replies, [])
+        ai.settings.assistant_enabled = False
+        self.assertTrue(handle_dual_model_command(
+            "/dual-help Tolong jelaskan traceback", ai, emit=lambda _: None))
+        self.assertEqual(ai.replies, [])
+
     def test_invalid_or_noncommand_cannot_switch(self):
         ai = FakeAssistant()
         for command in ("Aku mau mode assistant", "/dual-mode assistant extra",
