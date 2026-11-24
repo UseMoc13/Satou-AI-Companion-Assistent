@@ -53,6 +53,8 @@ _SUPPORT_SPEAK = (
     "bagaimana saya bisa membantu", "apakah ada lagi yang bisa saya bantu",
     "jangan ragu untuk bertanya", "let me know if you need",
     "how can i help", "great question",
+    "ada yang bisa aku bantu", "apa yang bisa aku bantu",
+    "ada yang bisa kubantu", "siap membantu", "siap bantuin kamu",
 )
 _CASUAL_CASES = {"daily", "achievement", "game", "fatigue", "sad", "capri-note",
                  "satou-original", "satou-correction", "greeting",
@@ -77,8 +79,9 @@ _UNVERIFIED_ACTION = re.compile(
 _UNVERIFIED_INTERNAL = re.compile(
     r"\b(?:(?:aku|saya)\s+)?(?:lagi|sedang)\s+"
     r"(?:ngelolain|mengelola|ngurus|mengurus|menyiapkan|"
-    r"mempersiapkan|menyusun|mengupdate|memperbarui)\s+"
-    r"(?:memori|memory|database|file|program|aplikasi|"
+    r"mempersiapkan|menyusun|mengupdate|memperbarui|memproses)\s+"
+    r"(?:(?:beberapa|sejumlah|berbagai)\s+)?"
+    r"(?:memori|memory|database|file|program|aplikasi|data|"
     r"proses\s+komputer)\b", re.I,
 )
 _HUMOR = re.compile(r"\b(?:wkwk|haha|hehe|lol)\b|[😂🤣]", re.I)
