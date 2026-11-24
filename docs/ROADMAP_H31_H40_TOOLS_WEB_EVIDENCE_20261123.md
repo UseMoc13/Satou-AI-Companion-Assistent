@@ -288,7 +288,11 @@ These are not completed in H38-A. See
   from slower deep claim review; measure actual first-audio and response time.
 - Do not delete user `.env`, `.env.backup`, personal dataset, local
   database, or untracked artifacts. Always stage explicitly.
-- **Next actual implementation:** H31 only. H32–H40 are planning scopes.
+- **Next active work:** H39–H40 Companion & Stability. H35-F Workspace
+  and local UI-R5 notifications are implemented and await Windows acceptance.
+  H36–H38 and remaining optional integrations, including Google Calendar
+  account linking and optional web/desktop work, are deferred.
+  See [H35-F / UI-R5 acceptance](S13_H35F_UI_R5_WORKSPACE_NOTIFICATIONS.md).
 
 ## Initial H31 acceptance checklist for owner
 

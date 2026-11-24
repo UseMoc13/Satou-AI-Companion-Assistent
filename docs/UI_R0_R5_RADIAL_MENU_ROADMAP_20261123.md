@@ -33,7 +33,7 @@ SQLite. Semua kategori harus menghormati fitur yang benar-benar tersedia.
 | UI-R2 | Menu box kategori yang konsisten, Pose lengkap, tools registered/disabled, GUI shortcuts, keyboard accessibility | Tidak kehilangan emote dan tetap menghormati izin, Escape/focus loss |
 | UI-R3 | Theme engine: Normal, Cyberpunk, Persona-inspired (original styling, no copyrighted assets) | Fungsi dan gesture identik antar tema, rendering stabil |
 | UI-R4 | Setting ukuran, hold delay, animasi, posisi, reduced motion, persistensi | Data pengaturan valid, migrasi dan fallback aman |
-| UI-R5 | Integrasi H35/H36, docking, fullscreen awareness, Windows 11 real GUI testing | Multi-monitor, mixed DPI, screen edge, alt-tab, avatar drag, voice dan regression |
+| UI-R5 | Notifikasi pengingat lokal dan integrasi H35 Workspace tersedia. H36 dan integrasi opsional ditunda. | [Penerimaan Windows menunggu](S13_H35F_UI_R5_WORKSPACE_NOTIFICATIONS.md) |
 
 ## UI-R1 (cabang implementasi)
 

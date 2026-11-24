@@ -3,6 +3,24 @@
 Pembaruan 23 November 2026. Dokumen ini menjadi titik masuk untuk sesi
 Codex berikutnya. README dan dokumen milestone menyimpan rekam historis.
 
+## Fokus aktif berikutnya - H39–H40 Companion & Stability
+
+Branch feature/s13-h35f-ui-r5 berbasis H35-E3b (b70b7c0). Owner melaporkan
+33 tes H35, 69 tes UI, dan build .NET lulus pada baseline. H35-F1, H35-F2,
+dan UI-R5 lokal kini tersedia pada branch lanjutan. Penerimaan manual Windows
+masih menunggu untuk alur Workspace, voice, dan penayangan notifikasi.
+
+H39 melanjutkan kualitas percakapan dan konsistensi Satou/Capri. H40 mencakup
+stabilitas, latensi, privasi, dan kesiapan rilis. H36–H38 serta sisa integrasi
+opsional H31–H34 ditunda. Status historis masing-masing milestone tetap berlaku.
+
+Verifikasi Windows dengan Python 3.12 dan .NET 10: 81 tes H35, 73 tes UI-R,
+438 pemeriksaan smoke desktop, build tanpa warning, serta H21 full/deep
+2.391 tes (2 skipped), 243/243 mock audit dan invariants H7–H13 lulus.
+Regresi penuh memerlukan koneksi loopback untuk server tiruan.
+
+Lihat [panduan Workspace dan notifikasi](S13_H35F_UI_R5_WORKSPACE_NOTIFICATIONS.md).
+
 ## Git dan kondisi handoff
 
 - Repo `UseMoc13/Satou-AI-Companion-Assistent`. Checkout Codex
