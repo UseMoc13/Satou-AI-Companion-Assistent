@@ -411,6 +411,7 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
         model = (GROQ_MODEL if current.active else
                  QWEN_MODEL if current.local_only else "legacy-config")
         from satou.evaluation.groq_conversation_quality_h39 import safe_quality_summary
+        from satou.core.qwen_device_grounding_h39 import safe_device_grounding_status
         emit(f"[Satou] Groq chat {'aktif' if current.active else 'nonaktif'}; "
              f"route={route}; model={model}; cloud_history_turns={len(current.history)//2}; "
              f"last_failure={current.last_failure or 'none'}; "
@@ -427,7 +428,7 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
              f"paraphrase_successes={current.public_paraphrase_successes}; "
              f"qwen_device_grounding={'on' if getattr(ai.settings, 'qwen_device_grounding_enabled', False) is True else 'off'}; "
              f"qwen_grounding_reviews={current.qwen_grounding_reviews}; "
-             f"qwen_grounding_flags={__import__('satou.core.qwen_device_grounding_h39', fromlist=['safe_device_grounding_status']).safe_device_grounding_status(current.last_qwen_grounding_flags)}; "
+             f"qwen_grounding_flags={safe_device_grounding_status(current.last_qwen_grounding_flags)}; "
              "tidak mengubah izin tool.")
         return True
     if len(parts) != 2 or parts[1] not in ("on", "off", "reset"):
