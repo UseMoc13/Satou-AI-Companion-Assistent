@@ -1,0 +1,127 @@
+"""H39-B3.27e: explicit A/B/C persona comparison for opt-in Groq typed chat.
+
+The variants change only public style prompts and bounded consented chat history.
+They cannot change HTTP consent, privacy classification, tool permissions,
+memory sources, character identity, model, or request parameters.
+"""
+from __future__ import annotations
+
+import json
+
+CURRENT = "current"
+CHARACTER_FIRST = "character-first"
+CONTEXT_AWARE = "context-aware"
+VARIANTS = (CURRENT, CHARACTER_FIRST, CONTEXT_AWARE)
+_LABELS = {
+    "a": CURRENT, "current": CURRENT,
+    "b": CHARACTER_FIRST, "character-first": CHARACTER_FIRST,
+    "c": CONTEXT_AWARE, "context-aware": CONTEXT_AWARE,
+}
+
+# Strictly fixed, public styles: no user memories, workspace profile,
+# local dialog, device information or other private data are interpolated.
+_STYLES = {
+    "satou": (
+        "Satou", "tenang, hangat, peka pada detail, tidak terlalu formal"
+    ),
+    "capri": (
+        "Capri", "cerah, playful, spontan, humor ringan tanpa berlebihan"
+    ),
+}
+# Static public prompt; current is preserved unchanged for comparisons.
+# Unlike the local small-model runtime, no social regex-instructions are
+# added to character-first/context-aware variant prompts.
+_BASE = (
+    "Kamu {name}, companion desktop berbahasa Indonesia. "
+    "Kepribadianmu {style}. "
+    "Tanggapi isi pesan secara alami dan relevan. Kamu boleh bercanda, "
+    "menyampaikan ide, atau bertanya ketika berguna, tanpa mengikuti "
+    "skrip jawaban tetap. Jangan mengarang fakta atau mengaku melihat "
+    "layar, kamera, file, tool, atau memori yang tidak tersedia."
+)
+_CONTINUITY = (
+    " Perhatikan alur beberapa pesan terakhir yang tersedia. "
+    "Lanjutkan topik yang masih relevan; jangan mengarang latar "
+    "pengguna jika konteksnya tidak diketahui."
+)
+
+
+def normalize_variant(value: str) -> str:
+    if type(value) is not str:
+        raise ValueError("Unknown Groq persona A/B/C variant")
+    variant = _LABELS.get(value.strip().lower())
+    if variant is None:
+        raise ValueError("Unknown Groq persona A/B/C variant")
+    return variant
+
+
+def persona_for(variant: str, character_id: str, *,
+                latest_text: str = "", previous_assistant: str = "") -> str:
+    variant = normalize_variant(variant)
+    if character_id not in _STYLES:
+        raise ValueError("Unknown managed character")
+    if variant == CURRENT:
+        from satou.core.groq_dialogue_grounding_h39 import public_chat_persona
+        return public_chat_persona(
+            character_id, latest_text=latest_text,
+            previous_assistant=previous_assistant,
+        )
+    name, style = _STYLES[character_id]
+    text = _BASE.format(name=name, style=style)
+    if variant == CONTEXT_AWARE:
+        text += _CONTINUITY
+    if not 0 < len(text) <= 550:
+        raise ValueError("Public Groq persona too long")
+    return text
+
+
+def history_message_cap(variant: str) -> int:
+    """A/B retain 2 consented pairs; C retains at most 3 consented pairs."""
+    return 6 if normalize_variant(variant) == CONTEXT_AWARE else 4
+
+
+def compose_cloud_messages(variant: str, character_id: str,
+                           text: str, history: list[dict]) -> list[dict]:
+    """One role-separated payload, without access to local Assistant history.
+
+    A 'context-aware' does not summarize unseen user context: it passes only
+    previous messages previously consented to Groq, bounded by 3 pairs.
+    Trim complete oldest pairs if the UTF-8 request would exceed budget.
+    """
+    variant = normalize_variant(variant)
+    if type(text) is not str:
+        raise ValueError("Invalid typed prompt")
+    if type(history) is not list:
+        raise ValueError("Invalid isolated chat history")
+    # Avoid evaluating any user-configured/saved character profile or memory.
+    selected = history[-history_message_cap(variant):]
+    approved = []
+    for i, message in enumerate(selected):
+        if (type(message) is not dict
+                or set(message) != {"role", "content"}
+                or message["role"] != ("user" if i % 2 == 0 else "assistant")
+                or type(message["content"]) is not str
+                or not 0 < len(message["content"]) <= 550):
+            raise ValueError("Untrusted Groq-only dialogue history")
+        approved.append(dict(message))
+    previous_assistant = (
+        approved[-1]["content"] if approved
+        and approved[-1]["role"] == "assistant" else ""
+    )
+    prompt = persona_for(
+        variant, character_id, latest_text=text,
+        previous_assistant=previous_assistant,
+    )
+    # Retain only complete history pairs and never modify state.history.
+    while True:
+        messages = ([{"role": "system", "content": prompt}]
+                    + approved + [{"role": "user", "content": text}])
+        # Provider's complete body adds model/options. Keep conservative
+        # headroom below the fixed 5000-byte provider boundary.
+        if len(json.dumps(
+            messages, ensure_ascii=False, separators=(",", ":"),
+        ).encode("utf-8")) <= 4200:
+            return messages
+        if len(approved) < 2:
+            raise ValueError("Cloud input exceeds fixed privacy-safe limit")
+        approved = approved[2:]
