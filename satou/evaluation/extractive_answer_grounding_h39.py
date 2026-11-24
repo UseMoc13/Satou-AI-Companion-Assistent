@@ -46,11 +46,16 @@ def _bounded_printable(value: str, *, max_chars: int) -> bool:
 
 def safe_source_fallback(excerpt: str, *, line_number: int) -> str:
     """Neutral attribution + explicit lack of deeper verification."""
-    if (not _bounded_printable(excerpt, max_chars=250)
+    # Source lines can legitimately have leading/trailing spaces. Keep
+    # those spaces inside the verbatim quote instead of crashing the
+    # approved-turn CLI when the extractive guard is enabled.
+    if (type(excerpt) is not str or not excerpt.strip()
+            or len(excerpt) > 250 or len(excerpt.splitlines()) != 1
+            or any(not char.isprintable() for char in excerpt)
             or type(line_number) is not int or not 1 <= line_number <= 400):
         raise ValueError("invalid bounded source")
     return (f'Pada kutipan file yang dibaca (baris {line_number}), tertulis: '
-            f'“{excerpt}”. Makna tambahan dan kebenaran faktanya belum '
+            f'“{excerpt}” Makna tambahan dan kebenaran faktanya belum '
             'dapat dipastikan dari kutipan ini saja.')
 
 
