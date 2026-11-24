@@ -163,21 +163,21 @@ Verify(CapriLandingGeometry.TrySeat(
 // V7: the seating point is stored in *supporting HWND coordinates*.
 var movingWindowA = new Rectangle(100, 310, 580, 410);
 var movingWindowB = new Rectangle(385, 365, 580, 410);
-bool anchorsValid =
-    CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar, 210,
-        movingWindowA.Left + 165, out Point fixedSeatA, edgePadding: 10) &&
-    CapriLandingGeometry.TrySeat(movingWindowB, monitor, avatar, 210,
-        movingWindowB.Left + 165, out Point fixedSeatB, edgePadding: 10);
-Verify(anchorsValid &&
+// Evaluate each TrySeat independently: short-circuit && can skip an
+// out-variable assignment and triggers C# CS0165 on the next comparison.
+bool seatedA = CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar,
+    210, movingWindowA.Left + 165, out Point fixedSeatA, edgePadding: 10);
+bool seatedB = CapriLandingGeometry.TrySeat(movingWindowB, monitor, avatar,
+    210, movingWindowB.Left + 165, out Point fixedSeatB, edgePadding: 10);
+Verify(seatedA && seatedB &&
        fixedSeatB.X - fixedSeatA.X == movingWindowB.Left - movingWindowA.Left &&
        fixedSeatB.Y - fixedSeatA.Y == movingWindowB.Top - movingWindowA.Top,
        "seated avatar follows the original local anchor when a window is moved");
-Verify(CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar,
-           210, movingWindowA.Left + 10, out Point leftSeat,
-           edgePadding: 10) &&
-       CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar,
-           210, movingWindowA.Right - 10, out Point rightSeat,
-           edgePadding: 10) &&
+bool seatedLeft = CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar,
+    210, movingWindowA.Left + 10, out Point leftSeat, edgePadding: 10);
+bool seatedRight = CapriLandingGeometry.TrySeat(movingWindowA, monitor, avatar,
+    210, movingWindowA.Right - 10, out Point rightSeat, edgePadding: 10);
+Verify(seatedLeft && seatedRight &&
        rightSeat.X > leftSeat.X &&
        Math.Abs(leftSeat.X + avatar.Width / 2 -
            (movingWindowA.Left + 10)) <= 2 &&
