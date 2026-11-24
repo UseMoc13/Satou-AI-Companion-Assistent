@@ -10,10 +10,12 @@ internal static class CapriSeatStabilityPolicy
     internal const int ConsecutiveMissingChecks = 3;
 
     internal static bool NewlyObstructed(long seatedAt, long now,
-        IntPtr originalForeground, IntPtr currentForeground, bool overlap) =>
+        IntPtr originalForeground, IntPtr currentForeground,
+        bool overlap, bool priorOverlap) =>
         overlap && now - seatedAt >= MinimumSeatMs &&
-        currentForeground != IntPtr.Zero &&
-        currentForeground != originalForeground;
+        (!priorOverlap ||
+         (currentForeground != IntPtr.Zero &&
+          currentForeground != originalForeground));
 
     internal static bool SupportLost(long seatedAt, long now, int misses) =>
         now - seatedAt >= MinimumSeatMs &&
