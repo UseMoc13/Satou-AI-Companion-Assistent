@@ -416,9 +416,14 @@ class H39B3RuntimeTests(unittest.TestCase):
         self.assertEqual(recent_opener_guidance("bad type"), "")
         ai = Assistant.__new__(Assistant)
         ai.settings = dummy_settings()
-        self.assertEqual(
-            ai._social_context_hint(previous, "aku lagi bosan", "chat"), hint
-        )
+        calibrated = ai._social_context_hint(previous, "aku lagi bosan", "chat")
+        # H39-B3.6 adds an intent-specific cue after the legacy opener hint.
+        # Keep checking the original variation/privacy guarantee without
+        # requiring the whole combined hint to stay byte-for-byte identical.
+        self.assertTrue(calibrated.startswith(hint))
+        self.assertIn("GILIRAN INI PENGGUNA BOSAN", calibrated)
+        for private in ("TOP_SECRET_UNRELATED_TEXT", "selamat datang", "pasti berat"):
+            self.assertNotIn(private, calibrated)
         self.assertEqual(
             ai._social_context_hint(previous, "buatkan file", "chat"), ""
         )
