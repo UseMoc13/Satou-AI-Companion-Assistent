@@ -150,15 +150,15 @@ internal static class CompanionDesktopIconSurfaces
         return ClientToScreen(list, ref point);
     }
 
-    internal static bool TryCrossing(Screen screen, int centerX,
+    internal static bool TryCrossing(Screen screen, Rectangle horizontalBody,
         int previousFeet, int nextFeet, long now, out Rectangle selected)
     {
         selected = Rectangle.Empty;
         foreach (var icon in Snapshot(now))
         {
             if (!icon.IntersectsWith(screen.Bounds) ||
-                !CapriLandingGeometry.CrossesTop(icon, centerX,
-                    previousFeet, nextFeet, inset: 2)) continue;
+                !CapriLandingGeometry.CrossesTop(icon, horizontalBody,
+                    previousFeet, nextFeet)) continue;
             if (selected.IsEmpty || icon.Top < selected.Top)
                 selected = icon;
         }
