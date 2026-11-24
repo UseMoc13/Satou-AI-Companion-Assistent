@@ -20,8 +20,8 @@ class NaturalCompanionDialogueTests(unittest.TestCase):
     def test_game_prompt_allows_either_suggestion_or_one_clarification(self):
         hint = social_response_calibration("Game apa yang seru?")
         self.assertIn("MINTA REKOMENDASI GAME", hint)
-        self.assertIn("tepat satu pertanyaan", hint)
-        self.assertIn("Tidak harus menjawab lengkap", hint)
+        self.assertIn("satu pertanyaan", hint)
+        self.assertIn("Jangan lakukan keduanya", hint)
         self.assertNotIn("menutup dengan pertanyaan", hint)
 
     def test_default_personality_not_forced_to_cyberpunk(self):
@@ -39,7 +39,7 @@ class NaturalCompanionDialogueTests(unittest.TestCase):
 
     def test_game_recommendation_hint_remains_opt_in(self):
         hint = self.ai._social_context_hint([], "Game apa yang seru?", "chat")
-        self.assertIn("tepat satu pertanyaan", hint)
+        self.assertIn("satu pertanyaan", hint)
         self.assertEqual(
             self.ai._social_context_hint([], "Tolong carikan game di web", "chat"), "")
         self.ai.settings.personality_runtime_mode = "legacy"
