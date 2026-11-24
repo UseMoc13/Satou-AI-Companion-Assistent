@@ -2097,9 +2097,9 @@ internal sealed class SettingsForm : Form
             "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
             lipMode, 108));
 
-        panel.Controls.Add(TextLine("CAPRI MODERN · FLOATING SHADOW", 30, true));
+        panel.Controls.Add(TextLine("CAPRI MODERN · SHADOW / AFTERIMAGE", 30, true));
         panel.Controls.Add(TextLine(
-            "Bayangan hanya tampil ketika Capri idle mengambang. Posisi X/Y, warna, opacity, dan jumlah lapisan dapat diatur langsung.", 92));
+            "Bayangan mengikuti sprite Capri saat idle, mengambang, berjalan, duduk, dan drag. Atur posisi X/Y, warna, opacity, dan jumlah lapisan secara langsung.", 92));
         bool syncingShadow = false;
         var shadowColor = new Button {
             Width = 118, Height = 32, FlatStyle = FlatStyle.Flat,
@@ -2149,7 +2149,7 @@ internal sealed class SettingsForm : Form
             getBehavior().CapriShadowOpacity,
             (p, v) => p with { CapriShadowOpacity = v });
         panel.Controls.Add(SettingRow("Opacity bayangan (%)",
-            "0 menyembunyikan efek, 100 paling terlihat. Bayangan hanya aktif saat floating idle.",
+            "0 menyembunyikan efek, 100 paling terlihat. Efek tersedia untuk berbagai pose Modern.",
             shadowOpacity, 93));
         var shadowLayers = ShadowNumber(1, CapriShadowStyle.MaximumLayers,
             getBehavior().CapriShadowLayers,
