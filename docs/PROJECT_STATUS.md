@@ -1289,3 +1289,19 @@ Backend remains existing Python read-only IPC and SQLite services, with no new
 permissions or mutations. Follow
 `docs/S13_D2D3H35E2_DOCKABLE_PRODUCTIVITY.md` for the manual test matrix.
 H35-E2 is **not** owner-validated yet.
+
+
+## H35-E3 — Universal Tool Workspace (Windows acceptance pending)
+
+On 24 Nov 2026 the owner requested a Windows Terminal/browser-like tab workspace
+shared by ALL future tools, plus fixes for the H35-E2 ContextMenuStrip disposed-
+object crash and disappearing avatar while Python voice continues. This branch
+provides an initial five-tab UI: Console model, Calendar, Notes, Todo, Reminders.
+It removes persistent Pisahkan/Gabung headers in favor of '+', native tab drag/drop,
+context menus and keyboard shortcuts. The Console uses gated existing chat IPC
+(**not PowerShell**). Deferred menu disposal, local .NET UI error logging and
+Python GUI exit diagnostics are in place. Read-only Productivity backend is
+unchanged. Full lifecycle isolation, restart, all-tool catalog, shell/TTY
+embedding and restored workspace layout remain future work.
+Reference: `docs/S13_D2D3H35E3_UNIVERSAL_TOOL_WORKSPACE.md`.
+**No owner Windows build/interaction success has been reported for H35-E3 yet.**
