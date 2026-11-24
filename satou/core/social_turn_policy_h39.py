@@ -1,0 +1,107 @@
+"""H39-B3.27c: conservative, local social-turn guidance for Satou/Capri.
+
+Only reads bounded typed chat text and already-cloud-visible last assistant reply.
+Outputs fixed public instruction labels; never puts user text in system prompts.
+This module does not call models, inspect device context, or rewrite answers.
+"""
+from __future__ import annotations
+
+import re
+
+_GREETING = re.compile(r"^(?:halo|hai|hei|hey|pagi|selamat\s+(?:pagi|siang|sore|malam))\b", re.I)
+_SIMPLE_GREETING = re.compile(
+    r"^(?:halo|hai|hei|hey|pagi|selamat\s+(?:pagi|siang|sore|malam))"
+    r"(?:[!,. ]+(?:satou|capri))?[!,. ]*$", re.I,
+)
+_BORED = re.compile(r"\b(?:bosan|gabut|jenuh)\b", re.I)
+_SELF = re.compile(r"\b(?:aku|saya|gue|gw|gua|ku|lagi|sedang|temani|nemenin)\b", re.I)
+_NEWS = re.compile(r"\b(?:selesai|beres|kelar|berhasil|rampung)\b", re.I)
+_NEWS_CONTEXT = re.compile(r"\b(?:tugas|kuliah|kerjaan|kerja|proyek|project|coding|bug|ujian)\b", re.I)
+_REPEATED_PROMPT = re.compile(
+    r"\b(?:apa\s+kabar|ada\s+yang\s+bisa|mau\s+(?:ngobrol|bahas|cerita)|"
+    r"apa\s+yang\s+(?:mau|ingin)\s+dibahas|film\s+atau\s+game)\b",
+    re.I,
+)
+
+
+def social_turn_type(text: str, *, character_id: str) -> str:
+    """Classify narrow chat moments, never tool intents or quoted payloads."""
+    if character_id not in ("satou", "capri"):
+        return "ordinary"
+    if type(text) is not str or not 1 <= len(text) <= 450:
+        return "ordinary"
+    stripped = text.strip()
+    # Apply social hints only when the message is not a technical question,
+    # a quoted transcript, code, or a request for device operations.
+    if (stripped.startswith(("/", "!", ">", '"', "'", chr(96)))
+            or "\n" in stripped or len(stripped) > 220):
+        return "ordinary"
+    if re.search(
+        r"\b(?:buka|ambil|hapus|pindah|rekam|screenshot|layar|kamera|file|dokumen)\b",
+        stripped, re.I,
+    ):
+        return "ordinary"
+    other_name = "capri" if character_id == "satou" else "satou"
+    if (_GREETING.match(stripped)
+            and re.search(r"\b" + other_name + r"\b", stripped, re.I)
+            and len(stripped) <= 80):
+        return "wrong_greeting"
+    if _BORED.search(stripped) and _SELF.search(stripped) and "?" not in stripped:
+        return "boredom"
+    if _NEWS.search(stripped) and _NEWS_CONTEXT.search(stripped) and "?" not in stripped:
+        return "shared_news"
+    if _SIMPLE_GREETING.fullmatch(stripped):
+        return "greeting"
+    return "ordinary"
+
+
+_PUBLIC_HINTS = {
+    "greeting": (
+        "Hanya sapaan: balas santai 1 kalimat khas karakter, bukan "
+        "'ada yang bisa dibantu?' atau pertanyaan basa-basi."
+    ),
+    "wrong_greeting": (
+        "Pengguna menyapamu dengan nama karakter lain. Koreksi lembut "
+        "dengan namamu sendiri saat menyapa balik, tanpa ikut salah nama."
+    ),
+    "boredom": (
+        "Pengguna bosan dan ingin ditemani: berikan satu obrolan mini "
+        "konkret secara spontan dalam 1-2 kalimat. Jangan minta dia "
+        "pilih topik, jangan daftar opsi, jangan tanya 'apa kabar?'."
+    ),
+    "shared_news": (
+        "Pengguna berbagi kabar sesuatu selesai. Tanggapi detail "
+        "kelegaan atau pencapaiannya singkat; tak perlu wawancara lanjutan."
+    ),
+}
+
+
+def public_turn_hint(text: str, *, character_id: str,
+                     previous_assistant: str = "") -> str:
+    """Only pre-authored public instructions, never quotes from user input."""
+    kind = social_turn_type(text, character_id=character_id)
+    hint = _PUBLIC_HINTS.get(kind, "")
+    if (kind in {"greeting", "boredom", "shared_news"}
+            and type(previous_assistant) is str
+            and 0 < len(previous_assistant) <= 550
+            and (previous_assistant.count("?") >= 1
+                 or _REPEATED_PROMPT.search(previous_assistant))):
+        hint += " Balasan sebelumnya sudah bertanya; sekarang tanggapi tanpa pertanyaan."
+    return hint
+
+
+def social_reply_review(text: str, reply: str, *,
+                        character_id: str) -> tuple[str, ...]:
+    """Offline diagnostic flags only; never edit or block a model response."""
+    kind = social_turn_type(text, character_id=character_id)
+    if type(reply) is not str:
+        return ("invalid_reply",)
+    flags = []
+    if kind in {"greeting", "boredom", "shared_news"}:
+        if _REPEATED_PROMPT.search(reply):
+            flags.append("generic_followup")
+        if kind == "boredom" and reply.count("?") >= 2:
+            flags.append("multiple_questions")
+    if kind == "wrong_greeting" and character_id.lower() not in reply.lower():
+        flags.append("missing_name_correction")
+    return tuple(flags)
