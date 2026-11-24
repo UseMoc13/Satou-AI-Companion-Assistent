@@ -117,8 +117,12 @@ def handle_dual_model_command(command: str, ai, *, emit=print) -> bool:
     if not enabled(ai):
         emit("[Satou] Aktifkan dulu /dual-mode companion atau assistant.")
         return True
-    if not request or len(request) > 500 or request.startswith("/"):
-        emit("[Satou] Format: /dual-help PERTANYAAN_TEKNIS (maks. 500 karakter)")
+    if not getattr(ai.settings, "assistant_enabled", True):
+        emit("[Satou] Bantuan Assistant nonaktif dalam konfigurasi.")
+        return True
+    if (not request or len(request) > 500
+            or request.startswith(("/", "!cloud ", "!fast ", "!local "))):
+        emit("[Satou] Format: /dual-help PERTANYAAN_TEKNIS (maks. 500 karakter, tanpa override)")
         return True
     if getattr(ai, "_dual_model_temporary_help", False):
         emit("[Satou] Bantuan sementara sedang aktif.")
