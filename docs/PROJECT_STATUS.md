@@ -1,3 +1,14 @@
+## H39-C2a1 / H39-C2b — C2a CLI compatibility + local literal span evidence (2026-11-24; Windows QA pending)
+
+Owner reran tests after **manually** adjusting the C2a CLI dispatch and reported: C1 **20/20**, C2a **20 passed, 1 skipped**, full H39 **404 tests, 1 skipped, 0 failed**, H21 full **2795 tests, 3 skipped, 0 failed**; H14-H17 mock audits and no-execution invariants passed. Symlink test skipped due to Windows symlink privilege limitations. This owner result validates the local changed working tree, not the unpatched original remote C2a branch.
+
+Branch `feature/s13-h39c2a1-cli-compatibility` commits the missing-argument dispatch fix: only parameter-bearing `/tool-receipt read_workspace_file {...}` goes to C2a; bare `/tool-receipt read_workspace_file` retains legacy C1 usage output. It also adds `tests/test_h39c2a1_cli_compatibility.py`. This GitHub patch is pending owner rerun.
+
+Branch `feature/s13-h39c2b-local-literal-evidence` builds on C2a1. New **OFF**-by-default `SATOU_LITERAL_FILE_EVIDENCE_ENABLED` allows a separate direct-terminal, one-time-approved `/tool-receipt match_file_quote {"path":"notes.txt","quote":"text"}`. It reads only the specific approved local file with C2a size/path/symlink checks and matches a bounded **exact, case-sensitive, single-line quote** against returned content, reporting match count and first matching line without exposing content or quote. `exact_unique_span=true` means exactly one local literal occurrence during a successful scoped read, **not semantic truth**. Ephemeral receipt is revoked at end-turn. Neither file contents nor quote reach models, cloud, chat history or memory; no new assistant tool permission is granted. The rest of the CLI, Qwen/Groq, UI and voice remain unchanged.
+
+Implementation `satou/core/trusted_literal_file_evidence_h39.py`; preview `scripts/preview_literal_file_evidence_h39.py` (expected **7/7**), offline tests `tests/test_h39c2b_local_literal_evidence.py`, design/trust model `docs/S13_H39C2B_LOCAL_LITERAL_FILE_EVIDENCE.md`. **No Windows QA of C2a1 or C2b has been performed yet**. Next stage H39-C3 should design true approved local read-to-answer handoff with source line ranges and explicit expiry, rather than implying that matching a quote proves source credibility or permits cloud upload.
+
+---
 ## H39-C2a — Bounded file-content read receipt (2026-11-24; Windows validation pending)
 
 The owner validated H39-C1 on Windows: preview **5/5**, focused **20/20**, H39-C0 **23/23**, all H39 **383/383**, H21 full **2774 tests (2 skipped)**, mock audits and no-execution invariants passed. Live terminal `/tool-receipt workspace_files` with exact `YA` returned `outcome=succeeded; files=1; scoped_receipt=true; after_turn=false; file_contents_supported=false; no cloud upload`.
