@@ -39,6 +39,8 @@ class GroqChatState:
     cooldown_until: float = 0.0
     last_failure: str = ""
     last_social_flags: tuple[str, ...] = ()
+    personality_variant: str = "current"
+    last_total_tokens: int | None = None
 
 
 def state(ai) -> GroqChatState:
@@ -52,9 +54,10 @@ def state(ai) -> GroqChatState:
 
 def _persona(ai, *, latest_text: str = "",
              previous_assistant: str = "") -> str:
-    # Only public, predefined style hints. No custom profile or user memory.
-    from satou.core.groq_dialogue_grounding_h39 import public_chat_persona
-    return public_chat_persona(
+    # Public-only prompt; explicit A/B/C selection does not read local memory.
+    from satou.core.groq_personality_ab_h39 import persona_for
+    return persona_for(
+        state(ai).personality_variant,
         getattr(ai.settings, "character_id", ""),
         latest_text=latest_text,
         previous_assistant=previous_assistant,
@@ -81,6 +84,8 @@ def start(ai) -> str:
     active.cooldown_until = 0.0
     active.last_failure = ""
     active.last_social_flags = ()
+    active.personality_variant = "current"
+    active.last_total_tokens = None
     return "Groq chat aktif untuk teks yang kamu ketik; tidak mengirim memori/layar/file."
 
 
@@ -94,6 +99,8 @@ def stop(ai) -> str:
     current.cooldown_until = 0.0
     current.last_failure = ""
     current.last_social_flags = ()
+    current.personality_variant = "current"
+    current.last_total_tokens = None
     return ("Groq nonaktif; Qwen3.5 4B lokal aktif untuk sesi ini."
             if current.local_only else "Groq nonaktif; jalur lama tetap aktif.")
 
@@ -107,6 +114,8 @@ def reset(ai) -> str:
     current.cooldown_until = 0.0
     current.last_failure = ""
     current.last_social_flags = ()
+    current.personality_variant = "current"
+    current.last_total_tokens = None
     return "Routing kembali ke konfigurasi lama; riwayat cloud dibersihkan."
 
 
@@ -122,25 +131,14 @@ def cloud_text_allowed(text: str) -> bool:
 
 def _bounded_messages(ai, text: str) -> list[dict]:
     session = state(ai)
-    # Only prior cloud-consented user messages and remote model responses
-    # are eligible for reuse; never import Assistant.history/SQLite memory.
-    history = session.history[-4:]
-    approved = []
-    for message in history:
-        if (type(message) is not dict or
-                message.get("role") not in ("user", "assistant") or
-                type(message.get("content")) is not str or
-                len(message["content"]) > 550):
-            raise ValueError("Unsafe in-memory cloud history")
-        approved.append(dict(message))
-    recent = (approved[-1]["content"] if approved
-              and approved[-1]["role"] == "assistant" else "")
-    # Reduce repeated questions using a local boolean-style hint only.
-    # The previous assistant output is NEVER copied into the system prompt.
-    return ([{"role": "system", "content": _persona(
-                ai, latest_text=text, previous_assistant=recent,
-            )}]
-            + approved + [{"role": "user", "content": text}])
+    from satou.core.groq_personality_ab_h39 import compose_cloud_messages
+    # Only this opt-in Groq session is visible, never local Assistant.history
+    # or saved SQLite memory. C may retain up to 3 same-consent cloud pairs.
+    return compose_cloud_messages(
+        session.personality_variant,
+        getattr(ai.settings, "character_id", ""),
+        text, session.history,
+    )
 
 
 def _local_fallback(ai, text: str) -> str:
@@ -177,6 +175,7 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
     if not current.active:
         raise ValueError("Groq chat belum aktif")
     current.last_social_flags = ()
+    current.last_total_tokens = None
     from satou.core.groq_dialogue_grounding_h39 import locally_grounded_model_reply
     direct = locally_grounded_model_reply(
         text, character_id=getattr(ai.settings, "character_id", ""),
@@ -222,12 +221,21 @@ def process_typed_turn(ai, text: str, *, cloud=None, now=None) -> tuple[str, str
     )
     current.history.extend([{"role": "user", "content": text},
                             {"role": "assistant", "content": reply[:550]}])
-    current.history = current.history[-4:]
+    from satou.core.groq_personality_ab_h39 import history_message_cap
+    current.history = current.history[-history_message_cap(
+        current.personality_variant
+    ):]
+    token_value = result.get("total_tokens")
+    current.last_total_tokens = (
+        token_value if type(token_value) is int and token_value >= 0 else None
+    )
     current.last_failure = ""
     return reply, "groq"
 
 
 def handle_groq_command(command: str, ai, *, emit=print) -> bool:
+    if command == "/groq-style" or command.startswith("/groq-style "):
+        return handle_groq_style_command(command, ai, emit=emit)
     if not (command == "/groq-mode" or command.startswith("/groq-mode ")):
         return False
     parts = command.split()
@@ -241,6 +249,8 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
              f"route={route}; model={model}; cloud_history_turns={len(current.history)//2}; "
              f"last_failure={current.last_failure or 'none'}; "
              f"social_flags={','.join(current.last_social_flags) or 'none'}; "
+             f"persona_variant={current.personality_variant}; "
+             f"last_tokens={current.last_total_tokens if current.last_total_tokens is not None else 'unknown'}; "
              "tidak mengubah izin tool.")
         return True
     if len(parts) != 2 or parts[1] not in ("on", "off", "reset"):
@@ -256,4 +266,47 @@ def handle_groq_command(command: str, ai, *, emit=print) -> bool:
                  "Gunakan /groq-mode off untuk menghentikan.")
     except ValueError as exc:
         emit("[Satou] " + str(exc))
+    return True
+
+
+
+def handle_groq_style_command(command: str, ai, *, emit=print) -> bool:
+    """Trusted terminal-only opt-in. Model text cannot invoke slash routing."""
+    if not (command == "/groq-style" or command.startswith("/groq-style ")):
+        return False
+    from satou.core.groq_personality_ab_h39 import normalize_variant
+    parts = command.split()
+    current = state(ai)
+    if len(parts) == 1 or parts == ["/groq-style", "status"]:
+        emit("[Satou] A/B/C Groq persona=" + current.personality_variant
+             + "; cloud_history_turns=" + str(len(current.history) // 2)
+             + "; enabled=" + str(bool(getattr(
+                 ai.settings, "groq_personality_ab_enabled", False))).lower()
+             + "; mode=" + ("groq" if current.active else "inactive"))
+        return True
+    if len(parts) != 2:
+        emit("[Satou] Format: /groq-style [A|B|C|status]")
+        return True
+    if not getattr(ai.settings, "groq_personality_ab_enabled", False):
+        emit("[Satou] A/B/C tidak aktif. Set SATOU_GROQ_PERSONA_AB_ENABLED=true.")
+        return True
+    if not current.active:
+        emit("[Satou] Aktifkan /groq-mode on terlebih dahulu.")
+        return True
+    try:
+        variant = normalize_variant(parts[1])
+    except ValueError:
+        emit("[Satou] Format: /groq-style [A|B|C|status]")
+        return True
+    current.personality_variant = variant
+    # Switching is not a model instruction. Clear prior consented cloud
+    # conversation so compared variants never inherit each other's state.
+    current.history.clear()
+    current.last_total_tokens = None
+    current.last_social_flags = ()
+    current.last_failure = ""
+    current.cooldown_until = 0.0
+    emit("[Satou] Groq A/B/C persona=" + variant
+         + "; riwayat cloud sementara dibersihkan untuk perbandingan adil. "
+         "Semua pesan teks yang lolos Privacy Gateway tetap dikirim ke Groq.")
     return True
