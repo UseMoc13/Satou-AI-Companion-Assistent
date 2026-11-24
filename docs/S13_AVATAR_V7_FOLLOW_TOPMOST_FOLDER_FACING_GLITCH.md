@@ -20,6 +20,47 @@ window/icon landing all passed their manual checks. Do **not** regress these.
 6. **Independent random micro-glitch:** Settings → Random Events → **MICRO GLITCH · IDLE & DUDUK** has a separate enable switch (default ON), interval (6–120s, default 24s), and chance (0–100%, default 45%). Idle uses native `glitch.png`; seated perch uses `perch_glitch.png`. An ~670ms cosmetic overlay is drawn **without calling SetScenePose** or altering landing, window anchors, taskbar/dock seating, gravity or floating lock. The old random walking, teleport and pose scheduler remains OFF by default.
 7. **Settings migration and smoke:** V6 JSON lacking the new glitch fields gets V7 defaults without wiping existing pose/shadow preferences. Existing concise one-line smoke output remains. Additional pure tests check translated seat anchors, both titlebar ends, mirrored facing/blink policy, preference bounds, migration and independent glitch timing.
 
+## V7 smoke hotfix and uploaded sprite audit (2026-11-25)
+
+Owner's Windows check: main `Satou.Desktop.csproj` **built successfully**,
+but the separate smoke project failed with **CS0165** at
+`Program.cs(172,8)` (`fixedSeatB`). The cause was a `TrySeat(... out Point)`
+assignment on the right side of short-circuit `&&` and then reading the
+variable outside that expression. Both moving-window and left/right-edge
+pairs are now evaluated independently. **This was a smoke-source issue,
+not an application build failure.** The same V7 branch is updated; pull
+the branch rather than creating another one.
+
+The user-supplied `sprites.zip` was inspected directly. It contains **53
+PNG assets** (with one enclosing `sprites/` folder). Confirmed native
+perch frame sizes:
+
+| Clip | Sheet dimension | Frames | Frame width |
+|---|---|---:|---:|
+| perch / perch_flipped | 11760 x 384 | 60 | 196 |
+| perch_blink / perch_blink_flipped | 1568 x 384 | 8 | 196 |
+| perch_talk / perch_talk_flipped | 11760 x 384 | 60 | 196 |
+| perch_music / perch_music_flipped | 11760 x 384 | 60 | 196 |
+| perch_glitch / perch_glitch_flipped | 2880 x 384 | 10 | 288 |
+
+Visual/pixel comparison of the supplied first frames confirms
+`*_flipped.png` changes the design but is **not horizontally
+mirrored** relative to its companion art; the GDI `flipHorizontal`
+transform must still be applied to face left. Optional alternate clip
+mapping and safe fallbacks were expanded accordingly; the legacy
+basic strips remain usable if any alternate is absent.
+
+**Assets are user-provided and remain local.** The desktop loader expects
+`workspace/avatar/packs/capri-desktop/third_party/capri-desktop/assets/sprites`.
+Uploading a ZIP to ChatGPT does **not** install assets on the user's
+Windows filesystem. If transferring them locally, make a backup of the
+existing sprite folder before replacing any files. No copyrighted PNG
+bytes were committed to the source branch.
+
+The new Windows smoke rerun is still pending; no fabricated PASS count.
+
+---
+
 ## Windows test (short terminal)
 
 From the project root on the owner's Windows machine:
