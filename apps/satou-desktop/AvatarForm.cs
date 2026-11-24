@@ -3633,8 +3633,7 @@ public sealed class AvatarForm : Form
                 if (dragMoved)
                     capriGravity.Release(Location, Size,
                         Screen.FromControl(this).Bounds,
-                        Environment.TickCount64, sceneRandom.NextDouble(),
-                        wasFloating: dragWasFloating);
+                        Environment.TickCount64, sceneRandom.NextDouble());
                 else if (dragWasFloating) capriGravity.LockFloating();
             }
             dragWasFloating = false;
@@ -3667,8 +3666,10 @@ public sealed class AvatarForm : Form
         else if (sceneWindow != IntPtr.Zero) RememberWindowAnchor();
         if (CapriPhysicsActive && scenePose == "idle")
         {
-            if (dragWasFloating) capriGravity.LockFloating();
-            else if (dragMoved) capriGravity.BeginFall(Environment.TickCount64);
+            // Lost capture without mouse-up still ends a real drag.
+            // Only a stationary click may preserve the old floating lock.
+            if (dragMoved) capriGravity.BeginFall(Environment.TickCount64);
+            else if (dragWasFloating) capriGravity.LockFloating();
         }
         dragWasFloating = false;
         EnsureTopmost(force: true);
