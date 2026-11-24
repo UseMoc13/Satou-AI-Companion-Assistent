@@ -1,3 +1,14 @@
+## H39-B3.28b — Explicit fixed public concepts (2026-11-24; Windows QA pending)
+
+The owner has validated H39-B3.28a on Windows: offline fixture **9/9**, feature tests **12/12**, all H39 **293/293**, H21 full **2684 tests (2 skipped)** all PASS. Live Satou produced Qwen-local replies for `Apa itu screenshot?` and `Bagaimana cara kerja kamera?` and Groq for `Halo Satou.`. `/groq-intent status` counted exactly 2 conceptual keyword denials and 1 ordinary chat. This confirms the shadow classification works; it does **not** authorize conceptual data upload.
+
+New experimental branch `feature/s13-h39b328b-explicit-public-concepts` adds a narrower opt-in mechanism for **four source-controlled public educational phrases**, separate from regex intent shadow. `SATOU_GROQ_PUBLIC_CONCEPT_ENABLED=true` plus manual `/groq-mode on` and `/groq-concept on` are required. Only exact canonical public question + fixed public Satou/Capri system text, with no history/tools/file data, passes the provider's new `public_concept=True` check; normal Groq privacy policy is unchanged. Requests with appended private data, real device access requests and ambiguous references still use local fallback. Concept replies are labeled `[groq-public-concept]`, do not enter cloud or SQLite memory, and follow existing cooldown/local fallback on 429/transport errors.
+
+New tests: `tests/test_h39b328b_explicit_public_concepts.py`; offline preview: `python -m scripts.preview_groq_public_concepts_h39`. Guidance: `docs/S13_H39B328B_EXPLICIT_PUBLIC_CONCEPTS.md`. **Branch has not been verified on Windows**, no live concept success is claimed, and no broader free-text conceptual permission has been enabled. Existing H39 personality A remains default; B/C are still experimental.
+
+Next gate: local Windows focused/H39/full regression and limited live test with only public phrases; if passed, consider H39-B3.28c with per-request provenance and audited expanded educational classification, never promote the shadow regex directly into network authority.
+
+---
 ## H39-B3.28a — Privacy & Intent Gateway SHADOW (2026-11-24; Windows QA pending)
 
 The owner validated branch H39-B3.27f (76/76 focused, 281/281 H39, 2672 H21 full with 2 skipped, all pass). Satou A/B/C second live test found A comparatively less repetitive but still generic; B/C each continued offering menus or unsolicited help. Anonymous QA aggregation worked: A had no detected categories (not necessarily natural), B four categories, C three. Four-turn provider token sums: A 1125, B 1286, C 1365. **Keep A default** pending additional Satou/Capri human review; do not mistake token counts for speed benchmarks.
