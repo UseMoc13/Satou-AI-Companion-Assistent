@@ -1240,7 +1240,9 @@ def main():
                 if ((current_groq.active or current_groq.local_only)
                         and not text.startswith(("!local ", "!fast ", "!cloud "))):
                     if current_groq.active:
-                        answer, backend = process_typed_turn(ai, text)
+                        answer, backend = process_typed_turn(
+                            ai, text, trusted_terminal=True,
+                        )
                     else:
                         answer, backend = process_local_only_turn(ai, text)
                     print(f'\n{s.name} [{backend}] > {answer}')
