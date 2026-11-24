@@ -1425,6 +1425,10 @@ public sealed class AvatarForm : Form
             (pose is "sleep" or "wake" or "dance" or "glitch"));
         if (pose == "perch" || pose == "laydown")
             sceneSeated = true;
+        if (pose == "perch" && sceneSeated)
+            lastFacingDirection = behaviorPreferences.CapriPerchFacingMode switch {
+                1 => -1, 2 => 1, _ => lastFacingDirection
+            };
         scenePose = pose;
         scenePoseAmbient = ambient;
         if (pose == "dangle") sceneOnTaskbar = false;
@@ -4036,9 +4040,28 @@ public sealed class AvatarForm : Form
                     {
                         long poseAge = Math.Max(0L,
                             (restOcclusionPaused ? restSuppressedAt : now) - scenePoseStartedAt);
+                        // Left-facing perch sprites are not truly left in
+                        // the original asset; mirror the image in GDI.
+                        bool leftPerch = lastFacingDirection == -1;
+                        if (scenePose == "perch" && voicePhase == "idle" &&
+                            poseAge > 1200 && poseAge % 6400L < 255L)
+                        {
+                            string blinking = leftPerch &&
+                                desktopAnimations.HasClip("perch_blink_flipped")
+                                ? "perch_blink_flipped" : "perch_blink";
+                            if (desktopAnimations.HasClip(blinking))
+                            {
+                                poseClip = blinking;
+                                poseAge %= 6400L;
+                            }
+                        }
                         int poseHeight = ClipDisplayHeight(poseClip, scenePose);
-                        bool flipPose = AvatarWalkController.FlipStanding(lastFacingDirection);
-                        int? frame = poseClip == "perch_blink" ? 4 : null;
+                        bool flipPose = poseClip.StartsWith("perch",
+                            StringComparison.Ordinal) ? leftPerch
+                            : AvatarWalkController.FlipStanding(lastFacingDirection);
+                        int? frame = scenePose == "sleep" &&
+                            (poseClip == "perch_blink" ||
+                             poseClip == "perch_blink_flipped") ? 4 : null;
                         painted = desktopAnimations.Draw(g, poseClip, poseAge,
                             poseHeight, Width, Height,
                             flipHorizontal: flipPose, holdFrame: frame);
