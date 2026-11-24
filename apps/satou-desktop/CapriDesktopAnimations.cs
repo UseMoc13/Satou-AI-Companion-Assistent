@@ -204,7 +204,6 @@ internal sealed class CapriDesktopAnimations : IDisposable
     {
         if (!CapriShadowStyle.Valid(colorHex, opacity, layers) || opacity == 0)
             return false;
-        Color tint = CapriShadowStyle.ParseColor(colorHex);
         for (int layer = layers - 1; layer >= 0; layer--)
         {
             Point offset = CapriGravityMotion.ShadowTrail(now, floating, layer);
@@ -212,17 +211,11 @@ internal sealed class CapriDesktopAnimations : IDisposable
                 originalDest.X + offset.X, originalDest.Y + offset.Y,
                 originalDest.Width, originalDest.Height);
             using var attributes = new ImageAttributes();
-            // Zero source RGB; inject the selected color while retaining
-            // each PNG pixel's original alpha as the silhouette mask.
-            attributes.SetColorMatrix(new ColorMatrix
-            {
-                Matrix00 = 0, Matrix11 = 0, Matrix22 = 0,
-                Matrix33 = CapriShadowStyle.LayerOpacity(opacity, layer),
-                Matrix40 = tint.R / 255f,
-                Matrix41 = tint.G / 255f,
-                Matrix42 = tint.B / 255f,
-                Matrix44 = 1f
-            }, ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
+            // Source alpha remains the mask. Tint and opacity share the
+            // exact matrix used by pixel-level WinForms smoke tests.
+            attributes.SetColorMatrix(
+                CapriShadowStyle.TintMatrix(colorHex, opacity, layer),
+                ColorMatrixFlag.Default, ColorAdjustType.Bitmap);
             var saved = g.Save();
             try
             {
