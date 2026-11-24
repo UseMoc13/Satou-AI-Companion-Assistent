@@ -734,10 +734,27 @@ class Assistant:
             companion_enabled=getattr(self.settings, "companion_enabled", True),
         )
 
-    def _system_prompt(self, context):
+    def _social_runtime_active(self, prompt, backend):
+        from satou.core.personality_runtime import experimental_social_mode
+        return experimental_social_mode(self.settings, prompt, backend)
+
+    def _local_sampling_kwargs(self, prompt, backend):
+        # Keep existing provider call signatures when experiment is disabled,
+        # or when handling tools, private requests, cloud, or technical tasks.
+        if not self._social_runtime_active(prompt, backend):
+            return {}
+        from satou.core.personality_runtime import sampling_for_social
+        return {"sampling_options": sampling_for_social(self.settings.character_id)}
+
+    def _system_prompt(self, context, *, prompt="", backend=""):
         character_id = getattr(self.settings, "character_id", "")
         assistant_enabled = getattr(self.settings, "assistant_enabled", True)
         companion_enabled = getattr(self.settings, "companion_enabled", True)
+        if self._social_runtime_active(prompt, backend):
+            from satou.core.personality_runtime import companion_first_prompt
+            return companion_first_prompt(
+                self.settings.name, context, character_id=character_id,
+            )
         if not (assistant_enabled and companion_enabled):
             return system_prompt(self.settings.name, context, character_id=character_id,
                                  assistant_enabled=assistant_enabled, companion_enabled=companion_enabled)
@@ -854,8 +871,9 @@ class Assistant:
             prompt, backend, initiative_plan, unmodified=prompt == text.strip())
         from satou.memory.dialogue_intent import compatible_initiative_guidance
         initiative_hint = compatible_initiative_guidance(prompt, initiative_plan)
-        msgs = [{'role':'system','content':self._system_prompt(context) + dialogue_hint
-                 + initiative_hint + natural_hint}]
+        msgs = [{'role':'system','content':self._system_prompt(
+            context, prompt=prompt, backend=backend
+        ) + dialogue_hint + initiative_hint + natural_hint}]
         knowledge = self._knowledge_context(prompt) if backend != 'cloud' and not scoped else ''
         if knowledge:
             msgs.append({'role':'system','content':knowledge})
@@ -867,14 +885,21 @@ class Assistant:
                 used_local_fallback = True
                 backend = 'chat'
                 local_context, prior, hint, fallback_scoped = self._model_turn_context(prompt, backend)
-                msgs = [{'role':'system','content':self._system_prompt(local_context) + hint}]
+                msgs = [{'role':'system','content':self._system_prompt(
+                    local_context, prompt=prompt, backend=backend
+                ) + hint}]
                 local_knowledge = '' if fallback_scoped else self._knowledge_context(prompt)
                 if local_knowledge:
                     msgs.append({'role':'system','content':local_knowledge})
                 msgs += prior + [{'role':'user','content':prompt}]
         if backend != 'cloud':
             model = self.settings.fast_model if backend == 'fast' else chat_model_for(self.settings)
-            answer = self.local.chat(model, msgs, num_ctx=self.settings.num_ctx, max_tokens=self.settings.max_tokens, keep_alive=self.settings.keep_alive)
+            answer = self.local.chat(
+                model, msgs, num_ctx=self.settings.num_ctx,
+                max_tokens=self.settings.max_tokens,
+                keep_alive=self.settings.keep_alive,
+                **self._local_sampling_kwargs(prompt, backend),
+            )
             if self.settings.profile:
                 stats = self.local.last_stats
                 convert = lambda key: stats.get(key, 0) / 1_000_000_000
@@ -1005,9 +1030,9 @@ class Assistant:
         from satou.memory.dialogue_intent import compatible_initiative_guidance
         initiative_hint = compatible_initiative_guidance(prompt, initiative_plan)
         msgs = [
-            {'role': 'system', 'content': self._system_prompt(context)
-             + dialogue_hint + initiative_hint
-             + natural_hint},
+            {'role': 'system', 'content': self._system_prompt(
+                context, prompt=prompt, backend=backend
+            ) + dialogue_hint + initiative_hint + natural_hint},
             {'role': 'system', 'content': VOICE_NATURALNESS_RULE},
         ]
         if getattr(self.settings, "character_id", "") in {"satou", "capri"}:
@@ -1045,7 +1070,9 @@ class Assistant:
                 backend = "chat"
                 local_context, prior, hint, fallback_scoped = self._model_turn_context(prompt, backend)
                 msgs[0] = {'role': 'system', 'content':
-                           self._system_prompt(local_context) + hint}
+                           self._system_prompt(
+                               local_context, prompt=prompt, backend=backend
+                           ) + hint}
                 local_knowledge = '' if fallback_scoped else self._knowledge_context(prompt)
                 if local_knowledge:
                     msgs.insert(-1, {'role': 'system', 'content': local_knowledge})
@@ -1066,7 +1093,8 @@ class Assistant:
                         enabled=concise_budget,
                     )
                 ),
-                keep_alive=self.settings.keep_alive, cancel=cancel
+                keep_alive=self.settings.keep_alive, cancel=cancel,
+                **self._local_sampling_kwargs(prompt, backend),
             )
             try:
                 for part in iterator:
