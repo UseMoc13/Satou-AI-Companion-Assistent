@@ -68,7 +68,7 @@ internal static class CapriShadowStyle
 
     internal static Point TrailOffset(long now, int layer,
         int offsetX, int offsetY) {
-        Point trailing = CapriGravityMotion.ShadowTrail(now, floating: true, layer);
+        Point trailing = CapriGravityMotion.ShadowTrail(now, true, layer);
         return new Point(offsetX + trailing.X, offsetY + trailing.Y);
     }
 
