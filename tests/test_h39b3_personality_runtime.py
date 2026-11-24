@@ -198,6 +198,38 @@ class H39B3RuntimeTests(unittest.TestCase):
             evaluate_character_dialogue(provider=None, model="gemma3:4b",
                                         turns=(), runtime_mode="invalid")
 
+    def test_compare_cli_runs_same_synthetic_cases_in_both_modes(self):
+        provider = SimpleNamespace(
+            base_url="http://127.0.0.1:11434",
+            installed_model=lambda model: model,
+        )
+        def fake_review(*, turns, runtime_mode, **_):
+            return [
+                {"turn": turn, "response": "Respons " + runtime_mode + ".",
+                 "latency_ms": 10.0, "backend": "chat",
+                 "check_passed": True}
+                for turn in turns
+            ]
+        output = []
+        with patch("scripts.evaluate_companion_quality_h39.ReviewOllama",
+                   return_value=provider), patch(
+            "scripts.evaluate_companion_quality_h39.evaluate_character_dialogue",
+            side_effect=fake_review
+        ) as evaluate:
+            self.assertEqual(main(
+                ["--live-local", "--compare-runtime", "--model", "gemma3:4b",
+                 "--pairs", "1"], emit=output.append
+            ), 0)
+        self.assertEqual(
+            [call.kwargs["runtime_mode"] for call in evaluate.call_args_list],
+            ["legacy", "experiment"],
+        )
+        self.assertEqual(
+            evaluate.call_args_list[0].kwargs["turns"],
+            evaluate.call_args_list[1].kwargs["turns"],
+        )
+        self.assertIn("Bandingkan capri", "\n".join(output))
+
     def test_compare_cli_preview_is_offline(self):
         output = []
         with patch("scripts.evaluate_companion_quality_h39.ReviewOllama") as model:
