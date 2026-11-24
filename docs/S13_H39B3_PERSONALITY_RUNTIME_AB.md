@@ -163,3 +163,83 @@ back without changing personality data.
 **Owner Windows rerun and naturalness comparison are still pending.**
 The previous A/B was one run, and no source-level test proves that
 `gemma3:4b` will stop using "Wah" in real conversation.
+
+
+## H39-B3 follow-up — second owner live conversation and full H21 regression
+
+Owner's next Windows test (24 Nov 2026) used the already updated
+`feature/s13-h39b3-personality-runtime` branch.
+
+- Focused H39-B3: **17/17 pass**; H39 overall **28/28 pass**.
+- H21 deep: **1 failure / 2,419 tests (2 skipped)**. The failing S13-C1
+  `test_normal_chat_injects_active_persona` expected the exact prompt marker
+  `Identitas karakter aktif: Capri`. Personality-first rendering had replaced
+  that wording. It is a real regression in a **prompt identity contract**,
+  not a SQLite or .NET failure.
+- Four-turn paired A/B: Capri legacy median **5,062ms**, 36 words, five
+  questions; experiment median **4,195ms**, 35.5 words, three questions.
+  Both had one generic interjection starter and an unsolicited-offer flag.
+  The experiment invented a current fictional "Unit 734" activity and
+  unsupported game lore. A/B output correctness and naturalness remain
+  unsatisfactory; modest latency benefit in one run is not proof.
+- Actual voice run had `SATOU_PERSONALITY_RUNTIME=experiment` and reported:
+  `halo` → personality-first; `kamu sedang apa` → personality-first;
+  `aku sedang bosan` → legacy; `sesuatu tentang game` → legacy.
+  This **identified the uncovered natural phrasing**, distinct from the
+  prior fixture's `aku lagi bosan` and `kalo game serunya main apa`.
+  Voice first audio took roughly 5.26–7.70 seconds for those turns.
+
+### Latest source corrections — await owner Windows validation
+
+1. **Classifier:** match `aku sedang bosan`, `sesuatu tentang game`,
+   `tentang game` and bounded similar short continuations. Continue
+   excluding screen terms, files, calendar, tool writes, multiline prompts,
+   credential contents and appended action clauses. Tested the regex patterns
+   against the supplied exact sentences without contacting Ollama.
+2. **Prompt compatibility:** restore the exact
+   `Identitas karakter aktif: Capri` marker **inside** the new
+   personality-first system prompt. Character identity is still application-
+   controlled; no old test was deleted or weakened.
+3. **Compact built-in social persona:** retain Capri's Project Capricorn
+   *fictional* identity, playful curiosity, warmth and modest slang without
+   injecting the entire Arasaka backstory into every casual greeting.
+   The detailed default persona remains available on the existing legacy
+   path, and **enabled user-authored styles remain authoritative** in the
+   experimental path. No user personality files were edited.
+4. **Accuracy:** discourage claims that Capri is currently processing data,
+   managing memories or running apps without a real tool result. On short
+   game replies, avoid invented game titles, popularity statistics and lore.
+   These are prompt instructions, **not enforcement**; manual review needed.
+5. **Evaluator:** add `CHAT_SEQUENCE_LATEST` and
+   `--conversation-latest` to replay *exactly* the four latest owner
+   messages in one synthetic session for both runtimes. Preserve previous
+   `--conversation` and `--recall` options. Review flags now detect
+   routine "Ada yang bisa aku bantu" greetings and unsupported "sedang
+   memproses beberapa data" claims.
+
+### Windows commands
+
+```powershell
+git pull --ff-only origin feature/s13-h39b3-personality-runtime
+
+# The original failing test and new targeted tests
+python -m unittest discover -s tests -p "test_character_session_s13_c1.py" -v
+python -m unittest discover -s tests -p "test_h39b3*.py" -v
+python -m unittest discover -s tests -p "test_h39*.py" -v
+python -m scripts.run_h21_validation --mode full --deep
+
+# First run 4+4 exact synthetic turns (Ollama local; no private chat history)
+python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b --conversation-latest --compare-runtime
+
+# Optionally compare the original phrase variants
+python -m scripts.evaluate_companion_quality_h39 --live-local --model gemma3:4b --conversation --compare-runtime
+
+# Verify experiment is enabled before voice/manual test
+python -c "from satou.settings import Settings; print(Settings().personality_runtime_mode)"
+python main.py --voice --avatar --character capri
+```
+
+**Acceptance remains pending.** A unit-test pass confirms source contracts,
+not quality. Do not start H39-C until the owner verifies that all four live
+turns use the new prompt, the S13 legacy test passes, the AI stops inventing
+ongoing computer activity, and factual/game answers remain grounded.
