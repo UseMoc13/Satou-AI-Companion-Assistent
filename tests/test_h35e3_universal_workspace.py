@@ -65,7 +65,7 @@ class BrowserToolWorkspaceContracts(unittest.TestCase):
         self.assertIn("SendTypedChat", self.avatar)
         self.assertIn("ApplyChatResult", self.avatar)
         self.assertNotIn("Process.Start(", self.terminal)
-        self.assertNotIn("cmd.exe", self.terminal)
+        self.assertNotIn("System.Diagnostics.Process", self.terminal)
         self.assertNotIn("SqliteConnection", self.terminal)
 
     def test_existing_productivity_ipc_not_bypassed(self):
