@@ -250,6 +250,52 @@ internal sealed class SettingsForm : Form
             (p, v) => p with { TransitRibbonFleckDensity = v });
     }
 
+    private static readonly string[] CapriRecallLandingModes = {
+        "normal", "floating", "dock-seat"
+    };
+    private readonly List<ComboBox> capriRecallLandingEditors = new();
+    private bool syncingCapriRecallLanding;
+
+    private void SyncCapriRecallLanding()
+    {
+        if (syncingCapriRecallLanding) return;
+        syncingCapriRecallLanding = true;
+        try
+        {
+            int index = Array.IndexOf(CapriRecallLandingModes,
+                getBehavior().CapriRecallLanding);
+            if (index < 0) index = 0;
+            foreach (var editor in capriRecallLandingEditors)
+                if (!editor.IsDisposed && editor.SelectedIndex != index)
+                    editor.SelectedIndex = index;
+        }
+        finally { syncingCapriRecallLanding = false; }
+    }
+
+    private void AddCapriRecallLandingEditor(FlowLayoutPanel panel)
+    {
+        var choice = MakeChoice(new[] {
+            "Normal · jatuh mengikuti gravity",
+            "Floating · mengambang dekat dock",
+            "Dock Seat · langsung duduk di atas dock"
+        }, Math.Max(0, Array.IndexOf(CapriRecallLandingModes,
+            getBehavior().CapriRecallLanding)));
+        capriRecallLandingEditors.Add(choice);
+        choice.SelectedIndexChanged += (_, _) =>
+        {
+            if (syncingCapriRecallLanding || choice.SelectedIndex < 0) return;
+            string mode = CapriRecallLandingModes[choice.SelectedIndex];
+            if (getBehavior().CapriRecallLanding != mode)
+                setBehavior(getBehavior() with { CapriRecallLanding = mode });
+            SyncCapriRecallLanding();
+        };
+        panel.Controls.Add(SettingRow("Posisi setelah summon / recall",
+            "Normal: gravity lama. Floating: diam mengambang sampai aksi berikutnya. "
+            + "Dock Seat: duduk dan mengikuti dock; jika dock/perch tidak tersedia, "
+            + "fallback mengambang. Khusus Capri Modern dengan gravity aktif.",
+            choice, 118));
+    }
+
     private void AddCapriTransitPreview(FlowLayoutPanel panel)
     {
         var preview = MakeButton("Uji efek (teleport acak)",
@@ -2417,6 +2463,7 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("CAPRI · DOCK / TELEPORT", 30, true));
         AddCapriTransitEditor(panel);
+        AddCapriRecallLandingEditor(panel);
         AddCapriTransitPreview(panel);
 
         panel.Controls.Add(TextLine(
@@ -2451,6 +2498,7 @@ internal sealed class SettingsForm : Form
         // actual CapriDesktop TransitCapriStyle used by dock and scenes.
         panel.Controls.Add(TextLine("CAPRI · TELEPORT & RECALL FX", 30, true));
         AddCapriTransitEditor(panel);
+        AddCapriRecallLandingEditor(panel);
         AddCapriRibbonControls(panel);
         AddCapriTransitPreview(panel);
         var controls = new List<(NumericUpDown Editor, Func<BehaviorPreferences, int> Read)>();
