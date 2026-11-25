@@ -47,7 +47,9 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["perch_talk"] = new("perch_talk.png", 60, 30, true, 196, 60, 1),
             ["perch_talk_flipped"] = new("perch_talk_flipped.png", 60, 30, true, 196, 60, 1),
             ["perch_arrive"] = new("perch_arrive.png", 14, 15, false, 288),
+            ["perch_arrive_flipped"] = new("perch_arrive_flipped.png", 14, 15, false, 288),
             ["perch_leave"] = new("perch_leave.png", 12, 15, false, 288),
+            ["perch_leave_flipped"] = new("perch_leave_flipped.png", 12, 15, false, 288),
             ["perch_glitch"] = new("perch_glitch.png", 10, 15, false, 288),
             ["perch_glitch_flipped"] = new("perch_glitch_flipped.png", 10, 15, false, 288),
             ["perch_blink_glitch"] = new("perch_blink_glitch.png", 8, 12, false, 196, 8, 1),
@@ -57,6 +59,11 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["glitch"] = new("glitch.png", 10, 15, false),
             ["laydown"] = new("laydown.png", 60, 30, true, 372, 60, 1, 250),
             ["laydown_talk"] = new("laydown_talk.png", 60, 30, true, 372, 60, 1, 250),
+            // Source desktop sheet: 12 frames, one row, 440x250 cells.
+            // There is no laydown_arrive source strip: its last-phase
+            // accent uses the separate laydown_glitch art instead.
+            ["laydown_leave"] = new("laydown_leave.png", 12, 15, false, 440, 12, 1, 250),
+            ["laydown_leave_flipped"] = new("laydown_leave_flipped.png", 12, 15, false, 440, 12, 1, 250),
             ["laydown_glitch"] = new("laydown_glitch.png", 10, 15, false, 440, 10, 1, 250),
             ["laydown_glitch_flipped"] = new("laydown_glitch_flipped.png", 10, 15, false, 440, 10, 1, 250),
             ["laydown_blink_glitch"] = new("laydown_blink_glitch.png", 8, 12, false, 372, 8, 1, 250),
