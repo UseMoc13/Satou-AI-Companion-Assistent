@@ -4930,13 +4930,15 @@ public sealed class AvatarForm : Form
                 // A missing, finished, or temporarily unloaded one-shot
                 // MUST NOT reveal the upright standing sprite for a frame
                 // while the physics seat still owns this pose.
-                if (!painted && sceneSeated &&
-                    scenePose is ("perch" or "laydown"))
+                if (!painted && sceneSeated && scenePose != "idle")
                 {
+                    // Includes transient seated wake/glitch/dance: never
+                    // expose standing art while a seat owns the silhouette.
+                    string seatedFamily = SurfacePose;
                     string basePose = CapriPerchFacingPolicy.SourceClip(
-                        scenePose, lastFacingDirection, desktopAnimations.HasClip);
+                        seatedFamily, lastFacingDirection, desktopAnimations.HasClip);
                     painted = desktopAnimations.Draw(g, basePose, 0,
-                        ClipDisplayHeight(basePose, scenePose), Width, Height,
+                        ClipDisplayHeight(basePose, seatedFamily), Width, Height,
                         flipHorizontal: CapriPerchFacingPolicy.FlipPerch(
                             lastFacingDirection), holdFrame: 0);
                 }
