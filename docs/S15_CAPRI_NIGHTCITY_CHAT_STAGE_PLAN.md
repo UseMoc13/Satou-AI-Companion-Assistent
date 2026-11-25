@@ -2,6 +2,16 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Validated baseline — 25 November 2026 (C2.3 accepted on Windows)
+The owner confirmed the C2.3 hover placement is now correct across idle, perch and laydown. Preserve these facts during C3/C4:
+- Capri hover contains **three icon-only buttons**: Chat, All Chat, and Mic. Compact chrome **126×38px**; uses `DockVisualStyle` palette (`capricorn` magenta or `cyberchip` cyan), with chamfered industrial edges, no text labels, hover tooltips.
+- Hover is attached to native sprite **visible alpha bounds**, not `AvatarForm.Bounds`. `CapriDesktopAnimations.TryVisualScreenBounds` measures frame-0 alpha (threshold 12), caches by native clip, projects using sprite scale, standing/seat offset and facing; keeps base-pose anchor stable during blink/glitch. Equal **12px gap** above or below visible sprite; below preferred, above when working-area bottom is unavailable.
+- Pointer-outside hide defaults to **2 seconds** (range 1–15). Existing combined ChatPanel idle auto-hide defaults **25 seconds**, disabled at 0; response Answer box timeout is saved as **20 seconds** but not yet active (C4).
+- Capri Pose floating settings: chance `CapriFloatingReleaseChance=12%` (0–100), repeated releases `CapriFloatingRepeatDrops=3` (0 disables, max 10) within `CapriFloatingRepeatRadius=90px` (20–250) and 15 seconds. Releasing after an actual drag only checks floating if no surface snap; clicks don't reset floating lock.
+- Owner's prior C2.2 Windows build passed (one existing `SettingsForm.receiveFacts` warning), with **543 smoke checks passed**. C2.3 visual anchor was subsequently confirmed correct by the owner; no claim of a fresh smoke/build for C2.3.
+- Python voice still owns F9 recording. The Mic hover is currently a guidance action, **not** a second audio capture implementation.
+- Asset mapping contract remains `docs/capri_sprite_mapping.json` and `docs/CAPRI_DESKTOP_NATIVE_ASSET_CONTRACT.md`. Never reintroduce discarded sprite effects.
+
 ## C1 — reusable geometry (implemented)
 - `CapriChatPlacement.Hover`: centered above avatar; below if above is unavailable, clamped to the monitor work area.
 - `CapriChatPlacement.Composer`: same vertical placement, different gap; reserved for C3.
