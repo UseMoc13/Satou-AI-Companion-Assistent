@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current next phase — S15 C6.1 (implemented; Windows QA pending)
+
+New branch `feature/s15-c6-1-overlay-lifecycle-draft-stability` starts from accepted C5.7, leaving all bubble geometry and visual constants unchanged. It coordinates Quick Input, passive answer, hover toolbar, full ChatPanel, Settings and radial/emote menus; preserves **unsent drafts across dock-theme recreation**, but discards Capri-specific text/overlays when a managed character identity changes. Added pure policy smoke checks and a negative-X monitor geometry scenario. **Mic hover remains an F9 guidance button**: real voice bridge will be a separate C6.2 with explicit permission design. No model/provider changes.
+
+**Handoff and acceptance:** [S15_C6_1_OVERLAY_INTEGRATION_STABILITY.md](S15_C6_1_OVERLAY_INTEGRATION_STABILITY.md). Windows build, new smoke count and manual QA have not yet been confirmed for C6.1; this is **not** an owner-accepted milestone yet.
+
+---
+
 ## Accepted UI checkpoint — S15 C5.7 (26 November 2026)
 
 **Owner confirmed C5.7 safe/stable in the latest Windows visual test.** Preserve the accepted bottom-spacing fix (10px above/8px below text), measured compact height, small attached expand tab, 4-direction tail, justified newest paragraph, and Capri Settings behavior. This checkpoint supersedes the *Windows QA pending* status of C5.1–C5.7 in the historical stage notes below; those sections are retained as implementation history, not the current test verdict.
