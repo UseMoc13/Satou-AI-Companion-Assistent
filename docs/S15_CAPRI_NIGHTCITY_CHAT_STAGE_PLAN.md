@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current UI stabilization — S15 C6.2.2 (implemented; Windows QA pending)
+
+The owner reported **repeating angled border lines when resizing All Chat → Semua to a tall window**. C6.2.2 replaces the changing native clipped region of Capri's nested Night City answer panel with a fully cleared/repainted chamfered surface, adds resize invalidation for old/new dirty bounds, and shares pure geometry for frame corners. Target: only one border after every interactive enlarge/shrink, including empty-answer state and multiple monitors. **No All Chat Single/Semua behavioral changes, no accepted bubble styling changes, and no model/provider updates.**
+
+New branch: `feature/s15-c6-2-2-nightcity-resize-repaint-stability`. Test/rollback instructions: [S15_C6_2_2_NIGHTCITY_RESIZE_REPAINT_STABILITY.md](S15_C6_2_2_NIGHTCITY_RESIZE_REPAINT_STABILITY.md). Windows build/smoke/visual acceptance is still pending.
+
+---
+
 ## Current UI refinement — S15 C6.2.1 (implemented; Windows QA pending)
 
 On the Capri **All Chat** read-only viewer, a compact header button switches between **Single** (one answer, `< / >` paging) and **Semua** (all existing assistant answers in one vertically scrollable view). The button displays the *action* (Semua when in Single mode, Single when in Semua mode). Questions and input are never shown in All Chat. Selected page and unsent chat draft are preserved when toggling. Opening All Chat starts in Single mode. No changes to the trusted ChatPanel request stream, model routing, voice or owner-accepted C5.7 bubble.
