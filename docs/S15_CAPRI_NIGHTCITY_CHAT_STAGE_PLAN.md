@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current UI refinement — S15 C6.2.1 (implemented; Windows QA pending)
+
+On the Capri **All Chat** read-only viewer, a compact header button switches between **Single** (one answer, `< / >` paging) and **Semua** (all existing assistant answers in one vertically scrollable view). The button displays the *action* (Semua when in Single mode, Single when in Semua mode). Questions and input are never shown in All Chat. Selected page and unsent chat draft are preserved when toggling. Opening All Chat starts in Single mode. No changes to the trusted ChatPanel request stream, model routing, voice or owner-accepted C5.7 bubble.
+
+Implementation, smoke contracts and acceptance: [S15_C6_2_1_ALLCHAT_SINGLE_ALL_TOGGLE.md](S15_C6_2_1_ALLCHAT_SINGLE_ALL_TOGGLE.md). **No Windows build/smoke confirmation yet** for C6.2.1.
+
+---
+
 ## Current UI stage — S15 C6.2 (implemented; Windows QA pending)
 
 Following owner feedback that Chat and All Chat still looked like the old panel, the Capri ChatPanel now has **two distinct Night City presentations** sharing the exact same turns, request transport and permission logic:
