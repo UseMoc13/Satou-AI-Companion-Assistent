@@ -339,6 +339,30 @@ Verify(dockFirst && dockSecond &&
        !CapriDockSeatPolicy.RecentlyMoved(-1, 1200),
        "moving dock keeps its local seat and suppresses transient overlap");
 
+// V7.9.5: hybrid selection must vary but stay deterministic under a
+// controlled random roll. Unsupported dock landing safely floats.
+Verify(CapriRecallLandingPolicy.ValidMode("hybrid") &&
+    CapriRecallLandingPolicy.Effective("hybrid", true, true, true, .15) ==
+        "floating" &&
+    CapriRecallLandingPolicy.Effective("hybrid", true, true, true, .85) ==
+        "dock" &&
+    CapriRecallLandingPolicy.Effective("hybrid", true, false, true, .85) ==
+        "floating" &&
+    CapriRecallLandingPolicy.Effective("hybrid", false, true, true, .85) ==
+        "normal",
+    "hybrid landing mixes float and dock while rejecting unavailable supports");
+var fallQuick = new CapriGravityMotion();
+fallQuick.BeginFall(1000);
+int quickFeet = 100;
+quickFeet = fallQuick.NextFeet(1100, quickFeet);
+quickFeet = fallQuick.NextFeet(1200, quickFeet);
+Verify(quickFeet > 125 && fallQuick.Falling &&
+    fallQuick.FallStartedAt == 1000,
+    "faster gravity retains falling state and a stable dangle animation epoch");
+fallQuick.Land();
+Verify(!fallQuick.Falling && fallQuick.FallStartedAt == -1,
+    "landing clears falling art eligibility");
+
 // V7.9.4: recall landings are explicit, bounded, and anchored to dock.
 Verify(CapriRecallLandingPolicy.ValidMode("normal") &&
        CapriRecallLandingPolicy.ValidMode("floating") &&
@@ -1061,6 +1085,13 @@ try
     File.WriteAllText(BehaviorPreferences.PathFor(root), "{not-json");
     Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
         "corrupt behavior settings recover");
+    var hybridRecallPrefs = BehaviorPreferences.Default with {
+        CapriRecallLandingMode = "hybrid"
+    };
+    Verify(hybridRecallPrefs.Valid &&
+        BehaviorPreferences.Save(root, hybridRecallPrefs) &&
+        BehaviorPreferences.Load(root) == hybridRecallPrefs,
+        "hybrid recall mode survives restart and JSON validation");
     var dockRecallPrefs = BehaviorPreferences.Default with {
         CapriRecallLandingMode = "dock",
         TransitCapriStyle = "capri-ribbons",
