@@ -3274,6 +3274,7 @@ public sealed class AvatarForm : Form
         SpriteAssets? loaded = null;
         CapriVisualAssets? core = null;
         CapriDesktopAnimations? desktop = null;
+        CapriTeleportEffects? fxAssets = null;
         var report = "Missing Satou project root";
         if (root != null)
         {
@@ -3297,14 +3298,19 @@ public sealed class AvatarForm : Form
                     report += " | original Desktop animations available";
                 else
                     report += " | optional Desktop strips unavailable";
+                if (CapriTeleportEffects.TryOpen(root, out fxAssets))
+                    report += " | local form/disapires teleport FX ready";
             }
         }
         var old = spriteAssets;
         var oldCore = capriVisualAssets;
         var oldDesktop = desktopAnimations;
+        var oldFx = teleportEffects;
+        teleportAfterglowStartedAt = -1;
         spriteAssets = loaded;
         capriVisualAssets = core;
         desktopAnimations = desktop;
+        teleportEffects = fxAssets;
         spriteStatus = report;
         introStartedAt = reactionStartedAt = -1;
         desktopAnimationEpoch = Environment.TickCount64;
@@ -3312,6 +3318,7 @@ public sealed class AvatarForm : Form
         old?.Dispose();
         oldCore?.Dispose();
         oldDesktop?.Dispose();
+        oldFx?.Dispose();
         UpdateAnimationCadence();
         Invalidate();
     }
@@ -3326,6 +3333,7 @@ public sealed class AvatarForm : Form
         SpriteAssets? loaded = null;
         CapriVisualAssets? core = null;
         CapriDesktopAnimations? desktop = null;
+        CapriTeleportEffects? fxAssets = null;
         string report;
         if (id == AvatarPackStore.CorePackId)
         {
@@ -3343,13 +3351,18 @@ public sealed class AvatarForm : Form
                 report += " | original Desktop animations available";
             else
                 report += " | optional Desktop strips unavailable";
+            if (CapriTeleportEffects.TryOpen(root, out fxAssets))
+                report += " | local form/disapires teleport FX ready";
         }
         var old = spriteAssets;
         var oldCore = capriVisualAssets;
         var oldDesktop = desktopAnimations;
+        var oldFx = teleportEffects;
+        teleportAfterglowStartedAt = -1;
         spriteAssets = loaded;
         capriVisualAssets = core;
         desktopAnimations = desktop;
+        teleportEffects = fxAssets;
         introStartedAt = reactionStartedAt = -1;
         desktopAnimationEpoch = Environment.TickCount64;
         spriteStatus = report;
@@ -3359,6 +3372,7 @@ public sealed class AvatarForm : Form
         old?.Dispose();
         oldCore?.Dispose();
         oldDesktop?.Dispose();
+        oldFx?.Dispose();
         frame = 0;
         phaseStartedAt = Environment.TickCount64;
         UpdateAnimationCadence();
