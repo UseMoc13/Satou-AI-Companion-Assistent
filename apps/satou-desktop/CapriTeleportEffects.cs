@@ -118,6 +118,8 @@ internal sealed class CapriTeleportEffects : IDisposable
     {
         try
         {
+            // Reject junctions/symlinks in sprites/ and other/ as well.
+            if (LinkedDirectory(Path.GetDirectoryName(path)!)) return null;
             var file = new FileInfo(path);
             if (!file.Exists || file.Length is < 33 or > 12_000_000 ||
                 (file.Attributes & FileAttributes.ReparsePoint) != 0)
