@@ -2862,13 +2862,31 @@ internal sealed class SettingsForm : Form
             30, 360, 15, current.SceneIntervalSeconds,
             (p, v) => p with { SceneIntervalSeconds = v });
         Toggle("Teleport acak",
-            "Default OFF. Capri meninggalkan tempat lama dan muncul di koordinat aman.",
+            "Default OFF. Teleport memakai FX Capri yang dipilih, lalu berpindah "
+            + "ke permukaan atau layar yang dipilih secara acak.",
             current.SceneRandomTeleport,
             (p, v) => p with { SceneRandomTeleport = v });
-        Toggle("Perch pada jendela aplikasi",
-            "Default OFF. Hanya membaca posisi/batas jendela, bukan layar atau teks.",
-            current.SceneWindowPerch,
-            (p, v) => p with { SceneWindowPerch = v });
+        panel.Controls.Add(TextLine("TUJUAN TELEPORT ACAK", 30, true));
+        Toggle("Jendela aplikasi acak",
+            "Capri dapat teleport langsung duduk atau berbaring di bagian atas jendela "
+            + "yang valid. Hanya membaca batas jendela, tanpa konten layar.",
+            current.SceneWindowPerch && current.SceneTeleportToWindows,
+            (p, v) => p with {
+                SceneWindowPerch = v, SceneTeleportToWindows = v
+            });
+        Toggle("Taskbar",
+            "Capri dapat mendarat duduk atau berbaring di atas taskbar.",
+            current.SceneTeleportToTaskbar,
+            (p, v) => p with { SceneTeleportToTaskbar = v });
+        Toggle("Semua monitor",
+            "Pilih monitor tujuan acak dari seluruh layar aktif. "
+            + "Jika OFF, gunakan monitor tempat Capri sekarang.",
+            current.SceneTeleportAllMonitors,
+            (p, v) => p with { SceneTeleportAllMonitors = v });
+        panel.Controls.Add(TextLine(
+            "Jika tidak ditemukan permukaan yang valid, Capri memilih "
+            + "posisi bebas dan mengambang. Floating menggunakan idle "
+            + "dengan gravity lock, bukan sprite duduk di udara.", 100));
         panel.Controls.Add(TextLine("BOBOT EVENT ACAK", 30, true));
         panel.Controls.Add(TextLine("Bobot relatif 0–100, bukan persentase langsung. 0 menonaktifkan pilihan; bobot aktif dinormalisasi. Jika semua 0, hasil idle.", 90));
         Number("Lewati event / Idle", "Bobot 0–100.", 0, 100, 1, current.SceneWeightIdle, (p, v) => p with { SceneWeightIdle = v });
@@ -2880,12 +2898,18 @@ internal sealed class SettingsForm : Form
         Number("Teleport", "Bobot 0–100.", 0, 100, 1, current.SceneWeightTeleport, (p, v) => p with { SceneWeightTeleport = v });
         panel.Controls.Add(TextLine("BOBOT EVENT SETELAH TELEPORT", 30, true));
         panel.Controls.Add(TextLine("Bobot relatif 0–100, bukan persentase langsung. 0 menonaktifkan pilihan; bobot aktif dinormalisasi. Jika semua 0, hasil idle.", 90));
-        Number("Idle", "Bobot 0–100.", 0, 100, 1, current.SceneLandingIdle, (p, v) => p with { SceneLandingIdle = v });
+        Number("Idle", "Bobot 0–100; posisi bebas dengan gravitasi.", 0, 100, 1,
+            current.SceneLandingIdle, (p, v) => p with { SceneLandingIdle = v });
+        Number("Floating", "Bobot 0–100; posisi acak dan langsung melayang terkunci.",
+            0, 100, 1, current.SceneLandingFloating,
+            (p, v) => p with { SceneLandingFloating = v });
         Number("Glitch", "Bobot 0–100.", 0, 100, 1, current.SceneLandingGlitch, (p, v) => p with { SceneLandingGlitch = v });
         Number("Menari", "Bobot 0–100.", 0, 100, 1, current.SceneLandingDance, (p, v) => p with { SceneLandingDance = v });
         Number("Tidur", "Bobot 0–100.", 0, 100, 1, current.SceneLandingSleep, (p, v) => p with { SceneLandingSleep = v });
-        Number("Duduk", "Bobot 0–100.", 0, 100, 1, current.SceneLandingPerch, (p, v) => p with { SceneLandingPerch = v });
-        Number("Berbaring", "Bobot 0–100.", 0, 100, 1, current.SceneLandingLaydown, (p, v) => p with { SceneLandingLaydown = v });
+        Number("Duduk", "Bobot 0–100; jendela atau taskbar valid.",
+            0, 100, 1, current.SceneLandingPerch, (p, v) => p with { SceneLandingPerch = v });
+        Number("Berbaring", "Bobot 0–100; jendela atau taskbar valid.",
+            0, 100, 1, current.SceneLandingLaydown, (p, v) => p with { SceneLandingLaydown = v });
         panel.Controls.Add(TextLine("DURASI POSE", 30, true));
         Number("Tidur / Sleep (detik)",
             "5–600 detik. Berlaku untuk emote manual dan event acak.",
