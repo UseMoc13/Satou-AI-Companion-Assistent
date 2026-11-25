@@ -37,6 +37,17 @@ internal sealed class ChatPanel : Form
     private static readonly Color Muted = Color.FromArgb(157, 164, 179);
     private const int MaxVisibleTurns = 50;
 
+    // Presentation-only stream: current ChatPanel remains the sole owner
+    // of chat history, pending requests, and tool confirmation.
+    internal event Action<string, bool, bool>? CapriAnswerChanged;
+    private void PublishCapriAnswer(ChatTurn? turn)
+    {
+        if (characterName != "Capri" || turn == null) return;
+        string text = turn.Final ? turn.Answer :
+            turn.Partial.Length > 0 ? turn.Partial : "Menyiapkan jawaban…";
+        CapriAnswerChanged?.Invoke(text, turn.Final, turn.IsError);
+    }
+
     private List<ChatTurn> turns = new();
     private readonly Dictionary<string, List<ChatTurn>> characterTurns = new(StringComparer.Ordinal);
     private bool characterSwitchPending;
@@ -895,6 +906,7 @@ internal sealed class ChatPanel : Form
         }
         preview = "";
         elapsedRevealTicks = 0;
+        PublishCapriAnswer(turns[^1]);
         RenderConversation();
         FitWindow();
     }
@@ -937,6 +949,7 @@ internal sealed class ChatPanel : Form
         var turn = turns.FirstOrDefault(x => x.Id == id);
         if (turn == null || turn.Finished) return;
         turn.Partial = text;
+        if (turn == turns[^1]) PublishCapriAnswer(turn);
         if (showAll || currentPage == turns.IndexOf(turn))
         {
             RenderConversation(true);
@@ -1009,6 +1022,8 @@ internal sealed class ChatPanel : Form
             UpdateInputHint();
             if (Visible && ContainsFocus) input.Focus();
         }
+        PublishCapriAnswer(turns.FirstOrDefault(x => x.Id == requestId &&
+            x == turns.LastOrDefault()));
         RenderConversation(true);
         FitWindow();
     }
