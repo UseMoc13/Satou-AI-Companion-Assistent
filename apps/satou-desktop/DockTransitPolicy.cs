@@ -10,6 +10,17 @@ internal static class DockTransitPolicy
     internal static bool ValidStyle(string? v) =>
         v is "off" or "fade" or "electric" or "glitch" or
             "electric-glitch" or "capri-glitch" or "capri-rift";
+    // An Appearance selector for other packs must NOT change Capri.
+    // Keep the preference routing testable without a WinForms window.
+    internal static BehaviorPreferences WithStyle(BehaviorPreferences current,
+        string packId, string style)
+    {
+        if (!ValidStyle(style)) return current;
+        return packId == "capri-desktop"
+            ? current with { TransitCapriStyle = style }
+            : current with { TransitOtherStyle = style };
+    }
+
     internal static bool ValidScope(string? v) =>
         v is "all" or "summon-hide" or "recall";
     internal static bool ValidSpeed(string? v) =>
