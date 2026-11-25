@@ -1387,7 +1387,8 @@ internal sealed class ChatPanel : Form
             awaitingId = null;
             input.Enabled = !characterSwitchPending;
             UpdateInputHint();
-            if (Visible && ContainsFocus) input.Focus();
+            if (Visible && ContainsFocus && !(IsCapriPanel && capriHistoryView))
+                input.Focus();
         }
         PublishCapriAnswer(turns.FirstOrDefault(x => x.Id == requestId &&
             x == turns.LastOrDefault()));
@@ -1472,7 +1473,8 @@ internal sealed class ChatPanel : Form
         if (resizing || applyingSize || !Visible) return;
         var area = Screen.FromControl(this).WorkingArea;
         int width = Math.Max(MinimumSize.Width, Math.Min(preferences.Width, area.Width));
-        bool adaptive = preferences.SizeMode == "adaptive" && !showAll;
+        bool adaptive = preferences.SizeMode == "adaptive" && !showAll &&
+            !(IsCapriPanel && capriHistoryView);
         int height = adaptive && manualAdaptiveHold ? Height : preferences.Height;
         int scroll = conversation.ScrollOffset;
         applyingSize = true;
@@ -1559,7 +1561,8 @@ internal sealed class ChatPanel : Form
         Capture = false;
         anchorBottom = Bottom;
         bool vertical = (resizeEdges & 12) != 0;
-        bool adaptive = preferences.SizeMode == "adaptive" && !showAll;
+        bool adaptive = preferences.SizeMode == "adaptive" && !showAll &&
+            !(IsCapriPanel && capriHistoryView);
         if (adaptive && vertical) manualAdaptiveHold = true;
         preferences = preferences with {
             Width = Math.Clamp(Width, 330, 1100),
