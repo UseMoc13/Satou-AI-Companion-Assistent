@@ -609,6 +609,32 @@ Verify(!CapriNightCityFrameGeometry.RequiresNativeChildRegion(true) &&
            Rectangle.Empty, 8).Length == 0,
        "C6.2.2 Night City frame redraw geometry tracks current bounds on resize");
 
+// C6.3: keep the reading viewport stable across incremental All Chat
+// updates; follow new text only when the reader is already at the bottom.
+Verify(CapriHistoryViewportPolicy.ShouldFollowEnd(true, true, 0, 0) &&
+       CapriHistoryViewportPolicy.ShouldFollowEnd(true, true, 92, 100) &&
+       CapriHistoryViewportPolicy.ShouldFollowEnd(true, true, 100, 100) &&
+       !CapriHistoryViewportPolicy.ShouldFollowEnd(true, true, 50, 100) &&
+       !CapriHistoryViewportPolicy.ShouldFollowEnd(false, true, 100, 100) &&
+       !CapriHistoryViewportPolicy.ShouldFollowEnd(true, false, 100, 100),
+       "C6.3 only follow live combined answers when the reader was at the bottom");
+Verify(CapriHistoryViewportPolicy.RestoredOffset(true, 0, 260) == 260 &&
+       CapriHistoryViewportPolicy.RestoredOffset(false, 55, 260) == 55 &&
+       CapriHistoryViewportPolicy.RestoredOffset(false, 220, 70) == 70 &&
+       CapriHistoryViewportPolicy.RestoredOffset(false, -2, 0) == 0,
+       "C6.3 scroll restore clamps after changed answer height");
+var afterTrimAnswerPages = new[] { 0, 2, 4 };
+Verify(CapriAnswerHistoryPolicy.AfterRemovingOldest(-1) == -1 &&
+       CapriAnswerHistoryPolicy.AfterRemovingOldest(0) == 0 &&
+       CapriAnswerHistoryPolicy.AfterRemovingOldest(4) == 3 &&
+       CapriAnswerHistoryPolicy.ResolveSelection(afterTrimAnswerPages, 0) == 0 &&
+       CapriAnswerHistoryPolicy.ResolveSelection(afterTrimAnswerPages, 1) == 2 &&
+       CapriAnswerHistoryPolicy.ResolveSelection(afterTrimAnswerPages, 3) == 4 &&
+       CapriAnswerHistoryPolicy.ResolveSelection(afterTrimAnswerPages, 50) == 4 &&
+       CapriAnswerHistoryPolicy.ResolveSelection(afterTrimAnswerPages, -1) == 4 &&
+       CapriAnswerHistoryPolicy.ResolveSelection(Array.Empty<int>(), 7) == -1,
+       "C6.3 trimmed answers keep the nearest surviving page, not an unrelated latest answer");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
