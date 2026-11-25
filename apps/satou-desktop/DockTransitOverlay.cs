@@ -102,6 +102,7 @@ internal sealed class DockTransitOverlay : Form
     private readonly string style;
     private readonly BehaviorPreferences preferences;
     private readonly Color primary, secondary;
+    private readonly int effectSeed = Random.Shared.Next(1, int.MaxValue);
 
     private IntPtr memoryDc;
     private IntPtr dib;
@@ -215,7 +216,7 @@ internal sealed class DockTransitOverlay : Form
             painter.Clear(Color.Transparent);
             painter.CompositingMode = CompositingMode.SourceOver;
             DockTransitFx.Draw(painter, start, end, Math.Clamp(value, 0f, 1f),
-                style, preferences, primary, secondary);
+                style, preferences, primary, secondary, effectSeed);
             painter.Flush(FlushIntention.Sync);
 
             var position = new NativePoint(Left, Top);
