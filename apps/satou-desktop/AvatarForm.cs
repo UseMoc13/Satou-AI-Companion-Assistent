@@ -4615,7 +4615,8 @@ public sealed class AvatarForm : Form
                     // Preserve the artist's alternate *_flipped frames.
                     // The original V7 asset family still needs the GDI mirror.
                     string glitchArt = sceneSeated &&
-                        microGlitchClip.StartsWith("perch", StringComparison.Ordinal)
+                        (microGlitchClip.StartsWith("perch", StringComparison.Ordinal) ||
+                         microGlitchClip.StartsWith("laydown", StringComparison.Ordinal))
                         ? CapriPerchFacingPolicy.SelectRender(
                             microGlitchClip, lastFacingDirection,
                             desktopAnimations.HasClip).Clip
