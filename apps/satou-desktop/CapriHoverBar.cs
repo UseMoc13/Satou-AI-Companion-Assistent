@@ -25,9 +25,9 @@ internal sealed class CapriHoverBar : Form
         ShowInTaskbar = false;
         TopMost = true;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(184, 42);
+        ClientSize = new Size(126, 38);
         BackColor = palette.ShellBase;
-        Padding = new Padding(11, 8, 11, 7);
+        Padding = new Padding(9, 7, 9, 6);
         SetStyle(ControlStyles.AllPaintingInWmPaint |
             ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.ResizeRedraw, true);
@@ -42,17 +42,17 @@ internal sealed class CapriHoverBar : Form
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(row);
-        Add(row, 0, "◌", "Chat", openChat, "Buka chat");
-        Add(row, 1, "≡", "All", openAllChat, "Tampilkan semua chat");
-        Add(row, 2, "●", "Mic", microphone, "Panduan F9 untuk mikrofon");
+        Add(row, 0, "chat", openChat, "Buka chat");
+        Add(row, 1, "history", openAllChat, "Tampilkan semua chat");
+        Add(row, 2, "mic", microphone, "Panduan F9 untuk mikrofon");
         Resize += (_, _) => SetChromeRegion();
         SetChromeRegion();
     }
 
-    private void Add(TableLayoutPanel row, int column, string glyph,
-        string label, Action action, string hint)
+    private void Add(TableLayoutPanel row, int column, string icon,
+        Action action, string hint)
     {
-        var button = new NightActionButton(palette, glyph, label) {
+        var button = new NightActionButton(palette, icon) {
             Dock = DockStyle.Fill, Cursor = Cursors.Hand, TabStop = false,
             Margin = new Padding(2, 0, 2, 0),
             AccessibleName = hint,
@@ -124,17 +124,13 @@ internal sealed class CapriHoverBar : Form
     private sealed class NightActionButton : Button
     {
         private readonly DockVisualStyle palette;
-        private readonly string glyph;
-        private readonly string caption;
+        private readonly string icon;
         private bool hovered;
-        private readonly Font captionFont = new("Segoe UI", 8f, FontStyle.Bold);
-        private readonly Font glyphFont = new("Segoe UI Symbol", 9f);
 
-        internal NightActionButton(DockVisualStyle style, string icon, string text)
+        internal NightActionButton(DockVisualStyle style, string iconKind)
         {
             palette = style;
-            glyph = icon;
-            caption = text;
+            icon = iconKind;
             FlatStyle = FlatStyle.Flat;
             FlatAppearance.BorderSize = 0;
             UseVisualStyleBackColor = false;
@@ -169,29 +165,44 @@ internal sealed class CapriHoverBar : Form
             using var border = new Pen(palette.ButtonBorder, 1);
             e.Graphics.FillPath(brush, path);
             e.Graphics.DrawPath(border, path);
-            using var bright = new SolidBrush(hovered
-                ? palette.RailPrimary : palette.Text);
-            using var format = new StringFormat {
-                Alignment = StringAlignment.Center,
-                LineAlignment = StringAlignment.Center,
-                Trimming = StringTrimming.EllipsisCharacter
-            };
-            using var faint = new SolidBrush(palette.RailPrimary);
-            e.Graphics.FillRectangle(faint, 6, 4, Math.Max(4, Width - 12), 1);
-            int glyphWidth = 13;
-            var center = new Rectangle(2, 2, Width - 4, Height - 4);
-            var iconRect = new Rectangle(center.Left + 3, center.Top,
-                glyphWidth, center.Height);
-            var textRect = new Rectangle(iconRect.Right, center.Top,
-                Math.Max(1, center.Right - iconRect.Right - 2), center.Height);
-            e.Graphics.DrawString(glyph, glyphFont, bright, iconRect, format);
-            e.Graphics.DrawString(caption, captionFont, bright, textRect, format);
+            using var pen = new Pen(hovered ? palette.RailPrimary : palette.Text,
+                1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round,
+                LineJoin = LineJoin.Round };
+            using var accent = new SolidBrush(palette.RailPrimary);
+            e.Graphics.FillRectangle(accent, 5, 3, Math.Max(4, Width - 10), 1);
+            float cx = Width / 2f, cy = Height / 2f + 1;
+            if (icon == "chat")
+            {
+                using var bubble = new GraphicsPath();
+                bubble.AddArc(cx - 8, cy - 7, 6, 6, 180, 90);
+                bubble.AddArc(cx + 2, cy - 7, 6, 6, 270, 90);
+                bubble.AddArc(cx + 2, cy - 1, 6, 6, 0, 90);
+                bubble.AddArc(cx - 8, cy - 1, 6, 6, 90, 90);
+                bubble.CloseFigure();
+                e.Graphics.DrawPath(pen, bubble);
+                e.Graphics.DrawLines(pen, new[] {
+                    new PointF(cx - 3, cy + 5), new PointF(cx - 4, cy + 8),
+                    new PointF(cx + 1, cy + 5) });
+                e.Graphics.DrawLine(pen, cx - 4, cy - 2, cx + 4, cy - 2);
+                e.Graphics.DrawLine(pen, cx - 4, cy + 1, cx + 2, cy + 1);
+            }
+            else if (icon == "history")
+            {
+                e.Graphics.DrawRectangle(pen, cx - 8, cy - 8, 16, 16);
+                for (int i = -4; i <= 4; i += 4)
+                    e.Graphics.DrawLine(pen, cx - 4, cy + i, cx + 5, cy + i);
+                e.Graphics.DrawLine(pen, cx - 10, cy - 5, cx - 10, cy + 5);
+            }
+            else
+            {
+                e.Graphics.DrawArc(pen, cx - 4, cy - 9, 8, 13, 0, 180);
+                e.Graphics.DrawArc(pen, cx - 4, cy - 9, 8, 13, 180, 180);
+                e.Graphics.DrawArc(pen, cx - 7, cy - 4, 14, 14, 0, 180);
+                e.Graphics.DrawLine(pen, cx, cy + 10, cx, cy + 13);
+                e.Graphics.DrawLine(pen, cx - 4, cy + 13, cx + 4, cy + 13);
+            }
         }
 
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing) { captionFont.Dispose(); glyphFont.Dispose(); }
-            base.Dispose(disposing);
-        }
+        protected override void Dispose(bool disposing) => base.Dispose(disposing);
     }
 }
