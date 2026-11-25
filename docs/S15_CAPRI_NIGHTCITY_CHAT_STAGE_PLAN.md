@@ -15,7 +15,7 @@ The owner confirmed the C2.3 hover placement is now correct across idle, perch a
 ## C1 — reusable geometry (implemented)
 - `CapriChatPlacement.Hover`: centered on **visible sprite alpha bounds**, below by default; above near taskbar, clamped to working area.
 - `CapriChatPlacement.Composer`: same visual anchor and a consistent 12px gap; used by C3.
-- `CapriChatPlacement.Answer`: right of avatar by default, left when right cannot fit, safely clamped; reserved for C4.
+- `CapriChatPlacement.Answer`: **above the visible avatar silhouette** by default, below near the top edge, with a bubble tail pointing toward Capri (C4.1); clamped to monitor.
 - Geometry operates in screen pixels; no sprite animation state, tool access or audio code. Unit-like smoke tests cover edges.
 
 ## C2.1 — Night City hover refinement (implemented; pending Windows visual QA)
@@ -75,6 +75,17 @@ SettingsForm shows these controls in the Capri Night City Chat settings page onl
 - The composer is now **290×46**, a two-column `input | /` bar with the tool action only at the right edge. The input is 9pt, and the Night City chamfer/rail palette is unchanged.
 - `Enter` still submits through existing ChatPanel; `Esc` closes and draft-safe timeout still applies. Slash opens the existing tool menu and never bypasses permissions.
 - **C3.1 accepted by owner** on 25 Nov 2026: Windows desktop build succeeded with one unrelated `SettingsForm.receiveFacts` warning; **551 smoke checks passed**; compact layout was confirmed visually correct. This is the accepted baseline for C4.
+
+## C4.1 — compact square speech bubble (implemented; Windows QA pending)
+
+**User-defined reference:** small minimal square speech bubble above Capri with a short centered lower tail (`\\/`) pointing to the avatar, instead of a big rectangular mini-chat panel.
+
+- `CapriAnswerBox` is now a hand-painted Night City speech bubble with a chamfered square outline and integrated **14px triangular tail**; no header, no large toolbar, **no TextBox/scrollbar**.
+- Default anchor: `CapriChatPlacement.Answer` centers the bubble **6px above the visible sprite silhouette**. If it cannot fit above near the top of the monitor, the box drops below with the **tail pointing upwards** toward Capri; its bounds remain clamped to the monitor working area.
+- Bubble automatically sizes to fit its measured text, bounded by **168×58px minimum** and **250×132px maximum**. `CapriAnswerBubblePolicy.Measure` selects an appropriate width using injected text measurement, allowing deterministic smoke tests without GDI.
+- When content exceeds that limit: no scrolling. The visible text is truncated with **ellipsis**. During streaming, newer text replaces older text within the bounded bubble; a completed reply displays its beginning. Only in overflow state does the **↗ expand** button appear; it opens the existing All Chat history for the full message.
+- No separate text store, no tool permission changes, and **no change to the accepted C3.1 input or C2.3 hover**. The shared `ChatPanel.CapriAnswerChanged` source and C4 auto-hide policy remain intact (default 20 seconds after final answer).
+- Smoke tests assert the new above/below positioning, screen-edge clipping, width/height caps, truncation/expand state and latest-streamed-text behavior. Windows build + visual acceptance are not yet confirmed.
 
 ## C4 — square answer box (implemented; Windows QA pending)
 - `CapriAnswerBox`: separate **278×214px** read-only Night City reply surface with chamfered corners, a dock-theme rail, compact label and an **All Chat** history button. Uses `DockVisualStyle`; no new art, AI request transport, saved transcript or permissions.
