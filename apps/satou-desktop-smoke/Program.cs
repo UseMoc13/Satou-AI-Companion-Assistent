@@ -1666,141 +1666,14 @@ try
         "older lip timing preferences migrate with dock animation enabled");
 
 
-    // V7.7.4: the only optional source animation is the artist's
-    // 4x3 disapires.png, always BEHIND Capri and native transit.
-    Verify(CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (4, 3) &&
-           CapriTeleportFxPolicy.GuessGrid(256, 192) == (4, 3) &&
-           CapriTeleportFxPolicy.GuessGrid(1920, 1080) == (0, 0) &&
-           CapriTeleportFxPolicy.GuessGrid(0, 0) == (0, 0),
-           "disapires 4x3 source frames are recognized without an entire-sheet splash");
-    Verify(CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
-           CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "1x1") == (4, 3) &&
-           CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "bad") == (4, 3) &&
-           CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "70x1") == (4, 3) &&
-           CapriTeleportFxPolicy.Frame(12, 0f, false) == 0 &&
-           CapriTeleportFxPolicy.Frame(12, 0f, true) == 11 &&
-           CapriTeleportFxPolicy.Frame(12, .5f, false) == 6 &&
-           CapriTeleportFxPolicy.Frame(12, 1f, true) == 0,
-           "disapires 12-frame progression follows forward/reverse transit phases");
-
-    string visualAssets = Path.Combine(root, "workspace", "avatar",
-        "packs", "capri-desktop", "third_party", "capri-desktop", "assets");
-    string? savedDisapiresGrid = Environment.GetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID");
-    try
-    {
-        Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID", null);
-        Verify(!CapriTeleportEffects.TryOpen(root, out var noFx) && noFx == null,
-            "missing disapires does not block original native avatar");
-        string otherDir = Path.Combine(visualAssets, "other");
-        Directory.CreateDirectory(otherDir);
-        string disapiresPath = Path.Combine(otherDir, "disapires.png");
-        File.WriteAllBytes(disapiresPath,
-            new byte[] { 137, 80, 78, 71, 0, 0, 0 });
-        bool malformedLoaded = CapriTeleportEffects.TryOpen(root,
-            out var malformedFx, out string malformedDetails);
-        malformedFx?.Dispose();
-        Verify(!malformedLoaded && malformedFx == null &&
-               malformedDetails.Contains("disapires.png: invalid file size",
-                   StringComparison.Ordinal),
-            "damaged optional disapires reports a specific loader failure");
-
-        // Synthetic disapires sprite has 12 distinct frames, 4x3.
-        using (var testDisapires = new Bitmap(256, 192))
-        using (var draw = Graphics.FromImage(testDisapires))
-        {
-            for (int i = 0; i < 12; i++)
-            {
-                Color color = i == 0 ? Color.Lime :
-                    i == 11 ? Color.Cyan :
-                    Color.FromArgb(255, 16 + i * 12, 48, 128);
-                using var brush = new SolidBrush(color);
-                draw.FillRectangle(brush, (i % 4) * 64,
-                    (i / 4) * 64, 64, 64);
-            }
-            testDisapires.Save(disapiresPath,
-                System.Drawing.Imaging.ImageFormat.Png);
-        }
-        bool assetsLoaded = CapriTeleportEffects.TryOpen(root,
-            out var localFx, out string successfulDetails);
-        bool rendered = false;
-        if (localFx != null)
-        {
-            using (localFx)
-            using (var sample = new Bitmap(320, 400))
-            using (var graphics = Graphics.FromImage(sample))
-            {
-                rendered = localFx.Available && localFx.HasDisappears &&
-                    localFx.DisapiresFrameCount == 12 &&
-                    successfulDetails.Contains("grid=4x3 frames=12 OK",
-                        StringComparison.Ordinal);
-                graphics.Clear(Color.Transparent);
-                localFx.DrawTransitionBack(graphics, 0f, false, 200, 320, 400);
-                Color startFrame = sample.GetPixel(160, 250);
-                bool paintedStart = startFrame.A > 0;
-                graphics.FillRectangle(Brushes.Blue, 142, 235, 36, 30);
-                bool bodyAboveFx = sample.GetPixel(160, 250).ToArgb() ==
-                    Color.Blue.ToArgb();
-                graphics.Clear(Color.Transparent);
-                localFx.DrawTransitionBack(graphics, 0f, true, 200, 320, 400);
-                bool paintedReverse = sample.GetPixel(160, 250).A > 0;
-                graphics.Clear(Color.Transparent);
-                localFx.DrawAfterglowBack(graphics, 100, 200, 320, 400);
-                graphics.FillRectangle(Brushes.Blue, 142, 235, 36, 30);
-                bool afterglowBehind = sample.GetPixel(160, 250).ToArgb() ==
-                    Color.Blue.ToArgb();
-                rendered = rendered && paintedStart && bodyAboveFx &&
-                    paintedReverse && afterglowBehind;
-            }
-        }
-        Verify(assetsLoaded && rendered,
-            "disapires-only sprite renders behind Capri during exit/entry/afterglow");
-    }
-    finally
-    {
-        Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID",
-            savedDisapiresGrid);
-    }
-
-    // Inspect the real local disapires sheet when present. Unlike the
-    // previous form test, its presence is the only optional requirement.
-    DirectoryInfo? actualRepo = new DirectoryInfo(Directory.GetCurrentDirectory());
-    for (int depth = 0; actualRepo != null && depth < 12; depth++)
-    {
-        if (File.Exists(Path.Combine(actualRepo.FullName, "satou", "settings.py")))
-            break;
-        actualRepo = actualRepo.Parent;
-    }
-    if (actualRepo != null)
-    {
-        string realAssets = Path.Combine(actualRepo.FullName, "workspace",
-            "avatar", "packs", "capri-desktop", "third_party",
-            "capri-desktop", "assets");
-        string realDisapires = Path.Combine(realAssets, "other", "disapires.png");
-        bool hasRealDisapires = File.Exists(realDisapires);
-        bool localSpritesOk = CapriTeleportEffects.TryOpen(actualRepo.FullName,
-            out var loadedOriginalArt, out string spriteLoadDetails);
-        int realDisapiresFrames = loadedOriginalArt?.DisapiresFrameCount ?? 0;
-        loadedOriginalArt?.Dispose();
-        Console.WriteLine("[AVATAR FX] disapires.png: " +
-            (hasRealDisapires ? "found" : "MISSING") +
-            ", frames=" + realDisapiresFrames);
-        Console.WriteLine("[AVATAR FX] load details: " + spriteLoadDetails);
-        var realVisualPrefs = BehaviorPreferences.Load(actualRepo.FullName);
-        Console.WriteLine($"[AVATAR FX] transit styles: summon=" +
-            $"{DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "summon")}, " +
-            $"recall={DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "recall")}, " +
-            $"hide={DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "hide")}");
-        if (hasRealDisapires)
-            Verify(localSpritesOk && realDisapiresFrames >= 2,
-                "real local disapires PNG loads as a sliced sprite sheet");
-    }
-
-    string absentSpriteRoot = Path.Combine(root, "not-a-repo");
-    Verify(!CapriTeleportEffects.TryOpen(absentSpriteRoot,
-            out var noAssetInUnknownRepo, out string missingAssetDiagnostic) &&
-           noAssetInUnknownRepo == null &&
-           missingAssetDiagnostic.Contains("MISSING", StringComparison.Ordinal),
-           "disapires diagnostics explain absent files without an unrelated dependency");
+    // V7.7.5: external form/disapires teleport sprite integration was
+    // canceled. Only the native DockTransitPolicy, DockTransitSequence,
+    // DockTransitOverlay and original Capri art remain in use.
+    // No PNG file is required for summon/recall smoke verification.
+    Verify(DockTransitPolicy.ValidStyle("capri-glitch") &&
+           DockTransitPolicy.ValidStyle("electric") &&
+           DockTransitPolicy.ValidStyle("off"),
+           "native teleport effect styles remain available without external art");
 
     // S11-D2B6: reusable teleport FX policy and no-flash timeline.
     var fxDefaults = BehaviorPreferences.Default;
