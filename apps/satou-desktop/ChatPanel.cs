@@ -624,6 +624,33 @@ internal sealed class ChatPanel : Form
         FitWindow();
     }
 
+    // C3 delegates submission to the established ChatPanel request pipeline:
+    // one transport, one history list, the same slash/calendar validation
+    // and the same permission confirmation UI. Do not duplicate request IDs
+    // or directly send from CapriQuickComposer.
+    internal bool TrySubmitQuick(string question)
+    {
+        if (IsDisposed || !CanSwitchCharacter || question.Length == 0 ||
+            question.Length > 500 || question.Any(char.IsControl))
+            return false;
+        // A draft opened in the full chat panel must never be overwritten.
+        if (input.TextLength != 0 && input.Text != question)
+        {
+            ShowSurfaceDraftNotice();
+            return false;
+        }
+        input.Text = question;
+        SendCurrent();
+        return awaitingId != null;
+    }
+
+    private void ShowSurfaceDraftNotice()
+    {
+        if (Visible)
+            hints.Show("Draft chat sudah ada. Selesaikan atau hapus draft dahulu.",
+                input, 0, -32, 3000);
+    }
+
     private void SendCurrent()
     {
         var question = input.Text.Trim();
