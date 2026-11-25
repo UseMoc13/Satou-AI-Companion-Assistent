@@ -55,23 +55,23 @@ Verify(SettingsPageRegistry.Group("Capri Pose", true) == "CAPRI AVATAR" &&
 
 // S15 Night City overlays stay inside working area and select usable edges.
 var hoverArea = new Rectangle(0, 0, 1920, 1040);
-var hoverSize = new Size(184, 42);
+var hoverSize = new Size(126, 38);
 var hoverNearTop = CapriChatPlacement.Hover(
     new Rectangle(900, 3, 120, 190), hoverSize, hoverArea);
 var hoverCenter = CapriChatPlacement.Hover(
     new Rectangle(900, 400, 120, 220), hoverSize, hoverArea);
 var hoverNearBottom = CapriChatPlacement.Hover(
     new Rectangle(900, 955, 120, 80), hoverSize, hoverArea);
-Verify(hoverNearTop.Y == 197 &&
-       hoverCenter.Y == 624 &&
-       hoverNearBottom.Y == 909 &&
+Verify(hoverNearTop.Y == 205 &&
+       hoverCenter.Y == 632 &&
+       hoverNearBottom.Y == 926 &&
        hoverNearTop.X >= 0 && hoverNearBottom.X >= 0,
-       "Capri hover defaults 4px BELOW avatar, moves ABOVE near taskbar");
+       "Capri icon-only hover defaults 12px BELOW avatar, moves 9px nearer ABOVE when blocked");
 var hoverAtRightEdge = CapriChatPlacement.Hover(
     new Rectangle(1890, 150, 90, 160), hoverSize, hoverArea);
 Verify(hoverAtRightEdge.X + hoverSize.Width <= hoverArea.Right &&
-       hoverAtRightEdge.Y == 314,
-       "Capri hover stays inside working area while preserving 4px gap");
+       hoverAtRightEdge.Y == 322,
+       "Capri compact hover stays inside working area while preserving bottom gap");
 var answerRight = CapriChatPlacement.Answer(
     new Rectangle(300, 230, 120, 220), new Size(330, 250), hoverArea);
 var answerLeft = CapriChatPlacement.Answer(
@@ -144,8 +144,37 @@ var lucky = new CapriGravityMotion();
 Verify(lucky.Release(upper, avatar, monitor, 100, .05) &&
        lucky.Hovering(100), "rare upper release may hover");
 var lower = new CapriGravityMotion();
-Verify(!lower.Release(new Point(500, 700), avatar, monitor, 100, 0) &&
+Verify(!lower.Release(new Point(500, 700), avatar, monitor,
+           100, 0, chancePercent: 0, repeatedDrops: 0) &&
        lower.Falling, "lower drops never trigger idle hover");
+var preferredFloating = new CapriGravityMotion();
+Verify(preferredFloating.Release(new Point(700, 670), avatar, monitor,
+        100, .55, chancePercent: 60, repeatedDrops: 0) &&
+       preferredFloating.Floating,
+       "configurable chance allows floating even below old upper-half restriction");
+var repeatFloating = new CapriGravityMotion();
+Verify(!repeatFloating.Release(new Point(700, 520), avatar, monitor,
+        1000, .9, chancePercent: 0, repeatedDrops: 3, radiusPixels: 70) &&
+       !repeatFloating.Release(new Point(722, 537), avatar, monitor,
+        2100, .9, chancePercent: 0, repeatedDrops: 3, radiusPixels: 70) &&
+       repeatFloating.Release(new Point(710, 525), avatar, monitor,
+        3200, .9, chancePercent: 0, repeatedDrops: 3, radiusPixels: 70),
+       "three nearby drag releases within 15 seconds trigger floating");
+var scatteredFloating = new CapriGravityMotion();
+Verify(!scatteredFloating.Release(new Point(100, 120), avatar, monitor,
+        1000, .9, chancePercent: 0, repeatedDrops: 2, radiusPixels: 30) &&
+       !scatteredFloating.Release(new Point(380, 200), avatar, monitor,
+        2000, .9, chancePercent: 0, repeatedDrops: 2, radiusPixels: 30) &&
+       !scatteredFloating.Release(new Point(380, 200), avatar, monitor,
+        20000, .9, chancePercent: 0, repeatedDrops: 2, radiusPixels: 30),
+       "far-apart or expired drag releases reset repeat counter");
+Verify((BehaviorPreferences.Default with {
+           CapriFloatingReleaseChance = 100,
+           CapriFloatingRepeatDrops = 10,
+           CapriFloatingRepeatRadius = 250 }).Valid &&
+       !(BehaviorPreferences.Default with { CapriFloatingReleaseChance = 101 }).Valid &&
+       !(BehaviorPreferences.Default with { CapriFloatingRepeatDrops = 11 }).Valid,
+       "floating behavior preferences validate chance and repeat thresholds");
 Verify(float.IsFinite(CapriGravityMotion.BobY(1200, true)) &&
        float.IsFinite(CapriGravityMotion.SwayX(1200)) &&
        CapriGravityMotion.ShadowTrail(1200, true, 0) !=
