@@ -57,7 +57,7 @@ The existing `workspace/avatar/chat-preferences.json` now accepts:
 - `HoverHideSeconds` default 2 (range 1–15)
 - `ChatHideSeconds` default 25 (0 disables, 1–300 otherwise)
 - `ComposerHideSeconds` default 18 (0 disables; active C3)
-- `AnswerHideSeconds` default 20 (0 disables; saved for **C4**, not yet active)
+- `AnswerHideSeconds` default 20 (0 disables; **active in C4** after a final reply)
 
 SettingsForm shows these controls in the Capri Night City Chat settings page only. The **current combined chat panel** automatically closes after idle when the cursor is outside and no draft, pending response, tool permission or voice session is active. It does **not** yet implement independent composer and answer auto-hide; those are separate forms in C3/C4.
 
@@ -76,7 +76,18 @@ SettingsForm shows these controls in the Capri Night City Chat settings page onl
 - `Enter` still submits through existing ChatPanel; `Esc` closes and draft-safe timeout still applies. Slash opens the existing tool menu and never bypasses permissions.
 - Geometry smoke checks updated to the compact size. Windows build and visual verification remain pending for C3.1.
 
-## Planned C4 — square answer panel
+## C4 — square answer box (implemented; Windows QA pending)
+- `CapriAnswerBox`: separate **278×214px** read-only Night City reply surface with chamfered corners, a dock-theme rail, compact label and an **All Chat** history button. Uses `DockVisualStyle`; no new art, AI request transport, saved transcript or permissions.
+- Placement follows `CapriChatPlacement.Answer(HoverVisualBounds(), Size, WorkingArea)`: anchored to native **visible sprite alpha bounds**, right-side default, automatically flips left when screen edge blocks the right. The 120ms avatar hover tick follows movement, seated/lying poses and workspace edges.
+- `ChatPanel.CapriAnswerChanged` is presentation-only. The original ChatPanel retains the single source of turns/history, streaming partials, final responses, calendar, slash tool catalog and tool confirmations. C4 observes question creation, partial streaming, and final replies, not user input directly.
+- Quick normal messages no longer force the large chat window to open. The box appears in a pending/typing state, updates with streaming partials, then shows the final answer. All Chat opens the canonical full history. Slash/catalog and calendar commands still use the full chat window for authorized UI.
+- **Auto-hide** uses the existing `ChatPreferences.AnswerHideSeconds` (default **20**, 0 disables; range 0–300). Timer begins at **final answer**, not while streaming; hovering the box postpones close. Hiding never deletes conversation turns or interrupts an in-flight request.
+- While the full ChatPanel is visible (manual history or tool workflow), C4 overlay hides to prevent duplicate/obscuring panes. Existing F9 voice auto-open settings remain authoritative; when the older full chat is auto-opened by a voice preference, its display takes precedence.
+- The Answer box contains a vertically scrollable read-only text area. Answer text is bounded to 5000 characters as the existing GUI bridge requires.
+- A pure `CapriAnswerVisibilityPolicy` provides testable final-only timeout gating and is included in the smoke project. Placement tests verify right-side default and left-edge fallback.
+- No changes to Capri sprite mapping, drag physics, hover C2.3, composer C3.1, or Satou dark UI. Windows build, smoke and live visual checks are still required before accepting C4.
+
+
 - Independent, small rounded answer box (default above/right, adaptive left/down) linked to the same underlying chat turns.
 - Supports partial streaming, voice phase, and final replies; hide after `AnswerHideSeconds` without affecting history or an outstanding tool request.
 - Answer and composer follow avatar/window movement; never steal focus during passive voice updates.
