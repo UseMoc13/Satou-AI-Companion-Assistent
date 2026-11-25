@@ -1,3 +1,11 @@
+## S15 C6.2.1 — All Chat Single / Semua answer toggle (implemented; Windows QA pending)
+
+**Current branch:** `feature/s15-c6-2-1-allchat-single-all-toggle`, based on C6.2. Capri All Chat now offers a small header button: **Semua** lists all assistant answers chronologically in the existing read-only scrollable viewer; **Single** restores a selected answer and the `< / >` page navigation. No user questions, input, submit controls or separate history database are introduced. UI uses the Night City dock palette; Chat mode, Satou theme, accepted C5.7 bubble, existing tool permission flow and draft handling are unchanged.
+
+**Status:** GitHub code and smoke assertions committed. Windows build/smoke and visual QA for this follow-up are still pending. See [`docs/S15_C6_2_1_ALLCHAT_SINGLE_ALL_TOGGLE.md`](S15_C6_2_1_ALLCHAT_SINGLE_ALL_TOGGLE.md). No provider/model changes.
+
+---
+
 ## S15 C6.2 — Capri Night City Chat / All Chat presentation split (implemented; Windows QA pending)
 
 **Current implementation branch:** `feature/s15-c6-2-nightcity-chat-answer-history-split` based on C6.1. Owner requested replacing the old Capri Chat/All Chat gray UI with dock/bubble-matched minimal Night City. **Chat** is current assistant answer + active text input. **All Chat** is a read-only *single assistant answer* viewer with `<`/`>` navigation and no input, send, slash, user question or concatenated transcript. Both consume the original `ChatPanel.turns` with unchanged transport and permission pathways. Satou keeps the earlier minimal-dark ChatPanel. Capricorn/Cyberchip themed chrome, chamfer body, slim neon rails and matching scrollbar are provided for Capri only.
