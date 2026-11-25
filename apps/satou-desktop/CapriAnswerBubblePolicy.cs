@@ -1,0 +1,57 @@
+using System;
+using System.Drawing;
+
+namespace Satou.Desktop;
+
+// Pure, source-independent layout and truncation contract. UI text measurement
+// is injected so smoke tests do not need a native GDI window.
+internal static class CapriAnswerBubblePolicy
+{
+    internal const int MinWidth = 168;
+    internal const int MaxWidth = 250;
+    internal const int MinHeight = 58;
+    internal const int MaxHeight = 132;
+    internal const int TailHeight = 14;
+    internal const int HorizontalPadding = 24;
+    internal const int VerticalPadding = 24;
+    internal const int ExpandRowHeight = 18;
+
+    internal readonly record struct Fit(Size Size, string Text, bool Overflow);
+
+    internal static Fit Measure(string source, Func<string, int, int> measureHeight,
+        bool latestDuringStream = false)
+    {
+        source ??= "";
+        source = source.Length > 5000 ? source[..5000] : source;
+        for (int width = MinWidth; width <= MaxWidth; width += 14)
+        {
+            int available = width - HorizontalPadding;
+            int height = measureHeight(source, available);
+            if (height <= MaxHeight - TailHeight - VerticalPadding)
+                return new Fit(
+                    new Size(width, Math.Clamp(height + VerticalPadding +
+                        TailHeight, MinHeight, MaxHeight)), source, false);
+        }
+
+        int visibleHeight = MaxHeight - TailHeight - VerticalPadding -
+            ExpandRowHeight;
+        int min = 0, max = source.Length;
+        while (min < max)
+        {
+            int middle = (min + max + 1) / 2;
+            string fragment = Fragment(source, middle, latestDuringStream);
+            if (measureHeight(fragment, MaxWidth - HorizontalPadding) <=
+                visibleHeight) min = middle;
+            else max = middle - 1;
+        }
+        return new Fit(new Size(MaxWidth, MaxHeight),
+            Fragment(source, min, latestDuringStream), true);
+    }
+
+    private static string Fragment(string text, int count, bool latest)
+    {
+        count = Math.Clamp(count, 0, text.Length);
+        if (count == text.Length) return text;
+        return latest ? "…" + text[^count..] : text[..count] + "…";
+    }
+}
