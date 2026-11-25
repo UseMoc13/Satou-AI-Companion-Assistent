@@ -1,3 +1,31 @@
+## Avatar V7.8.1 — Capri Rift settings appear in Capri Pose and affect Capri (2026-11-25; Windows QA pending)
+
+Owner feedback: V7.8's new Rift option was **missing from Capri Pose**;
+the similar **Appearance** selector changed `TransitOtherStyle`, which
+does not affect Capri Desktop. In V7.8.1, the actual Capri effect
+preference `TransitCapriStyle` is exposed at the top of **Capri Pose**,
+as well as the Capri and Appearance pages. These three editors are
+synchronized, and Appearance's separate choice is explicitly labeled
+"Efek model selain Capri Desktop". A pure
+`DockTransitPolicy.WithStyle` helper and smoke assertions verify
+that the two style preference fields cannot be confused.
+
+A new **Uji efek (teleport acak)** action invokes the already existing
+explicit Capri scene teleport and its configured recall FX, rather
+than creating another animation system. The button intentionally
+moves Capri to a random position; it requires idle voice, non-Static
+mode, the 'Jangan Teleport' lock off, and a scope including Recall.
+Owner-facing hints explain why a preview cannot run.
+All previously canceled external PNG integrations remain absent.
+The V7.8 procedural Capri Rift drawing, native FX styles, V7.6
+physics and pack/voice boundaries remain unchanged.
+
+Branch: `feature/s13-avatar-v7-8-1-capri-rift-settings-preview`.
+Details: `docs/S13_AVATAR_V7_8_1_CAPRI_RIFT_SETTINGS_PREVIEW.md`.
+**Build, smoke, and Windows visual acceptance pending.**
+
+---
+
 ## Avatar V7.8 — optional Capri Rift, procedural center-out neon teleport (2026-11-25; Windows QA pending)
 
 The owner supplied a reference **preview**, not a request to create
