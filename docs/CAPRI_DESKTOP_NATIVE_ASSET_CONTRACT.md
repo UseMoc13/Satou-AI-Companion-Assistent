@@ -2,6 +2,8 @@
 
 **Source of truth:** user-provided `assets.zip` (25 Nov 2026), especially `assets/sprites/` (53 PNG files). Applies to `feature/s14-capri-asset-contract-native-sprites` and later changes. The uploaded pack is not checked into GitHub: the local runtime searches `workspace/avatar/packs/capri-desktop/third_party/capri-desktop/assets/sprites/`. This document is a contract for code review, **not** a substitute for verifying local PNG availability.
 
+**Machine-readable mapping:** [`docs/capri_sprite_mapping.json`](capri_sprite_mapping.json) is the canonical family-to-filename / facing / frame-grid registry for future changes. Update it together with `CapriDesktopAnimations.Clips` whenever sprite mappings change. The audit script checks their consistency.
+
 ## NEVER assume the suffix means pre-mirrored pixels
 
 Visual inspection of frame 0 for standing, perch and laydown families showed that the supplied `*_flipped.png` files generally **retain the same overall body orientation**, with different artwork details. They are not a universal `ImageOps.mirror` of the regular files. Consequently selection and visual mirroring are distinct:
