@@ -1678,7 +1678,12 @@ try
            CapriTeleportFxPolicy.GuessGrid(240, 384) == (0, 0) &&
            CapriTeleportFxPolicy.GuessGrid(0, 0) == (0, 0),
            "slices uploaded 4x3 disapires, supports form strips, rejects unknown whole-sheet display");
-    Verify(CapriTeleportFxPolicy.ChooseGrid(2048, 203, null) == (8, 1) &&
+    Verify(CapriTeleportFxPolicy.ChooseFormGrid(2048, 203, null) == (8, 1) &&
+           CapriTeleportFxPolicy.ChooseFormGrid(2048, 204, null) == (8, 1) &&
+           CapriTeleportFxPolicy.ChooseFormGrid(4096, 406, null) == (8, 1) &&
+           CapriTeleportFxPolicy.ChooseFormGrid(1920, 1080, null) == (0, 0) &&
+           CapriTeleportFxPolicy.ChooseGrid(2048, 204, null) == (0, 0) &&
+           CapriTeleportFxPolicy.ChooseGrid(2048, 203, null) == (8, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(2048, 203, "8x1") == (8, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "8x1") == (8, 1) &&
@@ -1723,6 +1728,19 @@ try
                "missing optional teleport sheets preserve native avatar fallback");
         Directory.CreateDirectory(Path.Combine(visualAssets, "sprites"));
         Directory.CreateDirectory(Path.Combine(visualAssets, "other"));
+
+        // Previously a malformed real PNG silently read 'form=0'.
+        // Ensure the exact asset loader rejects it with a useful cause.
+        string damagedForm = Path.Combine(visualAssets, "sprites", "form.png");
+        File.WriteAllBytes(damagedForm, new byte[] { 137, 80, 78, 71, 0, 0, 0 });
+        bool malformedLoaded = CapriTeleportEffects.TryOpen(root,
+            out var malformedFx, out string malformedDetails);
+        malformedFx?.Dispose();
+        Verify(!malformedLoaded && malformedFx == null &&
+               malformedDetails.Contains("form.png: invalid file size",
+                   StringComparison.Ordinal),
+            "invalid local form.png reports its specific loader failure");
+        File.Delete(damagedForm);
         // Reproduce the ACTUAL uploaded form.png dimensions: 2048x203
         // with EIGHT source cells of 256x203. Distinct colors prove
         // forward/reversed frame source cropping, not one whole sheet.
@@ -1799,6 +1817,9 @@ try
         Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID", savedDisapiresGrid);
     }
 
+    // The exact loaded PNG's width, height, grid and GDI+ outcome are
+    // printed before failing an owner test; a valid preview on another
+    // machine is NOT proof that the Windows local file is identical.
     // Unlike previous synthetic-only smoke, inspect the REAL optional PNGs
     // whenever they exist in the source repo. This exposes missing paths
     // and wrong layout in the user's Windows run without needing to see
