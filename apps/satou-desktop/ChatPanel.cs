@@ -43,9 +43,12 @@ internal sealed class ChatPanel : Form
     private void PublishCapriAnswer(ChatTurn? turn)
     {
         if (characterName != "Capri" || turn == null) return;
-        string text = turn.Final ? turn.Answer :
-            turn.Partial.Length > 0 ? turn.Partial : "Menyiapkan jawaban…";
-        CapriAnswerChanged?.Invoke(text, turn.Final, turn.IsError);
+        // Bubble mirrors the same reveal semantics as full ChatPanel, so
+        // Settings > Chat > Tampilan jawaban also affects Capri's overlay.
+        // A voice reply becomes display-complete only when playback ends;
+        // otherwise the six-second final timeout could hide it mid-speech.
+        CapriAnswerChanged?.Invoke(VisibleAnswer(turn),
+            turn.Final && turn.Finished, turn.IsError);
     }
 
     private List<ChatTurn> turns = new();
@@ -996,6 +999,7 @@ internal sealed class ChatPanel : Form
         int target = Math.Min(length, turn.RevealCount + step);
         if (target == turn.RevealCount) return;
         turn.RevealCount = target;
+        if (turn == turns.LastOrDefault()) PublishCapriAnswer(turn);
         if (showAll || currentPage == turns.IndexOf(turn))
         {
             RenderConversation(true);
@@ -1071,6 +1075,8 @@ internal sealed class ChatPanel : Form
             activeTurnId = null;
         }
         if (phase == "processing") preview = "";
+        if (phase is "speaking" or "idle")
+            PublishCapriAnswer(turns.LastOrDefault());
         UpdateInputHint();
         RenderConversation(phase != "recording");
         FitWindow();
@@ -1093,6 +1099,7 @@ internal sealed class ChatPanel : Form
     public void ApplyPreferences(ChatPreferences value)
     {
         preferences = value;
+        PublishCapriAnswer(turns.LastOrDefault());
         TouchInteraction();
         manualAdaptiveHold = false;
         ChatPreferences.Save(projectRoot, value);
