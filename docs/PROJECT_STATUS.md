@@ -1,3 +1,26 @@
+## Avatar V7.7.4 — form.png integration canceled; disapires-only teleport (2026-11-25; Windows QA pending)
+
+The owner canceled using the `sprites/form.png` asset for teleport
+and recall. V7.7.4 removes the source file loader, form frame/grid
+inference and environment setting, form foreground and reversed
+afterglow renders, form-specific topmost promotion, and all form smoke
+assertions. The binary asset is not modified or deleted from the
+owner's Windows workspace.
+
+Only the original `assets/other/disapires.png` 4×3 spritesheet remains
+as an optional energy layer **behind** the normal Capri sprite,
+with the existing native electric/glitch transition overlays, avatar
+motion/pose/dock rules and pre-existing physics untouched. Disapires
+native frame slicing, reverse arrival, behind-body residual and
+diagnostics remain; smoke tests now check disapires independently,
+without requiring form.png.
+
+Branch: `feature/s13-avatar-v7-7-4-disapires-only-no-form`. Owner
+Windows build, smoke and visual acceptance remain pending. See
+`docs/S13_AVATAR_V7_7_4_DISAPIRES_ONLY.md`.
+
+---
+
 ## Avatar V7.7.3 — local form.png frames=0, detailed loader diagnostics (2026-11-25; owner Windows QA pending)
 
 The owner built V7.7.2 on Windows and observed a reproducible
