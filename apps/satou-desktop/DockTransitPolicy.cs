@@ -61,6 +61,16 @@ internal static class DockTransitPolicy
         return ValidStyle(style) ? style : "off";
     }
 
+    // Random surface travel is distinct from summon/hide/recall scope.
+    // Apply the selected Capri FX even when dock scope excludes recall.
+    internal static string RandomTeleportStyle(BehaviorPreferences p,
+        string packId)
+    {
+        string style = packId == "capri-desktop"
+            ? p.TransitCapriStyle : p.TransitOtherStyle;
+        return ValidStyle(style) ? style : "off";
+    }
+
     // Fast must be genuinely fast even for Eco. Custom duration overrides
     // the preset, but cannot create a zero-duration or unbounded animation.
     internal static int DurationMs(string speed, string motion,
