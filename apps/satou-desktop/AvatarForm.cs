@@ -573,8 +573,7 @@ public sealed class AvatarForm : Form
         }
         var pointer = Control.MousePosition;
         bool onAvatar = Bounds.Contains(pointer);
-        if (onAvatar && !capriHoverWasOnAvatar)
-            ShowRememberedCapriAnswer();
+        bool enteringAvatar = onAvatar && !capriHoverWasOnAvatar;
         capriHoverWasOnAvatar = onAvatar;
         bool onBar = capriHoverBar is { Visible: true } &&
             capriHoverBar.Bounds.Contains(pointer);
@@ -592,6 +591,11 @@ public sealed class AvatarForm : Form
         else if (capriHoverBar?.Visible == true &&
             now - capriHoverLastAt >= (chatPanel?.Preferences.HoverHideSeconds ?? 2) * 1000L)
             capriHoverBar.Hide();
+
+        // First commit the toolbar's actual visibility, then revive the
+        // answer if this is a fresh avatar hover. This avoids a one-frame
+        // jump from the unreserved position to the raised position.
+        if (enteringAvatar) ShowRememberedCapriAnswer();
 
         // After the toolbar appears/disappears, lift or lower the bubble
         // using only visible overlay bounds. Keeps the original speech tail
