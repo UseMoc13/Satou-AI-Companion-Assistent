@@ -405,7 +405,8 @@ public sealed class AvatarForm : Form
             }
             RefreshDock();
             EnsureTopmost(force: true);
-            if (CapriPhysicsActive && Visible)
+            if (CapriPhysicsActive && Visible &&
+                !sceneOnDock && !capriGravity.Floating)
                 capriGravity.BeginFall(Environment.TickCount64);
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
             {
@@ -842,20 +843,57 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
+    private void ApplyRecallLanding()
+    {
+        if (!CapriPhysicsActive || dock is not { Visible: true, IsDisposed: false } ||
+            behaviorPreferences.CapriRecallLanding == "legacy")
+        {
+            Location = HomeLocation();
+            if (CapriPhysicsActive)
+                capriGravity.BeginFall(Environment.TickCount64);
+            return;
+        }
+
+        // Prefer a real perch with native art and a dock-local support
+        // anchor, not a standing idle sprite placed over the dock.
+        if (behaviorPreferences.CapriRecallLanding == "dock" &&
+            desktopAnimations?.HasClip("perch") == true &&
+            CapriDockSeatPolicy.TryRecallDockSeat(dock.Bounds,
+                Screen.FromControl(dock).Bounds, Size, PoseHeight("perch"),
+                out var landing))
+        {
+            SetScenePose("perch", seated: true, target: landing, onDock: true);
+            if (sceneOnDock && sceneSeated && scenePose == "perch")
+            {
+                dockSeatLocalX = CapriDockSeatPolicy.LocalCenterX(
+                    dock.Bounds, Location, Width);
+                dockSeatPreviousBounds = dock.Bounds;
+                dockSeatLastMovedAt = -1;
+                MarkPhysicsSeat(Environment.TickCount64);
+                return;
+            }
+        }
+
+        // Explicit Float, or dock-perch fallback if the sprite / surface
+        // cannot support a seat. This is a persistent floating lock:
+        // no automatic gravity tick should undo it after the recall FX.
+        Location = HomeLocation();
+        capriGravity.LockFloating();
+    }
+
     private void RecallAvatar()
     {
         StopScene();
         CancelDockHide();
         bool wasVisible = Visible;
-        // Also covers recall from a user-dragged location: move while
-        // completely transparent, then restore only after the new
-        // visual state has been installed.
+        // Install the destination pose BEFORE the recall animation starts:
+        // no idle flash or fall between ribbons and seated/floating arrival.
         Opacity = 0.0;
         PrepareSummonVisual();
-        Location = HomeLocation();
         if (!Visible) Show();
+        ApplyRecallLanding();
+        Opacity = 0.0;
         BeginDockEntrance(wasVisible ? "recall" : "summon");
-        if (CapriPhysicsActive) capriGravity.BeginFall(Environment.TickCount64);
         RefreshDock();
     }
 
