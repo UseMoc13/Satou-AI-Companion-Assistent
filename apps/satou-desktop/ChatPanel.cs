@@ -917,7 +917,13 @@ internal sealed class ChatPanel : Form
     {
         if (CurrentChoiceTurn() is not { } turn) return;
         choiceMenu?.Dispose();
-        var menu = new ContextMenuStrip { BackColor = Surface, ForeColor = Foreground, ShowImageMargin = false };
+        var choicePalette = IsCapriPanel
+            ? DockVisualStyle.ForTheme(capriDockTheme) : null;
+        var menu = new ContextMenuStrip {
+            BackColor = choicePalette?.ShellShade ?? Surface,
+            ForeColor = choicePalette?.Text ?? Foreground,
+            ShowImageMargin = false
+        };
         choiceMenu = menu;
         foreach (var choice in turn.Choices)
         {
@@ -1077,8 +1083,11 @@ internal sealed class ChatPanel : Form
     {
         if (!CanSwitchCharacter) return;
         toolMenu?.Dispose();
+        var toolPalette = IsCapriPanel
+            ? DockVisualStyle.ForTheme(capriDockTheme) : null;
         var menu = new ContextMenuStrip {
-            BackColor = Color.FromArgb(32, 36, 46), ForeColor = Foreground,
+            BackColor = toolPalette?.ShellShade ?? Color.FromArgb(32, 36, 46),
+            ForeColor = toolPalette?.Text ?? Foreground,
             ShowImageMargin = false, ShowCheckMargin = false, ShowItemToolTips = true,
             Padding = new Padding(4),
             Renderer = new ToolStripSystemRenderer(),
@@ -1322,7 +1331,9 @@ internal sealed class ChatPanel : Form
         if (turn == null || turn.Finished) return;
         turn.Partial = text;
         if (turn == turns[^1]) PublishCapriAnswer(turn);
-        if (showAll || currentPage == turns.IndexOf(turn))
+        if (showAll || currentPage == turns.IndexOf(turn) ||
+            (IsCapriPanel && capriHistoryView &&
+                capriHistoryTurnIndex == turns.IndexOf(turn)))
         {
             RenderConversation(true);
             FitWindow();
@@ -1366,7 +1377,9 @@ internal sealed class ChatPanel : Form
         if (target == turn.RevealCount) return;
         turn.RevealCount = target;
         if (turn == turns.LastOrDefault()) PublishCapriAnswer(turn);
-        if (showAll || currentPage == turns.IndexOf(turn))
+        if (showAll || currentPage == turns.IndexOf(turn) ||
+            (IsCapriPanel && capriHistoryView &&
+                capriHistoryTurnIndex == turns.IndexOf(turn)))
         {
             RenderConversation(true);
             FitWindow();
