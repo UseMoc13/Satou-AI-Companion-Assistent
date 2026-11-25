@@ -478,7 +478,7 @@ internal sealed class SettingsForm : Form
             AddPage(BuildMemoryLibrary());
             selectMemoryLibrary = () => SelectPage(libraryIndex);
         }
-        if (theme.IsCapri)
+        if (SettingsPackId == "capri-desktop")
         {
             AddPage(BuildCapri());
             AddPage(BuildPoseCalibration());
