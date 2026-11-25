@@ -74,7 +74,7 @@ SettingsForm shows these controls in the Capri Night City Chat settings page onl
 - Validated earlier C3 on Windows: owner reported `dotnet build` success and **551 smoke checks passed** before this compact revision.
 - The composer is now **290×46**, a two-column `input | /` bar with the tool action only at the right edge. The input is 9pt, and the Night City chamfer/rail palette is unchanged.
 - `Enter` still submits through existing ChatPanel; `Esc` closes and draft-safe timeout still applies. Slash opens the existing tool menu and never bypasses permissions.
-- Geometry smoke checks updated to the compact size. Windows build and visual verification remain pending for C3.1.
+- **C3.1 accepted by owner** on 25 Nov 2026: Windows desktop build succeeded with one unrelated `SettingsForm.receiveFacts` warning; **551 smoke checks passed**; compact layout was confirmed visually correct. This is the accepted baseline for C4.
 
 ## C4 — square answer box (implemented; Windows QA pending)
 - `CapriAnswerBox`: separate **278×214px** read-only Night City reply surface with chamfered corners, a dock-theme rail, compact label and an **All Chat** history button. Uses `DockVisualStyle`; no new art, AI request transport, saved transcript or permissions.
