@@ -363,6 +363,53 @@ Verify(normalParagraphFit.Overflow &&
            CapriAnswerBubblePolicy.ExpandRowHeight - 6,
        "C5.4 expand enlarges the bounded bubble and reserves an external footer");
 
+// C5.5: the expand control is a physically connected bubble corner tab,
+// not an isolated square separated by empty transparent footer pixels.
+var connectedTab = CapriAnswerBubblePolicy.ConnectedExpandTab(
+    new Size(250, 160), 0);
+var connectedTabSide = CapriAnswerBubblePolicy.ConnectedExpandTab(
+    new Size(250, 160), CapriAnswerBubblePolicy.TailHeight);
+Verify(connectedTab.Top < 160 - CapriAnswerBubblePolicy.FooterHeight &&
+       connectedTab.Bottom == 160 &&
+       connectedTab.Right <= 250 &&
+       connectedTab.Width >= 24 &&
+       connectedTabSide.Left < connectedTab.Left &&
+       CapriAnswerBubblePolicy.ConnectedExpandTab(
+           new Size(40, 40), 0).IsEmpty,
+       "C5.5 expand tab overlaps the bubble body and stays inside its window");
+// The final line of a paragraph stays left aligned; the earlier wrapped
+// line stretches inter-word spacing to reach both content margins.
+int FixedWordWidth(string word) => word.Length * 7;
+var justifiedLines = CapriJustifiedTextLayout.Wrap(
+    "Satu dua tiga empat", 90, FixedWordWidth);
+var explicitLines = CapriJustifiedTextLayout.Wrap(
+    "Baris satu\nBaris akhir", 300, FixedWordWidth);
+var longWordLines = CapriJustifiedTextLayout.Wrap(
+    "abcdefghijk", 30, FixedWordWidth);
+Verify(justifiedLines.Count == 2 &&
+       justifiedLines[0].Text == "Satu dua" &&
+       justifiedLines[0].Justify &&
+       justifiedLines[1].Text == "tiga empat" &&
+       !justifiedLines[1].Justify &&
+       explicitLines.Count == 2 &&
+       !explicitLines[0].Justify &&
+       !explicitLines[1].Justify &&
+       longWordLines.Count >= 3 &&
+       CapriJustifiedTextLayout.MeasureHeight(
+           "Satu dua tiga empat", 90, 17, FixedWordWidth) == 34,
+       "C5.5 justified paragraph wrapping respects last lines, newlines and long words");
+// Expanded minimum width is now allowed above the 220px compact limit:
+// this prevents the narrow tall 168px column seen in the first screenshot.
+var expandedWide = CapriAnswerBubblePolicy.Measure(
+    new string('z', 360),
+    (value, width) => (value.Length / Math.Max(1, width / 8) + 1) * 17,
+    minWidth: 340, maxWidth: 600, minHeight: 68,
+    maxHeight: 430, expanded: true);
+Verify(expandedWide.Size.Width >= 340 &&
+       expandedWide.Size.Width <= 600 &&
+       expandedWide.Size.Height <= 430,
+       "C5.5 expanded mode prefers a wide monitor-bounded bubble");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
