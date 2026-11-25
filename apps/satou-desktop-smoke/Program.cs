@@ -53,6 +53,31 @@ Verify(SettingsPageRegistry.Group("Capri Pose", true) == "CAPRI AVATAR" &&
         SettingsPageRegistry.Order("Memory", false),
     "navigation is compact, grouped and ordered per character");
 
+// S15 Night City overlays stay inside working area and select usable edges.
+var hoverArea = new Rectangle(0, 0, 1920, 1040);
+var hoverSize = new Size(190, 47);
+var hoverNearTop = CapriChatPlacement.Hover(
+    new Rectangle(900, 3, 120, 190), hoverSize, hoverArea);
+var hoverNearBottom = CapriChatPlacement.Hover(
+    new Rectangle(900, 955, 120, 80), hoverSize, hoverArea);
+Verify(hoverNearTop.Y >= 193 &&
+       hoverNearBottom.Y < 955 &&
+       hoverNearTop.X >= 0 && hoverNearBottom.X >= 0,
+       "Capri hover bar uses bottom near top edge, top near bottom edge");
+var answerRight = CapriChatPlacement.Answer(
+    new Rectangle(300, 230, 120, 220), new Size(330, 250), hoverArea);
+var answerLeft = CapriChatPlacement.Answer(
+    new Rectangle(1780, 230, 120, 220), new Size(330, 250), hoverArea);
+Verify(answerRight.X >= 420 && answerLeft.X < 1780,
+       "answer box prefers right and falls back left near screen edge");
+var chatTimeouts = ChatPreferences.Default with {
+    HoverHideSeconds = 3, ChatHideSeconds = 25, AnswerHideSeconds = 20
+};
+Verify(chatTimeouts.HoverHideSeconds == 3 &&
+       chatTimeouts.ChatHideSeconds == 25 &&
+       chatTimeouts.AnswerHideSeconds == 20,
+       "Capri overlay timeout preferences remain independent");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
