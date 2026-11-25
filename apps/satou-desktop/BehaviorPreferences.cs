@@ -105,6 +105,9 @@ internal sealed record BehaviorPreferences(
     int CapriPerchFolderY = 0,
     int CapriPerchWindowEdgeMode = 0,
     int CapriPerchFacingMode = 0,
+    // 0 = follow general perch facing; 1 = left; 2 = right.
+    int CapriPerchTaskbarFacingMode = 0,
+    int CapriPerchDockFacingMode = 0,
     bool CapriMicroGlitchEnabled = true,
     int CapriMicroGlitchSeconds = 24,
     int CapriMicroGlitchChance = 45,
@@ -166,6 +169,8 @@ internal sealed record BehaviorPreferences(
         CapriPerchFolderY is >= -200 and <= 200 &&
         CapriPerchWindowEdgeMode is >= 0 and <= 2 &&
         CapriPerchFacingMode is >= 0 and <= 2 &&
+        CapriPerchTaskbarFacingMode is >= 0 and <= 2 &&
+        CapriPerchDockFacingMode is >= 0 and <= 2 &&
         CapriMicroGlitchSeconds is >= 6 and <= 120 &&
         CapriMicroGlitchChance is >= 0 and <= 100 &&
         CapriMicroGlitchPolicy.Valid(CapriIdleGlitchChance) &&
@@ -324,6 +329,7 @@ internal sealed record BehaviorPreferences(
                 "CapriShadowProfiles", "CapriPerchIconX", "CapriPerchIconY",
                 "CapriPerchFolderX", "CapriPerchFolderY",
                 "CapriPerchWindowEdgeMode", "CapriPerchFacingMode",
+                "CapriPerchTaskbarFacingMode", "CapriPerchDockFacingMode",
                 "CapriMicroGlitchEnabled", "CapriMicroGlitchSeconds",
                 "CapriMicroGlitchChance",
                 "CapriIdleGlitchChance", "CapriFloatingGlitchChance",
@@ -418,6 +424,7 @@ internal sealed record BehaviorPreferences(
                          "CapriPerchIconX" or "CapriPerchIconY" or
                          "CapriPerchFolderX" or "CapriPerchFolderY" or
                          "CapriPerchWindowEdgeMode" or "CapriPerchFacingMode" or
+                         "CapriPerchTaskbarFacingMode" or "CapriPerchDockFacingMode" or
                          "CapriMicroGlitchSeconds" or "CapriMicroGlitchChance" or
                          "CapriIdleGlitchChance" or "CapriFloatingGlitchChance" or
                          "CapriPerchGlitchChance" or "CapriPerchBlinkGlitchChance" or
