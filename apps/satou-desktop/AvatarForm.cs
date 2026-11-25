@@ -186,6 +186,7 @@ public sealed class AvatarForm : Form
     private bool sceneOnDock;
     private int dockSeatLocalX;
     private Rectangle dockSeatPreviousBounds = Rectangle.Empty;
+    private long dockSeatLastMovedAt = -1;
     private Rectangle sceneIconBounds = Rectangle.Empty;
     private long nextSurfaceCheck;
     // Physics landing owns a stable seat; old random emote expiry/occlusion
@@ -1412,6 +1413,7 @@ public sealed class AvatarForm : Form
         sceneOnDock = false;
         dockSeatLocalX = 0;
         dockSeatPreviousBounds = Rectangle.Empty;
+        dockSeatLastMovedAt = -1;
         sceneIconBounds = Rectangle.Empty;
         microGlitchStartedAt = -1;
         physicsSeatActive = false;
@@ -1492,6 +1494,7 @@ public sealed class AvatarForm : Form
         sceneOnDock = false;
         dockSeatLocalX = 0;
         dockSeatPreviousBounds = Rectangle.Empty;
+        dockSeatLastMovedAt = -1;
         sceneIconBounds = Rectangle.Empty;
         if (pose != "idle" && CapriPhysicsActive) capriGravity.Land();
         sceneSeated = seated || (sceneSeated &&
@@ -2175,6 +2178,7 @@ public sealed class AvatarForm : Form
                     dockSeatLocalX = CapriDockSeatPolicy.LocalCenterX(
                         dock.Bounds, Location, Width);
                     dockSeatPreviousBounds = dock.Bounds;
+                    dockSeatLastMovedAt = -1;
                 }
                 sceneIconBounds = selected.Kind == "icon" ?
                     selected.Icon : Rectangle.Empty;
@@ -2224,6 +2228,9 @@ public sealed class AvatarForm : Form
             return false;
         Rectangle support = dock.Bounds;
         if (support.Width <= 0 || support.Height <= 0) return false;
+        if (CapriSeatStabilityPolicy.WindowGeometryChanged(
+                dockSeatPreviousBounds, support))
+            dockSeatLastMovedAt = Environment.TickCount64;
         var screen = Screen.FromControl(dock);
         bool valid = CapriDockSeatPolicy.TryFollow(support, screen.Bounds,
             Size, PoseHeight("perch"), dockSeatLocalX, out Point following);
@@ -2243,7 +2250,14 @@ public sealed class AvatarForm : Form
         nextSurfaceCheck = now + 180;
         // A different app obscuring Capri makes her float in front
         // immediately; no timer, no hiding of the sprite.
-        if (NewlyCoveredPhysicsSeat(now, DesktopRestObstructed()))
+        bool desktopCovered = DesktopRestObstructed();
+        if (sceneOnDock && CapriDockSeatPolicy.RecentlyMoved(dockSeatLastMovedAt, now))
+        {
+            // Activating/dragging our own dock must not dislodge a stable
+            // Capri perch when the moving dock temporarily crosses an app.
+            physicsSeatPreviousOverlap = desktopCovered;
+        }
+        else if (NewlyCoveredPhysicsSeat(now, desktopCovered))
         {
             FloatAfterObstruction(now);
             return;
