@@ -29,21 +29,15 @@ internal static class CapriPerchFacingPolicy
         return seatedCenterX <= window.Left + window.Width / 2 ? -1 : 1;
     }
 
-    // The artist's alternate *_flipped strips do not guarantee a known
-    // pixel orientation across installed packs. Use the same canonical
-    // source art for both headings, mirroring the *pixels once* in GDI;
-    // this guarantees the regular pose and blink really change direction.
-    internal static string CanonicalFacingClip(string original,
-        System.Func<string, bool> available)
-    {
-        const string suffix = "_flipped";
-        if (!original.EndsWith(suffix, System.StringComparison.Ordinal))
-            return original;
-        string canonical = original[..^suffix.Length];
-        return available(canonical) ? canonical : original;
-    }
-
     internal static bool FlipPerch(int facing) => facing == -1;
+
+    // The actual *_flipped native sheet must be passed to the renderer.
+    // The user's asset pack needs GDI mirroring as well; neither visual
+    // selection nor animation-specific blink should undo that choice.
+    internal readonly record struct RenderChoice(string Clip, bool Mirror);
+    internal static RenderChoice SelectRender(string original, int facing,
+        System.Func<string, bool> available) =>
+        new(SourceClip(original, facing, available), FlipPerch(facing));
     // Artist-provided _flipped strips are NOT pre-mirrored. Select their
     // alternate art when present, then still mirror at drawing time.
     internal static string SourceClip(string original, int facing,
