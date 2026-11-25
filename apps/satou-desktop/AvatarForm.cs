@@ -2827,9 +2827,9 @@ public sealed class AvatarForm : Form
 
     private void BeginDockHide(bool recall = false)
     {
-        // Keep the seated/dock sprite alive while the exit animation runs.
-        // Clearing the pose first caused an upright idle flash when hiding
-        // Capri directly from the dock.
+        // Keep dock perch art alive until the recall/hide effect finishes.
+        // For other scene poses retain the original StopScene behavior.
+        if (!(sceneOnDock && sceneSeated)) StopScene();
         StopWalk();
         if (!Visible || transit.Active || closing) return;
         var action = recall ? "recall" : "hide";
