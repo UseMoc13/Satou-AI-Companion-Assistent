@@ -39,6 +39,7 @@
     <Compile Include="../satou-desktop/CapriVisualPolicy.cs" Link="CapriVisualPolicy.cs" />
     <Compile Include="../satou-desktop/BehaviorPreferences.cs" Link="BehaviorPreferences.cs" />
     <Compile Include="../satou-desktop/SettingsVisualTheme.cs" Link="SettingsVisualTheme.cs" />
+    <Compile Include="../satou-desktop/SettingsThemeScrollBar.cs" Link="SettingsThemeScrollBar.cs" />
     <Compile Include="../satou-desktop/DockPreferences.cs" Link="DockPreferences.cs" />
     <Compile Include="../satou-desktop/DockSpawn.cs" Link="DockSpawn.cs" />
     <Compile Include="../satou-desktop/DockNameText.cs" Link="DockNameText.cs" />
