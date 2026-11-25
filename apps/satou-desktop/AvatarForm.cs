@@ -2865,22 +2865,33 @@ public sealed class AvatarForm : Form
                     settingsPanel?.Visible != true &&
                     chatPanel?.Visible != true &&
                     scenePose is ("perch" or "laydown");
-                string glitchClip = scenePose == "laydown"
-                    ? "laydown_blink_glitch" : scenePose == "perch"
-                    ? "perch_blink_glitch" : "idle_blink_glitch";
-                if ((idle || rested) &&
-                    CompanionScenePolicy.Chance(behaviorPreferences.SceneGlitchChance, sceneRandom.NextDouble()) &&
-                    desktopAnimations?.HasClip(glitchClip) == true &&
-                    microGlitchStartedAt < 0)
+                // All glitch schedulers share the same weighted native
+                // selector: regular perch/laydown glitch can no longer be
+                // starved by a blink-only ambient timer.
+                if ((idle || rested) && desktopAnimations != null &&
+                    microGlitchStartedAt < 0 &&
+                    CompanionScenePolicy.Chance(behaviorPreferences.SceneGlitchChance,
+                        sceneRandom.NextDouble()))
                 {
-                    // Cosmetic overlay only: preserve floating lock and seat anchors.
-                    microGlitchClip = sceneSeated
-                        ? CapriPerchFacingPolicy.SourceClip(
-                            glitchClip, lastFacingDirection, desktopAnimations.HasClip)
-                        : glitchClip;
-                    microGlitchStartedAt = now;
-                    UpdateAnimationCadence();
-                    Invalidate();
+                    string selected = CapriMicroGlitchPolicy.SelectClip(
+                        scenePose, capriGravity.Floating, behaviorPreferences,
+                        sceneRandom.NextDouble(), sceneRandom.NextDouble());
+                    selected = CapriMicroGlitchPolicy.Fallback(
+                        selected, desktopAnimations.HasClip);
+                    if (selected.Length > 0)
+                    {
+                        microGlitchClip = sceneSeated
+                            ? CapriPerchFacingPolicy.SourceClip(
+                                selected, lastFacingDirection, desktopAnimations.HasClip)
+                            : CapriPerchFacingPolicy.SourceStandingGlitch(
+                                selected, lastFacingDirection, desktopAnimations.HasClip);
+                        if (desktopAnimations.HasClip(microGlitchClip))
+                        {
+                            microGlitchStartedAt = now;
+                            UpdateAnimationCadence();
+                            Invalidate();
+                        }
+                    }
                 }
             }
         }
@@ -4863,7 +4874,6 @@ public sealed class AvatarForm : Form
                             (restOcclusionPaused ? restSuppressedAt : now) - scenePoseStartedAt);
                         // Left-facing perch sprites are not truly left in
                         // the original asset; mirror the image in GDI.
-                        bool leftPerch = CapriPerchFacingPolicy.FlipPerch(lastFacingDirection);
                         if (scenePose == "perch" && voicePhase == "idle" &&
                             restBlinkStartedAt >= 0 && microGlitchStartedAt < 0)
                         {
