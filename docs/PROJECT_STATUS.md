@@ -13,8 +13,9 @@ timelines rather than introducing competing movement/permission code.
 Missing or invalid optional artwork falls back to the V7.6 behavior.
 
 The loader validates local PNG sizes/pixel counts/reparse paths and
-supports common horizontal or vertical frame strips, 4×3 grids and
-single-frame images. Optional bounded manual grid overrides
+supports common horizontal or vertical frame strips and keeps
+unknown images unsliced (including screenshot-sized PNGs); 4×3 layouts
+are available through explicit opt-in. Optional bounded manual grid overrides
 `SATOU_CAPRI_FORM_GRID` / `SATOU_CAPRI_DISAPIRES_GRID` permit testing
 unusual artist layouts. Existing `heart` and `chair` folders are not
 loaded or changed. Source and smoke tests were added to branch
