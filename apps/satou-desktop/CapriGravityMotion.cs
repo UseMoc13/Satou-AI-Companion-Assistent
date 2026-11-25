@@ -28,6 +28,17 @@ internal sealed class CapriGravityMotion
         fallStartedAt = -1;
     }
 
+    // MouseDown suspends physics for a potential drag. A click with no
+    // displacement must restore its exact pre-press mode instead of leaving
+    // Floating=false / Falling=false (which silently hides floating shadow).
+    internal void RestoreAfterStationaryPress(bool wasFloating,
+        bool wasFalling, long now)
+    {
+        if (wasFloating) LockFloating();
+        else if (wasFalling) BeginFall(now);
+        else Land();
+    }
+
     internal void BeginFall(long now)
     {
         Floating = false;
