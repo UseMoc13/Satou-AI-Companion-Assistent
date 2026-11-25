@@ -43,7 +43,19 @@ internal static class CapriChatPlacement
         Rectangle workArea, Rectangle hoverReserved) =>
         Answer(avatar, overlay, workArea, hoverReserved, "above", 6);
 
+    // Preserve the old Point-only API for callers and smoke tests.
+    // The speech bubble additionally uses the explicit direction chosen
+    // by the placement algorithm; inferring a direction from a reflowed
+    // bounding box can leave a side bubble with a downward tail.
+    internal readonly record struct AnswerLayout(Point Location, CapriBubbleTail Tail);
+
     internal static Point Answer(Rectangle avatar, Size overlay,
+        Rectangle workArea, Rectangle hoverReserved,
+        string preferredSide, int gap) =>
+        AnswerWithTail(avatar, overlay, workArea, hoverReserved,
+            preferredSide, gap).Location;
+
+    internal static AnswerLayout AnswerWithTail(Rectangle avatar, Size overlay,
         Rectangle workArea, Rectangle hoverReserved,
         string preferredSide, int gap)
     {
@@ -65,7 +77,7 @@ internal static class CapriChatPlacement
         // Side placement requires the WHOLE bubble to fit, horizontally and
         // vertically. Avoid placing an "almost fitting" bubble on top of
         // Capri. Default to left; use right when the left edge is blocked.
-        bool TrySide(out Point side)
+        bool TrySide(out AnswerLayout side)
         {
             int y = Math.Clamp(centerY, workArea.Top, maxY);
             int left = avatar.Left - overlay.Width - gap;
@@ -74,15 +86,15 @@ internal static class CapriChatPlacement
             var rightPoint = new Point(right, y);
             if (left >= workArea.Left && Clear(leftPoint))
             {
-                side = leftPoint;
+                side = new AnswerLayout(leftPoint, CapriBubbleTail.Right);
                 return true;
             }
             if (right <= maxX && Clear(rightPoint))
             {
-                side = rightPoint;
+                side = new AnswerLayout(rightPoint, CapriBubbleTail.Left);
                 return true;
             }
-            side = Point.Empty;
+            side = default;
             return false;
         }
 
@@ -94,7 +106,8 @@ internal static class CapriChatPlacement
         if (primaryFits)
         {
             var primary = new Point(x, primaryY);
-            if (Clear(primary)) return primary;
+            if (Clear(primary)) return new AnswerLayout(primary,
+                wantBelow ? CapriBubbleTail.Up : CapriBubbleTail.Down);
 
             // A toolbar/composer above Capri often shares the bubble's
             // position. Lift the bubble above that control first, retaining
@@ -105,7 +118,8 @@ internal static class CapriChatPlacement
                 if (raised >= workArea.Top)
                 {
                     var higher = new Point(x, raised);
-                    if (Clear(higher)) return higher;
+                    if (Clear(higher)) return new AnswerLayout(higher,
+                        CapriBubbleTail.Down);
                 }
             }
         }
@@ -118,7 +132,8 @@ internal static class CapriChatPlacement
         if (alternateFits)
         {
             var alternate = new Point(x, alternateY);
-            if (Clear(alternate)) return alternate;
+            if (Clear(alternate)) return new AnswerLayout(alternate,
+                wantBelow ? CapriBubbleTail.Down : CapriBubbleTail.Up);
         }
 
         // A user-specified 'below' can be blocked by a hover bar too.
@@ -130,7 +145,8 @@ internal static class CapriChatPlacement
             if (!hoverReserved.IsEmpty && raised >= workArea.Top)
             {
                 var lifted = new Point(x, raised);
-                if (Clear(lifted)) return lifted;
+                if (Clear(lifted)) return new AnswerLayout(lifted,
+                    CapriBubbleTail.Down);
             }
         }
 
@@ -138,9 +154,12 @@ internal static class CapriChatPlacement
         // minimizes coverage. Geometry never escapes the work area.
         var final = new Point(x,
             Math.Clamp(primaryY, workArea.Top, maxY));
-        if (Clear(final)) return final;
+        if (Clear(final)) return new AnswerLayout(final,
+            CapriBubbleTailPolicy.Direction(new Rectangle(final, overlay), avatar));
         int afterOverlay = Math.Clamp(hoverReserved.Bottom + 10,
             workArea.Top, maxY);
-        return new Point(x, afterOverlay);
+        var last = new Point(x, afterOverlay);
+        return new AnswerLayout(last,
+            CapriBubbleTailPolicy.Direction(new Rectangle(last, overlay), avatar));
     }
 }
