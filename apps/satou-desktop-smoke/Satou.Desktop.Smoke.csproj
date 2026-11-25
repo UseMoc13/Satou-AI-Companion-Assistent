@@ -28,6 +28,7 @@
     <Compile Include="../satou-desktop/CapriChatPlacement.cs" Link="CapriChatPlacement.cs" />
     <Compile Include="../satou-desktop/CapriBubbleTailPolicy.cs" Link="CapriBubbleTailPolicy.cs" />
     <Compile Include="../satou-desktop/CapriOverlayReservationPolicy.cs" Link="CapriOverlayReservationPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriUiOverlayPolicy.cs" Link="CapriUiOverlayPolicy.cs" />
     <Compile Include="../satou-desktop/CapriHoverVisibilityPolicy.cs" Link="CapriHoverVisibilityPolicy.cs" />
     <Compile Include="../satou-desktop/CapriAnswerVisibilityPolicy.cs" Link="CapriAnswerVisibilityPolicy.cs" />
     <Compile Include="../satou-desktop/CapriAnswerBubblePolicy.cs" Link="CapriAnswerBubblePolicy.cs" />
