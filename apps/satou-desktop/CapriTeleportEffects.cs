@@ -54,6 +54,10 @@ internal static class CapriTeleportFxPolicy
                 if (width % cell == 0 && width / cell is >= 2 and <= 60)
                     return (width / cell, 1);
         }
+        // Also support artist strips whose native frames stack vertically.
+        if (height % 384 == 0 && height / 384 is >= 2 and <= 12 &&
+            width is 116 or 196 or 240 or 288)
+            return (1, height / 384);
         // A conventional energy sheet is a 4x3 grid; never require one.
         if (width >= 640 && height >= 600 && width % 4 == 0 &&
             height % 3 == 0 && width / 4 is >= 64 and <= 800 &&
