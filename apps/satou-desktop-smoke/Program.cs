@@ -358,10 +358,8 @@ Verify(normalParagraphFit.Overflow &&
        expandedParagraphFit.Size.Width > normalParagraphFit.Size.Width &&
        expandedParagraphFit.Size.Width <= 600 &&
        expandedParagraphFit.Size.Height <= 430 &&
-       CapriAnswerBubblePolicy.FooterHeight >=
-           CapriAnswerBubblePolicy.TailHeight +
-           CapriAnswerBubblePolicy.ExpandRowHeight - 6,
-       "C5.4 expand enlarges the bounded bubble and reserves an external footer");
+       CapriAnswerBubblePolicy.FooterHeight == 18,
+       "C5.4/C5.6 expanded bubble remains bounded with a compact footer");
 
 // C5.5: the expand control is a physically connected bubble corner tab,
 // not an isolated square separated by empty transparent footer pixels.
@@ -409,6 +407,29 @@ Verify(expandedWide.Size.Width >= 340 &&
        expandedWide.Size.Width <= 600 &&
        expandedWide.Size.Height <= 430,
        "C5.5 expanded mode prefers a wide monitor-bounded bubble");
+
+// C5.6: shorten the visible gap under compact speech text without
+// changing caller-configured minimum height, text overflow, or tail direction.
+var tightlyFittedTwoLines = CapriAnswerBubblePolicy.Measure(
+    "Dua baris", (value, width) => 32);
+var tightlyFittedThreeLines = CapriAnswerBubblePolicy.Measure(
+    "Tiga baris", (value, width) => 48);
+var reducedTab = CapriAnswerBubblePolicy.ConnectedExpandTab(
+    new Size(250, 140), 0);
+var reducedSideTab = CapriAnswerBubblePolicy.ConnectedExpandTab(
+    new Size(250, 140), CapriAnswerBubblePolicy.TailHeight);
+int compactBodyBottom = 140 - CapriAnswerBubblePolicy.FooterHeight;
+Verify(CapriAnswerBubblePolicy.VerticalPadding == 12 &&
+       CapriAnswerBubblePolicy.FooterHeight == 18 &&
+       tightlyFittedTwoLines.Size.Height == 58 &&
+       tightlyFittedThreeLines.Size.Height == 74 &&
+       !tightlyFittedTwoLines.Overflow &&
+       reducedTab.Width == 26 && reducedTab.Height == 24 &&
+       reducedTab.Top == compactBodyBottom - 6 &&
+       reducedTab.Bottom == 140 &&
+       reducedSideTab.Right <= 250 &&
+       reducedSideTab.Left < reducedTab.Left,
+       "C5.6 tight body spacing, smaller connected expand tab and side-tail clearance");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
