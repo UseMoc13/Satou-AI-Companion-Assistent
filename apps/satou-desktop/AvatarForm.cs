@@ -915,7 +915,9 @@ public sealed class AvatarForm : Form
     private void QuickRecallHide()
     {
         if (closing) return;
-        StopScene();
+        // A seated dock recall must not clear its pose before the exit
+        // animation starts, or it flashes into standing idle.
+        if (!(sceneOnDock && sceneSeated)) StopScene();
         CancelDockHide();
         if (!Visible)
         {
@@ -3489,8 +3491,10 @@ public sealed class AvatarForm : Form
             };
             cadencePhase = "speaking"; // Eco retains its 6-FPS cap.
         }
-        if (dragging && dragDangle &&
-            packId == "capri-desktop" && desktopAnimations?.HasClip("dangle") == true)
+        if ((dragging && dragDangle ||
+            CapriPhysicsActive && capriGravity.Falling && scenePose == "idle") &&
+            packId == "capri-desktop" &&
+            desktopAnimations?.HasClip("dangle") == true)
         {
             fps = 20;
             cadencePhase = "speaking";
@@ -4449,6 +4453,20 @@ public sealed class AvatarForm : Form
                         AvatarWalkController.FlipStanding(lastFacingDirection),
                         true, shadowStyles,
                         behaviorPreferences.CapriShadowLayers);
+                // Falling is a real physical state, not a timed emote:
+                // use dangle.png until a surface is reached. Never alter
+                // docking, transit, dragging or seated clips.
+                if (!painted && CapriPhysicsActive && capriGravity.Falling &&
+                    scenePose == "idle" && !dragging && !transit.Active &&
+                    sceneTeleportStartedAt < 0 &&
+                    desktopAnimations.HasClip("dangle"))
+                {
+                    painted = desktopAnimations.Draw(g, "dangle",
+                        Math.Max(0L, now - desktopAnimationEpoch),
+                        avatarHeight, Width, Height,
+                        flipHorizontal: AvatarWalkController.FlipStanding(
+                            lastFacingDirection));
+                }
                 if (!painted && !dragging && microGlitchStartedAt >= 0 &&
                     now - microGlitchStartedAt < 670 &&
                     desktopAnimations.HasClip(microGlitchClip))
