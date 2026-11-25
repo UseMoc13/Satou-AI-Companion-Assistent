@@ -1025,9 +1025,12 @@ try
     Verify(BehaviorPreferences.Save(root, floatingRecall) &&
         BehaviorPreferences.Load(root) == floatingRecall,
         "recall landing choice persists across restart");
+    string removedRecallProperty = "," + (char)34 +
+        "CapriRecallLanding" + (char)34 + ":" + (char)34 +
+        "float" + (char)34;
     File.WriteAllText(BehaviorPreferences.PathFor(root),
         File.ReadAllText(BehaviorPreferences.PathFor(root)).Replace(
-            ",\\"CapriRecallLanding\\":\\"float\\"", ""));
+            removedRecallProperty, ""));
     Verify(BehaviorPreferences.Load(root).CapriRecallLanding == "dock",
         "old avatar preferences default new recall landing to dock");
     var customizedBehavior = defaultBehavior with {
