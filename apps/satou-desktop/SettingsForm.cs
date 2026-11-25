@@ -2068,7 +2068,7 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow("Quick Input (C3)", "Detik sebelum input kosong menutup. Draft tidak dihapus; 0 = tetap terbuka.", composerHide, 72));
             panel.Controls.Add(SettingRow("Bubble hilang (detik)", "Default 6 detik setelah jawaban selesai. Pilih 0 agar tetap tampil; tidak menutup saat model memproses/streaming.", answerHide, 84));
             panel.Controls.Add(TextLine("NIGHT CITY · SPEECH BUBBLE", 30, true));
-            panel.Controls.Add(TextLine("Atur bubble Capri saja. Teks panjang tetap dipotong dengan tombol perluas, tanpa scrollbar.", 56));
+            panel.Controls.Add(TextLine("Bubble Capri: paragraf terbaru rata kiri-kanan. Tombol sudut ↗ memperbesar bubble, bukan membuka All Chat.", 56));
             panel.Controls.Add(SettingRow("Posisi utama", "Default di atas. Jika tak muat, posisi otomatis beralih.", bubbleSide, 66));
             panel.Controls.Add(SettingRow("Jarak ke Capri", "2–30 px dari siluet sprite yang terlihat.", bubbleGap, 58));
             panel.Controls.Add(SettingRow("Lebar minimum", "140–220 px; bubble memanjang sesuai isi.", bubbleMinWidth, 58));
