@@ -3,8 +3,8 @@ using System;
 namespace Satou.Desktop;
 
 // Pure glitch selection: no timers, OS calls, tools or state changes.
-// Per-effect percentages are independent; the existing global chance
-// remains the overall gate. Seated/floating poses are never modified.
+// Per-family sliders are eligibility/relative weights. The caller's
+// global chance remains the overall gate. Physics/seat poses never change.
 internal static class CapriMicroGlitchPolicy
 {
     internal static bool Valid(int percentage) =>
