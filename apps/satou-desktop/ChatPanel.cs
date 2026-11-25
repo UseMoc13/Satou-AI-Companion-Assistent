@@ -544,7 +544,8 @@ internal sealed class ChatPanel : Form
             // as repeated stripes. Night City uses a fully painted rectangle
             // with an opaque chamfer background instead of a child region.
             var old = Region;
-            if (nightCity is not null || Width < 4 || Height < 4)
+            if (!CapriNightCityFrameGeometry.RequiresNativeChildRegion(
+                    nightCity is not null) || Width < 4 || Height < 4)
                 Region = null;
             else
             {
