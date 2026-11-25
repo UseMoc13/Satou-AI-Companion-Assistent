@@ -114,6 +114,45 @@ Verify(!new Rectangle(raisedBubble, bubbleSize).IntersectsWith(hoveringBar) &&
        raisedBubble.Y + bubbleSize.Height + 10 == hoveringBar.Top,
        "speech bubble rises above the hover toolbar near taskbar");
 
+// C4.4: the bubble must fall back toward the visible sprite the moment
+// the three-button toolbar disappears. Only VISIBLE windows reserve space.
+var nothingReserved = CapriOverlayReservationPolicy.Active(
+    hoveringBar, false, Rectangle.Empty, false);
+var hoverReserved = CapriOverlayReservationPolicy.Active(
+    hoveringBar, true, Rectangle.Empty, false);
+var lowerBubble = CapriChatPlacement.Answer(visualNearTaskbar,
+    bubbleSize, hoverArea, nothingReserved);
+var higherBubble = CapriChatPlacement.Answer(visualNearTaskbar,
+    bubbleSize, hoverArea, hoverReserved);
+Verify(nothingReserved.IsEmpty && hoverReserved == hoveringBar &&
+       higherBubble.Y < lowerBubble.Y &&
+       lowerBubble.Y + bubbleSize.Height + 6 == visualNearTaskbar.Top,
+       "bubble rises with visible hover actions then lowers when buttons hide");
+
+// The separate input composer replaces the hover bar as the active
+// obstacle. It must likewise raise the bubble and release the space on hide.
+var composerBounds = new Rectangle(
+    CapriChatPlacement.Composer(visualNearTaskbar,
+        new Size(290, 46), hoverArea), new Size(290, 46));
+var composerReserved = CapriOverlayReservationPolicy.Active(
+    hoveringBar, false, composerBounds, true);
+var bothReserved = CapriOverlayReservationPolicy.Active(
+    hoveringBar, true, composerBounds, true);
+var composerRaised = CapriChatPlacement.Answer(visualNearTaskbar,
+    bubbleSize, hoverArea, composerReserved);
+Verify(composerReserved == composerBounds &&
+       bothReserved == composerBounds &&
+       composerRaised.Y < lowerBubble.Y &&
+       !new Rectangle(composerRaised, bubbleSize).IntersectsWith(composerBounds),
+       "visible quick input lifts answer bubble and takes priority over hover");
+
+// A hidden composer cannot leave a phantom gap when a toolbar is shown.
+Verify(CapriOverlayReservationPolicy.Active(
+           hoveringBar, true, composerBounds, false) == hoveringBar &&
+       CapriOverlayReservationPolicy.Active(
+           Rectangle.Empty, true, composerBounds, false).IsEmpty,
+       "hidden or empty overlay never reserves bubble placement space");
+
 // When there isn't enough room above either overlay, move the bubble
 // to an available side rather than painting through the toolbar.
 var tallVisual = new Rectangle(900, 75, 100, 940);
