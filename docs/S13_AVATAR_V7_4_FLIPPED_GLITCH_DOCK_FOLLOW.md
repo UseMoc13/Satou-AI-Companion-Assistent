@@ -48,7 +48,11 @@ well as in the normal physics tick. The Y anchor follows the dock's
 actual ledge top. Brief invalid layout geometry falls back to observed
 dock translation, without resetting pose or moving to `(0,0)`.
 Moving the dock via Settings likewise respects an active perch.
-Dragging Capri herself still uses the original V6 drag/dangle logic.
+While the dock is being dragged, incidental coverage caused by the
+moving dock is not counted as a newly opened obstruction; the original
+stationary new-obstruction → floating behavior remains active after the
+brief motion-settling window. Dragging Capri herself still uses the
+original V6 drag/dangle logic.
 
 ## Windows acceptance — not yet executed for V7.4
 
