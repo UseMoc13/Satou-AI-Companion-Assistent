@@ -64,7 +64,7 @@ var hoverNearBottom = CapriChatPlacement.Hover(
     new Rectangle(900, 955, 120, 80), hoverSize, hoverArea);
 Verify(hoverNearTop.Y == 205 &&
        hoverCenter.Y == 632 &&
-       hoverNearBottom.Y == 926 &&
+       hoverNearBottom.Y == 935 &&
        hoverNearTop.X >= 0 && hoverNearBottom.X >= 0,
        "Capri icon-only hover defaults 12px BELOW avatar, moves 9px nearer ABOVE when blocked");
 var hoverAtRightEdge = CapriChatPlacement.Hover(
