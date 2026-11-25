@@ -1745,6 +1745,46 @@ try
 
     // V7.9: procedural ribbons are selectable independently and vanish
     // cleanly at the end, including a zero-distance transit.
+    var wildRibbon = CapriRibbonsFx.ApplyPreset(
+        fxDefaults with { TransitCapriStyle = "capri-ribbons" }, "wild");
+    var softRibbon = CapriRibbonsFx.ApplyPreset(
+        fxDefaults with { TransitCapriStyle = "capri-ribbons" }, "soft");
+    Verify(wildRibbon.Valid && softRibbon.Valid &&
+        wildRibbon.TransitRibbonPreset == "wild" &&
+        wildRibbon.TransitRibbonCount == 8 &&
+        wildRibbon.TransitRibbonJump > softRibbon.TransitRibbonJump &&
+        wildRibbon.TransitRibbonThickness > softRibbon.TransitRibbonThickness &&
+        CapriRibbonsFx.ValidPreset("capri-like") &&
+        !CapriRibbonsFx.ValidPreset("../script") &&
+        !(wildRibbon with { TransitRibbonCount = 13 }).Valid &&
+        !(wildRibbon with { TransitRibbonThickness = 17 }).Valid &&
+        !(wildRibbon with { TransitRibbonJump = -1 }).Valid,
+        "Advanced ribbon presets and bounded parameter validation");
+    using (var wildFrame = new Bitmap(720, 320,
+        System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+    using (var calmFrame = new Bitmap(720, 320,
+        System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+    using (var wildG = Graphics.FromImage(wildFrame))
+    using (var calmG = Graphics.FromImage(calmFrame))
+    {
+        wildG.Clear(Color.Transparent);
+        calmG.Clear(Color.Transparent);
+        CapriRibbonsFx.Draw(wildG, new Point(80, 160),
+            new Point(640, 160), .52f, wildRibbon, Color.Magenta, Color.Lime);
+        CapriRibbonsFx.Draw(calmG, new Point(80, 160),
+            new Point(640, 160), .52f, softRibbon, Color.Magenta, Color.Lime);
+        int changed = 0, visible = 0;
+        for (int y = 20; y < 300; y += 3)
+            for (int x = 20; x < 700; x += 3)
+            {
+                byte wa = wildFrame.GetPixel(x, y).A;
+                byte ca = calmFrame.GetPixel(x, y).A;
+                if (wa != ca) changed++;
+                if (wa > 0) visible++;
+            }
+        Verify(changed > 100 && visible > 30,
+            "Wild and Soft presets generate distinct visible ribbon shapes");
+    }
     var ribbonsPrefs = fxDefaults with { TransitCapriStyle = "capri-ribbons" };
     Verify(ribbonsPrefs.Valid &&
         DockTransitPolicy.Style(ribbonsPrefs, "capri-desktop", "recall") ==
@@ -1911,6 +1951,21 @@ try
     Verify(ribbonsPrefs.Valid && BehaviorPreferences.Save(root, ribbonsPrefs) &&
         BehaviorPreferences.Load(root) == ribbonsPrefs,
         "Capri Ribbons effect persists through restart and JSON validation");
+    Verify(wildRibbon.Valid && BehaviorPreferences.Save(root, wildRibbon) &&
+        BehaviorPreferences.Load(root) == wildRibbon,
+        "Wild ribbon settings survive application restart");
+    using (var oldDoc = System.Text.Json.JsonDocument.Parse(
+        File.ReadAllText(BehaviorPreferences.PathFor(root))))
+    {
+        var oldFields = new Dictionary<string, object?>();
+        foreach (var property in oldDoc.RootElement.EnumerateObject())
+            if (!property.Name.StartsWith("TransitRibbon", StringComparison.Ordinal))
+                oldFields[property.Name] = property.Value.Clone();
+        File.WriteAllText(BehaviorPreferences.PathFor(root),
+            System.Text.Json.JsonSerializer.Serialize(oldFields));
+    }
+    Verify(BehaviorPreferences.Load(root) == ribbonsPrefs,
+        "Pre-V7.9.3 preference JSON inherits balanced ribbon defaults");
     // Saved Rift values migrate to Ribbons without resetting other preferences.
     var legacyFx = fxChoice with { TransitCapriStyle = "capri-ribbons" };
     Verify(BehaviorPreferences.Save(root, legacyFx),
