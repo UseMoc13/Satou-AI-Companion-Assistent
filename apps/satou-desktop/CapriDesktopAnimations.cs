@@ -58,6 +58,8 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["perch_music_flipped"] = new("perch_music_flipped.png", 60, 30, true, 196, 60, 1),
             ["glitch"] = new("glitch.png", 10, 15, false),
             ["laydown"] = new("laydown.png", 60, 30, true, 372, 60, 1, 250),
+            ["laydown_blink"] = new("laydown_blink.png", 8, 30, false, 372, 8, 1, 250),
+            ["laydown_blink_flipped"] = new("laydown_blink_flipped.png", 8, 30, false, 372, 8, 1, 250),
             ["laydown_talk"] = new("laydown_talk.png", 60, 30, true, 372, 60, 1, 250),
             // Source desktop sheet: 12 frames, one row, 440x250 cells.
             // There is no laydown_arrive source strip: its last-phase
