@@ -2359,6 +2359,9 @@ public sealed class AvatarForm : Form
 
     private void TickNonWindowRest(long now)
     {
+        // An entrance overlay or Settings foreground window should not
+        // eject a fresh recall dock perch before the fade has finished.
+        if (transit.Active && sceneOnDock) return;
         if (!CapriPhysicsActive || dragging || !sceneSeated ||
             sceneWindow != IntPtr.Zero || now < nextSurfaceCheck) return;
         nextSurfaceCheck = now + 180;
