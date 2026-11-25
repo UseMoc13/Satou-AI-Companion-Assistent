@@ -40,7 +40,7 @@ internal static class SettingsPageRegistry
     internal static string Group(string pageName, bool capri) =>
         pageName switch {
             "Appearance" or "Desktop Dock" => "APPEARANCE",
-            "Teleport FX" => "CAPRI AVATAR",
+            "Teleport FX" => capri ? "CAPRI AVATAR" : "EFFECTS",
             "Capri" or "Capri Pose" or "Random Events" or "Behavior"
                 => "CAPRI AVATAR",
             "Voice" or "Voice Studio" => "VOICE",
@@ -57,6 +57,7 @@ internal static class SettingsPageRegistry
             "VOICE" => capri ? 2 : 4,
             "MODELS & RUNTIME" => capri ? 3 : 1,
             "CHAT" => capri ? 4 : 2,
+            "EFFECTS" => 3,
             "MEMORY & PERSONA" => capri ? 5 : 3,
             "SYSTEM" => 6,
             _ => 7
