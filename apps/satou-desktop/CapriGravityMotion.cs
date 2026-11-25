@@ -65,34 +65,52 @@ internal sealed class CapriGravityMotion
         Floating = true;
     }
 
-    // Drag always cancels an existing floating lock. A fresh release
-    // either falls or enters a NEW lock from three high releases in 15s
-    // or a 12% sample. Passive floating never expires on a timer.
+    // A release not snapped to a real surface may lock floating either by
+    // configurable chance or repeated drops near the same screen point.
+    // History expires in 15 seconds; distinct locations restart the streak.
+    // Selection does not alter drag-facing, shadow colors, or seat ownership.
     internal bool Release(Point location, Size avatar, Rectangle monitor,
-        long now, double chance)
+        long now, double chance, int chancePercent = 12,
+        int repeatedDrops = 3, int radiusPixels = 90)
     {
         BeginFall(now);
+        int centerX = location.X + avatar.Width / 2;
+        int centerY = location.Y + avatar.Height / 2;
         if (monitor.Width <= 0 || monitor.Height <= 0 ||
-            location.X + avatar.Width / 2 < monitor.Left ||
-            location.X + avatar.Width / 2 >= monitor.Right ||
-            location.Y + avatar.Height / 2 >= monitor.Top + monitor.Height / 2)
+            centerX < monitor.Left || centerX >= monitor.Right ||
+            centerY < monitor.Top || centerY >= monitor.Bottom)
         {
-            upperDropCount = 0;
-            upperDropWindow = -1;
+            ResetReleaseHistory();
             return false;
         }
-        if (upperDropWindow < 0 || now - upperDropWindow > 15000)
+        chancePercent = Math.Clamp(chancePercent, 0, 100);
+        repeatedDrops = Math.Clamp(repeatedDrops, 0, 10);
+        radiusPixels = Math.Clamp(radiusPixels, 20, 250);
+        if (upperDropWindow < 0 || now - upperDropWindow > 15000 ||
+            Math.Abs(centerX - releaseCenter.X) > radiusPixels ||
+            Math.Abs(centerY - releaseCenter.Y) > radiusPixels)
         {
             upperDropWindow = now;
             upperDropCount = 0;
         }
+        releaseCenter = new Point(centerX, centerY);
         upperDropCount++;
-        bool selected = upperDropCount >= 3 || chance < 0.12;
-        if (!selected) return false;
-        upperDropCount = 0;
-        upperDropWindow = -1;
+        bool repeatReady = repeatedDrops > 0 && upperDropCount >= repeatedDrops;
+        bool randomReady = chancePercent > 0 &&
+            chance < chancePercent / 100.0;
+        if (!repeatReady && !randomReady) return false;
+        ResetReleaseHistory();
         LockFloating();
         return true;
+    }
+
+    private Point releaseCenter;
+
+    private void ResetReleaseHistory()
+    {
+        upperDropCount = 0;
+        upperDropWindow = -1;
+        releaseCenter = Point.Empty;
     }
 
     // Immediately after a drag release, allow a small contact correction
