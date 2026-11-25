@@ -3201,6 +3201,14 @@ public sealed class AvatarForm : Form
 
     private void ShowSettingsPanel()
     {
+        // A pack change requires a fresh theme/page registry; the old form
+        // must not leak Capri-exclusive controls into Satou or vice versa.
+        if (settingsPanel is { IsDisposed: false } &&
+            settingsPanel.SettingsPackId != packId)
+        {
+            settingsPanel.Dispose();
+            settingsPanel = null;
+        }
         if (settingsPanel == null || settingsPanel.IsDisposed)
             settingsPanel = new SettingsForm(
                 FindProjectRoot(),
