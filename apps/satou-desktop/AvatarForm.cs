@@ -3716,12 +3716,17 @@ public sealed class AvatarForm : Form
                 productivityWorkspace?.CloseAll(); // stale reads never cross character switch
                 // A Capri draft/answer must never be reused under a different
                 // managed character identity (even during a rapid switch-back).
-                capriComposer?.Hide();
-                capriHoverBar?.Hide();
-                capriAnswerBox?.Hide();
+                capriComposer?.Dispose();
+                capriComposer = null;
+                capriHoverBar?.Dispose();
+                capriHoverBar = null;
+                capriAnswerBox?.Dispose();
+                capriAnswerBox = null;
                 capriComposerDraft = null;
                 capriHasLastAnswer = false;
                 capriLastAnswer = "";
+                capriLastAnswerFinal = false;
+                capriLastAnswerError = false;
                 managedPack = character == "capri" ? "capri-desktop" : "default";
                 packId = managedPack;
                 characterName = nextName;
