@@ -15,6 +15,7 @@ internal sealed class CapriGravityMotion
     private int upperDropCount;
 
     internal bool Falling { get; private set; }
+    internal long FallStartedAt => fallStartedAt;
     internal bool Floating { get; private set; }
     internal bool Hovering(long now) => Floating;
 
