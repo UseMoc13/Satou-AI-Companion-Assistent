@@ -423,6 +423,7 @@ internal sealed class SettingsForm : Form
         content.Controls.Add(pageHost);
         content.Controls.Add(sectionHeader);
         var pages = new List<(Panel Page, Button Button)>();
+        Action<string>? expandNavigationGroup = null;
         void SelectPage(int index)
         {
             for (int i = 0; i < pages.Count; i++)
@@ -433,6 +434,8 @@ internal sealed class SettingsForm : Form
                 item.Button.ForeColor = i == index ? Accent : Muted;
             }
             pages[index].Page.BringToFront();
+            expandNavigationGroup?.Invoke(SettingsPageRegistry.Group(
+                pages[index].Page.Name, theme.IsCapri));
             sectionTitle.Text = SettingsPageRegistry.Label(pages[index].Page.Name);
             if (pages[index].Page.Name == "Chat") refreshChatEditor?.Invoke();
             SyncCapriTransitEditors();
@@ -543,6 +546,20 @@ internal sealed class SettingsForm : Form
         // Visual order is persona-specific; underlying page indices remain
         // stable for callbacks such as ShowMemoryLibrary.
         string groupRendered = "";
+        var groupButtons = new Dictionary<string, Button>(StringComparer.Ordinal);
+        var groupItems = new Dictionary<string, List<Button>>(StringComparer.Ordinal);
+        void Expand(string key)
+        {
+            foreach (var (group, header) in groupButtons)
+            {
+                bool active = group == key;
+                header.Text = (active ? "▾  " : "▸  ") + group;
+                header.ForeColor = active ? Accent : Muted;
+                foreach (var item in groupItems[group])
+                    item.Visible = active;
+            }
+        }
+        expandNavigationGroup = Expand;
         foreach (var item in pages.Select((entry, index) => (entry, index))
             .OrderBy(item => SettingsPageRegistry.Order(item.entry.Page.Name,
                 theme.IsCapri)).ThenBy(item => item.index))
@@ -552,14 +569,22 @@ internal sealed class SettingsForm : Form
             if (group != groupRendered)
             {
                 groupRendered = group;
-                navigation.Controls.Add(new Label {
-                    Text = group, Width = 158, Height = 26,
-                    ForeColor = Muted,
-                    Font = new Font("Segoe UI", 7f, FontStyle.Bold),
-                    TextAlign = ContentAlignment.BottomLeft,
-                    Margin = new Padding(7, 9, 0, 5)
-                });
+                var heading = new Button {
+                    Text = "▸  " + group, Width = 158, Height = 30,
+                    BackColor = Sidebar, ForeColor = Muted,
+                    Font = new Font("Segoe UI", 7.3f, FontStyle.Bold),
+                    TextAlign = ContentAlignment.MiddleLeft,
+                    FlatStyle = FlatStyle.Flat,
+                    Cursor = Cursors.Hand,
+                    Margin = new Padding(0, 7, 0, 2)
+                };
+                heading.FlatAppearance.BorderSize = 0;
+                heading.Click += (_, _) => Expand(group);
+                groupButtons.Add(group, heading);
+                groupItems.Add(group, new List<Button>());
+                navigation.Controls.Add(heading);
             }
+            groupItems[group].Add(item.entry.Button);
             navigation.Controls.Add(item.entry.Button);
         }
         Controls.Add(shell);
