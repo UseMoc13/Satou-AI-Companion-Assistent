@@ -946,8 +946,14 @@ try
     var chat = ChatPreferences.Default with { RevealMode = "sync", SizeMode = "adaptive",
         Width = 620, Height = 380, RevealSpeed = 25, AutoOpenVoice = false };
     chat = chat with { AdaptiveMinHeight = 310 };
+    chat = chat with { HoverHideSeconds = 3, ChatHideSeconds = 40,
+        ComposerHideSeconds = 28, AnswerHideSeconds = 15 };
     ChatPreferences.Save(root, chat);
-    Verify(ChatPreferences.Load(root) == chat, "chat settings and adaptive minimum persist across restart");
+    Verify(ChatPreferences.Load(root) == chat,
+        "chat, hover, composer and answer timeout settings persist across restart");
+    ChatPreferences.Save(root, chat with { ComposerHideSeconds = -1 });
+    Verify(ChatPreferences.Load(root) == chat,
+        "invalid negative quick composer timeout preserves saved settings");
     ChatPreferences.Save(root, chat with { AdaptiveMinHeight = 50 });
     Verify(ChatPreferences.Load(root) == chat, "invalid adaptive minimum rejected");
     ChatPreferences.Save(root, chat with { Width = -20 });
