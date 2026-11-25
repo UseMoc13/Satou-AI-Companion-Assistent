@@ -466,6 +466,57 @@ Verify(clippedCompact.Overflow &&
            CapriAnswerBubblePolicy.TextBottomPadding,
        "C5.7 balanced bottom padding with or without expand, including truncated and expanded text");
 
+// S15-C6.1 integration: active user surfaces always win over passive
+// bubble/Quick Input, and transitions cannot leak overlays to Satou.
+bool CanOverlay(
+    bool capri = true, bool visible = true, bool dragging = false,
+    bool teleport = false, bool transit = false, bool dockExit = false,
+    bool chat = false, bool settings = false, bool radial = false,
+    bool category = false) =>
+    CapriUiOverlayPolicy.CanShowPassiveAnswer(capri, visible,
+        dragging, teleport, transit, dockExit, chat, settings, radial, category);
+Verify(CanOverlay() &&
+       !CanOverlay(capri: false) &&
+       !CanOverlay(visible: false) &&
+       !CanOverlay(dragging: true) &&
+       !CanOverlay(teleport: true) &&
+       !CanOverlay(transit: true) &&
+       !CanOverlay(dockExit: true),
+       "C6.1 passive answer is limited to visible, stable Capri scenes");
+Verify(!CanOverlay(chat: true) &&
+       !CanOverlay(settings: true) &&
+       !CanOverlay(radial: true) &&
+       !CanOverlay(category: true),
+       "C6.1 active Chat/Settings/radial panels suppress speech overlays");
+Verify(CapriUiOverlayPolicy.CanKeepQuickInput(
+           true, true, false, false, false, false,
+           false, false, false, false) &&
+       !CapriUiOverlayPolicy.CanKeepQuickInput(
+           true, true, false, false, false, false,
+           true, false, false, false) &&
+       !CapriUiOverlayPolicy.CanKeepQuickInput(
+           true, true, false, false, false, false,
+           false, true, false, false) &&
+       !CapriUiOverlayPolicy.CanKeepQuickInput(
+           true, true, true, false, false, false,
+           false, false, false, false),
+       "C6.1 Quick Input may stay open only without active competing windows");
+// Keep geometry monitor-relative for multi-screen layouts with NEGATIVE
+// virtual desktop coordinates, without shifting the accepted C5.7 layout.
+var secondaryWorkArea = new Rectangle(-1920, 0, 1920, 1040);
+var secondaryVisual = new Rectangle(-1790, 440, 88, 170);
+var secondaryHover = CapriChatPlacement.Hover(
+    secondaryVisual, hoverSize, secondaryWorkArea);
+var secondaryAnswer = CapriChatPlacement.AnswerWithTail(
+    secondaryVisual, bubbleSize, secondaryWorkArea,
+    Rectangle.Empty, "above", 6);
+Verify(secondaryWorkArea.Contains(
+           new Rectangle(secondaryHover, hoverSize)) &&
+       secondaryWorkArea.Contains(
+           new Rectangle(secondaryAnswer.Location, bubbleSize)) &&
+       secondaryAnswer.Tail == CapriBubbleTail.Down,
+       "C6.1 negative-origin monitor keeps hover and answer on the same screen");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
