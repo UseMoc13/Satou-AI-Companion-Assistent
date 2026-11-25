@@ -2039,7 +2039,7 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow("Hover toolbar", "1–15 detik setelah pointer keluar.", hoverHide, 58));
             panel.Controls.Add(SettingRow("Chat idle", "0 = tidak otomatis tutup; draft dan tool tetap aman.", chatHide, 64));
             panel.Controls.Add(SettingRow("Quick Input (C3)", "Detik sebelum input kosong menutup. Draft tidak dihapus; 0 = tetap terbuka.", composerHide, 72));
-            panel.Controls.Add(SettingRow("Answer box (C4)", "Durasi tersimpan untuk tahap jawaban terpisah. 0 = tetap tampil.", answerHide, 64));
+            panel.Controls.Add(SettingRow("Square Answer Box", "Detik setelah jawaban selesai; 0 = tetap tampil. Tidak menutup saat streaming.", answerHide, 72));
         }
         panel.Controls.Add(TextLine("UKURAN JENDELA", 28, true));
         var size = MakeChoice(new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
