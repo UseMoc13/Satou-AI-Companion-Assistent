@@ -58,11 +58,10 @@ internal static class CapriTeleportFxPolicy
         if (height % 384 == 0 && height / 384 is >= 2 and <= 12 &&
             width is 116 or 196 or 240 or 288)
             return (1, height / 384);
-        // A conventional energy sheet is a 4x3 grid; never require one.
-        if (width >= 640 && height >= 600 && width % 4 == 0 &&
-            height % 3 == 0 && width / 4 is >= 64 and <= 800 &&
-            height / 3 is >= 64 and <= 800)
-            return (4, 3);
+        // Do not guess a 4x3 grid just because a single FX image has
+        // dimensions divisible by 4 and 3 (e.g. a 1920x1080 screenshot).
+        // Unknown artwork stays intact; a real multi-row sprite sheet can
+        // declare its columns x rows via the explicit local grid override.
         return (1, 1);
     }
 }
