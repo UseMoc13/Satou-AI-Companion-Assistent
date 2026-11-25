@@ -299,15 +299,25 @@ Verify(customShort.Size == new Size(190, 68) &&
 var belowPreferred = CapriChatPlacement.Answer(visualIdle,
     customShort.Size, hoverArea, Rectangle.Empty,
     compactPreference.BubblePreferredSide, compactPreference.BubbleGap);
-var topFallback = CapriChatPlacement.Answer(
-    new Rectangle(900, 960, 58, 65), customShort.Size,
-    hoverArea, Rectangle.Empty, "below", 16);
+// C5.2: a requested BELOW position remains first priority when it fits.
+// When it cannot fit near the taskbar, prefer a fully visible side bubble
+// instead of reverting to ABOVE and ignoring the new lateral fallback.
+var bottomEdgeSprite = new Rectangle(900, 960, 58, 65);
+var sideFallbackBelow = CapriChatPlacement.Answer(
+    bottomEdgeSprite, customShort.Size, hoverArea,
+    Rectangle.Empty, "below", 16);
 Verify(belowPreferred.Y == visualIdle.Bottom + 16 &&
-       topFallback.Y + customShort.Size.Height + 16 == 960 &&
+       sideFallbackBelow.X + customShort.Size.Width + 16 ==
+           bottomEdgeSprite.Left &&
+       sideFallbackBelow.Y >= hoverArea.Top &&
+       sideFallbackBelow.Y + customShort.Size.Height <= hoverArea.Bottom &&
+       CapriBubbleTailPolicy.Direction(
+           new Rectangle(sideFallbackBelow, customShort.Size),
+           bottomEdgeSprite) == CapriBubbleTail.Right &&
        CapriChatPlacement.Answer(visualIdle, customShort.Size,
            hoverArea, Rectangle.Empty, "above", 16).Y ==
            visualIdle.Top - customShort.Size.Height - 16,
-       "C5.1 bubble position, preferred side and spacing respect screen bounds");
+       "C5.1/C5.2 bubble preferences respect side fallback and screen bounds");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
