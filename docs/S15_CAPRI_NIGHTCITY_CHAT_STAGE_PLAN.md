@@ -13,8 +13,8 @@ The owner confirmed the C2.3 hover placement is now correct across idle, perch a
 - Asset mapping contract remains `docs/capri_sprite_mapping.json` and `docs/CAPRI_DESKTOP_NATIVE_ASSET_CONTRACT.md`. Never reintroduce discarded sprite effects.
 
 ## C1 — reusable geometry (implemented)
-- `CapriChatPlacement.Hover`: centered above avatar; below if above is unavailable, clamped to the monitor work area.
-- `CapriChatPlacement.Composer`: same vertical placement, different gap; reserved for C3.
+- `CapriChatPlacement.Hover`: centered on **visible sprite alpha bounds**, below by default; above near taskbar, clamped to working area.
+- `CapriChatPlacement.Composer`: same visual anchor and a consistent 12px gap; used by C3.
 - `CapriChatPlacement.Answer`: right of avatar by default, left when right cannot fit, safely clamped; reserved for C4.
 - Geometry operates in screen pixels; no sprite animation state, tool access or audio code. Unit-like smoke tests cover edges.
 
@@ -60,10 +60,14 @@ The existing `workspace/avatar/chat-preferences.json` now accepts:
 
 SettingsForm shows these controls in the Capri Night City Chat settings page only. The **current combined chat panel** automatically closes after idle when the cursor is outside and no draft, pending response, tool permission or voice session is active. It does **not** yet implement independent composer and answer auto-hide; those are separate forms in C3/C4.
 
-## Planned C3 — separate composer / slash tools
-- Short right-click opens a compact composer above/below Capri, **not** the combined chat panel. Long right-click still opens the radial menu.
-- Composer owns no history or separate permission model; routes typed submissions and the `/` palette through the existing validated chat/tool APIs.
-- Auto-hide after composer inactivity, not while editing, tool confirmation, or with an unsent draft; allow Esc to dismiss.
+## C3 — separate composer / slash tools (implemented; Windows QA pending)
+- A **short right-click** on Capri opens/closes `CapriQuickComposer` (350×60px), placed above/below `HoverVisualBounds()` by `CapriChatPlacement.Composer`. **Long right-click continues to open radial** (480ms hold unchanged). Satou still opens the original combined chat panel.
+- Composer has a Night City chamfered border, actual text input, **`/` tool** button, send (Enter or arrow), and close (X/Esc). Colors use the current dock's Capricorn/Cyberchip palette. On theme change both hover and composer are recreated. It follows Capri while visible; switching pose uses the same validated base sprite-alpha bounds.
+- **Single transport & permission contract:** `SubmitCapriQuick` shows the existing `ChatPanel` and calls `ChatPanel.TrySubmitQuick`, which invokes the existing `SendCurrent` validation, request/history, busy, calendar and tool confirmation rules. A pre-existing full-panel draft is never overwritten. No independent conversation state or second permission channel.
+- The `/` button opens the existing **ChatPanel** plus `OpenToolPaletteFromRadial()` to reuse its catalog, path editor and tool decision UI. The composer then hides; it does not call tools directly.
+- **Auto-hide:** `ChatPreferences.ComposerHideSeconds` default **18**, range **0–300** (0 disables). Only an **empty** idle composer is hidden, preserving unsubmitted drafts. Esc/X always allow manual dismissal. It never erases a draft on failed submission.
+- The full existing panel is still shown for responses until C4 square answer UI is implemented; this stage does **not** claim the separate answer box or direct Mic action is done.
+- Tests cover geometry and preference defaults. New WinForms GUI and interaction changes still require a local Windows build, smoke and hands-on test.
 
 ## Planned C4 — square answer panel
 - Independent, small rounded answer box (default above/right, adaptive left/down) linked to the same underlying chat turns.
