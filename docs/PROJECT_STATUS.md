@@ -1,149 +1,28 @@
-## Avatar V7.7.4 — form.png integration canceled; disapires-only teleport (2026-11-25; Windows QA pending)
+## Avatar V7.7.5 — canceled optional sprites, native teleport restored (2026-11-25; owner Windows QA pending)
 
-The owner canceled using the `sprites/form.png` asset for teleport
-and recall. V7.7.4 removes the source file loader, form frame/grid
-inference and environment setting, form foreground and reversed
-afterglow renders, form-specific topmost promotion, and all form smoke
-assertions. The binary asset is not modified or deleted from the
-owner's Windows workspace.
+The owner canceled **both** experimental external teleport sprites:
+`sprites/form.png` and `other/disapires.png`. They must **not** be
+loaded or rendered by Satou. The native summon, recall, hide, scene
+teleport, electric/capri-glitch beam overlays, and the accepted V7.6
+avatar behavior remain. **No physical PNG assets are deleted** from
+the owner's local Windows workspace; this is a code and documentation
+rollback only.
 
-Only the original `assets/other/disapires.png` 4×3 spritesheet remains
-as an optional energy layer **behind** the normal Capri sprite,
-with the existing native electric/glitch transition overlays, avatar
-motion/pose/dock rules and pre-existing physics untouched. Disapires
-native frame slicing, reverse arrival, behind-body residual and
-diagnostics remain; smoke tests now check disapires independently,
-without requiring form.png.
+Branch `feature/s13-avatar-v7-7-5-native-teleport-only` removes the
+entire experimental `CapriTeleportEffects.cs` loader/renderer, its
+additional afterglow timers, state/paint/opacity/topmost hooks, the
+smoke project include, and all synthetic or real-file PNG tests.
+`AvatarForm.cs`, `apps/satou-desktop-smoke/Program.cs`, and
+`Satou.Desktop.Smoke.csproj` are restored **byte-for-byte to the
+owner-accepted V7.6 source**, making the original transitions the
+only visual teleport implementation. Historical V7.7 sprite-specific
+docs have been removed from this branch because those experiments
+are no longer active (their Git history remains available).
 
-Branch: `feature/s13-avatar-v7-7-4-disapires-only-no-form`. Owner
-Windows build, smoke and visual acceptance remain pending. See
-`docs/S13_AVATAR_V7_7_4_DISAPIRES_ONLY.md`.
-
----
-
-## Avatar V7.7.3 — local form.png frames=0, detailed loader diagnostics (2026-11-25; owner Windows QA pending)
-
-The owner built V7.7.2 on Windows and observed a reproducible
-`[AVATAR FX] local form.png: found, frames=0; other/disapires.png:
-found, frames=12` with smoke failing on the real optional assets,
-although the desktop itself compiled. The supplied `form(2).png` was
-independently inspected: valid 2048×203 RGBA, eight 256×203 cells.
-The loader's previous silent `null` did not distinguish an altered
-local image, PNG decode error, rejected grid, linked directory or size
-constraint; the precise Windows-side reason was not visible.
-
-In branch `feature/s13-avatar-v7-7-3-form-loader-diagnostics`,
-the loader preserves the exact 8×1 source mapping, additionally
-accepts safely rescaled eight-cell *form-specific* strips, and exposes
-the exact per-image PNG dimensions, selected grid and any failure
-condition using a new backward-compatible `TryOpen(..., out details)`
-overload. Sprite status and desktop smoke now include explicit loader
-diagnostics. Synthetic tests cover scaled grids and malformed file
-diagnostics. Rendering order, topmost transitions, voice and owner-
-accepted V7.6 avatar physics remain unchanged.
-
-**Windows build/smoke/GUI tests pending.** The owner should provide
-the new `[AVATAR FX] load details:` line if form remains at zero
-rather than tweaking foreground opacity again. See
-`docs/S13_AVATAR_V7_7_3_FORM_LOADER_DIAGNOSTICS.md`.
-
----
-
-## Avatar V7.7.2 — form.png visible foreground during teleport (2026-11-25; owner Windows QA pending)
-
-Owner compiled V7.7.1 successfully and passed **498 Windows smoke tests**
-but reported that **`form.png` still did not appear in front of Capri**.
-Analysis of the two *actual uploaded PNGs* showed that the 8-frame
-2048×203 form sheet has almost no visible pixels in its final two
-frames: frame 6 ≈0.59% and frame 7 ≈0.34% nontransparent pixels.
-The old arrival and reverse afterglow both began from nearly empty
-frame 7, while foreground opacity faded as stronger frames finally
-appeared. Additionally, the separate topmost dock/scene electric
-`DockTransitOverlay` was displayed above the avatar form during transit,
-potentially obscuring correct internal GDI layer ordering.
-
-V7.7.2 plays the same source's arrival through visible frames 5→0,
-and its **480ms foreground residual** through visible frames 3→0 with
-a short ending dissolve; recall-out remains 0→7. After the native
-beam overlay is shown, `AvatarForm` is promoted within the topmost
-band without focus activation, preserving the external beam trail
-outside the avatar while keeping `form.png` foreground visible.
-`disapires.png` remains behind Capri; taskbar/dock/window/physics
-mechanics are unchanged.
-
-Enhanced smoke now checks actual 8-frame timeline and pixel layering,
-**probes both REAL local PNGs in the user repository when present**,
-and prints frame counts and configured summon/recall/hide styles. This
-closes the gap where only synthetic smoke passed while actual assets
-were missing or unrecognized. The smoke has not yet been run on this
-branch; the owner's previous 498-pass applies only to V7.7.1.
-
-Branch `feature/s13-avatar-v7-7-2-foreground-form-visibility`.
-See `docs/S13_AVATAR_V7_7_2_FOREGROUND_FORM_VISIBILITY.md`.
-
----
-
-## Avatar V7.7.1 — two sliced teleport sheets + corrected layer order (2026-11-25; Windows acceptance pending)
-
-Owner clarified that **both** `assets/sprites/form.png` and
-`assets/other/disapires.png` are multi-frame sprite sheets.
-A subsequent uploaded `form.png` identified the V7.7.1 visibility bug:
-the actual original file is **2048×203 px, 8×1 cells of 256×203 px**.
-Older auto-layout only recognized 384px-height or square tiled strips,
-therefore suppressed this asset (`form=0`). V7.7.1 now detects
-this exact source sheet, renders its eight frames in foreground and
-strengthens the 360ms reverse afterglow; synthetic smoke image fixtures
-also use the exact original sheet dimensions. The actual
-uploaded `disapires.png` was inspected: 1448×1086 RGBA, 4 columns ×
-3 rows, 362×362 px per frame (12 frames). `form.png` remains on the
-owner's Windows machine; its actual grid was not supplied, so native
-horizontal/vertical and equal-square grid detection plus an optional
-bounded `SATOU_CAPRI_FORM_GRID` override are supported. Unrecognized
-art is skipped instead of rendering the full sheet as a giant frame.
-
-New `DrawTransitionBack/Front` and `DrawAfterglowBack/Front` split
-the paint pipeline to enforce **disapires (back) → original Capri sprite
-(middle) → form (front)** for teleport, recall and the reversed/fading
-360ms post-teleport animation. Previously, teleport FX short-circuited
-the main avatar paint, while the residual form was behind the sprite.
-Both are corrected without changing V7.6 physics, dock, taskbar, window
-attachment or permission logic. Sprite status now reports loaded
-frame counts for both sheets; focused synthetic pixel-level smoke checks
-cover slicing, order, reverse playback and fallback.
-
-Branch: `feature/s13-avatar-v7-7-1-both-sheets-correct-layer-order`.
-**Code committed; Windows build/smoke/visual QA not yet run by assistant.**
-See `docs/S13_AVATAR_V7_7_1_BOTH_SHEETS_CORRECT_LAYERS.md`.
-
----
-
-## Avatar V7.7 — form + disapires teleport/recall, reversed form afterimage (2026-11-25; owner QA pending)
-
-After owner accepted V7.6, the requested next visual update uses exactly
-two artist-owned local files:
-`assets/sprites/form.png` and `assets/other/disapires.png`.
-**No `assets/other/teleport/arrival.png` or `recall.png` exists or is
-required.** The optional in-memory `CapriTeleportEffects` renderer
-adds pink/green transition slashes, forward form/disapires frames on
-recall/teleport-out, reversed frames on arrival, and a 360ms reversed
-`form.png` residual behind the normal Capri sprite. It integrates with
-the pre-existing dock SummonIn/RecallOut/RecallIn and scene teleport
-timelines rather than introducing competing movement/permission code.
-Missing or invalid optional artwork falls back to the V7.6 behavior.
-
-The loader validates local PNG sizes/pixel counts/reparse paths and
-supports common horizontal or vertical frame strips and keeps
-unknown images unsliced (including screenshot-sized PNGs); 4×3 layouts
-are available through explicit opt-in. Optional bounded manual grid overrides
-`SATOU_CAPRI_FORM_GRID` / `SATOU_CAPRI_DISAPIRES_GRID` permit testing
-unusual artist layouts. Existing `heart` and `chair` folders are not
-loaded or changed. Source and smoke tests were added to branch
-`feature/s13-avatar-v7-7-form-disapires-teleport-recall`.
-
-**Windows .NET build, smoke, and actual visual appearance on the owner's
-PNG assets have not been verified by this assistant.** Complete the
-owner-side QA before merging; see
-`docs/S13_AVATAR_V7_7_FORM_DISAPIRES_TELEPORT_RECALL.md`.
+**Windows .NET build/smoke/GUI confirmation has not been run by the
+assistant.** Owner should verify that V7.6's accepted physics,
+direction, dock/window follow, shadows, glitch and summon/recall are
+still normal.
 
 ---
 
