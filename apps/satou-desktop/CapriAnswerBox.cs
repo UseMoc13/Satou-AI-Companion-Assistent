@@ -19,6 +19,7 @@ internal sealed class CapriAnswerBox : Form
     private bool final;
     private int hideSeconds;
     private bool tailUp;
+    private int tailCenterX;
     private string shownText = "";
     protected override bool ShowWithoutActivation => true;
 
@@ -109,9 +110,15 @@ internal sealed class CapriAnswerBox : Form
     {
         var location = CapriChatPlacement.Answer(visibleSprite, Size, workArea);
         bool shouldPointUp = location.Y >= visibleSprite.Bottom;
-        if (tailUp != shouldPointUp)
+        // Keep the tail aimed at Capri even when the bubble is clamped
+        // against a left or right monitor edge.
+        int targetCenter = Math.Clamp(
+            visibleSprite.Left + visibleSprite.Width / 2 - location.X,
+            22, Math.Max(22, Width - 22));
+        if (tailUp != shouldPointUp || tailCenterX != targetCenter)
         {
             tailUp = shouldPointUp;
+            tailCenterX = targetCenter;
             UpdateShape();
         }
         if (Location != location) Location = location;
@@ -129,7 +136,7 @@ internal sealed class CapriAnswerBox : Form
         // pointer. The tail always faces the Capri visual silhouette.
         int w = Math.Max(2, Width - 1), h = Math.Max(2, Height - 1);
         const int cut = 8, tailHalf = 10;
-        int center = w / 2;
+        int center = tailCenterX > 0 ? tailCenterX : w / 2;
         int top = tailUp ? CapriAnswerBubblePolicy.TailHeight : 0;
         int bottom = tailUp ? h : h - CapriAnswerBubblePolicy.TailHeight;
         var points = new System.Collections.Generic.List<Point> {
