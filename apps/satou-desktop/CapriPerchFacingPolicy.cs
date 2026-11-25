@@ -68,6 +68,18 @@ internal static class CapriPerchFacingPolicy
         return available(alternate) ? alternate : original;
     }
 
+    // Modern standing idle's native glitch has its own directional sheet.
+    // Preserve the artist's alternate artwork when available; the renderer
+    // still applies its established GDI facing mirror.
+    internal static string SourceStandingGlitch(string clip, int facing,
+        System.Func<string, bool> available)
+    {
+        if (facing != -1 || clip != "idle_blink_glitch")
+            return clip;
+        return available("idle_blink_glitch_flipped")
+            ? "idle_blink_glitch_flipped" : clip;
+    }
+
     internal static string BlinkAsset(int facing, bool hasFlippedAsset) =>
         FlipPerch(facing) && hasFlippedAsset ?
             "perch_blink_flipped" : "perch_blink";
