@@ -764,29 +764,6 @@ public sealed class AvatarForm : Form
         old.Dispose();
     }
 
-    // The legacy electric dock trail is a separate TOPMOST window.
-    // Its Show() previously placed it ABOVE AvatarForm for the entire
-    // teleport, covering the form.png foreground pass even though the
-    // GDI paint order inside AvatarForm was already correct.
-    // Re-establish the avatar ABOVE that trail after Show without
-    // activation, while keeping all trail pixels outside avatar visible.
-    private void RaiseLocalFormAboveTransitOverlay()
-    {
-        if (packId != "capri-desktop" ||
-            teleportEffects?.HasForm != true || !Visible ||
-            !IsHandleCreated || closing) return;
-        try
-        {
-            SetWindowPos(Handle, HwndTopmost, 0, 0, 0, 0,
-                SwpNoMoveNoSizeNoActivate);
-        }
-        catch (Exception ex) when (ex is DllNotFoundException or
-            EntryPointNotFoundException or System.ComponentModel.Win32Exception)
-        {
-            // Keep rendering even if a native topmost promotion fails.
-        }
-    }
-
     private void StartTransitOverlay(string style, bool towardsDock)
     {
         CloseTransitOverlay();
@@ -810,7 +787,6 @@ public sealed class AvatarForm : Form
                 return;
             }
             transitOverlay.Show(); // WS_EX_NOACTIVATE, click-through, ARGB
-            RaiseLocalFormAboveTransitOverlay();
         }
         catch (Exception ex) when (ex is ArgumentException or
             System.ComponentModel.Win32Exception or OutOfMemoryException
@@ -1844,7 +1820,6 @@ public sealed class AvatarForm : Form
                     if (sceneTeleportOverlay.SetProgress(0))
                     {
                         sceneTeleportOverlay.Show();
-                        RaiseLocalFormAboveTransitOverlay();
                     }
                     else
                     {
@@ -3342,11 +3317,9 @@ public sealed class AvatarForm : Form
                 bool fxReady = CapriTeleportEffects.TryOpen(root,
                     out fxAssets, out string fxDetails);
                 if (fxReady)
-                    report += $" | teleport frames: form={fxAssets!.FormFrameCount}, disapires={fxAssets.DisapiresFrameCount}";
-                // A missing foreground sheet used to be silently hidden
-                // behind a successful disapires.png load.
-                if (fxAssets?.HasForm != true)
-                    report += " | teleport form not ready: " + fxDetails;
+                    report += $" | teleport disapires frames={fxAssets!.DisapiresFrameCount}";
+                else
+                    report += " | teleport disapires not ready: " + fxDetails;
             }
         }
         var old = spriteAssets;
@@ -3401,9 +3374,9 @@ public sealed class AvatarForm : Form
             bool fxReady = CapriTeleportEffects.TryOpen(root,
                 out fxAssets, out string fxDetails);
             if (fxReady)
-                report += $" | teleport frames: form={fxAssets!.FormFrameCount}, disapires={fxAssets.DisapiresFrameCount}";
-            if (fxAssets?.HasForm != true)
-                report += " | teleport form not ready: " + fxDetails;
+                report += $" | teleport disapires frames={fxAssets!.DisapiresFrameCount}";
+            else
+                report += " | teleport disapires not ready: " + fxDetails;
         }
         var old = spriteAssets;
         var oldCore = capriVisualAssets;
@@ -4297,10 +4270,9 @@ public sealed class AvatarForm : Form
                 now - reactionStartedAt, avatarHeight));
         }
 
-        // V7.7.1: split the two *sliced sprite sheets* into separate
-        // passes: disapires.png BEHIND Capri; form.png IN FRONT of Capri.
-        // Do not set painted=true for an effect, otherwise the real avatar
-        // and its native perch/idle sprite would be skipped entirely.
+        // V7.7.4: disapires.png is the only optional teleport sprite.
+        // Draw it behind the normal character without hiding the Capri
+        // idle/perch art or adding a foreground layer.
         bool painted = false;
         CapriTeleportEffects? paintFx = packId == "capri-desktop" &&
             teleportEffects is { Available: true } ? teleportEffects : null;
@@ -4750,27 +4722,6 @@ public sealed class AvatarForm : Form
             }
             g.Restore(saved);
         }
-        }
-        // Foreground pass: form.png is drawn AFTER the complete native
-        // Capri sprite (idle, perch, blink, mouth, drag, etc.). It stays in
-        // front during both teleport directions and the reverse afterglow.
-        if (paintFx != null && (fxTransition || fxAfterAge >= 0))
-        {
-            try
-            {
-                if (fxTransition)
-                    paintFx.DrawTransitionFront(g, fxProgress, fxEntering,
-                        avatarHeight, Width, Height);
-                else
-                    paintFx.DrawAfterglowFront(g, fxAfterAge,
-                        avatarHeight, Width, Height);
-            }
-            catch (Exception ex) when (ex is ArgumentException or
-                InvalidOperationException or OutOfMemoryException or
-                System.Runtime.InteropServices.ExternalException)
-            {
-                // A broken form sheet never prevents Capri from rendering.
-            }
         }
         if (playfulPaint != null) g.Restore(playfulPaint);
         if (idleSwayPaint != null) g.Restore(idleSwayPaint);
