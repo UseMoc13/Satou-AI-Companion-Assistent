@@ -392,7 +392,36 @@ internal sealed class SettingsForm : Form
             Text = theme.Subtitle, Width = 158, Height = 35, ForeColor = Muted,
             Font = new Font("Segoe UI", 7f), Margin = new Padding(0, 0, 0, 12),
         });
-        var content = new Panel { Dock = DockStyle.Fill, BackColor = Background, Margin = Padding.Empty };
+        var content = new Panel {
+            Dock = DockStyle.Fill, BackColor = Background,
+            Margin = Padding.Empty
+        };
+        var pageHost = new Panel { Dock = DockStyle.Fill, BackColor = Background };
+        var sectionHeader = new Panel {
+            Dock = DockStyle.Top, Height = 74, BackColor = Surface,
+            Padding = new Padding(22, 12, 16, 8)
+        };
+        var sectionTitle = new Label {
+            Text = "", Dock = DockStyle.Top, Height = 30,
+            ForeColor = Foreground,
+            Font = new Font("Segoe UI", 14f, FontStyle.Bold)
+        };
+        var sectionDescription = new Label {
+            Text = theme.IsCapri ? "NIGHT CITY // PERSONALIZATION" :
+                "DESKTOP SETTINGS // PERSONALIZATION",
+            Dock = DockStyle.Bottom, Height = 19, ForeColor = Muted,
+            Font = new Font("Segoe UI", 7.4f)
+        };
+        sectionHeader.Controls.Add(sectionDescription);
+        sectionHeader.Controls.Add(sectionTitle);
+        sectionHeader.Paint += (_, e) => {
+            using var pen = new Pen(theme.IsCapri ? Accent : Border,
+                theme.IsCapri ? 2f : 1f);
+            e.Graphics.DrawLine(pen, 0, sectionHeader.Height - 1,
+                sectionHeader.Width, sectionHeader.Height - 1);
+        };
+        content.Controls.Add(pageHost);
+        content.Controls.Add(sectionHeader);
         var pages = new List<(Panel Page, Button Button)>();
         void SelectPage(int index)
         {
@@ -404,6 +433,7 @@ internal sealed class SettingsForm : Form
                 item.Button.ForeColor = i == index ? Accent : Muted;
             }
             pages[index].Page.BringToFront();
+            sectionTitle.Text = SettingsPageRegistry.Label(pages[index].Page.Name);
             if (pages[index].Page.Name == "Chat") refreshChatEditor?.Invoke();
             SyncCapriTransitEditors();
         }
@@ -430,7 +460,7 @@ internal sealed class SettingsForm : Form
             button.Click += (_, _) => SelectPage(index);
             page.Dock = DockStyle.Fill;
             page.Visible = false;
-            content.Controls.Add(page);
+            pageHost.Controls.Add(page);
             pages.Add((page, button));
         }
         shell.Controls.Add(navigation, 0, 0);
