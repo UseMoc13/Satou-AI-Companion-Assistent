@@ -184,7 +184,7 @@ public sealed class AvatarForm : Form
     private bool randomStepActive;
     private bool stayWalking, stayTeleport; // session-local emote constraints
     private bool sceneOnTaskbar;
-    private bool dragMoved, dragDangle, dragWasFloating;
+    private bool dragMoved, dragDangle, dragWasFloating, dragWasFalling;
     private bool sceneOnDock;
     private int dockSeatLocalX;
     private Rectangle dockSeatPreviousBounds = Rectangle.Empty;
@@ -2933,7 +2933,8 @@ public sealed class AvatarForm : Form
                         sceneRandom.NextDouble());
                 if (CanStartAmbient() && CapriPhysicsActive &&
                     capriGravity.Floating && !capriGravity.Falling &&
-                    !sceneSeated && CompanionScenePolicy.Chance(
+                    !sceneSeated && microGlitchStartedAt < 0 &&
+                    restBlinkStartedAt < 0 && CompanionScenePolicy.Chance(
                     behaviorPreferences.SceneTurnChance, sceneRandom.NextDouble()))
                 {
                     // Change pose direction only. No walk or teleport.
@@ -4357,6 +4358,7 @@ public sealed class AvatarForm : Form
                 dragSurfaceAnchorY = dragSurface.Top - Top;
         }
         dragWasFloating = capriGravity.Floating;
+        dragWasFalling = capriGravity.Falling;
         capriGravity.Suspend();
         dragging = true;
         Capture = true;
@@ -4479,8 +4481,11 @@ public sealed class AvatarForm : Form
                             releaseTime, sceneRandom.NextDouble());
                 }
                 else if (dragWasFloating) capriGravity.LockFloating();
+                else if (dragWasFalling)
+                    capriGravity.BeginFall(Environment.TickCount64);
+                else capriGravity.Land(); // stationary press must not leave physics suspended
             }
-            dragWasFloating = false;
+            dragWasFloating = dragWasFalling = false;
             if (dragMoved && !exceeded && sceneWindow != IntPtr.Zero)
             {
                 RememberWindowAnchor();
@@ -4499,11 +4504,9 @@ public sealed class AvatarForm : Form
             if (sceneSeated && (sceneOnDock || sceneOnTaskbar))
                 UpdateScreenSurfaceFacing();
             EnsureTopmost(force: true);
-            if (dragMoved) {
-                UpdateAnimationCadence();
-                SaveVisualPreferences();
-                Invalidate();
-            }
+            UpdateAnimationCadence();
+            Invalidate();
+            if (dragMoved) SaveVisualPreferences();
         }
         Capture = false;
     }
@@ -4526,8 +4529,11 @@ public sealed class AvatarForm : Form
             // Only a stationary click may preserve the old floating lock.
             if (dragMoved) capriGravity.BeginFall(Environment.TickCount64);
             else if (dragWasFloating) capriGravity.LockFloating();
+            else if (dragWasFalling)
+                capriGravity.BeginFall(Environment.TickCount64);
+            else capriGravity.Land();
         }
-        dragWasFloating = false;
+        dragWasFloating = dragWasFalling = false;
         EnsureTopmost(force: true);
         UpdateAnimationCadence();
         Invalidate();
@@ -4914,6 +4920,19 @@ public sealed class AvatarForm : Form
                             poseHeight, Width, Height,
                             flipHorizontal: flipPose, holdFrame: frame);
                     }
+                }
+                // A missing, finished, or temporarily unloaded one-shot
+                // MUST NOT reveal the upright standing sprite for a frame
+                // while the physics seat still owns this pose.
+                if (!painted && sceneSeated &&
+                    scenePose is ("perch" or "laydown"))
+                {
+                    string basePose = CapriPerchFacingPolicy.SourceClip(
+                        scenePose, lastFacingDirection, desktopAnimations.HasClip);
+                    painted = desktopAnimations.Draw(g, basePose, 0,
+                        ClipDisplayHeight(basePose, scenePose), Width, Height,
+                        flipHorizontal: CapriPerchFacingPolicy.FlipPerch(
+                            lastFacingDirection), holdFrame: 0);
                 }
                 if (!painted)
                 {
