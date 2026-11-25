@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
+using System.Runtime.InteropServices;
 
 namespace Satou.Desktop;
 
@@ -86,6 +87,88 @@ internal sealed class CapriDesktopAnimations : IDisposable
     private readonly Dictionary<string, Bitmap> cache = new(StringComparer.Ordinal);
     private readonly LinkedList<string> lru = new();
     private readonly Dictionary<string, bool> presence = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Rectangle> visualAlphaBounds = new(StringComparer.Ordinal);
+
+    // Pixel-accurate hover positioning: the WinForms window is intentionally
+    // sized for the largest laydown sprite, so its rectangle is NOT the body.
+    // Scan frame zero only once per native pose variant; its stable silhouette
+    // is preferable to chasing each blink/glitch frame with a moving toolbar.
+    internal bool TryVisualScreenBounds(string clipName, int displayHeight,
+        Rectangle avatarWindow, bool flipHorizontal, out Rectangle visible)
+    {
+        visible = Rectangle.Empty;
+        if (!Clips.TryGetValue(clipName, out var clip)) return false;
+        if (!visualAlphaBounds.TryGetValue(clipName, out var pixels))
+        {
+            if (Get(clipName, clip) is not { } image) return false;
+            try
+            {
+                var firstFrame = new Rectangle(0, 0, clip.CellWidth, clip.CellHeight);
+                using var frame = image.Clone(firstFrame, PixelFormat.Format32bppArgb);
+                var data = frame.LockBits(firstFrame, ImageLockMode.ReadOnly,
+                    PixelFormat.Format32bppArgb);
+                try
+                {
+                    int stride = Math.Abs(data.Stride);
+                    var raw = new byte[stride * clip.CellHeight];
+                    Marshal.Copy(data.Scan0, raw, 0, raw.Length);
+                    int xMin = clip.CellWidth, xMax = -1;
+                    int yMin = clip.CellHeight, yMax = -1;
+                    for (int y = 0; y < clip.CellHeight; y++)
+                    {
+                        int offset = (data.Stride < 0
+                            ? clip.CellHeight - 1 - y : y) * stride;
+                        for (int x = 0; x < clip.CellWidth; x++)
+                        {
+                            // BGRA alpha, reject transparent anti-alias noise.
+                            if (raw[offset + x * 4 + 3] < 12) continue;
+                            xMin = Math.Min(xMin, x);
+                            xMax = Math.Max(xMax, x);
+                            yMin = Math.Min(yMin, y);
+                            yMax = Math.Max(yMax, y);
+                        }
+                    }
+                    if (xMax < xMin || yMax < yMin) return false;
+                    pixels = Rectangle.FromLTRB(xMin, yMin, xMax + 1, yMax + 1);
+                }
+                finally { frame.UnlockBits(data); }
+                visualAlphaBounds[clipName] = pixels;
+            }
+            catch (Exception ex) when (ex is ArgumentException or
+                InvalidOperationException or OutOfMemoryException or
+                ExternalException)
+            {
+                return false;
+            }
+        }
+
+        float scale = displayHeight / 384f;
+        bool standing = clipName.StartsWith("idle", StringComparison.Ordinal);
+        float offsetX = clipName.StartsWith("perch", StringComparison.Ordinal)
+            ? 26f : 0f;
+        float anchorShift = standing ? CompanionScenePolicy.ModernStandingAnchorShift : 0f;
+        int artX = (int)Math.Round(avatarWindow.Width / 2f -
+            (clip.CellWidth / 2f + (flipHorizontal ? -offsetX : offsetX)
+            - anchorShift) * scale);
+        int artY = standing
+            ? CompanionScenePolicy.StandingTop(avatarWindow.Height, displayHeight)
+            : CompanionScenePolicy.EventTop(clipName, avatarWindow.Height,
+                displayHeight, clip.CellHeight);
+        int sourceLeft = flipHorizontal
+            ? clip.CellWidth - pixels.Right : pixels.Left;
+        int sourceRight = flipHorizontal
+            ? clip.CellWidth - pixels.Left : pixels.Right;
+        int left = avatarWindow.Left + artX +
+            (int)Math.Floor(sourceLeft * scale);
+        int top = avatarWindow.Top + artY +
+            (int)Math.Floor(pixels.Top * scale);
+        int right = avatarWindow.Left + artX +
+            (int)Math.Ceiling(sourceRight * scale);
+        int bottom = avatarWindow.Top + artY +
+            (int)Math.Ceiling(pixels.Bottom * scale);
+        visible = Rectangle.FromLTRB(left, top, right, bottom);
+        return visible.Width > 0 && visible.Height > 0;
+    }
 
     internal bool HasClip(string key)
     {
