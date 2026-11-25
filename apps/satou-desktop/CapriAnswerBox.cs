@@ -220,11 +220,16 @@ internal sealed class CapriAnswerBox : Form
                 appearance.BubbleGap);
             var location = placement.Location;
             var bubbleBounds = new Rectangle(location, Size);
+            var bubbleBody = new Rectangle(location, new Size(Size.Width,
+                Size.Height - (expand.Visible
+                    ? CapriAnswerBubblePolicy.FooterHeight : 0)));
             var direction = placement.Tail;
             int centerX = CapriBubbleTailPolicy.HorizontalTip(
                 bubbleBounds, visibleSprite);
+            // The speech tail must terminate on the painted body edge,
+            // never in the separate expand-footer strip.
             int centerY = CapriBubbleTailPolicy.VerticalTip(
-                bubbleBounds, visibleSprite);
+                bubbleBody, visibleSprite);
             bool orientationChanged = tail != direction;
             bool shapeChanged = orientationChanged ||
                 tailCenterX != centerX || tailCenterY != centerY;
