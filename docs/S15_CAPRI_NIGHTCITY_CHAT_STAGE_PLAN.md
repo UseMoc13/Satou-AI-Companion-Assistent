@@ -2,6 +2,17 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## C5.2 — Side fallback when the speech bubble cannot fit above (Windows QA pending)
+
+**Reported visual issue:** with Capri at the top of the monitor, the bubble fell **below** her head and could visually overlap the sprite even though the left or right of the screen was free.
+
+- Placement priority for the default **Above** setting is now: **above → left → right → below**. Left/right candidates must fit the full bubble in the same monitor's working area and must not intersect a visible hover toolbar or Quick Input. A **Below** preference set in C5.1 remains an explicit user choice: below first, then lateral alternatives if its requested side is blocked.
+- Left/right bubbles align vertically to the **visible Capri sprite bounds**, not to the large transparent avatar form. The nearest side is chosen by availability (left first, otherwise right); the monitor edge is never crossed. Below is reserved for monitors where neither side fits.
+- `CapriAnswerBox.BubbleShape` now paints a real triangular **horizontal speech-tail**, pointing **right from a bubble on Capri's left** or **left from a bubble on Capri's right**. Existing top/down tail directions are retained for vertical placements. `CapriBubbleTailPolicy` centrally computes direction and target tip, clamped so the tail cannot intersect rounded/chamfered corners.
+- The 14px tail inset is reserved during text measurement, so side bubbles keep their truncated text and `↗` expand control readable, without a scrollbar.
+- C4.4's toolbar/composer collision avoidance remains in place; when both controls hide, bubble returns to the best currently available position. All Chat/history, tool gating, face/mouth animation, gravity and shadow are unchanged.
+- Smoke tests cover top-edge left fallback, top-left right fallback, top-right left fallback, constrained-window below fallback and all four tail directions. Requires Windows build, smoke and visual QA before acceptance.
+
 ## C5.1 — Chat Appearance & Behavior Settings (implementation; Windows QA pending)
 
 **Accepted baseline:** C4.4 was verified by the owner on 25 November 2026: `Satou.Desktop` built successfully (one unrelated `SettingsForm.receiveFacts` warning), **569 smoke checks passed**, and the dynamic hover/composer/bubble behavior was reported stable. C5.1 must not change that baseline until a setting is explicitly edited.
