@@ -562,6 +562,23 @@ Verify(satouLegacyLayout == satouAnswerRequested &&
        !satouLegacyLayout.AnswerNavigation,
        "C6.2 Satou dark ChatPanel and its original controls are unchanged");
 
+// C6.2.1: the Single/Semua header switch belongs to read-only All Chat.
+// The input never reappears, and pagination only shows in Single mode.
+Verify(CapriChatPanelModePolicy.ShowAnswerNavigation(true, true, false) &&
+       !CapriChatPanelModePolicy.ShowAnswerNavigation(true, true, true) &&
+       !CapriChatPanelModePolicy.ShowAnswerNavigation(true, false, false) &&
+       !CapriChatPanelModePolicy.ShowAnswerNavigation(false, true, false) &&
+       CapriChatPanelModePolicy.HistoryToggleLabel(false) == "Semua" &&
+       CapriChatPanelModePolicy.HistoryToggleLabel(true) == "Single" &&
+       !CapriChatPanelModePolicy.For(true, true).Input,
+       "C6.2.1 All Chat toggles between single-answer paging and all answers without input");
+Verify(answerPages.Select(i => new[] { "draft 0", "Jawaban A", "draft 2",
+              "Jawaban B", "Jawaban C", "draft 5" }[i])
+       .SequenceEqual(new[] { "Jawaban A", "Jawaban B", "Jawaban C" }) &&
+       CapriAnswerHistoryPolicy.Page(answerPages,
+           CapriAnswerHistoryPolicy.Move(answerPages, 4, -1)) == 2,
+       "C6.2.1 combined viewer lists only assistant answers and preserves existing page selection");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
