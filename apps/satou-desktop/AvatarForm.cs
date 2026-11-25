@@ -2412,6 +2412,13 @@ public sealed class AvatarForm : Form
             {
                 Opacity = 1;
             }
+            else if (packId == "capri-desktop" &&
+                teleportEffects is { Available: true })
+            {
+                // Sprite-form transformation is drawn inside the avatar,
+                // so a window-level fade must not make the FX disappear.
+                Opacity = 1;
+            }
             else if (progress < .5f)
             {
                 // Native leave owns the artist's visual; non-native fades.
@@ -2451,6 +2458,8 @@ public sealed class AvatarForm : Form
                 }
                 string next = sceneAfterTeleport;
                 bool wasAmbient = sceneTeleportAmbient;
+                bool hadFx = sceneTeleportStyle != "off" &&
+                    teleportEffects is { Available: true };
                 CancelSceneTeleport();
                 if (next is "perch" or "laydown")
                     SetScenePose(next, seated: true,
@@ -2462,6 +2471,11 @@ public sealed class AvatarForm : Form
                 {
                     UpdateAnimationCadence();
                     Invalidate();
+                }
+                if (hadFx)
+                {
+                    teleportAfterglowStartedAt = now;
+                    UpdateAnimationCadence();
                 }
             }
         }
@@ -2849,8 +2863,8 @@ public sealed class AvatarForm : Form
         else
         {
             Opacity = 1.0;
-            if (stage is DockTransitSequence.Stage.SummonIn or
-                DockTransitSequence.Stage.RecallIn &&
+            if ((stage is DockTransitSequence.Stage.SummonIn or
+                DockTransitSequence.Stage.RecallIn) &&
                 teleportEffects is { Available: true } &&
                 packId == "capri-desktop")
                 teleportAfterglowStartedAt = Environment.TickCount64;
@@ -4246,11 +4260,56 @@ public sealed class AvatarForm : Form
                 now - reactionStartedAt, avatarHeight));
         }
 
+        // V7.7: real local form.png is the transformation silhouette,
+        // other/disapires.png is the extra slash layer. No arrival.png
+        // or recall.png dependency. The second half reuses the same
+        // source strip in reverse; residual form draws behind idle/perch.
+        bool painted = false;
+        if (packId == "capri-desktop" &&
+            teleportEffects is { Available: true } effect)
+        {
+            try
+            {
+                if (sceneTeleportStartedAt >= 0 && sceneTeleportStyle != "off")
+                {
+                    long elapsed = Math.Max(0L, now - sceneTeleportStartedAt);
+                    int duration = Math.Max(1, sceneTeleportDurationMs);
+                    int half = Math.Max(1, duration / 2);
+                    bool arriving = elapsed >= half;
+                    float t = arriving
+                        ? Math.Clamp((elapsed - half) /
+                            (float)Math.Max(1, duration - half), 0f, 1f)
+                        : Math.Clamp(elapsed / (float)half, 0f, 1f);
+                    painted = effect.DrawTransition(g, t, arriving,
+                        avatarHeight, Width, Height);
+                }
+                else if (transit.Active)
+                {
+                    bool entering = transit.Current is
+                        DockTransitSequence.Stage.SummonIn or
+                        DockTransitSequence.Stage.RecallIn;
+                    painted = effect.DrawTransition(g,
+                        transit.Progress(now), entering,
+                        avatarHeight, Width, Height);
+                }
+                else if (teleportAfterglowStartedAt >= 0)
+                    effect.DrawAfterglow(g,
+                        Math.Max(0, now - teleportAfterglowStartedAt),
+                        avatarHeight, Width, Height);
+            }
+            catch (Exception ex) when (ex is ArgumentException or
+                InvalidOperationException or OutOfMemoryException or
+                System.Runtime.InteropServices.ExternalException)
+            {
+                // User artwork must never stop Satou's voice or GUI.
+                painted = false;
+            }
+        }
+
         // S11-D2B: the optional CapriCore single-frame expression pack
         // supplements (never replaces) the original idle/speaking animation.
         // When the user has not imported extra art, the legacy behavior stays.
-        bool painted = false;
-        if (capriVisualAssets != null && packId == AvatarPackStore.CorePackId &&
+        if (!painted && capriVisualAssets != null && packId == AvatarPackStore.CorePackId &&
             voicePhase == "idle" && introStartedAt >= 0 &&
             motionMode != "static")
         {
