@@ -26,10 +26,17 @@ The supplied `disapires.png` preview was inspected as an actual PNG,
 **1448 × 1086 RGBA**, with **4 columns × 3 rows** and **362 × 362 px**
 per frame (12 total). This exact 4:3 square-tiled grid now auto-loads.
 
-The user did **not** upload the actual `form.png` file; its dimensions
-and grid are not proven. The loader recognizes known original Capri
-384px-tall horizontal strips and vertical strips plus equal-square
-4×3 grids. Both sheets support optional explicit grid override.
+The owner has now uploaded the **actual `form.png` image** for a
+follow-up visibility bug. Its dimensions are **2048 × 203 px**. The
+original artist made **8 horizontal frames**, **256 × 203 px each**
+(`8x1`). Unlike Capri's normal 384px-tall standing strips, this
+teleport art has a 203px cell height; earlier auto-layout returned
+`0x0`, so `form.png` was silently skipped. The loader now recognizes
+the verified original dimensions explicitly with **no environment
+override required**.
+
+Both sheets still support optional explicit grid overrides for alternate
+artist releases; other safe auto layouts remain available.
 
 Unknown layouts **do not draw as one full-image sprite**: the optional
 layer is skipped, leaving native Capri functional. The sprite diagnostic
@@ -86,8 +93,10 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 python main.py --voice --avatar --character capri
 ```
 
-- [ ] Source diagnostics show `disapires=12` and `form>1`.
-      If form is zero, inspect dimensions before configuring grid.
+- [ ] Source diagnostics show **`disapires=12` and `form=8`** for
+      the two actual uploaded PNGs, with no custom grid env needed.
+      If `form=0`, check the exact file path, PNG dimensions, and that
+      the runtime is loading the new branch.
 - [ ] Dock summon / teleport-in: disapires frame behind Capri, form
       animation in **front**, no full-sheet rectangle.
 - [ ] Recall-out: correctly stepped per-frame disapires behind and
@@ -101,8 +110,8 @@ python main.py --voice --avatar --character capri
 - [ ] With missing/invalid asset, Capri still loads and no whole-sheet
       splash is shown.
 
-Added **pixel-level synthetic image smoke checks** using local temporary
-4-frame form and 12-frame disapires sheets. They verify that the middle
+Added **pixel-level synthetic image smoke checks** using a temporary
+**2048×203 8-frame form** and **12-frame 4×3 disapires** sheet. They verify that the middle
 blue test body is painted **over** disapires but **under** the form
 overlay, with reverse animation and afterglow front. These automated
 tests have **not** been run by the assistant (no Windows .NET SDK).
