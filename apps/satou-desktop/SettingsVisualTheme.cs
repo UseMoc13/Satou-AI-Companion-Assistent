@@ -19,10 +19,10 @@ internal sealed record SettingsVisualTheme(
                 Color.FromArgb(255, 231, 246), Color.FromArgb(181, 150, 181),
                 Color.FromArgb(255, 66, 151), Color.FromArgb(70, 26, 62))
             : new("Satou", "DESKTOP ASSISTANT // SETTINGS",
-                Color.FromArgb(245, 247, 252), Color.White,
-                Color.FromArgb(235, 239, 249), Color.FromArgb(215, 222, 235),
-                Color.FromArgb(32, 42, 64), Color.FromArgb(103, 116, 140),
-                Color.FromArgb(67, 112, 221), Color.FromArgb(219, 230, 254));
+                Color.FromArgb(19, 23, 31), Color.FromArgb(29, 35, 47),
+                Color.FromArgb(22, 27, 37), Color.FromArgb(49, 59, 77),
+                Color.FromArgb(232, 238, 248), Color.FromArgb(150, 163, 183),
+                Color.FromArgb(118, 159, 239), Color.FromArgb(38, 51, 73));
 
     internal bool IsCapri => Title == "Capri";
 }
@@ -40,6 +40,7 @@ internal static class SettingsPageRegistry
     internal static string Group(string pageName, bool capri) =>
         pageName switch {
             "Appearance" or "Desktop Dock" => "APPEARANCE",
+            "Teleport FX" => "CAPRI AVATAR",
             "Capri" or "Capri Pose" or "Random Events" or "Behavior"
                 => "CAPRI AVATAR",
             "Voice" or "Voice Studio" => "VOICE",
