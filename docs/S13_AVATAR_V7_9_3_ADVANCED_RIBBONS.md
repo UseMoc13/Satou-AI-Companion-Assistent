@@ -6,7 +6,8 @@ Base: `feature/s13-avatar-v7-9-2-rich-capri-ribbons`.
 - **Settings → Capri Pose → Capri Ribbons · Advanced** includes a preset selector and eight numeric controls.
 - Presets: Soft, Balanced (default), Wild, Capri-like, Custom. Changing any parameter manually switches to Custom; choosing a preset populates the controls.
 - Thickness (2–16), width variance (0–100), curvature (0–100), jump (0–100), jitter (0–100), twist (0–100), strand count (4–12), and white flecks (0–100).
-- Animated trajectories mix smooth arches, traveling fine waves, and bounded localized hops. Different strands take different routes; the curve remains continuous from the source to the target.
+- Animated trajectories mix smooth arches, traveling fine waves, and bounded localized hops.
+- Each teleport receives a fresh random seed, so paths vary between teleports while the current animation remains continuous and avoids flickering. Different strands take different routes; the curve remains continuous from the source to the target.
 - Transparent ARGB overlay and V7.9.1 pose/visibility handoff remain unchanged. Geometry remains bounded with overlay padding 280 and pre-existing 6M-pixel surface limit.
 - Existing presets and settings are preserved in behavior-preferences.json. Pre-V7.9.3 configurations acquire safe ribbon defaults without resetting unrelated pose and avatar settings. The previously removed Capri Rift is not reintroduced.
 
