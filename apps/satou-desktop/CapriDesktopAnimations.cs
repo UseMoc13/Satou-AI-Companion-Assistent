@@ -27,7 +27,9 @@ internal sealed class CapriDesktopAnimations : IDisposable
             // Runtime modern standing from cross/Pet.cs (not the old
             // 16-frame 240px idle metadata in quest clips.json).
             ["idle"] = new("idle.png", 60, 24, true, 116),
+            ["idle_flipped"] = new("idle_flipped.png", 60, 24, true, 116),
             ["idle_blink"] = new("idle_blink.png", 8, 24, false, 116),
+            ["idle_blink_flipped"] = new("idle_blink_flipped.png", 8, 24, false, 116),
             // Verified from user-supplied sprites.zip: 928x384 = 8 frames,
             // 116x384 each. Modern idle glitch replaces generic 240px glitch.
             ["idle_blink_glitch"] = new("idle_blink_glitch.png", 8, 12, false, 116, 8, 1),
@@ -58,9 +60,13 @@ internal sealed class CapriDesktopAnimations : IDisposable
             ["perch_music_flipped"] = new("perch_music_flipped.png", 60, 30, true, 196, 60, 1),
             ["glitch"] = new("glitch.png", 10, 15, false),
             ["laydown"] = new("laydown.png", 60, 30, true, 372, 60, 1, 250),
+            ["laydown_flipped"] = new("laydown_flipped.png", 60, 30, true, 372, 60, 1, 250),
             ["laydown_blink"] = new("laydown_blink.png", 8, 30, false, 372, 8, 1, 250),
             ["laydown_blink_flipped"] = new("laydown_blink_flipped.png", 8, 30, false, 372, 8, 1, 250),
             ["laydown_talk"] = new("laydown_talk.png", 60, 30, true, 372, 60, 1, 250),
+            ["laydown_talk_flipped"] = new("laydown_talk_flipped.png", 60, 30, true, 372, 60, 1, 250),
+            ["laydown_sleep"] = new("laydown_sleep.png", 60, 30, true, 372, 60, 1, 250),
+            ["laydown_sleep_flipped"] = new("laydown_sleep_flipped.png", 60, 30, true, 372, 60, 1, 250),
             // Source desktop sheet: 12 frames, one row, 440x250 cells.
             // There is no laydown_arrive source strip: its last-phase
             // accent uses the separate laydown_glitch art instead.
