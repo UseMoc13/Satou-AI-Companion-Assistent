@@ -1799,6 +1799,38 @@ try
         Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID", savedDisapiresGrid);
     }
 
+    // Unlike previous synthetic-only smoke, inspect the REAL optional PNGs
+    // whenever they exist in the source repo. This exposes missing paths
+    // and wrong layout in the user's Windows run without needing to see
+    // the borderless avatar window title.
+    DirectoryInfo? actualRepo = new DirectoryInfo(Directory.GetCurrentDirectory());
+    for (int depth = 0; actualRepo != null && depth < 12; depth++)
+    {
+        if (File.Exists(Path.Combine(actualRepo.FullName, "satou", "settings.py")))
+            break;
+        actualRepo = actualRepo.Parent;
+    }
+    if (actualRepo != null)
+    {
+        string realAssets = Path.Combine(actualRepo.FullName, "workspace",
+            "avatar", "packs", "capri-desktop", "third_party",
+            "capri-desktop", "assets");
+        bool hasRealForm = File.Exists(Path.Combine(realAssets, "sprites", "form.png"));
+        bool hasRealDisapires = File.Exists(Path.Combine(realAssets, "other", "disapires.png"));
+        bool localSpritesOk = CapriTeleportEffects.TryOpen(actualRepo.FullName,
+            out var loadedOriginalArt);
+        int realFormFrames = loadedOriginalArt?.FormFrameCount ?? 0;
+        int realDisapiresFrames = loadedOriginalArt?.DisapiresFrameCount ?? 0;
+        loadedOriginalArt?.Dispose();
+        Console.WriteLine($"[AVATAR FX] local form.png: {(hasRealForm ? "found" : "MISSING")}, " +
+            $"frames={realFormFrames}; other/disapires.png: " +
+            $"{(hasRealDisapires ? "found" : "MISSING")}, frames={realDisapiresFrames}");
+        if (hasRealForm && hasRealDisapires)
+            Verify(localSpritesOk && realFormFrames >= 2 &&
+                   realDisapiresFrames >= 2,
+                "real local Capri teleport PNGs load as sliced sprite sheets");
+    }
+
     // S11-D2B6: reusable teleport FX policy and no-flash timeline.
     var fxDefaults = BehaviorPreferences.Default;
     Verify(fxDefaults.TransitCapriStyle == "electric" &&
