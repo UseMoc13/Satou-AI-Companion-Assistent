@@ -2260,12 +2260,13 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("CAPRI · DOCK / TELEPORT", 30, true));
         var effectStyles = new[] { "off", "fade", "electric", "glitch",
-            "electric-glitch", "capri-glitch" };
+            "electric-glitch", "capri-glitch", "capri-rift" };
         var effectLabels = new[] {
             "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
             "Glitch teleport · pixel distortion",
             "Electric + Glitch · hybrid",
-            "Capri Glitch · tebal, pecahan neon abstrak"
+            "Capri Glitch · tebal, pecahan neon abstrak",
+            "Capri Rift · sayatan neon keluar dari titik tengah"
         };
         var capriFx = MakeChoice(effectLabels,
             Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
@@ -2277,7 +2278,7 @@ internal sealed class SettingsForm : Form
             });
         };
         panel.Controls.Add(SettingRow("Efek Capri Desktop",
-            "Bawaan Electric link. Warna dan geometri dapat dikustomisasi untuk semua model.",
+            "Capri Rift muncul dari pusat, tanpa file PNG tambahan. Efek lainnya tetap tersedia.",
             capriFx, 95));
 
         panel.Controls.Add(TextLine(
@@ -3061,12 +3062,13 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
         Action? refreshFxSwatches = null;
-        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch" };
+        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch", "capri-rift" };
         var effectLabels = new[] {
             "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
             "Glitch teleport · pixel distortion",
             "Electric + Glitch · hybrid",
-            "Capri Glitch · tebal, pecahan neon abstrak"
+            "Capri Glitch · tebal, pecahan neon abstrak",
+            "Capri Rift · sayatan neon dari pusat"
         };
         var otherFx = MakeChoice(effectLabels,
             Array.IndexOf(effectStyles, getBehavior().TransitOtherStyle));
