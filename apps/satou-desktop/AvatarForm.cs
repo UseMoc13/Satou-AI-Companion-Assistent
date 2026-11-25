@@ -852,7 +852,8 @@ public sealed class AvatarForm : Form
         string mode = CapriRecallLandingPolicy.Effective(
             behaviorPreferences.CapriRecallLandingMode, CapriPhysicsActive,
             dock is { Visible: true, IsDisposed: false },
-            desktopAnimations?.HasClip("perch") == true);
+            desktopAnimations?.HasClip("perch") == true,
+            sceneRandom.NextDouble());
         if (mode == CapriRecallLandingPolicy.Normal) return false;
 
         if (mode == CapriRecallLandingPolicy.Dock &&
@@ -2812,6 +2813,7 @@ public sealed class AvatarForm : Form
         else if (!Visible)
             RecallAvatar();
         else if (dockPrefs.SummonMode == "recall-hide" &&
+            !(sceneOnDock && sceneSeated) &&
             (Math.Abs(Left - HomeLocation().X) > 8 ||
              Math.Abs(Top - HomeLocation().Y) > 8))
             BeginDockHide(recall: true);
@@ -2822,7 +2824,9 @@ public sealed class AvatarForm : Form
 
     private void BeginDockHide(bool recall = false)
     {
-        StopScene();
+        // Keep native perch art visible for the exit FX while seated on dock.
+        // The seat state is cleared only after Capri becomes invisible.
+        if (!(sceneOnDock && sceneSeated)) StopScene();
         StopWalk();
         if (!Visible || transit.Active || closing) return;
         var action = recall ? "recall" : "hide";
@@ -2847,6 +2851,7 @@ public sealed class AvatarForm : Form
             else
             {
                 Hide();
+                if (sceneOnDock && sceneSeated) StopScene(false);
                 Opacity = 1.0;
                 RefreshDock();
             }
@@ -2855,7 +2860,7 @@ public sealed class AvatarForm : Form
         int duration = DockTransitPolicy.DurationForStyle(
             style, behaviorPreferences.TransitSpeed, motionMode,
             behaviorPreferences.TransitCustomDurationMs);
-        bool classicLeave = style != "capri-ribbons" &&
+        bool classicLeave = !sceneSeated && style != "capri-ribbons" &&
             DockTransitPolicy.UseClassicLeave(
             behaviorPreferences.TransitSpeed, motionMode,
             behaviorPreferences.TransitCustomDurationMs) &&
@@ -2895,11 +2900,13 @@ public sealed class AvatarForm : Form
         if (stage == DockTransitSequence.Stage.DismissOut)
         {
             Hide();
+            if (sceneOnDock && sceneSeated) StopScene(false);
             Opacity = 1.0;
         }
         else if (stage == DockTransitSequence.Stage.RecallOut)
         {
             Hide();
+            if (sceneOnDock && sceneSeated) StopScene(false);
             Opacity = 1.0;
             if (quickRecallHidePending)
             {
