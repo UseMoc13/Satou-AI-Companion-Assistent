@@ -222,6 +222,10 @@ public sealed class AvatarForm : Form
     // Native pose-aware FX are distinct from legacy Classic leave/arrive.
     private string sceneSurfaceLeaveClip = "";
     private string sceneSurfaceArriveClip = "";
+    private string dockSurfaceLeaveClip = "";
+    private string dockSurfaceArriveClip = "";
+    private int dockSurfaceLeaveFacing;
+    private int dockSurfaceArriveFacing;
     private int sceneSurfaceLeaveFacing;
     private bool sceneTeleportAmbient;
     private int sceneTeleportDurationMs = SceneTeleportMs;
@@ -798,7 +802,15 @@ public sealed class AvatarForm : Form
         if (!transit.Active) return;
         float progress = transit.Progress(now);
         float eased = progress * progress * (3f - 2f * progress);
-        if (transit.Current is DockTransitSequence.Stage.SummonIn or
+        bool nativeIn = transit.Current is
+            (DockTransitSequence.Stage.SummonIn or DockTransitSequence.Stage.RecallIn) &&
+            dockSurfaceArriveClip.Length > 0;
+        bool nativeOut = transit.Current is
+            (DockTransitSequence.Stage.DismissOut or DockTransitSequence.Stage.RecallOut) &&
+            dockSurfaceLeaveClip.Length > 0;
+        if (nativeIn || nativeOut)
+            Opacity = 1.0; // Native surface art owns its visual transition.
+        else if (transit.Current is DockTransitSequence.Stage.SummonIn or
             DockTransitSequence.Stage.RecallIn)
             Opacity = Math.Clamp(0.02 + 0.98 * eased, 0.02, 1.0);
         else if (dockExit.Active && dockExit.Sample(now).Sprite is not null)
@@ -839,9 +851,16 @@ public sealed class AvatarForm : Form
         var stage = action == "recall"
             ? DockTransitSequence.Stage.RecallIn
             : DockTransitSequence.Stage.SummonIn;
-        transit.Start(stage, now, DockTransitPolicy.DurationForStyle(
+        dockSurfaceArriveClip = sceneSeated && scenePose is ("perch" or "laydown") &&
+            desktopAnimations != null
+            ? CapriSurfaceTeleportPolicy.Arrive(scenePose, desktopAnimations.HasClip)
+            : "";
+        dockSurfaceArriveFacing = lastFacingDirection;
+        int duration = DockTransitPolicy.DurationForStyle(
             style, behaviorPreferences.TransitSpeed, motionMode,
-            behaviorPreferences.TransitCustomDurationMs));
+            behaviorPreferences.TransitCustomDurationMs);
+        if (dockSurfaceArriveClip.Length > 0) duration = Math.Max(duration, 560);
+        transit.Start(stage, now, duration);
         StartTransitOverlay(style, towardsDock: false);
         UpdateAnimationCadence();
         UpdateTransitVisual(now);
@@ -3022,6 +3041,11 @@ public sealed class AvatarForm : Form
 
     private void BeginDockHide(bool recall = false)
     {
+        // Capture native surface departure BEFORE StopScene clears the pose.
+        // This also handles recall from a window or taskbar seat.
+        string leavingPose = sceneSeated && scenePose is ("perch" or "laydown")
+            ? scenePose : "";
+        int leavingFacing = lastFacingDirection;
         // Keep dock perch art alive until the recall/hide effect finishes.
         // For other scene poses retain the original StopScene behavior.
         if (!(sceneOnDock && sceneSeated)) StopScene();
@@ -3056,9 +3080,14 @@ public sealed class AvatarForm : Form
             }
             return;
         }
+        dockSurfaceLeaveClip = desktopAnimations != null
+            ? CapriSurfaceTeleportPolicy.Leave(
+                leavingPose, desktopAnimations.HasClip) : "";
+        dockSurfaceLeaveFacing = leavingFacing;
         int duration = DockTransitPolicy.DurationForStyle(
             style, behaviorPreferences.TransitSpeed, motionMode,
             behaviorPreferences.TransitCustomDurationMs);
+        if (dockSurfaceLeaveClip.Length > 0) duration = Math.Max(duration, 560);
         bool classicLeave = style != "capri-ribbons" &&
             DockTransitPolicy.UseClassicLeave(
             behaviorPreferences.TransitSpeed, motionMode,
@@ -3096,6 +3125,8 @@ public sealed class AvatarForm : Form
         transit.Cancel();
         dockExit.Cancel();
         CloseTransitOverlay();
+        dockSurfaceLeaveClip = "";
+        dockSurfaceArriveClip = "";
         if (stage == DockTransitSequence.Stage.DismissOut)
         {
             Hide();
@@ -3246,6 +3277,8 @@ public sealed class AvatarForm : Form
         transit.Cancel();
         dockExit.Cancel();
         CloseTransitOverlay();
+        dockSurfaceLeaveClip = "";
+        dockSurfaceArriveClip = "";
         Opacity = 1.0;
         RefreshDock();
         UpdateAnimationCadence();
@@ -4560,6 +4593,39 @@ public sealed class AvatarForm : Form
                 {
                     // Broken optional art falls back to the original sprite.
                     painted = false;
+                }
+            }
+        }
+
+        // Dock recall/hide also uses the original seated/lying native strips.
+        // Draw before ordinary pose rendering; Ribbons remains an overlay.
+        if (!painted && desktopAnimations != null &&
+            packId == "capri-desktop" && transit.Active)
+        {
+            bool outbound = transit.Current is
+                (DockTransitSequence.Stage.DismissOut or
+                 DockTransitSequence.Stage.RecallOut);
+            string baseClip = outbound ? dockSurfaceLeaveClip : dockSurfaceArriveClip;
+            if (baseClip.Length > 0)
+            {
+                int facing = outbound ? dockSurfaceLeaveFacing : dockSurfaceArriveFacing;
+                string native = CapriSurfaceTeleportPolicy.RenderClip(
+                    baseClip, facing, desktopAnimations.HasClip);
+                int index = CapriSurfaceTeleportPolicy.Frame(native,
+                    transit.Progress(now));
+                try
+                {
+                    painted = desktopAnimations.Draw(g, native, 0,
+                        ClipDisplayHeight(native, outbound ? "perch" : scenePose),
+                        Width, Height,
+                        flipHorizontal: CapriPerchFacingPolicy.FlipPerch(facing),
+                        holdFrame: index);
+                }
+                catch (Exception ex) when (ex is ArgumentException or
+                    InvalidOperationException or OutOfMemoryException or
+                    System.Runtime.InteropServices.ExternalException)
+                {
+                    // Missing optional native art falls through to existing FX.
                 }
             }
         }
