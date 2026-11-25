@@ -2522,6 +2522,8 @@ public sealed class AvatarForm : Form
         if (scenePose is "perch" or "laydown")
             selected = CapriPerchFacingPolicy.SourceClip(
                 selected, lastFacingDirection, desktopAnimations.HasClip);
+        else selected = CapriPerchFacingPolicy.SourceStandingGlitch(
+            selected, lastFacingDirection, desktopAnimations.HasClip);
         if (!desktopAnimations.HasClip(selected)) return;
 
         microGlitchClip = selected;
@@ -2839,7 +2841,9 @@ public sealed class AvatarForm : Form
                     CompanionScenePolicy.NextTurnDelayMs(
                         behaviorPreferences.SceneTurnIntervalSeconds,
                         sceneRandom.NextDouble());
-                if (CanStartAmbient() && CompanionScenePolicy.Chance(
+                if (CanStartAmbient() && CapriPhysicsActive &&
+                    capriGravity.Floating && !capriGravity.Falling &&
+                    !sceneSeated && CompanionScenePolicy.Chance(
                     behaviorPreferences.SceneTurnChance, sceneRandom.NextDouble()))
                 {
                     // Change pose direction only. No walk or teleport.
@@ -2876,7 +2880,9 @@ public sealed class AvatarForm : Form
                 // Random idle glitch should never reset an active floating lock.
                 if (microGlitchStartedAt < 0)
                 {
-                    microGlitchClip = "idle_blink_glitch";
+                    microGlitchClip = CapriPerchFacingPolicy.SourceStandingGlitch(
+                        "idle_blink_glitch", lastFacingDirection,
+                        desktopAnimations!.HasClip);
                     microGlitchStartedAt = now;
                     Invalidate();
                 }
@@ -4639,7 +4645,8 @@ public sealed class AvatarForm : Form
                         AvatarWalkController.FlipStanding(lastFacingDirection),
                         true, shadowStyles,
                         behaviorPreferences.CapriShadowLayers);
-                if (!painted && !dragging && !capriGravity.Falling &&
+                if (!painted && sceneTeleportStartedAt < 0 &&
+                    !dragging && !capriGravity.Falling &&
                     microGlitchStartedAt >= 0 &&
                     now - microGlitchStartedAt < 670 &&
                     desktopAnimations.HasClip(microGlitchClip))
@@ -4652,7 +4659,9 @@ public sealed class AvatarForm : Form
                         ? CapriPerchFacingPolicy.SelectRender(
                             microGlitchClip, lastFacingDirection,
                             desktopAnimations.HasClip).Clip
-                        : microGlitchClip;
+                        : CapriPerchFacingPolicy.SourceStandingGlitch(
+                            microGlitchClip, lastFacingDirection,
+                            desktopAnimations.HasClip);
                     painted = desktopAnimations.Draw(g, glitchArt,
                         now - microGlitchStartedAt,
                         ClipDisplayHeight(glitchArt, scenePose),
