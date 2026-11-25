@@ -12,7 +12,7 @@ internal sealed record SettingsVisualTheme(
     Color Selection)
 {
     internal static SettingsVisualTheme ForPack(string? packId) =>
-        packId == "capri-desktop"
+        packId != null && packId.StartsWith("capri-", StringComparison.Ordinal)
             ? new("Capri", "NIGHT CITY // AVATAR CONTROL",
                 Color.FromArgb(22, 11, 27), Color.FromArgb(43, 18, 44),
                 Color.FromArgb(29, 12, 33), Color.FromArgb(117, 43, 83),
