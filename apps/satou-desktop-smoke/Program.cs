@@ -540,6 +540,28 @@ Verify(emptyAnswerPages.Length == 0 &&
        CapriAnswerHistoryPolicy.Page(emptyAnswerPages, -1) == 0,
        "C6.2 answer-only history has a safe empty state");
 
+// C6.2: Capri's Chat exposes answer + input. All Chat exposes ONLY
+// answer viewer navigation; Satou's minimal-dark legacy toolbar is intact.
+var capriChatLayout = CapriChatPanelModePolicy.For(true, false);
+var capriAnswersLayout = CapriChatPanelModePolicy.For(true, true);
+var satouLegacyLayout = CapriChatPanelModePolicy.For(false, false);
+var satouAnswerRequested = CapriChatPanelModePolicy.For(false, true);
+Verify(capriChatLayout.NightHeader &&
+       capriChatLayout.Input &&
+       !capriChatLayout.AnswerNavigation &&
+       !capriChatLayout.LegacyToolbar &&
+       capriAnswersLayout.NightHeader &&
+       !capriAnswersLayout.Input &&
+       capriAnswersLayout.AnswerNavigation &&
+       !capriAnswersLayout.LegacyToolbar,
+       "C6.2 Capri Chat input and read-only All Chat viewer have exclusive controls");
+Verify(satouLegacyLayout == satouAnswerRequested &&
+       satouLegacyLayout.LegacyToolbar &&
+       satouLegacyLayout.Input &&
+       !satouLegacyLayout.NightHeader &&
+       !satouLegacyLayout.AnswerNavigation,
+       "C6.2 Satou dark ChatPanel and its original controls are unchanged");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
