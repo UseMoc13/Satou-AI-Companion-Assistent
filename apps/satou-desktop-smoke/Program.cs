@@ -319,6 +319,50 @@ Verify(belowPreferred.Y == visualIdle.Bottom + 16 &&
            visualIdle.Top - customShort.Size.Height - 16,
        "C5.1/C5.2 bubble preferences respect side fallback and screen bounds");
 
+// C5.4: placement-selected tail direction is authoritative. A side bubble
+// never carries the old downward tail, even with a separately-sized footer.
+var leftPlacement = CapriChatPlacement.AnswerWithTail(upperRightAvatar,
+    bubbleSize, hoverArea, Rectangle.Empty, "above", 6);
+var rightPlacement = CapriChatPlacement.AnswerWithTail(topLeftAvatar,
+    bubbleSize, hoverArea, Rectangle.Empty, "above", 6);
+var topPlacement = CapriChatPlacement.AnswerWithTail(
+    new Rectangle(300, 430, 120, 220), bubbleSize,
+    hoverArea, Rectangle.Empty, "above", 6);
+var bottomPlacement = CapriChatPlacement.AnswerWithTail(
+    new Rectangle(300, 430, 120, 220), bubbleSize,
+    hoverArea, Rectangle.Empty, "below", 6);
+Verify(leftPlacement.Tail == CapriBubbleTail.Right &&
+       leftPlacement.Location.X + bubbleSize.Width + 6 == upperRightAvatar.Left &&
+       rightPlacement.Tail == CapriBubbleTail.Left &&
+       rightPlacement.Location.X == topLeftAvatar.Right + 6 &&
+       topPlacement.Tail == CapriBubbleTail.Down &&
+       bottomPlacement.Tail == CapriBubbleTail.Up,
+       "C5.4 tail is explicitly oriented toward Capri in all four placements");
+Verify(CapriAnswerBubblePolicy.LatestParagraph(
+           "Pertama.\r\n\r\nKedua.\r\n\r\nParagraf paling baru.  ") ==
+           "Paragraf paling baru." &&
+       CapriAnswerBubblePolicy.LatestParagraph("Sedang menjawab…") ==
+           "Sedang menjawab…" &&
+       CapriAnswerBubblePolicy.LatestParagraph("\n\n") == "",
+       "C5.4 bubble shows only the newest paragraph without touching full history");
+var longLastParagraph = new string('z', 1600);
+int SimulatedWrappedHeight(string value, int width) =>
+    ((value.Length + Math.Max(1, width / 7) - 1) /
+     Math.Max(1, width / 7)) * 16;
+var normalParagraphFit = CapriAnswerBubblePolicy.Measure(
+    longLastParagraph, SimulatedWrappedHeight);
+var expandedParagraphFit = CapriAnswerBubblePolicy.Measure(
+    longLastParagraph, SimulatedWrappedHeight,
+    maxWidth: 600, maxHeight: 430, expanded: true);
+Verify(normalParagraphFit.Overflow &&
+       expandedParagraphFit.Size.Width > normalParagraphFit.Size.Width &&
+       expandedParagraphFit.Size.Width <= 600 &&
+       expandedParagraphFit.Size.Height <= 430 &&
+       CapriAnswerBubblePolicy.FooterHeight >=
+           CapriAnswerBubblePolicy.TailHeight +
+           CapriAnswerBubblePolicy.ExpandRowHeight - 6,
+       "C5.4 expand enlarges the bounded bubble and reserves an external footer");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
