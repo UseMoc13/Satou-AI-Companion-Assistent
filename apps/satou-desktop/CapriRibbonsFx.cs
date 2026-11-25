@@ -178,8 +178,11 @@ internal static class CapriRibbonsFx
                         float thicknessNoise = Math.Clamp(1f +
                             Noise(u * 1.7f, moving * .8f, n + 15) *
                             variance * .85f, .24f, 1.8f);
-                        float width = half * (.08f + wave *
-                            (.56f + twist * .90f)) * thicknessNoise;
+                        // Keep the widest Wild strips inside the bounded
+                        // per-pixel ARGB overlay, including their moving kinks.
+                        float width = MathF.Min(64f, half *
+                            (.08f + wave * (.56f + twist * .90f)) *
+                            thicknessNoise);
                         float angle = (u + n * .17f) *
                             MathF.PI * (1.3f + twistAmount * 3f);
                         upper[j] = new PointF(point.X + MathF.Cos(angle) * width,
