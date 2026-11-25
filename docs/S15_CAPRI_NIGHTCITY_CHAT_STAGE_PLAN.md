@@ -15,6 +15,18 @@ Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou 
 - The toolbar continues to own **no transcript, mic recorder, tool execution, or permission logic**. Keep existing C2 idle timeout, owner/topmost semantics and interaction guards.
 - The pure placement smoke test covers normal/default, top edge, bottom/taskbar edge and right edge.
 
+## C2.3 — native visible-sprite hover anchor
+
+**Issue:** Capri's `AvatarForm.ComputeSize()` allocates one large transparent HWND for the maximum laydown sprite. `Hover(Bounds)` therefore places the bar at inconsistent distances from the actual idle/perch/laydown art.
+
+**Fix:** `AvatarForm.HoverVisualBounds()` selects the stable base pose (`idle`, `perch` or `laydown`) and corresponding normal/flipped source. `CapriDesktopAnimations.TryVisualScreenBounds()` measures the first frame's nontransparent pixel rectangle once (alpha >=12), caches it, and projects it using the renderer's exact standing/seat offset, native cell height, scaling and mirror rules. No extra screenshots, screen OCR, animation changes, or new assets are required.
+
+- Hover bar is centered on the **visible artwork** and retains **12px space from the visual silhouette** both below and above.
+- When the lower monitor work area is full, the bar switches above the visible head, not above the giant transparent HWND. Surface pose remains attached to taskbar/window; shadow/gravity unchanged.
+- Blink, talk, glitch and sleep keep the stable **base-pose anchor** so one-shot animation frames cannot jiggle the toolbar. In other non-idle non-seated scenes or absent PNG art, fall back to existing form bounds.
+- Regression tests verify equal vertical clearance across synthetic idle/perch/laydown visual rectangles in normal and taskbar-constrained positions.
+- Needs Windows .NET build and live checks before declaring visually confirmed.
+
 ## C2.2 — compact hover + configurable floating release
 
 - Three Night City actions render as **icons without visible labels** in a **126×38 px** chamfered bar. AccessibleName/hover tooltips still identify Chat, All Chat and Mic. No separate icon asset dependency or theme colors are introduced: the vector icons use the active dock palette.
