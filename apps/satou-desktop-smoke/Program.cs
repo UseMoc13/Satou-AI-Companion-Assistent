@@ -1680,7 +1680,7 @@ try
         DockTransitPolicy.ValidStyle("glitch") &&
         DockTransitPolicy.ValidStyle("electric-glitch") &&
         DockTransitPolicy.ValidStyle("capri-glitch") &&
-        DockTransitPolicy.ValidStyle("capri-rift") &&
+        !DockTransitPolicy.ValidStyle("capri-rift") &&
         DockTransitPolicy.ValidStyle("capri-ribbons") &&
         !DockTransitPolicy.ValidStyle("custom-script"),
         "FX styles are a strict display-only allowlist");
@@ -1704,26 +1704,23 @@ try
         DockTransitPolicy.Style(fxDefaults, "default", "summon") == "fade" &&
         DockTransitPolicy.Style(fxDefaults, "custom-pack", "recall") == "fade",
         "FX profile selects Capri-specific or other-model style");
-    // V7.8.1 regression: Appearance previously only changed
-    // TransitOtherStyle, so Capri never reacted to a selected Rift.
-    var riftForCapri = DockTransitPolicy.WithStyle(
-        fxDefaults, "capri-desktop", "capri-rift");
-    var riftForOther = DockTransitPolicy.WithStyle(
-        fxDefaults, "default", "capri-rift");
-    Verify(riftForCapri.TransitCapriStyle == "capri-rift" &&
-           riftForCapri.TransitOtherStyle == fxDefaults.TransitOtherStyle &&
-           DockTransitPolicy.Style(riftForCapri, "capri-desktop", "recall") ==
-               "capri-rift" &&
-           DockTransitPolicy.Style(riftForCapri, "default", "recall") ==
-               fxDefaults.TransitOtherStyle,
-           "Capri Pose and Appearance Capri selection change the actual active Capri FX only");
-    Verify(riftForOther.TransitOtherStyle == "capri-rift" &&
-           riftForOther.TransitCapriStyle == fxDefaults.TransitCapriStyle &&
-           DockTransitPolicy.WithStyle(riftForCapri, "capri-desktop",
-               "../invalid") == riftForCapri &&
-           DockTransitPolicy.WithStyle(riftForCapri, "other",
-               "../invalid") == riftForCapri,
-           "Appearance model-lain selection is independent and invalid FX are rejected");
+    // Capri Pose and Appearance Capri controls must route to the Capri
+    // preference, while another pack uses its independent preference.
+    var ribbonForCapri = DockTransitPolicy.WithStyle(
+        fxDefaults, "capri-desktop", "capri-ribbons");
+    var ribbonForOther = DockTransitPolicy.WithStyle(
+        fxDefaults, "default", "capri-ribbons");
+    Verify(ribbonForCapri.TransitCapriStyle == "capri-ribbons" &&
+           ribbonForCapri.TransitOtherStyle == fxDefaults.TransitOtherStyle &&
+           DockTransitPolicy.Style(ribbonForCapri, "capri-desktop", "recall") ==
+               "capri-ribbons" &&
+           DockTransitPolicy.Style(ribbonForCapri, "default", "recall") ==
+               fxDefaults.TransitOtherStyle &&
+           ribbonForOther.TransitOtherStyle == "capri-ribbons" &&
+           ribbonForOther.TransitCapriStyle == fxDefaults.TransitCapriStyle &&
+           DockTransitPolicy.WithStyle(ribbonForCapri, "capri-desktop",
+               "capri-rift") == ribbonForCapri,
+           "Ribbons routes to the correct pack and removed Rift cannot be selected");
 
     var capriGlitchPrefs = fxDefaults with {
         TransitCapriStyle = "capri-glitch",
@@ -1771,83 +1768,6 @@ try
         CapriRibbonsFx.Draw(rg, new Point(300, 120),
             new Point(300, 120), .5f, ribbonsPrefs,
             Color.Magenta, Color.Lime);
-    }
-
-    var capriRiftPrefs = fxDefaults with {
-        TransitCapriStyle = "capri-rift",
-        TransitIntensity = "medium",
-        TransitPrimaryColor = "auto",
-        TransitSecondaryColor = "auto"
-    };
-    Verify(capriRiftPrefs.Valid &&
-        DockTransitPolicy.Style(capriRiftPrefs, "capri-desktop", "recall") ==
-            "capri-rift" &&
-        DockTransitPolicy.Style(capriRiftPrefs, "capri-desktop", "summon") ==
-            "capri-rift" &&
-        DockTransitPolicy.Style(capriRiftPrefs, "capri-desktop", "hide") ==
-            "capri-rift",
-        "new Capri Rift style is opt-in, valid and usable for all native transit actions");
-    Verify(CapriRiftFx.Frames == 14 &&
-        CapriRiftFx.FrameAt(0f) == 0 &&
-        CapriRiftFx.FrameAt(.5f) == 7 &&
-        CapriRiftFx.FrameAt(1f) == 13 &&
-        CapriRiftFx.LocalProgress(.5f, 0f, 1f) == .5f &&
-        CapriRiftFx.Alpha(.20f) > 0f &&
-        CapriRiftFx.Alpha(1f) == 0f &&
-        CapriRiftFx.Radius(.5f, "low") <
-            CapriRiftFx.Radius(.5f, "medium") &&
-        CapriRiftFx.Radius(.5f, "medium") <
-            CapriRiftFx.Radius(.5f, "high") &&
-        CapriRiftFx.Radius(1f, "high") < CapriRiftFx.Padding,
-        "Capri Rift uses bounded fourteen-step center-out growth and a clean ending");
-    Verify(DockTransitPolicy.OverlayPadding("capri-rift") ==
-           CapriRiftFx.Padding &&
-        DockTransitPolicy.OverlayPadding("capri-glitch") == 118 &&
-        DockTransitPolicy.OverlayPadding("electric") == 70 &&
-        !DockTransitPolicy.BoundsFor(new Point(100, 100),
-            new Point(500, 500), new Rectangle(0, 0, 1920, 1080),
-            DockTransitPolicy.OverlayPadding("capri-rift")).IsEmpty,
-        "Rift radial overlay fits within a bounded transparent local window");
-
-    // Smoke the real procedural renderer with a transparent bitmap.
-    // It should contain a few concentrated magenta/green slashes near
-    // the departing or arriving center, but NO opaque background.
-    using (var effectPreview = new Bitmap(480, 240))
-    using (var effectGraphics = Graphics.FromImage(effectPreview))
-    {
-        var (pink, lime) = DockTransitPolicy.Palette(
-            "capri-desktop", capriRiftPrefs, "capri-rift");
-        effectGraphics.Clear(Color.Transparent);
-        DockTransitFx.Draw(effectGraphics, new Point(100, 120),
-            new Point(350, 120), .25f, "capri-rift",
-            capriRiftPrefs, pink, lime);
-        int nonTransparent = 0, coloredPink = 0, coloredGreen = 0;
-        for (int y = 0; y < effectPreview.Height; y += 2)
-            for (int x = 0; x < effectPreview.Width; x += 2)
-            {
-                Color pixel = effectPreview.GetPixel(x, y);
-                if (pixel.A < 20) continue;
-                nonTransparent++;
-                if (pixel.R > pixel.G * 1.25f) coloredPink++;
-                if (pixel.G > pixel.R * 1.25f) coloredGreen++;
-            }
-        Verify(nonTransparent > 12 && nonTransparent < 6000 &&
-            coloredPink > 6 && coloredGreen > 0 &&
-            effectPreview.GetPixel(460, 12).A == 0 &&
-            effectPreview.GetPixel(240, 120).A == 0,
-            "Rift draws sparse red/green center slashes without whole-screen fill or route-wide streaks");
-        effectGraphics.Clear(Color.Transparent);
-        DockTransitFx.Draw(effectGraphics, new Point(100, 120),
-            new Point(350, 120), .78f, "capri-rift",
-            capriRiftPrefs, pink, lime);
-        int arrivingPixels = 0;
-        for (int y = 0; y < effectPreview.Height; y += 4)
-            for (int x = 240; x < effectPreview.Width; x += 4)
-                if (effectPreview.GetPixel(x, y).A >= 20)
-                    arrivingPixels++;
-        Verify(arrivingPixels > 4 &&
-            effectPreview.GetPixel(10, 10).A == 0,
-            "Rift relocates its second localized burst to arrival center");
     }
 
     var fxRecallOnly = fxDefaults with { TransitScope = "recall" };
@@ -1976,9 +1896,9 @@ try
         TransitGlitchStrength = 70, TransitShowBurst = false,
         TransitCustomDurationMs = 1200
     };
-    Verify(capriRiftPrefs.Valid && BehaviorPreferences.Save(root, capriRiftPrefs) &&
-        BehaviorPreferences.Load(root) == capriRiftPrefs,
-        "Capri Rift selectable effect persists through restart and JSON validation");
+    Verify(ribbonsPrefs.Valid && BehaviorPreferences.Save(root, ribbonsPrefs) &&
+        BehaviorPreferences.Load(root) == ribbonsPrefs,
+        "Capri Ribbons effect persists through restart and JSON validation");
     Verify(fxChoice.Valid && BehaviorPreferences.Save(root, fxChoice) &&
         BehaviorPreferences.Load(root) == fxChoice,
         "all teleport preferences survive restart");
