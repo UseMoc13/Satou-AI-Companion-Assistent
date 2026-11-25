@@ -114,24 +114,33 @@ internal sealed class CapriAnswerBox : Form
             ? Math.Min(480, Math.Max(appearance.BubbleMaxHeight,
                 (lastWorkArea.IsEmpty ? 720 : lastWorkArea.Height) - 34))
             : appearance.BubbleMaxHeight;
+        // An expanded answer should be visibly wider, not the old narrow
+        // 168px column stretching toward the taskbar. Stay monitor-bounded.
+        int minWidth = expanded
+            ? Math.Min(maxWidth, Math.Max(320, appearance.BubbleMaxWidth + 80))
+            : appearance.BubbleMinWidth;
+        const TextFormatFlags wordFlags = TextFormatFlags.SingleLine |
+            TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+        int WordWidth(string value) => TextRenderer.MeasureText(
+            value, messageFont, new Size(10000, 1000), wordFlags).Width;
+        int lineHeight = TextRenderer.MeasureText(
+            "Ag", messageFont, new Size(10000, 1000), wordFlags).Height;
         var fit = CapriAnswerBubblePolicy.Measure(
-            paragraph, (value, width) => TextRenderer.MeasureText(
-                value, messageFont,
-                new Size(Math.Max(1, width -
+            paragraph, (value, width) => CapriJustifiedTextLayout.MeasureHeight(
+                value, Math.Max(1, width -
                     (tail is CapriBubbleTail.Left or CapriBubbleTail.Right
-                        ? CapriAnswerBubblePolicy.TailHeight : 0)), 10000),
-                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
-                TextFormatFlags.NoPadding).Height,
+                        ? CapriAnswerBubblePolicy.TailHeight : 0)),
+                lineHeight, WordWidth),
             latestDuringStream: !contentCompleted,
-            minWidth: appearance.BubbleMinWidth,
+            minWidth: minWidth,
             maxWidth: maxWidth,
             minHeight: appearance.BubbleMinHeight,
             maxHeight: maxHeight,
             expanded: expanded);
         shownText = fit.Text;
         bool footer = fit.Overflow || expanded;
-        // Footer is OUTSIDE the bubble body; reserve a separate strip for
-        // the expand/collapse button without covering text or the tail.
+        // Reserve room for the connected lower-right expand tab while
+        // preserving the tail, reading area and avatar placement.
         var targetSize = new Size(fit.Size.Width, fit.Size.Height +
             (footer ? CapriAnswerBubblePolicy.FooterHeight : 0));
         if (ClientSize != targetSize) ClientSize = targetSize;
@@ -179,14 +188,44 @@ internal sealed class CapriAnswerBox : Form
         }
     }
 
+    // A connected corner tab overlaps the body edge, unlike C5.4's
+    // floating button with a fully transparent strip below the bubble.
+    private Rectangle ExpandTabBounds()
+    {
+        if (!expand.Visible) return Rectangle.Empty;
+        int bodyHeight = Height - CapriAnswerBubblePolicy.FooterHeight;
+        int sideTail = tail == CapriBubbleTail.Right
+            ? CapriAnswerBubblePolicy.TailHeight : 0;
+        int x = Math.Max(0, Width - 40 - sideTail);
+        int y = Math.Max(0, bodyHeight - 7);
+        return new Rectangle(x, y, Math.Min(36, Width - x),
+            Math.Min(Height - y, CapriAnswerBubblePolicy.FooterHeight + 7));
+    }
+
+    private GraphicsPath ExpandTabShape()
+    {
+        var tab = ExpandTabBounds();
+        var shape = new GraphicsPath();
+        if (tab.IsEmpty) return shape;
+        const int cut = 5;
+        shape.AddPolygon(new[] {
+            new Point(tab.Left, tab.Top),
+            new Point(tab.Right - 1, tab.Top),
+            new Point(tab.Right - 1, tab.Bottom - cut - 1),
+            new Point(tab.Right - cut - 1, tab.Bottom - 1),
+            new Point(tab.Left + cut, tab.Bottom - 1),
+            new Point(tab.Left, tab.Bottom - cut - 1)
+        });
+        return shape;
+    }
+
     private void PositionExpand()
     {
-        int rightInset = tail == CapriBubbleTail.Right
-            ? CapriAnswerBubblePolicy.TailHeight : 0;
-        // Bottom strip is intentionally outside the colored speech body.
+        if (!expand.Visible) return;
+        var tab = ExpandTabBounds();
         expand.Location = new Point(
-            Math.Max(2, Width - expand.Width - 9 - rightInset),
-            Math.Max(2, Height - expand.Height - 3));
+            tab.Left + Math.Max(0, (tab.Width - expand.Width) / 2),
+            tab.Top + Math.Max(0, (tab.Height - expand.Height) / 2) + 1);
     }
 
     internal void UpdateHideSeconds(int seconds)
@@ -316,7 +355,11 @@ internal sealed class CapriAnswerBox : Form
         using var shape = BubbleShape();
         var old = Region;
         var region = new Region(shape);
-        if (expand.Visible) region.Union(expand.Bounds);
+        if (expand.Visible)
+        {
+            using var tab = ExpandTabShape();
+            region.Union(tab);
+        }
         Region = region;
         old?.Dispose();
         Invalidate();
@@ -332,6 +375,14 @@ internal sealed class CapriAnswerBox : Form
         using var rail = new Pen(theme.RailPrimary, 1.6f);
         e.Graphics.FillPath(fill, shape);
         e.Graphics.DrawPath(border, shape);
+        // Draw a real attached tab, not a detached floating icon.
+        if (expand.Visible)
+        {
+            using var tab = ExpandTabShape();
+            using var tabFill = new SolidBrush(theme.ButtonFill);
+            e.Graphics.FillPath(tabFill, tab);
+            e.Graphics.DrawPath(border, tab);
+        }
         int inset = CapriAnswerBubblePolicy.TailHeight;
         int top = tail == CapriBubbleTail.Up ? inset : 0;
         int bottom = tail == CapriBubbleTail.Down ? inset : 0;
@@ -346,11 +397,8 @@ internal sealed class CapriAnswerBox : Form
             Math.Max(1, Height -
                 (expand.Visible ? CapriAnswerBubblePolicy.FooterHeight : 0) -
                 top - bottom - CapriAnswerBubblePolicy.VerticalPadding));
-        TextRenderer.DrawText(e.Graphics, shownText, messageFont,
-            textArea, theme.Text, TextFormatFlags.Top |
-            TextFormatFlags.Left | TextFormatFlags.WordBreak |
-            TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding |
-            TextFormatFlags.EndEllipsis);
+        CapriJustifiedTextLayout.Draw(e.Graphics, shownText, messageFont,
+            theme.Text, textArea);
     }
 
     protected override void Dispose(bool disposing)
