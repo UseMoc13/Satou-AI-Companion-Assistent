@@ -2158,6 +2158,39 @@ internal sealed class SettingsForm : Form
             "Chunk-aware memakai waktu awal audio + estimasi durasi teks; bukan lip-sync fonem. TTS tanpa event chunk memakai fallback Continuous.",
             lipMode, 108));
 
+        panel.Controls.Add(TextLine("CAPRI · FLOATING SAAT DRAG", 30, true));
+        panel.Controls.Add(TextLine(
+            "Jika Capri dilepas tanpa menempel ke permukaan, peluang acak atau drag berulang di area yang sama dapat mengunci mode melayang. Shadow tetap mengikuti floating lock.", 80));
+        NumericUpDown FloatNumber(int min, int max, int start,
+            Action<int> change)
+        {
+            var control = new NumericUpDown {
+                Minimum = min, Maximum = max, Value = Math.Clamp(start, min, max),
+                Width = 118, Height = 30, BackColor = Surface,
+                ForeColor = Foreground, BorderStyle = BorderStyle.FixedSingle
+            };
+            DarkNative(control);
+            control.ValueChanged += (_, _) => change((int)control.Value);
+            return control;
+        }
+        var floatChance = FloatNumber(0, 100,
+            getBehavior().CapriFloatingReleaseChance,
+            v => setBehavior(getBehavior() with { CapriFloatingReleaseChance = v }));
+        panel.Controls.Add(SettingRow("Peluang floating",
+            "0–100% per pelepasan drag yang tidak berhasil duduk di permukaan.",
+            floatChance, 86));
+        var floatRepeats = FloatNumber(0, 10,
+            getBehavior().CapriFloatingRepeatDrops,
+            v => setBehavior(getBehavior() with { CapriFloatingRepeatDrops = v }));
+        panel.Controls.Add(SettingRow("Drag berulang area sama",
+            "Jumlah pelepasan dalam 15 detik; 0 menonaktifkan pemicu berulang.",
+            floatRepeats, 86));
+        var floatRadius = FloatNumber(20, 250,
+            getBehavior().CapriFloatingRepeatRadius,
+            v => setBehavior(getBehavior() with { CapriFloatingRepeatRadius = v }));
+        panel.Controls.Add(SettingRow("Radius area sama",
+            "20–250 px toleransi posisi layar untuk menghitung drag berulang.",
+            floatRadius, 86));
         panel.Controls.Add(TextLine("CAPRI MODERN · SHADOW PER LAYER", 30, true));
         panel.Controls.Add(TextLine(
             "Efek ini hanya muncul saat Capri Modern idle mengambang. Masing-masing shadow memiliki warna, opacity, arah dan offset tersendiri; perubahan langsung berlaku.", 98));
