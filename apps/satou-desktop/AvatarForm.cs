@@ -178,6 +178,8 @@ public sealed class AvatarForm : Form
     private long nextMicroGlitchAt = long.MaxValue;
     private long microGlitchStartedAt = -1;
     private string microGlitchClip = "";
+    private long nextRestBlinkAt = long.MaxValue;
+    private long restBlinkStartedAt = -1;
     private long nextRandomMoveAt = long.MaxValue;
     private bool randomStepActive;
     private bool stayWalking, stayTeleport; // session-local emote constraints
@@ -1589,6 +1591,8 @@ public sealed class AvatarForm : Form
                 window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
+        nextRestBlinkAt = long.MaxValue;
+        restBlinkStartedAt = -1;
         scenePoseAmbient = ambient;
         if (pose == "dangle") sceneOnTaskbar = false;
         scenePoseStartedAt = Environment.TickCount64;
@@ -2469,6 +2473,37 @@ public sealed class AvatarForm : Form
         }
     }
 
+    private void TickRestBlink(long now)
+    {
+        bool allowed = companionEnabled && CapriPhysicsActive &&
+            behaviorPreferences.EnableBlink && sceneSeated &&
+            scenePose is ("perch" or "laydown") &&
+            Visible && !closing && !dragging && !capriGravity.Falling &&
+            !walk.Active && !transit.Active && !dockExit.Active &&
+            sceneTeleportStartedAt < 0 && voicePhase == "idle" &&
+            settingsPanel?.Visible != true && chatPanel?.Visible != true &&
+            desktopAnimations != null &&
+            desktopAnimations.HasClip(scenePose == "perch"
+                ? "perch_blink" : "laydown_blink");
+        if (!allowed)
+        {
+            nextRestBlinkAt = long.MaxValue;
+            restBlinkStartedAt = -1;
+            return;
+        }
+        if (restBlinkStartedAt >= 0 && now - restBlinkStartedAt >= 300)
+            restBlinkStartedAt = -1;
+        if (nextRestBlinkAt == long.MaxValue)
+            nextRestBlinkAt = now + CompanionScenePolicy.NextGlitchDelayMs(
+                7, sceneRandom.NextDouble());
+        if (now < nextRestBlinkAt || restBlinkStartedAt >= 0) return;
+        nextRestBlinkAt = now + CompanionScenePolicy.NextGlitchDelayMs(
+            7, sceneRandom.NextDouble());
+        if (microGlitchStartedAt >= 0) return;
+        restBlinkStartedAt = now;
+        Invalidate();
+    }
+
     private void TickMicroGlitch(long now)
     {
         const long durationMs = 670; // all selected native strips last ~2/3 sec
@@ -2772,6 +2807,7 @@ public sealed class AvatarForm : Form
         // V7 cosmetic glitch is separate from large random emotes:
         // it never calls SetScenePose and cannot break a physics seat.
         TickMicroGlitch(now);
+        TickRestBlink(now);
         if (!companionEnabled ||
             !behaviorPreferences.SceneRandomEvents)
         {
@@ -4747,7 +4783,7 @@ public sealed class AvatarForm : Form
                         // the original asset; mirror the image in GDI.
                         bool leftPerch = CapriPerchFacingPolicy.FlipPerch(lastFacingDirection);
                         if (scenePose == "perch" && voicePhase == "idle" &&
-                            poseAge > 1200 && poseAge % 6400L < 255L)
+                            restBlinkStartedAt >= 0 && microGlitchStartedAt < 0)
                         {
                             string blinking = CapriPerchFacingPolicy.BlinkAsset(
                                 lastFacingDirection,
@@ -4755,17 +4791,17 @@ public sealed class AvatarForm : Form
                             if (desktopAnimations.HasClip(blinking))
                             {
                                 poseClip = blinking;
-                                poseAge %= 6400L;
+                                poseAge = now - restBlinkStartedAt;
                             }
                         }
                         if (scenePose == "laydown" && voicePhase == "idle" &&
-                            poseAge > 1200 && poseAge % 6400L < 255L &&
+                            restBlinkStartedAt >= 0 && microGlitchStartedAt < 0 &&
                             desktopAnimations.HasClip("laydown_blink"))
                         {
                             // The 372x250 normal blink and blink-glitch share a pivot.
                             // Resolve the matching native alternate for left-facing art.
                             poseClip = "laydown_blink";
-                            poseAge %= 6400L;
+                            poseAge = now - restBlinkStartedAt;
                         }
                         // Keep optional *_flipped alternate sheets aligned
                         // with the actual selected left/right perch direction.
