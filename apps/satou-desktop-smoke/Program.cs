@@ -339,6 +339,38 @@ Verify(dockFirst && dockSecond &&
        !CapriDockSeatPolicy.RecentlyMoved(-1, 1200),
        "moving dock keeps its local seat and suppresses transient overlap");
 
+// V7.9.4: recall landings are explicit, bounded, and anchored to dock.
+Verify(CapriRecallLandingPolicy.ValidMode("normal") &&
+       CapriRecallLandingPolicy.ValidMode("floating") &&
+       CapriRecallLandingPolicy.ValidMode("dock") &&
+       !CapriRecallLandingPolicy.ValidMode("random-command") &&
+       CapriRecallLandingPolicy.Effective("dock", true, true, true) == "dock" &&
+       CapriRecallLandingPolicy.Effective("dock", true, false, true) ==
+           "floating" &&
+       CapriRecallLandingPolicy.Effective("dock", true, true, false) ==
+           "floating" &&
+       CapriRecallLandingPolicy.Effective("floating", false, true, true) ==
+           "normal",
+       "recall landing modes reject unknown choices and downgrade missing support");
+bool canRecallSeat = CapriRecallLandingPolicy.TryDockSeat(oldDock,
+    dockMonitor, dockActor, 230, out Point recallSeat, out int seatLocal);
+bool followsRecall = canRecallSeat &&
+    CapriDockSeatPolicy.TryFollow(shiftedDock, dockMonitor, dockActor,
+        230, seatLocal, out Point relocatedRecallSeat);
+Verify(followsRecall && seatLocal == oldDock.Width / 2 &&
+       relocatedRecallSeat.X - recallSeat.X ==
+           shiftedDock.X - oldDock.X &&
+       relocatedRecallSeat.Y - recallSeat.Y ==
+           shiftedDock.Y - oldDock.Y,
+       "direct recall dock perch stays attached after dock drag");
+var floatAt = CapriRecallLandingPolicy.FloatingAboveDock(oldDock,
+    dockMonitor, dockActor);
+Verify(floatAt != Point.Empty &&
+       floatAt.X + dockActor.Width / 2 ==
+           oldDock.Left + oldDock.Width / 2 &&
+       floatAt.Y + dockActor.Height < oldDock.Top,
+       "floating recall appears above the dock without falling");
+
 Verify(CapriDropContactPolicy.OnDesktopIcon(
            new Rectangle(40, 30, 70, 90),
            new Rectangle(300, 300, 50, 50), new Point(65, 50)) &&
@@ -1028,6 +1060,24 @@ try
     File.WriteAllText(BehaviorPreferences.PathFor(root), "{not-json");
     Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
         "corrupt behavior settings recover");
+    var dockRecallPrefs = BehaviorPreferences.Default with {
+        CapriRecallLandingMode = "dock",
+        TransitCapriStyle = "capri-ribbons",
+        TransitRibbonThickness = 9
+    };
+    Verify(dockRecallPrefs.Valid &&
+        BehaviorPreferences.Save(root, dockRecallPrefs) &&
+        BehaviorPreferences.Load(root) == dockRecallPrefs,
+        "recall dock landing persists independently of ribbon settings");
+    Verify(!(dockRecallPrefs with {
+        CapriRecallLandingMode = "invalid"
+    }).Valid && !BehaviorPreferences.Save(root,
+        dockRecallPrefs with { CapriRecallLandingMode = "invalid" }),
+        "invalid landing mode cannot overwrite saved preferences");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        "{\"CapriRecallLandingMode\":\"floating\"}");
+    Verify(BehaviorPreferences.Load(root).CapriRecallLandingMode ==
+        "floating", "floating landing loads from a valid saved preference");
     var defaultShadow = BehaviorPreferences.Default;
     // A cosmetic idle_blink_glitch replaces only the front artwork.
     // Shadow eligibility has no glitch timer/clip dependency.
