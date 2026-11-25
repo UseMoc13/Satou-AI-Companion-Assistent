@@ -9,7 +9,7 @@ internal static class DockTransitPolicy
 {
     internal static bool ValidStyle(string? v) =>
         v is "off" or "fade" or "electric" or "glitch" or
-            "electric-glitch" or "capri-glitch";
+            "electric-glitch" or "capri-glitch" or "capri-rift";
     internal static bool ValidScope(string? v) =>
         v is "all" or "summon-hide" or "recall";
     internal static bool ValidSpeed(string? v) =>
@@ -74,6 +74,14 @@ internal static class DockTransitPolicy
                 (motion == "eco" ? CapriDockTransition.ClassicEcoMs :
                     CapriDockTransition.ClassicMs);
 
+    // The centered rift needs space for radial slashes, whereas
+    // the pre-existing electric/glitch beam keeps its narrow corridor.
+    internal static int OverlayPadding(string style) => style switch {
+        "capri-rift" => 170,
+        "capri-glitch" => 118,
+        _ => 70
+    };
+
     internal static Rectangle BoundsFor(Point from, Point to,
         Rectangle virtualScreen, int padding = 70)
     {
@@ -96,7 +104,7 @@ internal static class DockTransitPolicy
     internal static (Color Primary, Color Secondary) Palette(string packId,
         BehaviorPreferences? preferences = null, string? style = null)
     {
-        var defaults = style == "capri-glitch"
+        var defaults = style is "capri-glitch" or "capri-rift"
             ? (Color.FromArgb(255, 35, 106), Color.FromArgb(48, 250, 153))
             : packId switch {
             "capri-desktop" => (Color.FromArgb(255, 44, 120),
