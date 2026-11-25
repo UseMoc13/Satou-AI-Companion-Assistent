@@ -2510,7 +2510,9 @@ public sealed class AvatarForm : Form
             restBlinkStartedAt = -1;
             return;
         }
-        if (restBlinkStartedAt >= 0 && now - restBlinkStartedAt >= 300)
+        // Eight native blink frames at 30 FPS occupy ~267 ms. End before
+        // the nonlooping sprite returns false and exposes a fallback frame.
+        if (restBlinkStartedAt >= 0 && now - restBlinkStartedAt >= 260)
         {
             restBlinkStartedAt = -1;
             UpdateAnimationCadence();
