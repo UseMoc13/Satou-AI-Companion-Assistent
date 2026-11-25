@@ -1,3 +1,11 @@
+## S15 C6.2 — Capri Night City Chat / All Chat presentation split (implemented; Windows QA pending)
+
+**Current implementation branch:** `feature/s15-c6-2-nightcity-chat-answer-history-split` based on C6.1. Owner requested replacing the old Capri Chat/All Chat gray UI with dock/bubble-matched minimal Night City. **Chat** is current assistant answer + active text input. **All Chat** is a read-only *single assistant answer* viewer with `<`/`>` navigation and no input, send, slash, user question or concatenated transcript. Both consume the original `ChatPanel.turns` with unchanged transport and permission pathways. Satou keeps the earlier minimal-dark ChatPanel. Capricorn/Cyberchip themed chrome, chamfer body, slim neon rails and matching scrollbar are provided for Capri only.
+
+**Owner acceptance:** C6.2 not yet tested on Windows; C6.1 remains independently QA-pending. The accepted visual checkpoint is still S15-C5.7 (bubble geometry frozen). Test and rollback contract: [`S15_C6_2_NIGHTCITY_CHAT_ALLCHAT_SPLIT.md`](S15_C6_2_NIGHTCITY_CHAT_ALLCHAT_SPLIT.md), [`S15_C6_1_OVERLAY_INTEGRATION_STABILITY.md`](S15_C6_1_OVERLAY_INTEGRATION_STABILITY.md), and [`S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md`](S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md). Preserve untracked local files and `.env`; model provider changes remain intentionally deferred.
+
+---
+
 ## S15 C6.1 — Capri UI overlay lifecycle / draft stability (implementation, Windows QA pending)
 
 **Next active branch:** `feature/s15-c6-1-overlay-lifecycle-draft-stability`, branched from owner-accepted C5.7. Source review identified overlapping UI layers, hidden Quick Input drafts lost on dock-theme recreation, and stale Capri controls during managed identity switches. C6.1 adds a pure `CapriUiOverlayPolicy` for passive overlays versus Chat/Settings/radial/emote menus, lets `CapriQuickComposer` restore an unsent local draft after dock-theme changes, hides Quick Input without sending when active panels open, and disposes Capri-only cached answer/input controls on a managed character switch. It adds deterministic smoke tests for blocked overlays and negative-X secondary monitor geometry.
