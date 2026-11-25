@@ -18,7 +18,7 @@ Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou 
 ## C2.2 — compact hover + configurable floating release
 
 - Three Night City actions render as **icons without visible labels** in a **126×38 px** chamfered bar. AccessibleName/hover tooltips still identify Chat, All Chat and Mic. No separate icon asset dependency or theme colors are introduced: the vector icons use the active dock palette.
-- Bottom bar is placed **12 px below avatar window bounds** (lower than C2.1). When the lower work area is blocked, the top bar is shifted **9 px toward the avatar** relative to a flush-to-bounds placement. Composer geometry remains independent.
+- Bottom bar is placed **12 px below avatar window bounds** (lower than C2.1). When the lower work area is blocked, the top bar is shifted **18 px toward the avatar** relative to a flush-to-bounds placement. Composer geometry remains independent.
 - Floating/hover is not a chat action. Capri Pose settings add three persistent fields: `CapriFloatingReleaseChance` (default 12%, 0–100), `CapriFloatingRepeatDrops` (default 3, 0 disables, max 10) and `CapriFloatingRepeatRadius` (default 90 px, range 20–250). A release counts toward the repeated-drop streak only when it is within the configured radius of the previous release and inside 15 seconds.
 - Floating is considered **only if drag moved and no real surface snap succeeded**. A stationary click retains its original gravity state. Do not alter seat attachment, directional facing, or the existing floating shadow contract.
 - Neither the toolbar nor these settings start microphone recording or use AI/tool permissions.
