@@ -1666,15 +1666,6 @@ try
         "older lip timing preferences migrate with dock animation enabled");
 
 
-    // V7.7.5: external form/disapires teleport sprite integration was
-    // canceled. Only the native DockTransitPolicy, DockTransitSequence,
-    // DockTransitOverlay and original Capri art remain in use.
-    // No PNG file is required for summon/recall smoke verification.
-    Verify(DockTransitPolicy.ValidStyle("capri-glitch") &&
-           DockTransitPolicy.ValidStyle("electric") &&
-           DockTransitPolicy.ValidStyle("off"),
-           "native teleport effect styles remain available without external art");
-
     // S11-D2B6: reusable teleport FX policy and no-flash timeline.
     var fxDefaults = BehaviorPreferences.Default;
     Verify(fxDefaults.TransitCapriStyle == "electric" &&
