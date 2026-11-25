@@ -76,6 +76,17 @@ SettingsForm shows these controls in the Capri Night City Chat settings page onl
 - `Enter` still submits through existing ChatPanel; `Esc` closes and draft-safe timeout still applies. Slash opens the existing tool menu and never bypasses permissions.
 - **C3.1 accepted by owner** on 25 Nov 2026: Windows desktop build succeeded with one unrelated `SettingsForm.receiveFacts` warning; **551 smoke checks passed**; compact layout was confirmed visually correct. This is the accepted baseline for C4.
 
+## C4.2 — speech bubble / hover collision and falling guard
+
+**Reported visual regression:** when Capri is seated near the taskbar, the hover bar flips above the sprite and overlaps the compact answer bubble.
+
+- `CapriChatPlacement.Answer(..., hoverReserved)` accepts the *reserved hover-bar rectangle*. If the default bubble collides with it, move the bubble **10px above the toolbar** whenever there is room. Near the very top of the monitor, move to the free left/right side rather than covering Chat, All, or Mic. Placement is clamped to the active monitor.
+- `AvatarForm.ReservedCapriHover` derives that rectangle from the **same validated sprite-alpha bounds** as the bar; both on answer creation and every follow update. The bubble tail remains directed at Capri's visible silhouette.
+- A completed answer is cached in the AvatarForm's display state, while the canonical text/history remains in `ChatPanel`. **Each new pointer-entry into Capri** calls `ShowRememberedCapriAnswer`, reopens the last reply, and refreshes the final-answer hide clock. Remaining on the sprite does not repeatedly reset the timer, and leaving/reentering revives it. If there is no answer yet, nothing is shown.
+- All Chat/tool windows retain priority and hide the passive bubble, as before. Drafts and voice streams are not changed.
+- `CapriHoverVisibilityPolicy.CanShowDuringMotion` disables the three floating action buttons whenever `capriGravity.Falling` or `dragging` is true. The hover form hides immediately on the next 120ms UI tick. A falling avatar does not create new actions or interrupt the reply already in progress.
+- New smoke checks cover near-taskbar hover/bubble collision, top-edge side fallback and falling/dragging suppression. **Windows build and on-screen interaction tests remain pending for C4.2.**
+
 ## C4.1 — compact square speech bubble (implemented; Windows QA pending)
 
 **User-defined reference:** small minimal square speech bubble above Capri with a short centered lower tail (`\\/`) pointing to the avatar, instead of a big rectangular mini-chat panel.
