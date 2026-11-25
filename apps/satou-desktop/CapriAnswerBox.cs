@@ -15,7 +15,7 @@ internal sealed class CapriAnswerBox : Form
     private string fullText = "";
     private bool contentCompleted;
     private bool contentError;
-    private readonly Font expandFont = new("Segoe UI Symbol", 10f, FontStyle.Bold);
+    private readonly Font expandFont = new("Segoe UI Symbol", 8f, FontStyle.Bold);
     private readonly Button expand;
     private readonly System.Windows.Forms.Timer expiry = new() { Interval = 400 };
     private bool expanded;
@@ -59,7 +59,7 @@ internal sealed class CapriAnswerBox : Form
             FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false,
             BackColor = theme.ButtonFill, ForeColor = theme.Text,
             Font = expandFont, Cursor = Cursors.Hand,
-            Size = new Size(24, 21), TabStop = false, Visible = false
+            Size = new Size(16, 15), TabStop = false, Visible = false
         };
         expand.FlatAppearance.BorderSize = 0;
         expand.FlatAppearance.MouseOverBackColor = theme.ButtonHover;
