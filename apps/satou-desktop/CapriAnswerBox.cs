@@ -191,16 +191,20 @@ internal sealed class CapriAnswerBox : Form
                 bubbleBounds, visibleSprite);
             int centerY = CapriBubbleTailPolicy.VerticalTip(
                 bubbleBounds, visibleSprite);
-            bool changed = tail != direction;
+            bool orientationChanged = tail != direction;
+            bool shapeChanged = orientationChanged ||
+                tailCenterX != centerX || tailCenterY != centerY;
             tail = direction;
             tailCenterX = centerX;
             tailCenterY = centerY;
-            if (changed)
+            if (orientationChanged)
             {
                 Reflow();
                 if (attempt < 2) continue;
             }
-            UpdateShape();
+            // No repeated Region allocations during the 120ms follow tick
+            // when Capri and the tail are already at the same position.
+            if (shapeChanged) UpdateShape();
             if (Location != location) Location = location;
             return;
         }
