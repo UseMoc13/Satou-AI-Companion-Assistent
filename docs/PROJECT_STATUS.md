@@ -1,3 +1,13 @@
+## S15 C6.1 — Capri UI overlay lifecycle / draft stability (implementation, Windows QA pending)
+
+**Next active branch:** `feature/s15-c6-1-overlay-lifecycle-draft-stability`, branched from owner-accepted C5.7. Source review identified overlapping UI layers, hidden Quick Input drafts lost on dock-theme recreation, and stale Capri controls during managed identity switches. C6.1 adds a pure `CapriUiOverlayPolicy` for passive overlays versus Chat/Settings/radial/emote menus, lets `CapriQuickComposer` restore an unsent local draft after dock-theme changes, hides Quick Input without sending when active panels open, and disposes Capri-only cached answer/input controls on a managed character switch. It adds deterministic smoke tests for blocked overlays and negative-X secondary monitor geometry.
+
+**C5.7 styling is frozen:** 10px text top / 8px bottom, 18px connected footer, small expand tab, latest justified paragraph, four-direction tails, no layout algorithm changes. Model/Groq/Ollama, voice recording bridge, memory, tools and permissions remain untouched.
+
+**Windows QA:** not yet reported for C6.1. Current latest owner-provided numeric desktop smoke remains C5.5 = 586 checks / 0 failures; C5.7 was subsequently accepted visually. See `docs/S15_C6_1_OVERLAY_INTEGRATION_STABILITY.md` for the full manual matrix and `docs/S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md` for safe settings backup/rollback. Next after acceptance: C6.2 microphone button through an explicitly authorized Python voice bridge, no key injection and no second recorder.
+
+---
+
 ## S15 Night City Chat — C5.7 accepted UI baseline (owner confirmed 26 November 2026)
 
 **Active accepted checkpoint:** `feature/s15-c5-7-bubble-consistent-bottom-spacing`. Owner confirms C5.7 "sudah aman" after visual feedback and multiple bubble refinements; the **last build/smoke logs explicitly supplied** are C5.5: Windows `dotnet build` success (one pre-existing `SettingsForm.receiveFacts` CS0649 warning) and **586 smoke checks / 0 failures**. There is no separate C5.7 smoke log in conversation; visual acceptance is not a new measured smoke result.
