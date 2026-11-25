@@ -8,6 +8,7 @@ Visual inspection of frame 0 for standing, perch and laydown families showed tha
 
 - `lastFacingDirection == +1`: use the normal file, `flipHorizontal=false`.
 - `lastFacingDirection == -1`: use the native `*_flipped` file **when present**, and retain `flipHorizontal=true` for these reviewed families. When missing, use the normal file with `flipHorizontal=true`.
+- Pixel evidence (first frame): `idle` versus `idle_flipped` mean RGBA difference ~6.5, versus a horizontally mirrored frame ~27.0; for `laydown`, ~8.5 versus ~45.6. The native files are alternate artwork, not already-horizontally-mirrored frames.
 - The same direction must drive body, blink, talk, glitch, leave and arrive. Re-resolve from the **base name each frame** so a stale `_flipped` selection cannot survive a facing change. A native variant must never be used as an independent random choice.
 - Do **not** apply this rule blindly to imported packs or newly added art: first inspect frames for actual native orientation, then document the result. Do not flip the whole avatar window; only the sprite pixels.
 
@@ -57,6 +58,7 @@ Additional `assets/chair`, `assets/heart`, and `assets/other/disapires.png` are 
 - Update this contract when a sprite is added, removed, renamed, or remapped.
 - Check the local asset directory against `CapriDesktopAnimations.Clips`. Missing optional images should not disable the entire avatar; baseline required art remains unchanged.
 - No unreviewed inclusion of `form.png`, `disapires.png`, legacy `glitch.png` for Modern idle, or generic upright art while seated/lying.
+- Run `python scripts/audit_capri_sprite_contract.py --zip assets.zip` or pass `--sprites <folder>` to verify native grids and registry names.
 - Verify left/right and all normal/blink/glitch/speaking/leave/arrive transitions for **each** pose before merging.
 - Verify ordinary perch glitch and blink glitch both actually appear across many random ticks (set both chances >0 and use randomized seed), and that neither changes the active surface.
 - Verify that a random turn fires **only** when floating. Verify no mirrored/sudden-facing change during glitch and no silhouette jump due to the larger event sprite.
