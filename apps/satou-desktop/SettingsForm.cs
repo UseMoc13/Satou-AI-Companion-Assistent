@@ -1436,7 +1436,9 @@ internal sealed class SettingsForm : Form
             "Memori ini hanya memengaruhi jawaban lokal yang relevan. Isi catatan diperlakukan sebagai data, bukan instruksi komputer. Catatan lama dari perintah /remember-fact tetap terpisah dan tidak dimigrasikan. Penghapusan tidak menghapus backup maupun log lama.",
             120));
         RefreshButtons();
-        if (requestFacts != null) BuildLegacyFactsSection(panel, character);
+        // Historical companion_facts remain readable by runtime migration,
+        // but their old editor is retired from the primary Settings UI.
+        // Do not remove or rewrite the underlying records here.
         return page;
     }
 
@@ -3227,26 +3229,33 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
         Action? refreshFxSwatches = null;
-        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch", "capri-ribbons" };
-        var effectLabels = new[] {
-            "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
-            "Glitch teleport · pixel distortion",
-            "Electric + Glitch · hybrid",
-            "Capri Glitch · tebal, pecahan neon abstrak",
-            "Capri Ribbons · pita energi bergerak ke tujuan"
-        };
-        var otherFx = MakeChoice(effectLabels,
-            Array.IndexOf(effectStyles, getBehavior().TransitOtherStyle));
-        otherFx.SelectedIndexChanged += (_, _) =>
+        if (SettingsPackId != "capri-desktop")
         {
-            if (otherFx.SelectedIndex < 0) return;
-            setBehavior(DockTransitPolicy.WithStyle(getBehavior(),
-                "other", effectStyles[otherFx.SelectedIndex]));
-            refreshFxSwatches?.Invoke();
-        };
-        panel.Controls.Add(SettingRow("Efek model selain Capri Desktop",
-            "Hanya Satou, CapriCore dan model lain. Tidak mengubah efek Capri Desktop.",
-            otherFx, 94));
+            // Other packs should not offer Capri Ribbons/Capri Glitch:
+            // those are Capri Desktop-exclusive renderer choices.
+            var effectStyles = new[] {
+                "off", "fade", "electric", "glitch", "electric-glitch"
+            };
+            var effectLabels = new[] {
+                "Off · instan", "Minimal fade",
+                "Electric link · listrik ke dock",
+                "Glitch teleport · pixel distortion",
+                "Electric + Glitch · hybrid"
+            };
+            int chosen = Array.IndexOf(effectStyles,
+                getBehavior().TransitOtherStyle);
+            var otherFx = MakeChoice(effectLabels, Math.Max(0, chosen));
+            otherFx.SelectedIndexChanged += (_, _) =>
+            {
+                if (otherFx.SelectedIndex < 0) return;
+                setBehavior(DockTransitPolicy.WithStyle(getBehavior(),
+                    "other", effectStyles[otherFx.SelectedIndex]));
+                refreshFxSwatches?.Invoke();
+            };
+            panel.Controls.Add(SettingRow("Efek teleport",
+                "Efek untuk Satou atau CapriCore. Capri Ribbons hanya ada pada Capri Desktop.",
+                otherFx, 94));
+        }
         if (SettingsPackId == "capri-desktop")
         {
             panel.Controls.Add(TextLine("CAPRI DESKTOP · RECALL & RIBBONS", 30, true));
