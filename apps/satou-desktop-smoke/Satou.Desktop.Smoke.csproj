@@ -25,6 +25,7 @@
     <Compile Include="../satou-desktop/AvatarWalkController.cs" Link="AvatarWalkController.cs" />
     <Compile Include="../satou-desktop/CapriGravityMotion.cs" Link="CapriGravityMotion.cs" />
     <Compile Include="../satou-desktop/CapriChatPlacement.cs" Link="CapriChatPlacement.cs" />
+    <Compile Include="../satou-desktop/CapriHoverVisibilityPolicy.cs" Link="CapriHoverVisibilityPolicy.cs" />
     <Compile Include="../satou-desktop/CapriAnswerVisibilityPolicy.cs" Link="CapriAnswerVisibilityPolicy.cs" />
     <Compile Include="../satou-desktop/CapriAnswerBubblePolicy.cs" Link="CapriAnswerBubblePolicy.cs" />
     <Compile Include="../satou-desktop/CapriShadowStyle.cs" Link="CapriShadowStyle.cs" />
