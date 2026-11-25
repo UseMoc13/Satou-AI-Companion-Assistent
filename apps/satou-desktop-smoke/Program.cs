@@ -1703,6 +1703,27 @@ try
         DockTransitPolicy.Style(fxDefaults, "default", "summon") == "fade" &&
         DockTransitPolicy.Style(fxDefaults, "custom-pack", "recall") == "fade",
         "FX profile selects Capri-specific or other-model style");
+    // V7.8.1 regression: Appearance previously only changed
+    // TransitOtherStyle, so Capri never reacted to a selected Rift.
+    var riftForCapri = DockTransitPolicy.WithStyle(
+        fxDefaults, "capri-desktop", "capri-rift");
+    var riftForOther = DockTransitPolicy.WithStyle(
+        fxDefaults, "default", "capri-rift");
+    Verify(riftForCapri.TransitCapriStyle == "capri-rift" &&
+           riftForCapri.TransitOtherStyle == fxDefaults.TransitOtherStyle &&
+           DockTransitPolicy.Style(riftForCapri, "capri-desktop", "recall") ==
+               "capri-rift" &&
+           DockTransitPolicy.Style(riftForCapri, "default", "recall") ==
+               fxDefaults.TransitOtherStyle,
+           "Capri Pose and Appearance Capri selection change the actual active Capri FX only");
+    Verify(riftForOther.TransitOtherStyle == "capri-rift" &&
+           riftForOther.TransitCapriStyle == fxDefaults.TransitCapriStyle &&
+           DockTransitPolicy.WithStyle(riftForCapri, "capri-desktop",
+               "../invalid") == riftForCapri &&
+           DockTransitPolicy.WithStyle(riftForCapri, "other",
+               "../invalid") == riftForCapri,
+           "Appearance model-lain selection is independent and invalid FX are rejected");
+
     var capriGlitchPrefs = fxDefaults with {
         TransitCapriStyle = "capri-glitch",
         TransitOtherStyle = "capri-glitch"
