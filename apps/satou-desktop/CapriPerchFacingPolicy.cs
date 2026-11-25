@@ -17,10 +17,21 @@ internal static class CapriPerchFacingPolicy
             _ => Resolve(facingMode, prior)
         };
 
-    // Taskbar and dock own independent overrides. Zero keeps the
-    // existing general perch preference, preserving previous saved configs.
-    internal static int ResolveForSurface(int generalMode, int surfaceMode,
-        int prior) => Resolve(surfaceMode is 1 or 2 ? surfaceMode : generalMode, prior);
+    // Taskbar/dock auto faces *inward* toward the middle of the monitor:
+    // left half -> right (+1); right half -> left (-1).
+    // The 16px dead zone around the center prevents rapid flips while a
+    // dock is dragged/resized through the midpoint. Manual left/right
+    // modes still override the automatic rule.
+    internal static int ResolveForScreenSeat(int mode,
+        System.Drawing.Rectangle monitor, int seatedCenterX, int prior)
+    {
+        if (mode is 1 or 2) return Resolve(mode, prior);
+        if (monitor.Width <= 0) return Resolve(0, prior);
+        long mid = (long)monitor.Left + monitor.Width / 2L;
+        if (seatedCenterX < mid - 16L) return 1;
+        if (seatedCenterX > mid + 16L) return -1;
+        return Resolve(0, prior);
+    }
 
     // Auto edge + Auto facing follows the *actual* side of the window,
     // not the last walking direction. Explicit edge positioning wins;
