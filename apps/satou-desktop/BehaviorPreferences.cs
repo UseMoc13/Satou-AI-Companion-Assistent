@@ -105,7 +105,7 @@ internal sealed record BehaviorPreferences(
     int CapriPerchFolderY = 0,
     int CapriPerchWindowEdgeMode = 0,
     int CapriPerchFacingMode = 0,
-    // 0 = follow general perch facing; 1 = left; 2 = right.
+    // 0 = automatically face toward monitor center; 1 = left; 2 = right.
     int CapriPerchTaskbarFacingMode = 0,
     int CapriPerchDockFacingMode = 0,
     bool CapriMicroGlitchEnabled = true,
