@@ -293,6 +293,12 @@ internal sealed class CapriDesktopAnimations : IDisposable
             "arrive.png" => "arrive",
             _ => null
         };
+        // The supplied sprites include native Modern standing variants.
+        // Resolve body and blink to their matching *_flipped artwork before
+        // applying the shared GDI facing mirror (artist art is not pre-mirrored).
+        if (flipHorizontal && baseKey is ("idle" or "idle_blink") &&
+            HasClip(baseKey + "_flipped"))
+            baseKey += "_flipped";
         if (baseKey == null || !Clips.TryGetValue(baseKey, out var clip))
             return false;
         var baseBitmap = Get(baseKey, clip);
