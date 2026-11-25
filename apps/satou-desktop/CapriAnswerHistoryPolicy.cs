@@ -37,6 +37,25 @@ internal static class CapriAnswerHistoryPolicy
             0, answerIndexes.Count - 1)];
     }
 
+    // When the 50-turn ring evicts its oldest element, the cursor must
+    // continue referring to the same response, or the next surviving one
+    // if the selected oldest response itself was evicted.
+    internal static int AfterRemovingOldest(int currentTurnIndex) =>
+        currentTurnIndex < 0 ? -1 : Math.Max(0, currentTurnIndex - 1);
+
+    // A previously selected turn may no longer carry an answer (e.g. after
+    // pruning), or may be evicted. Stay near it instead of jumping to latest.
+    // An unset cursor (-1) intentionally defaults to the newest answer.
+    internal static int ResolveSelection(IReadOnlyList<int> answerIndexes,
+        int currentTurnIndex)
+    {
+        if (answerIndexes.Count == 0) return -1;
+        if (currentTurnIndex < 0) return SelectLatest(answerIndexes);
+        foreach (int index in answerIndexes)
+            if (index >= currentTurnIndex) return index;
+        return answerIndexes[^1];
+    }
+
     internal static int Page(IReadOnlyList<int> answerIndexes, int current)
     {
         for (int i = 0; i < answerIndexes.Count; i++)
