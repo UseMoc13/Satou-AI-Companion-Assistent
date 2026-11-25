@@ -310,6 +310,7 @@ internal sealed class ChatPanel : Form
         inactivityTimer.Tick += (_, _) => {
             if (!Visible || characterName != "Capri" ||
                 preferences.ChatHideSeconds <= 0) return;
+            if (Bounds.Contains(Control.MousePosition)) { TouchInteraction(); return; }
             if (awaitingId != null || toolPreviewToken != null ||
                 voicePhase != "idle" || pathTool != null ||
                 input.TextLength != 0 || resizing) return;
