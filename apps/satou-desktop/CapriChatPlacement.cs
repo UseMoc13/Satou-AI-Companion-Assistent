@@ -41,9 +41,14 @@ internal static class CapriChatPlacement
     // First lift the bubble above the toolbar; if that is screen-clipped,
     // place it beside the bar rather than painting through its controls.
     internal static Point Answer(Rectangle avatar, Size overlay,
-        Rectangle workArea, Rectangle hoverReserved)
+        Rectangle workArea, Rectangle hoverReserved) =>
+        Answer(avatar, overlay, workArea, hoverReserved, "above", 6);
+
+    internal static Point Answer(Rectangle avatar, Size overlay,
+        Rectangle workArea, Rectangle hoverReserved,
+        string preferredSide, int gap)
     {
-        const int gap = 6;
+        gap = Math.Clamp(gap, 2, 30);
         int maxX = Math.Max(workArea.Left, workArea.Right - overlay.Width);
         int maxY = Math.Max(workArea.Top, workArea.Bottom - overlay.Height);
         int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
@@ -52,8 +57,11 @@ internal static class CapriChatPlacement
         int below = avatar.Bottom + gap;
         bool canAbove = above >= workArea.Top;
         bool canBelow = below + overlay.Height <= workArea.Bottom;
-        int desiredY = canAbove ? above : canBelow ? below :
-            Math.Clamp(above, workArea.Top, maxY);
+        int desiredY = preferredSide == "below"
+            ? (canBelow ? below : canAbove ? above
+                : Math.Clamp(below, workArea.Top, maxY))
+            : (canAbove ? above : canBelow ? below
+                : Math.Clamp(above, workArea.Top, maxY));
         var result = new Point(x, Math.Clamp(desiredY, workArea.Top, maxY));
 
         if (hoverReserved.IsEmpty ||
