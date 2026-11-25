@@ -522,7 +522,7 @@ internal sealed class SettingsForm : Form
                 ("SATOU_SUPERTONIC_SPEED", "Supertonic speed", "Kecepatan 0.5–2.0, default 1.05.", Array.Empty<string>()),
                 ("SATOU_SUPERTONIC_VOLUME_GAIN", "Supertonic volume gain", "Penguatan volume 0.1–2.0 (dibatasi backend).", Array.Empty<string>()),
                 ("SATOU_SUPERTONIC_STEPS", "Supertonic steps", "1–32, bergantung kualitas dan beban CPU.", Array.Empty<string>()),
-                ("SATOU_PIPER_SPEED", "Piper speed", "0.7–1.5, berpengaruh saat backend Piper aktif.", Array.Empty<string>()),
+                ("SATOU_PIPER_SPEED", "Piper fallback speed", "Khusus backend Piper lama jika masih digunakan; tidak memengaruhi Supertonic.", Array.Empty<string>()),
                 ("SATOU_SUPERTONIC_LIVE_STREAM", "Live Supertonic streaming", "Memainkan audio secara bertahap.", new[] {"false", "true"}),
                 ("SATOU_VOICE_CONCISE", "Concise voice", "Jawaban suara lebih singkat.", new[] {"false", "true"}),
                 ("SATOU_VOICE_MAX_TOKENS", "Voice max tokens", "Batas panjang jawaban suara.", Array.Empty<string>()),
@@ -596,7 +596,7 @@ internal sealed class SettingsForm : Form
     {
         var page = NewPage("Topic Awareness");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Topic Engagement & Perception · D2D2A", 42, true));
+        panel.Controls.Add(TextLine("Topic Awareness & Perception", 42, true));
         panel.Controls.Add(TextLine(
             "Pelacakan topik lokal ini hanya menghitung kategori yang kamu bicarakan. "
             + "Tidak menyimpan kalimat, tidak menyimpulkan kesukaan. "
@@ -648,7 +648,7 @@ internal sealed class SettingsForm : Form
             + "atau saat statistik dibaca. Tidak menghapus Memory Library.",
             duration, 94));
 
-        panel.Controls.Add(TextLine("Perception Memory · tahap awal D2D2A", 40, true));
+        panel.Controls.Add(TextLine("Perception Memory", 40, true));
         panel.Controls.Add(TextLine(
             "Opsional. Menafsirkan pernyataan eksplisit seperti 'aku sedang sibuk' "
             + "atau 'aku sedang mengerjakan proyek' menjadi dugaan sementara. "
@@ -673,7 +673,7 @@ internal sealed class SettingsForm : Form
             + "Menonaktifkan tracking menghentikan pembentukan dugaan baru.",
             perceptionDuration, 96));
 
-        panel.Controls.Add(TextLine("Natural Contextual Initiative · D2D3B", 44, true));
+        panel.Controls.Add(TextLine("Natural Conversation Initiative", 44, true));
         panel.Controls.Add(TextLine(
             "OFF secara default. Dengan izinmu, Satou dapat menawarkan Qwen "
             + "kesempatan menanggapi topik yang berulang pada beberapa hari. "
@@ -770,7 +770,7 @@ internal sealed class SettingsForm : Form
     {
         var page = NewPage("Perception Review");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Perception Review · D2D2B", 44, true));
+        panel.Controls.Add(TextLine("Perception Review", 44, true));
         panel.Controls.Add(TextLine(
             "Persepsi adalah dugaan sementara dari pernyataan langsungmu, "
             + "BUKAN fakta permanen. Belum dikirim ke Qwen dan tidak memengaruhi avatar. "
@@ -1226,7 +1226,7 @@ internal sealed class SettingsForm : Form
         var panel = Stack(page);
         panel.Controls.Add(TextLine("Structured Memory Library", 40, true));
         panel.Controls.Add(TextLine(
-            "Tambah catatan manual untuk Shared User atau Character Experience (24 catatan per ruang). Pengelolaan fakta lama ada di bagian Legacy Facts di bawah halaman ini. Data SQLite lokal tanpa enkripsi; jangan masukkan sandi atau informasi sensitif.",
+            "Tambah catatan manual untuk Shared User atau Character Experience (24 catatan per ruang). Arsip fakta lama tetap disimpan tetapi tidak lagi diedit dari menu utama. Database lokal tidak terenkripsi; hindari data rahasia.",
             110));
         var character = MakeChoice(new[] { "Satou", "Capri" },
             getPack() == "capri-desktop" ? 1 : 0);
