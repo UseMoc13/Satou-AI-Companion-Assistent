@@ -915,7 +915,7 @@ public sealed class AvatarForm : Form
     private void QuickRecallHide()
     {
         if (closing) return;
-        StopScene();
+        // Preserve perch artwork until the dock exit completes.
         CancelDockHide();
         if (!Visible)
         {
@@ -4454,7 +4454,8 @@ public sealed class AvatarForm : Form
                         AvatarWalkController.FlipStanding(lastFacingDirection),
                         true, shadowStyles,
                         behaviorPreferences.CapriShadowLayers);
-                if (!painted && !dragging && microGlitchStartedAt >= 0 &&
+                if (!painted && !dragging && !capriGravity.Falling &&
+                    microGlitchStartedAt >= 0 &&
                     now - microGlitchStartedAt < 670 &&
                     desktopAnimations.HasClip(microGlitchClip))
                 {
