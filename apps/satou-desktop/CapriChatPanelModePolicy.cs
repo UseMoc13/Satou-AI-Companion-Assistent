@@ -1,0 +1,14 @@
+namespace Satou.Desktop;
+
+// Pure visual-mode contract. Legacy Satou keeps its composer and toolbar;
+// Capri Answer History never exposes an input or a second submit surface.
+internal static class CapriChatPanelModePolicy
+{
+    internal readonly record struct Layout(bool LegacyToolbar,
+        bool NightHeader, bool Input, bool AnswerNavigation);
+
+    internal static Layout For(bool isCapri, bool answerHistory) =>
+        isCapri
+            ? new Layout(false, true, !answerHistory, answerHistory)
+            : new Layout(true, false, true, false);
+}
