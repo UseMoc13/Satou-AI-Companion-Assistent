@@ -11,7 +11,36 @@ namespace Satou.Desktop;
 // Nothing is downloaded, generated on disk, or required for older packs.
 internal static class CapriTeleportFxPolicy
 {
-    internal const int AfterglowMs = 360;
+    internal const int AfterglowMs = 480;
+
+    // The owner's real 2048x203 / 8-frame form sheet is not uniform:
+    // frames 0-2 contain most colored pixels, 3-5 decay, and 6-7 are
+    // practically transparent. Drawing 7..0 with a monotonically
+    // decreasing alpha hid almost all of the post-teleport front FX.
+    // A reverse replay should start on visible frames, not two blank
+    // trailing cells. Other artists' frame counts keep original timing.
+    internal static int FormFrontFrame(int frames, float progress,
+        bool entering, bool afterglow = false)
+    {
+        if (frames == 8)
+        {
+            if (afterglow)
+                return Frame(4, progress, reversed: true); // 3 -> 0
+            if (entering)
+                return Frame(6, progress, reversed: true); // 5 -> 0
+        }
+        return Frame(frames, progress, reversed: entering || afterglow);
+    }
+
+    // Keep the strong frames visible before a short final dissolve. In
+    // the previous formula the last colorful frame coincided with alpha
+    // approaching zero, which made the form seem entirely absent.
+    internal static float FormAfterglowOpacity(float progress)
+    {
+        float t = Math.Clamp(progress, 0f, 1f);
+        float tail = Math.Clamp((1f - t) / .22f, 0f, 1f);
+        return .84f * tail * tail * (3f - 2f * tail);
+    }
 
     internal static int Frame(int frames, float progress, bool reversed)
     {
@@ -227,8 +256,8 @@ internal sealed class CapriTeleportEffects : IDisposable
         int displayHeight, int windowWidth, int windowHeight)
     {
         if (form == null) return;
-        DrawArt(g, form, CapriTeleportFxPolicy.Frame(form.Count,
-                progress, reversed: entering),
+        DrawArt(g, form, CapriTeleportFxPolicy.FormFrontFrame(form.Count,
+                progress, entering),
             displayHeight, windowWidth, windowHeight, 1f, 1f);
     }
 
@@ -257,10 +286,10 @@ internal sealed class CapriTeleportEffects : IDisposable
         if (form == null || elapsedMs < 0 ||
             elapsedMs >= CapriTeleportFxPolicy.AfterglowMs) return;
         float t = elapsedMs / (float)CapriTeleportFxPolicy.AfterglowMs;
-        DrawArt(g, form, CapriTeleportFxPolicy.Frame(form.Count,
-                t, reversed: true),
+        DrawArt(g, form, CapriTeleportFxPolicy.FormFrontFrame(
+                form.Count, t, entering: true, afterglow: true),
             displayHeight, windowWidth, windowHeight,
-            .72f * (1f - t * t), 1.02f);
+            CapriTeleportFxPolicy.FormAfterglowOpacity(t), 1.02f);
     }
 
     private static void DrawArt(Graphics g, Artwork art, int index,
