@@ -853,7 +853,8 @@ public sealed class AvatarForm : Form
             behaviorPreferences.CapriRecallLandingMode, CapriPhysicsActive,
             dock is { Visible: true, IsDisposed: false },
             desktopAnimations?.HasClip("perch") == true,
-            sceneRandom.NextDouble());
+            behaviorPreferences.CapriRecallLandingMode ==
+                CapriRecallLandingPolicy.Hybrid ? sceneRandom.NextDouble() : 0.5);
         if (mode == CapriRecallLandingPolicy.Normal) return false;
 
         if (mode == CapriRecallLandingPolicy.Dock &&
@@ -2842,6 +2843,7 @@ public sealed class AvatarForm : Form
             {
                 // Same action, but Static/off/active voice cannot animate.
                 Hide();
+                if (sceneOnDock && sceneSeated) StopScene(false);
                 Opacity = 0;
                 Location = HomeLocation();
                 Opacity = 1;
