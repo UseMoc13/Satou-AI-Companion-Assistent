@@ -150,7 +150,8 @@ internal sealed class SettingsForm : Form
             if (syncingCapriTransitEditors || editor.SelectedIndex < 0) return;
             string selected = CapriTransitStyles[editor.SelectedIndex];
             if (getBehavior().TransitCapriStyle != selected)
-                setBehavior(getBehavior() with { TransitCapriStyle = selected });
+                setBehavior(DockTransitPolicy.WithStyle(getBehavior(),
+                    "capri-desktop", selected));
             SyncCapriTransitEditors();
         };
         panel.Controls.Add(SettingRow("Efek teleport Capri Desktop",
@@ -3127,9 +3128,8 @@ internal sealed class SettingsForm : Form
         otherFx.SelectedIndexChanged += (_, _) =>
         {
             if (otherFx.SelectedIndex < 0) return;
-            setBehavior(getBehavior() with {
-                TransitOtherStyle = effectStyles[otherFx.SelectedIndex]
-            });
+            setBehavior(DockTransitPolicy.WithStyle(getBehavior(),
+                "other", effectStyles[otherFx.SelectedIndex]));
             refreshFxSwatches?.Invoke();
         };
         panel.Controls.Add(SettingRow("Efek model selain Capri Desktop",
