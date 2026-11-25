@@ -91,6 +91,7 @@ internal sealed class DarkChatText : RichTextBox
 internal sealed class ChatScrollTrack : Control
 {
     private readonly DarkChatText editor;
+    private Color? nightCityThumb;
     private bool dragging, hover;
     private int grabOffset;
     public ChatScrollTrack(DarkChatText editor)
@@ -102,6 +103,12 @@ internal sealed class ChatScrollTrack : Control
         TabStop = false;
         AccessibleName = "Scroll percakapan";
         editor.ViewChanged += EditorChanged;
+    }
+    internal void ApplyNightCityTheme(DockVisualStyle? palette)
+    {
+        nightCityThumb = palette?.RailPrimary;
+        BackColor = palette?.ShellShade ?? editor.BackColor;
+        RefreshTrack();
     }
     private void EditorChanged(object? sender, EventArgs e) => RefreshTrack();
     public void RefreshTrack() => Invalidate();
@@ -124,8 +131,12 @@ internal sealed class ChatScrollTrack : Control
         var thumb = Thumb;
         if (thumb.IsEmpty) return;
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var brush = new SolidBrush(Color.FromArgb(hover || dragging ? 125 : 83,
-            hover || dragging ? 136 : 93, hover || dragging ? 154 : 111));
+        Color color = nightCityThumb is { } accent
+            ? Color.FromArgb(hover || dragging ? 208 : 142,
+                accent.R, accent.G, accent.B)
+            : Color.FromArgb(hover || dragging ? 125 : 83,
+                hover || dragging ? 136 : 93, hover || dragging ? 154 : 111);
+        using var brush = new SolidBrush(color);
         using var path = new GraphicsPath();
         int d = Math.Min(thumb.Width, thumb.Height);
         path.AddArc(thumb.X, thumb.Y, d, d, 180, 180);
