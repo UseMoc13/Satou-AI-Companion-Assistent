@@ -59,13 +59,22 @@ internal static class CapriPerchFacingPolicy
     internal static string SourceClip(string original, int facing,
         System.Func<string, bool> available)
     {
-        if (!FlipPerch(facing) ||
-            original.EndsWith("_flipped", System.StringComparison.Ordinal) ||
-            !(original.StartsWith("perch", System.StringComparison.Ordinal) ||
-              original.StartsWith("laydown", System.StringComparison.Ordinal)))
-            return original;
-        string alternate = original + "_flipped";
-        return available(alternate) ? alternate : original;
+        bool poseArt = original.StartsWith("perch", System.StringComparison.Ordinal) ||
+            original.StartsWith("laydown", System.StringComparison.Ordinal);
+        if (!poseArt) return original;
+        // Direction can change while a cosmetic effect is playing.
+        // Resolve the family from its base every frame rather than keeping
+        // a stale *_flipped selection after a right-facing turn.
+        string baseClip = original.EndsWith("_flipped", System.StringComparison.Ordinal)
+            ? original.Substring(0, original.Length - "_flipped".Length)
+            : original;
+        if (facing == -1)
+        {
+            string alternate = baseClip + "_flipped";
+            return available(alternate) ? alternate :
+                available(baseClip) ? baseClip : original;
+        }
+        return available(baseClip) ? baseClip : original;
     }
 
     // Modern standing idle's native glitch has its own directional sheet.
@@ -74,10 +83,12 @@ internal static class CapriPerchFacingPolicy
     internal static string SourceStandingGlitch(string clip, int facing,
         System.Func<string, bool> available)
     {
-        if (facing != -1 || clip != "idle_blink_glitch")
+        if (clip is not ("idle_blink_glitch" or "idle_blink_glitch_flipped"))
             return clip;
-        return available("idle_blink_glitch_flipped")
-            ? "idle_blink_glitch_flipped" : clip;
+        if (facing == -1 && available("idle_blink_glitch_flipped"))
+            return "idle_blink_glitch_flipped";
+        return available("idle_blink_glitch")
+            ? "idle_blink_glitch" : clip;
     }
 
     internal static string BlinkAsset(int facing, bool hasFlippedAsset) =>
