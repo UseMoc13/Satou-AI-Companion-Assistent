@@ -1,3 +1,33 @@
+## Avatar V7.8 — optional Capri Rift, procedural center-out neon teleport (2026-11-25; Windows QA pending)
+
+The owner supplied a reference **preview**, not a request to create
+sprite images: clean sharp magenta/pink slashes begin at a center,
+expand outward, and include occasional green streaks and a late
+central fracture. To match this without restoring the canceled
+`form.png` / `disapires.png` integrations, V7.8 adds a new
+**`capri-rift`** transit style as *original, entirely procedural GDI+
+artwork*. Four to five limited, tapered neon slashes and a small
+starburst animate in 14 deterministic steps localized at departure
+and arrival endpoints. This is separate from the existing dense
+route-wide `capri-glitch` effect.
+
+The new selectable style is available in Capri and other visual-model
+FX settings. Existing styles and default Capri `electric` are
+unchanged, and custom colors/speed/intensity remain supported.
+`DockTransitOverlay` uses a style-specific bounded 170px margin for
+center-out energy; it retains the safe 6M-pixel surface cap and
+transparent/no-activation composition. No PNG, new VFX window, script,
+network request, tool/permission change, or local file deletion.
+`form.png`, `disapires.png`, `heart`, and `chair` remain unused.
+
+Branch: `feature/s13-avatar-v7-8-capri-rift-procedural-teleport`.
+See `docs/S13_AVATAR_V7_8_CAPRI_RIFT_PROCEDURAL_TELEPORT.md` for
+Windows acceptance. The assistant has authored extra smoke coverage
+but **cannot run native Windows build/GUI validation**; owner testing
+is still required.
+
+---
+
 ## Avatar V7.7.5 — canceled optional sprites, native teleport restored (2026-11-25; owner Windows QA pending)
 
 The owner canceled **both** experimental external teleport sprites:
