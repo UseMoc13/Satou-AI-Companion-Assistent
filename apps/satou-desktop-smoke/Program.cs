@@ -49,6 +49,9 @@ gravity.BeginFall(84000);
 Verify(!gravity.Floating && gravity.Falling &&
        gravity.NextFeet(84090, initialFeet) > initialFeet,
        "explicit teleport/event reset leaves floating for gravity");
+Verify(CapriGravityMotion.Acceleration > 1150 &&
+       CapriGravityMotion.MaximumSpeed > 850,
+       "faster fall still uses bounded gravity velocity");
 var lucky = new CapriGravityMotion();
 Verify(lucky.Release(upper, avatar, monitor, 100, .05) &&
        lucky.Hovering(100), "rare upper release may hover");
@@ -340,6 +343,16 @@ Verify(dockFirst && dockSecond &&
        "moving dock keeps its local seat and suppresses transient overlap");
 
 // V7.9.4: recall landings are explicit, bounded, and anchored to dock.
+Verify(CapriRecallLandingPolicy.ValidMode("hybrid") &&
+       CapriRecallLandingPolicy.Effective("hybrid", true, true, true, .15) ==
+           "floating" &&
+       CapriRecallLandingPolicy.Effective("hybrid", true, true, true, .85) ==
+           "dock" &&
+       CapriRecallLandingPolicy.Effective("hybrid", true, false, true, .85) ==
+           "floating" &&
+       CapriRecallLandingPolicy.Effective("hybrid", false, true, true, .85) ==
+           "normal",
+       "hybrid recall chooses float or dock with safe fallbacks");
 Verify(CapriRecallLandingPolicy.ValidMode("normal") &&
        CapriRecallLandingPolicy.ValidMode("floating") &&
        CapriRecallLandingPolicy.ValidMode("dock") &&
@@ -1061,6 +1074,13 @@ try
     File.WriteAllText(BehaviorPreferences.PathFor(root), "{not-json");
     Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
         "corrupt behavior settings recover");
+    var hybridPrefs = BehaviorPreferences.Default with {
+        CapriRecallLandingMode = "hybrid"
+    };
+    Verify(hybridPrefs.Valid &&
+        BehaviorPreferences.Save(root, hybridPrefs) &&
+        BehaviorPreferences.Load(root) == hybridPrefs,
+        "hybrid recall mode persists without changing visual preferences");
     var dockRecallPrefs = BehaviorPreferences.Default with {
         CapriRecallLandingMode = "dock",
         TransitCapriStyle = "capri-ribbons",
