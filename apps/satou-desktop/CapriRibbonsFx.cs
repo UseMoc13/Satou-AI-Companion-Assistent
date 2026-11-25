@@ -11,10 +11,43 @@ namespace Satou.Desktop;
 // All coordinates belong to the existing transparent transit overlay.
 internal static class CapriRibbonsFx
 {
-    internal const int Padding = 210;
+    internal const int Padding = 280;
     internal const int StrandCount = 6;
     internal const float Gather = .27f;
     internal const float Arrival = .78f;
+
+    internal static bool ValidPreset(string? preset) =>
+        preset is "soft" or "balanced" or "wild" or "capri-like" or "custom";
+
+    internal static BehaviorPreferences ApplyPreset(BehaviorPreferences p, string preset) =>
+        preset switch
+        {
+            "soft" => p with {
+                TransitRibbonPreset = "soft", TransitRibbonThickness = 5,
+                TransitRibbonVariance = 20, TransitRibbonCurve = 45,
+                TransitRibbonJump = 10, TransitRibbonJitter = 15,
+                TransitRibbonTwist = 35, TransitRibbonCount = 5,
+                TransitRibbonFlecks = 35 },
+            "balanced" => p with {
+                TransitRibbonPreset = "balanced", TransitRibbonThickness = 7,
+                TransitRibbonVariance = 45, TransitRibbonCurve = 65,
+                TransitRibbonJump = 35, TransitRibbonJitter = 28,
+                TransitRibbonTwist = 55, TransitRibbonCount = 6,
+                TransitRibbonFlecks = 60 },
+            "wild" => p with {
+                TransitRibbonPreset = "wild", TransitRibbonThickness = 9,
+                TransitRibbonVariance = 70, TransitRibbonCurve = 82,
+                TransitRibbonJump = 60, TransitRibbonJitter = 48,
+                TransitRibbonTwist = 72, TransitRibbonCount = 8,
+                TransitRibbonFlecks = 80 },
+            "capri-like" => p with {
+                TransitRibbonPreset = "capri-like", TransitRibbonThickness = 9,
+                TransitRibbonVariance = 65, TransitRibbonCurve = 72,
+                TransitRibbonJump = 42, TransitRibbonJitter = 25,
+                TransitRibbonTwist = 78, TransitRibbonCount = 6,
+                TransitRibbonFlecks = 90 },
+            _ => p
+        };
 
     internal static float Smooth(float x)
     {
@@ -29,16 +62,29 @@ internal static class CapriRibbonsFx
         MathF.Sin(index * 13.31f + seed * 37.71f) * .5f +
         MathF.Sin(index * 4.17f - seed * 17.47f) * .5f;
 
-    private static PointF Curve(Point from, Point to, float u, float lift, int strand)
+    // The trajectory has a stable overall arc, traveling soft noise,
+    // and a smooth localized hop. No per-frame random numbers: adjacent
+    // frames remain continuous and no strand jumps discontinuously.
+    private static PointF Curve(Point from, Point to, float u, float moving,
+        float distance, int strand, BehaviorPreferences prefs)
     {
         float dx = to.X - from.X, dy = to.Y - from.Y;
-        float length = MathF.Max(1f, MathF.Sqrt(dx * dx + dy * dy));
+        float length = MathF.Max(1f, distance);
         float nx = -dy / length, ny = dx / length;
-        float sway = MathF.Sin(u * MathF.PI) *
-            (lift * (.52f + .18f * strand) +
-             MathF.Sin((u * 2.4f + strand * .21f) * MathF.PI * 2f) *
-             (7f + 3f * strand));
-        // Gradual acceleration out of the source, then settle at destination.
+        float envelope = MathF.Sin(MathF.PI * u);
+        float direction = strand % 2 == 0 ? 1f : -1f;
+        float phase = strand * 1.39f;
+        float arc = envelope * (7f + MathF.Min(75f, distance * .065f)) *
+            prefs.TransitRibbonCurve / 65f * direction;
+        float fine = envelope * prefs.TransitRibbonJitter * .28f *
+            (MathF.Sin(u * (15f + strand * .7f) + phase + moving * 3.2f)
+            + .45f * MathF.Sin(u * 29f - phase * .6f - moving * 2.0f));
+        float hopAt = .20f + .12f * (strand % 4) +
+            .045f * MathF.Sin(moving * MathF.PI * 2f + phase);
+        float hopDistance = (u - hopAt) / .115f;
+        float hop = envelope * prefs.TransitRibbonJump * .70f *
+            MathF.Exp(-hopDistance * hopDistance) * direction;
+        float sway = Math.Clamp(arc + fine + hop, -155f, 155f);
         float eased = Smooth(u);
         return new PointF(from.X + dx * eased + nx * sway,
             from.Y + dy * eased + ny * sway);
@@ -100,11 +146,11 @@ internal static class CapriRibbonsFx
         float intensity = prefs.TransitIntensity switch {
             "high" => 1.23f, "low" => .72f, _ => 1f
         };
-        float thickness = Math.Clamp(prefs.TransitLineWidth, 1, 10);
+        float thickness = prefs.TransitRibbonThickness;
         // Larger source/reform coil and thicker hair-colored strips. The
         // intensity selector controls density and scale; cap the width
         // so the transparent overlay stays bounded on smaller monitors.
-        float ballSize = MathF.Min(70f, (26f + thickness * 2.8f) * intensity);
+        float ballSize = MathF.Min(90f, (28f + thickness * 3.2f) * intensity);
         var saved = g.Save();
         try
         {
@@ -124,29 +170,36 @@ internal static class CapriRibbonsFx
             if (t >= Gather && t <= Arrival)
             {
                 float moving = (t - Gather) / (Arrival - Gather);
-                float lift = MathF.Min(76f, 16f + distance * .095f);
-                for (int n = 0; n < StrandCount; n++)
+                // Each strip takes a different route; width may bulge near the head.
+                for (int n = 0; n < prefs.TransitRibbonCount; n++)
                 {
                     float delay = .028f * n;
                     float head = Math.Clamp((moving - delay) / (1f - delay), 0f, 1f);
                     float tail = Math.Clamp(head - (.38f + n * .026f), 0f, 1f);
                     if (head <= tail + .003f) continue;
-                    const int samples = 32;
+                    const int samples = 36;
                     var upper = new PointF[samples + 1];
                     var lower = new PointF[samples + 1];
                     float widthFactor = n % 3 == 1 ? .55f :
                         n % 3 == 2 ? 1.45f : 1.95f;
                     float half = MathF.Max(1.8f,
-                        (3.4f + thickness * 1.15f) * widthFactor * intensity);
+                        (3.6f + thickness * 1.45f) * widthFactor * intensity);
                     for (int j = 0; j <= samples; j++)
                     {
                         float u = tail + (head - tail) * j / samples;
-                        PointF point = Curve(from, to, u, lift * (n % 2 == 0 ? 1f : -1f), n);
+                        PointF point = Curve(from, to, u, moving, distance, n, prefs);
                         float wave = MathF.Sin(j / (float)samples * MathF.PI);
                         float twist = .50f + .50f * MathF.Cos(
-                            u * MathF.PI * (3.5f + .4f * n) + n * .73f);
-                        float width = half * (.08f + wave * (.60f + twist * .75f));
-                        float angle = (u + n * .17f) * MathF.PI * 3f;
+                            u * MathF.PI * (1.2f + prefs.TransitRibbonTwist * .045f +
+                            .35f * n) + n * .73f + moving * .8f);
+                        float bulge = 1f +
+                            (prefs.TransitRibbonVariance / 100f) *
+                            (.38f * MathF.Sin(u * 18f + n * 2.2f) +
+                             .24f * MathF.Sin(u * 39f - n));
+                        float width = half * MathF.Max(.18f, bulge) *
+                            (.08f + wave * (.65f + twist * .80f));
+                        float angle = (u + n * .17f) * MathF.PI *
+                            (1f + prefs.TransitRibbonTwist / 22f);
                         upper[j] = new PointF(point.X + MathF.Cos(angle) * width,
                             point.Y + MathF.Sin(angle) * width);
                         lower[j] = new PointF(point.X - MathF.Cos(angle) * width,
@@ -165,13 +218,16 @@ internal static class CapriRibbonsFx
                     if (n % 2 == 0)
                     {
                         using var fleck = new SolidBrush(Color.FromArgb(190, Color.White));
-                        for (int k = 3; k < samples; k += 4)
-                        {
-                            var p = upper[k];
-                            float sparkle = 1.4f + 1.7f * MathF.Abs(Hash(n, k));
-                            g.FillEllipse(fleck, p.X, p.Y, sparkle * 1.6f,
-                                sparkle * 1.6f);
-                        }
+                        int spacing = Math.Clamp(12 - prefs.TransitRibbonFlecks / 10,
+                            2, 12);
+                        if (prefs.TransitRibbonFlecks > 0)
+                            for (int k = 3; k < samples; k += spacing)
+                            {
+                                var p = upper[k];
+                                float sparkle = 1.4f + 1.7f * MathF.Abs(Hash(n, k));
+                                g.FillEllipse(fleck, p.X, p.Y, sparkle * 1.6f,
+                                    sparkle * 1.6f);
+                            }
                     }
                 }
             }
