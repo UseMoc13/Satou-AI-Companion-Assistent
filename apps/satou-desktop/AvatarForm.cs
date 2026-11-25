@@ -3313,7 +3313,7 @@ public sealed class AvatarForm : Form
                 else
                     report += " | optional Desktop strips unavailable";
                 if (CapriTeleportEffects.TryOpen(root, out fxAssets))
-                    report += " | local form/disapires teleport FX ready";
+                    report += $" | teleport frames: form={fxAssets!.FormFrameCount}, disapires={fxAssets.DisapiresFrameCount}";
             }
         }
         var old = spriteAssets;
@@ -3366,7 +3366,7 @@ public sealed class AvatarForm : Form
             else
                 report += " | optional Desktop strips unavailable";
             if (CapriTeleportEffects.TryOpen(root, out fxAssets))
-                report += " | local form/disapires teleport FX ready";
+                report += $" | teleport frames: form={fxAssets!.FormFrameCount}, disapires={fxAssets.DisapiresFrameCount}";
         }
         var old = spriteAssets;
         var oldCore = capriVisualAssets;
