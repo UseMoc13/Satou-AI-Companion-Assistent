@@ -306,7 +306,7 @@ internal sealed record BehaviorPreferences(
         try
         {
             var path = PathFor(root);
-            if (!File.Exists(path) || new FileInfo(path).Length > 4096 ||
+            if (!File.Exists(path) || new FileInfo(path).Length > 8192 ||
                 (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                 return Default;
             var json = File.ReadAllText(path);
