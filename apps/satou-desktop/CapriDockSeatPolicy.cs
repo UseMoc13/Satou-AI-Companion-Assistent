@@ -21,6 +21,21 @@ internal static class CapriDockSeatPolicy
             perchHeight, center, out location);
     }
 
+    // Keep the visible standing body hovering just above the dock.
+    // Do not lock it to the dock: floating is independent of surface seats.
+    internal static Point RecallFloatLocation(Rectangle support,
+        Rectangle monitor, Size actor, int avatarHeight)
+    {
+        int left = Math.Clamp(support.Left + support.Width / 2 -
+            actor.Width / 2, monitor.Left, Math.Max(monitor.Left,
+            monitor.Right - actor.Width));
+        int top = support.Top - 70 - actor.Height + avatarHeight / 2;
+        top = Math.Clamp(top, monitor.Top - actor.Height / 3,
+            Math.Max(monitor.Top - actor.Height / 3,
+                monitor.Bottom - actor.Height * 2 / 3));
+        return new Point(left, top);
+    }
+
     internal static int LocalCenterX(Rectangle support, Point seatedLocation,
         int actorWidth) => seatedLocation.X + actorWidth / 2 - support.Left;
 
