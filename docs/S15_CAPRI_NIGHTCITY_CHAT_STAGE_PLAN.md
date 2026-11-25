@@ -2,6 +2,22 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current UI stage — S15 C6.2 (implemented; Windows QA pending)
+
+Following owner feedback that Chat and All Chat still looked like the old panel, the Capri ChatPanel now has **two distinct Night City presentations** sharing the exact same turns, request transport and permission logic:
+
+- **Chat:** minimal current reply + actual input and trusted tool/slash controls
+- **All Chat:** read-only one-answer viewer, `<` / `>` page controls, no composer, no user questions and no old concatenated transcript
+- Visual chrome uses **dock theme** (Capricorn magenta / Cyberchip cyan), dark chamfered panels, thin neon borders/rails and a small colored scroll track; Satou remains minimal dark, with its previous controls
+- Switching viewer → Chat is explicit and does not clear drafts; tool permission preview always stays in the trusted Chat editor
+- Accepted **C5.7 bubble** styling and placement are untouched; C6.1 overlay arbiter remains in place
+
+Details, smoke contracts and hands-on acceptance: [S15_C6_2_NIGHTCITY_CHAT_ALLCHAT_SPLIT.md](S15_C6_2_NIGHTCITY_CHAT_ALLCHAT_SPLIT.md).
+
+**C6.1 and C6.2 are not yet Windows-accepted**. Do not start an authenticated microphone bridge or modify model routing as part of this design-only stage.
+
+---
+
 ## Current next phase — S15 C6.1 (implemented; Windows QA pending)
 
 New branch `feature/s15-c6-1-overlay-lifecycle-draft-stability` starts from accepted C5.7, leaving all bubble geometry and visual constants unchanged. It coordinates Quick Input, passive answer, hover toolbar, full ChatPanel, Settings and radial/emote menus; preserves **unsent drafts across dock-theme recreation**, but discards Capri-specific text/overlays when a managed character identity changes. Added pure policy smoke checks and a negative-X monitor geometry scenario. **Mic hover remains an F9 guidance button**: real voice bridge will be a separate C6.2 with explicit permission design. No model/provider changes.
