@@ -15,6 +15,14 @@ Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou 
 - The toolbar continues to own **no transcript, mic recorder, tool execution, or permission logic**. Keep existing C2 idle timeout, owner/topmost semantics and interaction guards.
 - The pure placement smoke test covers normal/default, top edge, bottom/taskbar edge and right edge.
 
+## C2.2 — compact hover + configurable floating release
+
+- Three Night City actions render as **icons without visible labels** in a **126×38 px** chamfered bar. AccessibleName/hover tooltips still identify Chat, All Chat and Mic. No separate icon asset dependency or theme colors are introduced: the vector icons use the active dock palette.
+- Bottom bar is placed **12 px below avatar window bounds** (lower than C2.1). When the lower work area is blocked, the top bar is shifted **9 px toward the avatar** relative to a flush-to-bounds placement. Composer geometry remains independent.
+- Floating/hover is not a chat action. Capri Pose settings add three persistent fields: `CapriFloatingReleaseChance` (default 12%, 0–100), `CapriFloatingRepeatDrops` (default 3, 0 disables, max 10) and `CapriFloatingRepeatRadius` (default 90 px, range 20–250). A release counts toward the repeated-drop streak only when it is within the configured radius of the previous release and inside 15 seconds.
+- Floating is considered **only if drag moved and no real surface snap succeeded**. A stationary click retains its original gravity state. Do not alter seat attachment, directional facing, or the existing floating shadow contract.
+- Neither the toolbar nor these settings start microphone recording or use AI/tool permissions.
+
 ## C2 — quick actions (first iteration implemented)
 - `CapriHoverBar`: separate rounded Night City panel with non-activating window semantics; buttons for Chat / All / Mic.
 - `AvatarForm.TickCapriHover`: hover detection and repositioning at 120ms cadence, default hide 2 seconds after pointer leaves avatar and bar. Automatically hides during drag, teleport, menus, settings and avatar hidden.
