@@ -47,6 +47,12 @@ internal static class CapriTeleportFxPolicy
     internal static (int Columns, int Rows) GuessGrid(int width, int height)
     {
         if (width <= 0 || height <= 0) return (0, 0);
+        // Verified from the owner's uploaded sprites/form.png: 2048x203
+        // is an EIGHT-frame horizontal strip, 256x203 each. Its cell
+        // height is deliberately not 384px (the normal Capri body strips).
+        // V7.7.1 skipped this sheet entirely, leaving form=0.
+        if (width == 2048 && height == 203)
+            return (8, 1);
         // The original artist may ship 384px-high horizontal strips.
         if (height == 384)
         {
@@ -254,7 +260,7 @@ internal sealed class CapriTeleportEffects : IDisposable
         DrawArt(g, form, CapriTeleportFxPolicy.Frame(form.Count,
                 t, reversed: true),
             displayHeight, windowWidth, windowHeight,
-            .42f * (1f - t), 1.02f);
+            .72f * (1f - t * t), 1.02f);
     }
 
     private static void DrawArt(Graphics g, Artwork art, int index,
