@@ -105,6 +105,8 @@ internal sealed class CapriTeleportEffects : IDisposable
     internal bool Available => form != null || disappears != null;
     internal bool HasForm => form != null;
     internal bool HasDisappears => disappears != null;
+    internal int FormFrameCount => form?.Count ?? 0;
+    internal int DisapiresFrameCount => disappears?.Count ?? 0;
 
     private CapriTeleportEffects(Artwork? form, Artwork? disappears)
     {
