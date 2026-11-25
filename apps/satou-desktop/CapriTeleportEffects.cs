@@ -157,19 +157,36 @@ internal sealed class CapriTeleportEffects : IDisposable
         this.disappears = disappears;
     }
 
-    internal static bool TryOpen(string projectRoot, out CapriTeleportEffects? effect)
+    // The two-argument overload stays compatible with all existing
+    // avatar callers. The diagnostic overload tells QA WHY a local file
+    // could not be used instead of silently reducing its frame count to 0.
+    internal static bool TryOpen(string projectRoot,
+        out CapriTeleportEffects? effect) =>
+        TryOpen(projectRoot, out effect, out _);
+
+    internal static bool TryOpen(string projectRoot,
+        out CapriTeleportEffects? effect, out string diagnostic)
     {
         effect = null;
+        diagnostic = "not inspected";
         try
         {
             var baseDir = Path.Combine(projectRoot, "workspace", "avatar",
                 "packs", "capri-desktop", "third_party", "capri-desktop", "assets");
-            if (LinkedDirectory(baseDir)) return false;
+            if (LinkedDirectory(baseDir))
+            {
+                diagnostic = "asset parent uses a linked/reparse directory";
+                return false;
+            }
             var form = Open(Path.Combine(baseDir, "sprites", "form.png"),
-                Environment.GetEnvironmentVariable("SATOU_CAPRI_FORM_GRID"));
-            // Artist's exact filename: disapires.png (not disappears.png).
+                Environment.GetEnvironmentVariable("SATOU_CAPRI_FORM_GRID"),
+                out string formResult);
+            // Artist's exact spelling; not 'disappears.png'.
             var disappears = Open(Path.Combine(baseDir, "other", "disapires.png"),
-                Environment.GetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID"));
+                Environment.GetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID"),
+                out string disappearsResult);
+            diagnostic = "form.png: " + formResult +
+                " | disapires.png: " + disappearsResult;
             if (form == null && disappears == null) return false;
             effect = new CapriTeleportEffects(form, disappears);
             return true;
@@ -179,6 +196,7 @@ internal sealed class CapriTeleportEffects : IDisposable
         {
             effect?.Dispose();
             effect = null;
+            diagnostic = "top-level load failure: " + ex.GetType().Name;
             return false;
         }
     }
@@ -193,30 +211,66 @@ internal sealed class CapriTeleportEffects : IDisposable
         return false;
     }
 
-    private static Artwork? Open(string path, string? layout)
+    private static Artwork? Open(string path, string? layout,
+        out string diagnostic)
     {
+        diagnostic = "not checked";
+        string dims = "";
         try
         {
             // Reject junctions/symlinks in sprites/ and other/ as well.
-            if (LinkedDirectory(Path.GetDirectoryName(path)!)) return null;
+            if (LinkedDirectory(Path.GetDirectoryName(path)!))
+            {
+                diagnostic = "blocked linked/reparse directory";
+                return null;
+            }
             var file = new FileInfo(path);
-            if (!file.Exists || file.Length is < 33 or > 12_000_000 ||
-                (file.Attributes & FileAttributes.ReparsePoint) != 0)
+            if (!file.Exists)
+            {
+                diagnostic = "MISSING";
                 return null;
+            }
+            if ((file.Attributes & FileAttributes.ReparsePoint) != 0)
+            {
+                diagnostic = "blocked linked/reparse file";
+                return null;
+            }
+            if (file.Length is < 33 or > 12_000_000)
+            {
+                diagnostic = "invalid file size (" + file.Length + " bytes)";
+                return null;
+            }
             byte[] bytes = File.ReadAllBytes(path);
-            if (!bytes.AsSpan(0, 8).SequenceEqual(
+            if (bytes.Length < 33 || !bytes.AsSpan(0, 8).SequenceEqual(
                     new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }))
+            {
+                diagnostic = "invalid PNG signature";
                 return null;
+            }
             int w = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(16, 4));
             int h = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4));
+            dims = w + "x" + h;
             if (w is < 16 or > 16000 || h is < 16 or > 16000 ||
-                (long)w * h > 35_000_000) return null;
+                (long)w * h > 35_000_000)
+            {
+                diagnostic = dims + " rejected PNG pixel dimensions";
+                return null;
+            }
             var (columns, rows) = CapriTeleportFxPolicy.ChooseGrid(w, h, layout);
             if (columns < 1 || rows < 1 || columns * rows < 2)
-                return null; // unknown sheet shape: require explicit grid
+            {
+                diagnostic = dims + " unknown frame grid" +
+                    (string.IsNullOrEmpty(layout) ? "" : " (override '" +
+                        layout + "' rejected)");
+                return null;
+            }
             using var stream = new MemoryStream(bytes, writable: false);
             using var decoded = new Bitmap(stream);
-            if (decoded.Width != w || decoded.Height != h) return null;
+            if (decoded.Width != w || decoded.Height != h)
+            {
+                diagnostic = dims + " GDI+ size mismatch";
+                return null;
+            }
             var bitmap = new Bitmap(decoded);
             // A black background on legacy energy PNGs is not an opaque
             // rectangle in the avatar. Preserve existing alpha if present.
@@ -224,13 +278,17 @@ internal sealed class CapriTeleportEffects : IDisposable
             if (corner.A == 255 && corner.R == 0 &&
                 corner.G == 0 && corner.B == 0)
                 bitmap.MakeTransparent(Color.Black);
+            diagnostic = dims + " grid=" + columns + "x" + rows +
+                " frames=" + (columns * rows) + " OK";
             return new Artwork(bitmap, columns, rows);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                    or ArgumentException or OutOfMemoryException
                                    or System.Runtime.InteropServices.ExternalException)
         {
-            return null; // malformed optional artwork never stops avatar/voice
+            diagnostic = (dims.Length == 0 ? "" : dims + " ") +
+                "load failure: " + ex.GetType().Name;
+            return null; // malformed optional artwork never stops voice/GUI
         }
     }
 
