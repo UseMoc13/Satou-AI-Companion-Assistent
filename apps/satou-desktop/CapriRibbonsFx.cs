@@ -93,11 +93,11 @@ internal static class CapriRibbonsFx
     // Wide, overlapping coiled strips make the energy read as a condensed
     // body instead of a few thin circular lines. No third-party images.
     private static void Ball(Graphics g, PointF center, float size,
-        float strength, Color pink, Color green, bool reform)
+        float strength, Color pink, Color green, bool reform, int count)
     {
         if (strength <= .002f) return;
         float phase = reform ? -1f : 1f;
-        for (int i = 0; i < StrandCount; i++)
+        for (int i = 0; i < count; i++)
         {
             float angleOffset = i * 1.13f;
             var outer = new PointF[33];
@@ -162,7 +162,8 @@ internal static class CapriRibbonsFx
             {
                 float grow = Smooth(t / Gather);
                 Ball(g, from, ballSize * (.36f + .64f * grow),
-                    MathF.Min(1f, grow * 2f), pink, green, false);
+                    MathF.Min(1f, grow * 2f), pink, green, false,
+                    prefs.TransitRibbonCount);
             }
 
             // Each strand is a short, individually delayed segment, never a
@@ -237,7 +238,7 @@ internal static class CapriRibbonsFx
             {
                 float fade = 1f - Smooth((t - Arrival) / (1f - Arrival));
                 Ball(g, to, ballSize * (.65f + .35f * fade),
-                    fade, pink, green, true);
+                    fade, pink, green, true, prefs.TransitRibbonCount);
             }
         }
         finally { g.Restore(saved); }
