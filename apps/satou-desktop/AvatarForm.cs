@@ -708,8 +708,9 @@ public sealed class AvatarForm : Form
         // silently ignoring the short right-click or creating a second input.
         if (chatPanel.Visible)
         {
-            chatPanel.BringToFront();
-            chatPanel.Activate();
+            // Short right-click while the answer-only viewer is open
+            // explicitly returns to the active Chat/input presentation.
+            chatPanel.ShowChatNear(this, owner: dock);
             return;
         }
         // One active input owner: do not open Quick Input over Settings,
