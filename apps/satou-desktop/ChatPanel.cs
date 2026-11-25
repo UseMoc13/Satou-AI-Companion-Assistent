@@ -162,6 +162,11 @@ internal sealed class ChatPanel : Form
         ShowInTaskbar = false;
         FormBorderStyle = FormBorderStyle.None;
         AutoScaleMode = AutoScaleMode.Dpi;
+        // A frameless, manually resizable window must repaint its full
+        // client area when WinForms resizes it. Without ResizeRedraw, old
+        // chamfer outlines accumulate as thin horizontal/diagonal trails.
+        SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         ClientSize = new Size(preferences.Width, preferences.Height);
         MinimumSize = new Size(330, 180);
         BackColor = Background;
@@ -499,7 +504,7 @@ internal sealed class ChatPanel : Form
         public RoundedPanel(Color fill) {
             BackColor = fill;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
-                ControlStyles.OptimizedDoubleBuffer, true);
+                ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
         }
 
         internal void SetTheme(DockVisualStyle? style, Color background)
@@ -507,7 +512,7 @@ internal sealed class ChatPanel : Form
             nightCity = style;
             BackColor = background;
             UpdatePanelRegion();
-            Invalidate();
+            Invalidate(true);
         }
 
         private GraphicsPath Shape(Rectangle area)
@@ -525,27 +530,27 @@ internal sealed class ChatPanel : Form
             }
             else
             {
-                int cut = Math.Min(8, Math.Min(area.Width, area.Height) / 4);
-                path.AddPolygon(new[] {
-                    new Point(area.Left + cut, area.Top),
-                    new Point(area.Right - cut, area.Top),
-                    new Point(area.Right, area.Top + cut),
-                    new Point(area.Right, area.Bottom - cut),
-                    new Point(area.Right - cut, area.Bottom),
-                    new Point(area.Left + cut, area.Bottom),
-                    new Point(area.Left, area.Bottom - cut),
-                    new Point(area.Left, area.Top + cut)
-                });
+                var corners = CapriNightCityFrameGeometry.ChamferPoints(area, 8);
+                if (corners.Length != 0) path.AddPolygon(corners);
             }
             return path;
         }
 
         private void UpdatePanelRegion()
         {
-            if (Width < 4 || Height < 4) return;
-            using var path = Shape(new Rectangle(0, 0, Width, Height));
+            // Windows retains already-painted pixels between intermediate
+            // resize frames. Using a changing Win32 child-region for a
+            // custom chamfer panel can leave each old bottom corner visible
+            // as repeated stripes. Night City uses a fully painted rectangle
+            // with an opaque chamfer background instead of a child region.
             var old = Region;
-            Region = new Region(path);
+            if (nightCity is not null || Width < 4 || Height < 4)
+                Region = null;
+            else
+            {
+                using var path = Shape(new Rectangle(0, 0, Width, Height));
+                Region = new Region(path);
+            }
             old?.Dispose();
         }
 
@@ -553,16 +558,24 @@ internal sealed class ChatPanel : Form
         {
             base.OnSizeChanged(e);
             UpdatePanelRegion();
+            Invalidate(true);
+            Parent?.Invalidate(Bounds, true);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             if (nightCity is not { } palette || Width < 5 || Height < 5) return;
+            // Clear every pixel on EACH paint, even in regions formerly
+            // occupied by an earlier border when the panel was shorter.
+            // The transparent-looking chamfer corners match the parent.
+            e.Graphics.Clear(palette.ShellBase);
             e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-            using var path = Shape(new Rectangle(0, 0, Width - 1, Height - 1));
+            using var path = Shape(new Rectangle(0, 0, Width, Height));
+            using var fill = new SolidBrush(BackColor);
             using var border = new Pen(palette.Border, 1f);
             using var rail = new Pen(palette.RailPrimary, 1.5f);
+            e.Graphics.FillPath(fill, path);
             e.Graphics.DrawPath(border, path);
             e.Graphics.DrawLine(rail, 12, 3, Math.Max(12, Width - 13), 3);
         }
@@ -570,18 +583,9 @@ internal sealed class ChatPanel : Form
 
     private static GraphicsPath CapriWindowShape(Rectangle area)
     {
-        const int cut = 9;
         var path = new GraphicsPath();
-        path.AddPolygon(new[] {
-            new Point(area.Left + cut, area.Top),
-            new Point(area.Right - cut, area.Top),
-            new Point(area.Right, area.Top + cut),
-            new Point(area.Right, area.Bottom - cut),
-            new Point(area.Right - cut, area.Bottom),
-            new Point(area.Left + cut, area.Bottom),
-            new Point(area.Left, area.Bottom - cut),
-            new Point(area.Left, area.Top + cut)
-        });
+        var corners = CapriNightCityFrameGeometry.ChamferPoints(area, 9);
+        if (corners.Length != 0) path.AddPolygon(corners);
         return path;
     }
 
@@ -596,7 +600,7 @@ internal sealed class ChatPanel : Form
             Region = new Region(path);
         }
         old?.Dispose();
-        Invalidate();
+        Invalidate(true);
     }
 
     protected override void OnSizeChanged(EventArgs e)
@@ -605,11 +609,21 @@ internal sealed class ChatPanel : Form
         RefreshCapriWindowRegion();
     }
 
+    protected override void OnResizeEnd(EventArgs e)
+    {
+        base.OnResizeEnd(e);
+        // Complete an interactive drag with one full repaint, including the
+        // answer body and its own border after the final bounds settle.
+        Invalidate(true);
+        Update();
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
         if (!IsCapriPanel || Width < 20 || Height < 20) return;
         var palette = DockVisualStyle.ForTheme(capriDockTheme);
+        e.Graphics.Clear(palette.ShellBase);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
         using var path = CapriWindowShape(
             new Rectangle(0, 0, Width - 1, Height - 1));
