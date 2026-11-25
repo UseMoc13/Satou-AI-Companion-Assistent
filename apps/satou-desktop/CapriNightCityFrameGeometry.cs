@@ -8,6 +8,13 @@ namespace Satou.Desktop;
 // its previous bottom/right edge or retain earlier painted chamfers.
 internal static class CapriNightCityFrameGeometry
 {
+    // Native clipped child regions can preserve previous chamfer-border
+    // pixels when the WinForms panel grows repeatedly. Capri paints its
+    // chamfer on a cleared rectangle; Satou's legacy rounded control retains
+    // its earlier region behavior.
+    internal static bool RequiresNativeChildRegion(bool nightCityTheme) =>
+        !nightCityTheme;
+
     internal static Point[] ChamferPoints(Rectangle bounds, int requestedCut)
     {
         if (bounds.Width <= 1 || bounds.Height <= 1)
