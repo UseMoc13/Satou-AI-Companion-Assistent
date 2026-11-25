@@ -764,6 +764,29 @@ public sealed class AvatarForm : Form
         old.Dispose();
     }
 
+    // The legacy electric dock trail is a separate TOPMOST window.
+    // Its Show() previously placed it ABOVE AvatarForm for the entire
+    // teleport, covering the form.png foreground pass even though the
+    // GDI paint order inside AvatarForm was already correct.
+    // Re-establish the avatar ABOVE that trail after Show without
+    // activation, while keeping all trail pixels outside avatar visible.
+    private void RaiseLocalFormAboveTransitOverlay()
+    {
+        if (packId != "capri-desktop" ||
+            teleportEffects?.HasForm != true || !Visible ||
+            !IsHandleCreated || closing) return;
+        try
+        {
+            SetWindowPos(Handle, HwndTopmost, 0, 0, 0, 0,
+                SwpNoMoveNoSizeNoActivate);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or
+            EntryPointNotFoundException or System.ComponentModel.Win32Exception)
+        {
+            // Keep rendering even if a native topmost promotion fails.
+        }
+    }
+
     private void StartTransitOverlay(string style, bool towardsDock)
     {
         CloseTransitOverlay();
@@ -787,6 +810,7 @@ public sealed class AvatarForm : Form
                 return;
             }
             transitOverlay.Show(); // WS_EX_NOACTIVATE, click-through, ARGB
+            RaiseLocalFormAboveTransitOverlay();
         }
         catch (Exception ex) when (ex is ArgumentException or
             System.ComponentModel.Win32Exception or OutOfMemoryException
@@ -1818,7 +1842,10 @@ public sealed class AvatarForm : Form
                         virtualBounds, packId, sceneTeleportStyle,
                         behaviorPreferences, TopMost);
                     if (sceneTeleportOverlay.SetProgress(0))
+                    {
                         sceneTeleportOverlay.Show();
+                        RaiseLocalFormAboveTransitOverlay();
+                    }
                     else
                     {
                         // An optional overlay failure must not cancel
