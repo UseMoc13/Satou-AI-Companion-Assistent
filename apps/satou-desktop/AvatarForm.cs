@@ -552,7 +552,8 @@ public sealed class AvatarForm : Form
             return;
         }
         bool eligible = packId == "capri-desktop" && Visible &&
-            !dragging && !capriGravity.Falling &&
+            CapriHoverVisibilityPolicy.CanShowDuringMotion(
+                dragging, capriGravity.Falling) &&
             Opacity > 0.1 && !transit.Active &&
             !dockExit.Active && sceneTeleportStartedAt < 0 &&
             radialMenu?.Visible != true && categoryMenu?.Visible != true &&
