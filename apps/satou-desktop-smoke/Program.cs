@@ -299,8 +299,11 @@ Verify(dockFirst && dockSecond &&
        CapriDockSeatPolicy.Translate(firstDockSeat, oldDock, shiftedDock) ==
            secondDockSeat &&
        CapriDockSeatPolicy.Translate(firstDockSeat, Rectangle.Empty,
-           shiftedDock) == firstDockSeat,
-       "moving the dock follows one dock-local seat instead of losing the perch");
+           shiftedDock) == firstDockSeat &&
+       CapriDockSeatPolicy.RecentlyMoved(1000, 1650) &&
+       !CapriDockSeatPolicy.RecentlyMoved(1000, 1651) &&
+       !CapriDockSeatPolicy.RecentlyMoved(-1, 1200),
+       "moving dock keeps its local seat and suppresses transient overlap");
 
 Verify(CapriDropContactPolicy.OnDesktopIcon(
            new Rectangle(40, 30, 70, 90),
