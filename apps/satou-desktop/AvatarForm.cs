@@ -92,6 +92,8 @@ public sealed class AvatarForm : Form
     private SpriteAssets? spriteAssets;
     private CapriVisualAssets? capriVisualAssets;
     private CapriDesktopAnimations? desktopAnimations;
+    private CapriTeleportEffects? teleportEffects;
+    private long teleportAfterglowStartedAt = -1;
     private long reactionStartedAt = -1;
     // Stable across voice phases: the idle body no longer jumps to frame 0
     // every time processing/speaking toggles.
@@ -332,6 +334,12 @@ public sealed class AvatarForm : Form
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
             TickScene(now);
+            if (teleportAfterglowStartedAt >= 0 &&
+                now - teleportAfterglowStartedAt >= CapriTeleportFxPolicy.AfterglowMs)
+            {
+                teleportAfterglowStartedAt = -1;
+                UpdateAnimationCadence();
+            }
             TickCapriGravity(now);
             if (walk.Active)
             {
@@ -444,6 +452,8 @@ public sealed class AvatarForm : Form
             spriteAssets?.Dispose();
             capriVisualAssets?.Dispose();
             desktopAnimations?.Dispose();
+            teleportEffects?.Dispose();
+            teleportEffects = null;
             CloseTransitOverlay();
             spriteAssets = null;
             capriVisualAssets = null;
@@ -791,7 +801,10 @@ public sealed class AvatarForm : Form
         if (!transit.Active) return;
         float progress = transit.Progress(now);
         float eased = progress * progress * (3f - 2f * progress);
-        if (transit.Current is DockTransitSequence.Stage.SummonIn or
+        if (packId == "capri-desktop" &&
+            teleportEffects is { Available: true })
+            Opacity = 1.0; // keep VFX visible; own frame controls dissolve
+        else if (transit.Current is DockTransitSequence.Stage.SummonIn or
             DockTransitSequence.Stage.RecallIn)
             Opacity = Math.Clamp(0.02 + 0.98 * eased, 0.02, 1.0);
         else if (dockExit.Active && dockExit.Sample(now).Sprite is not null)
@@ -844,6 +857,7 @@ public sealed class AvatarForm : Form
     private void RecallAvatar()
     {
         StopScene();
+        teleportAfterglowStartedAt = -1;
         CancelDockHide();
         bool wasVisible = Visible;
         // Also covers recall from a user-dragged location: move while
@@ -1759,6 +1773,7 @@ public sealed class AvatarForm : Form
         }
         StopScene(false);
         StopWalk();
+        teleportAfterglowStartedAt = -1;
         sceneAfterFacing = lastFacingDirection;
         if (landingWindow != IntPtr.Zero && CompanionWindowSurfaces.TryBounds(landingWindow, out var ledge))
             sceneAfterFacing = CompanionScenePolicy.RestFacing(behaviorPreferences.WindowFacing(after),
@@ -2737,6 +2752,7 @@ public sealed class AvatarForm : Form
     private void BeginDockHide(bool recall = false)
     {
         StopScene();
+        teleportAfterglowStartedAt = -1;
         StopWalk();
         if (!Visible || transit.Active || closing) return;
         var action = recall ? "recall" : "hide";
@@ -2831,7 +2847,14 @@ public sealed class AvatarForm : Form
             }
         }
         else
+        {
             Opacity = 1.0;
+            if (stage is DockTransitSequence.Stage.SummonIn or
+                DockTransitSequence.Stage.RecallIn &&
+                teleportEffects is { Available: true } &&
+                packId == "capri-desktop")
+                teleportAfterglowStartedAt = Environment.TickCount64;
+        }
         RefreshDock();
         UpdateAnimationCadence();
         Invalidate();
@@ -3406,7 +3429,8 @@ public sealed class AvatarForm : Form
             fps = Math.Max(fps, 6);
             cadencePhase = "speaking";
         }
-        if (sceneTeleportStartedAt >= 0)
+        if (sceneTeleportStartedAt >= 0 ||
+            teleportAfterglowStartedAt >= 0)
         {
             fps = 30;
             cadencePhase = "speaking";
