@@ -21,9 +21,12 @@ var satouTheme = SettingsVisualTheme.ForPack("default");
 var capriTheme = SettingsVisualTheme.ForPack("capri-desktop");
 Verify(!satouTheme.IsCapri && capriTheme.IsCapri &&
     SettingsVisualTheme.ForPack("capri-core").IsCapri &&
+    satouTheme.Background.R < 80 &&
+    satouTheme.Surface.R < 80 &&
+    satouTheme.Foreground.R > 180 &&
     satouTheme.Background != capriTheme.Background &&
     satouTheme.Accent != capriTheme.Accent,
-    "Satou minimal and Capri Night City palettes have independent identity");
+    "Satou dark minimal and Capri Night City palettes have independent identity");
 Verify(!SettingsPageRegistry.Visible("Capri Pose", false) &&
     !SettingsPageRegistry.Visible("Random Events", false) &&
     !SettingsPageRegistry.Visible("Behavior", false) &&
@@ -32,6 +35,16 @@ Verify(!SettingsPageRegistry.Visible("Capri Pose", false) &&
     SettingsPageRegistry.Visible("Voice", true) &&
     SettingsPageRegistry.Visible("Memory Library", false),
     "Capri-specific avatar controls are not exposed in Satou settings");
+Verify(SettingsPageRegistry.Group("Teleport FX", false) == "EFFECTS" &&
+    SettingsPageRegistry.Group("Teleport FX", true) == "CAPRI AVATAR" &&
+    SettingsPageRegistry.Visible("Teleport FX", false) &&
+    SettingsPageRegistry.Visible("Teleport FX", true),
+    "the current teleport settings have a persona-specific navigation group");
+Verify(SafeEnvSettings.Defaults["SATOU_MODEL_CHAT"] ==
+        "qwen3.5:4b-q4_K_M" &&
+    SafeEnvSettings.Defaults["SATOU_STT_MODEL"] == "small" &&
+    SafeEnvSettings.Defaults["SATOU_TTS_BACKEND"] == "supertonic",
+    "settings UI defaults match the current Satou local assistant stack");
 Verify(SettingsPageRegistry.Group("Capri Pose", true) == "CAPRI AVATAR" &&
     SettingsPageRegistry.Label("Capri Pose") == "Pose & Surface" &&
     SettingsPageRegistry.Order("Capri Pose", true) <
