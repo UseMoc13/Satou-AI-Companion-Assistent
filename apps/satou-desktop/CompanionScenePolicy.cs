@@ -19,9 +19,18 @@ internal static class CompanionScenePolicy
     internal static int StandingTop(int windowHeight, int displayHeight) =>
         (int)Math.Round(windowHeight - 7f - 363f * displayHeight / 384f);
 
+    // Modern idle and its native glitch share the SAME pixel pivot, even
+    // though the old generic glitch used a different-sized 240px sheet.
+    internal const int ModernStandingAnchorShift = 11;
+
+    internal static int IdleGlitchAnchorShift(string? clip) =>
+        clip is "idle_blink_glitch" or "idle_blink_glitch_flipped"
+            ? ModernStandingAnchorShift : 0;
+
     internal static int EventTop(string clip, int windowHeight,
         int displayHeight, int cellHeight) =>
-        clip is "glitch" or "walk" or "wake"
+        clip is "glitch" or "walk" or "wake" or
+            "idle_blink_glitch" or "idle_blink_glitch_flipped"
             ? StandingTop(windowHeight, displayHeight)
             : (int)Math.Round(windowHeight - 7f -
                 cellHeight * displayHeight / 384f);
