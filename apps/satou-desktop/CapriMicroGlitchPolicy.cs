@@ -19,27 +19,37 @@ internal static class CapriMicroGlitchPolicy
                 floating ? p.CapriFloatingGlitchChance :
                     p.CapriIdleGlitchChance, primaryRoll)
                 ? "idle_blink_glitch" : "";
+        // Treat regular and blink glitches as two weighted candidates, not
+        // a priority chain. The old blink-first check could starve regular
+        // perch_glitch and laydown_glitch when blink chance was high.
         if (scenePose == "perch")
-        {
-            // Blink-specific effect has priority when both independent
-            // rolls pass, without changing the pose or seat attachment.
-            if (CompanionScenePolicy.Chance(
-                    p.CapriPerchBlinkGlitchChance, blinkRoll))
-                return "perch_blink_glitch";
-            if (CompanionScenePolicy.Chance(
-                    p.CapriPerchGlitchChance, primaryRoll))
-                return "perch_glitch";
-        }
+            return ChooseRestGlitch(
+                "perch_glitch", "perch_blink_glitch",
+                p.CapriPerchGlitchChance, p.CapriPerchBlinkGlitchChance,
+                primaryRoll, blinkRoll);
         if (scenePose == "laydown")
-        {
-            if (CompanionScenePolicy.Chance(
-                    p.CapriLaydownBlinkGlitchChance, blinkRoll))
-                return "laydown_blink_glitch";
-            if (CompanionScenePolicy.Chance(
-                    p.CapriLaydownGlitchChance, primaryRoll))
-                return "laydown_glitch";
-        }
+            return ChooseRestGlitch(
+                "laydown_glitch", "laydown_blink_glitch",
+                p.CapriLaydownGlitchChance, p.CapriLaydownBlinkGlitchChance,
+                primaryRoll, blinkRoll);
         return "";
+    }
+
+    internal static string ChooseRestGlitch(string regular, string blink,
+        int regularWeight, int blinkWeight, double gateRoll, double choiceRoll)
+    {
+        // Master chance is handled by the caller. Each slider controls
+        // the weighted frequency; 0 fully excludes that effect.
+        int regularChance = Math.Clamp(regularWeight, 0, 100);
+        int blinkChance = Math.Clamp(blinkWeight, 0, 100);
+        int total = regularChance + blinkChance;
+        if (total == 0) return "";
+        // Preserve the intuitive chance of not showing any glitch on an
+        // eligible tick, then independently choose between eligible effects.
+        if (!CompanionScenePolicy.Chance(Math.Max(regularChance, blinkChance),
+                gateRoll)) return "";
+        return Math.Clamp(choiceRoll, 0, 0.999999) * total < regularChance
+            ? regular : blink;
     }
 
     internal static string Fallback(string selected,
