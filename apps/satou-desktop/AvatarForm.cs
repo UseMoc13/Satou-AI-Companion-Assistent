@@ -4480,10 +4480,8 @@ public sealed class AvatarForm : Form
                             Screen.FromControl(this).Bounds,
                             releaseTime, sceneRandom.NextDouble());
                 }
-                else if (dragWasFloating) capriGravity.LockFloating();
-                else if (dragWasFalling)
-                    capriGravity.BeginFall(Environment.TickCount64);
-                else capriGravity.Land(); // stationary press must not leave physics suspended
+                else capriGravity.RestoreAfterStationaryPress(
+                    dragWasFloating, dragWasFalling, Environment.TickCount64);
             }
             dragWasFloating = dragWasFalling = false;
             if (dragMoved && !exceeded && sceneWindow != IntPtr.Zero)
@@ -4528,10 +4526,8 @@ public sealed class AvatarForm : Form
             // Lost capture without mouse-up still ends a real drag.
             // Only a stationary click may preserve the old floating lock.
             if (dragMoved) capriGravity.BeginFall(Environment.TickCount64);
-            else if (dragWasFloating) capriGravity.LockFloating();
-            else if (dragWasFalling)
-                capriGravity.BeginFall(Environment.TickCount64);
-            else capriGravity.Land();
+            else capriGravity.RestoreAfterStationaryPress(
+                dragWasFloating, dragWasFalling, Environment.TickCount64);
         }
         dragWasFloating = dragWasFalling = false;
         EnsureTopmost(force: true);
@@ -4678,8 +4674,9 @@ public sealed class AvatarForm : Form
                     sceneAfterTeleport == "glitch" ? 0L : Math.Max(0, now - sceneTeleportStartedAt -
                         sceneTeleportDurationMs / 2),
                     ClipDisplayHeight(sceneAfterTeleport, sceneAfterTeleport), Width, Height,
-                    flipHorizontal: AvatarWalkController.FlipStanding(
-                        lastFacingDirection));
+                    flipHorizontal: sceneAfterTeleport is ("perch" or "laydown")
+                        ? CapriPerchFacingPolicy.FlipPerch(lastFacingDirection)
+                        : AvatarWalkController.FlipStanding(lastFacingDirection));
             }
             catch (Exception ex) when (ex is ArgumentException or
                 InvalidOperationException or OutOfMemoryException or
