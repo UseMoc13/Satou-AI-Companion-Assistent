@@ -1,3 +1,27 @@
+## Avatar V7.4 — flipped perch, idle-glitch pivot, dock attachment (2026-11-25; owner QA pending)
+
+User-verified V7.3 on Windows: `dotnet build` succeeded, **487/487 compact C#
+smoke checks passed**, and window move/resize tracking, immediate minimize
+fall, obstruction → floating, perched blink direction, and V6 regressions
+were visually accepted. The remaining issues are native `*_flipped` artwork
+not appearing for left/right perch, an idle glitch that jumps vertically,
+and Capri not following a dragged Satou dock.
+
+Branch `feature/s13-avatar-v7-4-native-flipped-idle-glitch-dock-follow`
+removes the late canonical substitution that discarded actual native
+`*_flipped` clips while retaining the original seated mirror transform.
+It aligns `idle_blink_glitch` to Modern idle's shared Y standing pivot
+and 11-source-pixel X anchor. Dock seating now stores dock-local X at
+landing and follows the dock on Move/Resize as well as existing physics
+ticks; it uses measured delta during transient layout failures. V7.3
+HWND follow/minimize and glitch probability settings remain unchanged.
+
+**V7.4 is committed but has not been built or visually tested on Windows.**
+See `docs/S13_AVATAR_V7_4_FLIPPED_GLITCH_DOCK_FOLLOW.md`. Do not treat
+V7.3's 487 PASS as proof that V7.4 is accepted.
+
+---
+
 ## Avatar V7.3 — stable HWND follow, real perch facing and immediate minimize (2026-11-25; owner QA pending)
 
 On the owner's actual V7.2 Windows visual test, **seating works**
