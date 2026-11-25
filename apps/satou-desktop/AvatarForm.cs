@@ -1068,7 +1068,7 @@ public sealed class AvatarForm : Form
                 Pose("Ekspresi & efek", "Menari", "Memainkan animasi dance",
                     "dance", () => CapriClip("dance"));
                 Pose("Ekspresi & efek", "Glitch", "Memainkan efek glitch",
-                    "glitch", () => CapriClip("glitch"));
+                    "idle_blink_glitch", () => CapriClip("glitch"));
                 Pose("Ekspresi & efek", "Teleport ke tempat acak",
                     "Pindah sesuai aturan avatar", "teleport",
                     () => CapriDesktop() && !stayTeleport);
@@ -1233,7 +1233,7 @@ public sealed class AvatarForm : Form
         Add("Menari", "dance", capri &&
             desktopAnimations!.HasClip("dance"));
         Add("Glitch", "glitch", capri &&
-            desktopAnimations!.HasClip("glitch"));
+            desktopAnimations!.HasClip("idle_blink_glitch"));
         Add("Teleport ke tempat acak", "teleport", capri && !stayTeleport);
         menu.Items.Add(new ToolStripSeparator());
         Add("Hadap kiri ←", "face-left", capri);
