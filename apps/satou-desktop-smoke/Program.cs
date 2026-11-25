@@ -1674,6 +1674,14 @@ try
            CapriTeleportFxPolicy.GuessGrid(240, 384) == (1, 1) &&
            CapriTeleportFxPolicy.GuessGrid(0, 0) == (0, 0),
            "form/disapires support common horizontal, 4x3 and single-frame PNG layouts");
+    Verify(CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
+           CapriTeleportFxPolicy.ChooseGrid(960, 384, "8x1") == (8, 1) &&
+           CapriTeleportFxPolicy.ChooseGrid(960, 384, "1x1") == (1, 1) &&
+           CapriTeleportFxPolicy.ChooseGrid(960, 384, "0x8") == (4, 1) &&
+           CapriTeleportFxPolicy.ChooseGrid(960, 384, "bad") == (4, 1) &&
+           CapriTeleportFxPolicy.ChooseGrid(960, 384, "70x1") == (4, 1) &&
+           CapriTeleportFxPolicy.ChooseGrid(960, 384, "7x1") == (4, 1),
+           "artist-specific form/disapires frame grid overrides are strict and bounded");
     Verify(CapriTeleportFxPolicy.Frame(12, 0f, false) == 0 &&
            CapriTeleportFxPolicy.Frame(12, 0f, true) == 11 &&
            CapriTeleportFxPolicy.Frame(12, .5f, false) == 6 &&
