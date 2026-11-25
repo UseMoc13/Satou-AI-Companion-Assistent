@@ -652,7 +652,10 @@ internal sealed class ChatPanel : Form
         }
         input.Text = question;
         SendCurrent();
-        return awaitingId != null;
+        // Calendar drafts can be accepted synchronously without an awaiting
+        // chat request ID. A cleared input means the trusted handler consumed
+        // it; the quick composer may close without re-submitting a tool.
+        return awaitingId != null || input.TextLength == 0;
     }
 
     private void ShowSurfaceDraftNotice()
