@@ -1,3 +1,25 @@
+## Avatar V7.6 — automatic inward-facing taskbar and dock perches (2026-11-25; Windows QA pending)
+
+After validating V7.5's two direction controls, the owner clarified
+the desired automatic behavior: Capri should face **right when seated on
+the left side of a monitor**, and face **left when seated on the right**.
+For dock and taskbar, preference mode 0 now means **"Otomatis ke tengah
+layar"**, replacing the former "follow general" behavior; manual modes
+1/2 are preserved. The new pure facing policy uses the supporting
+monitor's real screen bounds and a 16px center hysteresis so a dragged
+dock does not cause jitter. Screen-relative facing is refreshed when
+landing, moving/resizing the dock, releasing a drag, changing Settings,
+or recalibrating. The active screen is resolved for negative-coordinate
+secondary monitors as well. Dock-local seat lock, V7.5 idle-glitch
+shadow continuity, V7.4 native flipped art, and V7.3 window-specific
+left/right edge behavior remain untouched.
+
+Branch: `feature/s13-avatar-v7-6-inward-screen-facing`.
+**Build/smoke/GUI checks for V7.6 not yet run by the assistant.**
+See `docs/S13_AVATAR_V7_6_INWARD_SCREEN_FACING.md`.
+
+---
+
 ## Avatar V7.5 — idle glitch keeps floating shadow; separate taskbar/dock facing (2026-11-25; owner Windows QA pending)
 
 The user reports the V7.4 avatar is satisfactory and requests two
