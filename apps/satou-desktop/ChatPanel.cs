@@ -440,6 +440,16 @@ internal sealed class ChatPanel : Form
         KeyDown += (_, _) => TouchInteraction();
         input.TextChanged += (_, _) => TouchInteraction();
         input.KeyDown += (_, _) => TouchInteraction();
+        // RichEdit and the custom scrollbar are child windows: interaction
+        // inside them does not necessarily raise the Form's MouseMove.
+        // Reading / scrolling should count as user activity for auto-hide.
+        conversation.MouseMove += (_, _) => TouchInteraction();
+        conversation.MouseWheel += (_, _) => TouchInteraction();
+        conversation.MouseDown += (_, _) => TouchInteraction();
+        conversation.KeyDown += (_, _) => TouchInteraction();
+        scrollTrack.MouseDown += (_, _) => TouchInteraction();
+        scrollTrack.MouseWheel += (_, _) => TouchInteraction();
+        scrollTrack.MouseMove += (_, _) => TouchInteraction();
         Activated += (_, _) => TouchInteraction();
         responseWatchdog.Tick += (_, _) =>
         {
@@ -858,13 +868,14 @@ internal sealed class ChatPanel : Form
     private void RenderConversation(bool preserveView = false)
     {
         var oldPosition = preserveView ? conversation.ScrollOffset : 0;
-        // Follow the tail only in history mode, and only if the reader was
-        // already at the bottom of an overflowing document. Single Q/A
-        // keeps its reading position during progressive speech.
-        bool followEnd = preserveView &&
-            (showAll || (IsCapriPanel && capriHistoryView && capriShowAllAnswers)) &&
-            conversation.ScrollLimit > 0 &&
-            oldPosition >= conversation.ScrollLimit - 8;
+        var oldLimit = preserveView ? conversation.ScrollLimit : 0;
+        // Follow live answers only if the combined-history reader is at its
+        // tail. If the text previously fit without scrolling, start following
+        // when the first overflowing answer arrives (oldLimit == 0).
+        bool combinedHistory = showAll ||
+            (IsCapriPanel && capriHistoryView && capriShowAllAnswers);
+        bool followEnd = CapriHistoryViewportPolicy.ShouldFollowEnd(
+            preserveView, combinedHistory, oldPosition, oldLimit);
         conversation.BeginUpdate();
         try
         {
@@ -891,8 +902,8 @@ internal sealed class ChatPanel : Form
             }
             else
             {
-                if (!pages.Contains(capriHistoryTurnIndex))
-                    capriHistoryTurnIndex = CapriAnswerHistoryPolicy.SelectLatest(pages);
+                capriHistoryTurnIndex = CapriAnswerHistoryPolicy.ResolveSelection(
+                    pages, capriHistoryTurnIndex);
                 var turn = turns[capriHistoryTurnIndex];
                 var answer = VisibleAnswer(turn);
                 AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
@@ -969,11 +980,14 @@ internal sealed class ChatPanel : Form
         }
         conversation.SelectionStart = 0;
         conversation.SelectionLength = 0;
-        conversation.ScrollOffset = followEnd ? conversation.ScrollLimit : oldPosition;
         }
         finally
         {
+            // RichEdit may recompute wrapped lines after WM_SETREDRAW is
+            // re-enabled. Restore the saved viewport only AFTER EndUpdate.
             conversation.EndUpdate();
+            conversation.ScrollOffset = CapriHistoryViewportPolicy.RestoredOffset(
+                followEnd, oldPosition, conversation.ScrollLimit);
             scrollTrack.RefreshTrack();
         }
         RefreshChoiceButton();
@@ -1356,7 +1370,8 @@ internal sealed class ChatPanel : Form
         {
             turns.RemoveAt(0);
             currentPage = Math.Max(0, currentPage - 1);
-            if (capriHistoryTurnIndex >= 0) capriHistoryTurnIndex--;
+            capriHistoryTurnIndex = CapriAnswerHistoryPolicy.AfterRemovingOldest(
+                capriHistoryTurnIndex);
         }
         turns.Add(new ChatTurn { Id = id, Question = question });
         activeTurnId = id;
