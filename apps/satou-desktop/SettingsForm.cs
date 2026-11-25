@@ -2701,11 +2701,11 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine("PERUBAHAN ARAH HADAP", 30, true));
         Number("Peluang berbalik (%)", "0 = tidak pernah; 100 = setiap kesempatan valid.", 0, 100, 1, current.SceneTurnChance, (p, v) => p with { SceneTurnChance = v });
         Toggle("Random turn kiri / kanan",
-            "Capri berganti menghadap kiri/kanan tanpa berjalan atau teleport.",
+            "Hanya saat Capri idle melayang (floating lock). Tidak berputar ketika duduk, berbaring, jatuh, berjalan, atau berdiri di permukaan.",
             current.SceneRandomTurn,
             (p, v) => p with { SceneRandomTurn = v });
         Number("Interval random turn (detik)",
-            "10–360 detik. Tidak mengubah arah saat naik/turun atau drag.",
+            "10–360 detik. Peluang diuji hanya saat idle melayang; tidak mengganggu seat, drag, atau teleport.",
             10, 360, 5, current.SceneTurnIntervalSeconds,
             (p, v) => p with { SceneTurnIntervalSeconds = v });
 
@@ -2997,7 +2997,7 @@ internal sealed class SettingsForm : Form
         var page = NewPage("Teleport FX");
         var panel = Stack(page);
         panel.Controls.Add(TextLine("Teleport & Ribbons", 34, true));
-        panel.Controls.Add(TextLine("Efek yang benar-benar digunakan oleh dock, recall, dan random teleport. " +
+        panel.Controls.Add(TextLine("Efek untuk dock, recall, dan random teleport Capri. Random teleport tidak dibatasi cakupan summon/hide/recall. " +
             "Perubahan disimpan otomatis; pengaturan Capri Desktop terpisah dari Satou.", 70));
         panel.Controls.Add(TextLine("TELEPORT FX · PROFILES", 30, true));
         panel.Controls.Add(TextLine(
@@ -3052,7 +3052,7 @@ internal sealed class SettingsForm : Form
                 });
         };
         panel.Controls.Add(SettingRow("Berlaku untuk",
-            "Jika event di luar cakupan, avatar berpindah secara instan tanpa efek.",
+            "Cakupan ini hanya untuk summon/hide/recall dock. Random teleport Capri selalu menggunakan efek Capri terpilih pada Teleport FX.",
             scope, 90));
 
         var fxSpeeds = new[] { "fast", "normal", "dramatic" };
