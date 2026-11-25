@@ -1901,12 +1901,19 @@ public sealed class AvatarForm : Form
         sceneTeleportStartedAt = Environment.TickCount64;
         sceneTeleportMoved = false;
         sceneTeleportAmbient = ambient;
-        sceneTeleportStyle = DockTransitPolicy.Style(
-            behaviorPreferences, packId, "recall");
+        // Random surface travel has its own FX path: the summon/hide/recall
+        // scope must not silently disable the selected Capri teleport effect.
+        sceneTeleportStyle = DockTransitPolicy.RandomTeleportStyle(
+            behaviorPreferences, packId);
         sceneTeleportDurationMs = sceneTeleportStyle == "off"
             ? 1 : DockTransitPolicy.DurationForStyle(
                 sceneTeleportStyle, behaviorPreferences.TransitSpeed, motionMode,
                 behaviorPreferences.TransitCustomDurationMs);
+        // Native one-shot leave/arrive art must be visible even when the
+        // dock FX speed is configured as Fast (normally only 140 ms).
+        if (sceneTeleportStyle != "off" &&
+            (sceneSurfaceLeaveClip.Length > 0 || sceneSurfaceArriveClip.Length > 0))
+            sceneTeleportDurationMs = Math.Max(560, sceneTeleportDurationMs);
         // Artist frames are sampled against the configured recall time.
         // Never stretch the animation back to the full 1734ms native cycle.
         sceneTeleportNative = sceneSurfaceLeaveClip.Length == 0 &&
@@ -2552,7 +2559,17 @@ public sealed class AvatarForm : Form
                 lastFacingDirection = sceneAfterFacing;
                 sceneTeleportMoved = true;
             }
-            if (sceneTeleportStyle == "capri-ribbons")
+            bool nativeLeaving = sceneSurfaceLeaveClip.Length > 0 &&
+                progress < CapriSurfaceTeleportPolicy.LeaveEnd;
+            bool nativeArriving = sceneSurfaceArriveClip.Length > 0 &&
+                progress >= CapriSurfaceTeleportPolicy.ArriveStart;
+            if (nativeLeaving || nativeArriving)
+            {
+                // Native pose-specific sprite stays visible during its own
+                // phase; the procedural overlay continues independently.
+                Opacity = 1;
+            }
+            else if (sceneTeleportStyle == "capri-ribbons")
             {
                 // Body and ribbon overlay share one timeline: gather hides
                 // Capri, travel stays hidden, reform reveals her again.
