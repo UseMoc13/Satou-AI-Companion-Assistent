@@ -1926,6 +1926,19 @@ public sealed class AvatarForm : Form
             settingsPanel?.Visible != true && chatPanel?.Visible != true;
     }
 
+    // A perched/lying Capri can hop to another valid surface on the next
+    // ambient tick without unlocking manual walking or unrelated emotes.
+    private bool CanStartAmbientTeleport() =>
+        companionEnabled && behaviorPreferences.SceneRandomEvents &&
+        packId == "capri-desktop" && desktopAnimations != null &&
+        Visible && !closing && voicePhase == "idle" &&
+        !walk.Active && !dragging && motionMode != "static" &&
+        !transit.Active && !dockExit.Active &&
+        sceneTeleportStartedAt < 0 &&
+        scenePose is ("idle" or "perch" or "laydown") &&
+        !stayTeleport && !behavior.IsCapriPlayfulActive(Environment.TickCount64) &&
+        settingsPanel?.Visible != true && chatPanel?.Visible != true;
+
     private bool StartRandomSceneMove(long now)
     {
         if (!CanStartAmbient() || stayWalking ||
@@ -2763,13 +2776,14 @@ public sealed class AvatarForm : Form
         nextSceneAt = now + CompanionScenePolicy.NextAmbientDelayMs(
             behaviorPreferences.SceneIntervalSeconds,
             sceneRandom.NextDouble());
-        if (!CanStartAmbient()) return;
+        bool freeIdle = CanStartAmbient();
+        if (!freeIdle && !CanStartAmbientTeleport()) return;
         var p = behaviorPreferences;
         string choice = CompanionScenePolicy.Weighted(sceneRandom.NextDouble(),
             ("idle", p.SceneWeightIdle),
-            ("glitch", desktopAnimations?.HasClip("glitch") == true ? p.SceneWeightGlitch : 0),
-            ("dance", desktopAnimations?.HasClip("dance") == true ? p.SceneWeightDance : 0),
-            ("sleep", desktopAnimations?.HasClip("sleep") == true ? p.SceneWeightSleep : 0),
+            ("glitch", freeIdle && desktopAnimations?.HasClip("glitch") == true ? p.SceneWeightGlitch : 0),
+            ("dance", freeIdle && desktopAnimations?.HasClip("dance") == true ? p.SceneWeightDance : 0),
+            ("sleep", freeIdle && desktopAnimations?.HasClip("sleep") == true ? p.SceneWeightSleep : 0),
             ("perch", !stayTeleport && desktopAnimations?.HasClip("perch") == true ? p.SceneWeightPerch : 0),
             ("laydown", !stayTeleport && desktopAnimations?.HasClip("laydown") == true ? p.SceneWeightLaydown : 0),
             ("teleport", !stayTeleport && p.SceneRandomTeleport ? p.SceneWeightTeleport : 0));
