@@ -492,7 +492,8 @@ public sealed class AvatarForm : Form
             capriHoverLastAt = now;
             if (capriHoverBar == null || capriHoverBar.IsDisposed)
                 capriHoverBar = new CapriHoverBar(
-                    OpenChatPanel, OpenAllChatPanel, OpenMicHint);
+                    OpenChatPanel, OpenAllChatPanel, OpenMicHint,
+                    dockPrefs.Theme);
             capriHoverBar.Follow(Bounds, Screen.FromControl(this).WorkingArea);
             if (!capriHoverBar.Visible) capriHoverBar.Show((Form?)dock ?? this);
         }
