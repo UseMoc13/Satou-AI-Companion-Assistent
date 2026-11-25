@@ -20,7 +20,9 @@ internal static class CapriJustifiedTextLayout
         var result = new List<Line>();
         if (string.IsNullOrEmpty(text)) return result;
         width = Math.Max(1, width);
-        int spaceWidth = Math.Max(0, measure(" "));
+        // GDI can report zero width for a standalone space; derive the
+        // inter-word advance from a nonempty sample instead.
+        int spaceWidth = Math.Max(1, measure("i i") - measure("ii"));
         string normalized = text.Replace("\r\n", "\n").Replace('\r', '\n');
         foreach (string paragraph in normalized.Split('\n'))
         {
