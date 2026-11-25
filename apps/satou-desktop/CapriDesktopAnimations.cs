@@ -284,7 +284,8 @@ internal sealed class CapriDesktopAnimations : IDisposable
         if (baseBitmap == null) return false;
         float scale = displayHeight / 384f;
         int cellWidth = clip.CellWidth;
-        int anchorShift = preset == CapriPoseFamily.Modern ? 11 : 0;
+        int anchorShift = preset == CapriPoseFamily.Modern
+            ? CompanionScenePolicy.ModernStandingAnchorShift : 0;
         int x = (int)Math.Round(windowWidth / 2f -
             (cellWidth / 2f - anchorShift) * scale);
         int y = CompanionScenePolicy.StandingTop(windowHeight, displayHeight);
@@ -440,13 +441,16 @@ internal sealed class CapriDesktopAnimations : IDisposable
         float artScale = scale;
         float offsetX = clipName.StartsWith("perch", StringComparison.Ordinal)
             ? 26f : 0f;
+        // Register the 116px idle glitch on the same artist pivot as idle.
+        float standingAnchorX = CompanionScenePolicy.IdleGlitchAnchorShift(clipName);
         // The bottom pixel stays inside the form; the form itself may
         // hang below the screen on a taskbar, as in the original Capri.
         int top = CompanionScenePolicy.EventTop(clipName, windowHeight,
             displayHeight, clip.CellHeight);
         var dest = new Rectangle(
             (int)Math.Round(windowWidth / 2f -
-                (cellWidth / 2f + (flipHorizontal ? -offsetX : offsetX)) * artScale),
+                (cellWidth / 2f + (flipHorizontal ? -offsetX : offsetX)
+                 - standingAnchorX) * artScale),
             top,
             Math.Max(1, (int)Math.Round(cellWidth * artScale)),
             Math.Max(1, (int)Math.Round(clip.CellHeight * artScale)));
