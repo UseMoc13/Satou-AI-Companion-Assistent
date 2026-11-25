@@ -36,15 +36,24 @@ internal sealed class SettingsThemeScrollBar : Control
     {
         var bar = new SettingsThemeScrollBar(source, theme);
         host.Controls.Add(bar);
+        bool updating = false;
         void Position()
         {
-            if (bar.IsDisposed || host.IsDisposed || source.IsDisposed) return;
-            bar.Bounds = new Rectangle(
-                Math.Max(0, host.ClientSize.Width - bar.Width), 0,
-                bar.Width, Math.Max(1, host.ClientSize.Height));
-            bar.Visible = bar.ScrollMax > 1;
-            bar.BringToFront();
-            bar.Invalidate();
+            if (updating || bar.IsDisposed || host.IsDisposed || source.IsDisposed)
+                return;
+            updating = true;
+            try
+            {
+                var bounds = new Rectangle(
+                    Math.Max(0, host.ClientSize.Width - bar.Width), 0,
+                    bar.Width, Math.Max(1, host.ClientSize.Height));
+                if (bar.Bounds != bounds) bar.Bounds = bounds;
+                bool shouldShow = bar.ScrollMax > 1;
+                if (bar.Visible != shouldShow) bar.Visible = shouldShow;
+                if (shouldShow) bar.BringToFront();
+                bar.Invalidate();
+            }
+            finally { updating = false; }
         }
         source.Scroll += (_, _) => bar.Invalidate();
         source.MouseWheel += (_, _) => bar.Invalidate();
