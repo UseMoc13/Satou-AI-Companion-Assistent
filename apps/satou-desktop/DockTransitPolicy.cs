@@ -9,7 +9,8 @@ internal static class DockTransitPolicy
 {
     internal static bool ValidStyle(string? v) =>
         v is "off" or "fade" or "electric" or "glitch" or
-            "electric-glitch" or "capri-glitch" or "capri-rift";
+            "electric-glitch" or "capri-glitch" or "capri-rift" or
+            "capri-ribbons";
     // An Appearance selector for other packs must NOT change Capri.
     // Keep the preference routing testable without a WinForms window.
     internal static BehaviorPreferences WithStyle(BehaviorPreferences current,
@@ -89,6 +90,7 @@ internal static class DockTransitPolicy
     // the pre-existing electric/glitch beam keeps its narrow corridor.
     internal static int OverlayPadding(string style) => style switch {
         "capri-rift" => 170,
+        "capri-ribbons" => CapriRibbonsFx.Padding,
         "capri-glitch" => 118,
         _ => 70
     };
@@ -115,7 +117,7 @@ internal static class DockTransitPolicy
     internal static (Color Primary, Color Secondary) Palette(string packId,
         BehaviorPreferences? preferences = null, string? style = null)
     {
-        var defaults = style is "capri-glitch" or "capri-rift"
+        var defaults = style is "capri-glitch" or "capri-rift" or "capri-ribbons"
             ? (Color.FromArgb(255, 35, 106), Color.FromArgb(48, 250, 153))
             : packId switch {
             "capri-desktop" => (Color.FromArgb(255, 44, 120),
