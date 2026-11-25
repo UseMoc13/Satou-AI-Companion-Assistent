@@ -193,13 +193,10 @@ internal sealed class CapriAnswerBox : Form
     private Rectangle ExpandTabBounds()
     {
         if (!expand.Visible) return Rectangle.Empty;
-        int bodyHeight = Height - CapriAnswerBubblePolicy.FooterHeight;
         int sideTail = tail == CapriBubbleTail.Right
             ? CapriAnswerBubblePolicy.TailHeight : 0;
-        int x = Math.Max(0, Width - 40 - sideTail);
-        int y = Math.Max(0, bodyHeight - 7);
-        return new Rectangle(x, y, Math.Min(36, Width - x),
-            Math.Min(Height - y, CapriAnswerBubblePolicy.FooterHeight + 7));
+        return CapriAnswerBubblePolicy.ConnectedExpandTab(
+            ClientSize, sideTail);
     }
 
     private GraphicsPath ExpandTabShape()
