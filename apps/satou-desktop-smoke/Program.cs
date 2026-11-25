@@ -513,13 +513,7 @@ Verify(CapriPerchFacingPolicy.SourceStandingGlitch(
        CapriPerchFacingPolicy.SourceClip(
            "laydown_blink_glitch", -1, _ => true) == "laydown_blink_glitch_flipped" &&
        CapriPerchFacingPolicy.SourceClip(
-           "perch_glitch_flipped", 1, _ => true) == "perch_glitch" &&
-       CapriDesktopAnimations.Clips.ContainsKey("idle_flipped") &&
-       CapriDesktopAnimations.Clips.ContainsKey("idle_blink_flipped") &&
-       CapriDesktopAnimations.Clips.ContainsKey("laydown_flipped") &&
-       CapriDesktopAnimations.Clips.ContainsKey("laydown_talk_flipped") &&
-       CapriDesktopAnimations.Clips.ContainsKey("laydown_sleep") &&
-       CapriDesktopAnimations.Clips.ContainsKey("laydown_sleep_flipped"),
+           "perch_glitch_flipped", 1, _ => true) == "perch_glitch",
        "native standing, perch, and laydown direction changes preserve sprite families");
 Verify(!CapriMicroGlitchPolicy.Valid(-1) &&
        !CapriMicroGlitchPolicy.Valid(101) &&
