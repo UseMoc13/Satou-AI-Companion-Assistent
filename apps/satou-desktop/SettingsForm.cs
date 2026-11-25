@@ -36,7 +36,7 @@ internal sealed class SettingsForm : Form
 
     private void DarkNative(Control control)
     {
-        if (!theme.IsCapri) return; // Satou retains native light controls.
+        // Both themes are dark, but use independent neutral / magenta palettes.
         void Apply() { try { SetWindowTheme(control.Handle, "DarkMode_Explorer", null); } catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { } }
         control.HandleCreated += (_, _) => Apply();
         if (control.IsHandleCreated) Apply();
@@ -45,7 +45,7 @@ internal sealed class SettingsForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        try { int dark = theme.IsCapri ? 1 : 0; DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); }
+        try { int dark = 1; DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); }
         catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
     }
 
