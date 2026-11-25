@@ -237,6 +237,39 @@ Verify(CapriAnswerBubblePolicy.MinWidth == 168 &&
        CapriAnswerBubblePolicy.MaxHeight == 132 &&
        CapriAnswerBubblePolicy.TailHeight == 14,
        "square speech bubble stays inside design limits with centered tail");
+var compactPreference = ChatPreferences.Default with {
+    BubbleMinWidth = 190, BubbleMaxWidth = 320,
+    BubbleMinHeight = 68, BubbleMaxHeight = 170,
+    BubbleFontTenths = 105, BubbleOpacityPercent = 78,
+    BubbleGap = 16, BubblePreferredSide = "below"
+};
+var customShort = CapriAnswerBubblePolicy.Measure("Halo",
+    (s, width) => 18, minWidth: compactPreference.BubbleMinWidth,
+    maxWidth: compactPreference.BubbleMaxWidth,
+    minHeight: compactPreference.BubbleMinHeight,
+    maxHeight: compactPreference.BubbleMaxHeight);
+var customLong = CapriAnswerBubblePolicy.Measure(new string('x', 300),
+    (s, width) => (s.Length + 13) / 14 * 16,
+    minWidth: compactPreference.BubbleMinWidth,
+    maxWidth: compactPreference.BubbleMaxWidth,
+    minHeight: compactPreference.BubbleMinHeight,
+    maxHeight: compactPreference.BubbleMaxHeight);
+Verify(customShort.Size == new Size(190, 68) &&
+       !customShort.Overflow &&
+       customLong.Size == new Size(320, 170) && customLong.Overflow,
+       "C5.1 custom bubble sizing changes only visual bounds and still truncates");
+var belowPreferred = CapriChatPlacement.Answer(visualIdle,
+    customShort.Size, hoverArea, Rectangle.Empty,
+    compactPreference.BubblePreferredSide, compactPreference.BubbleGap);
+var topFallback = CapriChatPlacement.Answer(
+    new Rectangle(900, 960, 58, 65), customShort.Size,
+    hoverArea, Rectangle.Empty, "below", 16);
+Verify(belowPreferred.Y == visualIdle.Bottom + 16 &&
+       topFallback.Y + customShort.Size.Height + 16 == 960 &&
+       CapriChatPlacement.Answer(visualIdle, customShort.Size,
+           hoverArea, Rectangle.Empty, "above", 16).Y ==
+           visualIdle.Top - customShort.Size.Height - 16,
+       "C5.1 bubble position, preferred side and spacing respect screen bounds");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
@@ -1070,13 +1103,35 @@ try
         Width = 620, Height = 380, RevealSpeed = 25, AutoOpenVoice = false };
     chat = chat with { AdaptiveMinHeight = 310 };
     chat = chat with { HoverHideSeconds = 3, ChatHideSeconds = 40,
-        ComposerHideSeconds = 28, AnswerHideSeconds = 15 };
+        ComposerHideSeconds = 28, AnswerHideSeconds = 15,
+        BubbleMinWidth = 190, BubbleMaxWidth = 320,
+        BubbleMinHeight = 68, BubbleMaxHeight = 170,
+        BubbleFontTenths = 105, BubbleOpacityPercent = 78,
+        BubbleGap = 16, BubblePreferredSide = "below" };
     ChatPreferences.Save(root, chat);
     Verify(ChatPreferences.Default.AnswerHideSeconds == 6 &&
            ChatPreferences.Default.AnswerHideRevision == 1,
            "new Capri bubble timeout defaults to 6 seconds with versioned preference");
     Verify(ChatPreferences.Load(root) == chat,
         "chat, hover, composer and answer timeout settings persist across restart");
+    Verify(ChatPreferences.Load(root).BubbleMaxWidth == 320 &&
+           ChatPreferences.Load(root).BubbleFontTenths == 105 &&
+           ChatPreferences.Load(root).BubbleOpacityPercent == 78 &&
+           ChatPreferences.Load(root).BubblePreferredSide == "below",
+           "C5.1 Capri bubble appearance persists across app restarts");
+    ChatPreferences.Save(root, chat with { BubbleMinWidth = 220,
+        BubbleMaxWidth = 200 });
+    Verify(ChatPreferences.Load(root) == chat,
+        "invalid bubble width combination cannot overwrite saved settings");
+    ChatPreferences.Save(root, chat with { BubbleFontTenths = 125 });
+    Verify(ChatPreferences.Load(root) == chat,
+        "out-of-range bubble font size cannot be saved");
+    ChatPreferences.Save(root, chat with { BubbleOpacityPercent = 0 });
+    Verify(ChatPreferences.Load(root) == chat,
+        "transparent invisible bubble cannot be saved");
+    ChatPreferences.Save(root, chat with { BubblePreferredSide = "diagonal" });
+    Verify(ChatPreferences.Load(root) == chat,
+        "unknown bubble placement value cannot be saved");
     ChatPreferences.Save(root, chat with { ComposerHideSeconds = -1 });
     Verify(ChatPreferences.Load(root) == chat,
         "invalid negative quick composer timeout preserves saved settings");
@@ -1124,7 +1179,11 @@ try
     File.WriteAllText(chatFile, "{\"RevealMode\":\"sync\",\"SizeMode\":\"adaptive\",\"Width\":450,\"Height\":420,\"RevealSpeed\":18,\"AutoOpenVoice\":false,\"AdaptiveMinHeight\":210}");
     var legacy = ChatPreferences.Load(root);
     Verify(legacy.EffectiveVoiceOpenMode == "manual" && legacy.ReopenMode == "keep" &&
-           legacy.RevealMode == "sync", "old chat preferences migrate without losing settings");
+           legacy.RevealMode == "sync" &&
+           legacy.BubbleMinWidth == 168 && legacy.BubbleMaxWidth == 250 &&
+           legacy.BubbleOpacityPercent == 100 && legacy.BubbleGap == 6 &&
+           legacy.BubblePreferredSide == "above",
+           "legacy chat preferences load Capri bubble defaults without losing saved settings");
     File.WriteAllText(chatFile, File.ReadAllText(chatFile).Replace("\"AutoOpenVoice\":false", "\"AutoOpenVoice\":true"));
     Verify(ChatPreferences.Load(root).EffectiveVoiceOpenMode == "recording", "legacy enabled voice auto-open retained");
     ChatPreferences.Save(root, behavior with { VoiceOpenMode = "recording", ReopenMode = "clear" });
