@@ -1,7 +1,14 @@
 ## Avatar V7.7.1 — two sliced teleport sheets + corrected layer order (2026-11-25; Windows acceptance pending)
 
 Owner clarified that **both** `assets/sprites/form.png` and
-`assets/other/disapires.png` are multi-frame sprite sheets. The actual
+`assets/other/disapires.png` are multi-frame sprite sheets.
+A subsequent uploaded `form.png` identified the V7.7.1 visibility bug:
+the actual original file is **2048×203 px, 8×1 cells of 256×203 px**.
+Older auto-layout only recognized 384px-height or square tiled strips,
+therefore suppressed this asset (`form=0`). V7.7.1 now detects
+this exact source sheet, renders its eight frames in foreground and
+strengthens the 360ms reverse afterglow; synthetic smoke image fixtures
+also use the exact original sheet dimensions. The actual
 uploaded `disapires.png` was inspected: 1448×1086 RGBA, 4 columns ×
 3 rows, 362×362 px per frame (12 frames). `form.png` remains on the
 owner's Windows machine; its actual grid was not supplied, so native
