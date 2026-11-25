@@ -1666,70 +1666,115 @@ try
         "older lip timing preferences migrate with dock animation enabled");
 
 
-    // V7.7: NO arrival.png/recall.png dependency. The two optional local
-    // assets are form.png and artist-spelled other/disapires.png.
+    // V7.7.1: BOTH user PNGs are sprite sheets, not individual frames.
+    // The uploaded disapires.png was verified as 1448x1086, 4x3 cells.
     Verify(CapriTeleportFxPolicy.GuessGrid(2880, 384) == (12, 1) &&
            CapriTeleportFxPolicy.GuessGrid(928, 384) == (8, 1) &&
-           CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (1, 1) &&
-           CapriTeleportFxPolicy.GuessGrid(1920, 1080) == (1, 1) &&
-           CapriTeleportFxPolicy.GuessGrid(240, 384) == (1, 1) &&
+           CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (4, 3) &&
+           CapriTeleportFxPolicy.GuessGrid(256, 192) == (4, 3) &&
+           CapriTeleportFxPolicy.GuessGrid(1920, 1080) == (0, 0) &&
+           CapriTeleportFxPolicy.GuessGrid(240, 384) == (0, 0) &&
            CapriTeleportFxPolicy.GuessGrid(0, 0) == (0, 0),
-           "form/disapires auto layout preserves unrecognized full-size image; horizontal strips still animate");
+           "slices uploaded 4x3 disapires, supports form strips, rejects unknown whole-sheet display");
     Verify(CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "8x1") == (8, 1) &&
-           CapriTeleportFxPolicy.ChooseGrid(960, 384, "1x1") == (1, 1) &&
+           CapriTeleportFxPolicy.ChooseGrid(960, 384, "1x1") == (4, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "0x8") == (4, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "bad") == (4, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "70x1") == (4, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "7x1") == (4, 1),
-           "artist-specific form/disapires frame grid overrides are strict and bounded");
+           "explicit artist grid validated without allowing one giant frame");
     Verify(CapriTeleportFxPolicy.Frame(12, 0f, false) == 0 &&
            CapriTeleportFxPolicy.Frame(12, 0f, true) == 11 &&
            CapriTeleportFxPolicy.Frame(12, .5f, false) == 6 &&
            CapriTeleportFxPolicy.Frame(12, .5f, true) == 5 &&
            CapriTeleportFxPolicy.Frame(12, 1f, true) == 0 &&
            CapriTeleportFxPolicy.AfterglowMs is >= 200 and <= 600,
-           "teleport uses native form frames forward then reverse during arrival/afterglow");
+           "form and disapires native frame playback reverses for arrival and afterglow");
 
     string visualAssets = Path.Combine(root, "workspace", "avatar",
         "packs", "capri-desktop", "third_party", "capri-desktop", "assets");
-    Verify(!CapriTeleportEffects.TryOpen(root, out var noFx) && noFx == null,
-           "absent optional teleport assets do not block the ordinary sprite fallback");
-    Directory.CreateDirectory(Path.Combine(visualAssets, "sprites"));
-    Directory.CreateDirectory(Path.Combine(visualAssets, "other"));
-    using (var testForm = new Bitmap(240, 384))
+    string? savedFormGrid = Environment.GetEnvironmentVariable("SATOU_CAPRI_FORM_GRID");
+    string? savedDisapiresGrid = Environment.GetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID");
+    try
     {
-        using (var brush = Graphics.FromImage(testForm))
-            brush.Clear(Color.Magenta);
-        testForm.Save(Path.Combine(visualAssets, "sprites", "form.png"),
-            System.Drawing.Imaging.ImageFormat.Png);
-    }
-    using (var testDisapires = new Bitmap(160, 180))
-    {
-        using (var brush = Graphics.FromImage(testDisapires))
-            brush.Clear(Color.Lime);
-        testDisapires.Save(Path.Combine(visualAssets, "other", "disapires.png"),
-            System.Drawing.Imaging.ImageFormat.Png);
-    }
-    bool assetsLoaded = CapriTeleportEffects.TryOpen(root, out var localFx);
-    bool rendered = false;
-    if (localFx != null)
-    {
-        using (localFx)
-        using (var sample = new Bitmap(320, 400))
-        using (var graphics = Graphics.FromImage(sample))
+        Environment.SetEnvironmentVariable("SATOU_CAPRI_FORM_GRID", null);
+        Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID", null);
+        Verify(!CapriTeleportEffects.TryOpen(root, out var noFx) && noFx == null,
+               "missing optional teleport sheets preserve native avatar fallback");
+        Directory.CreateDirectory(Path.Combine(visualAssets, "sprites"));
+        Directory.CreateDirectory(Path.Combine(visualAssets, "other"));
+        // First sheet: 4 horizontal frames with different exact colors.
+        using (var testForm = new Bitmap(464, 384))
+        using (var draw = Graphics.FromImage(testForm))
         {
-            graphics.Clear(Color.Transparent);
-            rendered = localFx.HasForm && localFx.HasDisappears &&
-                localFx.Available &&
-                localFx.DrawTransition(graphics, .4f, false, 200, 320, 400) &&
-                sample.GetPixel(160, 250).A > 0;
-            localFx.DrawAfterglow(graphics, 100, 200, 320, 400);
-            rendered = rendered && sample.GetPixel(160, 250).A > 0;
+            Color[] colors = { Color.Magenta, Color.Yellow, Color.White, Color.Cyan };
+            for (int i = 0; i < 4; i++)
+                using (var brush = new SolidBrush(colors[i]))
+                    draw.FillRectangle(brush, i * 116, 0, 116, 384);
+            testForm.Save(Path.Combine(visualAssets, "sprites", "form.png"),
+                System.Drawing.Imaging.ImageFormat.Png);
         }
+        // disapires.png exact kind of tile geometry: 4x3, 12 frames.
+        using (var testDisapires = new Bitmap(256, 192))
+        using (var draw = Graphics.FromImage(testDisapires))
+        {
+            for (int i = 0; i < 12; i++)
+                using (var brush = new SolidBrush(Color.Lime))
+                    draw.FillRectangle(brush, (i % 4) * 64,
+                        (i / 4) * 64, 64, 64);
+            testDisapires.Save(Path.Combine(visualAssets, "other", "disapires.png"),
+                System.Drawing.Imaging.ImageFormat.Png);
+        }
+        bool assetsLoaded = CapriTeleportEffects.TryOpen(root, out var localFx);
+        bool rendered = false;
+        if (localFx != null)
+        {
+            using (localFx)
+            using (var sample = new Bitmap(320, 400))
+            using (var graphics = Graphics.FromImage(sample))
+            {
+                rendered = localFx.Available &&
+                    localFx.HasForm && localFx.HasDisappears &&
+                    localFx.FormFrameCount == 4 &&
+                    localFx.DisapiresFrameCount == 12;
+                graphics.Clear(Color.Transparent);
+                localFx.DrawTransitionBack(graphics, 0f, false, 200, 320, 400);
+                bool behindVisible = sample.GetPixel(160, 250).A > 0;
+                // The native Capri body must be painted BETWEEN layers.
+                graphics.FillRectangle(Brushes.Blue, 142, 235, 36, 30);
+                bool bodyOverBackground = sample.GetPixel(160, 250).ToArgb() ==
+                    Color.Blue.ToArgb();
+                localFx.DrawTransitionFront(graphics, 0f, false, 200, 320, 400);
+                bool formOverBody = sample.GetPixel(160, 250).ToArgb() ==
+                    Color.Magenta.ToArgb();
+
+                // Arrival starts from the final native form cell.
+                graphics.Clear(Color.Blue);
+                localFx.DrawTransitionFront(graphics, 0f, true, 200, 320, 400);
+                bool reversedForm = sample.GetPixel(160, 250).ToArgb() ==
+                    Color.Cyan.ToArgb();
+
+                // Afterglow must also be in FRONT of body, with fade.
+                graphics.Clear(Color.Blue);
+                localFx.DrawAfterglowBack(graphics, 0, 200, 320, 400);
+                graphics.FillRectangle(Brushes.Blue, 142, 235, 36, 30);
+                localFx.DrawAfterglowFront(graphics, 0, 200, 320, 400);
+                Color afterPixel = sample.GetPixel(160, 250);
+                bool afterglowForeground = afterPixel.G > 10 &&
+                    afterPixel.G < 230 && afterPixel.B >= 230;
+                rendered = rendered && behindVisible && bodyOverBackground &&
+                    formOverBody && reversedForm && afterglowForeground;
+            }
+        }
+        Verify(assetsLoaded && rendered,
+            "synthetic sliced form/disapires render behind-body-front with reverse foreground residual");
     }
-    Verify(assetsLoaded && rendered,
-        "synthetic local form+disapires load, draw and reversed residual work without network");
+    finally
+    {
+        Environment.SetEnvironmentVariable("SATOU_CAPRI_FORM_GRID", savedFormGrid);
+        Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID", savedDisapiresGrid);
+    }
 
     // S11-D2B6: reusable teleport FX policy and no-flash timeline.
     var fxDefaults = BehaviorPreferences.Default;
