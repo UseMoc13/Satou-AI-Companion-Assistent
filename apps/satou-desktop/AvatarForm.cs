@@ -711,6 +711,8 @@ public sealed class AvatarForm : Form
                 behaviorPreferences.SceneLaydownSeconds);
             if (lifetime > 0) scenePoseUntil = Environment.TickCount64 + lifetime;
         }
+        if (sceneOnDock) FollowDockSeat();
+        else if (sceneOnTaskbar) UpdateScreenSurfaceFacing();
         Invalidate();
     }
 
