@@ -115,6 +115,24 @@ Verify((ChatPreferences.Default with { ComposerHideSeconds = 0 }).ComposerHideSe
            hoverArea).Y == 912,
        "quick composer prefers below, flips above near taskbar, 0 disables auto-hide");
 
+// C4 square answer: streaming is non-expiring, final answers time out
+// only after their own timer, and reading/hover pauses auto-hide.
+Verify(!CapriAnswerVisibilityPolicy.ShouldHide(true, false, -1, 50000, 20, false) &&
+       !CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 20500, 20, false) &&
+       CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 21000, 20, false) &&
+       !CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 30000, 20, true) &&
+       !CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 30000, 0, false) &&
+       !CapriAnswerVisibilityPolicy.ShouldHide(false, true, 1000, 30000, 20, false),
+       "Capri square answer does not disappear mid-stream or while hovered");
+var squareSize = new Size(278, 214);
+var squareRight = CapriChatPlacement.Answer(
+    new Rectangle(340, 300, 90, 184), squareSize, hoverArea);
+var squareLeft = CapriChatPlacement.Answer(
+    new Rectangle(1810, 300, 90, 184), squareSize, hoverArea);
+Verify(squareRight.X == 442 && squareLeft.X == 1520 &&
+       squareRight.Y >= hoverArea.Top && squareLeft.Y >= hoverArea.Top,
+       "Capri square answer anchors by visible sprite, right first then left");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
