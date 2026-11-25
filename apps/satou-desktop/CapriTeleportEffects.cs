@@ -58,6 +58,14 @@ internal static class CapriTeleportFxPolicy
         if (height % 384 == 0 && height / 384 is >= 2 and <= 12 &&
             width is 116 or 196 or 240 or 288)
             return (1, height / 384);
+        // Other artist sheets can have square frames packed as a strip,
+        // not only the Capri standing-family 384px source cell height.
+        if (height is >= 64 and <= 800 && width % height == 0 &&
+            width / height is >= 2 and <= 60)
+            return (width / height, 1);
+        if (width is >= 64 and <= 800 && height % width == 0 &&
+            height / width is >= 2 and <= 12)
+            return (1, height / width);
         // User-supplied disapires.png was inspected at 1448x1086:
         // 4 columns x 3 rows, each frame exactly 362x362 pixels.
         // Also recognize other genuinely square-tiled 4x3 sprite sheets.
