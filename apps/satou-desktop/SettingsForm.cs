@@ -3115,7 +3115,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
         Action? refreshFxSwatches = null;
-        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch" , "capri-ribbons" };
+        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch", "capri-ribbons" };
         var effectLabels = new[] {
             "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
             "Glitch teleport · pixel distortion",
