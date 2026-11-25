@@ -632,6 +632,7 @@ internal sealed class ChatPanel : Form
         conversation.BackColor = surface;
         conversation.ForeColor = foreground;
         conversation.Font = IsCapriPanel ? capriAnswerFont : messageFont;
+        scrollTrack.ApplyNightCityTheme(palette);
         input.BackColor = composer;
         input.ForeColor = foreground;
         toolConfirmation.BackColor = surface;
