@@ -35,7 +35,7 @@ internal static class CapriTeleportFxPolicy
                 int.TryParse(parts[0], out int columns) &&
                 int.TryParse(parts[1], out int rows) &&
                 columns is >= 1 and <= 60 && rows is >= 1 and <= 12 &&
-                columns * rows <= 120 &&
+                columns * rows is >= 2 and <= 120 &&
                 width % columns == 0 && height % rows == 0 &&
                 width / columns is >= 16 and <= 4096 &&
                 height / rows is >= 16 and <= 4096)
@@ -58,11 +58,17 @@ internal static class CapriTeleportFxPolicy
         if (height % 384 == 0 && height / 384 is >= 2 and <= 12 &&
             width is 116 or 196 or 240 or 288)
             return (1, height / 384);
-        // Do not guess a 4x3 grid just because a single FX image has
-        // dimensions divisible by 4 and 3 (e.g. a 1920x1080 screenshot).
-        // Unknown artwork stays intact; a real multi-row sprite sheet can
-        // declare its columns x rows via the explicit local grid override.
-        return (1, 1);
+        // User-supplied disapires.png was inspected at 1448x1086:
+        // 4 columns x 3 rows, each frame exactly 362x362 pixels.
+        // Also recognize other genuinely square-tiled 4x3 sprite sheets.
+        // A 1920x1080 screenshot is NOT 4x3 equal-square cells.
+        if (width % 4 == 0 && height % 3 == 0 &&
+            width / 4 == height / 3 && width / 4 is >= 64 and <= 800)
+            return (4, 3);
+        // Never draw an entire unknown sheet as one giant frame. The
+        // owner can provide an explicit COLSxROWS override after checking
+        // image dimensions; unknown layouts are skipped safely.
+        return (0, 0);
     }
 }
 
@@ -77,11 +83,11 @@ internal sealed class CapriTeleportEffects : IDisposable
         internal int CellWidth => Bitmap.Width / Columns;
         internal int CellHeight => Bitmap.Height / Rows;
 
-        internal Artwork(Bitmap bitmap, string? layout)
+        internal Artwork(Bitmap bitmap, int columns, int rows)
         {
             Bitmap = bitmap;
-            (Columns, Rows) = CapriTeleportFxPolicy.ChooseGrid(
-                bitmap.Width, bitmap.Height, layout);
+            Columns = columns;
+            Rows = rows;
         }
 
         internal Rectangle Cell(int index)
@@ -160,6 +166,9 @@ internal sealed class CapriTeleportEffects : IDisposable
             int h = BinaryPrimitives.ReadInt32BigEndian(bytes.AsSpan(20, 4));
             if (w is < 16 or > 16000 || h is < 16 or > 16000 ||
                 (long)w * h > 35_000_000) return null;
+            var (columns, rows) = CapriTeleportFxPolicy.ChooseGrid(w, h, layout);
+            if (columns < 1 || rows < 1 || columns * rows < 2)
+                return null; // unknown sheet shape: require explicit grid
             using var stream = new MemoryStream(bytes, writable: false);
             using var decoded = new Bitmap(stream);
             if (decoded.Width != w || decoded.Height != h) return null;
@@ -170,7 +179,7 @@ internal sealed class CapriTeleportEffects : IDisposable
             if (corner.A == 255 && corner.R == 0 &&
                 corner.G == 0 && corner.B == 0)
                 bitmap.MakeTransparent(Color.Black);
-            return new Artwork(bitmap, layout);
+            return new Artwork(bitmap, columns, rows);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                    or ArgumentException or OutOfMemoryException
@@ -180,32 +189,35 @@ internal sealed class CapriTeleportEffects : IDisposable
         }
     }
 
-    // Paints the exclusive transformation frame while the avatar is
-    // departing/arriving. Arrival reverses the same form animation.
-    internal bool DrawTransition(Graphics g, float progress, bool entering,
+    // TWO PASS composition: caller first paints the FX background, then
+    // the usual Capri pose, THEN paints form.png as the foreground.
+    // Both assets are cut into native frame cells (never one whole image).
+    internal void DrawTransitionBack(Graphics g, float progress, bool entering,
         int displayHeight, int windowWidth, int windowHeight)
     {
-        if (!Available) return false;
+        if (!Available) return;
         progress = Math.Clamp(progress, 0f, 1f);
         float intensity = .35f + .65f * MathF.Sin(MathF.PI * progress);
-        // Energy behind form, then the artist's disapires overlay.
         DrawEnergy(g, progress, displayHeight, windowWidth, windowHeight,
             intensity * .78f);
-        if (form != null)
-            DrawArt(g, form, CapriTeleportFxPolicy.Frame(form.Count,
-                    progress, reversed: entering),
-                displayHeight, windowWidth, windowHeight, 1f, 1f);
         if (disappears != null)
             DrawArt(g, disappears, CapriTeleportFxPolicy.Frame(disappears.Count,
                     progress, reversed: entering),
                 displayHeight, windowWidth, windowHeight,
                 intensity * .85f, 1.2f);
-        return true;
     }
 
-    // Must be called BEFORE the normal Capri sprite. This is a 360ms
-    // source-form reverse residual *behind* the already arrived avatar.
-    internal void DrawAfterglow(Graphics g, long elapsedMs,
+    internal void DrawTransitionFront(Graphics g, float progress, bool entering,
+        int displayHeight, int windowWidth, int windowHeight)
+    {
+        if (form == null) return;
+        DrawArt(g, form, CapriTeleportFxPolicy.Frame(form.Count,
+                progress, reversed: entering),
+            displayHeight, windowWidth, windowHeight, 1f, 1f);
+    }
+
+    // The remaining disapires energy stays BEHIND the normal sprite.
+    internal void DrawAfterglowBack(Graphics g, long elapsedMs,
         int displayHeight, int windowWidth, int windowHeight)
     {
         if (!Available || elapsedMs < 0 ||
@@ -214,16 +226,25 @@ internal sealed class CapriTeleportEffects : IDisposable
         float fade = 1f - t;
         DrawEnergy(g, t, displayHeight, windowWidth, windowHeight,
             .36f * fade);
-        if (form != null)
-            DrawArt(g, form, CapriTeleportFxPolicy.Frame(form.Count,
-                    t, reversed: true),
-                displayHeight, windowWidth, windowHeight,
-                .42f * fade, 1.02f);
         if (disappears != null)
             DrawArt(g, disappears, CapriTeleportFxPolicy.Frame(
                     disappears.Count, t, reversed: true),
                 displayHeight, windowWidth, windowHeight,
                 .23f * fade, 1.17f);
+    }
+
+    // User requirement: reverse form.png remains visibly IN FRONT of
+    // the actual Capri sprite after teleport, fading out for 360ms.
+    internal void DrawAfterglowFront(Graphics g, long elapsedMs,
+        int displayHeight, int windowWidth, int windowHeight)
+    {
+        if (form == null || elapsedMs < 0 ||
+            elapsedMs >= CapriTeleportFxPolicy.AfterglowMs) return;
+        float t = elapsedMs / (float)CapriTeleportFxPolicy.AfterglowMs;
+        DrawArt(g, form, CapriTeleportFxPolicy.Frame(form.Count,
+                t, reversed: true),
+            displayHeight, windowWidth, windowHeight,
+            .42f * (1f - t), 1.02f);
     }
 
     private static void DrawArt(Graphics g, Artwork art, int index,
