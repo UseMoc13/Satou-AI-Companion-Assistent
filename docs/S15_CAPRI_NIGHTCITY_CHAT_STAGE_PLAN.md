@@ -1,0 +1,50 @@
+# S15 Capri Night City chat: staged UI contract
+
+Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
+
+## C1 — reusable geometry (implemented)
+- `CapriChatPlacement.Hover`: centered above avatar; below if above is unavailable, clamped to the monitor work area.
+- `CapriChatPlacement.Composer`: same vertical placement, different gap; reserved for C3.
+- `CapriChatPlacement.Answer`: right of avatar by default, left when right cannot fit, safely clamped; reserved for C4.
+- Geometry operates in screen pixels; no sprite animation state, tool access or audio code. Unit-like smoke tests cover edges.
+
+## C2 — quick actions (first iteration implemented)
+- `CapriHoverBar`: separate rounded Night City panel with non-activating window semantics; buttons for Chat / All / Mic.
+- `AvatarForm.TickCapriHover`: hover detection and repositioning at 120ms cadence, default hide 2 seconds after pointer leaves avatar and bar. Automatically hides during drag, teleport, menus, settings and avatar hidden.
+- Chat opens existing `ChatPanel`; All Chat invokes `ChatPanel.ShowAllNear` (preserves the existing history and tool gates).
+- **Mic is a guidance button in this iteration**, not a voice start/stop button: Python owns F9 recording and the GUI has no trusted microphone-control transport. Clicking shows an F9 hint. Implementing a real Mic button later requires an explicit authenticated bridge action, not sending synthetic F9 keys.
+- Visual accent uses dark-navy, muted electric-blue, rounded background. Do not obstruct desktop pet drag or its transparent regions.
+
+## Auto-hide settings
+The existing `workspace/avatar/chat-preferences.json` now accepts:
+- `HoverHideSeconds` default 2 (range 1–15)
+- `ChatHideSeconds` default 25 (0 disables, 1–300 otherwise)
+- `AnswerHideSeconds` default 20 (0 disables; saved for **C4**, not yet active)
+
+SettingsForm shows these controls in the Capri Night City Chat settings page only. The **current combined chat panel** automatically closes after idle when the cursor is outside and no draft, pending response, tool permission or voice session is active. It does **not** yet implement independent composer and answer auto-hide; those are separate forms in C3/C4.
+
+## Planned C3 — separate composer / slash tools
+- Short right-click opens a compact composer above/below Capri, **not** the combined chat panel. Long right-click still opens the radial menu.
+- Composer owns no history or separate permission model; routes typed submissions and the `/` palette through the existing validated chat/tool APIs.
+- Auto-hide after composer inactivity, not while editing, tool confirmation, or with an unsent draft; allow Esc to dismiss.
+
+## Planned C4 — square answer panel
+- Independent, small rounded answer box (default above/right, adaptive left/down) linked to the same underlying chat turns.
+- Supports partial streaming, voice phase, and final replies; hide after `AnswerHideSeconds` without affecting history or an outstanding tool request.
+- Answer and composer follow avatar/window movement; never steal focus during passive voice updates.
+
+## Planned C5/C6 — polish + integration validation
+- Night City appearance, opacity, fonts and size settings; monitor/DPI scaling, edge cases, no invisible mouse hitboxes.
+- Validate F9 and real microphone bridge (only with explicit authorization), slash tool choices + confirmation, all-chat history, window follow, teleport, rest/laydown, manual drag and multi-monitor.
+- Do not merge as fully implemented until C3/C4/voice integration pass Windows smoke/manual verification.
+
+## Commands
+```powershell
+git fetch origin
+git switch --track origin/feature/s15-capri-nightcity-hover-chat-foundation
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python main.py --voice --avatar --character capri
+```
+
+**Build status:** source edits and static review completed, but Windows .NET build and live visual interaction still require local execution.
