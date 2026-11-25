@@ -758,13 +758,14 @@ public sealed class AvatarForm : Form
     {
         CloseTransitOverlay();
         if (style is not ("electric" or "glitch" or "electric-glitch" or
-            "capri-glitch") || dock == null) return;
+            "capri-glitch" or "capri-rift") || dock == null) return;
         Point start = towardsDock ? AvatarTransitAnchor() : SummonTransitAnchor();
         Point end = towardsDock ? SummonTransitAnchor() : AvatarTransitAnchor();
         try
         {
             var virtualBounds = SystemInformation.VirtualScreen;
-            if (DockTransitPolicy.BoundsFor(start, end, virtualBounds).IsEmpty)
+            if (DockTransitPolicy.BoundsFor(start, end, virtualBounds,
+                    DockTransitPolicy.OverlayPadding(style)).IsEmpty)
                 return;
             transitOverlay = new DockTransitOverlay(start, end, virtualBounds,
                 packId, style, behaviorPreferences,
@@ -1797,7 +1798,8 @@ public sealed class AvatarForm : Form
                 Point to = new(destination.X + Width / 2,
                     destination.Y + Height - Math.Max(24, avatarHeight / 2));
                 var virtualBounds = SystemInformation.VirtualScreen;
-                if (!DockTransitPolicy.BoundsFor(from, to, virtualBounds).IsEmpty)
+                if (!DockTransitPolicy.BoundsFor(from, to, virtualBounds,
+                        DockTransitPolicy.OverlayPadding(sceneTeleportStyle)).IsEmpty)
                 {
                     sceneTeleportOverlay = new DockTransitOverlay(from, to,
                         virtualBounds, packId, sceneTeleportStyle,
