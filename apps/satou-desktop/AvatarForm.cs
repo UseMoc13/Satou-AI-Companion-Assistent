@@ -1816,7 +1816,9 @@ public sealed class AvatarForm : Form
         {
             var screens = Screen.AllScreens;
             if (screens.Length == 0) return;
-            int monitor = Array.IndexOf(screens, Screen.FromControl(this));
+            string sourceDisplay = Screen.FromControl(this).DeviceName;
+            int monitor = Array.FindIndex(screens,
+                candidate => candidate.DeviceName == sourceDisplay);
             int selected = CapriRandomTeleportPolicy.MonitorIndex(
                 screens.Length, monitor,
                 behaviorPreferences.SceneTeleportAllMonitors, sceneRandom.Next());
@@ -2815,7 +2817,9 @@ public sealed class AvatarForm : Form
                 var monitors = Screen.AllScreens;
                 if (monitors.Length == 0) break;
                 int idx = CapriRandomTeleportPolicy.MonitorIndex(
-                    monitors.Length, Array.IndexOf(monitors, Screen.FromControl(this)),
+                    monitors.Length, Array.FindIndex(monitors,
+                        candidate => candidate.DeviceName ==
+                            Screen.FromControl(this).DeviceName),
                     p.SceneTeleportAllMonitors, sceneRandom.Next());
                 var screen = monitors[idx];
                 IntPtr targetWindow = IntPtr.Zero;
@@ -2834,7 +2838,9 @@ public sealed class AvatarForm : Form
                 var monitors = Screen.AllScreens;
                 if (monitors.Length == 0) break;
                 int idx = CapriRandomTeleportPolicy.MonitorIndex(
-                    monitors.Length, Array.IndexOf(monitors, Screen.FromControl(this)),
+                    monitors.Length, Array.FindIndex(monitors,
+                        candidate => candidate.DeviceName ==
+                            Screen.FromControl(this).DeviceName),
                     p.SceneTeleportAllMonitors, sceneRandom.Next());
                 var screen = monitors[idx];
                 IntPtr targetWindow = IntPtr.Zero;
