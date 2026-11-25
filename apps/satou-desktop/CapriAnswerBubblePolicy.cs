@@ -24,11 +24,16 @@ internal static class CapriAnswerBubblePolicy
 
     // A tab is attached iff it crosses the bubble body's bottom edge.
     // Keeping the geometry pure makes the click region smoke-testable.
-    internal static Rectangle ConnectedExpandTab(Size window, int sideTailInset)
+    internal static Rectangle ConnectedExpandTab(Size window, int sideTailInset,
+        int bottomTailInset = 0)
     {
         if (window.Width < 50 || window.Height <= FooterHeight)
             return Rectangle.Empty;
-        int bodyBottom = window.Height - FooterHeight;
+        // When tail points DOWN, the visible right-hand body edge ends
+        // above the triangular tail. Anchor to that painted edge, not the
+        // reserved tail-tip rectangle (which left an 8px visual gap in C5.5).
+        int bodyBottom = window.Height - FooterHeight -
+            Math.Max(0, bottomTailInset);
         const int overlap = 6, tabWidth = 26;
         int x = Math.Max(0, window.Width - 28 - Math.Max(0, sideTailInset));
         int y = Math.Max(0, bodyBottom - overlap);
