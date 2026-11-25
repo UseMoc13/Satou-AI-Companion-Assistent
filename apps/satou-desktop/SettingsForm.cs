@@ -256,12 +256,14 @@ internal sealed class SettingsForm : Form
         var modes = new[] {
             CapriRecallLandingPolicy.Normal,
             CapriRecallLandingPolicy.Floating,
-            CapriRecallLandingPolicy.Dock
+            CapriRecallLandingPolicy.Dock,
+            CapriRecallLandingPolicy.Hybrid
         };
         var labels = new[] {
             "Normal · jatuh dan mencari permukaan",
             "Floating · mengambang di atas dock",
-            "Dock Perch · langsung duduk di atas dock"
+            "Dock Perch · langsung duduk di atas dock",
+            "Hybrid · acak mengambang atau duduk (50/50)"
         };
         var editor = MakeChoice(labels, Math.Max(0,
             Array.IndexOf(modes, getBehavior().CapriRecallLandingMode)));
@@ -274,7 +276,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Posisi setelah recall / summon",
             "Khusus Capri Modern. Floating tetap mengambang sampai aksi berikutnya. "
             + "Dock Perch mengikuti dock saat digeser; jika tidak ada perch/dock valid, "
-            + "fallback mengambang. Berlaku ketika avatar dipanggil berikutnya.",
+            + "fallback mengambang. Hybrid memilih acak tiap panggilan. Berlaku pada panggilan berikutnya.",
             editor, 125));
     }
 
