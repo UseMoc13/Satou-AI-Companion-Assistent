@@ -106,6 +106,14 @@ internal sealed class CapriAnswerBox : Form
             (tailUp ? CapriAnswerBubblePolicy.TailHeight : 0));
     }
 
+    internal void UpdateHideSeconds(int seconds)
+    {
+        hideSeconds = Math.Clamp(seconds, 0, 300);
+        // A user-adjusted timeout takes effect immediately for an already
+        // visible final bubble, without changing its text or history.
+        if (final) finalAt = Environment.TickCount64;
+    }
+
     internal void RestartDisplay()
     {
         // Re-entering Capri reveals the most recent answer without changing
