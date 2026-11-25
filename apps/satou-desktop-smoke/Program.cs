@@ -212,6 +212,18 @@ Verify(CapriPerchFacingPolicy.ResolveForSeat(1, 2, 1) == -1 &&
        CapriPerchFacingPolicy.ResolveForSeat(0, 2, -1) == 1 &&
        CapriPerchFacingPolicy.ResolveForSeat(0, 0, -1) == -1,
        "left and right window edge seats determine sprite direction and blink");
+// V7.5 surface-specific direction overrides: fallback to global,
+ // but explicit taskbar/dock directions override the same last facing.
+Verify(CapriPerchFacingPolicy.ResolveForSurface(0, 0, -1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForSurface(0, 0, 1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForSurface(2, 0, -1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForSurface(1, 0, 1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForSurface(2, 1, 1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForSurface(1, 2, -1) == 1 &&
+       CapriPerchFacingPolicy.SelectRender("perch_blink", -1,
+           x => x == "perch_blink_flipped").Clip == "perch_blink_flipped",
+       "taskbar and dock directions can override global while native blink follows");
+
 // V7.3 spatial Auto remains. V7.4 keeps the artist's native *_flipped
 // source sheet in the renderer instead of normalizing back to canonical.
 Verify(CapriPerchFacingPolicy.ResolveForWindowSeat(0, 0, 1,
@@ -995,11 +1007,45 @@ try
     Verify(BehaviorPreferences.Load(root) == BehaviorPreferences.Default,
         "corrupt behavior settings recover");
     var defaultShadow = BehaviorPreferences.Default;
+    // A cosmetic idle_blink_glitch replaces only the front artwork.
+    // Shadow eligibility has no glitch timer/clip dependency.
+    Verify(CapriShadowStyle.ShowModernIdle(true, true, false, false,
+               true, true, false) &&
+           !CapriShadowStyle.ShowModernIdle(true, false, false, false,
+               true, true, false) &&
+           !CapriShadowStyle.ShowModernIdle(true, true, true, false,
+               true, true, false) &&
+           !CapriShadowStyle.ShowModernIdle(true, true, false, true,
+               true, true, false) &&
+           !CapriShadowStyle.ShowModernIdle(true, true, false, false,
+               false, true, false) &&
+           !CapriShadowStyle.ShowModernIdle(true, true, false, false,
+               true, false, false) &&
+           !CapriShadowStyle.ShowModernIdle(true, true, false, false,
+               true, true, true),
+           "floating Modern idle shadow stays eligible throughout cosmetic glitch only");
     Verify(CapriShadowStyle.Valid(defaultShadow.CapriShadowColor,
         defaultShadow.CapriShadowOpacity, defaultShadow.CapriShadowLayers) &&
         defaultShadow.CapriShadowOpacity == 8 &&
         defaultShadow.CapriShadowLayers == 2,
         "shadow defaults are subtle, always available and bounded");
+    // These new settings must survive restart without affecting the
+    // existing window-edge mode or older saved JSON defaults.
+    var surfaceFacePrefs = BehaviorPreferences.Default with {
+        CapriPerchTaskbarFacingMode = 1,
+        CapriPerchDockFacingMode = 2
+    };
+    Verify(BehaviorPreferences.Default.CapriPerchTaskbarFacingMode == 0 &&
+           BehaviorPreferences.Default.CapriPerchDockFacingMode == 0 &&
+           surfaceFacePrefs.Valid &&
+           BehaviorPreferences.Save(root, surfaceFacePrefs) &&
+           BehaviorPreferences.Load(root) == surfaceFacePrefs &&
+           !BehaviorPreferences.Save(root,
+               surfaceFacePrefs with { CapriPerchTaskbarFacingMode = -1 }) &&
+           !BehaviorPreferences.Save(root,
+               surfaceFacePrefs with { CapriPerchDockFacingMode = 3 }) &&
+           BehaviorPreferences.Load(root) == surfaceFacePrefs,
+           "taskbar/dock direction persists and rejects out-of-range values");
     var customShadow = BehaviorPreferences.Default with {
         CapriShadowColor = "#BC47A5", CapriShadowOpacity = 65,
         CapriShadowLayers = 3, CapriShadowOffsetX = -42,
