@@ -161,6 +161,16 @@ Verify(!CapriAnswerVisibilityPolicy.ShouldHide(true, false, -1, 50000, 20, false
        !CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 30000, 0, false) &&
        !CapriAnswerVisibilityPolicy.ShouldHide(false, true, 1000, 30000, 20, false),
        "Capri square answer does not disappear mid-stream or while hovered");
+Verify(!CapriAnswerVisibilityPolicy.ShouldHide(
+           true, true, 1000, 6999,
+           ChatPreferences.Default.AnswerHideSeconds, false) &&
+       CapriAnswerVisibilityPolicy.ShouldHide(
+           true, true, 1000, 7000,
+           ChatPreferences.Default.AnswerHideSeconds, false) &&
+       !CapriAnswerVisibilityPolicy.ShouldHide(
+           true, true, 1000, 9000,
+           ChatPreferences.Default.AnswerHideSeconds, true),
+       "default 6-second speech bubble timeout starts at final answer and pauses on hover");
 var shortBubble = CapriAnswerBubblePolicy.Measure("Halo!",
     (s, width) => 18);
 Verify(shortBubble.Size.Width == CapriAnswerBubblePolicy.MinWidth &&
