@@ -12,7 +12,7 @@ internal static class DockTransitFx
         string style, BehaviorPreferences preferences, Color primary, Color secondary)
     {
         if (style is not ("electric" or "glitch" or "electric-glitch" or
-            "capri-glitch") ||
+            "capri-glitch" or "capri-rift") ||
             !preferences.Valid) return;
 
         float t = Math.Clamp(progress, 0f, 1f);
@@ -20,6 +20,12 @@ internal static class DockTransitFx
         PointF current = DockTransitPolicy.Position(from, to, t);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         g.CompositingMode = CompositingMode.SourceOver;
+
+        if (style == "capri-rift")
+        {
+            CapriRiftFx.Draw(g, from, to, t, preferences, primary, secondary);
+            return; // no extra rings/route fragments: clean center-origin VFX
+        }
 
         if (style == "capri-glitch")
         {
