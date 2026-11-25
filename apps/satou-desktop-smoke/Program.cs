@@ -350,6 +350,14 @@ Verify(CapriDockSeatPolicy.ValidRecallLanding("dock") &&
        !CapriDockSeatPolicy.TryRecallDockSeat(
            Rectangle.Empty, dockMonitor, dockActor, 230, out _),
        "recall dock landing is geometry-gated and modes are strictly validated");
+Point recallFloat = CapriDockSeatPolicy.RecallFloatLocation(
+    oldDock, dockMonitor, dockActor, 230);
+Verify(recallFloat.X + dockActor.Width / 2 ==
+       oldDock.Left + oldDock.Width / 2 &&
+       recallFloat.Y < oldDock.Top &&
+       dockMonitor.Contains(recallFloat),
+       "floating recall appears centered above dock without starting gravity");
+
 
 Verify(CapriDropContactPolicy.OnDesktopIcon(
            new Rectangle(40, 30, 70, 90),
