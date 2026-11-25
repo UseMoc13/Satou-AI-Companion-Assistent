@@ -16,6 +16,30 @@ void Verify(bool valid, string label)
     if (verbose) Console.WriteLine("OK: " + label);
 }
 
+// S14: independent visual identity and runtime capability boundaries.
+var satouTheme = SettingsVisualTheme.ForPack("default");
+var capriTheme = SettingsVisualTheme.ForPack("capri-desktop");
+Verify(!satouTheme.IsCapri && capriTheme.IsCapri &&
+    SettingsVisualTheme.ForPack("capri-core").IsCapri &&
+    satouTheme.Background != capriTheme.Background &&
+    satouTheme.Accent != capriTheme.Accent,
+    "Satou minimal and Capri Night City palettes have independent identity");
+Verify(!SettingsPageRegistry.Visible("Capri Pose", false) &&
+    !SettingsPageRegistry.Visible("Random Events", false) &&
+    !SettingsPageRegistry.Visible("Behavior", false) &&
+    SettingsPageRegistry.Visible("Capri Pose", true) &&
+    SettingsPageRegistry.Visible("Voice", false) &&
+    SettingsPageRegistry.Visible("Voice", true) &&
+    SettingsPageRegistry.Visible("Memory Library", false),
+    "Capri-specific avatar controls are not exposed in Satou settings");
+Verify(SettingsPageRegistry.Group("Capri Pose", true) == "CAPRI AVATAR" &&
+    SettingsPageRegistry.Label("Capri Pose") == "Pose & Surface" &&
+    SettingsPageRegistry.Order("Capri Pose", true) <
+        SettingsPageRegistry.Order("Runtime", true) &&
+    SettingsPageRegistry.Order("Runtime", false) <
+        SettingsPageRegistry.Order("Memory", false),
+    "navigation is compact, grouped and ordered per character");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 var gravity = new CapriGravityMotion();
 var upper = new Point(500, 25);
