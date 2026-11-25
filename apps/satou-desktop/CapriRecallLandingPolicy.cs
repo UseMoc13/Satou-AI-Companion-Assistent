@@ -10,14 +10,17 @@ internal static class CapriRecallLandingPolicy
     internal const string Normal = "normal";
     internal const string Floating = "floating";
     internal const string Dock = "dock";
+    internal const string Hybrid = "hybrid";
 
     internal static bool ValidMode(string? mode) =>
-        mode is Normal or Floating or Dock;
+        mode is Normal or Floating or Dock or Hybrid;
 
     internal static string Effective(string? mode, bool physicsActive,
-        bool dockVisible, bool perchClipAvailable)
+        bool dockVisible, bool perchClipAvailable, double random01 = 0.5)
     {
         if (!physicsActive || !ValidMode(mode)) return Normal;
+        if (mode == Hybrid)
+            mode = random01 < .5 ? Floating : Dock;
         if (mode == Dock)
             return dockVisible && perchClipAvailable ? Dock : Floating;
         return mode!;
