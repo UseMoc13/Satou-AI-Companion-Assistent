@@ -2322,6 +2322,20 @@ internal sealed class SettingsForm : Form
             facingControls.Add((choice, read));
             panel.Controls.Add(SettingRow(title, "Arah hadap menurut sisi tempat avatar mendarat.", choice, 82));
         }
+        void SurfaceFacing(string title, string detail,
+            Func<BehaviorPreferences, int> read,
+            Func<BehaviorPreferences, int, BehaviorPreferences> write)
+        {
+            var choice = MakeChoice(new[] {
+                "Ikuti arah duduk umum", "Selalu hadap kiri", "Selalu hadap kanan"
+            }, read(getBehavior()));
+            choice.SelectedIndexChanged += (_, _) => {
+                if (!syncing && choice.SelectedIndex >= 0)
+                    setBehavior(write(getBehavior(), choice.SelectedIndex));
+            };
+            facingControls.Add((choice, read));
+            panel.Controls.Add(SettingRow(title, detail, choice, 87));
+        }
         void Number(string title, string detail, int min, int max,
             Func<BehaviorPreferences, int> read,
             Func<BehaviorPreferences, int, BehaviorPreferences> write)
@@ -2379,7 +2393,19 @@ internal sealed class SettingsForm : Form
             -200, 200, p => p.CapriPerchTaskbarX, (p, v) => p with { CapriPerchTaskbarX = v });
         Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
             -200, 200, p => p.CapriPerchTaskbarY, (p, v) => p with { CapriPerchTaskbarY = v });
+        SurfaceFacing("Arah duduk di taskbar",
+            "Pilihan ini hanya berlaku saat Capri duduk di taskbar.",
+            p => p.CapriPerchTaskbarFacingMode,
+            (p, v) => p with { CapriPerchTaskbarFacingMode = v });
         Preview("perch-taskbar", "Uji pose");
+        panel.Controls.Add(TextLine("DUDUK · DOCK", 30, true));
+        SurfaceFacing("Arah duduk di dock",
+            "Pilihan ini hanya berlaku saat Capri bertengger pada dock Satou.",
+            p => p.CapriPerchDockFacingMode,
+            (p, v) => p with { CapriPerchDockFacingMode = v });
+        panel.Controls.Add(TextLine(
+            "Seret Capri ke atas dock untuk menguji arah. Dock tetap dapat digeser tanpa melepas posisi duduk.",
+            65));
         panel.Controls.Add(TextLine("BERBARING · TASKBAR", 30, true));
         Number("Offset X", "−200 hingga +200 px; positif ke kanan.",
             -200, 200, p => p.CapriLaydownTaskbarX, (p, v) => p with { CapriLaydownTaskbarX = v });
@@ -2416,8 +2442,8 @@ internal sealed class SettingsForm : Form
                 });
         };
         facingControls.Add((perchFacing, p => p.CapriPerchFacingMode));
-        panel.Controls.Add(SettingRow("Arah duduk seluruh permukaan",
-            "Kiri/kanan memakai flip horizontal aktual, termasuk blink khusus.",
+        panel.Controls.Add(SettingRow("Arah duduk umum",
+            "Berlaku untuk permukaan tanpa override. Arah khusus taskbar dan dock diatur terpisah.",
             perchFacing, 86));
         Facing("Arah hadap", p => p.CapriPerchWindowFacing,
             (p, v) => p with { CapriPerchWindowFacing = v });
@@ -2455,6 +2481,7 @@ internal sealed class SettingsForm : Form
                 CapriPerchIconX = 0, CapriPerchIconY = 0,
                 CapriPerchFolderX = 0, CapriPerchFolderY = 0,
                 CapriPerchWindowEdgeMode = 0, CapriPerchFacingMode = 0,
+                CapriPerchTaskbarFacingMode = 0, CapriPerchDockFacingMode = 0,
                 CapriLaydownWindowX = 0, CapriLaydownWindowY = 0,
                 CapriPerchWindowInset = 100, CapriLaydownWindowInset = 160,
                 CapriPerchWindowFacing = 1, CapriLaydownWindowFacing = 1
