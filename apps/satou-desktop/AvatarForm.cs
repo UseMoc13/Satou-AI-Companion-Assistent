@@ -217,6 +217,10 @@ public sealed class AvatarForm : Form
     private const int SceneTeleportMs = 680; // fallback if native clips unavailable
     private bool sceneTeleportNative;
     private bool sceneTeleportArrive;
+    // Native pose-aware FX are distinct from legacy Classic leave/arrive.
+    private string sceneSurfaceLeaveClip = "";
+    private string sceneSurfaceArriveClip = "";
+    private int sceneSurfaceLeaveFacing;
     private bool sceneTeleportAmbient;
     private int sceneTeleportDurationMs = SceneTeleportMs;
     private string sceneTeleportStyle = "off";
@@ -1632,6 +1636,8 @@ public sealed class AvatarForm : Form
         sceneTeleportMoved = false;
         sceneTeleportNative = false;
         sceneTeleportArrive = false;
+        sceneSurfaceLeaveClip = "";
+        sceneSurfaceArriveClip = "";
         sceneTeleportAmbient = false;
         sceneTeleportDurationMs = SceneTeleportMs;
         sceneTeleportStyle = "off";
@@ -1857,8 +1863,21 @@ public sealed class AvatarForm : Form
                 after = landing;
             }
         }
+        // Capture the original surface pose BEFORE StopScene clears it.
+        // This lets a seated/lying Capri visually dissolve with her
+        // corresponding native leave sprite, even with Capri Ribbons active.
+        string departingPose = sceneSeated &&
+            scenePose is ("perch" or "laydown") ? scenePose : "";
+        int departingFacing = lastFacingDirection;
+        string departureArt = CapriSurfaceTeleportPolicy.Leave(
+            departingPose, desktopAnimations.HasClip);
+        string arrivalArt = CapriSurfaceTeleportPolicy.Arrive(
+            after, desktopAnimations.HasClip);
         StopScene(false);
         StopWalk();
+        sceneSurfaceLeaveClip = departureArt;
+        sceneSurfaceArriveClip = arrivalArt;
+        sceneSurfaceLeaveFacing = departingFacing;
         sceneAfterFacing = lastFacingDirection;
         if (landingWindow != IntPtr.Zero && CompanionWindowSurfaces.TryBounds(landingWindow, out var ledge))
             sceneAfterFacing = CompanionScenePolicy.RestFacing(behaviorPreferences.WindowFacing(after),
@@ -1881,15 +1900,18 @@ public sealed class AvatarForm : Form
                 behaviorPreferences.TransitCustomDurationMs);
         // Artist frames are sampled against the configured recall time.
         // Never stretch the animation back to the full 1734ms native cycle.
-        sceneTeleportNative = sceneTeleportStyle is not ("off" or "capri-ribbons") &&
+        sceneTeleportNative = sceneSurfaceLeaveClip.Length == 0 &&
+            sceneSurfaceArriveClip.Length == 0 &&
+            sceneTeleportStyle is not ("off" or "capri-ribbons") &&
             behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
             desktopAnimations.HasClip("leave");
         // Surface emotes land directly in perch/laydown; do not show
         // upright arrive art between the FX and a seated silhouette.
-        sceneTeleportArrive = CompanionScenePolicy.ShouldPlayArrive(
-            ambient || after != "idle",
-            sceneTeleportNative,
-            desktopAnimations.HasClip("arrive"), sceneTeleportStyle);
+        sceneTeleportArrive = sceneSurfaceArriveClip.Length == 0 &&
+            CompanionScenePolicy.ShouldPlayArrive(
+                ambient || after != "idle",
+                sceneTeleportNative,
+                desktopAnimations.HasClip("arrive"), sceneTeleportStyle);
         if (sceneTeleportStyle is not ("off" or "fade"))
         {
             try
@@ -4431,6 +4453,7 @@ public sealed class AvatarForm : Form
         if (!painted && desktopAnimations != null &&
             packId == "capri-desktop" && sceneTeleportMoved &&
             sceneTeleportStartedAt >= 0 && !sceneTeleportArrive &&
+            sceneSurfaceArriveClip.Length == 0 &&
             sceneAfterTeleport is ("perch" or "laydown" or "sleep" or "dance" or "glitch"))
         {
             try
@@ -4447,6 +4470,46 @@ public sealed class AvatarForm : Form
                 System.Runtime.InteropServices.ExternalException)
             {
                 // Invalid optional art always falls back to normal drawing.
+            }
+        }
+
+        // Native surface leave/arrival strips surround the same transparent
+        // Ribbons transit. They are NOT a replacement FX or an extra pose
+        // mutation: departure uses the old seat/facing, arrival uses target.
+        if (!painted && desktopAnimations != null &&
+            packId == "capri-desktop" && sceneTeleportStartedAt >= 0 &&
+            sceneTeleportDurationMs > 0)
+        {
+            float progress = Math.Clamp((now - sceneTeleportStartedAt) /
+                (float)sceneTeleportDurationMs, 0f, 1f);
+            bool departing = progress < CapriSurfaceTeleportPolicy.LeaveEnd &&
+                sceneSurfaceLeaveClip.Length > 0 && !sceneTeleportMoved;
+            bool arriving = progress >= CapriSurfaceTeleportPolicy.ArriveStart &&
+                sceneTeleportMoved && sceneSurfaceArriveClip.Length > 0;
+            string baseClip = departing ? sceneSurfaceLeaveClip :
+                arriving ? sceneSurfaceArriveClip : "";
+            if (baseClip.Length > 0)
+            {
+                int direction = departing ? sceneSurfaceLeaveFacing :
+                    sceneAfterFacing;
+                string clip = CapriSurfaceTeleportPolicy.RenderClip(
+                    baseClip, direction, desktopAnimations.HasClip);
+                int frameIndex = CapriSurfaceTeleportPolicy.Frame(clip,
+                    CapriSurfaceTeleportPolicy.Phase(progress, arriving));
+                try
+                {
+                    painted = desktopAnimations.Draw(g, clip, 0L,
+                        ClipDisplayHeight(clip, departing ? "perch" :
+                            sceneAfterTeleport), Width, Height,
+                        flipHorizontal: CapriPerchFacingPolicy.FlipPerch(direction),
+                        holdFrame: frameIndex);
+                }
+                catch (Exception ex) when (ex is ArgumentException or
+                    InvalidOperationException or OutOfMemoryException or
+                    System.Runtime.InteropServices.ExternalException)
+                {
+                    // Optional artist PNGs must not break normal teleport.
+                }
             }
         }
 
