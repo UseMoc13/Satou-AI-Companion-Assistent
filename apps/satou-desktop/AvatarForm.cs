@@ -103,6 +103,9 @@ public sealed class AvatarForm : Form
     private ChatPanel? chatPanel;
     private CapriHoverBar? capriHoverBar;
     private CapriQuickComposer? capriComposer;
+    // Unsent text survives a dock-theme recreation without persisting speech,
+    // user drafts or secrets to JSON. Clear on character identity change.
+    private string? capriComposerDraft;
     private CapriAnswerBox? capriAnswerBox;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
@@ -510,11 +513,24 @@ public sealed class AvatarForm : Form
             capriComposer?.Bounds ?? Rectangle.Empty,
             capriComposer is { Visible: true });
 
+    private bool CanShowPassiveCapriAnswer() =>
+        CapriUiOverlayPolicy.CanShowPassiveAnswer(
+            packId == "capri-desktop", Visible, dragging,
+            sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
+            chatPanel?.Visible == true, settingsPanel?.Visible == true,
+            radialMenu?.Visible == true, categoryMenu?.Visible == true);
+
+    private bool CanKeepCapriQuickInput() =>
+        CapriUiOverlayPolicy.CanKeepQuickInput(
+            packId == "capri-desktop", Visible, dragging,
+            sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
+            chatPanel?.Visible == true, settingsPanel?.Visible == true,
+            radialMenu?.Visible == true, categoryMenu?.Visible == true);
+
     private void FollowCapriAnswerBubble()
     {
         if (capriAnswerBox is not { Visible: true }) return;
-        if (packId != "capri-desktop" || !Visible || dragging ||
-            sceneTeleportStartedAt >= 0 || chatPanel?.Visible == true)
+        if (!CanShowPassiveCapriAnswer())
         {
             capriAnswerBox.Hide();
             return;
@@ -527,7 +543,7 @@ public sealed class AvatarForm : Form
     private void ShowRememberedCapriAnswer()
     {
         if (!capriHasLastAnswer || chatPanel == null || chatPanel.IsDisposed ||
-            chatPanel.Visible || !Visible || capriGravity.Falling ||
+            !CanShowPassiveCapriAnswer() || capriGravity.Falling ||
             capriComposer?.Visible == true) return;
         if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
             capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
@@ -552,11 +568,15 @@ public sealed class AvatarForm : Form
         {
             capriHoverWasOnAvatar = false;
             if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
-            if (Visible && !dragging && sceneTeleportStartedAt < 0)
-                capriComposer.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
-            else capriComposer.Hide();
-            FollowCapriAnswerBubble();
-            return;
+            if (CanKeepCapriQuickInput())
+            {
+                capriComposer.Follow(HoverVisualBounds(),
+                    Screen.FromControl(this).WorkingArea);
+                FollowCapriAnswerBubble();
+                return;
+            }
+            // Hide, never clear: a draft belongs to the Quick Input itself.
+            capriComposer.Hide();
         }
         bool eligible = packId == "capri-desktop" && Visible &&
             CapriHoverVisibilityPolicy.CanShowDuringMotion(
@@ -564,7 +584,7 @@ public sealed class AvatarForm : Form
             Opacity > 0.1 && !transit.Active &&
             !dockExit.Active && sceneTeleportStartedAt < 0 &&
             radialMenu?.Visible != true && categoryMenu?.Visible != true &&
-            settingsPanel?.Visible != true;
+            settingsPanel?.Visible != true && chatPanel?.Visible != true;
         if (!eligible)
         {
             capriHoverWasOnAvatar = false;
@@ -608,8 +628,9 @@ public sealed class AvatarForm : Form
     {
         if (chatPanel == null || chatPanel.IsDisposed) return;
         capriAnswerBox?.Hide();
-        chatPanel.ShowAllNear(this, owner: dock);
+        capriComposer?.Hide(); // Keep draft but never layer it over All Chat.
         capriHoverBar?.Hide();
+        chatPanel.ShowAllNear(this, owner: dock);
     }
 
     private void OpenMicHint()
@@ -628,6 +649,11 @@ public sealed class AvatarForm : Form
         capriLastAnswerError = error;
         capriHasLastAnswer = true;
         if (!Visible) return;
+        if (!CanShowPassiveCapriAnswer())
+        {
+            capriAnswerBox?.Hide();
+            return;
+        }
         // The full history window remains authoritative for tool previews,
         // manual All Chat and other interactive flows. Never cover it with
         // an unrelated passive answer overlay.
@@ -674,10 +700,17 @@ public sealed class AvatarForm : Form
     private void OpenCapriQuickInput()
     {
         if (chatPanel == null || chatPanel.IsDisposed) return;
+        // One active input owner: do not open Quick Input over full history,
+        // Settings, a radial category, teleport or a hidden avatar.
+        if (!CanKeepCapriQuickInput()) return;
         if (capriComposer == null || capriComposer.IsDisposed)
+        {
             capriComposer = new CapriQuickComposer(
                 SubmitCapriQuick, OpenCapriSlash, dockPrefs.Theme,
                 chatPanel.Preferences.ComposerHideSeconds);
+            capriComposer.RestoreDraft(capriComposerDraft);
+            capriComposerDraft = null;
+        }
         if (capriComposer.Visible)
         {
             capriComposer.Hide();
@@ -694,6 +727,8 @@ public sealed class AvatarForm : Form
         if (chatPanel == null || chatPanel.IsDisposed)
             return;
         capriAnswerBox?.Hide();
+        capriComposer?.Hide();
+        capriHoverBar?.Hide();
         if (chatPanel.ToggleNear(this, owner: dock))
             TriggerVisual("chat.opened");
     }
@@ -702,6 +737,9 @@ public sealed class AvatarForm : Form
     {
         if (dock != null && chatPanel != null && !chatPanel.IsDisposed)
         {
+            capriComposer?.Hide();
+            capriHoverBar?.Hide();
+            capriAnswerBox?.Hide();
             if (chatPanel.ToggleNear(dock, owner: dock, above: true))
                 TriggerVisual("chat.opened");
         }
@@ -738,6 +776,8 @@ public sealed class AvatarForm : Form
             // Both Night City surfaces use the same current dock palette.
             capriHoverBar?.Dispose();
             capriHoverBar = null;
+            if (capriComposer is { IsDisposed: false })
+                capriComposerDraft = capriComposer.DraftText;
             capriComposer?.Dispose();
             capriComposer = null;
             capriAnswerBox?.Dispose();
@@ -3580,6 +3620,11 @@ public sealed class AvatarForm : Form
 
     private void ShowSettingsPanel()
     {
+        // Settings is an active modal-like surface: close passive Capri
+        // overlays immediately, preserving any unsent Quick Input draft.
+        capriHoverBar?.Hide();
+        capriComposer?.Hide();
+        capriAnswerBox?.Hide();
         // A pack change requires a fresh theme/page registry; the old form
         // must not leak Capri-exclusive controls into Satou or vice versa.
         if (settingsPanel is { IsDisposed: false } &&
@@ -3666,6 +3711,14 @@ public sealed class AvatarForm : Form
                 StopScene(true);
                 StopWalk();
                 productivityWorkspace?.CloseAll(); // stale reads never cross character switch
+                // A Capri draft/answer must never be reused under a different
+                // managed character identity (even during a rapid switch-back).
+                capriComposer?.Hide();
+                capriHoverBar?.Hide();
+                capriAnswerBox?.Hide();
+                capriComposerDraft = null;
+                capriHasLastAnswer = false;
+                capriLastAnswer = "";
                 managedPack = character == "capri" ? "capri-desktop" : "default";
                 packId = managedPack;
                 characterName = nextName;
