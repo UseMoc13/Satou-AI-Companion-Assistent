@@ -2812,6 +2812,10 @@ public sealed class AvatarForm : Form
         }
         else if (!Visible)
             RecallAvatar();
+        else if (sceneOnDock && sceneSeated)
+            // Perched above our own dock is already "home"; clicking its
+            // summon button must hide Capri, not recall her repeatedly.
+            BeginDockHide(recall: false);
         else if (dockPrefs.SummonMode == "recall-hide" &&
             (Math.Abs(Left - HomeLocation().X) > 8 ||
              Math.Abs(Top - HomeLocation().Y) > 8))
