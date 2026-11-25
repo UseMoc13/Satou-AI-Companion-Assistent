@@ -484,16 +484,43 @@ var blinkGlitchPrefs = glitchPrefs with {
     CapriLaydownBlinkGlitchChance = 100
 };
 Verify(CapriMicroGlitchPolicy.SelectClip("perch", false,
-           blinkGlitchPrefs, .5, .5) == "perch_blink_glitch" &&
+           blinkGlitchPrefs, .5, .75) == "perch_blink_glitch" &&
        CapriMicroGlitchPolicy.SelectClip("laydown", false,
-           blinkGlitchPrefs, .5, .5) == "laydown_blink_glitch" &&
+           blinkGlitchPrefs, .5, .75) == "laydown_blink_glitch" &&
+       CapriMicroGlitchPolicy.SelectClip("perch", false,
+           blinkGlitchPrefs, .5, .25) == "perch_glitch" &&
+       CapriMicroGlitchPolicy.SelectClip("laydown", false,
+           blinkGlitchPrefs, .5, .25) == "laydown_glitch" &&
+       CapriMicroGlitchPolicy.SelectClip("perch", false,
+           blinkGlitchPrefs with { CapriPerchGlitchChance = 0 },
+           .5, .25) == "perch_blink_glitch" &&
+       CapriMicroGlitchPolicy.SelectClip("laydown", false,
+           blinkGlitchPrefs with { CapriLaydownBlinkGlitchChance = 0 },
+           .5, .75) == "laydown_glitch" &&
        CapriMicroGlitchPolicy.Fallback("idle_blink_glitch",
            _ => false) == "" &&
        CapriMicroGlitchPolicy.Fallback("perch_blink_glitch",
            name => name == "perch_glitch") == "perch_glitch" &&
        CapriMicroGlitchPolicy.SelectClip("sleep", false,
            glitchPrefs, .1, .1) == "",
-       "blink effects have independent chance and never substitute wrong-size idle sprite");
+       "regular and blink effects use weighted selection without losing native pose");
+Verify(CapriPerchFacingPolicy.SourceStandingGlitch(
+           "idle_blink_glitch", -1, _ => true) == "idle_blink_glitch_flipped" &&
+       CapriPerchFacingPolicy.SourceStandingGlitch(
+           "idle_blink_glitch_flipped", 1, _ => true) == "idle_blink_glitch" &&
+       CapriPerchFacingPolicy.SourceClip(
+           "laydown_glitch_flipped", 1, _ => true) == "laydown_glitch" &&
+       CapriPerchFacingPolicy.SourceClip(
+           "laydown_blink_glitch", -1, _ => true) == "laydown_blink_glitch_flipped" &&
+       CapriPerchFacingPolicy.SourceClip(
+           "perch_glitch_flipped", 1, _ => true) == "perch_glitch" &&
+       CapriDesktopAnimations.Clips.ContainsKey("idle_flipped") &&
+       CapriDesktopAnimations.Clips.ContainsKey("idle_blink_flipped") &&
+       CapriDesktopAnimations.Clips.ContainsKey("laydown_flipped") &&
+       CapriDesktopAnimations.Clips.ContainsKey("laydown_talk_flipped") &&
+       CapriDesktopAnimations.Clips.ContainsKey("laydown_sleep") &&
+       CapriDesktopAnimations.Clips.ContainsKey("laydown_sleep_flipped"),
+       "native standing, perch, and laydown direction changes preserve sprite families");
 Verify(!CapriMicroGlitchPolicy.Valid(-1) &&
        !CapriMicroGlitchPolicy.Valid(101) &&
        CapriMicroGlitchPolicy.Valid(0) &&
