@@ -13,9 +13,12 @@ internal static class CapriAnswerBubblePolicy
     internal const int MaxHeight = 132;
     internal const int TailHeight = 14;
     internal const int HorizontalPadding = 24;
-    internal const int VerticalPadding = 24;
+    // The previous 24px padding left too much blank space under short text.
+    // Leave 10px above the text and ~2px after the measured line box.
+    internal const int VerticalPadding = 12;
     internal const int ExpandRowHeight = 18;
-    internal const int FooterHeight = 28; // Expand sits below the body, beside its tail.
+    // Small connected corner tab: 18px below the body and 6px overlapping it.
+    internal const int FooterHeight = 18;
 
     internal readonly record struct Fit(Size Size, string Text, bool Overflow);
 
@@ -26,10 +29,11 @@ internal static class CapriAnswerBubblePolicy
         if (window.Width < 50 || window.Height <= FooterHeight)
             return Rectangle.Empty;
         int bodyBottom = window.Height - FooterHeight;
-        int x = Math.Max(0, window.Width - 40 - Math.Max(0, sideTailInset));
-        int y = Math.Max(0, bodyBottom - 7);
-        return new Rectangle(x, y, Math.Min(36, window.Width - x),
-            Math.Min(window.Height - y, FooterHeight + 7));
+        const int overlap = 6, tabWidth = 26;
+        int x = Math.Max(0, window.Width - 28 - Math.Max(0, sideTailInset));
+        int y = Math.Max(0, bodyBottom - overlap);
+        return new Rectangle(x, y, Math.Min(tabWidth, window.Width - x),
+            Math.Min(window.Height - y, FooterHeight + overlap));
     }
 
     // Show only the most recently produced paragraph. Keep complete text in
