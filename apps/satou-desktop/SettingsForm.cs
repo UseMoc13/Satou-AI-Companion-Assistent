@@ -2039,7 +2039,7 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow("Hover toolbar", "1–15 detik setelah pointer keluar.", hoverHide, 58));
             panel.Controls.Add(SettingRow("Chat idle", "0 = tidak otomatis tutup; draft dan tool tetap aman.", chatHide, 64));
             panel.Controls.Add(SettingRow("Quick Input (C3)", "Detik sebelum input kosong menutup. Draft tidak dihapus; 0 = tetap terbuka.", composerHide, 72));
-            panel.Controls.Add(SettingRow("Square Answer Box", "Detik setelah jawaban selesai; 0 = tetap tampil. Tidak menutup saat streaming.", answerHide, 72));
+            panel.Controls.Add(SettingRow("Bubble hilang (detik)", "Default 6 detik setelah jawaban selesai. Pilih 0 agar tetap tampil; tidak menutup saat model memproses/streaming.", answerHide, 84));
         }
         panel.Controls.Add(TextLine("UKURAN JENDELA", 28, true));
         var size = MakeChoice(new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
@@ -2075,7 +2075,7 @@ internal sealed class SettingsForm : Form
                 new[] { "recording", "answer", "manual" }[auto.SelectedIndex],
                 new[] { "keep", "blank", "clear" }[reopen.SelectedIndex],
                 (int)hoverHide.Value, (int)chatHide.Value, (int)answerHide.Value,
-                (int)composerHide.Value));
+                (int)composerHide.Value, AnswerHideRevision: 1));
             refreshChatEditor?.Invoke();
             feedback.Text = "Pengaturan diterapkan. Tidak perlu restart Satou.";
         });
