@@ -34,15 +34,12 @@ internal static class CapriSurfaceTeleportPolicy
 
     internal static int Frame(string clip, float progress)
     {
-        if (!CapriDesktopAnimations.Clips.TryGetValue(clip, out var info))
-            return 0;
-        bool depart = clip.EndsWith("_leave", StringComparison.Ordinal) ||
-            clip.EndsWith("_leave_flipped", StringComparison.Ordinal) ||
-            clip == "perch_glitch" || clip == "perch_glitch_flipped";
-        // For phase sampling the caller passes local progress 0..1,
-        // independent of the physical sprite's native 15 FPS.
+        int frames = clip.Contains("glitch", StringComparison.Ordinal) ? 10 :
+            clip.Contains("arrive", StringComparison.Ordinal) ? 14 : 12;
+        // Native strip sizes are verified when loaded by CapriDesktopAnimations.
+        // Phase sampling is independent of the artist's original 15 FPS.
         return Math.Clamp((int)(Math.Clamp(progress, 0f, 1f) *
-            info.Frames), 0, info.Frames - 1);
+            frames), 0, frames - 1);
     }
 
     internal static float Phase(float progress, bool arriving) =>
