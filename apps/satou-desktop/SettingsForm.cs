@@ -490,6 +490,7 @@ internal sealed class SettingsForm : Form
             AddPage(BuildBehavior());
             AddPage(BuildRandomEvents());
         }
+        AddPage(BuildTeleportFx());
         AddPage(BuildDock());
         AddPage(BuildChat());
         AddPage(BuildFields("AI Models",
@@ -2528,12 +2529,9 @@ internal sealed class SettingsForm : Form
             "Classic memakai leave.png asli (12 frame). Modern fade-out tanpa mengubah sudut tubuh. Static, voice aktif, atau mode Off langsung menyembunyikan karakter.",
             animateLeave, 110));
 
-        panel.Controls.Add(TextLine("CAPRI · DOCK / TELEPORT", 30, true));
-        AddCapriTransitEditor(panel);
-        AddCapriTransitPreview(panel);
-
         panel.Controls.Add(TextLine(
-            "Teleport acak memakai leave.png → arrive.png hanya saat Capri Classic dan kedua sprite valid. Capri Modern tetap menggunakan transisi opacity aman.", 78));
+            "Teleport Capri Desktop, termasuk native perch_leave/perch_arrive, laydown_leave, " +
+            "Capri Ribbons dan Hybrid Recall, kini dipusatkan di halaman Teleport FX.", 70));
         panel.Controls.Add(TextLine("CAPRI · ARAH SPRITE", 30, true));
         var nativeFacing = MakeChoice(new[] {
             "Asli menghadap kanan", "Asli menghadap kiri"
@@ -2559,14 +2557,9 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine("Capri · Pose Calibration", 38, true));
         panel.Controls.Add(TextLine(
             "Khusus Capri Desktop. Uji pose melalui tombol Preview, lalu ubah angka untuk melihat hasil langsung. Pengaturan otomatis tersimpan. X positif ke kanan, Y positif ke bawah; satuan piksel desktop.", 104));
-        // Capri Pose is where the owner expects the teleport setting.
-        // Unlike Appearance's 'other models' option, this writes the
-        // actual CapriDesktop TransitCapriStyle used by dock and scenes.
-        panel.Controls.Add(TextLine("CAPRI · TELEPORT & RECALL FX", 30, true));
-        AddCapriTransitEditor(panel);
-        AddCapriRecallLandingControl(panel);
-        AddCapriRibbonControls(panel);
-        AddCapriTransitPreview(panel);
+        panel.Controls.Add(TextLine(
+            "Efek teleport, mode recall, dan kontrol Ribbons berada pada menu Teleport FX. " +
+            "Halaman ini khusus kalibrasi posisi, permukaan, dan arah pose.", 70));
         var controls = new List<(NumericUpDown Editor, Func<BehaviorPreferences, int> Read)>();
         var facingControls = new List<(ComboBox Editor, Func<BehaviorPreferences, int> Read)>();
         bool syncing = false;
@@ -3223,125 +3216,14 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
-    private Panel BuildAppearance()
+    private Panel BuildTeleportFx()
     {
-        var page = NewPage("Appearance");
+        var page = NewPage("Teleport FX");
         var panel = Stack(page);
-        panel.Controls.Add(TextLine("Appearance", 38, true));
-        bool managedCharacter = Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1" &&
-            (Environment.GetEnvironmentVariable("SATOU_MANAGED_CHARACTER") is "satou" or "capri");
-        panel.Controls.Add(TextLine(
-            managedCharacter
-                ? "Ganti karakter saat idle. AI, suara, avatar dan konteks aktif mengikuti pilihan."
-                : "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 50));
-        panel.Controls.Add(TextLine("Model visual", 28, true));
-        var packChoice = new ComboBox
-        {
-            DropDownStyle = ComboBoxStyle.DropDownList, Height = 32,
-            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground,
-        };
-        DarkNative(packChoice);
-        packChoice.Enabled = !managedCharacter;
-        string NoteFor(string id) => id switch
-        {
-            "capri-desktop" => "Capri Desktop (utama): sprite animasi asli. Credit: lachydotmcg/capri-desktop; nonkomersial.",
-            "capri-core" => "CapriCore: model terpisah, ekspresi PNG dan pose statis. Credit: CapriChooms/CapriCore; cek hak artwork.",
-            _ => managedCharacter ? "Model terikat pada identitas sesi." : "Pilih karakter. AI, voice dan memory tetap sama."
-        };
-        var packNote = TextLine(NoteFor(getPack()), 78);
-        var ids = new List<string>();
-        bool filling = false;
-        void RefreshPacks()
-        {
-            filling = true;
-            try
-            {
-                ids.Clear();
-                ids.Add("default");
-                ids.AddRange(AvatarPackStore.List(projectRoot));
-                if (managedCharacter && !ids.Contains(getPack())) ids.Add(getPack());
-                packChoice.Items.Clear();
-                foreach (var id in ids)
-                    packChoice.Items.Add(id switch {
-                        "default" => "Satou / model lama",
-                        "capri-desktop" => "Capri Desktop ★ utama (animated)",
-                        "capri-core" => "CapriCore (expressions + poses)",
-                        _ => id
-                    });
-                packChoice.SelectedIndex = Math.Max(0, ids.IndexOf(getPack()));
-            }
-            finally { filling = false; }
-        }
-        RefreshPacks();
-        packChoice.SelectedIndexChanged += (_, _) =>
-        {
-            if (filling || packChoice.SelectedIndex < 0) return;
-            if (!selectPack(ids[packChoice.SelectedIndex]))
-            {
-                packNote.Text = "Model tidak valid atau aset hilang. Model sebelumnya dipertahankan.";
-                RefreshPacks();
-            }
-            else packNote.Text = NoteFor(getPack());
-        };
-        if (managedCharacter && requestCharacterSwitch != null)
-        {
-            var switchStatus = TextLine("Karakter aktif: " + (getPack() == "capri-desktop" ? "Capri" : "Satou"), 52);
-            panel.Controls.Add(MakeButton("Gunakan Satou", (_, _) =>
-                switchStatus.Text = requestCharacterSwitch("satou")));
-            panel.Controls.Add(MakeButton("Gunakan Capri", (_, _) =>
-                switchStatus.Text = requestCharacterSwitch("capri")));
-            panel.Controls.Add(switchStatus);
-            refreshCharacterEditor = message => {
-                RefreshPacks();
-                packNote.Text = NoteFor(getPack());
-                switchStatus.Text = "Aktif: " + (getPack() == "capri-desktop" ? "Capri" : "Satou") + " · " + message;
-            };
-        }
-        panel.Controls.Add(SettingRow("Model aktif", managedCharacter ? "Mengikuti identitas runtime." : "Satu karakter dimuat pada satu waktu.", packChoice, 88));
-        panel.Controls.Add(MakeButton("+ Tambah model (folder manifest)", (_, _) =>
-        {
-            if (projectRoot == null || managedCharacter) return;
-            using var picker = new FolderBrowserDialog { Description = "Pilih folder model PNG dengan manifest.json" };
-            if (picker.ShowDialog(this) != DialogResult.OK) return;
-            try
-            {
-                var id = AvatarPackStore.Import(projectRoot, picker.SelectedPath);
-                bool activated = selectPack(id);
-                packNote.Text = activated ? "Model ditambahkan: " + id : "Model diimpor, tetapi belum aktif.";
-            }
-            catch (Exception ex) when (AvatarPackStore.Expected(ex))
-            { packNote.Text = "Impor gagal. Periksa format, nama folder, aset dan duplikat."; }
-            RefreshPacks();
-        }));
-        panel.Controls.Add(MakeButton("Hapus model dari daftar", (_, _) =>
-        {
-            if (projectRoot == null || managedCharacter || packChoice.SelectedIndex <= 0) return;
-            var id = ids[packChoice.SelectedIndex];
-            if (id == AvatarPackStore.CorePackId)
-            {
-                packNote.Text = "CapriCore dikelola lewat importer. Tidak dapat diarsipkan dari daftar ini; artwork Capri Desktop tetap aman.";
-                return;
-            }
-            if (id == "capri-desktop" && AvatarPackStore.CoreAvailable(projectRoot))
-            {
-                packNote.Text = "Capri Desktop dilindungi karena menyimpan aset lokal CapriCore. Hapus model custom lain melalui tombol ini; dua model Capri tetap aman.";
-                return;
-            }
-            if (MessageBox.Show(this, "Keluarkan model dari daftar? File dipindahkan ke folder arsip lokal.",
-                "Satou", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
-            try
-            {
-                if (getPack() == id && !selectPack("default")) return;
-                AvatarPackStore.Archive(projectRoot, id);
-                packNote.Text = "Model dipindahkan ke arsip lokal: " + id;
-            }
-            catch (Exception ex) when (AvatarPackStore.Expected(ex))
-            { packNote.Text = "Model tidak dapat diarsipkan."; }
-            RefreshPacks();
-        }));
-        panel.Controls.Add(MakeButton("Refresh daftar model", (_, _) => RefreshPacks()));
-        panel.Controls.Add(packNote);
-        panel.Controls.Add(TextLine("TRANSIT / TELEPORT FX", 30, true));
+        panel.Controls.Add(TextLine("Teleport & Ribbons", 34, true));
+        panel.Controls.Add(TextLine("Efek yang benar-benar digunakan oleh dock, recall, dan random teleport. " +
+            "Perubahan disimpan otomatis; pengaturan Capri Desktop terpisah dari Satou.", 70));
+        panel.Controls.Add(TextLine("TELEPORT FX · PROFILES", 30, true));
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
         Action? refreshFxSwatches = null;
@@ -3365,9 +3247,14 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Efek model selain Capri Desktop",
             "Hanya Satou, CapriCore dan model lain. Tidak mengubah efek Capri Desktop.",
             otherFx, 94));
-        panel.Controls.Add(TextLine("CAPRI DESKTOP · TELEPORT FX", 30, true));
-        AddCapriTransitEditor(panel);
-        AddCapriTransitPreview(panel);
+        if (SettingsPackId == "capri-desktop")
+        {
+            panel.Controls.Add(TextLine("CAPRI DESKTOP · RECALL & RIBBONS", 30, true));
+            AddCapriTransitEditor(panel);
+            AddCapriRecallLandingControl(panel);
+            AddCapriRibbonControls(panel);
+            AddCapriTransitPreview(panel);
+        }
 
         var scopes = new[] { "all", "summon-hide", "recall" };
         var scope = MakeChoice(new[] {
@@ -3590,6 +3477,146 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Durasi custom (ms)",
             "100–1800 ms. Jika aktif, dropdown Fast/Normal/Dramatic dinonaktifkan.",
             customPanel, 94));
+
+
+        return page;
+    }
+
+    private Panel BuildAppearance()
+    {
+        var page = NewPage("Appearance");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("Appearance", 38, true));
+        bool managedCharacter = Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1" &&
+            (Environment.GetEnvironmentVariable("SATOU_MANAGED_CHARACTER") is "satou" or "capri");
+        panel.Controls.Add(TextLine(
+            managedCharacter
+                ? "Ganti karakter saat idle. AI, suara, avatar dan konteks aktif mengikuti pilihan."
+                : "Ubah profil, ukuran dan aset karakter tanpa mengganti AI atau voice.", 50));
+        panel.Controls.Add(TextLine("Model visual", 28, true));
+        var packChoice = new ComboBox
+        {
+            DropDownStyle = ComboBoxStyle.DropDownList, Height = 32,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground,
+        };
+        DarkNative(packChoice);
+        packChoice.Enabled = !managedCharacter;
+        string NoteFor(string id) => id switch
+        {
+            "capri-desktop" => "Capri Desktop (utama): sprite animasi asli. Credit: lachydotmcg/capri-desktop; nonkomersial.",
+            "capri-core" => "CapriCore: model terpisah, ekspresi PNG dan pose statis. Credit: CapriChooms/CapriCore; cek hak artwork.",
+            _ => managedCharacter ? "Model terikat pada identitas sesi." : "Pilih karakter. AI, voice dan memory tetap sama."
+        };
+        var packNote = TextLine(NoteFor(getPack()), 78);
+        var ids = new List<string>();
+        bool filling = false;
+        void RefreshPacks()
+        {
+            filling = true;
+            try
+            {
+                ids.Clear();
+                ids.Add("default");
+                ids.AddRange(AvatarPackStore.List(projectRoot));
+                if (managedCharacter && !ids.Contains(getPack())) ids.Add(getPack());
+                packChoice.Items.Clear();
+                foreach (var id in ids)
+                    packChoice.Items.Add(id switch {
+                        "default" => "Satou / model lama",
+                        "capri-desktop" => "Capri Desktop ★ utama (animated)",
+                        "capri-core" => "CapriCore (expressions + poses)",
+                        _ => id
+                    });
+                packChoice.SelectedIndex = Math.Max(0, ids.IndexOf(getPack()));
+            }
+            finally { filling = false; }
+        }
+        RefreshPacks();
+        packChoice.SelectedIndexChanged += (_, _) =>
+        {
+            if (filling || packChoice.SelectedIndex < 0) return;
+            if (!selectPack(ids[packChoice.SelectedIndex]))
+            {
+                packNote.Text = "Model tidak valid atau aset hilang. Model sebelumnya dipertahankan.";
+                RefreshPacks();
+            }
+            else packNote.Text = NoteFor(getPack());
+        };
+        if (managedCharacter && requestCharacterSwitch != null)
+        {
+            var switchStatus = TextLine("Karakter aktif: " + (getPack() == "capri-desktop" ? "Capri" : "Satou"), 52);
+            panel.Controls.Add(MakeButton("Gunakan Satou", (_, _) =>
+                switchStatus.Text = requestCharacterSwitch("satou")));
+            panel.Controls.Add(MakeButton("Gunakan Capri", (_, _) =>
+                switchStatus.Text = requestCharacterSwitch("capri")));
+            panel.Controls.Add(switchStatus);
+            refreshCharacterEditor = message => {
+                RefreshPacks();
+                packNote.Text = NoteFor(getPack());
+                switchStatus.Text = "Aktif: " + (getPack() == "capri-desktop" ? "Capri" : "Satou") + " · " + message;
+            };
+        }
+        panel.Controls.Add(SettingRow("Model aktif", managedCharacter ? "Mengikuti identitas runtime." : "Satu karakter dimuat pada satu waktu.", packChoice, 88));
+        panel.Controls.Add(MakeButton("+ Tambah model (folder manifest)", (_, _) =>
+        {
+            if (projectRoot == null || managedCharacter) return;
+            using var picker = new FolderBrowserDialog { Description = "Pilih folder model PNG dengan manifest.json" };
+            if (picker.ShowDialog(this) != DialogResult.OK) return;
+            try
+            {
+                var id = AvatarPackStore.Import(projectRoot, picker.SelectedPath);
+                bool activated = selectPack(id);
+                packNote.Text = activated ? "Model ditambahkan: " + id : "Model diimpor, tetapi belum aktif.";
+            }
+            catch (Exception ex) when (AvatarPackStore.Expected(ex))
+            { packNote.Text = "Impor gagal. Periksa format, nama folder, aset dan duplikat."; }
+            RefreshPacks();
+        }));
+        panel.Controls.Add(MakeButton("Hapus model dari daftar", (_, _) =>
+        {
+            if (projectRoot == null || managedCharacter || packChoice.SelectedIndex <= 0) return;
+            var id = ids[packChoice.SelectedIndex];
+            if (id == AvatarPackStore.CorePackId)
+            {
+                packNote.Text = "CapriCore dikelola lewat importer. Tidak dapat diarsipkan dari daftar ini; artwork Capri Desktop tetap aman.";
+                return;
+            }
+            if (id == "capri-desktop" && AvatarPackStore.CoreAvailable(projectRoot))
+            {
+                packNote.Text = "Capri Desktop dilindungi karena menyimpan aset lokal CapriCore. Hapus model custom lain melalui tombol ini; dua model Capri tetap aman.";
+                return;
+            }
+            if (MessageBox.Show(this, "Keluarkan model dari daftar? File dipindahkan ke folder arsip lokal.",
+                "Satou", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            try
+            {
+                if (getPack() == id && !selectPack("default")) return;
+                AvatarPackStore.Archive(projectRoot, id);
+                packNote.Text = "Model dipindahkan ke arsip lokal: " + id;
+            }
+            catch (Exception ex) when (AvatarPackStore.Expected(ex))
+            { packNote.Text = "Model tidak dapat diarsipkan."; }
+            RefreshPacks();
+        }));
+        panel.Controls.Add(MakeButton("Refresh daftar model", (_, _) => RefreshPacks()));
+        panel.Controls.Add(packNote);
+        panel.Controls.Add(TextLine("Motion & ukuran avatar", 34, true));
+        void FxNumber(string name, string detail, int min, int max,
+            int current, Func<BehaviorPreferences, int, BehaviorPreferences> change,
+            int step = 1)
+        {
+            var numeric = new NumericUpDown {
+                Minimum = min, Maximum = max, Value = Math.Clamp(current, min, max),
+                Increment = step, Width = 220, Height = 30,
+                BackColor = Surface, ForeColor = Foreground,
+                BorderStyle = BorderStyle.FixedSingle,
+                TextAlign = HorizontalAlignment.Center
+            };
+            DarkNative(numeric);
+            numeric.ValueChanged += (_, _) =>
+                setBehavior(change(getBehavior(), (int)numeric.Value));
+            panel.Controls.Add(SettingRow(name, detail, numeric, 78));
+        }
 
         panel.Controls.Add(TextLine("S11-D3C2 · MANUAL MOTION", 34, true));
         panel.Controls.Add(TextLine(
