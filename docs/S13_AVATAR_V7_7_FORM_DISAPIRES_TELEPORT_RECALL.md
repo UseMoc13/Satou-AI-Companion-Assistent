@@ -56,9 +56,11 @@ contents are checked into Git.
 - Optional `CapriTeleportEffects` loader uses local PNG bytes only,
   rejects symlinks/reparse directories, validates PNG dimensions and
   file sizes, loads in memory and disposes on pack reload/app exit.
-- Auto layout recognizes common horizontal 384px strips, vertical
-  384px-cell strips, 4×3 art sheets, or treats other layouts as a
-  **single frame** rather than slicing at an invented resolution.
+- Auto layout recognizes common horizontal 384px strips and vertical
+  384px-cell strips. **Unknown layouts are kept as one complete image.**
+  A full-size screenshot-like image is NOT assumed to be 4×3 just because
+  its dimensions are divisible by four and three. Real 4×3 sheets can
+  opt into an explicit grid override.
 - Frames play forward/reverse only where a verified layout yields
   multiple frames; single-image `disapires.png` still fades as a
   useful extra overlay.
