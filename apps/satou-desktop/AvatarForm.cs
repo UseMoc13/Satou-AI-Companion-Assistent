@@ -518,14 +518,16 @@ public sealed class AvatarForm : Form
             packId == "capri-desktop", Visible, dragging,
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
-            radialMenu?.Visible == true, categoryMenu?.Visible == true);
+            radialMenu?.Visible == true,
+            categoryMenu?.Visible == true || emoteMenu?.Visible == true);
 
     private bool CanKeepCapriQuickInput() =>
         CapriUiOverlayPolicy.CanKeepQuickInput(
             packId == "capri-desktop", Visible, dragging,
             sceneTeleportStartedAt >= 0, transit.Active, dockExit.Active,
             chatPanel?.Visible == true, settingsPanel?.Visible == true,
-            radialMenu?.Visible == true, categoryMenu?.Visible == true);
+            radialMenu?.Visible == true,
+            categoryMenu?.Visible == true || emoteMenu?.Visible == true);
 
     private void FollowCapriAnswerBubble()
     {
@@ -584,7 +586,8 @@ public sealed class AvatarForm : Form
             Opacity > 0.1 && !transit.Active &&
             !dockExit.Active && sceneTeleportStartedAt < 0 &&
             radialMenu?.Visible != true && categoryMenu?.Visible != true &&
-            settingsPanel?.Visible != true && chatPanel?.Visible != true;
+            emoteMenu?.Visible != true && settingsPanel?.Visible != true &&
+            chatPanel?.Visible != true;
         if (!eligible)
         {
             capriHoverWasOnAvatar = false;
