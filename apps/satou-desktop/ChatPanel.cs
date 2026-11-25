@@ -678,8 +678,62 @@ internal sealed class ChatPanel : Form
         return result;
     }
 
+    private int[] CapriAnswerPages() =>
+        CapriAnswerHistoryPolicy.AnswerIndexes(
+            turns.Select(turn =>
+                !string.IsNullOrWhiteSpace(turn.Final ? turn.Answer : turn.Partial))
+                .ToArray());
+
+    private void ApplyCapriPanelMode()
+    {
+        bool capri = IsCapriPanel;
+        bool answersOnly = capri && capriHistoryView;
+        legacyToolbar.Visible = !capri;
+        capriHeader.Visible = capri;
+        if (capri) capriHeader.BringToFront();
+        capriHeaderTitle.Text = answersOnly ? "CAPRI  //  ALL CHAT" : "CAPRI  //  CHAT";
+        capriNavigation.Visible = answersOnly;
+        capriNavigationRow.Height = answersOnly ? 36 : 0;
+        composerPanel.Visible = !answersOnly;
+        composerRow.Height = answersOnly ? 0 : 46;
+        if (answersOnly)
+        {
+            choiceMenu?.Close();
+            toolMenu?.Close();
+        }
+        mainLayout.PerformLayout();
+    }
+
+    private void SelectCapriView(bool answersOnly)
+    {
+        if (!IsCapriPanel) return;
+        // Any pending tool approval remains visible in the trusted Chat
+        // editor; read-only history is not a permission/confirmation surface.
+        capriHistoryView = answersOnly && toolPreviewToken == null;
+        showAll = false;
+        if (capriHistoryView)
+            capriHistoryTurnIndex = CapriAnswerHistoryPolicy.SelectLatest(
+                CapriAnswerPages());
+        manualAdaptiveHold = false;
+        ApplyCapriPanelMode();
+        TouchInteraction();
+        RenderConversation();
+        FitWindow();
+    }
+
     private void MovePage(int direction)
     {
+        if (IsCapriPanel)
+        {
+            if (!capriHistoryView) return;
+            var pages = CapriAnswerPages();
+            capriHistoryTurnIndex = CapriAnswerHistoryPolicy.Move(
+                pages, capriHistoryTurnIndex, direction);
+            TouchInteraction();
+            RenderConversation();
+            FitWindow();
+            return;
+        }
         if (showAll || turns.Count == 0 || VoiceDraftVisible) return;
         int lastPage = blankPage ? turns.Count : turns.Count - 1;
         currentPage = Math.Clamp(currentPage + direction, 0, lastPage);
@@ -700,6 +754,14 @@ internal sealed class ChatPanel : Form
         if (toolPreviewToken != null) ReplyToToolPreview(false);
         if (pathTool != null) ExitPathInput();
         Hide();
+        if (IsCapriPanel && capriHistoryView)
+        {
+            // The read-only viewer must never clear an editor draft or the
+            // underlying chat history even with ReopenMode=clear configured.
+            capriHistoryView = false;
+            ApplyCapriPanelMode();
+            return;
+        }
         voiceDismissed = true; // No surprise auto-reopen during this F9 turn.
         if (preferences.ReopenMode == "keep") return;
         input.Clear();
@@ -733,7 +795,24 @@ internal sealed class ChatPanel : Form
         {
         conversation.Clear();
         var count = turns.Count;
-        if (voicePhase == "recording")
+        if (IsCapriPanel && capriHistoryView)
+        {
+            var pages = CapriAnswerPages();
+            if (pages.Length == 0)
+                AddLine("Belum ada jawaban untuk ditampilkan.", Muted);
+            else
+            {
+                if (!pages.Contains(capriHistoryTurnIndex))
+                    capriHistoryTurnIndex = CapriAnswerHistoryPolicy.SelectLatest(pages);
+                var turn = turns[capriHistoryTurnIndex];
+                var answer = VisibleAnswer(turn);
+                AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
+                    : answer == "Menyiapkan jawaban…" ? Muted
+                    : IsCapriPanel ? DockVisualStyle.ForTheme(capriDockTheme).Text
+                    : Foreground);
+            }
+        }
+        else if (voicePhase == "recording")
         {
             AddLine("Sedang merekam…", Accent);
             AddLine("F9 selesai · ESC batal", Muted);
@@ -749,6 +828,21 @@ internal sealed class ChatPanel : Form
             {
                 AddTurn(turns[i]);
                 if (i != count - 1) AddLine("", Muted);
+            }
+        }
+        else if (IsCapriPanel)
+        {
+            // Chat is the minimal active answer + input, not the old
+            // question/answer page browser (only All Chat navigates).
+            var turn = turns.LastOrDefault();
+            if (turn == null)
+                AddLine("Mulai percakapan dengan Capri.", Muted);
+            else
+            {
+                var answer = VisibleAnswer(turn);
+                AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
+                    : answer == "Menyiapkan jawaban…" ? Muted
+                    : DockVisualStyle.ForTheme(capriDockTheme).Text);
             }
         }
         else if (count == 0 || (blankPage && currentPage == count))
@@ -774,6 +868,15 @@ internal sealed class ChatPanel : Form
         showAllButton.Text = showAll ? "Single" : "Show All";
         showAllButton.AccessibleName = showAll ? "Tampilkan satu chat" : "Tampilkan semua chat";
         hints.SetToolTip(showAllButton, showAllButton.AccessibleName);
+        if (IsCapriPanel)
+        {
+            var pages = CapriAnswerPages();
+            int selected = CapriAnswerHistoryPolicy.Page(pages, capriHistoryTurnIndex);
+            capriPageIndicator.Text = $"{selected} / {pages.Length}";
+            capriPrevious.Enabled = capriHistoryView && selected > 1;
+            capriNext.Enabled = capriHistoryView && selected > 0 &&
+                selected < pages.Length;
+        }
         conversation.SelectionStart = 0;
         conversation.SelectionLength = 0;
         conversation.ScrollOffset = followEnd ? conversation.ScrollLimit : oldPosition;
@@ -789,7 +892,7 @@ internal sealed class ChatPanel : Form
     private void RefreshChoiceButton()
     {
         bool available = CurrentChoiceTurn() != null;
-        choiceButton.Visible = available;
+        choiceButton.Visible = available && !(IsCapriPanel && capriHistoryView);
         if (!available) choiceMenu?.Close();
         toolButton.Enabled = CanSwitchCharacter;
         if (!toolButton.Enabled) toolMenu?.Close();
@@ -797,7 +900,9 @@ internal sealed class ChatPanel : Form
 
     private ChatTurn? CurrentChoiceTurn()
     {
-        if (!CanSwitchCharacter || pathTool != null || turns.Count == 0 || blankPage || (!showAll && currentPage != turns.Count - 1))
+        if (!CanSwitchCharacter || (IsCapriPanel && capriHistoryView) ||
+            pathTool != null || turns.Count == 0 || blankPage ||
+            (!showAll && currentPage != turns.Count - 1))
             return null;
         var turn = turns[^1];
         return turn.Finished && !turn.IsError && turn.Choices.Count > 0 ? turn : null;
@@ -841,7 +946,8 @@ internal sealed class ChatPanel : Form
         conversation.SelectionIndent = question ? 22 : 0;
         conversation.SelectionRightIndent = question ? 0 : 8;
         conversation.SelectionColor = color;
-        conversation.SelectionFont = question ? questionFont : messageFont;
+        conversation.SelectionFont = question ? questionFont :
+            IsCapriPanel ? capriAnswerFont : messageFont;
         conversation.SelectedText = value + Environment.NewLine;
     }
 
@@ -880,10 +986,13 @@ internal sealed class ChatPanel : Form
         keepBlankOnVoiceResult = false;
         manualAdaptiveHold = false;
         showAll = false;
+        capriHistoryView = false;
+        capriHistoryTurnIndex = -1;
         blankPage = turns.Count == 0;
         currentPage = Math.Max(0, turns.Count - 1);
         UpdateInputHint();
-        RenderConversation();
+        ApplyCapriPanelMode();
+        ApplyCapriNightCityTheme(capriDockTheme);
         FitWindow();
     }
 
@@ -1046,6 +1155,8 @@ internal sealed class ChatPanel : Form
     {
         if (visible)
         {
+            if (IsCapriPanel && capriHistoryView)
+                SelectCapriView(false);
             normalMinimumSize ??= MinimumSize;
             MinimumSize = new Size(MinimumSize.Width,
                 Math.Max(MinimumSize.Height, (int)Math.Ceiling(232 * DeviceDpi / 96d)));
