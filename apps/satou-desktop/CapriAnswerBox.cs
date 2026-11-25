@@ -84,9 +84,9 @@ internal sealed class CapriAnswerBox : Form
         layout.SetColumnSpan(answer, 2);
         layout.Controls.Add(answer, 0, 1);
         expiry.Tick += (_, _) => {
-            if (!Visible || !final || finalAt < 0 || hideSeconds == 0) return;
-            if (Bounds.Contains(Control.MousePosition)) return;
-            if (Environment.TickCount64 - finalAt >= hideSeconds * 1000L) Hide();
+            if (CapriAnswerVisibilityPolicy.ShouldHide(
+                Visible, final, finalAt, Environment.TickCount64,
+                hideSeconds, Bounds.Contains(Control.MousePosition))) Hide();
         };
         expiry.Start();
         Resize += (_, _) => Round();
