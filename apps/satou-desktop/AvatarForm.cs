@@ -1884,6 +1884,15 @@ public sealed class AvatarForm : Form
                 destination.X + Width / 2, Rectangle.Intersect(ledge, Screen.FromPoint(
                     new Point(destination.X + Width / 2, destination.Y + Height / 2)).Bounds),
                 lastFacingDirection, sceneRandom.NextDouble());
+        else if (landingTaskbar && after == "perch")
+        {
+            int centerX = destination.X + Width / 2;
+            var monitor = Screen.FromPoint(new Point(centerX,
+                destination.Y + Height / 2)).Bounds;
+            sceneAfterFacing = CapriPerchFacingPolicy.ResolveForScreenSeat(
+                behaviorPreferences.CapriPerchTaskbarFacingMode,
+                monitor, centerX, lastFacingDirection);
+        }
         sceneAfterWindow = landingWindow;
         sceneAfterTaskbar = landingTaskbar;
         sceneAfterFloating = after == "floating";
