@@ -852,7 +852,8 @@ public sealed class AvatarForm : Form
         string mode = CapriRecallLandingPolicy.Effective(
             behaviorPreferences.CapriRecallLandingMode, CapriPhysicsActive,
             dock is { Visible: true, IsDisposed: false },
-            desktopAnimations?.HasClip("perch") == true);
+            desktopAnimations?.HasClip("perch") == true,
+            sceneRandom.NextDouble());
         if (mode == CapriRecallLandingPolicy.Normal) return false;
 
         if (mode == CapriRecallLandingPolicy.Dock &&
@@ -2822,7 +2823,9 @@ public sealed class AvatarForm : Form
 
     private void BeginDockHide(bool recall = false)
     {
-        StopScene();
+        // Keep the seated/dock sprite alive while the exit animation runs.
+        // Clearing the pose first caused an upright idle flash when hiding
+        // Capri directly from the dock.
         StopWalk();
         if (!Visible || transit.Active || closing) return;
         var action = recall ? "recall" : "hide";
@@ -2836,6 +2839,7 @@ public sealed class AvatarForm : Form
             {
                 // Same action, but Static/off/active voice cannot animate.
                 Hide();
+                StopScene(false);
                 Opacity = 0;
                 Location = HomeLocation();
                 Opacity = 1;
@@ -2847,6 +2851,7 @@ public sealed class AvatarForm : Form
             else
             {
                 Hide();
+                StopScene(false);
                 Opacity = 1.0;
                 RefreshDock();
             }
@@ -2895,11 +2900,13 @@ public sealed class AvatarForm : Form
         if (stage == DockTransitSequence.Stage.DismissOut)
         {
             Hide();
+            StopScene(false);
             Opacity = 1.0;
         }
         else if (stage == DockTransitSequence.Stage.RecallOut)
         {
             Hide();
+            StopScene(false);
             Opacity = 1.0;
             if (quickRecallHidePending)
             {
@@ -3482,7 +3489,8 @@ public sealed class AvatarForm : Form
             };
             cadencePhase = "speaking"; // Eco retains its 6-FPS cap.
         }
-        if (dragging && dragDangle &&
+        if ((dragging && dragDangle ||
+             CapriPhysicsActive && capriGravity.Falling) &&
             packId == "capri-desktop" && desktopAnimations?.HasClip("dangle") == true)
         {
             fps = 20;
@@ -4462,7 +4470,19 @@ public sealed class AvatarForm : Form
                             ? lastFacingDirection == -1
                             : AvatarWalkController.FlipStanding(lastFacingDirection));
                 }
-                if (dragging && dragDangle &&
+                if (!painted && CapriPhysicsActive && capriGravity.Falling &&
+                    !dragging && !transit.Active && !dockExit.Active &&
+                    sceneTeleportStartedAt < 0 &&
+                    desktopAnimations.HasClip("dangle"))
+                {
+                    long fallAge = Math.Max(0L,
+                        now - Math.Max(0L, capriGravity.FallStartedAt));
+                    painted = desktopAnimations.Draw(g, "dangle",
+                        fallAge, avatarHeight, Width, Height,
+                        flipHorizontal: AvatarWalkController.FlipStanding(
+                            lastFacingDirection));
+                }
+                if (!painted && dragging && dragDangle &&
                     desktopAnimations.HasClip("dangle"))
                 {
                     long dangleAge = Math.Max(0L, now - dragDangleStartedAt);
