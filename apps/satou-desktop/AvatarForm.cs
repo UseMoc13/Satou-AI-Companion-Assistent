@@ -92,8 +92,6 @@ public sealed class AvatarForm : Form
     private SpriteAssets? spriteAssets;
     private CapriVisualAssets? capriVisualAssets;
     private CapriDesktopAnimations? desktopAnimations;
-    private CapriTeleportEffects? teleportEffects;
-    private long teleportAfterglowStartedAt = -1;
     private long reactionStartedAt = -1;
     // Stable across voice phases: the idle body no longer jumps to frame 0
     // every time processing/speaking toggles.
@@ -334,12 +332,6 @@ public sealed class AvatarForm : Form
         animation.Tick += (_, _) => {
             var now = Environment.TickCount64;
             TickScene(now);
-            if (teleportAfterglowStartedAt >= 0 &&
-                now - teleportAfterglowStartedAt >= CapriTeleportFxPolicy.AfterglowMs)
-            {
-                teleportAfterglowStartedAt = -1;
-                UpdateAnimationCadence();
-            }
             TickCapriGravity(now);
             if (walk.Active)
             {
@@ -452,8 +444,6 @@ public sealed class AvatarForm : Form
             spriteAssets?.Dispose();
             capriVisualAssets?.Dispose();
             desktopAnimations?.Dispose();
-            teleportEffects?.Dispose();
-            teleportEffects = null;
             CloseTransitOverlay();
             spriteAssets = null;
             capriVisualAssets = null;
@@ -801,10 +791,7 @@ public sealed class AvatarForm : Form
         if (!transit.Active) return;
         float progress = transit.Progress(now);
         float eased = progress * progress * (3f - 2f * progress);
-        if (packId == "capri-desktop" &&
-            teleportEffects is { Available: true })
-            Opacity = 1.0; // keep VFX visible; own frame controls dissolve
-        else if (transit.Current is DockTransitSequence.Stage.SummonIn or
+        if (transit.Current is DockTransitSequence.Stage.SummonIn or
             DockTransitSequence.Stage.RecallIn)
             Opacity = Math.Clamp(0.02 + 0.98 * eased, 0.02, 1.0);
         else if (dockExit.Active && dockExit.Sample(now).Sprite is not null)
@@ -857,7 +844,6 @@ public sealed class AvatarForm : Form
     private void RecallAvatar()
     {
         StopScene();
-        teleportAfterglowStartedAt = -1;
         CancelDockHide();
         bool wasVisible = Visible;
         // Also covers recall from a user-dragged location: move while
@@ -1773,7 +1759,6 @@ public sealed class AvatarForm : Form
         }
         StopScene(false);
         StopWalk();
-        teleportAfterglowStartedAt = -1;
         sceneAfterFacing = lastFacingDirection;
         if (landingWindow != IntPtr.Zero && CompanionWindowSurfaces.TryBounds(landingWindow, out var ledge))
             sceneAfterFacing = CompanionScenePolicy.RestFacing(behaviorPreferences.WindowFacing(after),
@@ -2414,13 +2399,6 @@ public sealed class AvatarForm : Form
             {
                 Opacity = 1;
             }
-            else if (packId == "capri-desktop" &&
-                teleportEffects is { Available: true })
-            {
-                // Sprite-form transformation is drawn inside the avatar,
-                // so a window-level fade must not make the FX disappear.
-                Opacity = 1;
-            }
             else if (progress < .5f)
             {
                 // Native leave owns the artist's visual; non-native fades.
@@ -2460,8 +2438,6 @@ public sealed class AvatarForm : Form
                 }
                 string next = sceneAfterTeleport;
                 bool wasAmbient = sceneTeleportAmbient;
-                bool hadFx = sceneTeleportStyle != "off" &&
-                    teleportEffects is { Available: true };
                 CancelSceneTeleport();
                 if (next is "perch" or "laydown")
                     SetScenePose(next, seated: true,
@@ -2473,11 +2449,6 @@ public sealed class AvatarForm : Form
                 {
                     UpdateAnimationCadence();
                     Invalidate();
-                }
-                if (hadFx)
-                {
-                    teleportAfterglowStartedAt = now;
-                    UpdateAnimationCadence();
                 }
             }
         }
@@ -2768,7 +2739,6 @@ public sealed class AvatarForm : Form
     private void BeginDockHide(bool recall = false)
     {
         StopScene();
-        teleportAfterglowStartedAt = -1;
         StopWalk();
         if (!Visible || transit.Active || closing) return;
         var action = recall ? "recall" : "hide";
@@ -2863,14 +2833,7 @@ public sealed class AvatarForm : Form
             }
         }
         else
-        {
             Opacity = 1.0;
-            if ((stage is DockTransitSequence.Stage.SummonIn or
-                DockTransitSequence.Stage.RecallIn) &&
-                teleportEffects is { Available: true } &&
-                packId == "capri-desktop")
-                teleportAfterglowStartedAt = Environment.TickCount64;
-        }
         RefreshDock();
         UpdateAnimationCadence();
         Invalidate();
@@ -3290,7 +3253,6 @@ public sealed class AvatarForm : Form
         SpriteAssets? loaded = null;
         CapriVisualAssets? core = null;
         CapriDesktopAnimations? desktop = null;
-        CapriTeleportEffects? fxAssets = null;
         var report = "Missing Satou project root";
         if (root != null)
         {
@@ -3314,23 +3276,14 @@ public sealed class AvatarForm : Form
                     report += " | original Desktop animations available";
                 else
                     report += " | optional Desktop strips unavailable";
-                bool fxReady = CapriTeleportEffects.TryOpen(root,
-                    out fxAssets, out string fxDetails);
-                if (fxReady)
-                    report += $" | teleport disapires frames={fxAssets!.DisapiresFrameCount}";
-                else
-                    report += " | teleport disapires not ready: " + fxDetails;
             }
         }
         var old = spriteAssets;
         var oldCore = capriVisualAssets;
         var oldDesktop = desktopAnimations;
-        var oldFx = teleportEffects;
-        teleportAfterglowStartedAt = -1;
         spriteAssets = loaded;
         capriVisualAssets = core;
         desktopAnimations = desktop;
-        teleportEffects = fxAssets;
         spriteStatus = report;
         introStartedAt = reactionStartedAt = -1;
         desktopAnimationEpoch = Environment.TickCount64;
@@ -3338,7 +3291,6 @@ public sealed class AvatarForm : Form
         old?.Dispose();
         oldCore?.Dispose();
         oldDesktop?.Dispose();
-        oldFx?.Dispose();
         UpdateAnimationCadence();
         Invalidate();
     }
@@ -3353,7 +3305,6 @@ public sealed class AvatarForm : Form
         SpriteAssets? loaded = null;
         CapriVisualAssets? core = null;
         CapriDesktopAnimations? desktop = null;
-        CapriTeleportEffects? fxAssets = null;
         string report;
         if (id == AvatarPackStore.CorePackId)
         {
@@ -3371,22 +3322,13 @@ public sealed class AvatarForm : Form
                 report += " | original Desktop animations available";
             else
                 report += " | optional Desktop strips unavailable";
-            bool fxReady = CapriTeleportEffects.TryOpen(root,
-                out fxAssets, out string fxDetails);
-            if (fxReady)
-                report += $" | teleport disapires frames={fxAssets!.DisapiresFrameCount}";
-            else
-                report += " | teleport disapires not ready: " + fxDetails;
         }
         var old = spriteAssets;
         var oldCore = capriVisualAssets;
         var oldDesktop = desktopAnimations;
-        var oldFx = teleportEffects;
-        teleportAfterglowStartedAt = -1;
         spriteAssets = loaded;
         capriVisualAssets = core;
         desktopAnimations = desktop;
-        teleportEffects = fxAssets;
         introStartedAt = reactionStartedAt = -1;
         desktopAnimationEpoch = Environment.TickCount64;
         spriteStatus = report;
@@ -3396,7 +3338,6 @@ public sealed class AvatarForm : Form
         old?.Dispose();
         oldCore?.Dispose();
         oldDesktop?.Dispose();
-        oldFx?.Dispose();
         frame = 0;
         phaseStartedAt = Environment.TickCount64;
         UpdateAnimationCadence();
@@ -3467,8 +3408,7 @@ public sealed class AvatarForm : Form
             fps = Math.Max(fps, 6);
             cadencePhase = "speaking";
         }
-        if (sceneTeleportStartedAt >= 0 ||
-            teleportAfterglowStartedAt >= 0)
+        if (sceneTeleportStartedAt >= 0)
         {
             fps = 30;
             cadencePhase = "speaking";
@@ -4270,57 +4210,7 @@ public sealed class AvatarForm : Form
                 now - reactionStartedAt, avatarHeight));
         }
 
-        // V7.7.4: disapires.png is the only optional teleport sprite.
-        // Draw it behind the normal character without hiding the Capri
-        // idle/perch art or adding a foreground layer.
         bool painted = false;
-        CapriTeleportEffects? paintFx = packId == "capri-desktop" &&
-            teleportEffects is { Available: true } ? teleportEffects : null;
-        bool fxTransition = false, fxEntering = false;
-        float fxProgress = 0f;
-        long fxAfterAge = -1;
-        if (paintFx != null)
-        {
-            if (sceneTeleportStartedAt >= 0 && sceneTeleportStyle != "off")
-            {
-                long elapsed = Math.Max(0L, now - sceneTeleportStartedAt);
-                int duration = Math.Max(1, sceneTeleportDurationMs);
-                int half = Math.Max(1, duration / 2);
-                fxTransition = true;
-                fxEntering = elapsed >= half;
-                fxProgress = fxEntering
-                    ? Math.Clamp((elapsed - half) /
-                        (float)Math.Max(1, duration - half), 0f, 1f)
-                    : Math.Clamp(elapsed / (float)half, 0f, 1f);
-            }
-            else if (transit.Active)
-            {
-                fxTransition = true;
-                fxEntering = transit.Current is
-                    DockTransitSequence.Stage.SummonIn or
-                    DockTransitSequence.Stage.RecallIn;
-                fxProgress = transit.Progress(now);
-            }
-            else if (teleportAfterglowStartedAt >= 0)
-                fxAfterAge = Math.Max(0, now - teleportAfterglowStartedAt);
-            try
-            {
-                if (fxTransition)
-                    paintFx.DrawTransitionBack(g, fxProgress, fxEntering,
-                        avatarHeight, Width, Height);
-                else if (fxAfterAge >= 0)
-                    paintFx.DrawAfterglowBack(g, fxAfterAge,
-                        avatarHeight, Width, Height);
-            }
-            catch (Exception ex) when (ex is ArgumentException or
-                InvalidOperationException or OutOfMemoryException or
-                System.Runtime.InteropServices.ExternalException)
-            {
-                // Malformed optional art must not stop native avatar paint.
-                fxTransition = false;
-                fxAfterAge = -1;
-            }
-        }
 
         // S11-D2B: the optional CapriCore single-frame expression pack
         // supplements (never replaces) the original idle/speaking animation.
