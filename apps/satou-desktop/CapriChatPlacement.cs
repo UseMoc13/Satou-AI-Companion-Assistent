@@ -34,20 +34,52 @@ internal static class CapriChatPlacement
     // centered downward-pointing tail aimed at Capri. Near the top of a
     // monitor it drops BELOW the sprite rather than becoming a side panel.
     internal static Point Answer(Rectangle avatar, Size overlay,
-        Rectangle workArea)
+        Rectangle workArea) => Answer(avatar, overlay, workArea, Rectangle.Empty);
+
+    // Account for the separate 3-button hover bar. Near the taskbar BOTH
+    // surfaces otherwise choose the same space above Capri and overlap.
+    // First lift the bubble above the toolbar; if that is screen-clipped,
+    // place it beside the bar rather than painting through its controls.
+    internal static Point Answer(Rectangle avatar, Size overlay,
+        Rectangle workArea, Rectangle hoverReserved)
     {
         const int gap = 6;
+        int maxX = Math.Max(workArea.Left, workArea.Right - overlay.Width);
+        int maxY = Math.Max(workArea.Top, workArea.Bottom - overlay.Height);
         int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
-            workArea.Left, Math.Max(workArea.Left, workArea.Right - overlay.Width));
+            workArea.Left, maxX);
         int above = avatar.Top - overlay.Height - gap;
         int below = avatar.Bottom + gap;
         bool canAbove = above >= workArea.Top;
         bool canBelow = below + overlay.Height <= workArea.Bottom;
-        int preferredY = canAbove ? above : canBelow ? below :
-            Math.Clamp(above, workArea.Top,
-                Math.Max(workArea.Top, workArea.Bottom - overlay.Height));
-        int y = Math.Clamp(preferredY, workArea.Top,
-            Math.Max(workArea.Top, workArea.Bottom - overlay.Height));
-        return new Point(x, y);
+        int desiredY = canAbove ? above : canBelow ? below :
+            Math.Clamp(above, workArea.Top, maxY);
+        var result = new Point(x, Math.Clamp(desiredY, workArea.Top, maxY));
+
+        if (hoverReserved.IsEmpty ||
+            !new Rectangle(result, overlay).IntersectsWith(hoverReserved))
+            return result;
+
+        // Preserve above-avatar priority and keep a visible breathing gap.
+        int raised = hoverReserved.Top - overlay.Height - 10;
+        if (raised >= workArea.Top)
+            return new Point(x, raised);
+
+        int sideLeft = hoverReserved.Left - overlay.Width - 10;
+        int sideRight = hoverReserved.Right + 10;
+        if (sideLeft >= workArea.Left)
+            return new Point(sideLeft,
+                Math.Clamp(hoverReserved.Top - overlay.Height / 2,
+                    workArea.Top, maxY));
+        if (sideRight <= maxX)
+            return new Point(sideRight,
+                Math.Clamp(hoverReserved.Top - overlay.Height / 2,
+                    workArea.Top, maxY));
+
+        // Worst case, keep the bubble inside the work area without covering
+        // the hover bar as much as possible. A short screen may not fit both.
+        int fallbackY = Math.Clamp(hoverReserved.Bottom + 10,
+            workArea.Top, maxY);
+        return new Point(x, fallbackY);
     }
 }
