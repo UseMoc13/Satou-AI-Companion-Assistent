@@ -1,3 +1,31 @@
+## Avatar V7.7.3 — local form.png frames=0, detailed loader diagnostics (2026-11-25; owner Windows QA pending)
+
+The owner built V7.7.2 on Windows and observed a reproducible
+`[AVATAR FX] local form.png: found, frames=0; other/disapires.png:
+found, frames=12` with smoke failing on the real optional assets,
+although the desktop itself compiled. The supplied `form(2).png` was
+independently inspected: valid 2048×203 RGBA, eight 256×203 cells.
+The loader's previous silent `null` did not distinguish an altered
+local image, PNG decode error, rejected grid, linked directory or size
+constraint; the precise Windows-side reason was not visible.
+
+In branch `feature/s13-avatar-v7-7-3-form-loader-diagnostics`,
+the loader preserves the exact 8×1 source mapping, additionally
+accepts safely rescaled eight-cell *form-specific* strips, and exposes
+the exact per-image PNG dimensions, selected grid and any failure
+condition using a new backward-compatible `TryOpen(..., out details)`
+overload. Sprite status and desktop smoke now include explicit loader
+diagnostics. Synthetic tests cover scaled grids and malformed file
+diagnostics. Rendering order, topmost transitions, voice and owner-
+accepted V7.6 avatar physics remain unchanged.
+
+**Windows build/smoke/GUI tests pending.** The owner should provide
+the new `[AVATAR FX] load details:` line if form remains at zero
+rather than tweaking foreground opacity again. See
+`docs/S13_AVATAR_V7_7_3_FORM_LOADER_DIAGNOSTICS.md`.
+
+---
+
 ## Avatar V7.7.2 — form.png visible foreground during teleport (2026-11-25; owner Windows QA pending)
 
 Owner compiled V7.7.1 successfully and passed **498 Windows smoke tests**
