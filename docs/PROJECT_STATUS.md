@@ -1,3 +1,11 @@
+## S15 C6.2.2 — Night City All Chat resize/repaint stabilization (implemented; Windows QA pending)
+
+**Active branch:** `feature/s15-c6-2-2-nightcity-resize-repaint-stability`, built on C6.2.1. Owner screenshot shows repeated L-shaped diagonal border trails on All Chat → **Semua** when the window is enlarged. Source review identified the native clipped `RoundedPanel.Region` being recreated every resize with incomplete old-pixel clearing. C6.2.2 draws one current-size chamfer on an opaque cleared child surface, enables `ResizeRedraw` and final invalidation, invalidates the old/new dirty rectangle and introduces stateless geometry with regression smoke checks. Existing Single/Semua, Chat input, dark dock colors and accepted C5.7 speech-bubble geometry remain unchanged. **No model/provider, memory, voice, permission or settings JSON edits.**
+
+**QA status:** source-reviewed and committed, **not yet compiled/visually tested by the Windows owner**. The empty history text visible in the screenshot is the existing in-memory no-answer state and is separate from this graphics fix. Full details, safe checkout, validation matrix, recovery: [S15_C6_2_2_NIGHTCITY_RESIZE_REPAINT_STABILITY.md](S15_C6_2_2_NIGHTCITY_RESIZE_REPAINT_STABILITY.md). Last owner-provided numeric smoke remains C5.5 (586/0), C5.7 owner-accepted visually; later C6 stages remain Windows-QA-pending.
+
+---
+
 ## S15 C6.2.1 — All Chat Single / Semua answer toggle (implemented; Windows QA pending)
 
 **Current branch:** `feature/s15-c6-2-1-allchat-single-all-toggle`, based on C6.2. Capri All Chat now offers a small header button: **Semua** lists all assistant answers chronologically in the existing read-only scrollable viewer; **Single** restores a selected answer and the `< / >` page navigation. No user questions, input, submit controls or separate history database are introduced. UI uses the Night City dock palette; Chat mode, Satou theme, accepted C5.7 bubble, existing tool permission flow and draft handling are unchanged.
