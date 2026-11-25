@@ -9,10 +9,14 @@ namespace Satou.Desktop;
 internal sealed record ChatPreferences(string RevealMode, string SizeMode, int Width,
     int Height, int RevealSpeed, bool AutoOpenVoice, int AdaptiveMinHeight = 210,
     string VoiceOpenMode = "legacy", string ReopenMode = "keep",
-    int HoverHideSeconds = 2, int ChatHideSeconds = 25, int AnswerHideSeconds = 20,
-    int ComposerHideSeconds = 18)
+    int HoverHideSeconds = 2, int ChatHideSeconds = 25, int AnswerHideSeconds = 6,
+    int ComposerHideSeconds = 18, int AnswerHideRevision = 0)
 {
-    public static ChatPreferences Default => new("instant", "fixed", 450, 420, 18, true);
+    // Revision distinguishes pre-C4.3 saved defaults (20s) from explicitly
+    // configured values. New settings write revision 1; migrated legacy
+    // preferences keep all other Chat/voice fields untouched.
+    public static ChatPreferences Default => new("instant", "fixed",
+        450, 420, 18, true, AnswerHideRevision: 1);
     // Preserve the old checkbox setting when loading an S11-C6 file.
     [JsonIgnore]
     public string EffectiveVoiceOpenMode => VoiceOpenMode == "legacy"
@@ -26,7 +30,8 @@ internal sealed record ChatPreferences(string RevealMode, string SizeMode, int W
         && HoverHideSeconds is >= 1 and <= 15
         && ChatHideSeconds is >= 0 and <= 300
         && AnswerHideSeconds is >= 0 and <= 300
-        && ComposerHideSeconds is >= 0 and <= 300;
+        && ComposerHideSeconds is >= 0 and <= 300
+        && AnswerHideRevision is 0 or 1;
     private static string PathFor(string root) => Path.Combine(root, "workspace", "avatar", "chat-preferences.json");
     private static bool IsLink(string path) => (File.Exists(path) || Directory.Exists(path))
         && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
@@ -39,7 +44,19 @@ internal sealed record ChatPreferences(string RevealMode, string SizeMode, int W
             var file = PathFor(root);
             if (!File.Exists(file) || IsLink(file) || new FileInfo(file).Length > 4096) return Default;
             var value = JsonSerializer.Deserialize<ChatPreferences>(File.ReadAllText(file));
-            return value != null && value.Valid ? value : Default;
+            if (value is not { Valid: true }) return Default;
+            if (value.AnswerHideRevision == 0)
+            {
+                // Older builds saved 20 seconds even when the owner had not
+                // chosen a value. Migrate ONLY that old default; preserve a
+                // previously customized value, including 0 (never hide).
+                return value with {
+                    AnswerHideSeconds = value.AnswerHideSeconds == 20
+                        ? 6 : value.AnswerHideSeconds,
+                    AnswerHideRevision = 1
+                };
+            }
+            return value;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or ArgumentException)
         { return Default; }
