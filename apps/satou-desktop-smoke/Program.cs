@@ -1666,6 +1666,62 @@ try
         "older lip timing preferences migrate with dock animation enabled");
 
 
+    // V7.7: NO arrival.png/recall.png dependency. The two optional local
+    // assets are form.png and artist-spelled other/disapires.png.
+    Verify(CapriTeleportFxPolicy.GuessGrid(2880, 384) == (12, 1) &&
+           CapriTeleportFxPolicy.GuessGrid(928, 384) == (8, 1) &&
+           CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (4, 3) &&
+           CapriTeleportFxPolicy.GuessGrid(240, 384) == (1, 1) &&
+           CapriTeleportFxPolicy.GuessGrid(0, 0) == (0, 0),
+           "form/disapires support common horizontal, 4x3 and single-frame PNG layouts");
+    Verify(CapriTeleportFxPolicy.Frame(12, 0f, false) == 0 &&
+           CapriTeleportFxPolicy.Frame(12, 0f, true) == 11 &&
+           CapriTeleportFxPolicy.Frame(12, .5f, false) == 6 &&
+           CapriTeleportFxPolicy.Frame(12, .5f, true) == 5 &&
+           CapriTeleportFxPolicy.Frame(12, 1f, true) == 0 &&
+           CapriTeleportFxPolicy.AfterglowMs is >= 200 and <= 600,
+           "teleport uses native form frames forward then reverse during arrival/afterglow");
+
+    string visualAssets = Path.Combine(root, "workspace", "avatar",
+        "packs", "capri-desktop", "third_party", "capri-desktop", "assets");
+    Verify(!CapriTeleportEffects.TryOpen(root, out var noFx) && noFx == null,
+           "absent optional teleport assets do not block the ordinary sprite fallback");
+    Directory.CreateDirectory(Path.Combine(visualAssets, "sprites"));
+    Directory.CreateDirectory(Path.Combine(visualAssets, "other"));
+    using (var testForm = new Bitmap(240, 384))
+    {
+        using (var brush = Graphics.FromImage(testForm))
+            brush.Clear(Color.Magenta);
+        testForm.Save(Path.Combine(visualAssets, "sprites", "form.png"),
+            System.Drawing.Imaging.ImageFormat.Png);
+    }
+    using (var testDisapires = new Bitmap(160, 180))
+    {
+        using (var brush = Graphics.FromImage(testDisapires))
+            brush.Clear(Color.Lime);
+        testDisapires.Save(Path.Combine(visualAssets, "other", "disapires.png"),
+            System.Drawing.Imaging.ImageFormat.Png);
+    }
+    bool assetsLoaded = CapriTeleportEffects.TryOpen(root, out var localFx);
+    bool rendered = false;
+    if (localFx != null)
+    {
+        using (localFx)
+        using (var sample = new Bitmap(320, 400))
+        using (var graphics = Graphics.FromImage(sample))
+        {
+            graphics.Clear(Color.Transparent);
+            rendered = localFx.HasForm && localFx.HasDisappears &&
+                localFx.Available &&
+                localFx.DrawTransition(graphics, .4f, false, 200, 320, 400) &&
+                sample.GetPixel(160, 250).A > 0;
+            localFx.DrawAfterglow(graphics, 100, 200, 320, 400);
+            rendered = rendered && sample.GetPixel(160, 250).A > 0;
+        }
+    }
+    Verify(assetsLoaded && rendered,
+        "synthetic local form+disapires load, draw and reversed residual work without network");
+
     // S11-D2B6: reusable teleport FX policy and no-flash timeline.
     var fxDefaults = BehaviorPreferences.Default;
     Verify(fxDefaults.TransitCapriStyle == "electric" &&
