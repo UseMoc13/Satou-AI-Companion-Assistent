@@ -20,9 +20,11 @@ internal static class CapriRandomTeleportPolicy
         CompanionScenePolicy.Weighted(sample,
             ("idle", p.SceneLandingIdle),
             ("floating", p.SceneLandingFloating),
-            ("perch", hasPerch && (p.SceneTeleportToWindows ||
+            ("perch", hasPerch && (p.SceneWindowPerch &&
+                p.SceneTeleportToWindows ||
                 p.SceneTeleportToTaskbar) ? p.SceneLandingPerch : 0),
-            ("laydown", hasLaydown && (p.SceneTeleportToWindows ||
+            ("laydown", hasLaydown && (p.SceneWindowPerch &&
+                p.SceneTeleportToWindows ||
                 p.SceneTeleportToTaskbar) ? p.SceneLandingLaydown : 0),
             ("sleep", p.SceneLandingSleep),
             ("dance", p.SceneLandingDance),
