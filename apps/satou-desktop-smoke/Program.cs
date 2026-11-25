@@ -339,6 +339,18 @@ Verify(dockFirst && dockSecond &&
        !CapriDockSeatPolicy.RecentlyMoved(-1, 1200),
        "moving dock keeps its local seat and suppresses transient overlap");
 
+Verify(CapriDockSeatPolicy.ValidRecallLanding("dock") &&
+       CapriDockSeatPolicy.ValidRecallLanding("float") &&
+       CapriDockSeatPolicy.ValidRecallLanding("legacy") &&
+       !CapriDockSeatPolicy.ValidRecallLanding("teleport-script") &&
+       CapriDockSeatPolicy.TryRecallDockSeat(oldDock, dockMonitor,
+           dockActor, 230, out Point recallSeat) &&
+       recallSeat.Y == firstDockSeat.Y &&
+       recallSeat.X != int.MinValue &&
+       !CapriDockSeatPolicy.TryRecallDockSeat(
+           Rectangle.Empty, dockMonitor, dockActor, 230, out _),
+       "recall dock landing is geometry-gated and modes are strictly validated");
+
 Verify(CapriDropContactPolicy.OnDesktopIcon(
            new Rectangle(40, 30, 70, 90),
            new Rectangle(300, 300, 50, 50), new Point(65, 50)) &&
@@ -1004,6 +1016,20 @@ try
     var defaultBehavior = BehaviorPreferences.Load(root);
     Verify(defaultBehavior == BehaviorPreferences.Default,
         "missing behavior preferences use safe visual defaults");
+    Verify(defaultBehavior.CapriRecallLanding == "dock" &&
+        (defaultBehavior with { CapriRecallLanding = "float" }).Valid &&
+        (defaultBehavior with { CapriRecallLanding = "legacy" }).Valid &&
+        !(defaultBehavior with { CapriRecallLanding = "invalid" }).Valid,
+        "Capri Recall defaults to dock and validates floating/legacy modes");
+    var floatingRecall = defaultBehavior with { CapriRecallLanding = "float" };
+    Verify(BehaviorPreferences.Save(root, floatingRecall) &&
+        BehaviorPreferences.Load(root) == floatingRecall,
+        "recall landing choice persists across restart");
+    File.WriteAllText(BehaviorPreferences.PathFor(root),
+        File.ReadAllText(BehaviorPreferences.PathFor(root)).Replace(
+            ",\\"CapriRecallLanding\\":\\"float\\"", ""));
+    Verify(BehaviorPreferences.Load(root).CapriRecallLanding == "dock",
+        "old avatar preferences default new recall landing to dock");
     var customizedBehavior = defaultBehavior with {
         EnableReactions = true, EnableClickReactions = false, EnableBlink = false
     };
