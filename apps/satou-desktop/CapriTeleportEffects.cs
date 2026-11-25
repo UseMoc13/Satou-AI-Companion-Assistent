@@ -21,6 +21,29 @@ internal static class CapriTeleportFxPolicy
         return reversed ? frames - 1 - index : index;
     }
 
+    // Optional calibration for artist-specific sheets where the native
+    // frame grid cannot be inferred from dimensions. Example: "8x1".
+    // Invalid values fall back to Auto; never allow out-of-bounds crops.
+    internal static (int Columns, int Rows) ChooseGrid(int width, int height,
+        string? overrideGrid)
+    {
+        if (!string.IsNullOrWhiteSpace(overrideGrid))
+        {
+            string[] parts = overrideGrid.Trim().ToLowerInvariant()
+                .Split('x', StringSplitOptions.TrimEntries);
+            if (parts.Length == 2 &&
+                int.TryParse(parts[0], out int columns) &&
+                int.TryParse(parts[1], out int rows) &&
+                columns is >= 1 and <= 60 && rows is >= 1 and <= 12 &&
+                columns * rows <= 120 &&
+                width % columns == 0 && height % rows == 0 &&
+                width / columns is >= 16 and <= 4096 &&
+                height / rows is >= 16 and <= 4096)
+                return (columns, rows);
+        }
+        return GuessGrid(width, height);
+    }
+
     internal static (int Columns, int Rows) GuessGrid(int width, int height)
     {
         if (width <= 0 || height <= 0) return (0, 0);
@@ -51,11 +74,11 @@ internal sealed class CapriTeleportEffects : IDisposable
         internal int CellWidth => Bitmap.Width / Columns;
         internal int CellHeight => Bitmap.Height / Rows;
 
-        internal Artwork(Bitmap bitmap)
+        internal Artwork(Bitmap bitmap, string? layout)
         {
             Bitmap = bitmap;
-            (Columns, Rows) = CapriTeleportFxPolicy.GuessGrid(
-                bitmap.Width, bitmap.Height);
+            (Columns, Rows) = CapriTeleportFxPolicy.ChooseGrid(
+                bitmap.Width, bitmap.Height, layout);
         }
 
         internal Rectangle Cell(int index)
@@ -88,9 +111,11 @@ internal sealed class CapriTeleportEffects : IDisposable
             var baseDir = Path.Combine(projectRoot, "workspace", "avatar",
                 "packs", "capri-desktop", "third_party", "capri-desktop", "assets");
             if (LinkedDirectory(baseDir)) return false;
-            var form = Open(Path.Combine(baseDir, "sprites", "form.png"));
+            var form = Open(Path.Combine(baseDir, "sprites", "form.png"),
+                Environment.GetEnvironmentVariable("SATOU_CAPRI_FORM_GRID"));
             // Artist's exact filename: disapires.png (not disappears.png).
-            var disappears = Open(Path.Combine(baseDir, "other", "disapires.png"));
+            var disappears = Open(Path.Combine(baseDir, "other", "disapires.png"),
+                Environment.GetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID"));
             if (form == null && disappears == null) return false;
             effect = new CapriTeleportEffects(form, disappears);
             return true;
@@ -114,7 +139,7 @@ internal sealed class CapriTeleportEffects : IDisposable
         return false;
     }
 
-    private static Artwork? Open(string path)
+    private static Artwork? Open(string path, string? layout)
     {
         try
         {
@@ -142,7 +167,7 @@ internal sealed class CapriTeleportEffects : IDisposable
             if (corner.A == 255 && corner.R == 0 &&
                 corner.G == 0 && corner.B == 0)
                 bitmap.MakeTransparent(Color.Black);
-            return new Artwork(bitmap);
+            return new Artwork(bitmap, layout);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
                                    or ArgumentException or OutOfMemoryException
