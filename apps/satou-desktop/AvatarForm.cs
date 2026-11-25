@@ -2475,7 +2475,10 @@ public sealed class AvatarForm : Form
             (scenePose == "idle" && !capriGravity.Falling) ||
             ((scenePose is "perch" or "laydown") && sceneSeated);
         bool canPlay = companionEnabled && CapriPhysicsActive &&
-            behaviorPreferences.CapriMicroGlitchEnabled && Visible &&
+            (behaviorPreferences.CapriMicroGlitchEnabled ||
+             (behaviorPreferences.SceneRandomEvents &&
+              (behaviorPreferences.SceneIdleGlitchEnabled ||
+               behaviorPreferences.SceneWeightGlitch > 0))) && Visible &&
             !closing && !dragging && !walk.Active && !transit.Active &&
             !dockExit.Active && voicePhase == "idle" &&
             motionMode != "static" && sceneTeleportStartedAt < 0 &&
@@ -2485,6 +2488,13 @@ public sealed class AvatarForm : Form
         {
             microGlitchStartedAt = -1;
             microGlitchClip = "";
+            nextMicroGlitchAt = long.MaxValue;
+            return;
+        }
+        // The random-event glitch uses the same overlay state even when
+        // independent micro glitch is disabled. Do not schedule micro rolls.
+        if (!behaviorPreferences.CapriMicroGlitchEnabled)
+        {
             nextMicroGlitchAt = long.MaxValue;
             return;
         }
