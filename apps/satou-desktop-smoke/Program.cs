@@ -102,6 +102,29 @@ Verify(answerAbove.Y + bubbleSize.Height + 6 == 430 &&
        answerBelow.Y == 223 + 6 &&
        answerAbove.X == 276,
        "speech bubble prefers above centered on Capri, falls below near top");
+// When the hover bar must sit above Capri near the taskbar, the
+// speech bubble must rise above it rather than cover Chat/All/Mic.
+var visualNearTaskbar = new Rectangle(850, 930, 120, 92);
+var hoveringBar = new Rectangle(
+    CapriChatPlacement.Hover(visualNearTaskbar, hoverSize, hoverArea),
+    hoverSize);
+var raisedBubble = CapriChatPlacement.Answer(visualNearTaskbar,
+    bubbleSize, hoverArea, hoveringBar);
+Verify(!new Rectangle(raisedBubble, bubbleSize).IntersectsWith(hoveringBar) &&
+       raisedBubble.Y + bubbleSize.Height + 10 == hoveringBar.Top,
+       "speech bubble rises above the hover toolbar near taskbar");
+
+// When there isn't enough room above either overlay, move the bubble
+// to an available side rather than painting through the toolbar.
+var tallVisual = new Rectangle(900, 75, 100, 940);
+var hoverNearScreenTop = new Rectangle(
+    CapriChatPlacement.Hover(tallVisual, hoverSize, hoverArea),
+    hoverSize);
+var sideBubble = CapriChatPlacement.Answer(tallVisual,
+    bubbleSize, hoverArea, hoverNearScreenTop);
+Verify(!new Rectangle(sideBubble, bubbleSize).IntersectsWith(hoverNearScreenTop) &&
+       sideBubble.X >= hoverArea.Left && sideBubble.Y >= hoverArea.Top,
+       "speech bubble avoids hover buttons even when no vertical space exists");
 var answerRightEdge = CapriChatPlacement.Answer(
     new Rectangle(1900, 330, 50, 100), new Size(250, 132), hoverArea);
 Verify(answerRightEdge.X >= hoverArea.Left &&
