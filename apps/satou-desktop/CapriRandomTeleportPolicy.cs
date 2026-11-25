@@ -16,7 +16,8 @@ internal static class CapriRandomTeleportPolicy
     }
 
     internal static string Landing(BehaviorPreferences p,
-        bool hasPerch, bool hasLaydown, double sample) =>
+        bool hasPerch, bool hasLaydown, double sample,
+        bool hasSleep = true, bool hasDance = true, bool hasGlitch = true) =>
         CompanionScenePolicy.Weighted(sample,
             ("idle", p.SceneLandingIdle),
             ("floating", p.SceneLandingFloating),
@@ -26,9 +27,9 @@ internal static class CapriRandomTeleportPolicy
             ("laydown", hasLaydown && (p.SceneWindowPerch &&
                 p.SceneTeleportToWindows ||
                 p.SceneTeleportToTaskbar) ? p.SceneLandingLaydown : 0),
-            ("sleep", p.SceneLandingSleep),
-            ("dance", p.SceneLandingDance),
-            ("glitch", p.SceneLandingGlitch));
+            ("sleep", hasSleep ? p.SceneLandingSleep : 0),
+            ("dance", hasDance ? p.SceneLandingDance : 0),
+            ("glitch", hasGlitch ? p.SceneLandingGlitch : 0));
 
     internal static bool CanRest(bool windows, bool taskbar) =>
         windows || taskbar;
