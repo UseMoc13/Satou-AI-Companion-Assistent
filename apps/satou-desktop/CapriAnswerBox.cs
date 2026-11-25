@@ -5,18 +5,21 @@ using System.Windows.Forms;
 
 namespace Satou.Desktop;
 
-// Read-only presentation of the same turn kept by ChatPanel. No independent
-// chat log, tool permission state, transport, or capture of keyboard focus.
+// C4.1: compact, bounded speech bubble, not a scrollable chat window.
+// ChatPanel still owns every question, answer, preview and tool decision.
 internal sealed class CapriAnswerBox : Form
 {
     private readonly DockVisualStyle theme;
-    private readonly Label header;
-    private readonly TextBox answer;
+    private readonly Font messageFont = new("Segoe UI", 9f);
+    private readonly Font expandFont = new("Segoe UI Symbol", 10f, FontStyle.Bold);
+    private readonly Button expand;
     private readonly System.Windows.Forms.Timer expiry = new() { Interval = 400 };
     private readonly Action openHistory;
     private long finalAt = -1;
     private bool final;
     private int hideSeconds;
+    private bool tailUp;
+    private string shownText = "";
     protected override bool ShowWithoutActivation => true;
 
     internal CapriAnswerBox(string dockTheme, int answerHideSeconds,
@@ -26,88 +29,63 @@ internal sealed class CapriAnswerBox : Form
         openHistory = showAllChat;
         theme = DockVisualStyle.ForTheme(
             dockTheme is "capricorn" or "cyberchip" ? dockTheme : "capricorn");
-        Text = "Capri Answer";
+        Text = "Capri Speech Bubble";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(CapriAnswerBubblePolicy.MinWidth,
+            CapriAnswerBubblePolicy.MinHeight);
         BackColor = theme.ShellBase;
         ForeColor = theme.Text;
-        ClientSize = new Size(278, 214);
-        Padding = new Padding(13, 10, 13, 14);
-        AutoScaleMode = AutoScaleMode.Dpi;
         SetStyle(ControlStyles.AllPaintingInWmPaint |
             ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint |
             ControlStyles.ResizeRedraw, true);
 
-        var layout = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2,
-            BackColor = theme.ShellBase, Padding = Padding.Empty,
-            Margin = Padding.Empty
-        };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 28));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 28));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        Controls.Add(layout);
-
-        header = new Label {
-            Text = "CAPRI  //  REPLY", Dock = DockStyle.Fill,
-            TextAlign = ContentAlignment.MiddleLeft,
-            Font = new Font("Segoe UI", 8f, FontStyle.Bold),
-            ForeColor = theme.RailPrimary,
-            BackColor = theme.ShellBase
-        };
-        layout.Controls.Add(header, 0, 0);
-        var history = new Button {
-            Text = "≡", Dock = DockStyle.Fill,
-            Font = new Font("Segoe UI Symbol", 11f, FontStyle.Bold),
-            FlatStyle = FlatStyle.Flat, TabStop = false,
+        expand = new Button {
+            Text = "↗", AccessibleName = "Perluas jawaban di semua chat",
+            FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false,
             BackColor = theme.ButtonFill, ForeColor = theme.Text,
-            Cursor = Cursors.Hand, AccessibleName = "Buka semua chat",
-            Margin = new Padding(2, 1, 2, 1)
+            Font = expandFont, Cursor = Cursors.Hand,
+            Size = new Size(24, 21), TabStop = false, Visible = false
         };
-        history.FlatAppearance.BorderSize = 0;
-        history.FlatAppearance.MouseOverBackColor = theme.ButtonHover;
-        history.Click += (_, _) => openHistory();
-        layout.Controls.Add(history, 1, 0);
+        expand.FlatAppearance.BorderSize = 0;
+        expand.FlatAppearance.MouseOverBackColor = theme.ButtonHover;
+        expand.Click += (_, _) => openHistory();
+        Controls.Add(expand);
 
-        answer = new TextBox {
-            Dock = DockStyle.Fill, Multiline = true, ReadOnly = true,
-            BorderStyle = BorderStyle.None, TabStop = false,
-            ScrollBars = ScrollBars.Vertical,
-            Font = new Font("Segoe UI", 9.5f),
-            ForeColor = theme.Text, BackColor = theme.ShellBase,
-            Text = "", AccessibleName = "Jawaban terbaru Capri",
-            Margin = new Padding(2, 5, 2, 0)
-        };
-        layout.SetColumnSpan(answer, 2);
-        layout.Controls.Add(answer, 0, 1);
         expiry.Tick += (_, _) => {
             if (CapriAnswerVisibilityPolicy.ShouldHide(
                 Visible, final, finalAt, Environment.TickCount64,
-                hideSeconds, Bounds.Contains(Control.MousePosition))) Hide();
+                hideSeconds, Bounds.Contains(Control.MousePosition)))
+                Hide();
         };
         expiry.Start();
-        Resize += (_, _) => Round();
-        Round();
+        Resize += (_, _) => UpdateShape();
+        UpdateShape();
     }
 
     internal void ApplyAnswer(string text, bool completed, bool isError,
         int autoHideSeconds)
     {
         hideSeconds = Math.Clamp(autoHideSeconds, 0, 300);
-        // Keep text selected and manually scrollable; display no HTML/scripts.
-        var displayed = text.Length > 5000 ? text[..5000] : text;
-        if (answer.Text != displayed)
-        {
-            answer.Text = displayed;
-            answer.SelectionStart = 0;
-            answer.SelectionLength = 0;
-            answer.ScrollToCaret();
-        }
-        header.Text = isError ? "CAPRI  //  NOTICE" :
-            completed ? "CAPRI  //  REPLY" : "CAPRI  //  TYPING";
+        // During streaming, the latest incoming words replace earlier ones
+        // once the bubble reaches its cap. After completion, show the start
+        // with an ellipsis and offer the full history via expand.
+        var fit = CapriAnswerBubblePolicy.Measure(
+            text, (value, width) => TextRenderer.MeasureText(
+                value, messageFont, new Size(Math.Max(1, width), 10000),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
+                TextFormatFlags.NoPadding).Height, !completed);
+        shownText = fit.Text;
+        if (Size != fit.Size) ClientSize = fit.Size;
+        expand.Visible = fit.Overflow;
+        expand.AccessibleDescription = isError
+            ? "Perluas pemberitahuan Capri" : "Lihat teks lengkap";
+        PositionExpand();
+        Invalidate();
+
         if (!completed)
         {
             final = false;
@@ -120,10 +98,23 @@ internal sealed class CapriAnswerBox : Form
         }
     }
 
+    private void PositionExpand()
+    {
+        expand.Location = new Point(Width - expand.Width - 10,
+            Height - CapriAnswerBubblePolicy.TailHeight - expand.Height - 5 +
+            (tailUp ? CapriAnswerBubblePolicy.TailHeight : 0));
+    }
+
     internal void Follow(Rectangle visibleSprite, Rectangle workArea)
     {
-        Point target = CapriChatPlacement.Answer(visibleSprite, Size, workArea);
-        if (Location != target) Location = target;
+        var location = CapriChatPlacement.Answer(visibleSprite, Size, workArea);
+        bool shouldPointUp = location.Y >= visibleSprite.Bottom;
+        if (tailUp != shouldPointUp)
+        {
+            tailUp = shouldPointUp;
+            UpdateShape();
+        }
+        if (Location != location) Location = location;
     }
 
     internal void ShowAnswerNear(Rectangle visibleSprite, Rectangle workArea, Form owner)
@@ -132,40 +123,76 @@ internal sealed class CapriAnswerBox : Form
         if (!Visible) Show(owner);
     }
 
-    private static GraphicsPath Shape(Rectangle r, int corner)
+    private GraphicsPath BubbleShape()
     {
-        var path = new GraphicsPath();
-        path.AddPolygon(new[] {
-            new Point(r.Left + corner, r.Top),
-            new Point(r.Right - corner, r.Top),
-            new Point(r.Right, r.Top + corner),
-            new Point(r.Right, r.Bottom - corner),
-            new Point(r.Right - corner, r.Bottom),
-            new Point(r.Left + corner, r.Bottom),
-            new Point(r.Left, r.Bottom - corner),
-            new Point(r.Left, r.Top + corner)
-        });
-        return path;
+        // Square with small chamfered corners and one integrated 14px
+        // pointer. The tail always faces the Capri visual silhouette.
+        int w = Math.Max(2, Width - 1), h = Math.Max(2, Height - 1);
+        const int cut = 8, tailHalf = 10;
+        int center = w / 2;
+        int top = tailUp ? CapriAnswerBubblePolicy.TailHeight : 0;
+        int bottom = tailUp ? h : h - CapriAnswerBubblePolicy.TailHeight;
+        var points = new System.Collections.Generic.List<Point> {
+            new(cut, top),
+        };
+        if (tailUp)
+        {
+            points.Add(new(center - tailHalf, top));
+            points.Add(new(center, 0));
+            points.Add(new(center + tailHalf, top));
+        }
+        points.Add(new(w - cut, top));
+        points.Add(new(w, top + cut));
+        points.Add(new(w, bottom - cut));
+        points.Add(new(w - cut, bottom));
+        if (!tailUp)
+        {
+            points.Add(new(center + tailHalf, bottom));
+            points.Add(new(center, h));
+            points.Add(new(center - tailHalf, bottom));
+        }
+        points.Add(new(cut, bottom));
+        points.Add(new(0, bottom - cut));
+        points.Add(new(0, top + cut));
+        var shape = new GraphicsPath();
+        shape.AddPolygon(points.ToArray());
+        return shape;
     }
 
-    private void Round()
+    private void UpdateShape()
     {
-        if (Width <= 2 || Height <= 2) return;
-        using var shape = Shape(new Rectangle(0, 0, Width, Height), 11);
+        if (Width < 2 || Height < 2) return;
+        using var shape = BubbleShape();
         var old = Region;
         Region = new Region(shape);
         old?.Dispose();
+        PositionExpand();
+        Invalidate();
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
         e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-        using var outline = new Pen(theme.Border, 1f);
-        using var rail = new Pen(theme.RailPrimary, 2f);
-        using var shape = Shape(new Rectangle(0, 0, Width - 1, Height - 1), 11);
-        e.Graphics.DrawPath(outline, shape);
-        e.Graphics.DrawLine(rail, 14, 4, Width - 15, 4);
+        using var shape = BubbleShape();
+        using var fill = new SolidBrush(theme.ShellBase);
+        using var border = new Pen(theme.Border, 1f);
+        using var rail = new Pen(theme.RailPrimary, 1.6f);
+        e.Graphics.FillPath(fill, shape);
+        e.Graphics.DrawPath(border, shape);
+        int top = tailUp ? CapriAnswerBubblePolicy.TailHeight : 0;
+        e.Graphics.DrawLine(rail, 12, top + 3, Width - 13, top + 3);
+
+        var textArea = new Rectangle(12, top + 10,
+            Math.Max(1, Width - CapriAnswerBubblePolicy.HorizontalPadding),
+            Math.Max(1, Height - CapriAnswerBubblePolicy.TailHeight -
+                CapriAnswerBubblePolicy.VerticalPadding -
+                (expand.Visible ? CapriAnswerBubblePolicy.ExpandRowHeight : 0)));
+        TextRenderer.DrawText(e.Graphics, shownText, messageFont,
+            textArea, theme.Text, TextFormatFlags.Top |
+            TextFormatFlags.Left | TextFormatFlags.WordBreak |
+            TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding |
+            TextFormatFlags.EndEllipsis);
     }
 
     protected override void Dispose(bool disposing)
@@ -174,8 +201,8 @@ internal sealed class CapriAnswerBox : Form
         {
             expiry.Stop();
             expiry.Dispose();
-            answer.Font.Dispose();
-            header.Font.Dispose();
+            messageFont.Dispose();
+            expandFont.Dispose();
         }
         base.Dispose(disposing);
     }
