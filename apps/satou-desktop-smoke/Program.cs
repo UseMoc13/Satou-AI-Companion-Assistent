@@ -505,9 +505,9 @@ Verify(CapriMicroGlitchPolicy.SelectClip("perch", false,
            glitchPrefs, .1, .1) == "",
        "regular and blink effects use weighted selection without losing native pose");
 Verify(CapriPerchFacingPolicy.SourceStandingGlitch(
-           "idle_blink_glitch", -1, _ => true) == "idle_blink_glitch_flipped" &&
+           "idle_blink_glitch", 1, _ => true) == "idle_blink_glitch_flipped" &&
        CapriPerchFacingPolicy.SourceStandingGlitch(
-           "idle_blink_glitch_flipped", 1, _ => true) == "idle_blink_glitch" &&
+           "idle_blink_glitch_flipped", -1, _ => true) == "idle_blink_glitch" &&
        CapriPerchFacingPolicy.SourceClip(
            "laydown_glitch_flipped", 1, _ => true) == "laydown_glitch" &&
        CapriPerchFacingPolicy.SourceClip(
