@@ -19,6 +19,19 @@ internal static class CapriAnswerBubblePolicy
 
     internal readonly record struct Fit(Size Size, string Text, bool Overflow);
 
+    // A tab is attached iff it crosses the bubble body's bottom edge.
+    // Keeping the geometry pure makes the click region smoke-testable.
+    internal static Rectangle ConnectedExpandTab(Size window, int sideTailInset)
+    {
+        if (window.Width < 50 || window.Height <= FooterHeight)
+            return Rectangle.Empty;
+        int bodyBottom = window.Height - FooterHeight;
+        int x = Math.Max(0, window.Width - 40 - Math.Max(0, sideTailInset));
+        int y = Math.Max(0, bodyBottom - 7);
+        return new Rectangle(x, y, Math.Min(36, window.Width - x),
+            Math.Min(window.Height - y, FooterHeight + 7));
+    }
+
     // Show only the most recently produced paragraph. Keep complete text in
     // ChatPanel: this is a presentation-only projection, not history pruning.
     internal static string LatestParagraph(string? source)
