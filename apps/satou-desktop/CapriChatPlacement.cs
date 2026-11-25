@@ -12,12 +12,12 @@ internal static class CapriChatPlacement
     // (the avatar window contains transparent sprite margins).
     // Composer preserves its independent gap parameter.
     internal static Point Hover(Rectangle avatar, Size overlay, Rectangle workArea,
-        int gap = 12)
+        int gap = 12, int aboveInset = 9)
     {
         int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
             workArea.Left, Math.Max(workArea.Left, workArea.Right - overlay.Width));
         int below = avatar.Bottom + gap;
-        int above = avatar.Top - overlay.Height + (gap == 12 ? 9 : -gap);
+        int above = avatar.Top - overlay.Height + aboveInset;
         bool canBelow = below + overlay.Height <= workArea.Bottom;
         bool canAbove = above >= workArea.Top;
         int preferred = canBelow ? below : canAbove ? above :
@@ -28,7 +28,7 @@ internal static class CapriChatPlacement
     }
 
     internal static Point Composer(Rectangle avatar, Size overlay,
-        Rectangle workArea) => Hover(avatar, overlay, workArea, 12);
+        Rectangle workArea) => Hover(avatar, overlay, workArea, 12, -12);
 
     internal static Point Answer(Rectangle avatar, Size overlay,
         Rectangle workArea)
