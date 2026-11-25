@@ -503,11 +503,25 @@ public sealed class AvatarForm : Form
             Bounds, mirror, out var visual) ? visual : Bounds;
     }
 
-    private Rectangle ReservedCapriHover(Rectangle visual, Rectangle workArea)
+    private Rectangle ActiveCapriOverlayReservation() =>
+        CapriOverlayReservationPolicy.Active(
+            capriHoverBar?.Bounds ?? Rectangle.Empty,
+            capriHoverBar is { Visible: true },
+            capriComposer?.Bounds ?? Rectangle.Empty,
+            capriComposer is { Visible: true });
+
+    private void FollowCapriAnswerBubble()
     {
-        var size = capriHoverBar?.Size ?? new Size(126, 38);
-        return new Rectangle(CapriChatPlacement.Hover(visual, size, workArea),
-            size);
+        if (capriAnswerBox is not { Visible: true }) return;
+        if (packId != "capri-desktop" || !Visible || dragging ||
+            sceneTeleportStartedAt >= 0 || chatPanel?.Visible == true)
+        {
+            capriAnswerBox.Hide();
+            return;
+        }
+        capriAnswerBox.Follow(HoverVisualBounds(),
+            Screen.FromControl(this).WorkingArea,
+            ActiveCapriOverlayReservation());
     }
 
     private void ShowRememberedCapriAnswer()
@@ -524,24 +538,15 @@ public sealed class AvatarForm : Form
         var visual = HoverVisualBounds();
         var screen = Screen.FromControl(this).WorkingArea;
         capriAnswerBox.ShowAnswerNear(visual, screen,
-            (Form?)dock ?? this, ReservedCapriHover(visual, screen));
+            (Form?)dock ?? this, ActiveCapriOverlayReservation());
     }
 
     private void TickCapriHover()
     {
         if (closing || IsDisposed || !IsHandleCreated) return;
-        if (capriAnswerBox is { Visible: true })
-        {
-            if (packId == "capri-desktop" && Visible && !dragging &&
-                sceneTeleportStartedAt < 0 && chatPanel?.Visible != true)
-            {
-                var visual = HoverVisualBounds();
-                var screen = Screen.FromControl(this).WorkingArea;
-                capriAnswerBox.Follow(visual, screen,
-                    ReservedCapriHover(visual, screen));
-            }
-            else capriAnswerBox.Hide();
-        }
+        // Update answer position AFTER visibility changes below, not before.
+        // The composer and hover bar alternate; a hidden bar must never
+        // reserve phantom space and keep the bubble too high.
         if (capriComposer is { Visible: true })
         {
             capriHoverWasOnAvatar = false;
@@ -549,6 +554,7 @@ public sealed class AvatarForm : Form
             if (Visible && !dragging && sceneTeleportStartedAt < 0)
                 capriComposer.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
             else capriComposer.Hide();
+            FollowCapriAnswerBubble();
             return;
         }
         bool eligible = packId == "capri-desktop" && Visible &&
@@ -562,6 +568,7 @@ public sealed class AvatarForm : Form
         {
             capriHoverWasOnAvatar = false;
             if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
+            FollowCapriAnswerBubble();
             return;
         }
         var pointer = Control.MousePosition;
@@ -585,6 +592,11 @@ public sealed class AvatarForm : Form
         else if (capriHoverBar?.Visible == true &&
             now - capriHoverLastAt >= (chatPanel?.Preferences.HoverHideSeconds ?? 2) * 1000L)
             capriHoverBar.Hide();
+
+        // After the toolbar appears/disappears, lift or lower the bubble
+        // using only visible overlay bounds. Keeps the original speech tail
+        // aligned to the same visible Capri sprite silhouette.
+        FollowCapriAnswerBubble();
     }
 
     private void OpenAllChatPanel()
@@ -627,7 +639,7 @@ public sealed class AvatarForm : Form
         var visual = HoverVisualBounds();
         var screen = Screen.FromControl(this).WorkingArea;
         capriAnswerBox.ShowAnswerNear(visual, screen, (Form?)dock ?? this,
-            ReservedCapriHover(visual, screen));
+            ActiveCapriOverlayReservation());
     }
 
     private bool SubmitCapriQuick(string message)
