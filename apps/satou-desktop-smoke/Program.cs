@@ -104,8 +104,16 @@ var chatTimeouts = ChatPreferences.Default with {
 };
 Verify(chatTimeouts.HoverHideSeconds == 3 &&
        chatTimeouts.ChatHideSeconds == 25 &&
-       chatTimeouts.AnswerHideSeconds == 20,
-       "Capri overlay timeout preferences remain independent");
+       chatTimeouts.AnswerHideSeconds == 20 &&
+       chatTimeouts.ComposerHideSeconds == 18,
+       "Capri hover, composer, chat and answer hide durations stay independent");
+Verify((ChatPreferences.Default with { ComposerHideSeconds = 0 }).ComposerHideSeconds == 0 &&
+       CapriChatPlacement.Composer(visualIdle, new Size(350, 60),
+           hoverArea).Y == visualIdle.Bottom + 12 &&
+       CapriChatPlacement.Composer(
+           new Rectangle(900, 970, 58, 65), new Size(350, 60),
+           hoverArea).Y == 898,
+       "quick composer prefers below, flips above near taskbar, 0 disables auto-hide");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
