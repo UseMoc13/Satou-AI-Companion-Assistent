@@ -294,7 +294,7 @@ var customLong = CapriAnswerBubblePolicy.Measure(new string('x', 300),
     maxHeight: compactPreference.BubbleMaxHeight);
 Verify(customShort.Size == new Size(190, 68) &&
        !customShort.Overflow &&
-       customLong.Size == new Size(320, 170) && customLong.Overflow,
+       customLong.Size == new Size(320, 160) && customLong.Overflow,
        "C5.1 custom bubble sizing changes only visual bounds and still truncates");
 var belowPreferred = CapriChatPlacement.Answer(visualIdle,
     customShort.Size, hoverArea, Rectangle.Empty,
@@ -421,10 +421,12 @@ var reducedSideTab = CapriAnswerBubblePolicy.ConnectedExpandTab(
 var reducedDownTailTab = CapriAnswerBubblePolicy.ConnectedExpandTab(
     new Size(250, 140), 0, CapriAnswerBubblePolicy.TailHeight);
 int compactBodyBottom = 140 - CapriAnswerBubblePolicy.FooterHeight;
-Verify(CapriAnswerBubblePolicy.VerticalPadding == 12 &&
+Verify(CapriAnswerBubblePolicy.VerticalPadding == 18 &&
+       CapriAnswerBubblePolicy.TextTopPadding == 10 &&
+       CapriAnswerBubblePolicy.TextBottomPadding == 8 &&
        CapriAnswerBubblePolicy.FooterHeight == 18 &&
-       tightlyFittedTwoLines.Size.Height == 58 &&
-       tightlyFittedThreeLines.Size.Height == 74 &&
+       tightlyFittedTwoLines.Size.Height == 64 &&
+       tightlyFittedThreeLines.Size.Height == 80 &&
        !tightlyFittedTwoLines.Overflow &&
        reducedTab.Width == 26 && reducedTab.Height == 24 &&
        reducedTab.Top == compactBodyBottom - 6 &&
@@ -435,6 +437,34 @@ Verify(CapriAnswerBubblePolicy.VerticalPadding == 12 &&
        reducedSideTab.Right <= 250 &&
        reducedSideTab.Left < reducedTab.Left,
        "C5.6 tight body spacing and a smaller tab attached to the painted bubble edge");
+
+// C5.7: painting and measurement share a 10px top / 8px bottom
+// inset. Truncated text must not inherit the former 18px internal
+// expand row; footer is already OUTSIDE the bubble body.
+int SyntheticLineHeight(string value, int width) =>
+    ((value.Length + 13) / 14) * 16;
+var clippedCompact = CapriAnswerBubblePolicy.Measure(
+    new string('q', 300), SyntheticLineHeight,
+    minWidth: 168, maxWidth: 250, minHeight: 58, maxHeight: 132);
+int clippedPaintHeight = SyntheticLineHeight(
+    clippedCompact.Text, 250 - CapriAnswerBubblePolicy.HorizontalPadding);
+var exactExpanded = CapriAnswerBubblePolicy.Measure(
+    "Paragraf", (value, width) => 64,
+    minWidth: 340, maxWidth: 600,
+    minHeight: 68, maxHeight: 430, expanded: true);
+Verify(clippedCompact.Overflow &&
+       clippedCompact.Size.Height < 132 &&
+       clippedCompact.Size.Height ==
+           clippedPaintHeight +
+           CapriAnswerBubblePolicy.VerticalPadding +
+           CapriAnswerBubblePolicy.TailHeight &&
+       exactExpanded.Size.Height == 64 +
+           CapriAnswerBubblePolicy.VerticalPadding +
+           CapriAnswerBubblePolicy.TailHeight &&
+       CapriAnswerBubblePolicy.VerticalPadding ==
+           CapriAnswerBubblePolicy.TextTopPadding +
+           CapriAnswerBubblePolicy.TextBottomPadding,
+       "C5.7 balanced bottom padding with or without expand, including truncated and expanded text");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
