@@ -101,6 +101,9 @@ public sealed class AvatarForm : Form
     private long sequence;
     private bool closing;
     private ChatPanel? chatPanel;
+    private CapriHoverBar? capriHoverBar;
+    private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
+    private long capriHoverLastAt;
     private SettingsForm? settingsPanel;
     private CompanionDock? dock;
     private DockPreferences dockPrefs = DockPreferences.Default;
@@ -307,6 +310,8 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision);
+        capriHoverTimer.Tick += (_, _) => TickCapriHover();
+        capriHoverTimer.Start();
         characterSwitchWatchdog.Tick += (_, _) => {
             characterSwitchWatchdog.Stop();
             if (pendingCharacterSwitch == null) return;
@@ -442,6 +447,9 @@ public sealed class AvatarForm : Form
             emoteMenu?.Dispose();
             surfaceHint.Dispose();
             CancelSceneTeleport();
+            capriHoverTimer.Stop();
+            capriHoverTimer.Dispose();
+            capriHoverBar?.Dispose();
             windowFollowTimer.Dispose();
             animation.Dispose();
             dock?.Dispose();
@@ -459,6 +467,52 @@ public sealed class AvatarForm : Form
             capriVisualAssets = null;
             desktopAnimations = null;
         };
+    }
+
+    private void TickCapriHover()
+    {
+        if (closing || IsDisposed || !IsHandleCreated) return;
+        bool eligible = packId == "capri-desktop" && Visible &&
+            !dragging && Opacity > 0.1 && !transit.Active &&
+            !dockExit.Active && sceneTeleportStartedAt < 0 &&
+            radialMenu?.Visible != true && categoryMenu?.Visible != true &&
+            settingsPanel?.Visible != true;
+        if (!eligible)
+        {
+            if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
+            return;
+        }
+        var pointer = Control.MousePosition;
+        bool onAvatar = Bounds.Contains(pointer);
+        bool onBar = capriHoverBar is { Visible: true } &&
+            capriHoverBar.Bounds.Contains(pointer);
+        long now = Environment.TickCount64;
+        if (onAvatar || onBar)
+        {
+            capriHoverLastAt = now;
+            if (capriHoverBar == null || capriHoverBar.IsDisposed)
+                capriHoverBar = new CapriHoverBar(
+                    OpenChatPanel, OpenAllChatPanel, OpenMicHint);
+            capriHoverBar.Follow(Bounds, Screen.FromControl(this).WorkingArea);
+            if (!capriHoverBar.Visible) capriHoverBar.Show(dock ?? this);
+        }
+        else if (capriHoverBar?.Visible == true &&
+            now - capriHoverLastAt >= (chatPanel?.Preferences.HoverHideSeconds ?? 2) * 1000L)
+            capriHoverBar.Hide();
+    }
+
+    private void OpenAllChatPanel()
+    {
+        if (chatPanel == null || chatPanel.IsDisposed) return;
+        chatPanel.ShowAllNear(this, owner: dock);
+        capriHoverBar?.Hide();
+    }
+
+    private void OpenMicHint()
+    {
+        // Python owns F9 voice recording. Never synthesize OS keypresses.
+        ShowSurfaceHint("Mic: gunakan F9 di terminal Satou (bridge tombol menyusul).");
+        capriHoverBar?.Hide();
     }
 
     private void OpenChatPanel()
