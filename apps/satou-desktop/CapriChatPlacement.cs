@@ -30,16 +30,15 @@ internal static class CapriChatPlacement
     internal static Point Composer(Rectangle avatar, Size overlay,
         Rectangle workArea) => Hover(avatar, overlay, workArea, 12, -12);
 
-    // C4.1 square speech bubble sits ABOVE the visual sprite, with the
-    // centered downward-pointing tail aimed at Capri. Near the top of a
-    // monitor it drops BELOW the sprite rather than becoming a side panel.
+    // C5.2: never cover Capri just because the preferred vertical edge is
+    // blocked. Prefer ABOVE, then a fully-fitting LEFT/RIGHT side bubble,
+    // and use BELOW only when neither side is available. Explicit "below"
+    // setting reverses vertical preference but still gets side fallback.
+    // Coordinates refer to visible sprite-alpha bounds, not the form HWND.
     internal static Point Answer(Rectangle avatar, Size overlay,
-        Rectangle workArea) => Answer(avatar, overlay, workArea, Rectangle.Empty);
+        Rectangle workArea) => Answer(avatar, overlay, workArea,
+            Rectangle.Empty);
 
-    // Account for the separate 3-button hover bar. Near the taskbar BOTH
-    // surfaces otherwise choose the same space above Capri and overlap.
-    // First lift the bubble above the toolbar; if that is screen-clipped,
-    // place it beside the bar rather than painting through its controls.
     internal static Point Answer(Rectangle avatar, Size overlay,
         Rectangle workArea, Rectangle hoverReserved) =>
         Answer(avatar, overlay, workArea, hoverReserved, "above", 6);
@@ -51,43 +50,97 @@ internal static class CapriChatPlacement
         gap = Math.Clamp(gap, 2, 30);
         int maxX = Math.Max(workArea.Left, workArea.Right - overlay.Width);
         int maxY = Math.Max(workArea.Top, workArea.Bottom - overlay.Height);
-        int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
-            workArea.Left, maxX);
+        int centerX = avatar.Left + (avatar.Width - overlay.Width) / 2;
+        int centerY = avatar.Top + (avatar.Height - overlay.Height) / 2;
+        int x = Math.Clamp(centerX, workArea.Left, maxX);
         int above = avatar.Top - overlay.Height - gap;
         int below = avatar.Bottom + gap;
         bool canAbove = above >= workArea.Top;
         bool canBelow = below + overlay.Height <= workArea.Bottom;
-        int desiredY = preferredSide == "below"
-            ? (canBelow ? below : canAbove ? above
-                : Math.Clamp(below, workArea.Top, maxY))
-            : (canAbove ? above : canBelow ? below
-                : Math.Clamp(above, workArea.Top, maxY));
-        var result = new Point(x, Math.Clamp(desiredY, workArea.Top, maxY));
 
-        if (hoverReserved.IsEmpty ||
-            !new Rectangle(result, overlay).IntersectsWith(hoverReserved))
-            return result;
+        bool Clear(Point point) =>
+            hoverReserved.IsEmpty ||
+            !new Rectangle(point, overlay).IntersectsWith(hoverReserved);
 
-        // Preserve above-avatar priority and keep a visible breathing gap.
-        int raised = hoverReserved.Top - overlay.Height - 10;
-        if (raised >= workArea.Top)
-            return new Point(x, raised);
+        // Side placement requires the WHOLE bubble to fit, horizontally and
+        // vertically. Avoid placing an "almost fitting" bubble on top of
+        // Capri. Default to left; use right when the left edge is blocked.
+        bool TrySide(out Point side)
+        {
+            int y = Math.Clamp(centerY, workArea.Top, maxY);
+            int left = avatar.Left - overlay.Width - gap;
+            int right = avatar.Right + gap;
+            var leftPoint = new Point(left, y);
+            var rightPoint = new Point(right, y);
+            if (left >= workArea.Left && Clear(leftPoint))
+            {
+                side = leftPoint;
+                return true;
+            }
+            if (right <= maxX && Clear(rightPoint))
+            {
+                side = rightPoint;
+                return true;
+            }
+            side = Point.Empty;
+            return false;
+        }
 
-        int sideLeft = hoverReserved.Left - overlay.Width - 10;
-        int sideRight = hoverReserved.Right + 10;
-        if (sideLeft >= workArea.Left)
-            return new Point(sideLeft,
-                Math.Clamp(hoverReserved.Top - overlay.Height / 2,
-                    workArea.Top, maxY));
-        if (sideRight <= maxX)
-            return new Point(sideRight,
-                Math.Clamp(hoverReserved.Top - overlay.Height / 2,
-                    workArea.Top, maxY));
+        bool wantBelow = preferredSide == "below";
+        int primaryY = wantBelow ? below : above;
+        int alternateY = wantBelow ? above : below;
+        bool primaryFits = wantBelow ? canBelow : canAbove;
+        bool alternateFits = wantBelow ? canAbove : canBelow;
+        if (primaryFits)
+        {
+            var primary = new Point(x, primaryY);
+            if (Clear(primary)) return primary;
 
-        // Worst case, keep the bubble inside the work area without covering
-        // the hover bar as much as possible. A short screen may not fit both.
-        int fallbackY = Math.Clamp(hoverReserved.Bottom + 10,
+            // A toolbar/composer above Capri often shares the bubble's
+            // position. Lift the bubble above that control first, retaining
+            // the accepted C4.4 raise/lower behavior near taskbar.
+            if (!wantBelow && !hoverReserved.IsEmpty)
+            {
+                int raised = hoverReserved.Top - overlay.Height - 10;
+                if (raised >= workArea.Top)
+                {
+                    var higher = new Point(x, raised);
+                    if (Clear(higher)) return higher;
+                }
+            }
+        }
+
+        // If the avatar is at the top edge, first use a left/right speech
+        // bubble instead of dropping it beneath (or onto) the body.
+        if (TrySide(out var lateral)) return lateral;
+
+        // Only after both sides fail, use the alternate vertical placement.
+        if (alternateFits)
+        {
+            var alternate = new Point(x, alternateY);
+            if (Clear(alternate)) return alternate;
+        }
+
+        // A user-specified 'below' can be blocked by a hover bar too.
+        // The remaining vertical space or nearby side still wins over
+        // drawing through the controls.
+        if (canAbove)
+        {
+            int raised = hoverReserved.Top - overlay.Height - 10;
+            if (!hoverReserved.IsEmpty && raised >= workArea.Top)
+            {
+                var lifted = new Point(x, raised);
+                if (Clear(lifted)) return lifted;
+            }
+        }
+
+        // Unavoidably constrained monitor: choose a clamped position that
+        // minimizes coverage. Geometry never escapes the work area.
+        var final = new Point(x,
+            Math.Clamp(primaryY, workArea.Top, maxY));
+        if (Clear(final)) return final;
+        int afterOverlay = Math.Clamp(hoverReserved.Bottom + 10,
             workArea.Top, maxY);
-        return new Point(x, fallbackY);
+        return new Point(x, afterOverlay);
     }
 }
