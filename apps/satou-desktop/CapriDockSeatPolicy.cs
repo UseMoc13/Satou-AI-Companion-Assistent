@@ -8,6 +8,19 @@ namespace Satou.Desktop;
 // Capri, or moves Capri toward a random new point on the dock.
 internal static class CapriDockSeatPolicy
 {
+    // "dock" falls back to floating if the perch clip or dock support
+    // is unavailable. "legacy" preserves the old falling behavior.
+    internal static bool ValidRecallLanding(string? mode) =>
+        mode is "dock" or "float" or "legacy";
+
+    internal static bool TryRecallDockSeat(Rectangle dockBounds,
+        Rectangle monitor, Size actor, int perchHeight, out Point location)
+    {
+        int center = dockBounds.Left + dockBounds.Width / 2;
+        return CapriLandingGeometry.TrySeat(dockBounds, monitor, actor,
+            perchHeight, center, out location);
+    }
+
     internal static int LocalCenterX(Rectangle support, Point seatedLocation,
         int actorWidth) => seatedLocation.X + actorWidth / 2 - support.Left;
 
