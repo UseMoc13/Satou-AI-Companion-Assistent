@@ -115,9 +115,6 @@ internal sealed class CapriAnswerBox : Form
             maxWidth: appearance.BubbleMaxWidth,
             minHeight: appearance.BubbleMinHeight,
             maxHeight: appearance.BubbleMaxHeight);
-            maxWidth: appearance.BubbleMaxWidth,
-            minHeight: appearance.BubbleMinHeight,
-            maxHeight: appearance.BubbleMaxHeight);
         shownText = fit.Text;
         if (ClientSize != fit.Size) ClientSize = fit.Size;
         expand.Visible = fit.Overflow;
