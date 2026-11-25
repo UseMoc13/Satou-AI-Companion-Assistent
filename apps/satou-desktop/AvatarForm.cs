@@ -864,7 +864,8 @@ public sealed class AvatarForm : Form
         // cannot support Capri, prefer a stable float to an invalid seat.
         bool wantsDockSeat = packId == "capri-desktop" &&
             behaviorPreferences.CapriRecallLanding == "dock-seat";
-        bool useDockSeat = wantsDockSeat && TryRecallDockSeat(out Point dockLanding);
+        Point dockLanding = Point.Empty;
+        bool useDockSeat = wantsDockSeat && TryRecallDockSeat(out dockLanding);
         StopScene();
         CancelDockHide();
         bool wasVisible = Visible;
