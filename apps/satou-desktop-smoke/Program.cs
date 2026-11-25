@@ -22,9 +22,11 @@ var upper = new Point(500, 25);
 var monitor = new Rectangle(0, 0, 1920, 1080);
 var avatar = new Size(120, 210);
 Verify(!gravity.Release(upper, avatar, monitor, 1000, .99) &&
-       gravity.Falling, "first upper release normally falls");
+       gravity.Falling && gravity.FallStartedAt == 1000,
+       "first upper release starts dangle timeline while falling");
 int initialFeet = 25 + avatar.Height - 7;
 Verify(gravity.NextFeet(1090, initialFeet) > initialFeet &&
+       gravity.FallStartedAt == 1000 &&
        gravity.RecentlyReleased(1100) &&
        !gravity.RecentlyReleased(1600),
        "gravity accelerates and tracks a bounded new-release contact window");
