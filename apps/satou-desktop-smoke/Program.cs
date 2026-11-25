@@ -54,6 +54,27 @@ Verify(SettingsPageRegistry.Group("Capri Pose", true) == "CAPRI AVATAR" &&
     "navigation is compact, grouped and ordered per character");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
+// Mouse-down suspension must be reversible even for a zero-pixel click.
+var clickFloating = new CapriGravityMotion();
+clickFloating.LockFloating();
+clickFloating.Suspend();
+clickFloating.RestoreAfterStationaryPress(true, false, 1000);
+Verify(clickFloating.Floating && !clickFloating.Falling &&
+       CapriShadowStyle.ShowModernIdle(true, clickFloating.Floating,
+           false, false, true, true, false),
+       "stationary click restores floating lock and shadow eligibility");
+var clickFalling = new CapriGravityMotion();
+clickFalling.BeginFall(100);
+clickFalling.Suspend();
+clickFalling.RestoreAfterStationaryPress(false, true, 200);
+Verify(clickFalling.Falling && !clickFalling.Floating,
+       "stationary click restores falling physics");
+var clickLanded = new CapriGravityMotion();
+clickLanded.Suspend();
+clickLanded.RestoreAfterStationaryPress(false, false, 200);
+Verify(!clickLanded.Falling && !clickLanded.Floating,
+       "stationary click keeps landed avatar grounded");
+
 var gravity = new CapriGravityMotion();
 var upper = new Point(500, 25);
 var monitor = new Rectangle(0, 0, 1920, 1080);
