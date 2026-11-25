@@ -1772,21 +1772,22 @@ public sealed class AvatarForm : Form
         // Do not always prefer a window: otherwise taskbar landings are
         // nearly impossible whenever a valid app is open.
         bool windowsFirst = sceneRandom.Next(2) == 0;
-        bool TryWindow() => useWindows &&
+        if (windowsFirst && useWindows &&
+            CompanionWindowSurfaces.TryFindVisibleWindow(screen, Size,
+                PoseHeight(pose), out targetWindow, out target, Location,
+                PoseOffset(pose, false), sceneRandom,
+                behaviorPreferences.WindowInset(pose)))
+            return true;
+        if (useTaskbar &&
+            CompanionWindowSurfaces.TryTaskbar(screen, Size, PoseHeight(pose),
+                out target, Location, lying: pose == "laydown",
+                offset: PoseOffset(pose, true), random: sceneRandom))
+            return true;
+        return !windowsFirst && useWindows &&
             CompanionWindowSurfaces.TryFindVisibleWindow(screen, Size,
                 PoseHeight(pose), out targetWindow, out target, Location,
                 PoseOffset(pose, false), sceneRandom,
                 behaviorPreferences.WindowInset(pose));
-        bool TryBar() => useTaskbar &&
-            CompanionWindowSurfaces.TryTaskbar(screen, Size, PoseHeight(pose),
-                out target, Location, lying: pose == "laydown",
-                offset: PoseOffset(pose, true), random: sceneRandom);
-        if (windowsFirst)
-        {
-            if (TryWindow() || TryBar()) return true;
-        }
-        else if (TryBar() || TryWindow()) return true;
-        return false;
     }
 
     private void BeginRandomSceneTeleport(bool ambient = false,
