@@ -18,13 +18,16 @@ namespace Satou.Desktop;
 /// </summary>
 internal sealed class SettingsForm : Form
 {
-    private static readonly Color Background = Color.FromArgb(22, 24, 29);
-    private static readonly Color Surface = Color.FromArgb(31, 34, 41);
-    private static readonly Color Sidebar = Color.FromArgb(26, 29, 35);
-    private static readonly Color Border = Color.FromArgb(49, 54, 65);
-    private static readonly Color Foreground = Color.FromArgb(238, 240, 245);
-    private static readonly Color Muted = Color.FromArgb(157, 164, 179);
-    private static readonly Color Accent = Color.FromArgb(190, 206, 245);
+    private readonly SettingsVisualTheme theme;
+    private Color Background => theme.Background;
+    private Color Surface => theme.Surface;
+    private Color Sidebar => theme.Sidebar;
+    private Color Border => theme.Border;
+    private Color Foreground => theme.Foreground;
+    private Color Muted => theme.Muted;
+    private Color Accent => theme.Accent;
+    internal string SettingsPackId { get; }
+
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
@@ -337,6 +340,8 @@ internal sealed class SettingsForm : Form
         getMotionMode = getMotion;
         setMotionMode = setMotion;
         getPack = currentPack;
+        SettingsPackId = currentPack();
+        theme = SettingsVisualTheme.ForPack(SettingsPackId);
         selectPack = onPack;
         requestCharacterSwitch = onCharacterSwitch;
         requestStudio = onStudio;
@@ -359,41 +364,43 @@ internal sealed class SettingsForm : Form
         previewEmote = onPreviewEmote;
         initialValues = SafeEnvSettings.Read(root);
 
-        Text = "Satou · Settings";
+        Text = theme.Title + " · Settings";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(660, 490);
-        Size = new Size(820, 650);
+        MinimumSize = new Size(720, 520);
+        Size = new Size(960, 690);
         BackColor = Background;
         ForeColor = Foreground;
-        Font = new Font("Segoe UI", 10f);
+        Font = new Font("Segoe UI", 8.5f);
 
         var shell = new TableLayoutPanel {
             Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
             BackColor = Background, Margin = Padding.Empty,
         };
-        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 164));
+        shell.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 188));
         shell.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         shell.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         var navigation = new FlowLayoutPanel {
             Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown,
-            WrapContents = false, AutoScroll = true, Padding = new Padding(12, 20, 12, 12), BackColor = Sidebar,
+            WrapContents = false, AutoScroll = true, Padding = new Padding(12, 18, 12, 12), BackColor = Sidebar,
         };
         navigation.Controls.Add(new Label {
-            Text = "Satou", Width = 136, Height = 30, ForeColor = Foreground,
-            Font = new Font("Segoe UI", 15f, FontStyle.Bold), Margin = Padding.Empty,
+            Text = theme.Title, Width = 158, Height = 31, ForeColor = Accent,
+            Font = new Font("Segoe UI", 13f, FontStyle.Bold), Margin = Padding.Empty,
         });
         navigation.Controls.Add(new Label {
-            Text = "Settings", Width = 136, Height = 32, ForeColor = Muted, Margin = new Padding(0, 0, 0, 14),
+            Text = theme.Subtitle, Width = 158, Height = 35, ForeColor = Muted,
+            Font = new Font("Segoe UI", 7f), Margin = new Padding(0, 0, 0, 12),
         });
         var content = new Panel { Dock = DockStyle.Fill, BackColor = Background, Margin = Padding.Empty };
         var pages = new List<(Panel Page, Button Button)>();
+        string currentGroup = "";
         void SelectPage(int index)
         {
             for (int i = 0; i < pages.Count; i++)
             {
                 var item = pages[i];
                 item.Page.Visible = i == index;
-                item.Button.BackColor = i == index ? Surface : Sidebar;
+                item.Button.BackColor = i == index ? theme.Selection : Sidebar;
                 item.Button.ForeColor = i == index ? Accent : Muted;
             }
             pages[index].Page.BringToFront();
@@ -402,12 +409,32 @@ internal sealed class SettingsForm : Form
         }
         void AddPage(Panel page)
         {
+            if (!SettingsPageRegistry.Visible(page.Name, theme.IsCapri))
+            {
+                page.Dispose();
+                return;
+            }
+            string group = SettingsPageRegistry.Group(page.Name, theme.IsCapri);
+            if (group != currentGroup)
+            {
+                currentGroup = group;
+                navigation.Controls.Add(new Label {
+                    Text = group, Width = 158, Height = 28, ForeColor = Muted,
+                    Font = new Font("Segoe UI", 7f, FontStyle.Bold),
+                    TextAlign = ContentAlignment.BottomLeft,
+                    Margin = new Padding(8, 9, 0, 4)
+                });
+            }
             int index = pages.Count;
             var button = new Button {
-                Text = page.Name, Width = 136, Height = 40, FlatStyle = FlatStyle.Flat,
-                TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(12, 0, 0, 0),
-                Margin = new Padding(0, 0, 0, 4), ForeColor = Muted,
-                BackColor = Sidebar, Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+                Text = SettingsPageRegistry.Label(page.Name),
+                Width = 158, Height = 32, FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 8.4f),
+                TextAlign = ContentAlignment.MiddleLeft,
+                Padding = new Padding(10, 0, 0, 0),
+                Margin = new Padding(0, 0, 0, 3), ForeColor = Muted,
+                BackColor = Sidebar, Cursor = Cursors.Hand,
+                UseVisualStyleBackColor = false,
             };
             button.FlatAppearance.BorderSize = 0;
             button.FlatAppearance.MouseOverBackColor = Surface;
@@ -1978,7 +2005,7 @@ internal sealed class SettingsForm : Form
         return new Panel { Name = text, BackColor = Background, ForeColor = Foreground, Padding = Padding.Empty };
     }
 
-    private static FlowLayoutPanel Stack(Panel page)
+    private FlowLayoutPanel Stack(Panel page)
     {
         var panel = new FlowLayoutPanel
         {
@@ -2024,21 +2051,21 @@ internal sealed class SettingsForm : Form
         return panel;
     }
 
-    private static Label TextLine(string text, int height, bool heading = false)
+    private Label TextLine(string text, int height, bool heading = false)
     {
         return new Label
         {
             Text = text, Width = 570, Height = height,
             AutoEllipsis = false,
             ForeColor = heading ? Foreground : Muted,
-            Font = new Font("Segoe UI", heading ? 11f : 9.5f,
+            Font = new Font("Segoe UI", heading ? 10f : 8.2f,
                             heading ? FontStyle.Bold : FontStyle.Regular),
             TextAlign = ContentAlignment.MiddleLeft,
             Margin = new Padding(0, 0, 0, 6),
         };
     }
 
-    private static Button MakeButton(string name, EventHandler handler)
+    private Button MakeButton(string name, EventHandler handler)
     {
         var result = new Button
         {
@@ -2053,12 +2080,12 @@ internal sealed class SettingsForm : Form
         return result;
     }
 
-    private static ComboBox MakeChoice(string[] items, int selected)
+    private ComboBox MakeChoice(string[] items, int selected)
     {
         var box = new ComboBox {
             Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList,
             BackColor = Surface, ForeColor = Foreground, FlatStyle = FlatStyle.Flat,
-            DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 26, IntegralHeight = true,
+            DrawMode = DrawMode.OwnerDrawFixed, ItemHeight = 23, IntegralHeight = true,
         };
         box.Items.AddRange(items);
         box.SelectedIndex = selected;
@@ -2076,7 +2103,7 @@ internal sealed class SettingsForm : Form
         return box;
     }
 
-    private static Control SettingRow(string label, string detail, Control editor, int height = 64)
+    private Control SettingRow(string label, string detail, Control editor, int height = 64)
     {
         var row = new TableLayoutPanel {
             Width = 560, Height = height, ColumnCount = 2, RowCount = 1,
@@ -2090,9 +2117,9 @@ internal sealed class SettingsForm : Form
             Margin = new Padding(0, 0, 10, 0), BackColor = Surface };
         copy.RowStyles.Add(new RowStyle(SizeType.Absolute, 22));
         copy.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        copy.Controls.Add(new Label { Text = label, Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+        copy.Controls.Add(new Label { Text = label, Font = new Font("Segoe UI", 8.7f, FontStyle.Bold),
             ForeColor = Foreground, Dock = DockStyle.Fill, Margin = Padding.Empty, TextAlign = ContentAlignment.MiddleLeft }, 0, 0);
-        copy.Controls.Add(new Label { Text = detail, Font = new Font("Segoe UI", 8.5f), ForeColor = Muted,
+        copy.Controls.Add(new Label { Text = detail, Font = new Font("Segoe UI", 7.7f), ForeColor = Muted,
             Dock = DockStyle.Fill, Margin = Padding.Empty }, 0, 1);
         var host = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, BackColor = Surface };
         editor.Anchor = AnchorStyles.Left | AnchorStyles.Right;
