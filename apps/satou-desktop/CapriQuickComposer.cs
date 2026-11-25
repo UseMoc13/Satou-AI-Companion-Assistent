@@ -32,36 +32,31 @@ internal sealed class CapriQuickComposer : Form
         ShowInTaskbar = false;
         TopMost = true;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(350, 60);
+        ClientSize = new Size(290, 46);
         BackColor = colors.ShellBase;
         ForeColor = colors.Text;
-        Padding = new Padding(12, 12, 12, 10);
+        Padding = new Padding(10, 9, 10, 8);
         SetStyle(ControlStyles.AllPaintingInWmPaint |
             ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
 
         var row = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1,
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
             Margin = Padding.Empty, Padding = Padding.Empty,
             BackColor = colors.ShellBase
         };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 37));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 37));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 28));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 38));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(row);
 
-        var slash = Button("/", "Tool lokal dan slash palette", () => {
-            Touch();
-            openSlash();
-        });
-        row.Controls.Add(slash, 0, 0);
+        // One right-hand action only. Enter sends; Escape closes.
+        // The slash button reuses the existing ChatPanel tool palette.
         editor = new TextBox {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
             BackColor = colors.NamePlate, ForeColor = colors.Text,
-            Font = new Font("Segoe UI", 10f),
-            MaxLength = 500, Margin = new Padding(5, 10, 5, 0),
-            PlaceholderText = "Tanya Capri...",
+            Font = new Font("Segoe UI", 9f),
+            MaxLength = 500, Margin = new Padding(6, 8, 4, 0),
+            PlaceholderText = "Ketik ke Capri...",
             AccessibleName = "Pertanyaan singkat untuk Capri"
         };
         editor.TextChanged += (_, _) => Touch();
@@ -76,9 +71,12 @@ internal sealed class CapriQuickComposer : Form
                 Submit();
             }
         };
-        row.Controls.Add(editor, 1, 0);
-        row.Controls.Add(Button("↑", "Kirim pesan", Submit), 2, 0);
-        row.Controls.Add(Button("×", "Tutup input", Hide), 3, 0);
+        row.Controls.Add(editor, 0, 0);
+        var slash = Button("/", "Tool lokal dan slash palette", () => {
+            Touch();
+            openSlash();
+        });
+        row.Controls.Add(slash, 1, 0);
 
         idle.Tick += (_, _) => {
             if (!Visible || timeoutSeconds <= 0) return;
@@ -99,8 +97,8 @@ internal sealed class CapriQuickComposer : Form
             Text = text, Dock = DockStyle.Fill,
             FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false,
             BackColor = colors.ButtonFill, ForeColor = colors.Text,
-            Font = new Font("Segoe UI Symbol", 11f, FontStyle.Bold),
-            Margin = new Padding(2, 1, 2, 1), Cursor = Cursors.Hand,
+            Font = new Font("Segoe UI", 10f, FontStyle.Bold),
+            Margin = new Padding(2, 2, 2, 2), Cursor = Cursors.Hand,
             AccessibleName = hint, TabStop = true
         };
         b.FlatAppearance.BorderSize = 1;
