@@ -8,7 +8,8 @@ namespace Satou.Desktop;
 // Visual preferences only; never store transcripts, AI credentials or permissions.
 internal sealed record ChatPreferences(string RevealMode, string SizeMode, int Width,
     int Height, int RevealSpeed, bool AutoOpenVoice, int AdaptiveMinHeight = 210,
-    string VoiceOpenMode = "legacy", string ReopenMode = "keep")
+    string VoiceOpenMode = "legacy", string ReopenMode = "keep",
+    int HoverHideSeconds = 2, int ChatHideSeconds = 25, int AnswerHideSeconds = 20)
 {
     public static ChatPreferences Default => new("instant", "fixed", 450, 420, 18, true);
     // Preserve the old checkbox setting when loading an S11-C6 file.
@@ -20,7 +21,10 @@ internal sealed record ChatPreferences(string RevealMode, string SizeMode, int W
         && Height is >= 180 and <= 900 && RevealSpeed is >= 5 and <= 60
         && AdaptiveMinHeight is >= 180 and <= 900
         && VoiceOpenMode is ("legacy" or "recording" or "answer" or "manual")
-        && ReopenMode is ("keep" or "blank" or "clear");
+        && ReopenMode is ("keep" or "blank" or "clear")
+        && HoverHideSeconds is >= 1 and <= 15
+        && ChatHideSeconds is >= 0 and <= 300
+        && AnswerHideSeconds is >= 0 and <= 300;
     private static string PathFor(string root) => Path.Combine(root, "workspace", "avatar", "chat-preferences.json");
     private static bool IsLink(string path) => (File.Exists(path) || Directory.Exists(path))
         && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
