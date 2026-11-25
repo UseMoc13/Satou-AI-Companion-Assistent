@@ -504,7 +504,7 @@ public sealed class AvatarForm : Form
         if (capriAnswerBox is { Visible: true })
         {
             if (packId == "capri-desktop" && Visible && !dragging &&
-                sceneTeleportStartedAt < 0)
+                sceneTeleportStartedAt < 0 && chatPanel?.Visible != true)
                 capriAnswerBox.Follow(HoverVisualBounds(),
                     Screen.FromControl(this).WorkingArea);
             else capriAnswerBox.Hide();
@@ -566,6 +566,14 @@ public sealed class AvatarForm : Form
     {
         if (closing || IsDisposed || packId != "capri-desktop" ||
             chatPanel == null || !Visible) return;
+        // The full history window remains authoritative for tool previews,
+        // manual All Chat and other interactive flows. Never cover it with
+        // an unrelated passive answer overlay.
+        if (chatPanel.Visible)
+        {
+            capriAnswerBox?.Hide();
+            return;
+        }
         if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
             capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
                 chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel);
