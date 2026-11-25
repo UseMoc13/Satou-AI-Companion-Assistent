@@ -85,7 +85,11 @@ internal static class CapriPerchFacingPolicy
     {
         if (clip is not ("idle_blink_glitch" or "idle_blink_glitch_flipped"))
             return clip;
-        if (facing == -1 && available("idle_blink_glitch_flipped"))
+        // Modern standing's authored orientation is opposite to perch:
+        // FlipStanding(+1) mirrors the normal body and selects its native
+        // flipped alternate. Glitch must follow the SAME rule.
+        if (AvatarWalkController.FlipStanding(facing) &&
+            available("idle_blink_glitch_flipped"))
             return "idle_blink_glitch_flipped";
         return available("idle_blink_glitch")
             ? "idle_blink_glitch" : clip;
