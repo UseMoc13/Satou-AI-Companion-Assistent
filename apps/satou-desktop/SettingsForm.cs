@@ -2451,6 +2451,23 @@ internal sealed class SettingsForm : Form
         // actual CapriDesktop TransitCapriStyle used by dock and scenes.
         panel.Controls.Add(TextLine("CAPRI · TELEPORT & RECALL FX", 30, true));
         AddCapriTransitEditor(panel);
+        var landingModes = new[] { "dock", "float", "legacy" };
+        var landingMode = MakeChoice(new[] {
+            "Langsung duduk di atas dock",
+            "Mengambang di dekat dock",
+            "Lama · jatuh mengikuti gravity"
+        }, Math.Max(0, Array.IndexOf(landingModes,
+            getBehavior().CapriRecallLanding)));
+        landingMode.SelectedIndexChanged += (_, _) =>
+        {
+            if (landingMode.SelectedIndex >= 0)
+                setBehavior(getBehavior() with {
+                    CapriRecallLanding = landingModes[landingMode.SelectedIndex]
+                });
+        };
+        panel.Controls.Add(SettingRow("Posisi setelah Recall",
+            "Khusus Capri Modern. Duduk mengikuti dock saat digeser; bila perch tidak tersedia, fallback mengambang. Floating tidak langsung jatuh.",
+            landingMode, 113));
         AddCapriRibbonControls(panel);
         AddCapriTransitPreview(panel);
         var controls = new List<(NumericUpDown Editor, Func<BehaviorPreferences, int> Read)>();
