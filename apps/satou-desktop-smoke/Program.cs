@@ -1899,6 +1899,15 @@ try
     Verify(ribbonsPrefs.Valid && BehaviorPreferences.Save(root, ribbonsPrefs) &&
         BehaviorPreferences.Load(root) == ribbonsPrefs,
         "Capri Ribbons effect persists through restart and JSON validation");
+    // Saved Rift values migrate to Ribbons without resetting other preferences.
+    var legacyFx = fxChoice with { TransitCapriStyle = "capri-ribbons" };
+    Verify(BehaviorPreferences.Save(root, legacyFx),
+        "legacy preference migration fixture saves correctly");
+    var legacyPath = BehaviorPreferences.PathFor(root);
+    File.WriteAllText(legacyPath,
+        File.ReadAllText(legacyPath).Replace("capri-ribbons", "capri-rift"));
+    Verify(BehaviorPreferences.Load(root) == legacyFx,
+        "removed Rift setting migrates to Ribbons without resetting unrelated preferences");
     Verify(fxChoice.Valid && BehaviorPreferences.Save(root, fxChoice) &&
         BehaviorPreferences.Load(root) == fxChoice,
         "all teleport preferences survive restart");
