@@ -2033,6 +2033,33 @@ internal sealed class SettingsForm : Form
         var chatHide = Number(0, 300, pref.ChatHideSeconds);
         var answerHide = Number(0, 300, pref.AnswerHideSeconds);
         var composerHide = Number(0, 300, pref.ComposerHideSeconds);
+
+        // C5.1 Capri-only appearance. Existing Satou dark UI retains
+        // its separate size/layout, and none of these values affect tools.
+        var bubbleMinWidth = Number(140, 220, pref.BubbleMinWidth);
+        var bubbleMaxWidth = Number(200, 380, pref.BubbleMaxWidth);
+        var bubbleMinHeight = Number(52, 90, pref.BubbleMinHeight);
+        var bubbleMaxHeight = Number(100, 200, pref.BubbleMaxHeight);
+        var bubbleOpacity = Number(60, 100, pref.BubbleOpacityPercent);
+        var bubbleGap = Number(2, 30, pref.BubbleGap);
+        var bubbleSide = MakeChoice(
+            new[] { "Atas avatar (default)", "Bawah avatar" },
+            pref.BubblePreferredSide == "below" ? 1 : 0);
+        var bubbleFont = new NumericUpDown {
+            Minimum = 8, Maximum = 12, DecimalPlaces = 1,
+            Increment = 0.5m, Value = pref.BubbleFontTenths / 10m,
+            Width = 140, BackColor = Background, ForeColor = Foreground,
+            BorderStyle = BorderStyle.FixedSingle
+        };
+        DarkNative(bubbleFont);
+        bubbleMinWidth.ValueChanged += (_, _) => {
+            if (bubbleMaxWidth.Value < bubbleMinWidth.Value)
+                bubbleMaxWidth.Value = bubbleMinWidth.Value;
+        };
+        bubbleMaxWidth.ValueChanged += (_, _) => {
+            if (bubbleMinWidth.Value > bubbleMaxWidth.Value)
+                bubbleMinWidth.Value = bubbleMaxWidth.Value;
+        };
         if (theme.IsCapri)
         {
             panel.Controls.Add(TextLine("NIGHT CITY · AUTO HIDE", 28, true));
@@ -2040,6 +2067,16 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow("Chat idle", "0 = tidak otomatis tutup; draft dan tool tetap aman.", chatHide, 64));
             panel.Controls.Add(SettingRow("Quick Input (C3)", "Detik sebelum input kosong menutup. Draft tidak dihapus; 0 = tetap terbuka.", composerHide, 72));
             panel.Controls.Add(SettingRow("Bubble hilang (detik)", "Default 6 detik setelah jawaban selesai. Pilih 0 agar tetap tampil; tidak menutup saat model memproses/streaming.", answerHide, 84));
+            panel.Controls.Add(TextLine("NIGHT CITY · SPEECH BUBBLE", 30, true));
+            panel.Controls.Add(TextLine("Atur bubble Capri saja. Teks panjang tetap dipotong dengan tombol perluas, tanpa scrollbar.", 56));
+            panel.Controls.Add(SettingRow("Posisi utama", "Default di atas. Jika tak muat, posisi otomatis beralih.", bubbleSide, 66));
+            panel.Controls.Add(SettingRow("Jarak ke Capri", "2–30 px dari siluet sprite yang terlihat.", bubbleGap, 58));
+            panel.Controls.Add(SettingRow("Lebar minimum", "140–220 px; bubble memanjang sesuai isi.", bubbleMinWidth, 58));
+            panel.Controls.Add(SettingRow("Lebar maksimum", "200–380 px; membatasi chat agar ringkas.", bubbleMaxWidth, 58));
+            panel.Controls.Add(SettingRow("Tinggi minimum", "52–90 px.", bubbleMinHeight, 58));
+            panel.Controls.Add(SettingRow("Tinggi maksimum", "100–200 px; teks berlebih memakai tombol ↗.", bubbleMaxHeight, 58));
+            panel.Controls.Add(SettingRow("Ukuran font", "Segoe UI, 8–12 pt.", bubbleFont, 58));
+            panel.Controls.Add(SettingRow("Opacity bubble", "60–100%; tidak memengaruhi avatar atau toolbar.", bubbleOpacity, 58));
         }
         panel.Controls.Add(TextLine("UKURAN JENDELA", 28, true));
         var size = MakeChoice(new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
@@ -2075,7 +2112,15 @@ internal sealed class SettingsForm : Form
                 new[] { "recording", "answer", "manual" }[auto.SelectedIndex],
                 new[] { "keep", "blank", "clear" }[reopen.SelectedIndex],
                 (int)hoverHide.Value, (int)chatHide.Value, (int)answerHide.Value,
-                (int)composerHide.Value, AnswerHideRevision: 1));
+                (int)composerHide.Value, AnswerHideRevision: 1,
+                BubbleMinWidth: (int)bubbleMinWidth.Value,
+                BubbleMaxWidth: (int)bubbleMaxWidth.Value,
+                BubbleMinHeight: (int)bubbleMinHeight.Value,
+                BubbleMaxHeight: (int)bubbleMaxHeight.Value,
+                BubbleFontTenths: (int)(bubbleFont.Value * 10m),
+                BubbleOpacityPercent: (int)bubbleOpacity.Value,
+                BubbleGap: (int)bubbleGap.Value,
+                BubblePreferredSide: bubbleSide.SelectedIndex == 1 ? "below" : "above"));
             refreshChatEditor?.Invoke();
             feedback.Text = "Pengaturan diterapkan. Tidak perlu restart Satou.";
         });
@@ -2113,6 +2158,17 @@ internal sealed class SettingsForm : Form
             chatHide.Value = value.ChatHideSeconds;
             answerHide.Value = value.AnswerHideSeconds;
             composerHide.Value = value.ComposerHideSeconds;
+            // Set compatible maximums first to avoid transient invalid
+            // values when Reset restores the original compact dimensions.
+            bubbleMaxWidth.Value = Math.Max(bubbleMinWidth.Value, value.BubbleMaxWidth);
+            bubbleMinWidth.Value = value.BubbleMinWidth;
+            bubbleMaxWidth.Value = value.BubbleMaxWidth;
+            bubbleMinHeight.Value = value.BubbleMinHeight;
+            bubbleMaxHeight.Value = value.BubbleMaxHeight;
+            bubbleFont.Value = value.BubbleFontTenths / 10m;
+            bubbleOpacity.Value = value.BubbleOpacityPercent;
+            bubbleGap.Value = value.BubbleGap;
+            bubbleSide.SelectedIndex = value.BubblePreferredSide == "below" ? 1 : 0;
         };
         return page;
     }
