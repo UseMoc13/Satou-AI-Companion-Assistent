@@ -22,8 +22,7 @@ internal sealed class CapriAnswerBox : Form
     private long finalAt = -1;
     private bool final;
     private int hideSeconds;
-    private enum TailSide { Down, Up, Left, Right }
-    private TailSide tail = TailSide.Down;
+    private CapriBubbleTail tail = CapriBubbleTail.Down;
     private int tailCenterX;
     private int tailCenterY;
     private string shownText = "";
@@ -105,7 +104,7 @@ internal sealed class CapriAnswerBox : Form
             fullText, (value, width) => TextRenderer.MeasureText(
                 value, messageFont,
                 new Size(Math.Max(1, width -
-                    (tail is TailSide.Left or TailSide.Right
+                    (tail is CapriBubbleTail.Left or CapriBubbleTail.Right
                         ? CapriAnswerBubblePolicy.TailHeight : 0)), 10000),
                 TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
                 TextFormatFlags.NoPadding).Height,
@@ -151,9 +150,9 @@ internal sealed class CapriAnswerBox : Form
 
     private void PositionExpand()
     {
-        int rightTail = tail == TailSide.Right
+        int rightTail = tail == CapriBubbleTail.Right
             ? CapriAnswerBubblePolicy.TailHeight : 0;
-        int bottomTail = tail == TailSide.Down
+        int bottomTail = tail == CapriBubbleTail.Down
             ? CapriAnswerBubblePolicy.TailHeight : 0;
         expand.Location = new Point(Width - expand.Width - 10 - rightTail,
             Height - bottomTail - expand.Height - 5);
@@ -185,19 +184,13 @@ internal sealed class CapriAnswerBox : Form
             var location = CapriChatPlacement.Answer(visibleSprite, Size,
                 workArea, reservedHover, appearance.BubblePreferredSide,
                 appearance.BubbleGap);
-            var direction = location.X + Width <= visibleSprite.Left
-                ? TailSide.Right
-                : location.X >= visibleSprite.Right
-                    ? TailSide.Left
-                    : location.Y >= visibleSprite.Bottom
-                        ? TailSide.Up : TailSide.Down;
-
-            int centerX = Math.Clamp(
-                visibleSprite.Left + visibleSprite.Width / 2 - location.X,
-                22, Math.Max(22, Width - 22));
-            int centerY = Math.Clamp(
-                visibleSprite.Top + visibleSprite.Height / 2 - location.Y,
-                22, Math.Max(22, Height - 22));
+            var bubbleBounds = new Rectangle(location, Size);
+            var direction = CapriBubbleTailPolicy.Direction(
+                bubbleBounds, visibleSprite);
+            int centerX = CapriBubbleTailPolicy.HorizontalTip(
+                bubbleBounds, visibleSprite);
+            int centerY = CapriBubbleTailPolicy.VerticalTip(
+                bubbleBounds, visibleSprite);
             bool changed = tail != direction;
             tail = direction;
             tailCenterX = centerX;
@@ -228,16 +221,16 @@ internal sealed class CapriAnswerBox : Form
         int w = Math.Max(2, Width - 1), h = Math.Max(2, Height - 1);
         const int cut = 8, tailHalf = 10;
         int inset = CapriAnswerBubblePolicy.TailHeight;
-        int x0 = tail == TailSide.Left ? inset : 0;
-        int x1 = tail == TailSide.Right ? w - inset : w;
-        int y0 = tail == TailSide.Up ? inset : 0;
-        int y1 = tail == TailSide.Down ? h - inset : h;
+        int x0 = tail == CapriBubbleTail.Left ? inset : 0;
+        int x1 = tail == CapriBubbleTail.Right ? w - inset : w;
+        int y0 = tail == CapriBubbleTail.Up ? inset : 0;
+        int y1 = tail == CapriBubbleTail.Down ? h - inset : h;
         int cx = tailCenterX > 0 ? tailCenterX : w / 2;
         int cy = tailCenterY > 0 ? tailCenterY : h / 2;
         var points = new System.Collections.Generic.List<Point> {
             new(x0 + cut, y0)
         };
-        if (tail == TailSide.Up)
+        if (tail == CapriBubbleTail.Up)
         {
             points.Add(new(cx - tailHalf, y0));
             points.Add(new(cx, 0));
@@ -245,7 +238,7 @@ internal sealed class CapriAnswerBox : Form
         }
         points.Add(new(x1 - cut, y0));
         points.Add(new(x1, y0 + cut));
-        if (tail == TailSide.Right)
+        if (tail == CapriBubbleTail.Right)
         {
             points.Add(new(x1, cy - tailHalf));
             points.Add(new(w, cy));
@@ -253,7 +246,7 @@ internal sealed class CapriAnswerBox : Form
         }
         points.Add(new(x1, y1 - cut));
         points.Add(new(x1 - cut, y1));
-        if (tail == TailSide.Down)
+        if (tail == CapriBubbleTail.Down)
         {
             points.Add(new(cx + tailHalf, y1));
             points.Add(new(cx, h));
@@ -261,7 +254,7 @@ internal sealed class CapriAnswerBox : Form
         }
         points.Add(new(x0 + cut, y1));
         points.Add(new(x0, y1 - cut));
-        if (tail == TailSide.Left)
+        if (tail == CapriBubbleTail.Left)
         {
             points.Add(new(x0, cy + tailHalf));
             points.Add(new(0, cy));
@@ -295,10 +288,10 @@ internal sealed class CapriAnswerBox : Form
         e.Graphics.FillPath(fill, shape);
         e.Graphics.DrawPath(border, shape);
         int inset = CapriAnswerBubblePolicy.TailHeight;
-        int top = tail == TailSide.Up ? inset : 0;
-        int bottom = tail == TailSide.Down ? inset : 0;
-        int left = tail == TailSide.Left ? inset : 0;
-        int right = tail == TailSide.Right ? inset : 0;
+        int top = tail == CapriBubbleTail.Up ? inset : 0;
+        int bottom = tail == CapriBubbleTail.Down ? inset : 0;
+        int left = tail == CapriBubbleTail.Left ? inset : 0;
+        int right = tail == CapriBubbleTail.Right ? inset : 0;
         e.Graphics.DrawLine(rail, 12 + left, top + 3,
             Width - 13 - right, top + 3);
 
