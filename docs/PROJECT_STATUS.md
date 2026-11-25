@@ -1,3 +1,32 @@
+## Avatar V7.7 — form + disapires teleport/recall, reversed form afterimage (2026-11-25; owner QA pending)
+
+After owner accepted V7.6, the requested next visual update uses exactly
+two artist-owned local files:
+`assets/sprites/form.png` and `assets/other/disapires.png`.
+**No `assets/other/teleport/arrival.png` or `recall.png` exists or is
+required.** The optional in-memory `CapriTeleportEffects` renderer
+adds pink/green transition slashes, forward form/disapires frames on
+recall/teleport-out, reversed frames on arrival, and a 360ms reversed
+`form.png` residual behind the normal Capri sprite. It integrates with
+the pre-existing dock SummonIn/RecallOut/RecallIn and scene teleport
+timelines rather than introducing competing movement/permission code.
+Missing or invalid optional artwork falls back to the V7.6 behavior.
+
+The loader validates local PNG sizes/pixel counts/reparse paths and
+supports common horizontal or vertical frame strips, 4×3 grids and
+single-frame images. Optional bounded manual grid overrides
+`SATOU_CAPRI_FORM_GRID` / `SATOU_CAPRI_DISAPIRES_GRID` permit testing
+unusual artist layouts. Existing `heart` and `chair` folders are not
+loaded or changed. Source and smoke tests were added to branch
+`feature/s13-avatar-v7-7-form-disapires-teleport-recall`.
+
+**Windows .NET build, smoke, and actual visual appearance on the owner's
+PNG assets have not been verified by this assistant.** Complete the
+owner-side QA before merging; see
+`docs/S13_AVATAR_V7_7_FORM_DISAPIRES_TELEPORT_RECALL.md`.
+
+---
+
 ## Avatar V7.6 — automatic inward-facing taskbar and dock perches (2026-11-25; Windows QA pending)
 
 After validating V7.5's two direction controls, the owner clarified
