@@ -126,7 +126,11 @@ internal sealed record BehaviorPreferences(
     int TransitRibbonCount = 6,
     int TransitRibbonFleckDensity = 60,
     string TransitRibbonPreset = "balanced",
-    string CapriRecallLandingMode = "normal")
+    string CapriRecallLandingMode = "normal",
+    bool SceneTeleportToWindows = true,
+    bool SceneTeleportToTaskbar = true,
+    bool SceneTeleportAllMonitors = true,
+    int SceneLandingFloating = 25)
 {
     internal static BehaviorPreferences Default => new();
 
@@ -227,6 +231,7 @@ internal sealed record BehaviorPreferences(
         SceneWeightLaydown is >= 0 and <= 100 &&
         SceneWeightTeleport is >= 0 and <= 100 &&
         SceneWeightIdle is >= 0 and <= 100 &&
+        SceneLandingFloating is >= 0 and <= 100 &&
         SceneLandingIdle is >= 0 and <= 100 &&
         SceneLandingPerch is >= 0 and <= 100 &&
         SceneLandingLaydown is >= 0 and <= 100 &&
@@ -337,6 +342,8 @@ internal sealed record BehaviorPreferences(
                 "WalkNativeFacing",
                 "SceneRandomEvents", "SceneRandomTeleport",
                 "SceneWindowPerch", "SceneIntervalSeconds",
+                "SceneTeleportToWindows", "SceneTeleportToTaskbar",
+                "SceneTeleportAllMonitors", "SceneLandingFloating",
                 "SceneIdleGlitchEnabled", "SceneIdleGlitchSeconds",
                 "SceneRandomMovement", "SceneMoveIntervalSeconds",
                 "SceneMoveMinDistance", "SceneMoveMaxDistance",
@@ -471,7 +478,7 @@ internal sealed record BehaviorPreferences(
                          "SceneWeightLaydown" or
                          "SceneWeightTeleport" or
                          "SceneWeightIdle" or
-                         "SceneLandingIdle" or
+                         "SceneLandingFloating" or "SceneLandingIdle" or
                          "SceneLandingPerch" or
                          "SceneLandingLaydown" or
                          "SceneLandingSleep" or
@@ -500,6 +507,14 @@ internal sealed record BehaviorPreferences(
             }
             var parsed = JsonSerializer.Deserialize<BehaviorPreferences>(json);
             if (parsed == null) return Default;
+            if (!doc.RootElement.TryGetProperty("SceneTeleportToWindows", out _))
+                parsed = parsed with { SceneTeleportToWindows = Default.SceneTeleportToWindows };
+            if (!doc.RootElement.TryGetProperty("SceneTeleportToTaskbar", out _))
+                parsed = parsed with { SceneTeleportToTaskbar = Default.SceneTeleportToTaskbar };
+            if (!doc.RootElement.TryGetProperty("SceneTeleportAllMonitors", out _))
+                parsed = parsed with { SceneTeleportAllMonitors = Default.SceneTeleportAllMonitors };
+            if (!doc.RootElement.TryGetProperty("SceneLandingFloating", out _))
+                parsed = parsed with { SceneLandingFloating = Default.SceneLandingFloating };
             if (!doc.RootElement.TryGetProperty("CapriRecallLandingMode", out _))
                 parsed = parsed with { CapriRecallLandingMode = Default.CapriRecallLandingMode };
             // Migrate V7.9.2 settings without resetting other user preferences.
