@@ -1,3 +1,37 @@
+## Avatar V7.7.2 — form.png visible foreground during teleport (2026-11-25; owner Windows QA pending)
+
+Owner compiled V7.7.1 successfully and passed **498 Windows smoke tests**
+but reported that **`form.png` still did not appear in front of Capri**.
+Analysis of the two *actual uploaded PNGs* showed that the 8-frame
+2048×203 form sheet has almost no visible pixels in its final two
+frames: frame 6 ≈0.59% and frame 7 ≈0.34% nontransparent pixels.
+The old arrival and reverse afterglow both began from nearly empty
+frame 7, while foreground opacity faded as stronger frames finally
+appeared. Additionally, the separate topmost dock/scene electric
+`DockTransitOverlay` was displayed above the avatar form during transit,
+potentially obscuring correct internal GDI layer ordering.
+
+V7.7.2 plays the same source's arrival through visible frames 5→0,
+and its **480ms foreground residual** through visible frames 3→0 with
+a short ending dissolve; recall-out remains 0→7. After the native
+beam overlay is shown, `AvatarForm` is promoted within the topmost
+band without focus activation, preserving the external beam trail
+outside the avatar while keeping `form.png` foreground visible.
+`disapires.png` remains behind Capri; taskbar/dock/window/physics
+mechanics are unchanged.
+
+Enhanced smoke now checks actual 8-frame timeline and pixel layering,
+**probes both REAL local PNGs in the user repository when present**,
+and prints frame counts and configured summon/recall/hide styles. This
+closes the gap where only synthetic smoke passed while actual assets
+were missing or unrecognized. The smoke has not yet been run on this
+branch; the owner's previous 498-pass applies only to V7.7.1.
+
+Branch `feature/s13-avatar-v7-7-2-foreground-form-visibility`.
+See `docs/S13_AVATAR_V7_7_2_FOREGROUND_FORM_VISIBILITY.md`.
+
+---
+
 ## Avatar V7.7.1 — two sliced teleport sheets + corrected layer order (2026-11-25; Windows acceptance pending)
 
 Owner clarified that **both** `assets/sprites/form.png` and
