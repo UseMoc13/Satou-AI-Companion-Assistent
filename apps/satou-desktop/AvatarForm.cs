@@ -1826,7 +1826,10 @@ public sealed class AvatarForm : Form
             string landing = CapriRandomTeleportPolicy.Landing(p,
                 desktopAnimations.HasClip("perch"),
                 desktopAnimations.HasClip("laydown"),
-                sceneRandom.NextDouble());
+                sceneRandom.NextDouble(),
+                hasSleep: desktopAnimations.HasClip("sleep"),
+                hasDance: desktopAnimations.HasClip("dance"),
+                hasGlitch: desktopAnimations.HasClip("glitch"));
             if (landing is "perch" or "laydown")
             {
                 if (TryRandomRestTarget(screen, landing, out landingWindow, out destination))
