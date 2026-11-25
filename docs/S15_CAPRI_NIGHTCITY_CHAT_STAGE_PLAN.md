@@ -2,11 +2,32 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## C5.1 — Chat Appearance & Behavior Settings (implementation; Windows QA pending)
+
+**Accepted baseline:** C4.4 was verified by the owner on 25 November 2026: `Satou.Desktop` built successfully (one unrelated `SettingsForm.receiveFacts` warning), **569 smoke checks passed**, and the dynamic hover/composer/bubble behavior was reported stable. C5.1 must not change that baseline until a setting is explicitly edited.
+
+- New **Capri-only** settings in Settings → Chat → **NIGHT CITY · SPEECH BUBBLE**. Satou's minimal-dark chat remains unaffected.
+- Values are persisted in `workspace/avatar/chat-preferences.json` under `ChatPreferences`; loading existing files without the additional keys applies the same default bubble layout. No transcript, memory, API key or tool permission is written here.
+- Defaults and ranges:
+  - `BubbleMinWidth = 168` (140–220 px)
+  - `BubbleMaxWidth = 250` (200–380 px, never below minimum width)
+  - `BubbleMinHeight = 58` (52–90 px)
+  - `BubbleMaxHeight = 132` (100–200 px, never below minimum height)
+  - `BubbleFontTenths = 90` (**9.0 pt**, allowed 8.0–12.0)
+  - `BubbleOpacityPercent = 100` (60–100%)
+  - `BubbleGap = 6` (2–30 px from Capri's visible sprite silhouette)
+  - `BubblePreferredSide = "above"` (above/below; falls back when the preferred side cannot fit).
+- `CapriAnswerBubblePolicy.Measure` accepts optional bounded dimensions; default overload behavior remains identical to C4.4. It still displays an ellipsis and an **↗** expand button for overflow, never a scrollbar. During streaming the newest text remains visible; after completion the beginning of the answer is retained.
+- `CapriAnswerBox.ApplyAppearance` updates font, opacity and dimensions immediately, reflows the existing text without restarting the response timer, and has no effect on audio, gravity, floating shadow or chat permission state. `AvatarForm` refreshes the current placement after Settings → **Terapkan perubahan**. Existing hover/composer reservation and monitor edge avoidance still win over the requested bubble side.
+- Input composer remains **290×46** with one right-hand **/** button; three icon-only hover actions remain **126×38**. Their independent auto-hide settings continue unchanged: Hover=2s, Input=18s, Bubble=6s after completion, Full Chat=25s.
+- Smoke tests cover nondefault width/height, side/gap geometry, JSON roundtrip, legacy defaults and rejection of invalid or invisible preferences.
+- **Not yet validated on Windows:** run the build, smoke checks and visually test font and opacity changes while a bubble is open, left/right edges, near taskbar, and reset to default.
+
 ## Validated baseline — 25 November 2026 (C2.3 accepted on Windows)
 The owner confirmed the C2.3 hover placement is now correct across idle, perch and laydown. Preserve these facts during C3/C4:
 - Capri hover contains **three icon-only buttons**: Chat, All Chat, and Mic. Compact chrome **126×38px**; uses `DockVisualStyle` palette (`capricorn` magenta or `cyberchip` cyan), with chamfered industrial edges, no text labels, hover tooltips.
 - Hover is attached to native sprite **visible alpha bounds**, not `AvatarForm.Bounds`. `CapriDesktopAnimations.TryVisualScreenBounds` measures frame-0 alpha (threshold 12), caches by native clip, projects using sprite scale, standing/seat offset and facing; keeps base-pose anchor stable during blink/glitch. Equal **12px gap** above or below visible sprite; below preferred, above when working-area bottom is unavailable.
-- Pointer-outside hide defaults to **2 seconds** (range 1–15). Existing combined ChatPanel idle auto-hide defaults **25 seconds**, disabled at 0; response Answer box timeout is saved as **20 seconds** but not yet active (C4).
+- Pointer-outside hide defaults to **2 seconds** (range 1–15). Existing combined ChatPanel idle auto-hide defaults **25 seconds**, disabled at 0; Bubble auto-hide is now active at **6 seconds** after a completed answer (C4.3).
 - Capri Pose floating settings: chance `CapriFloatingReleaseChance=12%` (0–100), repeated releases `CapriFloatingRepeatDrops=3` (0 disables, max 10) within `CapriFloatingRepeatRadius=90px` (20–250) and 15 seconds. Releasing after an actual drag only checks floating if no surface snap; clicks don't reset floating lock.
 - Owner's prior C2.2 Windows build passed (one existing `SettingsForm.receiveFacts` warning), with **543 smoke checks passed**. C2.3 visual anchor was subsequently confirmed correct by the owner; no claim of a fresh smoke/build for C2.3.
 - Python voice still owns F9 recording. The Mic hover is currently a guidance action, **not** a second audio capture implementation.
@@ -57,9 +78,9 @@ The existing `workspace/avatar/chat-preferences.json` now accepts:
 - `HoverHideSeconds` default 2 (range 1–15)
 - `ChatHideSeconds` default 25 (0 disables, 1–300 otherwise)
 - `ComposerHideSeconds` default 18 (0 disables; active C3)
-- `AnswerHideSeconds` default 20 (0 disables; **active in C4** after a final reply)
+- `AnswerHideSeconds` default 6 (0 disables; **active in C4** after a final reply)
 
-SettingsForm shows these controls in the Capri Night City Chat settings page only. The **current combined chat panel** automatically closes after idle when the cursor is outside and no draft, pending response, tool permission or voice session is active. It does **not** yet implement independent composer and answer auto-hide; those are separate forms in C3/C4.
+SettingsForm shows these controls in the Capri Night City Chat settings page only. The **full ChatPanel** automatically closes after idle when the pointer is outside and no draft, pending response, tool permission or voice session is active. The separate C3 composer and C4 bubble now have independent timers.
 
 ## C3 — separate composer / slash tools (implemented; Windows QA pending)
 - A **short right-click** on Capri opens/closes `CapriQuickComposer` (**290×46px**, compact C3.1), placed above/below `HoverVisualBounds()` by `CapriChatPlacement.Composer`. **Long right-click continues to open radial** (480ms hold unchanged). Satou still opens the original combined chat panel.
@@ -76,7 +97,7 @@ SettingsForm shows these controls in the Capri Night City Chat settings page onl
 - `Enter` still submits through existing ChatPanel; `Esc` closes and draft-safe timeout still applies. Slash opens the existing tool menu and never bypasses permissions.
 - **C3.1 accepted by owner** on 25 Nov 2026: Windows desktop build succeeded with one unrelated `SettingsForm.receiveFacts` warning; **551 smoke checks passed**; compact layout was confirmed visually correct. This is the accepted baseline for C4.
 
-## C4.4 — bubble follows live hover/composer visibility (Windows QA pending)
+## C4.4 — bubble follows live hover/composer visibility (accepted on Windows)
 
 **Requested behavior:** the compact answer bubble drops back toward the visible Capri sprite when the three hover actions or Quick Input disappear, and rises again to avoid the controls when either is shown.
 
@@ -85,7 +106,7 @@ SettingsForm shows these controls in the Capri Night City Chat settings page onl
 - `AvatarForm.TickCapriHover` updates toolbar/composer visibility **before** calling `FollowCapriAnswerBubble`, so the reply moves in the same 120ms UI tick when an overlay appears or disappears. On a new avatar-hover entry, the remembered reply is displayed *after* toolbar visibility is established, avoiding a one-frame low-to-high flash. No new response, AI call or repeated timer reset occurs from movement alone.
 - Bubble pointer/tail alignment, compact size/ellipsis, C4.3 **6-second auto-hide default**, click/drag/falling suppression, canonical ChatPanel history and all permission rules remain unchanged.
 - Regression tests cover no-overlay/hover-only/composer-only/both-visible priority, bubble returning down after hidden overlay, collision avoidance and taskbar geometry. A new pure visibility policy is linked into the smoke project.
-- **Build and visual confirmation pending** for this branch. Verify while Capri is perched against the taskbar: with hover icons visible the bubble should sit above them; once the icons hide it should descend nearer Capri; opening Quick Input should lift it again.
+- **Owner-validated** with a successful Windows build and 569 passing smoke checks. The hover/composer placement should remain unchanged unless the user adjusts C5.1 appearance settings.
 
 ## C4.3 — short bubble timeout and voice-independent floating idle
 
