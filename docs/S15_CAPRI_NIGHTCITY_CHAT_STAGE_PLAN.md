@@ -76,6 +76,17 @@ SettingsForm shows these controls in the Capri Night City Chat settings page onl
 - `Enter` still submits through existing ChatPanel; `Esc` closes and draft-safe timeout still applies. Slash opens the existing tool menu and never bypasses permissions.
 - **C3.1 accepted by owner** on 25 Nov 2026: Windows desktop build succeeded with one unrelated `SettingsForm.receiveFacts` warning; **551 smoke checks passed**; compact layout was confirmed visually correct. This is the accepted baseline for C4.
 
+## C4.4 — bubble follows live hover/composer visibility (Windows QA pending)
+
+**Requested behavior:** the compact answer bubble drops back toward the visible Capri sprite when the three hover actions or Quick Input disappear, and rises again to avoid the controls when either is shown.
+
+- `CapriOverlayReservationPolicy.Active` returns the **actual bounds of a visible overlay only**. When Quick Input is open, its window reserves the space; otherwise the visible Chat/All/Mic hover bar does. When both are hidden, it returns `Rectangle.Empty`; a previously hidden toolbar must never leave phantom space above Capri.
+- The same `CapriChatPlacement.Answer` collision-aware placement remains authoritative. With a live overlapping toolbar or composer, it lifts the bubble at least **10px above** that control, or picks a free side near a monitor edge. When no overlay is visible, the bubble returns to its normal **6px gap above the visible sprite**.
+- `AvatarForm.TickCapriHover` updates toolbar/composer visibility **before** calling `FollowCapriAnswerBubble`, so the reply moves in the same 120ms UI tick when an overlay appears or disappears. On a new avatar-hover entry, the remembered reply is displayed *after* toolbar visibility is established, avoiding a one-frame low-to-high flash. No new response, AI call or repeated timer reset occurs from movement alone.
+- Bubble pointer/tail alignment, compact size/ellipsis, C4.3 **6-second auto-hide default**, click/drag/falling suppression, canonical ChatPanel history and all permission rules remain unchanged.
+- Regression tests cover no-overlay/hover-only/composer-only/both-visible priority, bubble returning down after hidden overlay, collision avoidance and taskbar geometry. A new pure visibility policy is linked into the smoke project.
+- **Build and visual confirmation pending** for this branch. Verify while Capri is perched against the taskbar: with hover icons visible the bubble should sit above them; once the icons hide it should descend nearer Capri; opening Quick Input should lift it again.
+
 ## C4.3 — short bubble timeout and voice-independent floating idle
 
 **User feedback:** bubble stayed visible too long; while voice was processing and speaking, the floating Capri body appeared frozen and its shadow vanished even though the mouth/talk animation kept playing.
