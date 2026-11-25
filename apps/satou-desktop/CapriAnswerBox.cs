@@ -103,7 +103,10 @@ internal sealed class CapriAnswerBox : Form
         // and reveal the canonical full response using the overflow button.
         var fit = CapriAnswerBubblePolicy.Measure(
             fullText, (value, width) => TextRenderer.MeasureText(
-                value, messageFont, new Size(Math.Max(1, width), 10000),
+                value, messageFont,
+                new Size(Math.Max(1, width -
+                    (tail is TailSide.Left or TailSide.Right
+                        ? CapriAnswerBubblePolicy.TailHeight : 0)), 10000),
                 TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
                 TextFormatFlags.NoPadding).Height,
             latestDuringStream: !contentCompleted,
@@ -303,8 +306,7 @@ internal sealed class CapriAnswerBox : Form
             Math.Max(1, Width - CapriAnswerBubblePolicy.HorizontalPadding -
                 left - right),
             Math.Max(1, Height - top - bottom -
-                (CapriAnswerBubblePolicy.VerticalPadding -
-                 CapriAnswerBubblePolicy.TailHeight) -
+                CapriAnswerBubblePolicy.VerticalPadding -
                 (expand.Visible ? CapriAnswerBubblePolicy.ExpandRowHeight : 0)));
         TextRenderer.DrawText(e.Graphics, shownText, messageFont,
             textArea, theme.Text, TextFormatFlags.Top |
