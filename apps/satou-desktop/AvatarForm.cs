@@ -4793,10 +4793,11 @@ public sealed class AvatarForm : Form
         // lips and expression artwork. They must NOT freeze floating idle
         // body bob/sway or remove the configured shadow while the user
         // talks with Capri. Physics, drag, walking and teleport still win.
-        if (CapriPhysicsActive && scenePose == "idle" &&
-            !dragging && !walk.Active &&
-            !capriGravity.Falling && !transit.Active && !dockExit.Active &&
-            sceneTeleportStartedAt < 0 && motionMode != "static")
+        if (CapriIdleMotionPolicy.ShouldBobAndSway(
+                CapriPhysicsActive, scenePose == "idle", dragging,
+                walk.Active, capriGravity.Falling,
+                transit.Active || dockExit.Active,
+                sceneTeleportStartedAt >= 0, motionMode == "static"))
         {
             idleSwayPaint = g.Save();
             g.TranslateTransform(CapriGravityMotion.SwayX(now),
