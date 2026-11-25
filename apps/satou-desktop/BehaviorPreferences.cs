@@ -358,7 +358,8 @@ internal sealed record BehaviorPreferences(
                         "CapriMouthMode" => CapriLipSync.IsValid(selected),
                         "CapriShadowColor" => CapriShadowStyle.ValidColor(selected),
                         "TransitCapriStyle" or "TransitOtherStyle" =>
-                            DockTransitPolicy.ValidStyle(selected),
+                            DockTransitPolicy.ValidStyle(selected) ||
+                            selected == "capri-rift", // legacy migration only
                         "TransitScope" => DockTransitPolicy.ValidScope(selected),
                         "TransitSpeed" => DockTransitPolicy.ValidSpeed(selected),
                         "TransitIntensity" => DockTransitPolicy.ValidIntensity(selected),
@@ -439,6 +440,12 @@ internal sealed record BehaviorPreferences(
             }
             var parsed = JsonSerializer.Deserialize<BehaviorPreferences>(json);
             if (parsed == null) return Default;
+            // Migrate the removed Rift choice without discarding other saved
+            // avatar and motion preferences. It is no longer a valid style.
+            if (parsed.TransitCapriStyle == "capri-rift")
+                parsed = parsed with { TransitCapriStyle = "capri-ribbons" };
+            if (parsed.TransitOtherStyle == "capri-rift")
+                parsed = parsed with { TransitOtherStyle = "capri-ribbons" };
             // .NET may supply zero for constructor arguments missing in old
             // saved JSON. Upgrade only absent fields, preserving explicit 0.
             if (!doc.RootElement.TryGetProperty("CapriShadowOffsetX", out _))
