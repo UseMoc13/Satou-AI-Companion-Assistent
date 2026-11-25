@@ -7,12 +7,12 @@ namespace Satou.Desktop;
 // or covering the nearby taskbar. Source bounds are monitor-relative screen px.
 internal static class CapriChatPlacement
 {
-    // Under-avatar hover is lowered for a clearer visual gap. When the
-    // taskbar forces it above, tuck the compact bar closer to Capri's head
-    // (the avatar window contains transparent sprite margins).
-    // Composer preserves its independent gap parameter.
+    // Avatar input is the actual visible sprite bounds, not the large
+    // transparent WinForms window. Keep consistent 12px clearance above
+    // OR below all three native pose families, including at the taskbar.
+    // Composer retains its independent gap parameter.
     internal static Point Hover(Rectangle avatar, Size overlay, Rectangle workArea,
-        int gap = 12, int aboveInset = 18)
+        int gap = 12, int aboveInset = -12)
     {
         int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
             workArea.Left, Math.Max(workArea.Left, workArea.Right - overlay.Width));
