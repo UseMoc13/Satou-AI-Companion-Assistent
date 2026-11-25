@@ -321,6 +321,7 @@ public sealed class AvatarForm : Form
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
+        chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
         capriHoverTimer.Tick += (_, _) => TickCapriHover();
         capriHoverTimer.Start();
         characterSwitchWatchdog.Tick += (_, _) => {
@@ -686,7 +687,7 @@ public sealed class AvatarForm : Form
         if (message.StartsWith("/", StringComparison.Ordinal) ||
             CalendarRequest.FromText(message,
                 DateOnly.FromDateTime(DateTime.Today)) != null)
-            chatPanel.ShowNear(this, owner: dock);
+            chatPanel.ShowChatNear(this, owner: dock);
         bool accepted = chatPanel.TrySubmitQuick(message);
         if (accepted) TriggerVisual("chat.opened");
         return accepted;
@@ -695,7 +696,7 @@ public sealed class AvatarForm : Form
     private void OpenCapriSlash()
     {
         if (chatPanel == null || chatPanel.IsDisposed) return;
-        chatPanel.ShowNear(this, owner: dock);
+        chatPanel.ShowChatNear(this, owner: dock);
         chatPanel.OpenToolPaletteFromRadial();
         capriComposer?.Hide();
     }
@@ -793,6 +794,7 @@ public sealed class AvatarForm : Form
             capriComposer = null;
             capriAnswerBox?.Dispose();
             capriAnswerBox = null;
+            chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
         }
         if (wasDocked) Location = HomeLocation();
         else if (sceneOnDock) FollowDockSeat();
@@ -3743,6 +3745,7 @@ public sealed class AvatarForm : Form
                 SetHeight(avatarHeight);
                 TriggerVisual("model.switched");
                 chatPanel?.SwitchCharacter(characterName);
+                chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
                 RefreshDock();
             }
             catch (Exception ex) when (AvatarPackStore.Expected(ex) || ex is InvalidOperationException)
