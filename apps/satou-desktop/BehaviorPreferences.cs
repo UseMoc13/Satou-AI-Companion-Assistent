@@ -129,6 +129,33 @@ internal sealed record BehaviorPreferences(
 {
     internal static BehaviorPreferences Default => new();
 
+    // Presets are values, not an extra renderer mode. Editing any control
+    // changes the label to custom while preserving all other preferences.
+    internal BehaviorPreferences WithRibbonPreset(string preset) => preset switch {
+        "soft" => this with {
+            TransitRibbonPreset = "soft", TransitRibbonThickness = 5,
+            TransitRibbonThicknessVariance = 20, TransitRibbonCurve = 45,
+            TransitRibbonJump = 10, TransitRibbonJitter = 15,
+            TransitRibbonTwist = 35, TransitRibbonCount = 5,
+            TransitRibbonFleckDensity = 35
+        },
+        "balanced" => this with {
+            TransitRibbonPreset = "balanced", TransitRibbonThickness = 7,
+            TransitRibbonThicknessVariance = 45, TransitRibbonCurve = 65,
+            TransitRibbonJump = 35, TransitRibbonJitter = 28,
+            TransitRibbonTwist = 55, TransitRibbonCount = 6,
+            TransitRibbonFleckDensity = 60
+        },
+        "wild" => this with {
+            TransitRibbonPreset = "wild", TransitRibbonThickness = 9,
+            TransitRibbonThicknessVariance = 70, TransitRibbonCurve = 82,
+            TransitRibbonJump = 60, TransitRibbonJitter = 48,
+            TransitRibbonTwist = 72, TransitRibbonCount = 8,
+            TransitRibbonFleckDensity = 80
+        },
+        _ => this
+    };
+
     internal int PosePercent(string pose) => pose switch {
         "perch" => CapriPerchScale,
         "laydown" => CapriLaydownScale,
