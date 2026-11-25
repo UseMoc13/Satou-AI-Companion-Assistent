@@ -4910,8 +4910,15 @@ public sealed class AvatarForm : Form
                             poseClip, lastFacingDirection, desktopAnimations.HasClip);
                         poseClip = renderChoice.Clip;
                         int poseHeight = ClipDisplayHeight(poseClip, scenePose);
-                        bool flipPose = poseClip.StartsWith("perch",
-                            StringComparison.Ordinal) ? renderChoice.Mirror
+                        // Perch and laydown native art share right-facing
+                        // source orientation. Select *_flipped and mirror
+                        // using the SAME seated/lying direction contract.
+                        // Standing has an opposite source orientation and
+                        // intentionally uses FlipStanding elsewhere.
+                        bool flipPose = (poseClip.StartsWith("perch",
+                            StringComparison.Ordinal) ||
+                            poseClip.StartsWith("laydown", StringComparison.Ordinal))
+                            ? renderChoice.Mirror
                             : AvatarWalkController.FlipStanding(lastFacingDirection);
                         int? frame = scenePose == "sleep" &&
                             (poseClip == "perch_blink" ||
