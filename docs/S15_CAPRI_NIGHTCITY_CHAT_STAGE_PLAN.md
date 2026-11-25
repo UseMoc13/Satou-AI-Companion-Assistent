@@ -2,6 +2,18 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Accepted UI checkpoint — S15 C5.7 (26 November 2026)
+
+**Owner confirmed C5.7 safe/stable in the latest Windows visual test.** Preserve the accepted bottom-spacing fix (10px above/8px below text), measured compact height, small attached expand tab, 4-direction tail, justified newest paragraph, and Capri Settings behavior. This checkpoint supersedes the *Windows QA pending* status of C5.1–C5.7 in the historical stage notes below; those sections are retained as implementation history, not the current test verdict.
+
+**Recovery documentation (read first before changing chat/UI settings):** [S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md](S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md) contains the accepted source SHA, detailed visual constants, ChatPreferences defaults and validation, settings JSON paths, safe PowerShell backup/restore commands, rollback commands and next-stage checklist.
+
+**Verification scope:** the latest build/smoke numbers actually supplied by the owner are from C5.5 (successful Windows .NET build with one existing CS0649 warning; 586 checks, 0 failures). C5.7's owner "sudah aman" confirms usability; a new C5.7 build/smoke log was not supplied. Do not misattribute C5.5's test count to C5.7.
+
+**Frozen scope:** no changes to Groq/Ollama provider routing, personal memory, voice, permissions or avatar motion. The model topic has been explicitly deferred. Future work: S15 C6 integration/regression QA, then independent roadmap items only when deliberately selected.
+
+---
+
 ## C5.2 — Side fallback when the speech bubble cannot fit above (Windows QA pending)
 
 **Reported visual issue:** with Capri at the top of the monitor, the bubble fell **below** her head and could visually overlap the sprite even though the left or right of the screen was free.
