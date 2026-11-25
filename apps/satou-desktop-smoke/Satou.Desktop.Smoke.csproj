@@ -21,7 +21,6 @@
     <Compile Include="../satou-desktop/CapriDockTransition.cs" Link="CapriDockTransition.cs" />
     <Compile Include="../satou-desktop/DockTransitPolicy.cs" Link="DockTransitPolicy.cs" />
     <Compile Include="../satou-desktop/DockTransitFx.cs" Link="DockTransitFx.cs" />
-    <Compile Include="../satou-desktop/CapriRiftFx.cs" Link="CapriRiftFx.cs" />
     <Compile Include="../satou-desktop/CapriRibbonsFx.cs" Link="CapriRibbonsFx.cs" />
     <Compile Include="../satou-desktop/AvatarWalkController.cs" Link="AvatarWalkController.cs" />
     <Compile Include="../satou-desktop/CapriGravityMotion.cs" Link="CapriGravityMotion.cs" />
