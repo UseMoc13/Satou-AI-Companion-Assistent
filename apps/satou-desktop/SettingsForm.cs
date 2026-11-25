@@ -502,7 +502,7 @@ internal sealed class SettingsForm : Form
             new[] {
                 ("SATOU_MODEL_CHAT", "Model chat bersama", "Dipakai saat preset tidak memilih model sendiri.", Array.Empty<string>()),
                 ("SATOU_MODEL_CHAT_SATOU", "Model chat Satou", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
-                ("SATOU_MODEL_CHAT_CAPRI", "Model chat Capri", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
+                ("SATOU_MODEL_CHAT_CAPRI", "Fallback lokal Capri", "Companion memakai Groq cloud; pengaturan ini hanya override fallback lokal, bukan provider cloud.", Array.Empty<string>()),
                 ("SATOU_MODEL_FAST", "Fast model", "Model ringan untuk tugas sederhana.", Array.Empty<string>()),
                 ("SATOU_MODEL_VISION", "Vision model", "Model visual jika fitur vision diizinkan.", Array.Empty<string>()),
                 ("SATOU_MODEL_EMBED", "Embedding model", "Model embedding lokal.", Array.Empty<string>()),
@@ -529,7 +529,7 @@ internal sealed class SettingsForm : Form
             }));
         AddPage(BuildModes());
         AddPage(BuildFields("Runtime",
-            "Runtime & Performance",
+            "Local Runtime & Performance",
             "Pengaturan performa AI; semua perubahan memerlukan restart.",
             new[] {
                 ("SATOU_NUM_CTX", "Context window", "1024–32768 token; RAM lebih besar bila dinaikkan.", Array.Empty<string>()),
@@ -1213,7 +1213,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(dismiss);
         panel.Controls.Add(TextLine(
             "Jika ada benturan dengan memori lama, persetujuan akan ditolak dan usulan tetap menunggu. "
-            + "Periksa Memory Library dan Legacy Facts lebih dahulu. "
+            +  "Periksa Memory Library sebelum menyetujui. "
             + "Menolak usulan mencegah kandidat identik dimunculkan kembali.",
             114));
         RefreshButtons();
@@ -3652,7 +3652,7 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow(name, detail, numeric, 78));
         }
 
-        panel.Controls.Add(TextLine("S11-D3C2 · MANUAL MOTION", 34, true));
+        panel.Controls.Add(TextLine("MANUAL MOVEMENT", 34, true));
         panel.Controls.Add(TextLine(
             "Kiri/Kanan/Naik/Turun manual. Gerak otomatis adalah opsi terpisah pada halaman Random Events (khusus Capri).", 70));
 
@@ -3957,7 +3957,7 @@ internal sealed class SettingsForm : Form
             panel.Controls.Add(SettingRow(label, help, editor, 86));
         }
 
-        panel.Controls.Add(MakeButton("Simpan pengaturan · restart diperlukan",
+        panel.Controls.Add(MakeButton("Simpan pengaturan lokal · restart diperlukan",
             (_, _) => SaveRuntimeSettings()));
         panel.Controls.Add(TextLine(
             "Hanya model dan pengaturan non-rahasia. API key dan izin tools tidak tersedia.", 48));
