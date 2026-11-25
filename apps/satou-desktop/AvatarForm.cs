@@ -703,8 +703,16 @@ public sealed class AvatarForm : Form
     private void OpenCapriQuickInput()
     {
         if (chatPanel == null || chatPanel.IsDisposed) return;
-        // One active input owner: do not open Quick Input over full history,
-        // Settings, a radial category, teleport or a hidden avatar.
+        // If full Chat already owns the input, bring it forward instead of
+        // silently ignoring the short right-click or creating a second input.
+        if (chatPanel.Visible)
+        {
+            chatPanel.BringToFront();
+            chatPanel.Activate();
+            return;
+        }
+        // One active input owner: do not open Quick Input over Settings,
+        // a radial category, teleport or a hidden avatar.
         if (!CanKeepCapriQuickInput()) return;
         if (capriComposer == null || capriComposer.IsDisposed)
         {
