@@ -4287,13 +4287,22 @@ public sealed class AvatarForm : Form
                 // those clips keep the same seated silhouette and pivot.
                 // V6: show shadows ONLY for the standing Modern floating
                 // idle. No effect while falling, dragging, seated or walking.
-                bool modernShadow = CapriPhysicsActive &&
-                    capriGravity.Floating && !dragging && !walk.Active &&
-                    scenePose == "idle" && voicePhase == "idle" &&
-                    sceneTeleportStartedAt < 0 && microGlitchStartedAt < 0;
+                bool modernShadow = CapriShadowStyle.ShowModernIdle(
+                    CapriPhysicsActive, capriGravity.Floating, dragging,
+                    walk.Active, scenePose == "idle", voicePhase == "idle",
+                    sceneTeleportStartedAt >= 0);
                 CapriShadowLayerSettings[] shadowStyles = modernShadow
                     ? CapriShadowStyle.EffectiveLayers(behaviorPreferences)
                     : Array.Empty<CapriShadowLayerSettings>();
+                // Paint shadow BEFORE either idle or its cosmetic glitch,
+                // otherwise a glitch frame would occlude the shadow or
+                // skip the entire shadow branch for ~670ms.
+                if (modernShadow)
+                    desktopAnimations.DrawModernShadowAura(g, now, age,
+                        avatarHeight, Width, Height,
+                        AvatarWalkController.FlipStanding(lastFacingDirection),
+                        true, shadowStyles,
+                        behaviorPreferences.CapriShadowLayers);
                 if (!painted && !dragging && microGlitchStartedAt >= 0 &&
                     now - microGlitchStartedAt < 670 &&
                     desktopAnimations.HasClip(microGlitchClip))
@@ -4418,12 +4427,6 @@ public sealed class AvatarForm : Form
                 // avatar does not blink or vanish.
                 // Give walking frames priority for the actual movement.
                 // Do not let the idle-blend path conceal a short step.
-                if (!movingWithArt && modernShadow)
-                    desktopAnimations.DrawModernShadowAura(g, now, age,
-                        avatarHeight, Width, Height,
-                        AvatarWalkController.FlipStanding(lastFacingDirection),
-                        true, shadowStyles,
-                        behaviorPreferences.CapriShadowLayers);
                 painted = movingWithArt &&
                     desktopAnimations.Draw(g, "walk", walkAge,
                         avatarHeight, Width, Height,
