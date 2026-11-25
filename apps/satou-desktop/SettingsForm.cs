@@ -464,7 +464,12 @@ internal sealed class SettingsForm : Form
             pageHost.Controls.Add(page);
             pages.Add((page, button));
         }
-        shell.Controls.Add(navigation, 0, 0);
+        var navigationHost = new Panel {
+            Dock = DockStyle.Fill, BackColor = Sidebar, Margin = Padding.Empty
+        };
+        navigationHost.Controls.Add(navigation);
+        SettingsThemeScrollBar.Attach(navigation, navigationHost, theme);
+        shell.Controls.Add(navigationHost, 0, 0);
         shell.Controls.Add(content, 1, 0);
         AddPage(BuildAppearance());
         if (requestPersonality != null) AddPage(BuildPersonality());
@@ -2092,6 +2097,7 @@ internal sealed class SettingsForm : Form
         panel.Layout += (_, _) => Reflow();
         DarkNative(panel);
         page.Controls.Add(panel);
+        SettingsThemeScrollBar.Attach(panel, page, theme);
         return panel;
     }
 
