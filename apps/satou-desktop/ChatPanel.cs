@@ -1577,17 +1577,38 @@ internal sealed class ChatPanel : Form
     public bool ToggleNear(Form avatar, bool activate = true,
         Form? owner = null, bool above = false)
     {
+        // The Chat button switches All Chat back to the active composer.
+        // Repeated Chat clicks still perform the user's normal hide toggle.
+        if (IsCapriPanel && capriHistoryView)
+        {
+            SelectCapriView(false);
+            ShowNear(avatar, activate, owner, above);
+            return true;
+        }
         if (Visible)
         {
             CloseChat();
             return false;
         }
+        if (IsCapriPanel) SelectCapriView(false);
         ShowNear(avatar, activate, owner, above);
         return true;
     }
 
+    internal void ShowChatNear(Form avatar, Form? owner = null)
+    {
+        if (IsCapriPanel) SelectCapriView(false);
+        ShowNear(avatar, activate: true, owner: owner);
+    }
+
     public void ShowAllNear(Form avatar, Form? owner = null)
     {
+        if (IsCapriPanel)
+        {
+            SelectCapriView(true);
+            ShowNear(avatar, activate: true, owner: owner);
+            return;
+        }
         ShowNear(avatar, activate: true, owner: owner);
         showAll = true;
         manualAdaptiveHold = false;
@@ -1605,7 +1626,8 @@ internal sealed class ChatPanel : Form
             {
                 BringToFront();
                 Activate();
-                if (input.Enabled) input.Focus();
+                if (input.Enabled && !(IsCapriPanel && capriHistoryView))
+                    input.Focus();
             }
             return;
         }
@@ -1626,7 +1648,8 @@ internal sealed class ChatPanel : Form
         {
             BringToFront();
             Activate();
-            if (input.Enabled) input.Focus();
+            if (input.Enabled && !(IsCapriPanel && capriHistoryView))
+                input.Focus();
         }
     }
 }
