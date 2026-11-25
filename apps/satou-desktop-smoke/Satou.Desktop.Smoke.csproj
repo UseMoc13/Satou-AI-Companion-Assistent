@@ -29,6 +29,7 @@
     <Compile Include="../satou-desktop/CapriDockSeatPolicy.cs" Link="CapriDockSeatPolicy.cs" />
     <Compile Include="../satou-desktop/CapriRecallLandingPolicy.cs" Link="CapriRecallLandingPolicy.cs" />
     <Compile Include="../satou-desktop/CapriRandomTeleportPolicy.cs" Link="CapriRandomTeleportPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriSurfaceTeleportPolicy.cs" Link="CapriSurfaceTeleportPolicy.cs" />
     <Compile Include="../satou-desktop/CapriDropContactPolicy.cs" Link="CapriDropContactPolicy.cs" />
     <Compile Include="../satou-desktop/CapriPerchFacingPolicy.cs" Link="CapriPerchFacingPolicy.cs" />
     <Compile Include="../satou-desktop/CapriMicroGlitchPolicy.cs" Link="CapriMicroGlitchPolicy.cs" />
