@@ -3585,7 +3585,10 @@ public sealed class AvatarForm : Form
                 ResetPositionToPrimary,
                 () => Close(),
                 () => chatPanel!.Preferences,
-                value => chatPanel!.ApplyPreferences(value),
+                value => {
+                    chatPanel!.ApplyPreferences(value);
+                    capriAnswerBox?.UpdateHideSeconds(value.AnswerHideSeconds);
+                },
                 () => motionMode, SetMotionMode,
                 () => packId, SelectPack,
                 () => dockPrefs, ApplyDockPreferences,
