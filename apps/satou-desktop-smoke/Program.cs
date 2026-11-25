@@ -1756,6 +1756,54 @@ try
         CapriRibbonsFx.TravelProgress(0f) == 0f &&
         CapriRibbonsFx.TravelProgress(1f) == 1f,
         "Capri Ribbons settings, persistence, timing and overlay padding");
+    // V7.9.3: all user controls survive persistence and preset changes.
+    var softRibbon = ribbonsPrefs.WithRibbonPreset("soft");
+    var wildRibbon = ribbonsPrefs.WithRibbonPreset("wild");
+    Verify(softRibbon.Valid && wildRibbon.Valid &&
+        softRibbon.TransitRibbonThickness == 5 &&
+        softRibbon.TransitRibbonJump == 10 &&
+        wildRibbon.TransitRibbonThickness == 9 &&
+        wildRibbon.TransitRibbonJump == 60 &&
+        wildRibbon.TransitRibbonCount == 8 &&
+        wildRibbon.TransitOtherStyle == ribbonsPrefs.TransitOtherStyle &&
+        softRibbon.WithRibbonPreset("balanced").TransitRibbonCount == 6,
+        "ribbon preset values and independent other-pack preferences");
+    Verify(!((ribbonsPrefs with { TransitRibbonThickness = 17 }).Valid) &&
+        !((ribbonsPrefs with { TransitRibbonCount = 13 }).Valid) &&
+        !((ribbonsPrefs with { TransitRibbonJump = 101 }).Valid) &&
+        !((ribbonsPrefs with { TransitRibbonPreset = "invalid" }).Valid),
+        "out-of-range ribbon settings are rejected");
+    Verify(BehaviorPreferences.Save(root, wildRibbon) &&
+        BehaviorPreferences.Load(root) == wildRibbon,
+        "wild ribbon controls persist after restart");
+    using (var ribbonCompare = new Bitmap(600, 280,
+        System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+    using (var cg = Graphics.FromImage(ribbonCompare))
+    {
+        int Painted(BehaviorPreferences p)
+        {
+            cg.Clear(Color.Transparent);
+            CapriRibbonsFx.Draw(cg, new Point(35, 140),
+                new Point(565, 140), .52f, p,
+                Color.Magenta, Color.Lime);
+            int count = 0;
+            for (int y = 0; y < 280; y += 3)
+                for (int x = 0; x < 600; x += 3)
+                    if (ribbonCompare.GetPixel(x, y).A >= 70) count++;
+            return count;
+        }
+        int softPixels = Painted(softRibbon);
+        int wildPixels = Painted(wildRibbon);
+        Verify(softPixels > 0 && wildPixels > softPixels,
+            "wild preset produces a denser/stronger ribbon path than soft");
+        cg.Clear(Color.Transparent);
+        CapriRibbonsFx.Draw(cg, new Point(35, 140),
+            new Point(565, 140), 1f, wildRibbon,
+            Color.Magenta, Color.Lime);
+        Verify(ribbonCompare.GetPixel(565, 140).A == 0,
+            "custom ribbon settings still leave the final frame transparent");
+    }
+
     using (var ribbonCanvas = new Bitmap(600, 240,
         System.Drawing.Imaging.PixelFormat.Format32bppArgb))
     using (var rg = Graphics.FromImage(ribbonCanvas))
