@@ -184,6 +184,8 @@ public sealed class AvatarForm : Form
     private bool sceneOnTaskbar;
     private bool dragMoved, dragDangle, dragWasFloating;
     private bool sceneOnDock;
+    private int dockSeatLocalX;
+    private Rectangle dockSeatPreviousBounds = Rectangle.Empty;
     private Rectangle sceneIconBounds = Rectangle.Empty;
     private long nextSurfaceCheck;
     // Physics landing owns a stable seat; old random emote expiry/occlusion
@@ -382,6 +384,10 @@ public sealed class AvatarForm : Form
                 SummonAvatar, QuickRecallHide, OpenRadialMenu,
                 ApplyDockPreferences);
             dock.Activated += (_, _) => EnsureTopmost(force: true);
+            // Follow the dock while its own grip is being dragged. Waiting
+            // for the 180ms physics tick makes the perch visibly slide away.
+            dock.Move += (_, _) => FollowDockSeat();
+            dock.Resize += (_, _) => FollowDockSeat();
             dock.Show();
             RefreshDock();
             if (dockPrefs.StartVisible)
@@ -483,10 +489,11 @@ public sealed class AvatarForm : Form
         // Keep the avatar visually attached when only the dock's layout,
         // scale or orientation changes. A freely dragged avatar is untouched.
         var before = HomeLocation();
-        bool wasDocked = dock != null && Visible &&
+        bool wasDocked = !sceneOnDock && dock != null && Visible &&
             Math.Abs(Left - before.X) <= 10 && Math.Abs(Top - before.Y) <= 10;
         dockPrefs = dock?.Apply(value) ?? value;
         if (wasDocked) Location = HomeLocation();
+        else if (sceneOnDock) FollowDockSeat();
         RefreshDock();
         DockPreferences.Save(FindProjectRoot(), dockPrefs);
     }
@@ -1403,6 +1410,8 @@ public sealed class AvatarForm : Form
         sceneSeated = false;
         sceneOnTaskbar = false;
         sceneOnDock = false;
+        dockSeatLocalX = 0;
+        dockSeatPreviousBounds = Rectangle.Empty;
         sceneIconBounds = Rectangle.Empty;
         microGlitchStartedAt = -1;
         physicsSeatActive = false;
@@ -1481,6 +1490,8 @@ public sealed class AvatarForm : Form
         // A new explicit pose replaces any previous physics/dock/icon anchor.
         physicsSeatActive = false;
         sceneOnDock = false;
+        dockSeatLocalX = 0;
+        dockSeatPreviousBounds = Rectangle.Empty;
         sceneIconBounds = Rectangle.Empty;
         if (pose != "idle" && CapriPhysicsActive) capriGravity.Land();
         sceneSeated = seated || (sceneSeated &&
@@ -2159,6 +2170,12 @@ public sealed class AvatarForm : Form
             {
                 MarkPhysicsSeat(now);
                 sceneOnDock = selected.Kind == "dock";
+                if (sceneOnDock && dock is { Visible: true, IsDisposed: false })
+                {
+                    dockSeatLocalX = CapriDockSeatPolicy.LocalCenterX(
+                        dock.Bounds, Location, Width);
+                    dockSeatPreviousBounds = dock.Bounds;
+                }
                 sceneIconBounds = selected.Kind == "icon" ?
                     selected.Icon : Rectangle.Empty;
                 nextSurfaceCheck = now + 140;
@@ -2200,6 +2217,25 @@ public sealed class AvatarForm : Form
         }
     }
 
+    private bool FollowDockSeat()
+    {
+        if (!CapriPhysicsActive || !sceneSeated || !sceneOnDock ||
+            dragging || closing || dock is not { Visible: true, IsDisposed: false })
+            return false;
+        Rectangle support = dock.Bounds;
+        if (support.Width <= 0 || support.Height <= 0) return false;
+        var screen = Screen.FromControl(dock);
+        bool valid = CapriDockSeatPolicy.TryFollow(support, screen.Bounds,
+            Size, PoseHeight("perch"), dockSeatLocalX, out Point following);
+        if (!valid)
+            following = CapriDockSeatPolicy.Translate(
+                Location, dockSeatPreviousBounds, support);
+        dockSeatPreviousBounds = support;
+        if (Location != following) Location = following;
+        ConfirmPhysicsSupportPresent();
+        return true;
+    }
+
     private void TickNonWindowRest(long now)
     {
         if (!CapriPhysicsActive || dragging || !sceneSeated ||
@@ -2212,21 +2248,9 @@ public sealed class AvatarForm : Form
             FloatAfterObstruction(now);
             return;
         }
-        if (sceneOnDock)
-        {
-            if (dock is not { Visible: true, IsDisposed: false } ||
-                !CapriLandingGeometry.TrySeat(dock.Bounds,
-                    Screen.FromControl(this).Bounds, Size, PoseHeight("perch"),
-                    Left + Width / 2, out Point following))
-            {
-                if (ConfirmPhysicsSupportLost(now)) FloatAfterObstruction(now);
-            }
-            else
-            {
-                ConfirmPhysicsSupportPresent();
-                if (Location != following) Location = following;
-            }
-        }
+        if (sceneOnDock && !FollowDockSeat() &&
+            ConfirmPhysicsSupportLost(now))
+            FloatAfterObstruction(now);
         else if (!sceneIconBounds.IsEmpty)
         {
             if (!CompanionDesktopIconSurfaces.StillPresent(sceneIconBounds, now))
