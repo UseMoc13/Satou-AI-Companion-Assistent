@@ -4786,8 +4786,12 @@ public sealed class AvatarForm : Form
         var left = (Width - width) / 2f;
         var top = Height - avatarHeight - 7f;
         GraphicsState? idleSwayPaint = null;
+        // Voice phases (recording / processing / speaking) only select
+        // lips and expression artwork. They must NOT freeze floating idle
+        // body bob/sway or remove the configured shadow while the user
+        // talks with Capri. Physics, drag, walking and teleport still win.
         if (CapriPhysicsActive && scenePose == "idle" &&
-            voicePhase == "idle" && !dragging && !walk.Active &&
+            !dragging && !walk.Active &&
             !capriGravity.Falling && !transit.Active && !dockExit.Active &&
             sceneTeleportStartedAt < 0 && motionMode != "static")
         {
@@ -5007,11 +5011,13 @@ public sealed class AvatarForm : Form
                 // standing only when selected and locally available.
                 // Speaking while seated selects perch_talk/laydown_talk;
                 // those clips keep the same seated silhouette and pivot.
-                // V6: show shadows ONLY for the standing Modern floating
-                // idle. No effect while falling, dragging, seated or walking.
+                // Shadow follows the floating PHYSICS state, not voice:
+                // processing/speaking must not erase a floating lock's
+                // permanent shadow. Never show it while falling, dragging,
+                // seated, walking, or teleporting.
                 bool modernShadow = CapriShadowStyle.ShowModernIdle(
                     CapriPhysicsActive, capriGravity.Floating, dragging,
-                    walk.Active, scenePose == "idle", voicePhase == "idle",
+                    walk.Active, scenePose == "idle", capriGravity.Falling,
                     sceneTeleportStartedAt >= 0);
                 CapriShadowLayerSettings[] shadowStyles = modernShadow
                     ? CapriShadowStyle.EffectiveLayers(behaviorPreferences)
