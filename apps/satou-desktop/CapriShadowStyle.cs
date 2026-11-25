@@ -65,10 +65,13 @@ internal static class CapriShadowStyle
     // floating-idle state or its already configured permanent shadows.
     // Keep the same eligibility for idle and idle_blink_glitch. Drawing
     // order (shadow first, sprite second) is handled by AvatarForm.
+    // Sixth argument is falling, NOT voiceIdle. Voice is orthogonal to
+    // physics: lip sync can change frames while the floating silhouette
+    // and its shadow remain active throughout processing/speaking.
     internal static bool ShowModernIdle(bool physicsActive, bool floating,
-        bool dragging, bool walking, bool idlePose, bool voiceIdle,
+        bool dragging, bool walking, bool idlePose, bool falling,
         bool teleporting) => physicsActive && floating && !dragging &&
-            !walking && idlePose && voiceIdle && !teleporting;
+            !walking && idlePose && !falling && !teleporting;
 
     internal static CapriShadowLayerSettings[] EffectiveLayers(BehaviorPreferences p)
     {
