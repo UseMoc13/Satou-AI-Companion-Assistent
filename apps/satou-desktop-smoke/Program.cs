@@ -1825,6 +1825,11 @@ try
         Console.WriteLine($"[AVATAR FX] local form.png: {(hasRealForm ? "found" : "MISSING")}, " +
             $"frames={realFormFrames}; other/disapires.png: " +
             $"{(hasRealDisapires ? "found" : "MISSING")}, frames={realDisapiresFrames}");
+        var realVisualPrefs = BehaviorPreferences.Load(actualRepo.FullName);
+        Console.WriteLine($"[AVATAR FX] transit styles: summon=" +
+            $"{DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "summon")}, " +
+            $"recall={DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "recall")}, " +
+            $"hide={DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "hide")}");
         if (hasRealForm && hasRealDisapires)
             Verify(localSpritesOk && realFormFrames >= 2 &&
                    realDisapiresFrames >= 2,
