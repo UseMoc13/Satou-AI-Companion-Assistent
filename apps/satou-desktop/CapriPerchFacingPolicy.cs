@@ -17,6 +17,11 @@ internal static class CapriPerchFacingPolicy
             _ => Resolve(facingMode, prior)
         };
 
+    // Taskbar and dock own independent overrides. Zero keeps the
+    // existing general perch preference, preserving previous saved configs.
+    internal static int ResolveForSurface(int generalMode, int surfaceMode,
+        int prior) => Resolve(surfaceMode is 1 or 2 ? surfaceMode : generalMode, prior);
+
     // Auto edge + Auto facing follows the *actual* side of the window,
     // not the last walking direction. Explicit edge positioning wins;
     // otherwise explicit facing wins over spatial Auto.
