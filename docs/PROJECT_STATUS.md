@@ -1,3 +1,33 @@
+## Avatar V7.5 — idle glitch keeps floating shadow; separate taskbar/dock facing (2026-11-25; owner Windows QA pending)
+
+The user reports the V7.4 avatar is satisfactory and requests two
+narrow improvements: preserve Modern floating idle shadow/aura when
+`idle_blink_glitch` briefly replaces the idle sprite, and independently
+configure Capri's left/right seated facing on the **Windows taskbar**
+and **Satou dock**.
+
+Branch `feature/s13-avatar-v7-5-idle-glitch-shadow-surface-facing`
+renders existing V6 shadow layers **before** the idle/micro-glitch
+foreground sprite, without disabling shadow for the 670ms glitch
+interval. Drag/fall/walk/perch shadow exclusions remain intact.
+
+Two persisted, validated 0–2 preferences
+(`CapriPerchTaskbarFacingMode`, `CapriPerchDockFacingMode`) have
+independent controls under Settings → Capri Pose, defaulting to the
+existing global perch direction. Direction updates apply immediately
+to currently seated Capri, including native `*_flipped` perch/blink
+art. Gravity and taskbar-held-drop routes use their correct surface
+mode, dock landing passes an explicit `onDock` seat type, and
+V7.3/V7.4 window-follow/dock-follow anchors are unchanged.
+Added regression assertions for the shadow policy, facing precedence,
+settings persistence, and invalid mode rejection.
+
+**Windows .NET build, smoke and visual acceptance on V7.5 are not
+yet executed by the assistant.** See
+`docs/S13_AVATAR_V7_5_IDLE_SHADOW_TASKBAR_DOCK_FACING.md`.
+
+---
+
 ## Avatar V7.4 — flipped perch, idle-glitch pivot, dock attachment (2026-11-25; owner QA pending)
 
 User-verified V7.3 on Windows: `dotnet build` succeeded, **487/487 compact C#
