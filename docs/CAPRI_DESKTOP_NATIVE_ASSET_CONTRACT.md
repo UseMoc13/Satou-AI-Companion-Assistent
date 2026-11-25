@@ -6,8 +6,9 @@
 
 Visual inspection of frame 0 for standing, perch and laydown families showed that the supplied `*_flipped.png` files generally **retain the same overall body orientation**, with different artwork details. They are not a universal `ImageOps.mirror` of the regular files. Consequently selection and visual mirroring are distinct:
 
-- `lastFacingDirection == +1`: use the normal file, `flipHorizontal=false`.
-- `lastFacingDirection == -1`: use the native `*_flipped` file **when present**, and retain `flipHorizontal=true` for these reviewed families. When missing, use the normal file with `flipHorizontal=true`.
+- **Modern standing / floating** (`idle`, `idle_blink`, `idle_blink_glitch`): source art faces left. For `lastFacingDirection == -1`, select normal PNG and `flipHorizontal=false`; for `+1`, select native `*_flipped` when present and `flipHorizontal=true`. This MUST follow `AvatarWalkController.FlipStanding`, not `FlipPerch`.
+- **Perch / laydown** (base, blink, talk, glitch, leave, arrive): source art faces right. For `lastFacingDirection == +1`, select normal PNG and `flipHorizontal=false`; for `-1`, select native `*_flipped` when available and `flipHorizontal=true`. This MUST follow `CapriPerchFacingPolicy.FlipPerch`, not `FlipStanding`.
+- **Never mix selectors:** the bug seen on 25 Nov 2026 came from choosing `idle_blink_glitch_flipped` using `-1` while normal idle chose `idle_flipped` using `+1`; laydown selected flipped using `-1` but mirrored using `+1`. The source orientation differs between standing and seated/lying families.
 - Pixel evidence (first frame): `idle` versus `idle_flipped` mean RGBA difference ~6.5, versus a horizontally mirrored frame ~27.0; for `laydown`, ~8.5 versus ~45.6. The native files are alternate artwork, not already-horizontally-mirrored frames.
 - The same direction must drive body, blink, talk, glitch, leave and arrive. Re-resolve from the **base name each frame** so a stale `_flipped` selection cannot survive a facing change. A native variant must never be used as an independent random choice.
 - Do **not** apply this rule blindly to imported packs or newly added art: first inspect frames for actual native orientation, then document the result. Do not flip the whole avatar window; only the sprite pixels.
@@ -52,6 +53,14 @@ Additional `assets/chair`, `assets/heart`, and `assets/other/disapires.png` are 
 7. **Dock recall/hide**: preserve existing Capri Ribbons and dock semantics. Native perch/laydown leave/arrive is an additional pose-specific animation, not a replacement FX.
 8. **Pivot / silhouette**: Perch basic sheets are 196px wide but perch glitch/leave/arrive are 288px. Laydown basic sheets are 372px wide while laydown glitch/leave are 440px. Align against **the same body/surface anchor**; changing sheet width must not move the avatar window or reverse direction.
 9. **Duration and FPS**: 8-frame 12fps glitches last about 667 ms; 10-frame 15fps glitches also last about 667 ms. Normal blink frames need a real animation cadence. Validate Eco/Balanced, fast and dramatic teleport timing. Never use a fixed hardcoded sprite frame count for a different file family.
+
+## Interaction + render priority invariants (25 Nov 2026 regression)
+
+- `OnMouseDown` may suspend gravity, but an unchanged click/capture-release MUST restore its pre-press floating, falling or landed state. Specifically, a floating idle remains floating and retains its permanent shadow after a quick click. Use `CapriGravityMotion.RestoreAfterStationaryPress`; do not infer floating merely from the idle sprite.
+- A seated or lying clip that is missing or out of frames must fall back to its own native `perch`/`laydown` family, never to standing `idle`. This applies to transient seated glitch, wake, dance, and blink as well as normal perch/laydown.
+- Nonlooping `perch_blink` / `laydown_blink` have 8 frames at 30 FPS (267ms); the scheduler's 260ms hold must not outlive available art. Cosmetic 8-frame 12 FPS glitch and 10-frame 15 FPS glitch each last about 667ms and must not alter physics.
+- Random floating turn MUST not run while a glitch or blink is playing, because switching direction in the middle of a strip looks like a corrupt frame.
+- The smoke executable compiles pure policies, not `CapriDesktopAnimations.cs`: tests must not reference `CapriDesktopAnimations.Clips` unless that renderer is explicitly linked. Use the Python asset-audit script for source/registry validation.
 
 ## Guardrails for every later avatar PR
 
