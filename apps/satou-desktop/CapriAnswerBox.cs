@@ -195,8 +195,10 @@ internal sealed class CapriAnswerBox : Form
         if (!expand.Visible) return Rectangle.Empty;
         int sideTail = tail == CapriBubbleTail.Right
             ? CapriAnswerBubblePolicy.TailHeight : 0;
+        int downTail = tail == CapriBubbleTail.Down
+            ? CapriAnswerBubblePolicy.TailHeight : 0;
         return CapriAnswerBubblePolicy.ConnectedExpandTab(
-            ClientSize, sideTail);
+            ClientSize, sideTail, downTail);
     }
 
     private GraphicsPath ExpandTabShape()
