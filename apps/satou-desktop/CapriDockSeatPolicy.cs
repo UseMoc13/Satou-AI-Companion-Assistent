@@ -16,6 +16,9 @@ internal static class CapriDockSeatPolicy
         CapriLandingGeometry.TrySeat(support, monitor, actor, displayHeight,
             support.Left + localCenterX, out position);
 
+    internal static bool RecentlyMoved(long lastMovedAt, long now) =>
+        lastMovedAt >= 0 && now >= lastMovedAt && now - lastMovedAt <= 650;
+
     // During a dock layout/DPI transition the ledge may briefly fail
     // geometry checks; never reset an attached seated avatar to (0,0).
     internal static Point Translate(Point current, Rectangle previous,
