@@ -58,6 +58,25 @@ internal sealed class ChatPanel : Form
     private readonly Font questionFont = new("Segoe UI", 10.5f, FontStyle.Regular);
     private readonly Font iconFont = new("Segoe UI Symbol", 12f);
     private readonly Font chromeFont = new("Segoe UI", 9f);
+    private readonly Font capriAnswerFont = new("Segoe UI", 9.5f);
+    // Capri's two views are presentation-only. 'turns' and all request/tool
+    // authority remain in this existing ChatPanel for both characters.
+    private bool capriHistoryView;
+    private int capriHistoryTurnIndex = -1;
+    private string capriDockTheme = "capricorn";
+    private readonly TableLayoutPanel legacyToolbar;
+    private readonly TableLayoutPanel capriHeader;
+    private readonly Label capriHeaderTitle;
+    private readonly TableLayoutPanel capriNavigation;
+    private readonly Label capriPageIndicator;
+    private readonly Button capriPrevious;
+    private readonly Button capriNext;
+    private readonly RoundedPanel answerBody;
+    private readonly RoundedPanel composerPanel;
+    private readonly RowStyle capriNavigationRow = new(SizeType.Absolute, 0);
+    private readonly RowStyle composerRow = new(SizeType.Absolute, 46);
+    private readonly TableLayoutPanel mainLayout;
+    private bool IsCapriPanel => characterName == "Capri";
     private readonly ToolTip hints = new() { InitialDelay = 350, AutoPopDelay = 4000 };
     private readonly DarkChatText conversation;
     private readonly ChatScrollTrack scrollTrack;
@@ -148,15 +167,17 @@ internal sealed class ChatPanel : Form
 
         var layout = new TableLayoutPanel
         {
-            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4,
+            Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5,
             BackColor = Background, Margin = Padding.Empty, Padding = Padding.Empty,
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(toolConfirmationRow);
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 46));
+        layout.RowStyles.Add(capriNavigationRow);
+        layout.RowStyles.Add(composerRow);
         Controls.Add(layout);
+        mainLayout = layout;
 
         // One quiet toolbar. No title, status strip, size slider or legacy menu.
         var toolbar = new TableLayoutPanel
@@ -213,13 +234,53 @@ internal sealed class ChatPanel : Form
         toolbar.Controls.Add(showAllButton, 4, 0);
         toolbar.Controls.Add(MakeButton("⚙", "Settings", (_, _) => openSettings()), 5, 0);
         toolbar.Controls.Add(MakeButton("×", "Tutup chat", (_, _) => CloseChat()), 6, 0);
-        layout.Controls.Add(toolbar, 0, 0);
+        legacyToolbar = toolbar;
+
+        // Capri-only Night City compact header: no legacy Show All,
+        // Settings, old pagination chrome or extra controls.
+        capriHeader = new TableLayoutPanel {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+            Padding = new Padding(8, 4, 4, 4), Margin = Padding.Empty
+        };
+        capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
+        capriHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        capriHeaderTitle = new Label {
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft,
+            Text = "CAPRI // CHAT", Font = chromeFont,
+            Padding = new Padding(8, 0, 0, 0),
+            AccessibleName = "Mode panel Capri"
+        };
+        capriHeader.Controls.Add(capriHeaderTitle, 0, 0);
+        capriHeader.Controls.Add(MakeButton("×", "Tutup panel Capri",
+            (_, _) => CloseChat()), 1, 0);
+        Point chromeDragStart = Point.Empty, chromeWindowStart = Point.Empty;
+        capriHeaderTitle.MouseDown += (_, e) => {
+            if (e.Button != MouseButtons.Left) return;
+            chromeDragStart = MousePosition;
+            chromeWindowStart = Location;
+            capriHeaderTitle.Capture = true;
+        };
+        capriHeaderTitle.MouseMove += (_, _) => {
+            if (!capriHeaderTitle.Capture ||
+                Control.MouseButtons != MouseButtons.Left) return;
+            var now = MousePosition;
+            Location = new Point(chromeWindowStart.X + now.X - chromeDragStart.X,
+                chromeWindowStart.Y + now.Y - chromeDragStart.Y);
+        };
+        capriHeaderTitle.MouseUp += (_, _) => capriHeaderTitle.Capture = false;
+        var headerHost = new Panel { Dock = DockStyle.Fill,
+            BackColor = Background, Margin = Padding.Empty };
+        headerHost.Controls.Add(toolbar);
+        headerHost.Controls.Add(capriHeader);
+        layout.Controls.Add(headerHost, 0, 0);
 
         var body = new RoundedPanel(Surface)
         {
             Dock = DockStyle.Fill, Padding = new Padding(14, 14, 10, 10),
             Margin = new Padding(0, 0, 0, 8),
         };
+        answerBody = body;
         conversation = new DarkChatText
         {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
@@ -268,6 +329,7 @@ internal sealed class ChatPanel : Form
             Margin = new Padding(0, 2, 0, 0),
             Cursor = Cursors.IBeam,
         };
+        composerPanel = composer;
         input = new TextBox
         {
             Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
@@ -317,7 +379,33 @@ internal sealed class ChatPanel : Form
         hints.SetToolTip(toolButton, "Buka menu tool");
         composerLayout.Controls.Add(toolButton, 2, 0);
         composer.Controls.Add(composerLayout);
-        layout.Controls.Add(composer, 0, 3);
+
+        // Answer-history mode gets ONLY a single answer plus < / >.
+        // Navigation is separate from the input row, which is collapsed.
+        capriNavigation = new TableLayoutPanel {
+            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
+            Margin = new Padding(0, 4, 0, 0),
+            Padding = new Padding(4, 2, 4, 2)
+        };
+        capriNavigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));
+        capriNavigation.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        capriNavigation.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 40));
+        capriNavigation.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        capriPrevious = MakeButton("<", "Jawaban sebelumnya",
+            (_, _) => MovePage(-1));
+        capriNext = MakeButton(">", "Jawaban berikutnya",
+            (_, _) => MovePage(+1));
+        capriPageIndicator = new Label {
+            Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter,
+            Text = "0 / 0", Font = chromeFont,
+            AccessibleName = "Posisi jawaban"
+        };
+        capriNavigation.Controls.Add(capriPrevious, 0, 0);
+        capriNavigation.Controls.Add(capriPageIndicator, 1, 0);
+        capriNavigation.Controls.Add(capriNext, 2, 0);
+        layout.Controls.Add(capriNavigation, 0, 3);
+        layout.Controls.Add(composer, 0, 4);
+        ApplyCapriPanelMode();
 
         // Auto-hide is passive and never discards an unsent draft,
         // pending tool permission, recording, or in-flight response.
@@ -390,6 +478,7 @@ internal sealed class ChatPanel : Form
             questionFont.Dispose();
             iconFont.Dispose();
             chromeFont.Dispose();
+            capriAnswerFont.Dispose();
         }
     }
 
