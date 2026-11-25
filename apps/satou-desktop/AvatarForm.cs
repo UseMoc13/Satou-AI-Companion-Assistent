@@ -4462,7 +4462,7 @@ public sealed class AvatarForm : Form
                     desktopAnimations.HasClip("dangle"))
                 {
                     painted = desktopAnimations.Draw(g, "dangle",
-                        Math.Max(0L, now - desktopAnimationEpoch),
+                        Math.Max(0L, now - capriGravity.FallStartedAt),
                         avatarHeight, Width, Height,
                         flipHorizontal: AvatarWalkController.FlipStanding(
                             lastFacingDirection));
