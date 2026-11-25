@@ -18,7 +18,10 @@ internal sealed class CapriAnswerBox : Form
     private readonly Font expandFont = new("Segoe UI Symbol", 10f, FontStyle.Bold);
     private readonly Button expand;
     private readonly System.Windows.Forms.Timer expiry = new() { Interval = 400 };
-    private readonly Action openHistory;
+    private bool expanded;
+    private Rectangle lastVisibleSprite;
+    private Rectangle lastWorkArea;
+    private Rectangle lastReservedHover;
     private long finalAt = -1;
     private bool final;
     private int hideSeconds;
@@ -32,7 +35,9 @@ internal sealed class CapriAnswerBox : Form
         Action showAllChat, ChatPreferences? settings = null)
     {
         hideSeconds = answerHideSeconds;
-        openHistory = showAllChat;
+        // The expand button is now local to this bubble. Keep the constructor
+        // callback for existing callers; the hover All Chat button remains separate.
+        _ = showAllChat;
         theme = DockVisualStyle.ForTheme(
             dockTheme is "capricorn" or "cyberchip" ? dockTheme : "capricorn");
         Text = "Capri Speech Bubble";
@@ -50,7 +55,7 @@ internal sealed class CapriAnswerBox : Form
             ControlStyles.ResizeRedraw, true);
 
         expand = new Button {
-            Text = "↗", AccessibleName = "Perluas jawaban di semua chat",
+            Text = "↗", AccessibleName = "Perbesar bubble jawaban Capri",
             FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false,
             BackColor = theme.ButtonFill, ForeColor = theme.Text,
             Font = expandFont, Cursor = Cursors.Hand,
@@ -58,7 +63,7 @@ internal sealed class CapriAnswerBox : Form
         };
         expand.FlatAppearance.BorderSize = 0;
         expand.FlatAppearance.MouseOverBackColor = theme.ButtonHover;
-        expand.Click += (_, _) => openHistory();
+        expand.Click += (_, _) => ToggleExpanded();
         Controls.Add(expand);
 
         expiry.Tick += (_, _) => {
@@ -98,10 +103,19 @@ internal sealed class CapriAnswerBox : Form
 
     private void Reflow()
     {
-        // Streamed partials show latest text; final replies keep the opening
-        // and reveal the canonical full response using the overflow button.
+        // Compact and expanded both display only the current final paragraph.
+        // Full canonical response remains in ChatPanel, never truncated here.
+        string paragraph = CapriAnswerBubblePolicy.LatestParagraph(fullText);
+        int maxWidth = expanded
+            ? Math.Min(660, Math.Max(appearance.BubbleMaxWidth,
+                (lastWorkArea.IsEmpty ? 900 : lastWorkArea.Width) - 24))
+            : appearance.BubbleMaxWidth;
+        int maxHeight = expanded
+            ? Math.Min(480, Math.Max(appearance.BubbleMaxHeight,
+                (lastWorkArea.IsEmpty ? 720 : lastWorkArea.Height) - 34))
+            : appearance.BubbleMaxHeight;
         var fit = CapriAnswerBubblePolicy.Measure(
-            fullText, (value, width) => TextRenderer.MeasureText(
+            paragraph, (value, width) => TextRenderer.MeasureText(
                 value, messageFont,
                 new Size(Math.Max(1, width -
                     (tail is CapriBubbleTail.Left or CapriBubbleTail.Right
@@ -109,25 +123,45 @@ internal sealed class CapriAnswerBox : Form
                 TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
                 TextFormatFlags.NoPadding).Height,
             latestDuringStream: !contentCompleted,
-            // Lateral tails consume 14px of the window's width; account
-            // for that in measurement so text/expand never get clipped.
             minWidth: appearance.BubbleMinWidth,
-            maxWidth: appearance.BubbleMaxWidth,
+            maxWidth: maxWidth,
             minHeight: appearance.BubbleMinHeight,
-            maxHeight: appearance.BubbleMaxHeight);
+            maxHeight: maxHeight,
+            expanded: expanded);
         shownText = fit.Text;
-        if (ClientSize != fit.Size) ClientSize = fit.Size;
-        expand.Visible = fit.Overflow;
+        bool footer = fit.Overflow || expanded;
+        // Footer is OUTSIDE the bubble body; reserve a separate strip for
+        // the expand/collapse button without covering text or the tail.
+        var targetSize = new Size(fit.Size.Width, fit.Size.Height +
+            (footer ? CapriAnswerBubblePolicy.FooterHeight : 0));
+        if (ClientSize != targetSize) ClientSize = targetSize;
+        expand.Visible = footer;
+        expand.Text = expanded ? "↙" : "↗";
+        expand.AccessibleName = expanded
+            ? "Kecilkan bubble jawaban Capri" : "Perbesar bubble jawaban Capri";
         expand.AccessibleDescription = contentError
-            ? "Perluas pemberitahuan Capri" : "Lihat teks lengkap";
+            ? "Ubah ukuran bubble pemberitahuan Capri"
+            : "Perbesar atau kecilkan bubble tanpa membuka chat lama";
         PositionExpand();
-        Invalidate();
+        UpdateShape();
+    }
+
+    private void ToggleExpanded()
+    {
+        expanded = !expanded;
+        Reflow();
+        if (!lastWorkArea.IsEmpty)
+            Follow(lastVisibleSprite, lastWorkArea, lastReservedHover);
+        if (final) finalAt = Environment.TickCount64;
     }
 
     internal void ApplyAnswer(string text, bool completed, bool isError,
         int autoHideSeconds)
     {
         hideSeconds = Math.Clamp(autoHideSeconds, 0, 300);
+        // A genuinely new answer starts in compact mode; hovering/reopening
+        // the completed answer must not unexpectedly collapse an open bubble.
+        if (!completed && contentCompleted) expanded = false;
         fullText = text ?? "";
         contentCompleted = completed;
         contentError = isError;
@@ -147,12 +181,12 @@ internal sealed class CapriAnswerBox : Form
 
     private void PositionExpand()
     {
-        int rightTail = tail == CapriBubbleTail.Right
+        int rightInset = tail == CapriBubbleTail.Right
             ? CapriAnswerBubblePolicy.TailHeight : 0;
-        int bottomTail = tail == CapriBubbleTail.Down
-            ? CapriAnswerBubblePolicy.TailHeight : 0;
-        expand.Location = new Point(Width - expand.Width - 10 - rightTail,
-            Height - bottomTail - expand.Height - 5);
+        // Bottom strip is intentionally outside the colored speech body.
+        expand.Location = new Point(
+            Math.Max(2, Width - expand.Width - 9 - rightInset),
+            Math.Max(2, Height - expand.Height - 3));
     }
 
     internal void UpdateHideSeconds(int seconds)
@@ -173,17 +207,20 @@ internal sealed class CapriAnswerBox : Form
     internal void Follow(Rectangle visibleSprite, Rectangle workArea,
         Rectangle reservedHover = default)
     {
-        // Recompute after a change to tail direction. The text layout needs
-        // a horizontal tail inset on left/right and a vertical one above/
-        // below, but its content and completion clock must not change.
-        for (int attempt = 0; attempt < 3; attempt++)
+        lastVisibleSprite = visibleSprite;
+        lastWorkArea = workArea;
+        lastReservedHover = reservedHover;
+        // Reflow can change size once the side tail and footer are known.
+        // Use the placement-selected direction instead of re-inferring from
+        // possibly overlapping visible-alpha bounds.
+        for (int attempt = 0; attempt < 4; attempt++)
         {
-            var location = CapriChatPlacement.Answer(visibleSprite, Size,
-                workArea, reservedHover, appearance.BubblePreferredSide,
+            var placement = CapriChatPlacement.AnswerWithTail(visibleSprite,
+                Size, workArea, reservedHover, appearance.BubblePreferredSide,
                 appearance.BubbleGap);
+            var location = placement.Location;
             var bubbleBounds = new Rectangle(location, Size);
-            var direction = CapriBubbleTailPolicy.Direction(
-                bubbleBounds, visibleSprite);
+            var direction = placement.Tail;
             int centerX = CapriBubbleTailPolicy.HorizontalTip(
                 bubbleBounds, visibleSprite);
             int centerY = CapriBubbleTailPolicy.VerticalTip(
@@ -197,10 +234,8 @@ internal sealed class CapriAnswerBox : Form
             if (orientationChanged)
             {
                 Reflow();
-                if (attempt < 2) continue;
+                if (attempt < 3) continue;
             }
-            // No repeated Region allocations during the 120ms follow tick
-            // when Capri and the tail are already at the same position.
             if (shapeChanged) UpdateShape();
             if (Location != location) Location = location;
             return;
@@ -219,7 +254,9 @@ internal sealed class CapriAnswerBox : Form
         // Four real speech-tail directions: down when above Capri, up
         // when below, right when the bubble sits left of Capri and left
         // when it sits to Capri's right.
-        int w = Math.Max(2, Width - 1), h = Math.Max(2, Height - 1);
+        int w = Math.Max(2, Width - 1);
+        int h = Math.Max(2, Height -
+            (expand.Visible ? CapriAnswerBubblePolicy.FooterHeight : 0) - 1);
         const int cut = 8, tailHalf = 10;
         int inset = CapriAnswerBubblePolicy.TailHeight;
         int x0 = tail == CapriBubbleTail.Left ? inset : 0;
@@ -270,11 +307,13 @@ internal sealed class CapriAnswerBox : Form
     private void UpdateShape()
     {
         if (Width < 2 || Height < 2) return;
+        PositionExpand();
         using var shape = BubbleShape();
         var old = Region;
-        Region = new Region(shape);
+        var region = new Region(shape);
+        if (expand.Visible) region.Union(expand.Bounds);
+        Region = region;
         old?.Dispose();
-        PositionExpand();
         Invalidate();
     }
 
@@ -299,9 +338,9 @@ internal sealed class CapriAnswerBox : Form
         var textArea = new Rectangle(12 + left, top + 10,
             Math.Max(1, Width - CapriAnswerBubblePolicy.HorizontalPadding -
                 left - right),
-            Math.Max(1, Height - top - bottom -
-                CapriAnswerBubblePolicy.VerticalPadding -
-                (expand.Visible ? CapriAnswerBubblePolicy.ExpandRowHeight : 0)));
+            Math.Max(1, Height -
+                (expand.Visible ? CapriAnswerBubblePolicy.FooterHeight : 0) -
+                top - bottom - CapriAnswerBubblePolicy.VerticalPadding));
         TextRenderer.DrawText(e.Graphics, shownText, messageFont,
             textArea, theme.Text, TextFormatFlags.Top |
             TextFormatFlags.Left | TextFormatFlags.WordBreak |
