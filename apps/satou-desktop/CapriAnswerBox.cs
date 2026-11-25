@@ -390,7 +390,12 @@ internal sealed class CapriAnswerBox : Form
         e.Graphics.DrawLine(rail, 12 + left, top + 3,
             Width - 13 - right, top + 3);
 
-        var textArea = new Rectangle(12 + left, top + 10,
+        // Text pixels must follow the same inset contract used by
+        // CapriAnswerBubblePolicy.Measure: 10px on top, 8px on bottom.
+        // Footer and triangular tail have their own areas and never
+        // steal additional text height in overflow/expanded mode.
+        var textArea = new Rectangle(
+            12 + left, top + CapriAnswerBubblePolicy.TextTopPadding,
             Math.Max(1, Width - CapriAnswerBubblePolicy.HorizontalPadding -
                 left - right),
             Math.Max(1, Height -
