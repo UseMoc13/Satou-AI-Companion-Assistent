@@ -61,6 +61,15 @@ internal static class CapriShadowStyle
     // Null profiles mean a V5/older file. Preserve its saved tint/opacity
     // while constructing two independently directed layers. Persist only
     // after the user edits a layer.
+    // A cosmetic micro-glitch changes only the sprite artwork, not the
+    // floating-idle state or its already configured permanent shadows.
+    // Keep the same eligibility for idle and idle_blink_glitch. Drawing
+    // order (shadow first, sprite second) is handled by AvatarForm.
+    internal static bool ShowModernIdle(bool physicsActive, bool floating,
+        bool dragging, bool walking, bool idlePose, bool voiceIdle,
+        bool teleporting) => physicsActive && floating && !dragging &&
+            !walking && idlePose && voiceIdle && !teleporting;
+
     internal static CapriShadowLayerSettings[] EffectiveLayers(BehaviorPreferences p)
     {
         if (p.CapriShadowProfiles is { Length: MaximumLayers } saved &&
