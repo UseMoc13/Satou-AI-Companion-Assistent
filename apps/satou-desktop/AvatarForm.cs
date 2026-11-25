@@ -1539,7 +1539,7 @@ public sealed class AvatarForm : Form
                 ? "perch_music" : "dance",
             "glitch" => priorPose == "laydown"
                 ? "laydown_glitch" : seated || sceneSeated
-                ? "perch_glitch" : "glitch",
+                ? "perch_glitch" : "idle_blink_glitch",
             _ => "idle"
         };
         if (clip != "idle" && !desktopAnimations.HasClip(clip))
@@ -2776,14 +2776,20 @@ public sealed class AvatarForm : Form
                     chatPanel?.Visible != true &&
                     scenePose is ("perch" or "laydown");
                 string glitchClip = scenePose == "laydown"
-                    ? "laydown_glitch" : scenePose == "perch"
-                    ? "perch_glitch" : "glitch";
+                    ? "laydown_blink_glitch" : scenePose == "perch"
+                    ? "perch_blink_glitch" : "idle_blink_glitch";
                 if ((idle || rested) &&
                     CompanionScenePolicy.Chance(behaviorPreferences.SceneGlitchChance, sceneRandom.NextDouble()) &&
-                    desktopAnimations?.HasClip(glitchClip) == true)
+                    desktopAnimations?.HasClip(glitchClip) == true &&
+                    microGlitchStartedAt < 0)
                 {
-                    SetScenePose("glitch", ambient: true);
-                    return;
+                    // Cosmetic overlay only: preserve floating lock and seat anchors.
+                    microGlitchClip = sceneSeated
+                        ? CapriPerchFacingPolicy.SourceClip(
+                            glitchClip, lastFacingDirection, desktopAnimations.HasClip)
+                        : glitchClip;
+                    microGlitchStartedAt = now;
+                    Invalidate();
                 }
             }
         }
@@ -2848,7 +2854,7 @@ public sealed class AvatarForm : Form
         var p = behaviorPreferences;
         string choice = CompanionScenePolicy.Weighted(sceneRandom.NextDouble(),
             ("idle", p.SceneWeightIdle),
-            ("glitch", freeIdle && desktopAnimations?.HasClip("glitch") == true ? p.SceneWeightGlitch : 0),
+            ("glitch", freeIdle && desktopAnimations?.HasClip("idle_blink_glitch") == true ? p.SceneWeightGlitch : 0),
             ("dance", freeIdle && desktopAnimations?.HasClip("dance") == true ? p.SceneWeightDance : 0),
             ("sleep", freeIdle && desktopAnimations?.HasClip("sleep") == true ? p.SceneWeightSleep : 0),
             ("perch", !stayTeleport && desktopAnimations?.HasClip("perch") == true ? p.SceneWeightPerch : 0),
@@ -2856,7 +2862,15 @@ public sealed class AvatarForm : Form
             ("teleport", !stayTeleport && p.SceneRandomTeleport ? p.SceneWeightTeleport : 0));
         switch (choice)
         {
-            case "glitch": SetScenePose("glitch", ambient: true); break;
+            case "glitch":
+                // Random idle glitch should never reset an active floating lock.
+                if (microGlitchStartedAt < 0)
+                {
+                    microGlitchClip = "idle_blink_glitch";
+                    microGlitchStartedAt = now;
+                    Invalidate();
+                }
+                break;
             case "dance": SetScenePose("dance", ambient: true); break;
             case "sleep": SetScenePose("sleep", ambient: true); break;
             case "perch":
@@ -4686,7 +4700,7 @@ public sealed class AvatarForm : Form
                         "glitch" when sceneSeated &&
                             desktopAnimations.HasClip("perch_glitch")
                             => "perch_glitch",
-                        "glitch" => "glitch",
+                        "glitch" => "idle_blink_glitch",
                         _ => ""
                     };
                     if (poseClip.Length > 0)
@@ -4707,6 +4721,15 @@ public sealed class AvatarForm : Form
                                 poseClip = blinking;
                                 poseAge %= 6400L;
                             }
+                        }
+                        if (scenePose == "laydown" && voicePhase == "idle" &&
+                            poseAge > 1200 && poseAge % 6400L < 255L &&
+                            desktopAnimations.HasClip("laydown_blink"))
+                        {
+                            // The 372x250 normal blink and blink-glitch share a pivot.
+                            // Resolve the matching native alternate for left-facing art.
+                            poseClip = "laydown_blink";
+                            poseAge %= 6400L;
                         }
                         // Keep optional *_flipped alternate sheets aligned
                         // with the actual selected left/right perch direction.
