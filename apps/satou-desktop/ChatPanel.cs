@@ -72,6 +72,8 @@ internal sealed class ChatPanel : Form
     private readonly Func<string, string, string, bool> submitResearch;
     private readonly string researchProvider;
     private readonly System.Windows.Forms.Timer responseWatchdog = new() { Interval = 120000 };
+    private readonly System.Windows.Forms.Timer inactivityTimer = new() { Interval = 500 };
+    private long lastInteractionAt = Environment.TickCount64;
     private string? awaitingId;
     private string? activeTurnId;
     private CalendarRequest? previousCalendarRequest;
@@ -303,6 +305,23 @@ internal sealed class ChatPanel : Form
         composer.Controls.Add(composerLayout);
         layout.Controls.Add(composer, 0, 3);
 
+        // Auto-hide is passive and never discards an unsent draft,
+        // pending tool permission, recording, or in-flight response.
+        inactivityTimer.Tick += (_, _) => {
+            if (!Visible || characterName != "Capri" ||
+                preferences.ChatHideSeconds <= 0) return;
+            if (awaitingId != null || toolPreviewToken != null ||
+                voicePhase != "idle" || pathTool != null ||
+                input.TextLength != 0 || resizing) return;
+            if (Environment.TickCount64 - lastInteractionAt >=
+                preferences.ChatHideSeconds * 1000L) CloseChat();
+        };
+        inactivityTimer.Start();
+        MouseMove += (_, _) => TouchInteraction();
+        KeyDown += (_, _) => TouchInteraction();
+        input.TextChanged += (_, _) => TouchInteraction();
+        input.KeyDown += (_, _) => TouchInteraction();
+        Activated += (_, _) => TouchInteraction();
         responseWatchdog.Tick += (_, _) =>
         {
             responseWatchdog.Stop();
@@ -341,6 +360,8 @@ internal sealed class ChatPanel : Form
     {
         if (disposing)
         {
+            inactivityTimer.Stop();
+            inactivityTimer.Dispose();
             responseWatchdog.Dispose();
             revealTimer.Dispose();
             choiceMenu?.Dispose();
@@ -405,6 +426,8 @@ internal sealed class ChatPanel : Form
 
     private bool VoiceDraftVisible => voicePhase == "recording" ||
         (voicePhase == "confirming" && !string.IsNullOrWhiteSpace(preview));
+
+    private void TouchInteraction() => lastInteractionAt = Environment.TickCount64;
 
     private void CloseChat()
     {
@@ -1024,6 +1047,7 @@ internal sealed class ChatPanel : Form
     public void ApplyPreferences(ChatPreferences value)
     {
         preferences = value;
+        TouchInteraction();
         manualAdaptiveHold = false;
         ChatPreferences.Save(projectRoot, value);
         RenderConversation();
@@ -1149,8 +1173,19 @@ internal sealed class ChatPanel : Form
         return true;
     }
 
+    public void ShowAllNear(Form avatar, Form? owner = null)
+    {
+        ShowNear(avatar, activate: true, owner: owner);
+        showAll = true;
+        manualAdaptiveHold = false;
+        TouchInteraction();
+        RenderConversation();
+        FitWindow();
+    }
+
     public void ShowNear(Form avatar, bool activate = true, Form? owner = null, bool above = false)
     {
+        TouchInteraction();
         if (Visible)
         {
             if (activate)
