@@ -418,6 +418,8 @@ var reducedTab = CapriAnswerBubblePolicy.ConnectedExpandTab(
     new Size(250, 140), 0);
 var reducedSideTab = CapriAnswerBubblePolicy.ConnectedExpandTab(
     new Size(250, 140), CapriAnswerBubblePolicy.TailHeight);
+var reducedDownTailTab = CapriAnswerBubblePolicy.ConnectedExpandTab(
+    new Size(250, 140), 0, CapriAnswerBubblePolicy.TailHeight);
 int compactBodyBottom = 140 - CapriAnswerBubblePolicy.FooterHeight;
 Verify(CapriAnswerBubblePolicy.VerticalPadding == 12 &&
        CapriAnswerBubblePolicy.FooterHeight == 18 &&
@@ -427,9 +429,12 @@ Verify(CapriAnswerBubblePolicy.VerticalPadding == 12 &&
        reducedTab.Width == 26 && reducedTab.Height == 24 &&
        reducedTab.Top == compactBodyBottom - 6 &&
        reducedTab.Bottom == 140 &&
+       reducedDownTailTab.Top == compactBodyBottom -
+           CapriAnswerBubblePolicy.TailHeight - 6 &&
+       reducedDownTailTab.Bottom == 140 - CapriAnswerBubblePolicy.TailHeight &&
        reducedSideTab.Right <= 250 &&
        reducedSideTab.Left < reducedTab.Left,
-       "C5.6 tight body spacing, smaller connected expand tab and side-tail clearance");
+       "C5.6 tight body spacing and a smaller tab attached to the painted bubble edge");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
