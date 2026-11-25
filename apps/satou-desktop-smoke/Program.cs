@@ -1784,6 +1784,19 @@ try
             }
         Verify(changed > 100 && visible > 30,
             "Wild and Soft presets generate distinct visible ribbon shapes");
+        calmG.Clear(Color.Transparent);
+        CapriRibbonsFx.Draw(calmG, new Point(80, 160),
+            new Point(640, 160), .52f, wildRibbon, Color.Magenta, Color.Lime, 451);
+        wildG.Clear(Color.Transparent);
+        CapriRibbonsFx.Draw(wildG, new Point(80, 160),
+            new Point(640, 160), .52f, wildRibbon, Color.Magenta, Color.Lime, 999);
+        changed = 0;
+        for (int y = 30; y < 290; y += 3)
+            for (int x = 20; x < 700; x += 3)
+                if (wildFrame.GetPixel(x, y).A != calmFrame.GetPixel(x, y).A)
+                    changed++;
+        Verify(changed > 30,
+            "Different teleport seeds produce different coherent ribbon geometry");
     }
     var ribbonsPrefs = fxDefaults with { TransitCapriStyle = "capri-ribbons" };
     Verify(ribbonsPrefs.Valid &&
