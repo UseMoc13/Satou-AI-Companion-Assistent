@@ -2327,7 +2327,7 @@ internal sealed class SettingsForm : Form
             Func<BehaviorPreferences, int, BehaviorPreferences> write)
         {
             var choice = MakeChoice(new[] {
-                "Ikuti arah duduk umum", "Selalu hadap kiri", "Selalu hadap kanan"
+                "Otomatis ke tengah layar", "Selalu hadap kiri", "Selalu hadap kanan"
             }, read(getBehavior()));
             choice.SelectedIndexChanged += (_, _) => {
                 if (!syncing && choice.SelectedIndex >= 0)
@@ -2394,13 +2394,13 @@ internal sealed class SettingsForm : Form
         Number("Offset Y", "−200 hingga +200 px; positif ke bawah.",
             -200, 200, p => p.CapriPerchTaskbarY, (p, v) => p with { CapriPerchTaskbarY = v });
         SurfaceFacing("Arah duduk di taskbar",
-            "Pilihan ini hanya berlaku saat Capri duduk di taskbar.",
+            "Otomatis: sisi kiri monitor hadap kanan; sisi kanan hadap kiri.",
             p => p.CapriPerchTaskbarFacingMode,
             (p, v) => p with { CapriPerchTaskbarFacingMode = v });
         Preview("perch-taskbar", "Uji pose");
         panel.Controls.Add(TextLine("DUDUK · DOCK", 30, true));
         SurfaceFacing("Arah duduk di dock",
-            "Pilihan ini hanya berlaku saat Capri bertengger pada dock Satou.",
+            "Otomatis: Capri berbalik ke tengah monitor saat dock bergeser melintasi layar.",
             p => p.CapriPerchDockFacingMode,
             (p, v) => p with { CapriPerchDockFacingMode = v });
         panel.Controls.Add(TextLine(
@@ -2443,7 +2443,7 @@ internal sealed class SettingsForm : Form
         };
         facingControls.Add((perchFacing, p => p.CapriPerchFacingMode));
         panel.Controls.Add(SettingRow("Arah duduk umum",
-            "Berlaku untuk permukaan tanpa override. Arah khusus taskbar dan dock diatur terpisah.",
+            "Untuk permukaan selain taskbar/dock. Taskbar dan dock otomatis menghadap tengah layar atau mengikuti pilihan kiri/kanan masing-masing.",
             perchFacing, 86));
         Facing("Arah hadap", p => p.CapriPerchWindowFacing,
             (p, v) => p with { CapriPerchWindowFacing = v });
