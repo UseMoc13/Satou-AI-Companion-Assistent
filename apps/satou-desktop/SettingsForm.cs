@@ -159,6 +159,97 @@ internal sealed class SettingsForm : Form
             editor, 96));
     }
 
+    private void AddCapriRibbonControls(FlowLayoutPanel panel)
+    {
+        panel.Controls.Add(TextLine("CAPRI RIBBONS · ADVANCED SETTINGS", 32, true));
+        panel.Controls.Add(TextLine(
+            "Khusus efek Capri Ribbons. Preset mengisi semua angka; ubah satu nilai untuk mode Custom. Terapkan melalui Uji efek (teleport acak).", 88));
+
+        var presetKeys = new[] { "soft", "balanced", "wild", "custom" };
+        var preset = MakeChoice(new[] {
+            "Soft · halus dan ringan", "Balanced · default",
+            "Wild · tebal dan melompat", "Custom · pengaturan sendiri"
+        }, Math.Max(0, Array.IndexOf(presetKeys, getBehavior().TransitRibbonPreset)));
+        var editors = new List<(NumericUpDown Control, Func<BehaviorPreferences, int> Read)>();
+        bool syncing = false;
+        void RefreshEditors()
+        {
+            syncing = true;
+            try
+            {
+                foreach (var (control, read) in editors)
+                {
+                    int value = read(getBehavior());
+                    if ((int)control.Value != value) control.Value = value;
+                }
+                int index = Array.IndexOf(presetKeys, getBehavior().TransitRibbonPreset);
+                if (index >= 0 && preset.SelectedIndex != index)
+                    preset.SelectedIndex = index;
+            }
+            finally { syncing = false; }
+        }
+        preset.SelectedIndexChanged += (_, _) =>
+        {
+            if (syncing || preset.SelectedIndex < 0) return;
+            string key = presetKeys[preset.SelectedIndex];
+            if (key != "custom")
+                setBehavior(getBehavior().WithRibbonPreset(key));
+            else
+                setBehavior(getBehavior() with { TransitRibbonPreset = "custom" });
+            RefreshEditors();
+        };
+        panel.Controls.Add(SettingRow("Preset ribbon",
+            "Soft, Balanced atau Wild memperbarui seluruh parameter secara bersamaan.",
+            preset, 90));
+
+        void AddNumber(string label, string detail, int min, int max, int increment,
+            Func<BehaviorPreferences, int> read,
+            Func<BehaviorPreferences, int, BehaviorPreferences> change)
+        {
+            var input = new NumericUpDown {
+                Minimum = min, Maximum = max, Increment = increment,
+                Value = read(getBehavior()), Width = 118, Height = 30,
+                BackColor = Surface, ForeColor = Foreground,
+                TextAlign = HorizontalAlignment.Center
+            };
+            DarkNative(input);
+            input.ValueChanged += (_, _) =>
+            {
+                if (syncing) return;
+                setBehavior(change(getBehavior(), (int)input.Value)
+                    with { TransitRibbonPreset = "custom" });
+                RefreshEditors();
+            };
+            editors.Add((input, read));
+            panel.Controls.Add(SettingRow(label, detail, input, 84));
+        }
+
+        AddNumber("Thickness", "2–16 · tebal utama pita.",
+            2, 16, 1, p => p.TransitRibbonThickness,
+            (p, v) => p with { TransitRibbonThickness = v });
+        AddNumber("Thickness Variance", "0–100 · variasi tebal antar pita dan sepanjang jalur.",
+            0, 100, 5, p => p.TransitRibbonThicknessVariance,
+            (p, v) => p with { TransitRibbonThicknessVariance = v });
+        AddNumber("Curve Amount", "0–100 · lengkungan utama dan perbedaan arah pita.",
+            0, 100, 5, p => p.TransitRibbonCurve,
+            (p, v) => p with { TransitRibbonCurve = v });
+        AddNumber("Jump Amount", "0–100 · gerakan menyentak/melompat ke samping.",
+            0, 100, 5, p => p.TransitRibbonJump,
+            (p, v) => p with { TransitRibbonJump = v });
+        AddNumber("Jitter Amount", "0–100 · gerakan mikro yang dinamis.",
+            0, 100, 5, p => p.TransitRibbonJitter,
+            (p, v) => p with { TransitRibbonJitter = v });
+        AddNumber("Twist Amount", "0–100 · kuatnya pilinan dan rotasi pita.",
+            0, 100, 5, p => p.TransitRibbonTwist,
+            (p, v) => p with { TransitRibbonTwist = v });
+        AddNumber("Ribbon Count", "4–12 · banyaknya pita energi.",
+            4, 12, 1, p => p.TransitRibbonCount,
+            (p, v) => p with { TransitRibbonCount = v });
+        AddNumber("Fleck Density", "0–100 · serpihan putih di sekitar pita.",
+            0, 100, 5, p => p.TransitRibbonFleckDensity,
+            (p, v) => p with { TransitRibbonFleckDensity = v });
+    }
+
     private void AddCapriTransitPreview(FlowLayoutPanel panel)
     {
         var preview = MakeButton("Uji efek (teleport acak)",
@@ -2360,6 +2451,7 @@ internal sealed class SettingsForm : Form
         // actual CapriDesktop TransitCapriStyle used by dock and scenes.
         panel.Controls.Add(TextLine("CAPRI · TELEPORT & RECALL FX", 30, true));
         AddCapriTransitEditor(panel);
+        AddCapriRibbonControls(panel);
         AddCapriTransitPreview(panel);
         var controls = new List<(NumericUpDown Editor, Func<BehaviorPreferences, int> Read)>();
         var facingControls = new List<(ComboBox Editor, Func<BehaviorPreferences, int> Read)>();
