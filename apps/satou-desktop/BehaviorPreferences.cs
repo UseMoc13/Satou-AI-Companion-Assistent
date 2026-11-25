@@ -116,7 +116,16 @@ internal sealed record BehaviorPreferences(
     int CapriPerchGlitchChance = 45,
     int CapriPerchBlinkGlitchChance = 35,
     int CapriLaydownGlitchChance = 45,
-    int CapriLaydownBlinkGlitchChance = 35)
+    int CapriLaydownBlinkGlitchChance = 35,
+    int TransitRibbonThickness = 7,
+    int TransitRibbonThicknessVariance = 45,
+    int TransitRibbonCurve = 65,
+    int TransitRibbonJump = 35,
+    int TransitRibbonJitter = 28,
+    int TransitRibbonTwist = 55,
+    int TransitRibbonCount = 6,
+    int TransitRibbonFleckDensity = 60,
+    string TransitRibbonPreset = "balanced")
 {
     internal static BehaviorPreferences Default => new();
 
@@ -216,6 +225,15 @@ internal sealed record BehaviorPreferences(
         DockTransitPolicy.ValidColor(TransitPrimaryColor) &&
         DockTransitPolicy.ValidColor(TransitSecondaryColor) &&
         DockTransitPolicy.ValidLinePattern(TransitLinePattern) &&
+        TransitRibbonThickness is >= 2 and <= 16 &&
+        TransitRibbonThicknessVariance is >= 0 and <= 100 &&
+        TransitRibbonCurve is >= 0 and <= 100 &&
+        TransitRibbonJump is >= 0 and <= 100 &&
+        TransitRibbonJitter is >= 0 and <= 100 &&
+        TransitRibbonTwist is >= 0 and <= 100 &&
+        TransitRibbonCount is >= 4 and <= 12 &&
+        TransitRibbonFleckDensity is >= 0 and <= 100 &&
+        TransitRibbonPreset is "soft" or "balanced" or "wild" or "custom" &&
         TransitLineCount is >= 1 and <= 6 &&
         TransitLineWidth is >= 1 and <= 6 &&
         TransitJitter is >= 0 and <= 100 &&
@@ -281,6 +299,10 @@ internal sealed record BehaviorPreferences(
                 "TransitLinePattern", "TransitLineCount", "TransitLineWidth",
                 "TransitJitter", "TransitGlitchStrength",
                 "TransitShowBurst", "TransitCustomDurationMs",
+                "TransitRibbonThickness", "TransitRibbonThicknessVariance",
+                "TransitRibbonCurve", "TransitRibbonJump", "TransitRibbonJitter",
+                "TransitRibbonTwist", "TransitRibbonCount",
+                "TransitRibbonFleckDensity", "TransitRibbonPreset",
                 "WalkEnabled", "WalkSpeedPx", "WalkDistancePx",
                 "WalkNativeFacing",
                 "SceneRandomEvents", "SceneRandomTeleport",
@@ -347,7 +369,8 @@ internal sealed record BehaviorPreferences(
                         "TransitOtherStyle" or "TransitScope" or
                         "TransitSpeed" or "TransitIntensity" or
                         "TransitPrimaryColor" or "TransitSecondaryColor" or
-                        "TransitLinePattern" or "WalkNativeFacing"))
+                        "TransitLinePattern" or "TransitRibbonPreset" or
+                        "WalkNativeFacing"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.String)
                         return Default;
@@ -366,6 +389,7 @@ internal sealed record BehaviorPreferences(
                         "TransitPrimaryColor" or "TransitSecondaryColor" =>
                             DockTransitPolicy.ValidColor(selected),
                         "TransitLinePattern" => DockTransitPolicy.ValidLinePattern(selected),
+                        "TransitRibbonPreset" => selected is "soft" or "balanced" or "wild" or "custom",
                         "WalkNativeFacing" => selected is "right" or "left",
                         _ => false
                     };
@@ -382,6 +406,10 @@ internal sealed record BehaviorPreferences(
                 else if (property.Name is ("TransitLineCount" or
                          "TransitLineWidth" or "TransitJitter" or
                          "TransitGlitchStrength" or "TransitCustomDurationMs" or
+                         "TransitRibbonThickness" or "TransitRibbonThicknessVariance" or
+                         "TransitRibbonCurve" or "TransitRibbonJump" or
+                         "TransitRibbonJitter" or "TransitRibbonTwist" or
+                         "TransitRibbonCount" or "TransitRibbonFleckDensity" or
                          "WalkSpeedPx" or "WalkDistancePx" or
                          "SceneIntervalSeconds" or "SceneIdleGlitchSeconds" or
                          "SceneMoveIntervalSeconds" or "SceneMoveMinDistance" or
@@ -440,6 +468,25 @@ internal sealed record BehaviorPreferences(
             }
             var parsed = JsonSerializer.Deserialize<BehaviorPreferences>(json);
             if (parsed == null) return Default;
+            // Migrate V7.9.2 settings without resetting other user preferences.
+            if (!doc.RootElement.TryGetProperty("TransitRibbonThickness", out _))
+                parsed = parsed with { TransitRibbonThickness = Default.TransitRibbonThickness };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonThicknessVariance", out _))
+                parsed = parsed with { TransitRibbonThicknessVariance = Default.TransitRibbonThicknessVariance };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonCurve", out _))
+                parsed = parsed with { TransitRibbonCurve = Default.TransitRibbonCurve };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonJump", out _))
+                parsed = parsed with { TransitRibbonJump = Default.TransitRibbonJump };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonJitter", out _))
+                parsed = parsed with { TransitRibbonJitter = Default.TransitRibbonJitter };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonTwist", out _))
+                parsed = parsed with { TransitRibbonTwist = Default.TransitRibbonTwist };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonCount", out _))
+                parsed = parsed with { TransitRibbonCount = Default.TransitRibbonCount };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonFleckDensity", out _))
+                parsed = parsed with { TransitRibbonFleckDensity = Default.TransitRibbonFleckDensity };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonPreset", out _))
+                parsed = parsed with { TransitRibbonPreset = Default.TransitRibbonPreset };
             // Migrate the removed Rift choice without discarding other saved
             // avatar and motion preferences. It is no longer a valid style.
             if (parsed.TransitCapriStyle == "capri-rift")
