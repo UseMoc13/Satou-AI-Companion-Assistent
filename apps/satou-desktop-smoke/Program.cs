@@ -93,12 +93,20 @@ foreach (var visual in new[] {
     Verify(visual.Top - (hover.Y + hoverSize.Height) == 12,
         "taskbar-side hover uses same clearance from visible sprite head");
 }
-var answerRight = CapriChatPlacement.Answer(
-    new Rectangle(300, 230, 120, 220), new Size(330, 250), hoverArea);
-var answerLeft = CapriChatPlacement.Answer(
-    new Rectangle(1780, 230, 120, 220), new Size(330, 250), hoverArea);
-Verify(answerRight.X >= 420 && answerLeft.X < 1780,
-       "answer box prefers right and falls back left near screen edge");
+var bubbleSize = new Size(168, 58);
+var answerAbove = CapriChatPlacement.Answer(
+    new Rectangle(300, 430, 120, 220), bubbleSize, hoverArea);
+var answerBelow = CapriChatPlacement.Answer(
+    new Rectangle(300, 3, 120, 220), bubbleSize, hoverArea);
+Verify(answerAbove.Y + bubbleSize.Height + 6 == 430 &&
+       answerBelow.Y == 223 + 6 &&
+       answerAbove.X == 276,
+       "speech bubble prefers above centered on Capri, falls below near top");
+var answerRightEdge = CapriChatPlacement.Answer(
+    new Rectangle(1900, 330, 50, 100), new Size(250, 132), hoverArea);
+Verify(answerRightEdge.X >= hoverArea.Left &&
+       answerRightEdge.X + 250 <= hoverArea.Right,
+       "speech bubble remains inside active monitor at right edge");
 var chatTimeouts = ChatPreferences.Default with {
     HoverHideSeconds = 3, ChatHideSeconds = 25, AnswerHideSeconds = 20
 };
@@ -124,14 +132,33 @@ Verify(!CapriAnswerVisibilityPolicy.ShouldHide(true, false, -1, 50000, 20, false
        !CapriAnswerVisibilityPolicy.ShouldHide(true, true, 1000, 30000, 0, false) &&
        !CapriAnswerVisibilityPolicy.ShouldHide(false, true, 1000, 30000, 20, false),
        "Capri square answer does not disappear mid-stream or while hovered");
-var squareSize = new Size(278, 214);
-var squareRight = CapriChatPlacement.Answer(
-    new Rectangle(340, 300, 90, 184), squareSize, hoverArea);
-var squareLeft = CapriChatPlacement.Answer(
-    new Rectangle(1810, 300, 90, 184), squareSize, hoverArea);
-Verify(squareRight.X == 442 && squareLeft.X == 1520 &&
-       squareRight.Y >= hoverArea.Top && squareLeft.Y >= hoverArea.Top,
-       "Capri square answer anchors by visible sprite, right first then left");
+var shortBubble = CapriAnswerBubblePolicy.Measure("Halo!",
+    (s, width) => 18);
+Verify(shortBubble.Size.Width == CapriAnswerBubblePolicy.MinWidth &&
+       shortBubble.Size.Height == CapriAnswerBubblePolicy.MinHeight &&
+       !shortBubble.Overflow && shortBubble.Text == "Halo!",
+       "short Capri speech reply stays compact with no expand button");
+var longBubble = CapriAnswerBubblePolicy.Measure(
+    new string('x', 200),
+    (s, width) => (s.Length + 13) / 14 * 16);
+Verify(longBubble.Size.Width <= CapriAnswerBubblePolicy.MaxWidth &&
+       longBubble.Size.Height <= CapriAnswerBubblePolicy.MaxHeight &&
+       longBubble.Overflow && longBubble.Text.EndsWith("…"),
+       "long answer is clamped with ellipsis and expand state");
+var streamingBubble = CapriAnswerBubblePolicy.Measure(
+    "beginning " + new string('a', 200) + " latest",
+    (s, width) => (s.Length + 13) / 14 * 16,
+    latestDuringStream: true);
+Verify(streamingBubble.Overflow &&
+       streamingBubble.Text.StartsWith("…") &&
+       streamingBubble.Text.EndsWith("latest"),
+       "streaming bubble keeps newer incoming text while bounded");
+Verify(CapriAnswerBubblePolicy.MinWidth == 168 &&
+       CapriAnswerBubblePolicy.MaxWidth == 250 &&
+       CapriAnswerBubblePolicy.MinHeight == 58 &&
+       CapriAnswerBubblePolicy.MaxHeight == 132 &&
+       CapriAnswerBubblePolicy.TailHeight == 14,
+       "square speech bubble stays inside design limits with centered tail");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
