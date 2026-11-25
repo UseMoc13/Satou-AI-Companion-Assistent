@@ -559,7 +559,7 @@ internal sealed class ChatPanel : Form
         private void InvalidateChangedBounds()
         {
             var current = Bounds;
-            if (Parent is { } parent)
+            if (nightCity is not null && Parent is { } parent)
             {
                 // Invalidate the UNION: shrinking/resizing must erase the
                 // *old* border too, not only draw the newest bottom edge.
