@@ -11,4 +11,13 @@ internal static class CapriChatPanelModePolicy
         isCapri
             ? new Layout(false, true, !answerHistory, answerHistory)
             : new Layout(true, false, true, false);
+
+    // The All Chat toggle is inside the read-only history viewer only.
+    // "Semua" shows every answer in order; "Single" restores pagination.
+    internal static bool ShowAnswerNavigation(bool isCapri,
+        bool answerHistory, bool allAnswers) =>
+        isCapri && answerHistory && !allAnswers;
+
+    internal static string HistoryToggleLabel(bool allAnswers) =>
+        allAnswers ? "Single" : "Semua";
 }
