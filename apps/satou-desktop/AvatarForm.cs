@@ -1803,9 +1803,7 @@ public sealed class AvatarForm : Form
                         virtualBounds, packId, sceneTeleportStyle,
                         behaviorPreferences, TopMost);
                     if (sceneTeleportOverlay.SetProgress(0))
-                    {
                         sceneTeleportOverlay.Show();
-                    }
                     else
                     {
                         // An optional overlay failure must not cancel
@@ -4210,12 +4208,11 @@ public sealed class AvatarForm : Form
                 now - reactionStartedAt, avatarHeight));
         }
 
-        bool painted = false;
-
         // S11-D2B: the optional CapriCore single-frame expression pack
         // supplements (never replaces) the original idle/speaking animation.
         // When the user has not imported extra art, the legacy behavior stays.
-        if (!painted && capriVisualAssets != null && packId == AvatarPackStore.CorePackId &&
+        bool painted = false;
+        if (capriVisualAssets != null && packId == AvatarPackStore.CorePackId &&
             voicePhase == "idle" && introStartedAt >= 0 &&
             motionMode != "static")
         {
