@@ -15,20 +15,31 @@ internal static class CapriAnswerBubblePolicy
     internal const int HorizontalPadding = 24;
     internal const int VerticalPadding = 24;
     internal const int ExpandRowHeight = 18;
+    internal const int FooterHeight = 28; // Expand sits below the body, beside its tail.
 
     internal readonly record struct Fit(Size Size, string Text, bool Overflow);
+
+    // Show only the most recently produced paragraph. Keep complete text in
+    // ChatPanel: this is a presentation-only projection, not history pruning.
+    internal static string LatestParagraph(string? source)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return "";
+        string text = source.Replace("\r\n", "\n").Replace(\'\r\', \'\n\').TrimEnd();
+        int separator = text.LastIndexOf("\n\n", StringComparison.Ordinal);
+        return (separator < 0 ? text : text[(separator + 2)..]).Trim();
+    }
 
     internal static Fit Measure(string source, Func<string, int, int> measureHeight,
         bool latestDuringStream = false, int minWidth = MinWidth,
         int maxWidth = MaxWidth, int minHeight = MinHeight,
-        int maxHeight = MaxHeight)
+        int maxHeight = MaxHeight, bool expanded = false)
     {
         source ??= "";
         source = source.Length > 5000 ? source[..5000] : source;
         minWidth = Math.Clamp(minWidth, 140, 220);
-        maxWidth = Math.Clamp(maxWidth, Math.Max(200, minWidth), 380);
+        maxWidth = Math.Clamp(maxWidth, Math.Max(200, minWidth), expanded ? 680 : 380);
         minHeight = Math.Clamp(minHeight, 52, 90);
-        maxHeight = Math.Clamp(maxHeight, Math.Max(100, minHeight), 200);
+        maxHeight = Math.Clamp(maxHeight, Math.Max(100, minHeight), expanded ? 520 : 200);
         // Always include MaxWidth even though the 14px increments do not
         // divide the full width range evenly (168, 182, ..., 238, 250).
         for (int width = minWidth; ; width = Math.Min(maxWidth, width + 14))
