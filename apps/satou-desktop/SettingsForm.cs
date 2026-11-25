@@ -2029,13 +2029,16 @@ internal sealed class SettingsForm : Form
             pref.ReopenMode switch { "blank" => 1, "clear" => 2, _ => 0 });
         panel.Controls.Add(SettingRow("Saat chat ditutup", "Atur tampilan ketika dibuka lagi.", reopen, 72));
         panel.Controls.Add(TextLine("Kosongkan chat hanya menghapus riwayat tampilan, bukan memory AI.", 36));
-        panel.Controls.Add(TextLine("NIGHT CITY · AUTO HIDE (CAPRI)", 28, true));
         var hoverHide = Number(1, 15, pref.HoverHideSeconds);
         var chatHide = Number(0, 300, pref.ChatHideSeconds);
         var answerHide = Number(0, 300, pref.AnswerHideSeconds);
-        panel.Controls.Add(SettingRow("Hover toolbar", "1–15 detik setelah pointer keluar.", hoverHide, 58));
-        panel.Controls.Add(SettingRow("Chat idle", "0 = tidak otomatis tutup; draft dan tool tetap aman.", chatHide, 64));
-        panel.Controls.Add(SettingRow("Answer box (C4)", "Durasi tersimpan untuk tahap jawaban terpisah. 0 = tetap tampil.", answerHide, 64));
+        if (theme.IsCapri)
+        {
+            panel.Controls.Add(TextLine("NIGHT CITY · AUTO HIDE", 28, true));
+            panel.Controls.Add(SettingRow("Hover toolbar", "1–15 detik setelah pointer keluar.", hoverHide, 58));
+            panel.Controls.Add(SettingRow("Chat idle", "0 = tidak otomatis tutup; draft dan tool tetap aman.", chatHide, 64));
+            panel.Controls.Add(SettingRow("Answer box (C4)", "Durasi tersimpan untuk tahap jawaban terpisah. 0 = tetap tampil.", answerHide, 64));
+        }
         panel.Controls.Add(TextLine("UKURAN JENDELA", 28, true));
         var size = MakeChoice(new[] { "Fixed / manual", "Adaptive / mengikuti isi" }, pref.SizeMode == "adaptive" ? 1 : 0);
         panel.Controls.Add(SettingRow("Mode ukuran", "Adaptive tumbuh mengikuti jawaban.", size));
