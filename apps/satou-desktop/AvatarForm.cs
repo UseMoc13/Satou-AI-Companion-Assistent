@@ -405,7 +405,10 @@ public sealed class AvatarForm : Form
             }
             RefreshDock();
             EnsureTopmost(force: true);
-            if (CapriPhysicsActive && Visible)
+            // A freshly summoned floating or dock-seated Capri must not
+            // be forced to fall after RecallAvatar configured her landing.
+            if (CapriPhysicsActive && Visible && !capriGravity.Floating &&
+                !sceneOnDock && !capriGravity.Falling)
                 capriGravity.BeginFall(Environment.TickCount64);
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
             {
@@ -842,8 +845,26 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
+    private bool TryRecallDockSeat(out Point seat)
+    {
+        seat = Point.Empty;
+        if (!CapriPhysicsActive || motionMode == "static" ||
+            desktopAnimations?.HasClip("perch") != true ||
+            dock is not { Visible: true, IsDisposed: false })
+            return false;
+        var support = dock.Bounds;
+        return CapriDockSeatPolicy.TryFollow(support,
+            Screen.FromControl(dock).Bounds, Size, PoseHeight("perch"),
+            support.Width / 2, out seat);
+    }
+
     private void RecallAvatar()
     {
+        // Resolve the seat BEFORE resetting an old perch/scene. When a dock
+        // cannot support Capri, prefer a stable float to an invalid seat.
+        bool wantsDockSeat = packId == "capri-desktop" &&
+            behaviorPreferences.CapriRecallLanding == "dock-seat";
+        bool useDockSeat = wantsDockSeat && TryRecallDockSeat(out Point dockLanding);
         StopScene();
         CancelDockHide();
         bool wasVisible = Visible;
@@ -854,8 +875,37 @@ public sealed class AvatarForm : Form
         PrepareSummonVisual();
         Location = HomeLocation();
         if (!Visible) Show();
+        if (useDockSeat)
+        {
+            // Install the correct seated sprite BEFORE the first visible
+            // frame. The existing dock anchor handles move/resize/facing.
+            SetScenePose("perch", seated: true, target: dockLanding,
+                onDock: true, keepHidden: true);
+            if (sceneSeated && scenePose == "perch" && sceneOnDock &&
+                dock is { Visible: true, IsDisposed: false })
+            {
+                dockSeatLocalX = CapriDockSeatPolicy.LocalCenterX(
+                    dock.Bounds, Location, Width);
+                dockSeatPreviousBounds = dock.Bounds;
+                dockSeatLastMovedAt = -1;
+                scenePoseUntil = -1; // explicit recall perch, not ambient
+                capriGravity.Land();
+                MarkPhysicsSeat(Environment.TickCount64);
+            }
+            else useDockSeat = false; // invalid clip or lost dock
+        }
+        if (!useDockSeat && CapriPhysicsActive)
+        {
+            if (behaviorPreferences.CapriRecallLanding == "floating" ||
+                wantsDockSeat)
+                capriGravity.LockFloating();
+            else
+                capriGravity.BeginFall(Environment.TickCount64);
+        }
+        // SetScenePose may have updated the form; the first visible
+        // frame still belongs to BeginDockEntrance, never an idle flash.
+        Opacity = 0.0;
         BeginDockEntrance(wasVisible ? "recall" : "summon");
-        if (CapriPhysicsActive) capriGravity.BeginFall(Environment.TickCount64);
         RefreshDock();
     }
 
@@ -1468,7 +1518,8 @@ public sealed class AvatarForm : Form
 
     private void SetScenePose(string pose, bool seated = false,
         IntPtr window = default, Point? target = null,
-        bool ambient = false, bool onTaskbar = false, bool onDock = false)
+        bool ambient = false, bool onTaskbar = false, bool onDock = false,
+        bool keepHidden = false)
     {
         if (closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
@@ -1511,13 +1562,13 @@ public sealed class AvatarForm : Form
             Opacity = 0;
             Location = HomeLocation();
             Show();
-            Opacity = 1;
+            if (!keepHidden) Opacity = 1;
         }
         if (target.HasValue)
         {
             Opacity = 0;
             Location = target.Value;
-            Opacity = 1;
+            if (!keepHidden) Opacity = 1;
         }
         // A new explicit pose replaces any previous physics/dock/icon anchor.
         physicsSeatActive = false;
