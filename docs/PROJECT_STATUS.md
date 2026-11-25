@@ -1,3 +1,15 @@
+## S15 C6.3 — Answer history viewport and selection continuity (implemented; Windows QA pending)
+
+**Current branch:** `feature/s15-c6-3-answer-history-scroll-continuity`, branched from C6.2.2. The owner confirmed **C6.2.2's Night City resize stripes are resolved visually** ("sudah aman") on 26 November 2026. No separate Windows build/smoke numbers were provided for C6.2.2; do not attach the earlier C5.5 value (586/0) to this new acceptance.
+
+**C6.3 code changes:** history scroll offsets are restored after RichEdit `EndUpdate`; **Semua** follows new answer lines only when the reader was at the bottom (including initial no-scroll content), otherwise stays near the prior reading position. New turns, recording phase and preference changes no longer reset a read-only All Chat viewport. **Single** keeps the selected response across 50-turn eviction, falling forward to the nearest surviving answer instead of jumping latest. Reading inside the RichEdit body and custom scrollbar counts as activity for the auto-hide timer. New pure policy + smoke assertions cover these rules.
+
+**Protected:** C5.7 bubble constants and C6.2.2 accepted Night City rendering remain unchanged; Capri Chat input and read-only All Chat Single/Semua, trusted tool consent, privacy, model and voice behavior remain untouched. No persisted chat history was added; this is a session UI stability pass.
+
+**QA pending:** Windows `dotnet build`, smoke, scrolling and live voice/resize tests required. See [S15_C6_3_ANSWER_HISTORY_SCROLL_CONTINUITY.md](S15_C6_3_ANSWER_HISTORY_SCROLL_CONTINUITY.md) and [S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md](S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md). Preserve all owner untracked files and do not change model routing.
+
+---
+
 ## S15 C6.2.2 — Night City All Chat resize/repaint stabilization (implemented; Windows QA pending)
 
 **Active branch:** `feature/s15-c6-2-2-nightcity-resize-repaint-stability`, built on C6.2.1. Owner screenshot shows repeated L-shaped diagonal border trails on All Chat → **Semua** when the window is enlarged. Source review identified the native clipped `RoundedPanel.Region` being recreated every resize with incomplete old-pixel clearing. C6.2.2 draws one current-size chamfer on an opaque cleared child surface, enables `ResizeRedraw` and final invalidation, invalidates the old/new dirty rectangle and introduces stateless geometry with regression smoke checks. Existing Single/Semua, Chat input, dark dock colors and accepted C5.7 speech-bubble geometry remain unchanged. **No model/provider, memory, voice, permission or settings JSON edits.**
