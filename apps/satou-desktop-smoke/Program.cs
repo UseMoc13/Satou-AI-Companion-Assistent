@@ -1670,13 +1670,17 @@ try
     // The uploaded disapires.png was verified as 1448x1086, 4x3 cells.
     Verify(CapriTeleportFxPolicy.GuessGrid(2880, 384) == (12, 1) &&
            CapriTeleportFxPolicy.GuessGrid(928, 384) == (8, 1) &&
+           CapriTeleportFxPolicy.GuessGrid(2048, 203) == (8, 1) &&
+           CapriTeleportFxPolicy.GuessGrid(2048, 204) == (0, 0) &&
            CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (4, 3) &&
            CapriTeleportFxPolicy.GuessGrid(256, 192) == (4, 3) &&
            CapriTeleportFxPolicy.GuessGrid(1920, 1080) == (0, 0) &&
            CapriTeleportFxPolicy.GuessGrid(240, 384) == (0, 0) &&
            CapriTeleportFxPolicy.GuessGrid(0, 0) == (0, 0),
            "slices uploaded 4x3 disapires, supports form strips, rejects unknown whole-sheet display");
-    Verify(CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
+    Verify(CapriTeleportFxPolicy.ChooseGrid(2048, 203, null) == (8, 1) &&
+           CapriTeleportFxPolicy.ChooseGrid(2048, 203, "8x1") == (8, 1) &&
+           CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "8x1") == (8, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "1x1") == (4, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "0x8") == (4, 1) &&
@@ -1704,14 +1708,17 @@ try
                "missing optional teleport sheets preserve native avatar fallback");
         Directory.CreateDirectory(Path.Combine(visualAssets, "sprites"));
         Directory.CreateDirectory(Path.Combine(visualAssets, "other"));
-        // First sheet: 4 horizontal frames with different exact colors.
-        using (var testForm = new Bitmap(464, 384))
+        // Reproduce the ACTUAL uploaded form.png dimensions: 2048x203
+        // with EIGHT source cells of 256x203. Distinct colors prove
+        // forward/reversed frame source cropping, not one whole sheet.
+        using (var testForm = new Bitmap(2048, 203))
         using (var draw = Graphics.FromImage(testForm))
         {
-            Color[] colors = { Color.Magenta, Color.Yellow, Color.White, Color.Cyan };
-            for (int i = 0; i < 4; i++)
+            Color[] colors = { Color.Magenta, Color.Yellow, Color.White,
+                Color.Orange, Color.HotPink, Color.Lime, Color.Red, Color.Cyan };
+            for (int i = 0; i < colors.Length; i++)
                 using (var brush = new SolidBrush(colors[i]))
-                    draw.FillRectangle(brush, i * 116, 0, 116, 384);
+                    draw.FillRectangle(brush, i * 256, 0, 256, 203);
             testForm.Save(Path.Combine(visualAssets, "sprites", "form.png"),
                 System.Drawing.Imaging.ImageFormat.Png);
         }
@@ -1736,7 +1743,7 @@ try
             {
                 rendered = localFx.Available &&
                     localFx.HasForm && localFx.HasDisappears &&
-                    localFx.FormFrameCount == 4 &&
+                    localFx.FormFrameCount == 8 &&
                     localFx.DisapiresFrameCount == 12;
                 graphics.Clear(Color.Transparent);
                 localFx.DrawTransitionBack(graphics, 0f, false, 200, 320, 400);
