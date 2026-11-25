@@ -76,6 +76,18 @@ internal static class DockTransitPolicy
         return motion == "eco" ? Math.Max(220, duration * 5 / 4) : duration;
     }
 
+    // Ribbons need enough visible time for gather, travel and reform.
+    // Explicit custom durations retain user control, as does Fast mode.
+    internal static int DurationForStyle(string style, string speed,
+        string motion, int customDurationMs = 0)
+    {
+        int duration = DurationMs(speed, motion, customDurationMs);
+        if (style != "capri-ribbons" || customDurationMs != 0)
+            return duration;
+        return speed == "fast" ? Math.Max(280, duration) :
+            Math.Max(720, duration);
+    }
+
     // Classic leave.png needs 12 frames (~800 ms). Fast and explicitly short
     // custom times should use the normal-body fade, not silently stretch
     // the requested teleport to a full leave animation.
