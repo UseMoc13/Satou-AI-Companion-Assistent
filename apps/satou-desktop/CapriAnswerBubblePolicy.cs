@@ -36,7 +36,7 @@ internal static class CapriAnswerBubblePolicy
     {
         source ??= "";
         source = source.Length > 5000 ? source[..5000] : source;
-        minWidth = Math.Clamp(minWidth, 140, 220);
+        minWidth = Math.Clamp(minWidth, 140, expanded ? 680 : 220);
         maxWidth = Math.Clamp(maxWidth, Math.Max(200, minWidth), expanded ? 680 : 380);
         minHeight = Math.Clamp(minHeight, 52, 90);
         maxHeight = Math.Clamp(maxHeight, Math.Max(100, minHeight), expanded ? 520 : 200);
