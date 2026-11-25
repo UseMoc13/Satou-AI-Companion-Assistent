@@ -586,9 +586,13 @@ public sealed class AvatarForm : Form
     private bool SubmitCapriQuick(string message)
     {
         if (chatPanel == null || chatPanel.IsDisposed) return false;
-        // Ordinary text goes through the same ChatPanel request pipeline but
-        // no longer forces the large history window open. Its result is shown
-        // by CapriAnswerChanged in the separate Night City reply surface.
+        // Ordinary text keeps the large history window hidden; special
+        // slash/catalog and calendar workflows retain their validated full
+        // panel, path editor and permission/confirmation dialogs.
+        if (message.StartsWith("/", StringComparison.Ordinal) ||
+            CalendarRequest.FromText(message,
+                DateOnly.FromDateTime(DateTime.Today)) != null)
+            chatPanel.ShowNear(this, owner: dock);
         bool accepted = chatPanel.TrySubmitQuick(message);
         if (accepted) TriggerVisual("chat.opened");
         return accepted;
