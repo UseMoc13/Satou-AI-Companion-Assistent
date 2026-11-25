@@ -405,7 +405,8 @@ public sealed class AvatarForm : Form
             }
             RefreshDock();
             EnsureTopmost(force: true);
-            if (CapriPhysicsActive && Visible)
+            if (CapriPhysicsActive && Visible &&
+                !sceneSeated && !capriGravity.Floating)
                 capriGravity.BeginFall(Environment.TickCount64);
             if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
             {
@@ -842,20 +843,68 @@ public sealed class AvatarForm : Form
         Invalidate();
     }
 
+    // The recall destination is established while Capri is hidden, before
+    // the entrance overlay begins. Avoid an idle flash followed by a jump to
+    // the dock top after the ribbon animation has already finished.
+    private bool PlaceRecallLanding()
+    {
+        if (!CapriPhysicsActive) return false;
+        string mode = CapriRecallLandingPolicy.Effective(
+            behaviorPreferences.CapriRecallLandingMode, CapriPhysicsActive,
+            dock is { Visible: true, IsDisposed: false },
+            desktopAnimations?.HasClip("perch") == true);
+        if (mode == CapriRecallLandingPolicy.Normal) return false;
+
+        if (mode == CapriRecallLandingPolicy.Dock &&
+            dock is { Visible: true, IsDisposed: false } &&
+            CapriRecallLandingPolicy.TryDockSeat(dock.Bounds,
+                Screen.FromControl(dock).Bounds, Size, PoseHeight("perch"),
+                out Point seatedAt, out int localCenter))
+        {
+            SetScenePose("perch", seated: true, target: seatedAt, onDock: true);
+            if (sceneSeated && sceneOnDock && scenePose == "perch")
+            {
+                // A recall perch is persistent, unlike an ambient event.
+                scenePoseUntil = -1;
+                dockSeatLocalX = localCenter;
+                dockSeatPreviousBounds = dock.Bounds;
+                dockSeatLastMovedAt = -1;
+                MarkPhysicsSeat(Environment.TickCount64);
+                nextSurfaceCheck = Environment.TickCount64 + 180;
+                EnsureTopmost(force: true);
+                return true;
+            }
+        }
+
+        // A narrow/hidden dock or missing perch art cannot leave an avatar
+        // seated in midair. Floating is the safe explicit-mode fallback.
+        if (dock is { Visible: true, IsDisposed: false })
+        {
+            Point floatAt = CapriRecallLandingPolicy.FloatingAboveDock(
+                dock.Bounds, Screen.FromControl(dock).WorkingArea, Size);
+            if (floatAt != Point.Empty) Location = floatAt;
+        }
+        capriGravity.LockFloating();
+        EnsureTopmost(force: true);
+        return true;
+    }
+
     private void RecallAvatar()
     {
         StopScene();
         CancelDockHide();
         bool wasVisible = Visible;
-        // Also covers recall from a user-dragged location: move while
-        // completely transparent, then restore only after the new
-        // visual state has been installed.
+        // Relocate with opacity zero; initialize the selected destination
+        // pose before rendering the next frame.
         Opacity = 0.0;
         PrepareSummonVisual();
         Location = HomeLocation();
         if (!Visible) Show();
+        bool chosenLanding = PlaceRecallLanding();
+        Opacity = 0.0;
         BeginDockEntrance(wasVisible ? "recall" : "summon");
-        if (CapriPhysicsActive) capriGravity.BeginFall(Environment.TickCount64);
+        if (CapriPhysicsActive && !chosenLanding)
+            capriGravity.BeginFall(Environment.TickCount64);
         RefreshDock();
     }
 
