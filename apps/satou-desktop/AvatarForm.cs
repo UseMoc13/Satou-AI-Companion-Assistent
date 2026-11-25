@@ -2233,7 +2233,7 @@ public sealed class AvatarForm : Form
     // taskbar and settings call it when the seated position changes.
     private void UpdateScreenSurfaceFacing()
     {
-        if (!CapriPhysicsActive || !sceneSeated || scenePose != "perch" ||
+        if (packId != "capri-desktop" || !sceneSeated || scenePose != "perch" ||
             sceneWindow != IntPtr.Zero || (!sceneOnTaskbar && !sceneOnDock))
             return;
         Rectangle monitor;
