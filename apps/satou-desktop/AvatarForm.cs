@@ -531,7 +531,8 @@ public sealed class AvatarForm : Form
             capriComposer?.Visible == true) return;
         if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
             capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
-                chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel);
+                chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel,
+                chatPanel.Preferences);
         capriAnswerBox.ApplyAnswer(capriLastAnswer, capriLastAnswerFinal,
             capriLastAnswerError, chatPanel.Preferences.AnswerHideSeconds);
         capriAnswerBox.RestartDisplay();
@@ -637,7 +638,8 @@ public sealed class AvatarForm : Form
         }
         if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
             capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
-                chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel);
+                chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel,
+                chatPanel.Preferences);
         capriAnswerBox.ApplyAnswer(answer, final, error,
             chatPanel.Preferences.AnswerHideSeconds);
         var visual = HoverVisualBounds();
@@ -3603,7 +3605,9 @@ public sealed class AvatarForm : Form
                 () => chatPanel!.Preferences,
                 value => {
                     chatPanel!.ApplyPreferences(value);
+                    capriAnswerBox?.ApplyAppearance(value);
                     capriAnswerBox?.UpdateHideSeconds(value.AnswerHideSeconds);
+                    FollowCapriAnswerBubble();
                 },
                 () => motionMode, SetMotionMode,
                 () => packId, SelectPack,
