@@ -2557,6 +2557,23 @@ public sealed class AvatarForm : Form
             {
                 Opacity = 1;
             }
+            else if (sceneSurfaceLeaveClip.Length > 0 && progress < .5f)
+            {
+                // No standing-idle flash between native leave and the warp.
+                Opacity = progress < CapriSurfaceTeleportPolicy.LeaveEnd
+                    ? 1f - CapriRibbonsFx.Smooth(
+                        CapriSurfaceTeleportPolicy.Phase(progress, false))
+                    : 0f;
+            }
+            else if (sceneSurfaceArriveClip.Length > 0 && progress >= .5f)
+            {
+                // Keep the destination hidden until its native reform clip
+                // is ready; otherwise the upright idle sheet would show
+                // briefly between the warp and a seated arrival.
+                Opacity = progress < CapriSurfaceTeleportPolicy.ArriveStart
+                    ? 0f : CapriRibbonsFx.Smooth(
+                        CapriSurfaceTeleportPolicy.Phase(progress, true));
+            }
             else if (progress < .5f)
             {
                 // Native leave owns the artist's visual; non-native fades.
