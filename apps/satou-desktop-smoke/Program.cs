@@ -1681,6 +1681,7 @@ try
         DockTransitPolicy.ValidStyle("electric-glitch") &&
         DockTransitPolicy.ValidStyle("capri-glitch") &&
         DockTransitPolicy.ValidStyle("capri-rift") &&
+        DockTransitPolicy.ValidStyle("capri-ribbons") &&
         !DockTransitPolicy.ValidStyle("custom-script"),
         "FX styles are a strict display-only allowlist");
     Verify(DockTransitPolicy.ValidScope("all") &&
@@ -1734,6 +1735,44 @@ try
         DockTransitPolicy.Style(capriGlitchPrefs, "capri-core", "summon") ==
             "capri-glitch",
         "Capri Glitch is available for Capri Desktop and other visual packs");
+    // V7.9: procedural ribbons are selectable independently and vanish
+    // cleanly at the end, including a zero-distance transit.
+    var ribbonsPrefs = fxDefaults with { TransitCapriStyle = "capri-ribbons" };
+    Verify(ribbonsPrefs.Valid &&
+        DockTransitPolicy.Style(ribbonsPrefs, "capri-desktop", "recall") ==
+            "capri-ribbons" &&
+        DockTransitPolicy.OverlayPadding("capri-ribbons") ==
+            CapriRibbonsFx.Padding &&
+        CapriRibbonsFx.StrandCount == 6 &&
+        CapriRibbonsFx.TravelProgress(0f) == 0f &&
+        CapriRibbonsFx.TravelProgress(1f) == 1f,
+        "Capri Ribbons settings, persistence, timing and overlay padding");
+    using (var ribbonCanvas = new Bitmap(600, 240,
+        System.Drawing.Imaging.PixelFormat.Format32bppArgb))
+    using (var rg = Graphics.FromImage(ribbonCanvas))
+    {
+        rg.Clear(Color.Transparent);
+        CapriRibbonsFx.Draw(rg, new Point(45, 120),
+            new Point(555, 120), .48f, ribbonsPrefs,
+            Color.Magenta, Color.Lime);
+        bool ribbonVisible = false;
+        for (int x = 50; x < 550 && !ribbonVisible; x += 3)
+            for (int y = 20; y < 220; y += 3)
+                if (ribbonCanvas.GetPixel(x, y).A > 0)
+                { ribbonVisible = true; break; }
+        Verify(ribbonVisible, "ribbons paint moving translucent pixels");
+        rg.Clear(Color.Transparent);
+        CapriRibbonsFx.Draw(rg, new Point(45, 120),
+            new Point(555, 120), 1f, ribbonsPrefs,
+            Color.Magenta, Color.Lime);
+        Verify(ribbonCanvas.GetPixel(555, 120).A == 0,
+            "ribbons clear completely on final frame");
+        rg.Clear(Color.Transparent);
+        CapriRibbonsFx.Draw(rg, new Point(300, 120),
+            new Point(300, 120), .5f, ribbonsPrefs,
+            Color.Magenta, Color.Lime);
+    }
+
     var capriRiftPrefs = fxDefaults with {
         TransitCapriStyle = "capri-rift",
         TransitIntensity = "medium",
