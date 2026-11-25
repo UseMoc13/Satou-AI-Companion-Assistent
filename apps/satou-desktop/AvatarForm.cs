@@ -579,17 +579,17 @@ public sealed class AvatarForm : Form
              previousBehavior.CapriPerchTaskbarFacingMode != preferences.CapriPerchTaskbarFacingMode ||
              previousBehavior.CapriPerchDockFacingMode != preferences.CapriPerchDockFacingMode))
         {
-            lastFacingDirection = sceneWindow != IntPtr.Zero &&
-                CompanionWindowSurfaces.TryBounds(sceneWindow, out var currentSeatWindow)
-                ? CapriPerchFacingPolicy.ResolveForWindowSeat(
+            if (sceneWindow != IntPtr.Zero &&
+                CompanionWindowSurfaces.TryBounds(sceneWindow, out var currentSeatWindow))
+                lastFacingDirection = CapriPerchFacingPolicy.ResolveForWindowSeat(
                     preferences.CapriPerchWindowEdgeMode,
                     preferences.CapriPerchFacingMode, lastFacingDirection,
-                    currentSeatWindow, Left + Width / 2)
-                : CapriPerchFacingPolicy.ResolveForSurface(
-                    preferences.CapriPerchFacingMode,
-                    sceneOnDock ? preferences.CapriPerchDockFacingMode
-                        : sceneOnTaskbar ? preferences.CapriPerchTaskbarFacingMode : 0,
-                    lastFacingDirection);
+                    currentSeatWindow, Left + Width / 2);
+            else if (sceneOnDock || sceneOnTaskbar)
+                UpdateScreenSurfaceFacing();
+            else
+                lastFacingDirection = CapriPerchFacingPolicy.Resolve(
+                    preferences.CapriPerchFacingMode, lastFacingDirection);
         }
         if (preferences.CalibrationDiffers(previousBehavior) &&
             packId == "capri-desktop" && desktopAnimations != null)
@@ -1507,15 +1507,9 @@ public sealed class AvatarForm : Form
         if (pose == "perch" || pose == "laydown")
             sceneSeated = true;
         if (pose == "perch" && sceneSeated)
-            lastFacingDirection = window != IntPtr.Zero
-                ? CapriPerchFacingPolicy.ResolveForSeat(
-                    behaviorPreferences.CapriPerchWindowEdgeMode,
-                    behaviorPreferences.CapriPerchFacingMode, lastFacingDirection)
-                : CapriPerchFacingPolicy.ResolveForSurface(
-                    behaviorPreferences.CapriPerchFacingMode,
-                    onDock ? behaviorPreferences.CapriPerchDockFacingMode
-                        : onTaskbar ? behaviorPreferences.CapriPerchTaskbarFacingMode : 0,
-                    lastFacingDirection);
+            lastFacingDirection = CapriPerchFacingPolicy.ResolveForSeat(
+                window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
+                behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
         scenePose = pose;
         scenePoseAmbient = ambient;
         if (pose == "dangle") sceneOnTaskbar = false;
@@ -1547,6 +1541,8 @@ public sealed class AvatarForm : Form
                 behaviorPreferences.CapriPerchWindowEdgeMode,
                 behaviorPreferences.CapriPerchFacingMode, lastFacingDirection,
                 seatedWindow, Left + Width / 2);
+        else if (sceneSeated && scenePose == "perch")
+            UpdateScreenSurfaceFacing();
         nextWindowCheck = scenePoseStartedAt;
         if (WindowRest && CapriPhysicsActive) windowFollowTimer.Start();
         else windowFollowTimer.Stop();
@@ -2232,6 +2228,34 @@ public sealed class AvatarForm : Form
         }
     }
 
+    // Auto surface mode faces into the active monitor, not toward the
+    // last walk direction. The dock calls this after every move/resize;
+    // taskbar and settings call it when the seated position changes.
+    private void UpdateScreenSurfaceFacing()
+    {
+        if (!CapriPhysicsActive || !sceneSeated || scenePose != "perch" ||
+            sceneWindow != IntPtr.Zero || (!sceneOnTaskbar && !sceneOnDock))
+            return;
+        Rectangle monitor;
+        int mode;
+        if (sceneOnDock && dock is { Visible: true, IsDisposed: false })
+        {
+            monitor = Screen.FromRectangle(dock.Bounds).Bounds;
+            mode = behaviorPreferences.CapriPerchDockFacingMode;
+        }
+        else if (sceneOnTaskbar)
+        {
+            monitor = Screen.FromRectangle(Bounds).Bounds;
+            mode = behaviorPreferences.CapriPerchTaskbarFacingMode;
+        }
+        else return;
+        int next = CapriPerchFacingPolicy.ResolveForScreenSeat(
+            mode, monitor, Left + Width / 2, lastFacingDirection);
+        if (next == lastFacingDirection) return;
+        lastFacingDirection = next;
+        Invalidate();
+    }
+
     private bool FollowDockSeat()
     {
         if (!CapriPhysicsActive || !sceneSeated || !sceneOnDock ||
@@ -2250,6 +2274,7 @@ public sealed class AvatarForm : Form
                 Location, dockSeatPreviousBounds, support);
         dockSeatPreviousBounds = support;
         if (Location != following) Location = following;
+        UpdateScreenSurfaceFacing();
         ConfirmPhysicsSupportPresent();
         return true;
     }
@@ -2276,6 +2301,8 @@ public sealed class AvatarForm : Form
         if (sceneOnDock && !FollowDockSeat() &&
             ConfirmPhysicsSupportLost(now))
             FloatAfterObstruction(now);
+        else if (sceneOnTaskbar)
+            UpdateScreenSurfaceFacing();
         else if (!sceneIconBounds.IsEmpty)
         {
             if (!CompanionDesktopIconSurfaces.StillPresent(sceneIconBounds, now))
@@ -4095,6 +4122,18 @@ public sealed class AvatarForm : Form
                 RememberWindowAnchor();
                 nextWindowCheck = Environment.TickCount64;
             }
+            if (dragMoved && !exceeded && sceneSeated && sceneOnDock &&
+                dock is { Visible: true, IsDisposed: false })
+            {
+                // Sliding along the dock changes the seat's local anchor.
+                // Rebase it on mouse-up so the follow timer cannot snap
+                // Capri back to the old horizontal position.
+                dockSeatLocalX = CapriDockSeatPolicy.LocalCenterX(
+                    dock.Bounds, Location, Width);
+                dockSeatPreviousBounds = dock.Bounds;
+            }
+            if (sceneSeated && (sceneOnDock || sceneOnTaskbar))
+                UpdateScreenSurfaceFacing();
             EnsureTopmost(force: true);
             if (dragMoved) {
                 UpdateAnimationCadence();
