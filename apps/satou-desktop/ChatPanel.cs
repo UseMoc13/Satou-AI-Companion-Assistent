@@ -1389,7 +1389,9 @@ internal sealed class ChatPanel : Form
         preview = "";
         elapsedRevealTicks = 0;
         PublishCapriAnswer(turns[^1]);
-        RenderConversation();
+        // A newly submitted question is not yet an answer page. Do not
+        // reset an already-open All Chat reader to the first line.
+        RenderConversation(preserveView: IsCapriPanel && capriHistoryView);
         FitWindow();
     }
 
@@ -1561,7 +1563,8 @@ internal sealed class ChatPanel : Form
         if (phase is "speaking" or "idle")
             PublishCapriAnswer(turns.LastOrDefault());
         UpdateInputHint();
-        RenderConversation(phase != "recording");
+        RenderConversation(phase != "recording" ||
+            (IsCapriPanel && capriHistoryView));
         FitWindow();
     }
 
@@ -1586,7 +1589,7 @@ internal sealed class ChatPanel : Form
         TouchInteraction();
         manualAdaptiveHold = false;
         ChatPreferences.Save(projectRoot, value);
-        RenderConversation();
+        RenderConversation(preserveView: IsCapriPanel && capriHistoryView);
         FitWindow();
     }
 
