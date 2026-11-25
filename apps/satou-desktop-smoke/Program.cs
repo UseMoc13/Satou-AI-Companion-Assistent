@@ -1732,6 +1732,17 @@ try
         DockTransitPolicy.Style(capriGlitchPrefs, "capri-core", "summon") ==
             "capri-glitch",
         "Capri Glitch is available for Capri Desktop and other visual packs");
+    Verify(DockTransitPolicy.DurationForStyle("capri-ribbons", "normal",
+            "balanced") >= 720 &&
+        DockTransitPolicy.DurationForStyle("capri-ribbons", "fast",
+            "balanced") >= 280 &&
+        DockTransitPolicy.DurationForStyle("capri-ribbons", "normal",
+            "balanced", 450) == 450 &&
+        DockTransitPolicy.DurationForStyle("electric", "normal",
+            "balanced") ==
+            DockTransitPolicy.DurationMs("normal", "balanced"),
+        "ribbons have visible timing, custom durations and existing FX stay unchanged");
+
     // V7.9: procedural ribbons are selectable independently and vanish
     // cleanly at the end, including a zero-distance transit.
     var ribbonsPrefs = fxDefaults with { TransitCapriStyle = "capri-ribbons" };
