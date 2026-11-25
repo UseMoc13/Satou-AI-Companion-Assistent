@@ -1,3 +1,13 @@
+## S15 Night City Chat — C5.7 accepted UI baseline (owner confirmed 26 November 2026)
+
+**Active accepted checkpoint:** `feature/s15-c5-7-bubble-consistent-bottom-spacing`. Owner confirms C5.7 "sudah aman" after visual feedback and multiple bubble refinements; the **last build/smoke logs explicitly supplied** are C5.5: Windows `dotnet build` success (one pre-existing `SettingsForm.receiveFacts` CS0649 warning) and **586 smoke checks / 0 failures**. There is no separate C5.7 smoke log in conversation; visual acceptance is not a new measured smoke result.
+
+**Recovery/continuation entry point:** [`docs/S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md`](S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md). It captures the pre-documentation accepted code SHA `9d7f0c91a009e96114d075e6ce947ca5f2f877c4`, visual padding 10px top/8px bottom, 18px footer and compact attached expand tab, all four speech-tail orientations, latest-paragraph justified reply/expanded bubble, default ChatPreferences schema, five local visual-settings JSON paths, safe offline PowerShell backup/restore and rollback instructions. **The actual owner's customized settings are local and were not uploaded**; run the documented backup commands on Windows before editing settings. Do not touch untracked local files or `.env`.
+
+**Next:** preserve this UI checkpoint and continue S15 C6 integration/QA only when requested. Model routing/Groq/Qwen remains intentionally postponed. Older S13 avatar/memory/tool workstreams retain their independent acceptance status. Stage history: [`S15_CAPRI_NIGHTCITY_CHAT_STAGE_PLAN.md`](S15_CAPRI_NIGHTCITY_CHAT_STAGE_PLAN.md).
+
+---
+
 ## Avatar V7.8.1 — Capri Rift settings appear in Capri Pose and affect Capri (2026-11-25; Windows QA pending)
 
 Owner feedback: V7.8's new Rift option was **missing from Capri Pose**;
