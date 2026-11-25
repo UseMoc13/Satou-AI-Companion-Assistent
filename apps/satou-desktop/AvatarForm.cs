@@ -469,6 +469,30 @@ public sealed class AvatarForm : Form
         };
     }
 
+    private Rectangle HoverVisualBounds()
+    {
+        // Sprite bounds differ substantially: idle 116x384, perch 196x384,
+        // laydown 372x250. The full avatar HWND reserves room for the
+        // biggest pose, so placing controls from Bounds causes huge gaps.
+        if (desktopAnimations == null ||
+            behaviorPreferences.CapriDesktopPose != CapriPoseFamily.Modern)
+            return Bounds;
+        string family = sceneSeated ? SurfacePose : scenePose == "idle"
+            ? "idle" : "";
+        if (family.Length == 0) return Bounds;
+        bool mirror = sceneSeated
+            ? CapriPerchFacingPolicy.FlipPerch(lastFacingDirection)
+            : AvatarWalkController.FlipStanding(lastFacingDirection);
+        string clip = sceneSeated
+            ? CapriPerchFacingPolicy.SourceClip(
+                family, lastFacingDirection, desktopAnimations.HasClip)
+            : mirror && desktopAnimations.HasClip("idle_flipped")
+                ? "idle_flipped" : "idle";
+        return desktopAnimations.TryVisualScreenBounds(
+            clip, sceneSeated ? PoseHeight(family) : avatarHeight,
+            Bounds, mirror, out var visual) ? visual : Bounds;
+    }
+
     private void TickCapriHover()
     {
         if (closing || IsDisposed || !IsHandleCreated) return;
@@ -494,7 +518,7 @@ public sealed class AvatarForm : Form
                 capriHoverBar = new CapriHoverBar(
                     OpenChatPanel, OpenAllChatPanel, OpenMicHint,
                     dockPrefs.Theme);
-            capriHoverBar.Follow(Bounds, Screen.FromControl(this).WorkingArea);
+            capriHoverBar.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
             if (!capriHoverBar.Visible) capriHoverBar.Show((Form?)dock ?? this);
         }
         else if (capriHoverBar?.Visible == true &&
