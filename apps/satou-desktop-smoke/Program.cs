@@ -212,17 +212,39 @@ Verify(CapriPerchFacingPolicy.ResolveForSeat(1, 2, 1) == -1 &&
        CapriPerchFacingPolicy.ResolveForSeat(0, 2, -1) == 1 &&
        CapriPerchFacingPolicy.ResolveForSeat(0, 0, -1) == -1,
        "left and right window edge seats determine sprite direction and blink");
-// V7.5 surface-specific direction overrides: fallback to global,
- // but explicit taskbar/dock directions override the same last facing.
-Verify(CapriPerchFacingPolicy.ResolveForSurface(0, 0, -1) == -1 &&
-       CapriPerchFacingPolicy.ResolveForSurface(0, 0, 1) == 1 &&
-       CapriPerchFacingPolicy.ResolveForSurface(2, 0, -1) == 1 &&
-       CapriPerchFacingPolicy.ResolveForSurface(1, 0, 1) == -1 &&
-       CapriPerchFacingPolicy.ResolveForSurface(2, 1, 1) == -1 &&
-       CapriPerchFacingPolicy.ResolveForSurface(1, 2, -1) == 1 &&
+// V7.6: taskbar/dock automatic facing points INWARD, independent of
+// last walking direction. Each monitor has its own center, including
+// secondary monitors with negative desktop coordinates.
+Verify(CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, monitor, 200, -1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, monitor, 1700, 1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, new Rectangle(-1920, 0, 1920, 1080), -1740, -1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, new Rectangle(-1920, 0, 1920, 1080), -220, 1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           1, monitor, 200, 1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           2, monitor, 1700, -1) == 1 &&
        CapriPerchFacingPolicy.SelectRender("perch_blink", -1,
            x => x == "perch_blink_flipped").Clip == "perch_blink_flipped",
-       "taskbar and dock directions can override global while native blink follows");
+       "taskbar/dock left screen faces right and right screen faces left, native blink follows");
+Verify(CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, monitor, 960, 1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, monitor, 960, -1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, monitor, 944, 1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, monitor, 976, -1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, monitor, 943, -1) == 1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, monitor, 977, 1) == -1 &&
+       CapriPerchFacingPolicy.ResolveForScreenSeat(
+           0, Rectangle.Empty, 999, 1) == 1,
+       "inward Auto facing has a 16px center hysteresis and safe invalid-monitor fallback");
 
 // V7.3 spatial Auto remains. V7.4 keeps the artist's native *_flipped
 // source sheet in the renderer instead of normalizing back to canonical.
