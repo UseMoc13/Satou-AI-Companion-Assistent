@@ -103,6 +103,7 @@ public sealed class AvatarForm : Form
     private ChatPanel? chatPanel;
     private CapriHoverBar? capriHoverBar;
     private CapriQuickComposer? capriComposer;
+    private CapriAnswerBox? capriAnswerBox;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
     private SettingsForm? settingsPanel;
@@ -311,6 +312,7 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision);
+        chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         capriHoverTimer.Tick += (_, _) => TickCapriHover();
         capriHoverTimer.Start();
         characterSwitchWatchdog.Tick += (_, _) => {
@@ -452,6 +454,7 @@ public sealed class AvatarForm : Form
             capriHoverTimer.Dispose();
             capriHoverBar?.Dispose();
             capriComposer?.Dispose();
+            capriAnswerBox?.Dispose();
             windowFollowTimer.Dispose();
             animation.Dispose();
             dock?.Dispose();
@@ -498,6 +501,14 @@ public sealed class AvatarForm : Form
     private void TickCapriHover()
     {
         if (closing || IsDisposed || !IsHandleCreated) return;
+        if (capriAnswerBox is { Visible: true })
+        {
+            if (packId == "capri-desktop" && Visible && !dragging &&
+                sceneTeleportStartedAt < 0)
+                capriAnswerBox.Follow(HoverVisualBounds(),
+                    Screen.FromControl(this).WorkingArea);
+            else capriAnswerBox.Hide();
+        }
         if (capriComposer is { Visible: true })
         {
             if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
@@ -539,6 +550,7 @@ public sealed class AvatarForm : Form
     private void OpenAllChatPanel()
     {
         if (chatPanel == null || chatPanel.IsDisposed) return;
+        capriAnswerBox?.Hide();
         chatPanel.ShowAllNear(this, owner: dock);
         capriHoverBar?.Hide();
     }
@@ -550,10 +562,25 @@ public sealed class AvatarForm : Form
         capriHoverBar?.Hide();
     }
 
+    private void OnCapriAnswerChanged(string answer, bool final, bool error)
+    {
+        if (closing || IsDisposed || packId != "capri-desktop" ||
+            chatPanel == null || !Visible) return;
+        if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
+            capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
+                chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel);
+        capriAnswerBox.ApplyAnswer(answer, final, error,
+            chatPanel.Preferences.AnswerHideSeconds);
+        capriAnswerBox.ShowAnswerNear(HoverVisualBounds(),
+            Screen.FromControl(this).WorkingArea, (Form?)dock ?? this);
+    }
+
     private bool SubmitCapriQuick(string message)
     {
         if (chatPanel == null || chatPanel.IsDisposed) return false;
-        chatPanel.ShowNear(this, owner: dock);
+        // Ordinary text goes through the same ChatPanel request pipeline but
+        // no longer forces the large history window open. Its result is shown
+        // by CapriAnswerChanged in the separate Night City reply surface.
         bool accepted = chatPanel.TrySubmitQuick(message);
         if (accepted) TriggerVisual("chat.opened");
         return accepted;
@@ -589,6 +616,7 @@ public sealed class AvatarForm : Form
     {
         if (chatPanel == null || chatPanel.IsDisposed)
             return;
+        capriAnswerBox?.Hide();
         if (chatPanel.ToggleNear(this, owner: dock))
             TriggerVisual("chat.opened");
     }
@@ -635,6 +663,8 @@ public sealed class AvatarForm : Form
             capriHoverBar = null;
             capriComposer?.Dispose();
             capriComposer = null;
+            capriAnswerBox?.Dispose();
+            capriAnswerBox = null;
         }
         if (wasDocked) Location = HomeLocation();
         else if (sceneOnDock) FollowDockSeat();
