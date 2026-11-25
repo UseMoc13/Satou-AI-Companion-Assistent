@@ -212,9 +212,8 @@ Verify(CapriPerchFacingPolicy.ResolveForSeat(1, 2, 1) == -1 &&
        CapriPerchFacingPolicy.ResolveForSeat(0, 2, -1) == 1 &&
        CapriPerchFacingPolicy.ResolveForSeat(0, 0, -1) == -1,
        "left and right window edge seats determine sprite direction and blink");
-// V7.3: use the actual left/right HWND-relative position in Auto mode.
-// Both ordinary perch and blink must render one canonical base strip,
-// mirrored exactly once by GDI for a left-facing seat.
+// V7.3 spatial Auto remains. V7.4 keeps the artist's native *_flipped
+// source sheet in the renderer instead of normalizing back to canonical.
 Verify(CapriPerchFacingPolicy.ResolveForWindowSeat(0, 0, 1,
            movingWindowA, movingWindowA.Left + 30) == -1 &&
        CapriPerchFacingPolicy.ResolveForWindowSeat(0, 0, -1,
@@ -227,17 +226,31 @@ Verify(CapriPerchFacingPolicy.ResolveForWindowSeat(0, 0, 1,
            movingWindowA, movingWindowA.Right - 30) == -1 &&
        CapriPerchFacingPolicy.ResolveForWindowSeat(0, 2, -1,
            movingWindowA, movingWindowA.Left + 30) == 1 &&
-       CapriPerchFacingPolicy.CanonicalFacingClip(
-           "perch_blink_flipped", x => x == "perch_blink") == "perch_blink" &&
-       CapriPerchFacingPolicy.CanonicalFacingClip(
-           "perch_flipped", x => x == "perch") == "perch" &&
-       CapriPerchFacingPolicy.CanonicalFacingClip(
-           "perch_talk_flipped", x => x == "perch_talk") == "perch_talk" &&
-       CapriPerchFacingPolicy.CanonicalFacingClip(
-           "perch_glitch_flipped", x => x == "perch_glitch") == "perch_glitch" &&
-       CapriPerchFacingPolicy.CanonicalFacingClip(
-           "perch_glitch_flipped", _ => false) == "perch_glitch_flipped",
-       "perch auto direction follows actual window side; canonical sprites avoid double mirror");
+       CapriPerchFacingPolicy.SelectRender("perch", -1,
+           x => x == "perch_flipped") ==
+           new CapriPerchFacingPolicy.RenderChoice("perch_flipped", true) &&
+       CapriPerchFacingPolicy.SelectRender("perch_blink", -1,
+           x => x == "perch_blink_flipped") ==
+           new CapriPerchFacingPolicy.RenderChoice("perch_blink_flipped", true) &&
+       CapriPerchFacingPolicy.SelectRender("perch_talk", -1,
+           x => x == "perch_talk_flipped") ==
+           new CapriPerchFacingPolicy.RenderChoice("perch_talk_flipped", true) &&
+       CapriPerchFacingPolicy.SelectRender("perch_music", -1,
+           x => x == "perch_music_flipped") ==
+           new CapriPerchFacingPolicy.RenderChoice("perch_music_flipped", true) &&
+       CapriPerchFacingPolicy.SelectRender("perch_blink_glitch", -1,
+           x => x == "perch_blink_glitch_flipped") ==
+           new CapriPerchFacingPolicy.RenderChoice("perch_blink_glitch_flipped", true) &&
+       CapriPerchFacingPolicy.SelectRender("perch_glitch", -1,
+           x => x == "perch_glitch_flipped") ==
+           new CapriPerchFacingPolicy.RenderChoice("perch_glitch_flipped", true) &&
+       CapriPerchFacingPolicy.SelectRender("perch", -1,
+           _ => false) ==
+           new CapriPerchFacingPolicy.RenderChoice("perch", true) &&
+       CapriPerchFacingPolicy.SelectRender("perch", 1,
+           x => x == "perch_flipped") ==
+           new CapriPerchFacingPolicy.RenderChoice("perch", false),
+       "perch Auto uses left/right native alternative clips and a stable mirror");
 
 Verify(CapriSeatStabilityPolicy.WindowGeometryChanged(
            movingWindowA, movingWindowB) &&
@@ -252,6 +265,42 @@ Verify(CapriSeatStabilityPolicy.WindowGeometryChanged(
        !CapriSeatStabilityPolicy.ReleaseOnMinimize(false) &&
        !CapriSeatStabilityPolicy.AttachedWindowLost(1000, 1050, 1),
        "live HWND motion does not detach perch; minimize bypasses transient debounce");
+
+// Native Modern idle and idle blink glitch must use identical X/Y pivots
+// at both default and scaled display heights, including alternate artwork.
+Verify(CompanionScenePolicy.IdleGlitchAnchorShift("idle_blink_glitch") ==
+           CompanionScenePolicy.ModernStandingAnchorShift &&
+       CompanionScenePolicy.IdleGlitchAnchorShift("idle_blink_glitch_flipped") ==
+           CompanionScenePolicy.ModernStandingAnchorShift &&
+       CompanionScenePolicy.IdleGlitchAnchorShift("perch_glitch") == 0 &&
+       CompanionScenePolicy.EventTop("idle_blink_glitch", 460, 200, 384) ==
+           CompanionScenePolicy.StandingTop(460, 200) &&
+       CompanionScenePolicy.EventTop("idle_blink_glitch_flipped", 660, 380, 384) ==
+           CompanionScenePolicy.StandingTop(660, 380) &&
+       CompanionScenePolicy.EventTop("perch", 460, 200, 384) !=
+           CompanionScenePolicy.StandingTop(460, 200),
+       "native idle glitch shares Modern standing pivot without moving seated art");
+
+// Dock dragging uses its own local seat anchor, independent of HWND and
+// screen-space X; both normal move and screen transfer preserve the seat.
+var oldDock = new Rectangle(550, 860, 310, 80);
+var shiftedDock = new Rectangle(840, 710, 310, 80);
+var dockMonitor = new Rectangle(0, 0, 1920, 1080);
+var dockActor = new Size(260, 340);
+bool dockFirst = CapriDockSeatPolicy.TryFollow(oldDock, dockMonitor,
+    dockActor, 230, 72, out Point firstDockSeat);
+bool dockSecond = CapriDockSeatPolicy.TryFollow(shiftedDock, dockMonitor,
+    dockActor, 230, 72, out Point secondDockSeat);
+Verify(dockFirst && dockSecond &&
+       CapriDockSeatPolicy.LocalCenterX(oldDock, firstDockSeat,
+           dockActor.Width) == 72 &&
+       secondDockSeat.X - firstDockSeat.X == shiftedDock.X - oldDock.X &&
+       secondDockSeat.Y - firstDockSeat.Y == shiftedDock.Y - oldDock.Y &&
+       CapriDockSeatPolicy.Translate(firstDockSeat, oldDock, shiftedDock) ==
+           secondDockSeat &&
+       CapriDockSeatPolicy.Translate(firstDockSeat, Rectangle.Empty,
+           shiftedDock) == firstDockSeat,
+       "moving the dock follows one dock-local seat instead of losing the perch");
 
 Verify(CapriDropContactPolicy.OnDesktopIcon(
            new Rectangle(40, 30, 70, 90),
