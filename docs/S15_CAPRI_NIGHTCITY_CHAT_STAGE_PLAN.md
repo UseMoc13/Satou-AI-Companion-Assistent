@@ -76,6 +76,17 @@ SettingsForm shows these controls in the Capri Night City Chat settings page onl
 - `Enter` still submits through existing ChatPanel; `Esc` closes and draft-safe timeout still applies. Slash opens the existing tool menu and never bypasses permissions.
 - **C3.1 accepted by owner** on 25 Nov 2026: Windows desktop build succeeded with one unrelated `SettingsForm.receiveFacts` warning; **551 smoke checks passed**; compact layout was confirmed visually correct. This is the accepted baseline for C4.
 
+## C4.3 — short bubble timeout and voice-independent floating idle
+
+**User feedback:** bubble stayed visible too long; while voice was processing and speaking, the floating Capri body appeared frozen and its shadow vanished even though the mouth/talk animation kept playing.
+
+- **Bubble timeout default: 6 seconds after the final answer** (was 20). The Capri-specific Chat settings page now names this `Bubble hilang (detik)`, with a 0–300 second numeric value. **0 keeps the bubble visible**. This is independent of Hover toolbar (2s), Quick Input (18s), full chat idle (25s), and the voice backend.
+- Preferences record `AnswerHideRevision=1` distinguishes new settings from old files. A pre-C4.3 saved **20-second default** migrates to 6 when loading; old non-20 durations, including 0, are preserved. Settings saves revision 1, so an explicitly chosen 20-second value **from this release onward** remains 20. `CapriAnswerBox.UpdateHideSeconds` applies changes to an existing bubble immediately and restarts its final-answer countdown without discarding text.
+- **Floating animation/physics independent of voice:** `CapriIdleMotionPolicy.ShouldBobAndSway` is the sole bob/sway guard used in `AvatarForm.OnPaint`, and does not accept a voice phase. Idle floating and subtle sway continue while voice state is `recording`, `processing`, `speaking`, or `idle`. Drag, falling, walking, dock transit, teleport and static motion still disable it.
+- **Shadow independent of voice:** `CapriShadowStyle.ShowModernIdle` takes **falling**, not `voiceIdle`, as its sixth argument. A standing Modern Capri with an active floating lock retains its layered shadow while processing/speaking; shadow is hidden during an actual fall, drag, walk, teleport, or non-idle surface pose. Voice lips, talk sheets and TTS remain unchanged.
+- Smoke tests cover: short default, old-default migration, custom/disabled timeout preservation, stable bob/sway during voice, and shadow safety. Existing C4 final-only expiry ensures a bubble never times out mid-stream.
+- **Validation pending:** Windows `dotnet build`, smoke and on-screen QA of floating, processing and speaking are required before marking C4.3 accepted.
+
 ## C4.2 — speech bubble / hover collision and falling guard
 
 **Reported visual regression:** when Capri is seated near the taskbar, the hover bar flips above the sprite and overlaps the compact answer bubble.
