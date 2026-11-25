@@ -109,7 +109,7 @@ internal sealed class SettingsForm : Form
     // synchronized across Appearance, Capri and Capri Pose.
     private static readonly string[] CapriTransitStyles = {
         "off", "fade", "electric", "glitch", "electric-glitch",
-        "capri-glitch", "capri-rift", "capri-ribbons"
+        "capri-glitch", "capri-ribbons"
     };
     private static readonly string[] CapriTransitLabels = {
         "Off · instan", "Minimal fade",
@@ -117,7 +117,6 @@ internal sealed class SettingsForm : Form
         "Glitch teleport · pixel distortion",
         "Electric + Glitch · hybrid",
         "Capri Glitch · pecahan neon sepanjang jalur",
-        "Capri Rift · sayatan magenta dari tengah",
         "Capri Ribbons · terurai, melesat, terbentuk kembali"
     };
     private readonly List<ComboBox> capriTransitEditors = new();
@@ -3116,13 +3115,12 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Efek procedurally drawn antara karakter dan tombol panggil. Tidak menambah aset, suara atau izin akses.", 67));
         Action? refreshFxSwatches = null;
-        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch", "capri-rift", "capri-ribbons" };
+        var effectStyles = new[] { "off", "fade", "electric", "glitch", "electric-glitch", "capri-glitch" , "capri-ribbons" };
         var effectLabels = new[] {
             "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
             "Glitch teleport · pixel distortion",
             "Electric + Glitch · hybrid",
             "Capri Glitch · tebal, pecahan neon abstrak",
-            "Capri Rift · sayatan neon dari pusat",
             "Capri Ribbons · pita energi bergerak ke tujuan"
         };
         var otherFx = MakeChoice(effectLabels,
@@ -3194,7 +3192,7 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("DETAIL FX & WARNA", 32, true));
         panel.Controls.Add(TextLine(
-            "Warna berlaku untuk Electric, Glitch, Hybrid, Capri Glitch, Capri Rift dan Capri Ribbons. Semua perubahan tersimpan otomatis; uji pada teleport berikutnya.", 74));
+            "Warna berlaku untuk Electric, Glitch, Hybrid, Capri Glitch dan Capri Ribbons. Semua perubahan tersimpan otomatis; uji pada teleport berikutnya.", 74));
 
         void ColorSetting(string label, string detail,
             Func<BehaviorPreferences, string> readColor,
