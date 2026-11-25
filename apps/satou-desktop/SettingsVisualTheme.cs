@@ -49,6 +49,18 @@ internal static class SettingsPageRegistry
             _ => "MEMORY & PERSONA"
         };
 
+    internal static int Order(string pageName, bool capri) =>
+        Group(pageName, capri) switch {
+            "APPEARANCE" => 0,
+            "CAPRI AVATAR" => 1,
+            "VOICE" => capri ? 2 : 4,
+            "MODELS & RUNTIME" => capri ? 3 : 1,
+            "CHAT" => capri ? 4 : 2,
+            "MEMORY & PERSONA" => capri ? 5 : 3,
+            "SYSTEM" => 6,
+            _ => 7
+        };
+
     internal static string Label(string pageName) => pageName switch {
         "Capri" => "Avatar",
         "Capri Pose" => "Pose & Surface",
