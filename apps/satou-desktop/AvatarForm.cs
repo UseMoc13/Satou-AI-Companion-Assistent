@@ -106,6 +106,11 @@ public sealed class AvatarForm : Form
     private CapriAnswerBox? capriAnswerBox;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
+    private bool capriHoverWasOnAvatar;
+    private bool capriHasLastAnswer;
+    private string capriLastAnswer = "";
+    private bool capriLastAnswerFinal;
+    private bool capriLastAnswerError;
     private SettingsForm? settingsPanel;
     private CompanionDock? dock;
     private DockPreferences dockPrefs = DockPreferences.Default;
@@ -498,6 +503,30 @@ public sealed class AvatarForm : Form
             Bounds, mirror, out var visual) ? visual : Bounds;
     }
 
+    private Rectangle ReservedCapriHover(Rectangle visual, Rectangle workArea)
+    {
+        var size = capriHoverBar?.Size ?? new Size(126, 38);
+        return new Rectangle(CapriChatPlacement.Hover(visual, size, workArea),
+            size);
+    }
+
+    private void ShowRememberedCapriAnswer()
+    {
+        if (!capriHasLastAnswer || chatPanel == null || chatPanel.IsDisposed ||
+            chatPanel.Visible || !Visible || capriGravity.Falling ||
+            capriComposer?.Visible == true) return;
+        if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
+            capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
+                chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel);
+        capriAnswerBox.ApplyAnswer(capriLastAnswer, capriLastAnswerFinal,
+            capriLastAnswerError, chatPanel.Preferences.AnswerHideSeconds);
+        capriAnswerBox.RestartDisplay();
+        var visual = HoverVisualBounds();
+        var screen = Screen.FromControl(this).WorkingArea;
+        capriAnswerBox.ShowAnswerNear(visual, screen,
+            (Form?)dock ?? this, ReservedCapriHover(visual, screen));
+    }
+
     private void TickCapriHover()
     {
         if (closing || IsDisposed || !IsHandleCreated) return;
@@ -505,12 +534,17 @@ public sealed class AvatarForm : Form
         {
             if (packId == "capri-desktop" && Visible && !dragging &&
                 sceneTeleportStartedAt < 0 && chatPanel?.Visible != true)
-                capriAnswerBox.Follow(HoverVisualBounds(),
-                    Screen.FromControl(this).WorkingArea);
+            {
+                var visual = HoverVisualBounds();
+                var screen = Screen.FromControl(this).WorkingArea;
+                capriAnswerBox.Follow(visual, screen,
+                    ReservedCapriHover(visual, screen));
+            }
             else capriAnswerBox.Hide();
         }
         if (capriComposer is { Visible: true })
         {
+            capriHoverWasOnAvatar = false;
             if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
             if (Visible && !dragging && sceneTeleportStartedAt < 0)
                 capriComposer.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
@@ -518,17 +552,22 @@ public sealed class AvatarForm : Form
             return;
         }
         bool eligible = packId == "capri-desktop" && Visible &&
-            !dragging && Opacity > 0.1 && !transit.Active &&
+            !dragging && !capriGravity.Falling &&
+            Opacity > 0.1 && !transit.Active &&
             !dockExit.Active && sceneTeleportStartedAt < 0 &&
             radialMenu?.Visible != true && categoryMenu?.Visible != true &&
             settingsPanel?.Visible != true;
         if (!eligible)
         {
+            capriHoverWasOnAvatar = false;
             if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
             return;
         }
         var pointer = Control.MousePosition;
         bool onAvatar = Bounds.Contains(pointer);
+        if (onAvatar && !capriHoverWasOnAvatar)
+            ShowRememberedCapriAnswer();
+        capriHoverWasOnAvatar = onAvatar;
         bool onBar = capriHoverBar is { Visible: true } &&
             capriHoverBar.Bounds.Contains(pointer);
         long now = Environment.TickCount64;
@@ -565,7 +604,12 @@ public sealed class AvatarForm : Form
     private void OnCapriAnswerChanged(string answer, bool final, bool error)
     {
         if (closing || IsDisposed || packId != "capri-desktop" ||
-            chatPanel == null || !Visible) return;
+            chatPanel == null) return;
+        capriLastAnswer = answer;
+        capriLastAnswerFinal = final;
+        capriLastAnswerError = error;
+        capriHasLastAnswer = true;
+        if (!Visible) return;
         // The full history window remains authoritative for tool previews,
         // manual All Chat and other interactive flows. Never cover it with
         // an unrelated passive answer overlay.
@@ -579,8 +623,10 @@ public sealed class AvatarForm : Form
                 chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel);
         capriAnswerBox.ApplyAnswer(answer, final, error,
             chatPanel.Preferences.AnswerHideSeconds);
-        capriAnswerBox.ShowAnswerNear(HoverVisualBounds(),
-            Screen.FromControl(this).WorkingArea, (Form?)dock ?? this);
+        var visual = HoverVisualBounds();
+        var screen = Screen.FromControl(this).WorkingArea;
+        capriAnswerBox.ShowAnswerNear(visual, screen, (Form?)dock ?? this,
+            ReservedCapriHover(visual, screen));
     }
 
     private bool SubmitCapriQuick(string message)
