@@ -1752,6 +1752,7 @@ try
         DockTransitPolicy.OverlayPadding("capri-ribbons") ==
             CapriRibbonsFx.Padding &&
         CapriRibbonsFx.StrandCount == 6 &&
+        CapriRibbonsFx.Padding >= 200 &&
         CapriRibbonsFx.TravelProgress(0f) == 0f &&
         CapriRibbonsFx.TravelProgress(1f) == 1f,
         "Capri Ribbons settings, persistence, timing and overlay padding");
