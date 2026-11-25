@@ -104,6 +104,70 @@ internal sealed class SettingsForm : Form
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
+    // Shared selector model: Capri and the non-Capri visual profiles
+    // have DIFFERENT persisted preferences. Keep every Capri editor
+    // synchronized across Appearance, Capri and Capri Pose.
+    private static readonly string[] CapriTransitStyles = {
+        "off", "fade", "electric", "glitch", "electric-glitch",
+        "capri-glitch", "capri-rift"
+    };
+    private static readonly string[] CapriTransitLabels = {
+        "Off · instan", "Minimal fade",
+        "Electric link · listrik ke dock",
+        "Glitch teleport · pixel distortion",
+        "Electric + Glitch · hybrid",
+        "Capri Glitch · pecahan neon sepanjang jalur",
+        "Capri Rift · sayatan magenta dari tengah"
+    };
+    private readonly List<ComboBox> capriTransitEditors = new();
+    private bool syncingCapriTransitEditors;
+
+    private void SyncCapriTransitEditors()
+    {
+        if (syncingCapriTransitEditors) return;
+        syncingCapriTransitEditors = true;
+        try
+        {
+            int selected = Array.IndexOf(CapriTransitStyles,
+                getBehavior().TransitCapriStyle);
+            if (selected < 0) selected = 0;
+            foreach (var editor in capriTransitEditors)
+            {
+                if (!editor.IsDisposed && editor.SelectedIndex != selected)
+                    editor.SelectedIndex = selected;
+            }
+        }
+        finally { syncingCapriTransitEditors = false; }
+    }
+
+    private void AddCapriTransitEditor(FlowLayoutPanel panel)
+    {
+        var editor = MakeChoice(CapriTransitLabels, Array.IndexOf(
+            CapriTransitStyles, getBehavior().TransitCapriStyle));
+        capriTransitEditors.Add(editor);
+        editor.SelectedIndexChanged += (_, _) =>
+        {
+            if (syncingCapriTransitEditors || editor.SelectedIndex < 0) return;
+            string selected = CapriTransitStyles[editor.SelectedIndex];
+            if (getBehavior().TransitCapriStyle != selected)
+                setBehavior(getBehavior() with { TransitCapriStyle = selected });
+            SyncCapriTransitEditors();
+        };
+        panel.Controls.Add(SettingRow("Efek teleport Capri Desktop",
+            "Khusus Capri: berlaku saat summon/recall/teleport berikutnya, bukan saat idle.",
+            editor, 96));
+    }
+
+    private void AddCapriTransitPreview(FlowLayoutPanel panel)
+    {
+        var preview = MakeButton("Uji efek (teleport acak)",
+            (_, _) => previewEmote("teleport"));
+        panel.Controls.Add(SettingRow("Preview efek Capri",
+            "Menguji efek terpilih dengan memindahkan Capri secara acak. "
+            + "Hanya saat avatar idle, mode bukan Static, dan Jangan Teleport OFF.",
+            preview, 100));
+    }
+
     private TrackBar? avatarSizeSlider;
     private ComboBox? avatarModeSelector;
     private Label? sizeValue;
@@ -212,6 +276,7 @@ internal sealed class SettingsForm : Form
             }
             pages[index].Page.BringToFront();
             if (pages[index].Page.Name == "Chat") refreshChatEditor?.Invoke();
+            SyncCapriTransitEditors();
         }
         void AddPage(Panel page)
         {
@@ -2259,27 +2324,8 @@ internal sealed class SettingsForm : Form
             animateLeave, 110));
 
         panel.Controls.Add(TextLine("CAPRI · DOCK / TELEPORT", 30, true));
-        var effectStyles = new[] { "off", "fade", "electric", "glitch",
-            "electric-glitch", "capri-glitch", "capri-rift" };
-        var effectLabels = new[] {
-            "Off · instan", "Minimal fade", "Electric link · listrik ke dock",
-            "Glitch teleport · pixel distortion",
-            "Electric + Glitch · hybrid",
-            "Capri Glitch · tebal, pecahan neon abstrak",
-            "Capri Rift · sayatan neon keluar dari titik tengah"
-        };
-        var capriFx = MakeChoice(effectLabels,
-            Array.IndexOf(effectStyles, getBehavior().TransitCapriStyle));
-        capriFx.SelectedIndexChanged += (_, _) =>
-        {
-            if (capriFx.SelectedIndex < 0) return;
-            setBehavior(getBehavior() with {
-                TransitCapriStyle = effectStyles[capriFx.SelectedIndex]
-            });
-        };
-        panel.Controls.Add(SettingRow("Efek Capri Desktop",
-            "Capri Rift muncul dari pusat, tanpa file PNG tambahan. Efek lainnya tetap tersedia.",
-            capriFx, 95));
+        AddCapriTransitEditor(panel);
+        AddCapriTransitPreview(panel);
 
         panel.Controls.Add(TextLine(
             "Teleport acak memakai leave.png → arrive.png hanya saat Capri Classic dan kedua sprite valid. Capri Modern tetap menggunakan transisi opacity aman.", 78));
@@ -2308,6 +2354,12 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine("Capri · Pose Calibration", 38, true));
         panel.Controls.Add(TextLine(
             "Khusus Capri Desktop. Uji pose melalui tombol Preview, lalu ubah angka untuk melihat hasil langsung. Pengaturan otomatis tersimpan. X positif ke kanan, Y positif ke bawah; satuan piksel desktop.", 104));
+        // Capri Pose is where the owner expects the teleport setting.
+        // Unlike Appearance's 'other models' option, this writes the
+        // actual CapriDesktop TransitCapriStyle used by dock and scenes.
+        panel.Controls.Add(TextLine("CAPRI · TELEPORT & RECALL FX", 30, true));
+        AddCapriTransitEditor(panel);
+        AddCapriTransitPreview(panel);
         var controls = new List<(NumericUpDown Editor, Func<BehaviorPreferences, int> Read)>();
         var facingControls = new List<(ComboBox Editor, Func<BehaviorPreferences, int> Read)>();
         bool syncing = false;
@@ -3080,9 +3132,12 @@ internal sealed class SettingsForm : Form
             });
             refreshFxSwatches?.Invoke();
         };
-        panel.Controls.Add(SettingRow("Efek model visual lain",
-            "Termasuk CapriCore, model Satou lama, dan model PNG custom. Bawaan Minimal fade.",
+        panel.Controls.Add(SettingRow("Efek model selain Capri Desktop",
+            "Hanya Satou, CapriCore dan model lain. Tidak mengubah efek Capri Desktop.",
             otherFx, 94));
+        panel.Controls.Add(TextLine("CAPRI DESKTOP · TELEPORT FX", 30, true));
+        AddCapriTransitEditor(panel);
+        AddCapriTransitPreview(panel);
 
         var scopes = new[] { "all", "summon-hide", "recall" };
         var scope = MakeChoice(new[] {
@@ -3137,7 +3192,7 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("DETAIL FX & WARNA", 32, true));
         panel.Controls.Add(TextLine(
-            "Warna dan geometri berlaku untuk Electric, Glitch, Hybrid, serta Capri Glitch. Semua perubahan disimpan otomatis.", 66));
+            "Warna berlaku untuk Electric, Glitch, Hybrid, Capri Glitch dan Capri Rift. Semua perubahan tersimpan otomatis; uji pada teleport berikutnya.", 74));
 
         void ColorSetting(string label, string detail,
             Func<BehaviorPreferences, string> readColor,
