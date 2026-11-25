@@ -197,7 +197,7 @@ clickFloating.Suspend();
 clickFloating.RestoreAfterStationaryPress(true, false, 1000);
 Verify(clickFloating.Floating && !clickFloating.Falling &&
        CapriShadowStyle.ShowModernIdle(true, clickFloating.Floating,
-           false, false, true, true, false),
+           false, false, true, false, false),
        "stationary click restores floating lock and shadow eligibility");
 var clickFalling = new CapriGravityMotion();
 clickFalling.BeginFall(100);
@@ -1023,6 +1023,9 @@ try
     chat = chat with { HoverHideSeconds = 3, ChatHideSeconds = 40,
         ComposerHideSeconds = 28, AnswerHideSeconds = 15 };
     ChatPreferences.Save(root, chat);
+    Verify(ChatPreferences.Default.AnswerHideSeconds == 6 &&
+           ChatPreferences.Default.AnswerHideRevision == 1,
+           "new Capri bubble timeout defaults to 6 seconds with versioned preference");
     Verify(ChatPreferences.Load(root) == chat,
         "chat, hover, composer and answer timeout settings persist across restart");
     ChatPreferences.Save(root, chat with { ComposerHideSeconds = -1 });
@@ -1037,6 +1040,27 @@ try
     Verify(!chatJson.Contains("transcript", StringComparison.OrdinalIgnoreCase) &&
            !chatJson.Contains("permission", StringComparison.OrdinalIgnoreCase),
            "chat preferences contain visual settings only");
+    // Legacy C4 settings saved 20s as an unconfigured default. Migrate it
+    // to 6s once, but never rewrite a genuinely custom duration or 0.
+    ChatPreferences.Save(root, chat with {
+        AnswerHideSeconds = 20, AnswerHideRevision = 0
+    });
+    var migratedBubble = ChatPreferences.Load(root);
+    Verify(migratedBubble.AnswerHideSeconds == 6 &&
+           migratedBubble.AnswerHideRevision == 1 &&
+           migratedBubble.ComposerHideSeconds == chat.ComposerHideSeconds &&
+           migratedBubble.RevealMode == chat.RevealMode,
+           "old 20-second default migrates without losing other chat preferences");
+    ChatPreferences.Save(root, chat with {
+        AnswerHideSeconds = 11, AnswerHideRevision = 0
+    });
+    Verify(ChatPreferences.Load(root).AnswerHideSeconds == 11,
+        "custom older bubble timeout is preserved by migration");
+    ChatPreferences.Save(root, chat with {
+        AnswerHideSeconds = 0, AnswerHideRevision = 0
+    });
+    Verify(ChatPreferences.Load(root).AnswerHideSeconds == 0,
+        "explicit no-timeout setting is preserved by migration");
     File.WriteAllText(chatFile, "{bad");
     Verify(ChatPreferences.Load(root) == ChatPreferences.Default, "invalid chat file recovers to defaults");
 
@@ -1455,20 +1479,20 @@ try
     // A cosmetic idle_blink_glitch replaces only the front artwork.
     // Shadow eligibility has no glitch timer/clip dependency.
     Verify(CapriShadowStyle.ShowModernIdle(true, true, false, false,
-               true, true, false) &&
+               true, false, false) &&
            !CapriShadowStyle.ShowModernIdle(true, false, false, false,
-               true, true, false) &&
+               true, false, false) &&
            !CapriShadowStyle.ShowModernIdle(true, true, true, false,
-               true, true, false) &&
+               true, false, false) &&
            !CapriShadowStyle.ShowModernIdle(true, true, false, true,
-               true, true, false) &&
-           !CapriShadowStyle.ShowModernIdle(true, true, false, false,
-               false, true, false) &&
-           !CapriShadowStyle.ShowModernIdle(true, true, false, false,
                true, false, false) &&
            !CapriShadowStyle.ShowModernIdle(true, true, false, false,
-               true, true, true),
-           "floating Modern idle shadow stays eligible throughout cosmetic glitch only");
+               false, false, false) &&
+           !CapriShadowStyle.ShowModernIdle(true, true, false, false,
+               true, true, false) &&
+           !CapriShadowStyle.ShowModernIdle(true, true, false, false,
+               true, false, true),
+           "floating idle shadow persists through all voice phases but not falling, drag or teleport");
     Verify(CapriShadowStyle.Valid(defaultShadow.CapriShadowColor,
         defaultShadow.CapriShadowOpacity, defaultShadow.CapriShadowLayers) &&
         defaultShadow.CapriShadowOpacity == 8 &&
