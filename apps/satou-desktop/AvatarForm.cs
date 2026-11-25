@@ -575,7 +575,9 @@ public sealed class AvatarForm : Form
         behaviorPreferences = preferences;
         if (sceneSeated && scenePose == "perch" &&
             (previousBehavior.CapriPerchFacingMode != preferences.CapriPerchFacingMode ||
-             previousBehavior.CapriPerchWindowEdgeMode != preferences.CapriPerchWindowEdgeMode))
+             previousBehavior.CapriPerchWindowEdgeMode != preferences.CapriPerchWindowEdgeMode ||
+             previousBehavior.CapriPerchTaskbarFacingMode != preferences.CapriPerchTaskbarFacingMode ||
+             previousBehavior.CapriPerchDockFacingMode != preferences.CapriPerchDockFacingMode))
         {
             lastFacingDirection = sceneWindow != IntPtr.Zero &&
                 CompanionWindowSurfaces.TryBounds(sceneWindow, out var currentSeatWindow)
@@ -583,8 +585,11 @@ public sealed class AvatarForm : Form
                     preferences.CapriPerchWindowEdgeMode,
                     preferences.CapriPerchFacingMode, lastFacingDirection,
                     currentSeatWindow, Left + Width / 2)
-                : CapriPerchFacingPolicy.ResolveForSeat(0,
-                    preferences.CapriPerchFacingMode, lastFacingDirection);
+                : CapriPerchFacingPolicy.ResolveForSurface(
+                    preferences.CapriPerchFacingMode,
+                    sceneOnDock ? preferences.CapriPerchDockFacingMode
+                        : sceneOnTaskbar ? preferences.CapriPerchTaskbarFacingMode : 0,
+                    lastFacingDirection);
         }
         if (preferences.CalibrationDiffers(previousBehavior) &&
             packId == "capri-desktop" && desktopAnimations != null)
@@ -1438,7 +1443,7 @@ public sealed class AvatarForm : Form
 
     private void SetScenePose(string pose, bool seated = false,
         IntPtr window = default, Point? target = null,
-        bool ambient = false, bool onTaskbar = false)
+        bool ambient = false, bool onTaskbar = false, bool onDock = false)
     {
         if (closing || motionMode == "static" ||
             packId != "capri-desktop" || desktopAnimations == null)
@@ -1491,7 +1496,7 @@ public sealed class AvatarForm : Form
         }
         // A new explicit pose replaces any previous physics/dock/icon anchor.
         physicsSeatActive = false;
-        sceneOnDock = false;
+        sceneOnDock = onDock;
         dockSeatLocalX = 0;
         dockSeatPreviousBounds = Rectangle.Empty;
         dockSeatLastMovedAt = -1;
@@ -1502,9 +1507,15 @@ public sealed class AvatarForm : Form
         if (pose == "perch" || pose == "laydown")
             sceneSeated = true;
         if (pose == "perch" && sceneSeated)
-            lastFacingDirection = CapriPerchFacingPolicy.ResolveForSeat(
-                window != IntPtr.Zero ? behaviorPreferences.CapriPerchWindowEdgeMode : 0,
-                behaviorPreferences.CapriPerchFacingMode, lastFacingDirection);
+            lastFacingDirection = window != IntPtr.Zero
+                ? CapriPerchFacingPolicy.ResolveForSeat(
+                    behaviorPreferences.CapriPerchWindowEdgeMode,
+                    behaviorPreferences.CapriPerchFacingMode, lastFacingDirection)
+                : CapriPerchFacingPolicy.ResolveForSurface(
+                    behaviorPreferences.CapriPerchFacingMode,
+                    onDock ? behaviorPreferences.CapriPerchDockFacingMode
+                        : onTaskbar ? behaviorPreferences.CapriPerchTaskbarFacingMode : 0,
+                    lastFacingDirection);
         scenePose = pose;
         scenePoseAmbient = ambient;
         if (pose == "dangle") sceneOnTaskbar = false;
@@ -2168,11 +2179,11 @@ public sealed class AvatarForm : Form
             var selected = options[0];
             capriGravity.Land();
             SetScenePose("perch", seated: true, window: selected.Window,
-                target: selected.At, onTaskbar: selected.Kind == "taskbar");
+                target: selected.At, onTaskbar: selected.Kind == "taskbar",
+                onDock: selected.Kind == "dock");
             if (sceneSeated)
             {
                 MarkPhysicsSeat(now);
-                sceneOnDock = selected.Kind == "dock";
                 if (sceneOnDock && dock is { Visible: true, IsDisposed: false })
                 {
                     dockSeatLocalX = CapriDockSeatPolicy.LocalCenterX(
