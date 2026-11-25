@@ -2587,7 +2587,7 @@ internal sealed class SettingsForm : Form
             (p, v) => p with { CapriMicroGlitchChance = v });
         panel.Controls.Add(TextLine("PELUANG SETIAP EFEK GLITCH", 30, true));
         panel.Controls.Add(TextLine(
-            "Persentase tiap efek adalah peluang tersendiri setelah lolos peluang micro glitch global. Jika dua efek perch/laydown sama-sama terpilih, blink didahulukan.", 95));
+            "Bobot setiap efek menentukan peluang muncul dan proporsi pilihan antara glitch normal dan blink glitch. Nilai 0 menonaktifkan variasi itu; keduanya tidak saling menimpa.", 95));
         Number("Idle glitch (%)",
             "Sprite idle_blink_glitch.png saat Capri idle biasa.",
             0, 100, 1, current.CapriIdleGlitchChance,
@@ -2601,7 +2601,7 @@ internal sealed class SettingsForm : Form
             0, 100, 1, current.CapriPerchGlitchChance,
             (p, v) => p with { CapriPerchGlitchChance = v });
         Number("Duduk / perch blink glitch (%)",
-            "Sprite perch_blink_glitch.png / *_flipped; prioritas ketika terpilih.",
+            "Sprite perch_blink_glitch.png / *_flipped; dipilih secara berbobot bersama perch_glitch.",
             0, 100, 1, current.CapriPerchBlinkGlitchChance,
             (p, v) => p with { CapriPerchBlinkGlitchChance = v });
         Number("Berbaring / laydown glitch (%)",
