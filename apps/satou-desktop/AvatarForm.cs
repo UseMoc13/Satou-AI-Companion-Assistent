@@ -557,7 +557,15 @@ public sealed class AvatarForm : Form
         var before = HomeLocation();
         bool wasDocked = !sceneOnDock && dock != null && Visible &&
             Math.Abs(Left - before.X) <= 10 && Math.Abs(Top - before.Y) <= 10;
+        string previousHoverTheme = dockPrefs.Theme;
         dockPrefs = dock?.Apply(value) ?? value;
+        if (previousHoverTheme != dockPrefs.Theme)
+        {
+            // Recreate at the next hover tick with the new dock palette;
+            // never keep stale blue/magenta accents after a theme change.
+            capriHoverBar?.Dispose();
+            capriHoverBar = null;
+        }
         if (wasDocked) Location = HomeLocation();
         else if (sceneOnDock) FollowDockSeat();
         RefreshDock();
