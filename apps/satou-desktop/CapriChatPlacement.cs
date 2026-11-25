@@ -7,18 +7,23 @@ namespace Satou.Desktop;
 // or covering the nearby taskbar. Source bounds are monitor-relative screen px.
 internal static class CapriChatPlacement
 {
+    // Hover is deliberately BELOW Capri by default, just 4px from the
+    // visual host's bounds. Only choose above when the monitor taskbar/
+    // working-area boundary makes the preferred bottom position impossible.
+    // Other UI (composer) may retain its own spacing through the gap arg.
     internal static Point Hover(Rectangle avatar, Size overlay, Rectangle workArea,
-        int gap = 10)
+        int gap = 4)
     {
         int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
             workArea.Left, Math.Max(workArea.Left, workArea.Right - overlay.Width));
-        int above = avatar.Top - overlay.Height - gap;
         int below = avatar.Bottom + gap;
-        bool canAbove = above >= workArea.Top;
+        int above = avatar.Top - overlay.Height - gap;
         bool canBelow = below + overlay.Height <= workArea.Bottom;
-        int y = canAbove ? above : canBelow ? below
-            : Math.Clamp(above, workArea.Top,
-                Math.Max(workArea.Top, workArea.Bottom - overlay.Height));
+        bool canAbove = above >= workArea.Top;
+        int preferred = canBelow ? below : canAbove ? above :
+            workArea.Bottom - overlay.Height;
+        int y = Math.Clamp(preferred, workArea.Top,
+            Math.Max(workArea.Top, workArea.Bottom - overlay.Height));
         return new Point(x, y);
     }
 
