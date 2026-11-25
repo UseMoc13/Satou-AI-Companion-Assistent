@@ -1935,7 +1935,8 @@ public sealed class AvatarForm : Form
         !walk.Active && !dragging && motionMode != "static" &&
         !transit.Active && !dockExit.Active &&
         sceneTeleportStartedAt < 0 &&
-        scenePose is ("idle" or "perch" or "laydown") &&
+        (scenePose == "idle" ||
+            (scenePoseAmbient && scenePose is ("perch" or "laydown"))) &&
         !stayTeleport && !behavior.IsCapriPlayfulActive(Environment.TickCount64) &&
         settingsPanel?.Visible != true && chatPanel?.Visible != true;
 
