@@ -80,7 +80,7 @@ internal sealed class SettingsThemeScrollBar : Control
         int content = max + Math.Max(1, source.ClientSize.Height);
         int thumbHeight = Math.Clamp((int)Math.Round(
             trackHeight * (source.ClientSize.Height / (double)content)),
-            28, trackHeight);
+            Math.Min(28, trackHeight), trackHeight);
         int position = (int)Math.Round(
             (trackHeight - thumbHeight) * Current / (double)max);
         return new Rectangle(4, 4 + position,
