@@ -124,7 +124,7 @@ internal sealed class DockTransitOverlay : Form
         // A large offscreen/remote multi-monitor path must not allocate a
         // huge GDI surface. Invalid bounds cause the optional FX to be skipped.
         var bounds = DockTransitPolicy.BoundsFor(from, to, virtualScreen,
-            effectStyle == "capri-glitch" ? 118 : 70);
+            DockTransitPolicy.OverlayPadding(effectStyle));
         if (bounds.IsEmpty)
             throw new ArgumentException("FX path is outside virtual screen");
         Bounds = bounds;
