@@ -1,3 +1,30 @@
+## Avatar V7.7.1 — two sliced teleport sheets + corrected layer order (2026-11-25; Windows acceptance pending)
+
+Owner clarified that **both** `assets/sprites/form.png` and
+`assets/other/disapires.png` are multi-frame sprite sheets. The actual
+uploaded `disapires.png` was inspected: 1448×1086 RGBA, 4 columns ×
+3 rows, 362×362 px per frame (12 frames). `form.png` remains on the
+owner's Windows machine; its actual grid was not supplied, so native
+horizontal/vertical and equal-square grid detection plus an optional
+bounded `SATOU_CAPRI_FORM_GRID` override are supported. Unrecognized
+art is skipped instead of rendering the full sheet as a giant frame.
+
+New `DrawTransitionBack/Front` and `DrawAfterglowBack/Front` split
+the paint pipeline to enforce **disapires (back) → original Capri sprite
+(middle) → form (front)** for teleport, recall and the reversed/fading
+360ms post-teleport animation. Previously, teleport FX short-circuited
+the main avatar paint, while the residual form was behind the sprite.
+Both are corrected without changing V7.6 physics, dock, taskbar, window
+attachment or permission logic. Sprite status now reports loaded
+frame counts for both sheets; focused synthetic pixel-level smoke checks
+cover slicing, order, reverse playback and fallback.
+
+Branch: `feature/s13-avatar-v7-7-1-both-sheets-correct-layer-order`.
+**Code committed; Windows build/smoke/visual QA not yet run by assistant.**
+See `docs/S13_AVATAR_V7_7_1_BOTH_SHEETS_CORRECT_LAYERS.md`.
+
+---
+
 ## Avatar V7.7 — form + disapires teleport/recall, reversed form afterimage (2026-11-25; owner QA pending)
 
 After owner accepted V7.6, the requested next visual update uses exactly
