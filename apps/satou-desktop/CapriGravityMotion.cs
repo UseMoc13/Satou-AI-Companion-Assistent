@@ -6,8 +6,8 @@ namespace Satou.Desktop;
 // Pure, testable visual physics. No screen capture, files, tools, or input synthesis.
 internal sealed class CapriGravityMotion
 {
-    private const double Acceleration = 1150.0;
-    private const double MaximumSpeed = 850.0;
+    private const double Acceleration = 2200.0;
+    private const double MaximumSpeed = 1500.0;
     private long previousTick = -1;
     private double velocity;
     private long upperDropWindow = -1;
@@ -15,6 +15,7 @@ internal sealed class CapriGravityMotion
     private int upperDropCount;
 
     internal bool Falling { get; private set; }
+    internal long FallStartedAt => fallStartedAt;
     internal bool Floating { get; private set; }
     internal bool Hovering(long now) => Floating;
 
