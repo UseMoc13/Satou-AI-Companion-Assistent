@@ -4543,7 +4543,10 @@ public sealed class AvatarForm : Form
                     if (!TrySnapSurfaceOnRelease(Control.MousePosition, releaseTime))
                         capriGravity.Release(Location, Size,
                             Screen.FromControl(this).Bounds,
-                            releaseTime, sceneRandom.NextDouble());
+                            releaseTime, sceneRandom.NextDouble(),
+                            behaviorPreferences.CapriFloatingReleaseChance,
+                            behaviorPreferences.CapriFloatingRepeatDrops,
+                            behaviorPreferences.CapriFloatingRepeatRadius);
                 }
                 else capriGravity.RestoreAfterStationaryPress(
                     dragWasFloating, dragWasFalling, Environment.TickCount64);
