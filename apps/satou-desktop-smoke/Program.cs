@@ -1476,6 +1476,28 @@ try
         floatDest.Y >= 0 && floatDest.Y + 200 <= 900,
         "floating teleport destination stays within secondary monitor bounds");
     var defaultShadow = BehaviorPreferences.Default;
+    // No voicePhase is accepted by the motion policy: speaking/processing
+    // cannot suspend physics bobbing, while real movement/teleport still can.
+    Verify(CapriIdleMotionPolicy.ShouldBobAndSway(
+               true, true, false, false, false, false, false, false) &&
+           !CapriIdleMotionPolicy.ShouldBobAndSway(
+               false, true, false, false, false, false, false, false) &&
+           !CapriIdleMotionPolicy.ShouldBobAndSway(
+               true, false, false, false, false, false, false, false) &&
+           !CapriIdleMotionPolicy.ShouldBobAndSway(
+               true, true, true, false, false, false, false, false) &&
+           !CapriIdleMotionPolicy.ShouldBobAndSway(
+               true, true, false, true, false, false, false, false) &&
+           !CapriIdleMotionPolicy.ShouldBobAndSway(
+               true, true, false, false, true, false, false, false) &&
+           !CapriIdleMotionPolicy.ShouldBobAndSway(
+               true, true, false, false, false, true, false, false) &&
+           !CapriIdleMotionPolicy.ShouldBobAndSway(
+               true, true, false, false, false, false, true, false) &&
+           !CapriIdleMotionPolicy.ShouldBobAndSway(
+               true, true, false, false, false, false, false, true),
+           "floating idle bob/sway depends on physics, never voice processing or speaking");
+
     // A cosmetic idle_blink_glitch replaces only the front artwork.
     // Shadow eligibility has no glitch timer/clip dependency.
     Verify(CapriShadowStyle.ShowModernIdle(true, true, false, false,
