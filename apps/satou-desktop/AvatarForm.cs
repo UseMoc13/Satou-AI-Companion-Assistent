@@ -877,7 +877,8 @@ public sealed class AvatarForm : Form
         // Explicit Float, or dock-perch fallback if the sprite / surface
         // cannot support a seat. This is a persistent floating lock:
         // no automatic gravity tick should undo it after the recall FX.
-        Location = HomeLocation();
+        Location = CapriDockSeatPolicy.RecallFloatLocation(dock.Bounds,
+            Screen.FromControl(dock).WorkingArea, Size, avatarHeight);
         capriGravity.LockFloating();
     }
 
