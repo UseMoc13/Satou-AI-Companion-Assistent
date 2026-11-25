@@ -2511,7 +2511,10 @@ public sealed class AvatarForm : Form
             return;
         }
         if (restBlinkStartedAt >= 0 && now - restBlinkStartedAt >= 300)
+        {
             restBlinkStartedAt = -1;
+            UpdateAnimationCadence();
+        }
         if (nextRestBlinkAt == long.MaxValue)
             nextRestBlinkAt = now + CompanionScenePolicy.NextGlitchDelayMs(
                 7, sceneRandom.NextDouble());
@@ -2520,6 +2523,7 @@ public sealed class AvatarForm : Form
             7, sceneRandom.NextDouble());
         if (microGlitchStartedAt >= 0) return;
         restBlinkStartedAt = now;
+        UpdateAnimationCadence();
         Invalidate();
     }
 
@@ -2531,6 +2535,7 @@ public sealed class AvatarForm : Form
         {
             microGlitchStartedAt = -1;
             microGlitchClip = "";
+            UpdateAnimationCadence();
         }
         bool poseAllowed =
             (scenePose == "idle" && !capriGravity.Falling) ||
@@ -2589,6 +2594,7 @@ public sealed class AvatarForm : Form
 
         microGlitchClip = selected;
         microGlitchStartedAt = now;
+        UpdateAnimationCadence();
         Invalidate();
     }
 
@@ -2873,6 +2879,7 @@ public sealed class AvatarForm : Form
                             glitchClip, lastFacingDirection, desktopAnimations.HasClip)
                         : glitchClip;
                     microGlitchStartedAt = now;
+                    UpdateAnimationCadence();
                     Invalidate();
                 }
             }
@@ -2956,6 +2963,7 @@ public sealed class AvatarForm : Form
                         "idle_blink_glitch", lastFacingDirection,
                         desktopAnimations!.HasClip);
                     microGlitchStartedAt = now;
+                    UpdateAnimationCadence();
                     Invalidate();
                 }
                 break;
@@ -3740,6 +3748,13 @@ public sealed class AvatarForm : Form
         if (dropRestDue >= 0 || holdRestProbeAt >= 0)
         {
             fps = Math.Max(fps, 6);
+            cadencePhase = "speaking";
+        }
+        if (microGlitchStartedAt >= 0 || restBlinkStartedAt >= 0)
+        {
+            // Without a transient animation cadence, Eco's idle 1 FPS
+            // can skip an entire short blink or glitch strip.
+            fps = Math.Max(fps, 24);
             cadencePhase = "speaking";
         }
         if (sceneTeleportStartedAt >= 0)
