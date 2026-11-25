@@ -34,8 +34,9 @@ internal sealed class SettingsForm : Form
     [DllImport("uxtheme.dll", CharSet = CharSet.Unicode)]
     private static extern int SetWindowTheme(IntPtr hwnd, string subAppName, string? subIdList);
 
-    private static void DarkNative(Control control)
+    private void DarkNative(Control control)
     {
+        if (!theme.IsCapri) return; // Satou retains native light controls.
         void Apply() { try { SetWindowTheme(control.Handle, "DarkMode_Explorer", null); } catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { } }
         control.HandleCreated += (_, _) => Apply();
         if (control.IsHandleCreated) Apply();
@@ -44,7 +45,7 @@ internal sealed class SettingsForm : Form
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        try { int dark = 1; DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); }
+        try { int dark = theme.IsCapri ? 1 : 0; DwmSetWindowAttribute(Handle, 20, ref dark, sizeof(int)); }
         catch (DllNotFoundException) { } catch (EntryPointNotFoundException) { }
     }
 
@@ -393,7 +394,6 @@ internal sealed class SettingsForm : Form
         });
         var content = new Panel { Dock = DockStyle.Fill, BackColor = Background, Margin = Padding.Empty };
         var pages = new List<(Panel Page, Button Button)>();
-        string currentGroup = "";
         void SelectPage(int index)
         {
             for (int i = 0; i < pages.Count; i++)
@@ -414,17 +414,6 @@ internal sealed class SettingsForm : Form
                 page.Dispose();
                 return;
             }
-            string group = SettingsPageRegistry.Group(page.Name, theme.IsCapri);
-            if (group != currentGroup)
-            {
-                currentGroup = group;
-                navigation.Controls.Add(new Label {
-                    Text = group, Width = 158, Height = 28, ForeColor = Muted,
-                    Font = new Font("Segoe UI", 7f, FontStyle.Bold),
-                    TextAlign = ContentAlignment.BottomLeft,
-                    Margin = new Padding(8, 9, 0, 4)
-                });
-            }
             int index = pages.Count;
             var button = new Button {
                 Text = SettingsPageRegistry.Label(page.Name),
@@ -439,7 +428,6 @@ internal sealed class SettingsForm : Form
             button.FlatAppearance.BorderSize = 0;
             button.FlatAppearance.MouseOverBackColor = Surface;
             button.Click += (_, _) => SelectPage(index);
-            navigation.Controls.Add(button);
             page.Dock = DockStyle.Fill;
             page.Visible = false;
             content.Controls.Add(page);
@@ -512,6 +500,28 @@ internal sealed class SettingsForm : Form
                 ("SATOU_PROFILE", "Performance logs", "Tampilkan pengukuran performa di terminal.", new[] {"false", "true"}),
             }));
         AddPage(BuildControls());
+        // Visual order is persona-specific; underlying page indices remain
+        // stable for callbacks such as ShowMemoryLibrary.
+        string groupRendered = "";
+        foreach (var item in pages.Select((entry, index) => (entry, index))
+            .OrderBy(item => SettingsPageRegistry.Order(item.entry.Page.Name,
+                theme.IsCapri)).ThenBy(item => item.index))
+        {
+            string group = SettingsPageRegistry.Group(item.entry.Page.Name,
+                theme.IsCapri);
+            if (group != groupRendered)
+            {
+                groupRendered = group;
+                navigation.Controls.Add(new Label {
+                    Text = group, Width = 158, Height = 26,
+                    ForeColor = Muted,
+                    Font = new Font("Segoe UI", 7f, FontStyle.Bold),
+                    TextAlign = ContentAlignment.BottomLeft,
+                    Margin = new Padding(7, 9, 0, 5)
+                });
+            }
+            navigation.Controls.Add(item.entry.Button);
+        }
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
