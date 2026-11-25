@@ -3046,9 +3046,10 @@ public sealed class AvatarForm : Form
         string leavingPose = sceneSeated && scenePose is ("perch" or "laydown")
             ? scenePose : "";
         int leavingFacing = lastFacingDirection;
-        // Keep dock perch art alive until the recall/hide effect finishes.
-        // For other scene poses retain the original StopScene behavior.
-        if (!(sceneOnDock && sceneSeated)) StopScene();
+        // Preserve any seated/lying surface until the outbound animation
+        // completes. Clearing a window seat here caused its leave art to
+        // render at HomeLocation instead of on the departing surface.
+        if (!sceneSeated) StopScene();
         StopWalk();
         if (!Visible || transit.Active || closing) return;
         var action = recall ? "recall" : "hide";
