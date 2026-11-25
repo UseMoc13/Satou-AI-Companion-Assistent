@@ -96,6 +96,9 @@ internal sealed record BehaviorPreferences(
     string CapriShadowColor = CapriShadowStyle.DefaultColor,
     int CapriShadowOpacity = CapriShadowStyle.DefaultOpacity,
     int CapriShadowLayers = CapriShadowStyle.DefaultLayers,
+    int CapriFloatingReleaseChance = 12,
+    int CapriFloatingRepeatDrops = 3,
+    int CapriFloatingRepeatRadius = 90,
     int CapriShadowOffsetX = CapriShadowStyle.DefaultOffsetX,
     int CapriShadowOffsetY = CapriShadowStyle.DefaultOffsetY,
     CapriShadowLayerSettings[]? CapriShadowProfiles = null,
@@ -212,6 +215,9 @@ internal sealed record BehaviorPreferences(
         CapriPerchFacingMode is >= 0 and <= 2 &&
         CapriPerchTaskbarFacingMode is >= 0 and <= 2 &&
         CapriPerchDockFacingMode is >= 0 and <= 2 &&
+        CapriFloatingReleaseChance is >= 0 and <= 100 &&
+        CapriFloatingRepeatDrops is >= 0 and <= 10 &&
+        CapriFloatingRepeatRadius is >= 20 and <= 250 &&
         CapriMicroGlitchSeconds is >= 6 and <= 120 &&
         CapriMicroGlitchChance is >= 0 and <= 100 &&
         CapriMicroGlitchPolicy.Valid(CapriIdleGlitchChance) &&
@@ -385,7 +391,9 @@ internal sealed record BehaviorPreferences(
                 "CapriDropRestDelay", "CapriDropRestMode",
                 "CapriShadowColor", "CapriShadowOpacity", "CapriShadowLayers",
                 "CapriShadowOffsetX", "CapriShadowOffsetY",
-                "CapriShadowProfiles", "CapriPerchIconX", "CapriPerchIconY",
+                "CapriShadowProfiles",
+                "CapriFloatingReleaseChance", "CapriFloatingRepeatDrops",
+                "CapriFloatingRepeatRadius", "CapriPerchIconX", "CapriPerchIconY",
                 "CapriPerchFolderX", "CapriPerchFolderY",
                 "CapriPerchWindowEdgeMode", "CapriPerchFacingMode",
                 "CapriPerchTaskbarFacingMode", "CapriPerchDockFacingMode",
@@ -489,6 +497,9 @@ internal sealed record BehaviorPreferences(
                          "SceneTurnChance" or "CapriDropRestDelay" or "CapriDropRestMode" or
                          "CapriShadowOpacity" or "CapriShadowLayers" or
                          "CapriShadowOffsetX" or "CapriShadowOffsetY" or
+                         "CapriFloatingReleaseChance" or
+                         "CapriFloatingRepeatDrops" or
+                         "CapriFloatingRepeatRadius" or
                          "CapriPerchIconX" or "CapriPerchIconY" or
                          "CapriPerchFolderX" or "CapriPerchFolderY" or
                          "CapriPerchWindowEdgeMode" or "CapriPerchFacingMode" or
