@@ -484,20 +484,180 @@ internal sealed class ChatPanel : Form
 
     private sealed class RoundedPanel : Panel
     {
-        public RoundedPanel(Color fill) { BackColor = fill; }
+        private DockVisualStyle? nightCity;
+        public RoundedPanel(Color fill) {
+            BackColor = fill;
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
+                ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        internal void SetTheme(DockVisualStyle? style, Color background)
+        {
+            nightCity = style;
+            BackColor = background;
+            UpdatePanelRegion();
+            Invalidate();
+        }
+
+        private GraphicsPath Shape(Rectangle area)
+        {
+            var path = new GraphicsPath();
+            if (nightCity is null)
+            {
+                int d = Math.Min(Math.Min(area.Width, area.Height),
+                    Math.Max(2, DeviceDpi * 18 / 96));
+                path.AddArc(area.Left, area.Top, d, d, 180, 90);
+                path.AddArc(area.Right - d, area.Top, d, d, 270, 90);
+                path.AddArc(area.Right - d, area.Bottom - d, d, d, 0, 90);
+                path.AddArc(area.Left, area.Bottom - d, d, d, 90, 90);
+                path.CloseFigure();
+            }
+            else
+            {
+                int cut = Math.Min(8, Math.Min(area.Width, area.Height) / 4);
+                path.AddPolygon(new[] {
+                    new Point(area.Left + cut, area.Top),
+                    new Point(area.Right - cut, area.Top),
+                    new Point(area.Right, area.Top + cut),
+                    new Point(area.Right, area.Bottom - cut),
+                    new Point(area.Right - cut, area.Bottom),
+                    new Point(area.Left + cut, area.Bottom),
+                    new Point(area.Left, area.Bottom - cut),
+                    new Point(area.Left, area.Top + cut)
+                });
+            }
+            return path;
+        }
+
+        private void UpdatePanelRegion()
+        {
+            if (Width < 4 || Height < 4) return;
+            using var path = Shape(new Rectangle(0, 0, Width, Height));
+            var old = Region;
+            Region = new Region(path);
+            old?.Dispose();
+        }
+
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
-            if (Width < 2 || Height < 2) return;
-            var d = Math.Min(Math.Min(Width, Height), Math.Max(2, DeviceDpi * 18 / 96));
-            using var path = new GraphicsPath();
-            path.AddArc(0, 0, d, d, 180, 90);
-            path.AddArc(Width - d, 0, d, d, 270, 90);
-            path.AddArc(Width - d, Height - d, d, d, 0, 90);
-            path.AddArc(0, Height - d, d, d, 90, 90);
-            path.CloseFigure();
+            UpdatePanelRegion();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            base.OnPaint(e);
+            if (nightCity is not { } palette || Width < 5 || Height < 5) return;
+            e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+            using var path = Shape(new Rectangle(0, 0, Width - 1, Height - 1));
+            using var border = new Pen(palette.Border, 1f);
+            using var rail = new Pen(palette.RailPrimary, 1.5f);
+            e.Graphics.DrawPath(border, path);
+            e.Graphics.DrawLine(rail, 12, 3, Math.Max(12, Width - 13), 3);
+        }
+    }
+
+    private static GraphicsPath CapriWindowShape(Rectangle area)
+    {
+        const int cut = 9;
+        var path = new GraphicsPath();
+        path.AddPolygon(new[] {
+            new Point(area.Left + cut, area.Top),
+            new Point(area.Right - cut, area.Top),
+            new Point(area.Right, area.Top + cut),
+            new Point(area.Right, area.Bottom - cut),
+            new Point(area.Right - cut, area.Bottom),
+            new Point(area.Left + cut, area.Bottom),
+            new Point(area.Left, area.Bottom - cut),
+            new Point(area.Left, area.Top + cut)
+        });
+        return path;
+    }
+
+    private void RefreshCapriWindowRegion()
+    {
+        var old = Region;
+        if (!IsCapriPanel || Width < 20 || Height < 20) Region = null;
+        else
+        {
+            using var path = CapriWindowShape(
+                new Rectangle(0, 0, Width, Height));
             Region = new Region(path);
         }
+        old?.Dispose();
+        Invalidate();
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        RefreshCapriWindowRegion();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        if (!IsCapriPanel || Width < 20 || Height < 20) return;
+        var palette = DockVisualStyle.ForTheme(capriDockTheme);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var path = CapriWindowShape(
+            new Rectangle(0, 0, Width - 1, Height - 1));
+        using var border = new Pen(palette.Border, 1f);
+        using var rail = new Pen(palette.RailPrimary, 1.6f);
+        e.Graphics.DrawPath(border, path);
+        e.Graphics.DrawLine(rail, 17, 4, Math.Max(17, Width - 18), 4);
+    }
+
+    internal void ApplyCapriNightCityTheme(string dockTheme)
+    {
+        capriDockTheme = dockTheme == "cyberchip" ? "cyberchip" : "capricorn";
+        var palette = IsCapriPanel
+            ? DockVisualStyle.ForTheme(capriDockTheme) : null;
+        Color backdrop = palette?.ShellBase ?? Background;
+        Color surface = palette?.ShellShade ?? Surface;
+        Color composer = palette?.NamePlate ?? ComposerSurface;
+        Color foreground = palette?.Text ?? Foreground;
+        Color accent = palette?.RailPrimary ?? Accent;
+        BackColor = backdrop;
+        ForeColor = foreground;
+        mainLayout.BackColor = backdrop;
+        legacyToolbar.BackColor = backdrop;
+        capriHeader.BackColor = backdrop;
+        capriNavigation.BackColor = backdrop;
+        capriHeaderTitle.BackColor = backdrop;
+        capriHeaderTitle.ForeColor = accent;
+        capriPageIndicator.ForeColor = foreground;
+        answerBody.SetTheme(palette, surface);
+        composerPanel.SetTheme(palette, composer);
+        conversation.BackColor = surface;
+        conversation.ForeColor = foreground;
+        conversation.Font = IsCapriPanel ? capriAnswerFont : messageFont;
+        input.BackColor = composer;
+        input.ForeColor = foreground;
+        toolConfirmation.BackColor = surface;
+        toolPreviewText.BackColor = composer;
+        toolPreviewText.ForeColor = foreground;
+        // Refresh only presentation controls; tool confirmation and form
+        // state stay owned by the existing trusted ChatPanel.
+        void PaintButtons(Control root)
+        {
+            foreach (Control child in root.Controls)
+            {
+                if (child is Button button)
+                {
+                    button.BackColor = palette?.ButtonFill ?? Background;
+                    button.ForeColor = foreground;
+                    button.FlatAppearance.BorderSize = palette is null ? 0 : 1;
+                    button.FlatAppearance.BorderColor = palette?.ButtonBorder ?? Background;
+                    button.FlatAppearance.MouseOverBackColor =
+                        palette?.ButtonHover ?? ComposerSurface;
+                }
+                PaintButtons(child);
+            }
+        }
+        PaintButtons(mainLayout);
+        RefreshCapriWindowRegion();
+        RenderConversation();
     }
 
     private Button MakeButton(string text, string hint, EventHandler handler, bool icon = true)
