@@ -106,9 +106,18 @@ internal sealed class CapriAnswerBox : Form
             (tailUp ? CapriAnswerBubblePolicy.TailHeight : 0));
     }
 
-    internal void Follow(Rectangle visibleSprite, Rectangle workArea)
+    internal void RestartDisplay()
     {
-        var location = CapriChatPlacement.Answer(visibleSprite, Size, workArea);
+        // Re-entering Capri reveals the most recent answer without changing
+        // its canonical text, request ID or stream/completion status.
+        if (final) finalAt = Environment.TickCount64;
+    }
+
+    internal void Follow(Rectangle visibleSprite, Rectangle workArea,
+        Rectangle reservedHover = default)
+    {
+        var location = CapriChatPlacement.Answer(visibleSprite, Size,
+            workArea, reservedHover);
         bool shouldPointUp = location.Y >= visibleSprite.Bottom;
         // Keep the tail aimed at Capri even when the bubble is clamped
         // against a left or right monitor edge.
@@ -124,9 +133,10 @@ internal sealed class CapriAnswerBox : Form
         if (Location != location) Location = location;
     }
 
-    internal void ShowAnswerNear(Rectangle visibleSprite, Rectangle workArea, Form owner)
+    internal void ShowAnswerNear(Rectangle visibleSprite, Rectangle workArea,
+        Form owner, Rectangle reservedHover = default)
     {
-        Follow(visibleSprite, workArea);
+        Follow(visibleSprite, workArea, reservedHover);
         if (!Visible) Show(owner);
     }
 
