@@ -447,11 +447,14 @@ internal sealed class SettingsForm : Form
             AddPage(BuildMemoryLibrary());
             selectMemoryLibrary = () => SelectPage(libraryIndex);
         }
-        AddPage(BuildCapri());
-        AddPage(BuildPoseCalibration());
+        if (theme.IsCapri)
+        {
+            AddPage(BuildCapri());
+            AddPage(BuildPoseCalibration());
+            AddPage(BuildBehavior());
+            AddPage(BuildRandomEvents());
+        }
         AddPage(BuildDock());
-        AddPage(BuildBehavior());
-        AddPage(BuildRandomEvents());
         AddPage(BuildChat());
         AddPage(BuildFields("AI Models",
             "Model AI lokal (Ollama)",
@@ -3824,6 +3827,11 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(introduction, 38));
         foreach (var (key, label, help, options) in fields)
         {
+            // Different personas see only their model-specific runtime
+            // override; shared local engine controls remain accessible.
+            if (theme.IsCapri && key == "SATOU_MODEL_CHAT_SATOU" ||
+                !theme.IsCapri && key == "SATOU_MODEL_CHAT_CAPRI")
+                continue;
             Control editor;
             if (options.Length > 0)
             {
