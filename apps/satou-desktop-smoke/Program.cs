@@ -354,9 +354,10 @@ Verify(CapriRecallLandingPolicy.ValidMode("normal") &&
        "recall landing modes reject unknown choices and downgrade missing support");
 bool canRecallSeat = CapriRecallLandingPolicy.TryDockSeat(oldDock,
     dockMonitor, dockActor, 230, out Point recallSeat, out int seatLocal);
+Point relocatedRecallSeat = Point.Empty;
 bool followsRecall = canRecallSeat &&
     CapriDockSeatPolicy.TryFollow(shiftedDock, dockMonitor, dockActor,
-        230, seatLocal, out Point relocatedRecallSeat);
+        230, seatLocal, out relocatedRecallSeat);
 Verify(followsRecall && seatLocal == oldDock.Width / 2 &&
        relocatedRecallSeat.X - recallSeat.X ==
            shiftedDock.X - oldDock.X &&
