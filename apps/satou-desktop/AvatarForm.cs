@@ -1211,6 +1211,28 @@ public sealed class AvatarForm : Form
     {
         if (closing || packId != "capri-desktop" || desktopAnimations == null)
             return;
+        if (action == "teleport")
+        {
+            // The Settings preview is an explicit random teleport and
+            // exercises the SAME recall FX policy as normal scene teleport.
+            // Do not silently do nothing when runtime gates suppress FX.
+            if (stayTeleport)
+            {
+                ShowSurfaceHint("Uji teleport: nonaktifkan 'Diam · jangan teleport'.");
+                return;
+            }
+            if (!Visible || motionMode == "static" || voicePhase != "idle" ||
+                transit.Active || dragging || sceneTeleportStartedAt >= 0)
+            {
+                ShowSurfaceHint("Uji teleport hanya saat Capri idle, terlihat dan bukan mode Static.");
+                return;
+            }
+            if (DockTransitPolicy.Style(behaviorPreferences, packId, "recall") == "off")
+            {
+                ShowSurfaceHint("Efek teleport tidak aktif untuk Recall. Pilih Capri Rift dan cakupan Semua/Recall.");
+                return;
+            }
+        }
         // Preview the actual sleep strip, even if the previous preview
         // was a seated pose; do not substitute perch_blink for sleep.
         if (action == "sleep" && voicePhase == "idle" && !dragging &&
