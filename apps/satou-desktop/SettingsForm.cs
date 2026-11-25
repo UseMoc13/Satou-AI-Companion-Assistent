@@ -2032,11 +2032,13 @@ internal sealed class SettingsForm : Form
         var hoverHide = Number(1, 15, pref.HoverHideSeconds);
         var chatHide = Number(0, 300, pref.ChatHideSeconds);
         var answerHide = Number(0, 300, pref.AnswerHideSeconds);
+        var composerHide = Number(0, 300, pref.ComposerHideSeconds);
         if (theme.IsCapri)
         {
             panel.Controls.Add(TextLine("NIGHT CITY · AUTO HIDE", 28, true));
             panel.Controls.Add(SettingRow("Hover toolbar", "1–15 detik setelah pointer keluar.", hoverHide, 58));
             panel.Controls.Add(SettingRow("Chat idle", "0 = tidak otomatis tutup; draft dan tool tetap aman.", chatHide, 64));
+            panel.Controls.Add(SettingRow("Quick Input (C3)", "Detik sebelum input kosong menutup. Draft tidak dihapus; 0 = tetap terbuka.", composerHide, 72));
             panel.Controls.Add(SettingRow("Answer box (C4)", "Durasi tersimpan untuk tahap jawaban terpisah. 0 = tetap tampil.", answerHide, 64));
         }
         panel.Controls.Add(TextLine("UKURAN JENDELA", 28, true));
@@ -2072,7 +2074,8 @@ internal sealed class SettingsForm : Form
                 (int)speed.Value, auto.SelectedIndex == 0, (int)minimum.Value,
                 new[] { "recording", "answer", "manual" }[auto.SelectedIndex],
                 new[] { "keep", "blank", "clear" }[reopen.SelectedIndex],
-                (int)hoverHide.Value, (int)chatHide.Value, (int)answerHide.Value));
+                (int)hoverHide.Value, (int)chatHide.Value, (int)answerHide.Value,
+                (int)composerHide.Value));
             refreshChatEditor?.Invoke();
             feedback.Text = "Pengaturan diterapkan. Tidak perlu restart Satou.";
         });
@@ -2109,6 +2112,7 @@ internal sealed class SettingsForm : Form
             hoverHide.Value = value.HoverHideSeconds;
             chatHide.Value = value.ChatHideSeconds;
             answerHide.Value = value.AnswerHideSeconds;
+            composerHide.Value = value.ComposerHideSeconds;
         };
         return page;
     }
