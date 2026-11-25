@@ -11,8 +11,9 @@ namespace Satou.Desktop;
 // All coordinates belong to the existing transparent transit overlay.
 internal static class CapriRibbonsFx
 {
-    internal const int Padding = 210;
-    internal const int StrandCount = 6;
+    internal const int Padding = 230;
+    internal const int StrandCount = 6; // Legacy default.
+    internal const int MaxStrands = 12;
     internal const float Gather = .27f;
     internal const float Arrival = .78f;
 
@@ -29,19 +30,42 @@ internal static class CapriRibbonsFx
         MathF.Sin(index * 13.31f + seed * 37.71f) * .5f +
         MathF.Sin(index * 4.17f - seed * 17.47f) * .5f;
 
-    private static PointF Curve(Point from, Point to, float u, float lift, int strand)
+    // Deterministic wobble avoids a new random seed on every render tick.
+    // The moving phase gives each strand a lively, bouncing trajectory.
+    private static float Noise(float u, float phase, int strand)
+    {
+        return .62f * MathF.Sin(u * 19.7f + phase * 4.1f + strand * 3.1f) +
+            .38f * MathF.Sin(u * 43.1f - phase * 3.2f + strand * 1.8f);
+    }
+
+    private static PointF Curve(Point from, Point to, float u, float lift,
+        int strand, float progress, BehaviorPreferences prefs)
     {
         float dx = to.X - from.X, dy = to.Y - from.Y;
         float length = MathF.Max(1f, MathF.Sqrt(dx * dx + dy * dy));
         float nx = -dy / length, ny = dx / length;
-        float sway = MathF.Sin(u * MathF.PI) *
-            (lift * (.52f + .18f * strand) +
-             MathF.Sin((u * 2.4f + strand * .21f) * MathF.PI * 2f) *
-             (7f + 3f * strand));
-        // Gradual acceleration out of the source, then settle at destination.
+        // Smooth endpoints: curves and kinks cannot tear away from the
+        // source or target. Keep all swings inside fixed overlay padding.
+        float envelope = MathF.Sin(u * MathF.PI);
+        float curve = lift * (prefs.TransitRibbonCurve / 65f) *
+            (.60f + strand * .085f) * (strand % 2 == 0 ? 1f : -1f);
+        float sweep = MathF.Sin(u * MathF.PI * (1.12f + strand * .13f)) *
+            curve * envelope;
+        float jitter = Noise(u, progress * 3f, strand) *
+            (prefs.TransitRibbonJitter / 100f) * 27f * envelope;
+        float jumpPower = prefs.TransitRibbonJump / 100f;
+        // Pulse position drifts along the route as the animation advances;
+        // narrow peaks make the strand look like it briefly leaps sideways.
+        float jumpCenter = .18f + .62f *
+            (.5f + .5f * MathF.Sin(progress * 9f + strand * 1.78f));
+        float delta = (u - jumpCenter) / .115f;
+        float jump = MathF.Exp(-delta * delta) *
+            jumpPower * (20f + 6f * (strand % 4)) *
+            ((strand & 1) == 0 ? 1f : -1f) * envelope;
+        float offset = Math.Clamp(sweep + jitter + jump, -154f, 154f);
         float eased = Smooth(u);
-        return new PointF(from.X + dx * eased + nx * sway,
-            from.Y + dy * eased + ny * sway);
+        return new PointF(from.X + dx * eased + nx * offset,
+            from.Y + dy * eased + ny * offset);
     }
 
     // Wide, overlapping coiled strips make the energy read as a condensed
@@ -100,11 +124,14 @@ internal static class CapriRibbonsFx
         float intensity = prefs.TransitIntensity switch {
             "high" => 1.23f, "low" => .72f, _ => 1f
         };
-        float thickness = Math.Clamp(prefs.TransitLineWidth, 1, 10);
+        float thickness = Math.Clamp(prefs.TransitRibbonThickness, 2, 16);
+        int ribbonCount = Math.Clamp(prefs.TransitRibbonCount, 4, MaxStrands);
+        float variance = prefs.TransitRibbonThicknessVariance / 100f;
+        float twistAmount = prefs.TransitRibbonTwist / 100f;
         // Larger source/reform coil and thicker hair-colored strips. The
         // intensity selector controls density and scale; cap the width
         // so the transparent overlay stays bounded on smaller monitors.
-        float ballSize = MathF.Min(70f, (26f + thickness * 2.8f) * intensity);
+        float ballSize = MathF.Min(78f, (26f + thickness * 2.8f) * intensity);
         var saved = g.Save();
         try
         {
@@ -124,29 +151,37 @@ internal static class CapriRibbonsFx
             if (t >= Gather && t <= Arrival)
             {
                 float moving = (t - Gather) / (Arrival - Gather);
-                float lift = MathF.Min(76f, 16f + distance * .095f);
-                for (int n = 0; n < StrandCount; n++)
+                float lift = MathF.Min(72f, 16f + distance * .075f);
+                for (int n = 0; n < ribbonCount; n++)
                 {
-                    float delay = .028f * n;
+                    float delay = .012f * n;
                     float head = Math.Clamp((moving - delay) / (1f - delay), 0f, 1f);
                     float tail = Math.Clamp(head - (.38f + n * .026f), 0f, 1f);
                     if (head <= tail + .003f) continue;
                     const int samples = 32;
                     var upper = new PointF[samples + 1];
                     var lower = new PointF[samples + 1];
+                    float individuality = Hash(n, from.X ^ to.Y);
                     float widthFactor = n % 3 == 1 ? .55f :
                         n % 3 == 2 ? 1.45f : 1.95f;
+                    widthFactor *= MathF.Max(.38f, 1f + individuality * variance);
                     float half = MathF.Max(1.8f,
-                        (3.4f + thickness * 1.15f) * widthFactor * intensity);
+                        (3.4f + thickness * 1.48f) * widthFactor * intensity);
                     for (int j = 0; j <= samples; j++)
                     {
                         float u = tail + (head - tail) * j / samples;
-                        PointF point = Curve(from, to, u, lift * (n % 2 == 0 ? 1f : -1f), n);
+                        PointF point = Curve(from, to, u, lift, n, moving, prefs);
                         float wave = MathF.Sin(j / (float)samples * MathF.PI);
                         float twist = .50f + .50f * MathF.Cos(
-                            u * MathF.PI * (3.5f + .4f * n) + n * .73f);
-                        float width = half * (.08f + wave * (.60f + twist * .75f));
-                        float angle = (u + n * .17f) * MathF.PI * 3f;
+                            u * MathF.PI * (2f + twistAmount * 4.5f + .4f * n)
+                            + n * .73f + moving * twistAmount * 1.8f);
+                        float thicknessNoise = Math.Clamp(1f +
+                            Noise(u * 1.7f, moving * .8f, n + 15) *
+                            variance * .85f, .24f, 1.8f);
+                        float width = half * (.08f + wave *
+                            (.56f + twist * .90f)) * thicknessNoise;
+                        float angle = (u + n * .17f) *
+                            MathF.PI * (1.3f + twistAmount * 3f);
                         upper[j] = new PointF(point.X + MathF.Cos(angle) * width,
                             point.Y + MathF.Sin(angle) * width);
                         lower[j] = new PointF(point.X - MathF.Cos(angle) * width,
@@ -165,7 +200,10 @@ internal static class CapriRibbonsFx
                     if (n % 2 == 0)
                     {
                         using var fleck = new SolidBrush(Color.FromArgb(190, Color.White));
-                        for (int k = 3; k < samples; k += 4)
+                        int fleckStep = prefs.TransitRibbonFleckDensity == 0
+                            ? samples + 1
+                            : Math.Clamp(11 - prefs.TransitRibbonFleckDensity / 12, 2, 11);
+                        for (int k = 3; k < samples; k += fleckStep)
                         {
                             var p = upper[k];
                             float sparkle = 1.4f + 1.7f * MathF.Abs(Hash(n, k));
