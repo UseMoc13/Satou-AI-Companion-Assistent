@@ -10,7 +10,11 @@ namespace Satou.Desktop;
 internal sealed class CapriAnswerBox : Form
 {
     private readonly DockVisualStyle theme;
-    private readonly Font messageFont = new("Segoe UI", 9f);
+    private Font messageFont = new("Segoe UI", 9f);
+    private ChatPreferences appearance = ChatPreferences.Default;
+    private string fullText = "";
+    private bool contentCompleted;
+    private bool contentError;
     private readonly Font expandFont = new("Segoe UI Symbol", 10f, FontStyle.Bold);
     private readonly Button expand;
     private readonly System.Windows.Forms.Timer expiry = new() { Interval = 400 };
@@ -24,7 +28,7 @@ internal sealed class CapriAnswerBox : Form
     protected override bool ShowWithoutActivation => true;
 
     internal CapriAnswerBox(string dockTheme, int answerHideSeconds,
-        Action showAllChat)
+        Action showAllChat, ChatPreferences? settings = null)
     {
         hideSeconds = answerHideSeconds;
         openHistory = showAllChat;
@@ -65,27 +69,63 @@ internal sealed class CapriAnswerBox : Form
         expiry.Start();
         Resize += (_, _) => UpdateShape();
         UpdateShape();
+        if (settings != null) ApplyAppearance(settings);
+    }
+
+    // C5.1: appearance changes are presentation-only. Never modify
+    // completion timestamps, stored chat messages, or tool permission state.
+    internal void ApplyAppearance(ChatPreferences settings)
+    {
+        if (appearance.BubbleFontTenths != settings.BubbleFontTenths)
+        {
+            var old = messageFont;
+            messageFont = new Font("Segoe UI", settings.BubbleFontTenths / 10f);
+            old.Dispose();
+        }
+        bool dimensionsChanged =
+            appearance.BubbleMinWidth != settings.BubbleMinWidth ||
+            appearance.BubbleMaxWidth != settings.BubbleMaxWidth ||
+            appearance.BubbleMinHeight != settings.BubbleMinHeight ||
+            appearance.BubbleMaxHeight != settings.BubbleMaxHeight ||
+            appearance.BubbleFontTenths != settings.BubbleFontTenths;
+        appearance = settings;
+        Opacity = settings.BubbleOpacityPercent / 100.0;
+        hideSeconds = settings.AnswerHideSeconds;
+        if (dimensionsChanged) Reflow();
+        Invalidate();
+    }
+
+    private void Reflow()
+    {
+        // Streamed partials show latest text; final replies keep the opening
+        // and reveal the canonical full response using the overflow button.
+        var fit = CapriAnswerBubblePolicy.Measure(
+            fullText, (value, width) => TextRenderer.MeasureText(
+                value, messageFont, new Size(Math.Max(1, width), 10000),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
+                TextFormatFlags.NoPadding).Height,
+            latestDuringStream: !contentCompleted,
+            minWidth: appearance.BubbleMinWidth,
+            maxWidth: appearance.BubbleMaxWidth,
+            minHeight: appearance.BubbleMinHeight,
+            maxHeight: appearance.BubbleMaxHeight);
+        shownText = fit.Text;
+        if (ClientSize != fit.Size) ClientSize = fit.Size;
+        expand.Visible = fit.Overflow;
+        expand.AccessibleDescription = contentError
+            ? "Perluas pemberitahuan Capri" : "Lihat teks lengkap";
+        PositionExpand();
+        Invalidate();
     }
 
     internal void ApplyAnswer(string text, bool completed, bool isError,
         int autoHideSeconds)
     {
         hideSeconds = Math.Clamp(autoHideSeconds, 0, 300);
-        // During streaming, the latest incoming words replace earlier ones
-        // once the bubble reaches its cap. After completion, show the start
-        // with an ellipsis and offer the full history via expand.
-        var fit = CapriAnswerBubblePolicy.Measure(
-            text, (value, width) => TextRenderer.MeasureText(
-                value, messageFont, new Size(Math.Max(1, width), 10000),
-                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix |
-                TextFormatFlags.NoPadding).Height, !completed);
-        shownText = fit.Text;
-        if (Size != fit.Size) ClientSize = fit.Size;
-        expand.Visible = fit.Overflow;
-        expand.AccessibleDescription = isError
-            ? "Perluas pemberitahuan Capri" : "Lihat teks lengkap";
-        PositionExpand();
-        Invalidate();
+        fullText = text ?? "";
+        contentCompleted = completed;
+        contentError = isError;
+        Reflow();
 
         if (!completed)
         {
@@ -125,7 +165,8 @@ internal sealed class CapriAnswerBox : Form
         Rectangle reservedHover = default)
     {
         var location = CapriChatPlacement.Answer(visibleSprite, Size,
-            workArea, reservedHover);
+            workArea, reservedHover, appearance.BubblePreferredSide,
+            appearance.BubbleGap);
         bool shouldPointUp = location.Y >= visibleSprite.Bottom;
         // Keep the tail aimed at Capri even when the bubble is clamped
         // against a left or right monitor edge.
