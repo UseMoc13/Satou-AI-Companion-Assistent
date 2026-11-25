@@ -579,6 +579,34 @@ Verify(answerPages.Select(i => new[] { "draft 0", "Jawaban A", "draft 2",
            CapriAnswerHistoryPolicy.Move(answerPages, 4, -1)) == 2,
        "C6.2.1 combined viewer lists only assistant answers and preserves existing page selection");
 
+// C6.2.2: old left/right/bottom chamfer strokes may not survive a resize.
+// Every paint frame must use the latest bounds, including tiny sizes and
+// nonzero virtual desktop origins; no cached points from prior frames.
+var smallFrame = CapriNightCityFrameGeometry.ChamferPoints(
+    new Rectangle(0, 0, 330, 180), 8);
+var largeFrame = CapriNightCityFrameGeometry.ChamferPoints(
+    new Rectangle(0, 0, 950, 720), 8);
+var offsetFrame = CapriNightCityFrameGeometry.ChamferPoints(
+    new Rectangle(-1920, 40, 440, 520), 9);
+var tinyFrame = CapriNightCityFrameGeometry.ChamferPoints(
+    new Rectangle(3, 9, 8, 7), 9);
+Verify(smallFrame.Length == 8 &&
+       smallFrame[0] == new Point(8, 0) &&
+       smallFrame[2] == new Point(329, 8) &&
+       smallFrame[4] == new Point(321, 179) &&
+       largeFrame.Length == 8 &&
+       largeFrame[2] == new Point(949, 8) &&
+       largeFrame[4] == new Point(941, 719) &&
+       offsetFrame.Length == 8 &&
+       offsetFrame[0] == new Point(-1911, 40) &&
+       offsetFrame[2] == new Point(-1481, 49) &&
+       offsetFrame[4] == new Point(-1490, 559) &&
+       tinyFrame.Length == 8 &&
+       tinyFrame.All(p => new Rectangle(3, 9, 8, 7).Contains(p)) &&
+       CapriNightCityFrameGeometry.ChamferPoints(
+           Rectangle.Empty, 8).Length == 0,
+       "C6.2.2 Night City frame redraw geometry tracks current bounds on resize");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
