@@ -687,15 +687,17 @@ internal sealed class ChatPanel : Form
     private void ApplyCapriPanelMode()
     {
         bool capri = IsCapriPanel;
-        bool answersOnly = capri && capriHistoryView;
-        legacyToolbar.Visible = !capri;
-        capriHeader.Visible = capri;
-        if (capri) capriHeader.BringToFront();
-        capriHeaderTitle.Text = answersOnly ? "CAPRI  //  ALL CHAT" : "CAPRI  //  CHAT";
-        capriNavigation.Visible = answersOnly;
-        capriNavigationRow.Height = answersOnly ? 36 : 0;
-        composerPanel.Visible = !answersOnly;
-        composerRow.Height = answersOnly ? 0 : 46;
+        var view = CapriChatPanelModePolicy.For(capri, capriHistoryView);
+        legacyToolbar.Visible = view.LegacyToolbar;
+        capriHeader.Visible = view.NightHeader;
+        if (view.NightHeader) capriHeader.BringToFront();
+        capriHeaderTitle.Text = view.AnswerNavigation
+            ? "CAPRI  //  ALL CHAT" : "CAPRI  //  CHAT";
+        capriNavigation.Visible = view.AnswerNavigation;
+        capriNavigationRow.Height = view.AnswerNavigation ? 36 : 0;
+        composerPanel.Visible = view.Input;
+        composerRow.Height = view.Input ? 46 : 0;
+        bool answersOnly = view.AnswerNavigation;
         if (answersOnly)
         {
             choiceMenu?.Close();
@@ -834,7 +836,9 @@ internal sealed class ChatPanel : Form
         {
             // Chat is the minimal active answer + input, not the old
             // question/answer page browser (only All Chat navigates).
-            var turn = turns.LastOrDefault();
+            // Honor the existing "blank page on reopen" preference.
+            var turn = blankPage && currentPage == count
+                ? null : turns.LastOrDefault();
             if (turn == null)
                 AddLine("Mulai percakapan dengan Capri.", Muted);
             else
@@ -1256,6 +1260,7 @@ internal sealed class ChatPanel : Form
         {
             turns.RemoveAt(0);
             currentPage = Math.Max(0, currentPage - 1);
+            if (capriHistoryTurnIndex >= 0) capriHistoryTurnIndex--;
         }
         turns.Add(new ChatTurn { Id = id, Question = question });
         activeTurnId = id;
