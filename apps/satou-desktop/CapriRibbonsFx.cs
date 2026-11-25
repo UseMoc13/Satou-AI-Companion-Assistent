@@ -200,7 +200,7 @@ internal static class CapriRibbonsFx
                         n % 2 == 0 ? 235 : 200, n % 3 == 1 ? green : pink));
                     g.FillPolygon(ink, ribbon);
                     // A few glints drift with the ribbon, like hair flecks.
-                    if (n % 2 == 0)
+                    if (n % 2 == 0 && prefs.TransitRibbonFleckDensity > 0)
                     {
                         using var fleck = new SolidBrush(Color.FromArgb(190, Color.White));
                         int fleckStep = prefs.TransitRibbonFleckDensity == 0
