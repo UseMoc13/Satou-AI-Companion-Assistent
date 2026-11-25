@@ -62,11 +62,15 @@ internal sealed class ChatPanel : Form
     // Capri's two views are presentation-only. 'turns' and all request/tool
     // authority remain in this existing ChatPanel for both characters.
     private bool capriHistoryView;
+    // Within read-only All Chat: false = one answer with < >,
+    // true = all assistant answers in order, still no composer.
+    private bool capriShowAllAnswers;
     private int capriHistoryTurnIndex = -1;
     private string capriDockTheme = "capricorn";
     private readonly TableLayoutPanel legacyToolbar;
     private readonly TableLayoutPanel capriHeader;
     private readonly Label capriHeaderTitle;
+    private readonly Button capriAllModeButton;
     private readonly TableLayoutPanel capriNavigation;
     private readonly Label capriPageIndicator;
     private readonly Button capriPrevious;
@@ -239,10 +243,11 @@ internal sealed class ChatPanel : Form
         // Capri-only Night City compact header: no legacy Show All,
         // Settings, old pagination chrome or extra controls.
         capriHeader = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
             Padding = new Padding(8, 4, 4, 4), Margin = Padding.Empty
         };
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 72));
         capriHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 30));
         capriHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         capriHeaderTitle = new Label {
@@ -252,8 +257,14 @@ internal sealed class ChatPanel : Form
             AccessibleName = "Mode panel Capri"
         };
         capriHeader.Controls.Add(capriHeaderTitle, 0, 0);
+        capriAllModeButton = MakeButton("Semua",
+            "Tampilkan semua jawaban Capri",
+            (_, _) => ToggleCapriAllAnswers(), icon: false);
+        capriAllModeButton.Margin = new Padding(2, 1, 2, 1);
+        capriAllModeButton.Visible = false;
+        capriHeader.Controls.Add(capriAllModeButton, 1, 0);
         capriHeader.Controls.Add(MakeButton("×", "Tutup panel Capri",
-            (_, _) => CloseChat()), 1, 0);
+            (_, _) => CloseChat()), 2, 0);
         Point chromeDragStart = Point.Empty, chromeWindowStart = Point.Empty;
         capriHeaderTitle.MouseDown += (_, e) => {
             if (e.Button != MouseButtons.Left) return;
@@ -694,8 +705,17 @@ internal sealed class ChatPanel : Form
         if (view.NightHeader) capriHeader.BringToFront();
         capriHeaderTitle.Text = view.AnswerNavigation
             ? "CAPRI  //  ALL CHAT" : "CAPRI  //  CHAT";
-        capriNavigation.Visible = view.AnswerNavigation;
-        capriNavigationRow.Height = view.AnswerNavigation ? 36 : 0;
+        bool singleAnswer = CapriChatPanelModePolicy.ShowAnswerNavigation(
+            capri, capriHistoryView, capriShowAllAnswers);
+        capriNavigation.Visible = singleAnswer;
+        capriNavigationRow.Height = singleAnswer ? 36 : 0;
+        capriAllModeButton.Visible = view.AnswerNavigation;
+        capriAllModeButton.Text =
+            CapriChatPanelModePolicy.HistoryToggleLabel(capriShowAllAnswers);
+        capriAllModeButton.AccessibleName = capriShowAllAnswers
+            ? "Tampilkan satu jawaban dan navigasi"
+            : "Tampilkan semua jawaban sekaligus";
+        hints.SetToolTip(capriAllModeButton, capriAllModeButton.AccessibleName);
         composerPanel.Visible = view.Input;
         composerRow.Height = view.Input ? 46 : 0;
         bool answersOnly = view.AnswerNavigation;
@@ -713,6 +733,7 @@ internal sealed class ChatPanel : Form
         // Any pending tool approval remains visible in the trusted Chat
         // editor; read-only history is not a permission/confirmation surface.
         capriHistoryView = answersOnly && toolPreviewToken == null;
+        capriShowAllAnswers = false;
         showAll = false;
         if (capriHistoryView)
             capriHistoryTurnIndex = CapriAnswerHistoryPolicy.SelectLatest(
@@ -720,6 +741,18 @@ internal sealed class ChatPanel : Form
         manualAdaptiveHold = false;
         ApplyCapriPanelMode();
         TouchInteraction();
+        RenderConversation();
+        FitWindow();
+    }
+
+    private void ToggleCapriAllAnswers()
+    {
+        if (!IsCapriPanel || !capriHistoryView) return;
+        capriShowAllAnswers = !capriShowAllAnswers;
+        // Preserve the selected answer when returning from the combined
+        // list, and reset reading position when the layout changes.
+        TouchInteraction();
+        ApplyCapriPanelMode();
         RenderConversation();
         FitWindow();
     }
@@ -762,6 +795,7 @@ internal sealed class ChatPanel : Form
             // The read-only viewer must never clear an editor draft or the
             // underlying chat history even with ReopenMode=clear configured.
             capriHistoryView = false;
+            capriShowAllAnswers = false;
             ApplyCapriPanelMode();
             return;
         }
@@ -791,8 +825,10 @@ internal sealed class ChatPanel : Form
         // Follow the tail only in history mode, and only if the reader was
         // already at the bottom of an overflowing document. Single Q/A
         // keeps its reading position during progressive speech.
-        bool followEnd = preserveView && showAll && conversation.ScrollLimit > 0
-            && oldPosition >= conversation.ScrollLimit - 8;
+        bool followEnd = preserveView &&
+            (showAll || (IsCapriPanel && capriHistoryView && capriShowAllAnswers)) &&
+            conversation.ScrollLimit > 0 &&
+            oldPosition >= conversation.ScrollLimit - 8;
         conversation.BeginUpdate();
         try
         {
@@ -803,6 +839,20 @@ internal sealed class ChatPanel : Form
             var pages = CapriAnswerPages();
             if (pages.Length == 0)
                 AddLine("Belum ada jawaban untuk ditampilkan.", Muted);
+            else if (capriShowAllAnswers)
+            {
+                // Read-only combined history, using existing assistant turns
+                // only. Never add user prompts, input or approval controls.
+                var palette = DockVisualStyle.ForTheme(capriDockTheme);
+                for (int i = 0; i < pages.Length; i++)
+                {
+                    var turn = turns[pages[i]];
+                    var answer = VisibleAnswer(turn);
+                    AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
+                        : answer == "Menyiapkan jawaban…" ? Muted : palette.Text);
+                    if (i < pages.Length - 1) AddLine("", Muted);
+                }
+            }
             else
             {
                 if (!pages.Contains(capriHistoryTurnIndex))
@@ -811,8 +861,7 @@ internal sealed class ChatPanel : Form
                 var answer = VisibleAnswer(turn);
                 AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
                     : answer == "Menyiapkan jawaban…" ? Muted
-                    : IsCapriPanel ? DockVisualStyle.ForTheme(capriDockTheme).Text
-                    : Foreground);
+                    : DockVisualStyle.ForTheme(capriDockTheme).Text);
             }
         }
         else if (voicePhase == "recording")
@@ -998,6 +1047,7 @@ internal sealed class ChatPanel : Form
         manualAdaptiveHold = false;
         showAll = false;
         capriHistoryView = false;
+        capriShowAllAnswers = false;
         capriHistoryTurnIndex = -1;
         blankPage = turns.Count == 0;
         currentPage = Math.Max(0, turns.Count - 1);
@@ -1333,7 +1383,8 @@ internal sealed class ChatPanel : Form
         if (turn == turns[^1]) PublishCapriAnswer(turn);
         if (showAll || currentPage == turns.IndexOf(turn) ||
             (IsCapriPanel && capriHistoryView &&
-                capriHistoryTurnIndex == turns.IndexOf(turn)))
+                (capriShowAllAnswers ||
+                    capriHistoryTurnIndex == turns.IndexOf(turn))))
         {
             RenderConversation(true);
             FitWindow();
@@ -1379,7 +1430,8 @@ internal sealed class ChatPanel : Form
         if (turn == turns.LastOrDefault()) PublishCapriAnswer(turn);
         if (showAll || currentPage == turns.IndexOf(turn) ||
             (IsCapriPanel && capriHistoryView &&
-                capriHistoryTurnIndex == turns.IndexOf(turn)))
+                (capriShowAllAnswers ||
+                    capriHistoryTurnIndex == turns.IndexOf(turn))))
         {
             RenderConversation(true);
             FitWindow();
