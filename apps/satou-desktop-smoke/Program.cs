@@ -1666,107 +1666,73 @@ try
         "older lip timing preferences migrate with dock animation enabled");
 
 
-    // V7.7.1: BOTH user PNGs are sprite sheets, not individual frames.
-    // The uploaded disapires.png was verified as 1448x1086, 4x3 cells.
-    Verify(CapriTeleportFxPolicy.GuessGrid(2880, 384) == (12, 1) &&
-           CapriTeleportFxPolicy.GuessGrid(928, 384) == (8, 1) &&
-           CapriTeleportFxPolicy.GuessGrid(2048, 203) == (8, 1) &&
-           CapriTeleportFxPolicy.GuessGrid(2048, 204) == (0, 0) &&
-           CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (4, 3) &&
+    // V7.7.4: form.png is no longer a teleport dependency. The only
+    // optional source animation is the artist's 4x3 disapires.png,
+    // always BEHIND Capri. Preserve native avatar and existing transit.
+    Verify(CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (4, 3) &&
            CapriTeleportFxPolicy.GuessGrid(256, 192) == (4, 3) &&
            CapriTeleportFxPolicy.GuessGrid(1920, 1080) == (0, 0) &&
-           CapriTeleportFxPolicy.GuessGrid(240, 384) == (0, 0) &&
            CapriTeleportFxPolicy.GuessGrid(0, 0) == (0, 0),
-           "slices uploaded 4x3 disapires, supports form strips, rejects unknown whole-sheet display");
-    Verify(CapriTeleportFxPolicy.ChooseFormGrid(2048, 203, null) == (8, 1) &&
-           CapriTeleportFxPolicy.ChooseFormGrid(2048, 204, null) == (8, 1) &&
-           CapriTeleportFxPolicy.ChooseFormGrid(4096, 406, null) == (8, 1) &&
-           CapriTeleportFxPolicy.ChooseFormGrid(1920, 1080, null) == (0, 0) &&
-           CapriTeleportFxPolicy.ChooseGrid(2048, 204, null) == (0, 0) &&
-           CapriTeleportFxPolicy.ChooseGrid(2048, 203, null) == (8, 1) &&
-           CapriTeleportFxPolicy.ChooseGrid(2048, 203, "8x1") == (8, 1) &&
-           CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
-           CapriTeleportFxPolicy.ChooseGrid(960, 384, "8x1") == (8, 1) &&
-           CapriTeleportFxPolicy.ChooseGrid(960, 384, "1x1") == (4, 1) &&
-           CapriTeleportFxPolicy.ChooseGrid(960, 384, "0x8") == (4, 1) &&
-           CapriTeleportFxPolicy.ChooseGrid(960, 384, "bad") == (4, 1) &&
-           CapriTeleportFxPolicy.ChooseGrid(960, 384, "70x1") == (4, 1) &&
-           CapriTeleportFxPolicy.ChooseGrid(960, 384, "7x1") == (4, 1),
-           "explicit artist grid validated without allowing one giant frame");
-    Verify(CapriTeleportFxPolicy.Frame(12, 0f, false) == 0 &&
+           "disapires 4x3 source frames are recognized without an entire-sheet splash");
+    Verify(CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
+           CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "1x1") == (4, 3) &&
+           CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "bad") == (4, 3) &&
+           CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "70x1") == (4, 3) &&
+           CapriTeleportFxPolicy.Frame(12, 0f, false) == 0 &&
            CapriTeleportFxPolicy.Frame(12, 0f, true) == 11 &&
            CapriTeleportFxPolicy.Frame(12, .5f, false) == 6 &&
-           CapriTeleportFxPolicy.Frame(12, .5f, true) == 5 &&
            CapriTeleportFxPolicy.Frame(12, 1f, true) == 0,
-           "form and disapires native frame playback reverses for arrival and afterglow");
-    Verify(CapriTeleportFxPolicy.FormFrontFrame(8, 0f, true) == 5 &&
-           CapriTeleportFxPolicy.FormFrontFrame(8, .5f, true) == 2 &&
-           CapriTeleportFxPolicy.FormFrontFrame(8, 1f, true) == 0 &&
-           CapriTeleportFxPolicy.FormFrontFrame(8, 0f, false) == 0 &&
-           CapriTeleportFxPolicy.FormFrontFrame(8, 1f, false) == 7 &&
-           CapriTeleportFxPolicy.FormFrontFrame(8, 0f, true, afterglow: true) == 3 &&
-           CapriTeleportFxPolicy.FormFrontFrame(8, 1f, true, afterglow: true) == 0 &&
-           CapriTeleportFxPolicy.FormFrontFrame(12, 0f, true) == 11 &&
-           CapriTeleportFxPolicy.FormFrontFrame(12, 1f, true) == 0,
-           "actual eight-frame form enters via visible frames 5..0 and reversed afterglow via 3..0");
-    Verify(CapriTeleportFxPolicy.FormAfterglowOpacity(0f) > .8f &&
-           CapriTeleportFxPolicy.FormAfterglowOpacity(.5f) > .8f &&
-           CapriTeleportFxPolicy.FormAfterglowOpacity(.9f) > 0f &&
-           CapriTeleportFxPolicy.FormAfterglowOpacity(.9f) < .8f &&
-           CapriTeleportFxPolicy.FormAfterglowOpacity(1f) == 0f,
-           "foreground residual persists through strong color frames then fades quickly");
+           "disapires 12-frame progression follows forward/reverse transit phases");
 
     string visualAssets = Path.Combine(root, "workspace", "avatar",
         "packs", "capri-desktop", "third_party", "capri-desktop", "assets");
-    string? savedFormGrid = Environment.GetEnvironmentVariable("SATOU_CAPRI_FORM_GRID");
     string? savedDisapiresGrid = Environment.GetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID");
     try
     {
-        Environment.SetEnvironmentVariable("SATOU_CAPRI_FORM_GRID", null);
         Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID", null);
         Verify(!CapriTeleportEffects.TryOpen(root, out var noFx) && noFx == null,
-               "missing optional teleport sheets preserve native avatar fallback");
-        Directory.CreateDirectory(Path.Combine(visualAssets, "sprites"));
-        Directory.CreateDirectory(Path.Combine(visualAssets, "other"));
+            "missing disapires does not block original native avatar");
+        string spritesDir = Path.Combine(visualAssets, "sprites");
+        string otherDir = Path.Combine(visualAssets, "other");
+        Directory.CreateDirectory(spritesDir);
+        Directory.CreateDirectory(otherDir);
+        // Even an invalid old form.png must have ZERO effect on loading.
+        // The loader does not inspect or require the file.
+        File.WriteAllBytes(Path.Combine(spritesDir, "form.png"),
+            new byte[] { 0, 1, 2, 3, 4 });
+        Verify(!CapriTeleportEffects.TryOpen(root, out var noFxWithForm) &&
+               noFxWithForm == null,
+            "form.png alone cannot activate teleport FX and is ignored");
 
-        // Previously a malformed real PNG silently read 'form=0'.
-        // Ensure the exact asset loader rejects it with a useful cause.
-        string damagedForm = Path.Combine(visualAssets, "sprites", "form.png");
-        File.WriteAllBytes(damagedForm, new byte[] { 137, 80, 78, 71, 0, 0, 0 });
+        string disapiresPath = Path.Combine(otherDir, "disapires.png");
+        File.WriteAllBytes(disapiresPath,
+            new byte[] { 137, 80, 78, 71, 0, 0, 0 });
         bool malformedLoaded = CapriTeleportEffects.TryOpen(root,
             out var malformedFx, out string malformedDetails);
         malformedFx?.Dispose();
         Verify(!malformedLoaded && malformedFx == null &&
-               malformedDetails.Contains("form.png: invalid file size",
+               malformedDetails.Contains("disapires.png: invalid file size",
                    StringComparison.Ordinal),
-            "invalid local form.png reports its specific loader failure");
-        File.Delete(damagedForm);
-        // Reproduce the ACTUAL uploaded form.png dimensions: 2048x203
-        // with EIGHT source cells of 256x203. Distinct colors prove
-        // forward/reversed frame source cropping, not one whole sheet.
-        using (var testForm = new Bitmap(2048, 203))
-        using (var draw = Graphics.FromImage(testForm))
-        {
-            Color[] colors = { Color.Magenta, Color.Yellow, Color.White,
-                Color.Orange, Color.HotPink, Color.Lime, Color.Red, Color.Cyan };
-            for (int i = 0; i < colors.Length; i++)
-                using (var brush = new SolidBrush(colors[i]))
-                    draw.FillRectangle(brush, i * 256, 0, 256, 203);
-            testForm.Save(Path.Combine(visualAssets, "sprites", "form.png"),
-                System.Drawing.Imaging.ImageFormat.Png);
-        }
-        // disapires.png exact kind of tile geometry: 4x3, 12 frames.
+            "damaged disapires reports a specific failure without reading form.png");
+
+        // Synthetic disapires sprite has 12 distinct frames, 4x3.
         using (var testDisapires = new Bitmap(256, 192))
         using (var draw = Graphics.FromImage(testDisapires))
         {
             for (int i = 0; i < 12; i++)
-                using (var brush = new SolidBrush(Color.Lime))
-                    draw.FillRectangle(brush, (i % 4) * 64,
-                        (i / 4) * 64, 64, 64);
-            testDisapires.Save(Path.Combine(visualAssets, "other", "disapires.png"),
+            {
+                Color color = i == 0 ? Color.Lime :
+                    i == 11 ? Color.Cyan :
+                    Color.FromArgb(255, 16 + i * 12, 48, 128);
+                using var brush = new SolidBrush(color);
+                draw.FillRectangle(brush, (i % 4) * 64,
+                    (i / 4) * 64, 64, 64);
+            }
+            testDisapires.Save(disapiresPath,
                 System.Drawing.Imaging.ImageFormat.Png);
         }
-        bool assetsLoaded = CapriTeleportEffects.TryOpen(root, out var localFx);
+        bool assetsLoaded = CapriTeleportEffects.TryOpen(root,
+            out var localFx, out string successfulDetails);
         bool rendered = false;
         if (localFx != null)
         {
@@ -1774,56 +1740,40 @@ try
             using (var sample = new Bitmap(320, 400))
             using (var graphics = Graphics.FromImage(sample))
             {
-                rendered = localFx.Available &&
-                    localFx.HasForm && localFx.HasDisappears &&
-                    localFx.FormFrameCount == 8 &&
-                    localFx.DisapiresFrameCount == 12;
+                rendered = localFx.Available && localFx.HasDisappears &&
+                    localFx.DisapiresFrameCount == 12 &&
+                    successfulDetails.Contains("grid=4x3 frames=12 OK",
+                        StringComparison.Ordinal);
                 graphics.Clear(Color.Transparent);
                 localFx.DrawTransitionBack(graphics, 0f, false, 200, 320, 400);
-                bool behindVisible = sample.GetPixel(160, 250).A > 0;
-                // The native Capri body must be painted BETWEEN layers.
+                Color startFrame = sample.GetPixel(160, 250);
+                bool paintedStart = startFrame.A > 0;
                 graphics.FillRectangle(Brushes.Blue, 142, 235, 36, 30);
-                bool bodyOverBackground = sample.GetPixel(160, 250).ToArgb() ==
+                bool bodyAboveFx = sample.GetPixel(160, 250).ToArgb() ==
                     Color.Blue.ToArgb();
-                localFx.DrawTransitionFront(graphics, 0f, false, 200, 320, 400);
-                bool formOverBody = sample.GetPixel(160, 250).ToArgb() ==
-                    Color.Magenta.ToArgb();
-
-                // The user's last two source frames are almost fully
-                // transparent; enter from visible frame 5, NOT frame 7.
-                graphics.Clear(Color.Blue);
-                localFx.DrawTransitionFront(graphics, 0f, true, 200, 320, 400);
-                bool reversedForm = sample.GetPixel(160, 250).ToArgb() ==
-                    Color.Lime.ToArgb();
-
-                // Afterglow must also be in FRONT of body, with fade.
-                graphics.Clear(Color.Blue);
-                localFx.DrawAfterglowBack(graphics, 0, 200, 320, 400);
+                graphics.Clear(Color.Transparent);
+                localFx.DrawTransitionBack(graphics, 0f, true, 200, 320, 400);
+                bool paintedReverse = sample.GetPixel(160, 250).A > 0;
+                graphics.Clear(Color.Transparent);
+                localFx.DrawAfterglowBack(graphics, 100, 200, 320, 400);
                 graphics.FillRectangle(Brushes.Blue, 142, 235, 36, 30);
-                localFx.DrawAfterglowFront(graphics, 0, 200, 320, 400);
-                Color afterPixel = sample.GetPixel(160, 250);
-                bool afterglowForeground = afterPixel.R > 180 &&
-                    afterPixel.G > 90 && afterPixel.B < 130;
-                rendered = rendered && behindVisible && bodyOverBackground &&
-                    formOverBody && reversedForm && afterglowForeground;
+                bool afterglowBehind = sample.GetPixel(160, 250).ToArgb() ==
+                    Color.Blue.ToArgb();
+                rendered = rendered && paintedStart && bodyAboveFx &&
+                    paintedReverse && afterglowBehind;
             }
         }
         Verify(assetsLoaded && rendered,
-            "synthetic sliced form/disapires render behind-body-front with reverse foreground residual");
+            "disapires-only sprite renders behind Capri during exit/entry/afterglow");
     }
     finally
     {
-        Environment.SetEnvironmentVariable("SATOU_CAPRI_FORM_GRID", savedFormGrid);
-        Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID", savedDisapiresGrid);
+        Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID",
+            savedDisapiresGrid);
     }
 
-    // The exact loaded PNG's width, height, grid and GDI+ outcome are
-    // printed before failing an owner test; a valid preview on another
-    // machine is NOT proof that the Windows local file is identical.
-    // Unlike previous synthetic-only smoke, inspect the REAL optional PNGs
-    // whenever they exist in the source repo. This exposes missing paths
-    // and wrong layout in the user's Windows run without needing to see
-    // the borderless avatar window title.
+    // Inspect the real local disapires sheet when present. Unlike the
+    // previous form test, its presence is the only optional requirement.
     DirectoryInfo? actualRepo = new DirectoryInfo(Directory.GetCurrentDirectory());
     for (int depth = 0; actualRepo != null && depth < 12; depth++)
     {
@@ -1836,36 +1786,32 @@ try
         string realAssets = Path.Combine(actualRepo.FullName, "workspace",
             "avatar", "packs", "capri-desktop", "third_party",
             "capri-desktop", "assets");
-        bool hasRealForm = File.Exists(Path.Combine(realAssets, "sprites", "form.png"));
-        bool hasRealDisapires = File.Exists(Path.Combine(realAssets, "other", "disapires.png"));
+        string realDisapires = Path.Combine(realAssets, "other", "disapires.png");
+        bool hasRealDisapires = File.Exists(realDisapires);
         bool localSpritesOk = CapriTeleportEffects.TryOpen(actualRepo.FullName,
             out var loadedOriginalArt, out string spriteLoadDetails);
-        int realFormFrames = loadedOriginalArt?.FormFrameCount ?? 0;
         int realDisapiresFrames = loadedOriginalArt?.DisapiresFrameCount ?? 0;
         loadedOriginalArt?.Dispose();
-        Console.WriteLine($"[AVATAR FX] local form.png: {(hasRealForm ? "found" : "MISSING")}, " +
-            $"frames={realFormFrames}; other/disapires.png: " +
-            $"{(hasRealDisapires ? "found" : "MISSING")}, frames={realDisapiresFrames}");
+        Console.WriteLine("[AVATAR FX] disapires.png: " +
+            (hasRealDisapires ? "found" : "MISSING") +
+            ", frames=" + realDisapiresFrames);
         Console.WriteLine("[AVATAR FX] load details: " + spriteLoadDetails);
         var realVisualPrefs = BehaviorPreferences.Load(actualRepo.FullName);
         Console.WriteLine($"[AVATAR FX] transit styles: summon=" +
             $"{DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "summon")}, " +
             $"recall={DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "recall")}, " +
             $"hide={DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "hide")}");
-        if (hasRealForm && hasRealDisapires)
-            Verify(localSpritesOk && realFormFrames >= 2 &&
-                   realDisapiresFrames >= 2,
-                "real local Capri teleport PNGs load as sliced sprite sheets");
+        if (hasRealDisapires)
+            Verify(localSpritesOk && realDisapiresFrames >= 2,
+                "real local disapires PNG loads as a sliced sprite sheet");
     }
 
-    // Malformed local sprite does NOT have to be reproduced from a
-    // synthetic fixture; this overload must explain the exact failure.
     string absentSpriteRoot = Path.Combine(root, "not-a-repo");
     Verify(!CapriTeleportEffects.TryOpen(absentSpriteRoot,
             out var noAssetInUnknownRepo, out string missingAssetDiagnostic) &&
            noAssetInUnknownRepo == null &&
            missingAssetDiagnostic.Contains("MISSING", StringComparison.Ordinal),
-           "asset diagnostics explain absent files without hiding missing frames");
+           "disapires diagnostics explain absent files without an unrelated dependency");
 
     // S11-D2B6: reusable teleport FX policy and no-flash timeline.
     var fxDefaults = BehaviorPreferences.Default;
