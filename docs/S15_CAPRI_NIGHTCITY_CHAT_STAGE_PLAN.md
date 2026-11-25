@@ -56,18 +56,25 @@ The owner confirmed the C2.3 hover placement is now correct across idle, perch a
 The existing `workspace/avatar/chat-preferences.json` now accepts:
 - `HoverHideSeconds` default 2 (range 1–15)
 - `ChatHideSeconds` default 25 (0 disables, 1–300 otherwise)
+- `ComposerHideSeconds` default 18 (0 disables; active C3)
 - `AnswerHideSeconds` default 20 (0 disables; saved for **C4**, not yet active)
 
 SettingsForm shows these controls in the Capri Night City Chat settings page only. The **current combined chat panel** automatically closes after idle when the cursor is outside and no draft, pending response, tool permission or voice session is active. It does **not** yet implement independent composer and answer auto-hide; those are separate forms in C3/C4.
 
 ## C3 — separate composer / slash tools (implemented; Windows QA pending)
-- A **short right-click** on Capri opens/closes `CapriQuickComposer` (350×60px), placed above/below `HoverVisualBounds()` by `CapriChatPlacement.Composer`. **Long right-click continues to open radial** (480ms hold unchanged). Satou still opens the original combined chat panel.
-- Composer has a Night City chamfered border, actual text input, **`/` tool** button, send (Enter or arrow), and close (X/Esc). Colors use the current dock's Capricorn/Cyberchip palette. On theme change both hover and composer are recreated. It follows Capri while visible; switching pose uses the same validated base sprite-alpha bounds.
+- A **short right-click** on Capri opens/closes `CapriQuickComposer` (**290×46px**, compact C3.1), placed above/below `HoverVisualBounds()` by `CapriChatPlacement.Composer`. **Long right-click continues to open radial** (480ms hold unchanged). Satou still opens the original combined chat panel.
+- Composer has a Night City chamfered border, actual text input, **one right-hand `/` tool button only**; press **Enter** to send or **Esc** to close (no extra send or X button). Colors use the current dock's Capricorn/Cyberchip palette. On theme change both hover and composer are recreated. It follows Capri while visible; switching pose uses the same validated base sprite-alpha bounds.
 - **Single transport & permission contract:** `SubmitCapriQuick` shows the existing `ChatPanel` and calls `ChatPanel.TrySubmitQuick`, which invokes the existing `SendCurrent` validation, request/history, busy, calendar and tool confirmation rules. A pre-existing full-panel draft is never overwritten. No independent conversation state or second permission channel.
 - The `/` button opens the existing **ChatPanel** plus `OpenToolPaletteFromRadial()` to reuse its catalog, path editor and tool decision UI. The composer then hides; it does not call tools directly.
-- **Auto-hide:** `ChatPreferences.ComposerHideSeconds` default **18**, range **0–300** (0 disables). Only an **empty** idle composer is hidden, preserving unsubmitted drafts. Esc/X always allow manual dismissal. It never erases a draft on failed submission.
+- **Auto-hide:** `ChatPreferences.ComposerHideSeconds` default **18**, range **0–300** (0 disables). Only an **empty** idle composer is hidden, preserving unsubmitted drafts. Esc allows manual dismissal. It never erases a draft on failed submission.
 - The full existing panel is still shown for responses until C4 square answer UI is implemented; this stage does **not** claim the separate answer box or direct Mic action is done.
 - Tests cover geometry and preference defaults. New WinForms GUI and interaction changes still require a local Windows build, smoke and hands-on test.
+
+### C3.1 — user-requested compact composer polish
+- Validated earlier C3 on Windows: owner reported `dotnet build` success and **551 smoke checks passed** before this compact revision.
+- The composer is now **290×46**, a two-column `input | /` bar with the tool action only at the right edge. The input is 9pt, and the Night City chamfer/rail palette is unchanged.
+- `Enter` still submits through existing ChatPanel; `Esc` closes and draft-safe timeout still applies. Slash opens the existing tool menu and never bypasses permissions.
+- Geometry smoke checks updated to the compact size. Windows build and visual verification remain pending for C3.1.
 
 ## Planned C4 — square answer panel
 - Independent, small rounded answer box (default above/right, adaptive left/down) linked to the same underlying chat turns.
