@@ -146,6 +146,12 @@ Verify((ChatPreferences.Default with { ComposerHideSeconds = 0 }).ComposerHideSe
            hoverArea).Y == 912,
        "quick composer prefers below, flips above near taskbar, 0 disables auto-hide");
 
+Verify(CapriHoverVisibilityPolicy.CanShowDuringMotion(false, false) &&
+       !CapriHoverVisibilityPolicy.CanShowDuringMotion(false, true) &&
+       !CapriHoverVisibilityPolicy.CanShowDuringMotion(true, false) &&
+       !CapriHoverVisibilityPolicy.CanShowDuringMotion(true, true),
+       "Chat, All and Mic hover buttons are disabled during falling or dragging");
+
 // C4 square answer: streaming is non-expiring, final answers time out
 // only after their own timer, and reading/hover pauses auto-hide.
 Verify(!CapriAnswerVisibilityPolicy.ShouldHide(true, false, -1, 50000, 20, false) &&
