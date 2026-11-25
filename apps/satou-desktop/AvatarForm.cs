@@ -227,6 +227,7 @@ public sealed class AvatarForm : Form
     private string sceneAfterTeleport = "idle";
     private IntPtr sceneAfterWindow = IntPtr.Zero;
     private bool sceneAfterTaskbar;
+    private bool sceneAfterFloating;
     private int sceneAfterFacing;
     private DockTransitOverlay? sceneTeleportOverlay;
 
@@ -250,11 +251,9 @@ public sealed class AvatarForm : Form
         var root = FindProjectRoot();
         dockPrefs = DockPreferences.Load(root);
         radialPreferences = RadialMenuPreferences.Load(root);
-        // Keep the existing pose menu/assets for manual mapping, but do not
-        // automatically trigger old scene events during physics QA.
-        behaviorPreferences = BehaviorPreferences.Load(root) with {
-            SceneRandomEvents = false
-        };
+        // Explicitly saved random-event preferences now control ambience.
+        // Default remains OFF; manual sprite QA can still use its own flag.
+        behaviorPreferences = BehaviorPreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);
         if (restored)
         {
@@ -1636,6 +1635,7 @@ public sealed class AvatarForm : Form
         sceneTeleportAmbient = false;
         sceneTeleportDurationMs = SceneTeleportMs;
         sceneTeleportStyle = "off";
+        sceneAfterFloating = false;
         if (sceneTeleportOverlay is { } fx)
         {
             sceneTeleportOverlay = null;
@@ -1766,13 +1766,15 @@ public sealed class AvatarForm : Form
         targetWindow = IntPtr.Zero;
         target = Point.Empty;
         if (behaviorPreferences.SceneWindowPerch &&
+            behaviorPreferences.SceneTeleportToWindows &&
             CompanionWindowSurfaces.TryFindVisibleWindow(screen, Size,
                 PoseHeight(pose), out targetWindow, out target, Location,
                 PoseOffset(pose, false), sceneRandom, behaviorPreferences.WindowInset(pose)))
             return true;
-        return CompanionWindowSurfaces.TryTaskbar(screen, Size, PoseHeight(pose),
-            out target, Location, lying: pose == "laydown",
-            offset: PoseOffset(pose, true), random: sceneRandom);
+        return behaviorPreferences.SceneTeleportToTaskbar &&
+            CompanionWindowSurfaces.TryTaskbar(screen, Size, PoseHeight(pose),
+                out target, Location, lying: pose == "laydown",
+                offset: PoseOffset(pose, true), random: sceneRandom);
     }
 
     private void BeginRandomSceneTeleport(bool ambient = false,
@@ -1801,15 +1803,17 @@ public sealed class AvatarForm : Form
         {
             var screens = Screen.AllScreens;
             if (screens.Length == 0) return;
-            var screen = screens[sceneRandom.Next(screens.Length)];
+            int monitor = Array.IndexOf(screens, Screen.FromControl(this));
+            int selected = CapriRandomTeleportPolicy.MonitorIndex(
+                screens.Length, monitor,
+                behaviorPreferences.SceneTeleportAllMonitors, sceneRandom.Next());
+            if (selected < 0) return;
+            var screen = screens[selected];
             var p = behaviorPreferences;
-            string landing = CompanionScenePolicy.Weighted(sceneRandom.NextDouble(),
-                ("idle", p.SceneLandingIdle),
-                ("perch", desktopAnimations.HasClip("perch") ? p.SceneLandingPerch : 0),
-                ("laydown", desktopAnimations.HasClip("laydown") ? p.SceneLandingLaydown : 0),
-                ("sleep", desktopAnimations.HasClip("sleep") ? p.SceneLandingSleep : 0),
-                ("dance", desktopAnimations.HasClip("dance") ? p.SceneLandingDance : 0),
-                ("glitch", desktopAnimations.HasClip("glitch") ? p.SceneLandingGlitch : 0));
+            string landing = CapriRandomTeleportPolicy.Landing(p,
+                desktopAnimations.HasClip("perch"),
+                desktopAnimations.HasClip("laydown"),
+                sceneRandom.NextDouble());
             if (landing is "perch" or "laydown")
             {
                 if (TryRandomRestTarget(screen, landing, out landingWindow, out destination))
@@ -1817,13 +1821,18 @@ public sealed class AvatarForm : Form
                     after = landing;
                     landingTaskbar = landingWindow == IntPtr.Zero;
                 }
-                else landing = "idle";
+                else
+                {
+                    // Do not paint perched art on a nonexistent window.
+                    // A missing surface becomes a free-floating arrival.
+                    landing = "floating";
+                }
             }
             else destination = Point.Empty;
             if (after == "idle")
             {
                 var bounds = screen.WorkingArea;
-                if (!CompanionScenePolicy.TryRandomPosition(bounds, Size,
+                if (!CapriRandomTeleportPolicy.TryFloatPosition(bounds, Size,
                     sceneRandom.Next(Math.Max(1, bounds.Width - Width + 1)),
                     sceneRandom.Next(Math.Max(1, bounds.Height - Height + 1)),
                     out destination)) return;
@@ -1840,6 +1849,7 @@ public sealed class AvatarForm : Form
                 lastFacingDirection, sceneRandom.NextDouble());
         sceneAfterWindow = landingWindow;
         sceneAfterTaskbar = landingTaskbar;
+        sceneAfterFloating = after == "floating";
         sceneTeleportDestination = destination;
         sceneAfterTeleport = after;
         sceneTeleportStartedAt = Environment.TickCount64;
@@ -1905,7 +1915,7 @@ public sealed class AvatarForm : Form
     // path. No app focus/keyboard/tool/voice actions are ever dispatched.
     private bool CanStartAmbient()
     {
-        return companionEnabled && avatarPoseEventsEnabled &&
+        return companionEnabled &&
             behaviorPreferences.SceneRandomEvents &&
             packId == "capri-desktop" && desktopAnimations != null &&
             Visible && !closing && voicePhase == "idle" &&
@@ -2523,8 +2533,15 @@ public sealed class AvatarForm : Form
                 }
                 string next = sceneAfterTeleport;
                 bool wasAmbient = sceneTeleportAmbient;
+                bool floatAfter = sceneAfterFloating;
                 CancelSceneTeleport();
-                if (next is "perch" or "laydown")
+                if (floatAfter && CapriPhysicsActive)
+                {
+                    capriGravity.LockFloating();
+                    UpdateAnimationCadence();
+                    Invalidate();
+                }
+                else if (next is "perch" or "laydown")
                     SetScenePose(next, seated: true,
                         window: sceneAfterWindow, ambient: wasAmbient,
                         onTaskbar: sceneAfterTaskbar);
@@ -2646,7 +2663,7 @@ public sealed class AvatarForm : Form
         // V7 cosmetic glitch is separate from large random emotes:
         // it never calls SetScenePose and cannot break a physics seat.
         TickMicroGlitch(now);
-        if (!companionEnabled || !avatarPoseEventsEnabled ||
+        if (!companionEnabled ||
             !behaviorPreferences.SceneRandomEvents)
         {
             nextSceneAt = nextIdleGlitchAt =
@@ -2764,7 +2781,12 @@ public sealed class AvatarForm : Form
             case "perch":
             {
                 if (stayTeleport) break; // no random relocations
-                var screen = Screen.FromControl(this);
+                var monitors = Screen.AllScreens;
+                if (monitors.Length == 0) break;
+                int idx = CapriRandomTeleportPolicy.MonitorIndex(
+                    monitors.Length, Array.IndexOf(monitors, Screen.FromControl(this)),
+                    p.SceneTeleportAllMonitors, sceneRandom.Next());
+                var screen = monitors[idx];
                 IntPtr targetWindow = IntPtr.Zero;
                 Point target = Point.Empty;
                 bool found = TryRandomRestTarget(screen, "perch", out targetWindow, out target);
@@ -2778,7 +2800,12 @@ public sealed class AvatarForm : Form
             {
                 if (stayTeleport) break;
                 if (desktopAnimations?.HasClip("laydown") != true) break;
-                var screen = Screen.FromControl(this);
+                var monitors = Screen.AllScreens;
+                if (monitors.Length == 0) break;
+                int idx = CapriRandomTeleportPolicy.MonitorIndex(
+                    monitors.Length, Array.IndexOf(monitors, Screen.FromControl(this)),
+                    p.SceneTeleportAllMonitors, sceneRandom.Next());
+                var screen = monitors[idx];
                 IntPtr targetWindow = IntPtr.Zero;
                 Point target = Point.Empty;
                 bool found = TryRandomRestTarget(screen, "laydown", out targetWindow, out target);
