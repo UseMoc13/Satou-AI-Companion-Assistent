@@ -455,8 +455,9 @@ internal sealed class SettingsForm : Form
                 BackColor = Sidebar, Cursor = Cursors.Hand,
                 UseVisualStyleBackColor = false,
             };
-            button.FlatAppearance.BorderSize = 0;
-            button.FlatAppearance.MouseOverBackColor = Surface;
+            button.FlatAppearance.BorderSize = theme.IsCapri ? 1 : 0;
+            button.FlatAppearance.BorderColor = Border;
+            button.FlatAppearance.MouseOverBackColor = theme.Selection;
             button.Click += (_, _) => SelectPage(index);
             page.Dock = DockStyle.Fill;
             page.Visible = false;
@@ -487,8 +488,8 @@ internal sealed class SettingsForm : Form
         AddPage(BuildDock());
         AddPage(BuildChat());
         AddPage(BuildFields("AI Models",
-            "Model AI lokal (Ollama)",
-            "Gunakan nama model yang sudah terpasang di Ollama. Simpan, lalu restart Satou.",
+            "Model lokal · override",
+            "Pengaturan model lokal non-rahasia. Capri cloud/Groq dikonfigurasi terpisah; panel ini tidak mengganti provider atau API key.",
             new[] {
                 ("SATOU_MODEL_CHAT", "Model chat bersama", "Dipakai saat preset tidak memilih model sendiri.", Array.Empty<string>()),
                 ("SATOU_MODEL_CHAT_SATOU", "Model chat Satou", "Kosongkan untuk memakai model chat bersama.", Array.Empty<string>()),
@@ -2151,8 +2152,14 @@ internal sealed class SettingsForm : Form
         var row = new TableLayoutPanel {
             Width = 560, Height = height, ColumnCount = 2, RowCount = 1,
             BackColor = Surface, Padding = new Padding(12, 8, 12, 8),
-            Margin = new Padding(0, 0, 0, 4),
+            Margin = new Padding(0, 0, 0, 5),
         };
+        if (theme.IsCapri)
+            row.Paint += (_, e) => {
+                using var pen = new Pen(Border);
+                e.Graphics.DrawRectangle(pen, 0, 0,
+                    Math.Max(0, row.Width - 1), Math.Max(0, row.Height - 1));
+            };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
