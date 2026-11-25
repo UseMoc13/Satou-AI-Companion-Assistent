@@ -1110,6 +1110,54 @@ try
         "{\"CapriRecallLandingMode\":\"floating\"}");
     Verify(BehaviorPreferences.Load(root).CapriRecallLandingMode ==
         "floating", "floating landing loads from a valid saved preference");
+    // V7.9.6: random scene teleports remain opt-in and use validated
+    // geometry/landing routes rather than external automation.
+    var randomPrefs = BehaviorPreferences.Default with {
+        SceneRandomEvents = true, SceneRandomTeleport = true,
+        SceneWindowPerch = true, SceneTeleportToWindows = true,
+        SceneTeleportToTaskbar = true, SceneTeleportAllMonitors = true,
+        SceneLandingFloating = 90
+    };
+    Verify(randomPrefs.Valid &&
+        BehaviorPreferences.Save(root, randomPrefs) &&
+        BehaviorPreferences.Load(root) == randomPrefs,
+        "random teleport destination/monitor settings persist through restart");
+    Verify(!BehaviorPreferences.Default.SceneRandomEvents &&
+        !BehaviorPreferences.Default.SceneRandomTeleport &&
+        (BehaviorPreferences.Default with {
+            SceneLandingFloating = 101
+        }).Valid == false,
+        "ambient defaults stay off and invalid floating weights are refused");
+    Verify(CapriRandomTeleportPolicy.MonitorIndex(3, 1, false, 200) == 1 &&
+        CapriRandomTeleportPolicy.MonitorIndex(3, 1, true, 5) == 2 &&
+        CapriRandomTeleportPolicy.MonitorIndex(0, 0, true, 2) == -1,
+        "teleport monitor selection obeys local vs multi-display scope");
+    var floatOnly = randomPrefs with {
+        SceneLandingIdle = 0, SceneLandingFloating = 100,
+        SceneLandingPerch = 0, SceneLandingLaydown = 0,
+        SceneLandingSleep = 0, SceneLandingDance = 0,
+        SceneLandingGlitch = 0
+    };
+    Verify(CapriRandomTeleportPolicy.Landing(floatOnly,
+        true, true, .55) == "floating" &&
+        CapriRandomTeleportPolicy.Landing(floatOnly,
+        false, false, .05) == "floating",
+        "floating-only landing produces a gravity-locked event");
+    var perchOnly = floatOnly with {
+        SceneLandingFloating = 0, SceneLandingPerch = 100
+    };
+    Verify(CapriRandomTeleportPolicy.Landing(perchOnly,
+        true, false, .5) == "perch" &&
+        CapriRandomTeleportPolicy.Landing(perchOnly with {
+            SceneWindowPerch = false, SceneTeleportToTaskbar = false
+        }, true, true, .5) == "idle",
+        "perch requires native art and an enabled window or taskbar surface");
+    Verify(CapriRandomTeleportPolicy.TryFloatPosition(
+        new Rectangle(1920, 0, 1280, 900), new Size(140, 200),
+        100, 320, out Point floatDest) &&
+        floatDest.X >= 1920 && floatDest.X + 140 <= 3200 &&
+        floatDest.Y >= 0 && floatDest.Y + 200 <= 900,
+        "floating teleport destination stays within secondary monitor bounds");
     var defaultShadow = BehaviorPreferences.Default;
     // A cosmetic idle_blink_glitch replaces only the front artwork.
     // Shadow eligibility has no glitch timer/clip dependency.
