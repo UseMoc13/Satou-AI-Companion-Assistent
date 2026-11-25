@@ -66,14 +66,14 @@ internal static class CapriRibbonsFx
     // and a smooth localized hop. No per-frame random numbers: adjacent
     // frames remain continuous and no strand jumps discontinuously.
     private static PointF Curve(Point from, Point to, float u, float moving,
-        float distance, int strand, BehaviorPreferences prefs)
+        float distance, int strand, BehaviorPreferences prefs, int seed)
     {
         float dx = to.X - from.X, dy = to.Y - from.Y;
         float length = MathF.Max(1f, distance);
         float nx = -dy / length, ny = dx / length;
         float envelope = MathF.Sin(MathF.PI * u);
-        float direction = strand % 2 == 0 ? 1f : -1f;
-        float phase = strand * 1.39f;
+        float direction = (strand + (seed & 1)) % 2 == 0 ? 1f : -1f;
+        float phase = strand * 1.39f + (seed % 97) * .041f;
         float arc = envelope * (7f + MathF.Min(75f, distance * .065f)) *
             prefs.TransitRibbonCurve / 65f * direction;
         float fine = envelope * prefs.TransitRibbonJitter * .28f *
@@ -138,7 +138,7 @@ internal static class CapriRibbonsFx
     // Useful for tests and deterministic frame sampling, including identical
     // endpoints (summon/hide and interrupted scene moves).
     internal static void Draw(Graphics g, Point from, Point to, float progress,
-        BehaviorPreferences prefs, Color pink, Color green)
+        BehaviorPreferences prefs, Color pink, Color green, int seed = 0)
     {
         float t = Math.Clamp(progress, 0f, 1f);
         float distance = MathF.Sqrt((to.X - from.X) * (float)(to.X - from.X) +
@@ -187,15 +187,15 @@ internal static class CapriRibbonsFx
                     for (int j = 0; j <= samples; j++)
                     {
                         float u = tail + (head - tail) * j / samples;
-                        PointF point = Curve(from, to, u, moving, distance, n, prefs);
+                        PointF point = Curve(from, to, u, moving, distance, n, prefs, seed);
                         float wave = MathF.Sin(j / (float)samples * MathF.PI);
                         float twist = .50f + .50f * MathF.Cos(
                             u * MathF.PI * (1.2f + prefs.TransitRibbonTwist * .045f +
                             .35f * n) + n * .73f + moving * .8f);
                         float bulge = 1f +
                             (prefs.TransitRibbonVariance / 100f) *
-                            (.38f * MathF.Sin(u * 18f + n * 2.2f) +
-                             .24f * MathF.Sin(u * 39f - n));
+                            (.38f * MathF.Sin(u * 18f + n * 2.2f + seed * .013f) +
+                             .24f * MathF.Sin(u * 39f - n + seed * .017f));
                         float width = half * MathF.Max(.18f, bulge) *
                             (.08f + wave * (.65f + twist * .80f));
                         float angle = (u + n * .17f) * MathF.PI *
