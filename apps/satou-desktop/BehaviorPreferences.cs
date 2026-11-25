@@ -37,6 +37,15 @@ internal sealed record BehaviorPreferences(
     int TransitGlitchStrength = 45,
     bool TransitShowBurst = true,
     int TransitCustomDurationMs = 0,
+    string TransitRibbonPreset = "balanced",
+    int TransitRibbonThickness = 7,
+    int TransitRibbonVariance = 45,
+    int TransitRibbonCurve = 65,
+    int TransitRibbonJump = 35,
+    int TransitRibbonJitter = 28,
+    int TransitRibbonTwist = 55,
+    int TransitRibbonCount = 6,
+    int TransitRibbonFlecks = 60,
     bool WalkEnabled = false,
     int WalkSpeedPx = 220,
     int WalkDistancePx = 180,
@@ -218,6 +227,15 @@ internal sealed record BehaviorPreferences(
         DockTransitPolicy.ValidLinePattern(TransitLinePattern) &&
         TransitLineCount is >= 1 and <= 6 &&
         TransitLineWidth is >= 1 and <= 6 &&
+        CapriRibbonsFx.ValidPreset(TransitRibbonPreset) &&
+        TransitRibbonThickness is >= 2 and <= 16 &&
+        TransitRibbonVariance is >= 0 and <= 100 &&
+        TransitRibbonCurve is >= 0 and <= 100 &&
+        TransitRibbonJump is >= 0 and <= 100 &&
+        TransitRibbonJitter is >= 0 and <= 100 &&
+        TransitRibbonTwist is >= 0 and <= 100 &&
+        TransitRibbonCount is >= 4 and <= 12 &&
+        TransitRibbonFlecks is >= 0 and <= 100 &&
         TransitJitter is >= 0 and <= 100 &&
         TransitGlitchStrength is >= 0 and <= 100 &&
         (TransitCustomDurationMs == 0 ||
@@ -261,7 +279,7 @@ internal sealed record BehaviorPreferences(
         try
         {
             var path = PathFor(root);
-            if (!File.Exists(path) || new FileInfo(path).Length > 4096 ||
+            if (!File.Exists(path) || new FileInfo(path).Length > 8192 ||
                 (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
                 return Default;
             var json = File.ReadAllText(path);
@@ -281,6 +299,10 @@ internal sealed record BehaviorPreferences(
                 "TransitLinePattern", "TransitLineCount", "TransitLineWidth",
                 "TransitJitter", "TransitGlitchStrength",
                 "TransitShowBurst", "TransitCustomDurationMs",
+                "TransitRibbonPreset", "TransitRibbonThickness",
+                "TransitRibbonVariance", "TransitRibbonCurve",
+                "TransitRibbonJump", "TransitRibbonJitter",
+                "TransitRibbonTwist", "TransitRibbonCount", "TransitRibbonFlecks",
                 "WalkEnabled", "WalkSpeedPx", "WalkDistancePx",
                 "WalkNativeFacing",
                 "SceneRandomEvents", "SceneRandomTeleport",
@@ -347,7 +369,8 @@ internal sealed record BehaviorPreferences(
                         "TransitOtherStyle" or "TransitScope" or
                         "TransitSpeed" or "TransitIntensity" or
                         "TransitPrimaryColor" or "TransitSecondaryColor" or
-                        "TransitLinePattern" or "WalkNativeFacing"))
+                        "TransitLinePattern" or "TransitRibbonPreset" or
+                        "WalkNativeFacing"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.String)
                         return Default;
@@ -366,6 +389,7 @@ internal sealed record BehaviorPreferences(
                         "TransitPrimaryColor" or "TransitSecondaryColor" =>
                             DockTransitPolicy.ValidColor(selected),
                         "TransitLinePattern" => DockTransitPolicy.ValidLinePattern(selected),
+                        "TransitRibbonPreset" => CapriRibbonsFx.ValidPreset(selected),
                         "WalkNativeFacing" => selected is "right" or "left",
                         _ => false
                     };
@@ -379,7 +403,11 @@ internal sealed record BehaviorPreferences(
                         property.Value.ValueKind != JsonValueKind.Array)
                         return Default;
                 }
-                else if (property.Name is ("TransitLineCount" or
+                else if (property.Name is ("TransitRibbonThickness" or
+                         "TransitRibbonVariance" or "TransitRibbonCurve" or
+                         "TransitRibbonJump" or "TransitRibbonJitter" or
+                         "TransitRibbonTwist" or "TransitRibbonCount" or
+                         "TransitRibbonFlecks" or "TransitLineCount" or
                          "TransitLineWidth" or "TransitJitter" or
                          "TransitGlitchStrength" or "TransitCustomDurationMs" or
                          "WalkSpeedPx" or "WalkDistancePx" or
@@ -446,6 +474,27 @@ internal sealed record BehaviorPreferences(
                 parsed = parsed with { TransitCapriStyle = "capri-ribbons" };
             if (parsed.TransitOtherStyle == "capri-rift")
                 parsed = parsed with { TransitOtherStyle = "capri-ribbons" };
+            // Pre-V7.9.3 profiles lack ribbon controls. Preserve every
+            // existing preference while filling only the missing new fields.
+            var ribbonDefaults = Default;
+            if (!doc.RootElement.TryGetProperty("TransitRibbonPreset", out _))
+                parsed = parsed with { TransitRibbonPreset = ribbonDefaults.TransitRibbonPreset };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonThickness", out _))
+                parsed = parsed with { TransitRibbonThickness = ribbonDefaults.TransitRibbonThickness };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonVariance", out _))
+                parsed = parsed with { TransitRibbonVariance = ribbonDefaults.TransitRibbonVariance };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonCurve", out _))
+                parsed = parsed with { TransitRibbonCurve = ribbonDefaults.TransitRibbonCurve };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonJump", out _))
+                parsed = parsed with { TransitRibbonJump = ribbonDefaults.TransitRibbonJump };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonJitter", out _))
+                parsed = parsed with { TransitRibbonJitter = ribbonDefaults.TransitRibbonJitter };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonTwist", out _))
+                parsed = parsed with { TransitRibbonTwist = ribbonDefaults.TransitRibbonTwist };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonCount", out _))
+                parsed = parsed with { TransitRibbonCount = ribbonDefaults.TransitRibbonCount };
+            if (!doc.RootElement.TryGetProperty("TransitRibbonFlecks", out _))
+                parsed = parsed with { TransitRibbonFlecks = ribbonDefaults.TransitRibbonFlecks };
             // .NET may supply zero for constructor arguments missing in old
             // saved JSON. Upgrade only absent fields, preserving explicit 0.
             if (!doc.RootElement.TryGetProperty("CapriShadowOffsetX", out _))
