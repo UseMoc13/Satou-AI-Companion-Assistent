@@ -2,6 +2,16 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current UI integration — S15 C6.3 (implemented; Windows QA pending)
+
+Following the owner's **visual acceptance of C6.2.2** (repeating border stripes resolved), work continues in `feature/s15-c6-3-answer-history-scroll-continuity`. This phase stabilizes the **read-only answer viewer** without visual redesign: the combined **Semua** list follows streaming text only when at its end; scrolling older responses preserves the reader's position, including on new questions, voice phase transitions and Chat Settings updates. In **Single**, the selected response stays near the same page after the 50-turn history cap evicts older turns. User interaction in the answer area/scroll track counts for auto-hide. No new transcript database or duplicated chat stream.
+
+Full implementation, smoke contracts and owner acceptance checklist: [S15_C6_3_ANSWER_HISTORY_SCROLL_CONTINUITY.md](S15_C6_3_ANSWER_HISTORY_SCROLL_CONTINUITY.md). **C6.3 is implemented but not yet Windows-tested**. The owner accepted C6.2.2 visually; no numeric build/smoke logs for that branch were supplied.
+
+No changes to the stable C5.7 bubble, the accepted C6.2.2 resize visuals, voice, provider routing, memory, permissions or user settings.
+
+---
+
 ## Current UI stabilization — S15 C6.2.2 (implemented; Windows QA pending)
 
 The owner reported **repeating angled border lines when resizing All Chat → Semua to a tall window**. C6.2.2 replaces the changing native clipped region of Capri's nested Night City answer panel with a fully cleared/repainted chamfered surface, adds resize invalidation for old/new dirty bounds, and shares pure geometry for frame corners. Target: only one border after every interactive enlarge/shrink, including empty-answer state and multiple monitors. **No All Chat Single/Semua behavioral changes, no accepted bubble styling changes, and no model/provider updates.**
