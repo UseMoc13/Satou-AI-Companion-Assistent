@@ -1,0 +1,192 @@
+using System;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Windows.Forms;
+
+namespace Satou.Desktop;
+
+// UI-only, Capri-exclusive compact text composer. Never owns a transcript,
+// tool grants, chat transport or a second chat request ID generator.
+internal sealed class CapriQuickComposer : Form
+{
+    private readonly TextBox editor;
+    private readonly ToolTip tips = new();
+    private readonly System.Windows.Forms.Timer idle = new() { Interval = 450 };
+    private readonly Func<string, bool> submit;
+    private readonly Action openSlash;
+    private readonly DockVisualStyle colors;
+    private long lastInteraction = Environment.TickCount64;
+    private int timeoutSeconds;
+
+    internal CapriQuickComposer(Func<string, bool> send, Action tools,
+        string theme, int autoHideSeconds)
+    {
+        submit = send;
+        openSlash = tools;
+        timeoutSeconds = autoHideSeconds;
+        colors = DockVisualStyle.ForTheme(theme is "capricorn" or "cyberchip"
+            ? theme : "capricorn");
+        Text = "Capri — Quick Input";
+        StartPosition = FormStartPosition.Manual;
+        FormBorderStyle = FormBorderStyle.None;
+        ShowInTaskbar = false;
+        TopMost = true;
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(350, 60);
+        BackColor = colors.ShellBase;
+        ForeColor = colors.Text;
+        Padding = new Padding(12, 12, 12, 10);
+        SetStyle(ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer, true);
+
+        var row = new TableLayoutPanel {
+            Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1,
+            Margin = Padding.Empty, Padding = Padding.Empty,
+            BackColor = colors.ShellBase
+        };
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 37));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 37));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 28));
+        row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        Controls.Add(row);
+
+        var slash = Button("/", "Tool lokal dan slash palette", () => {
+            Touch();
+            openSlash();
+        });
+        row.Controls.Add(slash, 0, 0);
+        editor = new TextBox {
+            Dock = DockStyle.Fill, BorderStyle = BorderStyle.None,
+            BackColor = colors.NamePlate, ForeColor = colors.Text,
+            Font = new Font("Segoe UI", 10f),
+            MaxLength = 500, Margin = new Padding(5, 10, 5, 0),
+            PlaceholderText = "Tanya Capri...",
+            AccessibleName = "Pertanyaan singkat untuk Capri"
+        };
+        editor.TextChanged += (_, _) => Touch();
+        editor.KeyDown += (_, e) => {
+            Touch();
+            if (e.KeyCode == Keys.Escape) {
+                e.SuppressKeyPress = true;
+                Hide();
+            }
+            else if (e.KeyCode == Keys.Enter) {
+                e.SuppressKeyPress = true;
+                Submit();
+            }
+        };
+        row.Controls.Add(editor, 1, 0);
+        row.Controls.Add(Button("↑", "Kirim pesan", Submit), 2, 0);
+        row.Controls.Add(Button("×", "Tutup input", Hide), 3, 0);
+
+        idle.Tick += (_, _) => {
+            if (!Visible || timeoutSeconds <= 0) return;
+            // Never throw away a draft, even when a different window gets focus.
+            if (editor.TextLength != 0) return;
+            if (Environment.TickCount64 - lastInteraction >= timeoutSeconds * 1000L)
+                Hide();
+        };
+        idle.Start();
+        MouseMove += (_, _) => Touch();
+        Resize += (_, _) => RoundCorners();
+        RoundCorners();
+    }
+
+    private Button Button(string text, string hint, Action click)
+    {
+        var b = new Button {
+            Text = text, Dock = DockStyle.Fill,
+            FlatStyle = FlatStyle.Flat, UseVisualStyleBackColor = false,
+            BackColor = colors.ButtonFill, ForeColor = colors.Text,
+            Font = new Font("Segoe UI Symbol", 11f, FontStyle.Bold),
+            Margin = new Padding(2, 1, 2, 1), Cursor = Cursors.Hand,
+            AccessibleName = hint, TabStop = true
+        };
+        b.FlatAppearance.BorderSize = 1;
+        b.FlatAppearance.BorderColor = colors.ButtonBorder;
+        b.FlatAppearance.MouseOverBackColor = colors.ButtonHover;
+        b.Click += (_, _) => { Touch(); click(); };
+        tips.SetToolTip(b, hint);
+        return b;
+    }
+
+    private void Submit()
+    {
+        string value = editor.Text.Trim();
+        if (value.Length == 0) { editor.Focus(); return; }
+        if (value == "/") { openSlash(); return; }
+        if (submit(value))
+        {
+            editor.Clear();
+            Hide();
+        }
+        else editor.Focus(); // Keep failed drafts; no silent data loss.
+    }
+
+    private void Touch() => lastInteraction = Environment.TickCount64;
+
+    internal void UpdateTimeout(int seconds) => timeoutSeconds = seconds;
+
+    internal void Follow(Rectangle visual, Rectangle workingArea)
+    {
+        var target = CapriChatPlacement.Composer(visual, Size, workingArea);
+        if (Location != target) Location = target;
+    }
+
+    internal void ShowNear(Rectangle visual, Rectangle workingArea, Form owner)
+    {
+        Touch();
+        Follow(visual, workingArea);
+        if (!Visible) Show(owner);
+        BringToFront();
+        Activate();
+        editor.Focus();
+    }
+
+    private void RoundCorners()
+    {
+        if (Width < 2 || Height < 2) return;
+        using var path = Shape(new Rectangle(0, 0, Width, Height), 10);
+        var old = Region;
+        Region = new Region(path);
+        old?.Dispose();
+    }
+
+    private static GraphicsPath Shape(Rectangle r, int cut)
+    {
+        var p = new GraphicsPath();
+        p.AddPolygon(new[] {
+            new Point(r.Left + cut, r.Top), new Point(r.Right - cut, r.Top),
+            new Point(r.Right, r.Top + cut), new Point(r.Right, r.Bottom - cut),
+            new Point(r.Right - cut, r.Bottom), new Point(r.Left + cut, r.Bottom),
+            new Point(r.Left, r.Bottom - cut), new Point(r.Left, r.Top + cut)
+        });
+        return p;
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        using var outline = new Pen(colors.Border, 1f);
+        using var top = new Pen(colors.RailPrimary, 2f);
+        using var path = Shape(new Rectangle(0, 0, Width - 1, Height - 1), 10);
+        e.Graphics.DrawPath(outline, path);
+        e.Graphics.DrawLine(top, 14, 4, Width - 15, 4);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            idle.Stop();
+            idle.Dispose();
+            tips.Dispose();
+            editor.Font.Dispose();
+            foreach (Control control in Controls)
+                if (control is Button button) button.Font.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}
