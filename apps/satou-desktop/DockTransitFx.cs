@@ -9,7 +9,8 @@ namespace Satou.Desktop;
 internal static class DockTransitFx
 {
     internal static void Draw(Graphics g, Point from, Point to, float progress,
-        string style, BehaviorPreferences preferences, Color primary, Color secondary)
+        string style, BehaviorPreferences preferences, Color primary, Color secondary,
+        int effectSeed = 0)
     {
         if (style is not ("electric" or "glitch" or "electric-glitch" or
             "capri-glitch" or "capri-ribbons") ||
@@ -23,7 +24,8 @@ internal static class DockTransitFx
 
         if (style == "capri-ribbons")
         {
-            CapriRibbonsFx.Draw(g, from, to, t, preferences, primary, secondary);
+            CapriRibbonsFx.Draw(g, from, to, t, preferences, primary, secondary,
+                effectSeed);
             return;
         }
 
