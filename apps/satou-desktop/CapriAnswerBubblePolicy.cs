@@ -24,7 +24,7 @@ internal static class CapriAnswerBubblePolicy
     internal static string LatestParagraph(string? source)
     {
         if (string.IsNullOrWhiteSpace(source)) return "";
-        string text = source.Replace("\r\n", "\n").Replace(\'\r\', \'\n\').TrimEnd();
+        string text = source.Replace("\r\n", "\n").Replace('\r', '\n').TrimEnd();
         int separator = text.LastIndexOf("\n\n", StringComparison.Ordinal);
         return (separator < 0 ? text : text[(separator + 2)..]).Trim();
     }
