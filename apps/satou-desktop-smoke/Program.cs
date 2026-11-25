@@ -1110,6 +1110,49 @@ try
         "{\"CapriRecallLandingMode\":\"floating\"}");
     Verify(BehaviorPreferences.Load(root).CapriRecallLandingMode ==
         "floating", "floating landing loads from a valid saved preference");
+    // V7.9.7: native surface clips track source/arrival and handedness.
+    bool NativeArt(string key) => key is
+        "perch_leave" or "perch_leave_flipped" or
+        "perch_arrive" or "perch_arrive_flipped" or
+        "perch_glitch" or "perch_glitch_flipped" or
+        "laydown_leave" or "laydown_leave_flipped" or
+        "laydown_glitch" or "laydown_glitch_flipped";
+    Verify(CapriSurfaceTeleportPolicy.Leave("perch", NativeArt) ==
+            "perch_leave" &&
+        CapriSurfaceTeleportPolicy.Leave("laydown", NativeArt) ==
+            "laydown_leave" &&
+        CapriSurfaceTeleportPolicy.Leave("idle", NativeArt) == "" &&
+        CapriSurfaceTeleportPolicy.Arrive("perch", NativeArt) ==
+            "perch_arrive" &&
+        CapriSurfaceTeleportPolicy.Arrive("laydown", NativeArt) ==
+            "laydown_glitch",
+        "native surface transit uses perch leave/arrive and laydown leave/glitch");
+    Verify(CapriSurfaceTeleportPolicy.RenderClip("perch_leave",
+            -1, NativeArt) == "perch_leave_flipped" &&
+        CapriSurfaceTeleportPolicy.RenderClip("perch_arrive",
+            -1, NativeArt) == "perch_arrive_flipped" &&
+        CapriSurfaceTeleportPolicy.RenderClip("laydown_leave",
+            -1, NativeArt) == "laydown_leave_flipped" &&
+        CapriSurfaceTeleportPolicy.RenderClip("laydown_glitch",
+            -1, NativeArt) == "laydown_glitch_flipped" &&
+        CapriSurfaceTeleportPolicy.RenderClip("perch_arrive",
+            1, NativeArt) == "perch_arrive",
+        "left-facing source and destination native strips use flipped art");
+    Verify(CapriSurfaceTeleportPolicy.Frame("perch_leave", 1f) == 11 &&
+        CapriSurfaceTeleportPolicy.Frame("perch_arrive", 1f) == 13 &&
+        CapriSurfaceTeleportPolicy.Frame("laydown_leave", 1f) == 11 &&
+        CapriSurfaceTeleportPolicy.Frame("laydown_glitch", 1f) == 9 &&
+        CapriSurfaceTeleportPolicy.Phase(.135f, false) >= .49f &&
+        CapriSurfaceTeleportPolicy.Phase(.89f, true) >= .49f,
+        "artist strip frame boundaries remain valid at accelerated teleport speed");
+    Verify(CapriSurfaceTeleportPolicy.Leave("perch",
+            key => key == "perch_glitch") == "perch_glitch" &&
+        CapriSurfaceTeleportPolicy.Arrive("perch",
+            key => key == "perch_glitch") == "perch_glitch" &&
+        CapriSurfaceTeleportPolicy.Leave("laydown", _ => false) == "" &&
+        CapriSurfaceTeleportPolicy.Arrive("laydown", _ => false) == "",
+        "missing optional native strips fall back to glitch or ordinary FX");
+
     // V7.9.6: random scene teleports remain opt-in and use validated
     // geometry/landing routes rather than external automation.
     var randomPrefs = BehaviorPreferences.Default with {
