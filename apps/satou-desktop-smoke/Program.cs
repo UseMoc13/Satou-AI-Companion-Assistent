@@ -590,7 +590,9 @@ var offsetFrame = CapriNightCityFrameGeometry.ChamferPoints(
     new Rectangle(-1920, 40, 440, 520), 9);
 var tinyFrame = CapriNightCityFrameGeometry.ChamferPoints(
     new Rectangle(3, 9, 8, 7), 9);
-Verify(smallFrame.Length == 8 &&
+Verify(!CapriNightCityFrameGeometry.RequiresNativeChildRegion(true) &&
+       CapriNightCityFrameGeometry.RequiresNativeChildRegion(false) &&
+       smallFrame.Length == 8 &&
        smallFrame[0] == new Point(8, 0) &&
        smallFrame[2] == new Point(329, 8) &&
        smallFrame[4] == new Point(321, 179) &&
