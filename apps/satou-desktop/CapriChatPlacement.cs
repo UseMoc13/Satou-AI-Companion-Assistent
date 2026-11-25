@@ -30,17 +30,24 @@ internal static class CapriChatPlacement
     internal static Point Composer(Rectangle avatar, Size overlay,
         Rectangle workArea) => Hover(avatar, overlay, workArea, 12, -12);
 
+    // C4.1 square speech bubble sits ABOVE the visual sprite, with the
+    // centered downward-pointing tail aimed at Capri. Near the top of a
+    // monitor it drops BELOW the sprite rather than becoming a side panel.
     internal static Point Answer(Rectangle avatar, Size overlay,
         Rectangle workArea)
     {
-        const int gap = 12;
-        int right = avatar.Right + gap;
-        int left = avatar.Left - overlay.Width - gap;
-        int x = right + overlay.Width <= workArea.Right ? right :
-            left >= workArea.Left ? left : Math.Clamp(right, workArea.Left,
-                Math.Max(workArea.Left, workArea.Right - overlay.Width));
-        int y = Math.Clamp(avatar.Top - overlay.Height / 4,
-            workArea.Top, Math.Max(workArea.Top, workArea.Bottom - overlay.Height));
+        const int gap = 6;
+        int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
+            workArea.Left, Math.Max(workArea.Left, workArea.Right - overlay.Width));
+        int above = avatar.Top - overlay.Height - gap;
+        int below = avatar.Bottom + gap;
+        bool canAbove = above >= workArea.Top;
+        bool canBelow = below + overlay.Height <= workArea.Bottom;
+        int preferredY = canAbove ? above : canBelow ? below :
+            Math.Clamp(above, workArea.Top,
+                Math.Max(workArea.Top, workArea.Bottom - overlay.Height));
+        int y = Math.Clamp(preferredY, workArea.Top,
+            Math.Max(workArea.Top, workArea.Bottom - overlay.Height));
         return new Point(x, y);
     }
 }
