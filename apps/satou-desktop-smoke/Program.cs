@@ -96,12 +96,50 @@ foreach (var visual in new[] {
 var bubbleSize = new Size(168, 58);
 var answerAbove = CapriChatPlacement.Answer(
     new Rectangle(300, 430, 120, 220), bubbleSize, hoverArea);
-var answerBelow = CapriChatPlacement.Answer(
+var answerLeftAtTop = CapriChatPlacement.Answer(
     new Rectangle(300, 3, 120, 220), bubbleSize, hoverArea);
 Verify(answerAbove.Y + bubbleSize.Height + 6 == 430 &&
-       answerBelow.Y == 223 + 6 &&
+       answerLeftAtTop.X + bubbleSize.Width + 6 == 300 &&
+       answerLeftAtTop.Y == 84 &&
        answerAbove.X == 276,
-       "speech bubble prefers above centered on Capri, falls below near top");
+       "speech bubble prefers above, then LEFT when Capri has no headroom");
+var topLeftAvatar = new Rectangle(12, 3, 100, 180);
+var answerRightAtTop = CapriChatPlacement.Answer(
+    topLeftAvatar, bubbleSize, hoverArea);
+Verify(answerRightAtTop.X == topLeftAvatar.Right + 6 &&
+       answerRightAtTop.Y == 64 &&
+       CapriBubbleTailPolicy.Direction(
+           new Rectangle(answerRightAtTop, bubbleSize), topLeftAvatar) ==
+           CapriBubbleTail.Left,
+       "bubble switches to RIGHT when Capri is near the upper-left monitor edge");
+var upperRightAvatar = new Rectangle(1830, 4, 80, 175);
+var bubbleOnLeft = CapriChatPlacement.Answer(
+    upperRightAvatar, bubbleSize, hoverArea);
+Verify(bubbleOnLeft.X + bubbleSize.Width + 6 == upperRightAvatar.Left &&
+       CapriBubbleTailPolicy.Direction(
+           new Rectangle(bubbleOnLeft, bubbleSize), upperRightAvatar) ==
+           CapriBubbleTail.Right,
+       "bubble switches to LEFT near upper-right monitor edge, tail points at Capri");
+var tinyArea = new Rectangle(0, 0, 250, 400);
+var tinyAvatar = new Rectangle(90, 3, 70, 140);
+var cannotFitSides = CapriChatPlacement.Answer(
+    tinyAvatar, bubbleSize, tinyArea);
+Verify(cannotFitSides.Y == tinyAvatar.Bottom + 6 &&
+       !new Rectangle(cannotFitSides, bubbleSize).IntersectsWith(tinyAvatar),
+       "bubble only falls BELOW when above and both lateral positions cannot fit");
+Verify(CapriBubbleTailPolicy.Direction(
+           new Rectangle(answerAbove, bubbleSize),
+           new Rectangle(300, 430, 120, 220)) == CapriBubbleTail.Down &&
+       CapriBubbleTailPolicy.Direction(
+           new Rectangle(cannotFitSides, bubbleSize), tinyAvatar) ==
+           CapriBubbleTail.Up &&
+       CapriBubbleTailPolicy.HorizontalTip(
+           new Rectangle(answerAbove, bubbleSize),
+           new Rectangle(300, 430, 120, 220)) >= 22 &&
+       CapriBubbleTailPolicy.VerticalTip(
+           new Rectangle(answerLeftAtTop, bubbleSize),
+           new Rectangle(300, 3, 120, 220)) >= 22,
+       "speech tail uses correct vertical/horizontal direction and clamps tip");
 // When the hover bar must sit above Capri near the taskbar, the
 // speech bubble must rise above it rather than cover Chat/All/Mic.
 var visualNearTaskbar = new Rectangle(850, 930, 120, 92);
