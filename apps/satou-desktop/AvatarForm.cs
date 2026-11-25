@@ -3339,8 +3339,14 @@ public sealed class AvatarForm : Form
                     report += " | original Desktop animations available";
                 else
                     report += " | optional Desktop strips unavailable";
-                if (CapriTeleportEffects.TryOpen(root, out fxAssets))
+                bool fxReady = CapriTeleportEffects.TryOpen(root,
+                    out fxAssets, out string fxDetails);
+                if (fxReady)
                     report += $" | teleport frames: form={fxAssets!.FormFrameCount}, disapires={fxAssets.DisapiresFrameCount}";
+                // A missing foreground sheet used to be silently hidden
+                // behind a successful disapires.png load.
+                if (fxAssets?.HasForm != true)
+                    report += " | teleport form not ready: " + fxDetails;
             }
         }
         var old = spriteAssets;
@@ -3392,8 +3398,12 @@ public sealed class AvatarForm : Form
                 report += " | original Desktop animations available";
             else
                 report += " | optional Desktop strips unavailable";
-            if (CapriTeleportEffects.TryOpen(root, out fxAssets))
+            bool fxReady = CapriTeleportEffects.TryOpen(root,
+                out fxAssets, out string fxDetails);
+            if (fxReady)
                 report += $" | teleport frames: form={fxAssets!.FormFrameCount}, disapires={fxAssets.DisapiresFrameCount}";
+            if (fxAssets?.HasForm != true)
+                report += " | teleport form not ready: " + fxDetails;
         }
         var old = spriteAssets;
         var oldCore = capriVisualAssets;
