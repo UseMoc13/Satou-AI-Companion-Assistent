@@ -501,6 +501,7 @@ internal sealed class ChatPanel : Form
     private sealed class RoundedPanel : Panel
     {
         private DockVisualStyle? nightCity;
+        private Rectangle previouslyDrawnBounds = Rectangle.Empty;
         public RoundedPanel(Color fill) {
             BackColor = fill;
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
@@ -555,12 +556,32 @@ internal sealed class ChatPanel : Form
             old?.Dispose();
         }
 
+        private void InvalidateChangedBounds()
+        {
+            var current = Bounds;
+            if (Parent is { } parent)
+            {
+                // Invalidate the UNION: shrinking/resizing must erase the
+                // *old* border too, not only draw the newest bottom edge.
+                var dirty = previouslyDrawnBounds.IsEmpty
+                    ? current : Rectangle.Union(previouslyDrawnBounds, current);
+                parent.Invalidate(dirty, true);
+            }
+            previouslyDrawnBounds = current;
+        }
+
         protected override void OnSizeChanged(EventArgs e)
         {
             base.OnSizeChanged(e);
             UpdatePanelRegion();
             Invalidate(true);
-            Parent?.Invalidate(Bounds, true);
+            InvalidateChangedBounds();
+        }
+
+        protected override void OnLocationChanged(EventArgs e)
+        {
+            base.OnLocationChanged(e);
+            InvalidateChangedBounds();
         }
 
         protected override void OnPaint(PaintEventArgs e)
