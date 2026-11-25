@@ -42,6 +42,7 @@ internal sealed class CapriGravityMotion
         Falling = false;
         Floating = false;
         previousTick = -1;
+        fallStartedAt = -1;
         velocity = 0;
     }
 
