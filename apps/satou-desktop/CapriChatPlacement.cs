@@ -12,7 +12,7 @@ internal static class CapriChatPlacement
     // (the avatar window contains transparent sprite margins).
     // Composer preserves its independent gap parameter.
     internal static Point Hover(Rectangle avatar, Size overlay, Rectangle workArea,
-        int gap = 12, int aboveInset = 9)
+        int gap = 12, int aboveInset = 18)
     {
         int x = Math.Clamp(avatar.Left + (avatar.Width - overlay.Width) / 2,
             workArea.Left, Math.Max(workArea.Left, workArea.Right - overlay.Width));
