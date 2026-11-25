@@ -122,6 +122,19 @@ internal sealed class CapriQuickComposer : Form
         else editor.Focus(); // Keep failed drafts; no silent data loss.
     }
 
+    // Keep an unsent draft across a Night City theme recreation. This is
+    // transient local UI state only; never written to settings, logs or IPC.
+    internal string DraftText => editor.Text;
+
+    internal void RestoreDraft(string? text)
+    {
+        if (string.IsNullOrEmpty(text)) return;
+        editor.Text = text.Length > editor.MaxLength
+            ? text[..editor.MaxLength] : text;
+        editor.SelectionStart = editor.TextLength;
+        Touch();
+    }
+
     private void Touch() => lastInteraction = Environment.TickCount64;
 
     internal void UpdateTimeout(int seconds) => timeoutSeconds = seconds;
