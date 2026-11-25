@@ -73,6 +73,28 @@ internal static class CapriTeleportFxPolicy
         return GuessGrid(width, height);
     }
 
+    // The actual artist form asset is an 8-frame horizontal strip.
+    // Allow rescaled variants to remain 8x1 instead of silently hiding
+    // them solely because their height is not exactly 203 pixels.
+    // Only form.png uses this named-art fallback; disapires.png keeps
+    // its independent validated 4x3 grid.
+    internal static (int Columns, int Rows) ChooseFormGrid(int width,
+        int height, string? overrideGrid)
+    {
+        var grid = ChooseGrid(width, height, overrideGrid);
+        if (grid.Columns * grid.Rows >= 2) return grid;
+        if (width > 0 && height > 0 && width % 8 == 0 &&
+            height is >= 100 and <= 1024)
+        {
+            int cellWidth = width / 8;
+            float ratio = cellWidth / (float)height;
+            if (cellWidth is >= 96 and <= 1024 &&
+                ratio is >= .65f and <= 1.75f)
+                return (8, 1);
+        }
+        return grid;
+    }
+
     internal static (int Columns, int Rows) GuessGrid(int width, int height)
     {
         if (width <= 0 || height <= 0) return (0, 0);
@@ -180,7 +202,7 @@ internal sealed class CapriTeleportEffects : IDisposable
             }
             var form = Open(Path.Combine(baseDir, "sprites", "form.png"),
                 Environment.GetEnvironmentVariable("SATOU_CAPRI_FORM_GRID"),
-                out string formResult);
+                out string formResult, isForm: true);
             // Artist's exact spelling; not 'disappears.png'.
             var disappears = Open(Path.Combine(baseDir, "other", "disapires.png"),
                 Environment.GetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID"),
@@ -212,7 +234,7 @@ internal sealed class CapriTeleportEffects : IDisposable
     }
 
     private static Artwork? Open(string path, string? layout,
-        out string diagnostic)
+        out string diagnostic, bool isForm = false)
     {
         diagnostic = "not checked";
         string dims = "";
@@ -256,7 +278,9 @@ internal sealed class CapriTeleportEffects : IDisposable
                 diagnostic = dims + " rejected PNG pixel dimensions";
                 return null;
             }
-            var (columns, rows) = CapriTeleportFxPolicy.ChooseGrid(w, h, layout);
+            var (columns, rows) = isForm
+                ? CapriTeleportFxPolicy.ChooseFormGrid(w, h, layout)
+                : CapriTeleportFxPolicy.ChooseGrid(w, h, layout);
             if (columns < 1 || rows < 1 || columns * rows < 2)
             {
                 diagnostic = dims + " unknown frame grid" +
