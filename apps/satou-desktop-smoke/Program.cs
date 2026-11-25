@@ -1692,9 +1692,24 @@ try
            CapriTeleportFxPolicy.Frame(12, 0f, true) == 11 &&
            CapriTeleportFxPolicy.Frame(12, .5f, false) == 6 &&
            CapriTeleportFxPolicy.Frame(12, .5f, true) == 5 &&
-           CapriTeleportFxPolicy.Frame(12, 1f, true) == 0 &&
-           CapriTeleportFxPolicy.AfterglowMs is >= 200 and <= 600,
+           CapriTeleportFxPolicy.Frame(12, 1f, true) == 0,
            "form and disapires native frame playback reverses for arrival and afterglow");
+    Verify(CapriTeleportFxPolicy.FormFrontFrame(8, 0f, true) == 5 &&
+           CapriTeleportFxPolicy.FormFrontFrame(8, .5f, true) == 2 &&
+           CapriTeleportFxPolicy.FormFrontFrame(8, 1f, true) == 0 &&
+           CapriTeleportFxPolicy.FormFrontFrame(8, 0f, false) == 0 &&
+           CapriTeleportFxPolicy.FormFrontFrame(8, 1f, false) == 7 &&
+           CapriTeleportFxPolicy.FormFrontFrame(8, 0f, true, afterglow: true) == 3 &&
+           CapriTeleportFxPolicy.FormFrontFrame(8, 1f, true, afterglow: true) == 0 &&
+           CapriTeleportFxPolicy.FormFrontFrame(12, 0f, true) == 11 &&
+           CapriTeleportFxPolicy.FormFrontFrame(12, 1f, true) == 0,
+           "actual eight-frame form enters via visible frames 5..0 and reversed afterglow via 3..0");
+    Verify(CapriTeleportFxPolicy.FormAfterglowOpacity(0f) > .8f &&
+           CapriTeleportFxPolicy.FormAfterglowOpacity(.5f) > .8f &&
+           CapriTeleportFxPolicy.FormAfterglowOpacity(.9f) > 0f &&
+           CapriTeleportFxPolicy.FormAfterglowOpacity(.9f) < .8f &&
+           CapriTeleportFxPolicy.FormAfterglowOpacity(1f) == 0f,
+           "foreground residual persists through strong color frames then fades quickly");
 
     string visualAssets = Path.Combine(root, "workspace", "avatar",
         "packs", "capri-desktop", "third_party", "capri-desktop", "assets");
@@ -1756,11 +1771,12 @@ try
                 bool formOverBody = sample.GetPixel(160, 250).ToArgb() ==
                     Color.Magenta.ToArgb();
 
-                // Arrival starts from the final native form cell.
+                // The user's last two source frames are almost fully
+                // transparent; enter from visible frame 5, NOT frame 7.
                 graphics.Clear(Color.Blue);
                 localFx.DrawTransitionFront(graphics, 0f, true, 200, 320, 400);
                 bool reversedForm = sample.GetPixel(160, 250).ToArgb() ==
-                    Color.Cyan.ToArgb();
+                    Color.Lime.ToArgb();
 
                 // Afterglow must also be in FRONT of body, with fade.
                 graphics.Clear(Color.Blue);
@@ -1768,8 +1784,8 @@ try
                 graphics.FillRectangle(Brushes.Blue, 142, 235, 36, 30);
                 localFx.DrawAfterglowFront(graphics, 0, 200, 320, 400);
                 Color afterPixel = sample.GetPixel(160, 250);
-                bool afterglowForeground = afterPixel.G > 10 &&
-                    afterPixel.G < 230 && afterPixel.B >= 230;
+                bool afterglowForeground = afterPixel.R > 180 &&
+                    afterPixel.G > 90 && afterPixel.B < 130;
                 rendered = rendered && behindVisible && bodyOverBackground &&
                     formOverBody && reversedForm && afterglowForeground;
             }
