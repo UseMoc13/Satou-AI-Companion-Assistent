@@ -23,7 +23,9 @@ internal static class CapriAnswerBubblePolicy
     {
         source ??= "";
         source = source.Length > 5000 ? source[..5000] : source;
-        for (int width = MinWidth; width <= MaxWidth; width += 14)
+        // Always include MaxWidth even though the 14px increments do not
+        // divide the full width range evenly (168, 182, ..., 238, 250).
+        for (int width = MinWidth; ; width = Math.Min(MaxWidth, width + 14))
         {
             int available = width - HorizontalPadding;
             int height = measureHeight(source, available);
@@ -31,6 +33,7 @@ internal static class CapriAnswerBubblePolicy
                 return new Fit(
                     new Size(width, Math.Clamp(height + VerticalPadding +
                         TailHeight, MinHeight, MaxHeight)), source, false);
+            if (width == MaxWidth) break;
         }
 
         int visibleHeight = MaxHeight - TailHeight - VerticalPadding -
