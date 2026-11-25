@@ -64,7 +64,7 @@ var hoverNearBottom = CapriChatPlacement.Hover(
     new Rectangle(900, 955, 120, 80), hoverSize, hoverArea);
 Verify(hoverNearTop.Y == 205 &&
        hoverCenter.Y == 632 &&
-       hoverNearBottom.Y == 935 &&
+       hoverNearBottom.Y == 905 &&
        hoverNearTop.X >= 0 && hoverNearBottom.X >= 0,
        "Capri icon-only hover defaults 12px BELOW avatar, moves 9px nearer ABOVE when blocked");
 var hoverAtRightEdge = CapriChatPlacement.Hover(
@@ -72,6 +72,27 @@ var hoverAtRightEdge = CapriChatPlacement.Hover(
 Verify(hoverAtRightEdge.X + hoverSize.Width <= hoverArea.Right &&
        hoverAtRightEdge.Y == 322,
        "Capri compact hover stays inside working area while preserving bottom gap");
+// The same 12px clearance must be measured from visible body pixels,
+ // regardless of the transparent avatar HWND size or pose sheet dimensions.
+var visualIdle = new Rectangle(900, 300, 58, 184);
+var visualPerch = new Rectangle(900, 330, 98, 170);
+var visualLaydown = new Rectangle(860, 430, 190, 125);
+foreach (var visual in new[] { visualIdle, visualPerch, visualLaydown })
+{
+    var hover = CapriChatPlacement.Hover(visual, hoverSize, hoverArea);
+    Verify(hover.Y - visual.Bottom == 12,
+        "hover gap follows visible sprite bottom, independent of native pose");
+}
+foreach (var visual in new[] {
+    new Rectangle(900, 960, 58, 68),
+    new Rectangle(900, 930, 98, 98),
+    new Rectangle(860, 910, 190, 118)
+})
+{
+    var hover = CapriChatPlacement.Hover(visual, hoverSize, hoverArea);
+    Verify(visual.Top - (hover.Y + hoverSize.Height) == 12,
+        "taskbar-side hover uses same clearance from visible sprite head");
+}
 var answerRight = CapriChatPlacement.Answer(
     new Rectangle(300, 230, 120, 220), new Size(330, 250), hoverArea);
 var answerLeft = CapriChatPlacement.Answer(
