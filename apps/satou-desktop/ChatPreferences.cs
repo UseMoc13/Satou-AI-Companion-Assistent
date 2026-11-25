@@ -10,7 +10,11 @@ internal sealed record ChatPreferences(string RevealMode, string SizeMode, int W
     int Height, int RevealSpeed, bool AutoOpenVoice, int AdaptiveMinHeight = 210,
     string VoiceOpenMode = "legacy", string ReopenMode = "keep",
     int HoverHideSeconds = 2, int ChatHideSeconds = 25, int AnswerHideSeconds = 6,
-    int ComposerHideSeconds = 18, int AnswerHideRevision = 0)
+    int ComposerHideSeconds = 18, int AnswerHideRevision = 0,
+    int BubbleMinWidth = 168, int BubbleMaxWidth = 250,
+    int BubbleMinHeight = 58, int BubbleMaxHeight = 132,
+    int BubbleFontTenths = 90, int BubbleOpacityPercent = 100,
+    int BubbleGap = 6, string BubblePreferredSide = "above")
 {
     // Revision distinguishes pre-C4.3 saved defaults (20s) from explicitly
     // configured values. New settings write revision 1; migrated legacy
@@ -31,7 +35,17 @@ internal sealed record ChatPreferences(string RevealMode, string SizeMode, int W
         && ChatHideSeconds is >= 0 and <= 300
         && AnswerHideSeconds is >= 0 and <= 300
         && ComposerHideSeconds is >= 0 and <= 300
-        && AnswerHideRevision is 0 or 1;
+        && AnswerHideRevision is 0 or 1
+        && BubbleMinWidth is >= 140 and <= 220
+        && BubbleMaxWidth is >= 200 and <= 380
+        && BubbleMaxWidth >= BubbleMinWidth
+        && BubbleMinHeight is >= 52 and <= 90
+        && BubbleMaxHeight is >= 100 and <= 200
+        && BubbleMaxHeight >= BubbleMinHeight
+        && BubbleFontTenths is >= 80 and <= 120
+        && BubbleOpacityPercent is >= 60 and <= 100
+        && BubbleGap is >= 2 and <= 30
+        && BubblePreferredSide is ("above" or "below");
     private static string PathFor(string root) => Path.Combine(root, "workspace", "avatar", "chat-preferences.json");
     private static bool IsLink(string path) => (File.Exists(path) || Directory.Exists(path))
         && (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0;
