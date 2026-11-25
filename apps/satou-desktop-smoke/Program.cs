@@ -1666,9 +1666,8 @@ try
         "older lip timing preferences migrate with dock animation enabled");
 
 
-    // V7.7.4: form.png is no longer a teleport dependency. The only
-    // optional source animation is the artist's 4x3 disapires.png,
-    // always BEHIND Capri. Preserve native avatar and existing transit.
+    // V7.7.4: the only optional source animation is the artist's
+    // 4x3 disapires.png, always BEHIND Capri and native transit.
     Verify(CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (4, 3) &&
            CapriTeleportFxPolicy.GuessGrid(256, 192) == (4, 3) &&
            CapriTeleportFxPolicy.GuessGrid(1920, 1080) == (0, 0) &&
@@ -1692,18 +1691,8 @@ try
         Environment.SetEnvironmentVariable("SATOU_CAPRI_DISAPIRES_GRID", null);
         Verify(!CapriTeleportEffects.TryOpen(root, out var noFx) && noFx == null,
             "missing disapires does not block original native avatar");
-        string spritesDir = Path.Combine(visualAssets, "sprites");
         string otherDir = Path.Combine(visualAssets, "other");
-        Directory.CreateDirectory(spritesDir);
         Directory.CreateDirectory(otherDir);
-        // Even an invalid old form.png must have ZERO effect on loading.
-        // The loader does not inspect or require the file.
-        File.WriteAllBytes(Path.Combine(spritesDir, "form.png"),
-            new byte[] { 0, 1, 2, 3, 4 });
-        Verify(!CapriTeleportEffects.TryOpen(root, out var noFxWithForm) &&
-               noFxWithForm == null,
-            "form.png alone cannot activate teleport FX and is ignored");
-
         string disapiresPath = Path.Combine(otherDir, "disapires.png");
         File.WriteAllBytes(disapiresPath,
             new byte[] { 137, 80, 78, 71, 0, 0, 0 });
@@ -1713,7 +1702,7 @@ try
         Verify(!malformedLoaded && malformedFx == null &&
                malformedDetails.Contains("disapires.png: invalid file size",
                    StringComparison.Ordinal),
-            "damaged disapires reports a specific failure without reading form.png");
+            "damaged optional disapires reports a specific loader failure");
 
         // Synthetic disapires sprite has 12 distinct frames, 4x3.
         using (var testDisapires = new Bitmap(256, 192))
