@@ -758,7 +758,7 @@ public sealed class AvatarForm : Form
     {
         CloseTransitOverlay();
         if (style is not ("electric" or "glitch" or "electric-glitch" or
-            "capri-glitch" or "capri-rift") || dock == null) return;
+            "capri-glitch" or "capri-ribbons") || dock == null) return;
         Point start = towardsDock ? AvatarTransitAnchor() : SummonTransitAnchor();
         Point end = towardsDock ? SummonTransitAnchor() : AvatarTransitAnchor();
         try
@@ -833,8 +833,8 @@ public sealed class AvatarForm : Form
         var stage = action == "recall"
             ? DockTransitSequence.Stage.RecallIn
             : DockTransitSequence.Stage.SummonIn;
-        transit.Start(stage, now, DockTransitPolicy.DurationMs(
-            behaviorPreferences.TransitSpeed, motionMode,
+        transit.Start(stage, now, DockTransitPolicy.DurationForStyle(
+            style, behaviorPreferences.TransitSpeed, motionMode,
             behaviorPreferences.TransitCustomDurationMs));
         StartTransitOverlay(style, towardsDock: false);
         UpdateAnimationCadence();
@@ -1229,7 +1229,7 @@ public sealed class AvatarForm : Form
             }
             if (DockTransitPolicy.Style(behaviorPreferences, packId, "recall") == "off")
             {
-                ShowSurfaceHint("Efek teleport tidak aktif untuk Recall. Pilih Capri Rift dan cakupan Semua/Recall.");
+                ShowSurfaceHint("Efek teleport tidak aktif untuk Recall. Pilih Capri Ribbons dan cakupan Semua/Recall.");
                 return;
             }
         }
@@ -1798,12 +1798,12 @@ public sealed class AvatarForm : Form
         sceneTeleportStyle = DockTransitPolicy.Style(
             behaviorPreferences, packId, "recall");
         sceneTeleportDurationMs = sceneTeleportStyle == "off"
-            ? 1 : DockTransitPolicy.DurationMs(
-                behaviorPreferences.TransitSpeed, motionMode,
+            ? 1 : DockTransitPolicy.DurationForStyle(
+                sceneTeleportStyle, behaviorPreferences.TransitSpeed, motionMode,
                 behaviorPreferences.TransitCustomDurationMs);
         // Artist frames are sampled against the configured recall time.
         // Never stretch the animation back to the full 1734ms native cycle.
-        sceneTeleportNative = sceneTeleportStyle != "off" &&
+        sceneTeleportNative = sceneTeleportStyle is not ("off" or "capri-ribbons") &&
             behaviorPreferences.CapriDesktopPose == CapriPoseFamily.Classic &&
             desktopAnimations.HasClip("leave");
         // Surface emotes land directly in perch/laydown; do not show
@@ -1812,7 +1812,7 @@ public sealed class AvatarForm : Form
             ambient || after != "idle",
             sceneTeleportNative,
             desktopAnimations.HasClip("arrive"), sceneTeleportStyle);
-        if (dock != null && sceneTeleportStyle is not ("off" or "fade"))
+        if (sceneTeleportStyle is not ("off" or "fade"))
         {
             try
             {
@@ -2417,7 +2417,20 @@ public sealed class AvatarForm : Form
                 lastFacingDirection = sceneAfterFacing;
                 sceneTeleportMoved = true;
             }
-            if (sceneTeleportStyle == "off")
+            if (sceneTeleportStyle == "capri-ribbons")
+            {
+                // Body and ribbon overlay share one timeline: gather hides
+                // Capri, travel stays hidden, reform reveals her again.
+                float alpha = progress < .20f
+                    ? 1f - CapriRibbonsFx.Smooth(progress / .20f)
+                    : progress < CapriRibbonsFx.Arrival
+                        ? 0f
+                        : CapriRibbonsFx.Smooth(
+                            (progress - CapriRibbonsFx.Arrival) /
+                            (1f - CapriRibbonsFx.Arrival));
+                Opacity = Math.Clamp(alpha, 0.0, 1.0);
+            }
+            else if (sceneTeleportStyle == "off")
             {
                 Opacity = 1;
             }
@@ -2790,10 +2803,11 @@ public sealed class AvatarForm : Form
             }
             return;
         }
-        int duration = DockTransitPolicy.DurationMs(
-            behaviorPreferences.TransitSpeed, motionMode,
+        int duration = DockTransitPolicy.DurationForStyle(
+            style, behaviorPreferences.TransitSpeed, motionMode,
             behaviorPreferences.TransitCustomDurationMs);
-        bool classicLeave = DockTransitPolicy.UseClassicLeave(
+        bool classicLeave = style != "capri-ribbons" &&
+            DockTransitPolicy.UseClassicLeave(
             behaviorPreferences.TransitSpeed, motionMode,
             behaviorPreferences.TransitCustomDurationMs) &&
             packId == "capri-desktop" &&
