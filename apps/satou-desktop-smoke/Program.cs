@@ -1670,10 +1670,11 @@ try
     // assets are form.png and artist-spelled other/disapires.png.
     Verify(CapriTeleportFxPolicy.GuessGrid(2880, 384) == (12, 1) &&
            CapriTeleportFxPolicy.GuessGrid(928, 384) == (8, 1) &&
-           CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (4, 3) &&
+           CapriTeleportFxPolicy.GuessGrid(1448, 1086) == (1, 1) &&
+           CapriTeleportFxPolicy.GuessGrid(1920, 1080) == (1, 1) &&
            CapriTeleportFxPolicy.GuessGrid(240, 384) == (1, 1) &&
            CapriTeleportFxPolicy.GuessGrid(0, 0) == (0, 0),
-           "form/disapires support common horizontal, 4x3 and single-frame PNG layouts");
+           "form/disapires auto layout preserves unrecognized full-size image; horizontal strips still animate");
     Verify(CapriTeleportFxPolicy.ChooseGrid(1448, 1086, "4x3") == (4, 3) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "8x1") == (8, 1) &&
            CapriTeleportFxPolicy.ChooseGrid(960, 384, "1x1") == (1, 1) &&
