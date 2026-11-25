@@ -1818,13 +1818,14 @@ try
         bool hasRealForm = File.Exists(Path.Combine(realAssets, "sprites", "form.png"));
         bool hasRealDisapires = File.Exists(Path.Combine(realAssets, "other", "disapires.png"));
         bool localSpritesOk = CapriTeleportEffects.TryOpen(actualRepo.FullName,
-            out var loadedOriginalArt);
+            out var loadedOriginalArt, out string spriteLoadDetails);
         int realFormFrames = loadedOriginalArt?.FormFrameCount ?? 0;
         int realDisapiresFrames = loadedOriginalArt?.DisapiresFrameCount ?? 0;
         loadedOriginalArt?.Dispose();
         Console.WriteLine($"[AVATAR FX] local form.png: {(hasRealForm ? "found" : "MISSING")}, " +
             $"frames={realFormFrames}; other/disapires.png: " +
             $"{(hasRealDisapires ? "found" : "MISSING")}, frames={realDisapiresFrames}");
+        Console.WriteLine("[AVATAR FX] load details: " + spriteLoadDetails);
         var realVisualPrefs = BehaviorPreferences.Load(actualRepo.FullName);
         Console.WriteLine($"[AVATAR FX] transit styles: summon=" +
             $"{DockTransitPolicy.Style(realVisualPrefs, "capri-desktop", "summon")}, " +
@@ -1835,6 +1836,15 @@ try
                    realDisapiresFrames >= 2,
                 "real local Capri teleport PNGs load as sliced sprite sheets");
     }
+
+    // Malformed local sprite does NOT have to be reproduced from a
+    // synthetic fixture; this overload must explain the exact failure.
+    string absentSpriteRoot = Path.Combine(root, "not-a-repo");
+    Verify(!CapriTeleportEffects.TryOpen(absentSpriteRoot,
+            out var noAssetInUnknownRepo, out string missingAssetDiagnostic) &&
+           noAssetInUnknownRepo == null &&
+           missingAssetDiagnostic.Contains("MISSING", StringComparison.Ordinal),
+           "asset diagnostics explain absent files without hiding missing frames");
 
     // S11-D2B6: reusable teleport FX policy and no-flash timeline.
     var fxDefaults = BehaviorPreferences.Default;
