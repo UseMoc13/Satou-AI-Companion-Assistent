@@ -13,9 +13,11 @@ internal static class CapriAnswerBubblePolicy
     internal const int MaxHeight = 132;
     internal const int TailHeight = 14;
     internal const int HorizontalPadding = 24;
-    // The previous 24px padding left too much blank space under short text.
-    // Leave 10px above the text and ~2px after the measured line box.
-    internal const int VerticalPadding = 12;
+    // Measure and paint use the SAME top/bottom insets for every mode.
+    // C5.6 left ~2px below the last rendered line; C5.7 balances it.
+    internal const int TextTopPadding = 10;
+    internal const int TextBottomPadding = 8;
+    internal const int VerticalPadding = TextTopPadding + TextBottomPadding;
     internal const int ExpandRowHeight = 18;
     // Small connected corner tab: 18px below the body and 6px overlapping it.
     internal const int FooterHeight = 18;
@@ -75,8 +77,11 @@ internal static class CapriAnswerBubblePolicy
             if (width == maxWidth) break;
         }
 
-        int visibleHeight = maxHeight - TailHeight - VerticalPadding -
-            ExpandRowHeight;
+        // The expand control lives in a SEPARATE connected footer, never
+        // inside the text body. Do not subtract an old internal button row:
+        // it caused excessive empty space whenever text was truncated.
+        int visibleHeight = Math.Max(1,
+            maxHeight - TailHeight - VerticalPadding);
         int min = 0, max = source.Length;
         while (min < max)
         {
@@ -86,8 +91,17 @@ internal static class CapriAnswerBubblePolicy
                 visibleHeight) min = middle;
             else max = middle - 1;
         }
-        return new Fit(new Size(maxWidth, maxHeight),
-            Fragment(source, min, latestDuringStream), true);
+        string visibleText = Fragment(source, min, latestDuringStream);
+        // Truncation can leave a partially empty reserved max-height box.
+        // Size to the actually rendered fragment, not to maxHeight, and
+        // preserve the same 8px bottom inset used by normal/expanded text.
+        int measuredHeight = Math.Max(0, measureHeight(
+            visibleText, maxWidth - HorizontalPadding));
+        int fittedHeight = Math.Clamp(
+            measuredHeight + VerticalPadding + TailHeight,
+            minHeight, maxHeight);
+        return new Fit(new Size(maxWidth, fittedHeight),
+            visibleText, true);
     }
 
     private static string Fragment(string text, int count, bool latest)
