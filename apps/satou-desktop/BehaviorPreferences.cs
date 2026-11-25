@@ -125,7 +125,8 @@ internal sealed record BehaviorPreferences(
     int TransitRibbonTwist = 55,
     int TransitRibbonCount = 6,
     int TransitRibbonFleckDensity = 60,
-    string TransitRibbonPreset = "balanced")
+    string TransitRibbonPreset = "balanced",
+    string CapriRecallLanding = "dock")
 {
     internal static BehaviorPreferences Default => new();
 
@@ -244,6 +245,7 @@ internal sealed record BehaviorPreferences(
         ExpressionMode is ("events" or "adaptive-preview") &&
         CapriPoseFamily.IsValid(CapriDesktopPose) &&
         CapriLipSync.IsValid(CapriMouthMode) &&
+        CapriDockSeatPolicy.ValidRecallLanding(CapriRecallLanding) &&
         DockTransitPolicy.ValidStyle(TransitCapriStyle) &&
         DockTransitPolicy.ValidStyle(TransitOtherStyle) &&
         DockTransitPolicy.ValidScope(TransitScope) &&
@@ -330,6 +332,7 @@ internal sealed record BehaviorPreferences(
                 "TransitRibbonCurve", "TransitRibbonJump", "TransitRibbonJitter",
                 "TransitRibbonTwist", "TransitRibbonCount",
                 "TransitRibbonFleckDensity", "TransitRibbonPreset",
+                "CapriRecallLanding",
                 "WalkEnabled", "WalkSpeedPx", "WalkDistancePx",
                 "WalkNativeFacing",
                 "SceneRandomEvents", "SceneRandomTeleport",
@@ -397,6 +400,7 @@ internal sealed record BehaviorPreferences(
                         "TransitSpeed" or "TransitIntensity" or
                         "TransitPrimaryColor" or "TransitSecondaryColor" or
                         "TransitLinePattern" or "TransitRibbonPreset" or
+                        "CapriRecallLanding" or
                         "WalkNativeFacing"))
                 {
                     if (property.Value.ValueKind != JsonValueKind.String)
@@ -417,6 +421,7 @@ internal sealed record BehaviorPreferences(
                             DockTransitPolicy.ValidColor(selected),
                         "TransitLinePattern" => DockTransitPolicy.ValidLinePattern(selected),
                         "TransitRibbonPreset" => selected is "soft" or "balanced" or "wild" or "custom",
+                        "CapriRecallLanding" => CapriDockSeatPolicy.ValidRecallLanding(selected),
                         "WalkNativeFacing" => selected is "right" or "left",
                         _ => false
                     };
@@ -495,6 +500,9 @@ internal sealed record BehaviorPreferences(
             }
             var parsed = JsonSerializer.Deserialize<BehaviorPreferences>(json);
             if (parsed == null) return Default;
+            // Recall landing was not present in older saved JSON.
+            if (!doc.RootElement.TryGetProperty("CapriRecallLanding", out _))
+                parsed = parsed with { CapriRecallLanding = Default.CapriRecallLanding };
             // Migrate V7.9.2 settings without resetting other user preferences.
             if (!doc.RootElement.TryGetProperty("TransitRibbonThickness", out _))
                 parsed = parsed with { TransitRibbonThickness = Default.TransitRibbonThickness };
