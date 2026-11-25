@@ -8,6 +8,13 @@ Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou 
 - `CapriChatPlacement.Answer`: right of avatar by default, left when right cannot fit, safely clamped; reserved for C4.
 - Geometry operates in screen pixels; no sprite animation state, tool access or audio code. Unit-like smoke tests cover edges.
 
+## C2.1 — Night City hover refinement (implemented; pending Windows visual QA)
+- **Default BELOW Capri** at **4px** from avatar bounds, centered. Moves ABOVE only when the lower working area (e.g. taskbar edge) lacks room; clamped horizontally to the active monitor.
+- **Compact 184×42px** panel, a segmented three-button dock motif with chamfered industrial silhouette, thin colored rails, metal contact markers and Night City low-contrast text. Hover changes only the button's fill and accent.
+- Palette is taken directly from `DockVisualStyle.ForTheme` matching the active `DockPreferences.Theme`. `capricorn` gives dark plum/magenta, `cyberchip` gives petrol/cyan. Other themes fall back to Capricorn for Capri-only Night City chrome. Changing the dock theme at runtime recreates the hover bar.
+- The toolbar continues to own **no transcript, mic recorder, tool execution, or permission logic**. Keep existing C2 idle timeout, owner/topmost semantics and interaction guards.
+- The pure placement smoke test covers normal/default, top edge, bottom/taskbar edge and right edge.
+
 ## C2 — quick actions (first iteration implemented)
 - `CapriHoverBar`: separate rounded Night City panel with non-activating window semantics; buttons for Chat / All / Mic.
 - `AvatarForm.TickCapriHover`: hover detection and repositioning at 120ms cadence, default hide 2 seconds after pointer leaves avatar and bar. Automatically hides during drag, teleport, menus, settings and avatar hidden.
