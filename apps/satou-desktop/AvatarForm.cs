@@ -102,6 +102,7 @@ public sealed class AvatarForm : Form
     private bool closing;
     private ChatPanel? chatPanel;
     private CapriHoverBar? capriHoverBar;
+    private CapriQuickComposer? capriComposer;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
     private SettingsForm? settingsPanel;
@@ -450,6 +451,7 @@ public sealed class AvatarForm : Form
             capriHoverTimer.Stop();
             capriHoverTimer.Dispose();
             capriHoverBar?.Dispose();
+            capriComposer?.Dispose();
             windowFollowTimer.Dispose();
             animation.Dispose();
             dock?.Dispose();
@@ -496,6 +498,14 @@ public sealed class AvatarForm : Form
     private void TickCapriHover()
     {
         if (closing || IsDisposed || !IsHandleCreated) return;
+        if (capriComposer is { Visible: true })
+        {
+            if (capriHoverBar?.Visible == true) capriHoverBar.Hide();
+            if (Visible && !dragging && sceneTeleportStartedAt < 0)
+                capriComposer.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
+            else capriComposer.Hide();
+            return;
+        }
         bool eligible = packId == "capri-desktop" && Visible &&
             !dragging && Opacity > 0.1 && !transit.Active &&
             !dockExit.Active && sceneTeleportStartedAt < 0 &&
@@ -538,6 +548,41 @@ public sealed class AvatarForm : Form
         // Python owns F9 voice recording. Never synthesize OS keypresses.
         ShowSurfaceHint("Mic: gunakan F9 di terminal Satou (bridge tombol menyusul).");
         capriHoverBar?.Hide();
+    }
+
+    private bool SubmitCapriQuick(string message)
+    {
+        if (chatPanel == null || chatPanel.IsDisposed) return false;
+        chatPanel.ShowNear(this, owner: dock);
+        bool accepted = chatPanel.TrySubmitQuick(message);
+        if (accepted) TriggerVisual("chat.opened");
+        return accepted;
+    }
+
+    private void OpenCapriSlash()
+    {
+        if (chatPanel == null || chatPanel.IsDisposed) return;
+        chatPanel.ShowNear(this, owner: dock);
+        chatPanel.OpenToolPaletteFromRadial();
+        capriComposer?.Hide();
+    }
+
+    private void OpenCapriQuickInput()
+    {
+        if (chatPanel == null || chatPanel.IsDisposed) return;
+        if (capriComposer == null || capriComposer.IsDisposed)
+            capriComposer = new CapriQuickComposer(
+                SubmitCapriQuick, OpenCapriSlash, dockPrefs.Theme,
+                chatPanel.Preferences.ComposerHideSeconds);
+        if (capriComposer.Visible)
+        {
+            capriComposer.Hide();
+            return;
+        }
+        capriHoverBar?.Hide();
+        capriComposer.UpdateTimeout(chatPanel.Preferences.ComposerHideSeconds);
+        capriComposer.ShowNear(HoverVisualBounds(),
+            Screen.FromControl(this).WorkingArea, (Form?)dock ?? this);
     }
 
     private void OpenChatPanel()
@@ -585,10 +630,11 @@ public sealed class AvatarForm : Form
         dockPrefs = dock?.Apply(value) ?? value;
         if (previousHoverTheme != dockPrefs.Theme)
         {
-            // Recreate at the next hover tick with the new dock palette;
-            // never keep stale blue/magenta accents after a theme change.
+            // Both Night City surfaces use the same current dock palette.
             capriHoverBar?.Dispose();
             capriHoverBar = null;
+            capriComposer?.Dispose();
+            capriComposer = null;
         }
         if (wasDocked) Location = HomeLocation();
         else if (sceneOnDock) FollowDockSeat();
@@ -4533,7 +4579,11 @@ public sealed class AvatarForm : Form
             if (rightHeld) radialMenu?.Complete(Control.MousePosition);
             rightPending = false;
             rightHeld = false;
-            if (shortClick) OpenChatPanel();
+            if (shortClick)
+            {
+                if (packId == "capri-desktop") OpenCapriQuickInput();
+                else OpenChatPanel();
+            }
             return;
         }
         if (e.Button == MouseButtons.Left)
