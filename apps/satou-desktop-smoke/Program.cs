@@ -517,6 +517,29 @@ Verify(secondaryWorkArea.Contains(
        secondaryAnswer.Tail == CapriBubbleTail.Down,
        "C6.1 negative-origin monitor keeps hover and answer on the same screen");
 
+// S15-C6.2: All Chat is an answer-only VIEW of the existing turns,
+// never a second transcript. Failed/empty replies do not become pages.
+var answerPages = CapriAnswerHistoryPolicy.AnswerIndexes(
+    new[] { false, true, false, true, true, false });
+Verify(answerPages.SequenceEqual(new[] { 1, 3, 4 }) &&
+       CapriAnswerHistoryPolicy.SelectLatest(answerPages) == 4 &&
+       CapriAnswerHistoryPolicy.Page(answerPages, 4) == 3,
+       "C6.2 read-only answer history skips unanswered turns and opens latest");
+Verify(CapriAnswerHistoryPolicy.Move(answerPages, 4, -1) == 3 &&
+       CapriAnswerHistoryPolicy.Move(answerPages, 3, -1) == 1 &&
+       CapriAnswerHistoryPolicy.Move(answerPages, 1, -1) == 1 &&
+       CapriAnswerHistoryPolicy.Move(answerPages, 1, 1) == 3 &&
+       CapriAnswerHistoryPolicy.Move(answerPages, 4, 1) == 4 &&
+       CapriAnswerHistoryPolicy.Move(answerPages, -1, 0) == 4,
+       "C6.2 previous and next clamp to answer boundaries without changing source turns");
+var emptyAnswerPages = CapriAnswerHistoryPolicy.AnswerIndexes(
+    new[] { false, false });
+Verify(emptyAnswerPages.Length == 0 &&
+       CapriAnswerHistoryPolicy.SelectLatest(emptyAnswerPages) == -1 &&
+       CapriAnswerHistoryPolicy.Move(emptyAnswerPages, -1, 1) == -1 &&
+       CapriAnswerHistoryPolicy.Page(emptyAnswerPages, -1) == 0,
+       "C6.2 answer-only history has a safe empty state");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
