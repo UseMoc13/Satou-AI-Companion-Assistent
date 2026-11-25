@@ -1756,6 +1756,43 @@ try
         CapriRibbonsFx.TravelProgress(0f) == 0f &&
         CapriRibbonsFx.TravelProgress(1f) == 1f,
         "Capri Ribbons settings, persistence, timing and overlay padding");
+    // V7.9.4: recall landing is opt-in and survives restart.
+    var floatingRecall = fxDefaults with { CapriRecallLanding = "floating" };
+    var dockSeatRecall = fxDefaults with { CapriRecallLanding = "dock-seat" };
+    Verify(fxDefaults.CapriRecallLanding == "normal" &&
+        floatingRecall.Valid && dockSeatRecall.Valid &&
+        !((fxDefaults with { CapriRecallLanding = "invalid" }).Valid),
+        "recall landing defaults to old gravity and validates both new modes");
+    Verify(BehaviorPreferences.Save(root, dockSeatRecall) &&
+        BehaviorPreferences.Load(root) == dockSeatRecall &&
+        BehaviorPreferences.Save(root, floatingRecall) &&
+        BehaviorPreferences.Load(root) == floatingRecall,
+        "floating and dock seat settings persist across restart");
+    var recallSeatBounds = new Rectangle(500, 680, 240, 64);
+    var recallScreen = new Rectangle(0, 0, 1920, 1080);
+    var recallAvatar = new Size(240, 320);
+    int localSeat = recallSeatBounds.Width / 2;
+    Verify(CapriDockSeatPolicy.TryFollow(recallSeatBounds, recallScreen,
+        recallAvatar, 240, localSeat, out var initialRecallSeat) &&
+        initialRecallSeat.X + recallAvatar.Width / 2 ==
+            recallSeatBounds.Left + localSeat &&
+        CapriDockSeatPolicy.TryFollow(
+            new Rectangle(710, 620, 240, 64), recallScreen,
+            recallAvatar, 240, localSeat, out var movedRecallSeat) &&
+        movedRecallSeat.X - initialRecallSeat.X == 210 &&
+        movedRecallSeat.Y - initialRecallSeat.Y == -60 &&
+        !CapriDockSeatPolicy.TryFollow(new Rectangle(500, 680, 8, 5),
+            recallScreen, recallAvatar, 240, 4, out _),
+        "recall dock seat anchors to dock and rejects unsupported small docks");
+    var recallGravity = new CapriGravityMotion();
+    recallGravity.BeginFall(100);
+    recallGravity.LockFloating();
+    Verify(recallGravity.Floating && !recallGravity.Falling,
+        "recall floating mode locks gravity instead of immediately falling");
+    recallGravity.Land();
+    Verify(!recallGravity.Floating && !recallGravity.Falling,
+        "recall dock seat terminates fall and floating lock");
+
     // V7.9.3: all user controls survive persistence and preset changes.
     var softRibbon = ribbonsPrefs.WithRibbonPreset("soft");
     var wildRibbon = ribbonsPrefs.WithRibbonPreset("wild");
