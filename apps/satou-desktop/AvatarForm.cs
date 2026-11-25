@@ -4260,49 +4260,56 @@ public sealed class AvatarForm : Form
                 now - reactionStartedAt, avatarHeight));
         }
 
-        // V7.7: real local form.png is the transformation silhouette,
-        // other/disapires.png is the extra slash layer. No arrival.png
-        // or recall.png dependency. The second half reuses the same
-        // source strip in reverse; residual form draws behind idle/perch.
+        // V7.7.1: split the two *sliced sprite sheets* into separate
+        // passes: disapires.png BEHIND Capri; form.png IN FRONT of Capri.
+        // Do not set painted=true for an effect, otherwise the real avatar
+        // and its native perch/idle sprite would be skipped entirely.
         bool painted = false;
-        if (packId == "capri-desktop" &&
-            teleportEffects is { Available: true } effect)
+        CapriTeleportEffects? paintFx = packId == "capri-desktop" &&
+            teleportEffects is { Available: true } ? teleportEffects : null;
+        bool fxTransition = false, fxEntering = false;
+        float fxProgress = 0f;
+        long fxAfterAge = -1;
+        if (paintFx != null)
         {
+            if (sceneTeleportStartedAt >= 0 && sceneTeleportStyle != "off")
+            {
+                long elapsed = Math.Max(0L, now - sceneTeleportStartedAt);
+                int duration = Math.Max(1, sceneTeleportDurationMs);
+                int half = Math.Max(1, duration / 2);
+                fxTransition = true;
+                fxEntering = elapsed >= half;
+                fxProgress = fxEntering
+                    ? Math.Clamp((elapsed - half) /
+                        (float)Math.Max(1, duration - half), 0f, 1f)
+                    : Math.Clamp(elapsed / (float)half, 0f, 1f);
+            }
+            else if (transit.Active)
+            {
+                fxTransition = true;
+                fxEntering = transit.Current is
+                    DockTransitSequence.Stage.SummonIn or
+                    DockTransitSequence.Stage.RecallIn;
+                fxProgress = transit.Progress(now);
+            }
+            else if (teleportAfterglowStartedAt >= 0)
+                fxAfterAge = Math.Max(0, now - teleportAfterglowStartedAt);
             try
             {
-                if (sceneTeleportStartedAt >= 0 && sceneTeleportStyle != "off")
-                {
-                    long elapsed = Math.Max(0L, now - sceneTeleportStartedAt);
-                    int duration = Math.Max(1, sceneTeleportDurationMs);
-                    int half = Math.Max(1, duration / 2);
-                    bool arriving = elapsed >= half;
-                    float t = arriving
-                        ? Math.Clamp((elapsed - half) /
-                            (float)Math.Max(1, duration - half), 0f, 1f)
-                        : Math.Clamp(elapsed / (float)half, 0f, 1f);
-                    painted = effect.DrawTransition(g, t, arriving,
+                if (fxTransition)
+                    paintFx.DrawTransitionBack(g, fxProgress, fxEntering,
                         avatarHeight, Width, Height);
-                }
-                else if (transit.Active)
-                {
-                    bool entering = transit.Current is
-                        DockTransitSequence.Stage.SummonIn or
-                        DockTransitSequence.Stage.RecallIn;
-                    painted = effect.DrawTransition(g,
-                        transit.Progress(now), entering,
-                        avatarHeight, Width, Height);
-                }
-                else if (teleportAfterglowStartedAt >= 0)
-                    effect.DrawAfterglow(g,
-                        Math.Max(0, now - teleportAfterglowStartedAt),
+                else if (fxAfterAge >= 0)
+                    paintFx.DrawAfterglowBack(g, fxAfterAge,
                         avatarHeight, Width, Height);
             }
             catch (Exception ex) when (ex is ArgumentException or
                 InvalidOperationException or OutOfMemoryException or
                 System.Runtime.InteropServices.ExternalException)
             {
-                // User artwork must never stop Satou's voice or GUI.
-                painted = false;
+                // Malformed optional art must not stop native avatar paint.
+                fxTransition = false;
+                fxAfterAge = -1;
             }
         }
 
@@ -4706,6 +4713,27 @@ public sealed class AvatarForm : Form
             }
             g.Restore(saved);
         }
+        }
+        // Foreground pass: form.png is drawn AFTER the complete native
+        // Capri sprite (idle, perch, blink, mouth, drag, etc.). It stays in
+        // front during both teleport directions and the reverse afterglow.
+        if (paintFx != null && (fxTransition || fxAfterAge >= 0))
+        {
+            try
+            {
+                if (fxTransition)
+                    paintFx.DrawTransitionFront(g, fxProgress, fxEntering,
+                        avatarHeight, Width, Height);
+                else
+                    paintFx.DrawAfterglowFront(g, fxAfterAge,
+                        avatarHeight, Width, Height);
+            }
+            catch (Exception ex) when (ex is ArgumentException or
+                InvalidOperationException or OutOfMemoryException or
+                System.Runtime.InteropServices.ExternalException)
+            {
+                // A broken form sheet never prevents Capri from rendering.
+            }
         }
         if (playfulPaint != null) g.Restore(playfulPaint);
         if (idleSwayPaint != null) g.Restore(idleSwayPaint);
