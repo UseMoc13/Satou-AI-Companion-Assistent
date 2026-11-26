@@ -1,3 +1,5 @@
+> **Newer follow-up (2026-11-26):** Owner Windows G6.3B.1 **89/89 mock tests** passed, two live camera sessions delivered **45 + 44 bounded cursor moves**, zero clicks, but the second ended as `tracking_lost` with **136/136 detected_hand_frames**. G6.3B.2 fixes a likely invalid classification (`hand_too_small` was reported as loss) under **owner-QA pending** branch `feature/c16-gesture-g6-3b-2-tracking-state-audit`. [Audit and tests](C16_GESTURE_G6_3B2_TRACKING_STATE_AUDIT.md). Earlier motion QA is only a *partial* acceptance; never claim fully stable mouse control.
+
 # C16-G6.3B.1 — Camera startup grace and tracking reacquisition fix
 
 **Date:** 2026-11-26  
