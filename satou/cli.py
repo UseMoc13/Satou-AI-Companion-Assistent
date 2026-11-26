@@ -75,6 +75,15 @@ def handle_command(command: str, ai: Assistant) -> bool:
         for line in local_health_lines(probe_local_qwen(s.ollama_url)):
             print(line)
         return True
+    if command == "/s16-local-inference":
+        # Explicit trusted typed terminal request, one local Qwen call only.
+        from satou.core.local_qwen_inference_s16 import (
+            run_local_inference, safe_inference_report,
+        )
+        print("[S16-A6] Memeriksa Qwen lokal dengan satu prompt sintetis...")
+        for line in safe_inference_report(run_local_inference(s.ollama_url)):
+            print(line)
+        return True
     if command in {'/quit', '/exit'}:
         return False
     if not getattr(s, "assistant_enabled", True):
@@ -92,6 +101,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /s16-fallback-audit (simulasi offline 429/timeout/no-key),')
         print('         /s16-runtime-audit (status adaptor mock A4, tanpa aktivasi),')
         print('         /s16-local-check (GET daftar model Ollama lokal, read-only),')
+        print('         /s16-local-inference (1 uji Qwen lokal, prompt sintetis),')
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
