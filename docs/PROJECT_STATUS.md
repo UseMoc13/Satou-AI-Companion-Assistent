@@ -1,3 +1,11 @@
+## C16-G15.1 — Cross-chat GitHub reconciliation (2026-11-27; DOCUMENTATION ONLY, WINDOWS QA PENDING)
+
+**Continue on** `feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`. The current branch inherits S15 C6.13 Capri Night City Chat/All Chat/voice and G15 Gesture Control. The detailed code-level preview identity and launch recovery is already implemented in G15.1; this handoff updates documentation **only** and is not a new Windows test or a new Mic fix. Follow **[C16 G15.1 cross-chat handoff](C16_G151_CROSS_CHAT_HANDOFF_20261127.md)** for the up-to-date safe checkout commands, baseline/checkpoint refs, source-of-truth warning about the legacy uploaded ZIP, and the *separate* visual/voice/Gesture acceptance gates.
+
+**Still pending:** G15.1 on-device Python offline tests, desktop smoke (.NET build), visual Night City Chat/All Chat and Capri Gesture Settings, and real Python-managed Capri Mic/voice.ready. The prior **617/617 Python** and **640/640 desktop smoke** PASS apply to G15, not to G15.1. G14.4 `cursor_move_failed`/`manual_pointer_takeover` still require independent follow-up. Never reset to S15, erase owner's untracked files, or treat bare `dotnet run` as a Mic session.
+
+---
+
 ## C16-G15.1 — Restore Capri Night City preview identity, Gesture Settings and correct Mic launch (2026-11-27; Windows QA PENDING)
 
 **Active recovery branch:** `feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`, based on owner-verified G15 `feature/c16-g15-capri-gesture-settings-controller`. The user reported missing **Gesture Control**, old-looking **Chat / All Chat**, and inactive Mic after launching the **bare desktop dotnet preview** instead of the Capri Python-managed voice entrypoint.
