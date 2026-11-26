@@ -192,3 +192,8 @@ Following owner **104/104 passing G5.2 mocks** (no second live writing), accepte
 ### G6 synthetic gesture owner QA accepted (2026-11-26)
 
 User Windows: G6 **26/26 mock tests**, synthetic **9 frames / 2 click previews / 0 physical clicks**, camera/PC/cloud all OFF. G1 control regression listed 11 passing individual tests but provided excerpt cut off before final `OK`. Accepted checkpoint `checkpoint/c16-gesture-g6-offline-qa-20261126`. Next `G6.1` camera preview is a distinct optional stage that requires explicit consent and an independently installed local MediaPipe/OpenCV environment; no OS cursor or click actions allowed.
+
+
+### G6.1 opt-in local camera preview (2026-11-26)
+
+G6 accepted owner synthetic 26/26 + 9 frames/2 preview clicks/0 physical input, checkpoint `checkpoint/c16-gesture-g6-offline-qa-20261126`. G6.1 branch `feature/c16-gesture-g6-1-local-camera-preview` adds optional local MediaPipe Hand Landmarker (VIDEO) + OpenCV, exact CLI camera consent, fixed model under ignored workspace, bounded 45s and ESC/Q/X stop, no native mouse click/move or cloud. 29 mock tests. **Owner Windows G6.1 tests and camera preview PENDING.** Process-local lease cannot yet arbitrate independent PC process, therefore close existing PC Control before camera preview. [G6.1 instructions](C16_GESTURE_G6_1_CAMERA_PREVIEW.md).
