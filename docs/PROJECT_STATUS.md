@@ -1,3 +1,20 @@
+## C16-PC-G4 — Owner Windows read-only eligibility QA accepted (2026-11-26)
+
+Owner Windows **30/30** G4 `unittest` checks passed and **16/16** G3 regression checks passed after commit `23d6831`. The user then opened one Notepad and explicitly entered `SETUJU` for the read-only inspection, which returned:
+
+```text
+[C16-PC-G4] review_only_candidate; eligible=true; windows=1; candidates=1.
+[C16-PC-G4] eligibility bukan izin menulis. Tidak ada aksi PC yang dieksekusi.
+```
+
+**Decision:** G4 is accepted **only as a manually consented, read-only candidate eligibility check**. The output proves the code found a single candidate and obtained an explicit empty string through the implemented value review path. It does **not** independently prove that a *live* editor read was used (Agent Desktop `get` may fall back to saved snapshot data), that the editor remains empty later, that `SetValue` works, or that a PC mutation is safe. No actual PC mutation, automated tool invocation from Capri, screenshot, cloud API, or gesture input was performed. No new G4 code changes were needed after the owner's latest log.
+
+**Recovery checkpoint:** `checkpoint/c16-pc-g4-readonly-qa-20261126` created from the final documentation commit, preserving G1/G2/G3 checkpoint refs. Keep owner untracked local backups and scratch data untouched.
+
+**Next gated decision:** A *separate G5 feature branch* should test a single deterministic, synthetic, manually approved Notepad action with fresh target identity and value checks, a clear cancel and post-action verification path. Do not rely on the G4 result as a reusable permission ticket. If the bounded G5 spike cannot show safe editing, change the action strategy or back-end instead of weakening guards / endlessly adding compatibility patches.
+
+---
+
 ## C16-PC-G4 — Notepad UIA value-read compatibility audit (2026-11-26; Windows rerun pending)
 
 **Owner evidence:** Following the strict app/window-id fix, Windows G4 **22/22 tests passed**, G3 regression **16/16 passed**. One-time consented Notepad read-only review returned **`editor_value_unavailable; eligible=false; windows=1; candidates=1`**. It identified one candidate editor, **but did not prove empty content**. No PC mutation occurred.
