@@ -2,7 +2,8 @@
 
 No camera acquisition or desktop action on import. The G14 local runtime
 owns this cursor only AFTER an exact, per-session typed consent. Uses
-SendInput for LEFTDOWN/LEFTUP/RIGHTDOWN/RIGHTUP only, no keyboard.
+SendInput for LEFTDOWN/LEFTUP/RIGHTDOWN/RIGHTUP and bounded WHEEL/HWHEEL
+scrolls only, never keyboard.
 Fail-safe attempts an UP on any failed partial button injection.
 """
 from __future__ import annotations
@@ -136,3 +137,28 @@ class GestureWindowsCursor(FingerWindowsCursor):
 
     def click_right(self) -> bool:
         return self._single_click(0x0008, 0x0010)
+
+    def scroll_wheel(self, direction: str) -> bool:
+        """One bounded Windows wheel tick, vertical or horizontal.
+
+        Scrolls under the current Windows cursor without moving it; the
+        trusted G14.3 gate provides direction only, never arbitrary data.
+        """
+        if type(direction) is not str or direction not in (
+                "up", "down", "left", "right"):
+            return False
+        if self._held or getattr(self, "_held_right", False):
+            return False
+        # Positive WHEEL = up; positive HWHEEL = right on Windows.
+        flag = 0x0800 if direction in ("up", "down") else 0x1000
+        delta = 120 if direction in ("up", "right") else -120
+        # Windows MOUSEINPUT.mouseData is DWORD; signed wheel delta must
+        # be represented in 32-bit two's complement.
+        data = ctypes.c_uint32(delta).value
+        entry = _Input(0, _MouseInput(0, 0, data, flag, 0, 0))
+        try:
+            return self._api.SendInput(
+                1, ctypes.byref(entry), ctypes.sizeof(_Input)) == 1
+        except (OSError, TypeError, ValueError, AttributeError):
+            return False
+
