@@ -1,3 +1,13 @@
+## C16-PC-G2 — Agent Desktop read-only Notepad observation (2026-11-26; owner Windows QA pending)
+
+**Branch:** `feature/c16-pc-g2-agent-desktop-observe`; accepted immutable-by-convention recovery branch: `checkpoint/c16-pc-g1-qa-20261126`. Owner-provided Windows QA validates P1a: **11/11 G1**, **8/9 C16-1 with symlink skipped**, **92/92 S16**, **.NET build success** (pre-existing CS0649), **desktop smoke 625/0**. These are G1 tests, not proof of G2 or live mic/camera/desktop acceptance.
+
+**Implemented on G2:** new optional `satou/control/agent_desktop_observer_c16.py` with PC-lease-gated, Notepad-only `list-windows` / `snapshot` CLI calls, explicit per-invocation `SETUJU`, fixed no-shell argv, bounded JSON, constant-only counts/reasons and no raw UI text logging. Added **14 offline mock tests** in `tests/test_c16_pc_g2_agent_desktop_observer.py` to exercise denial, revocation, sanitized failure and strict target scope. Full instructions and known focus risk in [C16-PC-G2 observation](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md).
+
+**Pending:** Owner Windows G2 test execution and local Agent Desktop installation/observation. No real `click`, `type`, screenshot, browser, webcam, AI planner, S16 cloud route, Capri runtime/voice/chat/UI or desktop launch integration is activated. The G1 owner working tree contained untracked backup and scratch data: **never clean/reset/stage them indiscriminately**. G2 rollback: return to `checkpoint/c16-pc-g1-qa-20261126` once local changes are protected.
+
+---
+
 ## C16-PC-G1 — Exclusive PC/Gesture control foundation (2026-11-26; owner automated Windows QA accepted)
 
 **Branch:** `feature/c16-pc-g1-control-foundation`; parent `feature/c16-1-capri-runtime-chat-audit`. Owner reprioritized Capri for **two real capabilities**: PC Control with Vercel Agent Desktop and camera gesture via MediaPipe/OpenCV. **Exclusive modes only**; optional cloud models, Windows-MCP and UFO2 are deferred. See [C16 PC/Gesture roadmap](C16_PC_GESTURE_ROADMAP.md).
