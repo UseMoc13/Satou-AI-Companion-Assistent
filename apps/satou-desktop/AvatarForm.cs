@@ -4574,6 +4574,16 @@ public sealed class AvatarForm : Form
                 BeginInvoke((Action)(() => {
                     if (closing || IsDisposed) return;
                     string previousVoicePhase = voicePhase;
+                    if (value == "recording" && previousVoicePhase != "recording" &&
+                        !guiMicCaptureActive)
+                    {
+                        // This was keyboard F9, not our Mic-button session.
+                        // Never let a stale no-speech GUI timeout suppress its
+                        // normal full-Chat auto-open behavior.
+                        guiMicBubblePending = false;
+                        guiMicQuestionAccepted = false;
+                        guiMicIdleAt = -1;
+                    }
                     if (voicePhase != value)
                     {
                         phaseStartedAt = Environment.TickCount64;
