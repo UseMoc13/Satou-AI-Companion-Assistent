@@ -80,3 +80,23 @@ Expected safe reasons include `emergency_f12`, `user_stop`, `session_limit`, `mo
 This G6.3B.4.6 branch records evidence only. No runtime changes, auto-launch, cloud access, global gesture enable, or Capri integration. Once owner reports physical results, choose whether to accept this isolated opt-in move-only experiment, perform a targeted mock fix for an observed regression, or proceed to **G7 cross-process arbitration** before integrating gesture with the assistant UI.
 
 NEVER run `git clean`, `git reset --hard` or `git add -A`; retain .env backups, models, virtual environments, benchmark artefacts and all other untracked owner files. To recover prior verified code use `checkpoint/c16-gesture-g6-3b-4-5-132-mock-qa-20261126` (checkpoint branch created from same G6.3B.4.5 state; documented Windows 132/132).
+
+
+## Owner Windows results — 2026-11-26
+
+**Regression gate PASSED.** On this branch, the owner ran the four previously pending suites: G6.3B.3 6/6; G6.3A 26/26; G6.2 27/27; G6 26/26 = **85/85**. Together with 132/132 owner-verified tests on the same runtime code in G6.3B.4.5 (the G6.3B.4.6 branch adds documentation only), the complete nine-suite target is **217/217 PASS**, across the two reports; not one simultaneous unified invocation.
+
+**Physical sessions observed for the new `--finger-move-prearm` path:**
+
+| Trial | Consent | Result | Frames | Cursor moves | Detected/open frames | No-hand frames | Reported clicks |
+| --- | --- | --- | ---: | ---: | --- | ---: | ---: |
+| 1 | exact phrase accepted | `move_limit` | 84 | 45 | 53 / 53 | 28 | 0 |
+| 2 | absent / cancelled | camera OFF, mouse OFF | — | 0 | — | — | — |
+| 3 | exact phrase accepted | `hand_not_found` | 107 | 0 | 0 / 0 | 104 | 0 |
+| 4 | exact phrase accepted | `move_limit` | 100 | 45 | 85 / 83 | 12 | 0 |
+
+Summary: **90 move calls** in two successful bounded live movement trials, another valid hand-not-found stop with zero moves, and one properly rejected/cancelled consent. All three approved live trials report clicks=0 and cloud=OFF. **No first-frame `manual_pointer_takeover` was observed** in these specific pre-arm trials, which supports but does not fully prove the fix for the prior intermittent startup false positive. Camera device and MediaPipe appeared functional under these runs; no per-frame visual smoothness or directional accuracy evidence was supplied.
+
+**Acceptance disposition: PARTIAL NATIVE ACCEPTANCE.** Offline regression 217/217 PASSED, bounded pre-arm real movement observed twice, zero-click and consent cancel paths observed. Still PENDING: operator's qualitative response on jitter/direction, **physical F12 during new pre-arm mode** (old mode F12 previously passed but does not substitute), and **intentional mouse takeover AFTER the gate has armed**. Manual takeover DURING the new pre-arm phase intentionally restarts stability rather than necessarily stopping; explain this before physical tests. Cross-process arbiter G7 remains pending. No runtime code modified when recording these observations.
+
+Next safest test order: (1) one separately consented `--finger-move-prearm` session pressing physical F12 deliberately during warmup or active movement, confirm `emergency_f12`; (2) only if F12 passes, a separate consented session with deliberate mouse movement AFTER visible active hand motion, confirm `manual_pointer_takeover`; never automate either test, never autofill consent, and never test with sensitive windows or another cursor controller active. If F12 fails, stop. Do not increase caps/tolerance or release automatic Capri integration on current evidence.
