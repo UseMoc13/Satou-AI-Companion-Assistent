@@ -43,6 +43,14 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if handle_groq_command(command, ai):
         return True
     s = ai.settings
+    if command == "/s16-readiness":
+        # Pure diagnostics; only check the presence of a key, never its value.
+        # This cannot activate Groq or upload conversation context.
+        import os
+        from satou.core.dual_mode_readiness_s16 import handle_readiness_command
+        return handle_readiness_command(
+            command, s,
+            groq_key_present=bool(os.environ.get("GROQ_API_KEY")))
     if command in {'/quit', '/exit'}:
         return False
     if not getattr(s, "assistant_enabled", True):
@@ -55,6 +63,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /mode-preview [status|assistant|companion] (opt-in, hanya simulasi),')
         print('         /dual-mode [status|assistant|companion|off], /dual-help TEKS (opt-in chat lokal),')
         print('         /groq-mode [on|off|reset|status] (Groq, Qwen-only, atau legacy),')
+        print('         /s16-readiness (audit lokal, tidak mengganti model atau mengirim data),')
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
