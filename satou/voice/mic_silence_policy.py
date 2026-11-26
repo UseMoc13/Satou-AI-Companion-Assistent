@@ -126,10 +126,17 @@ class MicSilencePolicy:
         self.acoustic_levels.append(rms)
         if len(self.acoustic_levels) > 6:
             self.acoustic_levels.pop(0)
-        if len(self.acoustic_levels) >= 3 and (
-            max(self.acoustic_levels) /
-            max(1, min(self.acoustic_levels)) >= MIN_ACOUSTIC_MODULATION
-        ):
+        # One slammed door / a single motor-on transient can create a
+        # large max/min ratio without being a spoken phrase. Require at
+        # least THREE separate adjacent energy changes in recent frames.
+        # Speech has a syllabic envelope; constant fan/hiss normally does not.
+        changes = sum(
+            1 for before, after in zip(
+                self.acoustic_levels, self.acoustic_levels[1:])
+            if max(before, after) / max(1, min(before, after))
+            >= MIN_ACOUSTIC_MODULATION
+        )
+        if changes >= 3:
             self.acoustic_evidence = True
             self.last_acoustic_at = now
 
