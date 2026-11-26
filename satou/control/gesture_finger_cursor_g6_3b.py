@@ -76,8 +76,11 @@ def run_finger_session(*, control: ExclusiveControl,
                        status_observer: LocalGestureStatusObserver | None = None,
                        extended_enabled: bool = False,
                        ) -> FingerSessionResult:
-    """Camera frames drive at most 12px/frame and 120px from cursor start.
+    """Camera frames drive at most 12px/frame, with a session-specific radius.
 
+    G11 extended opt-in uses a larger local radius and keeps camera open
+    while a hand is absent, but cursor movement stays frozen until a new
+    valid open-hand anchor. A hard ten-minute stop is retained.
     On camera tracking loss, pinch or middle-hand state, cursor never moves.
     Stop on F12, physical button, manual pointer takeover, time/frame/move cap,
     revoked GESTURE lease, camera failure, ESC/Q, or closed preview.
@@ -365,7 +368,13 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("[C16-G6.3B] 12 detik / 400 frame / 45 gerakan; "
               "max 12px/frame, 120px dari awal.")
-    print("[C16-G6.3B] Tunggu tangan terdeteksi (3.5s), dropout sementara (1.2s) = PAUSE, tanpa gerakan.")
+    if extended_enabled:
+        print("[C16-G11] Tangan hilang = PAUSE, cursor TIDAK bergerak; "
+              "tangan muncul kembali harus arm ulang. "
+              "Bisa tunggu F12 atau batas failsafe 10 menit.")
+    else:
+        print("[C16-G6.3B] Tunggu tangan terdeteksi (3.5s), "
+              "dropout sementara (1.2s) = PAUSE, tanpa gerakan.")
     print("[C16-G6.3B] HANYA gerakan telunjuk ketika tangan terbuka; cubitan TIDAK mengklik.")
     print("[C16-G6.3B] F12, ESC/Q atau geser mouse manual untuk STOP; jangan tahan tombol mouse.")
     print("[C16-G6.3B] Tutup proses PC Control lain sebelum eksperimen ini; proses belum terkunci global.")
