@@ -1,3 +1,5 @@
+> **New owner QA follow-up (2026-11-26):** 44 gate mocks had 1 failed expectation (frame gap >700ms), 32 camera mocks had 1 failed expectation (fingertip coordinates clipped at right edge). Real camera sessions reported 45, 0 (manual takeover), 45 bounded mouse moves, with 0 physical clicks. The *test-only* corrective branch is `feature/c16-gesture-g6-3b-2-1-test-fixture-alignment`; 77 G6.3B mocks are pending rerun. [Read fixture QA](C16_GESTURE_G6_3B21_TEST_FIXTURE_QA.md). Existing G6.3B.2 source is preserved at `checkpoint/c16-gesture-g6-3b-2-two-mock-fail-audit-20261126`.
+
 # C16-G6.3B.2 — Differentiate visible-but-unreliable hand from actual tracking loss
 
 **Date:** 2026-11-26
