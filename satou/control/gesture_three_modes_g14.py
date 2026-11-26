@@ -42,7 +42,10 @@ DEADZONE = 0.0025
 PALM_MOTION_DEADZONE = 0.0012
 SMOOTH_ALPHA_MIN = 0.30
 SMOOTH_ALPHA_MAX = 0.82
-SCROLL_DISPLACEMENT = 0.018
+SCROLL_DISPLACEMENT = 0.014
+# Wider dominant-axis acceptance for natural wrist movement.
+# An ambiguous 45-degree diagonal still produces no input.
+SCROLL_AXIS_DOMINANCE = 1.10
 SCROLL_RETURN_ZONE = 0.008
 SCROLL_INTERVAL_MS = 85
 SCROLL_MAX_PER_SESSION = 100
@@ -134,6 +137,13 @@ class ThreeGestureGate:
         self.scroll_last_ms = None
         self.scroll_last_direction = None
         self.finished = False
+        # G17: bounded non-sensitive counters, no landmarks or coordinates.
+        self.move_denied = 0
+        self.move_readback_mismatch = 0
+        self.move_os_adjusted = 0
+        self.takeover_detected = 0
+        self.scroll_attempted = 0
+        self.scroll_denied = 0
 
     @staticmethod
     def _inside(b: ScreenRect, p: tuple[int, int]) -> bool:
@@ -184,9 +194,12 @@ class ThreeGestureGate:
         position = self.cursor.position()
         if (type(position) is not tuple or len(position) != 2
                 or any(type(x) is not int for x in position)
-                or not self._inside(self.bounds, position)
-                or math.hypot(position[0] - self.expected[0],
-                              position[1] - self.expected[1]) > TAKEOVER_PX):
+                or not self._inside(self.bounds, position)):
+            # Invalid native cursor state is not proof of physical takeover.
+            return "cursor_position_unavailable"
+        if math.hypot(position[0] - self.expected[0],
+                      position[1] - self.expected[1]) > TAKEOVER_PX:
+            self.takeover_detected += 1
             return "manual_pointer_takeover"
         return None
 
@@ -237,9 +250,9 @@ class ThreeGestureGate:
             return "scroll_session_cap"
         # Dominant axis avoids unintended diagonal scroll. Camera frame is
         # mirrored by the runtime before landmarks are classified.
-        if abs(dy) >= abs(dx) * 1.2:
+        if abs(dy) >= abs(dx) * SCROLL_AXIS_DOMINANCE:
             direction = "up" if dy < 0 else "down"
-        elif abs(dx) >= abs(dy) * 1.2:
+        elif abs(dx) >= abs(dy) * SCROLL_AXIS_DOMINANCE:
             direction = "left" if dx < 0 else "right"
         else:
             return None
@@ -250,7 +263,9 @@ class ThreeGestureGate:
         if reason:
             return reason
         scroll_wheel = getattr(self.cursor, "scroll_wheel", None)
+        self.scroll_attempted += 1
         if not callable(scroll_wheel) or scroll_wheel(direction) is not True:
+            self.scroll_denied += 1
             return "scroll_injection_failed"
         self.scroll_last_ms = timestamp_ms
         self.scroll_last_direction = direction
@@ -308,11 +323,31 @@ class ThreeGestureGate:
         if reason:
             return reason
         if self.cursor.move(*target) is not True:
+            # Windows rejected SetCursorPos: no automatic retry or a
+            # weaker physical-takeover guard.
+            self.move_denied += 1
             return "cursor_move_failed"
-        self.expected = target
+        # The OS can make a small cursor adjustment after an accepted move.
+        # Synchronize to an actual bounded readback instead of accumulating
+        # a false divergence across frames. A >6px mismatch still stops.
+        observed = self.cursor.position()
+        if (type(observed) is not tuple or len(observed) != 2
+                or any(type(x) is not int for x in observed)
+                or not self._inside(self.bounds, observed)
+                or math.hypot(observed[0] - target[0],
+                              observed[1] - target[1]) > TAKEOVER_PX):
+            self.move_readback_mismatch += 1
+            return "cursor_postcheck_failed"
+        offset_x = observed[0] - target[0]
+        offset_y = observed[1] - target[1]
+        if offset_x or offset_y:
+            self.move_os_adjusted += 1
+            self.pointer_fractional = (fx + offset_x, fy + offset_y)
+        self.expected = observed
         self.moves += 1
         self.last_motion_ts = timestamp_ms
         if self._input_safe() is not None:
+            self.move_readback_mismatch += 1
             return "cursor_postcheck_failed"
         return None
 
