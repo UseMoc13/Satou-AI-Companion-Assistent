@@ -38,6 +38,18 @@ class GestureWindowsCursor(FingerWindowsCursor):
             wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int]
         self._api.SendInput.restype = wintypes.UINT
 
+    def primary_screen_center(self) -> tuple[int, int]:
+        """Center of primary display, not center of combined monitors.
+
+        Called only once after explicit G14.4 session consent and stable
+        prearm. This method is a read-only screen-metrics query.
+        """
+        width = int(self._api.GetSystemMetrics(0))   # SM_CXSCREEN
+        height = int(self._api.GetSystemMetrics(1))  # SM_CYSCREEN
+        if width < 2 or height < 2:
+            raise OSError("invalid_primary_display")
+        return (width // 2, height // 2)
+
     def buttons_pressed(self) -> bool:
         # A synthetic button-down may appear physically pressed according
         # to GetAsyncKeyState. Ignore ONLY the synthetic button we hold.
