@@ -64,9 +64,9 @@ internal static class Program
         else if (args.Length != 0)
         {
             MessageBox.Show(
-                "Untuk Capri lengkap dengan Mic dan Chat, jalankan:\\n" +
+                "Untuk Capri lengkap dengan Mic dan Chat, jalankan:\n" +
                 CapriPreviewIdentityPolicy.VoiceLaunchCommand +
-                "\\n\\nUntuk preview visual Capri saja: " +
+                "\n\nUntuk preview visual Capri saja: " +
                 "dotnet run --project apps/satou-desktop/Satou.Desktop.csproj -- --preview-capri",
                 "Capri: cara menjalankan",
                 MessageBoxButtons.OK, MessageBoxIcon.Information);
