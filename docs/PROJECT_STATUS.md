@@ -1,3 +1,13 @@
+## S15 C6.6 — Auto-stop GUI Mic on silence, answer via Capri bubble, stable Chat placement (implemented; Windows QA pending)
+
+**Current branch:** `feature/s15-c6-6-mic-silence-bubble-chat-position` (based on C6.5). Owner requested: Mic auto-stop after silence, replies from the hover Mic in existing Capri **speech bubble**, and fixing the Chat window jumping down after it was dragged up during voice phases. All Chat must remain unaffected.
+
+**Implementation:** GUI-initiated Mic capture uses local PCM RMS noise gating: ≥460 amplitude sustained 0.18s recognizes speech; **3.0s silence after speech auto-submits**, while **8.0s no speech discards**. Callback only queues a `mic_silence_timeout` event; the original Python VoiceEngine event loop stops the single F9 recorder. Keyboard F9 remains manual; STT/TTS, permissions and model unchanged. The C# UI tracks GUI Mic turn → validated `voice.question` → existing reply, displaying it in the accepted C5.7 bubble instead of automatically opening Chat; explicit Chat/All Chat still takes priority. Capri Chat's adaptive `FitWindow` **preserves current Top** rather than anchoring content changes to old Bottom, preventing repositioning during recording/processing/speaking/idle. All Chat remains fixed-height with unchanged scroll/repaint behavior.
+
+**Tests / recovery:** new Python offline silence unit tests, pure C# bubble/reflow smoke contracts and full Windows checklist at [S15_C6_6_MIC_SILENCE_BUBBLE_CHAT_POSITION.md](S15_C6_6_MIC_SILENCE_BUBBLE_CHAT_POSITION.md). **Tests are committed but have not been run in Windows here; native build/audio/manual QA pending.** C6.5's existing Mic timer remains intact. No new settings fields, model/provider routing or private-file edits.
+
+---
+
 ## S15 C6.5 — Interactive Capri Mic with elapsed clock (implemented; Windows QA pending)
 
 **Active branch:** `feature/s15-c6-5-mic-voice-bridge-timer`, built from owner-accepted C6.4. The owner requested **a small timer immediately to the right of Mic while recording**. The Capri hover toolbar now grows from **126×38 px idle** to **178×38 px recording**, displaying an 8pt Night City `00:00` counter to Mic's right and highlighting the active icon. The timer begins **only after Python publishes authoritative `voice.phase=recording`**, never from an optimistic button click. It stops and collapses automatically with the recording phase.
