@@ -98,6 +98,20 @@ class ReviewCacheTests(unittest.TestCase):
                     player=lambda *_: self.fail("no playback"), review_cache_path=path)
             self.assertFalse(path.exists())
 
+    def test_generic_tts_never_uses_persistent_review_cache(self):
+        from satou.voice.tts import speak
+        with tempfile.TemporaryDirectory() as folder, \
+             patch("satou.voice.supertonic_backend.speak_supertonic") as synth, \
+             patch("satou.voice.review_audio_cache.template_cache_root",
+                   return_value=Path(folder)):
+            speak("Ordinary private assistant answer", settings(),
+                  threading.Event())
+            self.assertIsNone(synth.call_args.kwargs["review_cache_path"])
+            speak("Aku kurang yakin. Benar?", settings(),
+                  threading.Event(), review_template=True)
+            self.assertIsNotNone(synth.call_args.kwargs["review_cache_path"])
+            self.assertEqual(list(Path(folder).glob("*.wav")), [])
+
     def test_bounded_eviction_only_touches_wav_files(self):
         with tempfile.TemporaryDirectory() as folder:
             directory = Path(folder)
