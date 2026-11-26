@@ -204,7 +204,7 @@ class G144ScrollTuningTests(unittest.TestCase):
 
 class G144ConsentTests(unittest.TestCase):
     def test_changed_scroll_sensitivity_requires_new_approval(self):
-        self.assertEqual(APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14.4")
+        self.assertEqual(APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14.5")
         with patch("builtins.input", return_value=
                    "IZINKAN KONTROL GESTUR DESKTOP G14.3"), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock"
