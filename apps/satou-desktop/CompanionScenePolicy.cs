@@ -10,6 +10,14 @@ internal static class CompanionScenePolicy
 {
     internal const int MinimumPerchWidth = 200;
 
+    // C6.13: when Capri physically rests across its own dock, dock chrome
+    // must remain below the seated sprite even after hover UI disappears.
+    // Only the visual overlap matters; no dock preference is changed.
+    internal static bool CapriSeatAboveDock(bool isCapri, bool seated,
+        bool avatarVisible, Rectangle sprite, Rectangle dock) =>
+        isCapri && seated && avatarVisible && !sprite.IsEmpty &&
+        !dock.IsEmpty && sprite.IntersectsWith(dock);
+
     // S15 C6.9: interactive Settings/Chat may stay focused while Capri is
     // visually above dock/windows. Do not reassert in front of active radial
     // menus, and preserve Satou's existing Settings/Chat precedence.
