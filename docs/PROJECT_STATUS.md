@@ -1,3 +1,16 @@
+## C16-G6.3B.1 — Owner Windows live motion **partial acceptance** (2026-11-26)
+
+Owner Windows on G6.3B.1: **37/37 pure movement tests**, **26/26 camera-cursor bridge tests**, **26/26 G6.3A regression tests** = **89/89 passed**, no failures. Two separately authorized real local webcam sessions:
+
+- Trial A: `stopped: move_limit; frames=91; cursor_moves=45; detected_hand_frames=59; open_hand_frames=59; clicks=0; cloud=OFF.`
+- Trial B: `stopped: tracking_lost; frames=136; cursor_moves=44; detected_hand_frames=136; open_hand_frames=77; clicks=0; cloud=OFF.`
+
+**Interpretation:** G6.3B.1 fixed the earlier near-instant four-frame shutdown. Real MediaPipe camera input reached the native Windows movement backend and delivered 45 and 44 bounded cursor move commands, with 0 physical clicks reported. Native visual smoothness, mouse-pointer tracking quality, manual F12/takeover and global cross-process exclusivity were **not independently confirmed by owner**; do not mark those accepted. Trial B's `tracking_lost` after **136/136 recognized single-hand landmark frames** reveals a likely **classification defect** rather than literal missing hands: the runner maps `preview.kind in ("paused","blocked")` to `PixelPreview("paused", "tracking_lost")` even when G6 reports `paused: hand_too_small` for a detected but geometrically unreliable hand. This can trigger a false 1.2-second tracking-loss timeout. Exact per-frame causes were not logged, so this is code-supported diagnosis, not proof of what the model saw in that trial. **No replay or private camera imagery required**.
+
+**Checkpoint:** `checkpoint/c16-gesture-g6-3b-1-partial-live-motion-qa-20261126` preserves this partially successful, still safety-limited state; separate from the earlier failed-startup checkpoint and G6.3A fully accepted move smoke. Next G6.3B.2 distinguishes true missing/ambiguous/invalid hands from valid-but-unreliable hand geometry. During any uncertain posture, movement remains frozen, F12/button/takeover remain enforced, and 12s/400-frame/45-move/120px caps stay. Real physical click remains **DISABLED**. No production Capri integration or cloud path.
+
+---
+
 ## C16-G6.3B.1 — Startup tracking fix after 4-frame webcam shutdown (2026-11-26; Windows QA pending)
 
 **Owner evidence:** Original G6.3B 29/29 gate + 19/19 camera bridge + 26/26 G6.3A regression mock tests **all passed**, but two real webcam trials exited immediately: `stopped: tracking_lost; frames=4; cursor_moves=0; clicks=0`. The webcam/model opened; four missing-hand frames at startup, not a real device failure, triggered the overly strict cutoff. This is **NOT** live finger-controlled cursor acceptance. The exact failing, audit-documented version is preserved in `checkpoint/c16-gesture-g6-3b-early-tracking-audit-20261126`.
