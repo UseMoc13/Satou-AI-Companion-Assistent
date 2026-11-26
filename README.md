@@ -5,6 +5,23 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G17.1 — perbaikan pointer readback & scroll (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-1-pointer-scroll-diagnostics`, menjaga G16. Aksi gesture **tetap memerlukan izin manual G15** dan perintah menjalankan full Capri tetap `.\Start-Capri-Full.cmd`. Tidak ada auto camera/mic/keyboard. G17.1 menambahkan validasi OS readback cursor ≤6px setelah `SetCursorPos`, kompensasi penyesuaian kecil OS, dan scroll kepalan yang lebih mudah (trigger 0.014, axis dominance 1.10). Bila Windows menolak perintah, sesi **berhenti**; tidak diulang diam-diam.
+
+Capri Night City Gesture Settings menampilkan ringkasan audit setelah Stop: **M!** = Windows menolak gerakan cursor, **R!** = posisi readback melampaui batas, **A** = penyesuaian kecil OS, **T** = takeover terdeteksi, **S!** = wheel ditolak. Ringkasan hanya hitungan numerik lokal, tanpa rekaman kamera/koordinat.
+
+**Pengujian Windows yang belum diverifikasi di G17.1:**
+
+```powershell
+python -m unittest discover -s tests -p "test_c16_g171_cursor_scroll_audit.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+Target: **11** tes G17.1, **628** curated offline, **659** smoke desktop dan build berhasil. Ini **bukan bukti PASS** sebelum pemilik menjalankannya. Tes di atas tidak menggerakkan cursor atau membuka kamera. Ikuti [G17.1 QA / native acceptance](docs/C16_G171_CURSOR_SCROLL_RELIABILITY_QA_20261127.md) dan [Progress Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md) sebelum menguji gesture pada desktop nyata. Perubahan profil custom, popup `/`, teks `Mulai Gesture` dan opsi preview kamera masih merupakan milestone selanjutnya.
+
 ## Capri G16 — Voice + Chat + Gesture dalam satu sesi (2026-11-27)
 
 **Jalankan dari root repository pada Windows** (tutup preview WinForms lama lebih dulu):
