@@ -26,12 +26,18 @@ MAX_GUI_RECORD_SECONDS = 20.0
 
 # Short ambient-noise calibration before a Mic-started conversation.
 NOISE_CALIBRATION_SECONDS = 0.48
-MIN_DYNAMIC_SNR = 1.85
-MIN_SPEECH_BAND_RATIO = 0.60
-MAX_SPECTRAL_FLATNESS = 0.74
+# "Strong" speech is for fast auto-stop; a separate lower-confidence
+# *possible speech* signal must never be thrown away without Whisper STT.
+# The prior 1.85x + 60% gate repeatedly rejected genuine owner speech.
+MIN_DYNAMIC_SNR = 1.28
+MIN_SPEECH_BAND_RATIO = 0.46
+MAX_SPECTRAL_FLATNESS = 0.86
 MIN_CANDIDATE_SECONDS = 0.24
-MIN_ENERGY_VARIATION = 1.18
-MIN_SPECTRAL_VARIATION = 0.075
+MIN_ENERGY_VARIATION = 1.10
+MIN_SPECTRAL_VARIATION = 0.045
+POSSIBLE_SPEECH_BAND_RATIO = 0.43
+POSSIBLE_SPEECH_FLATNESS = 0.89
+MIN_POSSIBLE_SPEECH_RMS = 320
 
 
 def sampled_pcm_rms(pcm: bytes) -> int:
@@ -83,6 +89,12 @@ def pcm_speech_features(pcm: bytes) -> tuple[int, float, float]:
 class MicSilencePolicy:
     started_at: float
     heard_speech: bool = False
+    # True when multiple changing speech-band frames suggest someone spoke,
+    # even if microphone gain/initial calibration defeats the strong gate.
+    # A possible utterance is sent through the existing Whisper VAD rather
+    # than discarded. Silence/noise alone still goes straight to discard.
+    possible_speech: bool = False
+    last_possible_at: float | None = None
     loud_since: float | None = None
     last_voiced_at: float | None = None
     timed_out: bool = False
@@ -97,12 +109,18 @@ class MicSilencePolicy:
         elapsed = now - self.started_at
         action = None
         if elapsed >= MAX_GUI_RECORD_SECONDS:
-            action = "submit" if self.heard_speech else "discard"
+            action = "submit" if (self.heard_speech or self.possible_speech) else "discard"
         elif (self.heard_speech and self.last_voiced_at is not None and
               now - self.last_voiced_at >= SILENCE_STOP_SECONDS):
             action = "submit"
+        elif (self.possible_speech and self.last_possible_at is not None and
+              now - self.last_possible_at >= SILENCE_STOP_SECONDS):
+            action = "submit"
         elif not self.heard_speech and elapsed >= NO_SPEECH_TIMEOUT_SECONDS:
-            action = "discard"
+            # Earlier versions discarded the owner's Whisper-readable voice
+            # because a strict FFT gate never promoted heard_speech.
+            # Ambiguous but voice-like audio gets exactly one STT attempt.
+            action = "submit" if self.possible_speech else "discard"
         if action is not None:
             self.timed_out = True
         return action
@@ -149,37 +167,47 @@ class MicSilencePolicy:
 
         threshold = max(SPEECH_RMS_THRESHOLD,
                         self.noise_floor * MIN_DYNAMIC_SNR)
-        candidate = (rms >= threshold and
-                     band >= MIN_SPEECH_BAND_RATIO and
-                     flatness <= MAX_SPECTRAL_FLATNESS)
+        # Track *plausible* speech before applying the stricter strong gate.
+        # The initial 0.48s may contain the owner's own voice (AGC + headset
+        # microphones), so do not require the later signal to be 1.85x that
+        # already-high reference. Constant fan and vehicle rumble still fail
+        # the frequency + recent-modulation combination.
+        candidate = (rms >= max(MIN_POSSIBLE_SPEECH_RMS,
+                                self.noise_floor * 0.75) and
+                     band >= POSSIBLE_SPEECH_BAND_RATIO and
+                     flatness <= POSSIBLE_SPEECH_FLATNESS)
         voiced = False
         if candidate:
             if self.candidate_since is None:
                 self.candidate_since = now
                 self.recent_candidates.clear()
-            # Sliding window: initial traffic transients must not keep
-            # refreshing last_voiced_at after the engine settles into a
-            # constant loud rumble. Both signal level and spectral shape
-            # need natural variation during RECENT frames.
             self.recent_candidates.append((rms, band))
             if len(self.recent_candidates) > 6:
                 self.recent_candidates.pop(0)
             values = [v for v, _ in self.recent_candidates]
             bands = [b for _, b in self.recent_candidates]
-            variation = max(values) / max(1, min(values))
-            modulated = (variation >= MIN_ENERGY_VARIATION or
+            modulated = (max(values) / max(1, min(values)) >=
+                         MIN_ENERGY_VARIATION or
                          max(bands) - min(bands) >= MIN_SPECTRAL_VARIATION)
-            voiced = (now - self.candidate_since >= MIN_CANDIDATE_SECONDS and
-                      modulated)
-            if not voiced and now - self.candidate_since > 0.7:
-                # Slowly relearn an unexpected stationary sound, even when
-                # its spectrum briefly resembled a vowel.
+            has_phrase_shape = (now - self.candidate_since >=
+                                MIN_CANDIDATE_SECONDS and modulated)
+            if has_phrase_shape:
+                self.possible_speech = True
+                self.last_possible_at = now
+                # Strong speech follows the normal 3-second after-last-word
+                # timer. A very clear, modulated speech spectrum counts even
+                # with AGC compression that levels the ambient energy.
+                voiced = (rms >= threshold and
+                          band >= MIN_SPEECH_BAND_RATIO and
+                          flatness <= MAX_SPECTRAL_FLATNESS) or (
+                          band >= 0.60 and flatness <= 0.74)
+            if not has_phrase_shape and now - self.candidate_since > 0.7:
+                # Continually loud, non-varying motor noise must not keep
+                # updating either the strong or possible speech timestamp.
                 self.noise_floor = 0.985 * self.noise_floor + 0.015 * rms
         else:
             self.candidate_since = None
             self.recent_candidates.clear()
-            # Learn slow ambient drift, but not suddenly amplify the floor
-            # with one loud word or a slammed door.
             alpha = 0.06 if rms <= self.noise_floor else 0.02
             self.noise_floor = max(
                 80.0, (1 - alpha) * self.noise_floor + alpha * rms)
