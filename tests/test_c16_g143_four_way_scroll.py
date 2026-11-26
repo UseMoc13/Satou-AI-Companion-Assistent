@@ -110,6 +110,17 @@ class FourWayGateTests(unittest.TestCase):
             self.step("DRAG", ms, x=.10 if ms > 300 else 0)
         self.assertEqual(self.cursor.scroll_directions, [])
 
+    def test_first_scroll_uses_pose_entry_anchor_after_short_dwell(self):
+        self.arm()
+        self.step("DRAG", 500)  # stationary fist anchored immediately
+        self.assertIsNotNone(self.gate.scroll_anchor)
+        # Movement is intentionally ignored until dwell is completed.
+        self.step("DRAG", 600, x=.08)
+        self.assertEqual(self.cursor.scroll_directions, [])
+        result = self.step("DRAG", 700, x=.08)
+        self.assertEqual(result.reason, "scroll_right")
+        self.assertEqual(self.cursor.scroll_directions, ["right"])
+
     def test_no_scroll_during_initial_dwell(self):
         self.arm()
         self.step("DRAG", 500)
