@@ -1,3 +1,13 @@
+## C16-G16 — Capri Voice + Chat + Gesture unified control surface (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active G16 branch:** `feature/c16-g16-capri-unified-voice-chat-gesture` (parent G15.1 recovery preserved). **One entrypoint:** `Start-Capri-Full.cmd` from root (incremental desktop build + existing `python main.py --voice --avatar --character capri`). A single Capri GUI now presents **VOICE & CHAT** links inside **Settings → CAPRI AVATAR → Gesture Control**: same Chat, same answer-only All Chat, same managed Python Mic toggle, and live read-only voice status. No duplicate ChatPanel/audio engine; Mic disabled in preview, until `voice.ready`, or during conflicting pending/busy actions. G15 consent-gated camera/OS gesture process, F12 release, Python local-only data boundary and all older UI features are unchanged. Gesture does **not** start automatically or from voice/AI.
+
+**Implementation:** `CapriUnifiedSessionPolicy.cs`, SettingsForm/AvatarForm wiring, `Start-Capri-Full.cmd`, seven new .NET smoke checks, readme. **New G16 expected desktop smoke 653, actual result NOT YET VERIFIED**, Python curated 617 historical G15 count not rerun here; .NET build and real concurrent Mic/camera/gesture acceptance **PENDING owner Windows QA**. Known `cursor_move_failed` / `manual_pointer_takeover` are unresolved. Do **not** treat previous 640/646 results as new G16 PASS.
+
+**Full QA and safe commands:** [C16 G16 unified Capri Voice+Chat+Gesture acceptance](C16_G16_CAPRI_UNIFIED_VOICE_CHAT_GESTURE_QA.md). Preserve `feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`, S15 C6.13 checkpoints and user's untracked files. Never reset/clean to recover UI.
+
+---
+
 ## C16-G15.1 — Cross-chat GitHub reconciliation (2026-11-27; DOCUMENTATION ONLY, WINDOWS QA PENDING)
 
 **Continue on** `feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`. The current branch inherits S15 C6.13 Capri Night City Chat/All Chat/voice and G15 Gesture Control. The detailed code-level preview identity and launch recovery is already implemented in G15.1; this handoff updates documentation **only** and is not a new Windows test or a new Mic fix. Follow **[C16 G15.1 cross-chat handoff](C16_G151_CROSS_CHAT_HANDOFF_20261127.md)** for the up-to-date safe checkout commands, baseline/checkpoint refs, source-of-truth warning about the legacy uploaded ZIP, and the *separate* visual/voice/Gesture acceptance gates.
