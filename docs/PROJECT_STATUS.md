@@ -1,3 +1,15 @@
+## C16-PC-G1 — Exclusive PC/Gesture control foundation (2026-11-26; owner Windows QA pending)
+
+**Branch:** `feature/c16-pc-g1-control-foundation`; parent `feature/c16-1-capri-runtime-chat-audit`. Owner reprioritized Capri for **two real capabilities**: PC Control with Vercel Agent Desktop and camera gesture via MediaPipe/OpenCV. **Exclusive modes only**; optional cloud models, Windows-MCP and UFO2 are deferred. See [C16 PC/Gesture roadmap](C16_PC_GESTURE_ROADMAP.md).
+
+**Implemented:** Fixed cross-platform C16-1 audit-path checks (POSIX absolute under Windows, Windows drive/UNC and relative traversal, symlinked-parent escape). Added pure `satou/control/exclusive_modes_c16.py` with OFF/PC/GESTURE transitions, invalidated leases on pending switches, explicit stop/start acknowledgments, emergency fail-closed request; it **does not physically stop external engines** until future adapters implement stop/release. Added optional `satou/control/agent_desktop_probe_c16.py` accepting ONLY `status`/`version`, with bounded/filtered result, no user desktop content. Added 11 offline unit tests in `tests/test_c16_pc_g1_control_foundation.py`. Extended original path regression tests.
+
+**Not implemented:** Actual Agent Desktop installation/MCP, PC inputs, UI settings, webcam capture, MediaPipe, AI planner, Chat/Voice tool dispatch, live permissions, emergency hardware release, provider production routing. All are separate gated stages. S16 privacy synthetic-only remains unchanged. Agent Desktop Windows headless-focus bug #567 remains an explicit acceptance risk.
+
+**Acceptance:** Native Windows tests, `.NET` build/smoke, Capri visual/voice QA and Agent Desktop manual PoC **not yet verified**. Owner should execute the commands in the roadmap; S16 A1–A9 prior checkpoint remains 92/92, not a claim about this branch. Do not remove user workspace, .env or untracked data. No branch merge or runtime enable has been performed.
+
+---
+
 ## C16-1 — Capri runtime / Chat / Mic / bubble audit and preservation checkpoint (owner Windows QA pending)
 
 **Branch:** `feature/c16-1-capri-runtime-chat-audit`, based on **S16 A9**. Owner explicitly requested to **focus development on Capri** and keep durable milestone documentation as a recovery reference to prevent losing existing features. The latest owner Windows A9 log confirmed **12/12 new tests plus 92/92 combined S16 A1–A9 Python tests**, Qwen terminal persona QA counters and reset working; the actual Python answer still included an unsolicited question undetected by the heuristic. **Those results validate Satou terminal/policy experiments, not Capri desktop voice or Groq production.** Satou Qwen desktop migration paused.
