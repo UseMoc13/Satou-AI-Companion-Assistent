@@ -177,3 +177,8 @@ Owner G5.1 24/24 tests and G5 29/29 tests passed. Explicit read-only `--verify-e
 ### G5.2 postwrite-only title compatibility fix (2026-11-26)
 
 Latest owner result confirms G5.1 24/24, G5 29/29 and read-only `observed: exact_synthetic_text; title_changed=yes`. Recovery checkpoint `checkpoint/c16-pc-g5-1-readback-qa-20261126`. New experimental `feature/c16-pc-g5-2-postwrite-title-fix` maintains strict prewrite blank Notepad, fixes only postwrite readback by pinning original window and fresh snapshot; **31 G5 + 27 G5.1 mocks pending owner Windows tests**, no new live write. If these pass, prioritize isolated MediaPipe/OpenCV Gesture PoC rather than continuing Notepad-specific experiments. [G5.2 guide](C16_PC_G5_2_POSTWRITE_TITLE_FIX.md).
+
+
+### G5.2 mock acceptance and G6 Gesture transition — 2026-11-26
+
+Owner Windows G5 31/31, G5.1 27/27, G4 30/30, G3 16/16 = **104/104 tests OK**. G5.2 postwrite-only title fix accepted **for mock QA only**; no second live write or new automatic-postwrite success claim. Recovery branch `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126`. Next isolated G6 core: deterministic hand landmark → preview-only gesture intents; OFF by default, zero webcam input, PC Control and Gesture mutually exclusive, no native mouse injection or cloud AI. A separate, explicitly consented camera preview may follow only after synthetic QA.
