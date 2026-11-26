@@ -10,11 +10,13 @@ from dataclasses import dataclass, field
 from satou.core.local_qwen_chat_sandbox_s16 import (
     SandboxSession, enable, disable, reply,
 )
+from satou.core.qwen_persona_quality_s16 import QualityTally, review_turn, report
 
 
 @dataclass
 class ManualQwenRoute:
     session: SandboxSession = field(default_factory=SandboxSession)
+    quality: QualityTally = field(default_factory=QualityTally)
 
 
 def route_state(ai) -> ManualQwenRoute:
@@ -48,17 +50,23 @@ def handle_route_command(command: str, ai, *, emit=print, fetch_tags=None) -> bo
         else:
             result = enable(route.session, ai.settings.ollama_url,
                             fetch_tags=fetch_tags)
+            if result == "active":
+                route.quality.reset()
             emit("[S16-A8] Manual Qwen CLI: " + result +
                  ". Matikan dengan /s16-chat off.")
     elif option == "off":
         disable(route.session)
-        emit("[S16-A8] Jalur manual mati; RAM sesi A8 dikosongkan. Chat lama tidak berubah.")
+        route.quality.reset()
+        emit("[S16-A8] Jalur manual mati; RAM sesi A8/A9 dikosongkan. Chat lama tidak berubah.")
+    elif option == "qa":
+        for line in report(route.quality):
+            emit(line)
     elif option in ("", "status"):
         state = "aktif" if route.session.active else "nonaktif"
         emit("[S16-A8] Qwen main terminal " + state +
              "; tidak mencatat ke memori/riwayat produksi, tidak ada tools/cloud.")
     else:
-        emit("[S16-A8] Format: /s16-chat [on|off|status]")
+        emit("[S16-A9] Format: /s16-chat [on|off|status|qa]")
     return True
 
 
@@ -71,7 +79,7 @@ def guard_active_slash(command: str, ai, *, emit=print) -> bool:
     route = getattr(ai, "_s16_manual_qwen_route", None)
     if not isinstance(route, ManualQwenRoute) or not route.session.active:
         return False
-    if command in {"/s16-chat off", "/s16-chat status", "/exit", "/quit"}:
+    if command in {"/s16-chat off", "/s16-chat status", "/s16-chat qa", "/exit", "/quit"}:
         return False
     emit("[S16-A8] Mode Qwen manual aktif. Gunakan /s16-chat off sebelum "
          "mengakses perintah atau provider lain.")
@@ -90,6 +98,7 @@ def intercept_typed_chat(text: str, ai, *, emit=print, chat=None) -> bool:
         return False
     if _conflict(ai):
         disable(route.session)
+        route.quality.reset()
         emit("[S16-A8] Jalur Qwen dihentikan: konflik mode/karakter.")
         return True
     if text.startswith(("!", "/")):
@@ -97,6 +106,7 @@ def intercept_typed_chat(text: str, ai, *, emit=print, chat=None) -> bool:
         return True
     result, answer = reply(route.session, text, chat=chat)
     if result == "ok":
+        route.quality.add(review_turn(text, answer))
         emit("Satou [qwen-local-manual] > " + answer)
     else:
         emit("[S16-A8] Qwen lokal: " + result)
