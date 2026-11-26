@@ -26,7 +26,7 @@ from satou.control.gesture_camera_g6_1 import (
 )
 from satou.control.gesture_finger_states_g12 import UNKNOWN
 from satou.control.gesture_palm_deadzone_g141 import (
-    classify_g14_fingers, draw_palm_deadzone,
+    classify_g14_fingers, draw_palm_deadzone, thumb_inside_palm,
 )
 from satou.control.gesture_finger_skeleton_g123 import FingerSkeletonPreview
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
@@ -194,6 +194,14 @@ def run_g14(*, control, lease, approved: bool = False,
                                 flipped, pattern.preview_text(),
                                 (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
                                 (0, 255, 0), 1)
+                            if hand is not None:
+                                cv2.putText(
+                                    flipped,
+                                    ("THUMB DEADZONE: INSIDE = FOLDED"
+                                     if thumb_inside_palm(hand) else
+                                     "THUMB DEADZONE: OUTSIDE"),
+                                    (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
+                                    .42, (225, 135, 50), 1)
                         cv2.imshow(WINDOW_TITLE, flipped)
                         window_created = True
                         key = cv2.waitKey(1) & 0xFF
