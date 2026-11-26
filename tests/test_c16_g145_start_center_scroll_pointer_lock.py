@@ -271,10 +271,11 @@ class CameraStartIntegrationTests(unittest.TestCase):
 class NewPermissionAndNativeWheelTests(unittest.TestCase):
     def test_old_g144_consent_cannot_relocate_cursor(self):
         self.assertEqual(APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14.5")
-        with patch("builtins.input",
-                   return_value="IZINKAN KONTROL GESTUR DESKTOP G14.4"), \\
-             patch("satou.control.gesture_runtime_g14.run_with_input_lock"
-                   ) as locked, redirect_stdout(io.StringIO()):
+        with (patch("builtins.input",
+                    return_value="IZINKAN KONTROL GESTUR DESKTOP G14.4"),
+              patch("satou.control.gesture_runtime_g14.run_with_input_lock")
+              as locked,
+              redirect_stdout(io.StringIO())):
             self.assertEqual(g145_main(["--three-gesture-balanced"]), 1)
         locked.assert_not_called()
 
