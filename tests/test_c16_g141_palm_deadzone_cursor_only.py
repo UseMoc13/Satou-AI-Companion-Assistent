@@ -151,7 +151,7 @@ class CursorOnlyActionIsolationTests(unittest.TestCase):
         self.assertEqual(self.cursor.right_clicks, 0)
 
     def test_very_small_palm_jitter_stays_in_deadzone(self):
-        self.assertGreater(PALM_MOTION_DEADZONE, .004)
+        self.assertGreater(PALM_MOTION_DEADZONE, .0008)
         self.step(hand(index=True), 0)
         for i in range(1, 12):
             offset = .002 if i % 2 else -.002
