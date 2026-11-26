@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current voice-interaction stage — S15 C6.5 (implemented; Windows QA pending)
+
+Following the owner's confirmation that C6.4 Chat/All Chat user+Capri text pairs work, S15 adds the requested **interactive hover microphone** and **small live `MM:SS` timer to the right of Mic**. Normal toolbar width stays **126×38 px**; authoritative `voice.phase=recording` temporarily expands it to **178×38 px**, highlights Mic, and shows an 8pt, Night City-themed elapsed counter. It returns to normal when recording stops. The GUI does **not** directly access the microphone, synthesize F9 keys, transmit audio through IPC or grant tool permissions. One exact `voice.control` message on the existing local pipe is validated by Python and dispatched on the same `VoiceEngine` loop that already handles F9. A `voice.ready` handshake, single in-flight request, **650ms double-click debounce**, strict Capri/phase guards, bounded response, and fail-closed mic errors protect recording state. GUI-initiated mic capture defers recording-time Chat auto-open so the timer is visible; keyboard F9 behavior remains as configured.
+
+**Implementation:** `feature/s15-c6-5-mic-voice-bridge-timer`. Validation and recovery: [S15_C6_5_INTERACTIVE_MIC_AND_TIMER.md](S15_C6_5_INTERACTIVE_MIC_AND_TIMER.md). **Source committed but native .NET build, offline Python tests, smoke checks, and hands-on mic/timer acceptance are pending**. No Groq/Ollama/model, memory, or private settings changes.
+
+---
+
 ## Current UI refinement — S15 C6.4 (implemented; Windows QA pending)
 
 The owner approved C6.3 and provided a successful **Windows .NET build and 603 smoke checks / 0 failures**, plus a working Capri voice session. New requirement: **display the user's original question as well as Capri's response** in both Chat and All Chat. C6.4 adds right-aligned **KAMU** prompts and left-aligned **CAPRI** replies using the existing Night City palette and trusted in-memory `ChatPanel.turns`. Chat keeps its composer; All Chat Single/Semua remains **read-only** while displaying whole question/answer pairs. Pending user questions appear immediately, before the first answer token. No second transcript store, microphone/model changes or permission bypass.
