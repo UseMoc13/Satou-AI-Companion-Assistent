@@ -155,7 +155,7 @@ def classify_fingers(hand: Sequence[NormalizedPoint]) -> FingerPattern:
                 result.append(True)
             else:
                 result.append(None)
-        elif extension >= 1.42 and reach_gain >= 0.015:
+        elif extension >= 1.39 and reach_gain >= 0.015:
             # Less than G12.2's 1.55/0.08 required thumb spread; still
             # requires joint length AND a positive radial-reach cue.
             result.append(True)
