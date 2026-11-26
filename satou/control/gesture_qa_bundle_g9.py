@@ -40,7 +40,7 @@ OFFLINE_SUITES = (
     ("test_c16_g121_thumb_geometry.py", 10),
     ("test_c16_g122_thumb_palm_fold.py", 10),
     ("test_c16_g123_thumb_touch_skeleton.py", 18),
-    ("test_c16_g13_optin_click.py", 25),
+    ("test_c16_g13_optin_click.py", 28),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
