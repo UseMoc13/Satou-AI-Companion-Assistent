@@ -23,7 +23,7 @@ from satou.control.notepad_write_review_c16 import (
     _ALLOWED_APP_LABELS, _ALLOWED_TITLES, _EDITOR_NAME, _REF,
     _WINDOW_ID, _editor_candidates,
 )
-from satou.control.notepad_once_g5 import SYNTHETIC_TEXT
+from satou.control.notepad_fixture_c16 import SYNTHETIC_TEXT
 
 
 @dataclass(frozen=True)
@@ -34,10 +34,22 @@ class ReadbackResult:
 
 
 def verify_existing_notepad(*, control: ExclusiveControl,
-                            lease: ControlLease, locate=shutil.which,
+                            lease: ControlLease,
+                            expected_window_id: str | None = None,
+                            previous_snapshot_id: str | None = None,
+                            locate=shutil.which,
                             runner=subprocess.run) -> ReadbackResult:
     """Inspect one open Notepad; never invoke a mutation or echo content."""
     _require_pc(control, lease)
+    # Optional post-write pin is internal and cannot be arbitrary CLI text.
+    if expected_window_id is not None and (
+            type(expected_window_id) is not str or
+            _WINDOW_ID.fullmatch(expected_window_id) is None):
+        raise ValueError("Invalid trusted window id")
+    if previous_snapshot_id is not None and (
+            type(previous_snapshot_id) is not str or
+            re.fullmatch(r"s[a-zA-Z0-9]{4,48}", previous_snapshot_id) is None):
+        raise ValueError("Invalid trusted snapshot id")
     binary = locate("agent-desktop")
     if type(binary) is not str or not binary:
         return ReadbackResult("blocked", "not_installed")
@@ -51,6 +63,8 @@ def verify_existing_notepad(*, control: ExclusiveControl,
         wid, title = win.get("id"), win.get("title")
         if type(wid) is not str or _WINDOW_ID.fullmatch(wid) is None:
             raise _Abort("window_identity_invalid")
+        if expected_window_id is not None and wid != expected_window_id:
+            raise _Abort("window_identity_changed")
         if type(title) is not str or not 0 < len(title) <= 256:
             raise _Abort("window_title_invalid")
         # The title may change AFTER writing; never relax the pre-write title
@@ -73,6 +87,8 @@ def verify_existing_notepad(*, control: ExclusiveControl,
                 or re.fullmatch(r"s[a-zA-Z0-9]{4,48}", sid) is None
                 or type(count) is not int or not 0 < count <= 20000):
             raise _Abort("invalid_snapshot")
+        if previous_snapshot_id is not None and sid == previous_snapshot_id:
+            raise _Abort("snapshot_not_refreshed")
         matches = _editor_candidates(snap.get("tree"), sid)
         if len(matches) != 1:
             raise _Abort("editor_not_unique")
