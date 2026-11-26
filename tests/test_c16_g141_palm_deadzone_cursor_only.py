@@ -5,6 +5,9 @@ No real camera, Win32 API, input injection, user screen, files or cloud.
 from __future__ import annotations
 
 import unittest
+from contextlib import redirect_stdout
+import io
+from unittest.mock import patch
 
 from satou.control.exclusive_modes_c16 import ControlMode, ExclusiveControl
 from satou.control.gesture_finger_states_g12 import FingerPattern, UNKNOWN
@@ -12,6 +15,9 @@ from satou.control.gesture_intent_g6 import NormalizedPoint
 from satou.control.gesture_palm_deadzone_g141 import (
     apply_palm_deadzone, classify_g14_fingers, thumb_inside_palm,
     palm_preview_polygon, draw_palm_deadzone,
+)
+from satou.control.gesture_runtime_g14 import (
+    main as g141_main, APPROVAL as G141_APPROVAL,
 )
 from satou.control.gesture_three_modes_g14 import (
     ThreeGestureGate, GESTURES, PALM_MOTION_DEADZONE,
@@ -177,6 +183,18 @@ class CursorOnlyActionIsolationTests(unittest.TestCase):
         self.assertGreater(self.gate.moves, 0)
         self.assertFalse(self.gate.ready)
         self.assertEqual(self.cursor.left_clicks, 0)
+
+
+class G141ConsentTests(unittest.TestCase):
+    def test_old_g14_consent_cannot_authorize_changed_hand_map(self):
+        self.assertNotEqual(
+            G141_APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14")
+        with patch("builtins.input",
+                   return_value="IZINKAN KONTROL GESTUR DESKTOP G14"), \
+             patch("satou.control.gesture_runtime_g14.run_with_input_lock"
+                   ) as lock, redirect_stdout(io.StringIO()):
+            self.assertEqual(g141_main(["--three-gesture-balanced"]), 1)
+        lock.assert_not_called()
 
 
 if __name__ == "__main__":
