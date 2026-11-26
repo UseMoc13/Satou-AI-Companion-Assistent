@@ -1,3 +1,9 @@
+## C16-G6 owner Windows synthetic QA accepted (2026-11-26)
+
+G6 **26/26 tests OK**; synthetic demo `frames=9; click_previews=2; move_previews=3; hold_previews=3; paused=1`, physical clicks 0, camera OFF, PC control OFF, cloud OFF. G1 log displays 11 per-test `ok` lines and `Ran 11 tests`, but excludes final summary. G6 checkpoint: `checkpoint/c16-gesture-g6-offline-qa-20261126`. Only simulated landmarks have been evaluated; no webcam, MediaPipe inference, pointer, keyboard, voice or external API action. Earlier G5.2 recovery preserved and user untracked files untouched.
+
+---
+
 ## C16 Gesture G6 offline-only classifier (2026-11-26; QA pending)
 
 New `gesture_intent_g6.py` computes **preview-only** pointer and debounced pinch from 21 synthetic landmarks under **GESTURE-only lease**. PC mode/OFF/invalid lease cannot use it; no OS cursor, click, keyboard, camera, cloud or MediaPipe/OpenCV import. `gesture_demo_g6.py --synthetic-demo` counts simulated events only. 26 offline unit tests are committed, **not yet executed by owner**. Parent G5.2 checkpoint accepted on 104/104 mock Windows regression tests; G5.2 live postwrite still not tested. Capri Chat/Mic/Avatar/Supertonic/memory/S16 cloud privacy unchanged; untracked files untouched. See [G6 guide](C16_GESTURE_G6_OFFLINE_INTENTS.md).
