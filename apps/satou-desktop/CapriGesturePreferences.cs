@@ -1,0 +1,94 @@
+using System;
+using System.IO;
+using System.Text.Json;
+
+namespace Satou.Desktop;
+
+// Capri-only local tuning. Persisting settings NEVER starts the camera,
+// grants a tool permission, or authorizes Windows input.
+internal sealed record CapriGesturePreferences(
+    string Speed = "balanced",
+    int CursorSensitivity = 100,
+    string Smoothing = "balanced",
+    int ScrollSensitivity = 100,
+    int ScrollUnits = 240,
+    bool LeftHoldEnabled = false,
+    bool RightHoldEnabled = false,
+    bool ScrollEnabled = true)
+{
+    internal static CapriGesturePreferences Default { get; } = new();
+
+    internal bool Valid =>
+        Speed is ("balanced" or "fast") &&
+        CursorSensitivity is >= 70 and <= 150 &&
+        Smoothing is ("smooth" or "balanced" or "responsive") &&
+        ScrollSensitivity is >= 70 and <= 150 &&
+        ScrollUnits is (120 or 240 or 360);
+
+    internal static string PathFor(string root) =>
+        Path.Combine(root, "workspace", "avatar",
+                     "capri-gesture-preferences.json");
+
+    internal static CapriGesturePreferences Load(string? root)
+    {
+        if (root == null) return Default;
+        try
+        {
+            string path = PathFor(root);
+            if (!File.Exists(path) || new FileInfo(path).Length > 4096 ||
+                (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                return Default;
+            string content = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(content,
+                new JsonDocumentOptions { MaxDepth = 3 });
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                return Default;
+            var seen = new System.Collections.Generic.HashSet<string>(
+                StringComparer.Ordinal);
+            foreach (var item in doc.RootElement.EnumerateObject())
+                if (!seen.Add(item.Name)) return Default;
+            var value = JsonSerializer.Deserialize<CapriGesturePreferences>(content);
+            return value?.Valid == true ? value : Default;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
+                                   or JsonException or ArgumentException)
+        {
+            return Default;
+        }
+    }
+
+    internal static bool Save(string? root, CapriGesturePreferences value)
+    {
+        if (root == null || value == null || !value.Valid) return false;
+        string? tmp = null;
+        try
+        {
+            string directory = Path.Combine(root, "workspace", "avatar");
+            string path = PathFor(root);
+            foreach (string candidate in new[] {
+                         root, Path.Combine(root, "workspace"),
+                         directory, path })
+                if ((File.Exists(candidate) || Directory.Exists(candidate)) &&
+                    (File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0)
+                    return false;
+            Directory.CreateDirectory(directory);
+            tmp = Path.Combine(directory,
+                ".capri-gesture-" + Guid.NewGuid().ToString("N") + ".tmp");
+            File.WriteAllText(tmp, JsonSerializer.Serialize(value));
+            File.Move(tmp, path, true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
+                                   or ArgumentException)
+        {
+            return false;
+        }
+        finally
+        {
+            if (tmp != null)
+                try { File.Delete(tmp); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+        }
+    }
+}
