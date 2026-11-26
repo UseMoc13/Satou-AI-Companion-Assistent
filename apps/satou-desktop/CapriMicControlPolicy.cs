@@ -11,4 +11,9 @@ internal static class CapriMicControlPolicy
         !pending && (authoritativePhase is "idle" or "recording");
 
     internal const int PendingTimeoutMilliseconds = 5000;
+    internal const int MinToggleIntervalMilliseconds = 650;
+
+    internal static bool IsRapidRepeat(long now, long lastSent) =>
+        lastSent > 0 && now >= lastSent &&
+        now - lastSent < MinToggleIntervalMilliseconds;
 }
