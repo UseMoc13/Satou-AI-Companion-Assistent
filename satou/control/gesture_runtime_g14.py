@@ -208,8 +208,16 @@ def run_g14(*, control, lease, approved: bool = False,
         # Never expose device stack traces, image frames or personal data.
         reason = "session_runtime_failed"
     finally:
-        if gate is not None and gate.stop() is False:
-            reason = "drag_release_failed"
+        if gate is not None:
+            # Bounded UP-only recovery (at most three attempts), even after
+            # F12, camera failure or manual takeover. Never retry DOWN.
+            released = False
+            for _ in range(3):
+                if gate.stop() is True:
+                    released = True
+                    break
+            if not released:
+                reason = "drag_release_failed"
         skeleton.reset()
         if cap is not None:
             try:
