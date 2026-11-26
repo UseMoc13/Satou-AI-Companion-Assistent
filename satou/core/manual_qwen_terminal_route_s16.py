@@ -62,6 +62,22 @@ def handle_route_command(command: str, ai, *, emit=print, fetch_tags=None) -> bo
     return True
 
 
+def guard_active_slash(command: str, ai, *, emit=print) -> bool:
+    """Block unrelated slash commands while A8 is active.
+
+    /exit and /quit still work. Turning the mode off explicitly restores
+    regular CLI slash routes, with their existing authorization rules.
+    """
+    route = getattr(ai, "_s16_manual_qwen_route", None)
+    if not isinstance(route, ManualQwenRoute) or not route.session.active:
+        return False
+    if command in {"/s16-chat off", "/s16-chat status", "/exit", "/quit"}:
+        return False
+    emit("[S16-A8] Mode Qwen manual aktif. Gunakan /s16-chat off sebelum "
+         "mengakses perintah atau provider lain.")
+    return True
+
+
 def intercept_typed_chat(text: str, ai, *, emit=print, chat=None) -> bool:
     """If manual mode is active, handle *all* non-slash typed chat locally.
 
