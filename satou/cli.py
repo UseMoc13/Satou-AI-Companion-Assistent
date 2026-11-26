@@ -1151,6 +1151,13 @@ def main():
                             ("gui_chat", (request_id, question, feed))
                         )
                     )
+                    # A trusted local GUI button queues the SAME F9 state
+                    # machine on VoiceEngine's single owning thread.
+                    feed.bind_voice_control_callback(
+                        lambda ident, action: engine.events.put(
+                            ("gui_voice_control", (ident, action, feed))
+                        )
+                    )
                     feed.bind_catalog_callback(
                         lambda ident, command: engine.events.put(("gui_catalog", (ident, command, feed)))
                     )
