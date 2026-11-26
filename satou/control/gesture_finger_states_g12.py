@@ -113,10 +113,34 @@ def classify_fingers(hand: Sequence[NormalizedPoint]) -> FingerPattern:
             hand[4].x - hand[2].x,
             hand[4].y - hand[2].y) / thumb_base)
 
-        # Strong joint/reach evidence can resolve an ambiguous projection.
-        # If both cues strongly disagree, abstain rather than invent a
-        # gesture. This classifier has NO OS input authority.
-        if extension >= 1.55 and reach_gain >= 0.08:
+        # G12.2: when the thumb folds DOWN / ACROSS the palm, its IP-to-tip
+        # segment may still be long and far from the index MCP. That made
+        # the G12.1 "strong reach" rule incorrectly report 1. Verify that
+        # the thumb TIP is within the wrist-to-knuckle palm region and that
+        # its distal segment points towards the wrist instead of away.
+        # All measurements are normalized by palm span and invariant to
+        # mirroring / 2D rotation (no guessed handedness or raw pixels).
+        tip_from_wrist_x = hand[4].x - wrist.x
+        tip_from_wrist_y = hand[4].y - wrist.y
+        palm_depth = ((tip_from_wrist_x * unit_x
+                       + tip_from_wrist_y * unit_y) / span)
+        palm_side = abs(
+            tip_from_wrist_x * unit_y - tip_from_wrist_y * unit_x
+        ) / span
+        distal_up = ((thumb_dx * unit_x + thumb_dy * unit_y) / span)
+        folded_onto_palm = (
+            0.08 <= palm_depth <= 0.78
+            and palm_side <= 0.75
+            and distal_up <= -0.05
+        )
+
+        # The palm-fold check takes precedence over reach/extension only
+        # with all three pieces of evidence; a thumb pointing DOWN but
+        # clearly OUTSIDE the palm must not be falsely marked folded.
+        # Truly degenerate landmarks are filtered above and stay unknown.
+        if folded_onto_palm:
+            result.append(False)
+        elif extension >= 1.55 and reach_gain >= 0.08:
             result.append(True)
         elif extension <= 1.35 and reach_gain <= -0.08:
             result.append(False)
