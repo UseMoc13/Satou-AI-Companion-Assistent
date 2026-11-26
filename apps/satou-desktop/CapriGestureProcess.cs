@@ -176,6 +176,7 @@ internal sealed class CapriGestureProcess
     private async Task WatchProcessAsync(Process process)
     {
         string lastReason = "";
+        string lastAudit = "";
         try
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)
@@ -191,6 +192,15 @@ internal sealed class CapriGestureProcess
                                 StringComparison.Ordinal)
                                 ? "CAMERA ON · Menunggu stabilisasi"
                                 : "ACTIVE · Gesture kontrol siap (F12 / STOP)";
+                    continue;
+                }
+                // Decode only a fixed numeric diagnostic grammar. The
+                // status never includes free-form stdout, coordinates or
+                // camera/hand data from the child process.
+                var audit = CapriGestureAuditPolicy.Summary(line);
+                if (audit != null)
+                {
+                    lastAudit = audit;
                     continue;
                 }
                 // No raw stdout forwarding into UI. Accept ONLY a bounded
@@ -220,7 +230,7 @@ internal sealed class CapriGestureProcess
                 if (ReferenceEquals(current, process))
                 {
                     status = "OFF · " + (lastReason.Length > 0 ?
-                        lastReason : "proses selesai");
+                        lastReason : "proses selesai") + lastAudit;
                     current = null;
                     stopSent = false;
                 }
