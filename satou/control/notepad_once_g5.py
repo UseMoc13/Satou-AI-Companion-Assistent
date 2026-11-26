@@ -27,6 +27,8 @@ from satou.control.notepad_write_review_c16 import (
 )
 from satou.control.notepad_fixture_c16 import SYNTHETIC_TEXT
 
+from satou.control.desktop_input_lock_g7 import InputLockDenied, run_with_input_lock
+
 # Fully deterministic text: no user prompts, tool outputs or AI-generated
 # text ever enter a PC action. This text is not written to any disk by G5.
 _APPROVAL = "TULIS CAPRI G5"
@@ -227,15 +229,23 @@ def main(argv: list[str] | None = None) -> int:
     if answer != prompt:
         print("[C16-PC-G5] Tidak ada tindakan.")
         return 1
-    owner = ExclusiveControl()
-    owner.request(ControlMode.PC)
-    lease = owner.acknowledge_started(ControlMode.PC)
+    def one_session():
+        owner = ExclusiveControl()
+        owner.request(ControlMode.PC)
+        lease = owner.acknowledge_started(ControlMode.PC)
+        try:
+            return run_notepad_spike(write=write, approved=write,
+                                     control=owner, lease=lease)
+        finally:
+            if owner.fail_closed() is NextStep.STOP_OLD:
+                owner.acknowledge_stopped(ControlMode.PC)
+
     try:
-        result = run_notepad_spike(write=write, approved=write,
-                                   control=owner, lease=lease)
-    finally:
-        if owner.fail_closed() is NextStep.STOP_OLD:
-            owner.acknowledge_stopped(ControlMode.PC)
+        result = run_with_input_lock(one_session)
+    except InputLockDenied:
+        print("[C16-G7] blocked: desktop_input_busy_or_unavailable; "
+              "action_attempted=no.")
+        return 1
     print(f"[C16-PC-G5] {result.status}: {result.reason}; "
           f"action_attempted={'yes' if result.attempted else 'no'}.")
     if result.attempted:
