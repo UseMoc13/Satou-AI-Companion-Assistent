@@ -1,3 +1,13 @@
+## C16-PC-G5 — One-shot synthetic Notepad UIA write experiment (2026-11-26; Windows QA pending)
+
+**Branch:** `feature/c16-pc-g5-notepad-one-shot-write`, based on accepted read-only recovery `checkpoint/c16-pc-g4-readonly-qa-20261126`. G4 owner Windows **30/30** tests and G3 regression **16/16** passed; exact manual G4 read-only review returned `review_only_candidate; eligible=true; windows=1; candidates=1`. This is *not* proof that writing works; G4 remains READ-ONLY accepted. All earlier G1/G2/G3 checkpoints preserved.
+
+**G5 implementation:** Optional `satou/control/notepad_once_g5.py` adds **`--dry-run`** (separate `SETUJU BACA`, no mutation) and explicit **`--write-once`** (prints fixed `Capri G5 - tes kontrol Notepad lokal.`, requires exact `TULIS CAPRI G5`). Strict one-window English Notepad target, verified PC-only lease, unique named editable textfield, empty `get --property value` read, one `set-value REF --stdin` attempt, fresh post-snapshot and exact-value verification. No retry when delivery is uncertain, and `unverified` is never reclassified as success. **29 offline mock tests** added in `tests/test_c16_pc_g5_notepad_once.py`. The G5 branch is **not connected to Capri UI/Voice/memory, cloud, Gesture or application startup**. Input does not occur without an explicit manual CLI invocation.
+
+**Pending:** Owner Windows G5 **29 mocks**, G4 **30** and G3 **16** regressions, a manual read-only `--dry-run`, and optionally the explicit **single real synthetic Notepad write** with on-screen observation. The source has been committed but NOT verified on owner's Windows. Any action may have occurred even after CLI timeout; never retry automatically. No accepted G5 checkpoint yet. Follow [G5 scoped QA plan](C16_PC_G5_NOTEPAD_ONE_SHOT.md). Keep local untracked files and S16 synthetic-only privacy intact.
+
+---
+
 ## C16-PC-G4 — Owner Windows read-only eligibility QA accepted (2026-11-26)
 
 Owner Windows **30/30** G4 `unittest` checks passed and **16/16** G3 regression checks passed after commit `23d6831`. The user then opened one Notepad and explicitly entered `SETUJU` for the read-only inspection, which returned:
