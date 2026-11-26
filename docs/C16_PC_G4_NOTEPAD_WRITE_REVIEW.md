@@ -3,7 +3,24 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-pc-g4-notepad-action-safety`
 **Accepted parent:** `checkpoint/c16-pc-g3-capability-qa-20261126`
-**Status (2026-11-26):** Owner reran G4 **22/22** and G3 regression **16/16** successfully. Real read-only review advanced past app/window/editor identification, but reported **`editor_value_unavailable; eligible=false; windows=1; candidates=1`**. A second guarded fix now performs a scoped local `get <REF> --property value` read when evaluating the selected editor, with **30 G4 mock tests** expected. **Owner Windows rerun PENDING**; no PC write/mutation is implemented.
+**Status (2026-11-26):** **G4 accepted for READ-ONLY review only**. Owner Windows 30/30 G4 tests and 16/16 G3 regression passed. Explicit one-time Notepad review returned `review_only_candidate; eligible=true; windows=1; candidates=1`. No write action implemented or executed; G5 has a separate approval gate.
+
+## G4 final owner QA — 2026-11-26 (read-only acceptance)
+
+Owner Windows **30/30** G4 `unittest` checks passed and **16/16** G3 regression checks passed after commit `23d6831`. The user then opened one Notepad and explicitly entered `SETUJU` for the read-only inspection, which returned:
+
+```text
+[C16-PC-G4] review_only_candidate; eligible=true; windows=1; candidates=1.
+[C16-PC-G4] eligibility bukan izin menulis. Tidak ada aksi PC yang dieksekusi.
+```
+
+**Decision:** G4 is accepted **only as a manually consented, read-only candidate eligibility check**. The output proves the code found a single candidate and obtained an explicit empty string through the implemented value review path. It does **not** independently prove that a *live* editor read was used (Agent Desktop `get` may fall back to saved snapshot data), that the editor remains empty later, that `SetValue` works, or that a PC mutation is safe. No actual PC mutation, automated tool invocation from Capri, screenshot, cloud API, or gesture input was performed. No new G4 code changes were needed after the owner's latest log.
+
+**Recovery checkpoint:** `checkpoint/c16-pc-g4-readonly-qa-20261126` created from the final documentation commit, preserving G1/G2/G3 checkpoint refs. Keep owner untracked local backups and scratch data untouched.
+
+**Next gated decision:** A *separate G5 feature branch* should test a single deterministic, synthetic, manually approved Notepad action with fresh target identity and value checks, a clear cancel and post-action verification path. Do not rely on the G4 result as a reusable permission ticket. If the bounded G5 spike cannot show safe editing, change the action strategy or back-end instead of weakening guards / endlessly adding compatibility patches.
+
+---
 
 ## Evidence carried forward
 
