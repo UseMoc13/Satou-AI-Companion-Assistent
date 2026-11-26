@@ -4565,7 +4565,8 @@ public sealed class AvatarForm : Form
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
                             if (closing || IsDisposed || characterName != "Capri" ||
-                                pendingCharacterSwitch != null) return;
+                                pendingCharacterSwitch != null ||
+                                voicePhase is not ("confirming" or "processing")) return;
                             capriVoiceConfirmation ??= new CapriVoiceConfirmationPopup(
                                 dockPrefs.Theme, SendCapriVoiceConfirmation);
                             capriVoiceConfirmation.Present(ident, transcript, dialogue,
