@@ -1,3 +1,9 @@
+## C16-PC-G2 accepted read-only observation checkpoint (2026-11-26)
+
+Owner rerun after fixed PC-specific lease gate: **16/16 G2 tests OK**. Agent Desktop **1.3.1** available on Windows x86_64; probe `read_only_ok`. Negative test with Notepad absent: **0 windows, snapshot command_failed**, expected. With a blank Notepad open: **1 window, 75 accessibility refs**, no click or key input. G1 owner checkpoint remains valid (**11/11**, C16-1 8 passed/1 skipped, S16 92/92, .NET successful + old CS0649, desktop smoke 625/0). No evidence yet for active PC-control/keyboard behavior, camera gestures or live mic/avatar manual QA. Preserve S16 synthetic-only and all previous Capri UI. See [G2 acceptance](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md).
+
+---
+
 ## C16-PC-G2 authorization regression, correction pending owner QA (2026-11-26)
 
 Owner Windows G2 first-run **13/14**, with `test_gesture_lease_is_denied` failing: a valid Gesture lease reached the PC observer's executable lookup. It is a capability isolation bug. Fix now demands active `ControlMode.PC` **and** `lease.mode == PC` plus a valid generation, and tests deny wrong-mode or forged leases before binary lookup. **16 G2 tests await Windows rerun**; do not use this branch for actual PC operations yet. G1 11/11, C16-1 8 pass/1 symlink skipped, S16 92/92, desktop smoke 625/0 and .NET build succeeded. Agent Desktop is not installed on owner Windows as of this log; UIA Notepad behavior is therefore unverified. Maintain `checkpoint/c16-pc-g1-qa-20261126` unchanged.
