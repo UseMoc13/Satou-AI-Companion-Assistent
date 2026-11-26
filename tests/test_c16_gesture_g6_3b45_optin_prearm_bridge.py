@@ -40,6 +40,12 @@ class AlwaysDriftingCursor(FakeCursor):
         return super().position()
 
 
+class OscillatingCursor(FakeCursor):
+    def position(self):
+        self.xy = (510 if self.read_count % 2 else 500, 400)
+        return super().position()
+
+
 class PrearmBridgeTests(unittest.TestCase):
     def setUp(self):
         self.control = ExclusiveControl()
@@ -154,6 +160,7 @@ class PrearmBridgeTests(unittest.TestCase):
 
     def test_frame_cap_includes_unfinished_prearm(self):
         self.cv.escape_at = 999
+        self.cursor = OscillatingCursor()
         out = run_finger_session(
             control=self.control, lease=self.lease, approved=True,
             model_path=self.model, cv2_module=self.cv, mp_module=self.mp,
