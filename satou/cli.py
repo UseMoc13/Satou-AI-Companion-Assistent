@@ -42,6 +42,10 @@ def handle_command(command: str, ai: Assistant) -> bool:
     from satou.core.groq_chat_gateway_h39 import handle_groq_command
     if handle_groq_command(command, ai):
         return True
+    # A8: exact manually typed opt-in; never changes model defaults.
+    from satou.core.manual_qwen_terminal_route_s16 import handle_route_command
+    if handle_route_command(command, ai):
+        return True
     s = ai.settings
     if command == "/s16-readiness":
         # Pure diagnostics; only check the presence of a key, never its value.
@@ -108,6 +112,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /s16-local-check (GET daftar model Ollama lokal, read-only),')
         print('         /s16-local-inference (1 uji Qwen lokal, prompt sintetis),')
         print('         /s16-qwen [on|off|status|say TEKS] (sandbox lokal, RAM saja),')
+        print('         /s16-chat [on|off|status] (CLI chat manual Qwen, nonpersisten),')
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
@@ -1318,6 +1323,12 @@ def main():
                 if not handled:
                     break
             else:
+                # A8 must intercept manual text BEFORE natural screen, tool,
+                # web, cloud and legacy Assistant.reply dispatch. Its history
+                # never enters main Satou memory, and failures fail closed.
+                from satou.core.manual_qwen_terminal_route_s16 import intercept_typed_chat
+                if intercept_typed_chat(text, ai):
+                    continue
                 # Explicit opt-in: typed screen requests bypass the LLM but
                 # still require the regular /screen find approval.
                 if maybe_handle_natural_screen_text(text, ai):
