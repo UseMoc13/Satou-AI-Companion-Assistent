@@ -3,7 +3,21 @@
 **Date:** 2026-11-26
 **Feature branch:** `feature/c16-gesture-g6-3a-pointer-movement-smoke`
 **Accepted parent:** `checkpoint/c16-gesture-g6-2-pointer-mock-qa-20261126`
-**Status:** new Windows cursor adapter and **26 offline mocked unit tests** committed. **Owner Windows G6.3A QA PENDING**. No real Windows mouse movement has yet been executed on the owner's computer by this branch.
+**Status:** **Owner Windows QA ACCEPTED**: 26/26 G6.3A, 27/27 G6.2, 26/26 G6 = 79/79 passing tests, and one explicitly approved real Win32 move-only smoke completed `moves=4; clicks=0; camera=OFF; cloud=OFF`. Independent F12/manual takeover and finger-control not live-tested. Recovery `checkpoint/c16-gesture-g6-3a-live-move-qa-20261126`.
+
+## C16-G6.3A — Owner Windows cursor MOVE-ONLY acceptance (2026-11-26)
+
+**Owner native Windows evidence:** G6.3A **26/26** mock tests, G6.2 **27/27** regression tests, and G6 core **26/26** tests passed, total **79/79 tests**. After explicit typed `IZINKAN GERAK KURSOR G6.3A`, owner executed `python -m satou.control.gesture_cursor_smoke_g6_3a --move-smoke`, returning:
+
+```text
+[C16-G6.3A] completed: short_pattern_observed; moves=4; clicks=0; camera=OFF; cloud=OFF.
+```
+
+**Acceptance:** Fixed bounded Win32 `SetCursorPos` movement smoke was completed on owner's Windows machine after specific consent, **four move commands delivered**, no click/camera/cloud use reported. The CLI result is evidence of successful calls/checks; an independent visual claim about each cursor location or F12/manual-takeover behavior was **not supplied**. F12/takeover are covered by mocks but not yet real-world manually exercised. This does not demonstrate live finger-driven cursor movement, physical clicking, full-screen accessibility, OS-global PC/Gesture mutual exclusion or integration with Capri Chat/Voice.
+
+**Recovery checkpoint:** `checkpoint/c16-gesture-g6-3a-live-move-qa-20261126`. Earlier G6.2/G6.1/G6/G5.2 checkpoints retained. Next isolated G6.3B must connect MediaPipe and the G6/G6.2 classifiers to an *explicitly approved* local **movement-only** cursor adapter with startup arming, bounded movement and emergency stop. Real PC/Gesture cross-process arbiter still pending.
+
+---
 
 ## What was accepted before G6.3A
 
