@@ -131,7 +131,6 @@ def speak(text: str, settings, cancel, on_speaking=None, *, cache_path=None) -> 
         player = _play_file
         if cache_path is not None:
             from satou.voice.audio_cache_store import valid_wav, store_if_valid
-            from pathlib import Path
             target = Path(cache_path)
             if not cancel.is_set() and valid_wav(target):
                 _play_file(target, cancel, on_speaking)
