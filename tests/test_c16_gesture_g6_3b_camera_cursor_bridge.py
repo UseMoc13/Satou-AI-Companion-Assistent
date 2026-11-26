@@ -24,6 +24,13 @@ def hand(x=0.69, pinch=False):
     return pts
 
 
+def small_palm_hand(x=0.69):
+    """21 visible landmarks but insufficient normalized wrist-MCP separation."""
+    points = hand(x)
+    points[9] = SimpleNamespace(x=0.5, y=0.51)
+    return points
+
+
 class FakeFrame:
     shape = (480, 640, 3)
 
@@ -306,6 +313,70 @@ class FingerCameraBridgeTests(unittest.TestCase):
         self.assertEqual(result.reason, "manual_pointer_takeover")
         self.assertEqual(result.moves, 0)
         self.assertTrue(self.cv.capture.released)
+
+    def test_small_palm_geometry_is_not_misclassified_as_tracking_loss(self):
+        self.mp = FakeMP([[small_palm_hand()]] * 20)
+        self.cv.escape_at = 20
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(result.frames, 20)
+        self.assertEqual(result.detected_hand_frames, 20)
+        self.assertEqual(result.unreliable_hand_frames, 20)
+        self.assertEqual(result.open_hand_frames, 0)
+        self.assertEqual(result.no_hand_frames, 0)
+        self.assertEqual(result.moves, 0)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_recovery_from_small_palm_never_teleports_cursor(self):
+        self.mp = FakeMP([[hand(0.69)]] * 2
+                         + [[small_palm_hand()]] * 17
+                         + [[hand(0.88)], [hand(0.90)]])
+        self.cv.escape_at = 21
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(result.frames, 21)
+        self.assertEqual(result.unreliable_hand_frames, 17)
+        self.assertEqual(result.open_hand_frames, 4)
+        self.assertEqual(result.moves, 1)
+        self.assertLessEqual(abs(self.cursor.moves[0][0] - 500), 12)
+
+    def test_true_no_hand_still_has_bounded_timeout_and_counter(self):
+        self.mp = FakeMP([[]] * 60)
+        self.cv.escape_at = 999
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "hand_not_found")
+        self.assertEqual(result.moves, 0)
+        self.assertEqual(result.detected_hand_frames, 0)
+        self.assertEqual(result.unreliable_hand_frames, 0)
+        self.assertGreater(result.no_hand_frames, 30)
+
+    def test_unreliable_hand_then_true_loss_keeps_reacquisition_stop(self):
+        self.mp = FakeMP([[small_palm_hand()]]
+                         + [[]] * 30)
+        self.cv.escape_at = 999
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "tracking_lost")
+        self.assertEqual(result.unreliable_hand_frames, 1)
+        self.assertGreater(result.no_hand_frames, 10)
+        self.assertEqual(result.moves, 0)
+
+    def test_F12_stops_when_hand_visible_but_geometry_unreliable(self):
+        self.mp = FakeMP([[small_palm_hand()]] * 40)
+        self.cv.escape_at = 999
+        self.cv.waitKey = lambda ms: (setattr(self.cursor, "f12", True) or -1)
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "emergency_f12")
+        self.assertEqual(result.moves, 0)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_non_open_pinch_stays_stationary_and_no_false_loss(self):
+        self.mp = FakeMP([[hand(pinch=True)]] * 22)
+        self.cv.escape_at = 22
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(result.frames, 22)
+        self.assertEqual(result.unreliable_hand_frames, 0)
+        self.assertEqual(result.moves, 0)
 
     def test_f12_before_camera_capture_stops_and_releases(self):
         self.cursor.f12 = True
