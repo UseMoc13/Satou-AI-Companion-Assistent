@@ -188,7 +188,7 @@ def _validate_gui_question(line: str, *, packet_type: str):
 
 
 class VisualVoiceFeed:
-    """Best-effort one-way phase updates. Failure never stops voice mode."""
+    """Best-effort phase + validated local UI requests. Voice stays authoritative."""
 
     def __init__(self, process: subprocess.Popen):
         self._process = process
@@ -634,6 +634,13 @@ class VisualVoiceFeed:
                         "Voice masih berjalan; periksa %LOCALAPPDATA%\\Satou\\desktop-errors.log.",
                         flush=True,
                     )
+
+    def publish_voice_ready(self) -> None:
+        """The GUI mic is disabled until the F9 keyboard listener is active."""
+        self._enqueue(json.dumps({
+            "version": 1, "type": "voice.ready",
+            "request_id": "voice-ready", "payload": {"ready": True},
+        }, separators=(",", ":")))
 
     def publish_voice_control_result(self, request_id: str, ok: bool,
                                      phase: str, reason: str) -> None:
