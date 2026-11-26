@@ -2,6 +2,8 @@
 
 **Active recovery branch:** `feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`, based on owner-verified G15 `feature/c16-g15-capri-gesture-settings-controller`. The user reported missing **Gesture Control**, old-looking **Chat / All Chat**, and inactive Mic after launching the **bare desktop dotnet preview** instead of the Capri Python-managed voice entrypoint.
 
+**Immutable checkpoints:** `checkpoint/s15-c613-capri-ui-voice-baseline-20261127` (S15 Capri Chat/Mic/voice baseline), `checkpoint/c16-g15-617py-640desktop-build-20261127` (owner-verified G15 offline QA/build baseline). Neither ref should be used as a blanket rollback: compare and selectively port changes while preserving current C16 features.
+
 **Forensic branch finding:** the latest S15 Capri UI/mic-specific branch is `feature/s15-c6-13-dock-seat-overlay-precedence`; GitHub compare to G15: **530 commits ahead, 0 behind**, with `ChatPanel.cs`, `CapriHoverBar.cs` and VoiceEngine/voice-bridge files inherited (no loss or revert). Historical S15 C5.7 accepted bubble, C6.2 Night City Chat/answer-only All Chat, C6.5 mic/timer, C6.7.4 manual mic, C6.8–C6.13 voice confirmation and z-order are preserved.
 
 **Root cause:** standalone `dotnet run --project apps/satou-desktop/Satou.Desktop.csproj` is explicitly a no-voice preview; `SATOU_VISUAL_EVENTS_STDIN` and `SATOU_MANAGED_CHARACTER` are missing, so voice Mic lacks `voice.ready`. Standalone `AvatarForm` also assigned Satou chat identity even when the selected/restored visual pack was `capri-desktop`, so ChatPanel chose Satou's legacy layout. Gesture Control is Capri-only in Settings; when default/Satou pack was active it was legitimately absent, and changing pack did not immediately rebuild the existing settings page list.
