@@ -595,7 +595,7 @@ public sealed class AvatarForm : Form
                 chatPanel.Preferences);
         // Non-final review remains visible until the voice phase changes;
         // no answer history is updated and the final answer is untouched.
-        capriAnswerBox.ApplyAnswer(message, false, false,
+        capriAnswerBox.ApplyVoiceReview(message,
             chatPanel.Preferences.AnswerHideSeconds);
         capriAnswerBox.ShowAnswerNear(HoverVisualBounds(),
             Screen.FromControl(this).WorkingArea, (Form?)dock ?? this,
@@ -608,6 +608,7 @@ public sealed class AvatarForm : Form
         if (!capriReviewBubbleActive) return;
         capriReviewBubbleActive = false;
         capriAnswerBox?.Hide();
+        capriAnswerBox?.FinishVoiceReview();
     }
 
     private void ShowRememberedCapriAnswer()
@@ -4603,7 +4604,7 @@ public sealed class AvatarForm : Form
                             capriVoiceConfirmation ??= new CapriVoiceConfirmationPopup(
                                 dockPrefs.Theme, SendCapriVoiceConfirmation,
                                 text => ShowCapriReviewBubble(
-                                    "Oke, aku dengar koreksinya begini. Sudah benar?\\n\\n“" + text + "”"));
+                                    "Oke, aku dengar koreksinya begini. Sudah benar? “" + text + "”"));
                             capriVoiceConfirmation.Present(ident, transcript,
                                 HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
                                 capriAnswerBox is { Visible: true }
