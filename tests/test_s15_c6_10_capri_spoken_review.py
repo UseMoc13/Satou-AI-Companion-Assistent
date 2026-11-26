@@ -45,13 +45,16 @@ class SpokenCapriReviewTests(unittest.TestCase):
             self.assertIsNotNone(worker)
             worker.join(timeout=1)
         self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
-        self.assertEqual(len(captured), 1)
-        self.assertIn("Halo Laravel", captured[0])
-        self.assertNotIn("F delapan", captured[0])
-        self.assertNotIn("Tekan F", captured[0])
+        # C6.12 keeps the old natural message and Whisper words audible,
+        # but synthesizes them separately so only the fixed phrase is cached.
+        self.assertEqual(len(captured), 2)
+        self.assertIn("Halo Laravel", captured[1])
+        self.assertNotIn("Halo Laravel", captured[0])
+        self.assertNotIn("F delapan", " ".join(captured))
+        self.assertNotIn("Tekan F", " ".join(captured))
         args = engine._visual_feed.publish_voice_confirmation.call_args.args
         self.assertIn("Halo Laravel", args[2])
-        self.assertIn(captured[0].split(" Aku dengar:")[0], args[2])
+        self.assertIn(captured[0], args[2])
 
     def test_empty_whisper_has_natural_spoken_retry_invitation(self):
         engine = self.make_engine()
