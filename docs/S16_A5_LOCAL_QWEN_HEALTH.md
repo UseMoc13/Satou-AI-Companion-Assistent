@@ -40,7 +40,7 @@ Type `/s16-local-check` in the CLI. Possible status codes:
 - `invalid_endpoint`: current Ollama URL does not match the strict localhost target; no remote request.
 - `invalid_response`: malformed, oversized or unexpected local response; fail closed.
 
-Then check `/s16-readiness`: its production blockers should remain in place because A5 is only a model-list inspection. Groq key is not needed. **40 tests** are in the five targeted suites (10+9+9+7+7).
+Then check `/s16-readiness`: its production blockers should remain in place because A5 is only a model-list inspection. Groq key is not needed. **42 tests** are in the five targeted suites (10+9+9+7+7).
 
 ## Safety and follow-on
 
