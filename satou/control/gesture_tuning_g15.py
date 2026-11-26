@@ -1,0 +1,73 @@
+"""C16-G15: validated local-only Capri UI gesture tuning (pure data).
+
+No imports of OS input, camera, cloud, app state or user-private files.
+Arguments from the Capri UI are never permission to start a gesture session.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+SMOOTH_PRESETS = {
+    "smooth": (0.23, 0.66),
+    "balanced": (0.30, 0.82),
+    "responsive": (0.43, 0.90),
+}
+CONSENT = "IZINKAN KONTROL GESTUR DESKTOP G15"
+
+
+@dataclass(frozen=True)
+class GestureTuning:
+    speed: str = "balanced"
+    sensitivity: int = 100
+    smoothing: str = "balanced"
+    scroll_sensitivity: int = 100
+    scroll_units: int = 240
+    left_enabled: bool = False
+    right_enabled: bool = False
+    scroll_enabled: bool = True
+
+    def __post_init__(self):
+        if (type(self.speed) is not str or
+                self.speed not in ("balanced", "fast") or
+                type(self.sensitivity) is not int or
+                not (70 <= self.sensitivity <= 150) or
+                type(self.smoothing) is not str or
+                self.smoothing not in SMOOTH_PRESETS or
+                type(self.scroll_sensitivity) is not int or
+                not (70 <= self.scroll_sensitivity <= 150) or
+                type(self.scroll_units) is not int or
+                self.scroll_units not in (120, 240, 360) or
+                any(type(v) is not bool for v in (
+                    self.left_enabled, self.right_enabled,
+                    self.scroll_enabled))):
+            raise ValueError("invalid_gesture_tuning")
+
+    def scroll_trigger(self, baseline: float) -> float:
+        return max(0.010, min(0.030, baseline * 100.0 /
+                              self.scroll_sensitivity))
+
+    def smoothing_range(self) -> tuple[float, float]:
+        return SMOOTH_PRESETS[self.smoothing]
+
+
+def parse_capri_args(args: list[str]) -> GestureTuning | None:
+    """Exact positional grammar; rejects arbitrary flags or shell commands."""
+    if (type(args) is not list or len(args) != 9 or
+            args[0] != "--capri-gesture-g15"):
+        return None
+    try:
+        return GestureTuning(
+            speed=args[1],
+            sensitivity=int(args[2]) if args[2].isascii()
+                and args[2].isdigit() else -1,
+            smoothing=args[3],
+            scroll_sensitivity=int(args[4]) if args[4].isascii()
+                and args[4].isdigit() else -1,
+            scroll_units=int(args[5]) if args[5].isascii()
+                and args[5].isdigit() else -1,
+            left_enabled=args[6] == "1",
+            right_enabled=args[7] == "1",
+            scroll_enabled=args[8] == "1",
+        ) if all(arg in ("0", "1") for arg in args[6:]) else None
+    except (ValueError, TypeError, AttributeError):
+        return None
