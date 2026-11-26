@@ -1,6 +1,6 @@
 ## C16-G6.1 opt-in camera preview experiment (2026-11-26; QA pending)
 
-Following accepted G6 26/26 synthetic tests, added `gesture_camera_g6_1.py` (only explicit `--camera-preview` plus exact approval), fixed local model, lazy MediaPipe/OpenCV dependency import, GESTURE-only lease, on-screen camera indicator, bounded 45s/400 frames, ESC/Q/X stop and `capture.release()` cleanup. Output is preview-only and local: **0 OS clicks, 0 system cursor movement, 0 file recording/cloud frames by design**. 29 mock camera tests added and awaiting native Windows QA. The test's process-local controller does not yet arbitrate unrelated PC Control processes; owner must close PC Control before opt-in preview. Privacy S16 guard and Capri existing features unchanged. G6 accepted checkpoint `checkpoint/c16-gesture-g6-offline-qa-20261126` preserved. [G6.1 QA](C16_GESTURE_G6_1_CAMERA_PREVIEW.md).
+Following accepted G6 26/26 synthetic tests, added `gesture_camera_g6_1.py` (only explicit `--camera-preview` plus exact approval), fixed local model, lazy MediaPipe/OpenCV dependency import, GESTURE-only lease, on-screen camera indicator, bounded 45s/400 frames, ESC/Q/X stop and `capture.release()` cleanup. Output is preview-only and local: **0 OS clicks, 0 system cursor movement, 0 file recording/cloud frames by design**. 30 mock camera tests added and awaiting native Windows QA. The test's process-local controller does not yet arbitrate unrelated PC Control processes; owner must close PC Control before opt-in preview. Privacy S16 guard and Capri existing features unchanged. G6 accepted checkpoint `checkpoint/c16-gesture-g6-offline-qa-20261126` preserved. [G6.1 QA](C16_GESTURE_G6_1_CAMERA_PREVIEW.md).
 
 ---
 
@@ -36,7 +36,7 @@ G5.1 **24/24 tests** and G5 **29/29 regressions** passed. One-time approved **re
 
 ## C16-PC-G5.1 existing-note read-only diagnostic (2026-11-26)
 
-G5 input observed by owner on Windows after 29/29 mock tests, G4 30/30 and G3 16/16; post-write CLI remained `unverified`. New G5.1 optional read-only Notepad checker compares one existing textfield to the fixed synthetic string after exact manual consent, logs no UIA text or title, reports title changed only as boolean. No writes/automatic retry, 24 mock tests QA PENDING. This is not a change to Capri Chat, Mic F9/F8, bubble, avatar, Supertonic, memory or any cloud policy. Recover from `checkpoint/c16-pc-g5-manual-write-20261126` (manual delivery accepted, automatic postcheck still open). See [G5.1 instructions](C16_PC_G5_1_READBACK_AUDIT.md).
+G5 input observed by owner on Windows after 29/30 mock tests, G4 30/30 and G3 16/16; post-write CLI remained `unverified`. New G5.1 optional read-only Notepad checker compares one existing textfield to the fixed synthetic string after exact manual consent, logs no UIA text or title, reports title changed only as boolean. No writes/automatic retry, 24 mock tests QA PENDING. This is not a change to Capri Chat, Mic F9/F8, bubble, avatar, Supertonic, memory or any cloud policy. Recover from `checkpoint/c16-pc-g5-manual-write-20261126` (manual delivery accepted, automatic postcheck still open). See [G5.1 instructions](C16_PC_G5_1_READBACK_AUDIT.md).
 
 ---
 
