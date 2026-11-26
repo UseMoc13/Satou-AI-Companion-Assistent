@@ -121,7 +121,6 @@ public sealed class AvatarForm : Form
     // Voice review is transient UI only, never inserted into Chat/All Chat
     // or the remembered final answer.
     private bool capriReviewBubbleActive;
-    private bool capriConfirmedVoiceReplyPending;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
     private bool capriHoverWasOnAvatar;
@@ -4750,10 +4749,7 @@ public sealed class AvatarForm : Form
                         {
                             guiMicBubblePending = true;
                             guiMicQuestionAccepted = false;
-                            capriConfirmedVoiceReplyPending = true;
                         }
-                        else
-                            capriConfirmedVoiceReplyPending = false;
                         capriVoiceConfirmation?.Dismiss();
                         EndCapriReviewBubble();
                     }
@@ -4780,7 +4776,6 @@ public sealed class AvatarForm : Form
                         {
                             guiMicBubblePending = false;
                             guiMicQuestionAccepted = false;
-                            capriConfirmedVoiceReplyPending = false;
                             guiMicIdleAt = -1;
                         }
                         else
