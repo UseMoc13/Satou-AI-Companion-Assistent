@@ -3,7 +3,7 @@
 **Date:** 2026-11-26
 **Parent:** `feature/c16-g7-g8-safe-pointer-foundation`
 **Rollback checkpoint:** `checkpoint/c16-g7-g8-277-offline-f12-native-20261126`
-**Status:** G10 pure local status contract + 21 new offline tests committed; Windows **298/298 not yet verified**; Capri UI integration **NOT IMPLEMENTED**.
+**Status (2026-11-26): Windows offline **298/298 PASS**, plus owner-confirmed deliberate F12 and physical mouse takeover on prior unsmoothed pre-arm mode. Capri UI integration **NOT IMPLEMENTED**; G8 native smoothing still PENDING.
 
 ## Confirmed evidence at parent baseline
 
@@ -53,7 +53,7 @@ python -m satou.control.gesture_qa_bundle_g9 --offline
 python -m unittest discover -s tests -p "test_c16_g10_local_gesture_status.py" -v
 ```
 
-**Target:** 298/298 PASS; not confirmed yet. If failure, send output for correction and do not proceed to physical G8 tests.
+**Observed:** 298/298 PASS (18 curated offline suites) on Windows; camera=OFF; cursor_moves=0; cloud=OFF. G8 physical smoothing still requires a separate explicitly approved session.
 
 ## G8 native acceptance (separate, only after 298 QA)
 
@@ -69,3 +69,11 @@ $gesturePython = ".\workspace\.venv-gesture\Scripts\python.exe"
 **Next development after acceptance**: local adapter that projects real process events into G10 status for Capri dock using explicit `OFF/PREARM/WAITING_HAND/ARMED/PAUSED/STOPPED` and disables launching concurrent PC actions. It must be verified against actual UI application lifecycle, including crash/restart and Windows focus transitions, before automatic integration.
 
 **Preserve owner files:** no `git clean`, `git reset --hard`, `git add -A`, force push, .env changes, model moves, screenshot/cloud uploads or app-wide gesture auto-start.
+
+## Owner acceptance update — 2026-11-26
+
+The owner explicitly confirmed the two physical stop trials were performed intentionally as instructed: **session 1 pressed real F12**, stopping with `emergency_f12; frames=63; cursor_moves=9`; **session 2 deliberately moved the physical mouse after gesture cursor movement**, stopping with `manual_pointer_takeover; frames=37; cursor_moves=17`. Both report `clicks=0; cloud=OFF`. Third run stopped at `move_limit; cursor_moves=45`. Therefore the **unsmoothed pre-arm gesture move-only safety acceptance (F12 and deliberate post-arm manual takeover) PASSES** for the observed operator-run trials. This does not prove infallibility across hardware/drivers/conditions, nor that other software follows G7 cooperative locking.
+
+The owner also checked out the G10 branch and ran `python -m satou.control.gesture_qa_bundle_g9 --offline`, which printed **18 suites PASS; total=298/298; camera=OFF; cursor_moves=0; cloud=OFF**. All 21 new G10 state-contract cases passed on Windows. No G10 runtime/Capri UI binding or live G8 smoothing test is claimed.
+
+**Movement-only exit criteria:** optical tracking / move-only prototype and physical stop tests are accepted in isolated CLI mode; remaining milestones are G8 smoothing quality native smoke, G7 PC/Gesture interprocess contention against the relevant cooperating executors, and separately local UI/permission integration. Click/drag/scroll must remain OFF until their own design and approval gates; they do not block declaring **move-only CLI** experimentally accepted.
