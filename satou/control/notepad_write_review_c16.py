@@ -133,12 +133,32 @@ def review_empty_notepad(*, control: ExclusiveControl, lease: ControlLease,
                 or any(s.casefold() in {"disabled", "readonly", "offscreen"}
                        for s in states)):
             return Eligibility(False, "editor_unavailable", 1, 1)
-        # Missing/masked/unknown value is not evidence of a blank file.
-        if "value" not in editor or type(editor["value"]) is not str:
+        # A snapshot may omit text-field value even when a UIA ref exists.
+        # An explicitly nonempty snapshot is immediate evidence to STOP; a
+        # masked/non-string value remains unknown, not a blank document.
+        if "value" in editor:
+            if type(editor["value"]) is not str:
+                return Eligibility(False, "editor_value_unavailable", 1, 1)
+            if editor["value"] != "":
+                return Eligibility(False, "document_not_empty", 1, 1)
+
+        # Agent Desktop v1.3.1 supports get REF --property value as a separate
+        # read-only operation. It may fall back to saved ref data when a live
+        # value is unavailable: this is ONLY a review candidate, never proof
+        # sufficient to authorize or execute a write.
+        value_data = _envelope(binary, ("get", ref, "--property", "value"),
+                               runner=runner, control=control, lease=lease)
+        if (type(value_data) is not dict
+                or value_data.get("ref") != ref
+                or value_data.get("property") != "value"):
+            raise _Abort("value_read_invalid")
+        raw_value = value_data.get("value")
+        if type(raw_value) is not str:
             return Eligibility(False, "editor_value_unavailable", 1, 1)
-        if editor["value"] != "":
+        if raw_value != "":
             return Eligibility(False, "document_not_empty", 1, 1)
-        # The ref is NEVER exported; a later action must take a fresh snapshot.
+        # Raw values and the ref are NEVER exported or logged. A later action
+        # would require an independent, freshly approved and verified gate.
         if not control.allows(lease):
             raise _Abort("lease_revoked")
         return Eligibility(True, "review_only_candidate", 1, 1)
