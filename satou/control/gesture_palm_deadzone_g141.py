@@ -47,13 +47,16 @@ def palm_geometry(hand: Sequence[NormalizedPoint]):
     return wrist, (dx / length, dy / length), length
 
 
-def thumb_inside_palm(hand: Sequence[NormalizedPoint]) -> bool:
+def thumb_inside_palm(hand: Sequence[NormalizedPoint],
+                      width_percent: int = 100) -> bool:
     """Conservative palm-centered ellipse-like box, mirror/rotation invariant.
 
     This is a LANDMARK deadzone (not a mouse-position deadzone).
     Outside the palm, the thumb can be recognized normally even while
     approaching the index. Inside the palm it must not count as extended.
     """
+    if type(width_percent) is not int or not 80 <= width_percent <= 120:
+        raise ValueError("invalid_palm_width")
     geom = palm_geometry(hand)
     if geom is None:
         return False
@@ -62,15 +65,16 @@ def thumb_inside_palm(hand: Sequence[NormalizedPoint]) -> bool:
     depth = (px * axis[0] + py * axis[1]) / span
     side = abs(px * -axis[1] + py * axis[0]) / span
     return (PALM_DEPTH_MIN <= depth <= PALM_DEPTH_MAX
-            and side <= PALM_HALF_WIDTH)
+            and side <= PALM_HALF_WIDTH * width_percent / 100.0)
 
 
 def apply_palm_deadzone(hand: Sequence[NormalizedPoint],
-                        pattern: FingerPattern) -> FingerPattern:
+                        pattern: FingerPattern,
+                        width_percent: int = 100) -> FingerPattern:
     """Override the thumb alone when confidently within central palm."""
     if not isinstance(pattern, FingerPattern):
         return UNKNOWN
-    if not thumb_inside_palm(hand):
+    if not thumb_inside_palm(hand, width_percent):
         return pattern
     states = (False,) + pattern.states[1:]
     if any(state is None for state in states):
@@ -79,13 +83,17 @@ def apply_palm_deadzone(hand: Sequence[NormalizedPoint],
                          sum(bool(state) for state in states))
 
 
-def classify_g14_fingers(hand: Sequence[NormalizedPoint]) -> FingerPattern:
-    return apply_palm_deadzone(hand, classify_fingers(hand))
+def classify_g14_fingers(hand: Sequence[NormalizedPoint],
+                         width_percent: int = 100) -> FingerPattern:
+    return apply_palm_deadzone(
+        hand, classify_fingers(hand), width_percent)
 
 
 def palm_preview_polygon(hand: Sequence[NormalizedPoint], width: int,
-                         height: int):
+                         height: int, width_percent: int = 100):
     """Four points for an optional, local camera-only deadzone outline."""
+    if type(width_percent) is not int or not 80 <= width_percent <= 120:
+        raise ValueError("invalid_palm_width")
     geom = palm_geometry(hand)
     if geom is None or type(width) is not int or type(height) is not int:
         return None
@@ -93,11 +101,12 @@ def palm_preview_polygon(hand: Sequence[NormalizedPoint], width: int,
         return None
     wrist, (ux, uy), span = geom
     corners = []
+    half = PALM_HALF_WIDTH * width_percent / 100.0
     for depth, side in (
-        (PALM_DEPTH_MIN, -PALM_HALF_WIDTH),
-        (PALM_DEPTH_MIN, PALM_HALF_WIDTH),
-        (PALM_DEPTH_MAX, PALM_HALF_WIDTH),
-        (PALM_DEPTH_MAX, -PALM_HALF_WIDTH),
+        (PALM_DEPTH_MIN, -half),
+        (PALM_DEPTH_MIN, half),
+        (PALM_DEPTH_MAX, half),
+        (PALM_DEPTH_MAX, -half),
     ):
         x = wrist.x + span * (depth * ux - side * uy)
         y = wrist.y + span * (depth * uy + side * ux)
@@ -108,9 +117,10 @@ def palm_preview_polygon(hand: Sequence[NormalizedPoint], width: int,
     return tuple(corners)
 
 
-def draw_palm_deadzone(cv2, frame, hand) -> bool:
+def draw_palm_deadzone(cv2, frame, hand,
+                       width_percent: int = 100) -> bool:
     height, width = frame.shape[:2]
-    vertices = palm_preview_polygon(hand, width, height)
+    vertices = palm_preview_polygon(hand, width, height, width_percent)
     if vertices is None:
         return False
     for i in range(4):
