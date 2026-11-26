@@ -117,7 +117,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /s16-local-check (GET daftar model Ollama lokal, read-only),')
         print('         /s16-local-inference (1 uji Qwen lokal, prompt sintetis),')
         print('         /s16-qwen [on|off|status|say TEKS] (sandbox lokal, RAM saja),')
-        print('         /s16-chat [on|off|status] (CLI chat manual Qwen, nonpersisten),')
+        print('         /s16-chat [on|off|status|qa] (Qwen lokal + audit persona RAM),')
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
