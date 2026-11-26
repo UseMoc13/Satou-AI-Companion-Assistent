@@ -105,3 +105,17 @@ The deterministic G8 benchmark printed:
 The RMS gain and the 37px motion lag are **synthetic-only**. No measurements exist yet for actual webcam motion, user-perceived lag, directionality, pointing accuracy or F12 under the new smoothed executable. Prior physical evidence of 90 cursor movement actions and successful pre-arm trials pertains to the earlier `--finger-move-prearm` mode. G7+G8 native acceptance is still pending.
 
 **Disposition:** G7 cooperative input lock and G8 adaptive filtering have passed the Windows *offline* QA gate; release to Capri UI and enabling real pointer motion remain gated by physical override acceptance. Do not silently enable smoothing or launch any camera sessions on startup.
+
+## Owner native safety evidence — G7 CLI / unsmoothed pre-arm, 2026-11-26
+
+Following the 277/277 offline PASS, owner ran three separately typed-consent Windows `--finger-move-prearm` sessions on the **G7-lock-enabled** branch:
+
+| Trial | Terminal stop reason | Frames | Cursor moves | Detected hand frames | Open-hand frames | No-hand frames | Clicks | Cloud |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | `emergency_f12` | 63 | 9 | 60 | 60 | 0 | 0 | OFF |
+| 2 | `manual_pointer_takeover` | 37 | 17 | 34 | 26 | 0 | 0 | OFF |
+| 3 | `move_limit` | 141 | 45 | 97 | 85 | 40 | 0 | OFF |
+
+**Interpretation:** Native F12 stop with nine preceding moves **PASS**. Observed takeover stop after 17 moves **PASS for code path**, but whether this was deliberate physical mouse intervention rather than another false positive must be confirmed by the owner; the status string does not prove input provenance. The third run reached the configured 45-move limit, confirming stop-at-limit behavior. No reported clicks, no reported cloud contact, and no frame-1 takeover in these three runs. No claims are made about continuous physical motion quality, a guaranteed absence of false positives, or simultaneous independent PC/gesture process contention.
+
+**Acceptance:** G7 CLI real gesture session / unsmoothed prearm F12 smoke accepted. G7 interprocess contention has Windows unit-subprocess evidence only (no two independently initiated real input controllers). G8 **smoothed** CLI has not yet been physically tested. Before deploying Capri-wide integration, require observable permission and transition state, a release-safe lock contract for all desktop input endpoints, and a single operator-controlled G8 comparison trial.
