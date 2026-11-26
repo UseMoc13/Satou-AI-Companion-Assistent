@@ -38,6 +38,8 @@ class FakeAgentDesktop:
         self.wrong_window = False
         self.raise_timeout_on_action = False
         self.action_bad_json = False
+        self.change_title_after_action = False
+        self.change_window_after_action = False
         self.extra_input = None
 
     def __call__(self, args, **kwargs):
@@ -54,7 +56,8 @@ class FakeAgentDesktop:
         assert not any(k in args for k in ("--headed", "click", "type", "launch", "screenshot"))
         if cmd == "list-windows":
             assert args[2:] == ["--app", "notepad.exe"]
-            data = [{"id": "w-9", "title": self.window_title}] * self.window_count
+            active_id = "w-10" if self.change_window_after_action and self.set_attempts else "w-9"
+            data = [{"id": active_id, "title": self.window_title}] * self.window_count
         elif cmd == "snapshot":
             assert args[2:] == ["--app", "notepad.exe", "-i", "--compact", "--window-id", "w-9"]
             self.snapshot_count += 1
@@ -95,6 +98,8 @@ class FakeAgentDesktop:
                 self.value = SYNTHETIC_TEXT
                 raise subprocess.TimeoutExpired(args, 10, output="PRIVATE")
             self.value = SYNTHETIC_TEXT  # Simulated Windows mutation
+            if self.change_title_after_action:
+                self.window_title = "*Untitled - Notepad"
             data = {"action": "set-value",
                     "disposition": {"delivery": self.action_disposition, "retry": "unsafe"}}
             if self.action_bad_json:
@@ -150,6 +155,26 @@ class OneShotG5Tests(unittest.TestCase):
                          ["agent-desktop-test", "set-value", "@s1234:e1",
                           "--stdin", "--timeout-ms", "5000"])
         self.assertNotIn(SYNTHETIC_TEXT, repr(result))
+
+    def test_postwrite_title_change_is_verified_only_after_mutation(self):
+        self.driver.change_title_after_action = True
+        result = self.run_case(write=True, approved=True)
+        self.assertEqual(result.status, "observed")
+        self.assertEqual(self.driver.set_attempts, 1)
+        self.assertEqual(self.driver.window_title, "*Untitled - Notepad")
+        self.assertEqual([c[0][1] for c in self.driver.calls],
+                         ["list-windows", "snapshot", "get",
+                          "set-value", "list-windows", "snapshot", "get"])
+
+    def test_postwrite_replaced_window_is_not_treated_as_verified(self):
+        self.driver.change_window_after_action = True
+        result = self.run_case(write=True, approved=True)
+        self.assertEqual(result.status, "unverified")
+        self.assertEqual(result.reason, "post_write_check_failed")
+        self.assertEqual(self.driver.set_attempts, 1)
+        self.assertEqual([c[0][1] for c in self.driver.calls],
+                         ["list-windows", "snapshot", "get",
+                          "set-value", "list-windows"])
 
     def test_no_notepad_no_attempt(self):
         self.driver.window_count = 0
