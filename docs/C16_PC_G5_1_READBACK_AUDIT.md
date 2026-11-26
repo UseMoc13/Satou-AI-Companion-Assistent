@@ -3,7 +3,22 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-pc-g5-1-readback-audit`
 **Recovery point:** `checkpoint/c16-pc-g5-manual-write-20261126` (manual input delivered; automatic postcheck NOT accepted)
-**Status:** read-only G5.1 source + **24 mocked regression tests** committed. **Owner Windows G5.1 QA pending.** No new real desktop action executed by this stage.
+**Status:** **G5.1 read-only owner Windows QA ACCEPTED**: 24/24 G5.1 tests and 29/29 G5 regression tests passed; consented existing-Notepad readback yielded `observed: exact_synthetic_text; title_changed=yes`. No second write occurred.
+
+## G5.1 owner Windows readback acceptance — 2026-11-26
+
+Owner ran **24/24 G5.1 read-only mock tests** and **29/29 G5 regression tests**, all passing. With the G5-written Notepad still open, the one-time command `python -m satou.control.notepad_g5_readback --verify-existing` required and received `VERIFIKASI CAPRI G5`, then returned:
+
+```text
+[C16-PC-G5.1] observed: exact_synthetic_text; title_changed=yes.
+[C16-PC-G5.1] Tidak ada aksi tulis. Observasi bukan izin menulis.
+```
+
+**Interpretation:** Agent Desktop can read back the exact synthetic text from the already-edited Notepad, and its window title **changed** relative to the strict pre-write `Untitled - Notepad` allowlist. This strongly explains why the original G5 post-write check returned `post_write_check_failed`: it mistakenly reused a **pre-write title constraint after editing**. The G5.1 checker did not mutate the UI. The readback is concrete local UIA evidence (with Agent Desktop's documented snapshot fallback caveat), not a disk-save guarantee or permission for arbitrary tool control.
+
+**Acceptance and scope:** **G5.1 READ-ONLY verification accepted**. G5 original one-shot input was visually confirmed by the user; G5 original automatic postwrite verification itself has NOT retroactively passed. Safe recovery branch: `checkpoint/c16-pc-g5-1-readback-qa-20261126`. Next fix must relax the title condition *only* in postwrite verification, require the **same original window id**, a fresh snapshot id, matching app/editor identity, exact synthetic readback, and no retries. Maintain G5's strict `Untitled - Notepad` **prewrite approval** unchanged.
+
+---
 
 ## What owner Windows G5 actually established
 
