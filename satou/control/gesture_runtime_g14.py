@@ -1,6 +1,6 @@
 """C16 G14: explicitly approved local full-desktop three-gesture trial.
 
-FIST = LEFT drag hold, THUMB+INDEX = sustained LEFT hold,
+FIST = four-way bounded wheel scroll, THUMB+INDEX = sustained LEFT hold,
 PEACE = sustained RIGHT hold. OPEN PALM freezes the cursor and releases
 held buttons. Other visible poses move-only. No hand freezes.
 F12, real mouse takeover,
@@ -38,8 +38,8 @@ from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
 
-APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.2"
-WINDOW_TITLE = "CAPRI G14.2 - FULL DESKTOP - F12 STOP"
+APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.3"
+WINDOW_TITLE = "CAPRI G14.3 - FULL DESKTOP - F12 STOP"
 MAX_FAILED_READS = 3
 
 
@@ -52,6 +52,7 @@ class G14Result:
     left_clicks: int = 0
     right_clicks: int = 0
     drags: int = 0
+    scrolls: int = 0
 
 
 def run_g14(*, control, lease, approved: bool = False,
@@ -173,7 +174,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
                             (0, 255, 255), 2)
                         cv2.putText(
-                            flipped, "FIST DRAG | THUMB+INDEX HOLD LEFT | PEACE HOLD RIGHT",
+                            flipped, "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT",
                             (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
                             (0, 255, 0), 1)
                         cv2.putText(
@@ -188,7 +189,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             cv2.putText(
                                 flipped, f"Speed {speed} | Moves {gate.moves} "
                                 f"L {gate.left_clicks} R {gate.right_clicks} "
-                                f"Drags {gate.drags}",
+                                f"Scroll {gate.scrolls}",
                                 (12, 138), cv2.FONT_HERSHEY_SIMPLEX, .43,
                                 (0, 255, 255), 1)
                             cv2.putText(
@@ -196,7 +197,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
                                 (0, 255, 0), 1)
                             cv2.putText(
-                                flipped, "G14.2 HOLD: " +
+                                flipped, "G14.3 HOLD: " +
                                 (gate.hold_button or "OFF"),
                                 (12, 215), cv2.FONT_HERSHEY_SIMPLEX, .44,
                                 (0, 240, 240), 1)
@@ -254,7 +255,8 @@ def run_g14(*, control, lease, approved: bool = False,
         0 if gate is None else gate.moves,
         0 if gate is None else gate.left_clicks,
         0 if gate is None else gate.right_clicks,
-        0 if gate is None else gate.drags)
+        0 if gate is None else gate.drags,
+        0 if gate is None else gate.scrolls)
 
 
 def main(argv=None) -> int:
@@ -270,22 +272,15 @@ def main(argv=None) -> int:
         print("[C16-G14] Camera=OFF; desktop input=OFF.")
         return 2
     print("[C16-G14] PERINGATAN: aksi NYATA terhadap Windows.")
-    print("[C16-G14.2] FIST=DRAG LEFT HOLD, "
-          "JEMPOL+TELUNJUK=HOLD KIRI, PEACE=HOLD KANAN.")
-    print("[C16-G14.2] Tahan gestur = tombol tetap DOWN; "
-          "lepas gestur = tombol UP. Batas 15 detik per hold.")
-    print("[C16-G14.2] TELAPAK TERBUKA=cursor BERHENTI & tombol UP; "
-          "pose terlihat lainnya=CURSOR ONLY.")
-    print("[C16-G14.2] Deadzone telapak diperkecil; "
-          "adaptive smoothing mengurangi gerak patah-patah.")
-    print("[C16-G14.2] Telapak terbuka/cursor-only stabil >=280ms "
-          "untuk menyiapkan aksi berikutnya.")
-    print("[C16-G14] Gerak RELATIF seluruh virtual desktop; "
-          "fast lebih cepat, balanced lebih lambat; 10 menit hard cap.")
-    print("[C16-G14] F12, ESC/Q, tutup kamera, mouse fisik = STOP.")
-    print("[C16-G14] Drag akan dilepas saat gestur berubah atau sesi ditutup.")
-    print("[C16-G14.2] Tidak ada scroll/keyboard/cloud; "
-          "hold kiri/kanan adalah interaksi Windows NYATA.")
+    print("[C16-G14.3] FIST=SCROLL 4 ARAH, gerakkan kepalan atas/bawah/kiri/kanan.")
+    print("[C16-G14.3] Dalam SCROLL cursor tetap diam; tanpa DRAG/LEFTDOWN.")
+    print("[C16-G14.3] JEMPOL+TELUNJUK=HOLD KIRI; PEACE=HOLD KANAN.")
+    print("[C16-G14.3] TELAPAK TERBUKA=cursor diam, release semua hold.")
+    print("[C16-G14.3] Pose lain=CURSOR ONLY; tracking hilang=STOP gerakan.")
+    print("[C16-G14.3] Smoothing lebih responsif; deadzone jempol diperkecil.")
+    print("[C16-G14.3] Scroll maksimal 100 tick/sesi, interval >=105ms.")
+    print("[C16-G14.3] Batas hold kiri/kanan 15 detik; F12/ESC/Q stop.")
+    print("[C16-G14.3] Semua aksi lokal Windows; cloud OFF.")
     print("[C16-G14] Hindari Explorer/file penting saat uji pertama.")
     try:
         answer = input(f"Ketik {APPROVAL} untuk SATU sesi: ")
@@ -315,7 +310,8 @@ def main(argv=None) -> int:
         return 1
     print(f"[C16-G14] stopped: {result.reason}; frames={result.frames}; "
           f"moves={result.moves}; left={result.left_clicks}; "
-          f"right={result.right_clicks}; drags={result.drags}; cloud=OFF.")
+          f"right={result.right_clicks}; scrolls={result.scrolls}; "
+          "drags=0; cloud=OFF.")
     return 0 if result.reason in (
         "emergency_f12", "user_stop", "window_closed",
         "session_limit", "frame_limit", "manual_pointer_takeover") else 1
