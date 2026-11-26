@@ -172,3 +172,8 @@ G5 first semantic write manually visible; automatic `post_write_check_failed` re
 ### G5.1 readback accepted on owner Windows — 2026-11-26
 
 Owner G5.1 24/24 tests and G5 29/29 tests passed. Explicit read-only `--verify-existing`: `observed: exact_synthetic_text; title_changed=yes`. This directly supports postwrite title mismatch hypothesis while retaining exact G5 prewrite guard. Recovery: `checkpoint/c16-pc-g5-1-readback-qa-20261126`. Next G5.2 should fix **postwrite-only** validation, pin same original window id and use fresh snapshot/ref, preserve no-auto-retry; then prioritize isolated MediaPipe gesture PoC. No production cloud routing.
+
+
+### G5.2 postwrite-only title compatibility fix (2026-11-26)
+
+Latest owner result confirms G5.1 24/24, G5 29/29 and read-only `observed: exact_synthetic_text; title_changed=yes`. Recovery checkpoint `checkpoint/c16-pc-g5-1-readback-qa-20261126`. New experimental `feature/c16-pc-g5-2-postwrite-title-fix` maintains strict prewrite blank Notepad, fixes only postwrite readback by pinning original window and fresh snapshot; **31 G5 + 27 G5.1 mocks pending owner Windows tests**, no new live write. If these pass, prioritize isolated MediaPipe/OpenCV Gesture PoC rather than continuing Notepad-specific experiments. [G5.2 guide](C16_PC_G5_2_POSTWRITE_TITLE_FIX.md).
