@@ -1,3 +1,9 @@
+## S16 A7.1 — Qwen sandbox Satou identity guard (owner Windows QA pending)
+
+**Branch:** `feature/s16-a7-1-qwen-satou-identity-guard`. Owner A7 evidence: **12/12 A7 tests**, **64/64 combined A1–A7 tests**, live terminal sandbox enabled, two Qwen replies received, status **2/3** in-RAM pairs, off cleared history. **New behavioral bug:** in reply to `Halo, siapa kamu?`, Qwen claimed to be Qwen/Alibaba rather than Satou. A7.1 uses existing `character_session.identity_reply` to answer only direct Satou self-identification questions, stripping a conventional leading greeting; stores that fixed answer in the sandbox's bounded RAM history without invoking Qwen, and strengthens the Qwen system message to distinguish Satou's conversational identity from the underlying Qwen technology (which may be disclosed when asked). Four new offline regression tests added (16 A7, expected **68** combined A1–A7). **No production model switch, provider privacy change, Groq key, voice/UI or user-data modification.** Windows QA and live identity acceptance pending. [A7.1 documentation](S16_A7_1_QWEN_SATOU_IDENTITY.md).
+
+---
+
 ## S16 A7 — Owner Windows QA accepted; identity regression found (2026-11-26)
 
 **Owner-provided terminal output:** `12/12` A7 tests and `64/64` combined A1–A7 tests passed. Live `/s16-qwen on`, two `say` turns, `status` (2/3 pairs), `off` and status clearing all worked, and production still reported `gemma3:4b`. **Behavioral defect:** Qwen replied to `Halo, siapa kamu?` as an Alibaba/Qwen model rather than Satou despite the sandbox system prompt. This is a genuine character-identity regression not captured by mocked unit tests. Follow-on A7.1 should use existing deterministic Satou identity policy for explicit identity questions and add regression tests, without cloud or model switch. No Windows visual, thermal or .NET smoke tests were provided.
