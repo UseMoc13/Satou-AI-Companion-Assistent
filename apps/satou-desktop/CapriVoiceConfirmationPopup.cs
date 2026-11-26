@@ -11,8 +11,8 @@ internal static class CapriVoiceConfirmationPlacement
     internal static Point Choose(Rectangle avatar, Rectangle work,
         Rectangle bubble, Size size, Rectangle dock = default)
     {
-        int xLeft = avatar.Left - size.Width - 12;
-        int xRight = avatar.Right + 12;
+        int xLeft = avatar.Left - size.Width - 8;
+        int xRight = avatar.Right + 8;
         int y = avatar.Top + Math.Max(0, (avatar.Height - size.Height) / 2);
         Rectangle Fit(int x, int top) => new(
             Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - size.Width)),
@@ -32,9 +32,11 @@ internal static class CapriVoiceConfirmationPlacement
         // If the dock blocks the fallback, use the available above position.
         if (!bubble.IsEmpty && chosen.IntersectsWith(bubble))
         {
-            var below = Fit(bubble.Left, bubble.Bottom + 8);
+            int nearAvatar = Math.Clamp(avatar.Left + (avatar.Width - size.Width) / 2,
+                bubble.Left, Math.Max(bubble.Left, bubble.Right - size.Width));
+            var below = Fit(nearAvatar, bubble.Bottom + 6);
             if (Clear(below)) return below.Location;
-            var above = Fit(bubble.Left, bubble.Top - size.Height - 8);
+            var above = Fit(nearAvatar, bubble.Top - size.Height - 6);
             if (Clear(above)) return above.Location;
         }
         Rectangle opposite = chosen == left ? right : left;
@@ -61,7 +63,7 @@ internal sealed class CapriVoiceActionButton : Button
         Text = label;
         Cursor = Cursors.Hand;
         TabStop = true;
-        Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        Font = new Font("Segoe UI", 7.75f, FontStyle.Bold);
         FlatStyle = FlatStyle.Flat;
         FlatAppearance.BorderSize = 0;
         BackColor = palette.ShellBase;
@@ -113,13 +115,13 @@ internal sealed class CapriVoiceActionButton : Button
 internal sealed class CapriVoiceConfirmationPopup : Form
 {
     private readonly DockVisualStyle palette;
-    private readonly TextBox editor;
     private readonly Button retry, edit, accept, cancel;
+    private readonly Action<string> openCorrection;
     private readonly Action<string, string> send;
     private readonly Action<string> onTranscriptChanged;
     private string committed = "";
     private string? pendingEdit;
-    private bool editing;
+    internal string Transcript => committed;
     internal string PendingId { get; private set; } = "";
     protected override bool ShowWithoutActivation => false;
 
@@ -127,10 +129,12 @@ internal sealed class CapriVoiceConfirmationPopup : Form
     // transcript preview, status text, or menu panel. Text lives in the
     // already accepted Capri speech bubble.
     internal CapriVoiceConfirmationPopup(string dockTheme,
-        Action<string, string> onAction, Action<string> showTranscript)
+        Action<string, string> onAction, Action<string> showTranscript,
+        Action<string> requestCorrection)
     {
         send = onAction;
         onTranscriptChanged = showTranscript;
+        openCorrection = requestCorrection;
         palette = DockVisualStyle.ForTheme(
             dockTheme is "capricorn" or "cyberchip" ? dockTheme : "capricorn");
         Text = "Capri · Voice Actions";
@@ -139,75 +143,38 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         ShowInTaskbar = false;
         TopMost = true;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(178, 170);
+        ClientSize = new Size(144, 134);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
-        Font = new Font("Segoe UI", 9f);
+        Font = new Font("Segoe UI", 8f);
         DoubleBuffered = true;
 
         Button Make(string title, int y, bool subdued = false)
         {
             return new CapriVoiceActionButton(title, palette, subdued) {
-                Location = new Point(8, y),
-                Size = new Size(162, 35),
+                Location = new Point(6, y),
+                Size = new Size(132, 28),
                 AccessibleName = title
             };
         }
 
-        retry = Make("Bicara Lagi", 8);
-        edit = Make("Ketik Ulang", 48);
-        accept = Make("Benar", 88);
-        cancel = Make("Batal", 128, subdued: true);
-        // Only displayed during edit mode. Four buttons remain in place; the
-        // action panel grows temporarily instead of opening a second menu.
-        editor = new TextBox {
-            Multiline = true, ScrollBars = ScrollBars.Vertical,
-            MaxLength = 500, BorderStyle = BorderStyle.FixedSingle,
-            BackColor = palette.ShellShade, ForeColor = palette.Text,
-            Font = new Font("Segoe UI", 9f),
-            Location = new Point(8, 8), Size = new Size(162, 62),
-            Visible = false, AccessibleName = "Perbaiki transkrip suara"
-        };
+        retry = Make("Bicara Lagi", 5);
+        edit = Make("Ketik Ulang", 37);
+        accept = Make("Benar", 69);
+        cancel = Make("Batal", 101, subdued: true);
         retry.Click += (_, _) => send("retry", "");
         cancel.Click += (_, _) => send("cancel", "");
+        // Exactly the same Quick Input as the avatar's short right-click.
         edit.Click += (_, _) =>
         {
-            if (!editing)
-            {
-                editing = true;
-                editor.Text = committed;
-                editor.Visible = true;
-                ResizeForEdit(true);
-                editor.BringToFront();
-                editor.Focus();
-                editor.SelectAll();
-                edit.Text = "Simpan Teks";
-                accept.Enabled = false;
-                return;
-            }
-            string value = editor.Text.Trim();
-            if (value.Length == 0 || value.Length > 500)
-            {
-                editor.Focus();
-                return;
-            }
-            // Do not permit Benar until the Python owner echoes the accepted
-            // correction. Never implicitly approve the previous transcript.
-            pendingEdit = value;
-            editing = false;
-            editor.Visible = false;
-            ResizeForEdit(false);
-            edit.Text = "Ketik Ulang";
-            edit.Enabled = false;
-            accept.Enabled = false;
-            send("edit", value);
+            if (pendingEdit == null) openCorrection(committed);
         };
         accept.Click += (_, _) =>
         {
-            if (!editing && pendingEdit == null && committed.Length > 0)
+            if (pendingEdit == null && committed.Length > 0)
                 send("accept", "");
         };
-        Controls.AddRange(new Control[] { editor, retry, edit, accept, cancel });
+        Controls.AddRange(new Control[] { retry, edit, accept, cancel });
         Paint += (_, e) =>
         {
             using var border = new Pen(palette.ButtonBorder, 1f);
@@ -218,14 +185,12 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         };
     }
 
-    private void ResizeForEdit(bool expanded)
+    // Called only after the existing Quick Input sends the validated correction.
+    internal void BeginCorrection(string value)
     {
-        int offset = expanded ? 68 : 0;
-        ClientSize = new Size(178, 170 + offset);
-        retry.Top = 8 + offset;
-        edit.Top = 48 + offset;
-        accept.Top = 88 + offset;
-        cancel.Top = 128 + offset;
+        pendingEdit = value;
+        edit.Enabled = false;
+        accept.Enabled = false;
     }
 
     internal void Present(string id, string transcript, Rectangle avatar,
@@ -236,9 +201,6 @@ internal sealed class CapriVoiceConfirmationPopup : Form
             PendingId = id;
             committed = transcript;
             pendingEdit = null;
-            editing = false;
-            editor.Visible = false;
-            ResizeForEdit(false);
             edit.Text = "Ketik Ulang";
             edit.Enabled = true;
             accept.Enabled = transcript.Length > 0;
@@ -252,7 +214,7 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         if (PendingId.Length == 0) return;
         if (pendingEdit == null)
         {
-            if (!editing && text.Length > 0)
+            if (text.Length > 0)
             {
                 committed = text;
                 accept.Enabled = true;
@@ -282,7 +244,6 @@ internal sealed class CapriVoiceConfirmationPopup : Form
     {
         PendingId = "";
         pendingEdit = null;
-        editing = false;
         Hide();
     }
 }
