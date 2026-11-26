@@ -160,9 +160,16 @@ class MicSilencePolicy:
         # Even malformed/empty buffers still advance wall-clock deadlines.
         rms, band, flatness = pcm_speech_features(pcm)
         if self.noise_floor is None:
-            self.noise_floor = float(max(rms, 80))
+            # Never seed the noise floor with the full loudness of the very
+            # first voice frame. The owner can start speaking immediately,
+            # and a high AGC-scaled initial sample is not evidence of noise.
+            # Later calibration frames adapt to sustained room noise.
+            self.noise_floor = float(max(80, min(rms, 800)))
         if now - self.started_at < NOISE_CALIBRATION_SECONDS:
-            self.noise_floor = 0.72 * self.noise_floor + 0.28 * rms
+            # Learn rising background slowly, to avoid calibrating away an
+            # utterance that begins in the first half-second.
+            gain = 0.09 if rms > self.noise_floor else 0.28
+            self.noise_floor = (1 - gain) * self.noise_floor + gain * rms
             return self.observe(now, rms, voiced=False)
 
         threshold = max(SPEECH_RMS_THRESHOLD,
