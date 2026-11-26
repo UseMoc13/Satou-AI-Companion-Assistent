@@ -1,5 +1,6 @@
 using System;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
@@ -34,6 +35,70 @@ internal static class CapriVoiceConfirmationPlacement
                 ? right : left;
         }
         return chosen.Location;
+    }
+}
+
+// Dock-inspired, clipped-corner button without a Windows-native border.
+internal sealed class CapriVoiceActionButton : Button
+{
+    private readonly DockVisualStyle colors;
+    private readonly bool subdued;
+    private bool hovered;
+
+    internal CapriVoiceActionButton(string label, DockVisualStyle palette,
+        bool isCancel = false)
+    {
+        colors = palette;
+        subdued = isCancel;
+        Text = label;
+        Cursor = Cursors.Hand;
+        TabStop = true;
+        Font = new Font("Segoe UI", 8.5f, FontStyle.Bold);
+        FlatStyle = FlatStyle.Flat;
+        FlatAppearance.BorderSize = 0;
+        BackColor = palette.ShellBase;
+        ForeColor = palette.Text;
+        SetStyle(ControlStyles.AllPaintingInWmPaint |
+            ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint, true);
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        hovered = true;
+        Invalidate();
+        base.OnMouseEnter(e);
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        hovered = false;
+        Invalidate();
+        base.OnMouseLeave(e);
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        int w = Width - 1, h = Height - 1, cut = 7;
+        Point[] clipped = {
+            new(0, 0), new(w - cut, 0), new(w, cut),
+            new(w, h), new(cut, h), new(0, h - cut)
+        };
+        using var shape = new GraphicsPath();
+        shape.AddPolygon(clipped);
+        using var fill = new SolidBrush(!Enabled ? colors.ShellShade :
+            hovered ? colors.ButtonHover :
+            subdued ? colors.ShellShade : colors.ButtonFill);
+        using var edge = new Pen(subdued ? colors.Border : colors.ButtonBorder, 1.25f);
+        e.Graphics.FillPath(fill, shape);
+        e.Graphics.DrawPath(edge, shape);
+        using var rail = new Pen(subdued ? colors.RailSecondary : colors.RailPrimary, 2f);
+        e.Graphics.DrawLine(rail, 4, 5, 4, h - cut - 2);
+        TextRenderer.DrawText(e.Graphics, Text, Font,
+            new Rectangle(8, 1, Math.Max(0, Width - 16), Math.Max(0, Height - 2)),
+            Enabled ? colors.Text : colors.Border,
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
     }
 }
 
@@ -74,22 +139,11 @@ internal sealed class CapriVoiceConfirmationPopup : Form
 
         Button Make(string title, int y, bool subdued = false)
         {
-            var button = new Button {
-                Text = title,
+            return new CapriVoiceActionButton(title, palette, subdued) {
                 Location = new Point(8, y),
                 Size = new Size(162, 35),
-                FlatStyle = FlatStyle.Flat,
-                BackColor = subdued ? palette.ShellShade : palette.ButtonFill,
-                ForeColor = palette.Text,
-                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
-                Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
                 AccessibleName = title
             };
-            button.FlatAppearance.BorderSize = 1;
-            button.FlatAppearance.BorderColor =
-                subdued ? palette.Border : palette.ButtonBorder;
-            button.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
-            return button;
         }
 
         retry = Make("Bicara Lagi", 8);
