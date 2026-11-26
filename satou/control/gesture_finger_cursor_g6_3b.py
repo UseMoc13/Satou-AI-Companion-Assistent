@@ -23,7 +23,8 @@ from satou.control.gesture_camera_g6_1 import (
     MODEL_RELATIVE, _model_ready, _hand_points,
 )
 from satou.control.gesture_cursor_smoke_g6_3a import WindowsCursor
-from satou.control.gesture_intent_g6 import GestureIntentPreview
+from satou.control.gesture_intent_g6 import GestureConfig, GestureIntentPreview
+from satou.control.gesture_click_gate_g13 import PinchClickGate
 from satou.control.gesture_pointer_mapping_g6_2 import (
     PixelPreview, ScreenRect, map_pointer_preview,
 )
@@ -43,6 +44,7 @@ from satou.control.desktop_input_lock_g7 import InputLockDenied, run_with_input_
 
 APPROVAL = "IZINKAN KAMERA DAN KURSOR G6.3B"
 EXTENDED_APPROVAL = "IZINKAN KAMERA DAN KURSOR PANJANG G11"
+CLICK_APPROVAL = "IZINKAN KAMERA KURSOR DAN KLIK G13"
 WINDOW_TITLE = "CAPRI G6.3B - REAL CURSOR MOVE ONLY - F12 STOP"
 MAX_FAILED_READS = 3
 
@@ -57,14 +59,61 @@ class FingerSessionResult:
     open_hand_frames: int = 0
     unreliable_hand_frames: int = 0
     no_hand_frames: int = 0
+    clicks: int = 0
 
 
 class FingerWindowsCursor(WindowsCursor):
-    """Only check physical buttons; NEVER send button events."""
+    """Win32 movement cursor with a separately authorized G13 click method.
+
+    Merely instantiating this cursor never injects a click. The G13 click
+    gate verifies lease, physical stop inputs and cursor coordinates first.
+    """
 
     def buttons_pressed(self) -> bool:
         return any(bool(self._api.GetAsyncKeyState(key) & 0x8000)
                    for key in (0x01, 0x02, 0x04))  # Left/right/middle.
+
+    def click_left(self) -> bool:
+        """One atomic SendInput LEFTDOWN+LEFTUP, never drag or double-click.
+
+        Called ONLY from the opt-in G13 gate. No point coordinates, targets,
+        filenames, process names or model output are passed to SendInput.
+        """
+        import ctypes
+        from ctypes import wintypes
+
+        class MouseInput(ctypes.Structure):
+            _fields_ = [
+                ("dx", wintypes.LONG),
+                ("dy", wintypes.LONG),
+                ("mouseData", wintypes.DWORD),
+                ("dwFlags", wintypes.DWORD),
+                ("time", wintypes.DWORD),
+                ("dwExtraInfo", ctypes.c_size_t),
+            ]
+
+        class Input(ctypes.Structure):
+            _fields_ = [("type", wintypes.DWORD), ("mi", MouseInput)]
+
+        self._api.SendInput.argtypes = [
+            wintypes.UINT, ctypes.POINTER(Input), ctypes.c_int]
+        self._api.SendInput.restype = wintypes.UINT
+        down, up = 0x0002, 0x0004
+        events = (Input * 2)(
+            Input(0, MouseInput(0, 0, 0, down, 0, 0)),
+            Input(0, MouseInput(0, 0, 0, up, 0, 0)))
+        count = self._api.SendInput(2, events, ctypes.sizeof(Input))
+        if count != 2:
+            # A partially accepted button-down must not remain held.
+            # Best effort release only; NEVER retry the down event.
+            try:
+                release = Input(0, MouseInput(0, 0, 0, up, 0, 0))
+                self._api.SendInput(1, ctypes.byref(release),
+                                    ctypes.sizeof(Input))
+            except (OSError, AttributeError, TypeError, ValueError):
+                pass
+            return False
+        return True
 
 
 def run_finger_session(*, control: ExclusiveControl,
@@ -78,6 +127,7 @@ def run_finger_session(*, control: ExclusiveControl,
                        status_observer: LocalGestureStatusObserver | None = None,
                        extended_enabled: bool = False,
                        finger_overlay_enabled: bool = False,
+                       click_enabled: bool = False,
                        ) -> FingerSessionResult:
     """Camera frames drive at most 12px/frame, with a session-specific radius.
 
@@ -108,6 +158,13 @@ def run_finger_session(*, control: ExclusiveControl,
     if type(finger_overlay_enabled) is not bool or (
             finger_overlay_enabled and not extended_enabled):
         return FingerSessionResult("blocked", "invalid_finger_overlay_mode")
+    # Physical clicks can ONLY be enabled by the separate G13 CLI consent,
+    # not by old G11 flags or any camera / status observer output.
+    if type(click_enabled) is not bool or (
+            click_enabled and not (
+                extended_enabled and finger_overlay_enabled
+                and prearm_enabled and smooth_enabled)):
+        return FingerSessionResult("blocked", "invalid_click_mode")
     limits = EXTENDED_F12_LIMITS if extended_enabled else MovementSafetyLimits()
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
@@ -120,7 +177,11 @@ def run_finger_session(*, control: ExclusiveControl,
 
     cap = None
     window_created = False
-    gesture = GestureIntentPreview()
+    gesture = (GestureIntentPreview(
+        GestureConfig(hold_ms=500, cooldown_ms=1500))
+        if click_enabled else GestureIntentPreview())
+    click_gate = PinchClickGate() if click_enabled else None
+    click_state = "waiting_open_hand"
     skeleton = FingerSkeletonPreview()
     gate = None
     frames = 0
@@ -287,11 +348,22 @@ def run_finger_session(*, control: ExclusiveControl,
                 if decision.status == "stopped":
                     reason = decision.reason
                     break
+                if click_gate is not None:
+                    click_result = click_gate.observe(
+                        preview, ts, cursor=cursor, motion=gate,
+                        control=control, lease=lease)
+                    click_state = click_result.reason
+                    if click_result.state == "stopped":
+                        reason = click_result.reason
+                        break
 
-                # Visible LOCAL indicator: movement is real, clicks are OFF.
-                cv2.putText(flipped, "REAL CURSOR MOVE - NO CLICKS",
-                            (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
-                            (0, 0, 255), 2)
+                # Explicit G13 click mode, old G11 flags remain MOVE ONLY.
+                cv2.putText(
+                    flipped,
+                    ("G13 REAL CURSOR + SINGLE LEFT CLICK"
+                     if click_enabled else "REAL CURSOR MOVE - NO CLICKS"),
+                    (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                    (0, 0, 255), 2)
                 cv2.putText(flipped, "F12 / ESC / Q = STOP",
                             (12, 54), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
                             (0, 255, 255), 2)
@@ -318,6 +390,12 @@ def run_finger_session(*, control: ExclusiveControl,
                         flipped, "INDEX TRACE = CAMERA, NOT CURSOR",
                         (12, 184), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
                         (0, 235, 255), 1)
+                if click_gate is not None:
+                    cv2.putText(
+                        flipped, f"G13 CLICK: {click_state} | "
+                        f"{click_gate.clicks}/5",
+                        (12, 210), cv2.FONT_HERSHEY_SIMPLEX, 0.48,
+                        (0, 235, 255), 1)
                 cv2.imshow(WINDOW_TITLE, flipped)
                 window_created = True
                 key = cv2.waitKey(1) & 0xFF
@@ -332,12 +410,14 @@ def run_finger_session(*, control: ExclusiveControl,
             return FingerSessionResult("stopped", reason, frames,
                                        0 if gate is None else gate.moves,
                                        detected_hand_frames, open_hand_frames,
-                                       unreliable_hand_frames, no_hand_frames)
+                                       unreliable_hand_frames, no_hand_frames,
+                                       0 if click_gate is None else click_gate.clicks)
     except PermissionError:
         return FingerSessionResult("stopped", "lease_revoked", frames,
                                    0 if gate is None else gate.moves,
                                    detected_hand_frames, open_hand_frames,
-                                   unreliable_hand_frames, no_hand_frames)
+                                   unreliable_hand_frames, no_hand_frames,
+                                   0 if click_gate is None else click_gate.clicks)
     except KeyboardInterrupt:
         return FingerSessionResult("stopped", "console_interrupt", frames,
                                    0 if gate is None else gate.moves,
@@ -352,6 +432,8 @@ def run_finger_session(*, control: ExclusiveControl,
                                    unreliable_hand_frames, no_hand_frames)
     finally:
         gesture.reset()
+        if click_gate is not None:
+            click_gate.stop()
         skeleton.reset()
         if gate is not None:
             gate.stop()
