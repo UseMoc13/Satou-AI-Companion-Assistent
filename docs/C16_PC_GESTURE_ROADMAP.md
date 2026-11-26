@@ -100,4 +100,4 @@ Only after separate explicit approval and safe dummy Windows app testing, try a 
 
 Preserve C16-1 source routing, Chat/All Chat owner, F9/F8 voice confirmation, Supertonic cache, Capri overlay/avatar position, legacy privacy guard and prior C6 milestones. Do not change `.env`, personal workspace, or untracked files. Do not run `git clean`, `git reset --hard`, or `git add -A` on owner's working tree. Parent reference: `feature/c16-1-capri-runtime-chat-audit`. Track each P stage in `docs/PROJECT_STATUS.md` and `docs/CAPRI_FEATURE_REGRESSION_BASELINE.md`.
 
-**Status:** P1a code committed, owner Windows QA pending; P1b/P2/P3/P4/P5 are planned, NOT implemented.
+**Status (owner Windows QA 2026-11-26):** P0/P1a automated checks accepted: P1a **11/11 passed**, C16-1 **8 passed / 1 symlink skipped**, S16 **92/92 passed**, .NET build success (pre-existing CS0649), Desktop Smoke **625/0**. P1b/P2/P3/P4/P5 not implemented on this branch; manual GUI/voice/camera acceptance pending. Use the verified G1 checkpoint as rollback origin; do not merge experimental P1b code into it.
