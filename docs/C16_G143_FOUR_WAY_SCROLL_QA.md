@@ -3,7 +3,7 @@
 **Date:** 2026-11-26  
 **Parent:** `feature/c16-g14-2-open-palm-pause-smooth-hold`  
 **Branch:** `feature/c16-g14-3-four-way-scroll-low-latency`  
-**Status:** code committed for Windows operator acceptance. **574/574 is an offline test target, NOT a measured PASS yet.**
+**Status:** code committed for Windows operator acceptance. **575/575 is an offline test target, NOT a measured PASS yet.**
 
 ## Evidence from operator's G14.2 trial
 
@@ -37,7 +37,7 @@ All three exclusive action poses require a short stable dwell; a direct action-t
 ### Four-way fist scroll behavior
 
 - ✊ does **not** call `cursor.move`, `press_left`, `press_right`, or drag. It does not move desktop icons/files.
-- Stable fist dwell: **160ms**, followed by a calibration anchor at palm landmark 9. This anchor is reset whenever fist pose exits or tracking is lost. Re-enter fist from a visible stable neutral pose.
+- Stable fist dwell: **160ms**, with immediate calibration anchor at palm landmark 9. This anchor is captured on the first authorized fist frame, so scrolling can begin immediately after the 160ms dwell when the hand has already moved. It is reset whenever fist pose exits or tracking is lost. Re-enter fist from a visible stable neutral pose.
 - A relative displacement `>=0.032` normalized hand coordinates triggers scrolling. Movement `<=0.015` around the center is a quiet zone. In between, no new ticks are emitted until the displacement clearly exceeds the trigger.
 - Dominant movement axis must exceed the other by **1.2x** to prevent diagonal gesture confusion.
 - At most one **120-unit Windows wheel tick per 105ms**, at most **100 scroll ticks per session** and a maximum **15s uninterrupted fist gesture**, after which the pose disarms until neutral. Keeping fist offset beyond the trigger can scroll repeatedly at the bounded rate, while returning to anchor stops.
@@ -68,7 +68,7 @@ python -m unittest discover -s tests -p "test_c16_g142_open_palm_smooth_holds.py
 python -m satou.control.gesture_qa_bundle_g9 --offline
 ```
 
-**Targets, unverified on user's machine:** G14.3 **35/35**, adapted G14 **37/37**, G14.1 **19/19**, G14.2 **28/28**, curated total **574/574 across 31 suites**. These are mock landmark/cursor/Win32 packet tests and preserve no camera/cloud/file output. If any case fails, capture its exact method/traceback and **do not run physical G14.3 yet**.
+**Targets, unverified on user's machine:** G14.3 **36/36**, adapted G14 **37/37**, G14.1 **19/19**, G14.2 **28/28**, curated total **575/575 across 31 suites**. These are mock landmark/cursor/Win32 packet tests and preserve no camera/cloud/file output. If any case fails, capture its exact method/traceback and **do not run physical G14.3 yet**.
 
 ### Live controlled acceptance, only after offline QA passes
 
