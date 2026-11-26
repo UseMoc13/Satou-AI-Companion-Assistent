@@ -1,3 +1,9 @@
+## S16 A4 — Mocked dual-mode runtime adapter (owner Python QA pending)
+
+**Branch:** `feature/s16-a4-mocked-runtime-adapter` based on A3. Owner reported **9/9 S16 A3 offline fallback tests passed** (0.046s), supplementing prior A2 7/7 and A1 7/7. No `GROQ_API_KEY` is configured; this is safe and expected. A4 adds `satou/core/provider_runtime_adapter_s16.py` implementing an **injected mock-only** adapter composing A2's provenance/consent filter and A3's failure/cooldown policy. Both local/cloud transports must be supplied by tests; neither Ollama nor Groq is instantiated or called by default. Satou and all real Capri typed/voice/file/screen/memory/tool inputs route to injected local Qwen target; only the explicit, exact H39 synthetic fixture can reach an injected mock cloud callback. Any cloud error triggers one local fallback and cooldown, without automatic retries/history upload. Nine mocked regression tests and read-only `/s16-runtime-audit` added. **Current production chat remains Gemma3:4b; no model switch, no desktop/voice/provider integration and no live API call occurred.** Real Windows Python QA pending. Documented in [S16 A4 checkpoint](S16_A4_MOCKED_RUNTIME_ADAPTER.md). Previous Capri C6.13 / C6.12 visual/audio behavior and user local files remain untouched.
+
+---
+
 ## S16 A3 — Owner Python QA accepted (2026-11-26)
 
 **Owner evidence:** `python -m unittest discover -s tests -p "test_s16_a3_provider_fallback_policy.py" -v` returned **9 tests / 0 failures, 0.046s** on the A3 branch. This validates offline policy, not any real Groq call or active Qwen fallback. The API key remains unconfigured; this is expected and safe. Previous A1 and A2 7/7 tests each were also reported successful. Owner has not supplied Windows .NET smoke or production provider tests. Preserve local untracked `.env` backups and other files. Next: S16 A4 mocked transport adapter, no default model switch or cloud activation.
