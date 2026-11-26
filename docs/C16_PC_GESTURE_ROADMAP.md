@@ -122,3 +122,8 @@ Preserve C16-1 source routing, Chat/All Chat owner, F9/F8 voice confirmation, Su
 ### G2 acceptance checkpoint — 2026-11-26
 
 Follow-up after PC-specific lease authorization correction: owner Windows G2 **16/16** pass. Agent Desktop 1.3.1 installed with `status.ok` and local observer `read_only_ok`. Notepad absent: 0 matching windows / snapshot `command_failed` (expected); Notepad open: 1 matching window / snapshot 75 refs (accepted read-only observation). G2 can now be checkpointed; this does NOT grant permission for actual PC input. G3 should first assess target identity and safety using local synthetic/fake UIA data, then add per-action approval with recovery/timeout protection before enabling Notepad-only mutations. Full acceptance: [G2 document](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md).
+
+
+### G3 Notepad semantic preflight opened (2026-11-26)
+
+G2 read-only owner acceptance saved as `checkpoint/c16-pc-g2-readonly-qa-20261126`. G3 branch `feature/c16-pc-g3-notepad-action-preflight` adds scoped local capability census + **16 mock tests**, to learn whether Notepad exposes `SetValue` or `Click` actions before permitting any input. This is NOT a mouse/keyboard executor; owner Windows QA pending. [G3 instructions](C16_PC_G3_NOTEPAD_CAPABILITIES.md).
