@@ -288,8 +288,14 @@ class ThreeGestureGate:
                     return self._result("paused", "no_hand_no_interaction")
                 if label == "OPEN_PALM":
                     self._reset_motion()
-                    self.ready = False
-                    self.neutral_since = None
+                    # Open palm is the deliberate stationary NEUTRAL pose:
+                    # after 280ms it can rearm a later action without ever
+                    # moving the cursor or pressing a button.
+                    if previous_pose != "OPEN_PALM" or self.neutral_since is None:
+                        self.neutral_since = timestamp_ms
+                        self.ready = False
+                    if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
+                        self.ready = True
                     return self._result("paused", "open_palm_cursor_frozen")
                 if previous_pose != "MOVE":
                     self._reset_motion()  # avoid jumps on gesture change
