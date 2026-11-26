@@ -555,6 +555,9 @@ public sealed class AvatarForm : Form
 
     private void ShowRememberedCapriAnswer()
     {
+        // Do not resurrect yesterday's answer while a new Mic capture is
+        // waiting for a validated question/response.
+        if (guiMicBubblePending) return;
         if (!capriHasLastAnswer || chatPanel == null || chatPanel.IsDisposed ||
             !CanShowPassiveCapriAnswer() || capriGravity.Falling ||
             capriComposer?.Visible == true) return;
@@ -713,6 +716,7 @@ public sealed class AvatarForm : Form
             guiMicBubblePending = true;
             guiMicQuestionAccepted = false;
             guiMicIdleAt = -1;
+            capriAnswerBox?.Hide();
         }
     }
 
