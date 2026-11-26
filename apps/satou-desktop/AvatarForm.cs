@@ -662,6 +662,11 @@ public sealed class AvatarForm : Form
 
     private void ToggleCapriMicrophone()
     {
+        // Ignore a double click even when the first phase acknowledgment
+        // arrives extremely quickly. No automatic retries or second recorder.
+        if (CapriMicControlPolicy.IsRapidRepeat(
+                Environment.TickCount64, pendingMicRequestedAt))
+            return;
         // No synthetic F9 and no second microphone stream: this only sends
         // a bounded command to the owner Python process over its inherited
         // private stdio pipe. No recorder starts until voice.phase confirms.
