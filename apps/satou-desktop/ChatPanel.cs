@@ -736,10 +736,10 @@ internal sealed class ChatPanel : Form
         return result;
     }
 
-    private int[] CapriAnswerPages() =>
+    private int[] CapriConversationPages() =>
         CapriAnswerHistoryPolicy.AnswerIndexes(
-            turns.Select(turn =>
-                !string.IsNullOrWhiteSpace(turn.Final ? turn.Answer : turn.Partial))
+            turns.Select(turn => CapriConversationTurnPolicy.HasVisibleContent(
+                turn.Question, turn.Final ? turn.Answer : turn.Partial))
                 .ToArray());
 
     private void ApplyCapriPanelMode()
@@ -783,7 +783,7 @@ internal sealed class ChatPanel : Form
         showAll = false;
         if (capriHistoryView)
             capriHistoryTurnIndex = CapriAnswerHistoryPolicy.SelectLatest(
-                CapriAnswerPages());
+                CapriConversationPages());
         manualAdaptiveHold = false;
         ApplyCapriPanelMode();
         TouchInteraction();
@@ -808,7 +808,7 @@ internal sealed class ChatPanel : Form
         if (IsCapriPanel)
         {
             if (!capriHistoryView) return;
-            var pages = CapriAnswerPages();
+            var pages = CapriConversationPages();
             capriHistoryTurnIndex = CapriAnswerHistoryPolicy.Move(
                 pages, capriHistoryTurnIndex, direction);
             TouchInteraction();
@@ -883,20 +883,17 @@ internal sealed class ChatPanel : Form
         var count = turns.Count;
         if (IsCapriPanel && capriHistoryView)
         {
-            var pages = CapriAnswerPages();
+            var pages = CapriConversationPages();
             if (pages.Length == 0)
-                AddLine("Belum ada jawaban untuk ditampilkan.", Muted);
+                AddLine("Belum ada percakapan untuk ditampilkan.", Muted);
             else if (capriShowAllAnswers)
             {
-                // Read-only combined history, using existing assistant turns
-                // only. Never add user prompts, input or approval controls.
+                // Read-only combined Q/A pairs from the EXISTING turns.
+                // No input, submit button, tool approval or duplicate store.
                 var palette = DockVisualStyle.ForTheme(capriDockTheme);
                 for (int i = 0; i < pages.Length; i++)
                 {
-                    var turn = turns[pages[i]];
-                    var answer = VisibleAnswer(turn);
-                    AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
-                        : answer == "Menyiapkan jawaban…" ? Muted : palette.Text);
+                    AddCapriConversationTurn(turns[pages[i]], palette);
                     if (i < pages.Length - 1) AddLine("", Muted);
                 }
             }
@@ -904,11 +901,8 @@ internal sealed class ChatPanel : Form
             {
                 capriHistoryTurnIndex = CapriAnswerHistoryPolicy.ResolveSelection(
                     pages, capriHistoryTurnIndex);
-                var turn = turns[capriHistoryTurnIndex];
-                var answer = VisibleAnswer(turn);
-                AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
-                    : answer == "Menyiapkan jawaban…" ? Muted
-                    : DockVisualStyle.ForTheme(capriDockTheme).Text);
+                AddCapriConversationTurn(turns[capriHistoryTurnIndex],
+                    DockVisualStyle.ForTheme(capriDockTheme));
             }
         }
         else if (voicePhase == "recording")
@@ -940,10 +934,7 @@ internal sealed class ChatPanel : Form
                 AddLine("Mulai percakapan dengan Capri.", Muted);
             else
             {
-                var answer = VisibleAnswer(turn);
-                AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
-                    : answer == "Menyiapkan jawaban…" ? Muted
-                    : DockVisualStyle.ForTheme(capriDockTheme).Text);
+                AddCapriConversationTurn(turn, DockVisualStyle.ForTheme(capriDockTheme));
             }
         }
         else if (count == 0 || (blankPage && currentPage == count))
@@ -971,7 +962,7 @@ internal sealed class ChatPanel : Form
         hints.SetToolTip(showAllButton, showAllButton.AccessibleName);
         if (IsCapriPanel)
         {
-            var pages = CapriAnswerPages();
+            var pages = CapriConversationPages();
             int selected = CapriAnswerHistoryPolicy.Page(pages, capriHistoryTurnIndex);
             capriPageIndicator.Text = $"{selected} / {pages.Length}";
             capriPrevious.Enabled = capriHistoryView && selected > 1;
@@ -1035,6 +1026,24 @@ internal sealed class ChatPanel : Form
             menu.Items.Add(item);
         }
         menu.Show(choiceButton, new Point(choiceButton.Width, 0), ToolStripDropDownDirection.AboveLeft);
+    }
+
+    // Both active Chat and read-only All Chat show the original user prompt
+    // and Capri's response as a compact pair. The role labels are visual
+    // only: prompts are not editable here and never re-sent by rendering.
+    private void AddCapriConversationTurn(ChatTurn turn, DockVisualStyle palette)
+    {
+        if (CapriConversationTurnPolicy.HasQuestion(turn.Question))
+        {
+            AddLine(CapriConversationTurnPolicy.UserLabel, palette.RailPrimary,
+                question: true);
+            AddLine(turn.Question, palette.Text, question: true);
+            AddLine("", Muted);
+        }
+        AddLine(CapriConversationTurnPolicy.AssistantLabel, palette.RailPrimary);
+        var answer = VisibleAnswer(turn);
+        AddLine(answer, turn.IsError ? Color.FromArgb(240, 160, 168)
+            : answer == "Menyiapkan jawaban…" ? Muted : palette.Text);
     }
 
     private void AddTurn(ChatTurn turn)
