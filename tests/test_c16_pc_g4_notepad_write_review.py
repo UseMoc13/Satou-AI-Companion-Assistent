@@ -76,7 +76,7 @@ class ActionReviewTests(unittest.TestCase):
             "agent-desktop-test", "list-windows", "--app", "notepad.exe"])
         self.assertEqual(calls[1][0], [
             "agent-desktop-test", "snapshot", "--app", "notepad.exe",
-            "-i", "--compact"])
+            "-i", "--compact", "--window-id", "w-9"])
         self.assertTrue(all(c[1]["shell"] is False and c[1]["timeout"] == 10
                             for c in calls))
 
@@ -109,6 +109,38 @@ class ActionReviewTests(unittest.TestCase):
         snap["window"]["id"] = "w-10"
         report, _ = self.run_case(snapshot=snap)
         self.assertEqual(report.reason, "window_identity_mismatch")
+
+    def test_snapshot_app_display_aliases_are_strictly_allowlisted(self):
+        # Agent Desktop may report a display label instead of the --app
+        # executable selector; only the exact known Notepad identity is allowed.
+        for app in ("Notepad", "notepad", "NOTEPAD.EXE", "notepad.exe"):
+            with self.subTest(app=app):
+                _, snap = fixture()
+                snap["app"] = app
+                report, calls = self.run_case(snapshot=snap)
+                self.assertTrue(report.eligible)
+                self.assertEqual(report.reason, "review_only_candidate")
+                self.assertEqual(calls[1][0][-2:], ["--window-id", "w-9"])
+
+    def test_app_spoof_prefix_path_and_unknown_denied(self):
+        for app in ("notepad++.exe", "Notepad Evil", "notepad.exe.backup",
+                    "C:\\\\Windows\\\\notepad.exe", " notepad.exe ", None, 3):
+            with self.subTest(app=app):
+                _, snap = fixture()
+                snap["app"] = app
+                report, _ = self.run_case(snapshot=snap)
+                self.assertFalse(report.eligible)
+                self.assertEqual(report.reason, "app_identity_mismatch")
+
+    def test_window_id_is_safe_opaque_argument_not_untrusted_flags(self):
+        for ident in ("--app", "../w-9", "w-9\\n--headed", "w-9 extra",
+                      "x-99", "w-", "w-" + "1" * 150):
+            with self.subTest(id=ident):
+                wins, _ = fixture()
+                report, calls = self.run_case(windows=[{**wins[0], "id": ident}])
+                self.assertFalse(report.eligible)
+                self.assertEqual(report.reason, "window_identity_missing")
+                self.assertEqual(len(calls), 1)
 
     def test_wrong_app_denied(self):
         _, snap = fixture()
