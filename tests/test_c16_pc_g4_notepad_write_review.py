@@ -42,7 +42,8 @@ class ActionReviewTests(unittest.TestCase):
         self.lease = self.control.acknowledge_started(ControlMode.PC)
 
     def run_case(self, windows=None, snapshot=None, after=None, bad_json=False,
-                 cmd_failure=None):
+                 cmd_failure=None, get_value="", get_data_override=None,
+                 bad_get_json=False):
         standard_windows, standard_snapshot = fixture()
         windows = standard_windows if windows is None else windows
         snapshot = standard_snapshot if snapshot is None else snapshot
@@ -53,11 +54,15 @@ class ActionReviewTests(unittest.TestCase):
             if after:
                 after(len(calls))
             command = argv[1]
-            output = "PRIVATE" if bad_json else json.dumps({
-                "version": "2.6", "ok": True, "command": command,
-                "data": windows if command == "list-windows" else snapshot,
-                "secret": "never retain",
-            })
+            data = (windows if command == "list-windows" else snapshot)
+            if command == "get":
+                data = (get_data_override if get_data_override is not None
+                        else {"ref": argv[2], "property": "value",
+                              "value": get_value})
+            output = ("PRIVATE" if bad_json or (bad_get_json and command == "get")
+                      else json.dumps({"version": "2.6", "ok": True,
+                                       "command": command, "data": data,
+                                       "secret": "never retain"}))
             return subprocess.CompletedProcess(argv,
                 1 if command == cmd_failure else 0, output, "PRIVATE ERROR")
         result = review_empty_notepad(
@@ -71,12 +76,15 @@ class ActionReviewTests(unittest.TestCase):
             True, "review_only_candidate", 1, 1))
         self.assertFalse(hasattr(report, "ref_id"))
         self.assertNotIn("Secret", repr(report))
-        self.assertEqual([x[0][1] for x in calls], ["list-windows", "snapshot"])
+        self.assertEqual([x[0][1] for x in calls],
+                         ["list-windows", "snapshot", "get"])
         self.assertEqual(calls[0][0], [
             "agent-desktop-test", "list-windows", "--app", "notepad.exe"])
         self.assertEqual(calls[1][0], [
             "agent-desktop-test", "snapshot", "--app", "notepad.exe",
             "-i", "--compact", "--window-id", "w-9"])
+        self.assertEqual(calls[2][0], [
+            "agent-desktop-test", "get", "@s1234:e1", "--property", "value"])
         self.assertTrue(all(c[1]["shell"] is False and c[1]["timeout"] == 10
                             for c in calls))
 
@@ -157,17 +165,77 @@ class ActionReviewTests(unittest.TestCase):
                 report, _ = self.run_case(snapshot=snap)
                 self.assertFalse(report.eligible)
 
-    def test_missing_or_nonempty_value_is_not_blank(self):
+    def test_missing_snapshot_value_must_be_checked_with_get(self):
         _, snap = fixture()
-        editor = snap["tree"]["children"][0]
-        editor.pop("value")
-        report, _ = self.run_case(snapshot=snap)
-        self.assertEqual(report.reason, "editor_value_unavailable")
+        snap["tree"]["children"][0].pop("value")
+        report, calls = self.run_case(snapshot=snap, get_value="")
+        self.assertTrue(report.eligible)
+        self.assertEqual([c[0][1] for c in calls],
+                         ["list-windows", "snapshot", "get"])
+
+    def test_nonempty_snapshot_denied_without_get(self):
         _, snap = fixture()
         snap["tree"]["children"][0]["value"] = "A personal document"
-        report, _ = self.run_case(snapshot=snap)
+        report, calls = self.run_case(snapshot=snap)
         self.assertEqual(report.reason, "document_not_empty")
+        self.assertEqual(len(calls), 2)
         self.assertNotIn("personal", repr(report).lower())
+
+    def test_null_get_value_remains_denied(self):
+        _, snap = fixture()
+        snap["tree"]["children"][0].pop("value")
+        result, _ = self.run_case(snapshot=snap, get_value=None)
+        self.assertEqual(result.reason, "editor_value_unavailable")
+        self.assertFalse(result.eligible)
+
+    def test_get_value_nonempty_denied_even_if_snapshot_blank(self):
+        result, calls = self.run_case(get_value="PRIVATE NOTE")
+        self.assertEqual(result.reason, "document_not_empty")
+        self.assertFalse(result.eligible)
+        self.assertEqual(calls[-1][0][1], "get")
+        self.assertNotIn("PRIVATE NOTE", repr(result))
+
+    def test_get_value_wrong_types_denied(self):
+        for value in (None, True, 4, [], {"text": ""}):
+            with self.subTest(value_type=type(value).__name__):
+                result, _ = self.run_case(get_value=value)
+                self.assertEqual(result.reason, "editor_value_unavailable")
+                self.assertFalse(result.eligible)
+
+    def test_get_ref_and_property_identity_must_match(self):
+        for override in (
+            {"ref": "@s1234:e2", "property": "value", "value": ""},
+            {"ref": "@s1234:e1", "property": "text", "value": ""},
+            {"ref": "@s1234:e1", "value": ""},
+            {"property": "value", "value": ""},
+            [],
+        ):
+            with self.subTest(data_type=type(override).__name__):
+                result, _ = self.run_case(get_data_override=override)
+                self.assertEqual(result.reason, "value_read_invalid")
+                self.assertFalse(result.eligible)
+
+    def test_get_malformed_response_and_failed_command_are_sanitized(self):
+        result, _ = self.run_case(bad_get_json=True)
+        self.assertEqual(result.reason, "invalid_output")
+        result, _ = self.run_case(cmd_failure="get")
+        self.assertEqual(result.reason, "command_failed")
+        self.assertFalse(result.eligible)
+
+    def test_revoke_during_get_discards_empty_value(self):
+        result, calls = self.run_case(
+            after=lambda count: self.control.fail_closed()
+            if count == 3 else None)
+        self.assertEqual(result.reason, "lease_revoked")
+        self.assertEqual(len(calls), 3)
+        self.assertFalse(result.eligible)
+
+    def test_explicit_snapshot_null_is_not_assumed_blank(self):
+        _, snap = fixture()
+        snap["tree"]["children"][0]["value"] = None
+        result, calls = self.run_case(snapshot=snap)
+        self.assertEqual(result.reason, "editor_value_unavailable")
+        self.assertEqual(len(calls), 2)
 
     def test_second_editor_is_ambiguous(self):
         _, snap = fixture()
