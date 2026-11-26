@@ -63,6 +63,10 @@ class _VoiceControlAck(str):
     """Ready/mic acknowledgments cannot be evicted by visual stream traffic."""
 
 
+class _VoiceConfirmationPrompt(str):
+    """Do not evict a pending human-review invitation under visual traffic."""
+
+
 class _VisualQueue(queue.Queue):
     def put_latest(self, item):
         # Queue's mutex also protects the consumer's get(). Preserve FIFO
@@ -71,7 +75,8 @@ class _VisualQueue(queue.Queue):
             if self._qsize() >= self.maxsize:
                 index = next((i for i, old in enumerate(self.queue)
                               if old is not None and
-                                 not isinstance(old, (_CharacterAck, _VoiceControlAck))), None)
+                                 not isinstance(old, (_CharacterAck, _VoiceControlAck,
+                                                      _VoiceConfirmationPrompt))), None)
                 if index is None:
                     return False
                 del self.queue[index]
@@ -739,11 +744,11 @@ class VisualVoiceFeed:
                 _CONFIRM_ID.fullmatch(request_id) is None or
                 type(transcript) is not str):
             return
-        self._enqueue(json.dumps({
+        self._enqueue(_VoiceConfirmationPrompt(json.dumps({
             "version": 1, "type": "voice.confirm.prompt",
             "request_id": request_id,
             "payload": {"text": transcript[:500]},
-        }, ensure_ascii=False, separators=(",", ":")))
+        }, ensure_ascii=False, separators=(",", ":"))))
 
     def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
         """One-way subtitle display, never executable input or approval."""
