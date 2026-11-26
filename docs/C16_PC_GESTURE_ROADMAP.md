@@ -67,7 +67,7 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 python -m satou.control.agent_desktop_probe_c16
 ```
 
-Expected: the **10 new P1a tests** pass; the original nine C16-1 tests pass, including Windows traversal case (owner previously saw 1 failed / 1 symlink skipped); 92 S16 regression tests remain passing. `dotnet` and desktop acceptance are owner-side on Windows; source audit alone cannot certify them. No new UI is expected because P3 has not begun.
+Expected: the **11 new P1a tests** pass; the original nine C16-1 tests pass, including Windows traversal case (owner previously saw 1 failed / 1 symlink skipped); 92 S16 regression tests remain passing. `dotnet` and desktop acceptance are owner-side on Windows; source audit alone cannot certify them. No new UI is expected because P3 has not begun.
 
 ### Optional Agent Desktop installation test after reviewing binary
 
