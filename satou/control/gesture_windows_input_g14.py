@@ -139,7 +139,7 @@ class GestureWindowsCursor(FingerWindowsCursor):
         return self._single_click(0x0008, 0x0010)
 
     def scroll_wheel(self, direction: str) -> bool:
-        """One bounded Windows wheel tick, vertical or horizontal.
+        """One bounded 240-unit Windows wheel step, vertical or horizontal.
 
         Scrolls under the current Windows cursor without moving it; the
         trusted G14.3 gate provides direction only, never arbitrary data.
@@ -151,7 +151,7 @@ class GestureWindowsCursor(FingerWindowsCursor):
             return False
         # Positive WHEEL = up; positive HWHEEL = right on Windows.
         flag = 0x0800 if direction in ("up", "down") else 0x1000
-        delta = 120 if direction in ("up", "right") else -120
+        delta = 240 if direction in ("up", "right") else -240
         # Windows MOUSEINPUT.mouseData is DWORD; signed wheel delta must
         # be represented in 32-bit two's complement.
         data = ctypes.c_uint32(delta).value
