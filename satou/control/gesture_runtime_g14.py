@@ -100,6 +100,8 @@ def run_g14(*, control, lease, approved: bool = False,
             if not cap.isOpened():
                 reason = "camera_unavailable"
             else:
+                if tuning is not None:
+                    print("[C16-G15] camera_active", flush=True)
                 cursor = (GestureWindowsCursor(
                     scroll_units=tuning.scroll_units if tuning else 240)
                     if cursor_factory is None else cursor_factory())
@@ -198,6 +200,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                     break
                                 gate = ThreeGestureGate(
                                     bounds, cursor, speed=speed, tuning=tuning)
+                                if tuning is not None:
+                                    print("[C16-G15] input_armed", flush=True)
                                 state = "centered_neutral_to_arm"
                         else:
                             rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
