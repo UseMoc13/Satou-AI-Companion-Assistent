@@ -30,6 +30,7 @@
     <Compile Include="../satou-desktop/CapriOverlayReservationPolicy.cs" Link="CapriOverlayReservationPolicy.cs" />
     <Compile Include="../satou-desktop/CapriUiOverlayPolicy.cs" Link="CapriUiOverlayPolicy.cs" />
     <Compile Include="../satou-desktop/CapriAnswerHistoryPolicy.cs" Link="CapriAnswerHistoryPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriConversationTurnPolicy.cs" Link="CapriConversationTurnPolicy.cs" />
     <Compile Include="../satou-desktop/CapriHistoryViewportPolicy.cs" Link="CapriHistoryViewportPolicy.cs" />
     <Compile Include="../satou-desktop/CapriChatPanelModePolicy.cs" Link="CapriChatPanelModePolicy.cs" />
     <Compile Include="../satou-desktop/CapriNightCityFrameGeometry.cs" Link="CapriNightCityFrameGeometry.cs" />
