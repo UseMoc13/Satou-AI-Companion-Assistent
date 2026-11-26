@@ -3,7 +3,7 @@
 **Date:** 2026-11-26
 **Branch:** feature/c16-gesture-g6-2-screen-pointer-preview
 **Parent recovery:** checkpoint/c16-gesture-g6-1-live-camera-qa-20261126
-**Status:** code + **27 offline unit tests** committed; owner Windows G6.2 QA PENDING. Does NOT move or click the Windows mouse. No webcam access in G6.2 modules.
+**Status:** **Owner Windows G6.2 mock QA ACCEPTED**: 27/27 mapper tests, G6 core 26/26, six-frame synthetic demo with 2 pointer previews, 2 holds, 1 inert pinch candidate and 0 physical mouse operations. No camera/physical cursor test is claimed. Recovery: `checkpoint/c16-gesture-g6-2-pointer-mock-qa-20261126`.
 
 ## Owner evidence preserved from G6.1
 
@@ -51,3 +51,12 @@ The G6.1 camera unit tests use mocks and do not access camera; a Windows symlink
 **G7 Capri runtime integration:** process-global PC/Gesture lock and owner arbitration, explicit mode UI, real lifecycle stop acknowledgments, isolation from voice/chat/cloud, and watchdog testing. Current G6.1 local process controller is NOT a cross-process safety guarantee.
 
 **No production Capri changes:** the new branch modifies only two preview modules, tests and docs. S16 cloud synthetic-only, Capri Chat/All Chat, Mic F9/F8, avatar, Supertonic, memory and the G5.2 Agent Desktop checkpoint remain unchanged.
+
+
+## C16-G6.2 — Owner Windows offline pointer mapping accepted (2026-11-26)
+
+Owner Windows log confirmed **27/27 G6.2 mapper tests passed**, **26/26 G6 core regression tests passed**, and deterministic six-frame demo returned **pointer_previews=2; hold_previews=2; pinch_candidates=1; paused=1**. The demo reported webcam OFF, OS mouse moves 0, physical clicks 0, cloud OFF. No real camera was run for G6.2, and NO native cursor control was tested at this stage.
+
+**Accepted rollback:** `checkpoint/c16-gesture-g6-2-pointer-mock-qa-20261126`. Earlier `checkpoint/c16-gesture-g6-1-live-camera-qa-20261126` and G6/G5.2 recoveries remain unchanged. Next isolated G6.3A is a separate consented *fixed-path minimal Windows cursor movement smoke*, **not yet a hand-to-OS-mouse bridge**: keep clicks OFF, no camera use, explicit F12 emergency stop, bounded movement, and manual mouse takeover cancellation. Unified cross-process PC/Gesture ownership still pending.
+
+---
