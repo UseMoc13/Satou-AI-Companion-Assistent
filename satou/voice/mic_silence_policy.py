@@ -35,8 +35,12 @@ MAX_SPECTRAL_FLATNESS = 0.86
 MIN_CANDIDATE_SECONDS = 0.24
 MIN_ENERGY_VARIATION = 1.10
 MIN_SPECTRAL_VARIATION = 0.045
-POSSIBLE_SPEECH_BAND_RATIO = 0.43
-POSSIBLE_SPEECH_FLATNESS = 0.89
+# Noise-only broadband hiss/traffic can have ~43-46% voice-band power
+# and moderate RMS variation, so a permissive band fraction alone causes
+# false positive Whisper submissions. Require both a stronger band share and
+# lower spectral flatness for the fallback speech evidence.
+POSSIBLE_SPEECH_BAND_RATIO = 0.48
+POSSIBLE_SPEECH_FLATNESS = 0.50
 MIN_POSSIBLE_SPEECH_RMS = 320
 
 
