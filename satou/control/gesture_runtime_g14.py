@@ -37,6 +37,7 @@ from satou.control.gesture_three_modes_g14 import (
 from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
+from satou.control.gesture_session_center_g145 import approved_session_center
 
 APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.4"
 WINDOW_TITLE = "CAPRI G14.4 - FULL DESKTOP - F12 STOP"
@@ -98,128 +99,137 @@ def run_g14(*, control, lease, approved: bool = False,
                 if not isinstance(bounds, ScreenRect):
                     reason = "screen_unavailable"
                 else:
-                    prearm = CursorPrearmStability(bounds)
-                    start = clock()
-                    last_ts = -1
-                    failed = 0
-                    while frames < MAX_FRAMES:
-                        _require_gesture(control, lease)
-                        if cursor.f12_pressed():
-                            reason = "emergency_f12"
-                            break
-                        if cursor.buttons_pressed():
-                            reason = "mouse_button_held"
-                            break
-                        now = clock()
-                        if now < start:
-                            reason = "clock_invalid"
-                            break
-                        if (now - start) * 1000 >= MAX_SESSION_MS:
-                            reason = "session_limit"
-                            break
-                        ok, frame = cap.read()
-                        if not ok or frame is None:
-                            failed += 1
-                            if failed >= MAX_FAILED_READS:
-                                reason = "camera_read_failed"
-                                break
-                            continue
+                    # Recenter exactly ONCE after consent, camera availability,
+                    # G7 input lock and GESTURE lease checks. Prearm observes
+                    # only the resulting stable centered pointer baseline.
+                    center = approved_session_center(
+                        cursor=cursor, bounds=bounds,
+                        control=control, lease=lease)
+                    if not center.ok:
+                        reason = center.reason
+                    else:
+                        prearm = CursorPrearmStability(bounds)
+                        start = clock()
+                        last_ts = -1
                         failed = 0
-                        ts = int((now - start) * 1000)
-                        if ts <= last_ts:
-                            ts = last_ts + 1
-                        last_ts = ts
-                        flipped = cv2.flip(frame, 1)
-                        frames += 1
-                        state = "prearm"
-                        pose_label = "NEUTRAL"
-                        hand = None
-                        pattern = UNKNOWN
-                        if gate is None:
-                            ob = prearm.observe(
-                                cursor.position(), ts,
-                                f12=cursor.f12_pressed(),
-                                buttons_held=cursor.buttons_pressed())
-                            if ob.state == "stopped":
-                                reason = ob.reason
+                        while frames < MAX_FRAMES:
+                            _require_gesture(control, lease)
+                            if cursor.f12_pressed():
+                                reason = "emergency_f12"
                                 break
-                            if ob.state == "ready":
-                                gate = ThreeGestureGate(
-                                    bounds, cursor, speed=speed)
-                                state = "neutral_to_arm"
-                        else:
-                            rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
-                            image = mp.Image(
-                                image_format=mp.ImageFormat.SRGB, data=rgb)
-                            hands = _hand_points(
-                                tracker.detect_for_video(image, ts))
-                            if len(hands) == 1:
-                                hand = hands[0]
-                                pattern = classify_g14_fingers(hand)
+                            if cursor.buttons_pressed():
+                                reason = "mouse_button_held"
+                                break
+                            now = clock()
+                            if now < start:
+                                reason = "clock_invalid"
+                                break
+                            if (now - start) * 1000 >= MAX_SESSION_MS:
+                                reason = "session_limit"
+                                break
+                            ok, frame = cap.read()
+                            if not ok or frame is None:
+                                failed += 1
+                                if failed >= MAX_FAILED_READS:
+                                    reason = "camera_read_failed"
+                                    break
+                                continue
+                            failed = 0
+                            ts = int((now - start) * 1000)
+                            if ts <= last_ts:
+                                ts = last_ts + 1
+                            last_ts = ts
+                            flipped = cv2.flip(frame, 1)
+                            frames += 1
+                            state = "prearm"
+                            pose_label = "NEUTRAL"
+                            hand = None
+                            pattern = UNKNOWN
+                            if gate is None:
+                                ob = prearm.observe(
+                                    cursor.position(), ts,
+                                    f12=cursor.f12_pressed(),
+                                    buttons_held=cursor.buttons_pressed())
+                                if ob.state == "stopped":
+                                    reason = ob.reason
+                                    break
+                                if ob.state == "ready":
+                                    gate = ThreeGestureGate(
+                                        bounds, cursor, speed=speed)
+                                    state = "neutral_to_arm"
                             else:
-                                hand = None
-                            decision = gate.tick(
-                                hand, pattern, ts, control=control, lease=lease)
-                            state = decision.reason
-                            pose_label = decision.pose
-                            if decision.state == "stopped":
-                                reason = decision.reason
-                                break
-                            skeleton.draw(cv2, flipped, hands, pattern)
-                            if hand is not None:
-                                draw_palm_deadzone(cv2, flipped, hand)
+                                rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
+                                image = mp.Image(
+                                    image_format=mp.ImageFormat.SRGB, data=rgb)
+                                hands = _hand_points(
+                                    tracker.detect_for_video(image, ts))
+                                if len(hands) == 1:
+                                    hand = hands[0]
+                                    pattern = classify_g14_fingers(hand)
+                                else:
+                                    hand = None
+                                decision = gate.tick(
+                                    hand, pattern, ts, control=control, lease=lease)
+                                state = decision.reason
+                                pose_label = decision.pose
+                                if decision.state == "stopped":
+                                    reason = decision.reason
+                                    break
+                                skeleton.draw(cv2, flipped, hands, pattern)
+                                if hand is not None:
+                                    draw_palm_deadzone(cv2, flipped, hand)
 
-                        cv2.putText(
-                            flipped, "G14.4 FULL DESKTOP - F12 STOP",
-                            (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
-                            (0, 255, 255), 2)
-                        cv2.putText(
-                            flipped, "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT",
-                            (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
-                            (0, 255, 0), 1)
-                        cv2.putText(
-                            flipped, "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY",
-                            (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
-                            (255, 255, 255), 1)
-                        cv2.putText(
-                            flipped, f"State: {state} / {pose_label}",
-                            (12, 108), cv2.FONT_HERSHEY_SIMPLEX, .48,
-                            (255, 255, 255), 1)
-                        if gate is not None:
                             cv2.putText(
-                                flipped, f"Speed {speed} | Moves {gate.moves} "
-                                f"L {gate.left_clicks} R {gate.right_clicks} "
-                                f"Scroll {gate.scrolls}",
-                                (12, 138), cv2.FONT_HERSHEY_SIMPLEX, .43,
-                                (0, 255, 255), 1)
+                                flipped, "G14.4 FULL DESKTOP - F12 STOP",
+                                (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
+                                (0, 255, 255), 2)
                             cv2.putText(
-                                flipped, pattern.preview_text(),
-                                (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
+                                flipped, "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT",
+                                (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
                                 (0, 255, 0), 1)
                             cv2.putText(
-                                flipped, "G14.4 HOLD: " +
-                                (gate.hold_button or "OFF"),
-                                (12, 215), cv2.FONT_HERSHEY_SIMPLEX, .44,
-                                (0, 240, 240), 1)
-                            if hand is not None:
+                                flipped, "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY",
+                                (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
+                                (255, 255, 255), 1)
+                            cv2.putText(
+                                flipped, f"State: {state} / {pose_label}",
+                                (12, 108), cv2.FONT_HERSHEY_SIMPLEX, .48,
+                                (255, 255, 255), 1)
+                            if gate is not None:
                                 cv2.putText(
-                                    flipped,
-                                    ("THUMB DEADZONE: INSIDE = FOLDED"
-                                     if thumb_inside_palm(hand) else
-                                     "THUMB DEADZONE: OUTSIDE"),
-                                    (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
-                                    .42, (225, 135, 50), 1)
-                        cv2.imshow(WINDOW_TITLE, flipped)
-                        window_created = True
-                        key = cv2.waitKey(1) & 0xFF
-                        if key in (27, ord("q"), ord("Q")):
-                            reason = "user_stop"
-                            break
-                        if hasattr(cv2, "getWindowProperty"):
-                            if cv2.getWindowProperty(
-                                    WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
-                                reason = "window_closed"
+                                    flipped, f"Speed {speed} | Moves {gate.moves} "
+                                    f"L {gate.left_clicks} R {gate.right_clicks} "
+                                    f"Scroll {gate.scrolls}",
+                                    (12, 138), cv2.FONT_HERSHEY_SIMPLEX, .43,
+                                    (0, 255, 255), 1)
+                                cv2.putText(
+                                    flipped, pattern.preview_text(),
+                                    (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
+                                    (0, 255, 0), 1)
+                                cv2.putText(
+                                    flipped, "G14.4 HOLD: " +
+                                    (gate.hold_button or "OFF"),
+                                    (12, 215), cv2.FONT_HERSHEY_SIMPLEX, .44,
+                                    (0, 240, 240), 1)
+                                if hand is not None:
+                                    cv2.putText(
+                                        flipped,
+                                        ("THUMB DEADZONE: INSIDE = FOLDED"
+                                         if thumb_inside_palm(hand) else
+                                         "THUMB DEADZONE: OUTSIDE"),
+                                        (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
+                                        .42, (225, 135, 50), 1)
+                            cv2.imshow(WINDOW_TITLE, flipped)
+                            window_created = True
+                            key = cv2.waitKey(1) & 0xFF
+                            if key in (27, ord("q"), ord("Q")):
+                                reason = "user_stop"
                                 break
+                            if hasattr(cv2, "getWindowProperty"):
+                                if cv2.getWindowProperty(
+                                        WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
+                                    reason = "window_closed"
+                                    break
     except PermissionError:
         reason = "lease_revoked"
     except KeyboardInterrupt:
@@ -281,6 +291,9 @@ def main(argv=None) -> int:
           "supaya cursor tidak tersendat.")
     print("[C16-G14.4] Scroll lebih mudah: ambang 0.017, "
           "240 unit wheel tiap langkah.")
+    print("[C16-G14.5] Setelah izin disetujui, cursor diposisikan SATU "
+          "kali ke tengah monitor utama.")
+    print("[C16-G14.5] FIST hanya WHEEL/HWHEEL; cursor tetap di tempat.")
     print("[C16-G14.4] Persiapan pose netral 150ms; "
           "F12/ESC/Q tetap emergency stop.")
     print("[C16-G14.4] Scroll maksimal 100 tick/sesi, interval >=100ms.")
