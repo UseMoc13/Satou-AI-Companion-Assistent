@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import unittest
 from unittest.mock import patch
+
+import numpy as np
 from types import SimpleNamespace
 
 from satou.voice.engine import VoiceEngine, VoicePhase
@@ -15,7 +17,7 @@ from satou.voice.mic_silence_policy import (
     MAX_GUI_RECORD_SECONDS, NO_SPEECH_TIMEOUT_SECONDS, MicSilencePolicy,
 )
 from test_s15_c6_7_noise_resilient_mic import (
-    ambient_hiss, constant_fan, near_voice, rumbling_traffic,
+    ambient_hiss, constant_fan, near_voice, pcm, rumbling_traffic,
 )
 
 
@@ -70,6 +72,29 @@ class SpeechRecoveryTests(unittest.TestCase):
             gate.observe_pcm(frame * .128, near_voice(frame))
         self.assertTrue(gate.heard_speech or gate.possible_speech)
         self.assertEqual(gate.deadline(MAX_GUI_RECORD_SECONDS + .01), "submit")
+
+    def test_soft_user_voice_over_road_noise_is_processed(self):
+        # Small real microphone voice amplitude amid a much louder road
+        # recording. Whisper already handles the manually submitted PCM,
+        # so automatic detection must not irreversibly erase it at 8s.
+        gate = MicSilencePolicy(started_at=0.0)
+        actions = []
+        for frame in range(65):
+            noise = np.frombuffer(rumbling_traffic(frame),
+                                  dtype="<i2").astype(np.float32)
+            if 5 <= frame < 20:
+                voice = np.frombuffer(near_voice(frame, background=False),
+                                      dtype="<i2").astype(np.float32)
+                signal = pcm(noise + voice * 0.25)
+            else:
+                signal = rumbling_traffic(frame)
+            outcome = gate.observe_pcm(frame * .128, signal)
+            if outcome:
+                actions.append((outcome, frame * .128))
+        self.assertTrue(gate.heard_speech or gate.possible_speech)
+        self.assertEqual(len(actions), 1)
+        self.assertEqual(actions[0][0], "submit")
+        self.assertLess(actions[0][1], 8.0)
 
     def test_noise_remains_no_speech_after_start(self):
         for noise in (rumbling_traffic, ambient_hiss):
