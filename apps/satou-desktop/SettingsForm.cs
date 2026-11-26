@@ -3875,6 +3875,151 @@ internal sealed class SettingsForm : Form
         return saved;
     }
 
+    private Panel BuildCapriGesture()
+    {
+        var page = NewPage("Capri Gesture");
+        var panel = Stack(page);
+        var current = readGesture!();
+        panel.Controls.Add(TextLine("CAPRI // GESTURE CONTROL", 34, true));
+        panel.Controls.Add(TextLine(
+            "Gesture lokal Windows. Kamera OFF saat aplikasi dibuka. " +
+            "Setting tersimpan untuk sesi BERIKUTNYA, bukan mengubah sesi aktif.", 69));
+        panel.Controls.Add(TextLine(
+            "✊ scroll 4 arah · Jempol+telunjuk tahan kiri · ✌️ tahan kanan · " +
+            "🖐️ berhenti/release · pose lain hanya menggerakkan cursor.", 69));
+
+        var speed = MakeChoice(new[] { "Balanced", "Fast" },
+                               current.Speed == "fast" ? 1 : 0);
+        panel.Controls.Add(SettingRow("Kecepatan cursor",
+            "Balanced lebih mudah dikendalikan; Fast lebih responsif.", speed, 76));
+        var gain = new NumericUpDown { Minimum = 70, Maximum = 150,
+            Increment = 5, Value = current.CursorSensitivity, Width = 110 };
+        DarkNative(gain);
+        panel.Controls.Add(SettingRow("Sensitivitas cursor (%)",
+            "70–150%; hanya berlaku pada sesi baru.", gain, 76));
+        var smooth = MakeChoice(new[] { "Smooth", "Balanced", "Responsive" },
+            current.Smoothing == "smooth" ? 0 :
+            current.Smoothing == "responsive" ? 2 : 1);
+        panel.Controls.Add(SettingRow("Smoothing movement",
+            "Smooth mengurangi jitter; Responsive mengurangi lag.", smooth, 80));
+        var scrollSense = new NumericUpDown { Minimum = 70, Maximum = 150,
+            Increment = 5, Value = current.ScrollSensitivity, Width = 110 };
+        DarkNative(scrollSense);
+        panel.Controls.Add(SettingRow("Sensitivitas scroll (%)",
+            "Lebih besar = lebih mudah mengaktifkan scroll ✊.", scrollSense, 80));
+        var scrollAmount = MakeChoice(new[] {
+            "120 unit · ringan", "240 unit · normal", "360 unit · kuat"
+        }, current.ScrollUnits == 120 ? 0 : current.ScrollUnits == 360 ? 2 : 1);
+        panel.Controls.Add(SettingRow("Jarak scroll",
+            "Pengaruh horizontal bergantung dukungan aplikasi.", scrollAmount, 80));
+
+        CheckBox Toggle(string title, string description, bool enabled)
+        {
+            var checkbox = new CheckBox {
+                Checked = enabled, Text = "Izinkan", AutoSize = true,
+                BackColor = Surface, ForeColor = Foreground
+            };
+            panel.Controls.Add(SettingRow(title, description, checkbox, 82));
+            return checkbox;
+        }
+        var left = Toggle("Hold kiri · jempol + telunjuk",
+            "Default OFF. Tindakan nyata pada aplikasi di bawah cursor.",
+            current.LeftHoldEnabled);
+        var right = Toggle("Hold kanan · ✌️",
+            "Default OFF. Dapat membuka menu aplikasi.",
+            current.RightHoldEnabled);
+        var scroll = Toggle("Scroll empat arah · ✊",
+            "Default ON. Cursor tidak bergerak saat scroll.",
+            current.ScrollEnabled);
+
+        CapriGesturePreferences Snapshot() => new(
+            Speed: speed.SelectedIndex == 1 ? "fast" : "balanced",
+            CursorSensitivity: (int)gain.Value,
+            Smoothing: smooth.SelectedIndex switch {
+                0 => "smooth", 2 => "responsive", _ => "balanced"
+            },
+            ScrollSensitivity: (int)scrollSense.Value,
+            ScrollUnits: scrollAmount.SelectedIndex switch {
+                0 => 120, 2 => 360, _ => 240
+            },
+            LeftHoldEnabled: left.Checked,
+            RightHoldEnabled: right.Checked,
+            ScrollEnabled: scroll.Checked);
+
+        var feedback = TextLine("", 62);
+        var statusLabel = TextLine("OFF · Kamera tidak aktif", 40, true);
+        statusLabel.ForeColor = Accent;
+        var save = new Button {
+            Text = "Simpan preferensi", Width = 170, Height = 34,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground
+        };
+        save.Click += (_, _) => feedback.Text = saveGesture!(Snapshot()) ?
+            "Preferensi tersimpan. Perlu mulai ulang sesi agar berlaku." :
+            "Gagal menyimpan preferensi lokal.";
+        panel.Controls.Add(SettingRow("Simpan",
+            "Tidak meminta izin atau menghidupkan kamera.", save, 76));
+
+        panel.Controls.Add(TextLine("SESSION // MANUAL START / STOP", 34, true));
+        panel.Controls.Add(TextLine(
+            "Start mengontrol Windows NYATA setelah izin diketik. " +
+            "Uji pada Notepad kosong. F12 selalu menjadi stop darurat.", 68));
+        panel.Controls.Add(TextLine(
+            "Ketik tepat: " + CapriGestureProcess.Consent, 43));
+        var consent = new TextBox {
+            Width = 490, MaxLength = 128, BackColor = Surface,
+            ForeColor = Foreground,
+            PlaceholderText = "Tulis izin untuk SATU sesi..."
+        };
+        DarkNative(consent);
+        panel.Controls.Add(SettingRow("Izin per sesi",
+            "Tidak disimpan, harus diketik setiap Start.", consent, 82));
+        var actions = new FlowLayoutPanel {
+            Width = 510, Height = 47, BackColor = Background
+        };
+        var start = new Button {
+            Text = "START GESTURE", Width = 165, Height = 37,
+            FlatStyle = FlatStyle.Flat, BackColor = Accent, ForeColor = Background
+        };
+        var stop = new Button {
+            Text = "STOP / RELEASE", Width = 166, Height = 37,
+            FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground
+        };
+        start.Click += (_, _) => {
+            if (consent.Text != CapriGestureProcess.Consent) {
+                feedback.Text = "Izin belum cocok. Kamera tetap OFF.";
+                return;
+            }
+            var next = Snapshot();
+            if (!saveGesture!(next)) {
+                feedback.Text = "Gagal menyimpan; sesi tidak dimulai.";
+                return;
+            }
+            feedback.Text = startGesture!(next, consent.Text);
+            consent.Clear();
+            statusLabel.Text = gestureStatus?.Invoke() ?? "Status tidak tersedia";
+        };
+        stop.Click += (_, _) => {
+            feedback.Text = stopGesture!();
+            consent.Clear();
+            statusLabel.Text = gestureStatus?.Invoke() ?? "STOPPING";
+        };
+        actions.Controls.Add(start);
+        actions.Controls.Add(stop);
+        panel.Controls.Add(actions);
+        panel.Controls.Add(statusLabel);
+        panel.Controls.Add(feedback);
+        var poll = new System.Windows.Forms.Timer { Interval = 450 };
+        poll.Tick += (_, _) => {
+            if (!page.IsDisposed)
+                statusLabel.Text = gestureStatus?.Invoke() ?? "OFF";
+        };
+        page.VisibleChanged += (_, _) => {
+            if (page.Visible) poll.Start(); else poll.Stop();
+        };
+        page.Disposed += (_, _) => { poll.Stop(); poll.Dispose(); };
+        return page;
+    }
+
     private Panel BuildControls()
     {
         var page = NewPage("Controls");
