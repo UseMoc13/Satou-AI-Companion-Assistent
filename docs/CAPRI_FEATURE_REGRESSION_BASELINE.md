@@ -1,3 +1,13 @@
+## C16-G6.3B.2 — Distinguish unreliable palm geometry from lost camera tracking (2026-11-26; owner QA PENDING)
+
+**Owner-accepted G6.3B.1 evidence:** Windows mocks **89/89 passed** (37 gate, 26 bridge, 26 G6.3A). Two real, separately approved local camera+cursor sessions: A `move_limit; frames=91; cursor_moves=45; detected_hand_frames=59; open_hand_frames=59; clicks=0`; B `tracking_lost; frames=136; cursor_moves=44; detected_hand_frames=136; open_hand_frames=77; clicks=0`. The 4-frame startup closure is solved and **89 actual bounded cursor move commands** were reported, but smooth tracking, global exclusivity and manual physical F12/takeover remain unproven. Recovery checkpoint: `checkpoint/c16-gesture-g6-3b-1-partial-live-motion-qa-20261126` (partial acceptance, **not** production gesture-control acceptance).
+
+**New branch** `feature/c16-gesture-g6-3b-2-tracking-state-audit`: root-cause code review found runner had mapped all `paused/blocked` GesturePreview states into `tracking_lost`, including `paused: hand_too_small` when MediaPipe still sees 21 landmarks. Distinguishes `hand_unreliable` as a **zero-movement, zero-click pause** separate from truly absent/ambiguous/invalid tracking; old anchor cleared and first qualified open-hand frame only rearms. **True missing tracking still fails closed after original 1.2s bound**, startup 3.5s unchanged. Aggregate-only diagnostics add `unreliable_hand_frames`, `no_hand_frames`; no images/pixel positions/cloud. **44 pure gate + 32 fake camera integration tests = 76 new-branch tests, owner Windows QA PENDING**. Original G6.3B.1 field logs lack per-frame reasons, so this is the likely cause, not retrospective proof. Full [G6.3B.2 QA](C16_GESTURE_G6_3B2_TRACKING_STATE_AUDIT.md).
+
+**Unchanged:** 12s/400 camera frames/45 move commands, per-frame 12px, ±120px starting-cursor reach, F12, physical held-button safety, manual takeover, explicit consent, no physical clicks, no cloud/private-camera output, process-local GESTURE-only lease; not wired to Capri UI/voice/PC Control. Existing user untracked files/models/venv untouched.
+
+---
+
 ## C16-G6.3B.1 — Owner Windows live motion **partial acceptance** (2026-11-26)
 
 Owner Windows on G6.3B.1: **37/37 pure movement tests**, **26/26 camera-cursor bridge tests**, **26/26 G6.3A regression tests** = **89/89 passed**, no failures. Two separately authorized real local webcam sessions:
