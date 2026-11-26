@@ -314,6 +314,20 @@ def run_g14(*, control, lease, approved: bool = False,
             except Exception:
                 reason = "preview_cleanup_failed"
 
+    if gate is not None:
+        # G17: operator-visible, fixed-field diagnostics only. No raw frame,
+        # landmark, cursor coordinates, window names, timestamps or paths.
+        # Existing Capri UI may display these counters on the OFF status.
+        print(
+            "[C16-G17] input_audit "
+            f"move_denied={getattr(gate, 'move_denied', 0)} "
+            f"readback_mismatch={getattr(gate, 'move_readback_mismatch', 0)} "
+            f"os_adjusted={getattr(gate, 'move_os_adjusted', 0)} "
+            f"takeover={getattr(gate, 'takeover_detected', 0)} "
+            f"scroll_attempted={getattr(gate, 'scroll_attempted', 0)} "
+            f"scroll_denied={getattr(gate, 'scroll_denied', 0)}",
+            flush=True)
+
     return G14Result(
         "stopped", reason, frames,
         0 if gate is None else gate.moves,
