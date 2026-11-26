@@ -1,3 +1,9 @@
+## S16 A8 — Owner QA accepted (2026-11-26)
+
+Owner Windows PowerShell log: **12/12 A8 unit tests** passed (0.003s), **80/80 combined S16 A1–A8 tests** passed (0.018s). In typed terminal `/s16-chat on` enabled Qwen; direct identity answered Satou, technical Python question used `Satou [qwen-local-manual]`; `/screen status` was blocked while manual route was on; `/s16-chat off` cleared the separate A8 RAM conversation and restored idle mode. Startup remained `gemma3:4b` by design. Observed Qwen style: answer was relevant but added an unsolicited follow-up question; naturalness remains a QA goal. No Groq key, desktop/voice/.NET acceptance or CPU/GPU temperature log is asserted. Next S16 A9 improves and audits typed Qwen response naturalness without changing model defaults.
+
+---
+
 ## S16 A8 — Manual reversible Qwen routing for typed Satou CLI (owner QA pending)
 
 **Branch:** `feature/s16-a8-manual-cli-qwen-route`, based on A7.1. Owner's Windows A7.1 log verified **16/16 identity sandbox tests and 68/68 total S16 regression tests**, with live Satou self-identification fixed, Qwen model disclosed when asked, and 3/3 sandbox RAM history cleared on `off`. One unrelated Python response still unnecessarily mentioned the model and had awkward wording, so broader persona quality remains under evaluation. S16 A8 adds a **manual, terminal-text-only**, separate RAM session: `/s16-chat on|off|status`, Qwen exact model presence/local host guard, typed turns routed before natural screen/tool/web/cloud/Gemma routes, strict slash and provider override blocking while active, and off resets A8 context to restore old CLI routing. Main `Assistant.reply`, personal memory, voice, WinForms Chat/All Chat, Capri dock/avatar, Supertonic, Groq and settings remain unchanged. **12 mocked regression tests**, expected **80** combined S16 tests; Windows QA/live acceptance pending. No Groq API key is needed. See [S16 A8 acceptance guide](S16_A8_MANUAL_QWEN_TERMINAL_ROUTE.md).
