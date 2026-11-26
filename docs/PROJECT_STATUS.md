@@ -1,3 +1,18 @@
+## C16-PC-G2 — Owner Windows read-only acceptance (2026-11-26)
+
+**Windows evidence after the PC-lease fix:** `python -m unittest discover -s tests -p "test_c16_pc_g2_agent_desktop_observer.py" -v` ran **16 tests; OK** (0 failures). Confirmed installation: Node **v24.18.1**, npm **11.16.0**, `agent-desktop` **1.3.1**, JSON protocol **2.6**, Windows x86_64, `status.ok=true`, UIA accessibility **granted**, `automation/screen_recording=not_required`. Capri read-only probe returned `read_only_ok`. npm emitted a `postinstall` allow-scripts warning; despite it, CLI `version` and `status` worked. Do not claim native postinstall optimization has been approved.
+
+**Notepad deliberately absent:** `--notepad-windows` completed `read_only_ok` with **count=0**; `--notepad-snapshot` returned `command_failed` because there was no matching Notepad UI. **This is an expected negative observation, not a successful snapshot.**
+
+**Notepad explicitly open:** `--notepad-windows` completed `read_only_ok` with **count=1**; `--notepad-snapshot` completed `read_only_ok` with **ref_count=75**. Each observation had the explicit one-time `SETUJU` confirmation. This proves Notepad-scoped read-only UIA access on the owner's Windows, not correct target selection for future actions and not safety of mutations.
+
+**Carry-forward regression evidence from owner previous G2 log:** G1 **11/11**, C16-1 **8 passed / 1 skipped** (symlink unavailable), S16 **92/92**, .NET build succeeded with existing CS0649, Desktop Smoke **625/0**. These regressions were not rerun in the final short 16-test message.
+
+**G2 acceptance boundary:** Read-only Notepad observation **ACCEPTED**. No `click`, `set-value`, `type`, fullscreen screenshots, arbitrary PC automation, live Capri Chat/voice routing, webcam, model API, or cloud private data. Create an immutable-by-convention checkpoint branch after documentation; proceed with a separate G3 experimental branch only.
+
+---
+
+
 ## C16-PC-G2 — Windows failure triage and PC-only authorization repair (2026-11-26; rerun pending)
 
 **Owner evidence (initial G2 run):** 14 G2 tests executed, **13 passed and 1 failed**: `test_gesture_lease_is_denied` showed that a valid Gesture lease could reach the PC observer because the old code tested `control.allows(lease)` but did not require PC mode. This is a real authorization defect, not a skipped or harmless test. Agent Desktop was **not installed** (`not_installed` from probe and both explicit Notepad observations), so real UIA observation is not accepted. G1 11/11, C16-1 8 passes/1 symlink skipped, S16 92/92, .NET build succeeded with existing CS0649, desktop smoke 625/0.
