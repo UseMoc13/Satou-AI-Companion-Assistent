@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current microphone reliability audit — S15 C6.7.2 (implemented; Windows QA pending)
+
+The owner tested C6.7.1 successfully at the unit/build level (**37 Python tests / 609 desktop smoke checks**, 0 failures), yet real spoken questions still sometimes hit `8s no speech → discard`, while other captures produced valid Whisper transcripts and Capri answers. Thus the destructive 8-second gate, not the response/TTS path, was the remaining bug. The new `feature/s15-c6-7-2-mic-timeout-evidence-audit` branch separates **acoustic activity** from FFT speech confidence. Continued modulated audio prevents an 8s cut-off; when uncertain audio quiets or reaches the 20s cap it takes the local `verify → Whisper → human F8 confirmation` path rather than throwing PCM away. Pure silence and stationary background noise still discard at 8s, and a one-off impact sound is insufficient evidence. FFT errors retain raw sampled PCM energy for recovery. The optional `[MicAudit]` console counter is aggregate-only and does not log recordings.
+
+**New stage tests and source-to-log reasoning:** [S15_C6_7_2_MIC_TIMEOUT_AUDIO_AUDIT.md](S15_C6_7_2_MIC_TIMEOUT_AUDIO_AUDIT.md). Local policy mirror 13/13, but **Windows Mic acceptance and full repository tests are pending**. Preserve all previous C5.7 bubble, C6.2.2 Night City UI, single F9 recorder, tool permission, and model privacy decisions.
+
+---
+
 ## Current audio correction — S15 C6.7.1 (implemented; Windows QA pending)
 
 Owner logs for C6.7 revealed the Mic **discarded true user speech at 8 seconds** even though manually stopping the same input let Whisper transcribe and Capri answer. The C6.7 unit test also failed 1 of 8 checks (`heard_speech` never became true in a synthetic voice case), while existing C6.6/C6.5 and .NET smoke tests passed. C6.7.1 now uses **strong vs possible voice evidence**, prevents the first spoken frame poisoning ambient calibration, and passes uncertain but speech-like captures through the **existing local Whisper VAD** instead of immediately discarding them. Noise-only still discards at 8 seconds; strong voice follows 3-second quiet timeout; 20-second cap and manual F9 are preserved. The local synthetic sanity reproduction passes 8/8, while full Windows acceptance is pending. No model/provider, memory, tool permission, UI bubble or Chat/All Chat changes.
