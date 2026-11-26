@@ -142,3 +142,8 @@ G3 accepted read-only checkpoint: `checkpoint/c16-pc-g3-capability-qa-20261126`.
 ### G4 QA finding — 2026-11-26
 
 Initial owner Windows run: 19/19 G4 mock tests and 16/16 G3 regressions passed; real read-only review rejected app identity, `eligible=false`. Corrected G4 to accept only exact `Notepad` or `notepad.exe` (case-insensitive) while binding the snapshot to a safe validated window id; spoofed application names remain rejected. **22 G4 tests and one-time Notepad review must be rerun before any G4 checkpoint.** No actual PC input or automatic gesture control is enabled; accepted rollback remains G3. See [G4 QA note](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+
+### G4 editor value evidence — 2026-11-26
+
+After G4 app/window-id fix, owner **22/22 G4 tests**, **16/16 G3 regression** OK. Local Notepad review found one window and editor, but returned `editor_value_unavailable`; **G4 NOT accepted**. Added a strictly read-only `get <validated-ref> --property value` check, safe no-content result and 8 further mocks (30 G4 tests expected; Windows rerun PENDING). Even if `get` returns an empty string, the API can fall back to saved snapshot data; review result is **not write permission**. See [G4 updated guide](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
