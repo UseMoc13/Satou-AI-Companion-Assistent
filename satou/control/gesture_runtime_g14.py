@@ -207,7 +207,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                 tracker.detect_for_video(image, ts))
                             if len(hands) == 1:
                                 hand = hands[0]
-                                pattern = classify_g14_fingers(hand)
+                                pattern = classify_g14_fingers(
+                                    hand,
+                                    tuning.thumb_deadzone_percent
+                                    if tuning else 100)
                             else:
                                 hand = None
                             decision = gate.tick(
@@ -219,7 +222,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                 break
                             skeleton.draw(cv2, flipped, hands, pattern)
                             if hand is not None:
-                                draw_palm_deadzone(cv2, flipped, hand)
+                                draw_palm_deadzone(
+                                    cv2, flipped, hand,
+                                    tuning.thumb_deadzone_percent
+                                    if tuning else 100)
 
                         cv2.putText(
                             flipped, "G14.4 DESKTOP - F12 STOP",
@@ -257,7 +263,9 @@ def run_g14(*, control, lease, approved: bool = False,
                                 cv2.putText(
                                     flipped,
                                     ("THUMB DEADZONE: INSIDE = FOLDED"
-                                     if thumb_inside_palm(hand) else
+                                     if thumb_inside_palm(
+                                        hand, tuning.thumb_deadzone_percent
+                                        if tuning else 100) else
                                      "THUMB DEADZONE: OUTSIDE"),
                                     (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
                                     .42, (225, 135, 50), 1)
