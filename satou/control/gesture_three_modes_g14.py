@@ -109,11 +109,13 @@ class ThreeGestureGate:
 
     def _release(self):
         if self.drag_held:
-            # Always clear the logical hold before dispatch so cleanup
-            # cannot repeat a button-down even if release fails.
-            self.drag_held = False
+            # Never retry DOWN. If UP fails, retain the held marker so a
+            # subsequent finally cleanup can retry UP-only (bounded calls).
             try:
-                return self.cursor.release_left() is True
+                released = self.cursor.release_left() is True
+                if released:
+                    self.drag_held = False
+                return released
             except (OSError, TypeError, ValueError, AttributeError):
                 return False
         return True
