@@ -141,8 +141,6 @@ class VoiceEngine:
             # Manual GUI Mic still uses the SAME F9 recorder and submit path.
             # No automatic discard/verify/stop can interrupt a long sentence.
             self._mic_silence_policy = None
-        else:
-            self._mic_silence_policy = None
         selected = getattr(self.settings, "mic_device", "")
         device = int(selected) if selected.isdecimal() else (selected or None)
         stream = sd.InputStream(
