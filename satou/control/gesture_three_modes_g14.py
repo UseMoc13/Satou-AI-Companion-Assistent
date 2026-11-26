@@ -53,6 +53,9 @@ SCROLL_RETURN_ZONE = 0.006
 SCROLL_INTERVAL_MS = 100
 SCROLL_MAX_PER_SESSION = 100
 SCROLL_MAX_CONTINUOUS_MS = 15000
+# Brief false non-fist classification during scrolling cannot accidentally
+# move the cursor. A sustained genuine move-only pose exits scroll normally.
+SCROLL_EXIT_GRACE_MS = 140
 MAX_HOLD_MS = 15000  # hard failsafe, never leave a synthetic button held
 
 
@@ -126,6 +129,7 @@ class ThreeGestureGate:
         self.scroll_started_ms = None
         self.scroll_last_ms = None
         self.scroll_last_direction = None
+        self.scroll_exit_since = None
         self.finished = False
 
     @staticmethod
@@ -204,6 +208,7 @@ class ThreeGestureGate:
         self.scroll_started_ms = None
         self.scroll_last_ms = None
         self.scroll_last_direction = None
+        self.scroll_exit_since = None
 
     def _scroll(self, current: tuple[float, float],
                 timestamp_ms: int) -> str | None:
@@ -243,6 +248,12 @@ class ThreeGestureGate:
         scroll_wheel = getattr(self.cursor, "scroll_wheel", None)
         if not callable(scroll_wheel) or scroll_wheel(direction) is not True:
             return "scroll_injection_failed"
+        # A WHEEL/HWHEEL event must never issue SetCursorPos. If a third-
+        # party application or device unexpectedly moves the cursor, stop
+        # without forcibly returning it to the original position.
+        post_scroll_safety = self._input_safe()
+        if post_scroll_safety is not None:
+            return post_scroll_safety
         self.scroll_last_ms = timestamp_ms
         self.scroll_last_direction = direction
         self.scrolls += 1
@@ -384,6 +395,19 @@ class ThreeGestureGate:
                     and pattern.states == (True, True, True, True, True)
                     and palm is not None):
                 label = "OPEN_PALM"
+
+            # Stay pointer-frozen during a short fist-classification
+            # flicker. Open palm and missing hand freeze immediately.
+            # A genuinely changed move-only pose resumes movement after
+            # continuous confirmation and a fresh pointer anchor.
+            if label == "MOVE" and self.pose == "SCROLL":
+                if self.scroll_exit_since is None:
+                    self.scroll_exit_since = timestamp_ms
+                if (timestamp_ms - self.scroll_exit_since
+                        < SCROLL_EXIT_GRACE_MS):
+                    return self._result("paused", "scroll_transition_frozen")
+            else:
+                self.scroll_exit_since = None
 
             if label in ("MOVE", "NO_HAND", "OPEN_PALM"):
                 # Other visible poses move cursor only. A fully open palm
