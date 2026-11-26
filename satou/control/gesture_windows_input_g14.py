@@ -1,0 +1,102 @@
+"""G14: restricted Win32 mouse output for separately approved gesture control.
+
+No camera acquisition or desktop action on import. The G14 local runtime
+owns this cursor only AFTER an exact, per-session typed consent. Uses
+SendInput for LEFTDOWN/LEFTUP/RIGHTDOWN/RIGHTUP only, no keyboard.
+Fail-safe attempts an UP on any failed partial button injection.
+"""
+from __future__ import annotations
+
+import ctypes
+from ctypes import wintypes
+
+from satou.control.gesture_finger_cursor_g6_3b import FingerWindowsCursor
+
+
+class _MouseInput(ctypes.Structure):
+    _fields_ = [
+        ("dx", wintypes.LONG),
+        ("dy", wintypes.LONG),
+        ("mouseData", wintypes.DWORD),
+        ("dwFlags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
+        ("dwExtraInfo", ctypes.c_size_t),
+    ]
+
+
+class _Input(ctypes.Structure):
+    _fields_ = [("type", wintypes.DWORD), ("mi", _MouseInput)]
+
+
+class GestureWindowsCursor(FingerWindowsCursor):
+    def __init__(self):
+        super().__init__()
+        self._held = False
+        self._api.SendInput.argtypes = [
+            wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int]
+        self._api.SendInput.restype = wintypes.UINT
+
+    def buttons_pressed(self) -> bool:
+        # Our own synthetic LEFTDOWN must not self-trigger physical takeover.
+        # Windows GetAsyncKeyState cannot reliably distinguish the physical
+        # LEFT button while a synthetic LEFTDOWN is held; RIGHT/MIDDLE
+        # remain checked and all cursor/keyboard F12 guards remain active.
+        keys = (0x02, 0x04) if self._held else (0x01, 0x02, 0x04)
+        return any(bool(self._api.GetAsyncKeyState(k) & 0x8000)
+                   for k in keys)
+
+    def _send(self, *flags: int) -> bool:
+        events = (_Input * len(flags))(*(
+            _Input(0, _MouseInput(0, 0, 0, f, 0, 0))
+            for f in flags
+        ))
+        return self._api.SendInput(
+            len(events), events, ctypes.sizeof(_Input)) == len(events)
+
+    def _up_only(self) -> bool:
+        try:
+            return self._send(0x0004)
+        except (OSError, TypeError, ValueError, AttributeError):
+            return False
+
+    def press_left(self) -> bool:
+        if self._held:
+            return False
+        try:
+            if not self._send(0x0002):
+                self._up_only()
+                return False
+            self._held = True
+            return True
+        except (OSError, TypeError, ValueError, AttributeError):
+            self._up_only()
+            return False
+
+    def release_left(self) -> bool:
+        if not self._held:
+            return True
+        self._held = False
+        return self._up_only()
+
+    def _single_click(self, down: int, up: int) -> bool:
+        if self._held:
+            return False
+        try:
+            if self._send(down, up):
+                return True
+            # Partial delivery can leave the OS button down. Do not retry
+            # the DOWN; only attempt release.
+            self._send(up)
+            return False
+        except (OSError, TypeError, ValueError, AttributeError):
+            try:
+                self._send(up)
+            except (OSError, TypeError, ValueError, AttributeError):
+                pass
+            return False
+
+    def click_left(self) -> bool:
+        return self._single_click(0x0002, 0x0004)
+
+    def click_right(self) -> bool:
+        return self._single_click(0x0008, 0x0010)
