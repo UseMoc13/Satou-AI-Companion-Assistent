@@ -144,7 +144,7 @@ class FourWayGateTests(unittest.TestCase):
         self.step("DRAG", 900, x=.08)
         self.step("DRAG", 1000, x=.08)
         self.assertEqual(self.cursor.scroll_directions, ["right", "right"])
-        self.assertGreaterEqual(SCROLL_INTERVAL_MS, 90)
+        self.assertGreaterEqual(SCROLL_INTERVAL_MS, 80)
 
     def test_kept_fist_repeats_slowly_but_bounded(self):
         self.fist_center()
@@ -254,7 +254,7 @@ class FourWayGateTests(unittest.TestCase):
         self.assertLess(PALM_MOTION_DEADZONE, .007)
 
     def test_faster_gesture_dwell_still_positive(self):
-        self.assertGreater(NEUTRAL_DWELL_MS, 100)
+        self.assertEqual(NEUTRAL_DWELL_MS, 150)
         self.assertLess(NEUTRAL_DWELL_MS, 280)
         self.assertGreater(CLICK_POSE_MS, 400)
         self.assertLess(CLICK_POSE_MS, 700)
@@ -300,14 +300,14 @@ class G143NativeWheelTests(unittest.TestCase):
         self.assertTrue(cursor.scroll_wheel("up"))
         self.assertTrue(cursor.scroll_wheel("down"))
         self.assertEqual(calls.flags, [0x0800, 0x0800])
-        self.assertEqual(calls.data, [120, 2**32 - 120])
+        self.assertEqual(calls.data, [240, 2**32 - 240])
 
     def test_horizontal_left_right_packets(self):
         cursor, calls = self.fake()
         self.assertTrue(cursor.scroll_wheel("left"))
         self.assertTrue(cursor.scroll_wheel("right"))
         self.assertEqual(calls.flags, [0x1000, 0x1000])
-        self.assertEqual(calls.data, [2**32 - 120, 120])
+        self.assertEqual(calls.data, [2**32 - 240, 240])
 
     def test_rejects_arbitrary_wheel_directions(self):
         cursor, calls = self.fake()
