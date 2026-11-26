@@ -38,6 +38,7 @@ If already tracking locally use `git switch feature/c16-g16-capri-unified-voice-
 Run read-only/offline tests first:
 
 ```powershell
+python -m unittest discover -s tests -p "test_c16_g16_unified_voice_gesture_source_contract.py" -v
 python -m unittest discover -s tests -p "test_c16_g15_capri_gesture_settings.py" -v
 python -m unittest discover -s tests -p "test_c16_g144_startup_center_scroll_stationary.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
@@ -45,7 +46,7 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 ```
 
-**Expected only:** G15 curated Python 617/617, G16 desktop smoke 653 checks, .NET build successful. Every result requires owner-provided Windows logs. Do not mark G16 as PASS from smoke source inspection or prior G15 logs.
+**Expected only:** 5/5 G16 static source contracts (NOT runtime), G15 curated Python 617/617, G16 desktop smoke 653 checks, .NET build successful. Every result requires owner-provided Windows logs. Do not mark G16 as PASS from smoke source inspection or prior G15 logs.
 
 ## Full-mode user acceptance
 
