@@ -1,3 +1,15 @@
+## C16-G14.4 — Subpixel cursor smoothing, accessible four-way scroll and 150 ms arming (2026-11-26; OWNER WINDOWS QA PENDING)
+
+**Latest active gesture branch:** `feature/c16-g14-4-subpixel-smooth-easier-scroll` (parent/rollback `feature/c16-g14-3-four-way-scroll-low-latency`). The owner described G14.3 behavior as broadly correct, but reported that **slow hand movement still produced a jerky cursor**, ✊ four-direction scrolling was **difficult to trigger and moved content too little**, and asked to shorten neutral rearming from **170 ms to exactly 150 ms**. No G14.3 `575/575` Windows offline QA transcript was supplied with this feedback; do not infer a pass.
+
+**G14.4 implementation:** floating-point screen target retains subpixel displacement; wake hysteresis and soft start reduce stop-then-jump motion while tiny alternating webcam jitter remains suppressed. Scroll threshold `0.032 -> 0.017`, return quiet zone `0.015 -> 0.006`, per-event Windows WHEEL/HWHEEL `120 -> 240` units, min interval `105 -> 100 ms`, neutral dwell `170 -> 150 ms`. The same physical-input safeguards, F12 stop, 6px pointer takeover check, 100-scroll session cap, 15-second action hold limit, local-only hand processing and old command-line speed profiles remain. No Capri settings/UI connection yet.
+
+**Gesture contract:** ✊ four-way scroll only (no cursor movement/drag); thumb+index held LEFTDOWN; ✌️ index+middle held RIGHTDOWN; 🖐️ open palm frozen/release; remaining visible poses cursor move-only; tracking loss frozen/release. Changed physical-input behavior requires the fresh typed consent `IZINKAN KONTROL GESTUR DESKTOP G14.4`. The G14.3 permission is insufficient.
+
+**Test status:** +17 fake-only G14.4 tests, curated QA target **592/592 across 32 suites**; tests and physical webcam/mouse acceptance **not yet executed on the owner's Windows**. G14.2 logs previously showed 28/28 targeted PASS but the bundled suite failed one legacy fist-drag assertion; earlier real sessions ended in `manual_pointer_takeover`, still a legitimate safety stop and a separate audit item. See [G14.4 reproducible QA and full implementation documentation](C16_G144_SUBPIXEL_CURSOR_SCROLL_QA.md) and [G14.3 baseline notes](C16_G143_FOUR_WAY_SCROLL_QA.md). Preserve local model/venv/untracked files; no force push, reset or cleanup.
+
+---
+
 ## C16-G6.3B.2.1 — Two mock fixture corrections after owner Windows audit (2026-11-26; QA PENDING)
 
 **Evidence:** owner G6.3B.2 Windows gate 44 run / **43 passed, 1 failed** (`frame_gap` returned where test expected `tracking_lost`); fake camera bridge 32 run / **31 passed, 1 failed** (clipped right-edge fingertip expected 1 move but correctly produced 0); prior G6.3A **26/26 pass**. Total **100 passed / 2 failed**. Three separately consented live camera/Win32 sessions reported: **45 moves / 131 frames / move_limit**, **0 moves / 1 frame / manual_pointer_takeover**, **45 moves / 144 frames / move_limit**, **zero clicks**. This is partial real cursor evidence, not full-quality/safety acceptance. A stop on `manual_pointer_takeover` remains valid and should **not** be suppressed to hide it.
