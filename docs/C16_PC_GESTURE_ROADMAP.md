@@ -108,3 +108,12 @@ Preserve C16-1 source routing, Chat/All Chat owner, F9/F8 voice confirmation, Su
 **G1 owner automated Windows QA accepted** and documented: 11/11 new tests, C16-1 8 passed + 1 symlink skipped, 92/92 S16, .NET success with old CS0649 and desktop smoke 625/0. Recovery: `checkpoint/c16-pc-g1-qa-20261126`.
 
 **G2 implementation opened:** `feature/c16-pc-g2-agent-desktop-observe`, optional Notepad-only read-only Agent Desktop CLI observer, exactly 14 new offline mock tests, per-command manual consent, no text/title leakage. See [G2 documentation](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md). G2 Windows execution / native Agent Desktop compatibility **pending**. Do not mark P1b completed or enable GUI actions before real acceptance.
+
+
+### G2 owner evidence — 2026-11-26, failed gate and correction
+
+- Windows G2 initial run: **13/14 tests passed, 1 failure** (`test_gesture_lease_is_denied`); valid Gesture lease was accepted for PC observation, because the previous check trusted any valid active-mode lease.
+- G2 corrected to explicitly require PC mode + PC lease; original failure test retained and two more denial tests added. **Expected 16/16, owner rerun pending**. Do not report G2 as passed.
+- Prior gates remain good: G1 **11/11**, C16-1 **8 passes + 1 skipped**, S16 **92/92**, .NET success with old CS0649, desktop smoke **625/0**.
+- Agent Desktop returned `not_installed`; Notepad observation not tested. Install and verify the genuine CLI only when owner explicitly chooses, without disabling security protections; there is no auto-install.
+- G1 recovery branch `checkpoint/c16-pc-g1-qa-20261126` must remain stable. No G2 checkpoint until follow-up Windows tests and optional read-only observation are accepted.
