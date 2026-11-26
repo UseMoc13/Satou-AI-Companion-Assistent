@@ -46,7 +46,7 @@ OFFLINE_SUITES = (
     ("test_c16_g142_open_palm_smooth_holds.py", 28),
     ("test_c16_g143_four_way_scroll.py", 36),
     ("test_c16_g144_subpixel_scroll.py", 17),
-    ("test_c16_g145_start_center_scroll_pointer_lock.py", 21),
+    ("test_c16_g145_start_center_scroll_pointer_lock.py", 23),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
