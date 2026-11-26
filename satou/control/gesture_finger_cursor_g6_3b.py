@@ -42,6 +42,8 @@ class FingerSessionResult:
     reason: str
     frames: int = 0
     moves: int = 0
+    detected_hand_frames: int = 0
+    open_hand_frames: int = 0
 
 
 class FingerWindowsCursor(WindowsCursor):
@@ -81,6 +83,8 @@ def run_finger_session(*, control: ExclusiveControl,
     gesture = GestureIntentPreview()
     gate = None
     frames = 0
+    detected_hand_frames = 0
+    open_hand_frames = 0
     reason = "session_limit"
     try:
         options = mp.tasks.vision.HandLandmarkerOptions(
@@ -139,10 +143,13 @@ def run_finger_session(*, control: ExclusiveControl,
                 picture = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 hands = _hand_points(tracker.detect_for_video(picture, ts))
                 preview = gesture.evaluate(hands, ts, control=control, lease=lease)
+                if len(hands) == 1 and len(hands[0]) == 21:
+                    detected_hand_frames += 1
 
                 # A *genuinely OPEN hand* alone can cause movement. A first
                 # pinch, partial pinch/hysteresis and click preview are inert.
                 if preview.kind == "move_preview" and preview.reason == "open":
+                    open_hand_frames += 1
                     mapped = map_pointer_preview(preview, bounds, control=control,
                                                  lease=lease)
                 elif preview.kind in ("paused", "blocked"):
@@ -164,7 +171,7 @@ def run_finger_session(*, control: ExclusiveControl,
                 cv2.putText(flipped, "F12 / ESC / Q = STOP",
                             (12, 54), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
                             (0, 255, 255), 2)
-                cv2.putText(flipped, "Motion: " + decision.status,
+                cv2.putText(flipped, "State: " + decision.reason,
                             (12, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                             (255, 255, 255), 1)
                 cv2.imshow(WINDOW_TITLE, flipped)
@@ -179,7 +186,8 @@ def run_finger_session(*, control: ExclusiveControl,
                         reason = "window_closed"
                         break
             return FingerSessionResult("stopped", reason, frames,
-                                       0 if gate is None else gate.moves)
+                                       0 if gate is None else gate.moves,
+                                       detected_hand_frames, open_hand_frames)
     except PermissionError:
         return FingerSessionResult("stopped", "lease_revoked", frames,
                                    0 if gate is None else gate.moves)
@@ -214,7 +222,8 @@ def main(argv: list[str] | None = None) -> int:
         print("[C16-G6.3B] Webcam and Windows cursor remain OFF.")
         return 2
     print("[C16-G6.3B] PERINGATAN: webcam AKTIF + jari MENGGERAKKAN KURSOR WINDOWS NYATA")
-    print("[C16-G6.3B] 12 detik / 160 frame / 45 gerakan; max 12px/frame, 120px dari awal.")
+    print("[C16-G6.3B] 12 detik / 400 frame / 45 gerakan; max 12px/frame, 120px dari awal.")
+    print("[C16-G6.3B] Tunggu tangan terdeteksi (3.5s), dropout sementara (1.2s) = PAUSE, tanpa gerakan.")
     print("[C16-G6.3B] HANYA gerakan telunjuk ketika tangan terbuka; cubitan TIDAK mengklik.")
     print("[C16-G6.3B] F12, ESC/Q atau geser mouse manual untuk STOP; jangan tahan tombol mouse.")
     print("[C16-G6.3B] Tutup proses PC Control lain sebelum eksperimen ini; proses belum terkunci global.")
@@ -237,7 +246,10 @@ def main(argv: list[str] | None = None) -> int:
         if owner.fail_closed() is NextStep.STOP_OLD:
             owner.acknowledge_stopped(ControlMode.GESTURE)
     print(f"[C16-G6.3B] {result.status}: {result.reason}; "
-          f"frames={result.frames}; cursor_moves={result.moves}; clicks=0; cloud=OFF.")
+          f"frames={result.frames}; cursor_moves={result.moves}; "
+          f"detected_hand_frames={result.detected_hand_frames}; "
+          f"open_hand_frames={result.open_hand_frames}; "
+          "clicks=0; cloud=OFF.")
     return 0 if result.reason in (
         "user_stop", "window_closed", "session_limit", "move_limit",
         "frame_limit", "emergency_f12", "manual_pointer_takeover") else 1
