@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current reliability stage — S15 C6.6 (implemented; Windows QA pending)
+
+Owner-requested refinement after C6.5: **GUI Mic auto-stops after 3 seconds of quiet following speech**, discards recordings with no detected speech after 8 seconds, and keeps the preexisting manual F9/ESC behavior. Only local PCM amplitude is inspected; the existing VoiceEngine owns recording/STT/tools and the callback only queues events. Responses to questions asked through the hover Mic now appear in the **accepted Capri bubble** rather than automatically opening full Chat; manual Chat/All Chat still overrides the bubble. Capri Chat adaptive resizing now **preserves the current top edge**, including after user dragging the panel high on screen, rather than re-anchoring to an obsolete bottom coordinate. All Chat stays fixed-height and read-only, with C6.2.2 repaint/C6.3 scroll behavior unchanged.
+
+Branch: `feature/s15-c6-6-mic-silence-bubble-chat-position`. Detailed source changes, regression tests, acceptance procedure and rollback: [S15_C6_6_MIC_SILENCE_BUBBLE_CHAT_POSITION.md](S15_C6_6_MIC_SILENCE_BUBBLE_CHAT_POSITION.md). **Native Windows build, audio and UI acceptance pending**. No model, Groq, Ollama, memory, STT/TTS, tool permission or private settings edits.
+
+---
+
 ## Current voice-interaction stage — S15 C6.5 (implemented; Windows QA pending)
 
 Following the owner's confirmation that C6.4 Chat/All Chat user+Capri text pairs work, S15 adds the requested **interactive hover microphone** and **small live `MM:SS` timer to the right of Mic**. Normal toolbar width stays **126×38 px**; authoritative `voice.phase=recording` temporarily expands it to **178×38 px**, highlights Mic, and shows an 8pt, Night City-themed elapsed counter. It returns to normal when recording stops. The GUI does **not** directly access the microphone, synthesize F9 keys, transmit audio through IPC or grant tool permissions. One exact `voice.control` message on the existing local pipe is validated by Python and dispatched on the same `VoiceEngine` loop that already handles F9. A `voice.ready` handshake, single in-flight request, **650ms double-click debounce**, strict Capri/phase guards, bounded response, and fail-closed mic errors protect recording state. GUI-initiated mic capture defers recording-time Chat auto-open so the timer is visible; keyboard F9 behavior remains as configured.
