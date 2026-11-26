@@ -65,5 +65,6 @@
     <Compile Include="../satou-desktop/DockLayout.cs" Link="DockLayout.cs" />
     <Compile Include="../satou-desktop/DockVisualStyle.cs" Link="DockVisualStyle.cs" />
     <Compile Include="../satou-desktop/GestureStatusPolicy.cs" Link="GestureStatusPolicy.cs" />
+    <Compile Include="../satou-desktop/GestureStatusStreamMonitor.cs" Link="GestureStatusStreamMonitor.cs" />
   </ItemGroup>
 </Project>
