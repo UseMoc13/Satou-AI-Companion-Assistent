@@ -363,7 +363,7 @@ def main(argv=None) -> int:
         def _listen_for_capri_stop():
             try:
                 for line in sys.stdin:
-                    if line.rstrip("\\r\\n") == "STOP GESTURE G15":
+                    if line.strip() == "STOP GESTURE G15":
                         stop_event.set()
                         return
                 stop_event.set()
