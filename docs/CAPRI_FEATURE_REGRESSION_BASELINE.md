@@ -1,3 +1,9 @@
+## C16-G6.1 opt-in camera preview experiment (2026-11-26; QA pending)
+
+Following accepted G6 26/26 synthetic tests, added `gesture_camera_g6_1.py` (only explicit `--camera-preview` plus exact approval), fixed local model, lazy MediaPipe/OpenCV dependency import, GESTURE-only lease, on-screen camera indicator, bounded 45s/400 frames, ESC/Q/X stop and `capture.release()` cleanup. Output is preview-only and local: **0 OS clicks, 0 system cursor movement, 0 file recording/cloud frames by design**. 29 mock camera tests added and awaiting native Windows QA. The test's process-local controller does not yet arbitrate unrelated PC Control processes; owner must close PC Control before opt-in preview. Privacy S16 guard and Capri existing features unchanged. G6 accepted checkpoint `checkpoint/c16-gesture-g6-offline-qa-20261126` preserved. [G6.1 QA](C16_GESTURE_G6_1_CAMERA_PREVIEW.md).
+
+---
+
 ## C16-G6 owner Windows synthetic QA accepted (2026-11-26)
 
 G6 **26/26 tests OK**; synthetic demo `frames=9; click_previews=2; move_previews=3; hold_previews=3; paused=1`, physical clicks 0, camera OFF, PC control OFF, cloud OFF. G1 log displays 11 per-test `ok` lines and `Ran 11 tests`, but excludes final summary. G6 checkpoint: `checkpoint/c16-gesture-g6-offline-qa-20261126`. Only simulated landmarks have been evaluated; no webcam, MediaPipe inference, pointer, keyboard, voice or external API action. Earlier G5.2 recovery preserved and user untracked files untouched.
