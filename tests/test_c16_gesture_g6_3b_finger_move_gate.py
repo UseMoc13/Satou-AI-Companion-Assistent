@@ -96,13 +96,92 @@ class GateTests(unittest.TestCase):
         self.assertEqual(result.reason, "hand_not_open")
         self.assertEqual(self.cursor.moves, [])
 
-    def test_tracking_loss_four_frames_stops(self):
+    def test_post_acquisition_tracking_loss_timeout_is_time_based(self):
         self.feed(pointer(), 100)
-        for i in range(1, 4):
-            r = self.feed(PixelPreview("paused", "tracking_lost"), 100+i*50)
+        # Four fast missing frames no longer close the camera.
+        for t in range(200, 1400, 100):
+            r = self.feed(PixelPreview("paused", "tracking_lost"), t)
             self.assertEqual(r.status, "paused")
-        last = self.feed(PixelPreview("paused", "tracking_lost"), 300)
+            self.assertEqual(r.reason, "reacquiring_hand")
+        last = self.feed(PixelPreview("paused", "tracking_lost"), 1400)
         self.assertEqual(last, FingerMoveResult("stopped", "tracking_lost", 0))
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_startup_no_hand_first_four_frames_wait_without_moving(self):
+        for ts in (100, 200, 300, 400):
+            result = self.feed(PixelPreview("paused", "tracking_lost"), ts)
+            self.assertEqual(result, FingerMoveResult(
+                "paused", "waiting_for_hand", 0))
+        self.assertFalse(self.gate.finished)
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_startup_no_hand_times_out_after_3500ms(self):
+        for ts in range(100, 3600, 100):
+            self.assertEqual(
+                self.feed(PixelPreview("paused", "tracking_lost"), ts).status,
+                "paused")
+        last = self.feed(PixelPreview("paused", "tracking_lost"), 3600)
+        self.assertEqual(last, FingerMoveResult("stopped", "hand_not_found", 0))
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_delayed_open_hand_acquires_after_many_missing_frames(self):
+        for ts in range(100, 3000, 100):
+            self.assertEqual(
+                self.feed(PixelPreview("paused", "tracking_lost"), ts).status,
+                "paused")
+        self.assertEqual(self.feed(pointer(1100, 500), 3100).status, "armed")
+        self.assertEqual(self.cursor.moves, [])
+        self.assertEqual(self.feed(pointer(1180, 500), 3200).status, "moved")
+        self.assertEqual(len(self.cursor.moves), 1)
+
+    def test_transient_tracking_drop_rearms_without_cursor_jump(self):
+        self.feed(pointer(1000, 500), 100)
+        for ts in (200, 300, 400):
+            self.assertEqual(
+                self.feed(PixelPreview("paused", "tracking_lost"), ts).reason,
+                "reacquiring_hand")
+        result = self.feed(pointer(1500, 500), 500)
+        self.assertEqual(result.status, "armed")
+        self.assertEqual(self.cursor.moves, [])
+        self.assertEqual(self.feed(pointer(1560, 500), 600).status, "moved")
+        self.assertLessEqual(abs(self.cursor.moves[0][0] - 500), 12)
+
+    def test_seen_nonopen_hand_does_not_trigger_startup_timeout(self):
+        for ts in range(100, 3400, 100):
+            self.feed(PixelPreview("paused", "tracking_lost"), ts)
+        self.assertEqual(self.feed(
+            PixelPreview("paused", "gesture_not_open"), 3400).reason,
+            "hand_not_open")
+        result = self.feed(PixelPreview("paused", "tracking_lost"), 3500)
+        self.assertEqual(result.reason, "reacquiring_hand")
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_f12_interrupts_during_startup_wait(self):
+        self.feed(PixelPreview("paused", "tracking_lost"), 100)
+        self.cursor.f12 = True
+        self.assertEqual(self.feed(
+            PixelPreview("paused", "tracking_lost"), 200).reason,
+            "emergency_f12")
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_manual_mouse_takeover_interrupts_during_startup_wait(self):
+        self.feed(PixelPreview("paused", "tracking_lost"), 100)
+        self.cursor.xy = (600, 470)
+        self.assertEqual(self.feed(
+            PixelPreview("paused", "tracking_lost"), 200).reason,
+            "manual_pointer_takeover")
+        self.assertEqual(self.cursor.xy, (600, 470))
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_frame_cap_guards_even_if_clock_advances_too_slowly(self):
+        from satou.control.gesture_finger_move_gate_g6_3b import MAX_FRAMES
+        for ts in range(1, MAX_FRAMES + 1):
+            result = self.feed(PixelPreview("paused", "tracking_lost"), ts)
+            self.assertEqual(result.status, "paused")
+        result = self.feed(PixelPreview("paused", "tracking_lost"),
+                           MAX_FRAMES + 1)
+        self.assertEqual(result.reason, "frame_limit")
+        self.assertEqual(self.cursor.moves, [])
 
     def test_tracking_loss_resets_anchor_not_using_stale_position(self):
         self.feed(pointer(), 100)
