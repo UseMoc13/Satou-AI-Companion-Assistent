@@ -35,6 +35,7 @@ internal sealed class GestureStatusStreamMonitor
     };
 
     private GestureStatusView current = new("off", "idle", false);
+    private bool transportEnded;
     internal GestureStatusView Current => current;
 
     private static bool HasValidPhaseReason(GestureStatusView status) =>
@@ -47,7 +48,7 @@ internal sealed class GestureStatusStreamMonitor
             "moving" => status.Reason == "bounded_motion" && status.CameraMayBeActive,
             "paused" => (status.Reason is "tracking_paused" or "gesture_not_open")
                 && status.CameraMayBeActive,
-            "stopped" => StopReasons.Contains(status.Reason),
+            "stopped" => StopReasons.Contains(status.Reason) && status.CameraMayBeActive,
             _ => false
         };
 
@@ -56,7 +57,7 @@ internal sealed class GestureStatusStreamMonitor
         accepted = null;
         // Fixed maximum length; reject shell output, MediaPipe warning, logs,
         // malformed JSON, and raw coordinate/window data by default.
-        if (line is null || line.Length <= Prefix.Length ||
+        if (transportEnded || line is null || line.Length <= Prefix.Length ||
             line.Length > 700 || !line.StartsWith(Prefix, StringComparison.Ordinal))
             return false;
         if (!GestureStatusPolicy.TryParse(line.Substring(Prefix.Length), out var next) ||
@@ -64,13 +65,6 @@ internal sealed class GestureStatusStreamMonitor
             return false;
         if (!Next.TryGetValue(current.Phase, out var allowed) ||
             !allowed.Contains(next.Phase))
-            return false;
-
-        // A process cannot assert OFF without first emitting STOPPED. STOPPED
-        // camera=true means camera MAY be active; keep that conservative
-        // uncertainty until explicit cleanup is reported by the source.
-        if (current.Phase == "stopped" && next.Phase == "off" &&
-            current.CameraMayBeActive && next.CameraMayBeActive)
             return false;
 
         current = next;
@@ -82,6 +76,7 @@ internal sealed class GestureStatusStreamMonitor
     {
         // This is a DISPLAY warning, NOT a claim the OS camera was closed.
         // Caller should still stop and reap any process it owns separately.
+        transportEnded = true;
         if (current.Phase != "off")
             current = new GestureStatusView("stopped", "operator_stop", true);
         return current;
@@ -92,5 +87,6 @@ internal sealed class GestureStatusStreamMonitor
         // Only trusted owner of the process may call this after confirming
         // camera release AND process exit. No input permissions are granted.
         current = new GestureStatusView("off", "idle", false);
+        transportEnded = false;
     }
 }
