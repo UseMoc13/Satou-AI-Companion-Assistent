@@ -70,3 +70,26 @@ Only share sanitized CLI terminal summary: `status`, `reason`, `frames`, `cursor
 - If camera disappears unexpectedly, capture only sanitized reason/counters; diagnose timeout, hand-acquisition, camera-read failure or window visibility first.
 
 Preserve local untracked files, private .env backups, models, benchmarks and virtual environments. Never run `git clean`, `git reset --hard` or `git add -A`. Existing S16 companion privacy, mic/voice F9/F8 confirmation, Capri chat/bubble, avatar and memory remain unchanged.
+
+
+## Owner real Windows session evidence — four runs (2026-11-26)
+
+Owner checked out G6.3B.4 and invoked the existing real camera / Win32 cursor command **four separate times**, typing the exact consent phrase each time. Sanitized final summaries:
+
+| Run | Stop reason | Frames | Actual cursor moves | Detected-hand frames | Open-hand frames | Unreliable-hand frames | No-hand frames | Reported clicks |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | `move_limit` | 175 | 45 | 123 | 120 | 0 | 52 | 0 |
+| 2 | `session_limit` | 336 | 24 | 336 | 336 | 0 | 0 | 0 |
+| 3 | `hand_not_found` | 95 | 0 | 0 | 0 | 0 | 95 | 0 |
+| 4 | `session_limit` | 325 | 42 | 284 | 165 | 0 | 41 | 0 |
+| **Total** | — | **931** | **111** | **743** | **621** | **0** | **188** | **0** |
+
+Interpretation: actual local move-only cursor operations occurred in three runs (111 total recorded movements). The 45-move cap and the 12-second session cap stopped separate runs; a no-hand start stopped without moving. Zero click events were reported by this code path. Session 4's 119 detected but not open-hand frames are **not automatically classification failures**; they can be real non-open or intermediate gesture states. No raw landmarks or video were uploaded.
+
+Warnings from LiteRT about input alignment and MediaPipe NORM_RECT/IMAGE_DIMENSIONS appeared; no `session_runtime_failed` was reported in these runs. Treat warnings as diagnostic, not proof of failure or of harmlessness across other devices.
+
+**Status: PARTIAL REAL-HARDWARE VALIDATION, NOT G6.3B.4 ACCEPTED.** Evidence does not establish still-hand jitter, directional accuracy, small-hand recovery, a physical F12/ESC emergency-stop, separate manual physical-mouse takeover, camera-close responsiveness, or global PC/Gesture interprocess exclusion. No reports of physical system focus conflicts or screenshots/network monitoring were supplied. Do not infer smoothness from movement counts.
+
+Next owner action should **prioritize short, separate safety-stop tests** over further movement-limit runs: first F12 while tracking is active, and then mouse takeover only after another exact single-session consent. Each must end with the expected reason (`emergency_f12` / `manual_pointer_takeover`) and no further cursor motion. If F12 fails, stop testing and investigate rather than increasing motion budgets. Also collect *text-only* qualitative feedback on stationary jitter, four directions, and re-acquisition. Do not request webcam frames, desktop captures, exact cursor coordinates or private logs.
+
+No production source changed to record this evidence. Previously accepted offline QA: **162/162**. Parent recovery: `checkpoint/c16-gesture-g6-3b-3-162-mock-qa-20261126`.
