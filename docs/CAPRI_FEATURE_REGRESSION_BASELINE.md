@@ -1,3 +1,9 @@
+## C16-PC-G4 field compatibility and guarded target isolation (2026-11-26)
+
+Owner G4 first run **19/19 mocked tests passed** plus G3 **16/16**, while real read-only review correctly denied with `app_identity_mismatch`. Patched strict display/executable Notepad aliases and bound a validated window id to `snapshot`; spoofed labels and untrusted ids must fail closed. **22 updated G4 tests and Windows live review pending.** No PC mutation, UI, Chat, Mic, avatar, camera or provider activation. Keep G3 checkpoint `checkpoint/c16-pc-g3-capability-qa-20261126` as the accepted recovery point and existing privacy S16 synthetic-only. [G4 details](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+---
+
 ## C16-PC-G4 read-only editor eligibility boundary (2026-11-26)
 
 `satou/control/notepad_write_review_c16.py` is an **explicit CLI-only read-only inspector**: only exact one-window English Notepad and uniquely identified empty `Text editor` can be marked `review_only_candidate`. It never acts on refs or saves them, and never routes desktop text/cloud/camera. 19 new offline mocked tests await owner Windows run. Previously accepted G3 read-only 16/16 tests + real census 1 window / 86 refs / 95 nodes / 2 SetValue / 82 Click; **these numbers do not prove write safety**. Keep G3 checkpoint `checkpoint/c16-pc-g3-capability-qa-20261126` unchanged; no write executor before G4 QA and explicit action approval. See [G4 documentation](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
