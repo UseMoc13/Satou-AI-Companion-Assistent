@@ -352,9 +352,9 @@ class G12MovementOverlayTests(unittest.TestCase):
 
     def test_g11_overlay_cli_refuses_old_short_consent(self):
         from satou.control.gesture_finger_cursor_g6_3b import (
-            main as gesture_main,
+            main as gesture_main, APPROVAL as SHORT_CURSOR_APPROVAL,
         )
-        with patch("builtins.input", return_value=APPROVAL), \
+        with patch("builtins.input", return_value=SHORT_CURSOR_APPROVAL), \
              patch("satou.control.gesture_finger_cursor_g6_3b.run_with_input_lock") as lock, \
              redirect_stdout(io.StringIO()):
             self.assertEqual(gesture_main(
