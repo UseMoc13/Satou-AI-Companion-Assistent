@@ -38,6 +38,7 @@ class TestCursor:
         self.right_downs = 0
         self.right_ups = 0
         self.right_held = False
+        self.scroll_directions = []
         self.downs = 0
         self.ups = 0
         self.held = False
@@ -61,6 +62,12 @@ class TestCursor:
     def move(self, x, y):
         self.xy = (x, y)
         self.moves.append(self.xy)
+        return True
+
+    def scroll_wheel(self, direction):
+        if direction not in ("up", "down", "left", "right"):
+            return False
+        self.scroll_directions.append(direction)
         return True
 
     def click_left(self):
@@ -182,43 +189,47 @@ class ThreeGesturePolicyTests(unittest.TestCase):
 
     def test_fist_holds_drag_then_releases_on_neutral(self):
         self.neutral()
-        for t in range(500, 1100, 100):
-            self.step("DRAG", t)
-        self.assertEqual(self.cursor.downs, 1)
-        self.assertTrue(self.cursor.held)
-        self.step("DRAG", 1150, .05)
-        self.assertTrue(self.cursor.moves)
-        self.step("NEUTRAL", 1250)
+        self.step("DRAG", 500)
+        self.step("DRAG", 700)  # center scroll anchor
+        self.step("DRAG", 900, .09)  # palm moves right
+        self.assertEqual(self.cursor.scroll_directions, ["right"])
+        self.assertEqual(self.cursor.downs, 0)
+        self.assertEqual(self.cursor.ups, 0)
+        before = len(self.cursor.scroll_directions)
+        self.step("NEUTRAL", 1000)
+        self.assertEqual(len(self.cursor.scroll_directions), before)
         self.assertFalse(self.cursor.held)
-        self.assertEqual(self.cursor.ups, 1)
 
     def test_no_hand_emergency_releases_drag(self):
         self.neutral()
-        for t in range(500, 1100, 100):
-            self.step("DRAG", t)
-        self.assertTrue(self.cursor.held)
-        self.step("NO_HAND", 1200)
+        self.step("DRAG", 500)
+        self.step("DRAG", 700)
+        self.step("DRAG", 900, .09)
+        before = len(self.cursor.scroll_directions)
+        self.step("NO_HAND", 1000)
+        self.assertEqual(len(self.cursor.scroll_directions), before)
+        self.assertIsNone(self.gate.scroll_anchor)
         self.assertFalse(self.cursor.held)
-        self.assertEqual(self.cursor.ups, 1)
 
     def test_f12_releases_drag_and_stops(self):
         self.neutral()
-        for t in range(500, 1100, 100):
-            self.step("DRAG", t)
+        self.step("DRAG", 500)
+        self.step("DRAG", 700)
         self.cursor.f12 = True
-        self.assertEqual(self.step("DRAG", 1200).reason, "emergency_f12")
-        self.assertFalse(self.cursor.held)
+        self.assertEqual(self.step("DRAG", 900, .09).reason, "emergency_f12")
         self.assertTrue(self.gate.finished)
+        self.assertEqual(self.cursor.scroll_directions, [])
+        self.assertFalse(self.cursor.held)
 
     def test_takeover_releases_drag_without_restoring_pointer(self):
         self.neutral()
-        for t in range(500, 1100, 100):
-            self.step("DRAG", t)
+        self.step("DRAG", 500)
+        self.step("DRAG", 700)
         self.cursor.xy = (1200, 800)
-        outcome = self.step("DRAG", 1200)
+        outcome = self.step("DRAG", 900, .09)
         self.assertEqual(outcome.reason, "manual_pointer_takeover")
         self.assertEqual(self.cursor.xy, (1200, 800))
-        self.assertFalse(self.cursor.held)
+        self.assertEqual(self.cursor.scroll_directions, [])
 
     def test_click_requires_visible_neutral_before_hand_gesture(self):
         for t in range(0, 1400, 100):
@@ -244,8 +255,9 @@ class ThreeGesturePolicyTests(unittest.TestCase):
 
     def test_fist_no_drag_before_hold_dwell(self):
         self.neutral()
-        for t in range(500, 900, 100):
-            self.step("DRAG", t)
+        self.step("DRAG", 500)
+        self.step("DRAG", 600)
+        self.assertEqual(self.cursor.scroll_directions, [])
         self.assertEqual(self.cursor.downs, 0)
 
     def test_hold_down_does_not_repeat_until_new_neutral(self):
@@ -306,10 +318,11 @@ class ThreeGesturePolicyTests(unittest.TestCase):
 
     def test_release_failure_stops_session(self):
         self.neutral()
-        for t in range(500, 1100, 100):
-            self.step("DRAG", t)
+        for t in range(500, 1600, 100):
+            self.step("LEFT_CLICK", t)
+        self.assertTrue(self.cursor.held)
         self.cursor.fail_release = True
-        out = self.step("NEUTRAL", 1200)
+        out = self.step("NEUTRAL", 1700)
         self.assertEqual(out.reason, "drag_release_failed")
         self.assertTrue(self.gate.finished)
 
@@ -320,21 +333,21 @@ class ThreeGesturePolicyTests(unittest.TestCase):
 
     def test_revoked_lease_releases_drag(self):
         self.neutral()
-        for t in range(500, 1100, 100):
-            self.step("DRAG", t)
+        for t in range(500, 1600, 100):
+            self.step("LEFT_CLICK", t)
+        self.assertTrue(self.cursor.held)
         self.owner.fail_closed()
         with self.assertRaises(PermissionError):
-            self.step("DRAG", 1200)
+            self.step("LEFT_CLICK", 1700)
         self.assertFalse(self.cursor.held)
 
     def test_stop_is_idempotent_and_releases_once(self):
         self.neutral()
-        for t in range(500, 1100, 100):
-            self.step("DRAG", t)
+        for t in range(500, 1600, 100):
+            self.step("LEFT_CLICK", t)
         self.assertTrue(self.gate.stop())
         self.assertTrue(self.gate.stop())
         self.assertEqual(self.cursor.ups, 1)
-
 
 class TestCV(PreviewCV):
     __test__ = False
@@ -417,10 +430,10 @@ class G14MockRuntimeTests(unittest.TestCase):
         self.cv.escape_at = 19
         result = self.session()
         self.assertEqual(result.reason, "user_stop")
-        self.assertEqual(self.cursor.downs, 1)
-        self.assertEqual(self.cursor.ups, 1)
+        self.assertEqual(result.drags, 0)
+        self.assertEqual(self.cursor.downs, 0)
+        self.assertEqual(self.cursor.ups, 0)
         self.assertFalse(self.cursor.held)
-
 
 class G14CliTests(unittest.TestCase):
     def test_new_exact_approval_precedes_input_lock(self):
