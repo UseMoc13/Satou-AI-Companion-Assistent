@@ -1,3 +1,9 @@
+## C16 Gesture G6 offline-only classifier (2026-11-26; QA pending)
+
+New `gesture_intent_g6.py` computes **preview-only** pointer and debounced pinch from 21 synthetic landmarks under **GESTURE-only lease**. PC mode/OFF/invalid lease cannot use it; no OS cursor, click, keyboard, camera, cloud or MediaPipe/OpenCV import. `gesture_demo_g6.py --synthetic-demo` counts simulated events only. 26 offline unit tests are committed, **not yet executed by owner**. Parent G5.2 checkpoint accepted on 104/104 mock Windows regression tests; G5.2 live postwrite still not tested. Capri Chat/Mic/Avatar/Supertonic/memory/S16 cloud privacy unchanged; untracked files untouched. See [G6 guide](C16_GESTURE_G6_OFFLINE_INTENTS.md).
+
+---
+
 ## G5.2 mock QA accepted on owner Windows — 2026-11-26
 
 Owner ran G5 31/31, G5.1 27/27, G4 30/30, G3 16/16 = **104/104 passed** after strict postwrite-title fix. No real G5.2 write was executed or observed; only previous G5 actual delivery and G5.1 readback were live-tested. Rollback `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126` (code/mock acceptance) and earlier G5.1/G4 checkpoints preserved. No change to Capri UI/voice/memory/permissions, no webcam access, no cloud payloads. Prior untracked owner files unchanged.
