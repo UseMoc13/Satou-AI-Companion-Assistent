@@ -15,6 +15,7 @@ import importlib
 from pathlib import Path
 import sys
 import time
+import threading
 
 from satou.control.exclusive_modes_c16 import (
     ControlMode, ExclusiveControl, NextStep,
@@ -37,6 +38,9 @@ from satou.control.gesture_three_modes_g14 import (
 from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
+from satou.control.gesture_tuning_g15 import (
+    GestureTuning, parse_capri_args, CONSENT as CAPRI_APPROVAL,
+)
 
 APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.4"
 WINDOW_TITLE = "CAPRI G14.4 - FULL DESKTOP - F12 STOP"
@@ -58,12 +62,16 @@ class G14Result:
 def run_g14(*, control, lease, approved: bool = False,
             speed: str = "fast", model_path: Path | None = None,
             cv2_module=None, mp_module=None, cursor_factory=None,
-            clock=time.monotonic) -> G14Result:
+            clock=time.monotonic, tuning: GestureTuning | None = None,
+            stop_requested=None) -> G14Result:
     _require_gesture(control, lease)
     if approved is not True:
         return G14Result("blocked", "explicit_approval_required")
     if type(speed) is not str or speed not in SPEEDS:
         return G14Result("blocked", "invalid_speed_profile")
+    if tuning is not None and (
+            not isinstance(tuning, GestureTuning) or tuning.speed != speed):
+        return G14Result("blocked", "invalid_gesture_tuning")
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
         return G14Result("blocked", "model_missing_or_invalid")
@@ -92,8 +100,9 @@ def run_g14(*, control, lease, approved: bool = False,
             if not cap.isOpened():
                 reason = "camera_unavailable"
             else:
-                cursor = (GestureWindowsCursor() if cursor_factory is None
-                          else cursor_factory())
+                cursor = (GestureWindowsCursor(
+                    scroll_units=tuning.scroll_units if tuning else 240)
+                    if cursor_factory is None else cursor_factory())
                 bounds = cursor.bounds()
                 if not isinstance(bounds, ScreenRect):
                     reason = "screen_unavailable"
@@ -104,6 +113,9 @@ def run_g14(*, control, lease, approved: bool = False,
                     failed = 0
                     while frames < MAX_FRAMES:
                         _require_gesture(control, lease)
+                        if stop_requested is not None and stop_requested.is_set():
+                            reason = "operator_stop"
+                            break
                         if cursor.f12_pressed():
                             reason = "emergency_f12"
                             break
@@ -185,7 +197,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                     reason = "cursor_center_unconfirmed"
                                     break
                                 gate = ThreeGestureGate(
-                                    bounds, cursor, speed=speed)
+                                    bounds, cursor, speed=speed, tuning=tuning)
                                 state = "centered_neutral_to_arm"
                         else:
                             rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
@@ -305,7 +317,12 @@ def main(argv=None) -> int:
         ("--three-gesture-fast",): "fast",
         ("--three-gesture-balanced",): "balanced",
     }
-    speed = profiles.get(tuple(args))
+    tuning = (parse_capri_args(args) if args and
+              args[0] == "--capri-gesture-g15" else None)
+    if args and args[0] == "--capri-gesture-g15" and tuning is None:
+        print("[C16-G15] invalid UI settings; camera=OFF; mouse=OFF.")
+        return 2
+    speed = tuning.speed if tuning else profiles.get(tuple(args))
     if speed is None:
         print("Usage: python -m satou.control.gesture_runtime_g14 "
               "[--three-gesture-fast | --three-gesture-balanced]")
@@ -326,14 +343,34 @@ def main(argv=None) -> int:
     print("[C16-G14.4] Scroll maksimal 100 command, interval >=85ms.")
     print("[C16-G14.4] Hold maksimum 15 detik; cloud OFF.")
     print("[C16-G14] Hindari Explorer/file penting saat uji pertama.")
+    required = CAPRI_APPROVAL if tuning else APPROVAL
+    if tuning:
+        print("[C16-G15] Kontrol dari Capri; kamera tidak otomatis aktif. "
+              "Tombol STOP Capri atau F12 menghentikan sesi.", flush=True)
     try:
-        answer = input(f"Ketik {APPROVAL} untuk SATU sesi: ")
+        answer = input(f"Ketik {required} untuk SATU sesi: ")
     except (EOFError, KeyboardInterrupt):
         print("[C16-G14] Dibatalkan; camera=OFF; input=OFF.")
         return 1
-    if answer != APPROVAL:
+    if answer != required:
         print("[C16-G14] Izin salah; camera=OFF; input=OFF.")
         return 1
+
+    stop_event = threading.Event() if tuning else None
+    if stop_event is not None:
+        # Private redirected pipe. An EOF (Capri exit) requests the same
+        # graceful cleanup as the explicit Stop button.
+        def _listen_for_capri_stop():
+            try:
+                for line in sys.stdin:
+                    if line.rstrip("\\r\\n") == "STOP GESTURE G15":
+                        stop_event.set()
+                        return
+                stop_event.set()
+            except (OSError, UnicodeError, ValueError):
+                stop_event.set()
+        threading.Thread(target=_listen_for_capri_stop,
+                         daemon=True, name="capri-gesture-stop").start()
 
     def one_session():
         owner = ExclusiveControl()
@@ -341,7 +378,8 @@ def main(argv=None) -> int:
         lease = owner.acknowledge_started(ControlMode.GESTURE)
         try:
             return run_g14(
-                control=owner, lease=lease, approved=True, speed=speed)
+                control=owner, lease=lease, approved=True, speed=speed,
+                tuning=tuning, stop_requested=stop_event)
         finally:
             if owner.fail_closed() is NextStep.STOP_OLD:
                 owner.acknowledge_stopped(ControlMode.GESTURE)
@@ -358,7 +396,8 @@ def main(argv=None) -> int:
           "drags=0; cloud=OFF.")
     return 0 if result.reason in (
         "emergency_f12", "user_stop", "window_closed",
-        "session_limit", "frame_limit", "manual_pointer_takeover") else 1
+        "session_limit", "frame_limit", "manual_pointer_takeover",
+        "operator_stop") else 1
 
 
 if __name__ == "__main__":
