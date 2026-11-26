@@ -89,7 +89,10 @@ class GestureStatusTests(unittest.TestCase):
         self.begin()
         result = self.status.event("emergency_f12")
         self.assertEqual(result.reason, "emergency_f12")
-        self.assertFalse(result.camera_may_be_active)
+        # Stop prevents movement immediately, but the camera may still be
+        # open until the runner has actually completed cleanup.
+        self.assertTrue(result.camera_may_be_active)
+        self.assertFalse(result.cursor_can_move_after_new_frame)
 
     def test_manual_takeover_stops_from_moving(self):
         self.arm()
@@ -116,6 +119,14 @@ class GestureStatusTests(unittest.TestCase):
                          "stopped")
         self.assertEqual(self.status.reset_after_cleanup(released=True).phase,
                          "off")
+
+    def test_off_requires_confirmed_cleanup_after_f12(self):
+        self.begin()
+        stopped = self.status.event("emergency_f12")
+        self.assertTrue(stopped.camera_may_be_active)
+        off = self.status.reset_after_cleanup(released=True)
+        self.assertFalse(off.camera_may_be_active)
+        self.assertEqual(off.phase, "off")
 
     def test_unknown_payload_never_leaks(self):
         self.begin()
