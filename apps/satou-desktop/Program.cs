@@ -51,6 +51,27 @@ internal static class Program
             }
             return 2;
         }
+        // Standalone dotnet run is a VISUAL PREVIEW, not the Python voice
+        // owner. Permit an explicit Capri visual preview without pretending
+        // that this activates Chat/Mic/AI or granting any tool permission.
+        if (args.Length == 1 && args[0] == CapriPreviewIdentityPolicy.PreviewArgument)
+        {
+            if (Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1")
+                return 2; // managed voice character identity is authoritative
+            Environment.SetEnvironmentVariable("SATOU_PREVIEW_PACK",
+                CapriPreviewIdentityPolicy.PreviewPack);
+        }
+        else if (args.Length != 0)
+        {
+            MessageBox.Show(
+                "Untuk Capri lengkap dengan Mic dan Chat, jalankan:\\n" +
+                CapriPreviewIdentityPolicy.VoiceLaunchCommand +
+                "\\n\\nUntuk preview visual Capri saja: " +
+                "dotnet run --project apps/satou-desktop/Satou.Desktop.csproj -- --preview-capri",
+                "Capri: cara menjalankan",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return 2;
+        }
         Application.Run(new AvatarForm());
         return 0;
     }
