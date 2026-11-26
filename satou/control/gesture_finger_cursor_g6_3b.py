@@ -29,6 +29,7 @@ from satou.control.gesture_pointer_mapping_g6_2 import (
 )
 from satou.control.gesture_finger_move_gate_g6_3b import (
     FingerMoveGate, _require_gesture, MAX_FRAMES, MAX_SESSION_MS,
+    MovementSafetyLimits, EXTENDED_F12_LIMITS,
 )
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
 from satou.control.gesture_motion_smoother_g8 import AdaptiveCursorSmoother
@@ -39,6 +40,7 @@ from satou.control.gesture_runtime_status_g101 import (
 from satou.control.desktop_input_lock_g7 import InputLockDenied, run_with_input_lock
 
 APPROVAL = "IZINKAN KAMERA DAN KURSOR G6.3B"
+EXTENDED_APPROVAL = "IZINKAN KAMERA DAN KURSOR PANJANG G11"
 WINDOW_TITLE = "CAPRI G6.3B - REAL CURSOR MOVE ONLY - F12 STOP"
 MAX_FAILED_READS = 3
 
@@ -71,7 +73,8 @@ def run_finger_session(*, control: ExclusiveControl,
                        clock=time.monotonic,
                        prearm_enabled: bool = False,
                        smooth_enabled: bool = False,
-                       status_observer: LocalGestureStatusObserver | None = None
+                       status_observer: LocalGestureStatusObserver | None = None,
+                       extended_enabled: bool = False,
                        ) -> FingerSessionResult:
     """Camera frames drive at most 12px/frame and 120px from cursor start.
 
@@ -89,6 +92,12 @@ def run_finger_session(*, control: ExclusiveControl,
     if status_observer is not None and not isinstance(
             status_observer, LocalGestureStatusObserver):
         return FingerSessionResult("blocked", "invalid_status_observer")
+    # Never allow the longer safety envelope through an accidental legacy
+    # call, malformed argument or without pre-arm + opt-in G8 smoothing.
+    if type(extended_enabled) is not bool or (
+            extended_enabled and not (prearm_enabled and smooth_enabled)):
+        return FingerSessionResult("blocked", "invalid_extended_mode")
+    limits = EXTENDED_F12_LIMITS if extended_enabled else MovementSafetyLimits()
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
         return FingerSessionResult("blocked", "model_missing_or_invalid")
@@ -131,13 +140,13 @@ def run_finger_session(*, control: ExclusiveControl,
             prearm = CursorPrearmStability(bounds) if prearm_enabled else None
             smoother = AdaptiveCursorSmoother(bounds) if smooth_enabled else None
             gate = (None if prearm_enabled else
-                    FingerMoveGate(bounds, cursor.position()))
+                    FingerMoveGate(bounds, cursor.position(), limits=limits))
             if status_observer is not None and gate is not None:
                 status_observer.stable()
             start = clock()
             last_ts = -1
             failed_reads = 0
-            while frames < MAX_FRAMES:
+            while frames < limits.max_frames:
                 _require_gesture(control, lease)
                 # Stop checks even if there is no detected hand. Tracking
                 # and UI events are still processed only in this one loop.
@@ -151,7 +160,7 @@ def run_finger_session(*, control: ExclusiveControl,
                 if now < start:
                     reason = "clock_invalid"
                     break
-                if (now - start) * 1000 >= MAX_SESSION_MS:
+                if (now - start) * 1000 >= limits.max_session_ms:
                     reason = "session_limit"
                     break
                 ok, frame = cap.read()
@@ -185,7 +194,8 @@ def run_finger_session(*, control: ExclusiveControl,
                         # Construct unchanged motion gate at the fresh
                         # *stable* cursor origin. Current frame is discarded:
                         # a new OPEN-hand frame must arm without moving.
-                        gate = FingerMoveGate(bounds, observation.origin)
+                        gate = FingerMoveGate(
+                            bounds, observation.origin, limits=limits)
                         if status_observer is not None:
                             status_observer.stable()
                         gesture.reset()
@@ -322,16 +332,29 @@ def main(argv: list[str] | None = None) -> int:
     if args not in (["--finger-move"], ["--finger-move-prearm"],
                     ["--finger-move-prearm-smooth"],
                     ["--finger-move-prearm-status"],
-                    ["--finger-move-prearm-smooth-status"]):
+                    ["--finger-move-prearm-smooth-status"],
+                    ["--finger-move-prearm-smooth-status-f12"]):
         print("Usage: python -m satou.control.gesture_finger_cursor_g6_3b "
               "[--finger-move | --finger-move-prearm | "
               "--finger-move-prearm-smooth | "
               "--finger-move-prearm-status | "
-              "--finger-move-prearm-smooth-status]")
+              "--finger-move-prearm-smooth-status | "
+              "--finger-move-prearm-smooth-status-f12]")
         print("[C16-G6.3B] Webcam and Windows cursor remain OFF.")
         return 2
     print("[C16-G6.3B] PERINGATAN: webcam AKTIF + jari MENGGERAKKAN KURSOR WINDOWS NYATA")
-    print("[C16-G6.3B] 12 detik / 400 frame / 45 gerakan; max 12px/frame, 120px dari awal.")
+    extended_enabled = args == ["--finger-move-prearm-smooth-status-f12"]
+    if extended_enabled:
+        print("[C16-G11] MODE PANJANG, CURSOR WINDOWS NYATA: "
+              "F12 = STOP utama; maksimum 10 menit sebagai failsafe.")
+        print("[C16-G11] Tanpa batas singkat 45 gerakan; "
+              "maks 60000 gerakan / 120000 frame; "
+              "12px/frame, 450px dari titik awal.")
+        print("[C16-G11] ESC/Q, tutup preview, mouse fisik, tombol mouse "
+              "dan kehilangan tracking juga menghentikan sesi.")
+    else:
+        print("[C16-G6.3B] 12 detik / 400 frame / 45 gerakan; "
+              "max 12px/frame, 120px dari awal.")
     print("[C16-G6.3B] Tunggu tangan terdeteksi (3.5s), dropout sementara (1.2s) = PAUSE, tanpa gerakan.")
     print("[C16-G6.3B] HANYA gerakan telunjuk ketika tangan terbuka; cubitan TIDAK mengklik.")
     print("[C16-G6.3B] F12, ESC/Q atau geser mouse manual untuk STOP; jangan tahan tombol mouse.")
@@ -340,13 +363,16 @@ def main(argv: list[str] | None = None) -> int:
     prearm_enabled = args in (
         ["--finger-move-prearm"], ["--finger-move-prearm-smooth"],
         ["--finger-move-prearm-status"],
-        ["--finger-move-prearm-smooth-status"])
+        ["--finger-move-prearm-smooth-status"],
+        ["--finger-move-prearm-smooth-status-f12"])
     smooth_enabled = args in (
         ["--finger-move-prearm-smooth"],
-        ["--finger-move-prearm-smooth-status"])
+        ["--finger-move-prearm-smooth-status"],
+        ["--finger-move-prearm-smooth-status-f12"])
     status_enabled = args in (
         ["--finger-move-prearm-status"],
-        ["--finger-move-prearm-smooth-status"])
+        ["--finger-move-prearm-smooth-status"],
+        ["--finger-move-prearm-smooth-status-f12"])
     if prearm_enabled:
         print("[C16-G6.3B.4.5] EKSPERIMEN: cursor tetap OFF hingga "
               "3 pembacaan stabil selama >=200ms; batas warmup 1.8s.")
@@ -359,11 +385,12 @@ def main(argv: list[str] | None = None) -> int:
         print("[C16-G10.1] Status LOCAL JSON saja; "
               "bukan izin kamera/cursor tambahan, tidak ada cloud.")
     try:
-        approval = input("Ketik IZINKAN KAMERA DAN KURSOR G6.3B untuk satu sesi: ")
+        needed = EXTENDED_APPROVAL if extended_enabled else APPROVAL
+        approval = input(f"Ketik {needed} untuk satu sesi: ")
     except (KeyboardInterrupt, EOFError):
         print("[C16-G6.3B] Dibatalkan; camera=OFF; mouse=OFF.")
         return 1
-    if approval != APPROVAL:
+    if approval != (EXTENDED_APPROVAL if extended_enabled else APPROVAL):
         print("[C16-G6.3B] Dibatalkan; camera=OFF; mouse=OFF.")
         return 1
 
@@ -387,7 +414,8 @@ def main(argv: list[str] | None = None) -> int:
                 control=owner, lease=lease, approved=True,
                 prearm_enabled=prearm_enabled,
                 smooth_enabled=smooth_enabled,
-                status_observer=status_observer)
+                status_observer=status_observer,
+                extended_enabled=extended_enabled)
             return result
         finally:
             try:
