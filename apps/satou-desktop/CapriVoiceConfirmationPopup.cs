@@ -9,7 +9,7 @@ namespace Satou.Desktop;
 internal static class CapriVoiceConfirmationPlacement
 {
     internal static Point Choose(Rectangle avatar, Rectangle work,
-        Rectangle bubble, Size size)
+        Rectangle bubble, Size size, Rectangle dock = default)
     {
         int xLeft = avatar.Left - size.Width - 12;
         int xRight = avatar.Right + 12;
@@ -23,17 +23,24 @@ internal static class CapriVoiceConfirmationPlacement
         bool leftFits = xLeft >= work.Left, rightFits = xRight + size.Width <= work.Right;
         Rectangle chosen = rightFits && (!leftFits || bubble.IntersectsWith(left))
             ? right : leftFits ? left : right;
-        if (!bubble.IsEmpty && chosen.IntersectsWith(bubble))
+        bool Clear(Rectangle rectangle) =>
+            (bubble.IsEmpty || !rectangle.IntersectsWith(bubble)) &&
+            (dock.IsEmpty || !rectangle.IntersectsWith(dock));
+        if (Clear(chosen)) return chosen.Location;
+        // If the opposite flank is clear, use it; otherwise the requested
+        // below-bubble fallback. Keep the dock uncovered where possible.
+        Rectangle opposite = chosen == left ? right : left;
+        bool oppositeFits = chosen == left ? rightFits : leftFits;
+        if (oppositeFits && Clear(opposite)) return opposite.Location;
+        if (!bubble.IsEmpty)
         {
-            // Requested fallback: below speech bubble, then clamp to monitor.
             var below = Fit(bubble.Left, bubble.Bottom + 8);
-            if (!below.IntersectsWith(bubble)) return below.Location;
-            // Tiny work area: choose the least-colliding side or above bubble.
+            if (Clear(below)) return below.Location;
             var above = Fit(bubble.Left, bubble.Top - size.Height - 8);
-            if (!above.IntersectsWith(bubble)) return above.Location;
-            chosen = left.IntersectsWith(bubble) && !right.IntersectsWith(bubble)
-                ? right : left;
+            if (Clear(above)) return above.Location;
         }
+        // The work area can be too small for all three floating surfaces;
+        // clamp the control to the monitor rather than extending offscreen.
         return chosen.Location;
     }
 }
@@ -221,7 +228,7 @@ internal sealed class CapriVoiceConfirmationPopup : Form
     }
 
     internal void Present(string id, string transcript, Rectangle avatar,
-        Rectangle work, Rectangle bubble)
+        Rectangle work, Rectangle bubble, Rectangle dock = default)
     {
         if (PendingId != id)
         {
@@ -235,7 +242,7 @@ internal sealed class CapriVoiceConfirmationPopup : Form
             edit.Enabled = true;
             accept.Enabled = transcript.Length > 0;
         }
-        Follow(avatar, work, bubble);
+        Follow(avatar, work, bubble, dock);
         if (!Visible) Show();
     }
 
@@ -262,11 +269,12 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         onTranscriptChanged(text);
     }
 
-    internal void Follow(Rectangle avatar, Rectangle work, Rectangle bubble)
+    internal void Follow(Rectangle avatar, Rectangle work, Rectangle bubble,
+        Rectangle dock = default)
     {
         if (Visible || PendingId.Length > 0)
             Location = CapriVoiceConfirmationPlacement.Choose(
-                avatar, work, bubble, Size);
+                avatar, work, bubble, Size, dock);
     }
 
     internal void Dismiss()
