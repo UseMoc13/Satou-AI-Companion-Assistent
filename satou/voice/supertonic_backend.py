@@ -6,6 +6,8 @@ onnxruntime or Supertonic dependencies. No network, shell, or global installs.
 from __future__ import annotations
 
 import json
+import os
+import shutil
 from array import array
 import sys
 from pathlib import Path
@@ -230,7 +232,8 @@ def _boost_wav(path: Path, gain: float) -> float:
     return applied
 
 
-def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
+def speak_supertonic(text, settings, cancel, on_speaking=None, player=None,
+                     review_cache_path: Path | None = None):
     """Local synthesis with optional progressive per-language-segment playback.
 
     In progressive mode the first segment can play before later segments are
@@ -257,6 +260,24 @@ def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
         raise ValueError("Supertonic volume gain must be 1.0..3.0")
     profile = bool(getattr(settings, "profile", False))
     start = time.perf_counter()
+    # Cache is an explicit, review-only caller opt-in, not generic text TTS.
+    # Preserve Voice Studio effects by invoking the existing styled player.
+    if review_cache_path is not None and not progressive and not cancel.is_set():
+        try:
+            if (review_cache_path.is_file() and not review_cache_path.is_symlink()
+                    and review_cache_path.stat().st_size > 44):
+                with wave.open(str(review_cache_path), "rb") as cached:
+                    valid = (cached.getnchannels() == 1 and
+                             cached.getsampwidth() == 2 and
+                             cached.getnframes() > 0 and
+                             cached.getcomptype() == "NONE")
+                if valid:
+                    if profile:
+                        print("[Profile] Capri review TTS cache HIT")
+                    player(review_cache_path, cancel, on_speaking)
+                    return
+        except (OSError, ValueError, wave.Error):
+            pass  # Damaged/unreadable cache: simply synthesize normally.
     with tempfile.TemporaryDirectory(prefix="satou-supertonic-") as folder:
         paths = []
         first_audio = None
@@ -296,4 +317,28 @@ def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
         if not progressive:
             merged = Path(folder) / "speech.wav"
             _assemble_wav(paths, merged)
+            if review_cache_path is not None and not cancel.is_set():
+                # Cache only a completed raw WAV. Atomic replacement means a
+                # cancelled/failed synth can never produce a partial hit.
+                temp_cache = None
+                try:
+                    review_cache_path.parent.mkdir(parents=True, exist_ok=True)
+                    with tempfile.NamedTemporaryFile(
+                            prefix=".new-review-", suffix=".wav",
+                            dir=review_cache_path.parent, delete=False) as handle:
+                        temp_cache = Path(handle.name)
+                        with merged.open("rb") as source:
+                            shutil.copyfileobj(source, handle)
+                    if not cancel.is_set():
+                        os.replace(temp_cache, review_cache_path)
+                        temp_cache = None
+                        from satou.voice.review_audio_cache import prune_template_cache
+                        prune_template_cache(review_cache_path.parent)
+                        if profile:
+                            print("[Profile] Capri review TTS cache MISS (stored)")
+                except OSError:
+                    pass  # Cache is an optimization, never required for TTS.
+                finally:
+                    if temp_cache is not None:
+                        temp_cache.unlink(missing_ok=True)
             play(merged, True)
