@@ -158,7 +158,8 @@ class VoiceEngine:
         self._chunks.clear()
         return audio
 
-    def _stop_recording(self, *, discard: bool) -> None:
+    def _stop_recording(self, *, discard: bool,
+                        require_voice_review: bool = False) -> None:
         self._mic_silence_policy = None
         self._gui_mic_capture = False
         audio = self._close_recording()
@@ -172,7 +173,10 @@ class VoiceEngine:
         self._cancel = threading.Event()
         self.phase = VoicePhase.PROCESSING
         self._worker = threading.Thread(
-            target=self._process_turn, args=(audio, self._cancel), daemon=True
+            target=self._process_turn, args=(audio, self._cancel),
+            kwargs=({"require_voice_review": True}
+                    if require_voice_review else {}),
+            daemon=True
         )
         self._worker.start()
         print("[Satou] Memproses suara... (ESC untuk membatalkan respons)")
@@ -272,7 +276,8 @@ class VoiceEngine:
                 pass
 
     def _process_turn(self, audio: bytes | None, cancel: threading.Event,
-                      confirmed_text: str | None = None) -> None:
+                      confirmed_text: str | None = None,
+                      require_voice_review: bool = False) -> None:
         visual_id = None
         visual_final = False
         visual_parts = []
@@ -312,6 +317,18 @@ class VoiceEngine:
             if changed:
                 print(f"[Satou] Koreksi transkrip: {transcript!r} -> {corrected!r}")
                 transcript = corrected
+            # A recording salvaged from uncertain acoustic activity is NOT
+            # automatically a trusted human command or even a real spoken
+            # sentence. Whisper already filters silence; any text it returns
+            # MUST be confirmed by F8 before any chat/intent/tool routing.
+            if require_voice_review and confirmed_text is None:
+                if getattr(self.settings, "voice_confirmation", True):
+                    print("[Satou] Audio belum pasti; cek transkrip sebelum F8.")
+                    self.events.put(("confirm_required", transcript))
+                else:
+                    print("[Satou] Audio belum pasti; nyalakan konfirmasi suara "
+                          "atau ulangi dengan F9. Tidak menjalankan perintah.")
+                return
             if confirmed_text is None and getattr(self.settings, "stt_contextual_correction", True):
                 from satou.voice.contextual_corrector import propose_correction
                 from satou.voice.vocabulary import load_personal_vocabulary
@@ -1501,17 +1518,24 @@ class VoiceEngine:
             if (self.phase == VoicePhase.RECORDING and
                     isinstance(payload, tuple) and len(payload) == 2 and
                     payload[0] is self._mic_silence_policy and
-                    payload[1] in ("submit", "discard")):
+                    payload[1] in ("submit", "discard", "verify")):
                 if payload[1] == "submit":
                     if getattr(payload[0], "heard_speech", False):
                         print("[Satou] Mic otomatis berhenti setelah hening.")
                     else:
                         print("[Satou] Mic: indikasi ucapan lemah; "
                               "periksa dengan Whisper sebelum menjawab.")
+                elif payload[1] == "verify":
+                    print("[Satou] Mic: ada perubahan audio tetapi VAD belum "
+                          "yakin; periksa dengan Whisper dan konfirmasi F8.")
                 else:
                     print("[Satou] Mic timeout: tidak ada indikasi ucapan.")
                 try:
-                    self._stop_recording(discard=payload[1] == "discard")
+                    if payload[1] == "verify":
+                        self._stop_recording(discard=False,
+                                             require_voice_review=True)
+                    else:
+                        self._stop_recording(discard=payload[1] == "discard")
                 except Exception as exc:
                     # Sounddevice can fail during stop/close too. A timer
                     # event must not terminate the authoritative voice loop.
