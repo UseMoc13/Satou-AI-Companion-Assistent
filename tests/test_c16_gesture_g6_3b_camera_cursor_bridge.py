@@ -85,6 +85,12 @@ class FakeCV:
     def putText(self, frame, *args):
         pass
 
+    def line(self, frame, start, end, color, thickness):
+        pass  # G12.3 mock preview only; never alters real camera input.
+
+    def circle(self, frame, center, radius, color, thickness):
+        pass  # G12.3 mock preview only; never alters Windows cursor.
+
     def imshow(self, title, frame):
         assert title == WINDOW_TITLE
         if self.preview_raises:
