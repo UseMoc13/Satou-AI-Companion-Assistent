@@ -234,11 +234,76 @@ class FingerCameraBridgeTests(unittest.TestCase):
         self.assertEqual(result.moves, 0)
         self.assertEqual(self.cursor.moves, [])
 
-    def test_no_hand_aborts_after_four_frames(self):
-        self.mp = FakeMP([[], [], [], [], []])
+    def test_no_hand_first_four_frames_does_not_close_preview(self):
+        self.mp = FakeMP([[], [], [], []])
+        self.cv.escape_at = 4
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(result.frames, 4)
+        self.assertEqual(result.moves, 0)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_no_hand_eventually_times_out_after_startup_grace(self):
+        self.mp = FakeMP([[]] * 60)
+        self.cv.escape_at = 999
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "hand_not_found")
+        self.assertGreaterEqual(result.frames, 35)
+        self.assertEqual(result.moves, 0)
+        self.assertEqual(result.detected_hand_frames, 0)
+        self.assertEqual(result.open_hand_frames, 0)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_hand_can_arrive_after_six_empty_camera_frames_and_move(self):
+        self.mp = FakeMP([[]] * 6 + [
+            [hand(0.68)], [hand(0.78)], [hand(0.89)], [hand(0.95)]])
+        self.cv.escape_at = 10
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(result.frames, 10)
+        self.assertGreater(result.moves, 0)
+        self.assertEqual(result.detected_hand_frames, 4)
+        self.assertEqual(result.open_hand_frames, 4)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_reacquisition_before_timeout_resets_anchor_without_jumping(self):
+        self.mp = FakeMP([
+            [hand(0.69)], [], [], [], [], [hand(0.95)], [hand(0.99)]])
+        self.cv.escape_at = 7
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(result.frames, 7)
+        self.assertEqual(result.detected_hand_frames, 3)
+        self.assertEqual(result.moves, 1)
+        self.assertTrue(all(abs(x - 500) <= 120
+                            for x, y in self.cursor.moves))
+
+    def test_post_acquisition_tracking_loss_times_out_after_recovery_grace(self):
+        self.mp = FakeMP([[hand(0.69)]] + [[]] * 25)
         self.cv.escape_at = 999
         result = self.run_bridge()
         self.assertEqual(result.reason, "tracking_lost")
+        self.assertGreaterEqual(result.frames, 12)
+        self.assertEqual(result.detected_hand_frames, 1)
+        self.assertEqual(result.moves, 0)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_f12_stops_even_while_waiting_for_first_hand(self):
+        self.mp = FakeMP([[]] * 40)
+        self.cv.escape_at = 999
+        self.cv.waitKey = lambda ms: (setattr(self.cursor, "f12", True) or -1)
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "emergency_f12")
+        self.assertEqual(result.frames, 1)
+        self.assertEqual(result.moves, 0)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_mouse_takeover_during_initial_acquisition_stops_safely(self):
+        self.mp = FakeMP([[]] * 40)
+        self.cv.escape_at = 999
+        self.cursor.manual_takeover_after = 3
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "manual_pointer_takeover")
         self.assertEqual(result.moves, 0)
         self.assertTrue(self.cv.capture.released)
 
