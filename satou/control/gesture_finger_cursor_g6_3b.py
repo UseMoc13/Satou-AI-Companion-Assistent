@@ -85,7 +85,7 @@ def run_finger_session(*, control: ExclusiveControl,
     frames = 0
     detected_hand_frames = 0
     open_hand_frames = 0
-    reason = "session_limit"
+    reason = "frame_limit"
     try:
         options = mp.tasks.vision.HandLandmarkerOptions(
             base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
@@ -190,15 +190,18 @@ def run_finger_session(*, control: ExclusiveControl,
                                        detected_hand_frames, open_hand_frames)
     except PermissionError:
         return FingerSessionResult("stopped", "lease_revoked", frames,
-                                   0 if gate is None else gate.moves)
+                                   0 if gate is None else gate.moves,
+                                   detected_hand_frames, open_hand_frames)
     except KeyboardInterrupt:
         return FingerSessionResult("stopped", "console_interrupt", frames,
-                                   0 if gate is None else gate.moves)
+                                   0 if gate is None else gate.moves,
+                                   detected_hand_frames, open_hand_frames)
     except Exception:
         # Do not print device exceptions, RGB frames, landmarks, screen coords,
         # window titles, paths or other user-specific hardware details.
         return FingerSessionResult("stopped", "session_runtime_failed", frames,
-                                   0 if gate is None else gate.moves)
+                                   0 if gate is None else gate.moves,
+                                   detected_hand_frames, open_hand_frames)
     finally:
         gesture.reset()
         if gate is not None:
