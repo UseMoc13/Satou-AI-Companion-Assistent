@@ -19,7 +19,7 @@ On parent G12.2, owner verified:
 
 `satou/control/gesture_finger_states_g12.py` changes ONLY the heuristic for the thumb. Keep G12.2's palm/wrist geometry and near-fold priority.
 
-- A thumb with moderate extension can now count `1` using slightly more permissive **combined** cues (normalized MCP-to-tip ratio at least `1.42` plus positive fingertip reach; or lateral projection of at least `0.075` with adequate joint extension). This replaces the wider-spread thresholds `1.55 / 0.08` and `0.12` respectively, **without** marking every small change as extended.
+- A thumb with moderate extension can now count `1` using slightly more permissive **combined** cues (normalized MCP-to-tip ratio at least `1.39` plus positive fingertip reach; or lateral projection of at least `0.075` with adequate joint extension). This replaces the wider-spread thresholds `1.55 / 0.08` and `0.12` respectively, **without** marking every small change as extended.
 - For a thumb tip within `0.20` palm spans of any **other fingertip** (not the finger's base), don't force `0` merely from approaching the other finger. Count `1` only when remaining extension evidence is credible; otherwise output `?`/UNSURE. `?` is intentional to avoid incorrect pinch-click assumptions.
 - A thumb clearly folded into the palm still counts `0`. Existing fist, thumb-tucked, rotated/mirrored, fully open and degenerate-landmark cases remain under regression test.
 - These are 2D heuristics, not an accuracy benchmark. In particular, camera perspective and fingertip occlusion can remain ambiguous. **No hand pattern produces OS actions in G12.3.**
