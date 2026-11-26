@@ -9,7 +9,9 @@ No landmarks, coordinates, frames or raw error details can enter it.
 """
 from __future__ import annotations
 
-from satou.control.gesture_status_g10 import GesturePhase, GestureStatusTracker
+from satou.control.gesture_status_g10 import (
+    GesturePhase, GestureStatusTracker, _ALLOWED_STOP_REASONS,
+)
 
 
 class LocalStatusPublishError(RuntimeError):
@@ -80,8 +82,15 @@ class LocalGestureStatusObserver:
 
     def stop(self, reason: str) -> None:
         if self.phase is not GesturePhase.STOPPED:
-            # Only the core status tracker owns the stop-reason allowlist.
-            self._emit(self._tracker.event(reason))
+            # A runtime stop reason is not a lifecycle transition token.
+            # Unknown/error values must be mapped to one constant, never
+            # echoed to the local UI; 'event' itself rightly rejects
+            # unknown transition tokens as invalid_transition.
+            safe_reason = (
+                reason if type(reason) is str and reason in _ALLOWED_STOP_REASONS
+                else "operator_stop"
+            )
+            self._emit(self._tracker.event(safe_reason))
 
     def cleaned_up(self, *, released: bool) -> None:
         """Call ONLY after camera cleanup and G7 lock release are verified."""
