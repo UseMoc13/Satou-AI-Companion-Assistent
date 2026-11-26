@@ -42,13 +42,13 @@ class PalmDeadzoneTests(unittest.TestCase):
         self.assertEqual(filtered.label, "INDEX_ONLY")
         self.assertEqual(filtered.count, 1)
 
-    def test_false_fist_thumb_is_corrected_before_drag_classification(self):
+    def test_false_fist_thumb_is_corrected_before_scroll_classification(self):
         points = hand()
         mistaken = FingerPattern(
             (True, False, False, False, False), "THUMB_ONLY", 1)
         result = apply_palm_deadzone(points, mistaken)
         self.assertEqual(result.label, "FIST")
-        self.assertEqual(GESTURES[result.states], "DRAG")
+        self.assertEqual(GESTURES[result.states], "SCROLL")
 
     def test_real_raised_thumb_outside_palm_kept_open(self):
         points = hand(thumb=True, index=True)
