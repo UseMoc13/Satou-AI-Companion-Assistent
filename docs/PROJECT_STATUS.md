@@ -1,3 +1,9 @@
+## S16 A5 — Local Qwen installation health (owner Windows QA pending)
+
+**Branch:** `feature/s16-a5-local-qwen-health-probe`. Owner's supplied Windows log verified **30/30 offline tests** over A1 (7), A2 (7), A3 (9), and A4 (9). All four audit commands worked as intended; current model remains `gemma3:4b` and no Groq API key is configured. A4 parent received acceptance documentation before branching. A5 adds **explicit** `/s16-local-check` that performs only a bounded, read-only GET to `http://127.0.0.1:11434/api/tags` without proxy, redirect, auto-pull or inference, to check presence of exact `qwen3.5:4b-q4_K_M` target. It prints only status plus boolean, not model inventory, URLs or secrets. Ten pure/mock regression tests were added, and detailed testing instructions are in [S16 A5 checkpoint](S16_A5_LOCAL_QWEN_HEALTH.md). **No model switching, production dual-mode integration, audio/avatar changes or Groq requests.** Owner QA pending; ready tag means installed, NOT validated inference/GPU capacity.
+
+---
+
 ## S16 A4 — Owner Windows QA accepted (2026-11-26)
 
 **Owner-provided terminal log**: on `feature/s16-a4-mocked-runtime-adapter`, **all 9** A4 mocked runtime tests passed (0.003s), **all 9** A3 fallback tests passed (0.044s), **all 7** A2 privacy tests passed (0.042s), and **all 7** A1 readiness tests passed (0.045s): **30/30 success**. Typed `/s16-runtime-audit`, `/s16-fallback-audit`, `/s16-route-audit`, `/s16-readiness` all returned expected offline/disconnected and six-blocker status. Model startup still `gemma3:4b`, intentionally unchanged; key missing as expected. This validates offline mock pathways **only**, not real Ollama Qwen/Groq calls, Windows .NET smoke or UI routing. Next staged task: S16 A5 explicit localhost Ollama Qwen model presence/health check with no default change. Owner untracked `.env` backups and work files remain untouched.
