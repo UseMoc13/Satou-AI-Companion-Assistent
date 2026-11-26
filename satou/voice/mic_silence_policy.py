@@ -88,10 +88,6 @@ class MicSilencePolicy:
     timed_out: bool = False
     noise_floor: float | None = None
     candidate_since: float | None = None
-    candidate_min: int = 0
-    candidate_peak: int = 0
-    candidate_band_min: float = 1.0
-    candidate_band_max: float = 0.0
     recent_candidates: list[tuple[int, float]] = field(default_factory=list)
 
     def deadline(self, now: float) -> str | None:
@@ -160,16 +156,7 @@ class MicSilencePolicy:
         if candidate:
             if self.candidate_since is None:
                 self.candidate_since = now
-                self.candidate_min = rms
-                self.candidate_peak = rms
-                self.candidate_band_min = band
-                self.candidate_band_max = band
                 self.recent_candidates.clear()
-            else:
-                self.candidate_min = min(self.candidate_min, rms)
-                self.candidate_peak = max(self.candidate_peak, rms)
-                self.candidate_band_min = min(self.candidate_band_min, band)
-                self.candidate_band_max = max(self.candidate_band_max, band)
             # Sliding window: initial traffic transients must not keep
             # refreshing last_voiced_at after the engine settles into a
             # constant loud rumble. Both signal level and spectral shape
@@ -190,10 +177,6 @@ class MicSilencePolicy:
                 self.noise_floor = 0.985 * self.noise_floor + 0.015 * rms
         else:
             self.candidate_since = None
-            self.candidate_peak = 0
-            self.candidate_min = 0
-            self.candidate_band_min = 1.0
-            self.candidate_band_max = 0.0
             self.recent_candidates.clear()
             # Learn slow ambient drift, but not suddenly amplify the floor
             # with one loud word or a slammed door.
