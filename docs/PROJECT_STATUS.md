@@ -1,3 +1,9 @@
+## S16 A6 — Owner Windows QA accepted (2026-11-26)
+
+**Owner-provided terminal log:** On `feature/s16-a6-qwen-local-inference-validation`, **10/10 A6 tests passed** (0.002s), **52/52 combined A1–A6 tests passed** (0.011s); `/s16-local-check` reported Qwen installed and `/s16-local-inference` completed a genuine local Qwen response with **status ready, response yes, duration 17.94s**. `/s16-readiness` continued to show **BELUM SIAP** with six blockers; `gemma3:4b` remains the active production model, and Groq key absent. Owner did not supply GPU temperature, VRAM use, response quality or .NET/GUI QA; do not claim those checks passed. Next staged development: S16 A7 manual local Qwen Chat Sandbox, deliberately separate from production conversation memory and tools. User untracked backups and files remain untouched.
+
+---
+
 ## S16 A6 — One-shot local Qwen inference validation (owner Windows QA pending)
 
 **Branch:** `feature/s16-a6-qwen-local-inference-validation`. Owner Windows A5 log confirms **10/10 A5 and 42/42 combined A1–A5 tests passed**, and `/s16-local-check` returned **ready; exact Qwen target installed** while `gemma3:4b` remains active. A5 parent acceptance recorded here. A6 adds an opt-in `/s16-local-inference` that checks locally installed Qwen then makes **one synthetic-only local Ollama chat** with a fixed short prompt, ctx 2048, max 32 tokens, 35-second timeout. It reports safe status/duration only, never raw prompt/model output or personal data. Ten mock unit tests added. **Unlike A5 this command uses inference and may load CPU/GPU; no automatic model switch or Groq request.** No Gemini/Groq key needed. Existing Capri S15 UI, Supertonic, privacy tools, settings and all untracked owner files remain unchanged. Windows tests/inference/thermal QA still pending. Details: [S16 A6 documentation](S16_A6_LOCAL_QWEN_INFERENCE.md).
