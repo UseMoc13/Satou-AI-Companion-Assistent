@@ -226,3 +226,12 @@ Owner G6.1 mocked **29 passed / 1 symlink skip** of 30, G6 regression **26/26**,
 **Next gate:** after G6.2 mock QA, design separate explicit opt-in, emergency-stop protected **movement-only** G6.3 physical cursor adapter, then consider live clicking after stricter acceptance. DO NOT wire pinch_candidate directly to OS input. Existing Capri UI, Chat, Mic, avatar and S16 synthetic-only cloud guard unchanged.
 
 ---
+
+
+## C16-G6.2 — Owner Windows offline pointer mapping accepted (2026-11-26)
+
+Owner Windows log confirmed **27/27 G6.2 mapper tests passed**, **26/26 G6 core regression tests passed**, and deterministic six-frame demo returned **pointer_previews=2; hold_previews=2; pinch_candidates=1; paused=1**. The demo reported webcam OFF, OS mouse moves 0, physical clicks 0, cloud OFF. No real camera was run for G6.2, and NO native cursor control was tested at this stage.
+
+**Accepted rollback:** `checkpoint/c16-gesture-g6-2-pointer-mock-qa-20261126`. Earlier `checkpoint/c16-gesture-g6-1-live-camera-qa-20261126` and G6/G5.2 recoveries remain unchanged. Next isolated G6.3A is a separate consented *fixed-path minimal Windows cursor movement smoke*, **not yet a hand-to-OS-mouse bridge**: keep clicks OFF, no camera use, explicit F12 emergency stop, bounded movement, and manual mouse takeover cancellation. Unified cross-process PC/Gesture ownership still pending.
+
+---
