@@ -141,8 +141,10 @@ class PurePinchClickTests(unittest.TestCase):
         self.seed_move()
         self.ready()
         self.pinch()
-        self.ready(start=2450)
-        self.assertEqual(self.pinch(start=3000).state, "clicked")
+        # Maintain continuous observations; a >500ms frame gap correctly
+        # disarms the click gate and cannot count as stable open dwell.
+        self.ready(start=1500)
+        self.assertEqual(self.pinch(start=2200).state, "clicked")
         self.assertEqual(self.cursor.left_clicks, 2)
 
     def test_f12_stops_before_click(self):
