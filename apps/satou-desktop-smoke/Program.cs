@@ -4061,6 +4061,70 @@ try
             out _),
         "Gesture UI rejects forged movement permission, private reasons, and additional coordinate fields");
 
+
+    // G10.2 — Passive STATUS-ONLY line monitor. These inputs are literal
+    // test strings, never subprocesses, cameras, user windows or mouse APIs.
+    string G102Line(string phase, string reason, bool active, bool camera) =>
+        GestureStatusStreamMonitor.Prefix +
+        "{\\"phase\\":\\"" + phase + "\\",\\"reason\\":\\"" + reason +
+        "\\",\\"ready_for_gesture\\":" + (active ? "true" : "false") +
+        ",\\"camera_may_be_active\\":" + (camera ? "true" : "false") +
+        ",\\"cursor_can_move_after_new_frame\\":" + (active ? "true" : "false") + "}";
+    var stream102 = new GestureStatusStreamMonitor();
+    Verify(!stream102.TryConsume(
+            G102Line("moving", "bounded_motion", true, true), out _) &&
+           stream102.Current.Phase == "off",
+        "Gesture display refuses active movement without a prior consented prearm event");
+    Verify(stream102.TryConsume(
+            G102Line("prearm", "waiting_stability", false, true), out _) &&
+           stream102.TryConsume(
+            G102Line("waiting_hand", "waiting_open_hand", false, true), out _) &&
+           stream102.TryConsume(
+            G102Line("armed", "anchor_ready", true, true), out _) &&
+           stream102.TryConsume(
+            G102Line("moving", "bounded_motion", true, true), out _) &&
+           stream102.Current.Phase == "moving",
+        "Gesture display projects exact ordered prearm -> hand -> armed -> moving lifecycle");
+    Verify(!stream102.TryConsume(
+            "INFO: [LiteRT] " + G102Line("stopped", "user_stop", false, true), out _) &&
+           !stream102.TryConsume(
+            G102Line("off", "idle", false, false), out _) &&
+           stream102.Current.Phase == "moving",
+        "Gesture display rejects noisy stdout and premature OFF while cursor may be moving");
+    Verify(stream102.TryConsume(
+            G102Line("paused", "tracking_paused", false, true), out _) &&
+           stream102.TryConsume(
+            G102Line("armed", "anchor_ready", true, true), out _) &&
+           stream102.TryConsume(
+            G102Line("stopped", "emergency_f12", false, true), out _) &&
+           stream102.Current.CameraMayBeActive &&
+           stream102.TryConsume(
+            G102Line("off", "idle", false, false), out _) &&
+           !stream102.Current.CameraMayBeActive,
+        "Gesture display only reports camera OFF after STOPPED and confirmed cleanup event");
+    var interrupted102 = new GestureStatusStreamMonitor();
+    Verify(interrupted102.TryConsume(
+            G102Line("prearm", "waiting_stability", false, true), out _) &&
+           interrupted102.TransportEndedUnexpectedly().Phase == "stopped" &&
+           interrupted102.Current.CameraMayBeActive &&
+           interrupted102.Current.Reason == "operator_stop",
+        "Gesture interrupted transport freezes at STOPPED with camera uncertain, never falsely OFF");
+    interrupted102.ResetAfterExplicitCleanup();
+    Verify(interrupted102.Current.Phase == "off" &&
+           !interrupted102.Current.CameraMayBeActive &&
+           !interrupted102.TryConsume(
+             G102Line("moving", "bounded_motion", true, true), out _),
+        "Gesture display reset only by trusted owner cleanup and cannot silently rearm");
+    var unsafe102 = new GestureStatusStreamMonitor();
+    Verify(!unsafe102.TryConsume(
+            G102Line("prearm", "private_cursor_1920", false, true), out _) &&
+           !unsafe102.TryConsume(
+            G102Line("prearm", "waiting_stability", true, true), out _) &&
+           !unsafe102.TryConsume(
+            G102Line("prearm", "waiting_stability", false, true) + "garbage", out _) &&
+           unsafe102.Current.Phase == "off",
+        "Gesture display rejects private reason, forged permission bit and trailing data");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
