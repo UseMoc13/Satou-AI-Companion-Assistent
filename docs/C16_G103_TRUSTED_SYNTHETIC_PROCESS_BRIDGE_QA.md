@@ -4,7 +4,7 @@
 **Parent:** `feature/c16-g10-2-safe-local-status-ingest`
 **Rollback:** `checkpoint/c16-g102-334-python-634-desktop-pass-20261126`
 **New branch:** `feature/c16-g10-3-trusted-synthetic-process-bridge`
-**State:** new cross-process harness committed to GitHub; **Windows validation on G10.3 pending**. Do not claim it already passed.
+**State (owner Windows QA on 2026-11-26): G10.3 synthetic process bridge PASS; Python offline 334/334 PASS; desktop smoke 634/634 PASS; .NET Release build PASS with pre-existing CS0649 warning. G8 real webcam smoothing and live process→dock integration remain pending.**
 
 ## Why
 
@@ -58,3 +58,14 @@ The owner already confirmed an earlier **unsmoothed** prearm physical trial: F12
 After G10.3 passes, the next genuine development target is **G10.4: explicitly authorized owner-controlled local process → dock status integration**, with process lifecycle closure and G7 lease verification. Real controller launch must never follow from receiving a status message; no click/drag/scroll, no automatic webcam startup, no synthetic personal data sent to Groq.
 
 Retain the verified G10.2 checkpoint until real G10.4 and G8 native validations are complete.
+
+## Owner Windows verification results — 2026-11-26
+
+The owner checked out `feature/c16-g10-3-trusted-synthetic-process-bridge` and ran the four documented commands. Exact observed terminal summaries:
+
+- `python -m satou.control.gesture_qa_bundle_g9 --offline`: `[C16-G9] PASS: total=334/334; camera=OFF; cursor_moves=0; cloud=OFF.` All 21 curated suites passed.
+- `dotnet build apps/satou-desktop/Satou.Desktop.csproj -c Release`: succeeded (one pre-existing `SettingsForm.cs` warning `CS0649`).
+- `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj -c Release`: `PASS: [AVATAR SMOKE] checks=634 | failures=0`.
+- `dotnet run --project apps/satou-gesture-status-smoke/Satou.Gesture.Status.Smoke.csproj -c Release -- --synthetic`: `[C16-G10.3] PASS: trusted_synthetic_subprocess; events=8; camera=OFF; cursor_moves=0; cloud=OFF.`
+
+**Disposition:** G10.3 cross-process **synthetic-only** status transport accepted in owner Windows testing; no real camera, live cursor or companion dock consumer engaged. Next gate is physically testing G8 smoothing on a separate manually approved session, then implementing trusted live process ownership and display-only dock ingestion. G7 lock remains cooperative and only covers participating programs. Do not mark production Gesture integration finished.
