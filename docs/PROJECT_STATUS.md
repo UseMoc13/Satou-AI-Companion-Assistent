@@ -1,3 +1,13 @@
+## S15 C6.4 — User + Capri message pairs in Chat and All Chat (implemented; Windows QA pending)
+
+**Current implementation:** `feature/s15-c6-4-chat-user-question-pairs`, based on C6.3. The owner confirmed C6.3 was good; the supplied Windows logs show **successful .NET 10 build** with the existing `CS0649 SettingsForm.receiveFacts` warning, **603 smoke checks / 0 failures**, and working Capri voice/response playback. These figures belong to C6.3, **not** C6.4.
+
+**C6.4 UI:** Chat (input + latest pair) and All Chat (read-only Single page or scrollable Semua) display both the original submitted **KAMU question**, right-aligned, and its **CAPRI answer**, left-aligned, in the accepted Night City palette. Pages now include pending user questions before an answer is ready. Reuses existing `ChatPanel.turns`; no transcript copy, model request, new consent path or persistent history. `CapriConversationTurnPolicy` and smoke assertions protect the visibility and no-input contracts.
+
+**Validation:** Source edits committed; Windows build/smoke/visual acceptance for C6.4 pending. See [S15_C6_4_CHAT_USER_MESSAGE_PAIRS.md](S15_C6_4_CHAT_USER_MESSAGE_PAIRS.md) and [S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md](S15_C5_7_ACCEPTED_BASELINE_RECOVERY.md). No change to the C5.7 bubble, C6.2.2 resize fix, C6.3 scroll policy, user settings, voice, permissions or deferred model provider routing.
+
+---
+
 ## S15 C6.3 — Answer history viewport and selection continuity (implemented; Windows QA pending)
 
 **Current branch:** `feature/s15-c6-3-answer-history-scroll-continuity`, branched from C6.2.2. The owner confirmed **C6.2.2's Night City resize stripes are resolved visually** ("sudah aman") on 26 November 2026. No separate Windows build/smoke numbers were provided for C6.2.2; do not attach the earlier C5.5 value (586/0) to this new acceptance.
