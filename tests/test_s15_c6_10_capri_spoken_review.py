@@ -36,8 +36,8 @@ class SpokenCapriReviewTests(unittest.TestCase):
     def test_confirm_required_speaks_same_natural_dialogue_as_bubble(self):
         engine = self.make_engine()
         captured = []
-        def fake_speak(text, settings, cancel):
-            captured.append(text)
+        def fake_speak(text, settings, cancel, **kwargs):
+            captured.append((text, kwargs))
             return "mock"
         with patch("satou.voice.tts.speak", side_effect=fake_speak):
             engine._handle("confirm_required", "Halo Laravel")
@@ -45,18 +45,20 @@ class SpokenCapriReviewTests(unittest.TestCase):
             self.assertIsNotNone(worker)
             worker.join(timeout=1)
         self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
-        self.assertEqual(len(captured), 1)
-        self.assertIn("Halo Laravel", captured[0])
-        self.assertNotIn("F delapan", captured[0])
-        self.assertNotIn("Tekan F", captured[0])
+        self.assertEqual(len(captured), 2)
+        self.assertTrue(captured[0][1].get("review_template"))
+        self.assertFalse(captured[1][1].get("review_template", False))
+        self.assertIn("Halo Laravel", captured[1][0])
+        self.assertNotIn("F delapan", " ".join(item[0] for item in captured))
+        self.assertNotIn("Tekan F", " ".join(item[0] for item in captured))
         args = engine._visual_feed.publish_voice_confirmation.call_args.args
         self.assertIn("Halo Laravel", args[2])
-        self.assertIn(captured[0].split(" Aku dengar:")[0], args[2])
+        self.assertIn(captured[0][0], args[2])
 
     def test_empty_whisper_has_natural_spoken_retry_invitation(self):
         engine = self.make_engine()
         heard = []
-        with patch("satou.voice.tts.speak", side_effect=lambda txt, *_: heard.append(txt)):
+        with patch("satou.voice.tts.speak", side_effect=lambda txt, *_, **kw: heard.append(txt)):
             engine._handle("confirm_required", "")
             engine._confirmation_worker.join(timeout=1)
         self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
@@ -76,7 +78,7 @@ class SpokenCapriReviewTests(unittest.TestCase):
         engine = self.make_engine()
         heard = threading.Event()
         cancelled = threading.Event()
-        def fake_speak(text, settings, cancel):
+        def fake_speak(text, settings, cancel, **kwargs):
             heard.set()
             if cancel.wait(timeout=1):
                 cancelled.set()
@@ -97,7 +99,7 @@ class SpokenCapriReviewTests(unittest.TestCase):
         engine = self.make_engine()
         begun = threading.Event()
         cancel_seen = threading.Event()
-        def fake_speak(text, settings, cancel):
+        def fake_speak(text, settings, cancel, **kwargs):
             begun.set()
             if cancel.wait(timeout=1):
                 cancel_seen.set()
