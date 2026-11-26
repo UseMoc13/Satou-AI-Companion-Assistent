@@ -742,7 +742,10 @@ class VisualVoiceFeed:
         """Show a pending confirmation; informational only, no approval."""
         if (type(request_id) is not str or
                 _CONFIRM_ID.fullmatch(request_id) is None or
-                type(transcript) is not str):
+                type(transcript) is not str or len(transcript) > 500):
+            # Never present a truncated transcript alongside a 'Benar'
+            # button that would unknowingly approve unseen trailing text.
+            # The owner still has the complete terminal F7/F8/F9 flow.
             return
         self._enqueue(_VoiceConfirmationPrompt(json.dumps({
             "version": 1, "type": "voice.confirm.prompt",
