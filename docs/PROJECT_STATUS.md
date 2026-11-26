@@ -1,3 +1,9 @@
+## S15 C6.9 — Capri above dock and Settings (implemented; Windows QA pending)
+
+**Branch:** `feature/s15-c6-9-capri-front-of-dock-settings`. The owner accepted the C6.8.3 confirmation/bubble layout, and asked to keep Capri **always visually in front** of its dock and Settings. Audit found that `EnsureTopmost` previously skipped nonactivating `SetWindowPos(HWND_TOPMOST)` whenever Settings/Chat opened, and that partial seated occlusion clipping also blocked the repair. C6.9 allows the Capri-only z-order correction during Settings/Chat (not while radial/category menus are active), reasserts on dock/Settings Shown/Activated and after opening Settings, and preserves original Satou Settings precedence. Existing focus, keyboard, avatar region clipping, dock controls and all C6.8.3 voice/bubble, Mic/model, privacy and Settings behavior are retained. Policy smoke regression added. **Windows .NET build, native smoke and real visual checks are still pending.** See [C6.9 checkpoint](S15_C6_9_CAPRI_FRONT_OF_DOCK_SETTINGS.md).
+
+---
+
 ## S15 C6.8.3 — Owner visual acceptance checkpoint (2026-11-26)
 
 **Owner feedback:** "sudah benar, simpan dokumentasi progress" after testing the latest C6.8.3 Capri Night City bubble/confirmation flow and four compact actions. Treat the **visual confirmation/dialog separation, compact action controls and Quick Input correction** as an accepted regression baseline. The screenshot still shows a noisy/misrecognized Whisper transcript; recognition accuracy is **not** accepted or declared resolved. Windows full build/smoke output for this exact commit has not been supplied; do not infer test results from visual acceptance. Continue development only on a new branch. Preserve the approved bubble, action list, text correction path, voice F7/F8/F9/ESC, manual microphone default, models and Settings.
