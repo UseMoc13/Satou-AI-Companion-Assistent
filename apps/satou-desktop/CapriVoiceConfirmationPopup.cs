@@ -165,7 +165,19 @@ internal sealed class CapriVoiceConfirmationPopup : Form
 
     internal void AcknowledgeEdit(string text)
     {
-        if (PendingId.Length == 0 || pendingEdit == null) return;
+        if (PendingId.Length == 0) return;
+        if (pendingEdit == null)
+        {
+            // F7 in the terminal is retained as fallback; mirror its edited
+            // transcript so popup and terminal do not disagree.
+            if (!editing && text.Length > 0)
+            {
+                committed = text;
+                transcript.Text = text;
+                accept.Enabled = true;
+            }
+            return;
+        }
         var normalized = string.Join(" ", pendingEdit.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (normalized != text) return;
