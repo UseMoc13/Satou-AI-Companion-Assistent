@@ -167,3 +167,8 @@ Owner ran 29/29 G5 mock, 30/30 G4 and 16/16 G3 tests successfully. `--dry-run` a
 ### G5.1 read-only post-write audit opened (2026-11-26)
 
 G5 first semantic write manually visible; automatic `post_write_check_failed` remains unresolved. Partial checkpoint `checkpoint/c16-pc-g5-manual-write-20261126` preserves 29/29 G5, 30/30 G4, 16/16 G3 and owner observation. G5.1 `feature/c16-pc-g5-1-readback-audit` adds one-shot, consented read-only existing-Notepad text verification, fixed expected synthetic text and `title_changed` boolean; 24 mock tests **owner QA pending**. Never repeat the original write to diagnose an earlier status. If G5.1 still fails, proceed to MediaPipe Gesture PoC rather than patch indefinitely. [G5.1 doc](C16_PC_G5_1_READBACK_AUDIT.md).
+
+
+### G5.1 readback accepted on owner Windows — 2026-11-26
+
+Owner G5.1 24/24 tests and G5 29/29 tests passed. Explicit read-only `--verify-existing`: `observed: exact_synthetic_text; title_changed=yes`. This directly supports postwrite title mismatch hypothesis while retaining exact G5 prewrite guard. Recovery: `checkpoint/c16-pc-g5-1-readback-qa-20261126`. Next G5.2 should fix **postwrite-only** validation, pin same original window id and use fresh snapshot/ref, preserve no-auto-retry; then prioritize isolated MediaPipe gesture PoC. No production cloud routing.
