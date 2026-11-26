@@ -69,6 +69,19 @@ Verify(!confirmDock.IntersectsWith(new Rectangle(confirmClearDock, confirmSize))
     !confirmBubble.IntersectsWith(new Rectangle(confirmClearDock, confirmSize)),
     "voice action panel avoids dock when below-bubble space is occupied");
 
+// C6.11: reproduces voice-action popup near a bottom dock. The panel
+// must find a clear slot rather than returning an intersecting side.
+var screenshotAvatar = new Rectangle(210, 470, 85, 145);
+var screenshotBubble = new Rectangle(100, 390, 210, 90);
+var screenshotDock = new Rectangle(0, 590, 400, 65);
+var screenshotPanel = CapriVoiceConfirmationPlacement.Choose(
+    screenshotAvatar, confirmWork, screenshotBubble, confirmSize, screenshotDock);
+var screenshotBounds = new Rectangle(screenshotPanel, confirmSize);
+Verify(!screenshotBounds.IntersectsWith(screenshotAvatar) &&
+       !screenshotBounds.IntersectsWith(screenshotBubble) &&
+       !screenshotBounds.IntersectsWith(screenshotDock),
+    "four voice actions find a slot clear of Capri, answer bubble and bottom dock");
+
 // C6.8.2: a four-button panel has no text preview and must fit beside
 // an avatar at either edge without covering the canonical bubble.
 var leftEdgeAvatar = new Rectangle(10, 220, 110, 210);
