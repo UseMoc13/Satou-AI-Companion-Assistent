@@ -5,6 +5,43 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Menjalankan Capri lengkap vs. desktop preview (G15.1, 2026-11-27)
+
+**Untuk Capri dengan Chat/All Chat Night City, tombol Mic/F9, TTS dan
+voice-engine yang benar**, mulai dari root repo dengan perintah:
+
+```powershell
+python main.py --voice --avatar --character capri
+```
+
+Perintah ini membuka **voice engine Python sebagai pemilik mikrofon** lalu
+menghubungkan GUI Capri melalui pipe lokal (`voice.ready`/`voice.control`).
+Jangan menyamakan dengan `dotnet run --project apps/satou-desktop/Satou.Desktop.csproj`:
+itu **preview visual WinForms**, bukan voice runtime; Mic/F9 di preview
+**tidak** dapat merekam. Preview juga tidak boleh meminta tool/akses pengguna.
+
+**Untuk memeriksa Night City UI dan Capri Gesture Control tanpa mic/AI:**
+
+```powershell
+dotnet run --project apps/satou-desktop/Satou.Desktop.csproj -- --preview-capri
+```
+
+Pada Capri, buka **Settings → CAPRI AVATAR → Gesture Control**. Preferensi
+tidak otomatis menghidupkan kamera, klik, maupun scroll. Start Gesture tetap
+memerlukan izin manual `IZINKAN KONTROL GESTUR DESKTOP G15`, dan pengaman F12
+tetap berlaku. Perhatikan bahwa Gesture Control bisa tersedia pada preview
+visual, tetapi Mic hanya tersedia pada sesi Python voice yang mengirim
+`voice.ready`.
+
+**Status pengujian:** kode dan smoke regression G15.1 ada di branch
+`feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`.
+G15 sebelumnya sudah **617/617 Python offline**, **640/640 desktop smoke**
+dan build .NET sukses menurut log operator; *G15.1 Windows UI/mic acceptance*
+belum dijalankan. Lihat
+[dokumentasi pemulihan UI dan Mic Capri](docs/C16_G151_CAPRI_UI_MIC_LAUNCH_RECOVERY.md)
+dan [baseline resmi Capri S15 C6.13](docs/S15_C6_13_DOCK_SEAT_OVERLAY_PRECEDENCE.md).
+Jangan reset/clean repo karena terdapat berkas lokal yang belum dilacak Git.
+
 ## S13-D2D3H20 — Offline candidate error triage (2026-11-23)
 
 Windows H19 acceptance: **201 fast tests OK**, **2,120 full regression
