@@ -219,6 +219,13 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.feed(
             PixelPreview("paused", "tracking_lost"), 200).reason,
             "reacquiring_hand")
+        # Simulate a continuously sampled camera, rather than skipping
+        # 1200ms in one step. G6.3B safely pauses on gaps > 700ms, so
+        # the tracking-loss timer must be tested with regular frames.
+        for ts in (500, 800, 1100):
+            self.assertEqual(self.feed(
+                PixelPreview("paused", "tracking_lost"), ts).reason,
+                "reacquiring_hand")
         self.assertEqual(self.feed(
             PixelPreview("paused", "tracking_lost"), 1400).reason,
             "tracking_lost")
