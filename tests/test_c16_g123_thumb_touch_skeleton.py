@@ -18,8 +18,9 @@ from satou.control.gesture_finger_skeleton_g123 import (
 from satou.control.gesture_camera_g6_1 import preview_local_camera
 from satou.control.exclusive_modes_c16 import ControlMode, ExclusiveControl
 from test_c16_gesture_g6_3b_camera_cursor_bridge import FakeMP, Monotonic
+import test_c16_g12_cvzone_finger_preview as _g12_fixture
 from test_c16_g12_cvzone_finger_preview import (
-    PreviewCV, G12MovementOverlayTests, hand, rotated,
+    PreviewCV, hand, rotated,
 )
 from test_c16_g122_thumb_palm_fold import thumb_tucked_into_palm
 
@@ -183,9 +184,9 @@ class SkeletonCameraIntegrationTests(unittest.TestCase):
 
     def test_g11_finger_overlay_draws_without_affecting_cursor(self):
         # Reuse the existing synthetic movement test harness. No Win32 calls.
-        normal, cursor1, cv1 = G12MovementOverlayTests.session(
+        normal, cursor1, cv1 = _g12_fixture.G12MovementOverlayTests.session(
             self, overlay=False)
-        visible, cursor2, cv2 = G12MovementOverlayTests.session(
+        visible, cursor2, cv2 = _g12_fixture.G12MovementOverlayTests.session(
             self, overlay=True)
         self.assertEqual(normal.reason, visible.reason)
         self.assertEqual(cursor1.moves, cursor2.moves)
