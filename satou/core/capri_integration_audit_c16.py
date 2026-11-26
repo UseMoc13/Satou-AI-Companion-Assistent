@@ -9,7 +9,7 @@ review aids, not runtime security enforcement.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 
 @dataclass(frozen=True)
@@ -109,11 +109,20 @@ def audit_source(root: Path, gates: tuple[SourceGate, ...] = GATES
         raise TypeError("Path required")
     results = []
     for gate in gates:
+        # Reject *both* POSIX and Windows absolute / rooted / drive paths on
+        # every host. Windows Path('/tmp/x.py').is_absolute() is False.
+        posix = PurePosixPath(gate.path)
+        windows = PureWindowsPath(gate.path)
         rel = Path(gate.path)
-        if rel.is_absolute() or ".." in rel.parts or rel.suffix not in {".py", ".cs"}:
+        if (posix.is_absolute() or windows.root or windows.drive
+                or ".." in posix.parts or ".." in windows.parts
+                or rel.suffix not in {".py", ".cs"}):
             raise ValueError("Untrusted audit path")
         target = root / rel
         try:
+            # Refuse symlinked parent directories as well as final symlinks.
+            if not target.resolve().is_relative_to(root.resolve()):
+                raise OSError("source escaped audit root")
             if target.is_symlink() or not target.is_file():
                 raise OSError("missing or symlink source")
             if target.stat().st_size > 1_000_000:
