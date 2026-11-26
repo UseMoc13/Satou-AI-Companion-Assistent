@@ -160,6 +160,16 @@ class CursorOnlyActionIsolationTests(unittest.TestCase):
             self.step(p, i*100)
         self.assertEqual(self.gate.moves, 0)
 
+    def test_slow_palm_motion_accumulates_without_per_frame_jumps(self):
+        for i in range(8):
+            p = hand(thumb=True, index=True, middle=True,
+                     ring=True, pinky=True)
+            p = [NormalizedPoint(q.x+i*.006, q.y) for q in p]
+            self.step(p, i*100)
+        self.assertGreater(self.gate.moves, 0)
+        self.assertEqual(self.cursor.left_clicks, 0)
+        self.assertEqual(self.cursor.right_clicks, 0)
+
     def test_no_hand_always_freezes_cursor(self):
         self.step(hand(thumb=True, index=True, middle=True,
                        ring=True, pinky=True), 0)
