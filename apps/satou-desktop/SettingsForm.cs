@@ -4046,6 +4046,7 @@ internal sealed class SettingsForm : Form
             "F9 — mulai / ulang rekaman",
             "F8 — konfirmasi transkrip (bukan izin tool)",
             "F7 — edit transkrip pada terminal",
+            "F12 — STOP darurat saat Gesture Control Capri sedang berjalan",
             "ESC — batal / stop suara; Ctrl+C — keluar",
         })
             panel.Controls.Add(TextLine(value, 36));
