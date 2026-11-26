@@ -70,6 +70,9 @@ public sealed class AvatarForm : Form
     private StreamWriter? writer;
     private bool connected;
     private string voicePhase = "idle";
+    private bool voiceReady;
+    private string? pendingMicRequestId;
+    private long pendingMicRequestedAt;
     private bool dragging;
     private Point mouseStart;
     private Point windowStart;
@@ -563,6 +566,15 @@ public sealed class AvatarForm : Form
 
     private void TickCapriHover()
     {
+        if (pendingMicRequestId != null &&
+            Environment.TickCount64 - pendingMicRequestedAt >
+                CapriMicControlPolicy.PendingTimeoutMilliseconds)
+        {
+            pendingMicRequestId = null;
+            // An unknown command result must never be retried automatically.
+            // The next click always consults authoritative voice.phase.
+            ShowSurfaceHint("Status Mic belum terkonfirmasi; gunakan F9 bila perlu.");
+        }
         if (closing || IsDisposed || !IsHandleCreated) return;
         // Update answer position AFTER visibility changes below, not before.
         // The composer and hover bar alternate; a hidden bar must never
@@ -581,9 +593,11 @@ public sealed class AvatarForm : Form
             // Hide, never clear: a draft belongs to the Quick Input itself.
             capriComposer.Hide();
         }
+        bool activelyRecording = CapriMicTimerPolicy.IsRecording(voicePhase);
         bool eligible = packId == "capri-desktop" && Visible &&
-            CapriHoverVisibilityPolicy.CanShowDuringMotion(
-                dragging, capriGravity.Falling) &&
+            (CapriHoverVisibilityPolicy.CanShowDuringMotion(
+                dragging, capriGravity.Falling) ||
+             (activelyRecording && !dragging)) &&
             Opacity > 0.1 && !transit.Active &&
             !dockExit.Active && sceneTeleportStartedAt < 0 &&
             radialMenu?.Visible != true && categoryMenu?.Visible != true &&
@@ -603,13 +617,16 @@ public sealed class AvatarForm : Form
         bool onBar = capriHoverBar is { Visible: true } &&
             capriHoverBar.Bounds.Contains(pointer);
         long now = Environment.TickCount64;
-        if (onAvatar || onBar)
+        // A started recording should keep the timer visible even when the
+        // pointer leaves Capri. Settings / full Chat / radial menu still win.
+        if (onAvatar || onBar || activelyRecording)
         {
             capriHoverLastAt = now;
             if (capriHoverBar == null || capriHoverBar.IsDisposed)
                 capriHoverBar = new CapriHoverBar(
-                    OpenChatPanel, OpenAllChatPanel, OpenMicHint,
+                    OpenChatPanel, OpenAllChatPanel, ToggleCapriMicrophone,
                     dockPrefs.Theme);
+            capriHoverBar.SetVoicePhase(voicePhase, phaseStartedAt);
             capriHoverBar.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
             if (!capriHoverBar.Visible) capriHoverBar.Show((Form?)dock ?? this);
         }
@@ -637,11 +654,35 @@ public sealed class AvatarForm : Form
         chatPanel.ShowAllNear(this, owner: dock);
     }
 
-    private void OpenMicHint()
+    private void ToggleCapriMicrophone()
     {
-        // Python owns F9 voice recording. Never synthesize OS keypresses.
-        ShowSurfaceHint("Mic: gunakan F9 di terminal Satou (bridge tombol menyusul).");
-        capriHoverBar?.Hide();
+        // No synthetic F9 and no second microphone stream: this only sends
+        // a bounded command to the owner Python process over its inherited
+        // private stdio pipe. No recorder starts until voice.phase confirms.
+        if (!CapriMicControlPolicy.CanRequest(
+                voiceReady, packId == "capri-desktop" &&
+                    characterName == "Capri",
+                pendingCharacterSwitch != null,
+                pendingStudioRequest != null,
+                pendingMicRequestId != null, voicePhase))
+        {
+            ShowSurfaceHint(!voiceReady
+                ? "Mic belum siap. Gunakan F9 di terminal setelah voice siap."
+                : "Mic sedang sibuk; selesaikan proses atau gunakan ESC.");
+            return;
+        }
+        var ident = "mic-" + Guid.NewGuid().ToString("N");
+        string packet = JsonSerializer.Serialize(new {
+            version = 1, type = "voice.control", request_id = ident,
+            payload = new { action = "toggle", character = "capri" },
+        });
+        if (!WriteGuiPacket(packet, 512))
+        {
+            ShowSurfaceHint("Voice bridge tidak terhubung. Gunakan F9 di terminal.");
+            return;
+        }
+        pendingMicRequestId = ident;
+        pendingMicRequestedAt = Environment.TickCount64;
     }
 
     private void OnCapriAnswerChanged(string answer, bool final, bool error)
@@ -4429,6 +4470,46 @@ public sealed class AvatarForm : Form
                         }));
                     continue;
                 }
+                if (packetType == "voice.ready")
+                {
+                    if (!payload.TryGetProperty("ready", out var ready) ||
+                        ready.ValueKind != JsonValueKind.True) continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => voiceReady = true));
+                    continue;
+                }
+                if (packetType == "voice.control.result")
+                {
+                    if (!root.TryGetProperty("request_id", out var controlId) ||
+                        controlId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("ok", out var ok) ||
+                        ok.ValueKind is not (JsonValueKind.True or JsonValueKind.False) ||
+                        !payload.TryGetProperty("reason", out var reason) ||
+                        reason.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("phase", out var controlPhase) ||
+                        controlPhase.ValueKind != JsonValueKind.String)
+                        continue;
+                    var ident = controlId.GetString();
+                    var controlReason = reason.GetString();
+                    if (ident == null || ident.Length > 45 ||
+                        controlReason is not ("started" or "stopped" or
+                            "busy" or "unavailable" or "error") ||
+                        controlPhase.GetString() is not
+                            ("idle" or "recording" or "processing" or "confirming" or "speaking"))
+                        continue;
+                    bool accepted = ok.GetBoolean();
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed || pendingMicRequestId != ident)
+                                return;
+                            pendingMicRequestId = null;
+                            if (!accepted)
+                                ShowSurfaceHint(controlReason == "error"
+                                    ? "Perangkat Mic gagal dibuka; periksa audio di terminal."
+                                    : "Voice sedang sibuk; gunakan F9 atau ESC bila perlu.");
+                        }));
+                    continue;
+                }
                 if (packetType != "voice.phase" ||
                     !payload.TryGetProperty("phase", out var phase) ||
                     phase.ValueKind != JsonValueKind.String)
@@ -4454,7 +4535,10 @@ public sealed class AvatarForm : Form
                             StopScene(true);
                     }
                     lipSync.SetPhase(value, Environment.TickCount64);
+                    if (voicePhase != value)
+                        pendingMicRequestId = null;
                     voicePhase = value;
+                    capriHoverBar?.SetVoicePhase(value, phaseStartedAt);
                     if (value != "idle") { CancelHoldRest(); introStartedAt = -1; }
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
