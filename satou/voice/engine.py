@@ -1471,6 +1471,47 @@ class VoiceEngine:
         feed.publish_result(request_id, text)
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gui_voice_control":
+            # The child desktop process is allowed to REQUEST a microphone
+            # toggle, never approve a tool or open its own recorder. The same
+            # F9 state machine remains the only recording authority.
+            if not isinstance(payload, tuple) or len(payload) != 3:
+                return True
+            ident, command, feed = payload
+            if feed is None or feed is not self._visual_feed:
+                return True
+            from satou.desktop_bridge.voice_feed import _MIC_ID
+            if (type(ident) is not str or _MIC_ID.fullmatch(ident) is None
+                    or command != "toggle"):
+                return True
+            ready = (
+                getattr(self.settings, "character_id", "") == "capri"
+                and not self._terminal_editing
+                and self._pending_transcript is None
+                and self._pending_correction is None
+                and self.phase in (VoicePhase.IDLE, VoicePhase.RECORDING)
+                and not (self._worker is not None and self._worker.is_alive())
+            )
+            if not ready:
+                feed.publish_voice_control_result(
+                    ident, False, self.phase.value, "busy")
+                return True
+            previous = self.phase
+            try:
+                self._handle("f9")
+            except (OSError, RuntimeError, ValueError) as exc:
+                # A failed microphone device does not crash the voice event
+                # loop. Never echo private device or error text to the UI.
+                self._close_recording()
+                self.phase = VoicePhase.IDLE
+                feed.publish_voice_control_result(ident, False,
+                                                  self.phase.value, "error")
+                print(f"[Satou] Tombol Mic gagal: {type(exc).__name__}")
+                return True
+            reason = "started" if previous == VoicePhase.IDLE else "stopped"
+            feed.publish_voice_control_result(ident, True,
+                                              self.phase.value, reason)
+            return True
         if action == "gui_tool_prepare":
             self._prepare_gui_tool(payload)
             return True
