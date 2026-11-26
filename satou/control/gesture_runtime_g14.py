@@ -1,8 +1,8 @@
 """C16 G14: explicitly approved local full-desktop three-gesture trial.
 
-FIST = LEFT button held (drag), INDEX_ONLY = one LEFT click after hover,
-PEACE = one RIGHT click after hover, all other poses = NO interaction.
-Only the three valid poses can move the cursor. F12, real mouse takeover,
+FIST = LEFT button held (drag), THUMB+INDEX = one LEFT click,
+PEACE = one RIGHT click. All other visible poses = CURSOR-ONLY movement.
+No hand = no movement. F12, real mouse takeover,
 window close, ESC/Q, camera/lease errors and a 10-minute hard backup stop
 the experiment; a held left button is released during ALL shutdown paths.
 Never launched from companion cloud, status polling, chat, docks or startup.
@@ -24,7 +24,10 @@ from satou.control.desktop_input_lock_g7 import (
 from satou.control.gesture_camera_g6_1 import (
     MODEL_RELATIVE, _model_ready, _hand_points,
 )
-from satou.control.gesture_finger_states_g12 import classify_fingers, UNKNOWN
+from satou.control.gesture_finger_states_g12 import UNKNOWN
+from satou.control.gesture_palm_deadzone_g141 import (
+    classify_g14_fingers, draw_palm_deadzone,
+)
 from satou.control.gesture_finger_skeleton_g123 import FingerSkeletonPreview
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
 from satou.control.gesture_three_modes_g14 import (
@@ -150,7 +153,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 tracker.detect_for_video(image, ts))
                             if len(hands) == 1:
                                 hand = hands[0]
-                                pattern = classify_fingers(hand)
+                                pattern = classify_g14_fingers(hand)
                             else:
                                 hand = None
                             decision = gate.tick(
@@ -161,17 +164,19 @@ def run_g14(*, control, lease, approved: bool = False,
                                 reason = decision.reason
                                 break
                             skeleton.draw(cv2, flipped, hands, pattern)
+                            if hand is not None:
+                                draw_palm_deadzone(cv2, flipped, hand)
 
                         cv2.putText(
                             flipped, "G14 FULL DESKTOP - F12 STOP",
                             (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
                             (0, 255, 255), 2)
                         cv2.putText(
-                            flipped, "FIST DRAG | INDEX LEFT | PEACE RIGHT",
+                            flipped, "FIST DRAG | THUMB+INDEX LEFT | PEACE RIGHT",
                             (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
                             (0, 255, 0), 1)
                         cv2.putText(
-                            flipped, "OTHER POSES = NO INTERACTION",
+                            flipped, "OTHER VISIBLE POSES = CURSOR ONLY",
                             (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
                             (255, 255, 255), 1)
                         cv2.putText(
@@ -251,9 +256,14 @@ def main(argv=None) -> int:
         print("[C16-G14] Camera=OFF; desktop input=OFF.")
         return 2
     print("[C16-G14] PERINGATAN: aksi NYATA terhadap Windows.")
-    print("[C16-G14] FIST=drag, INDEX_ONLY=klik kiri, PEACE=klik kanan.")
-    print("[C16-G14] Pose lain=tidak ada movement/aksi. "
-          "Pose netral minimal 280ms untuk arming.")
+    print("[C16-G14.1] FIST=drag, JEMPOL+TELUNJUK=klik kiri, "
+          "PEACE=klik kanan.")
+    print("[C16-G14.1] Pose tangan LAIN = gerakkan cursor SAJA, "
+          "tidak klik/drag; tangan hilang = cursor berhenti.")
+    print("[C16-G14.1] Thumb di telapak = folded via palm deadzone; "
+          "jitter telapak kecil diabaikan.")
+    print("[C16-G14.1] Pose cursor-only stabil >=280ms "
+          "untuk menyiapkan aksi berikutnya.")
     print("[C16-G14] Gerak RELATIF seluruh virtual desktop; "
           "fast lebih cepat, balanced lebih lambat; 10 menit hard cap.")
     print("[C16-G14] F12, ESC/Q, tutup kamera, mouse fisik = STOP.")
