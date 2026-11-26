@@ -6,7 +6,7 @@ import unittest
 from satou.control.agent_desktop_observer_c16 import (
     ObservationKind, observe_notepad, main,
 )
-from satou.control.exclusive_modes_c16 import ControlMode, ExclusiveControl
+from satou.control.exclusive_modes_c16 import ControlLease, ControlMode, ExclusiveControl
 
 
 class AgentDesktopObservationTests(unittest.TestCase):
@@ -74,6 +74,29 @@ class AgentDesktopObservationTests(unittest.TestCase):
         with self.assertRaises(PermissionError):
             observe_notepad(ObservationKind.WINDOWS, control=control,
                             lease=lease, locate=lambda _: "fake")
+
+    def test_gesture_lease_denied_without_even_locating_binary(self):
+        control = ExclusiveControl()
+        control.request(ControlMode.GESTURE)
+        gesture = control.acknowledge_started(ControlMode.GESTURE)
+
+        def unexpected_lookup(_):
+            raise AssertionError("Agent Desktop must not be consulted in gesture mode")
+
+        with self.assertRaises(PermissionError):
+            observe_notepad(ObservationKind.SNAPSHOT, control=control,
+                            lease=gesture, locate=unexpected_lookup)
+
+    def test_forged_or_invalid_lease_never_grants_pc_observation(self):
+        def unexpected_lookup(_):
+            raise AssertionError("No executable access for a bad lease")
+
+        for wrong in (None, object(),
+                      ControlLease(ControlMode.GESTURE, self.lease.generation)):
+            with self.subTest(lease=type(wrong).__name__):
+                with self.assertRaises(PermissionError):
+                    observe_notepad(ObservationKind.WINDOWS, control=self.control,
+                                    lease=wrong, locate=unexpected_lookup)
 
     def test_switch_to_gesture_revokes_before_observing(self):
         self.control.request(ControlMode.GESTURE)
