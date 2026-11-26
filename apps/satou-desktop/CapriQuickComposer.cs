@@ -10,6 +10,7 @@ namespace Satou.Desktop;
 internal sealed class CapriQuickComposer : Form
 {
     private readonly TextBox editor;
+    private readonly Button slashButton;
     private readonly ToolTip tips = new();
     private readonly System.Windows.Forms.Timer idle = new() { Interval = 450 };
     private readonly Func<string, bool> submit;
@@ -75,11 +76,12 @@ internal sealed class CapriQuickComposer : Form
             }
         };
         row.Controls.Add(editor, 0, 0);
-        var slash = Button("/", "Tool lokal dan slash palette", () => {
+        slashButton = Button("/", "Tool lokal dan slash palette", () => {
+            if (voiceCorrection != null) return;
             Touch();
             openSlash();
         });
-        row.Controls.Add(slash, 1, 0);
+        row.Controls.Add(slashButton, 1, 0);
 
         idle.Tick += (_, _) => {
             if (!Visible || timeoutSeconds <= 0) return;
@@ -139,6 +141,7 @@ internal sealed class CapriQuickComposer : Form
     {
         if (voiceCorrection == null) savedChatDraft = editor.Text;
         voiceCorrection = onSave;
+        slashButton.Enabled = false;
         editor.Text = transcript.Length > editor.MaxLength
             ? transcript[..editor.MaxLength] : transcript;
         editor.PlaceholderText = "Koreksi suara, Enter untuk menyimpan...";
@@ -150,6 +153,7 @@ internal sealed class CapriQuickComposer : Form
     {
         if (voiceCorrection == null) return;
         voiceCorrection = null;
+        slashButton.Enabled = true;
         editor.Text = savedChatDraft ?? "";
         savedChatDraft = null;
         editor.PlaceholderText = "Ketik ke Capri...";
