@@ -20,7 +20,7 @@ void Verify(bool valid, string label)
 // below the existing speech bubble when both would collide.
 var confirmWork = new Rectangle(0, 0, 1000, 750);
 var confirmAvatar = new Rectangle(700, 260, 110, 220);
-var confirmSize = new Size(178, 170);
+var confirmSize = new Size(144, 134);
 var confirmBeside = CapriVoiceConfirmationPlacement.Choose(
     confirmAvatar, confirmWork, Rectangle.Empty, confirmSize);
 Verify(confirmBeside.X >= confirmWork.Left &&
@@ -64,6 +64,14 @@ var rightEdgeLocation = CapriVoiceConfirmationPlacement.Choose(
 Verify(rightEdgeLocation.X + confirmSize.Width <= rightEdgeAvatar.Left &&
     rightEdgeLocation.X >= confirmWork.Left,
     "four-action panel flips to the left of an avatar near right edge");
+
+// C6.8.3: small action surface remains near the visible avatar, and an
+// expanded bubble uses an avatar-aligned, not bubble-left, fallback.
+Verify(confirmSize.Width == 144 && confirmSize.Height == 134,
+    "confirmation actions are compact instead of the former 178x170 card");
+Verify(Math.Abs(preferredFallback.X -
+    (confirmAvatar.Left + (confirmAvatar.Width - confirmSize.Width) / 2)) <= 114,
+    "below-bubble actions remain horizontally near the avatar");
 
 // S14: independent visual identity and runtime capability boundaries.
 var satouTheme = SettingsVisualTheme.ForPack("default");
