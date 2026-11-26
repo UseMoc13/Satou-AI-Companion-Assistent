@@ -10,7 +10,7 @@ network, speech transcription, new recorder, or permission changes.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from math import isqrt
 
@@ -92,6 +92,24 @@ class MicSilencePolicy:
     candidate_peak: int = 0
     candidate_band_min: float = 1.0
     candidate_band_max: float = 0.0
+    recent_candidates: list[tuple[int, float]] = field(default_factory=list)
+
+    def deadline(self, now: float) -> str | None:
+        """Wall-clock limit also usable when the audio callback stops firing."""
+        if self.timed_out:
+            return None
+        elapsed = now - self.started_at
+        action = None
+        if elapsed >= MAX_GUI_RECORD_SECONDS:
+            action = "submit" if self.heard_speech else "discard"
+        elif (self.heard_speech and self.last_voiced_at is not None and
+              now - self.last_voiced_at >= SILENCE_STOP_SECONDS):
+            action = "submit"
+        elif not self.heard_speech and elapsed >= NO_SPEECH_TIMEOUT_SECONDS:
+            action = "discard"
+        if action is not None:
+            self.timed_out = True
+        return action
 
     def observe(self, now: float, rms: int, *,
                 voiced: bool | None = None) -> str | None:
@@ -100,14 +118,9 @@ class MicSilencePolicy:
         The original rms-only form stays available for deterministic legacy
         policy tests; VoiceEngine now calls observe_pcm() in production.
         """
-        if self.timed_out:
-            return None
-        # This cap is *independent* of RMS, fan/traffic level, and voice-like
-        # sound. Continuous external noise cannot keep Mic open forever.
-        if now - self.started_at >= MAX_GUI_RECORD_SECONDS:
-            self.timed_out = True
-            return "submit" if self.heard_speech else "discard"
-
+        expiry = self.deadline(now)
+        if expiry is not None or self.timed_out:
+            return expiry
         loud = rms >= SPEECH_RMS_THRESHOLD if voiced is None else voiced
         if loud:
             if self.loud_since is None:
@@ -118,15 +131,7 @@ class MicSilencePolicy:
         else:
             self.loud_since = None
 
-        if self.heard_speech:
-            if (self.last_voiced_at is not None and
-                    now - self.last_voiced_at >= SILENCE_STOP_SECONDS):
-                self.timed_out = True
-                return "submit"
-        elif now - self.started_at >= NO_SPEECH_TIMEOUT_SECONDS:
-            self.timed_out = True
-            return "discard"
-        return None
+        return self.deadline(now)
 
     def observe_pcm(self, now: float, pcm: bytes) -> str | None:
         """Require near-field, speech-like *changes*, not raw noise volume.
@@ -159,27 +164,37 @@ class MicSilencePolicy:
                 self.candidate_peak = rms
                 self.candidate_band_min = band
                 self.candidate_band_max = band
+                self.recent_candidates.clear()
             else:
                 self.candidate_min = min(self.candidate_min, rms)
                 self.candidate_peak = max(self.candidate_peak, rms)
                 self.candidate_band_min = min(self.candidate_band_min, band)
                 self.candidate_band_max = max(self.candidate_band_max, band)
-            variation = (self.candidate_peak /
-                         max(1, self.candidate_min))
+            # Sliding window: initial traffic transients must not keep
+            # refreshing last_voiced_at after the engine settles into a
+            # constant loud rumble. Both signal level and spectral shape
+            # need natural variation during RECENT frames.
+            self.recent_candidates.append((rms, band))
+            if len(self.recent_candidates) > 6:
+                self.recent_candidates.pop(0)
+            values = [v for v, _ in self.recent_candidates]
+            bands = [b for _, b in self.recent_candidates]
+            variation = max(values) / max(1, min(values))
             modulated = (variation >= MIN_ENERGY_VARIATION or
-                         self.candidate_band_max - self.candidate_band_min >=
-                         MIN_SPECTRAL_VARIATION)
-            # After genuine speech starts, avoid requiring another onset
-            # modulation for each syllable.
-            voiced = self.heard_speech or (
-                now - self.candidate_since >= MIN_CANDIDATE_SECONDS and
-                modulated)
+                         max(bands) - min(bands) >= MIN_SPECTRAL_VARIATION)
+            voiced = (now - self.candidate_since >= MIN_CANDIDATE_SECONDS and
+                      modulated)
+            if not voiced and now - self.candidate_since > 0.7:
+                # Slowly relearn an unexpected stationary sound, even when
+                # its spectrum briefly resembled a vowel.
+                self.noise_floor = 0.985 * self.noise_floor + 0.015 * rms
         else:
             self.candidate_since = None
             self.candidate_peak = 0
             self.candidate_min = 0
             self.candidate_band_min = 1.0
             self.candidate_band_max = 0.0
+            self.recent_candidates.clear()
             # Learn slow ambient drift, but not suddenly amplify the floor
             # with one loud word or a slammed door.
             alpha = 0.06 if rms <= self.noise_floor else 0.02
