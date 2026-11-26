@@ -148,6 +148,21 @@ class MicVoiceOwnerTests(unittest.TestCase):
             self.assertEqual(feed.results[-1],
                              ("mic-2", True, "processing", "stopped"))
 
+    def test_same_request_id_cannot_toggle_recorder_twice(self):
+        voice, feed = self.make_engine()
+        def start():
+            voice.phase = VoicePhase.RECORDING
+        with patch.object(voice, "_start_recording", side_effect=start) as starts, \
+             patch.object(voice, "_stop_recording") as stops:
+            voice._handle("gui_voice_control", ("mic-once", "toggle", feed))
+            voice._handle("gui_voice_control", ("mic-once", "toggle", feed))
+            starts.assert_called_once()
+            stops.assert_not_called()
+        self.assertEqual(feed.results, [
+            ("mic-once", True, "recording", "started"),
+            ("mic-once", False, "recording", "busy"),
+        ])
+
     def test_fail_closed_on_busy_character_and_unready(self):
         for phase in (VoicePhase.PROCESSING, VoicePhase.SPEAKING,
                       VoicePhase.CONFIRMING):
