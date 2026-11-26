@@ -24,6 +24,12 @@ from satou.control.agent_desktop_preflight_c16 import (
 # If Windows Notepad uses a different title, record a SANITIZED diagnostic and
 # review the specific supported identity before considering a new allowlist.
 _ALLOWED_TITLES = frozenset({"Untitled - Notepad"})
+# Snapshot data.app is an application *label* supplied by Agent Desktop,
+# not necessarily the executable argument used in --app. Do not accept
+# prefixes (Notepad++), paths or missing values. Our CLI is separately scoped
+# to notepad.exe and the specific window identity must also match.
+_ALLOWED_APP_LABELS = frozenset({"notepad", "notepad.exe"})
+_WINDOW_ID = re.compile(r"w-[A-Za-z0-9_.:-]{1,100}\\Z")
 _EDITOR_NAME = "Text editor"
 _REF = re.compile(r"@s[a-zA-Z0-9]{4,48}:e[0-9]{1,6}\Z")
 _MAX_TREE_NODES = 5000
@@ -82,10 +88,13 @@ def review_empty_notepad(*, control: ExclusiveControl, lease: ControlLease,
                 or window["title"] not in _ALLOWED_TITLES):
             return Eligibility(False, "title_unrecognized", 1)
         window_id = window.get("id")
-        if type(window_id) is not str or not window_id:
+        if type(window_id) is not str or _WINDOW_ID.fullmatch(window_id) is None:
             return Eligibility(False, "window_identity_missing", 1)
 
-        snap = _envelope(binary, _SNAPSHOT_ARGS, runner=runner,
+        # Bind snapshot to the exact UIA window already enumerated. The id is
+        # validated before being passed as a separate argv element (no shell).
+        snapshot_args = (*_SNAPSHOT_ARGS, "--window-id", window_id)
+        snap = _envelope(binary, snapshot_args, runner=runner,
                          control=control, lease=lease)
         if type(snap) is not dict or snap.get("complete") is not True:
             raise _Abort("incomplete_snapshot")
@@ -96,7 +105,8 @@ def review_empty_notepad(*, control: ExclusiveControl, lease: ControlLease,
                 or captured_window.get("id") != window_id
                 or captured_window.get("title") != window["title"]):
             raise _Abort("window_identity_mismatch")
-        if snap.get("app") != "notepad.exe":
+        app = snap.get("app")
+        if type(app) is not str or app.casefold() not in _ALLOWED_APP_LABELS:
             raise _Abort("app_identity_mismatch")
         sid = snap.get("snapshot_id")
         if type(sid) is not str or not re.fullmatch(r"s[a-zA-Z0-9]{4,48}", sid):
