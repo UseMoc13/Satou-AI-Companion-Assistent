@@ -268,7 +268,7 @@ class FingerCameraBridgeTests(unittest.TestCase):
 
     def test_reacquisition_before_timeout_resets_anchor_without_jumping(self):
         self.mp = FakeMP([
-            [hand(0.69)], [], [], [], [], [hand(0.95)], [hand(0.99)]])
+            [hand(0.69)], [], [], [], [], [hand(0.69)], [hand(0.82)]])
         self.cv.escape_at = 7
         result = self.run_bridge()
         self.assertEqual(result.reason, "user_stop")
