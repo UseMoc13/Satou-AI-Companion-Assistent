@@ -179,7 +179,14 @@ class HoldAndSmoothingTests(unittest.TestCase):
 
     def test_hold_time_limit_releases_and_disarms(self):
         self.hold("RIGHT_CLICK")
-        self.step("RIGHT_CLICK", 1500 + MAX_HOLD_MS)
+        # All consecutive frames remain within the tracking-gap guard;
+        # actual HOLD cap, not a missing-frame event, must cause release.
+        result = None
+        for ts in range(1600, 1600 + MAX_HOLD_MS + 500, 100):
+            result = self.step("RIGHT_CLICK", ts)
+            if result.reason == "hold_safety_limit":
+                break
+        self.assertEqual(result.reason, "hold_safety_limit")
         self.assertEqual(self.cursor.right_ups, 1)
         self.assertFalse(self.gate.pose_authorized)
         self.assertEqual(self.cursor.right_downs, 1)
