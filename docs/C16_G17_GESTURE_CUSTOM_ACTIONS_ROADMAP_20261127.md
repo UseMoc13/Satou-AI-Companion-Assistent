@@ -24,8 +24,29 @@ No new camera, cursor, scroll, buttons, keyboard injection or tool workflow was 
 - Capri **Settings → CAPRI AVATAR → Gesture Control** has an editor with a compact Night City UI and rows for **pose name + emoji/preview, assigned action, trigger dwell (ms), hold-start (ms), maximum hold (ms), cooldown/repeat (where relevant), cursor movement ON/OFF, enabled toggle**.
 - Default values and initial action map are migrated **without altering the user's previous G15/G14.4 behavior**. Changing a configuration is a **save-only** action; no camera/OS actions until a separately approved manual session starts.
 - The existing Capri Chat/Quick Input `/` palette gets a **local desktop control item** (e.g. `Gesture Control`) with **status / open settings / request start / stop**. It **must not** be inserted as an ordinary `local_read` tool into the server-side `tools.prepare` catalog or be granted by ChatGPT/Groq.
-- Selecting **Start Gesture** from `/` shows a local, foreground Capri popup with session warnings, requested action capabilities, current profile summary, and an explicit **manual typed consent** `IZINKAN KONTROL GESTUR DESKTOP G15` (or a versioned G17+ consent that must be documented/tested) then **Mulai / Batal**. No auto-approve from voice, chat response, clipboard, prior save, or LLM.
+- Selecting **Start Gesture** from `/` **or from Capri Settings** opens a **Night City / Dock-themed local confirmation popup** that summarizes the selected profile, enabled actions, preview-camera visibility, F12 stop, and direct Windows-control risks. Change the old G15 typed consent to exact **`Mulai Gesture`** (case-sensitive, manually entered **every session**), then click **Mulai** or **Batal**. The UI and Python subprocess must be upgraded together to versioned, matching consent validation; this is a **planned replacement**, not working code. Never autofill/save/pregrant consent, start via model/voice, or bypass a second approval layer for new high-impact capabilities.
 - When active, show status `OFF / STARTING / CAMERA ON / ACTIVE / STOPPING / FAILED` with **STOP** and **F12** always available. An approved G17 session may enable only explicitly chosen capabilities. Any new action (mic, keyboard, navigation) is OFF in migrated defaults until manually mapped and enabled.
+
+### Camera preview, position and size (new requirement, G19/G20)
+
+**Separate the camera capture pipeline from its visible preview.** An approved gesture session may run **camera detection active** while **preview visibility is OFF**. OFF means **no image window is shown**; it never silently revokes/cuts an already approved camera session. Camera hardware only starts after the current explicit approval. Always show a prominent **CAMERA ON · PREVIEW OFF** status and Stop control while detection continues. If the camera is denied, unavailable, or not approved, both detection and preview remain OFF.
+
+Settings under **CAPRI AVATAR → Gesture Control → Camera Preview**:
+
+| Field | Design/default | Behavior/validation |
+| --- | --- | --- |
+| **Tampilkan preview kamera** | **ON** for migrated G15/G16 profiles (current preview was visible), switchable OFF | Preview ON/OFF independent from actual camera capture, local only; may hide/show during an authorized running session |
+| **Posisi preview** | Initial proposal **kanan atas**; actual previous OpenCV placement is unspecified | Kiri atas / kanan atas / kiri bawah / kanan bawah / posisi kustom by dragging the preview; persist after closing, clamp to current display work area and multi-monitor/DPI changes |
+| **Ukuran preview** | Initial proposal **Sedang (480×360)**, optional Kecil 320×240 / Besar 640×480 / resize-custom bounded by monitor | Preserve live camera aspect ratio, scale display only (not inference resolution or gesture/cursor sensitivity), keep Stop/F12 discoverable |
+| **Tampilkan status overlay** | ON | Pose label, trigger progress, session status, release hint drawn on the **Night City frame**, not permanently overlaid on unrelated apps; no raw landmarks stored |
+| **Preview selalu di depan** | OFF unless explicitly enabled | If enabled, avoid covering Settings/confirmation/Stop; keep docking and z-order compatible with Capri |
+| **Reset posisi & ukuran** | Button | Restore safe defaults without resetting gesture mappings or granting permissions |
+
+**Rendering implementation:** Current `satou/control/gesture_runtime_g14.py` always calls `cv2.imshow(WINDOW_TITLE, flipped)`, and checks `cv2.getWindowProperty` to stop when the window closes. This must be refactored before preview OFF works. A hidden preview must **not** call `imshow`, create a HighGUI window, or query a missing window property; camera frames continue through classifier, and **F12, Capri Stop, session cap and cleanup** still work. When a preview is visible, closing its window should **hide preview** (not silently terminate a gesture session); a separately labeled Stop explicitly ends the session. Windows-native `cv2.waitKey`/ESC/Q cancellation should be retained only when the preview has focus; when hidden, use global F12 and Capri Stop independently.
+
+**Night City/Dock appearance contract:** The *visible* camera preview (frame/window, controls, badges, position handle, resize grip), Settings page, `/` palette entry, start confirmation, stop prompt, and any mapping editor must use **Capri Night City/Dock tokens** (matching font, compact spacing, dark shell, cyan/purple accent, themed scrollbar/buttons). Prefer a WinForms-hosted local preview; a bare unthemed OpenCV HighGUI window is a **temporary development fallback** and **not release-accepted**. Any local-only frame transport must be intentionally designed with bounded throughput, frame lifetime, process trust and fail-closed behavior; never send camera frames through the existing text-only stdout voice/gesture bridges, LLM, cloud, stored logs or screenshots. Preview OFF must not incur unnecessary rendering, window flicker, or affect cursor FPS. Permission popup remains open even with preview OFF until owner decision.
+
+**Session/profile distinction:** These are local display preferences; Save changes no camera state. During an already approved gesture session, a UI preview visibility/size/position change may update the **existing** authorized preview without restarting camera/permission or triggering OS input. Start in preview OFF is valid only after explicit consent. Never auto-start gesture because preview was toggled ON. Validate malformed, huge, negative coordinates, DPI, mixed-up monitors, race on Stop and missing window handles.
 
 ### Precise timing contract
 
@@ -90,8 +111,10 @@ Use fixed canonical IDs, separate from cosmetic emoji/label. Raw five-finger sta
 Night City Settings stays compact and scrollable:
 
 ```text
-CAPRI / GESTURE CONTROL
+CAPRI / GESTURE CONTROL  (ALL UI IN NIGHT CITY / DOCK)
 [ OFF • Camera OFF ]   [ STOP / RELEASE ]   [ Profile: Default ▼ ]
+[ Camera Preview: ON/OFF ] [ Position: Top-right ▼ ]
+[ Size: Small / Medium / Large / Custom ] [ Reset Preview ]
 
 VOICE & CHAT  [ CHAT ] [ ALL CHAT ] [ MIC ]
   Voice status ...            (existing G16)
@@ -118,7 +141,8 @@ GESTURE MAP     [ Default ] [ Custom 1 ▼ ] [ Clone ] [ Reset ]
 Slash palette → Gesture Control
               → [ Open Settings ] [ View Status ]
               → [ Start ] → local popup:
-                [profile, capabilities, F12, consent input, Mulai/Batal]
+                [Night City: profile, capabilities, preview state, F12]
+                [type exactly: Mulai Gesture] [Mulai / Batal]
               → [ Stop / Release ]   (if running)
 ```
 
@@ -130,17 +154,25 @@ Provide inline feedback on impossible combinations: e.g. scroll plus move cursor
 | --- | --- | --- | --- |
 | **G17 — Reliability & evidence** | P0 | Audit G14.4 `cursor_move_failed` and `manual_pointer_takeover`; inspect `SetCursorPos` return+readback, 6px takeover heuristic, physical input vs camera jitter, native FPS/frame intervals, fractional pointer accumulation, scroll wheel delivery and 150ms trigger. Add non-private reason-coded metrics & synthetic tests. | Offline regression green; separate owner-approved Windows cursor slow-motion and scroll tests with no stuck buttons; do not claim resolved without observed native evidence |
 | **G18 — Pose recognition catalog** | P0 | Fixed pose IDs + new ring_only/shaka/ok/horns/ily, robust geometry, confidence/hysteresis, mock hand rotations and mirror. `neutral_none` hard-protected. | Deterministic fake landmarks for each pose + ambiguous transition; no false click on OK vs thumb_index; no OS input in this stage |
-| **G19 — Profile schema & custom settings UI** | P1 | Versioned local-only profile, migration of G15 settings, bounded per-row trigger/hold/cooldown/move flags, five keyboard slots, Night City editor, preview-only mode, no consent persistence. | Round-trip, invalid/oversized/symlink/duplicate JSON checks; actual G16 defaults preserved exactly after migration; **Save** never opens camera |
-| **G20 — Capri slash & popup permission** | P1 | Add local UI-only `Gesture Control` entry to Capri `/` palette; open Settings/status or show custom Start confirmation. Reject tool/voice/cloud spoofing; separate typed consent on each Start. Stop visible when active. | Popup cancel leaves camera OFF; missing/wrong consent OFF; repeated Start refused; slash text/LLM cannot activate mouse; STOP/F12 always work |
+| **G19 — Profile schema, preview settings & custom Night City UI** | P1 | Versioned local profile, G15 migration, mapped trigger/hold/cooldown/cursor flags and five keyboard slots; add preview ON/OFF, corner/custom position, size/aspect-ratio, overlay, reset and first-pass local preview lifecycle. All Settings/preview widgets Night City/Dock. | Existing G16 defaults preserved; profile + preview round-trip; invalid values rejected; preview OFF does not open a window, camera remains OFF until consent; **Save** never opens camera; UI theme verified |
+| **G20 — Capri slash, Night City popup & preview lifecycle** | P1 | Add local UI-only `Gesture Control` in Capri `/` palette; matching Night City/Dock modal in Settings and slash; versioned manual **`Mulai Gesture`** consent in GUI and Python; user-selectable hidden/visible themed preview during active session, move/resize/clamp and close-to-hide. | Popup cancel/wrong/missing text leaves camera OFF; typed phrase checked by both processes, never stored; preview OFF keeps approved recognition alive and independently stoppable; no window flicker, escape hatch F12/Stop; slash/LLM cannot auto-control OS |
 | **G21 — Mouse+scroll action dispatcher** | P1 | Pluggable bounded `left/right click`, `hold`, `drag`, universal/vertical scroll, middle click; keep cursor-choice policy and uniform release/failsafe. | Fake cursor verifies exactly one click per arm, no repeated drag Down, release on every exit, scroll holds cursor fixed, no action when unarmed |
 | **G22 — Navigation forward/backward** | P2 | Scoped foreground navigation, explicit XBUTTON/mapped fallback semantics with rate limit; no arbitrary URL/service call. | Fake Win32 events and harmless test-app acceptance; never navigate when window/context unknown or input lock unavailable |
 | **G23 — Capri voice push-to-talk by pose** | P1 after G20–21 | Gesture worker sends minimal trusted pose-enter/exit events to WinForms via bounded session-scoped local IPC; WinForms queues **existing** VoiceEngine `voice.control` only after explicit per-session Mic mapping approval and `voice.ready`. Transition off ends/cancels gesture-owned capture safely. | Test mic manual F9 ownership vs gesture ownership, fast pose jitter, cancellation, character switch, `voice.ready` loss, transcription confirmation and no duplicate recorder. Real webcam+mic concurrent QA opt-in |
 | **G24 — Five restricted keyboard shortcuts** | P2, separately permissioned | Five independent preset slots, e.g. `Ctrl+C`, `Ctrl+V`, `Ctrl+Z`; allowlisted modifiers+keys only, reject protected/system/security chords, OS shortcuts that can destroy data and unapproved arbitrary strings. One-shot, cooldown, foreground/focus checks, anti-replay, KeyUp on all exits. | No key injection in password/sensitive fields when detectable; forbidden chord rejection; zero stuck modifiers after F12/crash; manual approval for shortcut capability |
-| **G25 — Integrated QA & release checkpoint** | P0 release gate | End-to-end Capri Full launcher: voice/chat/mic, gesture settings, slash popup, mouse/scroll/nav, optional PTT and shortcuts. Document per-capability permission and per-branch acceptance. | Owner native Windows measured tests, no camera auto-start, no implicit LLM tool authority, stable cursor/scroll and no stuck mouse/key; checkpoint branch + rollback instructions |
+| **G25 — Integrated QA, Night City visual acceptance & checkpoint** | P0 release gate | End-to-end Capri launcher: voice/chat/mic, custom mapping, slash/modal, themed preview ON/OFF/position/size, mouse/scroll/navigation, optional Mic PTT and five shortcut slots. | Owner native Windows measured tests including preview hidden during active recognition, monitor/DPI placement and theme consistency; no camera auto-start/tool bypass or stuck input; checkpoint branch, acceptance evidence and resume guide |
 
 **Execution rule:** one milestone per small, reviewable feature branch from the last owner-accepted parent. Failures do not silently suppress F12, input takeover, per-session caps, confirmed-readback or cloud privacy guard. If G17 physical reliability remains unstable, gate **all physical new actions** behind mock-only until baseline is fixed.
 
 ## 6. Specific technical constraints / probable pitfalls
+
+### Preview renderer limitations and stop semantics
+
+The current experimental OpenCV HighGUI window is an unmanaged, not-Night-City preview. **Do not claim all UI is themed until the renderer has been replaced or hosted in the Capri Night City/Dock shell.** Camera ON + Preview OFF must remain visibly signaled by the dock indicator. Closing the themed preview is hide-only; `STOP/RELEASE` or `F12` is the authoritative stop. A process failure still releases all synthetic inputs and camera in `finally`. Preview positioning never writes camera images, reads unrelated windows or changes per-gesture input permission.
+
+### Consent migration from G15 to G20
+
+The **current running code** expects `IZINKAN KONTROL GESTUR DESKTOP G15` and should continue to do so until G20 implementation/tests are accepted. The **future text input** in **both Settings and slash popup** should show **`Mulai Gesture`**, with user typing exactly that phrase before clicking **Mulai**. Change the GUI `CapriGestureProcess.Consent`, subprocess stdin handshake, Python runtime verification, UI help, tests and documentation together in one atomic milestone. Version the consent protocol so mismatched GUI/runtime versions **refuse to launch** rather than bypass or accept stale permissions. Never treat ordinary chat `Mulai Gesture` text, spoken words, clipboard content, stored profiles or an AI-generated phrase as consent.
 
 ### Existing slash palette is **read-only tools only**
 
@@ -162,14 +194,22 @@ VoiceEngine remains the **single recorder**. Gesture `capri_mic_hold` should be 
 
 Do not transmit MediaPipe landmarks, camera frames, desktop coordinates, raw keyboard events, selected files, private memory or mic audio through Groq. Companion cloud remains synthetic-only text, Assistant local Qwen remains tools-authorized through separate explicit approval. Store only validated local settings; no plaintext raw recorded sensitive input in logs. No camera auto-start on launcher or settings open.
 
-## 7. Immediate next work
+## 7. Documentation and progress handoff for EVERY milestone
+
+The [C16 Gesture Progress Tracker](C16_GESTURE_PROGRESS_TRACKER.md) is the **living handoff**. For each G17/G18/... update, including small accepted increments, commit an update **on the same feature branch** with (1) parent and current branch, (2) changed source files and actions, (3) automated tests with **observed** counts vs targets, (4) native owner acceptance or explicit pending/failure reason, (5) screenshots only when intentionally shared and sanitized, (6) open blockers/regressions, (7) permissions/privacy invariants, (8) next exact Windows command and Git branch, and (9) relevant checkpoint/commit SHA. Update `docs/PROJECT_STATUS.md`, milestone QA document, and README when launch/UI changes. Do not promote `implemented` to `owner-accepted` without native evidence, and do not overwrite historical owner logs.
+
+Acceptance levels: **PLANNED** → **IMPLEMENTED (unverified)** → **OFFLINE PASS** → **WINDOWS BUILD/SMOKE PASS** → **NATIVE OWNER ACCEPTED**; **BLOCKED** for a failed gate. Mark each stage independently, keep known failed cases on the tracker, and create an explicit `checkpoint/...` ref when a native milestone is accepted. Never reset/clean the working tree to move between milestones.
+
+---
+
+## 8. Immediate next work
 
 1. Carry out **G17 native pointer+scroll reliability** audit first (source-level fault separation, mock reproduction, owner-approved real tests after offline QA).
 2. Preserve G16 owner evidence here and create recovery checkpoint before new runtime input changes.
 3. In parallel, design **G18 fixed gesture classifier** and **G19 JSON UI schema** as **pure offline** modules; don't wire destructive effects until G17 passes.
 4. Implement **G20 slash popup** without a direct control or consent shortcut; add live actions only in G21 onwards.
 
-## 8. Operator commands / source links
+## 9. Operator commands / source links
 
 ```powershell
 git status --short --branch
