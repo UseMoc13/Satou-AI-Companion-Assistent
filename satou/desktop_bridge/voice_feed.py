@@ -29,6 +29,7 @@ MAX_GUI_RESULT_CHARS = 4000
 _REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
 _SWITCH_ID = re.compile(r"^switch-[A-Za-z0-9_-]{1,40}$")
 _MIC_ID = re.compile(r"^mic-[A-Za-z0-9_-]{1,40}$")
+_CONFIRM_ID = re.compile(r"^confirm-[a-f0-9]{32}$")
 _CHARACTERS = frozenset({"satou", "capri"})
 
 
@@ -119,6 +120,38 @@ def validate_gui_voice_control(line: str) -> tuple[str, str] | None:
     return body["request_id"], "toggle"
 
 
+def validate_gui_voice_confirmation(line: str):
+    """One bounded local UI gesture, never a tool approval or trusted speech.
+
+    The pending nonce and phase are checked again by VoiceEngine on its owner
+    loop. A typed correction needs separate explicit 'Benar' confirmation.
+    """
+    if type(line) is not str or len(line.encode("utf-8")) > MAX_GUI_WIRE_BYTES:
+        return None
+    try:
+        body = json.loads(line)
+    except (ValueError, TypeError):
+        return None
+    if (type(body) is not dict or
+            set(body) != {"version", "type", "request_id", "payload"} or
+            type(body["version"]) is not int or body["version"] != 1 or
+            body["type"] != "voice.confirm.action" or
+            type(body["request_id"]) is not str or
+            _CONFIRM_ID.fullmatch(body["request_id"]) is None or
+            type(body["payload"]) is not dict or
+            set(body["payload"]) != {"action", "text", "character"} or
+            body["payload"]["character"] != "capri" or
+            body["payload"]["action"] not in ("retry", "edit", "accept") or
+            type(body["payload"]["text"]) is not str):
+        return None
+    action = body["payload"]["action"]
+    text = body["payload"]["text"]
+    if ((action != "edit" and text) or len(text) > 500 or
+            any(ord(c) < 32 and c not in "\t\n" for c in text)):
+        return None
+    return body["request_id"], action, text
+
+
 def validate_gui_research(line: str) -> tuple[str, str, str] | None:
     """Research is a separate, explicitly confirmed GUI action."""
     return _validate_gui_question(line, packet_type="web.research")
@@ -205,6 +238,7 @@ class VisualVoiceFeed:
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
         self._on_chat = None
         self._on_voice_control = None
+        self._on_voice_confirmation = None
         self._on_character = None
         self._on_studio = None
         self._on_personality = None
@@ -270,6 +304,10 @@ class VisualVoiceFeed:
     def bind_voice_control_callback(self, callback) -> None:
         """Queue an authorized GUI mic toggle; never touch sounddevice here."""
         self._on_voice_control = callback
+
+    def bind_voice_confirmation_callback(self, callback) -> None:
+        """Reader only queues; the owner VoiceEngine validates every action."""
+        self._on_voice_confirmation = callback
 
     def bind_research_callback(self, callback) -> None:
         self._on_research = callback
@@ -493,6 +531,15 @@ class VisualVoiceFeed:
                         except Exception:
                             pass
                         continue
+                confirmation_callback = getattr(self, "_on_voice_confirmation", None)
+                if confirmation_callback is not None:
+                    confirmation = validate_gui_voice_confirmation(line)
+                    if confirmation is not None:
+                        try:
+                            confirmation_callback(*confirmation)
+                        except Exception:
+                            pass
+                        continue
                 switch = validate_character_request(line)
                 callback = getattr(self, "_on_character", None)
                 if switch and callback is not None:
@@ -685,6 +732,18 @@ class VisualVoiceFeed:
             "payload": {"text": answer[:MAX_GUI_RESULT_CHARS]},
         }, ensure_ascii=False, separators=(",", ":"))
         self._enqueue(line)
+
+    def publish_voice_confirmation(self, request_id: str, transcript: str) -> None:
+        """Show a pending confirmation; informational only, no approval."""
+        if (type(request_id) is not str or
+                _CONFIRM_ID.fullmatch(request_id) is None or
+                type(transcript) is not str):
+            return
+        self._enqueue(json.dumps({
+            "version": 1, "type": "voice.confirm.prompt",
+            "request_id": request_id,
+            "payload": {"text": transcript[:500]},
+        }, ensure_ascii=False, separators=(",", ":")))
 
     def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
         """One-way subtitle display, never executable input or approval."""
