@@ -4111,7 +4111,9 @@ try
             G102Line("prearm", "waiting_stability", false, true), out _) &&
            interrupted102.TransportEndedUnexpectedly().Phase == "stopped" &&
            interrupted102.Current.CameraMayBeActive &&
-           interrupted102.Current.Reason == "operator_stop",
+           interrupted102.Current.Reason == "operator_stop" &&
+           !interrupted102.TryConsume(
+             G102Line("off", "idle", false, false), out _),
         "Gesture interrupted transport freezes at STOPPED with camera uncertain, never falsely OFF");
     interrupted102.ResetAfterExplicitCleanup();
     Verify(interrupted102.Current.Phase == "off" &&
