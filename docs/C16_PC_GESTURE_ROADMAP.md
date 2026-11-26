@@ -182,3 +182,8 @@ Latest owner result confirms G5.1 24/24, G5 29/29 and read-only `observed: exact
 ### G5.2 mock acceptance and G6 Gesture transition — 2026-11-26
 
 Owner Windows G5 31/31, G5.1 27/27, G4 30/30, G3 16/16 = **104/104 tests OK**. G5.2 postwrite-only title fix accepted **for mock QA only**; no second live write or new automatic-postwrite success claim. Recovery branch `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126`. Next isolated G6 core: deterministic hand landmark → preview-only gesture intents; OFF by default, zero webcam input, PC Control and Gesture mutually exclusive, no native mouse injection or cloud AI. A separate, explicitly consented camera preview may follow only after synthetic QA.
+
+
+### G6 offline Gesture Intent Core launched (2026-11-26)
+
+Following owner **104/104 passing G5.2 mocks** (no second live writing), accepted checkpoint `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126`. On `feature/c16-gesture-g6-offline-intent-core`, added pure local preview-only 21-landmark gesture classifier, strict GESTURE lease / PC exclusion, pinch hold+cooldown+hysteresis, pointer smoothing/deadzone, loss/multi-hand reset, and 9-frame synthetic demo. **26 new mocked tests, owner QA pending.** No physical cursor or webcam control enabled, no provider/voice/avatar changes. Next G6.1 separately consented local MediaPipe/OpenCV camera preview (not yet implemented). [G6 owner QA](C16_GESTURE_G6_OFFLINE_INTENTS.md).
