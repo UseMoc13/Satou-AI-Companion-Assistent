@@ -1,3 +1,13 @@
+## C16-G6.1 — Owner Windows mock acceptance; Python venv setup repaired (2026-11-26)
+
+**Evidence:** owner executed G6.1 camera mocked unit tests: **30 run, 29 passed, 1 symlink-unavailable skipped**, 0 failures. G6 gesture offline regression **26/26 passed**, and nine-frame demo emitted 2 pinch click *previews* with **0 physical clicks**. The user attempted `py -3.11 -m venv workspace/.venv-gesture` and got `No suitable Python runtime found`; therefore no gesture venv existed and later `workspace/.venv-gesture/Scripts/python.exe` install/run commands failed at shell launch. Model download command completed without a visible error, but model size/contents remain unverified. **Real webcam tracking has not run**.
+
+**Checkpoint of exactly user-tested G6.1 code:** `checkpoint/c16-gesture-g6-1-mock-qa-20261126` (commit `797edfc`). This is **mock QA only**, not webcam/physical pointer acceptance. After that accepted snapshot, G6.1 branch was updated with `scripts/gesture_env_g6_1.py`: explicit offline `--probe`, opt-in isolated `--create-venv` (no pip), `--verify` (bounded import+model size check without camera). Added **18 offline helper tests** `test_c16_gesture_g6_1_env.py`, which are **PENDING Windows QA**. Package instructions now prefer an **already-installed 64-bit Python 3.9–3.14** rather than assuming Python 3.11, and MediaPipe **1.2.3** (Nov 11 2026 release) rather than previously restricted 0.10.x. Official [MediaPipe Python setup](https://developers.google.com/edge/mediapipe/solutions/setup_python) and [PyPI 1.2.3 wheels](https://pypi.org/project/mediapipe/1.2.3/) confirm support (compatible actual local interpreter still unobserved).
+
+**No auto webcam, model download, pip install, mouse/keyboard input, cloud communication or production Capri UI/voice routing has been enabled.** The setup helper is safely inspectable, and all install/network steps are manual. [Updated G6.1 QA and Windows setup](C16_GESTURE_G6_1_CAMERA_PREVIEW.md). Preserve existing local user backups/untracked files; do not remove a partial venv without review.
+
+---
+
 ## C16-G6.1 — Optional local MediaPipe webcam preview (2026-11-26; Windows QA pending)
 
 **Base:** G6 offline owner Windows **26/26 passing tests**, demo nine synthetic frames / two preview clicks / **zero physical clicks**. G1 current log contains 11 `ok` test lines and `Ran 11 tests` but not the final summary line; historical accepted G1 checkpoint remains preserved. Accepted G6 checkpoint: `checkpoint/c16-gesture-g6-offline-qa-20261126`.
