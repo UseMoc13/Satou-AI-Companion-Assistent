@@ -117,6 +117,7 @@ public sealed class AvatarForm : Form
     // user drafts or secrets to JSON. Clear on character identity change.
     private string? capriComposerDraft;
     private CapriAnswerBox? capriAnswerBox;
+    private CapriVoiceConfirmationPopup? capriVoiceConfirmation;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
     private bool capriHoverWasOnAvatar;
@@ -474,6 +475,7 @@ public sealed class AvatarForm : Form
             capriHoverBar?.Dispose();
             capriComposer?.Dispose();
             capriAnswerBox?.Dispose();
+            capriVoiceConfirmation?.Dispose();
             windowFollowTimer.Dispose();
             animation.Dispose();
             dock?.Dispose();
@@ -540,6 +542,31 @@ public sealed class AvatarForm : Form
             radialMenu?.Visible == true,
             categoryMenu?.Visible == true || emoteMenu?.Visible == true);
 
+    private void FollowCapriVoiceConfirmation()
+    {
+        if (capriVoiceConfirmation is not { Visible: true }) return;
+        capriVoiceConfirmation.Follow(HoverVisualBounds(),
+            Screen.FromControl(this).WorkingArea,
+            capriAnswerBox is { Visible: true } ? capriAnswerBox.Bounds
+                                                : Rectangle.Empty);
+    }
+
+    private void SendCapriVoiceConfirmation(string action, string text)
+    {
+        if (capriVoiceConfirmation is not { Visible: true } popup ||
+            pendingCharacterSwitch != null || !voiceReady)
+            return;
+        string ident = popup.PendingId;
+        if (!ident.StartsWith("confirm-", StringComparison.Ordinal) ||
+            ident.Length != 40) return;
+        var packet = JsonSerializer.Serialize(new {
+            version = 1, type = "voice.confirm.action", request_id = ident,
+            payload = new { action, text, character = "capri" }
+        });
+        if (!WriteGuiPacket(packet, 4096))
+            ShowSurfaceHint("Konfirmasi GUI tidak terhubung; gunakan F7/F8/F9.");
+    }
+
     private void FollowCapriAnswerBubble()
     {
         if (capriAnswerBox is not { Visible: true }) return;
@@ -551,6 +578,7 @@ public sealed class AvatarForm : Form
         capriAnswerBox.Follow(HoverVisualBounds(),
             Screen.FromControl(this).WorkingArea,
             ActiveCapriOverlayReservation());
+        FollowCapriVoiceConfirmation();
     }
 
     private void ShowRememberedCapriAnswer()
@@ -576,6 +604,7 @@ public sealed class AvatarForm : Form
 
     private void TickCapriHover()
     {
+        FollowCapriVoiceConfirmation();
         if (pendingMicRequestId != null &&
             Environment.TickCount64 - pendingMicRequestedAt >
                 CapriMicControlPolicy.PendingTimeoutMilliseconds)
@@ -4514,6 +4543,32 @@ public sealed class AvatarForm : Form
                         }));
                     continue;
                 }
+                if (packetType == "voice.confirm.prompt")
+                {
+                    if (!root.TryGetProperty("request_id", out var confirmationId) ||
+                        confirmationId.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("text", out var transcriptValue) ||
+                        transcriptValue.ValueKind != JsonValueKind.String)
+                        continue;
+                    string? ident = confirmationId.GetString();
+                    string? transcript = transcriptValue.GetString();
+                    if (ident == null || ident.Length != 40 ||
+                        !ident.StartsWith("confirm-", StringComparison.Ordinal) ||
+                        transcript == null || transcript.Length > 500)
+                        continue;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed || characterName != "Capri" ||
+                                pendingCharacterSwitch != null) return;
+                            capriVoiceConfirmation ??= new CapriVoiceConfirmationPopup(
+                                dockPrefs.Theme, SendCapriVoiceConfirmation);
+                            capriVoiceConfirmation.Present(ident, transcript,
+                                HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
+                                capriAnswerBox is { Visible: true }
+                                    ? capriAnswerBox.Bounds : Rectangle.Empty);
+                        }));
+                    continue;
+                }
                 if (packetType == "voice.ready")
                 {
                     if (!payload.TryGetProperty("ready", out var ready) ||
@@ -4601,6 +4656,8 @@ public sealed class AvatarForm : Form
                     if (voicePhase != value)
                         pendingMicRequestId = null;
                     voicePhase = value;
+                    if (previousVoicePhase == "confirming" && value != "confirming")
+                        capriVoiceConfirmation?.Dismiss();
                     capriHoverBar?.SetVoicePhase(value, phaseStartedAt);
                     if (value != "idle") { CancelHoldRest(); introStartedAt = -1; }
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
