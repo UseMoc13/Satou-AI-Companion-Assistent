@@ -4011,6 +4011,10 @@ internal sealed class SettingsForm : Form
         var feedback = TextLine("", 62);
         var statusLabel = TextLine("OFF · Kamera tidak aktif", 40, true);
         statusLabel.ForeColor = Accent;
+        panel.Controls.Add(TextLine(
+            "Audit setelah STOP: M! = Windows tolak gerak, R! = readback " +
+            "tidak cocok, A = koreksi kecil OS, T = pointer takeover, " +
+            "S! = scroll ditolak. Hanya hitungan; tanpa gambar/koordinat.", 82));
         var save = new Button {
             Text = "Simpan preferensi", Width = 170, Height = 34,
             FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground
