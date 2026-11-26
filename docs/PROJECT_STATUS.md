@@ -1,3 +1,15 @@
+## C16-G14.5 — Center mouse once at approved startup and keep cursor fixed during fist scrolling (2026-11-26; QA PENDING)
+
+**Latest gesture branch:** `feature/c16-g14-5-start-centered-wheel-only`; parent/rollback `feature/c16-g14-4-subpixel-smooth-easier-scroll`. Owner's added requirement: after **manual session approval and successful webcam startup**, move the real Windows cursor **once to the primary monitor center**, then prevent ✊ four-way scrolling from moving it. This is a G14 gesture session feature, **not automatic Capri application autostart**.
+
+**Implementation:** local `approved_session_center` checks GESTURE lease, G7 lock via caller, exact G14.5 approval via caller, F12, held physical mouse button, original cursor and last-moment manual takeover; it performs at most one `SetCursorPos` and verifies the new position. The G14 prearm baseline is created after centering, so the intentional first move is not misreported as takeover. Multi-monitor primary coordinates are read using Win32 `GetSystemMetrics(0/1)`; virtual-screen bounds are verified. No forced recenter during the gesture session or when a user takes over the mouse.
+
+**Scroll contract:** ✊ uses WHEEL/HWHEEL `SendInput` with `dx=dy=0`; scroll does not issue `cursor.move`. After a wheel event, the program rechecks takeover safety; a short `140ms` fist-to-move-only classification grace prevents one-frame recognition flicker from moving the pointer. 🖐️ open palm freezes immediately; sustained move-only hand poses can move cursor normally after transition. Previous G14.4 150ms neutral dwell, fractional pointer smoothing, ±240-unit wheel steps and 100-step bounded scroll remain unchanged. Hold LEFT/RIGHT release guards, F12, cloud=OFF unchanged.
+
+**Fresh typed consent:** `IZINKAN KONTROL GESTUR DESKTOP G14.5`; older G14.4 permission is denied. **New synthetic tests:** 23; cumulative target **615/615 across 33 offline suites**, **not yet executed on owner's Windows**. Webcam and real desktop acceptance pending; no fabricated success claims. See [G14.5 step-by-step QA](C16_G145_START_CENTER_WHEEL_POINTER_LOCK_QA.md), [G14.4 smoothing baseline](C16_G144_SUBPIXEL_CURSOR_SCROLL_QA.md), [G14.3 scroll baseline](C16_G143_FOUR_WAY_SCROLL_QA.md). Preserve local model, backup, venv, all untracked files.
+
+---
+
 ## C16-G14.4 — Subpixel cursor smoothing, accessible four-way scroll and 150 ms arming (2026-11-26; OWNER WINDOWS QA PENDING)
 
 **Latest active gesture branch:** `feature/c16-g14-4-subpixel-smooth-easier-scroll` (parent/rollback `feature/c16-g14-3-four-way-scroll-low-latency`). The owner described G14.3 behavior as broadly correct, but reported that **slow hand movement still produced a jerky cursor**, ✊ four-direction scrolling was **difficult to trigger and moved content too little**, and asked to shorten neutral rearming from **170 ms to exactly 150 ms**. No G14.3 `575/575` Windows offline QA transcript was supplied with this feedback; do not infer a pass.
