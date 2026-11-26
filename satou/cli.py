@@ -62,6 +62,11 @@ def handle_command(command: str, ai: Assistant) -> bool:
         for line in fallback_status_lines():
             print(line)
         return True
+    if command == "/s16-runtime-audit":
+        from satou.core.provider_runtime_adapter_s16 import runtime_status_lines
+        for line in runtime_status_lines():
+            print(line)
+        return True
     if command in {'/quit', '/exit'}:
         return False
     if not getattr(s, "assistant_enabled", True):
@@ -77,6 +82,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /s16-readiness (audit lokal, tidak mengganti model atau mengirim data),')
         print('         /s16-route-audit (kontrak offline asal data dan izin cloud),')
         print('         /s16-fallback-audit (simulasi offline 429/timeout/no-key),')
+        print('         /s16-runtime-audit (status adaptor mock A4, tanpa aktivasi),')
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
