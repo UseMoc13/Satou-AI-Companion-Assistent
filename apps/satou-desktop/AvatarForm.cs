@@ -58,6 +58,21 @@ public sealed class AvatarForm : Form
         try {
             SetWindowPos(Handle, HwndTopmost, 0, 0, 0, 0,
                 SwpNoMoveNoSizeNoActivate);
+            // Dock's own TopMost may make it jump over a *seated* Capri
+            // when the user clicks it or the hover toolbar disappears.
+            // Reposition ONLY our own topmost dock just behind Capri's HWND.
+            // Never toggle the dock's saved TopMost preference or activate
+            // either window. Non-topmost dock needs no intervention.
+            if (packId == "capri-desktop" &&
+                dock is { Visible: true, IsDisposed: false,
+                          IsHandleCreated: true, TopMost: true } &&
+                CompanionScenePolicy.CapriSeatAboveDock(
+                    true, sceneSeated, Visible && Opacity > 0.1,
+                    HoverVisualBounds(), dock.Bounds))
+            {
+                SetWindowPos(dock.Handle, Handle, 0, 0, 0, 0,
+                    SwpNoMoveNoSizeNoActivate);
+            }
             // WinForms TopMost=true alone does not determine order *within*
             // the topmost band. After the dock/hover toolbar takes focus,
             // reassert the dependent Capri surfaces in display order:
@@ -775,9 +790,15 @@ public sealed class AvatarForm : Form
         {
             capriHoverLastAt = now;
             if (capriHoverBar == null || capriHoverBar.IsDisposed)
+            {
                 capriHoverBar = new CapriHoverBar(
                     OpenChatPanel, OpenAllChatPanel, ToggleCapriMicrophone,
                     dockPrefs.Theme);
+                // Hidden hover windows must not be needed to keep Capri in
+                // front. Repair immediately on both Show and Hide.
+                capriHoverBar.VisibleChanged += (_, _) =>
+                    EnsureTopmost(force: true);
+            }
             capriHoverBar.SetVoicePhase(voicePhase, phaseStartedAt);
             capriHoverBar.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
             if (!capriHoverBar.Visible)
