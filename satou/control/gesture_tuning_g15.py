@@ -73,6 +73,6 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
-        ) if all(arg in ("0", "1") for arg in args[6:]) else None
+        ) if all(arg in ("0", "1") for arg in args[6:9]) else None
     except (ValueError, TypeError, AttributeError):
         return None
