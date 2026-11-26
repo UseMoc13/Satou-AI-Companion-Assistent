@@ -1,0 +1,290 @@
+"""C16 G14: explicitly approved local full-desktop three-gesture trial.
+
+FIST = LEFT button held (drag), INDEX_ONLY = one LEFT click after hover,
+PEACE = one RIGHT click after hover, all other poses = NO interaction.
+Only the three valid poses can move the cursor. F12, real mouse takeover,
+window close, ESC/Q, camera/lease errors and a 10-minute hard backup stop
+the experiment; a held left button is released during ALL shutdown paths.
+Never launched from companion cloud, status polling, chat, docks or startup.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import importlib
+from pathlib import Path
+import sys
+import time
+
+from satou.control.exclusive_modes_c16 import (
+    ControlMode, ExclusiveControl, NextStep,
+)
+from satou.control.desktop_input_lock_g7 import (
+    InputLockDenied, run_with_input_lock,
+)
+from satou.control.gesture_camera_g6_1 import (
+    MODEL_RELATIVE, _model_ready, _hand_points,
+)
+from satou.control.gesture_finger_states_g12 import classify_fingers, UNKNOWN
+from satou.control.gesture_finger_skeleton_g123 import FingerSkeletonPreview
+from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
+from satou.control.gesture_three_modes_g14 import (
+    ThreeGestureGate, MAX_FRAMES, MAX_SESSION_MS, SPEEDS,
+)
+from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
+from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
+from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
+
+APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14"
+WINDOW_TITLE = "CAPRI G14 - FULL DESKTOP - F12 STOP"
+MAX_FAILED_READS = 3
+
+
+@dataclass(frozen=True)
+class G14Result:
+    status: str
+    reason: str
+    frames: int = 0
+    moves: int = 0
+    left_clicks: int = 0
+    right_clicks: int = 0
+    drags: int = 0
+
+
+def run_g14(*, control, lease, approved: bool = False,
+            speed: str = "fast", model_path: Path | None = None,
+            cv2_module=None, mp_module=None, cursor_factory=None,
+            clock=time.monotonic) -> G14Result:
+    _require_gesture(control, lease)
+    if approved is not True:
+        return G14Result("blocked", "explicit_approval_required")
+    if type(speed) is not str or speed not in SPEEDS:
+        return G14Result("blocked", "invalid_speed_profile")
+    model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
+    if not isinstance(model, Path) or not _model_ready(model):
+        return G14Result("blocked", "model_missing_or_invalid")
+    try:
+        cv2 = cv2_module if cv2_module is not None else importlib.import_module("cv2")
+        mp = mp_module if mp_module is not None else importlib.import_module("mediapipe")
+    except (ImportError, ModuleNotFoundError, OSError):
+        return G14Result("blocked", "dependencies_unavailable")
+
+    frames = 0
+    cap = None
+    gate = None
+    window_created = False
+    reason = "frame_limit"
+    skeleton = FingerSkeletonPreview()
+    try:
+        options = mp.tasks.vision.HandLandmarkerOptions(
+            base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
+            running_mode=mp.tasks.vision.RunningMode.VIDEO,
+            num_hands=2)
+        with mp.tasks.vision.HandLandmarker.create_from_options(options) as tracker:
+            _require_gesture(control, lease)
+            backend = (getattr(cv2, "CAP_DSHOW", 0) if sys.platform == "win32"
+                       else getattr(cv2, "CAP_ANY", 0))
+            cap = cv2.VideoCapture(0, backend)
+            if not cap.isOpened():
+                reason = "camera_unavailable"
+            else:
+                cursor = (GestureWindowsCursor() if cursor_factory is None
+                          else cursor_factory())
+                bounds = cursor.bounds()
+                if not isinstance(bounds, ScreenRect):
+                    reason = "screen_unavailable"
+                else:
+                    prearm = CursorPrearmStability(bounds)
+                    start = clock()
+                    last_ts = -1
+                    failed = 0
+                    while frames < MAX_FRAMES:
+                        _require_gesture(control, lease)
+                        if cursor.f12_pressed():
+                            reason = "emergency_f12"
+                            break
+                        if cursor.buttons_pressed():
+                            reason = "mouse_button_held"
+                            break
+                        now = clock()
+                        if now < start:
+                            reason = "clock_invalid"
+                            break
+                        if (now - start) * 1000 >= MAX_SESSION_MS:
+                            reason = "session_limit"
+                            break
+                        ok, frame = cap.read()
+                        if not ok or frame is None:
+                            failed += 1
+                            if failed >= MAX_FAILED_READS:
+                                reason = "camera_read_failed"
+                                break
+                            continue
+                        failed = 0
+                        ts = int((now - start) * 1000)
+                        if ts <= last_ts:
+                            ts = last_ts + 1
+                        last_ts = ts
+                        flipped = cv2.flip(frame, 1)
+                        frames += 1
+                        state = "prearm"
+                        pose_label = "NEUTRAL"
+                        hand = None
+                        pattern = UNKNOWN
+                        if gate is None:
+                            ob = prearm.observe(
+                                cursor.position(), ts,
+                                f12=cursor.f12_pressed(),
+                                buttons_held=cursor.buttons_pressed())
+                            if ob.state == "stopped":
+                                reason = ob.reason
+                                break
+                            if ob.state == "ready":
+                                gate = ThreeGestureGate(
+                                    bounds, cursor, speed=speed)
+                                state = "neutral_to_arm"
+                        else:
+                            rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
+                            image = mp.Image(
+                                image_format=mp.ImageFormat.SRGB, data=rgb)
+                            hands = _hand_points(
+                                tracker.detect_for_video(image, ts))
+                            if len(hands) == 1:
+                                hand = hands[0]
+                                pattern = classify_fingers(hand)
+                            else:
+                                hand = None
+                            decision = gate.tick(
+                                hand, pattern, ts, control=control, lease=lease)
+                            state = decision.reason
+                            pose_label = decision.pose
+                            if decision.state == "stopped":
+                                reason = decision.reason
+                                break
+                            skeleton.draw(cv2, flipped, hands, pattern)
+
+                        cv2.putText(
+                            flipped, "G14 FULL DESKTOP - F12 STOP",
+                            (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
+                            (0, 255, 255), 2)
+                        cv2.putText(
+                            flipped, "FIST DRAG | INDEX LEFT | PEACE RIGHT",
+                            (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
+                            (0, 255, 0), 1)
+                        cv2.putText(
+                            flipped, "OTHER POSES = NO INTERACTION",
+                            (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
+                            (255, 255, 255), 1)
+                        cv2.putText(
+                            flipped, f"State: {state} / {pose_label}",
+                            (12, 108), cv2.FONT_HERSHEY_SIMPLEX, .48,
+                            (255, 255, 255), 1)
+                        if gate is not None:
+                            cv2.putText(
+                                flipped, f"Speed {speed} | Moves {gate.moves} "
+                                f"L {gate.left_clicks} R {gate.right_clicks} "
+                                f"Drags {gate.drags}",
+                                (12, 138), cv2.FONT_HERSHEY_SIMPLEX, .43,
+                                (0, 255, 255), 1)
+                            cv2.putText(
+                                flipped, pattern.preview_text(),
+                                (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
+                                (0, 255, 0), 1)
+                        cv2.imshow(WINDOW_TITLE, flipped)
+                        window_created = True
+                        key = cv2.waitKey(1) & 0xFF
+                        if key in (27, ord("q"), ord("Q")):
+                            reason = "user_stop"
+                            break
+                        if hasattr(cv2, "getWindowProperty"):
+                            if cv2.getWindowProperty(
+                                    WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
+                                reason = "window_closed"
+                                break
+    except PermissionError:
+        reason = "lease_revoked"
+    except KeyboardInterrupt:
+        reason = "console_interrupt"
+    except Exception:
+        # Never expose device stack traces, image frames or personal data.
+        reason = "session_runtime_failed"
+    finally:
+        if gate is not None and gate.stop() is False:
+            reason = "drag_release_failed"
+        skeleton.reset()
+        if cap is not None:
+            try:
+                cap.release()
+            except Exception:
+                reason = "camera_release_failed"
+        if window_created:
+            try:
+                cv2.destroyWindow(WINDOW_TITLE)
+            except Exception:
+                reason = "preview_cleanup_failed"
+
+    return G14Result(
+        "stopped", reason, frames,
+        0 if gate is None else gate.moves,
+        0 if gate is None else gate.left_clicks,
+        0 if gate is None else gate.right_clicks,
+        0 if gate is None else gate.drags)
+
+
+def main(argv=None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    profiles = {
+        ("--three-gesture-fast",): "fast",
+        ("--three-gesture-balanced",): "balanced",
+    }
+    speed = profiles.get(tuple(args))
+    if speed is None:
+        print("Usage: python -m satou.control.gesture_runtime_g14 "
+              "[--three-gesture-fast | --three-gesture-balanced]")
+        print("[C16-G14] Camera=OFF; desktop input=OFF.")
+        return 2
+    print("[C16-G14] PERINGATAN: aksi NYATA terhadap Windows.")
+    print("[C16-G14] FIST=drag, INDEX_ONLY=klik kiri, PEACE=klik kanan.")
+    print("[C16-G14] Pose lain=tidak ada movement/aksi. "
+          "Pose netral minimal 280ms untuk arming.")
+    print("[C16-G14] Gerak RELATIF seluruh virtual desktop; "
+          "fast lebih cepat, balanced lebih lambat; 10 menit hard cap.")
+    print("[C16-G14] F12, ESC/Q, tutup kamera, mouse fisik = STOP.")
+    print("[C16-G14] Drag akan dilepas saat gestur berubah atau sesi ditutup.")
+    print("[C16-G14] Tidak ada klik ganda, scroll, keyboard atau cloud.")
+    print("[C16-G14] Hindari Explorer/file penting saat uji pertama.")
+    try:
+        answer = input(f"Ketik {APPROVAL} untuk SATU sesi: ")
+    except (EOFError, KeyboardInterrupt):
+        print("[C16-G14] Dibatalkan; camera=OFF; input=OFF.")
+        return 1
+    if answer != APPROVAL:
+        print("[C16-G14] Izin salah; camera=OFF; input=OFF.")
+        return 1
+
+    def one_session():
+        owner = ExclusiveControl()
+        owner.request(ControlMode.GESTURE)
+        lease = owner.acknowledge_started(ControlMode.GESTURE)
+        try:
+            return run_g14(
+                control=owner, lease=lease, approved=True, speed=speed)
+        finally:
+            if owner.fail_closed() is NextStep.STOP_OLD:
+                owner.acknowledge_stopped(ControlMode.GESTURE)
+
+    try:
+        result = run_with_input_lock(one_session)
+    except InputLockDenied:
+        print("[C16-G14] blocked: desktop_input_busy_or_unavailable; "
+              "camera=OFF; input=OFF.")
+        return 1
+    print(f"[C16-G14] stopped: {result.reason}; frames={result.frames}; "
+          f"moves={result.moves}; left={result.left_clicks}; "
+          f"right={result.right_clicks}; drags={result.drags}; cloud=OFF.")
+    return 0 if result.reason in (
+        "emergency_f12", "user_stop", "window_closed",
+        "session_limit", "frame_limit", "manual_pointer_takeover") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
