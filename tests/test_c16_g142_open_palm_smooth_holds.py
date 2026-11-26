@@ -234,7 +234,7 @@ class G142PalmAndApprovalTests(unittest.TestCase):
         self.assertTrue(thumb_inside_palm(hand()))
 
     def test_previous_approval_does_not_grant_held_clicks(self):
-        self.assertEqual(APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14.2")
+        self.assertEqual(APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14.4")
         with patch("builtins.input",
                    return_value="IZINKAN KONTROL GESTUR DESKTOP G14.1"), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock"
