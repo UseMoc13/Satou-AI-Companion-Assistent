@@ -188,6 +188,22 @@ internal sealed class CapriAnswerBox : Form
         }
     }
 
+    // C6.8.2: temporary voice-review use of the SAME accepted bubble.
+    // Full review is expanded for readability, never written to Chat history.
+    // Normal answer geometry remains unchanged outside review mode.
+    internal void ApplyVoiceReview(string dialogue, int autoHideSeconds)
+    {
+        ApplyAnswer(dialogue, false, false, autoHideSeconds);
+        expanded = true;
+        Reflow();
+    }
+
+    internal void FinishVoiceReview()
+    {
+        expanded = false;
+        Reflow();
+    }
+
     // A connected corner tab overlaps the body edge, unlike C5.4's
     // floating button with a fully transparent strip below the bubble.
     private Rectangle ExpandTabBounds()
