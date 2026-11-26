@@ -18,19 +18,21 @@ internal static class CapriVoiceConfirmationPlacement
             Math.Clamp(x, work.Left, Math.Max(work.Left, work.Right - size.Width)),
             Math.Clamp(top, work.Top, Math.Max(work.Top, work.Bottom - size.Height)),
             size.Width, size.Height);
-        // Prefer the side with more space. Never cover the existing bubble.
+        // Prefer the nearby flank. Bubble and Capri's visible body remain
+        // protected, but the owner explicitly permits action buttons ON TOP
+        // of the dock: dock overlap must never move this menu far away.
+        _ = dock; // Kept for existing callers; not a placement obstacle.
         Rectangle left = Fit(xLeft, y), right = Fit(xRight, y);
         bool leftFits = xLeft >= work.Left, rightFits = xRight + size.Width <= work.Right;
         Rectangle chosen = rightFits && !leftFits
             ? right : leftFits ? left : right;
         bool Clear(Rectangle rectangle) =>
             !rectangle.IntersectsWith(avatar) &&
-            (bubble.IsEmpty || !rectangle.IntersectsWith(bubble)) &&
-            (dock.IsEmpty || !rectangle.IntersectsWith(dock));
+            (bubble.IsEmpty || !rectangle.IntersectsWith(bubble));
         if (Clear(chosen)) return chosen.Location;
         // User rule: if the preferred avatar side hits the speech bubble,
         // place the four actions BELOW the bubble before trying another side.
-        // If the dock blocks the fallback, use the available above position.
+        // Dock overlap is allowed; only avatar/bubble collisions are avoided.
         if (!bubble.IsEmpty && chosen.IntersectsWith(bubble))
         {
             // Try the avatar's flanks at the bubble-bottom height first.
@@ -52,11 +54,8 @@ internal static class CapriVoiceConfirmationPlacement
         Rectangle opposite = chosen == left ? right : left;
         bool oppositeFits = chosen == left ? rightFits : leftFits;
         if (oppositeFits && Clear(opposite)) return opposite.Location;
-        // Search nearby safe rows before the final bounded fallback. A dock
-        // can occupy the entire preferred flank below the bubble, so simply
-        // returning 'chosen' would put all four buttons behind that dock.
-        // Candidate order keeps actions near the avatar and avoids jumping
-        // to the opposite monitor edge unless no nearby slot is available.
+        // Search nearby safe rows when both flanks collide with Capri or
+        // bubble; the dock is never an obstacle for this active UI.
         int[] xs = { xLeft, xRight,
             avatar.Left + (avatar.Width - size.Width) / 2,
             bubble.IsEmpty ? avatar.Left : bubble.Left,
@@ -65,9 +64,8 @@ internal static class CapriVoiceConfirmationPlacement
             bubble.IsEmpty ? avatar.Bottom + 6 : bubble.Bottom + 6,
             bubble.IsEmpty ? avatar.Top - size.Height - 6 :
                              bubble.Top - size.Height - 6,
-            dock.IsEmpty ? avatar.Top - size.Height - 6 :
-                           dock.Top - size.Height - 6,
-            dock.IsEmpty ? avatar.Bottom + 6 : dock.Bottom + 6,
+            avatar.Top - size.Height - 6,
+            avatar.Bottom + 6,
             work.Top, work.Bottom - size.Height };
         Rectangle? best = null;
         long bestDistance = long.MaxValue;
