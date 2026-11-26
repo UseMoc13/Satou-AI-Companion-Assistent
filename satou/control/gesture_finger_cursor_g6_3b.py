@@ -1,0 +1,247 @@
+"""C16-G6.3B: EXPLICIT local webcam -> bounded REAL cursor MOVE-ONLY trial.
+
+This is a separately authorized experimental command, not an automatic
+Capri feature. No mouse button, drag, keyboard injection, screenshot,
+clipboard, persistent file recording, memory or cloud path.
+
+Camera and Win32 are accessed ONLY after exact CLI consent, and only for an
+isolated short session. F12 is polled each frame; ESC/Q/close also stop.
+The process-local GESTURE lease does not synchronize unrelated PC agents.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+import importlib
+import sys
+import time
+
+from satou.control.exclusive_modes_c16 import (
+    ControlLease, ControlMode, ExclusiveControl, NextStep,
+)
+from satou.control.gesture_camera_g6_1 import (
+    MODEL_RELATIVE, _model_ready, _hand_points,
+)
+from satou.control.gesture_cursor_smoke_g6_3a import WindowsCursor
+from satou.control.gesture_intent_g6 import GestureIntentPreview
+from satou.control.gesture_pointer_mapping_g6_2 import (
+    PixelPreview, ScreenRect, map_pointer_preview,
+)
+from satou.control.gesture_finger_move_gate_g6_3b import (
+    FingerMoveGate, _require_gesture, MAX_FRAMES, MAX_SESSION_MS,
+)
+
+APPROVAL = "IZINKAN KAMERA DAN KURSOR G6.3B"
+WINDOW_TITLE = "CAPRI G6.3B - REAL CURSOR MOVE ONLY - F12 STOP"
+MAX_FAILED_READS = 3
+
+
+@dataclass(frozen=True)
+class FingerSessionResult:
+    status: str
+    reason: str
+    frames: int = 0
+    moves: int = 0
+
+
+class FingerWindowsCursor(WindowsCursor):
+    """Only check physical buttons; NEVER send button events."""
+
+    def buttons_pressed(self) -> bool:
+        return any(bool(self._api.GetAsyncKeyState(key) & 0x8000)
+                   for key in (0x01, 0x02, 0x04))  # Left/right/middle.
+
+
+def run_finger_session(*, control: ExclusiveControl,
+                       lease: ControlLease, approved: bool = False,
+                       model_path: Path | None = None,
+                       cv2_module=None, mp_module=None,
+                       cursor_factory=None,
+                       clock=time.monotonic) -> FingerSessionResult:
+    """Camera frames drive at most 12px/frame and 120px from cursor start.
+
+    On camera tracking loss, pinch or middle-hand state, cursor never moves.
+    Stop on F12, physical button, manual pointer takeover, time/frame/move cap,
+    revoked GESTURE lease, camera failure, ESC/Q, or closed preview.
+    """
+    _require_gesture(control, lease)
+    if approved is not True:
+        return FingerSessionResult("blocked", "explicit_approval_required")
+    model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
+    if not isinstance(model, Path) or not _model_ready(model):
+        return FingerSessionResult("blocked", "model_missing_or_invalid")
+    try:
+        cv2 = cv2_module if cv2_module is not None else importlib.import_module("cv2")
+        mp = mp_module if mp_module is not None else importlib.import_module("mediapipe")
+    except (ImportError, ModuleNotFoundError, OSError):
+        return FingerSessionResult("blocked", "dependencies_unavailable")
+
+    cap = None
+    window_created = False
+    gesture = GestureIntentPreview()
+    gate = None
+    frames = 0
+    reason = "session_limit"
+    try:
+        options = mp.tasks.vision.HandLandmarkerOptions(
+            base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
+            running_mode=mp.tasks.vision.RunningMode.VIDEO,
+            num_hands=2)
+        with mp.tasks.vision.HandLandmarker.create_from_options(options) as tracker:
+            _require_gesture(control, lease)
+            backend = getattr(cv2, "CAP_DSHOW", 0) if sys.platform == "win32" else getattr(cv2, "CAP_ANY", 0)
+            cap = cv2.VideoCapture(0, backend)
+            if not cap.isOpened():
+                return FingerSessionResult("blocked", "camera_unavailable")
+            _require_gesture(control, lease)
+            cursor = (FingerWindowsCursor() if cursor_factory is None
+                      else cursor_factory())
+            bounds = cursor.bounds()
+            if not isinstance(bounds, ScreenRect):
+                return FingerSessionResult("blocked", "screen_unavailable")
+            gate = FingerMoveGate(bounds, cursor.position())
+            start = clock()
+            last_ts = -1
+            failed_reads = 0
+            while frames < MAX_FRAMES:
+                _require_gesture(control, lease)
+                # Stop checks even if there is no detected hand. Tracking
+                # and UI events are still processed only in this one loop.
+                if cursor.f12_pressed():
+                    reason = "emergency_f12"
+                    break
+                if cursor.buttons_pressed():
+                    reason = "mouse_button_held"
+                    break
+                now = clock()
+                if now < start:
+                    reason = "clock_invalid"
+                    break
+                if (now - start) * 1000 >= MAX_SESSION_MS:
+                    reason = "session_limit"
+                    break
+                ok, frame = cap.read()
+                if not ok or frame is None:
+                    failed_reads += 1
+                    gesture.reset()
+                    if failed_reads >= MAX_FAILED_READS:
+                        reason = "camera_read_failed"
+                        break
+                    continue
+                failed_reads = 0
+
+                ts = int((now - start) * 1000)
+                if ts <= last_ts:
+                    ts = last_ts + 1
+                last_ts = ts
+                flipped = cv2.flip(frame, 1)
+                rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
+                picture = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+                hands = _hand_points(tracker.detect_for_video(picture, ts))
+                preview = gesture.evaluate(hands, ts, control=control, lease=lease)
+
+                # A *genuinely OPEN hand* alone can cause movement. A first
+                # pinch, partial pinch/hysteresis and click preview are inert.
+                if preview.kind == "move_preview" and preview.reason == "open":
+                    mapped = map_pointer_preview(preview, bounds, control=control,
+                                                 lease=lease)
+                elif preview.kind in ("paused", "blocked"):
+                    mapped = PixelPreview("paused", "tracking_lost")
+                else:
+                    mapped = PixelPreview("paused", "gesture_not_open")
+
+                decision = gate.evaluate(mapped, ts, cursor=cursor,
+                                         owner=control, lease=lease)
+                frames += 1
+                if decision.status == "stopped":
+                    reason = decision.reason
+                    break
+
+                # Visible LOCAL indicator: movement is real, clicks are OFF.
+                cv2.putText(flipped, "REAL CURSOR MOVE - NO CLICKS",
+                            (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                            (0, 0, 255), 2)
+                cv2.putText(flipped, "F12 / ESC / Q = STOP",
+                            (12, 54), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                            (0, 255, 255), 2)
+                cv2.putText(flipped, "Motion: " + decision.status,
+                            (12, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                            (255, 255, 255), 1)
+                cv2.imshow(WINDOW_TITLE, flipped)
+                window_created = True
+                key = cv2.waitKey(1) & 0xFF
+                if key in (27, ord("q"), ord("Q")):
+                    reason = "user_stop"
+                    break
+                if hasattr(cv2, "getWindowProperty"):
+                    if cv2.getWindowProperty(
+                            WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
+                        reason = "window_closed"
+                        break
+            return FingerSessionResult("stopped", reason, frames,
+                                       0 if gate is None else gate.moves)
+    except PermissionError:
+        return FingerSessionResult("stopped", "lease_revoked", frames,
+                                   0 if gate is None else gate.moves)
+    except KeyboardInterrupt:
+        return FingerSessionResult("stopped", "console_interrupt", frames,
+                                   0 if gate is None else gate.moves)
+    except Exception:
+        # Do not print device exceptions, RGB frames, landmarks, screen coords,
+        # window titles, paths or other user-specific hardware details.
+        return FingerSessionResult("stopped", "session_runtime_failed", frames,
+                                   0 if gate is None else gate.moves)
+    finally:
+        gesture.reset()
+        if gate is not None:
+            gate.stop()
+        if cap is not None:
+            try:
+                cap.release()
+            except Exception:
+                pass
+        if window_created:
+            try:
+                cv2.destroyWindow(WINDOW_TITLE)
+            except Exception:
+                pass
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if args != ["--finger-move"]:
+        print("Usage: python -m satou.control.gesture_finger_cursor_g6_3b --finger-move")
+        print("[C16-G6.3B] Webcam and Windows cursor remain OFF.")
+        return 2
+    print("[C16-G6.3B] PERINGATAN: webcam AKTIF + jari MENGGERAKKAN KURSOR WINDOWS NYATA")
+    print("[C16-G6.3B] 12 detik / 160 frame / 45 gerakan; max 12px/frame, 120px dari awal.")
+    print("[C16-G6.3B] HANYA gerakan telunjuk ketika tangan terbuka; cubitan TIDAK mengklik.")
+    print("[C16-G6.3B] F12, ESC/Q atau geser mouse manual untuk STOP; jangan tahan tombol mouse.")
+    print("[C16-G6.3B] Tutup proses PC Control lain sebelum eksperimen ini; proses belum terkunci global.")
+    print("[C16-G6.3B] Hanya pemrosesan lokal, tidak menyimpan frame/kontak cloud.")
+    try:
+        approval = input("Ketik IZINKAN KAMERA DAN KURSOR G6.3B untuk satu sesi: ")
+    except (KeyboardInterrupt, EOFError):
+        print("[C16-G6.3B] Dibatalkan; camera=OFF; mouse=OFF.")
+        return 1
+    if approval != APPROVAL:
+        print("[C16-G6.3B] Dibatalkan; camera=OFF; mouse=OFF.")
+        return 1
+
+    owner = ExclusiveControl()
+    owner.request(ControlMode.GESTURE)
+    lease = owner.acknowledge_started(ControlMode.GESTURE)
+    try:
+        result = run_finger_session(control=owner, lease=lease, approved=True)
+    finally:
+        if owner.fail_closed() is NextStep.STOP_OLD:
+            owner.acknowledge_stopped(ControlMode.GESTURE)
+    print(f"[C16-G6.3B] {result.status}: {result.reason}; "
+          f"frames={result.frames}; cursor_moves={result.moves}; clicks=0; cloud=OFF.")
+    return 0 if result.reason in (
+        "user_stop", "window_closed", "session_limit", "move_limit",
+        "frame_limit", "emergency_f12", "manual_pointer_takeover") else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
