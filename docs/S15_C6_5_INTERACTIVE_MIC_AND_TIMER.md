@@ -19,7 +19,7 @@ This stage implements the requested **end-to-end local GUI Mic control** rather 
 - **Recording only:** toolbar temporarily widens from **126×38 → 178×38 px** and reveals a small **00:00** clock on the **right of Mic**. The clock uses Segoe UI 8pt, the dock's neon accent color, and increments using the monotonic Windows tick counter from the **confirmed recording phase** (not from request time). When recording ends, the timer disappears and the bar returns to 126×38. The active mic icon is highlighted. The user can click the Mic again to stop.
 - For a recording **started by the GUI Mic button**, a configured recording-time Chat auto-open is **deferred until recording ends** so the toolbar timer remains visible during capture. Normal **keyboard F9 auto-open behavior is unchanged**. Active Settings, radial menus and explicit All Chat continue to take display priority, so the timer strip is not allowed to obscure those panels. After capture, existing Chat/All Chat and the rest of the voice flow continue normally.
 - The toolbar remains near the avatar while recording even if the pointer moves away; its geometry remains constrained to the current monitor's work area via the existing `CapriChatPlacement.Hover`.
-- The UI blocks repeated pending clicks; a response timeout never triggers an automatic retry. The Python owner validates readiness, character identity, pending transcripts/confirmation, and idle/recording state again before touching audio. If the mic device fails, the engine reports a bounded error and stays alive. Audio, API keys, transcripts, screen and tool data are **never included** in control packets or clock data.
+- The UI blocks repeated pending clicks **and ignores accidental second clicks within 650ms even after a fast acknowledgment**; a response timeout never triggers an automatic retry. The Python owner validates readiness, character identity, pending transcripts/confirmation, and idle/recording state again before touching audio. If the mic device fails, the engine reports a bounded error and stays alive. Audio, API keys, transcripts, screen and tool data are **never included** in control packets or clock data.
 
 ### Files changed
 
@@ -63,7 +63,7 @@ git status --short --branch
 git fetch origin
 git switch --track origin/feature/s15-c6-5-mic-voice-bridge-timer
 
-python -m unittest tests.test_s15_c6_5_mic_voice_bridge -v
+python -m unittest discover -s tests -p "test_s15_c6_5_mic_voice_bridge.py" -v
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 python main.py --voice --avatar --character capri
@@ -73,7 +73,7 @@ python main.py --voice --avatar --character capri
 2. Once F9 voice is ready, click **Mic once**. Verify Python reports the same recording as F9. Only after `voice.phase=recording`, a small **00:00** label appears just **to the right of the Mic icon**; wait 3+ seconds to verify it advances. No separate recorder, taskbar flashing, synthetic keyboard input or network action.
 3. Click **Mic again**. The timer disappears and the bar returns to 126px; Python processes the recorded input using existing STT/confirmation rules. Audio quality is unchanged. If the sound input is too short, the same F9 minimum-duration rule still applies.
 4. Record using the **F9 keyboard** instead of the UI. With hover visible, the timer must still follow the authoritative voice phase. End with F9; ESC during recording discards the audio and stops the timer. F8/F7 confirmation remains in terminal and cannot be sent by the GUI.
-5. During recording try double-clicking Mic; the in-flight guard must prevent two start/stop commands for the same click burst. When Python is Processing/Speaking/Confirming, clicking must not start another recorder. While switching characters the button must be disabled. Verify errors never falsely start the timer.
+5. During recording try double-clicking Mic; the in-flight guard and 650ms debounce must prevent two start/stop commands for the same click burst. When Python is Processing/Speaking/Confirming, clicking must not start another recorder. While switching characters the button must be disabled. Verify errors never falsely start the timer.
 6. Test **VoiceOpenMode=recording** from Chat Settings: a recording started through the GUI Mic should show the timer until capture ends; then Chat auto-open may proceed. Keyboard F9 retains the user's previous auto-open behavior.
 7. Verify clock/readability and non-overlap near right/left monitor edges and the taskbar, with Capricorn and Cyberchip themes, DPI 100%/150% if available. Open Settings or All Chat while recording; existing active-panel priority still applies.
 8. Recheck C5.7 bubble (spacing, text justify, tail and expand), C6.2.2 resize regression, C6.3 scrolling, C6.4 KAMU/CAPRI pairs and tool confirmation safety.
