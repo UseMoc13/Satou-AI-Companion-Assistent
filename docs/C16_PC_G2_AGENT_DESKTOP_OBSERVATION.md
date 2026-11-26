@@ -3,7 +3,21 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-pc-g2-agent-desktop-observe`
 **Parent/accepted checkpoint:** `checkpoint/c16-pc-g1-qa-20261126`
-**Status:** first owner Windows run **13/14 passed, 1 failed (Gesture lease accepted)**. The PC-only authorization check is now patched and 2 additional regression tests have been added; **16/16 rerun is PENDING**. Real Agent Desktop observation is blocked until the tool is installed and separately validated.
+**Status:** **G2 read-only Windows QA accepted on 2026-11-26**: 16/16 fixed tests pass, Agent Desktop 1.3.1 installed, Notepad open → 1 window and 75 UI refs. Earlier failure and absent-Notepad negative test are documented below. Real PC input remains disabled.
+
+## Owner acceptance — 2026-11-26 (G2 scope only)
+
+**Windows evidence after the PC-lease fix:** `python -m unittest discover -s tests -p "test_c16_pc_g2_agent_desktop_observer.py" -v` ran **16 tests; OK** (0 failures). Confirmed installation: Node **v24.18.1**, npm **11.16.0**, `agent-desktop` **1.3.1**, JSON protocol **2.6**, Windows x86_64, `status.ok=true`, UIA accessibility **granted**, `automation/screen_recording=not_required`. Capri read-only probe returned `read_only_ok`. npm emitted a `postinstall` allow-scripts warning; despite it, CLI `version` and `status` worked. Do not claim native postinstall optimization has been approved.
+
+**Notepad deliberately absent:** `--notepad-windows` completed `read_only_ok` with **count=0**; `--notepad-snapshot` returned `command_failed` because there was no matching Notepad UI. **This is an expected negative observation, not a successful snapshot.**
+
+**Notepad explicitly open:** `--notepad-windows` completed `read_only_ok` with **count=1**; `--notepad-snapshot` completed `read_only_ok` with **ref_count=75**. Each observation had the explicit one-time `SETUJU` confirmation. This proves Notepad-scoped read-only UIA access on the owner's Windows, not correct target selection for future actions and not safety of mutations.
+
+**Carry-forward regression evidence from owner previous G2 log:** G1 **11/11**, C16-1 **8 passed / 1 skipped** (symlink unavailable), S16 **92/92**, .NET build succeeded with existing CS0649, Desktop Smoke **625/0**. These regressions were not rerun in the final short 16-test message.
+
+**G2 acceptance boundary:** Read-only Notepad observation **ACCEPTED**. No `click`, `set-value`, `type`, fullscreen screenshots, arbitrary PC automation, live Capri Chat/voice routing, webcam, model API, or cloud private data. Create an immutable-by-convention checkpoint branch after documentation; proceed with a separate G3 experimental branch only.
+
+---
 
 ## Why this design
 
@@ -50,7 +64,7 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 ```
 
-**Expected after fix (not yet confirmed on G2):** 16 G2 tests; original 11 G1 tests; C16-1 8 passes and possibly one skipped; S16 92; desktop smoke at least existing 625/0. Prior success is evidence for G1 only, **not a claim about G2**.
+**Expected regression target (confirmed for G2 on 2026-11-26):** 16 G2 tests; original 11 G1 tests; C16-1 8 passes and possibly one skipped; S16 92; desktop smoke at least existing 625/0. Prior success is evidence for G1 only, **not a claim about G2**.
 
 ## Optional Agent Desktop P1b Windows PoC
 
