@@ -4196,6 +4196,47 @@ try
                    CapriPreviewIdentityPolicy.IsCapriVisualPack("default")),
         "Capri Gesture settings follow the visual pack, not a preview mic connection");
 
+    // C16-G16: Capri Gesture Settings can present existing voice/chat
+    // without creating a microphone, triggering a gesture session, or
+    // confusing the standalone visual preview with a managed voice runtime.
+    Verify(CapriUnifiedSessionPolicy.VoiceStatus(false, false, "idle") ==
+           "VOICE · PREVIEW (Mic tidak tersedia)",
+        "G16 preview gesture view never offers a voice connection");
+    Verify(CapriUnifiedSessionPolicy.VoiceStatus(true, false, "idle") ==
+           "VOICE · Menunggu voice.ready",
+        "G16 managed gesture view waits for authoritative voice.ready");
+    Verify(CapriUnifiedSessionPolicy.VoiceStatus(true, true, "idle") ==
+           "VOICE · Siap" &&
+           CapriUnifiedSessionPolicy.VoiceStatus(true, true, "recording") ==
+           "VOICE · RECORDING",
+        "G16 voice status follows the managed ready and recording phase");
+    Verify(CapriUnifiedSessionPolicy.VoiceStatus(true, true, "confirming") ==
+           "VOICE · Konfirmasi transkrip" &&
+           CapriUnifiedSessionPolicy.VoiceStatus(true, true, "speaking") ==
+           "VOICE · Capri berbicara",
+        "G16 transcript and speaking states remain read-only");
+    Verify(CapriUnifiedSessionPolicy.CanUseMic(true, true, true,
+               false, false, false, "idle") &&
+           CapriUnifiedSessionPolicy.CanUseMic(true, true, true,
+               false, false, false, "recording"),
+        "G16 Mic button delegates start/stop eligibility to old mic policy");
+    Verify(!CapriUnifiedSessionPolicy.CanUseMic(false, true, true,
+               false, false, false, "idle") &&
+           !CapriUnifiedSessionPolicy.CanUseMic(true, false, true,
+               false, false, false, "idle") &&
+           !CapriUnifiedSessionPolicy.CanUseMic(true, true, false,
+               false, false, false, "idle"),
+        "G16 preview or missing voice.ready/Capri cannot request Mic");
+    Verify(!CapriUnifiedSessionPolicy.CanUseMic(true, true, true,
+               true, false, false, "idle") &&
+           !CapriUnifiedSessionPolicy.CanUseMic(true, true, true,
+               false, true, false, "idle") &&
+           !CapriUnifiedSessionPolicy.CanUseMic(true, true, true,
+               false, false, true, "idle") &&
+           !CapriUnifiedSessionPolicy.CanUseMic(true, true, true,
+               false, false, false, "processing"),
+        "G16 character switch, studio request and pending/busy Mic fail closed");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
