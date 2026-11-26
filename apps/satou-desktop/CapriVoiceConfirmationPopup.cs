@@ -47,6 +47,7 @@ internal sealed class CapriVoiceConfirmationPopup : Form
     private readonly Action<string, string> send;
     private string committed = "";
     private bool editing;
+    private string? pendingEdit;
     internal string PendingId { get; private set; } = "";
     protected override bool ShowWithoutActivation => false;
 
@@ -118,13 +119,16 @@ internal sealed class CapriVoiceConfirmationPopup : Form
                 hint.Text = "Teks harus diisi sebelum konfirmasi.";
                 return;
             }
-            send("edit", value);
-            committed = value;
+            // Do not enable Benar until the authoritative Python engine has
+            // echoed the validated edit. Otherwise a rejected edit could
+            // approve the old transcript without the user's knowledge.
+            pendingEdit = value;
             editing = false;
             transcript.ReadOnly = true;
             transcript.TabStop = false;
-            accept.Enabled = true;
-            hint.Text = "Teks diperbarui. Pilih Benar untuk mengirim.";
+            accept.Enabled = false;
+            hint.Text = "Memvalidasi teks...";
+            send("edit", value);
         };
         accept.Click += (_, _) => {
             if (!editing && committed.Length > 0) send("accept", "");
@@ -144,6 +148,7 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         {
             PendingId = id;
             committed = text;
+            pendingEdit = null;
             editing = false;
             transcript.ReadOnly = true;
             transcript.TabStop = false;
@@ -158,6 +163,19 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         if (!Visible) Show();
     }
 
+    internal void AcknowledgeEdit(string text)
+    {
+        if (PendingId.Length == 0 || pendingEdit == null) return;
+        var normalized = string.Join(" ", pendingEdit.Split(
+            (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (normalized != text) return;
+        committed = text;
+        pendingEdit = null;
+        transcript.Text = text;
+        accept.Enabled = true;
+        hint.Text = "Teks diperbarui. Pilih Benar untuk mengirim.";
+    }
+
     internal void Follow(Rectangle avatar, Rectangle work, Rectangle bubble)
     {
         if (Visible || PendingId.Length > 0)
@@ -168,6 +186,7 @@ internal sealed class CapriVoiceConfirmationPopup : Form
     internal void Dismiss()
     {
         PendingId = "";
+        pendingEdit = null;
         editing = false;
         Hide();
     }
