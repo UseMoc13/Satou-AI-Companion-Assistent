@@ -1,3 +1,13 @@
+## C16 Gesture G6 — Offline-only hand intent core (2026-11-26; Windows QA pending)
+
+**Parent accepted G5.2 checkpoint:** `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126` (owner 104/104 tests passed, **no new live automatic Notepad write/postcheck acceptance**). Earlier G5 real write was visually successful; G5.1 actual readback confirmed exact synthetic text and title change.
+
+**New branch:** `feature/c16-gesture-g6-offline-intent-core`. Added `satou/control/gesture_intent_g6.py`, a pure Python GESTURE-only `ExclusiveControl`-gated preview classifier accepting 21 normalized hand landmarks and monotonic timestamps. It provides normalized local movement preview and single debounced pinch click *preview* only; lost/multiple hands, invalid points, time gaps and mode switches pause/reset. It never opens webcam, imports MediaPipe/OpenCV, clicks/moves OS pointer, reads files or sends any network request. Added `satou/control/gesture_demo_g6.py --synthetic-demo` (9 fictional frames) and **26 offline mock tests** in `tests/test_c16_gesture_g6_offline_intents.py`. **Owner Windows G6 QA pending**, not integrated into Capri UI/Voice. [Complete G6 plan](C16_GESTURE_G6_OFFLINE_INTENTS.md).
+
+**Next:** G6.1 separate, explicitly approved, local read-only webcam + MediaPipe Hand Landmarker preview with ESC and physical camera release. G6.2 real input only after independent acceptance. OFF/PC/GESTURE exclusivity, S16 synthetic-only cloud, original UI/avatar/mic functionality and owner untracked files remain protected.
+
+---
+
 ## C16-PC-G5.2 — owner Windows mock regression accepted (2026-11-26)
 
 Owner ran the exact updated G5.2 suites on Windows: **31/31 G5**, **27/27 G5.1**, **30/30 G4**, and **16/16 G3**; **104/104 tests passed**, zero failures. This log contains **no new live Notepad action**: the G5.2 postwrite title fix has **synthetic/mock QA acceptance only**. The earlier actual one-shot write and G5.1 readback are documented separately. In particular, do **not** claim that G5.2 automatic postwrite verification has been proven end-to-end on the owner's live desktop.
