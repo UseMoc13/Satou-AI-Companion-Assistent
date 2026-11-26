@@ -58,12 +58,32 @@ public sealed class AvatarForm : Form
         try {
             SetWindowPos(Handle, HwndTopmost, 0, 0, 0, 0,
                 SwpNoMoveNoSizeNoActivate);
+            // WinForms TopMost=true alone does not determine order *within*
+            // the topmost band. After the dock/hover toolbar takes focus,
+            // reassert the dependent Capri surfaces in display order:
+            // avatar -> answer bubble -> four-button review -> hover toolbar.
+            // Each HWND is positioned with SWP_NOACTIVATE; Settings and
+            // dock retain keyboard/mouse input without raising over Capri.
+            if (packId == "capri-desktop")
+            {
+                ReassertCapriOverlay(capriAnswerBox);
+                ReassertCapriOverlay(capriVoiceConfirmation);
+                ReassertCapriOverlay(capriHoverBar);
+            }
         }
         catch (Exception ex) when (ex is DllNotFoundException or
             EntryPointNotFoundException or System.ComponentModel.Win32Exception)
         {
             // TopMost WinForms property remains the fallback.
         }
+    }
+
+    private static void ReassertCapriOverlay(Form? overlay)
+    {
+        if (overlay is not { Visible: true, IsDisposed: false, IsHandleCreated: true })
+            return;
+        SetWindowPos(overlay.Handle, HwndTopmost, 0, 0, 0, 0,
+            SwpNoMoveNoSizeNoActivate);
     }
 
     private readonly System.Windows.Forms.Timer animation = new() { Interval = 90 };
@@ -760,7 +780,13 @@ public sealed class AvatarForm : Form
                     dockPrefs.Theme);
             capriHoverBar.SetVoicePhase(voicePhase, phaseStartedAt);
             capriHoverBar.Follow(HoverVisualBounds(), Screen.FromControl(this).WorkingArea);
-            if (!capriHoverBar.Visible) capriHoverBar.Show((Form?)dock ?? this);
+            if (!capriHoverBar.Visible)
+            {
+                // Do not use dock as toolbar owner: showing a dock-owned
+                // topmost form temporarily re-raises dock above Capri.
+                capriHoverBar.Show(this);
+                EnsureTopmost(force: true);
+            }
         }
         else if (capriHoverBar?.Visible == true &&
             now - capriHoverLastAt >= (chatPanel?.Preferences.HoverHideSeconds ?? 2) * 1000L)
@@ -4674,6 +4700,9 @@ public sealed class AvatarForm : Form
                                     ? capriAnswerBox.Bounds : Rectangle.Empty,
                                 dock is { Visible: true }
                                     ? dock.Bounds : Rectangle.Empty);
+                            // The separate review HWND must be above the
+                            // dock immediately, not one animation tick later.
+                            EnsureTopmost(force: true);
                         }));
                     continue;
                 }
