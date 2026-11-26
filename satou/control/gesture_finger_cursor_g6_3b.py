@@ -456,22 +456,26 @@ def main(argv: list[str] | None = None) -> int:
                     ["--finger-move-prearm-status"],
                     ["--finger-move-prearm-smooth-status"],
                     ["--finger-move-prearm-smooth-status-f12"],
-                    ["--finger-move-prearm-smooth-status-f12-fingers"]):
+                    ["--finger-move-prearm-smooth-status-f12-fingers"],
+                    ["--finger-move-prearm-smooth-status-f12-click-g13"]):
         print("Usage: python -m satou.control.gesture_finger_cursor_g6_3b "
               "[--finger-move | --finger-move-prearm | "
               "--finger-move-prearm-smooth | "
               "--finger-move-prearm-status | "
               "--finger-move-prearm-smooth-status | "
               "--finger-move-prearm-smooth-status-f12 | "
-              "--finger-move-prearm-smooth-status-f12-fingers]")
+              "--finger-move-prearm-smooth-status-f12-fingers | "
+              "--finger-move-prearm-smooth-status-f12-click-g13]")
         print("[C16-G6.3B] Webcam and Windows cursor remain OFF.")
         return 2
     print("[C16-G6.3B] PERINGATAN: webcam AKTIF + jari MENGGERAKKAN KURSOR WINDOWS NYATA")
-    finger_overlay_enabled = args == [
+    click_enabled = args == ["--finger-move-prearm-smooth-status-f12-click-g13"]
+    finger_overlay_enabled = click_enabled or args == [
         "--finger-move-prearm-smooth-status-f12-fingers"]
     extended_enabled = args in (
         ["--finger-move-prearm-smooth-status-f12"],
-        ["--finger-move-prearm-smooth-status-f12-fingers"])
+        ["--finger-move-prearm-smooth-status-f12-fingers"],
+        ["--finger-move-prearm-smooth-status-f12-click-g13"])
     if extended_enabled:
         print("[C16-G11] MODE PANJANG, CURSOR WINDOWS NYATA: "
               "F12 = STOP utama; maksimum 10 menit sebagai failsafe.")
@@ -490,7 +494,16 @@ def main(argv: list[str] | None = None) -> int:
     else:
         print("[C16-G6.3B] Tunggu tangan terdeteksi (3.5s), "
               "dropout sementara (1.2s) = PAUSE, tanpa gerakan.")
-    print("[C16-G6.3B] HANYA gerakan telunjuk ketika tangan terbuka; cubitan TIDAK mengklik.")
+    if click_enabled:
+        print("[C16-G13] MODE KLIK NYATA: tahan cubitan ibu jari dan telunjuk "
+              ">=500ms setelah tangan terbuka stabil; klik kiri SATU kali.")
+        print("[C16-G13] Maksimal 5 klik per sesi, jeda >=1.5 detik; "
+              "butuh lepas dan buka tangan lagi untuk klik berikutnya.")
+        print("[C16-G13] F12/ESC/Q/mouse fisik STOP; "
+              "TANPA drag, scroll, klik kanan, double-click, cloud.")
+    else:
+        print("[C16-G6.3B] HANYA gerakan telunjuk ketika tangan terbuka; "
+              "cubitan TIDAK mengklik.")
     print("[C16-G6.3B] F12, ESC/Q atau geser mouse manual untuk STOP; jangan tahan tombol mouse.")
     print("[C16-G6.3B] Tutup proses PC Control lain sebelum eksperimen ini; proses belum terkunci global.")
     print("[C16-G6.3B] Hanya pemrosesan lokal, tidak menyimpan frame/kontak cloud.")
@@ -499,17 +512,20 @@ def main(argv: list[str] | None = None) -> int:
         ["--finger-move-prearm-status"],
         ["--finger-move-prearm-smooth-status"],
         ["--finger-move-prearm-smooth-status-f12"],
-        ["--finger-move-prearm-smooth-status-f12-fingers"])
+        ["--finger-move-prearm-smooth-status-f12-fingers"],
+        ["--finger-move-prearm-smooth-status-f12-click-g13"])
     smooth_enabled = args in (
         ["--finger-move-prearm-smooth"],
         ["--finger-move-prearm-smooth-status"],
         ["--finger-move-prearm-smooth-status-f12"],
-        ["--finger-move-prearm-smooth-status-f12-fingers"])
+        ["--finger-move-prearm-smooth-status-f12-fingers"],
+        ["--finger-move-prearm-smooth-status-f12-click-g13"])
     status_enabled = args in (
         ["--finger-move-prearm-status"],
         ["--finger-move-prearm-smooth-status"],
         ["--finger-move-prearm-smooth-status-f12"],
-        ["--finger-move-prearm-smooth-status-f12-fingers"])
+        ["--finger-move-prearm-smooth-status-f12-fingers"],
+        ["--finger-move-prearm-smooth-status-f12-click-g13"])
     if prearm_enabled:
         print("[C16-G6.3B.4.5] EKSPERIMEN: cursor tetap OFF hingga "
               "3 pembacaan stabil selama >=200ms; batas warmup 1.8s.")
@@ -523,14 +539,18 @@ def main(argv: list[str] | None = None) -> int:
               "bukan izin kamera/cursor tambahan, tidak ada cloud.")
     if finger_overlay_enabled:
         print("[C16-G12] CVZone MIT: overlay 5 jari OBSERVASI SAJA; "
-              "aturan cursor G11 tetap sama, klik/scroll tetap OFF.")
+              "aturan cursor G11 tetap sama.")
+        if not click_enabled:
+            print("[C16-G12] Klik/scroll tetap OFF.")
     try:
-        needed = EXTENDED_APPROVAL if extended_enabled else APPROVAL
+        needed = (CLICK_APPROVAL if click_enabled else
+                  EXTENDED_APPROVAL if extended_enabled else APPROVAL)
         approval = input(f"Ketik {needed} untuk satu sesi: ")
     except (KeyboardInterrupt, EOFError):
         print("[C16-G6.3B] Dibatalkan; camera=OFF; mouse=OFF.")
         return 1
-    if approval != (EXTENDED_APPROVAL if extended_enabled else APPROVAL):
+    if approval != (CLICK_APPROVAL if click_enabled else
+                    EXTENDED_APPROVAL if extended_enabled else APPROVAL):
         print("[C16-G6.3B] Dibatalkan; camera=OFF; mouse=OFF.")
         return 1
 
@@ -556,7 +576,8 @@ def main(argv: list[str] | None = None) -> int:
                 smooth_enabled=smooth_enabled,
                 status_observer=status_observer,
                 extended_enabled=extended_enabled,
-                finger_overlay_enabled=finger_overlay_enabled)
+                finger_overlay_enabled=finger_overlay_enabled,
+                click_enabled=click_enabled)
             return result
         finally:
             try:
@@ -592,7 +613,7 @@ def main(argv: list[str] | None = None) -> int:
           f"open_hand_frames={result.open_hand_frames}; "
           f"unreliable_hand_frames={result.unreliable_hand_frames}; "
           f"no_hand_frames={result.no_hand_frames}; "
-          "clicks=0; cloud=OFF.")
+          f"clicks={result.clicks}; cloud=OFF.")
     return 0 if result.reason in (
         "user_stop", "window_closed", "session_limit", "move_limit",
         "frame_limit", "emergency_f12", "manual_pointer_takeover") else 1
