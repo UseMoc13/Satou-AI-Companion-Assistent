@@ -90,8 +90,13 @@ class VoiceEngineSilenceIntegrationTests(unittest.TestCase):
         engine._mic_silence_policy = policy
         fake_audio = SimpleNamespace(tobytes=lambda: struct.pack("<h", 1000) * 2048)
         silent = SimpleNamespace(tobytes=lambda: b"\x00\x00" * 2048)
+        # C6.7: spectral analysis is exercised in its own noise fixtures.
+        # This integration check only asserts that callback results enqueue
+        # an event without stopping the sounddevice stream on that thread.
         with patch("satou.voice.engine.time.monotonic",
-                   side_effect=[0.10, 0.40, 3.50]):
+                   side_effect=[0.10, 0.40, 3.50]), \
+             patch.object(policy, "observe_pcm",
+                          side_effect=[None, None, "submit"]):
             engine._record_callback(fake_audio, 2048, None, None)
             engine._record_callback(fake_audio, 2048, None, None)
             engine._record_callback(silent, 2048, None, None)
