@@ -32,6 +32,12 @@ class ReviewStyleTests(unittest.TestCase):
         self.assertIn(transcript, rendered)
         self.assertTrue(rendered.startswith("Aku kurang yakin."))
 
+    def test_dialogue_and_transcript_stay_in_same_bubble_paragraph(self):
+        text = review_display_text("Aku sepertinya salah dengar, benar?", "Belajar Laravel")
+        self.assertNotIn("\\n\\n", text)
+        self.assertIn("Aku sepertinya salah dengar, benar?", text)
+        self.assertIn("Belajar Laravel", text)
+
     def test_invalid_personality_file_fails_to_defaults(self):
         with patch("satou.voice.confirmation_style.load_personality",
                    side_effect=ValueError):
