@@ -611,6 +611,9 @@ public sealed class AvatarForm : Form
             capriVoiceConfirmation.BeginCorrection(value);
             return true;
         });
+        // Review TTS belongs to the Python owner, not the UI. Pause it
+        // before the user types; leave pending transcript and F8 gate intact.
+        SendCapriVoiceConfirmation("pause", "");
         capriHoverBar?.Hide();
         capriComposer.ShowNear(HoverVisualBounds(),
             Screen.FromControl(this).WorkingArea, (Form?)dock ?? this);
