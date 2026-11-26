@@ -18,6 +18,7 @@ from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_finger_states_g12 import FingerPattern
 from satou.control.gesture_intent_g6 import NormalizedPoint
 from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
+from satou.control.gesture_tuning_g15 import GestureTuning
 
 GESTURES = {
     (False, False, False, False, False): "SCROLL",
@@ -79,9 +80,13 @@ class ThreeGestureGate:
     """No action on an unspecified pose. All input methods are injected."""
 
     def __init__(self, bounds: ScreenRect, cursor, *,
-                 speed: str = "fast") -> None:
+                 speed: str = "fast",
+                 tuning: GestureTuning | None = None) -> None:
         if (not isinstance(bounds, ScreenRect) or
-                type(speed) is not str or speed not in SPEEDS):
+                type(speed) is not str or speed not in SPEEDS or
+                tuning is not None and
+                (not isinstance(tuning, GestureTuning)
+                 or tuning.speed != speed)):
             raise ValueError("invalid_g14_profile")
         origin = cursor.position()
         if (type(origin) is not tuple or len(origin) != 2 or
@@ -91,6 +96,17 @@ class ThreeGestureGate:
         self.bounds = bounds
         self.cursor = cursor
         self.gain, self.max_step = SPEEDS[speed]
+        if tuning is not None:
+            self.gain *= tuning.sensitivity / 100.0
+        self.smooth_low, self.smooth_high = (
+            tuning.smoothing_range() if tuning is not None else
+            (SMOOTH_ALPHA_MIN, SMOOTH_ALPHA_MAX))
+        self.scroll_threshold = (
+            tuning.scroll_trigger(SCROLL_DISPLACEMENT)
+            if tuning is not None else SCROLL_DISPLACEMENT)
+        self.allow_left = tuning is None or tuning.left_enabled
+        self.allow_right = tuning is None or tuning.right_enabled
+        self.allow_scroll = tuning is None or tuning.scroll_enabled
         self.expected = origin
         self.started_ts = None
         self.last_ts = None
@@ -214,7 +230,7 @@ class ThreeGestureGate:
         if abs(dx) < SCROLL_RETURN_ZONE and abs(dy) < SCROLL_RETURN_ZONE:
             self.scroll_last_direction = None
             return None
-        if max(abs(dx), abs(dy)) < SCROLL_DISPLACEMENT:
+        if max(abs(dx), abs(dy)) < self.scroll_threshold:
             return None
         if self.scrolls >= SCROLL_MAX_PER_SESSION:
             self.pose_authorized = False
@@ -252,8 +268,8 @@ class ThreeGestureGate:
         # not vanish under int(round(...)) on every webcam frame.
         last = self.filtered_point
         speed = math.hypot(current[0] - last[0], current[1] - last[1])
-        alpha = max(SMOOTH_ALPHA_MIN, min(
-            SMOOTH_ALPHA_MAX, SMOOTH_ALPHA_MIN + speed * 6.0))
+        alpha = max(self.smooth_low, min(
+            self.smooth_high, self.smooth_low + speed * 6.0))
         smooth = (last[0] + alpha * (current[0] - last[0]),
                   last[1] + alpha * (current[1] - last[1]))
         self.filtered_point = smooth
@@ -338,6 +354,14 @@ class ThreeGestureGate:
             palm = _safe_point(hand, 9)
             label = (GESTURES.get(pattern.states, "MOVE")
                      if isinstance(pattern, FingerPattern) else "MOVE")
+            # Explicit per-session Capri action toggles. Disabled buttons
+            # become cursor-only; a disabled fist remains stationary.
+            if label == "LEFT_CLICK" and not self.allow_left:
+                label = "MOVE"
+            if label == "RIGHT_CLICK" and not self.allow_right:
+                label = "MOVE"
+            if label == "SCROLL" and not self.allow_scroll:
+                label = "OPEN_PALM"
             if palm is None:
                 label = "NO_HAND"
             landmark = 8 if label in ("LEFT_CLICK", "RIGHT_CLICK") else 9
@@ -370,7 +394,7 @@ class ThreeGestureGate:
                 if label == "OPEN_PALM":
                     self._reset_motion()
                     # Open palm is the deliberate stationary NEUTRAL pose:
-                    # after 280ms it can rearm a later action without ever
+                    # after NEUTRAL_DWELL_MS it can rearm without ever
                     # moving the cursor or pressing a button.
                     if previous_pose != "OPEN_PALM" or self.neutral_since is None:
                         self.neutral_since = timestamp_ms
