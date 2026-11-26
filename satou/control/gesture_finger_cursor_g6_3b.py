@@ -33,6 +33,7 @@ from satou.control.gesture_finger_move_gate_g6_3b import (
 )
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
 from satou.control.gesture_motion_smoother_g8 import AdaptiveCursorSmoother
+from satou.control.gesture_finger_states_g12 import classify_fingers, UNKNOWN
 from satou.control.gesture_runtime_status_g101 import (
     LocalGestureStatusObserver, LocalStatusPublishError,
 )
@@ -75,6 +76,7 @@ def run_finger_session(*, control: ExclusiveControl,
                        smooth_enabled: bool = False,
                        status_observer: LocalGestureStatusObserver | None = None,
                        extended_enabled: bool = False,
+                       finger_overlay_enabled: bool = False,
                        ) -> FingerSessionResult:
     """Camera frames drive at most 12px/frame, with a session-specific radius.
 
@@ -102,6 +104,9 @@ def run_finger_session(*, control: ExclusiveControl,
     if status_observer is not None and not isinstance(
             status_observer, LocalGestureStatusObserver):
         return FingerSessionResult("blocked", "invalid_status_observer")
+    if type(finger_overlay_enabled) is not bool or (
+            finger_overlay_enabled and not extended_enabled):
+        return FingerSessionResult("blocked", "invalid_finger_overlay_mode")
     limits = EXTENDED_F12_LIMITS if extended_enabled else MovementSafetyLimits()
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
@@ -237,6 +242,9 @@ def run_finger_session(*, control: ExclusiveControl,
                 rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
                 picture = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 hands = _hand_points(tracker.detect_for_video(picture, ts))
+                finger_pattern = ((classify_fingers(hands[0])
+                                   if len(hands) == 1 else UNKNOWN)
+                                  if finger_overlay_enabled else None)
                 preview = gesture.evaluate(hands, ts, control=control, lease=lease)
                 if len(hands) == 1 and len(hands[0]) == 21:
                     detected_hand_frames += 1
@@ -294,6 +302,15 @@ def run_finger_session(*, control: ExclusiveControl,
                         f"moves={gate.moves}",
                         (12, 106), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                         (0, 255, 255), 1)
+                if finger_pattern is not None:
+                    cv2.putText(
+                        flipped, "G12 FIVE FINGERS: " + finger_pattern.label,
+                        (12, 132), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                        (0, 255, 255), 1)
+                    cv2.putText(
+                        flipped, finger_pattern.preview_text(),
+                        (12, 158), cv2.FONT_HERSHEY_SIMPLEX, 0.46,
+                        (0, 255, 0), 1)
                 cv2.imshow(WINDOW_TITLE, flipped)
                 window_created = True
                 key = cv2.waitKey(1) & 0xFF
@@ -348,17 +365,23 @@ def main(argv: list[str] | None = None) -> int:
                     ["--finger-move-prearm-smooth"],
                     ["--finger-move-prearm-status"],
                     ["--finger-move-prearm-smooth-status"],
-                    ["--finger-move-prearm-smooth-status-f12"]):
+                    ["--finger-move-prearm-smooth-status-f12"],
+                    ["--finger-move-prearm-smooth-status-f12-fingers"]):
         print("Usage: python -m satou.control.gesture_finger_cursor_g6_3b "
               "[--finger-move | --finger-move-prearm | "
               "--finger-move-prearm-smooth | "
               "--finger-move-prearm-status | "
               "--finger-move-prearm-smooth-status | "
-              "--finger-move-prearm-smooth-status-f12]")
+              "--finger-move-prearm-smooth-status-f12 | "
+              "--finger-move-prearm-smooth-status-f12-fingers]")
         print("[C16-G6.3B] Webcam and Windows cursor remain OFF.")
         return 2
     print("[C16-G6.3B] PERINGATAN: webcam AKTIF + jari MENGGERAKKAN KURSOR WINDOWS NYATA")
-    extended_enabled = args == ["--finger-move-prearm-smooth-status-f12"]
+    finger_overlay_enabled = args == [
+        "--finger-move-prearm-smooth-status-f12-fingers"]
+    extended_enabled = args in (
+        ["--finger-move-prearm-smooth-status-f12"],
+        ["--finger-move-prearm-smooth-status-f12-fingers"])
     if extended_enabled:
         print("[C16-G11] MODE PANJANG, CURSOR WINDOWS NYATA: "
               "F12 = STOP utama; maksimum 10 menit sebagai failsafe.")
@@ -385,15 +408,18 @@ def main(argv: list[str] | None = None) -> int:
         ["--finger-move-prearm"], ["--finger-move-prearm-smooth"],
         ["--finger-move-prearm-status"],
         ["--finger-move-prearm-smooth-status"],
-        ["--finger-move-prearm-smooth-status-f12"])
+        ["--finger-move-prearm-smooth-status-f12"],
+        ["--finger-move-prearm-smooth-status-f12-fingers"])
     smooth_enabled = args in (
         ["--finger-move-prearm-smooth"],
         ["--finger-move-prearm-smooth-status"],
-        ["--finger-move-prearm-smooth-status-f12"])
+        ["--finger-move-prearm-smooth-status-f12"],
+        ["--finger-move-prearm-smooth-status-f12-fingers"])
     status_enabled = args in (
         ["--finger-move-prearm-status"],
         ["--finger-move-prearm-smooth-status"],
-        ["--finger-move-prearm-smooth-status-f12"])
+        ["--finger-move-prearm-smooth-status-f12"],
+        ["--finger-move-prearm-smooth-status-f12-fingers"])
     if prearm_enabled:
         print("[C16-G6.3B.4.5] EKSPERIMEN: cursor tetap OFF hingga "
               "3 pembacaan stabil selama >=200ms; batas warmup 1.8s.")
@@ -405,6 +431,9 @@ def main(argv: list[str] | None = None) -> int:
     if status_enabled:
         print("[C16-G10.1] Status LOCAL JSON saja; "
               "bukan izin kamera/cursor tambahan, tidak ada cloud.")
+    if finger_overlay_enabled:
+        print("[C16-G12] CVZone MIT: overlay 5 jari OBSERVASI SAJA; "
+              "aturan cursor G11 tetap sama, klik/scroll tetap OFF.")
     try:
         needed = EXTENDED_APPROVAL if extended_enabled else APPROVAL
         approval = input(f"Ketik {needed} untuk satu sesi: ")
@@ -436,7 +465,8 @@ def main(argv: list[str] | None = None) -> int:
                 prearm_enabled=prearm_enabled,
                 smooth_enabled=smooth_enabled,
                 status_observer=status_observer,
-                extended_enabled=extended_enabled)
+                extended_enabled=extended_enabled,
+                finger_overlay_enabled=finger_overlay_enabled)
             return result
         finally:
             try:
