@@ -1,29 +1,82 @@
-"""Local, deterministic voice-activity timeout for GUI-initiated Mic captures.
+"""Noise-resilient local voice activity timeout for Capri's GUI Mic.
 
-This policy never opens the microphone, decides model/tool permissions, or
-transmits audio. The existing VoiceEngine recorder remains authoritative.
+This is deliberately a *heuristic*, not speaker identification or a neural
+VAD. Noise that contains intelligible human speech cannot be reliably
+distinguished from the user's speech by PCM alone. A strict wall-clock cap
+ensures the microphone still stops even in that environment.
+
+Only audio already captured by the existing VoiceEngine is inspected. No
+network, speech transcription, new recorder, or permission changes.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 from math import isqrt
 
+import numpy as np
 
-SPEECH_RMS_THRESHOLD = 460  # 16-bit PCM amplitude; below is treated as quiet
-MIN_SPEECH_SECONDS = 0.18    # reject a single mouse/desk click
-SILENCE_STOP_SECONDS = 3.0   # after actual voiced input
-NO_SPEECH_TIMEOUT_SECONDS = 8.0  # never record forever in a quiet room
+
+SAMPLE_RATE = 16000
+SPEECH_RMS_THRESHOLD = 460
+MIN_SPEECH_SECONDS = 0.18
+SILENCE_STOP_SECONDS = 3.0
+NO_SPEECH_TIMEOUT_SECONDS = 8.0
+MAX_GUI_RECORD_SECONDS = 20.0
+
+# Short ambient-noise calibration before a Mic-started conversation.
+NOISE_CALIBRATION_SECONDS = 0.48
+MIN_DYNAMIC_SNR = 1.85
+MIN_SPEECH_BAND_RATIO = 0.60
+MAX_SPECTRAL_FLATNESS = 0.74
+MIN_CANDIDATE_SECONDS = 0.24
+MIN_ENERGY_VARIATION = 1.18
+MIN_SPECTRAL_VARIATION = 0.075
 
 
 def sampled_pcm_rms(pcm: bytes) -> int:
-    """Quick PCM16 mono energy, sampled every fourth frame (no STT dependency)."""
+    """Cheap PCM16 level retained for old callers and offline diagnostics."""
     if not pcm or len(pcm) & 1:
         return 0
     samples = memoryview(pcm).cast("h")[::4]
-    count = len(samples)
-    if not count:
-        return 0
-    return isqrt(sum(int(v) * int(v) for v in samples) // count)
+    return isqrt(sum(int(v) * int(v) for v in samples) //
+                  len(samples)) if len(samples) else 0
+
+
+@lru_cache(maxsize=4)
+def _spectral_masks(size: int):
+    freqs = np.fft.rfftfreq(size, 1.0 / SAMPLE_RATE)
+    return (np.hanning(size).astype(np.float32),
+            (freqs >= 80) & (freqs <= 7500),
+            (freqs >= 180) & (freqs <= 3400))
+
+
+def pcm_speech_features(pcm: bytes) -> tuple[int, float, float]:
+    """Return (raw RMS, speech-band share, spectral flatness).
+
+    Cheap fixed-size FFT (~2048 PCM samples each 128 ms); not STT. The
+    low-rumble / high-hiss rejection is independent of signal loudness.
+    """
+    if not pcm or len(pcm) % 2 or len(pcm) < 512:
+        return (0, 0.0, 1.0)
+    audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32)
+    rms = int(np.sqrt(np.mean(audio * audio, dtype=np.float64)))
+    if rms < 40:
+        return (rms, 0.0, 1.0)
+    audio -= float(np.mean(audio))
+    taper, useful, band = _spectral_masks(len(audio))
+    power = np.abs(np.fft.rfft(audio * taper)) ** 2
+    total = float(np.sum(power[useful], dtype=np.float64))
+    if total <= 0:
+        return (rms, 0.0, 1.0)
+    speech_power = power[band]
+    ratio = float(np.sum(speech_power, dtype=np.float64)) / total
+    # Geometric / arithmetic mean: tonal human voice is typically less
+    # flat than broadband background hiss. Not a standalone VAD decision.
+    spectral = speech_power + 1e-8
+    flatness = float(np.exp(np.mean(np.log(spectral))) /
+                     np.mean(spectral))
+    return rms, ratio, flatness
 
 
 @dataclass
@@ -33,16 +86,29 @@ class MicSilencePolicy:
     loud_since: float | None = None
     last_voiced_at: float | None = None
     timed_out: bool = False
+    noise_floor: float | None = None
+    candidate_since: float | None = None
+    candidate_min: int = 0
+    candidate_peak: int = 0
+    candidate_band_min: float = 1.0
+    candidate_band_max: float = 0.0
 
-    def observe(self, now: float, rms: int) -> str | None:
-        """Return 'submit' or 'discard' once; otherwise None.
+    def observe(self, now: float, rms: int, *,
+                voiced: bool | None = None) -> str | None:
+        """Apply timing. Optional voiced is supplied by spectral noise gate.
 
-        Uses monotonic timestamps and is called only in the PortAudio callback.
-        It never performs blocking audio/device operations.
+        The original rms-only form stays available for deterministic legacy
+        policy tests; VoiceEngine now calls observe_pcm() in production.
         """
         if self.timed_out:
             return None
-        loud = rms >= SPEECH_RMS_THRESHOLD
+        # This cap is *independent* of RMS, fan/traffic level, and voice-like
+        # sound. Continuous external noise cannot keep Mic open forever.
+        if now - self.started_at >= MAX_GUI_RECORD_SECONDS:
+            self.timed_out = True
+            return "submit" if self.heard_speech else "discard"
+
+        loud = rms >= SPEECH_RMS_THRESHOLD if voiced is None else voiced
         if loud:
             if self.loud_since is None:
                 self.loud_since = now
@@ -61,3 +127,62 @@ class MicSilencePolicy:
             self.timed_out = True
             return "discard"
         return None
+
+    def observe_pcm(self, now: float, pcm: bytes) -> str | None:
+        """Require near-field, speech-like *changes*, not raw noise volume.
+
+        The initial profile adapts to a noisy room. Later, a candidate must
+        exceed that profile and have voiced spectral content with natural
+        temporal variation. Constant hum, road rumble and broadband hiss
+        should not continually reset the 3-second silence timer.
+        """
+        if self.timed_out:
+            return None
+        # Even malformed/empty buffers still advance wall-clock deadlines.
+        rms, band, flatness = pcm_speech_features(pcm)
+        if self.noise_floor is None:
+            self.noise_floor = float(max(rms, 80))
+        if now - self.started_at < NOISE_CALIBRATION_SECONDS:
+            self.noise_floor = 0.72 * self.noise_floor + 0.28 * rms
+            return self.observe(now, rms, voiced=False)
+
+        threshold = max(SPEECH_RMS_THRESHOLD,
+                        self.noise_floor * MIN_DYNAMIC_SNR)
+        candidate = (rms >= threshold and
+                     band >= MIN_SPEECH_BAND_RATIO and
+                     flatness <= MAX_SPECTRAL_FLATNESS)
+        voiced = False
+        if candidate:
+            if self.candidate_since is None:
+                self.candidate_since = now
+                self.candidate_min = rms
+                self.candidate_peak = rms
+                self.candidate_band_min = band
+                self.candidate_band_max = band
+            else:
+                self.candidate_min = min(self.candidate_min, rms)
+                self.candidate_peak = max(self.candidate_peak, rms)
+                self.candidate_band_min = min(self.candidate_band_min, band)
+                self.candidate_band_max = max(self.candidate_band_max, band)
+            variation = (self.candidate_peak /
+                         max(1, self.candidate_min))
+            modulated = (variation >= MIN_ENERGY_VARIATION or
+                         self.candidate_band_max - self.candidate_band_min >=
+                         MIN_SPECTRAL_VARIATION)
+            # After genuine speech starts, avoid requiring another onset
+            # modulation for each syllable.
+            voiced = self.heard_speech or (
+                now - self.candidate_since >= MIN_CANDIDATE_SECONDS and
+                modulated)
+        else:
+            self.candidate_since = None
+            self.candidate_peak = 0
+            self.candidate_min = 0
+            self.candidate_band_min = 1.0
+            self.candidate_band_max = 0.0
+            # Learn slow ambient drift, but not suddenly amplify the floor
+            # with one loud word or a slammed door.
+            alpha = 0.06 if rms <= self.noise_floor else 0.02
+            self.noise_floor = max(
+                80.0, (1 - alpha) * self.noise_floor + alpha * rms)
+        return self.observe(now, rms, voiced=voiced)
