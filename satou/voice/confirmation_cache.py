@@ -73,6 +73,9 @@ def speak_capri_review(message: str, transcript: str, settings, cancel) -> None:
     fixed, dynamic = spoken_parts(message, transcript)
     preset = preset_for(settings, "supertonic")
     path = cache_path_for(fixed, settings, preset)
-    speak(fixed, settings, cancel, cache_path=path)
+    if path is None:
+        speak(fixed, settings, cancel)
+    else:
+        speak(fixed, settings, cancel, cache_path=path)
     if dynamic and not cancel.is_set():
         speak(dynamic, settings, cancel)
