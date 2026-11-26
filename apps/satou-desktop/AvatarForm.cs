@@ -352,13 +352,24 @@ public sealed class AvatarForm : Form
         var character = Environment.GetEnvironmentVariable("SATOU_VISUAL_EVENTS_STDIN") == "1"
             ? Environment.GetEnvironmentVariable("SATOU_MANAGED_CHARACTER") : null;
         managedPack = character switch { "satou" => "default", "capri" => "capri-desktop", _ => null };
-        characterName = character == "capri" ? "Capri" : "Satou";
+        // Standalone dotnet run is a visual preview, never a voice owner.
+        // An explicit preview switch, or an already-saved Capri visual
+        // pack, must still use Capri Night City Chat and Settings chrome.
+        if (managedPack == null &&
+            Environment.GetEnvironmentVariable("SATOU_PREVIEW_PACK") ==
+                CapriPreviewIdentityPolicy.PreviewPack)
+            packId = CapriPreviewIdentityPolicy.PreviewPack;
+        characterName = managedPack == null
+            ? CapriPreviewIdentityPolicy.CharacterForPack(packId)
+            : character == "capri" ? "Capri" : "Satou";
         legacyPack = packId;
         if (managedPack != null)
         {
             packId = managedPack;
             Text = characterName + " Desktop Companion";
         }
+        else
+            Text = CapriPreviewIdentityPolicy.PreviewWindowTitle(packId);
         var primaryArea = Screen.PrimaryScreen?.WorkingArea
             ?? new Rectangle(0, 0, 1280, 720);
         avatarHeight = Math.Min(
@@ -839,6 +850,15 @@ public sealed class AvatarForm : Form
 
     private void ToggleCapriMicrophone()
     {
+        if (managedPack == null)
+        {
+            // A standalone WinForms preview has no authoritative Python
+            // VoiceEngine or voice.ready; never imply F9 in this console
+            // can start the recorder or try a second microphone device.
+            ShowSurfaceHint("Mode preview tidak memiliki Mic. Jalankan: " +
+                CapriPreviewIdentityPolicy.VoiceLaunchCommand);
+            return;
+        }
         // Ignore a double click even when the first phase acknowledgment
         // arrives extremely quickly. No automatic retries or second recorder.
         if (CapriMicControlPolicy.IsRapidRepeat(
@@ -4278,6 +4298,37 @@ public sealed class AvatarForm : Form
         desktopAnimationEpoch = Environment.TickCount64;
         spriteStatus = report;
         packId = id;
+        if (managedPack == null)
+        {
+            // Visual-only switching used to leave characterName at Satou,
+            // rendering legacy gray Chat / All Chat despite Capri sprites.
+            // Do not touch microphone or runtime identity permissions.
+            string previewCharacter =
+                CapriPreviewIdentityPolicy.CharacterForPack(packId);
+            if (characterName != previewCharacter)
+            {
+                characterName = previewCharacter;
+                chatPanel?.SwitchCharacter(previewCharacter);
+                chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
+            }
+            Text = CapriPreviewIdentityPolicy.PreviewWindowTitle(packId);
+            // Appearance can change packs within an open SettingsForm.
+            // Defer rebuilding until the selection event returns so the
+            // Capri-only Gesture Control page and Night City theme appear
+            // immediately without requiring an app restart.
+            if (IsHandleCreated && settingsPanel is { IsDisposed: false } &&
+                settingsPanel.SettingsPackId != packId)
+                BeginInvoke((Action)(() => {
+                    if (closing || IsDisposed) return;
+                    if (settingsPanel is { IsDisposed: false } previous &&
+                        previous.SettingsPackId != packId)
+                    {
+                        previous.Dispose();
+                        settingsPanel = null;
+                        ShowSettingsPanel();
+                    }
+                }));
+        }
         TriggerVisual("model.switched");
         RefreshDock();
         old?.Dispose();
