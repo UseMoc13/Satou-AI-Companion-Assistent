@@ -28,8 +28,9 @@ from satou.control.gesture_finger_cursor_g6_3b import (
     FingerSessionResult, main, run_finger_session,
 )
 from test_c16_gesture_g6_3b_camera_cursor_bridge import (
-    FakeCV, FakeMP, FakeCursor, Monotonic, hand,
+    FakeMP, FakeCursor, Monotonic, hand,
 )
+from test_c16_g12_cvzone_finger_preview import PreviewCV
 
 
 class ClickCursor(FakeCursor):
@@ -217,7 +218,7 @@ class G13CameraBridgeTests(unittest.TestCase):
         self.model = Path(tmp.name) / "hand_landmarker.task"
         self.model.write_bytes(b"x" * 100001)
         self.cursor = ClickCursor()
-        self.cv = FakeCV()
+        self.cv = PreviewCV()
         self.cv.escape_at = 27
         self.mp = FakeMP(
             [[hand(0.67 + .015 * (i % 8))] for i in range(10)]
