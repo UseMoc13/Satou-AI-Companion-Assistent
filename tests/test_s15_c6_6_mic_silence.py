@@ -61,7 +61,8 @@ class SilencePolicyTests(unittest.TestCase):
 class VoiceEngineSilenceIntegrationTests(unittest.TestCase):
     def engine(self):
         assistant = SimpleNamespace(settings=SimpleNamespace(
-            character_id="capri", mic_device="", profile=False))
+            character_id="capri", mic_device="", profile=False,
+            mic_auto_stop_experimental=True))
         return VoiceEngine(assistant)
 
     def test_gui_capture_only_arms_vad_for_existing_recorder(self):
