@@ -1654,6 +1654,11 @@ class VoiceEngine:
                     getattr(self.settings, "character_id", "") != "capri" or
                     self._terminal_editing):
                 return True
+            if command == "pause":
+                # Starting the existing mini transcript editor is not an
+                # approval: stop review TTS, keep pending text/phase intact.
+                self._stop_confirmation_audio()
+                return True
             if command == "cancel":
                 self._gui_confirmation_id = None
                 return self._handle("esc")
