@@ -329,3 +329,15 @@ Owner Windows on G6.3B.1: **37/37 pure movement tests**, **26/26 camera-cursor b
 
 ---
 
+
+
+## C16-G6.3B.2.1 — Two mock fixture corrections after owner Windows audit (2026-11-26; QA PENDING)
+
+**Evidence:** owner G6.3B.2 Windows gate 44 run / **43 passed, 1 failed** (`frame_gap` returned where test expected `tracking_lost`); fake camera bridge 32 run / **31 passed, 1 failed** (clipped right-edge fingertip expected 1 move but correctly produced 0); prior G6.3A **26/26 pass**. Total **100 passed / 2 failed**. Three separately consented live camera/Win32 sessions reported: **45 moves / 131 frames / move_limit**, **0 moves / 1 frame / manual_pointer_takeover**, **45 moves / 144 frames / move_limit**, **zero clicks**. This is partial real cursor evidence, not full-quality/safety acceptance. A stop on `manual_pointer_takeover` remains valid and should **not** be suppressed to hide it.
+
+**Audit checkpoint:** `checkpoint/c16-gesture-g6-3b-2-two-mock-fail-audit-20261126` preserves the exact code that owner tested, including failing fixtures. **Fix branch:** `feature/c16-gesture-g6-3b-2-1-test-fixture-alignment`. Production gesture/camera/Win32 code is **unchanged**. First fixture now feeds regular continuous loss timestamps, testing real 1.2-second tracking-loss expiration without contradicting the separate 700ms frame-gap safety branch. Second fixture moves fingertip *inside* the mapped display range; a new 33rd camera bridge test explicitly expects zero movement for positions clipped at the right edge. Target **44 + 33 = 77 G6.3B.2.1 mocks**, plus G6.3A/G6.2/G6 regressions, **OWNER WINDOWS QA PENDING**. [G6.3B.2.1 QA guide](C16_GESTURE_G6_3B21_TEST_FIXTURE_QA.md).
+
+**No new real hardware action** performed by assistant; camera and physical cursor trials should not be repeated before mocks pass. Existing F12/ESC/Q, held mouse-button/manual takeover, 12s/400-frame/45-move/12px-per-frame/±120px limits, no real click/drag, process-local GESTURE lease and S16 private-data/cloud guard unchanged. Capri UI, voice, avatar, memory and user untracked files preserved.
+
+---
+
