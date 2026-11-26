@@ -1,3 +1,9 @@
+## G5.2 postwrite-only changed-title handling (2026-11-26; QA pending)
+
+G5.1 owner proof: 24/24 readback mock tests, 29/29 G5 regression; existing Notepad consented UIA readback `observed: exact_synthetic_text; title_changed=yes`. G5.2 now preserves the original prewrite `Untitled - Notepad` empty-content gate and permits changed title only for postwrite READ-ONLY verification. Original window ID and fresh snapshot ID mandatory; wrong window or stale snapshot becomes `unverified`, **no retry**. New expected suites: G5 31/31, G5.1 27/27 (Windows execution pending). No actual further write. Preserve `checkpoint/c16-pc-g5-1-readback-qa-20261126` and privacy, Capri UI/voice and untracked owner files. [G5.2 doc](C16_PC_G5_2_POSTWRITE_TITLE_FIX.md).
+
+---
+
 ## C16-PC-G5.1 owner Windows readback accepted (2026-11-26)
 
 G5.1 **24/24 tests** and G5 **29/29 regressions** passed. One-time approved **read-only** verification of G5's existing Notepad note returned **`observed: exact_synthetic_text; title_changed=yes`**, no write attempted. Confirms earlier G5 manual text delivery and reveals title changed after writing, which the original G5 automatic postcheck incorrectly rejected. Do not backdate automated G5 acceptance. Recovery `checkpoint/c16-pc-g5-1-readback-qa-20261126`. Future postcheck changes may relax title **only after writing** and must pin the original window id; no widened prewrite permission. Preserve S16 synthetic-only, Capri voice/UI/avatar, and owner untracked files.
