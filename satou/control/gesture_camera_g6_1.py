@@ -22,12 +22,21 @@ from satou.control.exclusive_modes_c16 import (
 from satou.control.gesture_intent_g6 import (
     GestureIntentPreview, NormalizedPoint,
 )
+from satou.control.gesture_finger_states_g12 import (
+    classify_fingers, UNKNOWN,
+)
+from satou.control.desktop_input_lock_g7 import (
+    InputLockDenied, run_with_input_lock,
+)
 
 MODEL_RELATIVE = Path("workspace/models/hand_landmarker.task")
 WINDOW_TITLE = "CAPRI G6.1 - CAMERA ACTIVE - ESC STOP"
 APPROVAL = "AKTIFKAN KAMERA G6.1"
+G12_APPROVAL = "AKTIFKAN KAMERA JARI G12"
 MAX_SECONDS = 45
 MAX_FRAMES = 400
+G12_MAX_SECONDS = 120
+G12_MAX_FRAMES = 7200
 MIN_MODEL_BYTES = 100_000
 MAX_MODEL_BYTES = 50_000_000
 MAX_FAILED_READS = 3
@@ -78,7 +87,9 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
                          approved: bool = False,
                          model_path: Path | None = None,
                          cv2_module=None, mp_module=None,
-                         clock=time.monotonic) -> CameraResult:
+                         clock=time.monotonic,
+                         finger_preview_enabled: bool = False
+                         ) -> CameraResult:
     """Read the webcam only after separate exact approval, never inject input.
 
     Optional dependency injection is for offline mocking. This function has
@@ -87,6 +98,8 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
     _require_gesture(control, lease)
     if approved is not True:
         return CameraResult("blocked", "explicit_approval_required")
+    if type(finger_preview_enabled) is not bool:
+        return CameraResult("blocked", "invalid_finger_preview_mode")
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
         return CameraResult("blocked", "model_missing_or_invalid")
@@ -119,13 +132,15 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
             start = clock()
             last_ts = -1
             failed = 0
-            while frames < MAX_FRAMES:
+            while frames < (G12_MAX_FRAMES if finger_preview_enabled
+                            else MAX_FRAMES):
                 _require_gesture(control, lease)
                 now = clock()
                 if now < start:
                     reason = "clock_invalid"
                     break
-                if now - start >= MAX_SECONDS:
+                if now - start >= (G12_MAX_SECONDS if finger_preview_enabled
+                                   else MAX_SECONDS):
                     reason = "session_limit"
                     break
                 ok, frame = cap.read()
@@ -169,6 +184,22 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
                 cv2.putText(flipped, "Gesture: " + evt.kind,
                             (12, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.50,
                             (255, 255, 255), 1)
+                if finger_preview_enabled:
+                    # CVZone-inspired five-finger classifier reads only the
+                    # existing 21 Tasks landmarks; this NEVER grants
+                    # any Win32 input or camera access beyond this preview.
+                    pattern = (classify_fingers(hands[0])
+                               if len(hands) == 1 else UNKNOWN)
+                    cv2.putText(
+                        flipped, "G12 FINGERS: " + pattern.label,
+                        (12, 112), cv2.FONT_HERSHEY_SIMPLEX, 0.58,
+                        (0, 255, 255), 2)
+                    cv2.putText(
+                        flipped, pattern.preview_text()
+                        + (" | count=" + str(pattern.count)
+                           if pattern.count is not None else " | uncertain"),
+                        (12, 140), cv2.FONT_HERSHEY_SIMPLEX, 0.51,
+                        (0, 255, 0), 1)
                 if evt.x is not None and evt.y is not None:
                     h, w = flipped.shape[:2]
                     cv2.circle(flipped, (int(evt.x * w), int(evt.y * h)),
@@ -207,31 +238,53 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if args != ["--camera-preview"]:
-        print("Usage: python -m satou.control.gesture_camera_g6_1 --camera-preview")
+    if args not in (["--camera-preview"], ["--finger-preview-g12"]):
+        print("Usage: python -m satou.control.gesture_camera_g6_1 "
+              "[--camera-preview | --finger-preview-g12]")
         print("[C16-G6.1] Webcam OFF; no input attempted.")
         return 2
+    g12 = args == ["--finger-preview-g12"]
     print("[C16-G6.1] Kamera lokal PREVIEW ONLY; ESC/Q atau tutup jendela untuk stop.")
-    print("[C16-G6.1] Maksimal 45 detik; tidak mengklik/menggerakkan pointer Windows.")
+    if g12:
+        print("[C16-G12] Pengenalan 5 jari dengan adaptasi CVZone MIT; "
+              "maksimum 120 detik, tanpa gerakan cursor/click/drag/scroll.")
+        print("[C16-G12] 21 landmark diproses secara lokal; "
+              "tidak mengirim rekaman/frame/koordinat ke cloud.")
+    else:
+        print("[C16-G6.1] Maksimal 45 detik; "
+              "tidak mengklik/menggerakkan pointer Windows.")
     print("[C16-G6.1] Tidak merekam, menyimpan frame atau mengirim data cloud.")
     try:
-        approval = input("Ketik AKTIFKAN KAMERA G6.1 untuk membuka webcam: ")
+        required = G12_APPROVAL if g12 else APPROVAL
+        approval = input(f"Ketik {required} untuk membuka webcam: ")
     except (EOFError, KeyboardInterrupt):
         print("[C16-G6.1] Dibatalkan; kamera belum dibuka.")
         return 1
-    if approval != APPROVAL:
+    if approval != (G12_APPROVAL if g12 else APPROVAL):
         print("[C16-G6.1] Dibatalkan; kamera belum dibuka.")
         return 1
 
-    owner = ExclusiveControl()
-    owner.request(ControlMode.GESTURE)
-    lease = owner.acknowledge_started(ControlMode.GESTURE)
+    def one_preview():
+        owner = ExclusiveControl()
+        owner.request(ControlMode.GESTURE)
+        lease = owner.acknowledge_started(ControlMode.GESTURE)
+        try:
+            return preview_local_camera(
+                control=owner, lease=lease, approved=True,
+                finger_preview_enabled=g12)
+        finally:
+            if owner.fail_closed() is NextStep.STOP_OLD:
+                owner.acknowledge_stopped(ControlMode.GESTURE)
+
     try:
-        result = preview_local_camera(
-            control=owner, lease=lease, approved=True)
-    finally:
-        if owner.fail_closed() is NextStep.STOP_OLD:
-            owner.acknowledge_stopped(ControlMode.GESTURE)
+        # G12 camera-only preview must not compete with a concurrent G11
+        # controller for the same camera/GESTURE session. G6.1 legacy
+        # original command deliberately retains its original behavior.
+        result = run_with_input_lock(one_preview) if g12 else one_preview()
+    except InputLockDenied:
+        print("[C16-G12] blocked: desktop_input_busy_or_unavailable; "
+              "camera=OFF; cursor_moves=0; cloud=OFF.")
+        return 1
     print(f"[C16-G6.1] {result.status}: {result.reason}; "
           f"frames={result.frames}; click_previews={result.click_previews}.")
     print("[C16-G6.1] Physical clicks=0; mouse=OFF; cloud=OFF.")
