@@ -187,3 +187,8 @@ Owner Windows G5 31/31, G5.1 27/27, G4 30/30, G3 16/16 = **104/104 tests OK**. G
 ### G6 offline Gesture Intent Core launched (2026-11-26)
 
 Following owner **104/104 passing G5.2 mocks** (no second live writing), accepted checkpoint `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126`. On `feature/c16-gesture-g6-offline-intent-core`, added pure local preview-only 21-landmark gesture classifier, strict GESTURE lease / PC exclusion, pinch hold+cooldown+hysteresis, pointer smoothing/deadzone, loss/multi-hand reset, and 9-frame synthetic demo. **26 new mocked tests, owner QA pending.** No physical cursor or webcam control enabled, no provider/voice/avatar changes. Next G6.1 separately consented local MediaPipe/OpenCV camera preview (not yet implemented). [G6 owner QA](C16_GESTURE_G6_OFFLINE_INTENTS.md).
+
+
+### G6 synthetic gesture owner QA accepted (2026-11-26)
+
+User Windows: G6 **26/26 mock tests**, synthetic **9 frames / 2 click previews / 0 physical clicks**, camera/PC/cloud all OFF. G1 control regression listed 11 passing individual tests but provided excerpt cut off before final `OK`. Accepted checkpoint `checkpoint/c16-gesture-g6-offline-qa-20261126`. Next `G6.1` camera preview is a distinct optional stage that requires explicit consent and an independently installed local MediaPipe/OpenCV environment; no OS cursor or click actions allowed.
