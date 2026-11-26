@@ -75,3 +75,21 @@ The G11 branch changes Python controller/QA only and does not modify WinForms co
 ## Privacy / rollback
 
 No camera frames, screen captures, landmarks, screen positions, secrets, local user files, memory, or model inputs are sent to Groq/cloud. Status JSON remains limited to synthetic phase/reason labels. Do not expose local logs/private paths in downstream UI, and never let Capri cloud commands authorize hardware. Preserve owner's untracked files, `.env.backup`, local audio, benchmarks, virtualenvs and model directories. **Never** run `git clean`, `git reset --hard`, `git add -A`, force pushes or production merges. Restore the non-destructive rollback checkpoint only after inspecting worktree.
+
+## Owner native G11 observation and individual fingers — 2026-11-26
+
+The owner ran the manually approved G11 long-session webcam/cursor command after checking out this branch. Evidence: `frames=1737; cursor_moves=661; detected_hand_frames=1651; open_hand_frames=1224; no_hand_frames=76; clicks=0; cloud=OFF`. The session ended `manual_pointer_takeover` (not F12). It genuinely passed the original 45-move/400-frame limits, but no native evidence yet proves F12 after an extended session. The user reports that open/closed hands are visible, but asks whether distinct fingers can be recognized.
+
+**Important classifier clarification:** MediaPipe returns 21 landmarks per detected hand, including the index fingertip (8), thumb tip (4), middle/ring/pinky tips (12/16/20), and wrist (0). The current `GestureIntentPreview` checks 21 landmarks, palm span (wrist to middle MCP 9), and **thumb-tip/index-tip separation**. It calls the release state `open`, but does **not** yet classify independent index-only, two-finger or five-finger poses. Cursor displacement uses the index fingertip coordinates only when the existing `move_preview/open` decision passes. Pinch is a preview candidate and **never** generates a click in this stage. Fist/non-open is PAUSE, not a PC action. Avoid promising finger-count recognition currently.
+
+**Proposed separately opt-in G12 phase:** read-only, geometry-validated finger extension states using all five fingers, with a local preview overlay showing each digit as extended/folded/uncertain; keep movement policy unchanged and real click/drag/scroll OFF until independently verified permissions. Once validated, consider index-only = move, fist = pause, two fingers = scroll preview only, thumb-index pinch = click preview only, always with explicit control/consent and hysteresis. This remains a proposal, NOT yet implemented.
+
+**Offline QA issue found:** user's G11 first QA reported `test_extended_without_prearm_denied_before_camera` failed (25 tests discovered, one failure). Source audit identified ordering between legacy smoothing-mode validation and extended-mode validation: `prearm=False, smooth=True, extended=True` returned `invalid_smoothing_mode` instead of expected `invalid_extended_mode`. A targeted commit reorders fail-closed validation, leaving legacy nonextended behavior unchanged. **The fixed G11 full target is 359/359; owner retest remains PENDING.** Use:
+
+```powershell
+git pull --ff-only
+python -m unittest discover -s tests -p "test_c16_g11_extended_f12_movement.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+```
+
+No camera or cursor movement occurs in these offline tests. Preserve user untracked files. Do not auto-run webcam experiments, claim physical gesture support for all fingers, or remove takeover/F12 checks.
