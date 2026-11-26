@@ -147,3 +147,8 @@ Initial owner Windows run: 19/19 G4 mock tests and 16/16 G3 regressions passed; 
 ### G4 editor value evidence — 2026-11-26
 
 After G4 app/window-id fix, owner **22/22 G4 tests**, **16/16 G3 regression** OK. Local Notepad review found one window and editor, but returned `editor_value_unavailable`; **G4 NOT accepted**. Added a strictly read-only `get <validated-ref> --property value` check, safe no-content result and 8 further mocks (30 G4 tests expected; Windows rerun PENDING). Even if `get` returns an empty string, the API can fall back to saved snapshot data; review result is **not write permission**. See [G4 updated guide](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+
+### G4 owner acceptance — 2026-11-26 (READ-ONLY only)
+
+After the second fix: **30/30 G4 tests passed**, **16/16 G3 regression passed**. Real one-time approved Notepad review: `review_only_candidate; eligible=true; windows=1; candidates=1`. G4 eligible-editor *review* is accepted; text write safety has NOT been proven (get-value can use cached fallback). Recovery ref: `checkpoint/c16-pc-g4-readonly-qa-20261126`. Next: one bounded G5 synthetic approved Notepad action in a separate branch, and reconsider executor route if live correctness fails instead of endlessly patching the observer. S16 privacy remains synthetic-only.
