@@ -1,3 +1,13 @@
+## C16-PC-G5.1 — Read-only diagnostic of successful first PC write (2026-11-26; owner QA pending)
+
+**Source branch:** `feature/c16-pc-g5-1-readback-audit`; accepted partial recovery branch `checkpoint/c16-pc-g5-manual-write-20261126`. Owner G5 Windows tests **29/29**, G4 **30/30**, G3 **16/16** passed. With one Notepad and specific manual approval `TULIS CAPRI G5`, first SetValue call occurred and **the user visually confirmed `Capri G5 - tes kontrol Notepad lokal.` inside Notepad**. However original G5 CLI reported `unverified: post_write_check_failed`; automatic readback remains unresolved. Do **not** report G5 fully verified or rerun the write.
+
+**New optional G5.1 code:** `satou/control/notepad_g5_readback.py` provides a one-shot **READ-ONLY** `--verify-existing` mode with exact `VERIFIKASI CAPRI G5` consent, one fixed Notepad target, PC-only lease, validated snapshot/element identity, exact synthetic value comparison, and a sanitized `title_changed` boolean to test whether the Notepad tab/window label changed after write. It never calls `set-value`, keyboard, clipboard, camera, cloud or GUI startup. `tests/test_c16_pc_g5_1_notepad_readback.py` adds **24 mocked tests**, owner Windows QA pending. [G5.1 guide](C16_PC_G5_1_READBACK_AUDIT.md).
+
+**Recovery:** preserve `checkpoint/c16-pc-g5-manual-write-20261126`, earlier G4/G3 checkpoints and owner's untracked data. Do not conflate owner visual confirmation with independent UIA verification. No production runtime, avatar, voice or private cloud data changes.
+
+---
+
 ## C16-PC-G5 — First Windows mutation confirmed by owner (2026-11-26)
 
 **Actual owner log:** G5 mock suite **29/29 passed**, G4 regression **30/30 passed**, G3 regression **16/16 passed**. Local read-only `--dry-run`, with exact `SETUJU BACA`, returned `dry_run: candidate_only; action_attempted=no`. After explicit `TULIS CAPRI G5` to `--write-once`, CLI returned **`unverified: post_write_check_failed; action_attempted=yes`**. The user independently observed the exact synthetic text **`Capri G5 - tes kontrol Notepad lokal.`** visibly inside Notepad.
