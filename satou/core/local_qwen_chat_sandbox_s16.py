@@ -7,7 +7,10 @@ Session history exists only in this ephemeral object and is cleared on off.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import re
 from typing import Callable
+
+from satou.core.character_session import identity_reply
 
 from satou.core.dual_mode_readiness_s16 import SATOU_TARGET
 from satou.core.local_qwen_health_s16 import (
@@ -19,10 +22,34 @@ _MAX_USER = 450
 _MAX_REPLY = 1200
 _MAX_PAIRS = 3
 _SYSTEM = (
-    "Kamu Satou dalam ruang uji Qwen lokal. Jawab singkat dan natural dalam "
-    "bahasa Indonesia. Tidak ada akses tool, internet, screen, file, atau "
-    "memori pribadi. Jangan mengaku sudah melakukan tindakan pada PC."
+    "Kamu berbicara sebagai Satou, karakter asisten desktop. Nama panggilanmu "
+    "adalah Satou, bukan Qwen, Alibaba atau nama penyedia model. Qwen adalah "
+    "mesin AI lokal di belakang karakter, bukan identitas percakapan. "
+    "Jika pengguna meminta asal teknologi secara eksplisit, jelaskan secara "
+    "jujur bahwa model lokal Qwen digunakan untuk menjalankan karakter Satou. "
+    "Jawab natural, hangat, kalem, dan ringkas dalam bahasa Indonesia. "
+    "Tidak ada akses tool, internet, screen, file, atau memori pribadi. "
+    "Jangan mengaku sudah melakukan tindakan pada PC."
 )
+
+
+def _fixed_satou_identity(text: str) -> str | None:
+    """Handle only direct self-identity asks through existing Satou policy.
+
+    Leading common greetings are ignored for intent matching, not used for
+    generic rewriting of creative or technical questions. No arbitrary
+    model-output classification or tool action is involved.
+    """
+    normalized = " ".join(text.casefold().strip().split())
+    normalized = re.sub(r"^(?:(?:halo|hai|hi|hello|hei)[!,.:? ]+)", "",
+                        normalized, count=1).strip()
+    return identity_reply(normalized, "satou", companion_enabled=True)
+
+
+def _remember_pair(session: "SandboxSession", user: str, answer: str) -> None:
+    session.turns.extend(({"role": "user", "content": user},
+                          {"role": "assistant", "content": answer}))
+    del session.turns[:-2 * _MAX_PAIRS]
 
 
 @dataclass
@@ -84,6 +111,15 @@ def reply(session: SandboxSession, text: str,
             or text != text.strip() or text.startswith(("/", "!"))
             or any(ord(c) < 32 for c in text)):
         return "invalid_input", ""
+    # Live A7 feedback: Qwen answered "Halo, siapa kamu?" as Alibaba's
+    # base model rather than the active Satou character. For explicit
+    # self-identification, reuse the project's deterministic identity reply
+    # before model invocation. Retain it as a bounded sandbox turn so a
+    # later follow-up sees the consistent name.
+    fixed = _fixed_satou_identity(text)
+    if fixed is not None:
+        _remember_pair(session, text, fixed)
+        return "ok", fixed
     if chat is None:
         client = Ollama(session.endpoint, timeout=55)
         chat = client.chat
@@ -99,9 +135,7 @@ def reply(session: SandboxSession, text: str,
     if not _valid_reply(response):
         return "invalid_response", ""
     answer = response.strip()
-    session.turns.extend(({"role": "user", "content": text},
-                          {"role": "assistant", "content": answer}))
-    del session.turns[:-2 * _MAX_PAIRS]
+    _remember_pair(session, text, answer)
     return "ok", answer
 
 
