@@ -52,8 +52,44 @@ internal static class CapriVoiceConfirmationPlacement
         Rectangle opposite = chosen == left ? right : left;
         bool oppositeFits = chosen == left ? rightFits : leftFits;
         if (oppositeFits && Clear(opposite)) return opposite.Location;
-        // The work area can be too small for all three floating surfaces;
-        // clamp the control to the monitor rather than extending offscreen.
+        // Search nearby safe rows before the final bounded fallback. A dock
+        // can occupy the entire preferred flank below the bubble, so simply
+        // returning 'chosen' would put all four buttons behind that dock.
+        // Candidate order keeps actions near the avatar and avoids jumping
+        // to the opposite monitor edge unless no nearby slot is available.
+        int[] xs = { xLeft, xRight,
+            avatar.Left + (avatar.Width - size.Width) / 2,
+            bubble.IsEmpty ? avatar.Left : bubble.Left,
+            work.Left, work.Right - size.Width };
+        int[] ys = { y,
+            bubble.IsEmpty ? avatar.Bottom + 6 : bubble.Bottom + 6,
+            bubble.IsEmpty ? avatar.Top - size.Height - 6 :
+                             bubble.Top - size.Height - 6,
+            dock.IsEmpty ? avatar.Top - size.Height - 6 :
+                           dock.Top - size.Height - 6,
+            dock.IsEmpty ? avatar.Bottom + 6 : dock.Bottom + 6,
+            work.Top, work.Bottom - size.Height };
+        Rectangle? best = null;
+        long bestDistance = long.MaxValue;
+        foreach (int x in xs)
+        foreach (int candidateY in ys)
+        {
+            var candidate = Fit(x, candidateY);
+            if (!Clear(candidate)) continue;
+            long dx = candidate.Left + candidate.Width / 2 -
+                      (avatar.Left + avatar.Width / 2);
+            long dy = candidate.Top + candidate.Height / 2 -
+                      (avatar.Top + avatar.Height / 2);
+            long distance = dx * dx + dy * dy;
+            if (distance < bestDistance)
+            {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+        if (best.HasValue) return best.Value.Location;
+        // Extremely constrained monitors: stay on screen rather than create
+        // offscreen controls. Visual QA should inspect this last resort.
         return chosen.Location;
     }
 }
