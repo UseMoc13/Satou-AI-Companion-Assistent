@@ -21,24 +21,25 @@ internal static class CapriVoiceConfirmationPlacement
         // Prefer the side with more space. Never cover the existing bubble.
         Rectangle left = Fit(xLeft, y), right = Fit(xRight, y);
         bool leftFits = xLeft >= work.Left, rightFits = xRight + size.Width <= work.Right;
-        Rectangle chosen = rightFits && (!leftFits || bubble.IntersectsWith(left))
+        Rectangle chosen = rightFits && !leftFits
             ? right : leftFits ? left : right;
         bool Clear(Rectangle rectangle) =>
             (bubble.IsEmpty || !rectangle.IntersectsWith(bubble)) &&
             (dock.IsEmpty || !rectangle.IntersectsWith(dock));
         if (Clear(chosen)) return chosen.Location;
-        // If the opposite flank is clear, use it; otherwise the requested
-        // below-bubble fallback. Keep the dock uncovered where possible.
-        Rectangle opposite = chosen == left ? right : left;
-        bool oppositeFits = chosen == left ? rightFits : leftFits;
-        if (oppositeFits && Clear(opposite)) return opposite.Location;
-        if (!bubble.IsEmpty)
+        // User rule: if the preferred avatar side hits the speech bubble,
+        // place the four actions BELOW the bubble before trying another side.
+        // If the dock blocks the fallback, use the available above position.
+        if (!bubble.IsEmpty && chosen.IntersectsWith(bubble))
         {
             var below = Fit(bubble.Left, bubble.Bottom + 8);
             if (Clear(below)) return below.Location;
             var above = Fit(bubble.Left, bubble.Top - size.Height - 8);
             if (Clear(above)) return above.Location;
         }
+        Rectangle opposite = chosen == left ? right : left;
+        bool oppositeFits = chosen == left ? rightFits : leftFits;
+        if (oppositeFits && Clear(opposite)) return opposite.Location;
         // The work area can be too small for all three floating surfaces;
         // clamp the control to the monitor rather than extending offscreen.
         return chosen.Location;
