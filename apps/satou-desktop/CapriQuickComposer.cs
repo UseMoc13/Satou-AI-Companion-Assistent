@@ -13,6 +13,8 @@ internal sealed class CapriQuickComposer : Form
     private readonly ToolTip tips = new();
     private readonly System.Windows.Forms.Timer idle = new() { Interval = 450 };
     private readonly Func<string, bool> submit;
+    private Func<string, bool>? voiceCorrection;
+    private string? savedChatDraft;
     private readonly Action openSlash;
     private readonly DockVisualStyle colors;
     private long lastInteraction = Environment.TickCount64;
@@ -64,6 +66,7 @@ internal sealed class CapriQuickComposer : Form
             Touch();
             if (e.KeyCode == Keys.Escape) {
                 e.SuppressKeyPress = true;
+                CloseVoiceCorrection();
                 Hide();
             }
             else if (e.KeyCode == Keys.Enter) {
@@ -113,10 +116,12 @@ internal sealed class CapriQuickComposer : Form
     {
         string value = editor.Text.Trim();
         if (value.Length == 0) { editor.Focus(); return; }
-        if (value == "/") { openSlash(); return; }
-        if (submit(value))
+        if (voiceCorrection == null && value == "/") { openSlash(); return; }
+        var correction = voiceCorrection;
+        if ((correction ?? submit)(value))
         {
-            editor.Clear();
+            if (correction != null) CloseVoiceCorrection();
+            else editor.Clear();
             Hide();
         }
         else editor.Focus(); // Keep failed drafts; no silent data loss.
@@ -124,7 +129,31 @@ internal sealed class CapriQuickComposer : Form
 
     // Keep an unsent draft across a Night City theme recreation. This is
     // transient local UI state only; never written to settings, logs or IPC.
-    internal string DraftText => editor.Text;
+    internal string DraftText => savedChatDraft ?? editor.Text;
+
+    internal bool IsVoiceCorrection => voiceCorrection != null;
+
+    // Reuse the real right-click Quick Input, never a second editor or a
+    // normal chat.submit. Original unsent chat drafts survive this detour.
+    internal void BeginVoiceCorrection(string transcript, Func<string, bool> onSave)
+    {
+        if (voiceCorrection == null) savedChatDraft = editor.Text;
+        voiceCorrection = onSave;
+        editor.Text = transcript.Length > editor.MaxLength
+            ? transcript[..editor.MaxLength] : transcript;
+        editor.PlaceholderText = "Koreksi suara, Enter untuk menyimpan...";
+        editor.SelectionStart = editor.TextLength;
+        Touch();
+    }
+
+    internal void CloseVoiceCorrection()
+    {
+        if (voiceCorrection == null) return;
+        voiceCorrection = null;
+        editor.Text = savedChatDraft ?? "";
+        savedChatDraft = null;
+        editor.PlaceholderText = "Ketik ke Capri...";
+    }
 
     internal void RestoreDraft(string? text)
     {
