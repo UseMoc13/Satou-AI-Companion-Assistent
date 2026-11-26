@@ -3,7 +3,17 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-gesture-g6-offline-intent-core`
 **Accepted parent:** `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126`
-**Status:** pure offline gesture classifier + deterministic synthetic demo + **26 mocked unit tests** committed. **Owner Windows G6 QA pending.** No real webcam, MediaPipe model, mouse, keyboard, cloud or avatar integration has been enabled.
+**Status:** **owner Windows synthetic QA ACCEPTED**: 26/26 G6 tests passed, nine-frame demo emitted 2 click previews and 0 physical clicks. The G1 log lists 11 individual `ok` results; its final summary `OK` is not visible in the captured excerpt. No real webcam, MediaPipe model, mouse, keyboard, cloud or avatar integration was enabled.
+
+## C16-G6 — Offline Gesture Core owner Windows acceptance (2026-11-26)
+
+Owner ran `python -m unittest discover -s tests -p "test_c16_gesture_g6_offline_intents.py" -v`: **26/26 tests passed** (0 failures). Synthetic demo returned exactly `frames=9; click_previews=2; move_previews=3; hold_previews=3; paused=1` and `Physical clicks=0; camera=OFF; PC Control=OFF; cloud=OFF`. The provided G1 control regression lists **11 individual `ok` tests**, followed by `Ran 11 tests`; the captured excerpt ends before the final summary `OK`, so the final G1 completion line is not confirmed in this specific log. Earlier accepted G1 baseline exists separately.
+
+**Acceptance:** G6 synthetic-only gesture intent core and nine-frame demo **accepted**. This milestone does not demonstrate camera tracking, MediaPipe inference, pointer movement or real clicks. The recovery branch is `checkpoint/c16-gesture-g6-offline-qa-20261126`. Prior accepted G5.2 mock checkpoint and earlier G5.1/G4/G3/G2/G1 recoveries unchanged. No new device permissions, services, cloud transmission or production Capri runtime route was enabled.
+
+**Next (separate G6.1 branch):** an explicit opt-in, bounded **local webcam preview** with MediaPipe Hand Landmarker (VIDEO mode) and OpenCV, in isolated dependencies; absolutely no OS pointer/click output. Model supplied locally, never downloaded automatically; ensure ESC stop, capture release, camera indicator, and PC/Gesture exclusivity. See [G6 design](C16_GESTURE_G6_OFFLINE_INTENTS.md).
+
+---
 
 ## Baseline before G6
 
