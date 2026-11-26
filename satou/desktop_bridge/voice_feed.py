@@ -26,6 +26,7 @@ MAX_GUI_WIRE_BYTES = 4096
 MAX_GUI_RESULT_CHARS = 4000
 _REQUEST_ID = re.compile(r"^chat-[A-Za-z0-9_-]{1,40}$")
 _SWITCH_ID = re.compile(r"^switch-[A-Za-z0-9_-]{1,40}$")
+_MIC_ID = re.compile(r"^mic-[A-Za-z0-9_-]{1,40}$")
 _CHARACTERS = frozenset({"satou", "capri"})
 
 
@@ -83,6 +84,32 @@ def validate_gui_catalog(line: str) -> tuple[str, str] | None:
 def validate_gui_chat(line: str) -> tuple[str, str] | None:
     """Only allow a short user text question; no slash commands or cloud overrides."""
     return _validate_gui_question(line, packet_type="chat.submit")
+
+
+def validate_gui_voice_control(line: str) -> tuple[str, str] | None:
+    """Only an explicit mic-button toggle for the managed Capri session.
+
+    This runs on the stdout reader thread; it cannot open a microphone here.
+    The VoiceEngine main event loop makes the authoritative phase decision.
+    """
+    if type(line) is not str or len(line.encode("utf-8")) > 512:
+        return None
+    try:
+        body = json.loads(line)
+    except (ValueError, TypeError):
+        return None
+    if (type(body) is not dict or
+            set(body) != {"version", "type", "request_id", "payload"} or
+            type(body["version"]) is not int or body["version"] != 1 or
+            body["type"] != "voice.control" or
+            type(body["request_id"]) is not str or
+            _MIC_ID.fullmatch(body["request_id"]) is None or
+            type(body["payload"]) is not dict or
+            set(body["payload"]) != {"action", "character"} or
+            body["payload"]["action"] != "toggle" or
+            body["payload"]["character"] != "capri"):
+        return None
+    return body["request_id"], "toggle"
 
 
 def validate_gui_research(line: str) -> tuple[str, str, str] | None:
@@ -170,6 +197,7 @@ class VisualVoiceFeed:
         self._sequence = 0
         self._worker = threading.Thread(target=self._write_loop, daemon=True)
         self._on_chat = None
+        self._on_voice_control = None
         self._on_character = None
         self._on_studio = None
         self._on_personality = None
@@ -231,6 +259,10 @@ class VisualVoiceFeed:
     def bind_chat_callback(self, callback) -> None:
         """Callback only enqueues text in VoiceEngine's authoritative event loop."""
         self._on_chat = callback
+
+    def bind_voice_control_callback(self, callback) -> None:
+        """Queue an authorized GUI mic toggle; never touch sounddevice here."""
+        self._on_voice_control = callback
 
     def bind_research_callback(self, callback) -> None:
         self._on_research = callback
@@ -445,6 +477,15 @@ class VisualVoiceFeed:
                     incoming = validate_gui_chat(line)
                 except UnicodeError:
                     continue
+                voice_callback = getattr(self, "_on_voice_control", None)
+                if voice_callback is not None:
+                    request = validate_gui_voice_control(line)
+                    if request is not None:
+                        try:
+                            voice_callback(*request)
+                        except Exception:
+                            pass
+                        continue
                 switch = validate_character_request(line)
                 callback = getattr(self, "_on_character", None)
                 if switch and callback is not None:
@@ -593,6 +634,20 @@ class VisualVoiceFeed:
                         "Voice masih berjalan; periksa %LOCALAPPDATA%\\Satou\\desktop-errors.log.",
                         flush=True,
                     )
+
+    def publish_voice_control_result(self, request_id: str, ok: bool,
+                                     phase: str, reason: str) -> None:
+        """Bounded, text-free acknowledgment for the single local recorder."""
+        if (self._closed or self._process.poll() is not None or
+                type(request_id) is not str or _MIC_ID.fullmatch(request_id) is None or
+                type(ok) is not bool or phase not in ALLOWED_PHASES or
+                reason not in {"started", "stopped", "busy", "unavailable", "error"}):
+            return
+        self._enqueue(json.dumps({
+            "version": 1, "type": "voice.control.result",
+            "request_id": request_id,
+            "payload": {"ok": ok, "phase": phase, "reason": reason},
+        }, separators=(",", ":")))
 
     def publish_tool_preview(self, request_id: str, token: str, tool: str, arguments: dict) -> None:
         if not _REQUEST_ID.fullmatch(request_id):
