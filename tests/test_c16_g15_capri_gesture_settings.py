@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from contextlib import redirect_stdout
 import io
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -211,6 +212,29 @@ class G15GatedInteractionTests(unittest.TestCase):
         result = run_g14(control=self.owner, lease=self.lease,
                          approved=False, tuning=GestureTuning())
         self.assertEqual(result.reason, "explicit_approval_required")
+
+    def test_gui_stop_event_stops_before_frame_or_native_input(self):
+        # Reuse existing fake camera / cursor fixture through a module alias,
+        # not importing another unittest.TestCase into this test namespace.
+        import test_c16_g14_three_gesture_desktop as mock
+        fixture = mock.G14MockRuntimeTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        stop = threading.Event()
+        stop.set()
+        result = run_g14(
+            control=fixture.owner, lease=fixture.lease, approved=True,
+            tuning=GestureTuning(), speed="balanced",
+            model_path=fixture.model, cv2_module=fixture.cv,
+            mp_module=fixture.mp, cursor_factory=lambda: fixture.cursor,
+            clock=mock.Monotonic(), stop_requested=stop)
+        self.assertEqual(result.reason, "operator_stop")
+        self.assertEqual(result.frames, 0)
+        self.assertEqual(result.left_clicks + result.right_clicks +
+                         result.scrolls, 0)
+        self.assertTrue(fixture.cv.capture.released)
+
+
 
 
 class G15CliConsentTests(unittest.TestCase):
