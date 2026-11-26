@@ -72,6 +72,27 @@ class SpokenCapriReviewTests(unittest.TestCase):
             speak.assert_not_called()
         self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
 
+    def test_edit_start_pauses_audio_but_keeps_transcript_pending(self):
+        engine = self.make_engine()
+        heard = threading.Event()
+        cancelled = threading.Event()
+        def fake_speak(text, settings, cancel):
+            heard.set()
+            if cancel.wait(timeout=1):
+                cancelled.set()
+            return "mock"
+        with patch("satou.voice.tts.speak", side_effect=fake_speak):
+            engine._handle("confirm_required", "Halo Laravel")
+            self.assertTrue(heard.wait(1))
+            ident = engine._gui_confirmation_id
+            engine._handle("gui_voice_confirmation", (
+                ident, "pause", "", engine._visual_feed))
+            engine._confirmation_worker.join(timeout=1)
+        self.assertTrue(cancelled.is_set())
+        self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
+        self.assertEqual(engine._pending_transcript, "Halo Laravel")
+        self.assertEqual(engine._gui_confirmation_id, ident)
+
     def test_batal_cancels_review_audio_without_sending_ai_turn(self):
         engine = self.make_engine()
         begun = threading.Event()
