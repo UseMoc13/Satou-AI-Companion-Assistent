@@ -25,10 +25,10 @@ from satou.control.notepad_write_review_c16 import (
     _ALLOWED_APP_LABELS, _ALLOWED_TITLES, _EDITOR_NAME,
     _REF, _WINDOW_ID, _editor_candidates,
 )
+from satou.control.notepad_fixture_c16 import SYNTHETIC_TEXT
 
 # Fully deterministic text: no user prompts, tool outputs or AI-generated
 # text ever enter a PC action. This text is not written to any disk by G5.
-SYNTHETIC_TEXT = "Capri G5 - tes kontrol Notepad lokal."
 _APPROVAL = "TULIS CAPRI G5"
 _MAX_OUTPUT = 65_536
 
@@ -48,7 +48,7 @@ def _assert_scope(control: ExclusiveControl, lease: ControlLease) -> None:
 
 def _read_exact_editor(binary: str, *, expected: str,
                        control: ExclusiveControl, lease: ControlLease,
-                       runner) -> tuple[str, str]:
+                       runner) -> tuple[str, str, str]:
     """Recheck exactly one allowlisted Notepad editor and exact value.
 
     Output ref exists only within the synchronous action function. A positive
@@ -117,7 +117,7 @@ def _read_exact_editor(binary: str, *, expected: str,
     if data["value"] != expected:
         raise _Abort("content_not_expected")
     _assert_scope(control, lease)
-    return ref, sid
+    return ref, sid, wid
 
 
 def _act_once(binary: str, ref: str, *, control: ExclusiveControl,
@@ -172,7 +172,7 @@ def run_notepad_spike(*, write: bool, control: ExclusiveControl,
         return OnceResult("blocked", "not_installed")
 
     try:
-        ref, old_sid = _read_exact_editor(binary, expected="",
+        ref, old_sid, old_wid = _read_exact_editor(binary, expected="",
                                           control=control, lease=lease,
                                           runner=runner)
     except _Abort as exc:
@@ -188,16 +188,18 @@ def run_notepad_spike(*, write: bool, control: ExclusiveControl,
     except _Abort as exc:
         return OnceResult("uncertain", exc.args[0], attempted=True)
 
-    # Independently reacquire the same scoped app/window and a fresh ref.
-    # If readback is inaccessible, the action MAY HAVE OCCURRED. No rollback
-    # and no automatic retry even if the underlying tool reported success.
-    try:
-        _new_ref, new_sid = _read_exact_editor(
-            binary, expected=SYNTHETIC_TEXT,
-            control=control, lease=lease, runner=runner)
-        if new_sid == old_sid:
-            raise _Abort("snapshot_not_refreshed")
-    except _Abort:
+    # POST-WRITE ONLY: Windows Notepad changes its title when it becomes
+    # modified. Reusing the strict pre-write Untitled allowlist caused G5's
+    # false-negative. Pin the original window ID and require a new snapshot;
+    # do not relax the PRE-WRITE check or retry the action.
+    from satou.control.notepad_g5_readback import verify_existing_notepad
+
+    verification = verify_existing_notepad(
+        control=control, lease=lease,
+        expected_window_id=old_wid,
+        previous_snapshot_id=old_sid,
+        locate=lambda _: binary, runner=runner)
+    if verification.status != "observed":
         return OnceResult("unverified", "post_write_check_failed", attempted=True)
     return OnceResult("observed", "synthetic_text_observed", attempted=True)
 
