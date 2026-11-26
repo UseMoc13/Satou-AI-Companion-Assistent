@@ -1,0 +1,78 @@
+"""Short, bounded local voice-review wording, never an LLM request.
+
+No personalized facts, cloud access, tools or transcripts are persisted. The
+owner's existing Personality settings influence tone; no arbitrary prompt text
+is executed or sent back over the GUI permission channel.
+"""
+from __future__ import annotations
+
+from satou.core.personality_profiles import (
+    DEFAULTS, load_personality, personality_path,
+)
+
+
+def review_message(character: str, reason: str, transcript: str, sequence: int) -> str:
+    """A natural *display-only* line. Full captured words remain available.
+
+    The GUI embeds this text inline (not in a separate preview box). Styles
+    are deterministic and diverse without asking the LLM to classify audio.
+    """
+    if character not in ("capri", "satou"):
+        character = "satou"
+    try:
+        profile = load_personality(personality_path(), character)
+    except (ValueError, TypeError, OSError, RecursionError):
+        profile = DEFAULTS[character]
+    playful = character == "capri" and (
+        not profile.enabled or (profile.formality == 0 and
+                                (profile.humor > 0 or profile.mischief > 0)))
+    formal = character == "satou" or (profile.enabled and profile.formality >= 2)
+    if reason == "empty" or not transcript.strip():
+        options = (
+            ("Aku nggak nangkep suaramu tadi. Mau bicara lagi atau ketik saja?",
+             "Hmm, suaramu belum kebaca. Coba bicara lagi, ya?",
+             "Aku sepertinya kelewatan ucapanmu. Ulangi sedikit, choom.")
+            if playful else
+            ("Saya belum menangkap ucapanmu. Silakan ulangi atau ketik.",
+             "Suaranya belum terdeteksi dengan jelas. Bisa diulangi?")
+            if formal else
+            ("Aku belum menangkap ucapanmu. Mau coba lagi atau ketik saja?",
+             "Sepertinya tadi tidak terdengar. Bisa diulangi?")
+        )
+    elif reason == "correction":
+        options = (
+            ("Aku punya tebakan buat kalimatmu. Ini yang kamu maksud?",
+             "Kayaknya aku nangkep maksudnya, tapi cek dulu ya.",
+             "Biar nggak salah paham, yang ini benar?")
+            if playful else
+            ("Saya mencoba memperbaiki hasil dengar. Apakah sudah benar?",
+             "Mohon periksa hasil koreksi ucapan berikut.")
+            if formal else
+            ("Aku coba koreksi hasil dengarnya. Sudah sesuai?",
+             "Coba periksa lagi kalimat yang kutangkap, ya.")
+        )
+    else:
+        options = (
+            ("Aku sepertinya salah dengar... yang ini benar?",
+             "Hmm, kayaknya ada yang miss. Maksudmu seperti ini?",
+             "Aku kurang yakin nih, choom. Cek kalimatnya, ya.",
+             "Ngomong yang bener lagi coba~ atau koreksi kalau aku salah.")
+            if playful else
+            ("Saya kurang yakin dengan hasil tangkapan suara ini. Benar?",
+             "Mohon periksa hasil dengar sebelum dilanjutkan.")
+            if formal else
+            ("Aku kurang yakin menangkap ucapanmu. Ini benar?",
+             "Sepertinya aku salah dengar. Mau koreksi atau coba lagi?")
+        )
+    return options[sequence % len(options)]
+
+
+def review_display_text(message: str, transcript: str) -> str:
+    """Present all words inline, not in a separate transcript preview field.
+
+    Only show this for a <=500 character transcript; the transport refuses
+    larger ones to avoid a hidden/unseen tail being approved by 'Benar'.
+    """
+    if not transcript:
+        return message
+    return message + "\n\n“" + transcript + "”"
