@@ -88,6 +88,7 @@ class ThreeGestureGate:
         self.point = None
         self.last_motion_ts = None
         self.action_done = False
+        self.pose_authorized = False
         self.last_action_ts = None
         self.drag_held = False
         self.moves = 0
@@ -121,6 +122,7 @@ class ThreeGestureGate:
         self.finished = True
         self.pose = "NEUTRAL"
         self.ready = False
+        self.pose_authorized = False
         self.point = None
         return self._release()
 
@@ -212,6 +214,7 @@ class ThreeGestureGate:
                 if not self._release():
                     return self._halt("drag_release_failed")
                 self.pose, self.point, self.ready = "NEUTRAL", None, False
+                self.pose_authorized = False
                 self.neutral_since = None
                 return self._result("paused", "tracking_gap")
 
@@ -233,6 +236,7 @@ class ThreeGestureGate:
                 self.point = None
                 self.pose_since = None
                 self.action_done = False
+                self.pose_authorized = False
                 if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
                     self.ready = True
                 return self._result("paused", "neutral_no_interaction")
@@ -245,18 +249,16 @@ class ThreeGestureGate:
                 self.point = None
                 self.last_motion_ts = timestamp_ms
                 self.action_done = False
-                if not self.ready:
-                    return self._result("paused", "requires_neutral")
+                self.pose_authorized = self.ready
                 self.ready = False
+                if not self.pose_authorized:
+                    return self._result("paused", "requires_neutral")
                 return self._result("waiting", "pose_dwell")
 
-            if self.pose_since is None or (
-                    not self.ready and self.pose_since == timestamp_ms):
-                return self._result("waiting", "pose_dwell")
-            # A direct pose switch without neutral can never create actions.
-            # A ready pose is the one that consumed a neutral dwell.
-            if not hasattr(self, "_valid_pose"):
-                self._valid_pose = None
+            if not self.pose_authorized:
+                return self._result("paused", "requires_neutral")
+            if self.pose_since is None:
+                return self._result("paused", "requires_neutral")
             if timestamp_ms - self.pose_since < POSE_STABLE_MS:
                 return self._result("waiting", "pose_dwell")
 
