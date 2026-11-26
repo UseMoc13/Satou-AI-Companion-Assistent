@@ -44,6 +44,8 @@ class FingerSessionResult:
     moves: int = 0
     detected_hand_frames: int = 0
     open_hand_frames: int = 0
+    unreliable_hand_frames: int = 0
+    no_hand_frames: int = 0
 
 
 class FingerWindowsCursor(WindowsCursor):
@@ -85,6 +87,8 @@ def run_finger_session(*, control: ExclusiveControl,
     frames = 0
     detected_hand_frames = 0
     open_hand_frames = 0
+    unreliable_hand_frames = 0
+    no_hand_frames = 0
     reason = "frame_limit"
     try:
         options = mp.tasks.vision.HandLandmarkerOptions(
@@ -152,9 +156,21 @@ def run_finger_session(*, control: ExclusiveControl,
                     open_hand_frames += 1
                     mapped = map_pointer_preview(preview, bounds, control=control,
                                                  lease=lease)
+                elif (preview.kind == "paused"
+                      and preview.reason == "hand_too_small"
+                      and len(hands) == 1 and len(hands[0]) == 21):
+                    # 21 real landmarks exist but palm span is unreliable.
+                    # Freeze motion; DO NOT mislabel this as absent tracking.
+                    unreliable_hand_frames += 1
+                    mapped = PixelPreview("paused", "hand_unreliable")
                 elif preview.kind in ("paused", "blocked"):
+                    # No hand, multiple hands, invalid landmarks/timestamps
+                    # remain fail-closed tracking loss with a bounded timeout.
+                    if preview.reason == "no_hand":
+                        no_hand_frames += 1
                     mapped = PixelPreview("paused", "tracking_lost")
                 else:
+                    # Pinch / hysteresis / unarmed / hold: never move or click.
                     mapped = PixelPreview("paused", "gesture_not_open")
 
                 decision = gate.evaluate(mapped, ts, cursor=cursor,
@@ -187,21 +203,25 @@ def run_finger_session(*, control: ExclusiveControl,
                         break
             return FingerSessionResult("stopped", reason, frames,
                                        0 if gate is None else gate.moves,
-                                       detected_hand_frames, open_hand_frames)
+                                       detected_hand_frames, open_hand_frames,
+                                       unreliable_hand_frames, no_hand_frames)
     except PermissionError:
         return FingerSessionResult("stopped", "lease_revoked", frames,
                                    0 if gate is None else gate.moves,
-                                   detected_hand_frames, open_hand_frames)
+                                   detected_hand_frames, open_hand_frames,
+                                   unreliable_hand_frames, no_hand_frames)
     except KeyboardInterrupt:
         return FingerSessionResult("stopped", "console_interrupt", frames,
                                    0 if gate is None else gate.moves,
-                                   detected_hand_frames, open_hand_frames)
+                                   detected_hand_frames, open_hand_frames,
+                                   unreliable_hand_frames, no_hand_frames)
     except Exception:
         # Do not print device exceptions, RGB frames, landmarks, screen coords,
         # window titles, paths or other user-specific hardware details.
         return FingerSessionResult("stopped", "session_runtime_failed", frames,
                                    0 if gate is None else gate.moves,
-                                   detected_hand_frames, open_hand_frames)
+                                   detected_hand_frames, open_hand_frames,
+                                   unreliable_hand_frames, no_hand_frames)
     finally:
         gesture.reset()
         if gate is not None:
@@ -252,6 +272,8 @@ def main(argv: list[str] | None = None) -> int:
           f"frames={result.frames}; cursor_moves={result.moves}; "
           f"detected_hand_frames={result.detected_hand_frames}; "
           f"open_hand_frames={result.open_hand_frames}; "
+          f"unreliable_hand_frames={result.unreliable_hand_frames}; "
+          f"no_hand_frames={result.no_hand_frames}; "
           "clicks=0; cloud=OFF.")
     return 0 if result.reason in (
         "user_stop", "window_closed", "session_limit", "move_limit",
