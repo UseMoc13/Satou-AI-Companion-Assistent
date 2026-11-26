@@ -33,6 +33,13 @@ Verify(!confirmBubble.IntersectsWith(new Rectangle(confirmBelow, confirmSize)) &
     confirmBelow.Y >= confirmBubble.Bottom,
     "voice confirmation avoids bubble and prefers space below it");
 
+var confirmDock = new Rectangle(400, 373, 190, 55);
+var confirmClearDock = CapriVoiceConfirmationPlacement.Choose(
+    confirmAvatar, confirmWork, confirmBubble, confirmSize, confirmDock);
+Verify(!confirmDock.IntersectsWith(new Rectangle(confirmClearDock, confirmSize)) &&
+    !confirmBubble.IntersectsWith(new Rectangle(confirmClearDock, confirmSize)),
+    "voice action panel avoids dock when below-bubble space is occupied");
+
 // C6.8.2: a four-button panel has no text preview and must fit beside
 // an avatar at either edge without covering the canonical bubble.
 var leftEdgeAvatar = new Rectangle(10, 220, 110, 210);
