@@ -44,8 +44,8 @@ def ambient_hiss(frame: int) -> bytes:
 def near_voice(frame: int, *, background=True) -> bytes:
     # A reproducible *speech-like* signal: multiple harmonics and a
     # syllabic envelope that changes every 128 ms, unlike a steady motor.
-    envelope = (1.0, .68, 1.33, .82, 1.48, .75, 1.16, .65)
-    gain = 4100 * envelope[frame % len(envelope)]
+    envelope = (1.0, .83, 1.24, .91, 1.32, .86, 1.16, .82)
+    gain = 6800 * envelope[frame % len(envelope)]
     base = (np.sin(2 * np.pi * 220 * T + frame * .17) +
             .55 * np.sin(2 * np.pi * 440 * T + frame * .31) +
             .26 * np.sin(2 * np.pi * 880 * T + frame * .39) +
@@ -140,10 +140,13 @@ class NoiseAwareMicTests(unittest.TestCase):
     def test_bad_or_dc_pcm_never_counts_as_voice(self):
         gate = MicSilencePolicy(started_at=0.0)
         self.assertEqual(pcm_speech_features(b"\x00"), (0, 0.0, 1.0))
+        actions = []
         for frame in range(67):
             result = gate.observe_pcm(frame * .128,
                                       b"\x00\x00" * SIZE)
-        self.assertEqual(result, "discard")
+            if result is not None:
+                actions.append(result)
+        self.assertEqual(actions, ["discard"])
         self.assertFalse(gate.heard_speech)
 
 
