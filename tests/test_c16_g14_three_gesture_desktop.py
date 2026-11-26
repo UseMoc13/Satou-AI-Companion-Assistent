@@ -92,6 +92,8 @@ def pose(label, shift_x=0.0):
         "RIGHT_CLICK": dict(index=True, middle=True),
         "DRAG": {},
         "UNKNOWN": dict(index=True),
+        "THUMB_ONLY": dict(thumb=True),
+        "OTHER": dict(index=True, pinky=True),
     }
     pts = hand(**values[label])
     if shift_x:
@@ -122,8 +124,13 @@ class ThreeGesturePolicyTests(unittest.TestCase):
     def test_unknown_and_open_palm_do_not_move_or_click(self):
         for t in range(0, 1300, 100):
             self.step("NEUTRAL", t)
+        for t in range(1300, 2200, 100):
+            self.step("THUMB_ONLY", t)
+        for t in range(2200, 3100, 100):
+            self.step("OTHER", t)
         self.assertEqual(self.cursor.moves, [])
         self.assertEqual(self.cursor.left_clicks, 0)
+        self.assertEqual(self.cursor.right_clicks, 0)
         self.assertEqual(self.cursor.downs, 0)
 
     def test_index_moves_full_desktop_beyond_450_px_limit(self):
