@@ -30,6 +30,7 @@ from satou.control.gesture_pointer_mapping_g6_2 import (
 from satou.control.gesture_finger_move_gate_g6_3b import (
     FingerMoveGate, _require_gesture, MAX_FRAMES, MAX_SESSION_MS,
 )
+from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
 
 APPROVAL = "IZINKAN KAMERA DAN KURSOR G6.3B"
 WINDOW_TITLE = "CAPRI G6.3B - REAL CURSOR MOVE ONLY - F12 STOP"
@@ -61,7 +62,8 @@ def run_finger_session(*, control: ExclusiveControl,
                        model_path: Path | None = None,
                        cv2_module=None, mp_module=None,
                        cursor_factory=None,
-                       clock=time.monotonic) -> FingerSessionResult:
+                       clock=time.monotonic,
+                       prearm_enabled: bool = False) -> FingerSessionResult:
     """Camera frames drive at most 12px/frame and 120px from cursor start.
 
     On camera tracking loss, pinch or middle-hand state, cursor never moves.
@@ -71,6 +73,8 @@ def run_finger_session(*, control: ExclusiveControl,
     _require_gesture(control, lease)
     if approved is not True:
         return FingerSessionResult("blocked", "explicit_approval_required")
+    if type(prearm_enabled) is not bool:
+        return FingerSessionResult("blocked", "invalid_prearm_mode")
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
         return FingerSessionResult("blocked", "model_missing_or_invalid")
@@ -107,7 +111,12 @@ def run_finger_session(*, control: ExclusiveControl,
             bounds = cursor.bounds()
             if not isinstance(bounds, ScreenRect):
                 return FingerSessionResult("blocked", "screen_unavailable")
-            gate = FingerMoveGate(bounds, cursor.position())
+            # G6.3B.4.5 opt-in only: do not pin the cursor baseline until
+            # camera frames have been read and cursor readings are stable.
+            # The original --finger-move path remains bit-for-bit equivalent.
+            prearm = CursorPrearmStability(bounds) if prearm_enabled else None
+            gate = (None if prearm_enabled else
+                    FingerMoveGate(bounds, cursor.position()))
             start = clock()
             last_ts = -1
             failed_reads = 0
@@ -143,6 +152,48 @@ def run_finger_session(*, control: ExclusiveControl,
                     ts = last_ts + 1
                 last_ts = ts
                 flipped = cv2.flip(frame, 1)
+                if prearm is not None and gate is None:
+                    # Movement is impossible in this branch. Read-only
+                    # warmup is bounded by the SAME outer 12s/400-frame
+                    # session caps, and by its own 1.8s unstable timeout.
+                    observation = prearm.observe(
+                        cursor.position(), ts,
+                        f12=cursor.f12_pressed(),
+                        buttons_held=cursor.buttons_pressed())
+                    frames += 1
+                    if observation.state == "stopped":
+                        reason = observation.reason
+                        break
+                    if observation.state == "ready":
+                        # Construct unchanged motion gate at the fresh
+                        # *stable* cursor origin. Current frame is discarded:
+                        # a new OPEN-hand frame must arm without moving.
+                        gate = FingerMoveGate(bounds, observation.origin)
+                        gesture.reset()
+                        state = "stable_wait_for_fresh_open_hand"
+                    else:
+                        state = "cursor_stabilizing"
+                    cv2.putText(flipped, "PREARM - CURSOR MOVE OFF",
+                                (12, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                                (0, 0, 255), 2)
+                    cv2.putText(flipped, "F12 / ESC / Q = STOP",
+                                (12, 54), cv2.FONT_HERSHEY_SIMPLEX, 0.55,
+                                (0, 255, 255), 2)
+                    cv2.putText(flipped, "State: " + state,
+                                (12, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                                (255, 255, 255), 1)
+                    cv2.imshow(WINDOW_TITLE, flipped)
+                    window_created = True
+                    key = cv2.waitKey(1) & 0xFF
+                    if key in (27, ord("q"), ord("Q")):
+                        reason = "user_stop"
+                        break
+                    if hasattr(cv2, "getWindowProperty"):
+                        if cv2.getWindowProperty(
+                                WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
+                            reason = "window_closed"
+                            break
+                    continue
                 rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
                 picture = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
                 hands = _hand_points(tracker.detect_for_video(picture, ts))
@@ -240,8 +291,9 @@ def run_finger_session(*, control: ExclusiveControl,
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if args != ["--finger-move"]:
-        print("Usage: python -m satou.control.gesture_finger_cursor_g6_3b --finger-move")
+    if args not in (["--finger-move"], ["--finger-move-prearm"]):
+        print("Usage: python -m satou.control.gesture_finger_cursor_g6_3b "
+              "[--finger-move | --finger-move-prearm]")
         print("[C16-G6.3B] Webcam and Windows cursor remain OFF.")
         return 2
     print("[C16-G6.3B] PERINGATAN: webcam AKTIF + jari MENGGERAKKAN KURSOR WINDOWS NYATA")
@@ -251,6 +303,12 @@ def main(argv: list[str] | None = None) -> int:
     print("[C16-G6.3B] F12, ESC/Q atau geser mouse manual untuk STOP; jangan tahan tombol mouse.")
     print("[C16-G6.3B] Tutup proses PC Control lain sebelum eksperimen ini; proses belum terkunci global.")
     print("[C16-G6.3B] Hanya pemrosesan lokal, tidak menyimpan frame/kontak cloud.")
+    prearm_enabled = args == ["--finger-move-prearm"]
+    if prearm_enabled:
+        print("[C16-G6.3B.4.5] EKSPERIMEN: cursor tetap OFF hingga "
+              "3 pembacaan stabil selama >=200ms; batas warmup 1.8s.")
+        print("[C16-G6.3B.4.5] Pergerakan mouse fisik saat warmup "
+              "tidak dapat dibedakan dari drift sistem; gunakan F12 untuk STOP.")
     try:
         approval = input("Ketik IZINKAN KAMERA DAN KURSOR G6.3B untuk satu sesi: ")
     except (KeyboardInterrupt, EOFError):
@@ -264,7 +322,9 @@ def main(argv: list[str] | None = None) -> int:
     owner.request(ControlMode.GESTURE)
     lease = owner.acknowledge_started(ControlMode.GESTURE)
     try:
-        result = run_finger_session(control=owner, lease=lease, approved=True)
+        result = run_finger_session(
+            control=owner, lease=lease, approved=True,
+            prearm_enabled=prearm_enabled)
     finally:
         if owner.fail_closed() is NextStep.STOP_OLD:
             owner.acknowledge_stopped(ControlMode.GESTURE)
