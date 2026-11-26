@@ -1,3 +1,9 @@
+## S16 A3 — Owner Python QA accepted (2026-11-26)
+
+**Owner evidence:** `python -m unittest discover -s tests -p "test_s16_a3_provider_fallback_policy.py" -v` returned **9 tests / 0 failures, 0.046s** on the A3 branch. This validates offline policy, not any real Groq call or active Qwen fallback. The API key remains unconfigured; this is expected and safe. Previous A1 and A2 7/7 tests each were also reported successful. Owner has not supplied Windows .NET smoke or production provider tests. Preserve local untracked `.env` backups and other files. Next: S16 A4 mocked transport adapter, no default model switch or cloud activation.
+
+---
+
 ## S16 A3 — Offline Groq failure / Qwen local fallback policy (owner Python QA pending)
 
 **Branch:** `feature/s16-a3-offline-groq-qwen-fallback-policy`. Owner's Windows logs for A2 provided **7/7 A2 privacy tests plus 7/7 A1 readiness tests passed**, `/s16-route-audit` offline/disconnected and `/s16-readiness` six blockers including **missing `GROQ_API_KEY`**. Missing key is expected and not required for A3. The A2 branch received a checkpoint documentation commit before branching. A3 provides a pure, disconnected, immutable `provider_fallback_policy_s16.py` for **no-key → local**, explicit synthetic-only single cloud *plan*, and failure categories `429`/timeout/network/service/auth/forbidden/invalid response → local-only + bounded cooldown and **zero automatic retries**. It rechecks the exact H39 synthetic fixture and origin/consent contract from A2 before even producing a cloud plan; **all real voice, typed conversation, tool/file/memory/screen/model data remain local**. New `/s16-fallback-audit` read-only terminal status and nine offline tests; **owner Python tests pending**. Nothing connects to live network or current Assistant/VoiceEngine, and the legacy Gemma runtime and C6.13/C6.12 UI/audio baseline remain unchanged. See [S16 A3 details](S16_A3_OFFLINE_FALLBACK_POLICY.md).
