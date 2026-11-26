@@ -1,3 +1,13 @@
+## C16-PC-G3 — Notepad semantic-action capability preflight (2026-11-26; Windows QA pending)
+
+**Branch:** `feature/c16-pc-g3-notepad-action-preflight`; parent accepted G2 recovery branch `checkpoint/c16-pc-g2-readonly-qa-20261126`. Owner demonstrated Notepad missing → zero windows/snapshot failure, then one Notepad open → **one window, 75 refs**, and **16/16 G2 tests passed** with agent-desktop **1.3.1**. G2 is accepted for READ-ONLY scope only; original G1 checkpoint also remains.
+
+**New G3 code:** `satou/control/agent_desktop_preflight_c16.py` provides a one-shot, explicitly approved, Notepad-only local UIA capability census. It requires exactly one open Notepad window and valid PC-mode/PC-specific lease; it counts tree nodes, text roles, SetValue and Click capabilities, returning only sanitized numeric results. It never invokes an action, launches apps, moves cursor, reads clipboard, sends network requests or starts camera/LLM. Added `tests/test_c16_pc_g3_notepad_preflight.py` with **16 offline mocked tests**. [Details and owner QA](C16_PC_G3_NOTEPAD_CAPABILITIES.md).
+
+**Pending:** Owner Windows G3 tests and real preflight report. No real PC input has been implemented or tested; controls in Capri Chat/voice and Gesture settings remain unchanged. Only after acceptance should a subsequent milestone add task-specific approval and a bounded safe Notepad action. Maintain rollback branch and do not delete untracked user backups/files. Cloud S16 synthetic-only policy remains unchanged.
+
+---
+
 ## C16-PC-G2 — Owner Windows read-only acceptance (2026-11-26)
 
 **Windows evidence after the PC-lease fix:** `python -m unittest discover -s tests -p "test_c16_pc_g2_agent_desktop_observer.py" -v` ran **16 tests; OK** (0 failures). Confirmed installation: Node **v24.18.1**, npm **11.16.0**, `agent-desktop` **1.3.1**, JSON protocol **2.6**, Windows x86_64, `status.ok=true`, UIA accessibility **granted**, `automation/screen_recording=not_required`. Capri read-only probe returned `read_only_ok`. npm emitted a `postinstall` allow-scripts warning; despite it, CLI `version` and `status` worked. Do not claim native postinstall optimization has been approved.
