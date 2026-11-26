@@ -4131,6 +4131,44 @@ try
            unsafe102.Current.Phase == "off",
         "Gesture display rejects private reason, forged permission bit and trailing data");
 
+    // C16-G15: Capri settings never authorize camera or PC input by
+    // themselves. The smoke suite does not launch a child process.
+    var gestureDefaults = CapriGesturePreferences.Default;
+    Verify(gestureDefaults.Valid && gestureDefaults.Speed == "balanced" &&
+           !gestureDefaults.LeftHoldEnabled &&
+           !gestureDefaults.RightHoldEnabled && gestureDefaults.ScrollEnabled,
+        "Capri gesture defaults are local and destructive holds are OFF");
+    Verify(!(gestureDefaults with { CursorSensitivity = 151 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzonePercent = 75 }).Valid &&
+           !(gestureDefaults with { ScrollUnits = 999 }).Valid &&
+           !(gestureDefaults with { Speed = "unbounded" }).Valid,
+        "gesture preferences reject out-of-bounds desktop input tuning");
+    string gestureRoot = Path.Combine(root, "gesture-preferences");
+    Directory.CreateDirectory(gestureRoot);
+    var gestureSaved = gestureDefaults with {
+        CursorSensitivity = 115, Smoothing = "smooth",
+        ScrollSensitivity = 135, ThumbDeadzonePercent = 85,
+        ScrollUnits = 360, LeftHoldEnabled = true
+    };
+    Verify(CapriGesturePreferences.Save(gestureRoot, gestureSaved) &&
+           CapriGesturePreferences.Load(gestureRoot) == gestureSaved,
+        "Capri gesture profile is roundtripped locally without consent");
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+        "{\"Speed\":\"fast\",\"Speed\":\"balanced\"}");
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureDefaults,
+        "duplicate JSON preference keys fail safely to defaults");
+    Verify(SettingsPageRegistry.Visible("Capri Gesture", true) &&
+           !SettingsPageRegistry.Visible("Capri Gesture", false) &&
+           SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
+        "gesture page is Capri-exclusive with Night City navigation");
+    var gestureProcess = new CapriGestureProcess();
+    Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
+           gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
+           gestureProcess.Start(null, gestureDefaults,
+               CapriGestureProcess.Consent).Contains("tidak ditemukan") &&
+           !gestureProcess.IsRunning,
+        "G15 process stays OFF without typed consent and trusted local venv");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
