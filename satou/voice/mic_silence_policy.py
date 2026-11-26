@@ -43,6 +43,13 @@ POSSIBLE_SPEECH_BAND_RATIO = 0.48
 POSSIBLE_SPEECH_FLATNESS = 0.50
 MIN_POSSIBLE_SPEECH_RMS = 320
 
+# C6.7.2: the spectral VAD is advisory only. Record envelope modulation
+# independently so a voice that fails voice-band/flatness tests cannot be
+# destroyed at the fixed 8-second deadline. The threshold is for audible
+# variation, NOT for deciding that speech is genuine.
+MIN_AUDIBLE_RMS = 220
+MIN_ACOUSTIC_MODULATION = 1.14
+
 
 def sampled_pcm_rms(pcm: bytes) -> int:
     """Cheap PCM16 level retained for old callers and offline diagnostics."""
@@ -105,6 +112,26 @@ class MicSilencePolicy:
     noise_floor: float | None = None
     candidate_since: float | None = None
     recent_candidates: list[tuple[int, float]] = field(default_factory=list)
+    # A separate, intentionally permissive, audio-activity lane:
+    # raw short-term envelope may indicate a Whisper-readable utterance
+    # even when the spectral speech classifier reports nothing.
+    acoustic_levels: list[int] = field(default_factory=list)
+    acoustic_evidence: bool = False
+    last_acoustic_at: float | None = None
+
+    def _observe_acoustic(self, now: float, rms: int) -> None:
+        if rms < MIN_AUDIBLE_RMS:
+            self.acoustic_levels.clear()
+            return
+        self.acoustic_levels.append(rms)
+        if len(self.acoustic_levels) > 6:
+            self.acoustic_levels.pop(0)
+        if len(self.acoustic_levels) >= 3 and (
+            max(self.acoustic_levels) /
+            max(1, min(self.acoustic_levels)) >= MIN_ACOUSTIC_MODULATION
+        ):
+            self.acoustic_evidence = True
+            self.last_acoustic_at = now
 
     def deadline(self, now: float) -> str | None:
         """Wall-clock limit also usable when the audio callback stops firing."""
@@ -113,18 +140,28 @@ class MicSilencePolicy:
         elapsed = now - self.started_at
         action = None
         if elapsed >= MAX_GUI_RECORD_SECONDS:
-            action = "submit" if (self.heard_speech or self.possible_speech) else "discard"
+            if self.heard_speech or self.possible_speech:
+                action = "submit"
+            else:
+                action = "verify" if self.acoustic_evidence else "discard"
         elif (self.heard_speech and self.last_voiced_at is not None and
               now - self.last_voiced_at >= SILENCE_STOP_SECONDS):
             action = "submit"
         elif (self.possible_speech and self.last_possible_at is not None and
               now - self.last_possible_at >= SILENCE_STOP_SECONDS):
             action = "submit"
-        elif not self.heard_speech and elapsed >= NO_SPEECH_TIMEOUT_SECONDS:
-            # Earlier versions discarded the owner's Whisper-readable voice
-            # because a strict FFT gate never promoted heard_speech.
-            # Ambiguous but voice-like audio gets exactly one STT attempt.
-            action = "submit" if self.possible_speech else "discard"
+        elif not self.heard_speech and not self.possible_speech and (
+            elapsed >= NO_SPEECH_TIMEOUT_SECONDS
+        ):
+            # Never let the 8-second *no speech* timer cut off an audibly
+            # evolving sentence merely because the FFT/VAD is too strict.
+            # After 3 seconds without acoustic variation, finish and let the
+            # existing Whisper VAD verify uncertain audio. Constant ambient
+            # hum / pure silence with no such evidence still discards.
+            if (self.acoustic_evidence and self.last_acoustic_at is not None
+                    and now - self.last_acoustic_at < SILENCE_STOP_SECONDS):
+                return None
+            action = "verify" if self.acoustic_evidence else "discard"
         if action is not None:
             self.timed_out = True
         return action
@@ -163,6 +200,7 @@ class MicSilencePolicy:
             return None
         # Even malformed/empty buffers still advance wall-clock deadlines.
         rms, band, flatness = pcm_speech_features(pcm)
+        self._observe_acoustic(now, rms)
         if self.noise_floor is None:
             # Never seed the noise floor with the full loudness of the very
             # first voice frame. The owner can start speaking immediately,
