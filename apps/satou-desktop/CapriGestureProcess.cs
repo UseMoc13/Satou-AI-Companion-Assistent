@@ -180,6 +180,19 @@ internal sealed class CapriGestureProcess
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)
             {
+                // Only known constant state markers from our owned
+                // subprocess, no arbitrary stdout or camera coordinates.
+                if (line == "[C16-G15] camera_active" ||
+                    line == "[C16-G15] input_armed")
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process) && !stopSent)
+                            status = line.EndsWith("camera_active",
+                                StringComparison.Ordinal)
+                                ? "CAMERA ON · Menunggu stabilisasi"
+                                : "ACTIVE · Gesture kontrol siap (F12 / STOP)";
+                    continue;
+                }
                 // No raw stdout forwarding into UI. Accept ONLY a bounded
                 // constant stop reason; never expose camera paths or data.
                 const string marker = "[C16-G14] stopped: ";
