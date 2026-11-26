@@ -516,6 +516,7 @@ internal sealed class SettingsForm : Form
                 ("SATOU_STT_MODEL", "Whisper model", "tiny / base / small / medium", new[] {"tiny", "base", "small", "medium"}),
                 ("SATOU_STT_LANGUAGE_MODE", "Language mode", "fixed / auto", new[] {"fixed", "auto"}),
                 ("SATOU_STT_BEAM", "STT beam size", "1–10, lebih besar bisa lebih lambat.", Array.Empty<string>()),
+                ("SATOU_MIC_AUTO_STOP_EXPERIMENTAL", "Experimental · Mic auto-stop", "OFF (disarankan): klik Mic untuk mulai, klik lagi untuk kirim. ON: deteksi hening otomatis masih eksperimental dan dapat memotong ucapan atau keliru karena noise. Restart diperlukan.", new[] {"false", "true"}),
                 ("SATOU_TTS_BACKEND", "TTS backend", "Pilih backend suara aktif.", new[] {"auto", "supertonic", "piper", "windows"}),
                 ("SATOU_SUPERTONIC_VOICE", "Supertonic voice", "Pilih voice style F1–F5 yang tersedia di aset lokal.", new[] {"F1", "F2", "F3", "F4", "F5"}),
                 ("SATOU_SUPERTONIC_LANGUAGE", "Supertonic language", "auto / id / en / na.", new[] {"auto", "id", "en", "na"}),
