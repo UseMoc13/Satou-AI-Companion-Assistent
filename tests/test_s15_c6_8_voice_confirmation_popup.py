@@ -44,6 +44,8 @@ class GuiConfirmationTests(unittest.TestCase):
                          (ID, "edit", "Halo"))
         self.assertEqual(validate_gui_voice_confirmation(packet("accept")),
                          (ID, "accept", ""))
+        self.assertEqual(validate_gui_voice_confirmation(packet("cancel")),
+                         (ID, "cancel", ""))
         for bad in (
             packet("execute"), packet("accept", "hidden"),
             packet("edit", "x" * 501), packet("retry", ident="confirm-bad"),
@@ -83,6 +85,23 @@ class GuiConfirmationTests(unittest.TestCase):
         engine._handle("gui_voice_confirmation", (ID, "accept", "", feed))
         self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
         self.assertEqual(engine._pending_transcript, "")
+
+    def test_cancel_uses_existing_esc_path_without_ai_request(self):
+        engine, feed = self.make_engine()
+        engine._handle("gui_voice_confirmation", (ID, "cancel", "", feed))
+        self.assertEqual(engine.phase, VoicePhase.IDLE)
+        self.assertIsNone(engine._gui_confirmation_id)
+        self.assertIsNone(engine._pending_transcript)
+        self.assertFalse(any(
+            item[0] == "workspace_voice"
+            for item in list(engine.events.queue)))
+
+    def test_visual_capri_never_speaks_confirmation_instructions(self):
+        engine, feed = self.make_engine()
+        engine.settings.voice_spoken_confirmation = True
+        with patch("satou.voice.tts.speak") as synth:
+            engine._start_confirmation_audio("teks awal")
+            synth.assert_not_called()
 
     def test_retry_uses_existing_f9_path(self):
         engine, feed = self.make_engine()
