@@ -1,3 +1,13 @@
+## C16-PC-G4 — Agent Desktop app identity compatibility audit (2026-11-26; rerun pending)
+
+Owner Windows evidence: **19/19 initial G4 mock tests passed**, G3 **16/16 regression passed**, but manually authorized read-only Notepad review returned `app_identity_mismatch; eligible=false`. This is an intended fail-closed rejection, **NOT** success of real editor eligibility. Initial code demanded exact `snapshot.data.app == "notepad.exe"`, although Agent Desktop can report a display name; the exact app label seen on the owner's computer is unobserved because the CLI sanitizes it.
+
+**Fix on G4 branch:** exact case-insensitive allowlist of `Notepad` / `notepad.exe` only, strict window-id validation, `snapshot --app notepad.exe --window-id <validated id> -i --compact`, and snapshot window id/title equality retained. `Notepad++`, path lookalikes, unknown or missing labels still denied. Added three tests to protect aliases, spoofed names and unsafe ids: **22 G4 tests now expected; not yet run on owner Windows.** No click, type, SetValue, camera, cloud or Capri runtime routing enabled. [Full G4 audit and QA](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+**Recovery:** accepted G3 `checkpoint/c16-pc-g3-capability-qa-20261126` unchanged. No G4 checkpoint until new tests and real safe-eligibility review are accepted. Preserve untracked `.env.backup` and other owner scratch files; do not run destructive Git cleaning/reset.
+
+---
+
 ## C16-PC-G4 — Strict read-only Notepad write-target review (2026-11-26; owner Windows QA pending)
 
 **Branch:** `feature/c16-pc-g4-notepad-action-safety`; parent accepted `checkpoint/c16-pc-g3-capability-qa-20261126`. Owner Windows G3 accepted: 16/16 G3 tests, 16/16 G2 regressions; one consented Notepad capability inventory: 1 window, 86 refs, 95 nodes, 1 text role, 2 SetValue and 82 Click capabilities. Counts **do not identify a safe edit target**. G1/G2/G3 checkpoint branches remain safe recovery anchors.
