@@ -16,6 +16,25 @@ void Verify(bool valid, string label)
     if (verbose) Console.WriteLine("OK: " + label);
 }
 
+// S15 C6.9: only Capri can repair topmost above Settings/Chat.
+// Explicit radial/category menus still get interaction priority; Satou
+// preserves its old Settings/Chat presentation behavior.
+Verify(CompanionScenePolicy.AllowAvatarTopmostReassert(
+        true, true, false, false) &&
+       CompanionScenePolicy.AllowAvatarTopmostReassert(
+        true, false, true, false) &&
+       CompanionScenePolicy.AllowAvatarTopmostReassert(
+        true, false, false, false) &&
+       !CompanionScenePolicy.AllowAvatarTopmostReassert(
+        true, true, false, true) &&
+       !CompanionScenePolicy.AllowAvatarTopmostReassert(
+        false, true, false, false) &&
+       !CompanionScenePolicy.AllowAvatarTopmostReassert(
+        false, false, true, false) &&
+       CompanionScenePolicy.AllowAvatarTopmostReassert(
+        false, false, false, false),
+    "Capri z-order repairs above dock/settings; menus and Satou retain precedence");
+
 // S15-C6.8: deterministic placement keeps voice review beside avatar and
 // below the existing speech bubble when both would collide.
 var confirmWork = new Rectangle(0, 0, 1000, 750);
