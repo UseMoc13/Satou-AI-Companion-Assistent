@@ -28,7 +28,7 @@ from satou.control.gesture_pointer_mapping_g6_2 import (
     PixelPreview, ScreenRect, map_pointer_preview,
 )
 from satou.control.gesture_finger_move_gate_g6_3b import (
-    FingerMoveGate, _require_gesture, MAX_FRAMES, MAX_SESSION_MS,
+    FingerMoveGate, _require_gesture,
     MovementSafetyLimits, EXTENDED_F12_LIMITS,
 )
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
@@ -380,7 +380,7 @@ def main(argv: list[str] | None = None) -> int:
               "tidak dapat dibedakan dari drift sistem; gunakan F12 untuk STOP.")
     if smooth_enabled:
         print("[C16-G8] OPT-IN: filter adaptif bekerja pada preview saja; "
-              "F12 dan batas gerakan tetap sama.")
+              "F12 dan batas kecepatan per frame tetap aktif.")
     if status_enabled:
         print("[C16-G10.1] Status LOCAL JSON saja; "
               "bukan izin kamera/cursor tambahan, tidak ada cloud.")
