@@ -38,7 +38,7 @@ ACTION_COOLDOWN_MS = 1400
 MAX_ACTIONS = 12
 MAX_DRAGS = 4
 DEADZONE = 0.0025
-PALM_MOTION_DEADZONE = 0.0020
+PALM_MOTION_DEADZONE = 0.0012
 SMOOTH_ALPHA_MIN = 0.30
 SMOOTH_ALPHA_MAX = 0.82
 SCROLL_DISPLACEMENT = 0.018
@@ -275,6 +275,12 @@ class ThreeGestureGate:
             float(self.bounds.left + self.bounds.width - 1), fx + dx))
         fy = max(float(self.bounds.top), min(
             float(self.bounds.top + self.bounds.height - 1), fy + dy))
+        # A fractional remainder from prior frames must never push
+        # one Windows SetCursorPos call beyond the profile max-step.
+        fx = max(float(self.expected[0] - self.max_step),
+                 min(float(self.expected[0] + self.max_step), fx))
+        fy = max(float(self.expected[1] - self.max_step),
+                 min(float(self.expected[1] + self.max_step), fy))
         target = (round(fx), round(fy))
         # Preserve fractional remainder even when rounded position does
         # not change, so several tiny motions become a 1px step instead
