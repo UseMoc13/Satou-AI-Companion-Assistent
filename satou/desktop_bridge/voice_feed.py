@@ -58,6 +58,10 @@ class _CharacterAck(str):
     """A state-changing acknowledgement cannot be evicted by status traffic."""
 
 
+class _VoiceControlAck(str):
+    """Ready/mic acknowledgments cannot be evicted by visual stream traffic."""
+
+
 class _VisualQueue(queue.Queue):
     def put_latest(self, item):
         # Queue's mutex also protects the consumer's get(). Preserve FIFO
@@ -65,7 +69,8 @@ class _VisualQueue(queue.Queue):
         with self.not_full:
             if self._qsize() >= self.maxsize:
                 index = next((i for i, old in enumerate(self.queue)
-                              if old is not None and not isinstance(old, _CharacterAck)), None)
+                              if old is not None and
+                                 not isinstance(old, (_CharacterAck, _VoiceControlAck))), None)
                 if index is None:
                     return False
                 del self.queue[index]
@@ -639,10 +644,10 @@ class VisualVoiceFeed:
 
     def publish_voice_ready(self) -> None:
         """The GUI mic is disabled until the F9 keyboard listener is active."""
-        self._enqueue(json.dumps({
+        self._enqueue(_VoiceControlAck(json.dumps({
             "version": 1, "type": "voice.ready",
             "request_id": "voice-ready", "payload": {"ready": True},
-        }, separators=(",", ":")))
+        }, separators=(",", ":"))))
 
     def publish_voice_control_result(self, request_id: str, ok: bool,
                                      phase: str, reason: str) -> None:
@@ -652,11 +657,11 @@ class VisualVoiceFeed:
                 type(ok) is not bool or phase not in ALLOWED_PHASES or
                 reason not in {"started", "stopped", "busy", "unavailable", "error"}):
             return
-        self._enqueue(json.dumps({
+        self._enqueue(_VoiceControlAck(json.dumps({
             "version": 1, "type": "voice.control.result",
             "request_id": request_id,
             "payload": {"ok": ok, "phase": phase, "reason": reason},
-        }, separators=(",", ":")))
+        }, separators=(",", ":"))))
 
     def publish_tool_preview(self, request_id: str, token: str, tool: str, arguments: dict) -> None:
         if not _REQUEST_ID.fullmatch(request_id):
