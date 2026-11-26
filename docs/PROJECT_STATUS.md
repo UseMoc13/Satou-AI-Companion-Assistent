@@ -1,3 +1,11 @@
+## S15 C6.7 — Noise-resilient Capri GUI Mic and hard auto-stop (implemented; Windows QA pending)
+
+**Active branch:** `feature/s15-c6-7-noise-resilient-mic-silence`, based on C6.6. Owner reports that fan/road noise can continuously register as "voice" under the previous fixed RMS>=460 threshold and prevent auto-stop. C6.7 replaces that gate **only for GUI Mic captures** with a short local noise-floor calibration, relative speech energy, FFT voice-band/hiss/rumble rejection, and sliding temporal variation requirements (existing NumPy). The event loop still owns stop/discard; the audio callback cannot perform STT or close hardware. **3s quiet after detected speech → submit; 8s without speech → discard; 20s absolute GUI Mic cap even if ambient noise remains loud**. A deadline is also polled when device callbacks stall. F9 manual remains unchanged, as do voice bubble, Chat/All Chat and model/tool/privacy rules.
+
+**Testing:** New `tests/test_s15_c6_7_noise_resilient_mic.py` covers traffic, tonal fan, hiss, mixed synthetic speech/noise, one-shot and hard deadlines. Prior C6.6 callback test was updated for the enhanced spectral gate. Lightweight local feature/timeout simulation was checked, but full branch unit tests, .NET build, smoke suite and Windows mic/hardware acceptance remain pending. [Detailed C6.7 validation and recovery](S15_C6_7_NOISE_RESILIENT_MIC.md). This lightweight heuristic is not speaker identification; distant human voices/music may still require sensitivity tuning or offline VAD.
+
+---
+
 ## S15 C6.6 — Auto-stop GUI Mic on silence, answer via Capri bubble, stable Chat placement (implemented; Windows QA pending)
 
 **Current branch:** `feature/s15-c6-6-mic-silence-bubble-chat-position` (based on C6.5). Owner requested: Mic auto-stop after silence, replies from the hover Mic in existing Capri **speech bubble**, and fixing the Chat window jumping down after it was dragged up during voice phases. All Chat must remain unaffected.
