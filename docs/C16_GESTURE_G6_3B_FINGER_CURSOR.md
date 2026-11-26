@@ -1,3 +1,5 @@
+> **Important current status (2026-11-26):** Two real G6.3B trials stopped after four missing-hand frames with zero cursor movement. This branch's older four-frame policy is superseded by the **experimental, owner-QA-pending G6.3B.1 tracking acquisition/reacquisition fix**. [Read G6.3B.1 guide](C16_GESTURE_G6_3B1_TRACKING_REACQUISITION.md). Do not count the older trials as live gesture-control acceptance.
+
 # C16 Gesture G6.3B — Explicit finger-controlled Windows cursor (MOVE ONLY)
 
 **Date:** 2026-11-26
