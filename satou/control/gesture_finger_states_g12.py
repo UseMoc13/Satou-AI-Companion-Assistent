@@ -128,24 +128,41 @@ def classify_fingers(hand: Sequence[NormalizedPoint]) -> FingerPattern:
             tip_from_wrist_x * unit_y - tip_from_wrist_y * unit_x
         ) / span
         distal_up = ((thumb_dx * unit_x + thumb_dy * unit_y) / span)
+        # G12.3: a fingertip approaching the index/middle/ring/pinky tip
+        # should not be interpreted as a thumb folded INTO the palm.
+        # Use a tight 0.20-palm-span separation; a fist with fingers curled
+        # naturally has nearby landmarks but is not necessarily a pinch.
+        tip_near_fingertip = min(
+            math.hypot(hand[4].x - hand[tip_id].x,
+                       hand[4].y - hand[tip_id].y)
+            for tip_id in (8, 12, 16, 20)
+        ) <= 0.20 * span
         folded_onto_palm = (
             0.08 <= palm_depth <= 0.78
             and palm_side <= 0.75
             and distal_up <= -0.05
+            and not tip_near_fingertip
         )
 
-        # The palm-fold check takes precedence over reach/extension only
-        # with all three pieces of evidence; a thumb pointing DOWN but
-        # clearly OUTSIDE the palm must not be falsely marked folded.
-        # Truly degenerate landmarks are filtered above and stay unknown.
+        # Palm-folding still takes precedence when the thumb is really
+        # pointing into the palm (G12.2). On contact with another fingertip,
+        # count 1 only with credible extension; if ambiguous return '?'
+        # instead of an incorrect 0. This never grants a click/pinch action.
         if folded_onto_palm:
             result.append(False)
-        elif extension >= 1.55 and reach_gain >= 0.08:
+        elif tip_near_fingertip:
+            if extension >= 1.40 and reach_gain >= -0.20:
+                result.append(True)
+            else:
+                result.append(None)
+        elif extension >= 1.42 and reach_gain >= 0.015:
+            # Less than G12.2's 1.55/0.08 required thumb spread; still
+            # requires joint length AND a positive radial-reach cue.
+            result.append(True)
+        elif lateral >= 0.075 and reach_gain >= -0.14 and extension >= 1.20:
             result.append(True)
         elif extension <= 1.35 and reach_gain <= -0.08:
             result.append(False)
-        elif lateral >= 0.12 and reach_gain >= -0.10:
-            result.append(True)
         elif lateral <= -0.08 and reach_gain <= 0.08:
             result.append(False)
         else:
