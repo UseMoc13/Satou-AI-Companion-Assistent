@@ -39,125 +39,152 @@ internal static class CapriVoiceConfirmationPlacement
 
 internal sealed class CapriVoiceConfirmationPopup : Form
 {
-    private readonly TextBox transcript;
-    private readonly Button retry;
-    private readonly Button edit;
-    private readonly Button accept;
-    private readonly Label hint;
+    private readonly DockVisualStyle palette;
+    private readonly RichTextBox message;
+    private readonly TextBox editor;
+    private readonly Label status;
+    private readonly Button retry, edit, accept, cancel;
     private readonly Action<string, string> send;
     private string committed = "";
-    private bool editing;
     private string? pendingEdit;
+    private bool editing;
     internal string PendingId { get; private set; } = "";
     protected override bool ShowWithoutActivation => false;
 
-    internal CapriVoiceConfirmationPopup(string dockTheme,
-        Action<string, string> onAction)
+    internal CapriVoiceConfirmationPopup(string dockTheme, Action<string, string> onAction)
     {
         send = onAction;
-        var palette = DockVisualStyle.ForTheme(
+        palette = DockVisualStyle.ForTheme(
             dockTheme is "capricorn" or "cyberchip" ? dockTheme : "capricorn");
         Text = "Capri · Konfirmasi Suara";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
-        ClientSize = new Size(244, 295);
+        ClientSize = new Size(258, 344);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
         Font = new Font("Segoe UI", 9f);
-        Padding = new Padding(12);
-        var heading = new Label {
-            Text = "CAPRI  /  VOICE REVIEW", Location = new Point(12, 11),
-            Size = new Size(220, 23), ForeColor = palette.Text,
+        Padding = new Padding(13);
+        DoubleBuffered = true;
+        var header = new Label {
+            Text = "CAPRI  /  VOICE CHECK", Location = new Point(16, 13),
+            Size = new Size(224, 23), ForeColor = palette.RailPrimary,
             Font = new Font("Segoe UI", 9f, FontStyle.Bold)
         };
-        transcript = new TextBox {
-            Location = new Point(12, 39), Size = new Size(220, 78),
-            Multiline = true, ScrollBars = ScrollBars.Vertical,
-            ReadOnly = true, MaxLength = 500, BackColor = palette.ButtonFill,
-            ForeColor = palette.Text, BorderStyle = BorderStyle.FixedSingle,
-            TabStop = false
+        // A natural dialogue message, not a separate transcript preview card.
+        // The entire utterance is readable by scrolling inside this borderless
+        // text area, so approval never depends on a silently truncated string.
+        message = new RichTextBox {
+            Location = new Point(15, 44), Size = new Size(228, 93),
+            ReadOnly = true, BorderStyle = BorderStyle.None,
+            BackColor = palette.ShellBase, ForeColor = palette.Text,
+            Font = new Font("Segoe UI", 9f), ScrollBars = RichTextBoxScrollBars.Vertical,
+            DetectUrls = false, TabStop = false, ShortcutsEnabled = false
         };
-        hint = new Label {
-            Text = "Periksa teks sebelum mengirim.",
-            Location = new Point(12, 121), Size = new Size(220, 32),
-            ForeColor = palette.Text, Font = new Font("Segoe UI", 8f)
+        editor = new TextBox {
+            Location = new Point(15, 44), Size = new Size(228, 93),
+            Visible = false, Multiline = true, ScrollBars = ScrollBars.Vertical,
+            MaxLength = 500, BackColor = palette.ShellShade,
+            ForeColor = palette.Text, BorderStyle = BorderStyle.FixedSingle
         };
-        Button Make(string label, int y)
+        status = new Label {
+            Text = "Pilih satu tindakan di bawah.", Location = new Point(15, 144),
+            Size = new Size(228, 27), ForeColor = palette.RailSecondary,
+            Font = new Font("Segoe UI", 8f)
+        };
+        Button Make(string label, int y, bool caution = false)
         {
             var button = new Button {
-                Text = label, Location = new Point(12, y),
-                Size = new Size(220, 37), FlatStyle = FlatStyle.Flat,
-                BackColor = palette.ButtonFill, ForeColor = palette.Text,
+                Text = label, Location = new Point(15, y),
+                Size = new Size(228, 34), FlatStyle = FlatStyle.Flat,
+                BackColor = caution ? palette.ShellShade : palette.ButtonFill,
+                ForeColor = palette.Text, Font = new Font("Segoe UI", 9f),
                 Cursor = Cursors.Hand, UseVisualStyleBackColor = false
             };
-            button.FlatAppearance.BorderColor = palette.ButtonHover;
+            button.FlatAppearance.BorderColor =
+                caution ? palette.Border : palette.ButtonBorder;
+            button.FlatAppearance.BorderSize = 1;
             button.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
             return button;
         }
-        retry = Make("Bicara Lagi", 157);
-        edit = Make("Ketik Ulang", 201);
-        accept = Make("Benar", 245);
+        retry = Make("Bicara Lagi", 176);
+        edit = Make("Ketik Ulang", 214);
+        accept = Make("Benar", 252);
+        cancel = Make("Batal", 290, caution: true);
         retry.Click += (_, _) => send("retry", "");
+        cancel.Click += (_, _) => send("cancel", "");
         edit.Click += (_, _) =>
         {
             if (!editing)
             {
                 editing = true;
-                transcript.ReadOnly = false;
-                transcript.TabStop = true;
-                hint.Text = "Ketik teks, lalu tekan Ketik Ulang lagi untuk menyimpan.";
-                transcript.Focus();
-                transcript.SelectAll();
+                message.Visible = false;
+                editor.Text = committed;
+                editor.Visible = true;
+                editor.BringToFront();
+                editor.Focus();
+                editor.SelectAll();
+                edit.Text = "Simpan Teks";
+                status.Text = "Ubah teks, kemudian simpan.";
                 accept.Enabled = false;
                 return;
             }
-            var value = transcript.Text.Trim();
-            if (value.Length == 0 || value.Length > 500)
+            var value = editor.Text.Trim();
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 500)
             {
-                hint.Text = "Teks harus diisi sebelum konfirmasi.";
+                status.Text = "Isi teks yang benar terlebih dahulu.";
                 return;
             }
-            // Do not enable Benar until the authoritative Python engine has
-            // echoed the validated edit. Otherwise a rejected edit could
-            // approve the old transcript without the user's knowledge.
             pendingEdit = value;
             editing = false;
-            transcript.ReadOnly = true;
-            transcript.TabStop = false;
+            editor.Visible = false;
+            message.Visible = true;
+            edit.Text = "Ketik Ulang";
+            edit.Enabled = false;
             accept.Enabled = false;
-            hint.Text = "Memvalidasi teks...";
+            status.Text = "Memeriksa koreksi...";
             send("edit", value);
         };
-        accept.Click += (_, _) => {
-            if (!editing && committed.Length > 0) send("accept", "");
+        accept.Click += (_, _) =>
+        {
+            if (!editing && pendingEdit == null && committed.Length > 0)
+                send("accept", "");
         };
-        Controls.AddRange(new Control[] { heading, transcript, hint, retry, edit, accept });
+        Controls.AddRange(new Control[] {
+            header, message, editor, status, retry, edit, accept, cancel
+        });
         Paint += (_, e) =>
         {
-            using var pen = new Pen(palette.ButtonHover, 1.5f);
-            e.Graphics.DrawRectangle(pen, 1, 1, Width - 3, Height - 3);
+            using var rail = new Pen(palette.RailPrimary, 2f);
+            using var frame = new Pen(palette.ButtonBorder, 1f);
+            e.Graphics.DrawLine(rail, 9, 5, 63, 5);
+            e.Graphics.DrawLine(rail, 9, 5, 9, 28);
+            e.Graphics.DrawRectangle(frame, 1, 1, Width - 3, Height - 3);
+            e.Graphics.DrawLine(frame, 15, 169, Width - 15, 169);
         };
     }
 
-    internal void Present(string id, string text, Rectangle avatar,
-        Rectangle work, Rectangle bubble)
+    internal void Present(string id, string transcript, string dialogue,
+        Rectangle avatar, Rectangle work, Rectangle bubble)
     {
         if (PendingId != id)
         {
             PendingId = id;
-            committed = text;
+            committed = transcript;
             pendingEdit = null;
             editing = false;
-            transcript.ReadOnly = true;
-            transcript.TabStop = false;
-            transcript.Text = string.IsNullOrWhiteSpace(text)
-                ? "" : text;
-            hint.Text = committed.Length == 0
-                ? "Suara belum terbaca. Bicara Lagi atau Ketik Ulang."
-                : "Periksa teks sebelum mengirim.";
-            accept.Enabled = committed.Length != 0;
+            editor.Visible = false;
+            message.Visible = true;
+            message.Text = dialogue;
+            message.SelectionStart = 0;
+            message.ScrollToCaret();
+            status.Text = transcript.Length == 0
+                ? "Tak ada ucapan terdeteksi."
+                : "Pilih satu tindakan di bawah.";
+            edit.Text = "Ketik Ulang";
+            edit.Enabled = true;
+            accept.Enabled = transcript.Length > 0;
         }
         Follow(avatar, work, bubble);
         if (!Visible) Show();
@@ -168,24 +195,24 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         if (PendingId.Length == 0) return;
         if (pendingEdit == null)
         {
-            // F7 in the terminal is retained as fallback; mirror its edited
-            // transcript so popup and terminal do not disagree.
+            // Terminal F7 remains a supported fallback.
             if (!editing && text.Length > 0)
             {
                 committed = text;
-                transcript.Text = text;
+                message.Text = "Kalimat yang sudah dikoreksi:\n\n“" + text + "”";
                 accept.Enabled = true;
             }
             return;
         }
-        var normalized = string.Join(" ", pendingEdit.Split(
+        string normalized = string.Join(" ", pendingEdit.Split(
             (char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         if (normalized != text) return;
         committed = text;
         pendingEdit = null;
-        transcript.Text = text;
+        message.Text = "Oke, ini hasil koreksinya:\n\n“" + text + "”";
+        status.Text = "Tekan Benar untuk mengirim.";
+        edit.Enabled = true;
         accept.Enabled = true;
-        hint.Text = "Teks diperbarui. Pilih Benar untuk mengirim.";
     }
 
     internal void Follow(Rectangle avatar, Rectangle work, Rectangle bubble)
