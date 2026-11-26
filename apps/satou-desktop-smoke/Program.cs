@@ -16,6 +16,23 @@ void Verify(bool valid, string label)
     if (verbose) Console.WriteLine("OK: " + label);
 }
 
+// S15-C6.8: deterministic placement keeps voice review beside avatar and
+// below the existing speech bubble when both would collide.
+var confirmWork = new Rectangle(0, 0, 1000, 750);
+var confirmAvatar = new Rectangle(700, 260, 110, 220);
+var confirmSize = new Size(244, 295);
+var confirmBeside = CapriVoiceConfirmationPlacement.Choose(
+    confirmAvatar, confirmWork, Rectangle.Empty, confirmSize);
+Verify(confirmBeside.X >= confirmWork.Left &&
+    confirmBeside.X + confirmSize.Width <= confirmWork.Right,
+    "voice confirmation remains within monitor working area");
+var confirmBubble = new Rectangle(400, 190, 320, 175);
+var confirmBelow = CapriVoiceConfirmationPlacement.Choose(
+    confirmAvatar, confirmWork, confirmBubble, confirmSize);
+Verify(!confirmBubble.IntersectsWith(new Rectangle(confirmBelow, confirmSize)) &&
+    confirmBelow.Y >= confirmBubble.Bottom,
+    "voice confirmation avoids bubble and prefers space below it");
+
 // S14: independent visual identity and runtime capability boundaries.
 var satouTheme = SettingsVisualTheme.ForPack("default");
 var capriTheme = SettingsVisualTheme.ForPack("capri-desktop");
