@@ -606,19 +606,32 @@ class VoiceEngine:
         """Cancel the separate confirmation prompt without touching the AI turn."""
         self._confirmation_cancel.set()
 
-    def _start_confirmation_audio(self, transcript: str) -> None:
-        """Keep spoken prompts only for the legacy terminal-only workflow."""
-        if (self._visual_feed is not None and
-                getattr(self.settings, "character_id", "") == "capri"):
-            return  # Capri popup owns the prompt; never read F7/F8 instructions aloud.
+    def _start_confirmation_audio(self, transcript: str,
+                                  *, capri_review_text: str | None = None) -> None:
+        """Speak review through existing local TTS worker, not the AI turn.
+
+        Managed Capri: only the bounded natural bubble dialogue is spoken.
+        Terminal-only clients retain their legacy optional instructions.
+        Confirmation phase remains CONFIRMING throughout playback.
+        """
         if not getattr(self.settings, "voice_spoken_confirmation", False):
             return
-        from satou.voice.confirmation import spoken_confirmation_prompt
+        managed_capri = (self._visual_feed is not None and
+                         getattr(self.settings, "character_id", "") == "capri")
+        if managed_capri:
+            if not capri_review_text:
+                return  # Never read legacy F7/F8 instructions to Capri.
+            prompt = capri_review_text
+        else:
+            from satou.voice.confirmation import spoken_confirmation_prompt
+            prompt = spoken_confirmation_prompt(
+                transcript, compact=getattr(self.settings, "voice_compact_confirmation", False)
+            )
+        # Stop any prior review before initiating a new one; cancellation
+        # always targets review TTS and never the main model-answer worker.
+        self._stop_confirmation_audio()
         cancel = threading.Event()
         self._confirmation_cancel = cancel
-        prompt = spoken_confirmation_prompt(
-            transcript, compact=getattr(self.settings, "voice_compact_confirmation", False)
-        )
 
         def play_prompt() -> None:
             try:
@@ -1840,7 +1853,11 @@ class VoiceEngine:
                     self.phase = VoicePhase.CONFIRMING
                     self._confirmation_prompt_started = time.perf_counter()
                     if self._visual_feed is not None and getattr(self.settings, "character_id", "") == "capri":
+                        from satou.voice.confirmation_style import review_spoken_text
                         print("[Satou] Konfirmasi suara Capri tersedia di popup (F7/F8/F9/ESC tetap aktif).")
+                        self._start_confirmation_audio(
+                            payload.proposed,
+                            capri_review_text=review_spoken_text(msg, payload.proposed))
                     else:
                         print("[Satou] " + proposal_prompt(payload))
                         self._start_confirmation_audio(payload.proposed)
@@ -1874,7 +1891,12 @@ class VoiceEngine:
                         print("[Satou] S10.5-C: label pencarian layar tidak jelas. "
                               "Gunakan F7 untuk memperbaiki kalimat atau F9 untuk "
                               "rekam ulang. F8 saja tidak menjalankan pencarian.")
-                if self._visual_feed is None or getattr(self.settings, "character_id", "") != "capri":
+                if self._visual_feed is not None and getattr(self.settings, "character_id", "") == "capri":
+                    from satou.voice.confirmation_style import review_spoken_text
+                    self._start_confirmation_audio(
+                        self._pending_transcript,
+                        capri_review_text=review_spoken_text(msg, self._pending_transcript))
+                else:
                     self._start_confirmation_audio(self._pending_transcript)
         elif action == "f7":
             if self.phase != VoicePhase.CONFIRMING:
