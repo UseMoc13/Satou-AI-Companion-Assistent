@@ -1,3 +1,9 @@
+## G5.2 mock QA accepted on owner Windows — 2026-11-26
+
+Owner ran G5 31/31, G5.1 27/27, G4 30/30, G3 16/16 = **104/104 passed** after strict postwrite-title fix. No real G5.2 write was executed or observed; only previous G5 actual delivery and G5.1 readback were live-tested. Rollback `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126` (code/mock acceptance) and earlier G5.1/G4 checkpoints preserved. No change to Capri UI/voice/memory/permissions, no webcam access, no cloud payloads. Prior untracked owner files unchanged.
+
+---
+
 ## G5.2 postwrite-only changed-title handling (2026-11-26; QA pending)
 
 G5.1 owner proof: 24/24 readback mock tests, 29/29 G5 regression; existing Notepad consented UIA readback `observed: exact_synthetic_text; title_changed=yes`. G5.2 now preserves the original prewrite `Untitled - Notepad` empty-content gate and permits changed title only for postwrite READ-ONLY verification. Original window ID and fresh snapshot ID mandatory; wrong window or stale snapshot becomes `unverified`, **no retry**. New expected suites: G5 31/31, G5.1 27/27 (Windows execution pending). No actual further write. Preserve `checkpoint/c16-pc-g5-1-readback-qa-20261126` and privacy, Capri UI/voice and untracked owner files. [G5.2 doc](C16_PC_G5_2_POSTWRITE_TITLE_FIX.md).
