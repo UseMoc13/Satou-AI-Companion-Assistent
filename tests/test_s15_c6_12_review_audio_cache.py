@@ -31,7 +31,7 @@ def make_wav(path):
         wav.setnchannels(1)
         wav.setsampwidth(2)
         wav.setframerate(16000)
-        wav.writeframes(b"\\x00\\x01" * 80)
+        wav.writeframes(b"\x00\x01" * 80)
 
 
 class ReviewCacheTests(unittest.TestCase):
@@ -59,7 +59,7 @@ class ReviewCacheTests(unittest.TestCase):
                 return True
             def play(file, cancel, on_speaking=None):
                 play_calls.append(file.read_bytes())
-            with patch.object(st, "segment_languages", return_value=[("id", "Halo!")]), \\
+            with patch.object(st, "segment_languages", return_value=[("id", "Halo!")]), \
                  patch.object(st.WORKER, "synthesize", side_effect=synth):
                 st.speak_supertonic("Halo!", settings(), threading.Event(),
                                    player=play, review_cache_path=path)
@@ -77,7 +77,7 @@ class ReviewCacheTests(unittest.TestCase):
             def synth(text, language, output, options, cancel):
                 make_wav(output)
                 return True
-            with patch.object(st, "segment_languages", return_value=[("id", "Halo!")]), \\
+            with patch.object(st, "segment_languages", return_value=[("id", "Halo!")]), \
                  patch.object(st.WORKER, "synthesize", side_effect=synth) as mock:
                 st.speak_supertonic("Halo!", settings(), threading.Event(),
                     player=lambda *_: None, review_cache_path=path)
@@ -92,7 +92,7 @@ class ReviewCacheTests(unittest.TestCase):
             def synth(text, language, output, options, event):
                 event.set()
                 return False
-            with patch.object(st, "segment_languages", return_value=[("id", "Halo!")]), \\
+            with patch.object(st, "segment_languages", return_value=[("id", "Halo!")]), \
                  patch.object(st.WORKER, "synthesize", side_effect=synth):
                 st.speak_supertonic("Halo!", settings(), cancel,
                     player=lambda *_: self.fail("no playback"), review_cache_path=path)
