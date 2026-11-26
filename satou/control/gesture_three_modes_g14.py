@@ -392,6 +392,12 @@ class ThreeGestureGate:
                 self.ready = False
                 if not self.pose_authorized:
                     return self._result("paused", "requires_neutral")
+                if label == "SCROLL":
+                    # Calibrate at the FIRST eligible fist frame, not after
+                    # dwell. An already deliberate displacement can then
+                    # scroll on the first frame that passes SCROLL_START_MS.
+                    self.scroll_anchor = palm
+                    self.scroll_started_ms = timestamp_ms
                 return self._result("waiting", "pose_dwell")
 
             if not self.pose_authorized:
