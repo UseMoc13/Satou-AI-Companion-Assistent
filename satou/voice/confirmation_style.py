@@ -31,7 +31,12 @@ def review_message(character: str, reason: str, transcript: str, sequence: int) 
         options = (
             ("Aku nggak nangkep suaramu tadi. Mau bicara lagi atau ketik saja?",
              "Hmm, suaramu belum kebaca. Coba bicara lagi, ya?",
-             "Aku sepertinya kelewatan ucapanmu. Ulangi sedikit, choom.")
+             "Aku sepertinya kelewatan ucapanmu. Ulangi sedikit, choom.",
+             "Hah, suaramu tadi nggak masuk. Mau coba sekali lagi?",
+             "Kayaknya mic kita lagi nggak sinkron. Ulangi, ya?",
+             "Sebentar, aku belum dengar apa-apa. Bilang lagi dong.",
+             "Aku ketinggalan yang tadi. Bisa ulang dari awal?",
+             "Suaranya hilang, choom. Mau bicara lagi atau ketik saja?")
             if playful else
             ("Saya belum menangkap ucapanmu. Silakan ulangi atau ketik.",
              "Suaranya belum terdeteksi dengan jelas. Bisa diulangi?")
@@ -43,7 +48,12 @@ def review_message(character: str, reason: str, transcript: str, sequence: int) 
         options = (
             ("Aku punya tebakan buat kalimatmu. Ini yang kamu maksud?",
              "Kayaknya aku nangkep maksudnya, tapi cek dulu ya.",
-             "Biar nggak salah paham, yang ini benar?")
+             "Biar nggak salah paham, yang ini benar?",
+             "Aku coba merapikan yang tadi. Cocok nggak?",
+             "Duh, kata-katanya agak kacau. Ini lebih pas?",
+             "Nih, aku punya versi yang lebih masuk akal. Bener?",
+             "Aku coba tebak yang kamu bilang. Cek dulu, ya.",
+             "Mau pastiin dulu, hasil koreksi ini sesuai nggak?")
             if playful else
             ("Saya mencoba memperbaiki hasil dengar. Apakah sudah benar?",
              "Mohon periksa hasil koreksi ucapan berikut.")
@@ -56,7 +66,16 @@ def review_message(character: str, reason: str, transcript: str, sequence: int) 
             ("Aku sepertinya salah dengar... yang ini benar?",
              "Hmm, kayaknya ada yang miss. Maksudmu seperti ini?",
              "Aku kurang yakin nih, choom. Cek kalimatnya, ya.",
-             "Ngomong yang bener lagi coba~ atau koreksi kalau aku salah.")
+             "Ngomong yang bener lagi coba~ atau koreksi kalau aku salah.",
+             "Wah, kuping digitalku kayaknya lagi ngaco. Ini benar?",
+             "Aku nangkep begini. Ada yang perlu dibenerin?",
+             "Coba cek, choom. Yang kudengar udah tepat belum?",
+             "Kayaknya ada satu-dua kata yang meleset. Betul begitu?",
+             "Aku masih ragu sama hasil dengarnya. Bantu cek ya.",
+             "Hmm, yang kudengar agak aneh. Ini maksudmu?",
+             "Bisa konfirmasi sebentar? Aku takut salah tangkap.",
+             "Jangan-jangan aku salah denger lagi. Yang ini bener?",
+             "Aku dengar sesuatu, tapi belum yakin. Cek dulu deh.")
             if playful else
             ("Saya kurang yakin dengan hasil tangkapan suara ini. Benar?",
              "Mohon periksa hasil dengar sebelum dilanjutkan.")
