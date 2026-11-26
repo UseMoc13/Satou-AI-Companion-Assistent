@@ -1502,9 +1502,14 @@ class VoiceEngine:
                     isinstance(payload, tuple) and len(payload) == 2 and
                     payload[0] is self._mic_silence_policy and
                     payload[1] in ("submit", "discard")):
-                print("[Satou] Mic otomatis berhenti setelah hening."
-                      if payload[1] == "submit"
-                      else "[Satou] Mic timeout: tidak ada ucapan.")
+                if payload[1] == "submit":
+                    if getattr(payload[0], "heard_speech", False):
+                        print("[Satou] Mic otomatis berhenti setelah hening.")
+                    else:
+                        print("[Satou] Mic: indikasi ucapan lemah; "
+                              "periksa dengan Whisper sebelum menjawab.")
+                else:
+                    print("[Satou] Mic timeout: tidak ada indikasi ucapan.")
                 try:
                     self._stop_recording(discard=payload[1] == "discard")
                 except Exception as exc:
