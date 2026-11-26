@@ -359,6 +359,16 @@ class FingerCameraBridgeTests(unittest.TestCase):
         self.assertEqual(result.reason, "window_closed")
         self.assertTrue(self.cv.capture.released)
 
+    def test_400_frame_cap_stops_even_when_video_clock_is_fast(self):
+        self.mp = FakeMP([[]] * 401)
+        self.cv.escape_at = 999
+        result = self.run_bridge(clock=Monotonic(step=0.001))
+        self.assertEqual(result.reason, "frame_limit")
+        self.assertEqual(result.frames, 400)
+        self.assertEqual(result.detected_hand_frames, 0)
+        self.assertEqual(result.moves, 0)
+        self.assertTrue(self.cv.capture.released)
+
     def test_session_time_cap_enforced(self):
         result = self.run_bridge(clock=Monotonic(step=20))
         self.assertEqual(result.reason, "session_limit")
