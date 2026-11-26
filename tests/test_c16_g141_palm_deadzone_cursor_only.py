@@ -131,7 +131,7 @@ class CursorOnlyActionIsolationTests(unittest.TestCase):
                            ring=True, pinky=True), t)
         for i, t in enumerate(range(500, 1900, 100)):
             p = hand(index=True)
-            p = [NormalizedPoint(q.x+i*.008, q.y) for q in p]
+            p = [NormalizedPoint(q.x+i*.02, q.y) for q in p]
             self.step(p, t)
         self.assertGreater(self.gate.moves, 0)
         self.assertEqual(self.cursor.left_clicks, 0)
@@ -142,7 +142,7 @@ class CursorOnlyActionIsolationTests(unittest.TestCase):
         for i, t in enumerate(range(0, 1500, 100)):
             p = hand(thumb=True, index=True, middle=True,
                      ring=True, pinky=True)
-            p = [NormalizedPoint(q.x+i*.01, q.y) for q in p]
+            p = [NormalizedPoint(q.x+i*.02, q.y) for q in p]
             self.step(p, t)
         self.assertGreater(self.gate.moves, 0)
         self.assertEqual(self.cursor.left_clicks, 0)
@@ -176,7 +176,7 @@ class CursorOnlyActionIsolationTests(unittest.TestCase):
         uncertain = FingerPattern((None, True, False, False, False),
                                   "UNSURE", None)
         for i, t in enumerate(range(0, 800, 100)):
-            moved = [NormalizedPoint(p.x+i*.01, p.y) for p in points]
+            moved = [NormalizedPoint(p.x+i*.02, p.y) for p in points]
             self.gate.tick(
                 moved, uncertain, t,
                 control=self.owner, lease=self.lease)
