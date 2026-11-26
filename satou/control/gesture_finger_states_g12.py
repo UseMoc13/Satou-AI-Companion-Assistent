@@ -134,11 +134,26 @@ def classify_fingers(hand: Sequence[NormalizedPoint]) -> FingerPattern:
             and distal_up <= -0.05
         )
 
-        # The palm-fold check takes precedence over reach/extension only
-        # with all three pieces of evidence; a thumb pointing DOWN but
-        # clearly OUTSIDE the palm must not be falsely marked folded.
-        # Truly degenerate landmarks are filtered above and stay unknown.
+        # G12.3 calibration: the thumb may be visibly spread without
+        # reaching the old "1.55x" extension threshold. Near-contact with
+        # ANY index landmark (MCP/PIP/DIP/TIP) must still read as folded.
+        # These cues are ratios to palm span, never absolute screen pixels;
+        # classify only a single observed hand and NEVER issue OS input.
+        closest_index = min(
+            math.hypot(hand[4].x - hand[i].x,
+                       hand[4].y - hand[i].y) / span
+            for i in (5, 6, 7, 8))
+        spread_from_index_base = math.hypot(
+            hand[4].x - hand[5].x,
+            hand[4].y - hand[5].y) / span
+        thumb_joint_visible = math.hypot(
+            thumb_dx, thumb_dy) >= 0.08 * span
+
+        # Priority matters: explicit contact + palm fold override reach.
+        # Do not conflate "partly open" with "touching the index".
         if folded_onto_palm:
+            result.append(False)
+        elif thumb_joint_visible and closest_index <= 0.16:
             result.append(False)
         elif extension >= 1.55 and reach_gain >= 0.08:
             result.append(True)
@@ -148,6 +163,13 @@ def classify_fingers(hand: Sequence[NormalizedPoint]) -> FingerPattern:
             result.append(True)
         elif lateral <= -0.08 and reach_gain <= 0.08:
             result.append(False)
+        elif (thumb_joint_visible and extension >= 1.12
+              and spread_from_index_base >= 0.58
+              and distal_up >= -0.14
+              and reach_gain >= -0.02):
+            # Mildly splayed thumb: count as 1 without insisting that it
+            # be stretched as wide as the owner's G12.2 behavior.
+            result.append(True)
         else:
             result.append(None)
 
