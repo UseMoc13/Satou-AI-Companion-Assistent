@@ -4237,6 +4237,35 @@ try
                false, false, false, "processing"),
         "G16 character switch, studio request and pending/busy Mic fail closed");
 
+    // C16-G17.1: Gesture subprocess diagnostics never forward raw text,
+    // landmarks, coordinates or camera frames into Capri UI.
+    const string g171Audit =
+        "[C16-G17] input_audit move_denied=1 readback_mismatch=2 " +
+        "os_adjusted=3 takeover=4 scroll_attempted=5 scroll_denied=6";
+    Verify(CapriGestureAuditPolicy.Summary(g171Audit) ==
+           " | M!1 R!2 A3 T4 S!6",
+        "G17.1 bounded gesture audit renders fixed numeric status only");
+    Verify(CapriGestureAuditPolicy.Summary(
+           "[C16-G17] input_audit move_denied=0 readback_mismatch=0 " +
+           "os_adjusted=0 takeover=0 scroll_attempted=0 scroll_denied=0") ==
+           " | M!0 R!0 A0 T0 S!0",
+        "G17.1 zero failures remain explicitly readable");
+    Verify(CapriGestureAuditPolicy.Summary(null) == null &&
+           CapriGestureAuditPolicy.Summary("") == null,
+        "G17.1 empty or null stdout cannot become a status");
+    Verify(CapriGestureAuditPolicy.Summary(g171Audit + " C:\\secret") == null &&
+           CapriGestureAuditPolicy.Summary(g171Audit + "\nframe=camera") == null,
+        "G17.1 arbitrary path, frame or trailing subprocess data rejected");
+    Verify(CapriGestureAuditPolicy.Summary(g171Audit.Replace(
+               "move_denied=1", "move_denied=-1")) == null &&
+           CapriGestureAuditPolicy.Summary(g171Audit.Replace(
+               "takeover=4", "takeover=NaN")) == null,
+        "G17.1 negative and non-numeric diagnostic fields rejected");
+    Verify(CapriGestureAuditPolicy.Summary(new string('0', 193)) == null &&
+           CapriGestureAuditPolicy.Summary(g171Audit.Replace(
+               "scroll_denied=6", "scroll_denied=1234567")) == null,
+        "G17.1 oversized output and unbounded counters rejected");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
