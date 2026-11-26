@@ -314,6 +314,10 @@ def run_finger_session(*, control: ExclusiveControl,
                         flipped, finger_pattern.preview_text(),
                         (12, 158), cv2.FONT_HERSHEY_SIMPLEX, 0.46,
                         (0, 255, 0), 1)
+                    cv2.putText(
+                        flipped, "INDEX TRACE = CAMERA, NOT CURSOR",
+                        (12, 184), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
+                        (0, 235, 255), 1)
                 cv2.imshow(WINDOW_TITLE, flipped)
                 window_created = True
                 key = cv2.waitKey(1) & 0xFF
