@@ -69,5 +69,6 @@
     <Compile Include="../satou-desktop/CapriGesturePreferences.cs" Link="CapriGesturePreferences.cs" />
     <Compile Include="../satou-desktop/CapriGestureProcess.cs" Link="CapriGestureProcess.cs" />
     <Compile Include="../satou-desktop/CapriPreviewIdentityPolicy.cs" Link="CapriPreviewIdentityPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriUnifiedSessionPolicy.cs" Link="CapriUnifiedSessionPolicy.cs" />
   </ItemGroup>
 </Project>
