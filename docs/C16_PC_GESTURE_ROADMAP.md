@@ -162,3 +162,8 @@ Accepted last read-only recovery: `checkpoint/c16-pc-g4-readonly-qa-20261126`. G
 ### G5 real Notepad text entry — manually verified 2026-11-26
 
 Owner ran 29/29 G5 mock, 30/30 G4 and 16/16 G3 tests successfully. `--dry-run` accepted, then `--write-once` executed exactly one approved `SetValue`. G5 CLI reported `unverified: post_write_check_failed`, while owner visually observed exact fixed text inside Notepad. **Confirmed physical writing; automatic readback remains unresolved.** Create a partial manual-acceptance checkpoint and continue via a read-only G5.1 follow-up; no repeated write for diagnosis. If readback cannot be made reliable, proceed to MediaPipe and retain conservative G5 reporting.
+
+
+### G5.1 read-only post-write audit opened (2026-11-26)
+
+G5 first semantic write manually visible; automatic `post_write_check_failed` remains unresolved. Partial checkpoint `checkpoint/c16-pc-g5-manual-write-20261126` preserves 29/29 G5, 30/30 G4, 16/16 G3 and owner observation. G5.1 `feature/c16-pc-g5-1-readback-audit` adds one-shot, consented read-only existing-Notepad text verification, fixed expected synthetic text and `title_changed` boolean; 24 mock tests **owner QA pending**. Never repeat the original write to diagnose an earlier status. If G5.1 still fails, proceed to MediaPipe Gesture PoC rather than patch indefinitely. [G5.1 doc](C16_PC_G5_1_READBACK_AUDIT.md).
