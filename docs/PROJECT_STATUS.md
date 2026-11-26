@@ -1,3 +1,13 @@
+## C16-PC-G5 — First Windows mutation confirmed by owner (2026-11-26)
+
+**Actual owner log:** G5 mock suite **29/29 passed**, G4 regression **30/30 passed**, G3 regression **16/16 passed**. Local read-only `--dry-run`, with exact `SETUJU BACA`, returned `dry_run: candidate_only; action_attempted=no`. After explicit `TULIS CAPRI G5` to `--write-once`, CLI returned **`unverified: post_write_check_failed; action_attempted=yes`**. The user independently observed the exact synthetic text **`Capri G5 - tes kontrol Notepad lokal.`** visibly inside Notepad.
+
+**Conclusion:** a real Agent Desktop `SetValue` → Notepad content mutation is **manually confirmed**; the internal automatic post-write check was **not validated** and must not be reported as green. Potential causes include changed Notepad window title/tab label or a failed accessibility read; the raw reason was intentionally hidden, therefore **specific cause is not yet established**. Previous G5 readback reused the pre-write strict title allowlist and grouped any error under `post_write_check_failed`.
+
+**Preservation:** No second `--write-once` is needed on the existing document; never retry automatically when an action may have been delivered. G5 checkpoint **`checkpoint/c16-pc-g5-manual-write-20261126`** preserves exactly this partial acceptance. No model tool routing, camera, microphone or GUI updates were enabled. Next: separate **G5.1 local read-only verification** of the existing Notepad content, using explicit consent and zero mutations; then consider post-write title handling separately only if evidence warrants it.
+
+---
+
 ## C16-PC-G5 — One-shot synthetic Notepad UIA write experiment (2026-11-26; Windows QA pending)
 
 **Branch:** `feature/c16-pc-g5-notepad-one-shot-write`, based on accepted read-only recovery `checkpoint/c16-pc-g4-readonly-qa-20261126`. G4 owner Windows **30/30** tests and G3 regression **16/16** passed; exact manual G4 read-only review returned `review_only_candidate; eligible=true; windows=1; candidates=1`. This is *not* proof that writing works; G4 remains READ-ONLY accepted. All earlier G1/G2/G3 checkpoints preserved.
