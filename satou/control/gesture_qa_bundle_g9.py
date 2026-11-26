@@ -7,6 +7,7 @@ Individual tests may use fake devices and temporary synthetic files.
 from __future__ import annotations
 
 import io
+import re
 from pathlib import Path
 import sys
 import unittest
@@ -65,8 +66,22 @@ def main(argv=None):
             print(f"[C16-G9] failed: suite_exception: {filename}")
             return 1
         if not result.wasSuccessful() or result.testsRun != expected:
+            # Runner captures raw tracebacks to avoid exposing local paths
+            # or arbitrary exception payloads. Safe test METHOD names only.
+            failing = result.failures + result.errors
+            methods = []
+            for case, _traceback in failing[:4]:
+                name = case.id().rsplit(".", 1)[-1]
+                if re.fullmatch(r"test_[A-Za-z0-9_]{1,96}", name):
+                    methods.append(name)
+                else:
+                    methods.append("unknown_test")
+            description = ",".join(methods) if methods else "count_mismatch"
             print(f"[C16-G9] failed: {filename}; "
                   f"observed={result.testsRun}; expected={expected}; "
+                  f"failures={len(result.failures)}; "
+                  f"errors={len(result.errors)}; "
+                  f"methods={description}; "
                   "run suite alone with -v to diagnose.")
             return 1
         count += result.testsRun
