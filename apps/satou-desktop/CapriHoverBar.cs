@@ -12,6 +12,13 @@ internal sealed class CapriHoverBar : Form
 {
     private readonly DockVisualStyle palette;
     private readonly ToolTip hints = new() { InitialDelay = 450, AutoPopDelay = 3000 };
+    private readonly TableLayoutPanel row;
+    private readonly NightActionButton microphone;
+    private readonly Label elapsedLabel;
+    private readonly Font elapsedFont = new("Segoe UI", 8f, FontStyle.Bold);
+    private readonly System.Windows.Forms.Timer clock = new() { Interval = 200 };
+    private bool recording;
+    private long recordingStartedAt;
     protected override bool ShowWithoutActivation => true;
 
     internal CapriHoverBar(Action openChat, Action openAllChat,
@@ -25,31 +32,45 @@ internal sealed class CapriHoverBar : Form
         ShowInTaskbar = false;
         TopMost = true;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(126, 38);
+        ClientSize = new Size(CapriMicTimerPolicy.IdleWidth, 38);
         BackColor = palette.ShellBase;
         Padding = new Padding(9, 7, 9, 6);
         SetStyle(ControlStyles.AllPaintingInWmPaint |
             ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer |
             ControlStyles.ResizeRedraw, true);
 
-        var row = new TableLayoutPanel {
-            Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 1,
+        row = new TableLayoutPanel {
+            Dock = DockStyle.Fill, ColumnCount = 4, RowCount = 1,
             BackColor = palette.ShellBase, Margin = Padding.Empty,
             Padding = Padding.Empty
         };
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 35));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 32));
         row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 33));
+        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
         row.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         Controls.Add(row);
         Add(row, 0, "chat", openChat, "Buka chat");
         Add(row, 1, "history", openAllChat, "Tampilkan semua chat");
-        Add(row, 2, "mic", microphone, "Panduan F9 untuk mikrofon");
+        microphone = Add(row, 2, "mic", microphone,
+            "Mulai / hentikan perekaman suara");
+        elapsedLabel = new Label {
+            Text = "00:00", Font = elapsedFont,
+            Dock = DockStyle.Fill, Visible = false,
+            BackColor = palette.ButtonFill, ForeColor = palette.RailPrimary,
+            TextAlign = ContentAlignment.MiddleCenter,
+            Margin = new Padding(0, 1, 3, 1),
+            AccessibleName = "Durasi perekaman Capri"
+        };
+        elapsedLabel.Click += (_, _) => microphone.PerformClick();
+        hints.SetToolTip(elapsedLabel, "Durasi perekaman yang dikonfirmasi Python");
+        row.Controls.Add(elapsedLabel, 3, 0);
+        clock.Tick += (_, _) => UpdateClock();
         Resize += (_, _) => SetChromeRegion();
         SetChromeRegion();
     }
 
-    private void Add(TableLayoutPanel row, int column, string icon,
+    private NightActionButton Add(TableLayoutPanel row, int column, string icon,
         Action action, string hint)
     {
         var button = new NightActionButton(palette, icon) {
@@ -60,6 +81,51 @@ internal sealed class CapriHoverBar : Form
         button.Click += (_, _) => action();
         hints.SetToolTip(button, hint);
         row.Controls.Add(button, column, 0);
+        return button;
+    }
+
+    internal void SetVoicePhase(string phase, long phaseStartedMilliseconds)
+    {
+        bool active = CapriMicTimerPolicy.IsRecording(phase);
+        if (active == recording)
+        {
+            if (active && recordingStartedAt != phaseStartedMilliseconds)
+            {
+                recordingStartedAt = phaseStartedMilliseconds;
+                UpdateClock();
+            }
+            return;
+        }
+        recording = active;
+        recordingStartedAt = phaseStartedMilliseconds;
+        microphone.SetRecording(active);
+        hints.SetToolTip(microphone, active
+            ? "Klik untuk mengakhiri rekaman" : "Klik untuk mulai merekam");
+        row.SuspendLayout();
+        row.ColumnStyles[3].Width = active ? CapriMicTimerPolicy.TimerWidth : 0;
+        elapsedLabel.Visible = active;
+        ClientSize = new Size(active
+            ? CapriMicTimerPolicy.RecordingWidth
+            : CapriMicTimerPolicy.IdleWidth, 38);
+        row.ResumeLayout(true);
+        if (active)
+        {
+            UpdateClock();
+            clock.Start();
+        }
+        else
+        {
+            clock.Stop();
+            elapsedLabel.Text = "00:00";
+        }
+        Invalidate();
+    }
+
+    private void UpdateClock()
+    {
+        if (recording)
+            elapsedLabel.Text = CapriMicTimerPolicy.Elapsed(
+                Environment.TickCount64, recordingStartedAt);
     }
 
     private static GraphicsPath Chamfer(Rectangle rect, int cut)
@@ -117,7 +183,13 @@ internal sealed class CapriHoverBar : Form
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) hints.Dispose();
+        if (disposing)
+        {
+            clock.Stop();
+            clock.Dispose();
+            elapsedFont.Dispose();
+            hints.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -126,6 +198,13 @@ internal sealed class CapriHoverBar : Form
         private readonly DockVisualStyle palette;
         private readonly string icon;
         private bool hovered;
+        private bool recording;
+
+        internal void SetRecording(bool active)
+        {
+            recording = active;
+            Invalidate();
+        }
 
         internal NightActionButton(DockVisualStyle style, string iconKind)
         {
@@ -160,12 +239,12 @@ internal sealed class CapriHoverBar : Form
             var area = new Rectangle(0, 0, Math.Max(1, Width - 1),
                 Math.Max(1, Height - 1));
             using var path = Chamfer(area, 5);
-            using var brush = new SolidBrush(hovered
+            using var brush = new SolidBrush(hovered || recording
                 ? palette.ButtonHover : palette.ButtonFill);
             using var border = new Pen(palette.ButtonBorder, 1);
             e.Graphics.FillPath(brush, path);
             e.Graphics.DrawPath(border, path);
-            using var pen = new Pen(hovered ? palette.RailPrimary : palette.Text,
+            using var pen = new Pen(hovered || recording ? palette.RailPrimary : palette.Text,
                 1.6f) { StartCap = LineCap.Round, EndCap = LineCap.Round,
                 LineJoin = LineJoin.Round };
             using var accent = new SolidBrush(palette.RailPrimary);
