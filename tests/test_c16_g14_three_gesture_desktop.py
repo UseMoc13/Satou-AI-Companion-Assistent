@@ -88,7 +88,8 @@ def pose(label, shift_x=0.0):
     values = {
         "NEUTRAL": dict(thumb=True, index=True, middle=True,
                         ring=True, pinky=True),
-        "LEFT_CLICK": dict(index=True),
+        "LEFT_CLICK": dict(thumb=True, index=True),
+        "INDEX_ONLY": dict(index=True),
         "RIGHT_CLICK": dict(index=True, middle=True),
         "DRAG": {},
         "UNKNOWN": dict(index=True),
@@ -121,19 +122,19 @@ class ThreeGesturePolicyTests(unittest.TestCase):
             self.step("NEUTRAL", t)
         self.assertTrue(self.gate.ready)
 
-    def test_unknown_and_open_palm_do_not_move_or_click(self):
-        for t in range(0, 1300, 100):
-            self.step("NEUTRAL", t)
-        for t in range(1300, 2200, 100):
-            self.step("THUMB_ONLY", t)
-        for t in range(2200, 3100, 100):
-            self.step("OTHER", t)
-        self.assertEqual(self.cursor.moves, [])
+    def test_other_visible_poses_move_cursor_but_no_button_actions(self):
+        for i, t in enumerate(range(0, 900, 100)):
+            self.step("NEUTRAL", t, i * .018)
+        for i, t in enumerate(range(900, 1700, 100)):
+            self.step("THUMB_ONLY", t, i * .018)
+        for i, t in enumerate(range(1700, 2500, 100)):
+            self.step("OTHER", t, i * .018)
+        self.assertGreater(len(self.cursor.moves), 0)
         self.assertEqual(self.cursor.left_clicks, 0)
         self.assertEqual(self.cursor.right_clicks, 0)
         self.assertEqual(self.cursor.downs, 0)
 
-    def test_index_moves_full_desktop_beyond_450_px_limit(self):
+    def test_thumb_index_moves_full_desktop_beyond_450_px_limit(self):
         self.neutral()
         self.step("LEFT_CLICK", 500)
         for i in range(1, 17):
@@ -141,7 +142,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
         self.assertGreater(self.cursor.xy[0] - 500, 450)
         self.assertLessEqual(self.cursor.xy[0], 1919)
 
-    def test_index_stable_issues_one_left_click(self):
+    def test_thumb_index_stable_issues_one_left_click(self):
         self.neutral()
         for t in range(500, 1700, 100):
             self.step("LEFT_CLICK", t)
@@ -210,7 +211,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
             self.step("DRAG", t)
         self.assertEqual(self.cursor.downs, 0)
 
-    def test_switch_index_to_peace_without_neutral_does_not_click(self):
+    def test_switch_thumb_index_to_peace_without_neutral_does_not_click(self):
         self.neutral()
         for t in range(500, 900, 100):
             self.step("LEFT_CLICK", t)
