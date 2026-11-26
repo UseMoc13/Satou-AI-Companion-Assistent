@@ -2,8 +2,10 @@
 
 Opt in with 'python main.py --voice --avatar'. The terminal VoiceEngine
 retains control of mic, audio, memory, and tool permissions. Python->GUI
-carries phase and answer display text. GUI->Python stdout accepts only
-validated, short chat.submit questions; never tool/screen/env commands.
+carries phase and answer display text. GUI->Python stdout uses strictly
+validated request types (including chat text, confirmed tool/UI actions, and
+Capri's local voice.control toggle); no direct file/screen/env/mic access is
+granted by the transport itself.
 """
 from __future__ import annotations
 
