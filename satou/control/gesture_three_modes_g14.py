@@ -68,7 +68,8 @@ class ThreeGestureGate:
 
     def __init__(self, bounds: ScreenRect, cursor, *,
                  speed: str = "fast") -> None:
-        if not isinstance(bounds, ScreenRect) or speed not in SPEEDS:
+        if (not isinstance(bounds, ScreenRect) or
+                type(speed) is not str or speed not in SPEEDS):
             raise ValueError("invalid_g14_profile")
         origin = cursor.position()
         if (type(origin) is not tuple or len(origin) != 2 or
