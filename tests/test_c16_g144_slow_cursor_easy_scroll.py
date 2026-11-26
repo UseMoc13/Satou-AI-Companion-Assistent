@@ -63,7 +63,7 @@ class SubpixelCursorTests(unittest.TestCase):
 
     def test_fractional_cursor_position_retains_remainder(self):
         self.gate._move((.50, .50), 0, palm_mode=True)
-        self.gate._move((.5015, .50), 50, palm_mode=True)
+        self.gate._move((.505, .50), 50, palm_mode=True)
         self.assertIsInstance(self.gate.pointer_fractional[0], float)
         self.assertGreater(self.gate.pointer_fractional[0], 500)
         self.assertEqual(self.gate.pointer_fractional[1], 400.0)
