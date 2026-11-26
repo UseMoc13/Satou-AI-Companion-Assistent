@@ -96,7 +96,8 @@ def warmup_piper(settings) -> float | None:
     return PIPER_ENGINE.load(model)
 
 
-def speak(text: str, settings, cancel, on_speaking=None) -> str:
+def speak(text: str, settings, cancel, on_speaking=None, *,
+          review_template: bool = False) -> str:
     """Speak one response and return the actual backend used."""
     from satou.voice.text_cleaner import speech_text
     text = speech_text(text)
@@ -125,8 +126,13 @@ def speak(text: str, settings, cancel, on_speaking=None) -> str:
         preset = preset_for(settings, backend)
         settings = voice_settings(settings, preset)
         started = time.perf_counter()
+        cache_path = None
+        if review_template:
+            from satou.voice.review_audio_cache import template_cache_path
+            cache_path = template_cache_path(text, settings)
         speak_supertonic(text, settings, cancel, on_speaking=on_speaking,
-                         player=styled_player(settings, backend, _play_file, preset=preset))
+                         player=styled_player(settings, backend, _play_file, preset=preset),
+                         review_cache_path=cache_path)
         if profile:
             print(f"[Profile] Supertonic synthesis + playback: {time.perf_counter()-started:.2f}s")
         return backend
