@@ -1,3 +1,9 @@
+## C16-PC-G5.1 existing-note read-only diagnostic (2026-11-26)
+
+G5 input observed by owner on Windows after 29/29 mock tests, G4 30/30 and G3 16/16; post-write CLI remained `unverified`. New G5.1 optional read-only Notepad checker compares one existing textfield to the fixed synthetic string after exact manual consent, logs no UIA text or title, reports title changed only as boolean. No writes/automatic retry, 24 mock tests QA PENDING. This is not a change to Capri Chat, Mic F9/F8, bubble, avatar, Supertonic, memory or any cloud policy. Recover from `checkpoint/c16-pc-g5-manual-write-20261126` (manual delivery accepted, automatic postcheck still open). See [G5.1 instructions](C16_PC_G5_1_READBACK_AUDIT.md).
+
+---
+
 ## G5 first physical Notepad write — manual success, postcheck unresolved (2026-11-26)
 
 Owner Windows G5 **29/29**, G4 **30/30**, G3 **16/16** tests passed; consented dry-run returned `candidate_only`. Single explicitly authorized `--write-once` returned `unverified: post_write_check_failed; action_attempted=yes`, **but owner visually confirmed the exact fixed text in Notepad**. Do not confuse successful delivery with a passing automated postcheck. Keep original document; do not repeat `--write-once`. The accepted recovery ref for this *partial* result is `checkpoint/c16-pc-g5-manual-write-20261126` and prior G4 checkpoint remains intact. UIA postcheck should be diagnosed read-only on a separate branch. Privacy, voice, avatar and Gesture unchanged.
