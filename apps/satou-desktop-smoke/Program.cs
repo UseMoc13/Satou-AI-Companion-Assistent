@@ -657,6 +657,34 @@ Verify(CapriAnswerHistoryPolicy.Move(syntheticPairs, 3, -1) == 2 &&
        CapriChatPanelModePolicy.For(true, false).Input,
        "C6.4 Single/Semua pair history remains read-only while Chat keeps input");
 
+// C6.5: the microphone is controlled by the authoritative Python
+// voice.phase, not by optimistic button clicks. The tiny timer appears on
+// the RIGHT of Mic only in recording; no new recorder is created.
+Verify(CapriMicTimerPolicy.IdleWidth == 126 &&
+       CapriMicTimerPolicy.RecordingWidth == 178 &&
+       CapriMicTimerPolicy.TimerWidth == 52 &&
+       CapriMicTimerPolicy.IsRecording("recording") &&
+       !CapriMicTimerPolicy.IsRecording("idle") &&
+       !CapriMicTimerPolicy.IsRecording("processing") &&
+       !CapriMicTimerPolicy.IsRecording("speaking") &&
+       CapriMicTimerPolicy.Elapsed(12500, 12500) == "00:00" &&
+       CapriMicTimerPolicy.Elapsed(72600, 12500) == "01:00" &&
+       CapriMicTimerPolicy.Elapsed(138000, 12500) == "02:05" &&
+       CapriMicTimerPolicy.Elapsed(8000, 12500) == "00:00",
+       "C6.5 timer to the right of Mic follows confirmed recording elapsed time");
+Verify(CapriMicControlPolicy.CanRequest(true, true, false, false, false, "idle") &&
+       CapriMicControlPolicy.CanRequest(true, true, false, false, false, "recording") &&
+       !CapriMicControlPolicy.CanRequest(false, true, false, false, false, "idle") &&
+       !CapriMicControlPolicy.CanRequest(true, false, false, false, false, "idle") &&
+       !CapriMicControlPolicy.CanRequest(true, true, true, false, false, "idle") &&
+       !CapriMicControlPolicy.CanRequest(true, true, false, true, false, "idle") &&
+       !CapriMicControlPolicy.CanRequest(true, true, false, false, true, "idle") &&
+       !CapriMicControlPolicy.CanRequest(true, true, false, false, false, "confirming") &&
+       !CapriMicControlPolicy.CanRequest(true, true, false, false, false, "processing") &&
+       !CapriMicControlPolicy.CanRequest(true, true, false, false, false, "speaking") &&
+       CapriMicControlPolicy.PendingTimeoutMilliseconds == 5000,
+       "C6.5 mic toggle is gated by ready Capri/idle-or-recording phase and in-flight guard");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
