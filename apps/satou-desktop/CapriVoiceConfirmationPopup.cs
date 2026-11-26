@@ -24,6 +24,7 @@ internal static class CapriVoiceConfirmationPlacement
         Rectangle chosen = rightFits && !leftFits
             ? right : leftFits ? left : right;
         bool Clear(Rectangle rectangle) =>
+            !rectangle.IntersectsWith(avatar) &&
             (bubble.IsEmpty || !rectangle.IntersectsWith(bubble)) &&
             (dock.IsEmpty || !rectangle.IntersectsWith(dock));
         if (Clear(chosen)) return chosen.Location;
@@ -32,12 +33,21 @@ internal static class CapriVoiceConfirmationPlacement
         // If the dock blocks the fallback, use the available above position.
         if (!bubble.IsEmpty && chosen.IntersectsWith(bubble))
         {
-            int nearAvatar = Math.Clamp(avatar.Left + (avatar.Width - size.Width) / 2,
-                bubble.Left, Math.Max(bubble.Left, bubble.Right - size.Width));
-            var below = Fit(nearAvatar, bubble.Bottom + 6);
-            if (Clear(below)) return below.Location;
-            var above = Fit(nearAvatar, bubble.Top - size.Height - 6);
-            if (Clear(above)) return above.Location;
+            // Try the avatar's flanks at the bubble-bottom height first.
+            // Centered below-bubble placement often covers Capri's body.
+            int preferredX = leftFits ? xLeft : xRight;
+            int alternateX = rightFits ? xRight : xLeft;
+            foreach (int x in new[] { preferredX, alternateX,
+                avatar.Left + (avatar.Width - size.Width) / 2 })
+            {
+                var below = Fit(x, bubble.Bottom + 6);
+                if (Clear(below)) return below.Location;
+            }
+            foreach (int x in new[] { preferredX, alternateX })
+            {
+                var above = Fit(x, bubble.Top - size.Height - 6);
+                if (Clear(above)) return above.Location;
+            }
         }
         Rectangle opposite = chosen == left ? right : left;
         bool oppositeFits = chosen == left ? rightFits : leftFits;
