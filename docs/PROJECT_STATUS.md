@@ -1,3 +1,9 @@
+## S16 A7.1 — Owner QA accepted (2026-11-26)
+
+Owner-provided Windows log: **16/16** A7 identity/sandbox tests passed (0.004s) and **68/68** full S16 A1–A7 regression tests passed (0.016s). Live `/s16-qwen say Halo, siapa kamu?` answered **Satou**, `Kamu menggunakan model apa?` openly acknowledged local Qwen, a Python explanation returned, bounded sandbox status showed **3/3** message pairs, and `off` cleared history. **Quality observation:** Python answer unnecessarily referred to Qwen again and included awkward wording; not a transport failure, but naturalness/persona QA pending. Main production model still `gemma3:4b`; Groq key remains unset. Proceed with manually reversible **typed CLI-only local Qwen route**, keeping automatic routing/voice/desktop tools and memory protected.
+
+---
+
 ## S16 A7.1 — Qwen sandbox Satou identity guard (owner Windows QA pending)
 
 **Branch:** `feature/s16-a7-1-qwen-satou-identity-guard`. Owner A7 evidence: **12/12 A7 tests**, **64/64 combined A1–A7 tests**, live terminal sandbox enabled, two Qwen replies received, status **2/3** in-RAM pairs, off cleared history. **New behavioral bug:** in reply to `Halo, siapa kamu?`, Qwen claimed to be Qwen/Alibaba rather than Satou. A7.1 uses existing `character_session.identity_reply` to answer only direct Satou self-identification questions, stripping a conventional leading greeting; stores that fixed answer in the sandbox's bounded RAM history without invoking Qwen, and strengthens the Qwen system message to distinguish Satou's conversational identity from the underlying Qwen technology (which may be disclosed when asked). Four new offline regression tests added (16 A7, expected **68** combined A1–A7). **No production model switch, provider privacy change, Groq key, voice/UI or user-data modification.** Windows QA and live identity acceptance pending. [A7.1 documentation](S16_A7_1_QWEN_SATOU_IDENTITY.md).
