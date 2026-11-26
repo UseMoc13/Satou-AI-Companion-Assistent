@@ -3,7 +3,7 @@
 **Date:** 2026-11-26  
 **Branch:** `feature/c16-g7-g8-safe-pointer-foundation`  
 **Rollback:** `checkpoint/c16-g6-3b46-217-mock-90-moves-20261126`  
-**State:** code and new offline tests committed; **new branch Windows validation PENDING**. Do not claim 277/277 or physical G7/G8 passing until the owner runs them.
+**State (owner Windows QA 2026-11-26): 277/277 offline PASS; benchmark observed.** Physical input safety for the new G7/G8 CLI and human-perceived smoothing quality remain **PENDING**.
 
 ## Ground truth / why this work
 
@@ -38,7 +38,7 @@ Only `--finger-move-prearm-smooth` enables smoothing. The prior `--finger-move` 
 
 Historical 11 suites previously witnessed: **217** tests.
 New G7 + G8 + G9 test count: **14 + 9 + 17 + 11 + 5 + 4 = 60** tests.
-**Combined target: 277/277**, not yet owner-verified on this new branch.
+**Combined result: 277/277 PASS**, verified by the owner on this branch, all 17 curated suites.
 
 ## Owner Windows checkout and offline QA — FIRST
 
@@ -64,7 +64,7 @@ python -m py_compile satou/control/gesture_finger_cursor_g6_3b.py
 If the one-command runner reports a failed suite, run that EXACT named suite alone to see the traceback:
 `python -m unittest discover -s tests -p "test_FILENAME.py" -v`.
 
-**Expected only**, not yet observed: `[C16-G9] PASS: total=277/277; camera=OFF; cursor_moves=0; cloud=OFF.`
+**Observed on Windows**: `[C16-G9] PASS: total=277/277; camera=OFF; cursor_moves=0; cloud=OFF.`
 
 ## Physical acceptance hold
 
@@ -87,3 +87,21 @@ The G7 lock is cooperative, not a system input firewall, so the operator must st
 4. **G11 gesture commands:** keep click/drag/scroll OFF until a separate human-in-the-loop permission model, OS button-release recovery and native QA exist.
 
 **Rollback:** `checkpoint/c16-g6-3b46-217-mock-90-moves-20261126`. No force push or merge to production has been performed.
+
+## Owner Windows QA evidence (2026-11-26)
+
+Owner fetched and checked out `feature/c16-g7-g8-safe-pointer-foundation` and ran the documented two offline commands successfully. The curated QA runner printed **PASS for all 17 suites, total 277/277**, with camera OFF, 0 real cursor movement, and cloud OFF. This also validates the Python subprocess contention test inside the G7 suite on the owner's Windows runtime; it does **not** demonstrate locking against uncooperative third-party software or physical PC/Gesture concurrency.
+
+The deterministic G8 benchmark printed:
+
+| Synthetic metric | Observed |
+| --- | ---: |
+| Samples | 180 |
+| Stationary cursor RMS jitter before smoothing | 2.58 px |
+| Stationary cursor RMS jitter after smoothing | 0.34 px |
+| RMS reduction | ~86.8% |
+| Final lag on benchmark synthetic motion | 37 px |
+
+The RMS gain and the 37px motion lag are **synthetic-only**. No measurements exist yet for actual webcam motion, user-perceived lag, directionality, pointing accuracy or F12 under the new smoothed executable. Prior physical evidence of 90 cursor movement actions and successful pre-arm trials pertains to the earlier `--finger-move-prearm` mode. G7+G8 native acceptance is still pending.
+
+**Disposition:** G7 cooperative input lock and G8 adaptive filtering have passed the Windows *offline* QA gate; release to Capri UI and enabling real pointer motion remain gated by physical override acceptance. Do not silently enable smoothing or launch any camera sessions on startup.
