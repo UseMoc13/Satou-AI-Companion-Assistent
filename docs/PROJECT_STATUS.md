@@ -1,3 +1,13 @@
+## C16-PC-G4 — Strict read-only Notepad write-target review (2026-11-26; owner Windows QA pending)
+
+**Branch:** `feature/c16-pc-g4-notepad-action-safety`; parent accepted `checkpoint/c16-pc-g3-capability-qa-20261126`. Owner Windows G3 accepted: 16/16 G3 tests, 16/16 G2 regressions; one consented Notepad capability inventory: 1 window, 86 refs, 95 nodes, 1 text role, 2 SetValue and 82 Click capabilities. Counts **do not identify a safe edit target**. G1/G2/G3 checkpoint branches remain safe recovery anchors.
+
+**New G4 code:** optional `satou/control/notepad_write_review_c16.py` checks the exact known English Notepad window title, matched window id in a complete snapshot, app identity, unique named textfield, fresh snapshot-qualified ref, SetValue capability, writable/offscreen state, and explicit `value == ""`. It returns **only bounded reason/count metadata** and never executes SetValue, click, type or any PC input. Unsupported modern/localized Notepad layouts intentionally fail closed. Added **19 offline mocked tests** in `tests/test_c16_pc_g4_notepad_write_review.py` (owner Windows QA pending). [G4 safety plan and QA](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+**Privacy and preservation:** S16 synthetic-only, current Capri Chat/All Chat, F9/F8 Mic review, avatar, Supertonic, memory, settings and prior checkpoints unchanged. No GUI runtime, voice tool dispatch, webcam, provider, or unrestricted PC control has been enabled. Do not switch modes automatically or delete untracked owner backups. Further PC mutation requires a *separate* approved stage and fresh authorization, not this review.
+
+---
+
 ## C16-PC-G3 — Owner Windows read-only acceptance (2026-11-26)
 
 **Owner QA:** G3 offline `test_c16_pc_g3_notepad_preflight.py`: **16/16 passed**, 0 failures. G2 regression `test_c16_pc_g2_agent_desktop_observer.py`: **16/16 passed**. These are the only suites rerun in this G3 log; existing G1 11/11, C16-1 8 pass/1 symlink skipped, S16 92/92, .NET success and desktop smoke 625/0 are carried forward from previous G2 acceptance, **not retested in the latest log**.
