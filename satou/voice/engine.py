@@ -607,7 +607,8 @@ class VoiceEngine:
         self._confirmation_cancel.set()
 
     def _start_confirmation_audio(self, transcript: str,
-                                  *, capri_review_text: str | None = None) -> None:
+                                  *, capri_review_text: str | None = None,
+                                  capri_review_message: str | None = None) -> None:
         """Speak review through existing local TTS worker, not the AI turn.
 
         Managed Capri: only the bounded natural bubble dialogue is spoken.
@@ -619,9 +620,9 @@ class VoiceEngine:
         managed_capri = (self._visual_feed is not None and
                          getattr(self.settings, "character_id", "") == "capri")
         if managed_capri:
-            if not capri_review_text:
+            if not capri_review_message and not capri_review_text:
                 return  # Never read legacy F7/F8 instructions to Capri.
-            prompt = capri_review_text
+            prompt = capri_review_message or capri_review_text
         else:
             from satou.voice.confirmation import spoken_confirmation_prompt
             prompt = spoken_confirmation_prompt(
@@ -636,7 +637,19 @@ class VoiceEngine:
         def play_prompt() -> None:
             try:
                 from satou.voice.tts import speak
-                speak(prompt, self.settings, cancel)
+                if managed_capri and capri_review_message:
+                    # Only the fixed personality template is cached to disk;
+                    # the Whisper transcript is never persisted in review WAVs.
+                    speak(prompt, self.settings, cancel, review_template=True)
+                    if cancel.is_set():
+                        return
+                    from satou.voice.confirmation_style import review_spoken_text
+                    whole = review_spoken_text(capri_review_message, transcript)
+                    suffix = whole[len(capri_review_message):].strip()
+                    if suffix and not cancel.is_set():
+                        speak(suffix, self.settings, cancel)
+                else:
+                    speak(prompt, self.settings, cancel)
             except Exception as exc:
                 if not cancel.is_set():
                     self.events.put(("warning", f"Audio konfirmasi gagal: {exc}"))
@@ -1862,7 +1875,7 @@ class VoiceEngine:
                         print("[Satou] Konfirmasi suara Capri tersedia di popup (F7/F8/F9/ESC tetap aktif).")
                         self._start_confirmation_audio(
                             payload.proposed,
-                            capri_review_text=review_spoken_text(msg, payload.proposed))
+                            capri_review_message=msg)
                     else:
                         print("[Satou] " + proposal_prompt(payload))
                         self._start_confirmation_audio(payload.proposed)
@@ -1900,7 +1913,7 @@ class VoiceEngine:
                     from satou.voice.confirmation_style import review_spoken_text
                     self._start_confirmation_audio(
                         self._pending_transcript,
-                        capri_review_text=review_spoken_text(msg, self._pending_transcript))
+                        capri_review_message=msg)
                 else:
                     self._start_confirmation_audio(self._pending_transcript)
         elif action == "f7":
