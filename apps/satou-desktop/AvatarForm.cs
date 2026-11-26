@@ -176,6 +176,8 @@ public sealed class AvatarForm : Form
     private DockPreferences dockPrefs = DockPreferences.Default;
     private RadialMenuPreferences radialPreferences = RadialMenuPreferences.Default;
     private BehaviorPreferences behaviorPreferences = BehaviorPreferences.Default;
+    private CapriGesturePreferences gesturePreferences = CapriGesturePreferences.Default;
+    private readonly CapriGestureProcess gestureProcess = new();
     private readonly bool companionEnabled =
         (Environment.GetEnvironmentVariable("SATOU_COMPANION_ENABLED") ?? "true")
         .ToLowerInvariant() is "true" or "1" or "yes" or "on";
@@ -334,6 +336,7 @@ public sealed class AvatarForm : Form
         // Explicitly saved random-event preferences now control ambience.
         // Default remains OFF; manual sprite QA can still use its own flag.
         behaviorPreferences = BehaviorPreferences.Load(root);
+        gesturePreferences = CapriGesturePreferences.Load(root);
         var restored = AvatarPreferences.TryLoad(root, out var preference);
         if (restored)
         {
@@ -504,6 +507,7 @@ public sealed class AvatarForm : Form
                 StartPreviewBridge();
         };
         FormClosing += (_, _) => {
+            gestureProcess.RequestShutdown();
             dock?.AllowClose();
             StopScene(true);
             SaveVisualPreferences();
@@ -3924,7 +3928,20 @@ public sealed class AvatarForm : Form
                 managedPack == null ? null : RequestLibrary,
                 managedPack == null ? null : RequestFacts,
                 managedPack == null ? null : RequestSuggestions,
-                managedPack == null ? null : RequestPerception
+                managedPack == null ? null : RequestPerception,
+                () => gesturePreferences,
+                value => {
+                    if (!CapriGesturePreferences.Save(FindProjectRoot(), value))
+                        return false;
+                    gesturePreferences = value;
+                    return true;
+                },
+                (value, consent) =>
+                    closing || packId != "capri-desktop"
+                        ? "Gesture hanya tersedia saat Capri aktif."
+                        : gestureProcess.Start(FindProjectRoot(), value, consent),
+                () => gestureProcess.Stop(),
+                () => gestureProcess.Status
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
@@ -3971,6 +3988,8 @@ public sealed class AvatarForm : Form
         {
             try
             {
+                if (nextName != "Capri")
+                    gestureProcess.RequestShutdown();
                 CancelHoldRest();
                 CancelDockHide();
                 StopScene(true);
@@ -4222,6 +4241,8 @@ public sealed class AvatarForm : Form
     private bool SelectPack(string id)
     {
         if (managedPack != null && id != managedPack) return false;
+        if (packId == "capri-desktop" && id != "capri-desktop")
+            gestureProcess.RequestShutdown();
         StopScene(true);
         CancelDockHide();
         var root = FindProjectRoot();
