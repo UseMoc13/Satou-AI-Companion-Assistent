@@ -147,9 +147,14 @@ class PreviewCV(FakeCV):
     def __init__(self):
         super().__init__()
         self.texts = []
+        self.lines = []
+        self.circles = []
 
     def putText(self, frame, text, *args):
         self.texts.append(text)
+
+    def line(self, frame, start, end, color, thickness):
+        self.lines.append((start, end, color, thickness))
 
     def imshow(self, title, frame):
         self.windows += 1
@@ -157,8 +162,8 @@ class PreviewCV(FakeCV):
     def destroyWindow(self, title):
         self.closed = True
 
-    def circle(self, *args, **kwargs):
-        pass
+    def circle(self, frame, center, radius, color, thickness):
+        self.circles.append((center, radius, color, thickness))
 
 
 class G12CameraPreviewTests(unittest.TestCase):
