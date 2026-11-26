@@ -1501,10 +1501,13 @@ class VoiceEngine:
             previous = self.phase
             try:
                 self._handle("f9")
-            except (OSError, RuntimeError, ValueError) as exc:
+            except Exception as exc:
                 # A failed microphone device does not crash the voice event
                 # loop. Never echo private device or error text to the UI.
-                self._close_recording()
+                try:
+                    self._close_recording()
+                except Exception:
+                    pass
                 self.phase = VoicePhase.IDLE
                 feed.publish_voice_control_result(ident, False,
                                                   self.phase.value, "error")
