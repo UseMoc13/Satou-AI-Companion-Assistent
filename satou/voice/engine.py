@@ -55,6 +55,7 @@ class VoiceEngine:
         self._visual_feed = visual_feed
         self._phase = VoicePhase.IDLE
         self._voice_ready = False
+        self._last_gui_mic_request_id: str | None = None
         self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._chunks: list[bytes] = []
@@ -1485,6 +1486,12 @@ class VoiceEngine:
             if (type(ident) is not str or _MIC_ID.fullmatch(ident) is None
                     or command != "toggle"):
                 return True
+            # A repeated request ID must never toggle recording twice.
+            if ident == self._last_gui_mic_request_id:
+                feed.publish_voice_control_result(
+                    ident, False, self.phase.value, "busy")
+                return True
+            self._last_gui_mic_request_id = ident
             ready = (
                 getattr(self.settings, "character_id", "") == "capri"
                 and self._voice_ready
