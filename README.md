@@ -5,6 +5,35 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G16 — Voice + Chat + Gesture dalam satu sesi (2026-11-27)
+
+**Jalankan dari root repository pada Windows** (tutup preview WinForms lama lebih dulu):
+
+```powershell
+.\Start-Capri-Full.cmd
+```
+
+Launcher ini membangun desktop terbaru lalu menjalankan
+`python main.py --voice --avatar --character capri` sehingga **Chat /
+All Chat Night City, Mic (F9), suara/TTS dan Settings Gesture** berada
+dalam sesi Capri yang sama. Pada **Settings → CAPRI AVATAR → Gesture Control**,
+bagian **VOICE & CHAT // SATU SESI CAPRI** menyediakan tombol **BUKA CHAT**,
+**ALL CHAT**, **MIC · MULAI/KIRIM**, dan status voice `voice.ready`/fase.
+Tombolnya memakai ChatPanel dan Python VoiceEngine **yang sudah ada**.
+
+Kamera Gesture **tidak** berjalan otomatis dan tidak berbagi izin dengan Mic.
+`START GESTURE` tetap mensyaratkan izin manual per sesi, F12 tetap stop darurat,
+dan pilihan hold kiri/kanan awalnya OFF. `dotnet run ... -- --preview-capri`
+tetap hanya preview visual dan Mic di sana wajib disabled.
+
+**Status:** perubahan kode dan 7 regression smoke baru tersedia pada
+`feature/c16-g16-capri-unified-voice-chat-gesture`. Target G16 adalah
+**653 desktop smoke checks** serta pengujian offline Python lama dan .NET build;
+semuanya masih **PENDING pengujian native Windows**, termasuk Mic+gesture
+secara bersamaan. Lihat
+[dokumentasi dan acceptance G16](docs/C16_G16_CAPRI_UNIFIED_VOICE_CHAT_GESTURE_QA.md).
+Jangan rollback ke S15 atau menghapus file `.env`/model/backup lokal.
+
 ## Menjalankan Capri lengkap vs. desktop preview (G15.1, 2026-11-27)
 
 **Untuk Capri dengan Chat/All Chat Night City, tombol Mic/F9, TTS dan
