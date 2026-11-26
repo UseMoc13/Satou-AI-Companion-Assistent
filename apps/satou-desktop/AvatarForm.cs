@@ -3961,7 +3961,20 @@ public sealed class AvatarForm : Form
                         ? "Gesture hanya tersedia saat Capri aktif."
                         : gestureProcess.Start(FindProjectRoot(), value, consent),
                 () => gestureProcess.Stop(),
-                () => gestureProcess.Status
+                () => gestureProcess.Status,
+                // G16: the Gesture page is a single control surface, not
+                // a second ChatPanel, microphone recorder, or voice process.
+                OpenChatPanel,
+                OpenAllChatPanel,
+                ToggleCapriMicrophone,
+                () => CapriUnifiedSessionPolicy.CanUseMic(
+                    managedPack == "capri-desktop", voiceReady,
+                    packId == "capri-desktop" && characterName == "Capri",
+                    pendingCharacterSwitch != null,
+                    pendingStudioRequest != null,
+                    pendingMicRequestId != null, voicePhase),
+                () => CapriUnifiedSessionPolicy.VoiceStatus(
+                    managedPack == "capri-desktop", voiceReady, voicePhase)
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
