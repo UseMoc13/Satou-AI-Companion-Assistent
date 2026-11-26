@@ -61,6 +61,8 @@ class VoiceEngine:
         self._chunks: list[bytes] = []
         self._frames = 0
         self._stream = None
+        self._gui_mic_capture = False
+        self._mic_silence_policy = None
         self._model = None
         self._cancel = threading.Event()
         self._worker: threading.Thread | None = None
@@ -104,6 +106,16 @@ class VoiceEngine:
         self._frames += frames
         if self._frames >= self.max_seconds * SAMPLE_RATE:
             self.events.put(("max_recording", None))
+        # GUI-Mic captures may auto-stop after speech + quiet time. Analyze
+        # only local PCM energy; the audio callback never closes sounddevice
+        # or invokes STT/model work. Stale timeouts are ignored by the loop.
+        policy = self._mic_silence_policy
+        if policy is not None:
+            from satou.voice.mic_silence_policy import sampled_pcm_rms
+            timeout = policy.observe(time.monotonic(),
+                                     sampled_pcm_rms(indata.tobytes()))
+            if timeout is not None:
+                self.events.put(("mic_silence_timeout", (policy, timeout)))
 
     def _start_recording(self) -> None:
         try:
@@ -112,6 +124,11 @@ class VoiceEngine:
             raise RuntimeError("Install requirements-voice.txt terlebih dahulu") from exc
         self._chunks = []
         self._frames = 0
+        if self._gui_mic_capture:
+            from satou.voice.mic_silence_policy import MicSilencePolicy
+            self._mic_silence_policy = MicSilencePolicy(time.monotonic())
+        else:
+            self._mic_silence_policy = None
         selected = getattr(self.settings, "mic_device", "")
         device = int(selected) if selected.isdecimal() else (selected or None)
         stream = sd.InputStream(
@@ -139,6 +156,8 @@ class VoiceEngine:
         return audio
 
     def _stop_recording(self, *, discard: bool) -> None:
+        self._mic_silence_policy = None
+        self._gui_mic_capture = False
         audio = self._close_recording()
         self.phase = VoicePhase.IDLE
         if discard:
@@ -1473,6 +1492,18 @@ class VoiceEngine:
         feed.publish_result(request_id, text)
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "mic_silence_timeout":
+            # The callback can only queue a timeout. The owning event loop
+            # stops the SAME recorder and ignores stale queued audio events.
+            if (self.phase == VoicePhase.RECORDING and
+                    isinstance(payload, tuple) and len(payload) == 2 and
+                    payload[0] is self._mic_silence_policy and
+                    payload[1] in ("submit", "discard")):
+                print("[Satou] Mic otomatis berhenti setelah hening."
+                      if payload[1] == "submit"
+                      else "[Satou] Mic timeout: tidak ada ucapan.")
+                self._stop_recording(discard=payload[1] == "discard")
+            return True
         if action == "gui_voice_control":
             # The child desktop process is allowed to REQUEST a microphone
             # toggle, never approve a tool or open its own recorder. The same
@@ -1506,6 +1537,8 @@ class VoiceEngine:
                     ident, False, self.phase.value, "busy")
                 return True
             previous = self.phase
+            if previous == VoicePhase.IDLE:
+                self._gui_mic_capture = True
             try:
                 self._handle("f9")
             except Exception as exc:
@@ -1515,6 +1548,8 @@ class VoiceEngine:
                     self._close_recording()
                 except Exception:
                     pass
+                self._mic_silence_policy = None
+                self._gui_mic_capture = False
                 self.phase = VoicePhase.IDLE
                 feed.publish_voice_control_result(ident, False,
                                                   self.phase.value, "error")
