@@ -3,7 +3,17 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-pc-g3-notepad-action-preflight`
 **Accepted parent:** `checkpoint/c16-pc-g2-readonly-qa-20261126` (G2 owner QA accepted)
-**Status:** G3 code + 16 offline mock tests committed; native Windows G3 tests and observation **PENDING**. No PC input capability is implemented.
+**Status:** G3 **read-only owner QA accepted** (2026-11-26): 16/16 G3 tests, 16/16 G2 regression, observed 1 Notepad window / 86 refs / 95 nodes / 1 text role / 2 SetValue / 82 Click. No PC input implemented.
+
+## C16-PC-G3 — Windows acceptance, 2026-11-26
+
+**Owner QA:** G3 offline `test_c16_pc_g3_notepad_preflight.py`: **16/16 passed**, 0 failures. G2 regression `test_c16_pc_g2_agent_desktop_observer.py`: **16/16 passed**. These are the only suites rerun in this G3 log; existing G1 11/11, C16-1 8 pass/1 symlink skipped, S16 92/92, .NET success and desktop smoke 625/0 are carried forward from previous G2 acceptance, **not retested in the latest log**.
+
+**Real one-time local Notepad capability preflight:** user entered `SETUJU` with one Notepad open, result `read_only_ok; ok=true; windows=1; refs=86; nodes=95; text_roles=1; set_value_actions=2; click_actions=82`. This proves capability enumeration for the open Notepad window on the owner's Windows environment; **not** evidence that either SetValue target is the document edit area or that modifications can be safely made.
+
+**Acceptance boundary:** G3 **accepted for read-only semantic capability inventory only**. It did not click, type, set text, screenshot, send cloud data, or activate a Capri production control route. Future action prototype requires a separate branch and explicit additional permission; the G3 snapshot target values must not be logged or sent to Free Tier APIs.
+
+---
 
 ## Evidence and checkpoint lineage
 
