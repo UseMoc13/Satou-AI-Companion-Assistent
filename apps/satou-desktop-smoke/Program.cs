@@ -1355,6 +1355,31 @@ try
            afterEnv.Contains("SATOU_MODEL_CHAT=qwen3.5:4b"),
            "unrelated secret line is preserved, not edited or displayed");
 
+    // C6.7.5: an old .env can contain duplicated allowlisted Voice keys.
+    // Saving that field must remove ONLY later occurrences of that key,
+    // preserve unrelated/secret lines, and use the chosen valid value.
+    var duplicateEnvPath = Path.Combine(root, ".env");
+    File.AppendAllText(duplicateEnvPath,
+        "SATOU_TTS_CHUNK_CHARS=110\nSATOU_TTS_CHUNK_CHARS=145\n" +
+        "CUSTOM_PRIVATE_FLAG=keep_this_value\n");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_TTS_CHUNK_CHARS"] = "180",
+    }, out _), "duplicated allowlisted Voice key repairs on save");
+    var repairedLines = File.ReadAllLines(duplicateEnvPath);
+    Verify(repairedLines.Count(line => line.StartsWith(
+        "SATOU_TTS_CHUNK_CHARS=", StringComparison.Ordinal)) == 1 &&
+        repairedLines.Contains("SATOU_TTS_CHUNK_CHARS=180"),
+        "duplicate Voice entries collapse to exactly one selected value");
+    Verify(repairedLines.Contains("GEMINI_API_KEY=private_dummy_secret") &&
+           repairedLines.Contains("CUSTOM_PRIVATE_FLAG=keep_this_value"),
+        "repair leaves secrets and unknown environment keys untouched");
+    Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_MIC_AUTO_STOP_EXPERIMENTAL"] = "false",
+    }, out _), "experimental Mic OFF persists independently of duplicate repair");
+    Verify(!SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
+        ["SATOU_TTS_CHUNK_CHARS"] = "invalid",
+    }, out _), "duplicate repair does not bypass input validation");
+
     Verify(SafeEnvSettings.TrySave(root, new Dictionary<string, string> {
         ["SATOU_MODEL_EMBED"] = "embeddinggemma",
         ["SATOU_STT_BEAM"] = "4",
