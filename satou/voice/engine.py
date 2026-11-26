@@ -1502,7 +1502,19 @@ class VoiceEngine:
                 print("[Satou] Mic otomatis berhenti setelah hening."
                       if payload[1] == "submit"
                       else "[Satou] Mic timeout: tidak ada ucapan.")
-                self._stop_recording(discard=payload[1] == "discard")
+                try:
+                    self._stop_recording(discard=payload[1] == "discard")
+                except Exception as exc:
+                    # Sounddevice can fail during stop/close too. A timer
+                    # event must not terminate the authoritative voice loop.
+                    self._mic_silence_policy = None
+                    self._gui_mic_capture = False
+                    try:
+                        self._close_recording()
+                    except Exception:
+                        pass
+                    self.phase = VoicePhase.IDLE
+                    print(f"[Satou] Mic auto-stop gagal: {type(exc).__name__}")
             return True
         if action == "gui_voice_control":
             # The child desktop process is allowed to REQUEST a microphone
