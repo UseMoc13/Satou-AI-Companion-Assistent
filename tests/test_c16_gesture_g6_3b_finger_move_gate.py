@@ -189,6 +189,63 @@ class GateTests(unittest.TestCase):
         self.assertEqual(self.feed(pointer(1200, 500), 300).status, "armed")
         self.assertEqual(self.cursor.moves, [])
 
+    def test_unreliable_landmarks_pause_without_false_tracking_loss(self):
+        self.feed(pointer(1000, 500), 100)
+        for ts in range(200, 3000, 100):
+            r = self.feed(PixelPreview("paused", "hand_unreliable"), ts)
+            self.assertEqual(r.status, "paused")
+            self.assertEqual(r.reason, "hand_unreliable")
+        self.assertEqual(self.cursor.moves, [])
+        self.assertFalse(self.gate.finished)
+
+    def test_unreliable_at_start_keeps_cursor_off(self):
+        for ts in range(100, 4000, 100):
+            r = self.feed(PixelPreview("paused", "hand_unreliable"), ts)
+            self.assertEqual(r.reason, "hand_unreliable")
+        self.assertEqual(self.cursor.moves, [])
+        self.assertFalse(self.gate.finished)
+
+    def test_unreliable_hand_recovery_requires_fresh_open_anchor(self):
+        self.feed(pointer(1000, 500), 100)
+        self.feed(pointer(1040, 500), 200)
+        self.feed(PixelPreview("paused", "hand_unreliable"), 300)
+        self.assertEqual(self.feed(pointer(1400, 500), 400).status, "armed")
+        self.assertEqual(self.cursor.moves, [(512, 400)])
+        self.assertEqual(self.feed(pointer(1450, 500), 500).status, "moved")
+        self.assertLessEqual(abs(self.cursor.moves[-1][0] - 500), 120)
+
+    def test_unreliable_hand_followed_by_absent_hand_still_times_out(self):
+        self.feed(PixelPreview("paused", "hand_unreliable"), 100)
+        self.assertEqual(self.feed(
+            PixelPreview("paused", "tracking_lost"), 200).reason,
+            "reacquiring_hand")
+        self.assertEqual(self.feed(
+            PixelPreview("paused", "tracking_lost"), 1400).reason,
+            "tracking_lost")
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_f12_active_during_hand_geometry_pause(self):
+        self.feed(PixelPreview("paused", "hand_unreliable"), 100)
+        self.cursor.f12 = True
+        self.assertEqual(self.feed(
+            PixelPreview("paused", "hand_unreliable"), 200).reason,
+            "emergency_f12")
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_button_held_during_geometry_pause_triggers_stop(self):
+        self.feed(PixelPreview("paused", "hand_unreliable"), 100)
+        self.cursor.pressed = True
+        self.assertEqual(self.feed(
+            PixelPreview("paused", "hand_unreliable"), 200).reason,
+            "mouse_button_held")
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_unreliable_geometry_cannot_bypass_12_second_cap(self):
+        self.feed(PixelPreview("paused", "hand_unreliable"), 100)
+        self.assertEqual(self.feed(PixelPreview("paused", "hand_unreliable"),
+                                   12100).reason, "session_limit")
+        self.assertEqual(self.cursor.moves, [])
+
     def test_manual_takeover_stops_without_restoring_cursor(self):
         self.feed(pointer(), 100)
         self.cursor.xy = (650, 450)
