@@ -91,7 +91,7 @@ class MockedRuntimeTests(unittest.TestCase):
                     api_key_present=True, now=20)
                 self.assertEqual(out.answer, "Qwen lokal")
                 self.assertTrue(out.provider.startswith("qwen-local-"))
-                self.assertIsNone(out.state.last_failure) is False
+                self.assertIsNotNone(out.state.last_failure)
 
     def test_no_automatic_cloud_request_or_file_access(self):
         with patch("urllib.request.urlopen", side_effect=AssertionError("HTTP forbidden")):
