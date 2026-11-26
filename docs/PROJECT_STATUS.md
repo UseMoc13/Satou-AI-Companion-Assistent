@@ -1,3 +1,13 @@
+## C16-PC-G4 — Notepad UIA value-read compatibility audit (2026-11-26; Windows rerun pending)
+
+**Owner evidence:** Following the strict app/window-id fix, Windows G4 **22/22 tests passed**, G3 regression **16/16 passed**. One-time consented Notepad read-only review returned **`editor_value_unavailable; eligible=false; windows=1; candidates=1`**. It identified one candidate editor, **but did not prove empty content**. No PC mutation occurred.
+
+**G4 second fix committed:** The inspector now uses the documented Agent Desktop 1.3.1 `get <ref> --property value` command, bound to the exact validated Notepad snapshot ref. It requires returned `data.ref` and `data.property` match and `data.value` be an explicit empty string, while any unknown/nonempty value, bad response or revoked PC lease rejects. `get` may fall back to saved UIA snapshot data, so **even positive eligibility is review-only, never authorization for an action**. Eight additional mocked tests bring the suite to **30 pending owner Windows QA**. No `set-value`, click, keyboard, webcam, cloud model or runtime integration is present.
+
+**Status:** G4 **NOT accepted yet**. Last accepted checkpoint remains `checkpoint/c16-pc-g3-capability-qa-20261126`. Preserve all prior Capri Chat/Mic/avatar/memory behavior, S16 synthetic-only privacy, and the owner's untracked files. No new G4 checkpoint until owner confirms the refreshed tests and safe read-only observation. See [G4 write-target review](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+---
+
 ## C16-PC-G4 — Agent Desktop app identity compatibility audit (2026-11-26; rerun pending)
 
 Owner Windows evidence: **19/19 initial G4 mock tests passed**, G3 **16/16 regression passed**, but manually authorized read-only Notepad review returned `app_identity_mismatch; eligible=false`. This is an intended fail-closed rejection, **NOT** success of real editor eligibility. Initial code demanded exact `snapshot.data.app == "notepad.exe"`, although Agent Desktop can report a display name; the exact app label seen on the owner's computer is unobserved because the CLI sanitizes it.
