@@ -689,6 +689,24 @@ Verify(CapriMicControlPolicy.CanRequest(true, true, false, false, false, "idle")
        !CapriMicControlPolicy.IsRapidRepeat(250, 0),
        "C6.5 mic toggle is gated by phase and rapid-click guard");
 
+// C6.6: Capri's dragged Chat top must not jump when its adaptive reply
+// grows/shrinks at recording/processing/speaking/idle. All Chat remains a
+// fixed-height read-only view, and legacy Satou retains bottom anchoring.
+Verify(CapriChatReflowPolicy.TopForAdaptiveResize(true, 46, 680, 240) == 46 &&
+       CapriChatReflowPolicy.TopForAdaptiveResize(true, 46, 680, 520) == 46 &&
+       CapriChatReflowPolicy.TopForAdaptiveResize(false, 46, 680, 520) == 160,
+       "C6.6 Capri Chat keeps its top after voice-driven adaptive reflow");
+// A GUI Mic-originated conversation is shown in the passive bubble; an
+// explicitly opened Chat or All Chat retains priority over that bubble.
+Verify(!CapriMicReplyPolicy.ShouldAutoOpenChat(true, true) &&
+       CapriMicReplyPolicy.ShouldAutoOpenChat(false, true) &&
+       !CapriMicReplyPolicy.ShouldAutoOpenChat(false, false) &&
+       !CapriMicReplyPolicy.ShouldShowBubbleText(true, false, "Old answer") &&
+       !CapriMicReplyPolicy.ShouldShowBubbleText(true, true, "Menyiapkan jawaban…") &&
+       CapriMicReplyPolicy.ShouldShowBubbleText(true, true, "Halo, aku Capri.") &&
+       CapriMicReplyPolicy.ShouldShowBubbleText(false, false, "Regular typed answer"),
+       "C6.6 voice Mic replies appear in Capri bubble without reviving old text");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
