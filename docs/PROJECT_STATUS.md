@@ -1,3 +1,9 @@
+## S16 A7 — Owner Windows QA accepted; identity regression found (2026-11-26)
+
+**Owner-provided terminal output:** `12/12` A7 tests and `64/64` combined A1–A7 tests passed. Live `/s16-qwen on`, two `say` turns, `status` (2/3 pairs), `off` and status clearing all worked, and production still reported `gemma3:4b`. **Behavioral defect:** Qwen replied to `Halo, siapa kamu?` as an Alibaba/Qwen model rather than Satou despite the sandbox system prompt. This is a genuine character-identity regression not captured by mocked unit tests. Follow-on A7.1 should use existing deterministic Satou identity policy for explicit identity questions and add regression tests, without cloud or model switch. No Windows visual, thermal or .NET smoke tests were provided.
+
+---
+
 ## S16 A7 — Local Qwen Chat Sandbox (owner Windows QA pending)
 
 **Branch:** `feature/s16-a7-local-qwen-chat-sandbox`, based on A6. Owner's supplied Windows log confirmed **52/52 A1–A6 tests passed** and real local Qwen `/s16-local-inference` returned **ready with a response in 17.94 seconds**, with A5 tag check ready. Legacy `gemma3:4b` still serves ordinary chat and Groq key is unconfigured; `/s16-readiness` continues to show six production blockers. A7 adds an **explicit, opt-in terminal-only** `/s16-qwen [on|say TEKS|status|off]` local Qwen sandbox, no default route change. It verifies 127.0.0.1:11434 and exact installed Qwen model before enabling, then uses bounded local chat with max three in-memory successful conversation pairs; off discards session. Input/response limits and safe error codes prevent command execution or sensitive error output. It never reads/writes main Assistant history, tools, files, screen, memory, camera or cloud data. Added **12 offline tests**, anticipated combined A1–A7 64. **Owner tests pending**; no Windows UI or runtime integration claimed. See [S16 A7 documentation](S16_A7_LOCAL_QWEN_CHAT_SANDBOX.md). Preserve S15 Capri UI/audio and all user untracked files.
