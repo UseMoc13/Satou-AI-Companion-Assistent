@@ -1,12 +1,14 @@
-"""C16-G6.3B: EXPLICIT local webcam -> bounded REAL cursor MOVE-ONLY trial.
+"""C16 G6.3B/G11/G13: separate, manually approved local webcam trials.
 
-This is a separately authorized experimental command, not an automatic
-Capri feature. No mouse button, drag, keyboard injection, screenshot,
-clipboard, persistent file recording, memory or cloud path.
+Existing commands remain MOVE-ONLY. A NEW, different G13 exact-consent CLI
+may additionally issue at most five single LEFT CLICKS after a deliberate
+stable-open -> sustained-pinch sequence; never drag, scroll, right/double
+click, keyboard input, screenshots, clipboard, private files or cloud.
 
-Camera and Win32 are accessed ONLY after exact CLI consent, and only for an
-isolated short session. F12 is polled each frame; ESC/Q/close also stop.
-The process-local GESTURE lease does not synchronize unrelated PC agents.
+Camera and Win32 are accessed only after per-session manual CLI approval;
+F12 is polled every frame; ESC/Q/close/manual mouse takeover also stop.
+A 10-minute hard fail-safe remains. Cross-process exclusivity is limited
+to cooperative programs using the G7 desktop lock.
 """
 from __future__ import annotations
 
