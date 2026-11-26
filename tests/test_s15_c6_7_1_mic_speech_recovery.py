@@ -29,9 +29,11 @@ class SpeechRecoveryTests(unittest.TestCase):
                                 last_possible_at=7.95)
         self.assertFalse(gate.heard_speech)
         self.assertIsNone(gate.deadline(7.99))
-        self.assertEqual(gate.deadline(NO_SPEECH_TIMEOUT_SECONDS + 0.01),
-                         "submit")
-        self.assertIsNone(gate.deadline(9.0))
+        # C6.7.3: 8s is for an empty Mic, not an active possible
+        # utterance; wait until three seconds after last possible speech.
+        self.assertIsNone(gate.deadline(NO_SPEECH_TIMEOUT_SECONDS + 0.01))
+        self.assertEqual(gate.deadline(10.96), "submit")
+        self.assertIsNone(gate.deadline(11.0))
 
     def test_real_weak_speech_shape_submits_even_when_strong_gate_rejects(self):
         # Reproduce an AGC microphone in a noisy room: quiet user speech is
