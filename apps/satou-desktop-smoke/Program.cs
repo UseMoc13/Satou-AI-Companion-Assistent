@@ -635,6 +635,28 @@ Verify(CapriAnswerHistoryPolicy.AfterRemovingOldest(-1) == -1 &&
        CapriAnswerHistoryPolicy.ResolveSelection(Array.Empty<int>(), 7) == -1,
        "C6.3 trimmed answers keep the nearest surviving page, not an unrelated latest answer");
 
+// C6.4: Chat and All Chat display the original user prompt together
+// with Capri's reply. The viewer still has no editor or alternate transport.
+var syntheticQuestions = new[] { "Halo Capri", "", "Kenapa Python populer?", "Masih menunggu…" };
+var syntheticReplies = new[] { "Halo juga!", "Jawaban tanpa prompt", "Karena mudah dipakai.", "" };
+var syntheticPairs = CapriAnswerHistoryPolicy.AnswerIndexes(
+    syntheticQuestions.Select((question, i) =>
+        CapriConversationTurnPolicy.HasVisibleContent(question, syntheticReplies[i]))
+        .ToArray());
+Verify(syntheticPairs.SequenceEqual(new[] { 0, 1, 2, 3 }) &&
+       CapriConversationTurnPolicy.HasQuestion(syntheticQuestions[0]) &&
+       !CapriConversationTurnPolicy.HasQuestion(syntheticQuestions[1]) &&
+       CapriConversationTurnPolicy.HasVisibleContent("Pertanyaan belum dijawab", "") &&
+       !CapriConversationTurnPolicy.HasVisibleContent("  ", "\r\n") &&
+       CapriConversationTurnPolicy.UserLabel == "KAMU" &&
+       CapriConversationTurnPolicy.AssistantLabel == "CAPRI",
+       "C6.4 Chat and All Chat retain user prompts, assistant replies and pending questions");
+Verify(CapriAnswerHistoryPolicy.Move(syntheticPairs, 3, -1) == 2 &&
+       CapriAnswerHistoryPolicy.Move(syntheticPairs, 0, 1) == 1 &&
+       !CapriChatPanelModePolicy.For(true, true).Input &&
+       CapriChatPanelModePolicy.For(true, false).Input,
+       "C6.4 Single/Semua pair history remains read-only while Chat keeps input");
+
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
 var clickFloating = new CapriGravityMotion();
