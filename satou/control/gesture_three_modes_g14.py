@@ -2,11 +2,11 @@
 
 ONE explicitly approved LOCAL session only. No camera, Win32, networking,
 screen reading, files, cloud or OS input imports in this module.
-FIST -> hold LEFT for drag, THUMB+INDEX -> hold LEFT, PEACE -> hold RIGHT.
-OPEN PALM stops movement and releases buttons; other VISIBLE poses move
-the cursor only. Missing/invalid hands freeze, uncertain poses cannot arm
-actions. Per-pose dwell and cursor-only neutral rearming prevent surprise
-button presses. A held button is released on all exit/stop paths.
+FIST -> direction-aware vertical/horizontal wheel scroll (NO cursor move),
+THUMB+INDEX -> hold LEFT, PEACE -> hold RIGHT. OPEN PALM freezes cursor
+and releases buttons; other visible poses move cursor only. Missing hands
+freeze, uncertain poses cannot arm actions. Explicit dwell, gated scroll
+and button release protect every exit/stop path.
 """
 from __future__ import annotations
 
@@ -20,7 +20,7 @@ from satou.control.gesture_intent_g6 import NormalizedPoint
 from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 
 GESTURES = {
-    (False, False, False, False, False): "DRAG",
+    (False, False, False, False, False): "SCROLL",
     (True, True, False, False, False): "LEFT_CLICK",
     (False, True, True, False, False): "RIGHT_CLICK",
 }
@@ -29,18 +29,23 @@ MAX_SESSION_MS = 600000
 MAX_FRAMES = 120000
 MAX_FRAME_GAP_MS = 700
 TAKEOVER_PX = 6
-NEUTRAL_DWELL_MS = 280
-POSE_STABLE_MS = 180
-DRAG_START_MS = 500
-CLICK_POSE_MS = 700
-HOVER_SETTLE_MS = 460
+NEUTRAL_DWELL_MS = 170
+POSE_STABLE_MS = 100
+SCROLL_START_MS = 160
+CLICK_POSE_MS = 490
+HOVER_SETTLE_MS = 250
 ACTION_COOLDOWN_MS = 1400
 MAX_ACTIONS = 12
 MAX_DRAGS = 4
-DEADZONE = 0.004
-PALM_MOTION_DEADZONE = 0.007  # G14.2: smaller threshold for smoother palm travel
-SMOOTH_ALPHA_MIN = 0.28
-SMOOTH_ALPHA_MAX = 0.78
+DEADZONE = 0.0025
+PALM_MOTION_DEADZONE = 0.0045
+SMOOTH_ALPHA_MIN = 0.39
+SMOOTH_ALPHA_MAX = 0.87
+SCROLL_DISPLACEMENT = 0.032
+SCROLL_RETURN_ZONE = 0.015
+SCROLL_INTERVAL_MS = 105
+SCROLL_MAX_PER_SESSION = 100
+SCROLL_MAX_CONTINUOUS_MS = 15000
 MAX_HOLD_MS = 15000  # hard failsafe, never leave a synthetic button held
 
 
@@ -53,6 +58,7 @@ class InteractionDecision:
     right_clicks: int
     drags: int
     pose: str
+    scrolls: int = 0
 
 
 def _safe_point(hand, landmark: int) -> tuple[float, float] | None:
@@ -104,7 +110,12 @@ class ThreeGestureGate:
         self.moves = 0
         self.left_clicks = 0
         self.right_clicks = 0
-        self.drags = 0
+        self.drags = 0  # legacy G14 metric, always 0 in G14.3
+        self.scrolls = 0
+        self.scroll_anchor = None
+        self.scroll_started_ms = None
+        self.scroll_last_ms = None
+        self.scroll_last_direction = None
         self.finished = False
 
     @staticmethod
@@ -115,7 +126,7 @@ class ThreeGestureGate:
     def _result(self, state, reason):
         return InteractionDecision(
             state, reason, self.moves, self.left_clicks,
-            self.right_clicks, self.drags, self.pose)
+            self.right_clicks, self.drags, self.pose, self.scrolls)
 
     def _release(self):
         if self.hold_button is not None or self.drag_held:
@@ -141,6 +152,7 @@ class ThreeGestureGate:
         self.pose_authorized = False
         self.point = None
         self.filtered_point = None
+        self._reset_scroll()
         return self._release()
 
     def _halt(self, reason):
@@ -174,6 +186,55 @@ class ThreeGestureGate:
         self.point = None
         self.filtered_point = None
 
+    def _reset_scroll(self):
+        self.scroll_anchor = None
+        self.scroll_started_ms = None
+        self.scroll_last_ms = None
+        self.scroll_last_direction = None
+
+    def _scroll(self, current: tuple[float, float],
+                timestamp_ms: int) -> str | None:
+        if self.scroll_anchor is None:
+            self.scroll_anchor = current
+            self.scroll_started_ms = timestamp_ms
+            return None
+        if (self.scroll_started_ms is not None
+                and timestamp_ms - self.scroll_started_ms
+                >= SCROLL_MAX_CONTINUOUS_MS):
+            self.pose_authorized = False
+            return "scroll_hold_cap"
+        dx = current[0] - self.scroll_anchor[0]
+        dy = current[1] - self.scroll_anchor[1]
+        if abs(dx) < SCROLL_RETURN_ZONE and abs(dy) < SCROLL_RETURN_ZONE:
+            self.scroll_last_direction = None
+            return None
+        if max(abs(dx), abs(dy)) < SCROLL_DISPLACEMENT:
+            return None
+        if self.scrolls >= SCROLL_MAX_PER_SESSION:
+            self.pose_authorized = False
+            return "scroll_session_cap"
+        # Dominant axis avoids unintended diagonal scroll. Camera frame is
+        # mirrored by the runtime before landmarks are classified.
+        if abs(dy) >= abs(dx) * 1.2:
+            direction = "up" if dy < 0 else "down"
+        elif abs(dx) >= abs(dy) * 1.2:
+            direction = "left" if dx < 0 else "right"
+        else:
+            return None
+        if (self.scroll_last_ms is not None
+                and timestamp_ms - self.scroll_last_ms < SCROLL_INTERVAL_MS):
+            return None
+        reason = self._input_safe()
+        if reason:
+            return reason
+        scroll_wheel = getattr(self.cursor, "scroll_wheel", None)
+        if not callable(scroll_wheel) or scroll_wheel(direction) is not True:
+            return "scroll_injection_failed"
+        self.scroll_last_ms = timestamp_ms
+        self.scroll_last_direction = direction
+        self.scrolls += 1
+        return direction
+
     def _move(self, current: tuple[float, float], timestamp_ms: int,
               *, palm_mode: bool = False):
         if self.point is None or self.filtered_point is None:
@@ -186,7 +247,7 @@ class ThreeGestureGate:
         last = self.filtered_point
         speed = math.hypot(current[0] - last[0], current[1] - last[1])
         alpha = max(SMOOTH_ALPHA_MIN, min(
-            SMOOTH_ALPHA_MAX, SMOOTH_ALPHA_MIN + speed * 4.0))
+            SMOOTH_ALPHA_MAX, SMOOTH_ALPHA_MIN + speed * 5.0))
         smooth = (last[0] + alpha * (current[0] - last[0]),
                   last[1] + alpha * (current[1] - last[1]))
         self.filtered_point = smooth
@@ -251,6 +312,7 @@ class ThreeGestureGate:
                     return self._halt("drag_release_failed")
                 self.pose, self.ready = "NEUTRAL", False
                 self._reset_motion()
+                self._reset_scroll()
                 self.pose_authorized = False
                 self.neutral_since = None
                 return self._result("paused", "tracking_gap")
@@ -279,6 +341,7 @@ class ThreeGestureGate:
                 previous_pose = self.pose
                 self.pose = label
                 self.pose_since = None
+                self._reset_scroll()
                 self.action_done = False
                 self.pose_authorized = False
                 if label == "NO_HAND":
@@ -322,6 +385,7 @@ class ThreeGestureGate:
                 self.pose = label
                 self.pose_since = timestamp_ms
                 self._reset_motion()
+                self._reset_scroll()
                 self.last_motion_ts = timestamp_ms
                 self.action_done = False
                 self.pose_authorized = self.ready
@@ -337,35 +401,21 @@ class ThreeGestureGate:
             if timestamp_ms - self.pose_since < POSE_STABLE_MS:
                 return self._result("waiting", "pose_dwell")
 
-            # Three action poses only, each with explicit arming and dwell.
-            # A sustained THUMB+INDEX / PEACE holds LEFT / RIGHT DOWN
-            # respectively; a fist holds LEFT DOWN for drag.
-            if label == "DRAG":
-                if self.hold_button is None:
-                    if (timestamp_ms - self.pose_since < DRAG_START_MS
-                            or self.drags >= MAX_DRAGS):
-                        return self._result("waiting", "drag_dwell_or_cap")
-                    problem = self._checked_action("press_left")
-                    if problem:
-                        return self._halt(problem)
-                    self.hold_button = "LEFT"
-                    self.hold_since = timestamp_ms
-                    self.drag_held = True
-                    self.drags += 1
-                    self._reset_motion()
-                    return self._result("dragging", "drag_started")
-                if self.hold_button != "LEFT":
+            # Fist scroll is anchored at first stable pose. No pointer move,
+            # no LEFTDOWN, no drag. The backend accepts four named directions.
+            if label == "SCROLL":
+                if timestamp_ms - self.pose_since < SCROLL_START_MS:
+                    return self._result("waiting", "scroll_pose_dwell")
+                if self.hold_button is not None:
                     return self._halt("conflicting_hold")
-                if (self.hold_since is not None
-                        and timestamp_ms - self.hold_since >= MAX_HOLD_MS):
-                    if not self._release():
-                        return self._halt("drag_release_failed")
-                    self.pose_authorized = False
-                    return self._result("paused", "hold_safety_limit")
-                problem = self._move(pt, timestamp_ms)
-                if problem:
-                    return self._halt(problem)
-                return self._result("dragging", "drag_holding")
+                scroll_reason = self._scroll(palm, timestamp_ms)
+                if scroll_reason in ("scroll_hold_cap", "scroll_session_cap"):
+                    return self._result("paused", scroll_reason)
+                if scroll_reason in ("up", "down", "left", "right"):
+                    return self._result("scrolling", "scroll_" + scroll_reason)
+                if scroll_reason is not None:
+                    return self._halt(scroll_reason)
+                return self._result("scrolling", "scroll_idle")
 
             problem = self._move(pt, timestamp_ms)
             if problem:
