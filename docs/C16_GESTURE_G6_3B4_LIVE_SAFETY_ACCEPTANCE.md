@@ -93,3 +93,22 @@ Warnings from LiteRT about input alignment and MediaPipe NORM_RECT/IMAGE_DIMENSI
 Next owner action should **prioritize short, separate safety-stop tests** over further movement-limit runs: first F12 while tracking is active, and then mouse takeover only after another exact single-session consent. Each must end with the expected reason (`emergency_f12` / `manual_pointer_takeover`) and no further cursor motion. If F12 fails, stop testing and investigate rather than increasing motion budgets. Also collect *text-only* qualitative feedback on stationary jitter, four directions, and re-acquisition. Do not request webcam frames, desktop captures, exact cursor coordinates or private logs.
 
 No production source changed to record this evidence. Previously accepted offline QA: **162/162**. Parent recovery: `checkpoint/c16-gesture-g6-3b-3-162-mock-qa-20261126`.
+
+
+## Follow-up: physical F12 and immediate manual-takeover stops (2026-11-26)
+
+Owner performed three additional separately consented real Windows camera/cursor sessions on the same G6.3B.4 branch:
+
+| Run | Stop reason | Frames | Cursor moves | Detected/open frames | No-hand frames | Reported clicks |
+| --- | --- | ---: | ---: | --- | ---: | ---: |
+| 5 | `manual_pointer_takeover` | 1 | 0 | 0 / 0 | 1 | 0 |
+| 6 | `manual_pointer_takeover` | 1 | 0 | 0 / 0 | 1 | 0 |
+| 7 | `emergency_f12` | 35 | 15 | 35 / 35 | 0 | 0 |
+
+**Physical F12 stop: ACCEPTED for the observed session.** Gesture-driven motion occurred (15 bounded moves), and the CLI ended with the explicit `emergency_f12` reason. This establishes real F12 polling and exit under the tested conditions, not a measured emergency-stop latency.
+
+**Manual takeover: PARTIAL/AMBIGUOUS.** Two sessions returned `manual_pointer_takeover` immediately after the first frame with zero moves. These demonstrate an active cursor-drift safety guard, but the evidence does **not** say whether the operator intentionally moved the physical mouse or whether OS/pointer startup jitter caused a false takeover. Do not increase tolerance or suppress the guard without diagnosis.
+
+The extra diagnostic warnings from LiteRT/MediaPipe do not by themselves show a runtime fault. The existing 162/162 offline tests remain the last reported regression baseline (not rerun after these seven physical sessions). No new code was changed for this evidence.
+
+**Remaining before G6.3B.4 acceptance:** ask the owner whether manual mouse movement was intentional in runs 5–6; capture qualitative stationary jitter and direction/reacquisition assessment; if needed, investigate startup drift using fake/synthetic backend tests and sanitized stop classifications only. Do not record actual cursor coordinates, images or private screen data. Cross-process arbitration (G7) still blocks Capri production integration.
