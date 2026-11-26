@@ -25,6 +25,7 @@ from satou.control.gesture_intent_g6 import (
 from satou.control.gesture_finger_states_g12 import (
     classify_fingers, UNKNOWN,
 )
+from satou.control.gesture_finger_skeleton_g123 import draw_finger_skeleton
 from satou.control.desktop_input_lock_g7 import (
     InputLockDenied, run_with_input_lock,
 )
@@ -190,6 +191,9 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
                     # any Win32 input or camera access beyond this preview.
                     pattern = (classify_fingers(hands[0])
                                if len(hands) == 1 else UNKNOWN)
+                    if len(hands) == 1:
+                        draw_finger_skeleton(
+                            flipped, hands[0], pattern, cv2_module=cv2)
                     cv2.putText(
                         flipped, "G12 FINGERS: " + pattern.label,
                         (12, 112), cv2.FONT_HERSHEY_SIMPLEX, 0.58,
@@ -200,6 +204,10 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
                            if pattern.count is not None else " | uncertain"),
                         (12, 140), cv2.FONT_HERSHEY_SIMPLEX, 0.51,
                         (0, 255, 0), 1)
+                    cv2.putText(
+                        flipped, "GREEN=UP | ORANGE=DOWN | YELLOW=UNSURE",
+                        (12, 165), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
+                        (255, 255, 255), 1)
                 if evt.x is not None and evt.y is not None:
                     h, w = flipped.shape[:2]
                     cv2.circle(flipped, (int(evt.x * w), int(evt.y * h)),
