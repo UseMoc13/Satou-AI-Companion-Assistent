@@ -29,6 +29,11 @@ _ASSISTANT_COMMANDS = frozenset({
 
 
 def handle_command(command: str, ai: Assistant) -> bool:
+    # A8: while explicitly in manual Qwen mode, block unrelated slash
+    # commands before Groq, dual-local, tools, memory and legacy dispatch.
+    from satou.core.manual_qwen_terminal_route_s16 import guard_active_slash
+    if guard_active_slash(command, ai):
+        return True
     # H39-B3.20: user-entered slash command only, disabled by default.
     # This preview never changes the real model, tool routes or permissions.
     from satou.core.manual_mode_preview_h39 import handle_mode_preview
