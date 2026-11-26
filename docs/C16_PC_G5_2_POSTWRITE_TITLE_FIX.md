@@ -3,7 +3,15 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-pc-g5-2-postwrite-title-fix`
 **Accepted parent:** `checkpoint/c16-pc-g5-1-readback-qa-20261126`
-**Status:** implementation + **58 mock tests (31 G5 + 27 G5.1)** committed; **owner Windows G5.2 QA pending**. No second real Notepad write has been requested or performed.
+**Status:** **owner Windows MOCK QA accepted**: 31/31 G5 + 27/27 G5.1 + 30/30 G4 + 16/16 G3 = **104/104 passed**. No second real Notepad write was performed; postwrite flow is not yet independently verified end-to-end on live Windows.
+
+## C16-PC-G5.2 — owner Windows mock regression accepted (2026-11-26)
+
+Owner ran the exact updated G5.2 suites on Windows: **31/31 G5**, **27/27 G5.1**, **30/30 G4**, and **16/16 G3**; **104/104 tests passed**, zero failures. This log contains **no new live Notepad action**: the G5.2 postwrite title fix has **synthetic/mock QA acceptance only**. The earlier actual one-shot write and G5.1 readback are documented separately. In particular, do **not** claim that G5.2 automatic postwrite verification has been proven end-to-end on the owner's live desktop.
+
+**Acceptance decision:** code/test checkpoint only; G5.2 preserved as `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126`. Strict prewrite Notepad-empty gate remains unchanged, postwrite verifies the original window id and a new snapshot id, and no retry or production Capri tool integration has been enabled. G5 and G5.1 accepted checkpoints remain intact. Future project work may proceed to isolated gesture proof-of-concept without repeating Notepad actions.
+
+---
 
 ## Verified owner evidence
 
