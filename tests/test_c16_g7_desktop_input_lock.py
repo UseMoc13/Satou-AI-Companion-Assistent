@@ -40,7 +40,9 @@ class LockTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "synthetic"):
             with self.lock():
                 raise RuntimeError("synthetic")
-        self.assertTrue(self.lock().acquire())
+        recovered = self.lock()
+        self.assertTrue(recovered.acquire())
+        recovered.release()
 
     def test_release_idempotent(self):
         obj = self.lock()
