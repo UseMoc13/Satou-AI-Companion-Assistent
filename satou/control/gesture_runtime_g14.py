@@ -37,8 +37,8 @@ from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
 
-APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14"
-WINDOW_TITLE = "CAPRI G14 - FULL DESKTOP - F12 STOP"
+APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.1"
+WINDOW_TITLE = "CAPRI G14.1 - FULL DESKTOP - F12 STOP"
 MAX_FAILED_READS = 3
 
 
