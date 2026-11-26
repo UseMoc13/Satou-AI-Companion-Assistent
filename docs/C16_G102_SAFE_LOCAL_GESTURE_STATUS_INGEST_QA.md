@@ -6,7 +6,7 @@
 
 **Checkpoint:** `checkpoint/c16-g101-334-offline-627-desktop-pass-20261126`
 
-**Current validation:** G10.1 334/334 Python offline PASS; desktop 627 checks PASS; status replay PASS, all observed on owner Windows. G10.2 changes are committed but **NOT YET built or executed on owner Windows**.
+**Current validation (owner Windows, 2026-11-26): G10.2 Python offline 334/334 PASS; desktop Release build PASS (one existing CS0649 warning); desktop smoke 634/634 PASS.** Physical G8 smoothing and production process→dock wiring remain pending.
 
 ## What was implemented
 
@@ -64,3 +64,7 @@ Build warning `SettingsForm.receiveFacts CS0649` predates this milestone. Any **
 - Do not delete or stage `.env.backup`, local model/voice data, venv files, benchmarks or untracked owner files; never `git reset --hard`, `git clean`, `git add -A` or force push.
 
 **Rollback:** checkout the non-destructive checkpoint `checkpoint/c16-g101-334-offline-627-desktop-pass-20261126` after reviewing your worktree. Existing runtime remains unaffected by the new opt-in read-only monitor until a trusted caller is explicitly wired.
+
+## Owner Windows acceptance results — 2026-11-26
+
+The owner checked out `feature/c16-g10-2-safe-local-status-ingest` and ran all documented offline checks. The Python G9 allowlisted runner reported **334/334 PASS** with `camera=OFF; cursor_moves=0; cloud=OFF`. The native desktop `dotnet build` reported **BUILD SUCCESS** with the pre-existing `SettingsForm.receiveFacts` `CS0649` warning. Desktop smoke reported `PASS: [AVATAR SMOKE] checks=634 | failures=0`. This establishes the **G10.2 offline/desktop-smoke acceptance baseline**, not a physical gesture or live dock transport acceptance. No user files were deleted, staged or modified by this assistant.
