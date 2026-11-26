@@ -32,6 +32,8 @@ from satou.control.gesture_finger_move_gate_g6_3b import (
 )
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
 
+from satou.control.desktop_input_lock_g7 import InputLockDenied, run_with_input_lock
+
 APPROVAL = "IZINKAN KAMERA DAN KURSOR G6.3B"
 WINDOW_TITLE = "CAPRI G6.3B - REAL CURSOR MOVE ONLY - F12 STOP"
 MAX_FAILED_READS = 3
@@ -318,16 +320,24 @@ def main(argv: list[str] | None = None) -> int:
         print("[C16-G6.3B] Dibatalkan; camera=OFF; mouse=OFF.")
         return 1
 
-    owner = ExclusiveControl()
-    owner.request(ControlMode.GESTURE)
-    lease = owner.acknowledge_started(ControlMode.GESTURE)
+    def one_session():
+        owner = ExclusiveControl()
+        owner.request(ControlMode.GESTURE)
+        lease = owner.acknowledge_started(ControlMode.GESTURE)
+        try:
+            return run_finger_session(
+                control=owner, lease=lease, approved=True,
+                prearm_enabled=prearm_enabled)
+        finally:
+            if owner.fail_closed() is NextStep.STOP_OLD:
+                owner.acknowledge_stopped(ControlMode.GESTURE)
+
     try:
-        result = run_finger_session(
-            control=owner, lease=lease, approved=True,
-            prearm_enabled=prearm_enabled)
-    finally:
-        if owner.fail_closed() is NextStep.STOP_OLD:
-            owner.acknowledge_stopped(ControlMode.GESTURE)
+        result = run_with_input_lock(one_session)
+    except InputLockDenied:
+        print("[C16-G7] blocked: desktop_input_busy_or_unavailable; "
+              "camera=OFF; cursor_moves=0; cloud=OFF.")
+        return 1
     print(f"[C16-G6.3B] {result.status}: {result.reason}; "
           f"frames={result.frames}; cursor_moves={result.moves}; "
           f"detected_hand_frames={result.detected_hand_frames}; "
