@@ -1,3 +1,11 @@
+## C16-PC-G5.2 — owner Windows mock regression accepted (2026-11-26)
+
+Owner ran the exact updated G5.2 suites on Windows: **31/31 G5**, **27/27 G5.1**, **30/30 G4**, and **16/16 G3**; **104/104 tests passed**, zero failures. This log contains **no new live Notepad action**: the G5.2 postwrite title fix has **synthetic/mock QA acceptance only**. The earlier actual one-shot write and G5.1 readback are documented separately. In particular, do **not** claim that G5.2 automatic postwrite verification has been proven end-to-end on the owner's live desktop.
+
+**Acceptance decision:** code/test checkpoint only; G5.2 preserved as `checkpoint/c16-pc-g5-2-postwrite-mock-qa-20261126`. Strict prewrite Notepad-empty gate remains unchanged, postwrite verifies the original window id and a new snapshot id, and no retry or production Capri tool integration has been enabled. G5 and G5.1 accepted checkpoints remain intact. Future project work may proceed to isolated gesture proof-of-concept without repeating Notepad actions.
+
+---
+
 ## C16-PC-G5.2 — Postwrite title compatibility fix (2026-11-26; owner Windows QA pending)
 
 **Basis:** G5.1 owner Windows **24/24 tests**, G5 **29/29 tests** passed; consented existing-Notepad readback returned **`observed: exact_synthetic_text; title_changed=yes`**. This confirms that the G5 synthetic text was readable after the write and Notepad changed its title. Last verified recovery: `checkpoint/c16-pc-g5-1-readback-qa-20261126`. The first G5 one-shot write succeeded visually but its old automatic postcheck is still recorded as **unverified**; do not retroactively mark that run as success.
