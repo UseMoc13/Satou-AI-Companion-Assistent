@@ -6,7 +6,7 @@
 
 **Owner G14.4 evidence:** the focused slow-pointer tests **13/13 PASS**; the G14.4 startup-center suite **4/5** failed one test expecting cursor to still be at screen center after intentional finger movement. That test is corrected to assert the FIRST center placement and one-time invocation. The aggregate runner therefore **did not pass 593/593** in that evidence. Two real G14.4 sessions reported `cursor_move_failed` (1747 frames, 965 moves) and `manual_pointer_takeover` (1321 frames, 474 moves, 2 scrolls). Both remain unresolved native issues; new Capri integration does not hide them.
 
-**G15 QA status:** +23 pure mock/consent/profile tests; curated aggregate **616/616 target across 34 suites**; desktop smoke and WinForms build **not yet run on owner Windows**. The assistant has not opened user's camera or issued physical mouse input. Test before hardware use:
+**G15 QA status:** +24 pure mock/consent/profile tests; curated aggregate **617/617 target across 34 suites**; desktop smoke and WinForms build **not yet run on owner Windows**. The assistant has not opened user's camera or issued physical mouse input. Test before hardware use:
 `python -m unittest discover -s tests -p "test_c16_g15_capri_gesture_settings.py" -v`,
 `python -m satou.control.gesture_qa_bundle_g9 --offline`,
 `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`,
