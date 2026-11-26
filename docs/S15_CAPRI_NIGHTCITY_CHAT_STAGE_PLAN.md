@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current audio correction — S15 C6.7.1 (implemented; Windows QA pending)
+
+Owner logs for C6.7 revealed the Mic **discarded true user speech at 8 seconds** even though manually stopping the same input let Whisper transcribe and Capri answer. The C6.7 unit test also failed 1 of 8 checks (`heard_speech` never became true in a synthetic voice case), while existing C6.6/C6.5 and .NET smoke tests passed. C6.7.1 now uses **strong vs possible voice evidence**, prevents the first spoken frame poisoning ambient calibration, and passes uncertain but speech-like captures through the **existing local Whisper VAD** instead of immediately discarding them. Noise-only still discards at 8 seconds; strong voice follows 3-second quiet timeout; 20-second cap and manual F9 are preserved. The local synthetic sanity reproduction passes 8/8, while full Windows acceptance is pending. No model/provider, memory, tool permission, UI bubble or Chat/All Chat changes.
+
+**Current branch:** `feature/s15-c6-7-1-mic-speech-recovery`. Regression tests and safe Windows comparison: [S15_C6_7_1_MIC_SPEECH_RECOVERY.md](S15_C6_7_1_MIC_SPEECH_RECOVERY.md).
+
+---
+
 ## Current audio reliability — S15 C6.7 (implemented; Windows QA pending)
 
 Capri hover Mic can confuse *loud outdoor noise* with human speech when using C6.6's bare RMS >= 460 rule. The new branch `feature/s15-c6-7-noise-resilient-mic-silence` adds a brief adaptive background-noise calibration, 180–3400 Hz voice-band and broadband/rumble filtering, a sliding speech-modulation check, and a conservative local noise-floor tracker. Retain 3 seconds of quiet after voice and 8 seconds with no voice; **stop after 20 seconds maximum regardless of continuously loud noise**, with audio-driver-stall deadline enforcement. Keyboard F9, the existing VoiceEngine ownership, Capri bubble, Chat/All Chat, C6.2.2 UI and privacy/model policies are unchanged.
