@@ -29,21 +29,28 @@ MAX_SESSION_MS = 600000
 MAX_FRAMES = 120000
 MAX_FRAME_GAP_MS = 700
 TAKEOVER_PX = 6
-NEUTRAL_DWELL_MS = 170
+NEUTRAL_DWELL_MS = 150
 POSE_STABLE_MS = 100
-SCROLL_START_MS = 160
+SCROLL_START_MS = 135
 CLICK_POSE_MS = 490
 HOVER_SETTLE_MS = 250
 ACTION_COOLDOWN_MS = 1400
 MAX_ACTIONS = 12
 MAX_DRAGS = 4
-DEADZONE = 0.0025
-PALM_MOTION_DEADZONE = 0.0045
-SMOOTH_ALPHA_MIN = 0.39
-SMOOTH_ALPHA_MAX = 0.87
-SCROLL_DISPLACEMENT = 0.032
-SCROLL_RETURN_ZONE = 0.015
-SCROLL_INTERVAL_MS = 105
+DEADZONE = 0.0015
+PALM_MOTION_DEADZONE = 0.0024
+SMOOTH_ALPHA_MIN = 0.35
+SMOOTH_ALPHA_MAX = 0.83
+# Hysteresis: a visible change is required to START movement, but small
+# subsequent steps are allowed. Fractional pixels carry over frame-to-frame.
+MOTION_WAKE_PALM = 0.0024
+MOTION_WAKE_FINGER = 0.0015
+MOTION_QUIET_EPSILON = 0.00009
+MOTION_QUIET_FRAMES = 5
+MOTION_START_SOFTEN = 0.0010
+SCROLL_DISPLACEMENT = 0.017
+SCROLL_RETURN_ZONE = 0.006
+SCROLL_INTERVAL_MS = 100
 SCROLL_MAX_PER_SESSION = 100
 SCROLL_MAX_CONTINUOUS_MS = 15000
 MAX_HOLD_MS = 15000  # hard failsafe, never leave a synthetic button held
@@ -100,6 +107,9 @@ class ThreeGestureGate:
         self.pose_since = None
         self.point = None
         self.filtered_point = None
+        self.virtual_position = (float(origin[0]), float(origin[1]))
+        self.motion_active = False
+        self.quiet_frames = 0
         self.hold_since = None
         self.hold_button = None
         self.last_motion_ts = None
@@ -150,8 +160,7 @@ class ThreeGestureGate:
         self.pose = "NEUTRAL"
         self.ready = False
         self.pose_authorized = False
-        self.point = None
-        self.filtered_point = None
+        self._reset_motion()
         self._reset_scroll()
         return self._release()
 
@@ -185,6 +194,10 @@ class ThreeGestureGate:
     def _reset_motion(self):
         self.point = None
         self.filtered_point = None
+        self.virtual_position = (float(self.expected[0]),
+                                 float(self.expected[1]))
+        self.motion_active = False
+        self.quiet_frames = 0
 
     def _reset_scroll(self):
         self.scroll_anchor = None
@@ -237,37 +250,77 @@ class ThreeGestureGate:
 
     def _move(self, current: tuple[float, float], timestamp_ms: int,
               *, palm_mode: bool = False):
+        """Smooth normalized landmarks, carry subpixel motion in screen space.
+
+        Old algorithm discarded movement until a hard deadzone threshold,
+        then rounded a multi-frame delta into one screen jump. Here the
+        deadzone gates STARTING motion, not every consecutive frame.
+        Real-valued target position retains subpixel residuals, preventing
+        repeated slow camera movements from vanishing or jumping.
+        """
         if self.point is None or self.filtered_point is None:
             self.point = current
             self.filtered_point = current
+            self.virtual_position = (float(self.expected[0]),
+                                     float(self.expected[1]))
+            self.motion_active = False
+            self.quiet_frames = 0
             return None
-        # G14.2 adaptive exponential smoothing. Use hand coordinates
-        # BEFORE screen scaling to remove landmark jitter without huge
-        # 40px stair-steps; speed is still bounded by max_step per axis.
-        last = self.filtered_point
-        speed = math.hypot(current[0] - last[0], current[1] - last[1])
+
+        prev = self.filtered_point
+        speed = math.hypot(current[0] - prev[0], current[1] - prev[1])
         alpha = max(SMOOTH_ALPHA_MIN, min(
-            SMOOTH_ALPHA_MAX, SMOOTH_ALPHA_MIN + speed * 5.0))
-        smooth = (last[0] + alpha * (current[0] - last[0]),
-                  last[1] + alpha * (current[1] - last[1]))
+            SMOOTH_ALPHA_MAX, SMOOTH_ALPHA_MIN + speed * 6.0))
+        smooth = (prev[0] + alpha * (current[0] - prev[0]),
+                  prev[1] + alpha * (current[1] - prev[1]))
         self.filtered_point = smooth
         dx_n = smooth[0] - self.point[0]
         dy_n = smooth[1] - self.point[1]
-        zone = PALM_MOTION_DEADZONE if palm_mode else DEADZONE
-        if abs(dx_n) < zone and abs(dy_n) < zone:
-            # Keep accepted reference fixed: deliberate slow movement
-            # accumulates; small alternating jitter remains filtered.
+        dist = math.hypot(dx_n, dy_n)
+
+        if not self.motion_active:
+            wake = MOTION_WAKE_PALM if palm_mode else MOTION_WAKE_FINGER
+            if dist < wake:
+                # The reference stays fixed until intentional displacement
+                # accumulates beyond webcam jitter, rather than losing slow
+                # movement every frame.
+                return None
+            self.motion_active = True
+            self.quiet_frames = 0
+            # Soft-start after wake: skip only a fraction of the initial
+            # noise envelope; never apply a full hard-threshold jump.
+            factor = max(0.0, 1.0 - MOTION_START_SOFTEN / dist)
+            dx_n *= factor
+            dy_n *= factor
+        elif dist < MOTION_QUIET_EPSILON:
+            self.quiet_frames += 1
+            if self.quiet_frames >= MOTION_QUIET_FRAMES:
+                self.motion_active = False
+                self.quiet_frames = 0
+                self.point = smooth
+                self.virtual_position = (float(self.expected[0]),
+                                         float(self.expected[1]))
             return None
+        else:
+            self.quiet_frames = 0
+
+        # The filtered landmark is now the accepted reference. The float
+        # pixel accumulator prevents rounding loss at low hand velocities.
         self.point = smooth
-        dx = max(-self.max_step, min(
-            self.max_step, round(dx_n * self.bounds.width * self.gain)))
-        dy = max(-self.max_step, min(
-            self.max_step, round(dy_n * self.bounds.height * self.gain)))
-        x = max(self.bounds.left, min(
-            self.bounds.left + self.bounds.width - 1, self.expected[0] + dx))
-        y = max(self.bounds.top, min(
-            self.bounds.top + self.bounds.height - 1, self.expected[1] + dy))
-        target = (x, y)
+        step_x = max(-self.max_step, min(
+            self.max_step, dx_n * self.bounds.width * self.gain))
+        step_y = max(-self.max_step, min(
+            self.max_step, dy_n * self.bounds.height * self.gain))
+        x_f = max(float(self.bounds.left), min(
+            float(self.bounds.left + self.bounds.width - 1),
+            self.virtual_position[0] + step_x))
+        y_f = max(float(self.bounds.top), min(
+            float(self.bounds.top + self.bounds.height - 1),
+            self.virtual_position[1] + step_y))
+        target = (round(x_f), round(y_f))
+        # Keep the fractional target even if the integer cursor has not
+        # moved yet. Never let unbounded deltas accumulate at screen edges.
+        self.virtual_position = (x_f, y_f)
         if target == self.expected:
             return None
         reason = self._input_safe()
@@ -352,7 +405,7 @@ class ThreeGestureGate:
                 if label == "OPEN_PALM":
                     self._reset_motion()
                     # Open palm is the deliberate stationary NEUTRAL pose:
-                    # after 280ms it can rearm a later action without ever
+                    # after NEUTRAL_DWELL_MS it can rearm without ever
                     # moving the cursor or pressing a button.
                     if previous_pose != "OPEN_PALM" or self.neutral_since is None:
                         self.neutral_since = timestamp_ms
