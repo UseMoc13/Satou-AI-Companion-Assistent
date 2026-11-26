@@ -35,6 +35,9 @@ class TestCursor:
         self.moves = []
         self.left_clicks = 0
         self.right_clicks = 0
+        self.right_downs = 0
+        self.right_ups = 0
+        self.right_held = False
         self.downs = 0
         self.ups = 0
         self.held = False
@@ -69,10 +72,27 @@ class TestCursor:
         return True
 
     def press_left(self):
-        if self.fail_press:
+        if self.fail_press or self.held or self.right_held:
             return False
         self.held = True
         self.downs += 1
+        self.left_clicks += 1  # count one LEFTDOWN per held gesture
+        return True
+
+    def press_right(self):
+        if self.fail_press or self.held or self.right_held:
+            return False
+        self.right_held = True
+        self.right_downs += 1
+        self.right_clicks += 1  # count one RIGHTDOWN per held gesture
+        return True
+
+    def release_right(self):
+        if self.fail_release:
+            return False
+        if self.right_held:
+            self.right_ups += 1
+            self.right_held = False
         return True
 
     def release_left(self):
@@ -148,7 +168,8 @@ class ThreeGesturePolicyTests(unittest.TestCase):
             self.step("LEFT_CLICK", t)
         self.assertEqual(self.cursor.left_clicks, 1)
         self.assertEqual(self.cursor.right_clicks, 0)
-        self.assertFalse(self.cursor.held)
+        self.assertTrue(self.cursor.held)
+        self.assertEqual(self.cursor.ups, 0)
 
     def test_peace_stable_issues_one_right_click(self):
         self.neutral()
@@ -156,6 +177,8 @@ class ThreeGesturePolicyTests(unittest.TestCase):
             self.step("RIGHT_CLICK", t)
         self.assertEqual(self.cursor.left_clicks, 0)
         self.assertEqual(self.cursor.right_clicks, 1)
+        self.assertTrue(self.cursor.right_held)
+        self.assertEqual(self.cursor.right_ups, 0)
 
     def test_fist_holds_drag_then_releases_on_neutral(self):
         self.neutral()
