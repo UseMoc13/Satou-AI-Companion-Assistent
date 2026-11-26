@@ -29,7 +29,7 @@ _ALLOWED_TITLES = frozenset({"Untitled - Notepad"})
 # prefixes (Notepad++), paths or missing values. Our CLI is separately scoped
 # to notepad.exe and the specific window identity must also match.
 _ALLOWED_APP_LABELS = frozenset({"notepad", "notepad.exe"})
-_WINDOW_ID = re.compile(r"w-[A-Za-z0-9_.:-]{1,100}\\Z")
+_WINDOW_ID = re.compile(r"w-[A-Za-z0-9_.:-]{1,100}\Z")
 _EDITOR_NAME = "Text editor"
 _REF = re.compile(r"@s[a-zA-Z0-9]{4,48}:e[0-9]{1,6}\Z")
 _MAX_TREE_NODES = 5000
