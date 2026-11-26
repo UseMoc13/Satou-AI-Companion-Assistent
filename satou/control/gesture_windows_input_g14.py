@@ -151,7 +151,9 @@ class GestureWindowsCursor(FingerWindowsCursor):
             return False
         # Positive WHEEL = up; positive HWHEEL = right on Windows.
         flag = 0x0800 if direction in ("up", "down") else 0x1000
-        delta = 120 if direction in ("up", "right") else -120
+        # Two standard wheel notches per accepted fist-scroll event:
+        # noticeable on typical documents, but bounded by gate rate/cap.
+        delta = 240 if direction in ("up", "right") else -240
         # Windows MOUSEINPUT.mouseData is DWORD; signed wheel delta must
         # be represented in 32-bit two's complement.
         data = ctypes.c_uint32(delta).value
