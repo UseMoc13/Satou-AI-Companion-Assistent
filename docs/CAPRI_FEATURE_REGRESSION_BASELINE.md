@@ -1,3 +1,9 @@
+## C16-PC-G3 preservation boundary — local Notepad capability preflight (2026-11-26)
+
+G3 adds optional manual `satou/control/agent_desktop_preflight_c16.py`, **read-only**, requiring active PC mode + PC lease + one open Notepad window and exact `SETUJU`; returns only count metadata of UIA roles/actions. Does not invoke `click`, `type`, `set-value`, screenshot, camera, model, Chat/All Chat, Mic, VoiceEngine, or avatar routines. Added 16 isolated mock tests; **owner Windows G3 QA pending**. G2 accepted recovery point: `checkpoint/c16-pc-g2-readonly-qa-20261126`; G1 accepted earlier. No user content may enter cloud due to S16 privacy. Preserve existing C6 UI, voice and Supertonic cache without modification. See [G3 guide](C16_PC_G3_NOTEPAD_CAPABILITIES.md).
+
+---
+
 ## C16-PC-G2 accepted read-only observation checkpoint (2026-11-26)
 
 Owner rerun after fixed PC-specific lease gate: **16/16 G2 tests OK**. Agent Desktop **1.3.1** available on Windows x86_64; probe `read_only_ok`. Negative test with Notepad absent: **0 windows, snapshot command_failed**, expected. With a blank Notepad open: **1 window, 75 accessibility refs**, no click or key input. G1 owner checkpoint remains valid (**11/11**, C16-1 8 passed/1 skipped, S16 92/92, .NET successful + old CS0649, desktop smoke 625/0). No evidence yet for active PC-control/keyboard behavior, camera gestures or live mic/avatar manual QA. Preserve S16 synthetic-only and all previous Capri UI. See [G2 acceptance](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md).
