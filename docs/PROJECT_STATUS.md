@@ -1,3 +1,15 @@
+## S15 C6.5 — Interactive Capri Mic with elapsed clock (implemented; Windows QA pending)
+
+**Active branch:** `feature/s15-c6-5-mic-voice-bridge-timer`, built from owner-accepted C6.4. The owner requested **a small timer immediately to the right of Mic while recording**. The Capri hover toolbar now grows from **126×38 px idle** to **178×38 px recording**, displaying an 8pt Night City `00:00` counter to Mic's right and highlighting the active icon. The timer begins **only after Python publishes authoritative `voice.phase=recording`**, never from an optimistic button click. It stops and collapses automatically with the recording phase.
+
+**Voice bridge:** the C# button sends one strictly bounded `voice.control` toggle over the preexisting inherited Python GUI pipe, with per-request ID and a **650ms double-click debounce**. Python validates character/action/schema, dispatches to the same `VoiceEngine._handle("f9")` owner loop, and replies with phase/ack. A `voice.ready` handshake disables early mic clicks; errors/busy/confirmation or an unavailable bridge fail closed. A GUI-Mic-started recording temporarily defers Chat auto-open so its clock stays visible; terminal F9 auto-open behavior remains unchanged. The original STT/TTS, F8/F7/ESC confirmation, tool permission, cloud privacy, and model routing remain unchanged.
+
+**New tests / docs:** `tests/test_s15_c6_5_mic_voice_bridge.py` (offline mocked reader/F9 guards); `CapriMicTimerPolicy.cs` and `CapriMicControlPolicy.cs` plus desktop smoke contracts. Full security boundary, backup instructions, and Windows checklist: [S15_C6_5_INTERACTIVE_MIC_AND_TIMER.md](S15_C6_5_INTERACTIVE_MIC_AND_TIMER.md).
+
+**Validation:** Code and assertions committed to GitHub; **new Windows build/smoke, offline test execution, and visual/audio acceptance remain pending**. Last measured owner smoke was C6.3 (603 checks / 0 failures); C6.4 was subsequently reported successful by the owner. Do not attribute C6.3's smoke total to C6.5. Preserve all local untracked files, C5.7 UI styling and C6.2.2 resize fix. Model provider work is explicitly deferred.
+
+---
+
 ## S15 C6.4 — User + Capri message pairs in Chat and All Chat (implemented; Windows QA pending)
 
 **Current implementation:** `feature/s15-c6-4-chat-user-question-pairs`, based on C6.3. The owner confirmed C6.3 was good; the supplied Windows logs show **successful .NET 10 build** with the existing `CS0649 SettingsForm.receiveFacts` warning, **603 smoke checks / 0 failures**, and working Capri voice/response playback. These figures belong to C6.3, **not** C6.4.
