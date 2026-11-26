@@ -3,7 +3,7 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-gesture-g6-1-local-camera-preview`
 **Accepted parent:** `checkpoint/c16-gesture-g6-offline-qa-20261126`
-**Status:** code + **30 mocked tests** committed. **Owner Windows G6.1 QA pending**; **no camera has been opened by the assistant** and no real tracking or mouse control has been verified.
+**Status:** **Original G6.1 owner Windows mock QA accepted**: 30 tests run, 29 passed / 1 symlink-permission skip; G6 regression 26/26 passed and 9-frame demo produced 2 preview clicks with no actual mouse input. **Real camera preview did not start** because Python 3.11 was unavailable and the gesture venv was never created. The tested original state is preserved at `checkpoint/c16-gesture-g6-1-mock-qa-20261126`. The branch now adds an interpreter-neutral setup helper and **18 new mock tests**, Windows rerun **PENDING**. No real tracking or PC mouse control has yet been verified.
 
 ## Why this stage
 
@@ -45,31 +45,88 @@ python -m unittest discover -s tests -p "test_c16_pc_g1_control_foundation.py" -
 
 Targets: **30 G6.1 mocks**, **26 G6 mocks**, nine-frame demo with 2 click previews, **11 G1 mocks**. These are test targets, NOT already-proven Windows results on G6.1.
 
-## Windows owner QA: optional one-time real camera preview
+## Owner Windows G6.1 mock QA and environment blocker — 2026-11-26
 
-**Only if the synthetic tests pass and you agree to a short real webcam preview** (real video stays in the local preview window):
+Owner ran `test_c16_gesture_g6_1_camera_preview.py`: **29 passed, one skipped due to unavailable Windows symlink privileges**, zero failures. G6 26/26 passed; synthetic 9 frames/2 preview clicks/0 physical input. Owner then attempted `py -3.11 -m venv workspace/.venv-gesture`, which returned **No suitable Python runtime found**. Later commands pointing at `workspace/.venv-gesture/Scripts/python.exe` failed because the virtual environment had **not** been created. The fixed official Google model URL downloaded without a visible error, but the model's size and integrity have not been independently verified. No camera preview was run.
 
-1. Use an **isolated Python environment** to avoid changing the existing Satou/Ollama/Whisper/Supertonic packages. On Windows, use an installed supported Python version (example 3.11); if unavailable, use another version with compatible MediaPipe wheels and do not overwrite the base environment.
-2. Install the optional libraries in the isolated environment (never use `pip install` against the primary runtime for G6.1):
-```powershell
-py -3.11 -m venv workspace/.venv-gesture
-workspace/.venv-gesture/Scripts/python.exe -m pip install "mediapipe>=0.10,<0.11" "opencv-python>=4.8,<5"
-```
-3. Manually download Google's official model asset, only after reviewing the URL and choosing to do so:
-```powershell
-New-Item -ItemType Directory -Force workspace/models | Out-Null
-Invoke-WebRequest "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task" -OutFile workspace/models/hand_landmarker.task
-Get-Item workspace/models/hand_landmarker.task | Select-Object Name,Length
-```
-   The **script does not download anything itself**, and neither model nor camera frames are committed to Git.
-4. Close any concurrent Capri PC Control experiment, ensure no other app is holding the webcam, then run this optional CLI from the **repository root**:
-```powershell
-workspace/.venv-gesture/Scripts/python.exe -m satou.control.gesture_camera_g6_1 --camera-preview
-```
-   Read the warning; type `AKTIFKAN KAMERA G6.1` to grant one local session, or any other text to cancel. The UI should display a camera preview, a bright ACTIVE indicator, gesture preview text and small fingertip marker. Move one hand and pinch for at least 240ms; expect a `click_preview` label but **no real Windows click/mouse move**. **Press ESC/Q** to stop; session also stops after 45 seconds or when the preview closes.
-5. Share **only the final sanitized CLI status** (such as `stopped: user_stop; frames=...; click_previews=...`), not raw camera imagery, application private content or a picture of your desktop. Note whether OS cursor remained unmoved and webcam light went out afterward.
+This is an **environment prerequisite failure**, not a MediaPipe tracking failure. There is **no need to install Python 3.11 specifically**. Google's current Python setup guide lists Python **3.9–3.14**; PyPI MediaPipe **1.2.3** (released 2026-11-11) provides `py3-none-win_amd64` and `win_arm64` wheels. The previous instruction pinning `mediapipe>=0.10,<0.11` should **not** be reused by default for a newly created 2026 environment. Official sources: https://developers.google.com/edge/mediapipe/solutions/setup_python and https://pypi.org/project/mediapipe/1.2.3/ .
 
-**Never disable Windows Camera privacy controls to force this to work.** Camera failure returns a sanitized status. There is no reason to retry if a different app has control of the device.
+Recovery: `checkpoint/c16-gesture-g6-1-mock-qa-20261126` references the exact original code tested on Windows before the helper fix. The new helper code/tests on this branch remain owner QA pending; the camera is still not validated.
+
+## Windows owner QA: interpreter-neutral isolated setup
+
+The new `scripts/gesture_env_g6_1.py` helper is **OFFLINE and non-mutating by default**: `--probe` reports only version/bitness and boolean presence, `--verify` imports package APIs in the isolated interpreter without starting camera, and explicit `--create-venv` **only creates the isolated virtual environment**; it never installs pip packages, downloads a model or opens a webcam. It refuses unsupported/32-bit Python and refuses to overwrite a partially created environment.
+
+### 1. Test newly committed code first (no camera/network/install)
+
+```powershell
+git status --short --branch
+git pull --ff-only origin feature/c16-gesture-g6-1-local-camera-preview
+
+# New: 18 offline tests (the symlink test may skip on Windows):
+python -m unittest discover -s tests -p "test_c16_gesture_g6_1_env.py" -v
+
+# Carry-forward: G6.1 30 tests, G6 26 tests
+python -m unittest discover -s tests -p "test_c16_gesture_g6_1_camera_preview.py" -v
+python -m unittest discover -s tests -p "test_c16_gesture_g6_offline_intents.py" -v
+
+# See which interpreters are installed; none of these opens camera:
+python --version
+py -0p
+python scripts/gesture_env_g6_1.py --probe
+```
+
+### 2. Create a venv with a Python version you ALREADY have
+
+If `--probe` shows `python_compatible=true`, the currently invoked `python` can be used. Create **only** the isolated venv:
+
+```powershell
+python scripts/gesture_env_g6_1.py --create-venv
+```
+
+If `python_compatible=false`, use `py -0p` to select an **installed** 64-bit Python 3.9–3.14, for example:
+
+```powershell
+# Example ONLY if Python 3.12 is actually listed by py -0p:
+py -3.12 scripts/gesture_env_g6_1.py --create-venv
+```
+
+If no compatible Python is installed, **stop here** and report the two version-list outputs. Do not overwrite the Python environment powering Satou, Whisper, Ollama or Supertonic. If the helper reports a **partial venv**, do not delete it automatically; inspect local contents first.
+
+### 3. Install dependencies only if YOU choose to proceed
+
+This is an explicit pip operation inside the new isolated venv; unlike the helper, it **uses the package network**. Run these commands only after `isolated_venv_created` or `venv already exists` appears:
+
+```powershell
+$gesturePython = ".\\workspace\\.venv-gesture\\Scripts\\python.exe"
+& $gesturePython -m pip install --upgrade pip
+& $gesturePython -m pip install "mediapipe==1.2.3" "opencv-python>=4.8,<5"
+```
+
+If pip reports an incompatibility, keep the error and report it; **do not** force-install packages or replace the current Satou Python environment. 1.2.3 is a specific current stable release used to reduce moving-target behavior, not a guarantee of support for every interpreter/platform combination.
+
+### 4. Verify packages and model without webcam
+
+The official model was already downloaded in the user's log, so **do not re-download by default**. Check the fixed ignored file and locally verify imported APIs:
+
+```powershell
+Get-Item ".\\workspace\\models\\hand_landmarker.task" | Select-Object Name,Length
+python scripts/gesture_env_g6_1.py --verify
+```
+
+Expected: `dependencies_ready=true; model_present=true`. This validates basic import compatibility and model existence/size, **not** the model contents or actual tracking.
+
+### 5. Optional local one-time camera preview — only after verification
+
+Close any competing PC Control experiment and camera application. The CLI explicitly asks for `AKTIFKAN KAMERA G6.1` and never sends data to cloud:
+
+```powershell
+& $gesturePython -m satou.control.gesture_camera_g6_1 --camera-preview
+```
+
+The preview must display a visible CAMERA ACTIVE indicator, stop with ESC/Q/window X, or terminate after 45 seconds. Move one hand and pinch; this produces an on-screen **click_preview** but never a Windows mouse click. Share only the final sanitized `stopped: ...; frames=...; click_previews=...` status, not real webcam frames or private background imagery. If the webcam privacy controls block access, honor that block instead of weakening them.
+
+**Important:** Even a valid G6.1 preview uses a process-local gesture controller only; it cannot arbitrate unrelated, already-running PC-control processes. Full lifecycle arbitration is a future G7 integration gate.
 
 ## Next after Windows QA
 
