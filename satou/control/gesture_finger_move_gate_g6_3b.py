@@ -157,9 +157,17 @@ class FingerMoveGate:
                     return self._stopped("tracking_lost")
                 return FingerMoveResult("paused", "reacquiring_hand", self.moves)
             self.loss_since_ts = None
+            if event.kind == "paused" and event.reason == "hand_unreliable":
+                # MediaPipe returned one hand with 21 landmarks, but G6
+                # rejected its palm geometry (e.g. too small). This is NOT
+                # the same as no hand. Freeze cursor, discard old anchor,
+                # and require a new, OPEN frame before resuming movement.
+                # The global 12s/400-frame cap still applies. F12/buttons
+                # and manual takeover are checked earlier on EVERY frame.
+                self.seen_hand = True
+                return FingerMoveResult("paused", "hand_unreliable", self.moves)
             if event.kind == "paused" and event.reason == "gesture_not_open":
-                # A valid non-open hand is still a tracked hand: its pinch
-                # MUST remain inert but should not cause a startup timeout.
+                # A valid non-open hand is still tracked; pinch stays inert.
                 self.seen_hand = True
                 return FingerMoveResult("paused", "hand_not_open", self.moves)
             if event.kind in ("paused", "hold_preview", "pinch_candidate"):
