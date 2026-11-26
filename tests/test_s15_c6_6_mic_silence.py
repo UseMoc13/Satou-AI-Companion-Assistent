@@ -112,6 +112,21 @@ class VoiceEngineSilenceIntegrationTests(unittest.TestCase):
             engine._handle("mic_silence_timeout", (policy, "submit"))
             stop.assert_called_once_with(discard=False)
 
+    def test_faulty_audio_close_does_not_crash_voice_owner(self):
+        engine = self.engine()
+        policy = MicSilencePolicy(0)
+        engine._mic_silence_policy = policy
+        engine._gui_mic_capture = True
+        engine.phase = VoicePhase.RECORDING
+        with patch.object(engine, "_stop_recording",
+                          side_effect=OSError("device error")), \
+             patch.object(engine, "_close_recording", return_value=b""):
+            self.assertTrue(engine._handle("mic_silence_timeout",
+                                          (policy, "submit")))
+        self.assertEqual(engine.phase, VoicePhase.IDLE)
+        self.assertIsNone(engine._mic_silence_policy)
+        self.assertFalse(engine._gui_mic_capture)
+
     def test_timeout_discard_for_no_speech(self):
         engine = self.engine()
         policy = MicSilencePolicy(0)
