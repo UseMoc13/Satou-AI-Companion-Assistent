@@ -1,3 +1,9 @@
+## C16-PC-G5 experimental write boundary (2026-11-26; QA pending)
+
+Optional CLI-only Notepad synthetic `set-value` spike on `feature/c16-pc-g5-notepad-one-shot-write`; **default OFF**, no Capri runtime activation, no microphone/camera, screenshots, cloud or arbitrary text. `--write-once` requires the exact action-specific consent `TULIS CAPRI G5`, uses a single blank allowlisted Notepad target and at most one SetValue call. Null/unproven value rejects; OS-level TOCTOU cannot be fully eliminated. If response uncertain or postcheck fails, user must inspect the Notepad **without automatic retry**. 29 new mock tests; owner native Windows QA pending. G4 checkpoint `checkpoint/c16-pc-g4-readonly-qa-20261126` is accepted read-only and unchanged. Protected Capri Chat, All Chat, avatar, Mic F9/F8, Supertonic, memory and S16 local-only tools remain unchanged. [G5 guide](C16_PC_G5_NOTEPAD_ONE_SHOT.md).
+
+---
+
 ## C16-PC-G4 read-only owner acceptance checkpoint (2026-11-26)
 
 Latest owner Windows log: G4 **30/30** tests OK; G3 regression **16/16** OK; consented blank Notepad inspection returned **`review_only_candidate; eligible=true; windows=1; candidates=1`**. This validates only the non-mutating candidate review flow. Agent Desktop `get --property value` may fall back to saved ref data, so neither current emptiness nor SetValue safety has been proven. No text entry, click, camera, cloud or Capri Chat/Voice runtime routes changed. Safe branch `checkpoint/c16-pc-g4-readonly-qa-20261126` (accepted G4 read-only) preserves G3/G2/G1 rollback. Untracked owner backups/files remain untouched.
