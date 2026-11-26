@@ -1,3 +1,19 @@
+## C16-G15.1 — Restore Capri Night City preview identity, Gesture Settings and correct Mic launch (2026-11-27; Windows QA PENDING)
+
+**Active recovery branch:** `feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`, based on owner-verified G15 `feature/c16-g15-capri-gesture-settings-controller`. The user reported missing **Gesture Control**, old-looking **Chat / All Chat**, and inactive Mic after launching the **bare desktop dotnet preview** instead of the Capri Python-managed voice entrypoint.
+
+**Forensic branch finding:** the latest S15 Capri UI/mic-specific branch is `feature/s15-c6-13-dock-seat-overlay-precedence`; GitHub compare to G15: **530 commits ahead, 0 behind**, with `ChatPanel.cs`, `CapriHoverBar.cs` and VoiceEngine/voice-bridge files inherited (no loss or revert). Historical S15 C5.7 accepted bubble, C6.2 Night City Chat/answer-only All Chat, C6.5 mic/timer, C6.7.4 manual mic, C6.8–C6.13 voice confirmation and z-order are preserved.
+
+**Root cause:** standalone `dotnet run --project apps/satou-desktop/Satou.Desktop.csproj` is explicitly a no-voice preview; `SATOU_VISUAL_EVENTS_STDIN` and `SATOU_MANAGED_CHARACTER` are missing, so voice Mic lacks `voice.ready`. Standalone `AvatarForm` also assigned Satou chat identity even when the selected/restored visual pack was `capri-desktop`, so ChatPanel chose Satou's legacy layout. Gesture Control is Capri-only in Settings; when default/Satou pack was active it was legitimately absent, and changing pack did not immediately rebuild the existing settings page list.
+
+**G15.1 fix:** added explicit visual-only `--preview-capri` to the dotnet entrypoint; unmanaged Capri preview identity now follows Capri Desktop sprites for Night City Chat/answer-only All Chat, with managed voice character identity unchanged. Appearance pack switching updates ChatPanel theme/identity and asynchronously rebuilds Settings pages, exposing `CAPRI AVATAR → Gesture Control` without restart. Mic in preview explicitly tells user to launch the Python voice owner rather than attempting to record. **Full Capri (Mic/Chat/All Chat): `python main.py --voice --avatar --character capri`**. **Visual preview (no Mic/AI): `dotnet run --project apps/satou-desktop/Satou.Desktop.csproj -- --preview-capri`**.
+
+**Previous verified G15 QA:** 24/24 focused Python, 5/5 center, 617/617 aggregate offline, 640/640 desktop smoke and .NET build success with old CS0649 warning. **G15.1 owner acceptance pending:** expect unchanged 617 Python mock tests, **646 desktop smoke checks** (+6 preview identity regressions), .NET build PASS, visual preview Night City Chat/All Chat + Gesture page, and managed voice Mic handshake and recording separately. These expected values are not new PASS claims.
+
+**Recovery evidence and safe commands:** [C16 G15.1 complete branch comparison, root-cause and QA](C16_G151_CAPRI_UI_MIC_LAUNCH_RECOVERY.md), [S15 C6.13 Capri baseline](S15_C6_13_DOCK_SEAT_OVERLAY_PRECEDENCE.md), [S15 C6.2 Night City Chat/All Chat](S15_C6_2_NIGHTCITY_CHAT_ALLCHAT_SPLIT.md), [S15 C6.5 GUI Mic](S15_C6_5_INTERACTIVE_MIC_AND_TIMER.md), [G15 Gesture Settings](C16_G15_CAPRI_GESTURE_INTEGRATION_QA.md). Do **NOT** reset to S15 or discard C16 changes. Protect .env, model assets, local audio manifests and other untracked files. G14.4 native `cursor_move_failed` / `manual_pointer_takeover` remain separate pending issues.
+
+---
+
 ## C16-G15 — Capri Gesture Control Settings + owned local process (2026-11-27; OWNER WINDOWS QA PENDING)
 
 **Latest branch:** `feature/c16-g15-capri-gesture-settings-controller`, based on G14.4 `feature/c16-g14-4-subpixel-pointer-easy-scroll`. The user prioritized direct integration with Capri Settings so future changes to gesture speed, cursor smoothing, scroll and thumb deadzone can be made without repeated source edits.
