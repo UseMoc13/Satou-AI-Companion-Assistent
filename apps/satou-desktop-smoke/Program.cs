@@ -20,7 +20,7 @@ void Verify(bool valid, string label)
 // below the existing speech bubble when both would collide.
 var confirmWork = new Rectangle(0, 0, 1000, 750);
 var confirmAvatar = new Rectangle(700, 260, 110, 220);
-var confirmSize = new Size(244, 295);
+var confirmSize = new Size(178, 170);
 var confirmBeside = CapriVoiceConfirmationPlacement.Choose(
     confirmAvatar, confirmWork, Rectangle.Empty, confirmSize);
 Verify(confirmBeside.X >= confirmWork.Left &&
@@ -32,6 +32,21 @@ var confirmBelow = CapriVoiceConfirmationPlacement.Choose(
 Verify(!confirmBubble.IntersectsWith(new Rectangle(confirmBelow, confirmSize)) &&
     confirmBelow.Y >= confirmBubble.Bottom,
     "voice confirmation avoids bubble and prefers space below it");
+
+// C6.8.2: a four-button panel has no text preview and must fit beside
+// an avatar at either edge without covering the canonical bubble.
+var leftEdgeAvatar = new Rectangle(10, 220, 110, 210);
+var leftEdgeLocation = CapriVoiceConfirmationPlacement.Choose(
+    leftEdgeAvatar, confirmWork, Rectangle.Empty, confirmSize);
+Verify(leftEdgeLocation.X >= leftEdgeAvatar.Right &&
+    leftEdgeLocation.X + confirmSize.Width <= confirmWork.Right,
+    "four-action panel flips to the right of an avatar near left edge");
+var rightEdgeAvatar = new Rectangle(885, 220, 105, 210);
+var rightEdgeLocation = CapriVoiceConfirmationPlacement.Choose(
+    rightEdgeAvatar, confirmWork, Rectangle.Empty, confirmSize);
+Verify(rightEdgeLocation.X + confirmSize.Width <= rightEdgeAvatar.Left &&
+    rightEdgeLocation.X >= confirmWork.Left,
+    "four-action panel flips to the left of an avatar near right edge");
 
 // S14: independent visual identity and runtime capability boundaries.
 var satouTheme = SettingsVisualTheme.ForPack("default");
