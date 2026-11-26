@@ -135,6 +135,22 @@ class ConfirmationCacheTests(unittest.TestCase):
             self.assertEqual(len(played), 2)
             self.assertEqual(played, [str(path), str(path)])
 
+    def test_noncached_piper_path_still_uses_global_path(self):
+        from satou.voice.tts import speak
+        cfg = settings(tts_backend="piper", piper_model="unused",
+                       tts_chunked=False)
+        def synth(text, target, cancel, speed=1.0):
+            make_wav(target)
+            return 0.0
+        with patch("satou.voice.piper_backend.PIPER_ENGINE.load",
+                   return_value=0.0), \
+             patch("satou.voice.piper_backend.PIPER_ENGINE.synthesize",
+                   side_effect=synth), \
+             patch("satou.voice.tts._play_file",
+                   return_value=0.0) as play:
+            self.assertEqual(speak("Halo.", cfg, threading.Event()), "piper")
+            play.assert_called_once()
+
     def test_corrupted_cache_is_regenerated(self):
         from satou.voice.tts import speak
         with tempfile.TemporaryDirectory() as directory:
