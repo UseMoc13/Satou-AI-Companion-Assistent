@@ -4035,6 +4035,32 @@ try
         !dimDock.OnlyOpacityDiffers(dimDock with { X = 1, Y = 2 }) &&
         !dimDock.OnlyOpacityDiffers(dimDock with { ScalePercent = 120 }),
         "opacity-only changes are isolated from dock position and layout");
+
+    // C16-G10.1: Capri-side Gesture data are display-only and must never
+    // interpret untrusted process output as consent to control Windows.
+    var g101StoppedJson =
+        """{"phase":"stopped","reason":"emergency_f12","ready_for_gesture":false,"camera_may_be_active":true,"cursor_can_move_after_new_frame":false}""";
+    var g101OffJson =
+        """{"phase":"off","reason":"idle","ready_for_gesture":false,"camera_may_be_active":false,"cursor_can_move_after_new_frame":false}""";
+    Verify(GestureStatusPolicy.TryParse(g101StoppedJson, out var stoppedView) &&
+           stoppedView is not null &&
+           stoppedView.Phase == "stopped" &&
+           stoppedView.CameraMayBeActive &&
+           stoppedView.Caption == "Gesture: dihentikan" &&
+           GestureStatusPolicy.TryParse(g101OffJson, out var offView) &&
+           offView is not null && !offView.CameraMayBeActive,
+        "Gesture UI accepts sanitized STOPPED and confirmed OFF without hiding possible camera cleanup");
+    Verify(!GestureStatusPolicy.TryParse(
+            """{"phase":"moving","reason":"bounded_motion","ready_for_gesture":false,"camera_may_be_active":true,"cursor_can_move_after_new_frame":true}""",
+            out _) &&
+           !GestureStatusPolicy.TryParse(
+            """{"phase":"stopped","reason":"PRIVATE WINDOW TITLE","ready_for_gesture":false,"camera_may_be_active":true,"cursor_can_move_after_new_frame":false}""",
+            out _) &&
+           !GestureStatusPolicy.TryParse(
+            """{"phase":"off","reason":"idle","ready_for_gesture":false,"camera_may_be_active":false,"cursor_can_move_after_new_frame":false,"x":1200}""",
+            out _),
+        "Gesture UI rejects forged movement permission, private reasons, and additional coordinate fields");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
