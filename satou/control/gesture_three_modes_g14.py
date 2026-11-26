@@ -228,15 +228,26 @@ class ThreeGestureGate:
             if label == "NEUTRAL":
                 if not self._release():
                     return self._halt("drag_release_failed")
-                if self.pose != "NEUTRAL":
-                    self.neutral_since = timestamp_ms
-                elif self.neutral_since is None:
-                    self.neutral_since = timestamp_ms
+                previous_pose = self.pose
                 self.pose = "NEUTRAL"
                 self.point = None
                 self.pose_since = None
                 self.action_done = False
                 self.pose_authorized = False
+                # Missing hands or uncertain finger count are NOT sufficient
+                # to arm a potentially destructive gesture. Require a
+                # continuously visible, fully classified NON-ACTION pose.
+                valid_neutral = (
+                    isinstance(pattern, FingerPattern)
+                    and pattern.count is not None
+                    and _safe_point(hand, 9) is not None
+                )
+                if not valid_neutral:
+                    self.ready = False
+                    self.neutral_since = None
+                    return self._result("paused", "no_hand_or_uncertain")
+                if previous_pose != "NEUTRAL" or self.neutral_since is None:
+                    self.neutral_since = timestamp_ms
                 if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
                     self.ready = True
                 return self._result("paused", "neutral_no_interaction")
