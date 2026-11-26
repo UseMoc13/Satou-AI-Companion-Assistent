@@ -31,6 +31,23 @@ class SpeechRecoveryTests(unittest.TestCase):
                          "submit")
         self.assertIsNone(gate.deadline(9.0))
 
+    def test_real_weak_speech_shape_submits_even_when_strong_gate_rejects(self):
+        # Reproduce an AGC microphone in a noisy room: quiet user speech is
+        # acoustically plausible but stays below the calibrated strong-RMS
+        # threshold. Old C6.7 discarded these bytes at 8s; C6.7.1 must
+        # preserve them for the existing Whisper/VAD pipeline.
+        signals = ([(2200, .40, .56)] * 4 +
+                   [(1100, .55, .48), (1300, .55, .48),
+                    (1150, .55, .48), (1250, .55, .48)] * 3)
+        gate = MicSilencePolicy(started_at=0.0)
+        with patch("satou.voice.mic_silence_policy.pcm_speech_features",
+                   side_effect=signals):
+            for frame in range(len(signals)):
+                self.assertIsNone(gate.observe_pcm(frame * .128, b"pcm"))
+        self.assertTrue(gate.possible_speech)
+        self.assertFalse(gate.heard_speech)
+        self.assertEqual(gate.deadline(8.01), "submit")
+
     def test_without_voice_evidence_noise_still_discarded(self):
         gate = MicSilencePolicy(started_at=0.0)
         self.assertEqual(gate.deadline(8.01), "discard")
