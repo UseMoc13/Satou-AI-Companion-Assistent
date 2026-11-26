@@ -137,3 +137,8 @@ G3 `test_c16_pc_g3_notepad_preflight.py` **16/16**, G2 regression **16/16**. Sin
 ### G4 read-only Notepad write-target review (2026-11-26)
 
 G3 accepted read-only checkpoint: `checkpoint/c16-pc-g3-capability-qa-20261126`. On `feature/c16-pc-g4-notepad-action-safety`, introduced strict local-only editor identity and empty-value checks before considering a later SetValue action. 19 new mock tests, owner Windows acceptance PENDING. No PC mutation is possible from G4. See [G4 guide](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+
+### G4 QA finding — 2026-11-26
+
+Initial owner Windows run: 19/19 G4 mock tests and 16/16 G3 regressions passed; real read-only review rejected app identity, `eligible=false`. Corrected G4 to accept only exact `Notepad` or `notepad.exe` (case-insensitive) while binding the snapshot to a safe validated window id; spoofed application names remain rejected. **22 G4 tests and one-time Notepad review must be rerun before any G4 checkpoint.** No actual PC input or automatic gesture control is enabled; accepted rollback remains G3. See [G4 QA note](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
