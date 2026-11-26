@@ -4169,6 +4169,33 @@ try
            !gestureProcess.IsRunning,
         "G15 process stays OFF without typed consent and trusted local venv");
 
+    // C16-G15.1: do not confuse visual asset packs with managed voice
+    // identity. Preview Capri must use the existing Night City Chat/All Chat.
+    Verify(CapriPreviewIdentityPolicy.CharacterForPack("capri-desktop") == "Capri" &&
+           CapriPreviewIdentityPolicy.CharacterForPack("default") == "Satou" &&
+           CapriPreviewIdentityPolicy.CharacterForPack("capri-core") == "Satou",
+        "unmanaged Capri Desktop preview has Capri visual identity only");
+    Verify(CapriChatPanelModePolicy.For(true, false).NightHeader &&
+           CapriChatPanelModePolicy.For(true, false).Input &&
+           !CapriChatPanelModePolicy.For(true, false).LegacyToolbar,
+        "Capri preview Chat reuses Night City input/answer design");
+    Verify(CapriChatPanelModePolicy.For(true, true).AnswerNavigation &&
+           !CapriChatPanelModePolicy.For(true, true).Input &&
+           !CapriChatPanelModePolicy.For(true, true).LegacyToolbar,
+        "Capri preview All Chat remains answer-only without input");
+    Verify(CapriChatPanelModePolicy.For(false, false).LegacyToolbar &&
+           !CapriChatPanelModePolicy.For(false, false).NightHeader,
+        "Satou visual preview keeps its intended minimal legacy layout");
+    Verify(CapriPreviewIdentityPolicy.PreviewArgument == "--preview-capri" &&
+           CapriPreviewIdentityPolicy.VoiceLaunchCommand ==
+               "python main.py --voice --avatar --character capri",
+        "visual preview is separate from full Python-managed Capri voice");
+    Verify(SettingsPageRegistry.Visible("Capri Gesture",
+                   CapriPreviewIdentityPolicy.IsCapriVisualPack("capri-desktop")) &&
+           !SettingsPageRegistry.Visible("Capri Gesture",
+                   CapriPreviewIdentityPolicy.IsCapriVisualPack("default")),
+        "Capri Gesture settings follow the visual pack, not a preview mic connection");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
