@@ -3,7 +3,7 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-gesture-g6-1-local-camera-preview`
 **Accepted parent:** `checkpoint/c16-gesture-g6-offline-qa-20261126`
-**Status:** code + **29 mocked tests** committed. **Owner Windows G6.1 QA pending**; **no camera has been opened by the assistant** and no real tracking or mouse control has been verified.
+**Status:** code + **30 mocked tests** committed. **Owner Windows G6.1 QA pending**; **no camera has been opened by the assistant** and no real tracking or mouse control has been verified.
 
 ## Why this stage
 
@@ -43,7 +43,7 @@ python -m satou.control.gesture_demo_g6 --synthetic-demo
 python -m unittest discover -s tests -p "test_c16_pc_g1_control_foundation.py" -v
 ```
 
-Targets: **29 G6.1 mocks**, **26 G6 mocks**, nine-frame demo with 2 click previews, **11 G1 mocks**. These are test targets, NOT already-proven Windows results on G6.1.
+Targets: **30 G6.1 mocks**, **26 G6 mocks**, nine-frame demo with 2 click previews, **11 G1 mocks**. These are test targets, NOT already-proven Windows results on G6.1.
 
 ## Windows owner QA: optional one-time real camera preview
 
