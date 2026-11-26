@@ -332,7 +332,7 @@ class G143NativeWheelTests(unittest.TestCase):
 
 class G143CliTests(unittest.TestCase):
     def test_previous_approval_does_not_grant_scroll(self):
-        self.assertEqual(APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14.3")
+        self.assertEqual(APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14.4")
         with patch("builtins.input",
                    return_value="IZINKAN KONTROL GESTUR DESKTOP G14.2"), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock"
