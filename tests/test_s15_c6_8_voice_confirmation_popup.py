@@ -48,7 +48,7 @@ class GuiConfirmationTests(unittest.TestCase):
             packet("execute"), packet("accept", "hidden"),
             packet("edit", "x" * 501), packet("retry", ident="confirm-bad"),
             packet("edit", "secret", character="satou"),
-            packet("edit", "x\\u0000y"),
+            packet("edit", "x" + chr(0) + "y"),
             "{}",
         ):
             with self.subTest(bad=bad):
@@ -68,8 +68,9 @@ class GuiConfirmationTests(unittest.TestCase):
         self.assertEqual(engine.phase, VoicePhase.CONFIRMING)
         self.assertEqual(engine._pending_transcript, "teks baru")
         self.assertIsNone(engine._pending_correction)
-        with patch.object(engine, "_process_turn") as process:
+        with patch("satou.voice.engine.threading.Thread") as worker:
             engine._handle("gui_voice_confirmation", (ID, "accept", "", feed))
+            worker.assert_called_once()
             self.assertEqual(engine.phase, VoicePhase.PROCESSING)
             self.assertIsNone(engine._gui_confirmation_id)
             engine._handle("gui_voice_confirmation", (ID, "accept", "", feed))
