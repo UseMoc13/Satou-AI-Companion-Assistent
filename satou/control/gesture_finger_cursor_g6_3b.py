@@ -34,6 +34,7 @@ from satou.control.gesture_finger_move_gate_g6_3b import (
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
 from satou.control.gesture_motion_smoother_g8 import AdaptiveCursorSmoother
 from satou.control.gesture_finger_states_g12 import classify_fingers, UNKNOWN
+from satou.control.gesture_finger_skeleton_g123 import FingerSkeletonPreview
 from satou.control.gesture_runtime_status_g101 import (
     LocalGestureStatusObserver, LocalStatusPublishError,
 )
@@ -120,6 +121,7 @@ def run_finger_session(*, control: ExclusiveControl,
     cap = None
     window_created = False
     gesture = GestureIntentPreview()
+    skeleton = FingerSkeletonPreview()
     gate = None
     frames = 0
     detected_hand_frames = 0
@@ -303,6 +305,7 @@ def run_finger_session(*, control: ExclusiveControl,
                         (12, 106), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                         (0, 255, 255), 1)
                 if finger_pattern is not None:
+                    skeleton.draw(cv2, flipped, hands, finger_pattern)
                     cv2.putText(
                         flipped, "G12 FIVE FINGERS: " + finger_pattern.label,
                         (12, 132), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
@@ -345,6 +348,7 @@ def run_finger_session(*, control: ExclusiveControl,
                                    unreliable_hand_frames, no_hand_frames)
     finally:
         gesture.reset()
+        skeleton.reset()
         if gate is not None:
             gate.stop()
         if cap is not None:
