@@ -1158,6 +1158,11 @@ def main():
                             ("gui_voice_control", (ident, action, feed))
                         )
                     )
+                    feed.bind_voice_confirmation_callback(
+                        lambda ident, action, text: engine.events.put(
+                            ("gui_voice_confirmation", (ident, action, text, feed))
+                        )
+                    )
                     feed.bind_catalog_callback(
                         lambda ident, command: engine.events.put(("gui_catalog", (ident, command, feed)))
                     )
