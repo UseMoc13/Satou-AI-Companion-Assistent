@@ -262,3 +262,15 @@ Owner Windows log confirmed **27/27 G6.2 mapper tests passed**, **26/26 G6 core 
 
 ---
 
+
+
+## C16-G6.3B — Hand-to-Windows cursor movement (strict opt-in; 2026-11-26; QA PENDING)
+
+**Accepted parent:** `checkpoint/c16-gesture-g6-3a-live-move-qa-20261126`. Owner G6.3A Windows: **26/26** tests, G6.2 **27/27**, G6 **26/26**, and an explicitly approved real cursor-only smoke ended `completed: short_pattern_observed; moves=4; clicks=0; camera=OFF; cloud=OFF`. This is real native cursor delivery, not webcam-based pointer movement. F12/manual takeover acceptance remains simulated only.
+
+**New branch:** `feature/c16-gesture-g6-3b-finger-move-gated`. Implemented pure bounded movement policy `gesture_finger_move_gate_g6_3b.py` and optional local webcam-to-Win32 runner `gesture_finger_cursor_g6_3b.py` with **48 offline mocked tests** (29 pure gate + 19 fake webcam/Win32 bridge); **OWNER WINDOWS QA PENDING**. Never opens a camera/moves a cursor unless manually launched with `--finger-move` and separate exact typed `IZINKAN KAMERA DAN KURSOR G6.3B`. Requires active local GESTURE-only lease, open hand, and initial no-jump anchor. Max **12s / 160 frames / 45 cursor moves**, **12px per frame**, **120px from start**. F12, ESC/Q, manual mouse takeover, pressed mouse button, lost hand, lease revocation and failures all stop; no click, drag, scroll, typing, cloud or file/frame persistence. 21-point MediaPipe is processed only locally. [Detailed G6.3B guide](C16_GESTURE_G6_3B_FINGER_CURSOR.md).
+
+**Safety limitation:** current GESTURE lease is process-local, not a cross-process mutex with Agent Desktop. Therefore stop any other desktop control engine before the OPTIONAL physical trial. A frame-loop F12 poll is best effort, not a hard-real-time emergency stop. G6.4 (physical click) / G7 runtime integration not implemented. All existing Capri chat/voice/avatar/memory and S16 Groq synthetic-only privacy unchanged. Preserve previous checkpoints and owner's local untracked files.
+
+---
+
