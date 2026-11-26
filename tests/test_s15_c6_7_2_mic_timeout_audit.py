@@ -102,6 +102,22 @@ class AcousticSafetyTests(unittest.TestCase):
 
 
 class VoiceAuthorityTests(unittest.TestCase):
+    def test_fft_failure_still_tracks_raw_pcm_energy(self):
+        import struct
+        voice = engine()
+        gate = MicSilencePolicy(0.0)
+        voice._mic_silence_policy = gate
+        fake_input = SimpleNamespace(
+            tobytes=lambda: struct.pack("<h", 1300) * 2048)
+        with patch("satou.voice.mic_silence_policy.pcm_speech_features",
+                   side_effect=ValueError("bad FFT")), \
+             patch("satou.voice.engine.time.monotonic",
+                   return_value=0.15):
+            voice._record_callback(fake_input, 2048, None, None)
+        self.assertEqual(gate.observed_audio_frames, 1)
+        self.assertEqual(gate.max_input_rms, 1300)
+        self.assertFalse(gate.heard_speech)
+
     def test_verify_event_uses_same_recorder_but_requests_human_review(self):
         voice = engine()
         policy = MicSilencePolicy(0)
