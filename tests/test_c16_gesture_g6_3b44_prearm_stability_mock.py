@@ -70,6 +70,16 @@ class PrearmTests(unittest.TestCase):
         result = self.guard.observe((501, 400), 220)
         self.assertEqual(result.state, "ready")
 
+
+    def test_small_incremental_drift_cannot_fake_stability(self):
+        self.guard.observe((500, 400), 0)
+        self.assertEqual(self.guard.observe((504, 400), 100).state, "waiting")
+        drift = self.guard.observe((508, 400), 200)
+        self.assertEqual(drift.reason, "prearm_drift")
+        self.assertEqual(drift.state, "waiting")
+        self.assertEqual(self.guard.observe((508, 400), 300).state, "waiting")
+        self.assertEqual(self.guard.observe((508, 400), 400).state, "ready")
+
     def test_continuous_drift_eventually_fails_closed(self):
         self.guard.observe((500, 400), 0)
         for t in range(100, MAX_PREARM_MS, 100):
