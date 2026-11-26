@@ -197,6 +197,10 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
                     # intent, mouse state, camera authorization or OS input.
                     skeleton.draw(cv2, flipped, hands, pattern)
                     cv2.putText(
+                        flipped, "INDEX TRACE = CAMERA MOTION ONLY",
+                        (12, 168), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
+                        (0, 235, 255), 1)
+                    cv2.putText(
                         flipped, "G12 FINGERS: " + pattern.label,
                         (12, 112), cv2.FONT_HERSHEY_SIMPLEX, 0.58,
                         (0, 255, 255), 2)
