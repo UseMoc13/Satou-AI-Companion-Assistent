@@ -121,6 +121,7 @@ public sealed class AvatarForm : Form
     // Voice review is transient UI only, never inserted into Chat/All Chat
     // or the remembered final answer.
     private bool capriReviewBubbleActive;
+    private bool capriConfirmedVoiceReplyPending;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
     private bool capriHoverWasOnAvatar;
@@ -555,20 +556,54 @@ public sealed class AvatarForm : Form
             dock is { Visible: true } ? dock.Bounds : Rectangle.Empty);
     }
 
-    private void SendCapriVoiceConfirmation(string action, string text)
+    private bool SendCapriVoiceConfirmation(string action, string text)
     {
         if (capriVoiceConfirmation is not { Visible: true } popup ||
-            pendingCharacterSwitch != null || !voiceReady)
-            return;
+            pendingCharacterSwitch != null || !voiceReady ||
+            voicePhase != "confirming")
+            return false;
         string ident = popup.PendingId;
         if (!ident.StartsWith("confirm-", StringComparison.Ordinal) ||
-            ident.Length != 40) return;
+            ident.Length != 40) return false;
         var packet = JsonSerializer.Serialize(new {
             version = 1, type = "voice.confirm.action", request_id = ident,
             payload = new { action, text, character = "capri" }
         });
         if (!WriteGuiPacket(packet, 4096))
+        {
             ShowSurfaceHint("Konfirmasi GUI tidak terhubung; gunakan F7/F8/F9.");
+            return false;
+        }
+        return true;
+    }
+
+    private void OpenCapriVoiceCorrection(string transcript)
+    {
+        if (chatPanel == null || chatPanel.IsDisposed ||
+            capriVoiceConfirmation is not { Visible: true } popup ||
+            voicePhase != "confirming" || !CanKeepCapriQuickInput()) return;
+        if (capriComposer == null || capriComposer.IsDisposed)
+        {
+            capriComposer = new CapriQuickComposer(
+                SubmitCapriQuick, OpenCapriSlash, dockPrefs.Theme,
+                chatPanel.Preferences.ComposerHideSeconds);
+            capriComposer.RestoreDraft(capriComposerDraft);
+            capriComposerDraft = null;
+        }
+        // Use existing right-click mini composer, but this Enter routes
+        // exclusively to the pending transcript edit, never chat.submit.
+        string ident = popup.PendingId;
+        capriComposer.BeginVoiceCorrection(transcript, value =>
+        {
+            if (capriVoiceConfirmation?.PendingId != ident ||
+                voicePhase != "confirming") return false;
+            if (!SendCapriVoiceConfirmation("edit", value)) return false;
+            capriVoiceConfirmation.BeginCorrection(value);
+            return true;
+        });
+        capriHoverBar?.Hide();
+        capriComposer.ShowNear(HoverVisualBounds(),
+            Screen.FromControl(this).WorkingArea, (Form?)dock ?? this);
     }
 
     private void FollowCapriAnswerBubble()
@@ -606,6 +641,8 @@ public sealed class AvatarForm : Form
 
     private void EndCapriReviewBubble()
     {
+        capriComposer?.CloseVoiceCorrection();
+        capriComposer?.Hide();
         if (!capriReviewBubbleActive) return;
         capriReviewBubbleActive = false;
         capriAnswerBox?.Hide();
@@ -4603,9 +4640,11 @@ public sealed class AvatarForm : Form
                                 voicePhase is not ("confirming" or "processing")) return;
                             ShowCapriReviewBubble(dialogue);
                             capriVoiceConfirmation ??= new CapriVoiceConfirmationPopup(
-                                dockPrefs.Theme, SendCapriVoiceConfirmation,
+                                dockPrefs.Theme,
+                                (action, text) => { SendCapriVoiceConfirmation(action, text); },
                                 text => ShowCapriReviewBubble(
-                                    "Oke, aku dengar koreksinya begini. Sudah benar? “" + text + "”"));
+                                    "Oke, aku dengar koreksinya begini. Sudah benar? “" + text + "”"),
+                                OpenCapriVoiceCorrection);
                             capriVoiceConfirmation.Present(ident, transcript,
                                 HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
                                 capriAnswerBox is { Visible: true }
@@ -4704,6 +4743,17 @@ public sealed class AvatarForm : Form
                     voicePhase = value;
                     if (previousVoicePhase == "confirming" && value != "confirming")
                     {
+                        // A confirmed transcript must produce the same passive
+                        // Capri bubble as a GUI Mic question, not auto-open Chat.
+                        if (value == "processing" &&
+                            capriVoiceConfirmation is { Visible: true })
+                        {
+                            guiMicBubblePending = true;
+                            guiMicQuestionAccepted = false;
+                            capriConfirmedVoiceReplyPending = true;
+                        }
+                        else
+                            capriConfirmedVoiceReplyPending = false;
                         capriVoiceConfirmation?.Dismiss();
                         EndCapriReviewBubble();
                     }
@@ -4730,6 +4780,7 @@ public sealed class AvatarForm : Form
                         {
                             guiMicBubblePending = false;
                             guiMicQuestionAccepted = false;
+                            capriConfirmedVoiceReplyPending = false;
                             guiMicIdleAt = -1;
                         }
                         else
