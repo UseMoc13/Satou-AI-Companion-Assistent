@@ -1847,7 +1847,7 @@ class VoiceEngine:
                               "rekam ulang. F8 saja tidak menjalankan pencarian.")
                 self._start_confirmation_audio(self._pending_transcript)
         elif action == "f7":
-            if self.phase != VoicePhase.CONFIRMING or not self._pending_transcript:
+            if self.phase != VoicePhase.CONFIRMING:
                 print("[Satou] F7 hanya tersedia saat menunggu konfirmasi transkrip.")
             else:
                 from satou.voice.transcript_editor import edit_pending_transcript
