@@ -1,3 +1,21 @@
+## C16-G15 — Capri Gesture Control Settings + owned local process (2026-11-27; OWNER WINDOWS QA PENDING)
+
+**Latest branch:** `feature/c16-g15-capri-gesture-settings-controller`, based on G14.4 `feature/c16-g14-4-subpixel-pointer-easy-scroll`. The user prioritized direct integration with Capri Settings so future changes to gesture speed, cursor smoothing, scroll and thumb deadzone can be made without repeated source edits.
+
+**Implemented:** Capri-only `Gesture Control` page in the Night City Settings theme; locally persisted bounded speed/sensitivity/smoothing/scroll/thumbnail deadzone values; explicit left/right hold toggles default OFF and fist scroll ON; separate, Capri-owned Python gesture process using verified local `workspace/.venv-gesture/Scripts/python.exe`; manually typed `IZINKAN KONTROL GESTUR DESKTOP G15` consent every Start; status `STARTING / CAMERA ON / ACTIVE / OFF`, per-session Stop through private stdin with Python event + `finally` cleanup, F12/ESC/Q/takeover still active; no autostart, no Groq/LLM tool path, no frame/coordinate transfer or saved consent. Save has no device side effect. Switching away from Capri or closing avatar requests graceful stop.
+
+**Owner G14.4 evidence:** the focused slow-pointer tests **13/13 PASS**; the G14.4 startup-center suite **4/5** failed one test expecting cursor to still be at screen center after intentional finger movement. That test is corrected to assert the FIRST center placement and one-time invocation. The aggregate runner therefore **did not pass 593/593** in that evidence. Two real G14.4 sessions reported `cursor_move_failed` (1747 frames, 965 moves) and `manual_pointer_takeover` (1321 frames, 474 moves, 2 scrolls). Both remain unresolved native issues; new Capri integration does not hide them.
+
+**G15 QA status:** +23 pure mock/consent/profile tests; curated aggregate **616/616 target across 34 suites**; desktop smoke and WinForms build **not yet run on owner Windows**. The assistant has not opened user's camera or issued physical mouse input. Test before hardware use:
+`python -m unittest discover -s tests -p "test_c16_g15_capri_gesture_settings.py" -v`,
+`python -m satou.control.gesture_qa_bundle_g9 --offline`,
+`dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`,
+`dotnet build apps/satou-desktop/Satou.Desktop.csproj`.
+
+**References:** [Full G15 implementation and safety acceptance](C16_G15_CAPRI_GESTURE_INTEGRATION_QA.md), [previous G14.4 tuning and startup baseline](C16_G144_SUBPIXEL_SCROLL_CENTER_QA.md). Capri settings UI acceptance and graceful OS left/right release still need physical Windows verification. Preserve G14.4 parent, untracked files, local model assets and environment. Do not force push or destructively reset.
+
+---
+
 ## C16-G6.3B.2.1 — Two mock fixture corrections after owner Windows audit (2026-11-26; QA PENDING)
 
 **Evidence:** owner G6.3B.2 Windows gate 44 run / **43 passed, 1 failed** (`frame_gap` returned where test expected `tracking_lost`); fake camera bridge 32 run / **31 passed, 1 failed** (clipped right-edge fingertip expected 1 move but correctly produced 0); prior G6.3A **26/26 pass**. Total **100 passed / 2 failed**. Three separately consented live camera/Win32 sessions reported: **45 moves / 131 frames / move_limit**, **0 moves / 1 frame / manual_pointer_takeover**, **45 moves / 144 frames / move_limit**, **zero clicks**. This is partial real cursor evidence, not full-quality/safety acceptance. A stop on `manual_pointer_takeover` remains valid and should **not** be suppressed to hide it.
