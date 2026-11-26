@@ -41,9 +41,11 @@ class MovementSafetyLimits:
     max_frames: int = MAX_FRAMES
     max_session_ms: int = MAX_SESSION_MS
     max_distance_from_start: int = MAX_DISTANCE_FROM_START
+    pause_on_hand_loss: bool = False
 
     def __post_init__(self) -> None:
-        if (any(type(v) is not int for v in (
+        if (type(self.pause_on_hand_loss) is not bool
+            or any(type(v) is not int for v in (
                 self.max_moves, self.max_frames,
                 self.max_session_ms, self.max_distance_from_start))
             or not (1 <= self.max_moves <= 60000)
@@ -61,6 +63,7 @@ EXTENDED_F12_LIMITS = MovementSafetyLimits(
     max_frames=120000,
     max_session_ms=600000,
     max_distance_from_start=450,
+    pause_on_hand_loss=True,
 )
 
 
@@ -186,12 +189,14 @@ class FingerMoveGate:
                 # time to acquire one. RECOVERY: shorter, bounded grace.
                 # During either state there is NEVER a cursor.move call.
                 if not self.seen_hand:
-                    if timestamp_ms - self.first_ts >= STARTUP_HAND_GRACE_MS:
+                    if (timestamp_ms - self.first_ts >= STARTUP_HAND_GRACE_MS
+                            and not self.limits.pause_on_hand_loss):
                         return self._stopped("hand_not_found")
                     return FingerMoveResult("paused", "waiting_for_hand", self.moves)
                 if self.loss_since_ts is None:
                     self.loss_since_ts = timestamp_ms
-                if timestamp_ms - self.loss_since_ts >= REACQUIRE_HAND_GRACE_MS:
+                if (timestamp_ms - self.loss_since_ts >= REACQUIRE_HAND_GRACE_MS
+                        and not self.limits.pause_on_hand_loss):
                     return self._stopped("tracking_lost")
                 return FingerMoveResult("paused", "reacquiring_hand", self.moves)
             self.loss_since_ts = None
@@ -200,7 +205,7 @@ class FingerMoveGate:
                 # rejected its palm geometry (e.g. too small). This is NOT
                 # the same as no hand. Freeze cursor, discard old anchor,
                 # and require a new, OPEN frame before resuming movement.
-                # The global 12s/400-frame cap still applies. F12/buttons
+                # The selected safety cap still applies. F12/buttons
                 # and manual takeover are checked earlier on EVERY frame.
                 self.seen_hand = True
                 return FingerMoveResult("paused", "hand_unreliable", self.moves)
