@@ -3,7 +3,7 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-gesture-g6-3b-4-4-prearm-stability-mock`
 **Parent:** `feature/c16-gesture-g6-3b-4-3-camera-startup-readonly-audit`
-**Status:** pure prototype + 12 synthetic mock tests committed; owner Windows verification PENDING. **NOT integrated into real camera-to-pointer workflow.**
+**Status:** pure prototype + 13 synthetic mock tests committed; owner Windows verification PENDING. **NOT integrated into real camera-to-pointer workflow.**
 
 ## Ground truth from owner
 
@@ -19,7 +19,7 @@ During the **pre-control, movement-OFF period only**, a relative >6px cursor cha
 
 **Critical tradeoff:** without a trustworthy indication of human-generated mouse input, a move *before* arming might be human rather than a driver-induced shift. This prototype does **not** identify source. Future integration must make the boundary explicit to the operator, show clear no-control/armed states, validate stop intent, and not enable gesture motion automatically just because stability was achieved. A user can always terminate with F12; no clicks are available. Do not ship or enable until separate design/security review and live Windows QA.
 
-12 mock tests cover: stable baseline, two startup jumps, small jitter, continuous drift timeout, F12, held mouse buttons, invalid input/time/coordinates, and a post-arm integration mock proving an intentional cursor displacement remains `manual_pointer_takeover`. Tests use fake devices and do not open the camera.
+13 mock tests cover: stable baseline, two startup jumps, cumulative creeping drift, small jitter, continuous drift timeout, F12, held mouse buttons, invalid input/time/coordinates, and a post-arm integration mock proving an intentional cursor displacement remains `manual_pointer_takeover`. Tests use fake devices and do not open the camera.
 
 ## Owner Windows QA (safe, no webcam, no cursor movement)
 
@@ -36,7 +36,7 @@ python -m unittest discover -s tests -p "test_c16_gesture_g6_3b_finger_move_gate
 python -m unittest discover -s tests -p "test_c16_gesture_g6_3b_camera_cursor_bridge.py" -v
 ```
 
-Target: **114/114** (12 new + 102 previous), **not yet verified** on this branch. Full nine-suite suite total would be **199/199** if older G6/G6.2/G6.3A/G6.3B.3 regressions are also rerun; not claimed.
+Target: **115/115** (13 new + 102 previous), **not yet verified** on this branch. Full nine-suite suite total would be **200/200** if older G6/G6.2/G6.3A/G6.3B.3 regressions are also rerun; not claimed.
 
 ## STOP and release gates for future integration
 
