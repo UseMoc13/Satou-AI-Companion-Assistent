@@ -1,3 +1,9 @@
+## S15 C6.7.4 — Default manual Capri Mic; optional experimental auto-stop (Windows QA pending)
+
+**Branch:** `feature/s15-c6-7-4-mic-manual-safe-experimental`. Owner's C6.7.3 Windows tests and smoke passed (7+11+10 focused policy tests, .NET build with existing warning, smoke 609/0), **but physical Mic still cut speech, waited through silence, and could stop mid-utterance**. Therefore the FFT/acoustic auto-stop remains unreliable on the owner's microphone. C6.7.4 makes the GUI Mic **manual click-to-start/click-to-submit by default**, and moves C6.7.3 auto-stop behind the restart-required **Settings → Voice → Experimental · Mic auto-stop** ON/OFF flag (`SATOU_MIC_AUTO_STOP_EXPERIMENTAL`, default false). Manual GUI Mic shares the existing F9 recorder; F9/F8/F7/ESC, Whisper/Supertonic, Chat/bubble and all model/provider settings remain unchanged. Auto-stop ON retains known noise/clipping limitations; no claims of a fixed VAD. **C6.7.4 native Windows tests/build/smoke and UI acceptance still pending.** Details and safe recovery: [S15_C6_7_4_MANUAL_SAFE_EXPERIMENTAL_MIC.md](S15_C6_7_4_MANUAL_SAFE_EXPERIMENTAL_MIC.md).
+
+---
+
 ## S15 C6.7.3 — Acoustic-only speech-end before the 8s idle timer (implemented; Windows QA pending)
 
 **Branch:** `feature/s15-c6-7-3-acoustic-speech-end` based on C6.7.2. The owner tested C6.7.2 on Windows: 11/11 new C6.7.2 Mic tests, 8/8 C6.7, 10/10 C6.6 and 9/9 C6.5 passed; inherited C6.7.1 was 9/10 because one assertion still expected a hard 8s submit. .NET build succeeded (pre-existing CS0649 warning) and desktop smoke was 609 checks / 0 failures. Real Whisper/Capri replies succeeded but short uncertain utterances often stayed open to ~8 seconds, and longer ones ~18–20 seconds; `fft_strong=False` and `fft_possible=False` frequently produced `decision=verify`.
