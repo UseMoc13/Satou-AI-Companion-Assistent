@@ -110,6 +110,13 @@ internal sealed class SettingsForm : Form
     private readonly Func<CapriGesturePreferences, string, string>? startGesture;
     private readonly Func<string>? stopGesture;
     private readonly Func<string>? gestureStatus;
+    // G16 presentation-only links: reuse the existing Capri ChatPanel and
+    // managed Python VoiceEngine; never open a second audio/camera source.
+    private readonly Action? openUnifiedChat;
+    private readonly Action? openUnifiedHistory;
+    private readonly Action? toggleUnifiedMic;
+    private readonly Func<bool>? canUseUnifiedMic;
+    private readonly Func<string>? readUnifiedVoiceStatus;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -332,7 +339,12 @@ internal sealed class SettingsForm : Form
                         Func<CapriGesturePreferences, bool>? onSaveGesture = null,
                         Func<CapriGesturePreferences, string, string>? onStartGesture = null,
                         Func<string>? onStopGesture = null,
-                        Func<string>? onGestureStatus = null)
+                        Func<string>? onGestureStatus = null,
+                        Action? onUnifiedChat = null,
+                        Action? onUnifiedHistory = null,
+                        Action? onUnifiedMic = null,
+                        Func<bool>? onUnifiedMicAllowed = null,
+                        Func<string>? onUnifiedVoiceStatus = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -367,6 +379,11 @@ internal sealed class SettingsForm : Form
         startGesture = onStartGesture;
         stopGesture = onStopGesture;
         gestureStatus = onGestureStatus;
+        openUnifiedChat = onUnifiedChat;
+        openUnifiedHistory = onUnifiedHistory;
+        toggleUnifiedMic = onUnifiedMic;
+        canUseUnifiedMic = onUnifiedMicAllowed;
+        readUnifiedVoiceStatus = onUnifiedVoiceStatus;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -3888,6 +3905,44 @@ internal sealed class SettingsForm : Form
             "✊ scroll 4 arah · Jempol+telunjuk tahan kiri · ✌️ tahan kanan · " +
             "🖐️ berhenti/release · pose lain hanya menggerakkan cursor.", 69));
 
+        // G16: Single Capri control surface for Chat, history and Mic while
+        // Gesture remains a separately consented process. No direct voice
+        // device or camera activation occurs from rendering this page.
+        panel.Controls.Add(TextLine("VOICE & CHAT // SATU SESI CAPRI", 34, true));
+        var voiceStatusLabel = TextLine("VOICE · Menunggu status", 40, true);
+        voiceStatusLabel.ForeColor = Accent;
+        panel.Controls.Add(voiceStatusLabel);
+        panel.Controls.Add(TextLine(
+            "Chat dan All Chat memakai riwayat Capri yang sama. Mic hanya aktif " +
+            "setelah voice.ready dari Python. F9/F8/F7 tetap tersedia; " +
+            "Gesture F12 tetap STOP darurat.", 73));
+        var voiceActions = new FlowLayoutPanel {
+            Width = 530, Height = 46, BackColor = Background
+        };
+        Button VoiceAction(string label, Action? action, int width)
+        {
+            var button = new Button {
+                Text = label, Width = width, Height = 36,
+                FlatStyle = FlatStyle.Flat, BackColor = Surface,
+                ForeColor = Foreground, Enabled = action != null
+            };
+            button.Click += (_, _) => action?.Invoke();
+            voiceActions.Controls.Add(button);
+            return button;
+        }
+        VoiceAction("BUKA CHAT", openUnifiedChat, 140);
+        VoiceAction("ALL CHAT", openUnifiedHistory, 140);
+        var voiceMic = VoiceAction("MIC · MULAI/KIRIM", toggleUnifiedMic, 171);
+        void RefreshUnifiedVoice()
+        {
+            voiceStatusLabel.Text = readUnifiedVoiceStatus?.Invoke() ??
+                "VOICE · Status tidak tersedia";
+            voiceMic.Enabled = toggleUnifiedMic != null &&
+                canUseUnifiedMic?.Invoke() == true;
+        }
+        RefreshUnifiedVoice();
+        panel.Controls.Add(voiceActions);
+
         var speed = MakeChoice(new[] { "Balanced", "Fast" },
                                current.Speed == "fast" ? 1 : 0);
         panel.Controls.Add(SettingRow("Kecepatan cursor",
@@ -4018,7 +4073,10 @@ internal sealed class SettingsForm : Form
         var poll = new System.Windows.Forms.Timer { Interval = 450 };
         poll.Tick += (_, _) => {
             if (!page.IsDisposed)
+            {
                 statusLabel.Text = gestureStatus?.Invoke() ?? "OFF";
+                RefreshUnifiedVoice();
+            }
         };
         page.VisibleChanged += (_, _) => {
             if (page.Visible) poll.Start(); else poll.Stop();
