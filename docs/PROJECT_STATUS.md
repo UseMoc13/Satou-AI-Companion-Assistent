@@ -1,3 +1,10 @@
+## C16-G6.2 — Owner Windows offline pointer mapping accepted (2026-11-26)
+
+Owner Windows log confirmed **27/27 G6.2 mapper tests passed**, **26/26 G6 core regression tests passed**, and deterministic six-frame demo returned **pointer_previews=2; hold_previews=2; pinch_candidates=1; paused=1**. The demo reported webcam OFF, OS mouse moves 0, physical clicks 0, cloud OFF. No real camera was run for G6.2, and NO native cursor control was tested at this stage.
+
+**Accepted rollback:** `checkpoint/c16-gesture-g6-2-pointer-mock-qa-20261126`. Earlier `checkpoint/c16-gesture-g6-1-live-camera-qa-20261126` and G6/G5.2 recoveries remain unchanged. Next isolated G6.3A is a separate consented *fixed-path minimal Windows cursor movement smoke*, **not yet a hand-to-OS-mouse bridge**: keep clicks OFF, no camera use, explicit F12 emergency stop, bounded movement, and manual mouse takeover cancellation. Unified cross-process PC/Gesture ownership still pending.
+
+---
 ## C16 Gesture G6.2 — Offline screen-space pointer preview (2026-11-26; owner QA PENDING)
 
 **G6.1 owner live camera accepted:** Python 3.12.4 in isolated venv; MediaPipe 1.2.3 and model probe successful; owner ran real local camera session after exact typed consent and got stopped: session_limit; frames=400; click_previews=1, no physical mouse action. Camera tests 29 PASS/1 symlink SKIP, G6 26 PASS, environment helper 17 PASS/1 symlink SKIP. Recovery: checkpoint/c16-gesture-g6-1-live-camera-qa-20261126. ESC and visible indicator were not separately owner-verified.
