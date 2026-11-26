@@ -165,6 +165,14 @@ class MicSilencePolicy:
         elif (self.possible_speech and self.last_possible_at is not None and
               now - self.last_possible_at >= SILENCE_STOP_SECONDS):
             action = "submit"
+        elif (not self.heard_speech and not self.possible_speech and
+              self.acoustic_evidence and self.last_acoustic_at is not None and
+              now - self.last_acoustic_at >= SILENCE_STOP_SECONDS):
+            # C6.7.3: a short, FFT-rejected utterance must finish after its
+            # last observed modulation + silence, not wait until 8 seconds.
+            # This is only an acoustic cue: send to Whisper with mandatory
+            # F8 review, never directly to the assistant or tools.
+            action = "verify"
         elif not self.heard_speech and not self.possible_speech and (
             elapsed >= NO_SPEECH_TIMEOUT_SECONDS
         ):
