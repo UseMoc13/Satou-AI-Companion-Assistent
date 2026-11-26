@@ -551,7 +551,8 @@ public sealed class AvatarForm : Form
         capriVoiceConfirmation.Follow(HoverVisualBounds(),
             Screen.FromControl(this).WorkingArea,
             capriAnswerBox is { Visible: true } ? capriAnswerBox.Bounds
-                                                : Rectangle.Empty);
+                                                : Rectangle.Empty,
+            dock is { Visible: true } ? dock.Bounds : Rectangle.Empty);
     }
 
     private void SendCapriVoiceConfirmation(string action, string text)
@@ -4608,7 +4609,9 @@ public sealed class AvatarForm : Form
                             capriVoiceConfirmation.Present(ident, transcript,
                                 HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
                                 capriAnswerBox is { Visible: true }
-                                    ? capriAnswerBox.Bounds : Rectangle.Empty);
+                                    ? capriAnswerBox.Bounds : Rectangle.Empty,
+                                dock is { Visible: true }
+                                    ? dock.Bounds : Rectangle.Empty);
                         }));
                     continue;
                 }
