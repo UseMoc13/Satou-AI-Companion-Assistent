@@ -26,7 +26,8 @@ var confirmBeside = CapriVoiceConfirmationPlacement.Choose(
 Verify(confirmBeside.X >= confirmWork.Left &&
     confirmBeside.X + confirmSize.Width <= confirmWork.Right,
     "voice confirmation remains within monitor working area");
-var confirmBubble = new Rectangle(400, 190, 320, 175);
+// An expanded review bubble spans both avatar side candidates.
+var confirmBubble = new Rectangle(470, 190, 530, 175);
 var confirmBelow = CapriVoiceConfirmationPlacement.Choose(
     confirmAvatar, confirmWork, confirmBubble, confirmSize);
 Verify(!confirmBubble.IntersectsWith(new Rectangle(confirmBelow, confirmSize)) &&
