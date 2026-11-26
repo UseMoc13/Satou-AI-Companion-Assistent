@@ -118,6 +118,9 @@ public sealed class AvatarForm : Form
     private string? capriComposerDraft;
     private CapriAnswerBox? capriAnswerBox;
     private CapriVoiceConfirmationPopup? capriVoiceConfirmation;
+    // Voice review is transient UI only, never inserted into Chat/All Chat
+    // or the remembered final answer.
+    private bool capriReviewBubbleActive;
     private readonly System.Windows.Forms.Timer capriHoverTimer = new() { Interval = 120 };
     private long capriHoverLastAt;
     private bool capriHoverWasOnAvatar;
@@ -570,7 +573,7 @@ public sealed class AvatarForm : Form
     private void FollowCapriAnswerBubble()
     {
         if (capriAnswerBox is not { Visible: true }) return;
-        if (!CanShowPassiveCapriAnswer())
+        if (!capriReviewBubbleActive && !CanShowPassiveCapriAnswer())
         {
             capriAnswerBox.Hide();
             return;
@@ -581,11 +584,37 @@ public sealed class AvatarForm : Form
         FollowCapriVoiceConfirmation();
     }
 
+    private void ShowCapriReviewBubble(string message)
+    {
+        if (closing || IsDisposed || !Visible || packId != "capri-desktop" ||
+            chatPanel == null) return;
+        capriReviewBubbleActive = true;
+        if (capriAnswerBox == null || capriAnswerBox.IsDisposed)
+            capriAnswerBox = new CapriAnswerBox(dockPrefs.Theme,
+                chatPanel.Preferences.AnswerHideSeconds, OpenAllChatPanel,
+                chatPanel.Preferences);
+        // Non-final review remains visible until the voice phase changes;
+        // no answer history is updated and the final answer is untouched.
+        capriAnswerBox.ApplyAnswer(message, false, false,
+            chatPanel.Preferences.AnswerHideSeconds);
+        capriAnswerBox.ShowAnswerNear(HoverVisualBounds(),
+            Screen.FromControl(this).WorkingArea, (Form?)dock ?? this,
+            ActiveCapriOverlayReservation());
+        FollowCapriVoiceConfirmation();
+    }
+
+    private void EndCapriReviewBubble()
+    {
+        if (!capriReviewBubbleActive) return;
+        capriReviewBubbleActive = false;
+        capriAnswerBox?.Hide();
+    }
+
     private void ShowRememberedCapriAnswer()
     {
         // Do not resurrect yesterday's answer while a new Mic capture is
         // waiting for a validated question/response.
-        if (guiMicBubblePending) return;
+        if (guiMicBubblePending || capriReviewBubbleActive) return;
         if (!capriHasLastAnswer || chatPanel == null || chatPanel.IsDisposed ||
             !CanShowPassiveCapriAnswer() || capriGravity.Falling ||
             capriComposer?.Visible == true) return;
@@ -751,6 +780,7 @@ public sealed class AvatarForm : Form
 
     private void OnCapriAnswerChanged(string answer, bool final, bool error)
     {
+        if (capriReviewBubbleActive) return;
         if (closing || IsDisposed || packId != "capri-desktop" ||
             chatPanel == null) return;
         // Avoid reviving an old response or showing a placeholder during
@@ -905,6 +935,8 @@ public sealed class AvatarForm : Form
             capriComposer = null;
             capriAnswerBox?.Dispose();
             capriAnswerBox = null;
+            capriVoiceConfirmation?.Dispose();
+            capriVoiceConfirmation = null;
             chatPanel?.ApplyCapriNightCityTheme(dockPrefs.Theme);
         }
         if (wasDocked) Location = HomeLocation();
@@ -4567,9 +4599,12 @@ public sealed class AvatarForm : Form
                             if (closing || IsDisposed || characterName != "Capri" ||
                                 pendingCharacterSwitch != null ||
                                 voicePhase is not ("confirming" or "processing")) return;
+                            ShowCapriReviewBubble(dialogue);
                             capriVoiceConfirmation ??= new CapriVoiceConfirmationPopup(
-                                dockPrefs.Theme, SendCapriVoiceConfirmation);
-                            capriVoiceConfirmation.Present(ident, transcript, dialogue,
+                                dockPrefs.Theme, SendCapriVoiceConfirmation,
+                                text => ShowCapriReviewBubble(
+                                    "Oke, aku dengar koreksinya begini. Sudah benar?\\n\\n“" + text + "”"));
+                            capriVoiceConfirmation.Present(ident, transcript,
                                 HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
                                 capriAnswerBox is { Visible: true }
                                     ? capriAnswerBox.Bounds : Rectangle.Empty);
@@ -4664,7 +4699,10 @@ public sealed class AvatarForm : Form
                         pendingMicRequestId = null;
                     voicePhase = value;
                     if (previousVoicePhase == "confirming" && value != "confirming")
+                    {
                         capriVoiceConfirmation?.Dismiss();
+                        EndCapriReviewBubble();
+                    }
                     capriHoverBar?.SetVoicePhase(value, phaseStartedAt);
                     if (value != "idle") { CancelHoldRest(); introStartedAt = -1; }
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
