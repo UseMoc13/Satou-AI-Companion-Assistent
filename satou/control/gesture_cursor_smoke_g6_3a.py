@@ -21,6 +21,8 @@ from satou.control.exclusive_modes_c16 import (
 )
 from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 
+from satou.control.desktop_input_lock_g7 import InputLockDenied, run_with_input_lock
+
 APPROVAL = "IZINKAN GERAK KURSOR G6.3A"
 # At most 24 pixels from start on either axis. No arbitrary user/model input.
 _FIXED_OFFSETS = ((16, 0), (24, 12), (8, 12), (0, 0))
@@ -184,14 +186,22 @@ def main(argv: list[str] | None = None) -> int:
     if answer != APPROVAL:
         print("[C16-G6.3A] Dibatalkan tanpa akses mouse.")
         return 1
-    owner = ExclusiveControl()
-    owner.request(ControlMode.GESTURE)
-    lease = owner.acknowledge_started(ControlMode.GESTURE)
+    def one_session():
+        owner = ExclusiveControl()
+        owner.request(ControlMode.GESTURE)
+        lease = owner.acknowledge_started(ControlMode.GESTURE)
+        try:
+            return run_smoke(control=owner, lease=lease, approved=True)
+        finally:
+            if owner.fail_closed() is NextStep.STOP_OLD:
+                owner.acknowledge_stopped(ControlMode.GESTURE)
+
     try:
-        result = run_smoke(control=owner, lease=lease, approved=True)
-    finally:
-        if owner.fail_closed() is NextStep.STOP_OLD:
-            owner.acknowledge_stopped(ControlMode.GESTURE)
+        result = run_with_input_lock(one_session)
+    except InputLockDenied:
+        print("[C16-G7] blocked: desktop_input_busy_or_unavailable; "
+              "moves=0; camera=OFF; cloud=OFF.")
+        return 1
     print(f"[C16-G6.3A] {result.status}: {result.reason}; "
           f"moves={result.moves}; clicks=0; camera=OFF; cloud=OFF.")
     return 0 if result.status == "completed" else 1
