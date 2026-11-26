@@ -1817,7 +1817,7 @@ class VoiceEngine:
                 from satou.voice.contextual_corrector import CorrectionProposal, proposal_prompt
                 if isinstance(payload, CorrectionProposal):
                     self._pending_transcript = payload.proposed
-                    self._gui_confirmation_id = "confirm-" + __import__("uuid").uuid4().hex
+                    self._gui_confirmation_id = "confirm-" + uuid.uuid4().hex
                     self._visual("publish_voice_text", "voice.preview", "voice-preview", payload.proposed)
                     self._visual("publish_voice_confirmation", self._gui_confirmation_id,
                                  self._pending_transcript)
@@ -1831,7 +1831,7 @@ class VoiceEngine:
                 from satou.voice.confirmation import confirmation_prompt
                 self._pending_correction = None
                 self._pending_transcript = str(payload)
-                self._gui_confirmation_id = "confirm-" + __import__("uuid").uuid4().hex
+                self._gui_confirmation_id = "confirm-" + uuid.uuid4().hex
                 self._visual("publish_voice_text", "voice.preview", "voice-preview", self._pending_transcript)
                 self._visual("publish_voice_confirmation", self._gui_confirmation_id,
                              self._pending_transcript)
