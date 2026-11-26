@@ -34,6 +34,15 @@ Verify(!confirmBubble.IntersectsWith(new Rectangle(confirmBelow, confirmSize)) &
     confirmBelow.Y >= confirmBubble.Bottom,
     "voice confirmation avoids bubble and prefers space below it");
 
+// The other flank is available, but owner specifically requested BELOW
+// the bubble when the preferred side overlaps it.
+var smallBubble = new Rectangle(490, 190, 240, 175);
+var preferredFallback = CapriVoiceConfirmationPlacement.Choose(
+    confirmAvatar, confirmWork, smallBubble, confirmSize);
+Verify(preferredFallback.Y >= smallBubble.Bottom &&
+    !smallBubble.IntersectsWith(new Rectangle(preferredFallback, confirmSize)),
+    "bubble collision prefers below-bubble actions, not a second panel side");
+
 var confirmDock = new Rectangle(400, 373, 190, 55);
 var confirmClearDock = CapriVoiceConfirmationPlacement.Choose(
     confirmAvatar, confirmWork, confirmBubble, confirmSize, confirmDock);
