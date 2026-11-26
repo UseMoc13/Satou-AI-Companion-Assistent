@@ -30,8 +30,11 @@ class _Input(ctypes.Structure):
 
 
 class GestureWindowsCursor(FingerWindowsCursor):
-    def __init__(self):
+    def __init__(self, scroll_units: int = 240):
+        if type(scroll_units) is not int or scroll_units not in (120, 240, 360):
+            raise ValueError("invalid_scroll_units")
         super().__init__()
+        self._scroll_units = scroll_units
         self._held = False
         self._held_right = False
         self._api.SendInput.argtypes = [
@@ -165,7 +168,8 @@ class GestureWindowsCursor(FingerWindowsCursor):
         flag = 0x0800 if direction in ("up", "down") else 0x1000
         # Two standard wheel notches per accepted fist-scroll event:
         # noticeable on typical documents, but bounded by gate rate/cap.
-        delta = 240 if direction in ("up", "right") else -240
+        delta = (getattr(self, "_scroll_units", 240) if direction in ("up", "right")
+                 else -getattr(self, "_scroll_units", 240))
         # Windows MOUSEINPUT.mouseData is DWORD; signed wheel delta must
         # be represented in 32-bit two's complement.
         data = ctypes.c_uint32(delta).value
