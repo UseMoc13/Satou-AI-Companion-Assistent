@@ -4066,10 +4066,14 @@ try
     // test strings, never subprocesses, cameras, user windows or mouse APIs.
     string G102Line(string phase, string reason, bool active, bool camera) =>
         GestureStatusStreamMonitor.Prefix +
-        "{\\"phase\\":\\"" + phase + "\\",\\"reason\\":\\"" + reason +
-        "\\",\\"ready_for_gesture\\":" + (active ? "true" : "false") +
-        ",\\"camera_may_be_active\\":" + (camera ? "true" : "false") +
-        ",\\"cursor_can_move_after_new_frame\\":" + (active ? "true" : "false") + "}";
+        System.Text.Json.JsonSerializer.Serialize(new
+        {
+            phase,
+            reason,
+            ready_for_gesture = active,
+            camera_may_be_active = camera,
+            cursor_can_move_after_new_frame = active
+        });
     var stream102 = new GestureStatusStreamMonitor();
     Verify(!stream102.TryConsume(
             G102Line("moving", "bounded_motion", true, true), out _) &&
