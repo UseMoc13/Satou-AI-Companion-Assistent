@@ -1,3 +1,15 @@
+## C16-G6.1 — Optional local MediaPipe webcam preview (2026-11-26; Windows QA pending)
+
+**Base:** G6 offline owner Windows **26/26 passing tests**, demo nine synthetic frames / two preview clicks / **zero physical clicks**. G1 current log contains 11 `ok` test lines and `Ran 11 tests` but not the final summary line; historical accepted G1 checkpoint remains preserved. Accepted G6 checkpoint: `checkpoint/c16-gesture-g6-offline-qa-20261126`.
+
+**New branch:** `feature/c16-gesture-g6-1-local-camera-preview`. Added optional `satou/control/gesture_camera_g6_1.py`, requiring `--camera-preview` and exact typed `AKTIFKAN KAMERA G6.1`. It lazily loads MediaPipe Hand Landmarker `VIDEO` and OpenCV only after approval and fixed local model validation (`workspace/models/hand_landmarker.task`). Uses one fixed camera index, 45-second/400-frame bounds, an on-screen CAMERA ACTIVE indicator, ESC/Q/window close stop, GESTURE-only lease, and `finally` cleanup. Routes the 21 normalized MediaPipe points to existing **preview-only** G6 intent logic; **no OS cursor movement, actual click, file recording, cloud transmission or automatic startup**. Camera dependency/model are not installed or downloaded by this branch. A process-local lease cannot guarantee exclusivity with unrelated already-running PC Control processes: keep those stopped during camera QA; unified manager pending.
+
+Added **29 offline mocked unit tests** at `tests/test_c16_gesture_g6_1_camera_preview.py`. **Owner Windows G6.1 mock QA and optional camera preview remain PENDING**. The real camera has **not** been accessed by the assistant. Full details and isolated Windows venv/model installation are in [G6.1 camera guide](C16_GESTURE_G6_1_CAMERA_PREVIEW.md).
+
+**Unchanged:** Capri avatar/dock, Chat/All Chat, F9/F8/F7 voice, Supertonic, memory, S16 synthetic-only Groq cloud privacy, Agent Desktop G5.2 accepted mock checkpoint, all local untracked files.
+
+---
+
 ## C16-G6 — Offline Gesture Core owner Windows acceptance (2026-11-26)
 
 Owner ran `python -m unittest discover -s tests -p "test_c16_gesture_g6_offline_intents.py" -v`: **26/26 tests passed** (0 failures). Synthetic demo returned exactly `frames=9; click_previews=2; move_previews=3; hold_previews=3; paused=1` and `Physical clicks=0; camera=OFF; PC Control=OFF; cloud=OFF`. The provided G1 control regression lists **11 individual `ok` tests**, followed by `Ran 11 tests`; the captured excerpt ends before the final summary `OK`, so the final G1 completion line is not confirmed in this specific log. Earlier accepted G1 baseline exists separately.
