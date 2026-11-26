@@ -56,6 +56,9 @@ class Settings:
     voice_compact_confirmation: bool = _flag("SATOU_VOICE_COMPACT_CONFIRMATION", False)
     voice_confirm_logprob: float = float(os.getenv("SATOU_VOICE_CONFIRM_LOGPROB", "-0.85"))
     mic_device: str = os.getenv("SATOU_MIC_DEVICE", "").strip()
+    # S15-C6.7.4: explicit opt-in only; GUI Mic defaults to manual
+    # click-to-start/click-to-submit until real-world VAD is reliable.
+    mic_auto_stop_experimental: bool = _flag("SATOU_MIC_AUTO_STOP_EXPERIMENTAL", False)
     stt_prompt: str = os.getenv("SATOU_STT_PROMPT", "Satou, Ollama, Python, Windows, laptop, jam, cuaca, aplikasi.")
     tts_backend: str = os.getenv("SATOU_TTS_BACKEND", "auto")
     # S13-B2: explicit Kokoro CPU backend and optional local Studio effects.
