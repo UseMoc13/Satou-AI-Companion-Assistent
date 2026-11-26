@@ -1,0 +1,102 @@
+"""S15-C6.7.1: regression for owner voice discarded at the 8-second timeout.
+
+Real owner evidence: Whisper transcribes the same microphone when manually
+stopped; the previous spectral gate produced zero accepted speech evidence.
+These tests use only synthetic PCM and never access the mic or network.
+"""
+from __future__ import annotations
+
+import unittest
+from unittest.mock import patch
+from types import SimpleNamespace
+
+from satou.voice.engine import VoiceEngine, VoicePhase
+from satou.voice.mic_silence_policy import (
+    MAX_GUI_RECORD_SECONDS, NO_SPEECH_TIMEOUT_SECONDS, MicSilencePolicy,
+)
+from test_s15_c6_7_noise_resilient_mic import (
+    ambient_hiss, constant_fan, near_voice, rumbling_traffic,
+)
+
+
+class SpeechRecoveryTests(unittest.TestCase):
+    def test_ambiguous_speech_is_not_discarded_at_eight_seconds(self):
+        # Strict confidence can be False (e.g. AGC or distant headset), but
+        # rhythmic speech-like evidence should still go to existing Whisper.
+        gate = MicSilencePolicy(started_at=0.0, possible_speech=True,
+                                last_possible_at=7.95)
+        self.assertFalse(gate.heard_speech)
+        self.assertIsNone(gate.deadline(7.99))
+        self.assertEqual(gate.deadline(NO_SPEECH_TIMEOUT_SECONDS + 0.01),
+                         "submit")
+        self.assertIsNone(gate.deadline(9.0))
+
+    def test_without_voice_evidence_noise_still_discarded(self):
+        gate = MicSilencePolicy(started_at=0.0)
+        self.assertEqual(gate.deadline(8.01), "discard")
+        gate = MicSilencePolicy(started_at=0.0)
+        self.assertEqual(gate.deadline(MAX_GUI_RECORD_SECONDS + 0.01),
+                         "discard")
+
+    def test_voice_starts_immediately_during_noise_calibration(self):
+        gate = MicSilencePolicy(started_at=0.0)
+        for frame in range(16):
+            gate.observe_pcm(frame * .128, near_voice(frame, background=False))
+        self.assertTrue(gate.heard_speech or gate.possible_speech,
+                        "First spoken frames cannot be calibrated away as ambient noise")
+
+    def test_voice_starts_after_calibration_with_no_initial_callbacks(self):
+        # This matches the old C6.7 failing test: the first synthetic frame
+        # starts at .64s, so the voice MUST NOT seed a gigantic noise floor.
+        gate = MicSilencePolicy(started_at=0.0)
+        for frame in range(5, 18):
+            gate.observe_pcm(frame * .128, near_voice(frame))
+        self.assertTrue(gate.heard_speech or gate.possible_speech)
+        self.assertEqual(gate.deadline(MAX_GUI_RECORD_SECONDS + .01), "submit")
+
+    def test_noise_remains_no_speech_after_start(self):
+        for noise in (rumbling_traffic, ambient_hiss):
+            with self.subTest(noise=noise.__name__):
+                gate = MicSilencePolicy(started_at=0.0)
+                responses = []
+                for frame in range(70):
+                    result = gate.observe_pcm(frame * .128, noise(frame))
+                    if result:
+                        responses.append(result)
+                self.assertEqual(responses, ["discard"])
+                self.assertFalse(gate.possible_speech)
+
+    def test_constant_fan_after_initial_noise_stays_discard(self):
+        gate = MicSilencePolicy(started_at=0.0)
+        actions = []
+        for frame in range(70):
+            sound = rumbling_traffic(frame) if frame < 5 else constant_fan(frame)
+            action = gate.observe_pcm(frame * .128, sound)
+            if action:
+                actions.append(action)
+        self.assertEqual(actions, ["discard"])
+
+    def test_ambiguous_voice_triggers_stop_with_processing_not_discard(self):
+        assistant = SimpleNamespace(
+            settings=SimpleNamespace(character_id="capri", mic_device="",
+                                     profile=False))
+        engine = VoiceEngine(assistant)
+        gate = MicSilencePolicy(started_at=0.0, possible_speech=True)
+        engine._mic_silence_policy = gate
+        engine.phase = VoicePhase.RECORDING
+        with patch.object(engine, "_stop_recording") as stop:
+            engine._handle("mic_silence_timeout", (gate, "submit"))
+            stop.assert_called_once_with(discard=False)
+
+    def test_manually_stopped_recording_never_uses_auto_discard(self):
+        assistant = SimpleNamespace(
+            settings=SimpleNamespace(character_id="capri", mic_device="",
+                                     profile=False))
+        engine = VoiceEngine(assistant)
+        engine._gui_mic_capture = False
+        # Same manual F9 ownership as C6.6; no spectral policy is installed.
+        self.assertIsNone(engine._mic_silence_policy)
+
+
+if __name__ == "__main__":
+    unittest.main()
