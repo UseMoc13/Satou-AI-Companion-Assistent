@@ -2,7 +2,7 @@
 
 **Branch:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Preserved parent:** `feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`  
-**Status:** Code and test cases committed; owner Windows .NET build, smoke, actual voice/mic and camera acceptance **PENDING**.
+**Status (2026-11-27 owner evidence):** Windows G16 source contracts **5/5 PASS**, gesture offline **617/617 PASS**, desktop smoke **653/653 PASS**, .NET build success (old CS0649 warning), and **one real F9 → Whisper → AI → Supertonic response completed**. **Real gesture camera/cursor, preview ON/OFF, and simultaneous camera+voice acceptance remain PENDING.** See [G17–G25 roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md) and [living progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
 
 ## Owner Windows evidence received 2026-11-27 (added in G17 planning branch)
 
