@@ -1627,7 +1627,13 @@ internal sealed class ChatPanel : Form
             }
             height = Math.Max(MinimumSize.Height, Math.Min(height, area.Height));
             int bottom = anchorBottom ?? Bottom;
-            int top = adaptive ? bottom - height : Top;
+            // Capri Chat stays wherever the user dragged its top edge.
+            // Voice partials / speaking / idle must not relocate the window
+            // when its adaptive content height changes. All Chat uses Top.
+            int top = adaptive
+                ? CapriChatReflowPolicy.TopForAdaptiveResize(
+                    IsCapriPanel, Top, bottom, height)
+                : Top;
             var bounds = new Rectangle(
                 Math.Clamp(Left, area.Left, Math.Max(area.Left, area.Right - width)),
                 Math.Clamp(top, area.Top, Math.Max(area.Top, area.Bottom - height)),
