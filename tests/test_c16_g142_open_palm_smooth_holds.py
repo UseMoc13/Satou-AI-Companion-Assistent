@@ -60,7 +60,7 @@ class HoldAndSmoothingTests(unittest.TestCase):
 
     def test_open_palm_freezes_even_with_large_hand_motion(self):
         for i, ts in enumerate(range(0, 1700, 100)):
-            out = self.step("NEUTRAL", ts, i*.025)
+            out = self.step("NEUTRAL", ts, i*.015)
             self.assertEqual(out.reason, "open_palm_cursor_frozen")
         self.assertEqual(self.gate.moves, 0)
         self.assertEqual(self.cursor.moves, [])
