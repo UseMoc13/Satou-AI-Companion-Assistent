@@ -31,6 +31,40 @@ MIN_PREVIEW_DELTA = 3
 
 
 @dataclass(frozen=True)
+class MovementSafetyLimits:
+    """One-session hard safety envelope. Only trusted local code can select it.
+
+    Legacy defaults remain identical. Extended profile is separately
+    consented and still has a ten-minute failsafe; it is not unbounded.
+    """
+    max_moves: int = MAX_MOVES
+    max_frames: int = MAX_FRAMES
+    max_session_ms: int = MAX_SESSION_MS
+    max_distance_from_start: int = MAX_DISTANCE_FROM_START
+
+    def __post_init__(self) -> None:
+        if (any(type(v) is not int for v in (
+                self.max_moves, self.max_frames,
+                self.max_session_ms, self.max_distance_from_start))
+            or not (1 <= self.max_moves <= 60000)
+            or not (1 <= self.max_frames <= 120000)
+            or not (1 <= self.max_session_ms <= 600000)
+            or not (1 <= self.max_distance_from_start <= 450)):
+            raise ValueError("invalid_trusted_movement_limits")
+
+
+# G11 opt-in: F12 is the PRIMARY stop, but a hard 10min guard remains
+# if F12/ESC/Q or manual mouse takeover are unavailable. This does NOT
+# expand the per-frame 12px limit and never enables clicks/drag/scroll.
+EXTENDED_F12_LIMITS = MovementSafetyLimits(
+    max_moves=60000,
+    max_frames=120000,
+    max_session_ms=600000,
+    max_distance_from_start=450,
+)
+
+
+@dataclass(frozen=True)
 class FingerMoveResult:
     status: str
     reason: str
@@ -49,7 +83,8 @@ def _require_gesture(owner: ExclusiveControl, lease: ControlLease) -> None:
 class FingerMoveGate:
     """Single-threaded per-session policy with no OS-specific imports."""
 
-    def __init__(self, screen: ScreenRect, start: tuple[int, int]) -> None:
+    def __init__(self, screen: ScreenRect, start: tuple[int, int],
+                 *, limits: MovementSafetyLimits | None = None) -> None:
         if not isinstance(screen, ScreenRect):
             raise ValueError("Trusted screen required")
         if (type(start) is not tuple or len(start) != 2
@@ -57,6 +92,9 @@ class FingerMoveGate:
             raise ValueError("Trusted initial point required")
         if not self._within(screen, start):
             raise ValueError("Initial cursor must be on virtual desktop")
+        if limits is not None and not isinstance(limits, MovementSafetyLimits):
+            raise ValueError("invalid_trusted_movement_limits")
+        self.limits = MovementSafetyLimits() if limits is None else limits
         self.screen = screen
         self.start = start
         self.expected = start
@@ -108,11 +146,11 @@ class FingerMoveGate:
             return self._stopped("nonmonotonic_timestamp")
         if self.first_ts is None:
             self.first_ts = timestamp_ms
-        if timestamp_ms - self.first_ts >= MAX_SESSION_MS:
+        if timestamp_ms - self.first_ts >= self.limits.max_session_ms:
             return self._stopped("session_limit")
-        if self.frames >= MAX_FRAMES:
+        if self.frames >= self.limits.max_frames:
             return self._stopped("frame_limit")
-        if self.moves >= MAX_MOVES:
+        if self.moves >= self.limits.max_moves:
             return self._stopped("move_limit")
 
         gap = (timestamp_ms - self.last_ts) if self.last_ts is not None else 0
@@ -192,12 +230,13 @@ class FingerMoveGate:
 
         dx = max(-MAX_MOVE_STEP, min(MAX_MOVE_STEP, dx))
         dy = max(-MAX_MOVE_STEP, min(MAX_MOVE_STEP, dy))
-        xmin = max(self.screen.left, self.start[0] - MAX_DISTANCE_FROM_START)
+        radius = self.limits.max_distance_from_start
+        xmin = max(self.screen.left, self.start[0] - radius)
         xmax = min(self.screen.left + self.screen.width - 1,
-                   self.start[0] + MAX_DISTANCE_FROM_START)
-        ymin = max(self.screen.top, self.start[1] - MAX_DISTANCE_FROM_START)
+                   self.start[0] + radius)
+        ymin = max(self.screen.top, self.start[1] - radius)
         ymax = min(self.screen.top + self.screen.height - 1,
-                   self.start[1] + MAX_DISTANCE_FROM_START)
+                   self.start[1] + radius)
         target = (max(xmin, min(xmax, self.expected[0] + dx)),
                   max(ymin, min(ymax, self.expected[1] + dy)))
         if target == self.expected:
