@@ -12,7 +12,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from satou.desktop_bridge.voice_feed import (
-    VisualVoiceFeed, validate_gui_voice_control, validate_gui_chat,
+    VisualVoiceFeed, _VisualQueue, validate_gui_voice_control, validate_gui_chat,
 )
 from satou.voice.engine import VoiceEngine, VoicePhase
 
@@ -72,6 +72,21 @@ class MicValidationTests(unittest.TestCase):
         feed._read_gui_loop()
         self.assertEqual(seen, [("mic-test1", "toggle"),
                                 ("mic-next", "toggle")])
+
+    def test_ready_and_mic_ack_survive_status_queue_pressure(self):
+        feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
+        feed._closed = False
+        feed._sequence = 0
+        feed._messages = _VisualQueue(maxsize=3)
+        feed._process = SimpleNamespace(poll=lambda: None)
+        feed.publish_voice_ready()
+        feed.publish_voice_control_result("mic-1", True, "recording", "started")
+        feed.publish("idle")
+        feed.publish("recording")
+        rows = [json.loads(feed._messages.get_nowait()) for _ in range(3)]
+        self.assertEqual([row["type"] for row in rows],
+                         ["voice.ready", "voice.control.result", "voice.phase"])
+        self.assertEqual(rows[-1]["payload"]["phase"], "recording")
 
     def test_results_are_bounded_and_never_contain_audio_or_text(self):
         feed = VisualVoiceFeed.__new__(VisualVoiceFeed)
