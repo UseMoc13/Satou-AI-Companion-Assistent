@@ -1,3 +1,9 @@
+## C16-PC-G3 accepted read-only capability inventory (2026-11-26)
+
+Owner Windows: 16/16 G3 mock tests pass; G2 regression 16/16 pass. One-time consented Notepad inventory returned `read_only_ok`, 1 window, 86 refs, 95 nodes, 1 text role, 2 SetValue actions and 82 Click actions. These are **counts**, not verified edit-target identities or authorization for input. Earlier G1/C16-1/S16/.NET/smoke results are carry-forward, not retested in this G3 log. Production Capri UI, mic, cloud and gesture remain unchanged. Preserve earlier G2 checkpoint and new G3 checkpoint once recorded.
+
+---
+
 ## C16-PC-G3 preservation boundary — local Notepad capability preflight (2026-11-26)
 
 G3 adds optional manual `satou/control/agent_desktop_preflight_c16.py`, **read-only**, requiring active PC mode + PC lease + one open Notepad window and exact `SETUJU`; returns only count metadata of UIA roles/actions. Does not invoke `click`, `type`, `set-value`, screenshot, camera, model, Chat/All Chat, Mic, VoiceEngine, or avatar routines. Added 16 isolated mock tests; **owner Windows G3 QA pending**. G2 accepted recovery point: `checkpoint/c16-pc-g2-readonly-qa-20261126`; G1 accepted earlier. No user content may enter cloud due to S16 privacy. Preserve existing C6 UI, voice and Supertonic cache without modification. See [G3 guide](C16_PC_G3_NOTEPAD_CAPABILITIES.md).
