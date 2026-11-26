@@ -1,0 +1,71 @@
+# Capri regression baseline — preserve features before every new branch
+
+**Established:** 2026-11-26, C16-1 integration audit.  
+**Purpose:** durable inventory and recovery guide so later AI/provider work does not silently remove existing Capri features. This is a source/documentation baseline, **not** a claim that every item has passed live Windows QA.
+
+## Version lineage and recovery anchors
+
+| Stable checkpoint | Branch / reference | Evidence & meaning |
+| --- | --- | --- |
+| Earlier accepted Capri confirmation UI | `feature/s15-c6-8-3-compact-actions-quick-correction` | Owner accepted compact four buttons / bubble and Quick Input path in C6.8.3 visual feedback; noisy STT not accepted as solved |
+| Spoken review | `feature/s15-c6-10-capri-spoken-review-bubble` | Natural local Supertonic confirmation restored with cancellation; owner later reported functioning audio |
+| Audio-template cache | `feature/s15-c6-12-capri-confirmation-audio-cache` | 29 default Capri confirmation variants; prior Windows 9/9 cache + 6/6 spoken review, MISS 14.75s vs HIT 3.42s reported in project history |
+| Dock/avatar z-order | `feature/s15-c6-13-dock-seat-overlay-precedence` | Seated Capri should remain in front of own dock, confirmation panel may overlap dock; prior visual feedback favorable, .NET build/smoke/visual signoff for exact change not established |
+| S16 model/provider experiments | `feature/s16-a9-local-qwen-persona-qa` | Owner **92/92** S16 A1–A9 Python tests; Satou manually tested local Qwen. **Not** proof that Capri cloud/desktop runtime is ready |
+| Current safe audit branch | `feature/c16-1-capri-runtime-chat-audit` | Audit only: no production Chat/Mic/provider/GUI behavior change; owner native tests pending |
+
+Git branches and these docs are checkpoints, **not a backup of untracked user data**. Keep local workspace, `.env`, voice packs/assets and backups separately.
+
+## Protected features by surface
+
+| Area | Contract to preserve | Source / existing checkpoint |
+| --- | --- | --- |
+| Capri avatar | Gravity and float/seat/window-follow behavior, Sprite animations, idle glitch, right/left facing, dock/hover topmost and visual occlusion policy; no spontaneous physics reset during chat | `AvatarForm.cs`, `CompanionScenePolicy`; S15 C6.13 |
+| Capri appearance | Capri Night City dock and menu; Satou modern dark Settings styling remains distinct. Do not mix personality-exclusive settings or expose removed legacy settings | Existing Settings/dock implementation; owner's visual feedback |
+| Chat | Compact chat composer, pending request IDs, response streaming, controlled display, user opened full Chat, scroll/draft/reposition preservation | `ChatPanel.cs` |
+| All Chat | All Chat shares ChatPanel's **single** history/request state; no duplicate model calls; user-opened All Chat takes precedence over bubble | `ChatPanel.cs`; C5.7/C6 |
+| Bubble | CapriAnswerBox is a passive answer presentation surface; don't create second response/approval authority or overwrite history; left/right/top positioning as available | `CapriAnswerBox.cs`, `AvatarForm.cs`; C5.7/C6.8.3 |
+| Quick Input | Short right-click mini-composer works for ordinary typed Chat; its `Ketik Ulang` voice correction mode must **not** call `chat.submit`; preserve unsent drafts | `CapriQuickComposer.cs`; C6.8.3 |
+| Voice recorder | F9 and GUI Mic share **one authoritative Python recorder**; phase-gated mic toggle, no duplicate rapid clicks; manual Mic default unless experimental toggle explicitly enabled | `VoiceEngine` `satou/voice/engine.py`, `CapriMicControlPolicy`; C6.7.4 |
+| Voice confirmation | Natural prompt visible in same Capri bubble; four compact Night City buttons only (**Bicara Lagi / Ketik Ulang / Benar / Batal**); F7/F8/F9/ESC work; transcript edit requires owner validation and final Benar | `CapriVoiceConfirmationPopup.cs`, `AvatarForm.cs`, VoiceEngine; C6.8.3 / C6.10 |
+| Confirmed voice answer | Accepted voice response streams into existing bubble, not forced Chat/All Chat open; private transcript not silently approved | `guiMicBubblePending`, `guiMicQuestionAccepted` and `CapriAnswerChanged` |
+| Mic silent/noise handling | No fixed 8-second cutoff while speech is ongoing; speech-aware inactivity stop, cancellation, noisy input and manual stop must be audited | `satou/voice/mic_silence_policy.py`; previous owner reports showed regressions; **not declared resolved** |
+| Supertonic | Keep separate voice presets Satou/Capri, TTS cancellation and progressive playback behavior; don't overlap review and answer speech | `satou/voice/tts.py`, `satou/voice/supertonic_backend.py` |
+| Cached confirmation audio | 29 default Capri spoken templates; persistent cache **only** for fixed phrases; dynamic Whisper text is transient and never cached as reusable WAV; cache corruption fallback and cancel safety | `satou/voice/confirmation_cache.py`, `audio_cache_store.py`; C6.12 |
+| Tool permissions | Tool previews require existing local authority and explicit user approval; no model output, bubble or voice transcript grants tool permissions | `satou/desktop_bridge/voice_feed.py` / `VoiceEngine`; S16 A2 guard |
+| Provider privacy | Capri typed Chat, voice, screens, files, memories and tools remain local under S16 synthetic-only contract; no real private text to Groq; no implicit API-key activation | `satou/core/provider_privacy_contract_s16.py`, S16 A2–A4 |
+| Memory/personality | Capri character identity/personality separate from Satou and from speculative/perception memories; preserve user confirmation and humanized interaction | `satou/core/characters.py` and existing memory implementation |
+| User local files | Preserve `.env`, two `.env.backup*`, voice assets, manifests, benchmarks, scripts and workspaces; never mass-stage, reset or clean | Owner Windows Git status |
+
+## Minimum regression matrix (repeat after changing runtime, provider, voice or GUI)
+
+1. **Python policy/bridge:** `python -m unittest discover -s tests -p "test_s16_a*.py" -v` (owner's baseline: 92/92 on A9); `python -m unittest discover -s tests -p "test_c16_1_capri_integration_audit.py" -v` (target 9/9).
+2. **Capri voice/audio:** `python -m unittest discover -s tests -p "test_s15_c6_12_confirmation_audio_cache.py" -v`; `python -m unittest discover -s tests -p "test_s15_c6_10_capri_spoken_review.py" -v`; `python -m unittest discover -s tests -p "test_s15_c6_8_voice_confirmation_popup.py" -v`.
+3. **Native Windows UI:** `dotnet build apps/satou-desktop/Satou.Desktop.csproj` and `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`.
+4. **Live Capri session:** `python main.py --voice --avatar --character capri`. Test manual/confirmed mic, noise/silence, repair correction, bubble, Chat/All Chat, hover/dock seating, voice overlap/cancel, and settings save. Never infer success from Python unit tests.
+5. **Privacy/rollback:** Simulate a failure/rejected request: no cloud call, duplicate request, hidden memory write, shadow tool request, stuck mic, duplicate audio or destroyed local draft.
+
+## Known acceptance gaps — do not silently mark fixed
+
+- C6.13 real dock/avatar foreground and confirmation popup geometry across monitors still need explicit Windows .NET and screenshot acceptance.
+- Speech-aware Mic noise/8-second cancellation had owner-reported regressions. Subsequent patches may exist, but **no acceptance log proving this issue is fully resolved is included in this C16-1 checkpoint**.
+- S16 Groq Cloud is **synthetic-only**. Capri cloud natural chatting and automatic Qwen fallback are not active or approved.
+- Owner's S16 A9 **92/92** refers to Python local tests/terminal chat, **not** Capri visual/device full regression.
+- A new source marker audit passing means source structure is still present; behavior and privacy must be verified separately.
+
+## Required documentation with every future Capri implementation
+
+Update `docs/PROJECT_STATUS.md` and link a dedicated milestone document recording: (a) originating branch/commit; (b) **what changed vs unchanged**; (c) evidence for root cause and accepted behavior; (d) actual tests user ran vs still pending; (e) source privacy and tool permission impact; (f) safe rollback branch; (g) state of all protected features above. Do not delete older milestone documents merely because the implementation evolved. If a feature appears missing, compare this inventory and prior checkpoint before coding a replacement.
+
+## Safe Git recovery
+
+Stop the Python/desktop process before switching, then inspect:
+
+```powershell
+git status --short --branch
+git branch --show-current
+git log -1 --oneline
+git fetch origin
+```
+
+Switch only if no tracked user modifications would be lost. To inspect old code without switching, use `git show origin/feature/s15-c6-13-dock-seat-overlay-precedence:apps/satou-desktop/AvatarForm.cs` or `git diff origin/feature/s15-c6-13-dock-seat-overlay-precedence -- apps/satou-desktop/AvatarForm.cs`. To return to a safe existing branch without destructive cleanup, use `git switch feature/s16-a9-local-qwen-persona-qa` if it exists locally, or `git switch --track origin/feature/s16-a9-local-qwen-persona-qa`. Do not overwrite untracked private files. Inspect any needed audio cache under `workspace/audio_cache/confirmation/capri/` before deleting anything.
