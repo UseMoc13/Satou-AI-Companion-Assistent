@@ -101,3 +101,10 @@ Only after separate explicit approval and safe dummy Windows app testing, try a 
 Preserve C16-1 source routing, Chat/All Chat owner, F9/F8 voice confirmation, Supertonic cache, Capri overlay/avatar position, legacy privacy guard and prior C6 milestones. Do not change `.env`, personal workspace, or untracked files. Do not run `git clean`, `git reset --hard`, or `git add -A` on owner's working tree. Parent reference: `feature/c16-1-capri-runtime-chat-audit`. Track each P stage in `docs/PROJECT_STATUS.md` and `docs/CAPRI_FEATURE_REGRESSION_BASELINE.md`.
 
 **Status (owner Windows QA 2026-11-26):** P0/P1a automated checks accepted: P1a **11/11 passed**, C16-1 **8 passed / 1 symlink skipped**, S16 **92/92 passed**, .NET build success (pre-existing CS0649), Desktop Smoke **625/0**. P1b/P2/P3/P4/P5 not implemented on this branch; manual GUI/voice/camera acceptance pending. Use the verified G1 checkpoint as rollback origin; do not merge experimental P1b code into it.
+
+
+## Progress checkpoint — 2026-11-26
+
+**G1 owner automated Windows QA accepted** and documented: 11/11 new tests, C16-1 8 passed + 1 symlink skipped, 92/92 S16, .NET success with old CS0649 and desktop smoke 625/0. Recovery: `checkpoint/c16-pc-g1-qa-20261126`.
+
+**G2 implementation opened:** `feature/c16-pc-g2-agent-desktop-observe`, optional Notepad-only read-only Agent Desktop CLI observer, exactly 14 new offline mock tests, per-command manual consent, no text/title leakage. See [G2 documentation](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md). G2 Windows execution / native Agent Desktop compatibility **pending**. Do not mark P1b completed or enable GUI actions before real acceptance.
