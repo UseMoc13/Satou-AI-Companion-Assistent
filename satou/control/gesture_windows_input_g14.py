@@ -75,8 +75,12 @@ class GestureWindowsCursor(FingerWindowsCursor):
     def release_left(self) -> bool:
         if not self._held:
             return True
-        self._held = False
-        return self._up_only()
+        if self._up_only():
+            self._held = False
+            return True
+        # Keep the held marker so final cleanup can retry UP only; never
+        # inject DOWN again. If OS input is blocked, report failure.
+        return False
 
     def _single_click(self, down: int, up: int) -> bool:
         if self._held:
