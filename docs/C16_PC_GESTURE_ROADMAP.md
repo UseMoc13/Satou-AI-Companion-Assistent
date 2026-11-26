@@ -46,7 +46,7 @@ No direct Agent Desktop <-> MediaPipe integration is required. The mode controll
 
 ## P1a implementation on current branch
 
-- `satou/control/exclusive_modes_c16.py` is **pure state only**. `request()` returns `STOP_OLD` or `START_NEW` but never drives the hardware. `acknowledge_stopped()` must only be called by a future adapter after confirming stop and releasing any held inputs. Any pending transition revokes issued leases immediately. `fail_closed()` requests stop; it **does not physically stop a runaway external process**. Future integration MUST implement actual process stop, input release and watchdog separately.
+- `satou/control/exclusive_modes_c16.py` is **pure state only**, designed for one serialized owner event loop; it has no thread lock. A future multi-thread runtime must serialize transition calls through the controller owner rather than using it concurrently. `request()` returns `STOP_OLD` or `START_NEW` but never drives the hardware. `acknowledge_stopped()` must only be called by a future adapter after confirming stop and releasing any held inputs. Any pending transition revokes issued leases immediately. `fail_closed()` requests stop; it **does not physically stop a runaway external process**. Future integration MUST implement actual process stop, input release and watchdog separately.
 - `satou/control/agent_desktop_probe_c16.py` only supports local `status` and `version`. No window titles/clipboard/snapshots, no `click`, no installed binary requirement, no auto-invoke. Output has bounded status categories only, no raw details. No use from Capri UI yet.
 - No `npm install`, UI changes, MCP session, camera launch, or Groq/Gemini API call has been performed by this stage.
 
