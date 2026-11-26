@@ -78,3 +78,21 @@ def review_display_text(message: str, transcript: str) -> str:
     # C6.8.2: Capri's existing bubble displays the latest paragraph only.
     # Keep the question and full recognized words in one paragraph.
     return message + "  “" + transcript + "”"
+
+
+def review_spoken_text(message: str, transcript: str) -> str:
+    """Bounded local speech matching Capri's *natural* confirmation bubble.
+
+    Never voice keyboard shortcuts, nor a partial/truncated Whisper guess.
+    Longer/garbled transcript stays in the bubble for human review; spoken
+    text only invites the user to check it. No model/tool calls.
+    """
+    spoken = " ".join(message.split()).strip()
+    if not spoken:
+        return ""
+    if transcript and len(transcript) <= 90 and all(
+            char.isprintable() for char in transcript):
+        return spoken + " Aku dengar: " + " ".join(transcript.split()) + "."
+    if transcript:
+        return spoken + " Cek teks yang muncul di bubble, ya."
+    return spoken
