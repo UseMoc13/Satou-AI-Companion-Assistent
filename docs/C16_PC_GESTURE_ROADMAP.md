@@ -127,3 +127,8 @@ Follow-up after PC-specific lease authorization correction: owner Windows G2 **1
 ### G3 Notepad semantic preflight opened (2026-11-26)
 
 G2 read-only owner acceptance saved as `checkpoint/c16-pc-g2-readonly-qa-20261126`. G3 branch `feature/c16-pc-g3-notepad-action-preflight` adds scoped local capability census + **16 mock tests**, to learn whether Notepad exposes `SetValue` or `Click` actions before permitting any input. This is NOT a mouse/keyboard executor; owner Windows QA pending. [G3 instructions](C16_PC_G3_NOTEPAD_CAPABILITIES.md).
+
+
+### G3 owner Windows QA accepted (2026-11-26; read-only)
+
+G3 `test_c16_pc_g3_notepad_preflight.py` **16/16**, G2 regression **16/16**. Single manually authorized Notepad observation: 1 window, **86 refs, 95 nodes, 1 text role, 2 SetValue, 82 Click**. G3 read-only capability enumeration accepted. **No edit action yet**; do not infer 2 SetValue actions are safe Notepad document targets. Preserve checkpoint and start G4 on a separate branch only after action target review.
