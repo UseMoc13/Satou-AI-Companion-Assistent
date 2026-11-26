@@ -2,10 +2,11 @@
 
 ONE explicitly approved LOCAL session only. No camera, Win32, networking,
 screen reading, files, cloud or OS input imports in this module.
-Only: FIST -> hold left for drag, THUMB+INDEX -> single left click,
-PEACE -> single right click. All other VISIBLE hand poses MOVE the cursor
-only. Missing/invalid hands stop movement; uncertain poses never arm actions.
-Stable cursor-only pose rearming prevents immediate repeated actions.
+FIST -> hold LEFT for drag, THUMB+INDEX -> hold LEFT, PEACE -> hold RIGHT.
+OPEN PALM stops movement and releases buttons; other VISIBLE poses move
+the cursor only. Missing/invalid hands freeze, uncertain poses cannot arm
+actions. Per-pose dwell and cursor-only neutral rearming prevent surprise
+button presses. A held button is released on all exit/stop paths.
 """
 from __future__ import annotations
 
@@ -37,7 +38,10 @@ ACTION_COOLDOWN_MS = 1400
 MAX_ACTIONS = 12
 MAX_DRAGS = 4
 DEADZONE = 0.004
-PALM_MOTION_DEADZONE = 0.012  # suppress small wrist/palm tracking jitter
+PALM_MOTION_DEADZONE = 0.007  # G14.2: smaller threshold for smoother palm travel
+SMOOTH_ALPHA_MIN = 0.28
+SMOOTH_ALPHA_MAX = 0.78
+MAX_HOLD_MS = 15000  # hard failsafe, never leave a synthetic button held
 
 
 @dataclass(frozen=True)
@@ -89,6 +93,9 @@ class ThreeGestureGate:
         self.pose = "MOVE"
         self.pose_since = None
         self.point = None
+        self.filtered_point = None
+        self.hold_since = None
+        self.hold_button = None
         self.last_motion_ts = None
         self.action_done = False
         self.pose_authorized = False
@@ -111,13 +118,17 @@ class ThreeGestureGate:
             self.right_clicks, self.drags, self.pose)
 
     def _release(self):
-        if self.drag_held:
-            # Never retry DOWN. If UP fails, retain the held marker so a
-            # subsequent finally cleanup can retry UP-only (bounded calls).
+        if self.hold_button is not None or self.drag_held:
+            # Never retry DOWN. On failed UP retain the held marker so
+            # shutdown can retry UP only. A synthetic RIGHT hold has the
+            # same safety and cleanup contract as a LEFT drag.
+            name = "release_right" if self.hold_button == "RIGHT" else "release_left"
             try:
-                released = self.cursor.release_left() is True
+                released = getattr(self.cursor, name)() is True
                 if released:
                     self.drag_held = False
+                    self.hold_button = None
+                    self.hold_since = None
                 return released
             except (OSError, TypeError, ValueError, AttributeError):
                 return False
@@ -129,6 +140,7 @@ class ThreeGestureGate:
         self.ready = False
         self.pose_authorized = False
         self.point = None
+        self.filtered_point = None
         return self._release()
 
     def _halt(self, reason):
@@ -158,22 +170,34 @@ class ThreeGestureGate:
             return "gesture_input_failed"
         return None
 
+    def _reset_motion(self):
+        self.point = None
+        self.filtered_point = None
+
     def _move(self, current: tuple[float, float], timestamp_ms: int,
               *, palm_mode: bool = False):
-        if self.point is None:
+        if self.point is None or self.filtered_point is None:
             self.point = current
+            self.filtered_point = current
             return None
-        dx_n = current[0] - self.point[0]
-        dy_n = current[1] - self.point[1]
+        # G14.2 adaptive exponential smoothing. Use hand coordinates
+        # BEFORE screen scaling to remove landmark jitter without huge
+        # 40px stair-steps; speed is still bounded by max_step per axis.
+        last = self.filtered_point
+        speed = math.hypot(current[0] - last[0], current[1] - last[1])
+        alpha = max(SMOOTH_ALPHA_MIN, min(
+            SMOOTH_ALPHA_MAX, SMOOTH_ALPHA_MIN + speed * 4.0))
+        smooth = (last[0] + alpha * (current[0] - last[0]),
+                  last[1] + alpha * (current[1] - last[1]))
+        self.filtered_point = smooth
+        dx_n = smooth[0] - self.point[0]
+        dy_n = smooth[1] - self.point[1]
         zone = PALM_MOTION_DEADZONE if palm_mode else DEADZONE
         if abs(dx_n) < zone and abs(dy_n) < zone:
-            # For palm-only movement, keep the stable reference so a slow
-            # deliberate displacement accumulates. Oscillating fingertip
-            # jitter remains inside the deadzone without cursor drift.
-            if not palm_mode:
-                self.point = current
+            # Keep accepted reference fixed: deliberate slow movement
+            # accumulates; small alternating jitter remains filtered.
             return None
-        self.point = current
+        self.point = smooth
         dx = max(-self.max_step, min(
             self.max_step, round(dx_n * self.bounds.width * self.gain)))
         dy = max(-self.max_step, min(
@@ -225,7 +249,8 @@ class ThreeGestureGate:
             if gap > MAX_FRAME_GAP_MS:
                 if not self._release():
                     return self._halt("drag_release_failed")
-                self.pose, self.point, self.ready = "NEUTRAL", None, False
+                self.pose, self.ready = "NEUTRAL", False
+                self._reset_motion()
                 self.pose_authorized = False
                 self.neutral_since = None
                 return self._result("paused", "tracking_gap")
@@ -240,9 +265,15 @@ class ThreeGestureGate:
             if pt is None:
                 label = "NO_HAND"
 
-            if label in ("MOVE", "NO_HAND"):
-                # Other visible poses always control cursor position only.
-                # On missing tracking release drag and freeze the cursor.
+            if (isinstance(pattern, FingerPattern)
+                    and pattern.states == (True, True, True, True, True)
+                    and palm is not None):
+                label = "OPEN_PALM"
+
+            if label in ("MOVE", "NO_HAND", "OPEN_PALM"):
+                # Other visible poses move cursor only. A fully open palm
+                # deliberately freezes cursor. All nonaction poses release
+                # any held synthetic mouse button immediately.
                 if not self._release():
                     return self._halt("drag_release_failed")
                 previous_pose = self.pose
@@ -251,12 +282,17 @@ class ThreeGestureGate:
                 self.action_done = False
                 self.pose_authorized = False
                 if label == "NO_HAND":
-                    self.point = None
+                    self._reset_motion()
                     self.ready = False
                     self.neutral_since = None
                     return self._result("paused", "no_hand_no_interaction")
+                if label == "OPEN_PALM":
+                    self._reset_motion()
+                    self.ready = False
+                    self.neutral_since = None
+                    return self._result("paused", "open_palm_cursor_frozen")
                 if previous_pose != "MOVE":
-                    self.point = None  # avoid jumping when returning from drag
+                    self._reset_motion()  # avoid jumps on gesture change
                     self.ready = False
                     self.neutral_since = timestamp_ms
                 # Only a continuously visible *certain* movement-only
@@ -279,7 +315,7 @@ class ThreeGestureGate:
                     return self._halt("drag_release_failed")
                 self.pose = label
                 self.pose_since = timestamp_ms
-                self.point = None
+                self._reset_motion()
                 self.last_motion_ts = timestamp_ms
                 self.action_done = False
                 self.pose_authorized = self.ready
@@ -295,20 +331,31 @@ class ThreeGestureGate:
             if timestamp_ms - self.pose_since < POSE_STABLE_MS:
                 return self._result("waiting", "pose_dwell")
 
-            # Action poses still move, but every OS mouse action requires
-            # its own stable dwell. Fist movement starts only after DOWN.
+            # Three action poses only, each with explicit arming and dwell.
+            # A sustained THUMB+INDEX / PEACE holds LEFT / RIGHT DOWN
+            # respectively; a fist holds LEFT DOWN for drag.
             if label == "DRAG":
-                if not self.drag_held:
+                if self.hold_button is None:
                     if (timestamp_ms - self.pose_since < DRAG_START_MS
                             or self.drags >= MAX_DRAGS):
                         return self._result("waiting", "drag_dwell_or_cap")
                     problem = self._checked_action("press_left")
                     if problem:
                         return self._halt(problem)
+                    self.hold_button = "LEFT"
+                    self.hold_since = timestamp_ms
                     self.drag_held = True
                     self.drags += 1
-                    self.point = pt
+                    self._reset_motion()
                     return self._result("dragging", "drag_started")
+                if self.hold_button != "LEFT":
+                    return self._halt("conflicting_hold")
+                if (self.hold_since is not None
+                        and timestamp_ms - self.hold_since >= MAX_HOLD_MS):
+                    if not self._release():
+                        return self._halt("drag_release_failed")
+                    self.pose_authorized = False
+                    return self._result("paused", "hold_safety_limit")
                 problem = self._move(pt, timestamp_ms)
                 if problem:
                     return self._halt(problem)
@@ -317,27 +364,41 @@ class ThreeGestureGate:
             problem = self._move(pt, timestamp_ms)
             if problem:
                 return self._halt(problem)
+            if self.hold_button is not None:
+                if (self.hold_since is not None
+                        and timestamp_ms - self.hold_since >= MAX_HOLD_MS):
+                    if not self._release():
+                        return self._halt("click_release_failed")
+                    self.pose_authorized = False
+                    self.action_done = True
+                    return self._result("paused", "hold_safety_limit")
+                return self._result("holding", "left_hold" if
+                                    self.hold_button == "LEFT"
+                                    else "right_hold")
             if self.action_done:
-                return self._result("moving", "action_already_sent")
+                return self._result("paused", "requires_new_neutral")
             if (timestamp_ms - self.pose_since < CLICK_POSE_MS or
                     timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS or
                     self.left_clicks + self.right_clicks >= MAX_ACTIONS or
                     (self.last_action_ts is not None and
                      timestamp_ms - self.last_action_ts < ACTION_COOLDOWN_MS)):
-                return self._result("moving", "hover_before_click")
+                return self._result("moving", "hover_before_hold")
 
-            method = ("click_left" if label == "LEFT_CLICK"
-                      else "click_right")
+            side = "LEFT" if label == "LEFT_CLICK" else "RIGHT"
+            method = "press_left" if side == "LEFT" else "press_right"
             problem = self._checked_action(method)
             if problem:
                 return self._halt(problem)
+            self.hold_button = side
+            self.hold_since = timestamp_ms
+            self.drag_held = side == "LEFT"
             self.action_done = True
             self.last_action_ts = timestamp_ms
-            if label == "LEFT_CLICK":
+            if side == "LEFT":
                 self.left_clicks += 1
             else:
                 self.right_clicks += 1
-            return self._result("clicked", "left_click" if label == "LEFT_CLICK"
-                                else "right_click")
+            return self._result("holding", "left_hold_started" if side == "LEFT"
+                                else "right_hold_started")
         except (OSError, ValueError, TypeError, AttributeError):
             return self._halt("gesture_backend_failed")
