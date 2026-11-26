@@ -682,8 +682,12 @@ Verify(CapriMicControlPolicy.CanRequest(true, true, false, false, false, "idle")
        !CapriMicControlPolicy.CanRequest(true, true, false, false, false, "confirming") &&
        !CapriMicControlPolicy.CanRequest(true, true, false, false, false, "processing") &&
        !CapriMicControlPolicy.CanRequest(true, true, false, false, false, "speaking") &&
-       CapriMicControlPolicy.PendingTimeoutMilliseconds == 5000,
-       "C6.5 mic toggle is gated by ready Capri/idle-or-recording phase and in-flight guard");
+       CapriMicControlPolicy.PendingTimeoutMilliseconds == 5000 &&
+       CapriMicControlPolicy.MinToggleIntervalMilliseconds == 650 &&
+       CapriMicControlPolicy.IsRapidRepeat(1590, 1000) &&
+       !CapriMicControlPolicy.IsRapidRepeat(1650, 1000) &&
+       !CapriMicControlPolicy.IsRapidRepeat(250, 0),
+       "C6.5 mic toggle is gated by phase and rapid-click guard");
 
 // Avatar V1: deterministic no-window/no-image physics checks.
 // Mouse-down suspension must be reversible even for a zero-pixel click.
