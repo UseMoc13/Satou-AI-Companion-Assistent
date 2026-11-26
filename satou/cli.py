@@ -84,6 +84,11 @@ def handle_command(command: str, ai: Assistant) -> bool:
         for line in safe_inference_report(run_local_inference(s.ollama_url)):
             print(line)
         return True
+    # A7: explicit, opt-in local Qwen sandbox; no production chat, tools,
+    # memory retrieval or Groq routing. Never promoted from ordinary text.
+    from satou.core.local_qwen_chat_sandbox_s16 import handle_sandbox_command
+    if handle_sandbox_command(command, ai):
+        return True
     if command in {'/quit', '/exit'}:
         return False
     if not getattr(s, "assistant_enabled", True):
@@ -102,6 +107,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /s16-runtime-audit (status adaptor mock A4, tanpa aktivasi),')
         print('         /s16-local-check (GET daftar model Ollama lokal, read-only),')
         print('         /s16-local-inference (1 uji Qwen lokal, prompt sintetis),')
+        print('         /s16-qwen [on|off|status|say TEKS] (sandbox lokal, RAM saja),')
         print('         /groq-style [A|B|C|status] (opt-in Groq personality A/B test),')
         print('         /groq-intent status (opt-in privacy/intent diagnostics only),')
         print('         /groq-concept [on|off|status], /groq-concept flex [on|off|status],')
