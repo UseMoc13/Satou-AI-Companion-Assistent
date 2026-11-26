@@ -133,9 +133,14 @@ class VoiceEngine:
             raise RuntimeError("Install requirements-voice.txt terlebih dahulu") from exc
         self._chunks = []
         self._frames = 0
-        if self._gui_mic_capture:
+        if (self._gui_mic_capture and
+                getattr(self.settings, "mic_auto_stop_experimental", False)):
             from satou.voice.mic_silence_policy import MicSilencePolicy
             self._mic_silence_policy = MicSilencePolicy(time.monotonic())
+        else:
+            # Manual GUI Mic still uses the SAME F9 recorder and submit path.
+            # No automatic discard/verify/stop can interrupt a long sentence.
+            self._mic_silence_policy = None
         else:
             self._mic_silence_policy = None
         selected = getattr(self.settings, "mic_device", "")
