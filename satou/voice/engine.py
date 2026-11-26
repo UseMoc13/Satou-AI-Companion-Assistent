@@ -68,6 +68,7 @@ class VoiceEngine:
         self._worker: threading.Thread | None = None
         self._pressed: set[str] = set()
         self._pending_transcript: str | None = None
+        self._gui_confirmation_id: str | None = None
         self._pending_correction = None
         self._last_stt_score: float | None = None
         self._last_stt_language_uncertain: bool = False
@@ -316,6 +317,9 @@ class VoiceEngine:
                 return
             if not transcript:
                 print("[Satou] Ucapan tidak terdeteksi.")
+                if (confirmed_text is None and self._visual_feed is not None
+                        and getattr(self.settings, "voice_confirmation", True)):
+                    self.events.put(("confirm_required", ""))
                 return
             print(f"\nKamu (mic) > {transcript}" if confirmed_text is None
                   else f"\nKamu (confirmed) > {transcript}")
@@ -1622,6 +1626,37 @@ class VoiceEngine:
             feed.publish_voice_control_result(ident, True,
                                               self.phase.value, reason)
             return True
+        if action == "gui_voice_confirmation":
+            if not isinstance(payload, tuple) or len(payload) != 4:
+                return True
+            ident, command, text, feed = payload
+            if (feed is not self._visual_feed or
+                    self.phase != VoicePhase.CONFIRMING or
+                    ident != self._gui_confirmation_id or
+                    not getattr(self.settings, "voice_confirmation", True) or
+                    getattr(self.settings, "character_id", "") != "capri" or
+                    self._terminal_editing):
+                return True
+            if command == "retry":
+                self._gui_confirmation_id = None
+                self._gui_mic_capture = True
+                return self._handle("f9")
+            if command == "accept":
+                if self._pending_transcript:
+                    self._gui_confirmation_id = None
+                    return self._handle("f8")
+                return True
+            if command == "edit":
+                from satou.voice.transcript_editor import validate_edited_transcript
+                validated = validate_edited_transcript(text)
+                if validated is not None:
+                    self._stop_confirmation_audio()
+                    self._pending_transcript = validated
+                    self._pending_correction = None
+                    self._visual("publish_voice_text", "voice.preview",
+                                 "voice-preview", validated)
+                return True
+            return True
         if action == "gui_tool_prepare":
             self._prepare_gui_tool(payload)
             return True
@@ -1771,7 +1806,10 @@ class VoiceEngine:
                 from satou.voice.contextual_corrector import CorrectionProposal, proposal_prompt
                 if isinstance(payload, CorrectionProposal):
                     self._pending_transcript = payload.proposed
+                    self._gui_confirmation_id = "confirm-" + __import__("uuid").uuid4().hex
                     self._visual("publish_voice_text", "voice.preview", "voice-preview", payload.proposed)
+                    self._visual("publish_voice_confirmation", self._gui_confirmation_id,
+                                 self._pending_transcript)
                     self._pending_correction = payload
                     self.phase = VoicePhase.CONFIRMING
                     self._confirmation_prompt_started = time.perf_counter()
@@ -1782,7 +1820,10 @@ class VoiceEngine:
                 from satou.voice.confirmation import confirmation_prompt
                 self._pending_correction = None
                 self._pending_transcript = str(payload)
+                self._gui_confirmation_id = "confirm-" + __import__("uuid").uuid4().hex
                 self._visual("publish_voice_text", "voice.preview", "voice-preview", self._pending_transcript)
+                self._visual("publish_voice_confirmation", self._gui_confirmation_id,
+                             self._pending_transcript)
                 self.phase = VoicePhase.CONFIRMING
                 self._confirmation_prompt_started = time.perf_counter()
                 print("[Satou] " + confirmation_prompt(self._pending_transcript))
@@ -1833,6 +1874,7 @@ class VoiceEngine:
                     print("[Satou] Koreksi dibatalkan; transkrip lama tetap ada.")
         elif action == "f8":
             if self.phase == VoicePhase.CONFIRMING and self._pending_transcript:
+                self._gui_confirmation_id = None
                 confirmed = self._pending_transcript
                 proposal = self._pending_correction
                 if (getattr(self.settings, "voice_intent_clarity_guard_enabled", False)
@@ -1868,6 +1910,7 @@ class VoiceEngine:
                 print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
         elif action == "f9":
             if self.phase == VoicePhase.CONFIRMING:
+                self._gui_confirmation_id = None
                 self._confirmation_prompt_started = None
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
@@ -1881,6 +1924,7 @@ class VoiceEngine:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
             if self.phase == VoicePhase.CONFIRMING:
+                self._gui_confirmation_id = None
                 self._confirmation_prompt_started = None
                 self._stop_confirmation_audio()
                 self._pending_transcript = None
