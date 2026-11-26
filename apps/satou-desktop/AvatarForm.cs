@@ -4528,6 +4528,8 @@ public sealed class AvatarForm : Form
                             if (packetType is "chat.result" or "chat.error")
                                 productivityWorkspace?.ApplyChatResult(
                                     requestId, response, packetType == "chat.error");
+                            if (packetType == "voice.preview")
+                                capriVoiceConfirmation?.AcknowledgeEdit(response);
                             if (chatPanel == null) return;
                             switch (packetType)
                             {
