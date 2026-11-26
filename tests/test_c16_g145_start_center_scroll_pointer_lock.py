@@ -4,7 +4,11 @@ No camera/Win32 activation. All runtime tests inject local fake devices.
 """
 from __future__ import annotations
 
+import ctypes
+import io
+from contextlib import redirect_stdout
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -17,8 +21,12 @@ from satou.control.gesture_session_center_g145 import approved_session_center
 from satou.control.gesture_three_modes_g14 import (
     SCROLL_EXIT_GRACE_MS, ThreeGestureGate,
 )
-from satou.control.gesture_runtime_g14 import run_g14
-from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
+from satou.control.gesture_runtime_g14 import (
+    APPROVAL, main as g145_main, run_g14,
+)
+from satou.control.gesture_windows_input_g14 import (
+    GestureWindowsCursor, _Input,
+)
 from test_c16_g14_three_gesture_desktop import (
     TestCursor as FakeCursor, TestCV, fake_mp_hand, pose,
 )
@@ -258,6 +266,41 @@ class CameraStartIntegrationTests(unittest.TestCase):
         self.assertEqual(out.moves, 0)
         self.assertEqual(self.cursor.downs, 0)
         self.assertEqual(self.cursor.right_downs, 0)
+
+
+class NewPermissionAndNativeWheelTests(unittest.TestCase):
+    def test_old_g144_consent_cannot_relocate_cursor(self):
+        self.assertEqual(APPROVAL, "IZINKAN KONTROL GESTUR DESKTOP G14.5")
+        with patch("builtins.input",
+                   return_value="IZINKAN KONTROL GESTUR DESKTOP G14.4"), \\
+             patch("satou.control.gesture_runtime_g14.run_with_input_lock"
+                   ) as locked, redirect_stdout(io.StringIO()):
+            self.assertEqual(g145_main(["--three-gesture-balanced"]), 1)
+        locked.assert_not_called()
+
+    def test_native_wheel_packets_only_dx_dy_zero(self):
+        class WheelSink:
+            def __init__(self):
+                self.packets = []
+
+            def __call__(self, count, pointer, size):
+                mouse = ctypes.cast(pointer, ctypes.POINTER(_Input))[0].mi
+                self.packets.append((count, mouse.dx, mouse.dy,
+                                     mouse.dwFlags, mouse.mouseData))
+                return count
+
+        obj = object.__new__(GestureWindowsCursor)
+        sink = WheelSink()
+        obj._api = SimpleNamespace(SendInput=sink)
+        obj._held = False
+        obj._held_right = False
+        for direction in ("up", "down", "left", "right"):
+            self.assertTrue(obj.scroll_wheel(direction))
+        self.assertEqual(len(sink.packets), 4)
+        self.assertTrue(all(count == 1 and dx == 0 and dy == 0
+                            for count, dx, dy, flags, data in sink.packets))
+        self.assertEqual([v[3] for v in sink.packets],
+                         [0x0800, 0x0800, 0x1000, 0x1000])
 
 
 if __name__ == "__main__":
