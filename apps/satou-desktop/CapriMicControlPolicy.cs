@@ -8,7 +8,7 @@ internal static class CapriMicControlPolicy
         bool switchingCharacter, bool studioPending, bool pending,
         string? authoritativePhase) =>
         voiceReady && isCapri && !switchingCharacter && !studioPending &&
-        !pending && authoritativePhase is "idle" or "recording";
+        !pending && (authoritativePhase is "idle" or "recording");
 
     internal const int PendingTimeoutMilliseconds = 5000;
 }
