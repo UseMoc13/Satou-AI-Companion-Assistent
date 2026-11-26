@@ -40,78 +40,72 @@ internal static class CapriVoiceConfirmationPlacement
 internal sealed class CapriVoiceConfirmationPopup : Form
 {
     private readonly DockVisualStyle palette;
-    private readonly RichTextBox message;
     private readonly TextBox editor;
-    private readonly Label status;
     private readonly Button retry, edit, accept, cancel;
     private readonly Action<string, string> send;
+    private readonly Action<string> onTranscriptChanged;
     private string committed = "";
     private string? pendingEdit;
     private bool editing;
     internal string PendingId { get; private set; } = "";
     protected override bool ShowWithoutActivation => false;
 
-    internal CapriVoiceConfirmationPopup(string dockTheme, Action<string, string> onAction)
+    // Ordinary review contains exactly four vertical actions — no heading,
+    // transcript preview, status text, or menu panel. Text lives in the
+    // already accepted Capri speech bubble.
+    internal CapriVoiceConfirmationPopup(string dockTheme,
+        Action<string, string> onAction, Action<string> showTranscript)
     {
         send = onAction;
+        onTranscriptChanged = showTranscript;
         palette = DockVisualStyle.ForTheme(
             dockTheme is "capricorn" or "cyberchip" ? dockTheme : "capricorn");
-        Text = "Capri · Konfirmasi Suara";
+        Text = "Capri · Voice Actions";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         ShowInTaskbar = false;
         TopMost = true;
-        ClientSize = new Size(258, 344);
+        AutoScaleMode = AutoScaleMode.Dpi;
+        ClientSize = new Size(178, 170);
         BackColor = palette.ShellBase;
         ForeColor = palette.Text;
         Font = new Font("Segoe UI", 9f);
-        Padding = new Padding(13);
         DoubleBuffered = true;
-        var header = new Label {
-            Text = "CAPRI  /  VOICE CHECK", Location = new Point(16, 13),
-            Size = new Size(224, 23), ForeColor = palette.RailPrimary,
-            Font = new Font("Segoe UI", 9f, FontStyle.Bold)
-        };
-        // A natural dialogue message, not a separate transcript preview card.
-        // The entire utterance is readable by scrolling inside this borderless
-        // text area, so approval never depends on a silently truncated string.
-        message = new RichTextBox {
-            Location = new Point(15, 44), Size = new Size(228, 93),
-            ReadOnly = true, BorderStyle = BorderStyle.None,
-            BackColor = palette.ShellBase, ForeColor = palette.Text,
-            Font = new Font("Segoe UI", 9f), ScrollBars = RichTextBoxScrollBars.Vertical,
-            DetectUrls = false, TabStop = false, ShortcutsEnabled = false
-        };
-        editor = new TextBox {
-            Location = new Point(15, 44), Size = new Size(228, 93),
-            Visible = false, Multiline = true, ScrollBars = ScrollBars.Vertical,
-            MaxLength = 500, BackColor = palette.ShellShade,
-            ForeColor = palette.Text, BorderStyle = BorderStyle.FixedSingle
-        };
-        status = new Label {
-            Text = "Pilih satu tindakan di bawah.", Location = new Point(15, 144),
-            Size = new Size(228, 27), ForeColor = palette.RailSecondary,
-            Font = new Font("Segoe UI", 8f)
-        };
-        Button Make(string label, int y, bool caution = false)
+
+        Button Make(string title, int y, bool subdued = false)
         {
             var button = new Button {
-                Text = label, Location = new Point(15, y),
-                Size = new Size(228, 34), FlatStyle = FlatStyle.Flat,
-                BackColor = caution ? palette.ShellShade : palette.ButtonFill,
-                ForeColor = palette.Text, Font = new Font("Segoe UI", 9f),
-                Cursor = Cursors.Hand, UseVisualStyleBackColor = false
+                Text = title,
+                Location = new Point(8, y),
+                Size = new Size(162, 35),
+                FlatStyle = FlatStyle.Flat,
+                BackColor = subdued ? palette.ShellShade : palette.ButtonFill,
+                ForeColor = palette.Text,
+                Font = new Font("Segoe UI", 8.5f, FontStyle.Bold),
+                Cursor = Cursors.Hand, UseVisualStyleBackColor = false,
+                AccessibleName = title
             };
-            button.FlatAppearance.BorderColor =
-                caution ? palette.Border : palette.ButtonBorder;
             button.FlatAppearance.BorderSize = 1;
+            button.FlatAppearance.BorderColor =
+                subdued ? palette.Border : palette.ButtonBorder;
             button.FlatAppearance.MouseOverBackColor = palette.ButtonHover;
             return button;
         }
-        retry = Make("Bicara Lagi", 176);
-        edit = Make("Ketik Ulang", 214);
-        accept = Make("Benar", 252);
-        cancel = Make("Batal", 290, caution: true);
+
+        retry = Make("Bicara Lagi", 8);
+        edit = Make("Ketik Ulang", 48);
+        accept = Make("Benar", 88);
+        cancel = Make("Batal", 128, subdued: true);
+        // Only displayed during edit mode. Four buttons remain in place; the
+        // action panel grows temporarily instead of opening a second menu.
+        editor = new TextBox {
+            Multiline = true, ScrollBars = ScrollBars.Vertical,
+            MaxLength = 500, BorderStyle = BorderStyle.FixedSingle,
+            BackColor = palette.ShellShade, ForeColor = palette.Text,
+            Font = new Font("Segoe UI", 9f),
+            Location = new Point(8, 8), Size = new Size(162, 62),
+            Visible = false, AccessibleName = "Perbaiki transkrip suara"
+        };
         retry.Click += (_, _) => send("retry", "");
         cancel.Click += (_, _) => send("cancel", "");
         edit.Click += (_, _) =>
@@ -119,31 +113,31 @@ internal sealed class CapriVoiceConfirmationPopup : Form
             if (!editing)
             {
                 editing = true;
-                message.Visible = false;
                 editor.Text = committed;
                 editor.Visible = true;
+                ResizeForEdit(true);
                 editor.BringToFront();
                 editor.Focus();
                 editor.SelectAll();
                 edit.Text = "Simpan Teks";
-                status.Text = "Ubah teks, kemudian simpan.";
                 accept.Enabled = false;
                 return;
             }
-            var value = editor.Text.Trim();
-            if (string.IsNullOrWhiteSpace(value) || value.Length > 500)
+            string value = editor.Text.Trim();
+            if (value.Length == 0 || value.Length > 500)
             {
-                status.Text = "Isi teks yang benar terlebih dahulu.";
+                editor.Focus();
                 return;
             }
+            // Do not permit Benar until the Python owner echoes the accepted
+            // correction. Never implicitly approve the previous transcript.
             pendingEdit = value;
             editing = false;
             editor.Visible = false;
-            message.Visible = true;
+            ResizeForEdit(false);
             edit.Text = "Ketik Ulang";
             edit.Enabled = false;
             accept.Enabled = false;
-            status.Text = "Memeriksa koreksi...";
             send("edit", value);
         };
         accept.Click += (_, _) =>
@@ -151,22 +145,29 @@ internal sealed class CapriVoiceConfirmationPopup : Form
             if (!editing && pendingEdit == null && committed.Length > 0)
                 send("accept", "");
         };
-        Controls.AddRange(new Control[] {
-            header, message, editor, status, retry, edit, accept, cancel
-        });
+        Controls.AddRange(new Control[] { editor, retry, edit, accept, cancel });
         Paint += (_, e) =>
         {
-            using var rail = new Pen(palette.RailPrimary, 2f);
-            using var frame = new Pen(palette.ButtonBorder, 1f);
-            e.Graphics.DrawLine(rail, 9, 5, 63, 5);
-            e.Graphics.DrawLine(rail, 9, 5, 9, 28);
-            e.Graphics.DrawRectangle(frame, 1, 1, Width - 3, Height - 3);
-            e.Graphics.DrawLine(frame, 15, 169, Width - 15, 169);
+            using var border = new Pen(palette.ButtonBorder, 1f);
+            using var accent = new Pen(palette.RailPrimary, 2f);
+            e.Graphics.DrawRectangle(border, 1, 1, Width - 3, Height - 3);
+            e.Graphics.DrawLine(accent, 6, 4, 39, 4);
+            e.Graphics.DrawLine(accent, 6, 4, 6, 17);
         };
     }
 
-    internal void Present(string id, string transcript, string dialogue,
-        Rectangle avatar, Rectangle work, Rectangle bubble)
+    private void ResizeForEdit(bool expanded)
+    {
+        int offset = expanded ? 68 : 0;
+        ClientSize = new Size(178, 170 + offset);
+        retry.Top = 8 + offset;
+        edit.Top = 48 + offset;
+        accept.Top = 88 + offset;
+        cancel.Top = 128 + offset;
+    }
+
+    internal void Present(string id, string transcript, Rectangle avatar,
+        Rectangle work, Rectangle bubble)
     {
         if (PendingId != id)
         {
@@ -175,13 +176,7 @@ internal sealed class CapriVoiceConfirmationPopup : Form
             pendingEdit = null;
             editing = false;
             editor.Visible = false;
-            message.Visible = true;
-            message.Text = dialogue;
-            message.SelectionStart = 0;
-            message.ScrollToCaret();
-            status.Text = transcript.Length == 0
-                ? "Tak ada ucapan terdeteksi."
-                : "Pilih satu tindakan di bawah.";
+            ResizeForEdit(false);
             edit.Text = "Ketik Ulang";
             edit.Enabled = true;
             accept.Enabled = transcript.Length > 0;
@@ -195,12 +190,11 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         if (PendingId.Length == 0) return;
         if (pendingEdit == null)
         {
-            // Terminal F7 remains a supported fallback.
             if (!editing && text.Length > 0)
             {
                 committed = text;
-                message.Text = "Kalimat yang sudah dikoreksi:\n\n“" + text + "”";
                 accept.Enabled = true;
+                onTranscriptChanged(text);
             }
             return;
         }
@@ -209,10 +203,9 @@ internal sealed class CapriVoiceConfirmationPopup : Form
         if (normalized != text) return;
         committed = text;
         pendingEdit = null;
-        message.Text = "Oke, ini hasil koreksinya:\n\n“" + text + "”";
-        status.Text = "Tekan Benar untuk mengirim.";
         edit.Enabled = true;
         accept.Enabled = true;
+        onTranscriptChanged(text);
     }
 
     internal void Follow(Rectangle avatar, Rectangle work, Rectangle bubble)
