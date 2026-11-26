@@ -18,7 +18,7 @@ The C6.8.1 screenshot showed a large 'CAPRI / VOICE CHECK' window containing a t
   - **Ketik Ulang** → temporary textbox only while editing; the action becomes **Simpan Teks**, submits to Python for validation; corrected words are shown in Capri's bubble; Benar stays disabled until the validated echo arrives
   - **Benar** → original F8 confirmation (never tool authorization; disabled for empty transcript)
   - **Batal** → original ESC cancel
-- **Position:** prefers left/right of the visible sprite; if it would hit the bubble, selects an available side or below the bubble; if below is blocked by the dock, tries above the bubble. Clamps to monitor work area. Takes the existing bubble bounds and dock bounds without repositioning either.
+- **Position:** prefers left/right of the visible sprite; **if the preferred side hits the bubble, moves below the bubble first**, as requested. If the dock blocks below, tries above; another side is a final fallback. Clamps to monitor work area. Takes the existing bubble bounds and dock bounds without repositioning either.
 - **Lifecycle:** popup and bubble are dismissed when leaving `confirming`; old history answers do not replace an active review. F7/F8/F9/ESC terminal fallback remains available. Managed Capri popup still does not speak the long terminal confirmation script.
 
 ## Protected baseline
