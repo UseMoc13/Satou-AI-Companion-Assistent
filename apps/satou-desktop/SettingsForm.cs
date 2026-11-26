@@ -3912,6 +3912,12 @@ internal sealed class SettingsForm : Form
         }, current.ScrollUnits == 120 ? 0 : current.ScrollUnits == 360 ? 2 : 1);
         panel.Controls.Add(SettingRow("Jarak scroll",
             "Pengaruh horizontal bergantung dukungan aplikasi.", scrollAmount, 80));
+        var thumbZone = new NumericUpDown { Minimum = 80, Maximum = 120,
+            Increment = 5, Value = current.ThumbDeadzonePercent, Width = 110 };
+        DarkNative(thumbZone);
+        panel.Controls.Add(SettingRow("Deadzone jempol (%)",
+            "80–120%; 80 memperkecil area jempol terlipat di telapak.",
+            thumbZone, 80));
 
         CheckBox Toggle(string title, string description, bool enabled)
         {
@@ -3942,6 +3948,7 @@ internal sealed class SettingsForm : Form
             ScrollUnits: scrollAmount.SelectedIndex switch {
                 0 => 120, 2 => 360, _ => 240
             },
+            ThumbDeadzonePercent: (int)thumbZone.Value,
             LeftHoldEnabled: left.Checked,
             RightHoldEnabled: right.Checked,
             ScrollEnabled: scroll.Checked);
