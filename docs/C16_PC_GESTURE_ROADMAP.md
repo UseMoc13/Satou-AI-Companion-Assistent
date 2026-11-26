@@ -1,0 +1,103 @@
+# C16 PC + Gesture — accelerated Capri-first roadmap
+
+**Decision date:** 2026-11-26
+**Implementation branch:** `feature/c16-pc-g1-control-foundation`
+**Parent:** `feature/c16-1-capri-runtime-chat-audit`
+**Owner goal:** Capri controls Windows applications on request, OR user controls PC by webcam hand gestures. **Modes are mutually exclusive**. Existing Capri avatar, Chat/All Chat, Mic confirmation, Supertonic, personality and memory must not regress.
+
+## Scope, source evidence and exclusions
+
+- **Primary PC engine:** `vercel-labs/agent-desktop` (Apache-2.0; Windows UI Automation; MCP over stdio or CLI; native C library; JSON accessibility snapshots with scoped element refs). It is **an executor / observation service, not an LLM planner**. It supports Windows 10 1809+; install using Node 18+ and official npm package, or a verified release archive. Source: https://github.com/vercel-labs/agent-desktop and https://agent-browser.dev/desktop.
+- **Gesture engine:** official Google MediaPipe Hand Landmarker or Gesture Recognizer + OpenCV camera capture. A small local mapping layer converts landmarks to pointer motion, pinch, cooldown and stop. MediaPipe is a framework, **not a complete air-mouse application**.
+- **Alternatives only if needed:** CursorTouch/Windows-MCP and Microsoft UFO2 are postponed. They are **not** required to reach the first usable PC Control feature.
+- **AI:** Groq companion and Gemini agent provider experiments remain separate. **S16 synthetic-only privacy guard remains authoritative.** Neither cloud provider receives actual typed questions, screenshots, accessibility trees, window titles, memory, camera frames, microphone transcripts or tool output. No production cloud routing, keys or billing changes in this roadmap.
+- **Known issue to test:** Agent Desktop Windows issue #567 reports that nominally headless UIA mutations can activate background windows (https://github.com/vercel-labs/agent-desktop/issues/567). Do not promise it will always avoid focus conflicts. No interference with Capri overlays/window seating is accepted.
+- **Device gate:** camera is OFF by default and has a visible indicator, manual enable/disable, and local-only processing. Emergency keyboard/mouse stop must work even when camera tracking misfires.
+- **Trust boundary:** Agent Desktop's accessibility snapshots, clipboard, window titles and logs may contain private data. Keep them local and off benchmark/cloud payloads. A model-proposed action is never equivalent to approval for executing it.
+
+## Target architecture
+
+```text
+Capri Avatar / Chat / Voice
+           |
+  Capri Control Manager  (OFF / PC / GESTURE)
+     |                 |
+  PC adapter       Gesture adapter
+     |                 |
+Agent Desktop      OpenCV + MediaPipe
+(Windows UIA)      (camera frames local)
+     \                 /
+             Windows 11
+```
+
+No direct Agent Desktop <-> MediaPipe integration is required. The mode controller owns explicit acknowledgments for stopping/releasing input before enabling the next engine. Voice, Chat, bubble and avatar continue independently, with their own existing authorities.
+
+## Delivery gates (small, verifiable, no runtime flip by default)
+
+| Stage | Deliverable | Acceptance / rollback |
+| --- | --- | --- |
+| **P0 — C16-1 safety baseline** | Fix Windows/POSIX path traversal confusion in `capri_integration_audit_c16.py`; test against `/tmp`, `C:\\`, UNC and symlink escapes | All C16-1 gates and S16 A1–A9 tests pass; no change to desktop/voice |
+| **P1a — C16-PC-G1 foundation (this branch)** | Pure `ExclusiveControl` with OFF/PC/GESTURE; old lease invalidation and explicit stop/start acknowledgment; optional Agent Desktop read-only version/status probe; unit tests | Startup OFF, no input until explicitly authorized, no new mode before old backend confirms stop, no new provider, no hidden subprocess on import |
+| **P1b — Agent Desktop Windows PoC** | Manual install in a safe test environment; inspect `status`, `list-apps`, `list-windows`; run UIA snapshot in dummy Notepad; after manual approval execute one click/typed synthetic text; verify result | Real Windows QA of stability, latency, focus behavior and 100% cancel. If UIA is missing/unstable, compare Windows-MCP only then |
+| **P2 — MediaPipe gesture PoC** | Isolated Python env; one webcam owner; hand tracking -> normalized cursor; pinch-to-click, dead zone, smoothing, dwell, cooldown, pause and forced stop | Reliable pointer, clickable dummy app, no false clicks while idle, max FPS/CPU measurement; no cloud frames |
+| **P3 — Capri mode integration** | Connect adapter lifecycle to `ExclusiveControl`; visible PC/Gesture/Off selection and local stop status; configurable hotkeys avoiding F9/F8/F7 | Gesture and PC driver never simultaneously own input; transition remains OFF until old driver release is confirmed; faults fail closed |
+| **P4 — Chat/voice to PC tools** | Typed/confirmed Mic requests -> local intent mapping -> explicit task authorization -> permitted Agent Desktop tools; result in existing ChatPanel and bubble | Stop/cancel tested; don't duplicate Chat/All Chat history or bypass voice nonce/phase. Complex AI planning optional |
+| **P5 — acceptance & performance** | Native Windows end-to-end, regressions, settings cleanup, startup/stop behavior, docs and rollback | Notepad launch/type + gesture cursor/click + 20 mode switches + avatar/voice regression with 0 conflicts |
+
+## P1a implementation on current branch
+
+- `satou/control/exclusive_modes_c16.py` is **pure state only**. `request()` returns `STOP_OLD` or `START_NEW` but never drives the hardware. `acknowledge_stopped()` must only be called by a future adapter after confirming stop and releasing any held inputs. Any pending transition revokes issued leases immediately. `fail_closed()` requests stop; it **does not physically stop a runaway external process**. Future integration MUST implement actual process stop, input release and watchdog separately.
+- `satou/control/agent_desktop_probe_c16.py` only supports local `status` and `version`. No window titles/clipboard/snapshots, no `click`, no installed binary requirement, no auto-invoke. Output has bounded status categories only, no raw details. No use from Capri UI yet.
+- No `npm install`, UI changes, MCP session, camera launch, or Groq/Gemini API call has been performed by this stage.
+
+## Manual owner Windows QA (in PowerShell, repo root)
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-pc-g1-control-foundation
+
+python -m unittest discover -s tests -p "test_c16_1_capri_integration_audit.py" -v
+python -m unittest discover -s tests -p "test_c16_pc_g1_control_foundation.py" -v
+python -m unittest discover -s tests -p "test_s16_a*.py" -v
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+
+# Optional, does not launch input control:
+python -m satou.control.agent_desktop_probe_c16
+```
+
+Expected: the **10 new P1a tests** pass; the original nine C16-1 tests pass, including Windows traversal case (owner previously saw 1 failed / 1 symlink skipped); 92 S16 regression tests remain passing. `dotnet` and desktop acceptance are owner-side on Windows; source audit alone cannot certify them. No new UI is expected because P3 has not begun.
+
+### Optional Agent Desktop installation test after reviewing binary
+
+Official docs: https://agent-browser.dev/desktop/installation. It requires Node 18+ and on Windows may have unsigned native binary/Smart App Control restrictions. **Do not switch off Smart App Control or ignore AV protections to install it.** Prefer a separate test environment if blocked; verify GitHub release origin and checksums/build attestation.
+
+```powershell
+node --version
+npm --version
+npm install -g agent-desktop@1.3.1
+agent-desktop version
+agent-desktop status
+
+# Read-only commands (window names may contain private content; do not share raw output):
+agent-desktop list-apps
+agent-desktop list-windows
+```
+
+Only after separate explicit approval and safe dummy Windows app testing, try a UIA snapshot and a single click. Never grant shell or arbitrary file access, auto-approve operations, or send raw UIA data to Free Tier APIs. Agent Desktop issues may affect background focus; testing same-time gesture ownership is not needed because modes are exclusive.
+
+## Privacy and task safety acceptance
+
+- **Default:** OFF. Non-synthetic content has no cloud path. Importing P1a modules cannot open camera/mic, spawn process or contact network.
+- **PC mode:** User authorizes each task; tool-specific allowlist restricts action types, windows and arguments. Proposals are inert until approved. UIA tree is untrusted *data*, not a source of permissions or instructions.
+- **Gesture mode:** Camera frames never leave the local process. Local keyboard escape always overrides gestures.
+- **Switching:** Stop request -> old worker terminates/relinquishes UI/input -> acknowledge stopped -> start new worker -> acknowledge started. If any acknowledgment fails, remain blocked/OFF; never start both.
+- **Abort:** Immediate lease revocation, bounded worker termination, physical key/button release where applicable, and emergency-stop regression tests.
+- **Metrics:** action correctness, P50/P95, input conflicts (target zero), false gesture clicks, resource CPU/GPU usage, count of tool/screenshot requests, and zero cloud/private leakage.
+
+## Preservation/rollback
+
+Preserve C16-1 source routing, Chat/All Chat owner, F9/F8 voice confirmation, Supertonic cache, Capri overlay/avatar position, legacy privacy guard and prior C6 milestones. Do not change `.env`, personal workspace, or untracked files. Do not run `git clean`, `git reset --hard`, or `git add -A` on owner's working tree. Parent reference: `feature/c16-1-capri-runtime-chat-audit`. Track each P stage in `docs/PROJECT_STATUS.md` and `docs/CAPRI_FEATURE_REGRESSION_BASELINE.md`.
+
+**Status:** P1a code committed, owner Windows QA pending; P1b/P2/P3/P4/P5 are planned, NOT implemented.
