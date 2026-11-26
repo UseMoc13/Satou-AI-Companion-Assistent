@@ -165,10 +165,15 @@ class ThreeGestureGate:
             return None
         dx_n = current[0] - self.point[0]
         dy_n = current[1] - self.point[1]
-        self.point = current
         zone = PALM_MOTION_DEADZONE if palm_mode else DEADZONE
         if abs(dx_n) < zone and abs(dy_n) < zone:
+            # For palm-only movement, keep the stable reference so a slow
+            # deliberate displacement accumulates. Oscillating fingertip
+            # jitter remains inside the deadzone without cursor drift.
+            if not palm_mode:
+                self.point = current
             return None
+        self.point = current
         dx = max(-self.max_step, min(
             self.max_step, round(dx_n * self.bounds.width * self.gain)))
         dy = max(-self.max_step, min(
