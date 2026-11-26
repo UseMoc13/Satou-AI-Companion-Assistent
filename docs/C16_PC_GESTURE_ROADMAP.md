@@ -202,3 +202,16 @@ G6 accepted owner synthetic 26/26 + 9 frames/2 preview clicks/0 physical input, 
 ### G6.1 actual owner log: QA passes, venv setup blocked — 2026-11-26
 
 Owner G6.1 mocked **29 passed / 1 symlink skip** of 30, G6 regression **26/26**, synthetic 9 frames/2 click previews/0 mouse actions. Windows `py -3.11` unavailable; `.venv-gesture` never created, so camera preview **NOT RUN**. Preserved exactly owner-tested code at `checkpoint/c16-gesture-g6-1-mock-qa-20261126`. G6.1 branch now adds an interpreter-neutral 64-bit Python 3.9–3.14 environment helper (`--probe`, explicit `--create-venv`, `--verify`); 18 helper offline tests **PENDING Windows QA**. Optional manual pin MediaPipe==1.2.3; no camera or mouse auto-enabled. See [updated setup guide](C16_GESTURE_G6_1_CAMERA_PREVIEW.md).
+
+
+## C16-G6.1 owner Windows LIVE CAMERA acceptance (2026-11-26)
+
+**Tests:** camera mock 30 run: 29 passed/1 skipped (Windows symlinks); G6 core 26/26; environment helper 18 run: 17 passed/1 skipped (Windows symlinks). Isolated Python 3.12.4 MediaPipe 1.2.3 and model preflight: dependencies_ready=true; model_present=true.
+
+**Owner live trial:** First typed approval contained a leading space, correctly rejected before opening the webcam. Exact second approval opened the webcam; MediaPipe initialized XNNPACK CPU inference. Final output: stopped: session_limit; frames=400; click_previews=1. The 400-frame cap was reached, not a camera/inference failure. Physical clicks=0, mouse=OFF, cloud=OFF. Nonfatal LiteRT/XNNPACK warnings appeared. ESC and visible indicator were not individually confirmed by the owner. This proves a **live local camera/gesture preview**, not OS pointer/click control nor global cross-process PC/Gesture arbitration.
+
+**Packaging caution:** Pip installed both opencv-python 4.14.0.94 and opencv-contrib-python 5.1.0.95 into the **isolated** gesture venv. OpenCV advises against multiple packages providing the cv2 namespace. MediaPipe depends on the contrib variant; future instructions should install only mediapipe==1.2.3 and let it install opencv-contrib-python. The working environment does not require an immediate destructive change. If optional cleaning is desired, first inspect the isolated environment, uninstall both OpenCV variants **only there**, reinstall opencv-contrib-python, run pip check and the offline --verify helper. Do not touch the primary Satou Python. Source: https://github.com/opencv/opencv-python
+
+**Accepted recovery:** checkpoint/c16-gesture-g6-1-live-camera-qa-20261126. Earlier G6.1 mock and G6 offline checkpoints are preserved. All Capri Chat, voice, avatar, tools and S16 cloud privacy unchanged. Next G6.2 should start with pure screen-space pointer preview before any OS mouse action.
+
+---
