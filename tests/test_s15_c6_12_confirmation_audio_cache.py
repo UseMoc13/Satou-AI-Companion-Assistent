@@ -1,7 +1,6 @@
 """S15 C6.12: fixed-only local audio cache; no cloud or physical speakers."""
 from __future__ import annotations
 
-import math
 from pathlib import Path
 import tempfile
 import threading
@@ -63,6 +62,25 @@ class ConfirmationCacheTests(unittest.TestCase):
             "Review phrase normally spoken.", settings(tts_backend="windows"), None))
         self.assertIsNone(cache_path_for(
             "Review phrase\nprivate content", settings(), None))
+
+    def test_default_capri_has_29_nonrepeating_review_variants(self):
+        from satou.voice.confirmation_style import review_message
+        from satou.core.personality_profiles import DEFAULTS
+        # Default Capri has personality disabled and uses the playful branch.
+        with patch("satou.voice.confirmation_style.load_personality",
+                   return_value=DEFAULTS["capri"]):
+            categories = {
+                "uncertain": [review_message("capri", "uncertain", "x", i)
+                              for i in range(13)],
+                "empty": [review_message("capri", "empty", "", i)
+                          for i in range(8)],
+                "correction": [review_message("capri", "correction", "x", i)
+                               for i in range(8)],
+            }
+        self.assertEqual(len(set(sum(categories.values(), []))), 29)
+        for values in categories.values():
+            self.assertEqual(len(set(values)), len(values))
+            self.assertNotEqual(values[-1], values[0])
 
     def test_static_phrase_and_dynamic_transcript_are_separate(self):
         phrase = "Hmm, kayaknya ada yang miss. Maksudmu seperti ini?"
