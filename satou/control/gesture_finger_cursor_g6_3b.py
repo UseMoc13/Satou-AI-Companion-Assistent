@@ -34,6 +34,7 @@ from satou.control.gesture_finger_move_gate_g6_3b import (
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
 from satou.control.gesture_motion_smoother_g8 import AdaptiveCursorSmoother
 from satou.control.gesture_finger_states_g12 import classify_fingers, UNKNOWN
+from satou.control.gesture_finger_skeleton_g123 import draw_finger_skeleton
 from satou.control.gesture_runtime_status_g101 import (
     LocalGestureStatusObserver, LocalStatusPublishError,
 )
@@ -303,6 +304,9 @@ def run_finger_session(*, control: ExclusiveControl,
                         (12, 106), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                         (0, 255, 255), 1)
                 if finger_pattern is not None:
+                    if len(hands) == 1:
+                        draw_finger_skeleton(
+                            flipped, hands[0], finger_pattern, cv2_module=cv2)
                     cv2.putText(
                         flipped, "G12 FIVE FINGERS: " + finger_pattern.label,
                         (12, 132), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
@@ -311,6 +315,10 @@ def run_finger_session(*, control: ExclusiveControl,
                         flipped, finger_pattern.preview_text(),
                         (12, 158), cv2.FONT_HERSHEY_SIMPLEX, 0.46,
                         (0, 255, 0), 1)
+                    cv2.putText(
+                        flipped, "GREEN=UP | ORANGE=DOWN | YELLOW=UNSURE",
+                        (12, 182), cv2.FONT_HERSHEY_SIMPLEX, 0.42,
+                        (255, 255, 255), 1)
                 cv2.imshow(WINDOW_TITLE, flipped)
                 window_created = True
                 key = cv2.waitKey(1) & 0xFF
