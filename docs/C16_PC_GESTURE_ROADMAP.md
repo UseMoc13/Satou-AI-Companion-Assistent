@@ -157,3 +157,8 @@ After the second fix: **30/30 G4 tests passed**, **16/16 G3 regression passed**.
 ### G5 experimental one-shot Notepad write (2026-11-26)
 
 Accepted last read-only recovery: `checkpoint/c16-pc-g4-readonly-qa-20261126`. G5 `feature/c16-pc-g5-notepad-one-shot-write` adds `--dry-run` and optional `--write-once` with fixed synthetic text, distinct explicit approval, strictly scoped Notepad UIA, one SetValue call maximum and fresh postcheck. **29 offline mocks**; owner Windows tests and manual action **PENDING**. No G5 checkpoint, no Chat/Voice tool route or cloud/gesture integration. If semantic action fails, compare one bounded alternative executor rather than indefinitely patching Notepad. [G5 guide](C16_PC_G5_NOTEPAD_ONE_SHOT.md).
+
+
+### G5 real Notepad text entry — manually verified 2026-11-26
+
+Owner ran 29/29 G5 mock, 30/30 G4 and 16/16 G3 tests successfully. `--dry-run` accepted, then `--write-once` executed exactly one approved `SetValue`. G5 CLI reported `unverified: post_write_check_failed`, while owner visually observed exact fixed text inside Notepad. **Confirmed physical writing; automatic readback remains unresolved.** Create a partial manual-acceptance checkpoint and continue via a read-only G5.1 follow-up; no repeated write for diagnosis. If readback cannot be made reliable, proceed to MediaPipe and retain conservative G5 reporting.
