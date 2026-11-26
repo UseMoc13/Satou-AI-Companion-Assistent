@@ -1,3 +1,13 @@
+## S15 C6.7.3 — Acoustic-only speech-end before the 8s idle timer (implemented; Windows QA pending)
+
+**Branch:** `feature/s15-c6-7-3-acoustic-speech-end` based on C6.7.2. The owner tested C6.7.2 on Windows: 11/11 new C6.7.2 Mic tests, 8/8 C6.7, 10/10 C6.6 and 9/9 C6.5 passed; inherited C6.7.1 was 9/10 because one assertion still expected a hard 8s submit. .NET build succeeded (pre-existing CS0649 warning) and desktop smoke was 609 checks / 0 failures. Real Whisper/Capri replies succeeded but short uncertain utterances often stayed open to ~8 seconds, and longer ones ~18–20 seconds; `fft_strong=False` and `fft_possible=False` frequently produced `decision=verify`.
+
+**Fix:** `MicSilencePolicy.deadline` now triggers a local Whisper + mandatory F8 `verify` **three seconds after the last acoustic modulation even if 8 seconds have not elapsed**. Existing strong/possible speech still `submit` after 3 seconds of quiet; untouched silent/noise-only capture still `discard` at 8s, and 20s remains the hard cap. One outdated C6.7.1 deadline test is aligned with actual 3s silence policy, and seven C6.7.3 offline regression cases were added. Does **not** change FFT thresholds, voice recording bridge, Capri Chat/bubble, avatar, privacy/tools or existing model routing (provider migration deliberately deferred).
+
+**Validation:** all changes committed on the new branch; **Windows Python, .NET, desktop smoke and live microphone tests have not yet been run for C6.7.3**. See [S15_C6_7_3_ACOUSTIC_SPEECH_END.md](S15_C6_7_3_ACOUSTIC_SPEECH_END.md) for commands, acceptance limitations and safe rollback. The owner's 609/0 applies to C6.7.2, not C6.7.3.
+
+---
+
 ## S15 C6.7.2 — Audited Mic 8-second false discard; separate acoustic activity from speech confidence (implemented; Windows QA pending)
 
 **Active branch:** `feature/s15-c6-7-2-mic-timeout-evidence-audit`, based on C6.7.1. Owner's latest Windows evidence: C6.7.1 **37 Python Mic tests passed**, .NET build succeeded (existing CS0649 warning) and desktop smoke **609 checks / 0 failures**; nevertheless real Capri Mic sessions still repeatedly logged `Mic timeout: tidak ada indikasi ucapan` + `Rekaman dibatalkan` while the owner reports speaking. Other sessions on the same microphone successfully reached Whisper (`Hello?`, `Tidak apa.`) and Capri replied. Therefore the destructive **pre-Whisper no-speech verdict after exactly 8s** was unsafe.
