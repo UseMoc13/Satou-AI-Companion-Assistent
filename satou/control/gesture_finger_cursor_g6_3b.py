@@ -422,14 +422,16 @@ def run_finger_session(*, control: ExclusiveControl,
         return FingerSessionResult("stopped", "console_interrupt", frames,
                                    0 if gate is None else gate.moves,
                                    detected_hand_frames, open_hand_frames,
-                                   unreliable_hand_frames, no_hand_frames)
+                                   unreliable_hand_frames, no_hand_frames,
+                                   0 if click_gate is None else click_gate.clicks)
     except Exception:
         # Do not print device exceptions, RGB frames, landmarks, screen coords,
         # window titles, paths or other user-specific hardware details.
         return FingerSessionResult("stopped", "session_runtime_failed", frames,
                                    0 if gate is None else gate.moves,
                                    detected_hand_frames, open_hand_frames,
-                                   unreliable_hand_frames, no_hand_frames)
+                                   unreliable_hand_frames, no_hand_frames,
+                                   0 if click_gate is None else click_gate.clicks)
     finally:
         gesture.reset()
         if click_gate is not None:
