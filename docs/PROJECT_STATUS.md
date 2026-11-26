@@ -1,3 +1,13 @@
+## C16-PC-G2 — Windows failure triage and PC-only authorization repair (2026-11-26; rerun pending)
+
+**Owner evidence (initial G2 run):** 14 G2 tests executed, **13 passed and 1 failed**: `test_gesture_lease_is_denied` showed that a valid Gesture lease could reach the PC observer because the old code tested `control.allows(lease)` but did not require PC mode. This is a real authorization defect, not a skipped or harmless test. Agent Desktop was **not installed** (`not_installed` from probe and both explicit Notepad observations), so real UIA observation is not accepted. G1 11/11, C16-1 8 passes/1 symlink skipped, S16 92/92, .NET build succeeded with existing CS0649, desktop smoke 625/0.
+
+**Fix committed on G2 branch:** `agent_desktop_observer_c16.py` now requires explicit active PC mode **and** a PC-specific lease before checking generation and before binary lookup; added 2 denial tests while preserving the original failing case. **16 G2 tests now require owner Windows rerun**. There has been no real PC input, camera activity, cloud send, or production integration. **Do not mark G2 accepted, and do not create a G2 checkpoint yet**. Restore baseline via `checkpoint/c16-pc-g1-qa-20261126` if needed.
+
+**Next:** rerun G2 tests; separately install/verify the official Agent Desktop CLI in a safe environment without disabling Windows protections, then perform one-time, consented, Notepad-only read-only observation. See [G2 details](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md).
+
+---
+
 ## C16-PC-G2 — Agent Desktop read-only Notepad observation (2026-11-26; owner Windows QA pending)
 
 **Branch:** `feature/c16-pc-g2-agent-desktop-observe`; accepted immutable-by-convention recovery branch: `checkpoint/c16-pc-g1-qa-20261126`. Owner-provided Windows QA validates P1a: **11/11 G1**, **8/9 C16-1 with symlink skipped**, **92/92 S16**, **.NET build success** (pre-existing CS0649), **desktop smoke 625/0**. These are G1 tests, not proof of G2 or live mic/camera/desktop acceptance.
