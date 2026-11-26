@@ -13,7 +13,7 @@ internal sealed class CapriHoverBar : Form
     private readonly DockVisualStyle palette;
     private readonly ToolTip hints = new() { InitialDelay = 450, AutoPopDelay = 3000 };
     private readonly TableLayoutPanel row;
-    private readonly NightActionButton microphone;
+    private readonly NightActionButton micButton;
     private readonly Label elapsedLabel;
     private readonly Font elapsedFont = new("Segoe UI", 8f, FontStyle.Bold);
     private readonly System.Windows.Forms.Timer clock = new() { Interval = 200 };
@@ -52,7 +52,7 @@ internal sealed class CapriHoverBar : Form
         Controls.Add(row);
         Add(row, 0, "chat", openChat, "Buka chat");
         Add(row, 1, "history", openAllChat, "Tampilkan semua chat");
-        microphone = Add(row, 2, "mic", microphone,
+        micButton = Add(row, 2, "mic", microphone,
             "Mulai / hentikan perekaman suara");
         elapsedLabel = new Label {
             Text = "00:00", Font = elapsedFont,
@@ -62,7 +62,7 @@ internal sealed class CapriHoverBar : Form
             Margin = new Padding(0, 1, 3, 1),
             AccessibleName = "Durasi perekaman Capri"
         };
-        elapsedLabel.Click += (_, _) => microphone.PerformClick();
+        elapsedLabel.Click += (_, _) => micButton.PerformClick();
         hints.SetToolTip(elapsedLabel, "Durasi perekaman yang dikonfirmasi Python");
         row.Controls.Add(elapsedLabel, 3, 0);
         clock.Tick += (_, _) => UpdateClock();
@@ -98,8 +98,8 @@ internal sealed class CapriHoverBar : Form
         }
         recording = active;
         recordingStartedAt = phaseStartedMilliseconds;
-        microphone.SetRecording(active);
-        hints.SetToolTip(microphone, active
+        micButton.SetRecording(active);
+        hints.SetToolTip(micButton, active
             ? "Klik untuk mengakhiri rekaman" : "Klik untuk mulai merekam");
         row.SuspendLayout();
         row.ColumnStyles[3].Width = active ? CapriMicTimerPolicy.TimerWidth : 0;
