@@ -249,5 +249,118 @@ class G12CameraPreviewTests(unittest.TestCase):
         camera.assert_not_called()
 
 
+class G12MovementOverlayTests(unittest.TestCase):
+    """Real controller logic with a FAKE cursor and FAKE camera only."""
+
+    def session(self, overlay: bool = False, hands_present: bool = True):
+        from satou.control.gesture_finger_cursor_g6_3b import run_finger_session
+        from test_c16_gesture_g6_3b_camera_cursor_bridge import FakeCursor
+        owner = ExclusiveControl()
+        owner.request(ControlMode.GESTURE)
+        lease = owner.acknowledge_started(ControlMode.GESTURE)
+        temp = TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        model = Path(temp.name) / "hand_landmarker.task"
+        model.write_bytes(b"x" * 100001)
+        cv = PreviewCV()
+        cv.escape_at = 13
+        frames = []
+        for i in range(30):
+            if not hands_present:
+                frames.append([])
+            else:
+                p = hand(index=True)
+                p[8] = NormalizedPoint(0.44 + 0.015 * (i % 15), 0.16)
+                frames.append([[
+                    SimpleNamespace(x=v.x, y=v.y) for v in p
+                ]])
+        mp = FakeMP(frames)
+        cursor = FakeCursor()
+        result = run_finger_session(
+            control=owner, lease=lease, approved=True,
+            model_path=model, cv2_module=cv, mp_module=mp,
+            cursor_factory=lambda: cursor, clock=Monotonic(),
+            prearm_enabled=True, smooth_enabled=True,
+            extended_enabled=True, finger_overlay_enabled=overlay)
+        return result, cursor, cv
+
+    def test_live_mock_overlay_labels_index_only(self):
+        result, cursor, cv = self.session(overlay=True)
+        self.assertEqual(result.reason, "user_stop")
+        self.assertTrue(any("G12 FIVE FINGERS: INDEX_ONLY" in t
+                            for t in cv.texts))
+        self.assertTrue(cv.capture.released)
+
+    def test_overlay_does_not_change_real_cursor_decisions(self):
+        normal, cursor1, cv1 = self.session(overlay=False)
+        labeled, cursor2, cv2 = self.session(overlay=True)
+        self.assertEqual(normal.reason, labeled.reason)
+        self.assertEqual(cursor1.moves, cursor2.moves)
+        self.assertEqual(normal.moves, labeled.moves)
+        self.assertFalse(any("G12 FIVE FINGERS:" in t for t in cv1.texts))
+        self.assertTrue(any("G12 FIVE FINGERS:" in t for t in cv2.texts))
+
+    def test_without_extended_mode_overlay_denied_before_camera(self):
+        from satou.control.gesture_finger_cursor_g6_3b import run_finger_session
+        from test_c16_gesture_g6_3b_camera_cursor_bridge import FakeCursor
+        owner = ExclusiveControl()
+        owner.request(ControlMode.GESTURE)
+        lease = owner.acknowledge_started(ControlMode.GESTURE)
+        cv = PreviewCV()
+        result = run_finger_session(
+            control=owner, lease=lease, approved=True,
+            cv2_module=cv, cursor_factory=FakeCursor,
+            prearm_enabled=True, smooth_enabled=True,
+            extended_enabled=False, finger_overlay_enabled=True)
+        self.assertEqual(result.reason, "invalid_finger_overlay_mode")
+        self.assertEqual(cv.created, 0)
+
+    def test_non_boolean_overlay_denied_before_camera(self):
+        from satou.control.gesture_finger_cursor_g6_3b import run_finger_session
+        owner = ExclusiveControl()
+        owner.request(ControlMode.GESTURE)
+        lease = owner.acknowledge_started(ControlMode.GESTURE)
+        result = run_finger_session(
+            control=owner, lease=lease, approved=True,
+            prearm_enabled=True, smooth_enabled=True,
+            extended_enabled=True, finger_overlay_enabled="yes")
+        self.assertEqual(result.reason, "invalid_finger_overlay_mode")
+
+    def test_unknown_hands_show_uncertain_not_movement(self):
+        result, cursor, cv = self.session(overlay=True, hands_present=False)
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(cursor.moves, [])
+        self.assertTrue(any("G12 FIVE FINGERS: UNSURE" in t
+                            for t in cv.texts))
+
+    def test_g11_overlay_cli_reuses_exact_existing_extended_consent(self):
+        from satou.control.gesture_finger_cursor_g6_3b import (
+            main as gesture_main, EXTENDED_APPROVAL, FingerSessionResult,
+        )
+        result = FingerSessionResult("stopped", "emergency_f12", 60, 12)
+        with patch("builtins.input", return_value=EXTENDED_APPROVAL), \
+             patch("satou.control.gesture_finger_cursor_g6_3b.run_with_input_lock",
+                   side_effect=lambda action: action()) as lock, \
+             patch("satou.control.gesture_finger_cursor_g6_3b.run_finger_session",
+                   return_value=result) as runner, \
+             redirect_stdout(io.StringIO()):
+            self.assertEqual(gesture_main(
+                ["--finger-move-prearm-smooth-status-f12-fingers"]), 0)
+        self.assertEqual(lock.call_count, 1)
+        self.assertIs(runner.call_args.kwargs["finger_overlay_enabled"], True)
+        self.assertIs(runner.call_args.kwargs["extended_enabled"], True)
+
+    def test_g11_overlay_cli_refuses_old_short_consent(self):
+        from satou.control.gesture_finger_cursor_g6_3b import (
+            main as gesture_main,
+        )
+        with patch("builtins.input", return_value=APPROVAL), \
+             patch("satou.control.gesture_finger_cursor_g6_3b.run_with_input_lock") as lock, \
+             redirect_stdout(io.StringIO()):
+            self.assertEqual(gesture_main(
+                ["--finger-move-prearm-smooth-status-f12-fingers"]), 1)
+        lock.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
