@@ -3,7 +3,17 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-pc-g5-notepad-one-shot-write`
 **Accepted parent:** `checkpoint/c16-pc-g4-readonly-qa-20261126`
-**Status:** G5 code and 29 MOCK tests committed; **owner Windows test and real action not yet run**. Do **not** mark G5 checkpoint accepted, merge into production runtime, or report Windows input success.
+**Status:** G5 owner Windows **29/29 mocks, G4 30/30, G3 16/16** passed. Consented dry-run passed; the first consented real write **visibly inserted the exact synthetic text**. The CLI reported **`unverified: post_write_check_failed`**, so automatic post-verification is pending. This is a *manual-write-success checkpoint*, not full automated G5 acceptance.
+
+## G5 owner Windows acceptance — manual write confirmed, automated readback pending (2026-11-26)
+
+**Actual owner log:** G5 mock suite **29/29 passed**, G4 regression **30/30 passed**, G3 regression **16/16 passed**. Local read-only `--dry-run`, with exact `SETUJU BACA`, returned `dry_run: candidate_only; action_attempted=no`. After explicit `TULIS CAPRI G5` to `--write-once`, CLI returned **`unverified: post_write_check_failed; action_attempted=yes`**. The user independently observed the exact synthetic text **`Capri G5 - tes kontrol Notepad lokal.`** visibly inside Notepad.
+
+**Conclusion:** a real Agent Desktop `SetValue` → Notepad content mutation is **manually confirmed**; the internal automatic post-write check was **not validated** and must not be reported as green. Potential causes include changed Notepad window title/tab label or a failed accessibility read; the raw reason was intentionally hidden, therefore **specific cause is not yet established**. Previous G5 readback reused the pre-write strict title allowlist and grouped any error under `post_write_check_failed`.
+
+**Preservation:** No second `--write-once` is needed on the existing document; never retry automatically when an action may have been delivered. G5 checkpoint **`checkpoint/c16-pc-g5-manual-write-20261126`** preserves exactly this partial acceptance. No model tool routing, camera, microphone or GUI updates were enabled. Next: separate **G5.1 local read-only verification** of the existing Notepad content, using explicit consent and zero mutations; then consider post-write title handling separately only if evidence warrants it.
+
+---
 
 ## Why the new phase
 
