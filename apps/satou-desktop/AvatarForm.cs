@@ -40,10 +40,13 @@ public sealed class AvatarForm : Form
             CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
         if (restVisualSuppressed || restOcclusionClips.Length != 0 || !TopMost || !Visible || closing || !IsHandleCreated ||
-            sceneTeleportStartedAt >= 0 || transit.Active ||
-            dockExit.Active || settingsPanel?.Visible == true ||
-            chatPanel?.Visible == true || radialMenu?.Visible == true ||
-            categoryMenu?.Visible == true) return;
+            sceneTeleportStartedAt >= 0 || transit.Active || dockExit.Active ||
+            !CompanionScenePolicy.AllowAvatarTopmostReassert(
+                packId == "capri-desktop",
+                settingsPanel?.Visible == true,
+                chatPanel?.Visible == true,
+                radialMenu?.Visible == true || categoryMenu?.Visible == true))
+            return;
         long now = Environment.TickCount64;
         if (!force && now - lastTopmostCheck < 330) return;
         lastTopmostCheck = now;
@@ -424,7 +427,10 @@ public sealed class AvatarForm : Form
             dock = new CompanionDock(dockPrefs, OpenSettingsPanel, OpenDockChat,
                 SummonAvatar, QuickRecallHide, OpenRadialMenu,
                 ApplyDockPreferences);
+            // Dock may briefly enter above Capri inside the topmost band
+            // when focused. Restore avatar without changing foreground focus.
             dock.Activated += (_, _) => EnsureTopmost(force: true);
+            dock.Shown += (_, _) => EnsureTopmost(force: true);
             // Follow the dock while its own grip is being dragged. Waiting
             // for the 180ms physics tick makes the perch visibly slide away.
             dock.Move += (_, _) => FollowDockSeat();
@@ -3828,6 +3834,7 @@ public sealed class AvatarForm : Form
             settingsPanel = null;
         }
         if (settingsPanel == null || settingsPanel.IsDisposed)
+        {
             settingsPanel = new SettingsForm(
                 FindProjectRoot(),
                 SetMode,
@@ -3864,9 +3871,18 @@ public sealed class AvatarForm : Form
                 managedPack == null ? null : RequestSuggestions,
                 managedPack == null ? null : RequestPerception
             );
+            // A topmost Settings HWND (owned by the dock) must not obscure
+            // Capri's sprite after activation. Avoid Activate/BringToFront on
+            // the avatar so Settings inputs and scroll remain usable.
+            settingsPanel.Activated += (_, _) => EnsureTopmost(force: true);
+            settingsPanel.Shown += (_, _) => EnsureTopmost(force: true);
+        }
         if (!settingsPanel.Visible) settingsPanel.Show(dock ?? (Form)this);
         settingsPanel.BringToFront();
         settingsPanel.Focus();
+        // Settings retains keyboard focus; only the avatar's HWND z-order
+        // is repaired (SWP_NOACTIVATE) after opening the window.
+        EnsureTopmost(force: true);
     }
 
     private string RequestCharacterSwitch(string target)
