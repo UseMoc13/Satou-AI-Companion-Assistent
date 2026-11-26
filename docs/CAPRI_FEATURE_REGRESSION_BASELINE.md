@@ -1,3 +1,9 @@
+## C16-PC-G4 read-only owner acceptance checkpoint (2026-11-26)
+
+Latest owner Windows log: G4 **30/30** tests OK; G3 regression **16/16** OK; consented blank Notepad inspection returned **`review_only_candidate; eligible=true; windows=1; candidates=1`**. This validates only the non-mutating candidate review flow. Agent Desktop `get --property value` may fall back to saved ref data, so neither current emptiness nor SetValue safety has been proven. No text entry, click, camera, cloud or Capri Chat/Voice runtime routes changed. Safe branch `checkpoint/c16-pc-g4-readonly-qa-20261126` (accepted G4 read-only) preserves G3/G2/G1 rollback. Untracked owner backups/files remain untouched.
+
+---
+
 ## C16-PC-G4 second Windows evidence and guarded get-value fallback (2026-11-26)
 
 Owner G4 **22/22 mocked tests passed** plus G3 **16/16**, but real read-only Notepad inspection reported `editor_value_unavailable` with 1 window/1 editor candidate; **not accepted as empty or safe to write**. Added scoped local `agent-desktop get <validated-ref> --property value` with ref/property equality, explicit empty-string result, sanitization and PC lease checks, plus 8 mock regression tests (**30 expected, owner QA pending**). `get` may fall back to snapshot data; positive eligibility remains review-only. G1/G2/G3 accepted checkpoints unchanged; no actual input or cloud/gesture integration permitted. See [G4 evidence](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
