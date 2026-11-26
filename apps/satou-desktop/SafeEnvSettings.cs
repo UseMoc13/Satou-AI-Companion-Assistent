@@ -32,6 +32,8 @@ internal static class SafeEnvSettings
             ["SATOU_LANGUAGE"] = "id",
             ["SATOU_STT_BEAM"] = "5",
             ["SATOU_STT_LANGUAGE_MODE"] = "fixed",
+            // Auto-stop is experimental; manual GUI Mic is the safe default.
+            ["SATOU_MIC_AUTO_STOP_EXPERIMENTAL"] = "false",
             ["SATOU_VOICE_WARMUP"] = "true",
             ["SATOU_TTS_CHUNKED"] = "true",
             ["SATOU_SUPERTONIC_SPEED"] = "1.05",
