@@ -187,7 +187,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
         self.assertTrue(self.cursor.right_held)
         self.assertEqual(self.cursor.right_ups, 0)
 
-    def test_fist_holds_drag_then_releases_on_neutral(self):
+    def test_fist_scrolls_without_drag_then_stops_on_neutral(self):
         self.neutral()
         self.step("DRAG", 500)
         self.step("DRAG", 700)  # center scroll anchor
@@ -200,7 +200,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
         self.assertEqual(len(self.cursor.scroll_directions), before)
         self.assertFalse(self.cursor.held)
 
-    def test_no_hand_emergency_releases_drag(self):
+    def test_no_hand_immediately_stops_fist_scroll(self):
         self.neutral()
         self.step("DRAG", 500)
         self.step("DRAG", 700)
@@ -211,7 +211,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
         self.assertIsNone(self.gate.scroll_anchor)
         self.assertFalse(self.cursor.held)
 
-    def test_f12_releases_drag_and_stops(self):
+    def test_f12_stops_fist_scroll(self):
         self.neutral()
         self.step("DRAG", 500)
         self.step("DRAG", 700)
@@ -221,7 +221,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
         self.assertEqual(self.cursor.scroll_directions, [])
         self.assertFalse(self.cursor.held)
 
-    def test_takeover_releases_drag_without_restoring_pointer(self):
+    def test_takeover_stops_scroll_without_restoring_pointer(self):
         self.neutral()
         self.step("DRAG", 500)
         self.step("DRAG", 700)
@@ -253,7 +253,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
             self.step("RIGHT_CLICK", t)
         self.assertEqual(self.cursor.right_clicks, 0)
 
-    def test_fist_no_drag_before_hold_dwell(self):
+    def test_fist_scroll_does_not_start_before_pose_dwell(self):
         self.neutral()
         self.step("DRAG", 500)
         self.step("DRAG", 600)
@@ -423,7 +423,7 @@ class G14MockRuntimeTests(unittest.TestCase):
         self.assertEqual(result.drags, 0)
         self.assertEqual(result.moves, 0)
 
-    def test_live_mock_drag_cleanup_on_preview_close(self):
+    def test_live_mock_fist_scroll_cleanup_on_preview_close(self):
         self.mp = FakeMP(
             [[fake_mp_hand(pose("NEUTRAL"))] for _ in range(8)] +
             [[fake_mp_hand(pose("DRAG"))] for _ in range(22)])
