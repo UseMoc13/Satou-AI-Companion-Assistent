@@ -148,7 +148,8 @@ def speak(text: str, settings, cancel, on_speaking=None, *, cache_path=None) -> 
             if profile:
                 print("[Profile] Capri confirmation audio cache: MISS")
         speak_supertonic(text, settings, cancel, on_speaking=on_speaking,
-                         player=styled_player(settings, backend, player, preset=preset))
+                         player=styled_player(settings, backend, player, preset=preset),
+                         progressive_override=False if cache_path is not None else None)
         if profile:
             print(f"[Profile] Supertonic synthesis + playback: {time.perf_counter()-started:.2f}s")
         return backend
