@@ -212,6 +212,19 @@ class CameraPreviewTests(unittest.TestCase):
         self.assertFalse(hasattr(self.cv2, "click"))
         self.assertFalse(hasattr(self.cv2, "move_mouse"))
 
+    def test_real_bridge_counts_pinch_preview_but_no_system_click(self):
+        self.mp = FakeMP([[normalized_hand(pinch=False)],
+                          [normalized_hand(pinch=True)],
+                          [normalized_hand(pinch=True)],
+                          [normalized_hand(pinch=True)]])
+        self.cv2.escape_on_frame = 4
+        result = self.run_case(clock=AdvancingClock(step=0.15))
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(result.frames, 4)
+        self.assertEqual(result.click_previews, 1)
+        self.assertTrue(self.cv2.capture.released)
+        self.assertEqual([c[0] for c in self.cv2.calls], ["camera"])
+
     def test_camera_open_failure_releases_capture(self):
         self.cv2.capture.open = False
         result = self.run_case()
