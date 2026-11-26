@@ -201,8 +201,12 @@ internal static class SafeEnvSettings
                 if (!updates.ContainsKey(key)) continue;
                 if (!seen.Add(key))
                 {
-                    error = "Ada kunci konfigurasi duplikat: " + key;
-                    return false;
+                    // Older .env files can contain repeated allowlisted keys.
+                    // Keep the first occurrence, write the user's validated
+                    // value there, and remove only later copies of that SAME
+                    // key. Never normalize unrelated/secret entries.
+                    lines.RemoveAt(i--);
+                    continue;
                 }
                 lines[i] = key + "=" + updates[key];
             }
