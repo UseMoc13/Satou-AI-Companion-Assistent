@@ -117,3 +117,8 @@ Preserve C16-1 source routing, Chat/All Chat owner, F9/F8 voice confirmation, Su
 - Prior gates remain good: G1 **11/11**, C16-1 **8 passes + 1 skipped**, S16 **92/92**, .NET success with old CS0649, desktop smoke **625/0**.
 - Agent Desktop returned `not_installed`; Notepad observation not tested. Install and verify the genuine CLI only when owner explicitly chooses, without disabling security protections; there is no auto-install.
 - G1 recovery branch `checkpoint/c16-pc-g1-qa-20261126` must remain stable. No G2 checkpoint until follow-up Windows tests and optional read-only observation are accepted.
+
+
+### G2 acceptance checkpoint — 2026-11-26
+
+Follow-up after PC-specific lease authorization correction: owner Windows G2 **16/16** pass. Agent Desktop 1.3.1 installed with `status.ok` and local observer `read_only_ok`. Notepad absent: 0 matching windows / snapshot `command_failed` (expected); Notepad open: 1 matching window / snapshot 75 refs (accepted read-only observation). G2 can now be checkpointed; this does NOT grant permission for actual PC input. G3 should first assess target identity and safety using local synthetic/fake UIA data, then add per-action approval with recovery/timeout protection before enabling Notepad-only mutations. Full acceptance: [G2 document](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md).
