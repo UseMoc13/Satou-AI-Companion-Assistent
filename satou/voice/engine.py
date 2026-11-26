@@ -102,18 +102,21 @@ class VoiceEngine:
     def _record_callback(self, indata, frames, _time_info, status) -> None:
         if status:
             self.events.put(("warning", f"Audio device: {status}"))
-        self._chunks.append(indata.tobytes())
+        chunk = indata.tobytes()
+        self._chunks.append(chunk)
         self._frames += frames
         if self._frames >= self.max_seconds * SAMPLE_RATE:
             self.events.put(("max_recording", None))
-        # GUI-Mic captures may auto-stop after speech + quiet time. Analyze
-        # only local PCM energy; the audio callback never closes sounddevice
-        # or invokes STT/model work. Stale timeouts are ignored by the loop.
+        # GUI Mic uses near-field speech evidence, not raw loudness. No STT
+        # or device stop in the PortAudio callback. Even if FFT features fail,
+        # the conservative timeout remains armed and fails closed.
         policy = self._mic_silence_policy
         if policy is not None:
-            from satou.voice.mic_silence_policy import sampled_pcm_rms
-            timeout = policy.observe(time.monotonic(),
-                                     sampled_pcm_rms(indata.tobytes()))
+            now = time.monotonic()
+            try:
+                timeout = policy.observe_pcm(now, chunk)
+            except Exception:
+                timeout = policy.observe(now, 0, voiced=False)
             if timeout is not None:
                 self.events.put(("mic_silence_timeout", (policy, timeout)))
 
@@ -1968,6 +1971,13 @@ class VoiceEngine:
                     if not self._handle(action, payload):
                         break
                 except queue.Empty:
+                    # Guarantee expiry even if a stalled audio driver stops
+                    # calling PortAudio: never keep GUI Mic open indefinitely.
+                    policy = self._mic_silence_policy
+                    if policy is not None and self.phase == VoicePhase.RECORDING:
+                        timeout = policy.deadline(time.monotonic())
+                        if timeout is not None:
+                            self._handle("mic_silence_timeout", (policy, timeout))
                     continue
         except KeyboardInterrupt:
             if started:
