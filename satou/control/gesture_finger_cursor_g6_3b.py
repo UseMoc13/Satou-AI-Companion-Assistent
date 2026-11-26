@@ -32,6 +32,9 @@ from satou.control.gesture_finger_move_gate_g6_3b import (
 )
 from satou.control.gesture_prearm_stability_g6_3b44 import CursorPrearmStability
 from satou.control.gesture_motion_smoother_g8 import AdaptiveCursorSmoother
+from satou.control.gesture_runtime_status_g101 import (
+    LocalGestureStatusObserver, LocalStatusPublishError,
+)
 
 from satou.control.desktop_input_lock_g7 import InputLockDenied, run_with_input_lock
 
@@ -67,7 +70,9 @@ def run_finger_session(*, control: ExclusiveControl,
                        cursor_factory=None,
                        clock=time.monotonic,
                        prearm_enabled: bool = False,
-                       smooth_enabled: bool = False) -> FingerSessionResult:
+                       smooth_enabled: bool = False,
+                       status_observer: LocalGestureStatusObserver | None = None
+                       ) -> FingerSessionResult:
     """Camera frames drive at most 12px/frame and 120px from cursor start.
 
     On camera tracking loss, pinch or middle-hand state, cursor never moves.
@@ -81,6 +86,9 @@ def run_finger_session(*, control: ExclusiveControl,
         return FingerSessionResult("blocked", "invalid_prearm_mode")
     if type(smooth_enabled) is not bool or (smooth_enabled and not prearm_enabled):
         return FingerSessionResult("blocked", "invalid_smoothing_mode")
+    if status_observer is not None and not isinstance(
+            status_observer, LocalGestureStatusObserver):
+        return FingerSessionResult("blocked", "invalid_status_observer")
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
         return FingerSessionResult("blocked", "model_missing_or_invalid")
@@ -124,6 +132,8 @@ def run_finger_session(*, control: ExclusiveControl,
             smoother = AdaptiveCursorSmoother(bounds) if smooth_enabled else None
             gate = (None if prearm_enabled else
                     FingerMoveGate(bounds, cursor.position()))
+            if status_observer is not None and gate is not None:
+                status_observer.stable()
             start = clock()
             last_ts = -1
             failed_reads = 0
@@ -176,6 +186,8 @@ def run_finger_session(*, control: ExclusiveControl,
                         # *stable* cursor origin. Current frame is discarded:
                         # a new OPEN-hand frame must arm without moving.
                         gate = FingerMoveGate(bounds, observation.origin)
+                        if status_observer is not None:
+                            status_observer.stable()
                         gesture.reset()
                         if smoother is not None:
                             smoother.reset()
@@ -239,6 +251,9 @@ def run_finger_session(*, control: ExclusiveControl,
                     mapped = smoother.apply(mapped, ts)
                 decision = gate.evaluate(mapped, ts, cursor=cursor,
                                          owner=control, lease=lease)
+                if status_observer is not None:
+                    status_observer.observe_gate(
+                        status=decision.status, reason=decision.reason)
                 frames += 1
                 if decision.status == "stopped":
                     reason = decision.reason
@@ -305,10 +320,14 @@ def run_finger_session(*, control: ExclusiveControl,
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
     if args not in (["--finger-move"], ["--finger-move-prearm"],
-                    ["--finger-move-prearm-smooth"]):
+                    ["--finger-move-prearm-smooth"],
+                    ["--finger-move-prearm-status"],
+                    ["--finger-move-prearm-smooth-status"]):
         print("Usage: python -m satou.control.gesture_finger_cursor_g6_3b "
               "[--finger-move | --finger-move-prearm | "
-              "--finger-move-prearm-smooth]")
+              "--finger-move-prearm-smooth | "
+              "--finger-move-prearm-status | "
+              "--finger-move-prearm-smooth-status]")
         print("[C16-G6.3B] Webcam and Windows cursor remain OFF.")
         return 2
     print("[C16-G6.3B] PERINGATAN: webcam AKTIF + jari MENGGERAKKAN KURSOR WINDOWS NYATA")
@@ -318,9 +337,16 @@ def main(argv: list[str] | None = None) -> int:
     print("[C16-G6.3B] F12, ESC/Q atau geser mouse manual untuk STOP; jangan tahan tombol mouse.")
     print("[C16-G6.3B] Tutup proses PC Control lain sebelum eksperimen ini; proses belum terkunci global.")
     print("[C16-G6.3B] Hanya pemrosesan lokal, tidak menyimpan frame/kontak cloud.")
-    prearm_enabled = args in (["--finger-move-prearm"],
-                              ["--finger-move-prearm-smooth"])
-    smooth_enabled = args == ["--finger-move-prearm-smooth"]
+    prearm_enabled = args in (
+        ["--finger-move-prearm"], ["--finger-move-prearm-smooth"],
+        ["--finger-move-prearm-status"],
+        ["--finger-move-prearm-smooth-status"])
+    smooth_enabled = args in (
+        ["--finger-move-prearm-smooth"],
+        ["--finger-move-prearm-smooth-status"])
+    status_enabled = args in (
+        ["--finger-move-prearm-status"],
+        ["--finger-move-prearm-smooth-status"])
     if prearm_enabled:
         print("[C16-G6.3B.4.5] EKSPERIMEN: cursor tetap OFF hingga "
               "3 pembacaan stabil selama >=200ms; batas warmup 1.8s.")
@@ -329,6 +355,9 @@ def main(argv: list[str] | None = None) -> int:
     if smooth_enabled:
         print("[C16-G8] OPT-IN: filter adaptif bekerja pada preview saja; "
               "F12 dan batas gerakan tetap sama.")
+    if status_enabled:
+        print("[C16-G10.1] Status LOCAL JSON saja; "
+              "bukan izin kamera/cursor tambahan, tidak ada cloud.")
     try:
         approval = input("Ketik IZINKAN KAMERA DAN KURSOR G6.3B untuk satu sesi: ")
     except (KeyboardInterrupt, EOFError):
@@ -338,18 +367,37 @@ def main(argv: list[str] | None = None) -> int:
         print("[C16-G6.3B] Dibatalkan; camera=OFF; mouse=OFF.")
         return 1
 
+    status_observer = (
+        LocalGestureStatusObserver(
+            lambda payload: print("[C16-G10.1] " + payload, flush=True))
+        if status_enabled else None)
+
     def one_session():
         owner = ExclusiveControl()
         owner.request(ControlMode.GESTURE)
         lease = owner.acknowledge_started(ControlMode.GESTURE)
+        result = None
         try:
-            return run_finger_session(
+            if status_observer is not None:
+                # This function is called INSIDE the acquired G7 lock.
+                status_observer.begin(
+                    consent_confirmed=True,
+                    lease_valid=owner.allows(lease), lock_held=True)
+            result = run_finger_session(
                 control=owner, lease=lease, approved=True,
                 prearm_enabled=prearm_enabled,
-                smooth_enabled=smooth_enabled)
+                smooth_enabled=smooth_enabled,
+                status_observer=status_observer)
+            return result
         finally:
-            if owner.fail_closed() is NextStep.STOP_OLD:
-                owner.acknowledge_stopped(ControlMode.GESTURE)
+            try:
+                if status_observer is not None:
+                    status_observer.stop(
+                        result.reason if result is not None
+                        else "operator_stop")
+            finally:
+                if owner.fail_closed() is NextStep.STOP_OLD:
+                    owner.acknowledge_stopped(ControlMode.GESTURE)
 
     try:
         result = run_with_input_lock(one_session)
@@ -357,6 +405,18 @@ def main(argv: list[str] | None = None) -> int:
         print("[C16-G7] blocked: desktop_input_busy_or_unavailable; "
               "camera=OFF; cursor_moves=0; cloud=OFF.")
         return 1
+    except LocalStatusPublishError:
+        print("[C16-G10.1] stopped: status_sink_unavailable; "
+              "cursor/session cleanup requested.")
+        return 1
+    if status_observer is not None:
+        try:
+            # Only after BOTH camera cleanup (in run_finger_session)
+            # and G7's cooperative OS lock release.
+            status_observer.cleaned_up(released=True)
+        except LocalStatusPublishError:
+            print("[C16-G10.1] stopped: status_sink_unavailable.")
+            return 1
     print(f"[C16-G6.3B] {result.status}: {result.reason}; "
           f"frames={result.frames}; cursor_moves={result.moves}; "
           f"detected_hand_frames={result.detected_hand_frames}; "
