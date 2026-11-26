@@ -138,32 +138,31 @@ class CursorOnlyActionIsolationTests(unittest.TestCase):
         self.assertEqual(self.cursor.right_clicks, 0)
         self.assertEqual(self.cursor.downs, 0)
 
-    def test_open_palm_moves_without_click(self):
+    def test_open_palm_freezes_cursor_and_still_rearms(self):
         for i, t in enumerate(range(0, 1500, 100)):
             p = hand(thumb=True, index=True, middle=True,
                      ring=True, pinky=True)
             p = [NormalizedPoint(q.x+i*.02, q.y) for q in p]
-            self.step(p, t)
-        self.assertGreater(self.gate.moves, 0)
+            state = self.step(p, t)
+            self.assertEqual(state.reason, "open_palm_cursor_frozen")
+        self.assertEqual(self.gate.moves, 0)
+        self.assertTrue(self.gate.ready)
         self.assertEqual(self.cursor.left_clicks, 0)
         self.assertEqual(self.cursor.right_clicks, 0)
 
     def test_very_small_palm_jitter_stays_in_deadzone(self):
         self.assertGreater(PALM_MOTION_DEADZONE, .004)
-        self.step(hand(thumb=True, index=True, middle=True,
-                       ring=True, pinky=True), 0)
+        self.step(hand(index=True), 0)
         for i in range(1, 12):
             offset = .002 if i % 2 else -.002
-            p = hand(thumb=True, index=True, middle=True,
-                     ring=True, pinky=True)
+            p = hand(index=True)
             p = [NormalizedPoint(q.x+offset, q.y) for q in p]
             self.step(p, i*100)
         self.assertEqual(self.gate.moves, 0)
 
     def test_slow_palm_motion_accumulates_without_per_frame_jumps(self):
         for i in range(8):
-            p = hand(thumb=True, index=True, middle=True,
-                     ring=True, pinky=True)
+            p = hand(index=True)
             p = [NormalizedPoint(q.x+i*.006, q.y) for q in p]
             self.step(p, i*100)
         self.assertGreater(self.gate.moves, 0)
