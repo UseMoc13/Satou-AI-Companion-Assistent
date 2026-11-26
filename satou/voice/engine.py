@@ -635,8 +635,12 @@ class VoiceEngine:
 
         def play_prompt() -> None:
             try:
-                from satou.voice.tts import speak
-                speak(prompt, self.settings, cancel)
+                if managed_capri:
+                    from satou.voice.confirmation_cache import speak_capri_review
+                    speak_capri_review(prompt, transcript, self.settings, cancel)
+                else:
+                    from satou.voice.tts import speak
+                    speak(prompt, self.settings, cancel)
             except Exception as exc:
                 if not cancel.is_set():
                     self.events.put(("warning", f"Audio konfirmasi gagal: {exc}"))
@@ -1858,11 +1862,10 @@ class VoiceEngine:
                     self.phase = VoicePhase.CONFIRMING
                     self._confirmation_prompt_started = time.perf_counter()
                     if self._visual_feed is not None and getattr(self.settings, "character_id", "") == "capri":
-                        from satou.voice.confirmation_style import review_spoken_text
                         print("[Satou] Konfirmasi suara Capri tersedia di popup (F7/F8/F9/ESC tetap aktif).")
                         self._start_confirmation_audio(
                             payload.proposed,
-                            capri_review_text=review_spoken_text(msg, payload.proposed))
+                            capri_review_text=msg)
                     else:
                         print("[Satou] " + proposal_prompt(payload))
                         self._start_confirmation_audio(payload.proposed)
@@ -1897,10 +1900,9 @@ class VoiceEngine:
                               "Gunakan F7 untuk memperbaiki kalimat atau F9 untuk "
                               "rekam ulang. F8 saja tidak menjalankan pencarian.")
                 if self._visual_feed is not None and getattr(self.settings, "character_id", "") == "capri":
-                    from satou.voice.confirmation_style import review_spoken_text
                     self._start_confirmation_audio(
                         self._pending_transcript,
-                        capri_review_text=review_spoken_text(msg, self._pending_transcript))
+                        capri_review_text=msg)
                 else:
                     self._start_confirmation_audio(self._pending_transcript)
         elif action == "f7":
