@@ -29,7 +29,7 @@ MAX_SESSION_MS = 600000
 MAX_FRAMES = 120000
 MAX_FRAME_GAP_MS = 700
 TAKEOVER_PX = 6
-NEUTRAL_DWELL_MS = 170
+NEUTRAL_DWELL_MS = 150
 POSE_STABLE_MS = 100
 SCROLL_START_MS = 160
 CLICK_POSE_MS = 490
@@ -38,12 +38,12 @@ ACTION_COOLDOWN_MS = 1400
 MAX_ACTIONS = 12
 MAX_DRAGS = 4
 DEADZONE = 0.0025
-PALM_MOTION_DEADZONE = 0.0045
-SMOOTH_ALPHA_MIN = 0.39
-SMOOTH_ALPHA_MAX = 0.87
-SCROLL_DISPLACEMENT = 0.032
-SCROLL_RETURN_ZONE = 0.015
-SCROLL_INTERVAL_MS = 105
+PALM_MOTION_DEADZONE = 0.0020
+SMOOTH_ALPHA_MIN = 0.30
+SMOOTH_ALPHA_MAX = 0.82
+SCROLL_DISPLACEMENT = 0.018
+SCROLL_RETURN_ZONE = 0.008
+SCROLL_INTERVAL_MS = 85
 SCROLL_MAX_PER_SESSION = 100
 SCROLL_MAX_CONTINUOUS_MS = 15000
 MAX_HOLD_MS = 15000  # hard failsafe, never leave a synthetic button held
@@ -100,6 +100,7 @@ class ThreeGestureGate:
         self.pose_since = None
         self.point = None
         self.filtered_point = None
+        self.pointer_fractional = (float(origin[0]), float(origin[1]))
         self.hold_since = None
         self.hold_button = None
         self.last_motion_ts = None
@@ -185,6 +186,11 @@ class ThreeGestureGate:
     def _reset_motion(self):
         self.point = None
         self.filtered_point = None
+        # Reset fractional integrator at gesture boundaries. During one
+        # continuous gesture, keep subpixel movement instead of discarding
+        # it when the rounded Windows cursor position has not changed.
+        self.pointer_fractional = (
+            float(self.expected[0]), float(self.expected[1]))
 
     def _reset_scroll(self):
         self.scroll_anchor = None
@@ -241,13 +247,13 @@ class ThreeGestureGate:
             self.point = current
             self.filtered_point = current
             return None
-        # G14.2 adaptive exponential smoothing. Use hand coordinates
-        # BEFORE screen scaling to remove landmark jitter without huge
-        # 40px stair-steps; speed is still bounded by max_step per axis.
+        # Smooth landmarks before conversion to screen pixels. Keep a
+        # fractional pixel accumulator so slow subpixel displacement does
+        # not vanish under int(round(...)) on every webcam frame.
         last = self.filtered_point
         speed = math.hypot(current[0] - last[0], current[1] - last[1])
         alpha = max(SMOOTH_ALPHA_MIN, min(
-            SMOOTH_ALPHA_MAX, SMOOTH_ALPHA_MIN + speed * 5.0))
+            SMOOTH_ALPHA_MAX, SMOOTH_ALPHA_MIN + speed * 6.0))
         smooth = (last[0] + alpha * (current[0] - last[0]),
                   last[1] + alpha * (current[1] - last[1]))
         self.filtered_point = smooth
@@ -255,19 +261,25 @@ class ThreeGestureGate:
         dy_n = smooth[1] - self.point[1]
         zone = PALM_MOTION_DEADZONE if palm_mode else DEADZONE
         if abs(dx_n) < zone and abs(dy_n) < zone:
-            # Keep accepted reference fixed: deliberate slow movement
-            # accumulates; small alternating jitter remains filtered.
+            # Relative to the last ACCEPTED hand anchor: jitter should
+            # not repeatedly shift the pointer; gradual real motion
+            # accumulates until it exceeds the threshold.
             return None
         self.point = smooth
         dx = max(-self.max_step, min(
-            self.max_step, round(dx_n * self.bounds.width * self.gain)))
+            self.max_step, dx_n * self.bounds.width * self.gain))
         dy = max(-self.max_step, min(
-            self.max_step, round(dy_n * self.bounds.height * self.gain)))
-        x = max(self.bounds.left, min(
-            self.bounds.left + self.bounds.width - 1, self.expected[0] + dx))
-        y = max(self.bounds.top, min(
-            self.bounds.top + self.bounds.height - 1, self.expected[1] + dy))
-        target = (x, y)
+            self.max_step, dy_n * self.bounds.height * self.gain))
+        fx, fy = self.pointer_fractional
+        fx = max(float(self.bounds.left), min(
+            float(self.bounds.left + self.bounds.width - 1), fx + dx))
+        fy = max(float(self.bounds.top), min(
+            float(self.bounds.top + self.bounds.height - 1), fy + dy))
+        target = (round(fx), round(fy))
+        # Preserve fractional remainder even when rounded position does
+        # not change, so several tiny motions become a 1px step instead
+        # of disappearing, without accumulating unlimited velocity.
+        self.pointer_fractional = (fx, fy)
         if target == self.expected:
             return None
         reason = self._input_safe()
