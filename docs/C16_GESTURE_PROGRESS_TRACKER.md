@@ -1,19 +1,20 @@
 # C16 — Capri Gesture Progress Tracker / Resume Handoff
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
-**Branch dokumentasi:** `feature/c16-g17-gesture-custom-actions-roadmap`  
+**Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
+**Branch implementasi aktif:** `feature/c16-g17-1-pointer-scroll-diagnostics` (G17.1; G16 baseline dilindungi)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> Ini merupakan **catatan fakta implementasi**, bukan daftar fitur yang otomatis dianggap selesai. Pekerjaan pada G17–G25 belum dimulai secara runtime di branch roadmap ini. Semua tes G16 di bawah berasal dari log owner Windows; tidak dijalankan ulang oleh pembuat dokumentasi.
+> Ini merupakan **catatan fakta implementasi**, bukan daftar fitur yang otomatis dianggap selesai. G17.1 sudah diimplementasikan dalam branch terpisah, tetapi **tes dan penerimaan Windows G17.1 belum tersedia**. G18–G25 masih sebatas roadmap. Semua hasil G16 di bawah berasal dari log owner Windows yang sudah diberikan, bukan tes ulang G17.1.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Cursor/scroll reliability** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING; error G14.4 `cursor_move_failed` / `manual_pointer_takeover` terbuka | Branch implementasi baru dari G16 atau milestone terverifikasi terakhir |
+| **G17 — Cursor/scroll reliability** | Selesai | **G17.1 source implemented:** cursor OS readback + scroll lebih mudah + audit status Night City | **TARGET** 11 G17.1 Python, 628 curated Python, 659 desktop smoke, .NET build; semua **PENDING owner** | Real gesture cursor/scroll/F12 **PENDING**; penyebab OS `cursor_move_failed` belum terbukti selesai | `feature/c16-g17-1-pointer-scroll-diagnostics` / QA `C16_G171_CURSOR_SCROLL_RELIABILITY_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
@@ -87,19 +88,32 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **Milestone status:** G17–G25 **PLANNED**, not implemented; owner acceptance pending.
 - **Resume:** create a focused G17 reliability implementation branch from G16, run owner-verified offline QA, then collect careful native evidence before OS action expansion. Keep this tracker up to date on each successive branch.
 
+### 2026-11-27 — G17.1 pointer readback/scroll reliability implementation (WINDOWS QA PENDING)
+
+- **Branch / parent:** `feature/c16-g17-1-pointer-scroll-diagnostics` dari `feature/c16-g17-gesture-custom-actions-roadmap`; G16 accepted baseline tetap pada branch sebelumnya dan belum diubah.
+- **Source selesai:** `gesture_three_modes_g14.py` OS readback sync ≤6px, SetCursorPos no-retry fail-closed, pembedaan invalid cursor/takeover; fist threshold 0.018→0.014, axis dominance 1.20→1.10, diagonals ambiguous remain idle. `gesture_runtime_g14.py` emits only sanitized bounded counters; `CapriGestureAuditPolicy.cs` and `CapriGestureProcess.cs` decode them to OFF status; `SettingsForm.cs` adds themed legend.
+- **Tests ditulis (belum dieksekusi owner):** **11** mock-only Python assertions (`test_c16_g171_cursor_scroll_audit.py`), fixed curated aggregate target **628**, six .NET smoke audit checks bringing target to **659**, .NET build expected. **Actual observed G17.1: PENDING; do not mark PASS.**
+- **Native camera/cursor/scroll, F12, hold-release:** **PENDING**. No auto-camera, no new gesture remap, new consent, shortcut, Mic hold, UI preview controls.
+- **Safety unchanged:** 6px physical takeover guard, F12, input lease/lock, fail-closed Windows denial, 15s held mouse, 10min session, scroll 85ms min/100 max, separate human typed consent. Cloud remains OFF; no frame, coordinates or private information published.
+- **Known issues:** previous `cursor_move_failed`/takeover not confirmed fixed; low-speed user-perceived smoothness and actual app wheel responsiveness need native acceptance. Keep G16 provider routing discrepancy separate.
+- **Checkpoint:** NONE until owner confirms G17 native device acceptance.
+- **Next:** run the exact tests and optional native scenario from [G17.1 QA](C16_G171_CURSOR_SCROLL_RELIABILITY_QA_20261127.md). If failed, fix G17.1. If all pass and physical input accepted, take checkpoint and continue G18 classifier; otherwise proceed only with mock-safe work.
+- **Docs updated:** G17.1 QA, this tracker, PROJECT_STATUS, README. No local untracked files modified by GitHub commits.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-gesture-custom-actions-roadmap
+git switch --track origin/feature/c16-g17-1-pointer-scroll-diagnostics
 # If a local tracking branch exists:
-# git switch feature/c16-g17-gesture-custom-actions-roadmap
+# git switch feature/c16-g17-1-pointer-scroll-diagnostics
 
 # No camera/desktop input:
-python -m unittest discover -s tests -p "test_c16_g16_unified_voice_gesture_source_contract.py" -v
+python -m unittest discover -s tests -p "test_c16_g171_cursor_scroll_audit.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
 ```
 
 **Do not start a real camera or OS gesture session during these offline checks.** Existing `.env.backup`, untracked items, custom asset packs, models, virtual environments and other local files belong to the owner and must remain untouched.
