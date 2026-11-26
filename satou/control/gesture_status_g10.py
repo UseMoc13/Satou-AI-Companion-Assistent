@@ -60,6 +60,8 @@ class GestureStatusTracker:
     def __init__(self):
         self._phase = GesturePhase.OFF
         self._reason = "idle"
+        # A stopped session may STILL have an open camera until cleanup.
+        self._session_cleanup_pending = False
 
     @property
     def phase(self) -> GesturePhase:
@@ -71,9 +73,7 @@ class GestureStatusTracker:
             phase=phase.value,
             reason=self._reason,
             ready_for_gesture=phase in (GesturePhase.ARMED, GesturePhase.MOVING),
-            camera_may_be_active=phase in (
-                GesturePhase.PREARM, GesturePhase.WAITING_HAND,
-                GesturePhase.ARMED, GesturePhase.MOVING, GesturePhase.PAUSED),
+            camera_may_be_active=self._session_cleanup_pending,
             cursor_can_move_after_new_frame=phase in (
                 GesturePhase.ARMED, GesturePhase.MOVING),
         )
@@ -94,6 +94,7 @@ class GestureStatusTracker:
         if not (approved and gesture_lease_valid and input_lock_held):
             return self._stop("authorization_missing")
         self._phase = GesturePhase.PREARM
+        self._session_cleanup_pending = True
         self._reason = "waiting_stability"
         return self.snapshot()
 
@@ -136,5 +137,6 @@ class GestureStatusTracker:
         if self._phase is not GesturePhase.STOPPED:
             return self._stop("invalid_transition")
         self._phase = GesturePhase.OFF
+        self._session_cleanup_pending = False
         self._reason = "idle"
         return self.snapshot()
