@@ -4550,13 +4550,17 @@ public sealed class AvatarForm : Form
                     if (!root.TryGetProperty("request_id", out var confirmationId) ||
                         confirmationId.ValueKind != JsonValueKind.String ||
                         !payload.TryGetProperty("text", out var transcriptValue) ||
-                        transcriptValue.ValueKind != JsonValueKind.String)
+                        transcriptValue.ValueKind != JsonValueKind.String ||
+                        !payload.TryGetProperty("message", out var dialogueValue) ||
+                        dialogueValue.ValueKind != JsonValueKind.String)
                         continue;
                     string? ident = confirmationId.GetString();
                     string? transcript = transcriptValue.GetString();
+                    string? dialogue = dialogueValue.GetString();
                     if (ident == null || ident.Length != 40 ||
                         !ident.StartsWith("confirm-", StringComparison.Ordinal) ||
-                        transcript == null || transcript.Length > 500)
+                        transcript == null || transcript.Length > 500 ||
+                        dialogue == null || dialogue.Length > 1200)
                         continue;
                     if (!closing && !IsDisposed && IsHandleCreated)
                         BeginInvoke((Action)(() => {
@@ -4564,7 +4568,7 @@ public sealed class AvatarForm : Form
                                 pendingCharacterSwitch != null) return;
                             capriVoiceConfirmation ??= new CapriVoiceConfirmationPopup(
                                 dockPrefs.Theme, SendCapriVoiceConfirmation);
-                            capriVoiceConfirmation.Present(ident, transcript,
+                            capriVoiceConfirmation.Present(ident, transcript, dialogue,
                                 HoverVisualBounds(), Screen.FromControl(this).WorkingArea,
                                 capriAnswerBox is { Visible: true }
                                     ? capriAnswerBox.Bounds : Rectangle.Empty);
