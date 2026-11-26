@@ -1,3 +1,13 @@
+## C16-PC-G5.2 — Postwrite title compatibility fix (2026-11-26; owner Windows QA pending)
+
+**Basis:** G5.1 owner Windows **24/24 tests**, G5 **29/29 tests** passed; consented existing-Notepad readback returned **`observed: exact_synthetic_text; title_changed=yes`**. This confirms that the G5 synthetic text was readable after the write and Notepad changed its title. Last verified recovery: `checkpoint/c16-pc-g5-1-readback-qa-20261126`. The first G5 one-shot write succeeded visually but its old automatic postcheck is still recorded as **unverified**; do not retroactively mark that run as success.
+
+**New G5.2 code:** `notepad_once_g5.py` keeps the strict `Untitled - Notepad` + empty editor **prewrite** check, but the **postwrite-only** readback uses G5.1's verifier with the **same original window ID** and a required fresh snapshot. Changed title allowed only for readback, never used to grant write access. Synthetic text moved to shared `notepad_fixture_c16.py` to avoid import cycles. Added two G5 and three G5.1 regression tests: **31 G5 + 27 G5.1 = 58 mock tests** awaiting owner Windows execution; G4 30 and G3 16 remain carry-forward accepted historical results, not yet rerun on this branch.
+
+**Preservation:** No new actual PC writing or change to Capri Chat/All Chat, voice F9/F8, bubble, avatar, Supertonic, memory, Gesture engine, provider routing or S16 synthetic-only guard. No automatic retry if a postwrite check fails. The G5.2 branch is experimental; do not checkpoint full live acceptance before new QA. [G5.2 plan](C16_PC_G5_2_POSTWRITE_TITLE_FIX.md).
+
+---
+
 ## C16-PC-G5.1 — Readback confirmed on owner Windows (2026-11-26)
 
 Owner ran **24/24 G5.1 read-only mock tests** and **29/29 G5 regression tests**, all passing. With the G5-written Notepad still open, the one-time command `python -m satou.control.notepad_g5_readback --verify-existing` required and received `VERIFIKASI CAPRI G5`, then returned:
