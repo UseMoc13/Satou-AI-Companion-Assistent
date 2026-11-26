@@ -116,7 +116,13 @@ class VoiceEngine:
             try:
                 timeout = policy.observe_pcm(now, chunk)
             except Exception:
-                timeout = policy.observe(now, 0, voiced=False)
+                # Keep raw PCM envelope evidence when FFT feature extraction
+                # fails (including unusual audio buffers); otherwise that
+                # error path would still discard real speech at 8 seconds.
+                from satou.voice.mic_silence_policy import sampled_pcm_rms
+                level = sampled_pcm_rms(chunk)
+                policy._observe_acoustic(now, level)
+                timeout = policy.observe(now, level, voiced=False)
             if timeout is not None:
                 self.events.put(("mic_silence_timeout", (policy, timeout)))
 
