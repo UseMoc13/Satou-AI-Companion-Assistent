@@ -226,9 +226,9 @@ class HoldAndSmoothingTests(unittest.TestCase):
 
 class G142PalmAndApprovalTests(unittest.TestCase):
     def test_palm_deadzone_shrunk_from_g141(self):
-        self.assertAlmostEqual(PALM_DEPTH_MIN, .16)
-        self.assertAlmostEqual(PALM_DEPTH_MAX, .90)
-        self.assertAlmostEqual(PALM_HALF_WIDTH, .64)
+        self.assertAlmostEqual(PALM_DEPTH_MIN, .18)
+        self.assertAlmostEqual(PALM_DEPTH_MAX, .87)
+        self.assertAlmostEqual(PALM_HALF_WIDTH, .59)
 
     def test_thumb_center_of_palm_still_folded(self):
         self.assertTrue(thumb_inside_palm(hand()))
