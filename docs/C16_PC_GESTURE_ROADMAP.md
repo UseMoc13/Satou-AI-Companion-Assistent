@@ -152,3 +152,8 @@ After G4 app/window-id fix, owner **22/22 G4 tests**, **16/16 G3 regression** OK
 ### G4 owner acceptance — 2026-11-26 (READ-ONLY only)
 
 After the second fix: **30/30 G4 tests passed**, **16/16 G3 regression passed**. Real one-time approved Notepad review: `review_only_candidate; eligible=true; windows=1; candidates=1`. G4 eligible-editor *review* is accepted; text write safety has NOT been proven (get-value can use cached fallback). Recovery ref: `checkpoint/c16-pc-g4-readonly-qa-20261126`. Next: one bounded G5 synthetic approved Notepad action in a separate branch, and reconsider executor route if live correctness fails instead of endlessly patching the observer. S16 privacy remains synthetic-only.
+
+
+### G5 experimental one-shot Notepad write (2026-11-26)
+
+Accepted last read-only recovery: `checkpoint/c16-pc-g4-readonly-qa-20261126`. G5 `feature/c16-pc-g5-notepad-one-shot-write` adds `--dry-run` and optional `--write-once` with fixed synthetic text, distinct explicit approval, strictly scoped Notepad UIA, one SetValue call maximum and fresh postcheck. **29 offline mocks**; owner Windows tests and manual action **PENDING**. No G5 checkpoint, no Chat/Voice tool route or cloud/gesture integration. If semantic action fails, compare one bounded alternative executor rather than indefinitely patching Notepad. [G5 guide](C16_PC_G5_NOTEPAD_ONE_SHOT.md).
