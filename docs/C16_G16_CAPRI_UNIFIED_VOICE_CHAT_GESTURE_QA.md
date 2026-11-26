@@ -4,6 +4,18 @@
 **Preserved parent:** `feature/c16-g15-1-capri-preview-identity-voice-launch-recovery`  
 **Status:** Code and test cases committed; owner Windows .NET build, smoke, actual voice/mic and camera acceptance **PENDING**.
 
+## Owner Windows evidence received 2026-11-27 (added in G17 planning branch)
+
+- G16 source contract tests: **5/5 PASS** in 0.098s.
+- G15/G16 offline gesture bundle: **617/617 PASS**; reported `camera=OFF; cursor_moves=0; cloud=OFF`.
+- Desktop smoke: **653 checks / failures=0**.
+- Full launcher built successfully with the pre-existing `CS0649` warning; `python main.py --voice --avatar --character capri` managed voice started. Manual F9 speech was captured and recognized as `Hello.`, then AI response and Supertonic audio completed.
+- **NOT proven** by this evidence: native gesture pointer/scroll success, Mic and camera simultaneously, correct behavior of gesture settings under live input, physical F12/Stop and modifier/button release. G14.4 `cursor_move_failed` and `manual_pointer_takeover` stay open.
+- The actual test-run CLI logged `model=gemma3:4b` and `response_runtime=legacy`; that observed routing is distinct from the desired Groq companion / local Qwen assistant target, so keep it as separate investigation.
+- This note confirms the **specific G16 test outputs**, and does not claim new G17-G25 functionality was implemented. See [G17-G25 roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+---
+
 ## Goal and safety architecture
 
 Give Capri **one discoverable desktop runtime** where the owner can use Chat, All Chat, local VoiceEngine/Mic and optional gesture controller at the same time.
