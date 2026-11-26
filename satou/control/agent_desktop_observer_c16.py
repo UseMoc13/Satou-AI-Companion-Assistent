@@ -55,7 +55,12 @@ def observe_notepad(kind: ObservationKind, *, control: ExclusiveControl,
         raise TypeError("Trusted ObservationKind required")
     if not isinstance(control, ExclusiveControl):
         raise TypeError("Trusted control owner required")
-    if not control.allows(lease):
+    # A lease can be valid for GESTURE, but that never authorizes PC tools.
+    # Check BOTH the active mode and the lease's assigned capability.
+    if (control.mode is not ControlMode.PC
+            or not isinstance(lease, ControlLease)
+            or lease.mode is not ControlMode.PC
+            or not control.allows(lease)):
         raise PermissionError("PC observation requires a valid PC-mode lease")
     binary = locate("agent-desktop")
     if type(binary) is not str or not binary:
