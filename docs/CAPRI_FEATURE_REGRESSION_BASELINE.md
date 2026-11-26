@@ -1,3 +1,9 @@
+## C16-PC-G4 read-only editor eligibility boundary (2026-11-26)
+
+`satou/control/notepad_write_review_c16.py` is an **explicit CLI-only read-only inspector**: only exact one-window English Notepad and uniquely identified empty `Text editor` can be marked `review_only_candidate`. It never acts on refs or saves them, and never routes desktop text/cloud/camera. 19 new offline mocked tests await owner Windows run. Previously accepted G3 read-only 16/16 tests + real census 1 window / 86 refs / 95 nodes / 2 SetValue / 82 Click; **these numbers do not prove write safety**. Keep G3 checkpoint `checkpoint/c16-pc-g3-capability-qa-20261126` unchanged; no write executor before G4 QA and explicit action approval. See [G4 documentation](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+---
+
 ## C16-PC-G3 accepted read-only capability inventory (2026-11-26)
 
 Owner Windows: 16/16 G3 mock tests pass; G2 regression 16/16 pass. One-time consented Notepad inventory returned `read_only_ok`, 1 window, 86 refs, 95 nodes, 1 text role, 2 SetValue actions and 82 Click actions. These are **counts**, not verified edit-target identities or authorization for input. Earlier G1/C16-1/S16/.NET/smoke results are carry-forward, not retested in this G3 log. Production Capri UI, mic, cloud and gesture remain unchanged. Preserve earlier G2 checkpoint and new G3 checkpoint once recorded.
