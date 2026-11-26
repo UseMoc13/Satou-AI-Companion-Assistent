@@ -1,0 +1,216 @@
+using System;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Satou.Desktop;
+
+/// <summary>
+/// One local, user-approved Capri gesture subprocess at a time. The dock
+/// never authorizes camera/tool input from chat, voice, cloud or startup.
+/// STOP is a cooperative stdin command; do not forcibly kill a process
+/// while synthetic Windows mouse buttons may still be held.
+/// </summary>
+internal sealed class CapriGestureProcess
+{
+    internal const string Consent = "IZINKAN KONTROL GESTUR DESKTOP G15";
+    internal const string StopCommand = "STOP GESTURE G15";
+
+    private readonly object sync = new();
+    private Process? current;
+    private string status = "OFF · Kamera mati";
+    private bool stopSent;
+
+    internal string Status
+    {
+        get { lock (sync) return status; }
+    }
+    internal bool IsRunning
+    {
+        get { lock (sync) return current != null; }
+    }
+
+    internal static string PythonPath(string root) =>
+        Path.Combine(root, "workspace", ".venv-gesture",
+                     "Scripts", "python.exe");
+
+    // Keep execution restricted to the explicitly selected local venv;
+    // never interpret shell, search PATH or accept settings as executable paths.
+    internal static bool TrustedPython(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return false;
+        try
+        {
+            string exe = PythonPath(root);
+            if (!File.Exists(exe)) return false;
+            foreach (string path in new[] {
+                root, Path.Combine(root, "workspace"),
+                Path.Combine(root, "workspace", ".venv-gesture"),
+                Path.Combine(root, "workspace", ".venv-gesture", "Scripts"), exe
+            })
+                if ((File.Exists(path) || Directory.Exists(path)) &&
+                    (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                    return false;
+            return File.Exists(Path.Combine(
+                root, "satou", "control", "gesture_runtime_g14.py"));
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
+                                   or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    internal string Start(string? root, CapriGesturePreferences preferences,
+                          string typedConsent)
+    {
+        if (typedConsent != Consent)
+            return "Izin G15 harus diketik lengkap untuk setiap sesi.";
+        if (preferences == null || !preferences.Valid)
+            return "Pengaturan gesture tidak valid.";
+        if (!TrustedPython(root))
+            return "Python gesture lokal atau repo tidak ditemukan. Periksa workspace/.venv-gesture.";
+        lock (sync)
+        {
+            if (current != null)
+                return "Sesi gesture masih aktif atau sedang dihentikan.";
+            Process? process = null;
+            try
+            {
+                var psi = new ProcessStartInfo
+                {
+                    FileName = PythonPath(root!),
+                    WorkingDirectory = root!,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardInput = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = false,
+                };
+                psi.ArgumentList.Add("-u");
+                psi.ArgumentList.Add("-m");
+                psi.ArgumentList.Add("satou.control.gesture_runtime_g14");
+                psi.ArgumentList.Add("--capri-gesture-g15");
+                psi.ArgumentList.Add(preferences.Speed);
+                psi.ArgumentList.Add(preferences.CursorSensitivity.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.Smoothing);
+                psi.ArgumentList.Add(preferences.ScrollSensitivity.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.ScrollUnits.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.LeftHoldEnabled ? "1" : "0");
+                psi.ArgumentList.Add(preferences.RightHoldEnabled ? "1" : "0");
+                psi.ArgumentList.Add(preferences.ScrollEnabled ? "1" : "0");
+                process = new Process { StartInfo = psi };
+                if (!process.Start())
+                {
+                    process.Dispose();
+                    return "Proses gesture tidak bisa dijalankan.";
+                }
+                current = process;
+                stopSent = false;
+                status = "STARTING · Izin terkirim; kamera hanya untuk sesi ini";
+                var running = process;
+                _ = Task.Run(() => WatchProcessAsync(running));
+                // The person typed Consent in Capri's TextBox and pressed
+                // Start: relay once into the child's exact-consent input().
+                // It is NOT an auto-grant or a stored permission.
+                running.StandardInput.WriteLine(typedConsent);
+                running.StandardInput.Flush();
+                return "Sesi gesture dimulai · F12 atau Stop untuk menghentikan.";
+            }
+            catch (Exception e) when (e is Win32Exception or IOException
+                                       or InvalidOperationException or
+                                          UnauthorizedAccessException)
+            {
+                status = "ERROR · Tidak dapat membuka proses gesture";
+                if (process != null && current == null)
+                    process.Dispose();
+                else if (process != null)
+                    RequestStopInternal(process);
+                return "Gagal menjalankan gesture lokal; periksa venv dan izin.";
+            }
+        }
+    }
+
+    internal string Stop()
+    {
+        lock (sync)
+        {
+            if (current == null) return "Sesi gesture sudah OFF.";
+            RequestStopInternal(current);
+            return "Menghentikan gesture... tunggu status OFF; F12 cadangan.";
+        }
+    }
+
+    private void RequestStopInternal(Process process)
+    {
+        if (stopSent) return;
+        stopSent = true;
+        status = "STOPPING · Meminta pelepasan mouse dan kamera";
+        try
+        {
+            if (!process.HasExited)
+            {
+                process.StandardInput.WriteLine(StopCommand);
+                process.StandardInput.Flush();
+                process.StandardInput.Close(); // EOF also requests stop
+            }
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException
+                                   or ObjectDisposedException)
+        {
+            status = "STOP REQUEST FAILED · Tekan F12 di Windows";
+        }
+    }
+
+    // Safe for avatar exit or character/pack change. No forced process kill;
+    // the Python stdin watcher stops and releases via its finally block.
+    internal void RequestShutdown() => Stop();
+
+    private async Task WatchProcessAsync(Process process)
+    {
+        string lastReason = "";
+        try
+        {
+            while (await process.StandardOutput.ReadLineAsync() is { } line)
+            {
+                // No raw stdout forwarding into UI. Accept ONLY a bounded
+                // constant stop reason; never expose camera paths or data.
+                const string marker = "[C16-G14] stopped: ";
+                int start = line.IndexOf(marker, StringComparison.Ordinal);
+                if (start < 0) continue;
+                start += marker.Length;
+                int end = line.IndexOf(';', start);
+                if (end < 0 || end - start is < 1 or > 48) continue;
+                string proposed = line[start..end];
+                if (System.Text.RegularExpressions.Regex.IsMatch(
+                    proposed, @"\A[a-z0-9_]+\z"))
+                    lastReason = proposed;
+            }
+            await process.WaitForExitAsync();
+        }
+        catch (Exception e) when (e is IOException or InvalidOperationException
+                                   or ObjectDisposedException)
+        {
+            lastReason = "transport_error";
+        }
+        finally
+        {
+            lock (sync)
+            {
+                if (ReferenceEquals(current, process))
+                {
+                    status = "OFF · " + (lastReason.Length > 0 ?
+                        lastReason : "proses selesai");
+                    current = null;
+                    stopSent = false;
+                }
+            }
+            process.Dispose();
+        }
+    }
+}
