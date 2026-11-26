@@ -2,9 +2,10 @@
 
 ONE explicitly approved LOCAL session only. No camera, Win32, networking,
 screen reading, files, cloud or OS input imports in this module.
-Only: FIST -> hold left for drag, INDEX_ONLY -> single left click,
-PEACE -> single right click. All other/ambiguous hands: no movement/action.
-Stable neutral rearming + per-pose dwell prevents immediate repeated actions.
+Only: FIST -> hold left for drag, THUMB+INDEX -> single left click,
+PEACE -> single right click. All other VISIBLE hand poses MOVE the cursor
+only. Missing/invalid hands stop movement; uncertain poses never arm actions.
+Stable cursor-only pose rearming prevents immediate repeated actions.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 
 GESTURES = {
     (False, False, False, False, False): "DRAG",
-    (False, True, False, False, False): "LEFT_CLICK",
+    (True, True, False, False, False): "LEFT_CLICK",
     (False, True, True, False, False): "RIGHT_CLICK",
 }
 SPEEDS = {"balanced": (2.4, 54), "fast": (4.2, 96)}
@@ -36,6 +37,7 @@ ACTION_COOLDOWN_MS = 1400
 MAX_ACTIONS = 12
 MAX_DRAGS = 4
 DEADZONE = 0.004
+PALM_MOTION_DEADZONE = 0.012  # suppress small wrist/palm tracking jitter
 
 
 @dataclass(frozen=True)
@@ -84,7 +86,7 @@ class ThreeGestureGate:
         self.last_ts = None
         self.neutral_since = None
         self.ready = False
-        self.pose = "NEUTRAL"
+        self.pose = "MOVE"
         self.pose_since = None
         self.point = None
         self.last_motion_ts = None
@@ -156,14 +158,16 @@ class ThreeGestureGate:
             return "gesture_input_failed"
         return None
 
-    def _move(self, current: tuple[float, float], timestamp_ms: int):
+    def _move(self, current: tuple[float, float], timestamp_ms: int,
+              *, palm_mode: bool = False):
         if self.point is None:
             self.point = current
             return None
         dx_n = current[0] - self.point[0]
         dy_n = current[1] - self.point[1]
         self.point = current
-        if abs(dx_n) < DEADZONE and abs(dy_n) < DEADZONE:
+        zone = PALM_MOTION_DEADZONE if palm_mode else DEADZONE
+        if abs(dx_n) < zone and abs(dy_n) < zone:
             return None
         dx = max(-self.max_step, min(
             self.max_step, round(dx_n * self.bounds.width * self.gain)))
@@ -221,39 +225,49 @@ class ThreeGestureGate:
                 self.neutral_since = None
                 return self._result("paused", "tracking_gap")
 
-            label = (GESTURES.get(pattern.states, "NEUTRAL")
-                     if isinstance(pattern, FingerPattern) else "NEUTRAL")
-            landmark = 9 if label == "DRAG" else 8
+            palm = _safe_point(hand, 9)
+            label = (GESTURES.get(pattern.states, "MOVE")
+                     if isinstance(pattern, FingerPattern) else "MOVE")
+            if palm is None:
+                label = "NO_HAND"
+            landmark = 8 if label in ("LEFT_CLICK", "RIGHT_CLICK") else 9
             pt = _safe_point(hand, landmark)
             if pt is None:
-                label = "NEUTRAL"
+                label = "NO_HAND"
 
-            if label == "NEUTRAL":
+            if label in ("MOVE", "NO_HAND"):
+                # Other visible poses always control cursor position only.
+                # On missing tracking release drag and freeze the cursor.
                 if not self._release():
                     return self._halt("drag_release_failed")
                 previous_pose = self.pose
-                self.pose = "NEUTRAL"
-                self.point = None
+                self.pose = label
                 self.pose_since = None
                 self.action_done = False
                 self.pose_authorized = False
-                # Missing hands or uncertain finger count are NOT sufficient
-                # to arm a potentially destructive gesture. Require a
-                # continuously visible, fully classified NON-ACTION pose.
-                valid_neutral = (
-                    isinstance(pattern, FingerPattern)
-                    and pattern.count is not None
-                    and _safe_point(hand, 9) is not None
-                )
-                if not valid_neutral:
+                if label == "NO_HAND":
+                    self.point = None
                     self.ready = False
                     self.neutral_since = None
-                    return self._result("paused", "no_hand_or_uncertain")
-                if previous_pose != "NEUTRAL" or self.neutral_since is None:
+                    return self._result("paused", "no_hand_no_interaction")
+                if previous_pose != "MOVE":
+                    self.point = None  # avoid jumping when returning from drag
+                    self.ready = False
                     self.neutral_since = timestamp_ms
-                if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
-                    self.ready = True
-                return self._result("paused", "neutral_no_interaction")
+                # Only a continuously visible *certain* movement-only
+                # pose can arm a later click or drag. Unknown = move-only.
+                if not isinstance(pattern, FingerPattern) or pattern.count is None:
+                    self.ready = False
+                    self.neutral_since = None
+                else:
+                    if self.neutral_since is None:
+                        self.neutral_since = timestamp_ms
+                    if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
+                        self.ready = True
+                problem = self._move(pt, timestamp_ms, palm_mode=True)
+                if problem:
+                    return self._halt(problem)
+                return self._result("moving", "cursor_only_no_action")
 
             if label != self.pose:
                 if not self._release():
@@ -276,8 +290,8 @@ class ThreeGestureGate:
             if timestamp_ms - self.pose_since < POSE_STABLE_MS:
                 return self._result("waiting", "pose_dwell")
 
-            # Movement in these three poses ONLY. Drag movement begins
-            # after the left-button down, never while fist is just forming.
+            # Action poses still move, but every OS mouse action requires
+            # its own stable dwell. Fist movement starts only after DOWN.
             if label == "DRAG":
                 if not self.drag_held:
                     if (timestamp_ms - self.pose_since < DRAG_START_MS
