@@ -1,3 +1,9 @@
+## C16-PC-G2 read-only observation boundary (2026-11-26; QA pending)
+
+New optional `satou/control/agent_desktop_observer_c16.py` must not be called by startup, Chat, Mic, VoiceEngine, memory or personality. Only a separately invoked PC-mode owner with Notepad-only fixed CLI arguments may run `list-windows` or `snapshot`. No UI names/window titles/ref objects enter returned summaries, logs, cloud, memory or GUI. No camera, screenshot, click, typed input, clipboard or MCP daemon is launched. Respect local S16 synthetic-only privacy; follow [C16-PC-G2 owner acceptance](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md). **G2 owner Windows tests pending**; accepted G1 rollback is `checkpoint/c16-pc-g1-qa-20261126`.
+
+---
+
 ## C16-PC-G1 preservation checkpoint (2026-11-26)
 
 New optional modules `satou/control/exclusive_modes_c16.py` and `satou/control/agent_desktop_probe_c16.py` must **not** alter Capri desktop startup, mic permissions, chat routing, bubble, avatar, Supertonic, memory, or S16 synthetic-only guard. Modes begin OFF; no process is started at import. Mode-switching prevents a new controller from starting until the previous engine has acknowledged physical stop/release (actual adapters pending). Cloud screenshot/window-title/tool-data access remains prohibited. Owner automated Windows QA on 2026-11-26: 11/11 P1a tests passed; C16-1 8 passed/1 symlink skipped; 92/92 S16 passed; .NET build succeeded with existing CS0649 warning; Desktop Smoke 625/0. Manual Capri voice/avatar and real Agent Desktop/mic/camera tests remain pending. Preserve local untracked backup/workspace data and this checkpoint for rollback. See [PC/Gesture roadmap](C16_PC_GESTURE_ROADMAP.md).
