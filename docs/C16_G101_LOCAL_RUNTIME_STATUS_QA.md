@@ -70,3 +70,11 @@ python -m satou.control.gesture_qa_bundle_g9 --offline
 ```
 
 Only if this still fails, provide the sanitized method(s) output or traceback from the named suite. **Do not** run a native G8 smoothing session until offline 334/334 is green. Existing desktop build and 627/627 smoke results remain valid since these fixes touch only Python status and offline QA reporting.
+
+## Verified G10.1 Windows acceptance — 2026-11-26
+
+Owner ran `git pull --ff-only` on `feature/c16-g10-1-local-runtime-status-observer`, updating from `16eb8f2` to `509ef60`. After the targeted observer stop-reason redaction fix, the isolated `test_c16_g101_runtime_status_projection.py` suite passed **16/16**, including `test_unknown_stop_reason_cannot_echo_private_data`. The full curated `python -m satou.control.gesture_qa_bundle_g9 --offline` printed **21 suites PASS and total=334/334**, `camera=OFF; cursor_moves=0; cloud=OFF`.
+
+Prior same-branch owner run of `python -m satou.control.gesture_status_demo_g101 --synthetic` printed the eight-state sanitized lifecycle and exited without camera or cursor input; `dotnet build apps/satou-desktop/Satou.Desktop.csproj -c Release` succeeded with one unrelated existing `CS0649` warning; `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj -c Release` reported **627 checks, zero failures**. The correction was Python-only and did not modify desktop code.
+
+**Accepted:** sanitized local status projection and optional CLI status output as tested by offline mocks, plus read-only desktop parser/hook compilation and smoke. **Not accepted:** real G8 smoothed webcam motion, end-to-end live IPC from a running gesture process to the Capri dock, Windows cross-process contention involving independently started input agents, automatic real permission granting or production auto-launch. The last three remain intentionally disabled.
