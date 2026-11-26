@@ -14,9 +14,9 @@ from satou.control.gesture_finger_states_g12 import (
     FingerPattern, UNKNOWN, classify_fingers,
 )
 
-PALM_DEPTH_MIN = 0.16
-PALM_DEPTH_MAX = 0.90
-PALM_HALF_WIDTH = 0.64
+PALM_DEPTH_MIN = 0.18
+PALM_DEPTH_MAX = 0.87
+PALM_HALF_WIDTH = 0.59
 
 LABELS = {
     (False, False, False, False, False): "FIST",
