@@ -300,14 +300,14 @@ class G143NativeWheelTests(unittest.TestCase):
         self.assertTrue(cursor.scroll_wheel("up"))
         self.assertTrue(cursor.scroll_wheel("down"))
         self.assertEqual(calls.flags, [0x0800, 0x0800])
-        self.assertEqual(calls.data, [120, 2**32 - 120])
+        self.assertEqual(calls.data, [240, 2**32 - 240])
 
     def test_horizontal_left_right_packets(self):
         cursor, calls = self.fake()
         self.assertTrue(cursor.scroll_wheel("left"))
         self.assertTrue(cursor.scroll_wheel("right"))
         self.assertEqual(calls.flags, [0x1000, 0x1000])
-        self.assertEqual(calls.data, [2**32 - 120, 120])
+        self.assertEqual(calls.data, [2**32 - 240, 240])
 
     def test_rejects_arbitrary_wheel_directions(self):
         cursor, calls = self.fake()
