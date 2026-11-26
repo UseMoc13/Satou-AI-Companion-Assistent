@@ -126,6 +126,33 @@ class ExistingNotepadTests(unittest.TestCase):
         self.assertNotIn("PRIVATE", repr(result))
         self.assertEqual(result.status, "observed")
 
+    def test_postwrite_verify_pins_same_original_window(self):
+        result = verify_existing_notepad(
+            control=self.control, lease=self.lease,
+            expected_window_id="w-9", previous_snapshot_id="s0000",
+            locate=lambda _: "fake-agent", runner=self.fake)
+        self.assertEqual(result.status, "observed")
+        self.assertTrue(result.title_changed)
+
+    def test_postwrite_wrong_original_window_rejected_before_snapshot(self):
+        result = verify_existing_notepad(
+            control=self.control, lease=self.lease,
+            expected_window_id="w-12", previous_snapshot_id="s0000",
+            locate=lambda _: "fake-agent", runner=self.fake)
+        self.assertEqual(result.status, "unverified")
+        self.assertEqual(result.reason, "window_identity_changed")
+        self.assertEqual([c[1] for c in self.fake.calls], ["list-windows"])
+
+    def test_postwrite_reusing_old_snapshot_rejected(self):
+        result = verify_existing_notepad(
+            control=self.control, lease=self.lease,
+            expected_window_id="w-9", previous_snapshot_id="s1234",
+            locate=lambda _: "fake-agent", runner=self.fake)
+        self.assertEqual(result.status, "unverified")
+        self.assertEqual(result.reason, "snapshot_not_refreshed")
+        self.assertEqual([c[1] for c in self.fake.calls],
+                         ["list-windows", "snapshot"])
+
     def test_zero_or_multiple_windows_no_read(self):
         for n in (0, 2):
             with self.subTest(n=n):
