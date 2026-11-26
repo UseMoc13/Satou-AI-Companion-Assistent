@@ -30,7 +30,8 @@ No changes to UI styling/geometry of bubble, Chat/All Chat, current manual Mic d
 - Physical-monitor/window focus, avatar/bubble overlap and no-activation/TopMost behavior cannot be confirmed without owner Windows acceptance.
 - Inline typing needs **Ketik Ulang twice** (first to enter edit mode, second to submit changed text), then **Benar** separately.
 - A command may not complete if the existing GUI process/pipes are unavailable; F7/F8/F9/ESC remain the recovery path.
-- Transcript fallback on empty speech is conditional on `voice_confirmation=true`; non-confirming/fail-closed modes are unchanged.
+- Transcript fallback on empty speech is conditional on `voice_confirmation=true`; non-confirming/fail-closed modes are unchanged. Terminal F7 can now type a replacement even when the captured transcript is empty.
+- Very long pending transcripts (over 500 characters) intentionally stay in the original terminal review rather than showing a truncated visual transcript with a misleading Benar button.
 
 ## Owner QA commands
 
