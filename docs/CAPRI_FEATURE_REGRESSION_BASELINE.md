@@ -1,3 +1,9 @@
+## G5 first physical Notepad write — manual success, postcheck unresolved (2026-11-26)
+
+Owner Windows G5 **29/29**, G4 **30/30**, G3 **16/16** tests passed; consented dry-run returned `candidate_only`. Single explicitly authorized `--write-once` returned `unverified: post_write_check_failed; action_attempted=yes`, **but owner visually confirmed the exact fixed text in Notepad**. Do not confuse successful delivery with a passing automated postcheck. Keep original document; do not repeat `--write-once`. The accepted recovery ref for this *partial* result is `checkpoint/c16-pc-g5-manual-write-20261126` and prior G4 checkpoint remains intact. UIA postcheck should be diagnosed read-only on a separate branch. Privacy, voice, avatar and Gesture unchanged.
+
+---
+
 ## C16-PC-G5 experimental write boundary (2026-11-26; QA pending)
 
 Optional CLI-only Notepad synthetic `set-value` spike on `feature/c16-pc-g5-notepad-one-shot-write`; **default OFF**, no Capri runtime activation, no microphone/camera, screenshots, cloud or arbitrary text. `--write-once` requires the exact action-specific consent `TULIS CAPRI G5`, uses a single blank allowlisted Notepad target and at most one SetValue call. Null/unproven value rejects; OS-level TOCTOU cannot be fully eliminated. If response uncertain or postcheck fails, user must inspect the Notepad **without automatic retry**. 29 new mock tests; owner native Windows QA pending. G4 checkpoint `checkpoint/c16-pc-g4-readonly-qa-20261126` is accepted read-only and unchanged. Protected Capri Chat, All Chat, avatar, Mic F9/F8, Supertonic, memory and S16 local-only tools remain unchanged. [G5 guide](C16_PC_G5_NOTEPAD_ONE_SHOT.md).
