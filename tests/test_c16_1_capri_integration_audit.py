@@ -50,7 +50,7 @@ class CapriIntegrationAuditTests(unittest.TestCase):
 
     def test_no_traversal_or_non_source_paths(self):
         with tempfile.TemporaryDirectory() as folder:
-            for name in ("../.env", "/tmp/secret.py", "workspace/private.json"):
+            for name in ("../.env", "/tmp/secret.py", "C:\\private.py", "C:secret.py", "\\\\server\\share\\evil.py", "..\\secret.py", "\\private.py", "workspace/private.json"):
                 with self.subTest(path=name):
                     with self.assertRaises(ValueError):
                         audit_source(Path(folder), (
