@@ -118,8 +118,15 @@ class MicSilencePolicy:
     acoustic_levels: list[int] = field(default_factory=list)
     acoustic_evidence: bool = False
     last_acoustic_at: float | None = None
+    # Aggregate, privacy-preserving diagnostics: no raw audio, transcript,
+    # screen data, device IDs, or waveform samples are stored here.
+    observed_audio_frames: int = 0
+    max_input_rms: int = 0
+    modulated_windows: int = 0
 
     def _observe_acoustic(self, now: float, rms: int) -> None:
+        self.observed_audio_frames += 1
+        self.max_input_rms = max(self.max_input_rms, rms)
         if rms < MIN_AUDIBLE_RMS:
             self.acoustic_levels.clear()
             return
@@ -137,6 +144,7 @@ class MicSilencePolicy:
             >= MIN_ACOUSTIC_MODULATION
         )
         if changes >= 3:
+            self.modulated_windows += 1
             self.acoustic_evidence = True
             self.last_acoustic_at = now
 
