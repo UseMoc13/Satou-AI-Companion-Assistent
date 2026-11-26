@@ -25,7 +25,7 @@ from satou.control.gesture_intent_g6 import GesturePreview
 from satou.control.gesture_pointer_mapping_g6_2 import PixelPreview
 from satou.control.gesture_finger_cursor_g6_3b import (
     APPROVAL, EXTENDED_APPROVAL, CLICK_APPROVAL,
-    FingerSessionResult, main, run_finger_session,
+    FingerSessionResult, FingerWindowsCursor, main, run_finger_session,
 )
 from test_c16_gesture_g6_3b_camera_cursor_bridge import (
     FakeMP, FakeCursor, Monotonic, hand,
@@ -312,6 +312,47 @@ class G13CliTests(unittest.TestCase):
                    side_effect=AssertionError("no prompt")), \
              redirect_stdout(io.StringIO()):
             self.assertEqual(main(self.FLAG + ["--drag"]), 2)
+
+
+class SyntheticWin32SendInputTests(unittest.TestCase):
+    """Exercise the native call packing with a Python stub (NOT OS user32)."""
+
+    class FakeSendInput:
+        def __init__(self, returns):
+            self.returns = list(returns)
+            self.calls = []
+
+        def __call__(self, n, events, size):
+            flags = ([events[i].mi.dwFlags for i in range(n)]
+                     if n == 2 else [])
+            self.calls.append((n, flags, size))
+            return self.returns.pop(0)
+
+    def cursor(self, fake):
+        class API:
+            pass
+        api = API()
+        api.SendInput = fake
+        cursor = object.__new__(FingerWindowsCursor)
+        cursor._api = api
+        return cursor
+
+    def test_win32_packet_has_exact_one_down_one_up(self):
+        sender = self.FakeSendInput([2])
+        self.assertTrue(self.cursor(sender).click_left())
+        self.assertEqual(len(sender.calls), 1)
+        self.assertEqual(sender.calls[0][0:2], (2, [0x0002, 0x0004]))
+        self.assertGreater(sender.calls[0][2], 0)
+
+    def test_partial_injection_attempts_release_only(self):
+        sender = self.FakeSendInput([1, 1])
+        self.assertFalse(self.cursor(sender).click_left())
+        self.assertEqual([call[0] for call in sender.calls], [2, 1])
+
+    def test_no_injected_click_on_zero_delivery(self):
+        sender = self.FakeSendInput([0, 1])
+        self.assertFalse(self.cursor(sender).click_left())
+        self.assertEqual([call[0] for call in sender.calls], [2, 1])
 
 
 if __name__ == "__main__":
