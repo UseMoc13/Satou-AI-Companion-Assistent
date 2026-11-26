@@ -39,7 +39,12 @@ public sealed class AvatarForm : Form
         bool effective = packId == "capri-desktop" ||
             CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
-        if (restVisualSuppressed || restOcclusionClips.Length != 0 || !TopMost || !Visible || closing || !IsHandleCreated ||
+        // Partial rest occlusion has its own HWND Region clipping. Capri
+        // must still reassert z-order over its dock/settings; the clip is
+        // retained so unrelated windows do not gain invisible hit targets.
+        if (restVisualSuppressed ||
+            (packId != "capri-desktop" && restOcclusionClips.Length != 0) ||
+            !TopMost || !Visible || closing || !IsHandleCreated ||
             sceneTeleportStartedAt >= 0 || transit.Active || dockExit.Active ||
             !CompanionScenePolicy.AllowAvatarTopmostReassert(
                 packId == "capri-desktop",
