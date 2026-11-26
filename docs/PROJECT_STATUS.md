@@ -1,4 +1,4 @@
-## C16-PC-G1 — Exclusive PC/Gesture control foundation (2026-11-26; owner Windows QA pending)
+## C16-PC-G1 — Exclusive PC/Gesture control foundation (2026-11-26; owner automated Windows QA accepted)
 
 **Branch:** `feature/c16-pc-g1-control-foundation`; parent `feature/c16-1-capri-runtime-chat-audit`. Owner reprioritized Capri for **two real capabilities**: PC Control with Vercel Agent Desktop and camera gesture via MediaPipe/OpenCV. **Exclusive modes only**; optional cloud models, Windows-MCP and UFO2 are deferred. See [C16 PC/Gesture roadmap](C16_PC_GESTURE_ROADMAP.md).
 
@@ -6,7 +6,7 @@
 
 **Not implemented:** Actual Agent Desktop installation/MCP, PC inputs, UI settings, webcam capture, MediaPipe, AI planner, Chat/Voice tool dispatch, live permissions, emergency hardware release, provider production routing. All are separate gated stages. S16 privacy synthetic-only remains unchanged. Agent Desktop Windows headless-focus bug #567 remains an explicit acceptance risk.
 
-**Acceptance:** Native Windows tests, `.NET` build/smoke, Capri visual/voice QA and Agent Desktop manual PoC **not yet verified**. Owner should execute the commands in the roadmap; S16 A1–A9 prior checkpoint remains 92/92, not a claim about this branch. Do not remove user workspace, .env or untracked data. No branch merge or runtime enable has been performed.
+**Owner Windows automated QA accepted (2026-11-26):** `test_c16_pc_g1_control_foundation.py` **11/11 passed**; C16-1 audit **8 passed / 1 skipped** (`test_symlinked_source_not_read`: symlinks unavailable; the Windows absolute/traversal test previously failing now passes); S16 A1–A9 **92/92 passed**; .NET Desktop build **succeeded** with prior CS0649 warning for `SettingsForm.receiveFacts`; Desktop Smoke **625 checks / 0 failures**. Owner's `git status --short --branch` showed local untracked files and backups; they remain untouched. These results verify automated checks, **not** manual Capri avatar/Mic/voice interaction, live Agent Desktop or physical camera. Safe recovery reference is the approved branch checkpoint. Next: isolated read-only Agent Desktop observation PoC on a new branch. Do not remove user workspace, .env or untracked data. No branch merge or runtime enable has been performed.
 
 ---
 
