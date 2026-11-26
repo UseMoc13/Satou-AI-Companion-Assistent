@@ -215,3 +215,14 @@ Owner G6.1 mocked **29 passed / 1 symlink skip** of 30, G6 regression **26/26**,
 **Accepted recovery:** checkpoint/c16-gesture-g6-1-live-camera-qa-20261126. Earlier G6.1 mock and G6 offline checkpoints are preserved. All Capri Chat, voice, avatar, tools and S16 cloud privacy unchanged. Next G6.2 should start with pure screen-space pointer preview before any OS mouse action.
 
 ---
+
+
+## C16 Gesture G6.2 — Offline screen-space pointer preview (2026-11-26; owner QA PENDING)
+
+**G6.1 owner live camera accepted:** Python 3.12.4 in isolated venv; MediaPipe 1.2.3 and model probe successful; owner ran real local camera session after exact typed consent and got stopped: session_limit; frames=400; click_previews=1, no physical mouse action. Camera tests 29 PASS/1 symlink SKIP, G6 26 PASS, environment helper 17 PASS/1 symlink SKIP. Recovery: checkpoint/c16-gesture-g6-1-live-camera-qa-20261126. ESC and visible indicator were not separately owner-verified.
+
+**New G6.2 branch:** feature/c16-gesture-g6-2-screen-pointer-preview adds pure gesture_pointer_mapping_g6_2.py to map 21-landmark G6 normalized previews into safe, bounded screen-space coordinates (including negative monitor origin). Handles fixed margins, X/Y invert, clipping, lost tracking and PC/GESTURE lease exclusivity; click_preview is inert pinch_candidate **not an OS click**. Added six-frame synthetic demo and 27 offline mocked tests, **owner Windows execution pending**. No hardware access, mouse movement, camera capture, MediaPipe import or cloud in the G6.2 modules. See docs/C16_GESTURE_G6_2_POINTER_PREVIEW.md.
+
+**Next gate:** after G6.2 mock QA, design separate explicit opt-in, emergency-stop protected **movement-only** G6.3 physical cursor adapter, then consider live clicking after stricter acceptance. DO NOT wire pinch_candidate directly to OS input. Existing Capri UI, Chat, Mic, avatar and S16 synthetic-only cloud guard unchanged.
+
+---
