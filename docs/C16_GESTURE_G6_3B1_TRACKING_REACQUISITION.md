@@ -3,7 +3,7 @@
 **Date:** 2026-11-26  
 **Branch:** `feature/c16-gesture-g6-3b-1-tracking-reacquisition`  
 **Diagnostic rollback:** `checkpoint/c16-gesture-g6-3b-early-tracking-audit-20261126`  
-**Status:** narrow code fix + **62 G6.3B mocked tests** (37 gate + 25 bridge) committed; **owner native Windows G6.3B.1 QA still PENDING**. No new real webcam/cursor session was executed by the assistant.
+**Status:** narrow code fix + **63 G6.3B mocked tests** (37 gate + 26 bridge) committed; **owner native Windows G6.3B.1 QA still PENDING**. No new real webcam/cursor session was executed by the assistant.
 
 ## Evidence and root cause
 
@@ -48,7 +48,7 @@ git switch --track origin/feature/c16-gesture-g6-3b-1-tracking-reacquisition
 # 37 pure offline gesture movement policy tests
 python -m unittest discover -s tests -p "test_c16_gesture_g6_3b_finger_move_gate.py" -v
 
-# 25 offline mocked camera/cursor bridge tests
+# 26 offline mocked camera/cursor bridge tests
 python -m unittest discover -s tests -p "test_c16_gesture_g6_3b_camera_cursor_bridge.py" -v
 
 # Prior accepted regression suites
@@ -60,7 +60,7 @@ python -m unittest discover -s tests -p "test_c16_gesture_g6_offline_intents.py"
 python scripts/gesture_env_g6_1.py --verify
 ```
 
-**Targets, not measured results on the new code:** G6.3B gate **37**, bridge **25**, G6.3A **26**, G6.2 **27**, G6 **26**. If any new test fails, do NOT proceed to real camera/physical pointer, report the failing test.
+**Targets, not measured results on the new code:** G6.3B gate **37**, bridge **26**, G6.3A **26**, G6.2 **27**, G6 **26**. If any new test fails, do NOT proceed to real camera/physical pointer, report the failing test.
 
 ## Optional one-time real camera-to-cursor movement check
 
