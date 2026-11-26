@@ -3,7 +3,7 @@
 **Date:** 2026-11-26
 **Parent:** `feature/c16-g10-local-gesture-status-contract` — owner-verified **298/298** Python offline tests.
 **New branch:** `feature/c16-g10-1-local-runtime-status-observer`
-**Status:** implementation committed; **new Windows Python 334/334, .NET builds and smoke tests PENDING.** No native webcam G8 smoothing results claimed.
+**Status (Windows owner QA):** .NET Release build PASS (one pre-existing CS0649 warning), desktop smoke 627/627 PASS, synthetic status demo PASS. The unified Python suite reached G10.1 projection test (16 observed/16 expected) then FAILED; 334/334 still PENDING after targeted patch. No native webcam G8 smoothing results claimed.
 
 ## Implemented scope
 
@@ -46,3 +46,27 @@ Owner already verified **unsmoothed** `--finger-move-prearm`: deliberate F12 sto
 The next step after offline/desktop QA is one **separately consented** physical comparison for G8 smoothing, then a **local-only** dock event consumer that can accept sanitized status snapshots from a trusted process without giving either Capri cloud or the UI unrestricted camera/desktop control. Camera frames and desktop contents stay local and outside Companion cloud. Click/drag/scroll remain a separate design.
 
 **Safety recovery:** return to `checkpoint/c16-g10-298-offline-move-safety-confirmed-20261126` if the new optional status stream is not accepted. Preserve all owner files.
+
+## G10.1 Windows failure and targeted correction — 2026-11-26
+
+Owner checked out this branch successfully while preserving their **untracked personal artifacts**, including `.env.backup`, benchmarks, local audio manifest and other files. Do not delete, reset, stage or upload those files. The following commands ran:
+
+- `python -m satou.control.gesture_qa_bundle_g9 --offline`: G6–G10 suites reported PASS, including G10's 22 cases; stopped at `test_c16_g101_runtime_status_projection.py` with `observed=16; expected=16` and a failure. As the runner previously suppressed detail, this log alone does **not** identify precisely which method(s) failed.
+- `python -m satou.control.gesture_status_demo_g101 --synthetic`: printed the expected prearm → waiting_hand → armed → moving → paused → armed → stopped (camera may be active) → off (camera off) JSON sequence. Camera/cursor OFF.
+- `dotnet build apps/satou-desktop/Satou.Desktop.csproj -c Release`: SUCCESS with one existing `SettingsForm.receiveFacts` CS0649 warning.
+- `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj -c Release`: `PASS: [AVATAR SMOKE] checks=627 | failures=0`.
+
+**Confirmed code/test mismatch found in source audit:** `test_unknown_stop_reason_cannot_echo_private_data` requires a redacted unknown runtime stop reason to become `operator_stop`, whereas the prior observer passed the unknown value into the generic state-machine `event`, producing `invalid_transition`. The new observer patch maps unknown/non-string stop reasons to the preapproved `operator_stop` constant *before* passing to the state tracker; real unknown lifecycle events still fail closed as invalid transitions. No cursor movement, camera permissions, F12, manual takeover or G7 lock logic changed.
+
+**Additional QA usability fix:** G9 offline runner now reports sanitized `test_method` names plus failure/error counts when a suite fails, without echoing raw tracebacks, file paths or arbitrary private exception contents. The original target remains **334/334** (no extra tests added). The patches were committed but are **NOT owner-tested yet**.
+
+### Owner retest (no webcam/mouse input)
+
+```powershell
+git status --short --branch
+git pull --ff-only
+python -m unittest discover -s tests -p "test_c16_g101_runtime_status_projection.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+```
+
+Only if this still fails, provide the sanitized method(s) output or traceback from the named suite. **Do not** run a native G8 smoothing session until offline 334/334 is green. Existing desktop build and 627/627 smoke results remain valid since these fixes touch only Python status and offline QA reporting.
