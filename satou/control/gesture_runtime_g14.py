@@ -38,8 +38,8 @@ from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
 
-APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.3"
-WINDOW_TITLE = "CAPRI G14.3 - FULL DESKTOP - F12 STOP"
+APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.4"
+WINDOW_TITLE = "CAPRI G14.4 - FULL DESKTOP - F12 STOP"
 MAX_FAILED_READS = 3
 
 
@@ -170,7 +170,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 draw_palm_deadzone(cv2, flipped, hand)
 
                         cv2.putText(
-                            flipped, "G14 FULL DESKTOP - F12 STOP",
+                            flipped, "G14.4 FULL DESKTOP - F12 STOP",
                             (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
                             (0, 255, 255), 2)
                         cv2.putText(
@@ -197,7 +197,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
                                 (0, 255, 0), 1)
                             cv2.putText(
-                                flipped, "G14.3 HOLD: " +
+                                flipped, "G14.4 HOLD: " +
                                 (gate.hold_button or "OFF"),
                                 (12, 215), cv2.FONT_HERSHEY_SIMPLEX, .44,
                                 (0, 240, 240), 1)
@@ -272,15 +272,20 @@ def main(argv=None) -> int:
         print("[C16-G14] Camera=OFF; desktop input=OFF.")
         return 2
     print("[C16-G14] PERINGATAN: aksi NYATA terhadap Windows.")
-    print("[C16-G14.3] FIST=SCROLL 4 ARAH, gerakkan kepalan atas/bawah/kiri/kanan.")
-    print("[C16-G14.3] Dalam SCROLL cursor tetap diam; tanpa DRAG/LEFTDOWN.")
-    print("[C16-G14.3] JEMPOL+TELUNJUK=HOLD KIRI; PEACE=HOLD KANAN.")
-    print("[C16-G14.3] TELAPAK TERBUKA=cursor diam, release semua hold.")
-    print("[C16-G14.3] Pose lain=CURSOR ONLY; tracking hilang=STOP gerakan.")
-    print("[C16-G14.3] Smoothing lebih responsif; deadzone jempol diperkecil.")
-    print("[C16-G14.3] Scroll maksimal 100 tick/sesi, interval >=105ms.")
-    print("[C16-G14.3] Batas hold kiri/kanan 15 detik; F12/ESC/Q stop.")
-    print("[C16-G14.3] Semua aksi lokal Windows; cloud OFF.")
+    print("[C16-G14.4] FIST=SCROLL 4 ARAH, gerakkan kepalan atas/bawah/kiri/kanan.")
+    print("[C16-G14.4] Dalam SCROLL cursor tetap diam; tanpa DRAG/LEFTDOWN.")
+    print("[C16-G14.4] JEMPOL+TELUNJUK=HOLD KIRI; PEACE=HOLD KANAN.")
+    print("[C16-G14.4] TELAPAK TERBUKA=cursor diam, release semua hold.")
+    print("[C16-G14.4] Pose lain=CURSOR ONLY; tracking hilang=STOP gerakan.")
+    print("[C16-G14.4] Gerak pelan: subpixel + deadzone halus "
+          "supaya cursor tidak tersendat.")
+    print("[C16-G14.4] Scroll lebih mudah: ambang 0.017, "
+          "240 unit wheel tiap langkah.")
+    print("[C16-G14.4] Persiapan pose netral 150ms; "
+          "F12/ESC/Q tetap emergency stop.")
+    print("[C16-G14.4] Scroll maksimal 100 tick/sesi, interval >=100ms.")
+    print("[C16-G14.4] Batas hold kiri/kanan 15 detik; F12/ESC/Q stop.")
+    print("[C16-G14.4] Semua aksi lokal Windows; cloud OFF.")
     print("[C16-G14] Hindari Explorer/file penting saat uji pertama.")
     try:
         answer = input(f"Ketik {APPROVAL} untuk SATU sesi: ")
