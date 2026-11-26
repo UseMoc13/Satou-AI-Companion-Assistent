@@ -1,3 +1,9 @@
+## C16-PC-G4 second Windows evidence and guarded get-value fallback (2026-11-26)
+
+Owner G4 **22/22 mocked tests passed** plus G3 **16/16**, but real read-only Notepad inspection reported `editor_value_unavailable` with 1 window/1 editor candidate; **not accepted as empty or safe to write**. Added scoped local `agent-desktop get <validated-ref> --property value` with ref/property equality, explicit empty-string result, sanitization and PC lease checks, plus 8 mock regression tests (**30 expected, owner QA pending**). `get` may fall back to snapshot data; positive eligibility remains review-only. G1/G2/G3 accepted checkpoints unchanged; no actual input or cloud/gesture integration permitted. See [G4 evidence](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
+
+---
+
 ## C16-PC-G4 field compatibility and guarded target isolation (2026-11-26)
 
 Owner G4 first run **19/19 mocked tests passed** plus G3 **16/16**, while real read-only review correctly denied with `app_identity_mismatch`. Patched strict display/executable Notepad aliases and bound a validated window id to `snapshot`; spoofed labels and untrusted ids must fail closed. **22 updated G4 tests and Windows live review pending.** No PC mutation, UI, Chat, Mic, avatar, camera or provider activation. Keep G3 checkpoint `checkpoint/c16-pc-g3-capability-qa-20261126` as the accepted recovery point and existing privacy S16 synthetic-only. [G4 details](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
