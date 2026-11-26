@@ -3,7 +3,7 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-g14-1-palm-deadzone-cursor-only-default`
 **Based on:** `feature/c16-g14-full-desktop-three-gesture-control`
-**State:** committed; NEW offline **510/510** and physical Windows confirmation **PENDING**.
+**State:** committed; NEW offline **511/511** and physical Windows confirmation **PENDING**.
 
 ## Owner evidence: G14 verified and feedback
 
@@ -31,7 +31,7 @@ A visible, fully classified cursor-only pose for **280ms** is needed before any 
 
 New local-only helper `satou/control/gesture_palm_deadzone_g141.py` checks the thumb tip landmark 4 against a conservative, rotation/mirror-invariant region aligned with wrist landmark 0 and middle MCP landmark 9. When the thumb tip falls into that **central palm region**, it is classified as folded (0), even if G12's heuristic suggested extended. This primarily fixes false thumb extension while thumb rests on the palm; it cannot guarantee perfect depth perception with a single webcam. The G14 camera preview draws a thin orange/blue rectangle around this zone so the operator can compare the thumb tip location with the exclusion area. G12 camera-only classifier, G13 pinch policy and old G14 branch are untouched.
 
-For MOVE-only poses, palm/wrist point 9 anchors cursor displacement. There is a slightly larger **1.2% normalized motion deadzone** for palm movement to damp jitter while nearly still. For the three special action poses, click/right use index tip 8 and drag uses palm 9, with the existing bounded full virtual-desktop speed presets (balanced: 54px per axis/frame; fast: 96px per axis/frame). G14.1 retains full-screen reach and does **not** reinstate G11's +/-450px origin box.
+For MOVE-only poses, palm/wrist point 9 anchors cursor displacement. There is a slightly larger **1.2% normalized motion deadzone** for palm movement to damp jitter while nearly still; small intentional displacements accumulate against the last accepted palm point so slow motion does not become permanently stuck. For the three special action poses, click/right use index tip 8 and drag uses palm 9, with the existing bounded full virtual-desktop speed presets (balanced: 54px per axis/frame; fast: 96px per axis/frame). G14.1 retains full-screen reach and does **not** reinstate G11's +/-450px origin box.
 
 No additional pip dependencies, MediaPipe models, webcam devices, video recording, screen capture, local file search, cloud calls or changes to Groq/privacy guard. Future Capri settings can expose speed/controls later; **no Capri settings UI is wired in this stage**.
 
@@ -45,13 +45,13 @@ git status --short --branch
 git fetch origin
 git switch --track origin/feature/c16-g14-1-palm-deadzone-cursor-only-default
 
-# ONLY fake cameras, fake OS cursor, no cloud. 18 new cases, 510 total:
+# ONLY fake cameras, fake OS cursor, no cloud. 19 new cases, 510 total:
 python -m unittest discover -s tests -p "test_c16_g141_palm_deadzone_cursor_only.py" -v
 python -m unittest discover -s tests -p "test_c16_g14_three_gesture_desktop.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 ```
 
-**Target:** **18/18 G14.1, 37/37 updated G14, and 510/510 across 29 curated offline suites.** This is a target **not verified by the owner yet**, so do not run real input unless offline QA passes. The new tests cover palm-zone classification (including mirror/rotation), thumb/index-only distinction, non-action movement, palm jitter suppression, unknown hand nonauthorization, separate consent and unchanged G14 safety regression.
+**Target:** **19/19 G14.1, 37/37 updated G14, and 511/511 across 29 curated offline suites.** This is a target **not verified by the owner yet**, so do not run real input unless offline QA passes. The new tests cover palm-zone classification (including mirror/rotation), thumb/index-only distinction, non-action movement, palm jitter suppression, unknown hand nonauthorization, separate consent and unchanged G14 safety regression.
 
 ### Real test: explicitly approved Windows input
 
