@@ -52,6 +52,13 @@ def handle_command(command: str, ai: Assistant) -> bool:
     if handle_route_command(command, ai):
         return True
     s = ai.settings
+    if command == "/c16-capri-audit":
+        # Read only version-controlled Python/C# source markers; no GUI
+        # startup, key inspection, microphone, provider or model calls.
+        from satou.core.capri_integration_audit_c16 import current_audit_lines
+        for line in current_audit_lines():
+            print(line)
+        return True
     if command == "/s16-readiness":
         # Pure diagnostics; only check the presence of a key, never its value.
         # This cannot activate Groq or upload conversation context.
@@ -111,6 +118,7 @@ def handle_command(command: str, ai: Assistant) -> bool:
         print('         /dual-mode [status|assistant|companion|off], /dual-help TEKS (opt-in chat lokal),')
         print('         /groq-mode [on|off|reset|status] (Groq, Qwen-only, atau legacy),')
         print('         /s16-readiness (audit lokal, tidak mengganti model atau mengirim data),')
+        print('         /c16-capri-audit (audit source Chat/Mic/bubble tanpa runtime),')
         print('         /s16-route-audit (kontrak offline asal data dan izin cloud),')
         print('         /s16-fallback-audit (simulasi offline 429/timeout/no-key),')
         print('         /s16-runtime-audit (status adaptor mock A4, tanpa aktivasi),')
