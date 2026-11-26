@@ -213,6 +213,10 @@ def run_finger_session(*, control: ExclusiveControl,
                     cv2.putText(flipped, "State: " + state,
                                 (12, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                                 (255, 255, 255), 1)
+                    if extended_enabled:
+                        cv2.putText(flipped, "G11 LONG MODE - F12 STOP",
+                                    (12, 106), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                                    (0, 255, 255), 1)
                     cv2.imshow(WINDOW_TITLE, flipped)
                     window_created = True
                     key = cv2.waitKey(1) & 0xFF
@@ -279,6 +283,12 @@ def run_finger_session(*, control: ExclusiveControl,
                 cv2.putText(flipped, "State: " + decision.reason,
                             (12, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
                             (255, 255, 255), 1)
+                if extended_enabled:
+                    cv2.putText(
+                        flipped, f"G11 F12 STOP | {int(now - start)}s | "
+                        f"moves={gate.moves}",
+                        (12, 106), cv2.FONT_HERSHEY_SIMPLEX, 0.5,
+                        (0, 255, 255), 1)
                 cv2.imshow(WINDOW_TITLE, flipped)
                 window_created = True
                 key = cv2.waitKey(1) & 0xFF
