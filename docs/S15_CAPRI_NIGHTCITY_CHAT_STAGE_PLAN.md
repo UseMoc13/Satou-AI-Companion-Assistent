@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current audio reliability — S15 C6.7 (implemented; Windows QA pending)
+
+Capri hover Mic can confuse *loud outdoor noise* with human speech when using C6.6's bare RMS >= 460 rule. The new branch `feature/s15-c6-7-noise-resilient-mic-silence` adds a brief adaptive background-noise calibration, 180–3400 Hz voice-band and broadband/rumble filtering, a sliding speech-modulation check, and a conservative local noise-floor tracker. Retain 3 seconds of quiet after voice and 8 seconds with no voice; **stop after 20 seconds maximum regardless of continuously loud noise**, with audio-driver-stall deadline enforcement. Keyboard F9, the existing VoiceEngine ownership, Capri bubble, Chat/All Chat, C6.2.2 UI and privacy/model policies are unchanged.
+
+The filter is deliberately offline and lightweight, **not speaker identification**. Human speech from nearby TVs/outside and a very quiet user's voice are limitations; optional noise sensitivity or offline VAD can be evaluated after actual Windows audio tests. Test instructions and recovery: [S15_C6_7_NOISE_RESILIENT_MIC.md](S15_C6_7_NOISE_RESILIENT_MIC.md). **C6.7 Windows/audio acceptance pending**.
+
+---
+
 ## Current reliability stage — S15 C6.6 (implemented; Windows QA pending)
 
 Owner-requested refinement after C6.5: **GUI Mic auto-stops after 3 seconds of quiet following speech**, discards recordings with no detected speech after 8 seconds, and keeps the preexisting manual F9/ESC behavior. Only local PCM amplitude is inspected; the existing VoiceEngine owns recording/STT/tools and the callback only queues events. Responses to questions asked through the hover Mic now appear in the **accepted Capri bubble** rather than automatically opening full Chat; manual Chat/All Chat still overrides the bubble. Capri Chat adaptive resizing now **preserves the current top edge**, including after user dragging the panel high on screen, rather than re-anchoring to an obsolete bottom coordinate. All Chat stays fixed-height and read-only, with C6.2.2 repaint/C6.3 scroll behavior unchanged.
