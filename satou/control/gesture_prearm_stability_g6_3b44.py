@@ -45,6 +45,7 @@ class CursorPrearmStability:
         self.start_ms: int | None = None
         self.last_ms: int | None = None
         self.last_xy: tuple[int, int] | None = None
+        self.stable_origin: tuple[int, int] | None = None
         self.stable_since_ms: int | None = None
         self.stable_samples = 0
         self.finished = False
@@ -52,6 +53,7 @@ class CursorPrearmStability:
     def _stop(self, reason: str) -> PrearmDecision:
         self.finished = True
         self.last_xy = None
+        self.stable_origin = None
         return PrearmDecision("stopped", reason)
 
     def observe(self, xy: tuple[int, int], timestamp_ms: int, *,
@@ -85,15 +87,19 @@ class CursorPrearmStability:
 
         if self.last_xy is None:
             self.stable_since_ms = timestamp_ms
+            self.stable_origin = xy
             self.stable_samples = 1
             reason = "initial_sample"
-        elif math.hypot(xy[0] - self.last_xy[0],
-                        xy[1] - self.last_xy[1]) > MAX_STABLE_STEP_PX:
+        elif (math.hypot(xy[0] - self.last_xy[0],
+                         xy[1] - self.last_xy[1]) > MAX_STABLE_STEP_PX
+              or math.hypot(xy[0] - self.stable_origin[0],
+                            xy[1] - self.stable_origin[1]) > MAX_STABLE_STEP_PX):
             # No actual gesture cursor move has been enabled yet.
             # Do not attribute the motion to human takeover; restart the
             # bounded stability window. A real mouse during startup cannot
             # currently be distinguished from driver/window-induced drift.
             self.stable_since_ms = timestamp_ms
+            self.stable_origin = xy
             self.stable_samples = 1
             reason = "prearm_drift"
         else:
