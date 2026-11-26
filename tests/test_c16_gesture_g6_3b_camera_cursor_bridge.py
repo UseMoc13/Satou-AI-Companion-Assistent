@@ -1,0 +1,344 @@
+"""C16 G6.3B integration mocks: NO real camera, cursor or cloud."""
+from __future__ import annotations
+
+from contextlib import redirect_stdout
+import io
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from satou.control.exclusive_modes_c16 import ControlMode, ExclusiveControl
+from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
+from satou.control.gesture_finger_cursor_g6_3b import (
+    APPROVAL, FingerSessionResult, run_finger_session, main, WINDOW_TITLE,
+)
+
+
+def hand(x=0.69, pinch=False):
+    pts = [SimpleNamespace(x=0.5, y=0.5) for _ in range(21)]
+    pts[9] = SimpleNamespace(x=0.5, y=0.75)
+    pts[4] = SimpleNamespace(x=0.5, y=0.4)
+    pts[8] = SimpleNamespace(x=(0.52 if pinch else x), y=0.4)
+    return pts
+
+
+class FakeFrame:
+    shape = (480, 640, 3)
+
+
+class FakeCapture:
+    def __init__(self):
+        self.released = False
+        self.reads = 0
+        self.is_open = True
+        self.fail = False
+
+    def isOpened(self):
+        return self.is_open
+
+    def read(self):
+        self.reads += 1
+        return (False, None) if self.fail else (True, FakeFrame())
+
+    def release(self):
+        self.released = True
+
+
+class FakeCV:
+    CAP_DSHOW = 700
+    CAP_ANY = 0
+    COLOR_BGR2RGB = 4
+    FONT_HERSHEY_SIMPLEX = 1
+    WND_PROP_VISIBLE = 3
+
+    def __init__(self):
+        self.capture = FakeCapture()
+        self.windows = 0
+        self.closed = False
+        self.escape_at = 4
+        self.window_closed = False
+        self.preview_raises = False
+        self.created = 0
+
+    def VideoCapture(self, index, backend):
+        self.created += 1
+        assert index == 0
+        return self.capture
+
+    def flip(self, frame, axis):
+        assert axis == 1
+        return frame
+
+    def cvtColor(self, frame, mode):
+        assert mode == self.COLOR_BGR2RGB
+        return frame
+
+    def putText(self, frame, *args):
+        pass
+
+    def imshow(self, title, frame):
+        assert title == WINDOW_TITLE
+        if self.preview_raises:
+            raise RuntimeError("PRIVATE CAPTURE ERROR")
+        self.windows += 1
+
+    def waitKey(self, delay):
+        return 27 if self.windows >= self.escape_at else -1
+
+    def getWindowProperty(self, title, field):
+        return 0 if self.window_closed else 1
+
+    def destroyWindow(self, title):
+        assert title == WINDOW_TITLE
+        self.closed = True
+
+
+class FakeTracker:
+    def __init__(self, hands):
+        self.frames = list(hands)
+        self.closed = False
+        self.timestamps = []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        self.closed = True
+
+    def detect_for_video(self, pic, ts):
+        self.timestamps.append(ts)
+        nxt = self.frames.pop(0) if self.frames else []
+        return SimpleNamespace(hand_landmarks=nxt)
+
+
+class FakeMP:
+    ImageFormat = SimpleNamespace(SRGB=1)
+
+    def __init__(self, hand_frames):
+        self.tracker = FakeTracker(hand_frames)
+        self.options = None
+
+        def opts(**kw):
+            self.options = kw
+            return kw
+        self.tasks = SimpleNamespace(
+            BaseOptions=lambda **kw: kw,
+            vision=SimpleNamespace(
+                HandLandmarkerOptions=opts,
+                RunningMode=SimpleNamespace(VIDEO="VIDEO"),
+                HandLandmarker=SimpleNamespace(
+                    create_from_options=lambda options: self.tracker,
+                ),
+            ),
+        )
+
+    def Image(self, *, image_format, data):
+        assert image_format == 1
+        return SimpleNamespace(data=data)
+
+
+class FakeCursor:
+    def __init__(self):
+        self.rect = ScreenRect(0, 0, 1920, 1080)
+        self.xy = (500, 400)
+        self.moves = []
+        self.f12 = False
+        self.button_down = False
+        self.manual_takeover_after = None
+        self.read_count = 0
+
+    def bounds(self):
+        return self.rect
+
+    def position(self):
+        self.read_count += 1
+        if self.manual_takeover_after == self.read_count:
+            self.xy = (700, 600)
+        return self.xy
+
+    def f12_pressed(self):
+        return self.f12
+
+    def buttons_pressed(self):
+        return self.button_down
+
+    def move(self, x, y):
+        self.moves.append((x, y))
+        self.xy = (x, y)
+        return True
+
+
+class Monotonic:
+    def __init__(self, step=0.10):
+        self.value = -step
+        self.step = step
+
+    def __call__(self):
+        self.value += self.step
+        return self.value
+
+
+class FingerCameraBridgeTests(unittest.TestCase):
+    def setUp(self):
+        self.owner = ExclusiveControl()
+        self.owner.request(ControlMode.GESTURE)
+        self.lease = self.owner.acknowledge_started(ControlMode.GESTURE)
+        self.temp = TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.model = Path(self.temp.name) / "hand_landmarker.task"
+        self.model.write_bytes(b"x" * 100001)
+        self.cv = FakeCV()
+        self.mp = FakeMP([[hand(0.68)], [hand(0.78)],
+                          [hand(0.89)], [hand(0.95)]])
+        self.cursor = FakeCursor()
+
+    def run_bridge(self, approved=True, clock=None):
+        return run_finger_session(
+            control=self.owner, lease=self.lease,
+            approved=approved, model_path=self.model,
+            cv2_module=self.cv, mp_module=self.mp,
+            cursor_factory=lambda: self.cursor,
+            clock=clock or Monotonic())
+
+    def test_declined_approval_does_not_open_camera_or_cursor(self):
+        out = self.run_bridge(approved=False)
+        self.assertEqual(out.reason, "explicit_approval_required")
+        self.assertEqual(self.cv.created, 0)
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_valid_open_hand_frames_move_only_bounded_pixels(self):
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "user_stop")
+        self.assertGreater(result.moves, 0)
+        self.assertEqual(result.moves, len(self.cursor.moves))
+        self.assertTrue(all(abs(x-500) <= 120 and abs(y-400) <= 120
+                            for x,y in self.cursor.moves))
+        self.assertTrue(self.cv.capture.released)
+        self.assertTrue(self.mp.tracker.closed)
+        self.assertTrue(self.cv.closed)
+        self.assertEqual(self.mp.options["running_mode"], "VIDEO")
+        self.assertEqual(self.mp.options["num_hands"], 2)
+
+    def test_first_open_frame_does_not_teleport_cursor(self):
+        self.cv.escape_at = 1
+        result = self.run_bridge()
+        self.assertEqual(result.moves, 0)
+        self.assertEqual(self.cursor.xy, (500,400))
+
+    def test_pinch_motion_does_not_inject_cursor_or_click(self):
+        self.mp = FakeMP([[hand(0.69)], [hand(pinch=True)],
+                          [hand(pinch=True)], [hand(pinch=True)]])
+        result = self.run_bridge()
+        self.assertEqual(result.moves, 0)
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_no_hand_aborts_after_four_frames(self):
+        self.mp = FakeMP([[], [], [], [], []])
+        self.cv.escape_at = 999
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "tracking_lost")
+        self.assertEqual(result.moves, 0)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_f12_before_camera_capture_stops_and_releases(self):
+        self.cursor.f12 = True
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "emergency_f12")
+        self.assertEqual(self.cv.capture.reads, 0)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_mouse_button_held_stops_before_camera_read(self):
+        self.cursor.button_down = True
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "mouse_button_held")
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_manual_takeover_aborts_early(self):
+        self.cursor.manual_takeover_after = 3
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "manual_pointer_takeover")
+        self.assertEqual(self.cursor.moves, [])
+        self.assertEqual(self.cursor.xy, (700,600))
+
+    def test_invalid_camera_open_releases_device(self):
+        self.cv.capture.is_open = False
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "camera_unavailable")
+        self.assertTrue(self.cv.capture.released)
+
+    def test_camera_read_failure_three_times(self):
+        self.cv.capture.fail = True
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "camera_read_failed")
+        self.assertEqual(self.cv.capture.reads, 3)
+        self.assertTrue(self.cv.capture.released)
+
+    def test_missing_model_denied_before_camera(self):
+        self.model.unlink()
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "model_missing_or_invalid")
+        self.assertEqual(self.cv.created, 0)
+
+    def test_runtime_error_sanitized_and_releases(self):
+        self.cv.preview_raises = True
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "session_runtime_failed")
+        self.assertTrue(self.cv.capture.released)
+        self.assertNotIn("PRIVATE", repr(result))
+
+    def test_window_close_stops_capture(self):
+        self.cv.window_closed = True
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "window_closed")
+        self.assertTrue(self.cv.capture.released)
+
+    def test_session_time_cap_enforced(self):
+        result = self.run_bridge(clock=Monotonic(step=20))
+        self.assertEqual(result.reason, "session_limit")
+        self.assertEqual(result.frames, 0)
+        self.assertEqual(self.cursor.moves, [])
+
+    def test_pc_mode_denied_before_camera(self):
+        pc = ExclusiveControl()
+        pc.request(ControlMode.PC)
+        l = pc.acknowledge_started(ControlMode.PC)
+        with self.assertRaises(PermissionError):
+            run_finger_session(control=pc, lease=l, approved=True,
+                               model_path=self.model, cv2_module=self.cv,
+                               mp_module=self.mp, cursor_factory=lambda: self.cursor)
+        self.assertEqual(self.cv.created, 0)
+
+    def test_cli_unknown_args_never_request_consent(self):
+        with patch("builtins.input", side_effect=AssertionError("prompt")):
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main([]), 2)
+                self.assertEqual(main(["--finger-move", "--click"]), 2)
+
+    def test_cli_refused_consent_cannot_access_device(self):
+        with patch("builtins.input", return_value=" IZINKAN KAMERA DAN KURSOR G6.3B"):
+            with patch("satou.control.gesture_finger_cursor_g6_3b.run_finger_session") as f:
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(main(["--finger-move"]), 1)
+                f.assert_not_called()
+
+    def test_cli_exact_consent_invokes_one_session(self):
+        with patch("builtins.input", return_value=APPROVAL):
+            with patch("satou.control.gesture_finger_cursor_g6_3b.run_finger_session",
+                       return_value=FingerSessionResult("stopped","user_stop", 4, 2)) as f:
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(main(["--finger-move"]), 0)
+                self.assertEqual(f.call_count, 1)
+                self.assertIs(f.call_args.kwargs["approved"], True)
+
+    def test_no_click_in_backend_or_runner(self):
+        from satou.control import gesture_finger_cursor_g6_3b as runner
+        self.assertFalse(hasattr(runner, "mouse_down"))
+        self.assertFalse(hasattr(runner, "click"))
+        self.assertFalse(hasattr(runner, "SendInput"))
+        self.assertFalse(hasattr(runner, "pyautogui"))
+
+
+if __name__ == "__main__":
+    unittest.main()
