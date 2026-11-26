@@ -21,6 +21,25 @@ They observed:
 
 The issue must **NOT** be assumed to be lost source files without comparing historical branches.
 
+## Recovery checkpoints — pinned on 27 November 2026
+
+Two independent, exact Git refs were created so this history remains
+recoverable even after newer feature branches advance:
+
+- `checkpoint/s15-c613-capri-ui-voice-baseline-20261127`: frozen ref to
+  the last S15-specific Capri Night City Chat/All Chat, Mic, voice confirmation
+  and overlay baseline. **Not** intended for direct regression rollback of
+  today's C16 code, because doing so would discard C16 Gesture/PC Control.
+- `checkpoint/c16-g15-617py-640desktop-build-20261127`: frozen ref to
+  the exact G15 branch that the owner verified with **617/617 Python QA**,
+  **640 desktop smoke checks**, and successful .NET build (old CS0649 warning).
+  The owner had not yet performed full GUI/mic hardware acceptance on this
+  checkpoint.
+
+Use branch comparisons or retrieve individual files from these checkpoints,
+NOT destructive `git reset --hard` on the owner's local working directory.
+This recovery branch is separate and does not modify either checkpoint.
+
 ## Evidence: historical Capri UI is still in the G15 Git ancestry
 
 From GitHub branch compare `S15-C6.13 ... G15`: status **ahead by 530 commits, behind 0**. The cumulative change summary did **not** report removal or modification of `apps/satou-desktop/ChatPanel.cs`, `CapriHoverBar.cs`, `CapriMicControlPolicy.cs`, `CapriChatPanelModePolicy.cs`, `satou/desktop_bridge/voice_feed.py` or `satou/voice/engine.py`. Therefore the last Capri UI/mic source was **inherited unchanged**, rather than accidentally reverted in G14/G15.
