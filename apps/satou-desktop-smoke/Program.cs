@@ -70,8 +70,9 @@ Verify(rightEdgeLocation.X + confirmSize.Width <= rightEdgeAvatar.Left &&
 Verify(confirmSize.Width == 144 && confirmSize.Height == 134,
     "confirmation actions are compact instead of the former 178x170 card");
 Verify(Math.Abs(preferredFallback.X -
-    (confirmAvatar.Left + (confirmAvatar.Width - confirmSize.Width) / 2)) <= 114,
-    "below-bubble actions remain horizontally near the avatar");
+    (confirmAvatar.Left + (confirmAvatar.Width - confirmSize.Width) / 2)) <= 160 &&
+    !new Rectangle(preferredFallback, confirmSize).IntersectsWith(confirmAvatar),
+    "below-bubble actions remain near Capri without covering its sprite");
 
 // S14: independent visual identity and runtime capability boundaries.
 var satouTheme = SettingsVisualTheme.ForPack("default");
