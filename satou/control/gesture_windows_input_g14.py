@@ -32,16 +32,20 @@ class GestureWindowsCursor(FingerWindowsCursor):
     def __init__(self):
         super().__init__()
         self._held = False
+        self._held_right = False
         self._api.SendInput.argtypes = [
             wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int]
         self._api.SendInput.restype = wintypes.UINT
 
     def buttons_pressed(self) -> bool:
-        # Our own synthetic LEFTDOWN must not self-trigger physical takeover.
-        # Windows GetAsyncKeyState cannot reliably distinguish the physical
-        # LEFT button while a synthetic LEFTDOWN is held; RIGHT/MIDDLE
-        # remain checked and all cursor/keyboard F12 guards remain active.
-        keys = (0x02, 0x04) if self._held else (0x01, 0x02, 0x04)
+        # A synthetic button-down may appear physically pressed according
+        # to GetAsyncKeyState. Ignore ONLY the synthetic button we hold.
+        # F12, pointer-position takeover and other mouse buttons remain
+        # active; physical presses of the same held key cannot be
+        # distinguished from our own injected press.
+        keys = ((0x01,) if not self._held else ())
+        keys += ((0x02,) if not getattr(self, "_held_right", False) else ())
+        keys += (0x04,)
         return any(bool(self._api.GetAsyncKeyState(k) & 0x8000)
                    for k in keys)
 
@@ -60,7 +64,7 @@ class GestureWindowsCursor(FingerWindowsCursor):
             return False
 
     def press_left(self) -> bool:
-        if self._held:
+        if self._held or getattr(self, "_held_right", False):
             return False
         try:
             if not self._send(0x0002):
@@ -82,8 +86,36 @@ class GestureWindowsCursor(FingerWindowsCursor):
         # inject DOWN again. If OS input is blocked, report failure.
         return False
 
+    def press_right(self) -> bool:
+        if self._held or getattr(self, "_held_right", False):
+            return False
+        try:
+            if not self._send(0x0008):
+                self._right_up_only()
+                return False
+            self._held_right = True
+            return True
+        except (OSError, TypeError, ValueError, AttributeError):
+            self._right_up_only()
+            return False
+
+    def _right_up_only(self) -> bool:
+        try:
+            return self._send(0x0010)
+        except (OSError, TypeError, ValueError, AttributeError):
+            return False
+
+    def release_right(self) -> bool:
+        if not getattr(self, "_held_right", False):
+            return True
+        if self._right_up_only():
+            self._held_right = False
+            return True
+        # Leave marker held to retry RIGHTUP in bounded cleanup.
+        return False
+
     def _single_click(self, down: int, up: int) -> bool:
-        if self._held:
+        if self._held or getattr(self, "_held_right", False):
             return False
         try:
             if self._send(down, up):
