@@ -1640,7 +1640,18 @@ class VoiceEngine:
             if command == "retry":
                 self._gui_confirmation_id = None
                 self._gui_mic_capture = True
-                return self._handle("f9")
+                try:
+                    return self._handle("f9")
+                except Exception as exc:
+                    # A GUI device failure must never tear down the owner's
+                    # VoiceEngine event loop or silently execute anything.
+                    self._gui_mic_capture = False
+                    self._mic_silence_policy = None
+                    self._pending_transcript = None
+                    self._pending_correction = None
+                    self.phase = VoicePhase.IDLE
+                    print(f"[Satou] Bicara Lagi gagal: {type(exc).__name__}")
+                    return True
             if command == "accept":
                 if self._pending_transcript:
                     self._gui_confirmation_id = None
