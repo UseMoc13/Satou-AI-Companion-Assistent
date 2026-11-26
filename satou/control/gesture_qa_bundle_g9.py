@@ -1,0 +1,78 @@
+"""C16 G9: one-command offline safety regression for G6/G7/G8.
+
+Fixed allowlist of synthetic unittest files only; never loads webcam,
+moves the cursor, initiates a PC tool action or connects to cloud.
+Individual tests may use fake devices and temporary synthetic files.
+"""
+from __future__ import annotations
+
+import io
+from pathlib import Path
+import sys
+import unittest
+
+# Explicit filenames: never auto-discover arbitrary user or integration tests.
+OFFLINE_SUITES = (
+    ("test_c16_gesture_g6_3b45_optin_prearm_bridge.py", 17),
+    ("test_c16_gesture_g6_3b44_prearm_stability_mock.py", 13),
+    ("test_c16_gesture_g6_3b43_camera_startup_readonly.py", 10),
+    ("test_c16_gesture_g6_3b42_readonly_cursor_drift.py", 10),
+    ("test_c16_gesture_g6_3b41_startup_takeover_audit.py", 5),
+    ("test_c16_gesture_g6_3b_finger_move_gate.py", 44),
+    ("test_c16_gesture_g6_3b_camera_cursor_bridge.py", 33),
+    ("test_c16_gesture_g6_3b3_motion_quality_mock.py", 6),
+    ("test_c16_gesture_g6_3a_cursor_smoke.py", 26),
+    ("test_c16_gesture_g6_2_pointer_mapping.py", 27),
+    ("test_c16_gesture_g6_offline_intents.py", 26),
+    ("test_c16_g7_desktop_input_lock.py", 14),
+    ("test_c16_g7_input_lock_entrypoints.py", 9),
+    ("test_c16_g8_gesture_motion_smoother.py", 17),
+    ("test_c16_g8_smoothed_bridge.py", 11),
+    ("test_c16_g8_motion_benchmark.py", 5),
+)
+EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
+
+
+def main(argv=None):
+    args = sys.argv[1:] if argv is None else argv
+    if args != ["--offline"]:
+        print("Usage: python -m satou.control.gesture_qa_bundle_g9 --offline")
+        print("[C16-G9] No camera or native input is invoked.")
+        return 2
+    folder = Path(__file__).resolve().parents[2] / "tests"
+    if not folder.is_dir():
+        print("[C16-G9] blocked: tests_directory_missing")
+        return 1
+    count = 0
+    for filename, expected in OFFLINE_SUITES:
+        test_file = folder / filename
+        if not test_file.is_file():
+            print(f"[C16-G9] blocked: suite_missing: {filename}")
+            return 1
+        loader = unittest.TestLoader()
+        try:
+            suite = loader.discover(str(folder), pattern=filename,
+                                    top_level_dir=str(folder))
+            runner = unittest.TextTestRunner(stream=io.StringIO(),
+                                             verbosity=0)
+            result = runner.run(suite)
+        except Exception:
+            print(f"[C16-G9] failed: suite_exception: {filename}")
+            return 1
+        if not result.wasSuccessful() or result.testsRun != expected:
+            print(f"[C16-G9] failed: {filename}; "
+                  f"observed={result.testsRun}; expected={expected}; "
+                  "run suite alone with -v to diagnose.")
+            return 1
+        count += result.testsRun
+        print(f"[C16-G9] PASS: {filename}; tests={result.testsRun}")
+    if count != EXPECTED_TOTAL:
+        print("[C16-G9] failed: aggregate_mismatch")
+        return 1
+    print(f"[C16-G9] PASS: total={count}/{EXPECTED_TOTAL}; "
+          "camera=OFF; cursor_moves=0; cloud=OFF.")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
