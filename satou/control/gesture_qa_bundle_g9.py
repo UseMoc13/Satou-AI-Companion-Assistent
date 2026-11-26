@@ -33,6 +33,7 @@ OFFLINE_SUITES = (
     ("test_c16_g10_local_gesture_status.py", 22),
     ("test_c16_g101_runtime_status_projection.py", 16),
     ("test_c16_g101_runtime_status_bridge.py", 13),
+    ("test_c16_g101_status_demo.py", 6),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
