@@ -1,3 +1,17 @@
+## C16-G6.3B — Owner Windows early-tracking shutdown audit (2026-11-26)
+
+Owner executed G6.3B **29/29 pure gate tests**, **19/19 fake MediaPipe camera/Win32 tests**, G6.3A **26/26 regressions**, all **74/74 passed**. Environment probe printed `dependencies_ready=true; model_present=true` (Python 3.12 64-bit). Two separate, explicitly approved **real camera + cursor** sessions initialized MediaPipe CPU/XNNPACK and then immediately ended:
+
+```text
+[C16-G6.3B] stopped: tracking_lost; frames=4; cursor_moves=0; clicks=0; cloud=OFF.
+```
+
+Owner observed webcam appearing and closing in under a second. **This is NOT live finger-controlled cursor acceptance.** The exact safety trigger is the G6.3B gate's `MAX_LOST_FRAMES=4`, counted for **all** missing hand detections, including the very first four camera frames before any hand has ever been acquired. At camera startup, this four-frame rule is too aggressive even when media capture and model initialization work. The G6.1 independent camera preview had previously processed 400 frames with one pinch preview, so a model-installation failure is not supported by the evidence. LiteRT warnings are not deterministically fatal; exact hand detection data was not collected and should not be assumed.
+
+**Next fix:** distinguish initial hand acquisition grace from post-acquisition tracking loss, use monotonic-duration thresholds instead of four frames, keep cursor motion frozen while waiting/reacquiring, reset movement anchor on reentry, retain F12/physical-button/manual-takeover checks, hard 12-second session and bounded OS movement. Diagnostic snapshot checkpoint: `checkpoint/c16-gesture-g6-3b-early-tracking-audit-20261126` (failure **preservation**, not accepted live QA). New experimental branch `feature/c16-gesture-g6-3b-1-tracking-reacquisition` gets fix + tests. **No automatic retries or real re-tests by assistant.**
+
+---
+
 ## C16-G6.3B — Hand-to-Windows cursor movement (strict opt-in; 2026-11-26; QA PENDING)
 
 **Accepted parent:** `checkpoint/c16-gesture-g6-3a-live-move-qa-20261126`. Owner G6.3A Windows: **26/26** tests, G6.2 **27/27**, G6 **26/26**, and an explicitly approved real cursor-only smoke ended `completed: short_pattern_observed; moves=4; clicks=0; camera=OFF; cloud=OFF`. This is real native cursor delivery, not webcam-based pointer movement. F12/manual takeover acceptance remains simulated only.
