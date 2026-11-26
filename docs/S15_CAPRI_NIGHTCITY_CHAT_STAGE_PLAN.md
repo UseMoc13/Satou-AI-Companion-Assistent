@@ -2,6 +2,14 @@
 
 Base branch: `feature/s14-capri-sprite-state-regression-fix`. Capri only; Satou retains the minimal-dark chat. This is an incremental replacement of the monolithic `ChatPanel`, **not** a second transcript store or voice backend.
 
+## Current UI refinement — S15 C6.4 (implemented; Windows QA pending)
+
+The owner approved C6.3 and provided a successful **Windows .NET build and 603 smoke checks / 0 failures**, plus a working Capri voice session. New requirement: **display the user's original question as well as Capri's response** in both Chat and All Chat. C6.4 adds right-aligned **KAMU** prompts and left-aligned **CAPRI** replies using the existing Night City palette and trusted in-memory `ChatPanel.turns`. Chat keeps its composer; All Chat Single/Semua remains **read-only** while displaying whole question/answer pairs. Pending user questions appear immediately, before the first answer token. No second transcript store, microphone/model changes or permission bypass.
+
+Branch: `feature/s15-c6-4-chat-user-question-pairs`; detailed behavior, UI/recovery notes and Windows acceptance: [S15_C6_4_CHAT_USER_MESSAGE_PAIRS.md](S15_C6_4_CHAT_USER_MESSAGE_PAIRS.md). **C6.4 Windows validation pending; C6.3 smoke count must not be attributed to C6.4.**
+
+---
+
 ## Current UI integration — S15 C6.3 (implemented; Windows QA pending)
 
 Following the owner's **visual acceptance of C6.2.2** (repeating border stripes resolved), work continues in `feature/s15-c6-3-answer-history-scroll-continuity`. This phase stabilizes the **read-only answer viewer** without visual redesign: the combined **Semua** list follows streaming text only when at its end; scrolling older responses preserves the reader's position, including on new questions, voice phase transitions and Chat Settings updates. In **Single**, the selected response stays near the same page after the 50-turn history cap evicts older turns. User interaction in the answer area/scroll track counts for auto-hide. No new transcript database or duplicated chat stream.
