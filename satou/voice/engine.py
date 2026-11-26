@@ -1536,6 +1536,16 @@ class VoiceEngine:
                           "yakin; periksa dengan Whisper dan konfirmasi F8.")
                 else:
                     print("[Satou] Mic timeout: tidak ada indikasi ucapan.")
+                if getattr(self.settings, "profile", False):
+                    policy = payload[0]
+                    print(
+                        f"[MicAudit] decision={payload[1]} "
+                        f"frames={policy.observed_audio_frames} "
+                        f"peak_rms_pcm={policy.max_input_rms} "
+                        f"modulated_windows={policy.modulated_windows} "
+                        f"fft_strong={policy.heard_speech} "
+                        f"fft_possible={policy.possible_speech}"
+                    )
                 try:
                     if payload[1] == "verify":
                         self._stop_recording(discard=False,
