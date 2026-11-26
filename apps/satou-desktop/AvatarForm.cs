@@ -3964,8 +3964,18 @@ public sealed class AvatarForm : Form
                 () => gestureProcess.Status,
                 // G16: the Gesture page is a single control surface, not
                 // a second ChatPanel, microphone recorder, or voice process.
-                OpenChatPanel,
-                OpenAllChatPanel,
+                () => {
+                    // Hand off Settings focus to the existing Chat window;
+                    // hiding Settings does NOT stop an active gesture session.
+                    settingsPanel?.Hide();
+                    if (chatPanel is { IsDisposed: false, Visible: true })
+                        chatPanel.Activate();
+                    else OpenChatPanel();
+                },
+                () => {
+                    settingsPanel?.Hide();
+                    OpenAllChatPanel();
+                },
                 ToggleCapriMicrophone,
                 () => CapriUnifiedSessionPolicy.CanUseMic(
                     managedPack == "capri-desktop", voiceReady,
