@@ -22,6 +22,7 @@ class GestureTuning:
     smoothing: str = "balanced"
     scroll_sensitivity: int = 100
     scroll_units: int = 240
+    thumb_deadzone_percent: int = 100
     left_enabled: bool = False
     right_enabled: bool = False
     scroll_enabled: bool = True
@@ -37,6 +38,8 @@ class GestureTuning:
                 not (70 <= self.scroll_sensitivity <= 150) or
                 type(self.scroll_units) is not int or
                 self.scroll_units not in (120, 240, 360) or
+                type(self.thumb_deadzone_percent) is not int or
+                not (80 <= self.thumb_deadzone_percent <= 120) or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
@@ -52,7 +55,7 @@ class GestureTuning:
 
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
-    if (type(args) is not list or len(args) != 9 or
+    if (type(args) is not list or len(args) != 10 or
             args[0] != "--capri-gesture-g15"):
         return None
     try:
@@ -65,6 +68,8 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
                 and args[4].isdigit() else -1,
             scroll_units=int(args[5]) if args[5].isascii()
                 and args[5].isdigit() else -1,
+            thumb_deadzone_percent=int(args[9]) if args[9].isascii()
+                and args[9].isdigit() else -1,
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
