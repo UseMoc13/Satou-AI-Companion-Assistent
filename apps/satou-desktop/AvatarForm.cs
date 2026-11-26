@@ -73,6 +73,11 @@ public sealed class AvatarForm : Form
     private bool voiceReady;
     private string? pendingMicRequestId;
     private long pendingMicRequestedAt;
+    // When clicking the toolbar Mic starts recording, keep its elapsed timer
+    // visible during capture. Defer any configured recording-time Chat
+    // auto-open until recording ends; keyboard F9 keeps its old semantics.
+    private bool guiMicCaptureActive;
+    private bool deferredMicChatOpen;
     private bool dragging;
     private Point mouseStart;
     private Point windowStart;
@@ -571,6 +576,7 @@ public sealed class AvatarForm : Form
                 CapriMicControlPolicy.PendingTimeoutMilliseconds)
         {
             pendingMicRequestId = null;
+            if (voicePhase != "recording") guiMicCaptureActive = false;
             // An unknown command result must never be retried automatically.
             // The next click always consults authoritative voice.phase.
             ShowSurfaceHint("Status Mic belum terkonfirmasi; gunakan F9 bila perlu.");
@@ -683,6 +689,11 @@ public sealed class AvatarForm : Form
         }
         pendingMicRequestId = ident;
         pendingMicRequestedAt = Environment.TickCount64;
+        if (voicePhase == "idle")
+        {
+            guiMicCaptureActive = true;
+            deferredMicChatOpen = false;
+        }
     }
 
     private void OnCapriAnswerChanged(string answer, bool final, bool error)
@@ -4504,9 +4515,16 @@ public sealed class AvatarForm : Form
                                 return;
                             pendingMicRequestId = null;
                             if (!accepted)
+                            {
+                                if (voicePhase != "recording")
+                                {
+                                    guiMicCaptureActive = false;
+                                    deferredMicChatOpen = false;
+                                }
                                 ShowSurfaceHint(controlReason == "error"
                                     ? "Perangkat Mic gagal dibuka; periksa audio di terminal."
                                     : "Voice sedang sibuk; gunakan F9 atau ESC bila perlu.");
+                            }
                         }));
                     continue;
                 }
@@ -4521,6 +4539,7 @@ public sealed class AvatarForm : Form
                 if (IsDisposed || closing || !IsHandleCreated) return;
                 BeginInvoke((Action)(() => {
                     if (closing || IsDisposed) return;
+                    string previousVoicePhase = voicePhase;
                     if (voicePhase != value)
                     {
                         phaseStartedAt = Environment.TickCount64;
@@ -4542,11 +4561,23 @@ public sealed class AvatarForm : Form
                     if (value != "idle") { CancelHoldRest(); introStartedAt = -1; }
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
-                    if (chatPanel?.TakeVoiceAutoOpen(value) == true)
+                    bool autoOpen = chatPanel?.TakeVoiceAutoOpen(value) == true;
+                    if (value == "recording" && guiMicCaptureActive && autoOpen)
                     {
-                        Form target = Visible || dock == null ? this : dock;
-                        chatPanel.ShowNear(target, activate: false, owner: dock, above: target == dock);
+                        // Show the 00:00 timer next to Mic during capture
+                        // instead of hiding the hover strip behind Chat.
+                        deferredMicChatOpen = true;
                     }
+                    else if (autoOpen ||
+                             (deferredMicChatOpen && value != "recording"))
+                    {
+                        deferredMicChatOpen = false;
+                        Form target = Visible || dock == null ? this : dock;
+                        chatPanel?.ShowNear(target, activate: false,
+                            owner: dock, above: target == dock);
+                    }
+                    if (previousVoicePhase == "recording" && value != "recording")
+                        guiMicCaptureActive = false;
                     RefreshDock();
                     status = "Voice: " + value;
                     UpdateAnimationCadence();
