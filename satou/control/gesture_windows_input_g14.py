@@ -38,6 +38,28 @@ class GestureWindowsCursor(FingerWindowsCursor):
             wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int]
         self._api.SendInput.restype = wintypes.UINT
 
+    def primary_screen_center(self, bounds):
+        """Middle of Windows PRIMARY monitor, not between monitors.
+
+        The primary monitor is always anchored at screen coordinates
+        (0,0) on Windows; virtual screen can extend to negative positions.
+        Only queried during an explicitly approved local gesture session.
+        """
+        from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
+
+        if not isinstance(bounds, ScreenRect):
+            raise ValueError("invalid_screen_bounds")
+        metric = self._api.GetSystemMetrics
+        width, height = metric(0), metric(1)  # SM_CXSCREEN / SM_CYSCREEN
+        if (type(width) is not int or type(height) is not int or
+                width < 160 or height < 120):
+            raise ValueError("primary_screen_unavailable")
+        center = (width // 2, height // 2)
+        if not (bounds.left <= center[0] < bounds.left + bounds.width
+                and bounds.top <= center[1] < bounds.top + bounds.height):
+            raise ValueError("primary_center_outside_desktop")
+        return center
+
     def buttons_pressed(self) -> bool:
         # A synthetic button-down may appear physically pressed according
         # to GetAsyncKeyState. Ignore ONLY the synthetic button we hold.
