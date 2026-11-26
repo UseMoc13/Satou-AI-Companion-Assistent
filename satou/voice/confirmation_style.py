@@ -75,4 +75,6 @@ def review_display_text(message: str, transcript: str) -> str:
     """
     if not transcript:
         return message
-    return message + "\n\n“" + transcript + "”"
+    # C6.8.2: Capri's existing bubble displays the latest paragraph only.
+    # Keep the question and full recognized words in one paragraph.
+    return message + "  “" + transcript + "”"
