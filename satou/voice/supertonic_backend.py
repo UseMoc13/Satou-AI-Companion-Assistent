@@ -230,7 +230,8 @@ def _boost_wav(path: Path, gain: float) -> float:
     return applied
 
 
-def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
+def speak_supertonic(text, settings, cancel, on_speaking=None, player=None,
+                     progressive_override=None):
     """Local synthesis with optional progressive per-language-segment playback.
 
     In progressive mode the first segment can play before later segments are
@@ -251,7 +252,9 @@ def speak_supertonic(text, settings, cancel, on_speaking=None, player=None):
     if player is None:
         from satou.voice.tts import _play_file
         player = _play_file
-    progressive = bool(getattr(settings, "supertonic_progressive", False))
+    progressive = (bool(getattr(settings, "supertonic_progressive", False))
+                   if progressive_override is None
+                   else bool(progressive_override))
     volume_gain = float(getattr(settings, "supertonic_volume_gain", 1.0))
     if not 1.0 <= volume_gain <= 3.0:
         raise ValueError("Supertonic volume gain must be 1.0..3.0")
