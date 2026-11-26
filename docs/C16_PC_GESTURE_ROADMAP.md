@@ -197,3 +197,8 @@ User Windows: G6 **26/26 mock tests**, synthetic **9 frames / 2 click previews /
 ### G6.1 opt-in local camera preview (2026-11-26)
 
 G6 accepted owner synthetic 26/26 + 9 frames/2 preview clicks/0 physical input, checkpoint `checkpoint/c16-gesture-g6-offline-qa-20261126`. G6.1 branch `feature/c16-gesture-g6-1-local-camera-preview` adds optional local MediaPipe Hand Landmarker (VIDEO) + OpenCV, exact CLI camera consent, fixed model under ignored workspace, bounded 45s and ESC/Q/X stop, no native mouse click/move or cloud. 30 mock tests. **Owner Windows G6.1 tests and camera preview PENDING.** Process-local lease cannot yet arbitrate independent PC process, therefore close existing PC Control before camera preview. [G6.1 instructions](C16_GESTURE_G6_1_CAMERA_PREVIEW.md).
+
+
+### G6.1 actual owner log: QA passes, venv setup blocked — 2026-11-26
+
+Owner G6.1 mocked **29 passed / 1 symlink skip** of 30, G6 regression **26/26**, synthetic 9 frames/2 click previews/0 mouse actions. Windows `py -3.11` unavailable; `.venv-gesture` never created, so camera preview **NOT RUN**. Preserved exactly owner-tested code at `checkpoint/c16-gesture-g6-1-mock-qa-20261126`. G6.1 branch now adds an interpreter-neutral 64-bit Python 3.9–3.14 environment helper (`--probe`, explicit `--create-venv`, `--verify`); 18 helper offline tests **PENDING Windows QA**. Optional manual pin MediaPipe==1.2.3; no camera or mouse auto-enabled. See [updated setup guide](C16_GESTURE_G6_1_CAMERA_PREVIEW.md).
