@@ -88,16 +88,41 @@ def classify_fingers(hand: Sequence[NormalizedPoint]) -> FingerPattern:
     side_x = hand[2].x - hand[5].x
     side_y = hand[2].y - hand[5].y
     side_len = math.hypot(side_x, side_y)
-    if side_len < 0.16 * span:
+    thumb_base = math.hypot(
+        hand[3].x - hand[2].x, hand[3].y - hand[2].y)
+    # G12.1: the original CVZone-style sideways projection often landed
+    # in the gray band for a thumb pointing diagonally/up rather than
+    # straight outward: ?0000 / ?1111 on the owner's real camera.
+    # A second, rotation/mirror-independent cue compares fingertip reach
+    # away from the index MCP to the thumb IP (joint 3). Both are scaled
+    # by the same palm geometry; a genuinely occluded tip stays unknown.
+    if side_len < 0.16 * span or thumb_base < 0.08 * span:
         result.append(None)
     else:
         thumb_dx = hand[4].x - hand[3].x
         thumb_dy = hand[4].y - hand[3].y
-        thumb_projection = ((thumb_dx * side_x + thumb_dy * side_y)
-                            / side_len)
-        if thumb_projection >= 0.12 * span:
+        lateral = ((thumb_dx * side_x + thumb_dy * side_y)
+                   / side_len / span)
+        reach_gain = (
+            math.hypot(hand[4].x - hand[5].x,
+                       hand[4].y - hand[5].y)
+            - math.hypot(hand[3].x - hand[5].x,
+                         hand[3].y - hand[5].y)
+        ) / span
+        extension = (math.hypot(
+            hand[4].x - hand[2].x,
+            hand[4].y - hand[2].y) / thumb_base)
+
+        # Strong joint/reach evidence can resolve an ambiguous projection.
+        # If both cues strongly disagree, abstain rather than invent a
+        # gesture. This classifier has NO OS input authority.
+        if extension >= 1.55 and reach_gain >= 0.08:
             result.append(True)
-        elif thumb_projection <= -0.08 * span:
+        elif extension <= 1.35 and reach_gain <= -0.08:
+            result.append(False)
+        elif lateral >= 0.12 and reach_gain >= -0.10:
+            result.append(True)
+        elif lateral <= -0.08 and reach_gain <= 0.08:
             result.append(False)
         else:
             result.append(None)
