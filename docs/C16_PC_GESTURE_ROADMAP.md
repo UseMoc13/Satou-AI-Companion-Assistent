@@ -235,3 +235,14 @@ Owner Windows log confirmed **27/27 G6.2 mapper tests passed**, **26/26 G6 core 
 **Accepted rollback:** `checkpoint/c16-gesture-g6-2-pointer-mock-qa-20261126`. Earlier `checkpoint/c16-gesture-g6-1-live-camera-qa-20261126` and G6/G5.2 recoveries remain unchanged. Next isolated G6.3A is a separate consented *fixed-path minimal Windows cursor movement smoke*, **not yet a hand-to-OS-mouse bridge**: keep clicks OFF, no camera use, explicit F12 emergency stop, bounded movement, and manual mouse takeover cancellation. Unified cross-process PC/Gesture ownership still pending.
 
 ---
+
+
+## C16-G6.3A — Fixed-pattern Windows cursor movement smoke (2026-11-26; owner Windows QA pending)
+
+**G6.2 accepted parent:** owner log G6.2 mapper **27/27**, G6 core regression **26/26**, six-frame synthetic demo 2 pointers / 2 holds / 1 inert pinch candidate / 1 paused and **zero physical mouse operations**. Accepted checkpoint `checkpoint/c16-gesture-g6-2-pointer-mock-qa-20261126`; earlier G6.1 real camera read-only preview accepted separately.
+
+**New branch** `feature/c16-gesture-g6-3a-pointer-movement-smoke` adds optional `satou/control/gesture_cursor_smoke_g6_3a.py`. Its single `--move-smoke` route requires exact typed approval `IZINKAN GERAK KURSOR G6.3A`, and attempts at most FOUR small fixed Windows cursor movements of max 24px horizontal/12px vertical displacement. Uses lazy Win32 `GetSystemMetrics`, `GetCursorPos`, `SetCursorPos`, `GetAsyncKeyState(F12)` for bounded manual takeover + emergency stop; maintains process-local exclusive GESTURE lease, no PC-mode use. **Never clicks, types, drags, opens webcam, accesses clipboard or cloud**. No background activation or Capri UI wiring. A process-local control lease does not arbitrate independent PC Control applications; owner must close those before a live smoke.
+
+**26 new offline mocked tests** added; owner Windows G6.3A test and optional real movement **NOT YET RUN**. Do not report any physical pointer success. Next stage G6.3B would separately connect webcam tracking to bounded movement only after acceptance. [Owner QA and safety guide](C16_GESTURE_G6_3A_CURSOR_SMOKE.md). S16 synthetic-only, chat/voice/avatar and all owner untracked files untouched.
+
+---
