@@ -146,7 +146,7 @@ def validate_gui_voice_confirmation(line: str):
             type(body["payload"]) is not dict or
             set(body["payload"]) != {"action", "text", "character"} or
             body["payload"]["character"] != "capri" or
-            body["payload"]["action"] not in ("retry", "edit", "accept", "cancel") or
+            body["payload"]["action"] not in ("retry", "edit", "accept", "cancel", "pause") or
             type(body["payload"]["text"]) is not str):
         return None
     action = body["payload"]["action"]
