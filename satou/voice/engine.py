@@ -54,6 +54,7 @@ class VoiceEngine:
         self._phase_listener = phase_listener
         self._visual_feed = visual_feed
         self._phase = VoicePhase.IDLE
+        self._voice_ready = False
         self._notify_phase(VoicePhase.IDLE)
         self.events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._chunks: list[bytes] = []
@@ -1486,6 +1487,7 @@ class VoiceEngine:
                 return True
             ready = (
                 getattr(self.settings, "character_id", "") == "capri"
+                and self._voice_ready
                 and not self._terminal_editing
                 and self._pending_transcript is None
                 and self._pending_correction is None
@@ -1901,6 +1903,8 @@ class VoiceEngine:
             listener = keyboard.Listener(on_press=on_press, on_release=on_release)
             listener.start()
             started = True
+            self._voice_ready = True
+            self._visual("publish_voice_ready")
             while True:
                 try:
                     action, payload = self.events.get(timeout=0.1)
@@ -1914,6 +1918,7 @@ class VoiceEngine:
             else:
                 print("\n[Satou] Startup dibatalkan. Menutup voice mode...")
         finally:
+            self._voice_ready = False
             self._cancel.set()
             self._stop_confirmation_audio()
             if self.phase == VoicePhase.RECORDING:
