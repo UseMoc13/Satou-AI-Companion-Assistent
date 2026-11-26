@@ -1,8 +1,9 @@
 """C16 G14: explicitly approved local full-desktop three-gesture trial.
 
-FIST = LEFT button held (drag), THUMB+INDEX = one LEFT click,
-PEACE = one RIGHT click. All other visible poses = CURSOR-ONLY movement.
-No hand = no movement. F12, real mouse takeover,
+FIST = LEFT drag hold, THUMB+INDEX = sustained LEFT hold,
+PEACE = sustained RIGHT hold. OPEN PALM freezes the cursor and releases
+held buttons. Other visible poses move-only. No hand freezes.
+F12, real mouse takeover,
 window close, ESC/Q, camera/lease errors and a 10-minute hard backup stop
 the experiment; a held left button is released during ALL shutdown paths.
 Never launched from companion cloud, status polling, chat, docks or startup.
@@ -37,8 +38,8 @@ from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_windows_input_g14 import GestureWindowsCursor
 
-APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.1"
-WINDOW_TITLE = "CAPRI G14.1 - FULL DESKTOP - F12 STOP"
+APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.2"
+WINDOW_TITLE = "CAPRI G14.2 - FULL DESKTOP - F12 STOP"
 MAX_FAILED_READS = 3
 
 
@@ -172,11 +173,11 @@ def run_g14(*, control, lease, approved: bool = False,
                             (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
                             (0, 255, 255), 2)
                         cv2.putText(
-                            flipped, "FIST DRAG | THUMB+INDEX LEFT | PEACE RIGHT",
+                            flipped, "FIST DRAG | THUMB+INDEX HOLD LEFT | PEACE HOLD RIGHT",
                             (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
                             (0, 255, 0), 1)
                         cv2.putText(
-                            flipped, "OTHER VISIBLE POSES = CURSOR ONLY",
+                            flipped, "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY",
                             (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
                             (255, 255, 255), 1)
                         cv2.putText(
@@ -194,6 +195,11 @@ def run_g14(*, control, lease, approved: bool = False,
                                 flipped, pattern.preview_text(),
                                 (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
                                 (0, 255, 0), 1)
+                            cv2.putText(
+                                flipped, "G14.2 HOLD: " +
+                                (gate.hold_button or "OFF"),
+                                (12, 215), cv2.FONT_HERSHEY_SIMPLEX, .44,
+                                (0, 240, 240), 1)
                             if hand is not None:
                                 cv2.putText(
                                     flipped,
@@ -264,19 +270,22 @@ def main(argv=None) -> int:
         print("[C16-G14] Camera=OFF; desktop input=OFF.")
         return 2
     print("[C16-G14] PERINGATAN: aksi NYATA terhadap Windows.")
-    print("[C16-G14.1] FIST=drag, JEMPOL+TELUNJUK=klik kiri, "
-          "PEACE=klik kanan.")
-    print("[C16-G14.1] Pose tangan LAIN = gerakkan cursor SAJA, "
-          "tidak klik/drag; tangan hilang = cursor berhenti.")
-    print("[C16-G14.1] Thumb di telapak = folded via palm deadzone; "
-          "jitter telapak kecil diabaikan.")
-    print("[C16-G14.1] Pose cursor-only stabil >=280ms "
+    print("[C16-G14.2] FIST=DRAG LEFT HOLD, "
+          "JEMPOL+TELUNJUK=HOLD KIRI, PEACE=HOLD KANAN.")
+    print("[C16-G14.2] Tahan gestur = tombol tetap DOWN; "
+          "lepas gestur = tombol UP. Batas 15 detik per hold.")
+    print("[C16-G14.2] TELAPAK TERBUKA=cursor BERHENTI & tombol UP; "
+          "pose terlihat lainnya=CURSOR ONLY.")
+    print("[C16-G14.2] Deadzone telapak diperkecil; "
+          "adaptive smoothing mengurangi gerak patah-patah.")
+    print("[C16-G14.2] Telapak terbuka/cursor-only stabil >=280ms "
           "untuk menyiapkan aksi berikutnya.")
     print("[C16-G14] Gerak RELATIF seluruh virtual desktop; "
           "fast lebih cepat, balanced lebih lambat; 10 menit hard cap.")
     print("[C16-G14] F12, ESC/Q, tutup kamera, mouse fisik = STOP.")
     print("[C16-G14] Drag akan dilepas saat gestur berubah atau sesi ditutup.")
-    print("[C16-G14] Tidak ada klik ganda, scroll, keyboard atau cloud.")
+    print("[C16-G14.2] Tidak ada scroll/keyboard/cloud; "
+          "hold kiri/kanan adalah interaksi Windows NYATA.")
     print("[C16-G14] Hindari Explorer/file penting saat uji pertama.")
     try:
         answer = input(f"Ketik {APPROVAL} untuk SATU sesi: ")
