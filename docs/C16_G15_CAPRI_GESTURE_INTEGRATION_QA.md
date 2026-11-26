@@ -3,7 +3,7 @@
 **Date:** 2026-11-27  
 **Branch:** `feature/c16-g15-capri-gesture-settings-controller`  
 **Parent:** `feature/c16-g14-4-subpixel-pointer-easy-scroll`  
-**State:** code and tests committed; **Python 616/616 and desktop smoke/build on Windows NOT VERIFIED YET**. This is a UI/bridge integration milestone, not a completed native hardware acceptance.
+**State:** code and tests committed; **Python 617/617 and desktop smoke/build on Windows NOT VERIFIED YET**. This is a UI/bridge integration milestone, not a completed native hardware acceptance.
 
 ## Owner evidence and scope
 
@@ -73,7 +73,7 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 ```
 
-**Targets only:** G15 targeted **23/23**, corrected G14.4 startup center **5/5**, aggregate **616/616 curated offline tests** across 34 suites, desktop smoke and build PASS. These results have **NOT** been executed on the owner's Windows. If any fail, do not proceed to physical gesture testing.
+**Targets only:** G15 targeted **24/24**, corrected G14.4 startup center **5/5**, aggregate **617/617 curated offline tests** across 34 suites, desktop smoke and build PASS. These results have **NOT** been executed on the owner's Windows. If any fail, do not proceed to physical gesture testing.
 
 Then run the desktop in the user's normal Capri mode, or standalone preview for UI verification:
 
