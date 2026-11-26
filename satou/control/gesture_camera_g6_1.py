@@ -25,6 +25,7 @@ from satou.control.gesture_intent_g6 import (
 from satou.control.gesture_finger_states_g12 import (
     classify_fingers, UNKNOWN,
 )
+from satou.control.gesture_finger_skeleton_g123 import FingerSkeletonPreview
 from satou.control.desktop_input_lock_g7 import (
     InputLockDenied, run_with_input_lock,
 )
@@ -113,6 +114,7 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
     cap = None
     window_created = False
     engine = GestureIntentPreview()
+    skeleton = FingerSkeletonPreview()
     frames = 0
     click_previews = 0
     reason = "session_limit"
@@ -190,6 +192,10 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
                     # any Win32 input or camera access beyond this preview.
                     pattern = (classify_fingers(hands[0])
                                if len(hands) == 1 else UNKNOWN)
+                    # 21 joints + anatomical bones + local index-tip trail.
+                    # This is a drawing only; it never changes the gesture
+                    # intent, mouse state, camera authorization or OS input.
+                    skeleton.draw(cv2, flipped, hands, pattern)
                     cv2.putText(
                         flipped, "G12 FINGERS: " + pattern.label,
                         (12, 112), cv2.FONT_HERSHEY_SIMPLEX, 0.58,
@@ -224,6 +230,7 @@ def preview_local_camera(*, control: ExclusiveControl, lease: ControlLease,
         return CameraResult("stopped", "preview_runtime_failed", frames, click_previews)
     finally:
         engine.reset()
+        skeleton.reset()
         if cap is not None:
             try:
                 cap.release()
