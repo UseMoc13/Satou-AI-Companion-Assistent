@@ -37,6 +37,36 @@ internal sealed class CompanionDock : Form
     // original phase color; gesture status is shown in the tooltip, not by
     // replacing voice indicators or starting any desktop input operation.
     private GestureStatusView? gestureDisplay;
+    private readonly GestureStatusStreamMonitor gestureStatusStream = new();
+
+    /// <summary>Display-only. Called on UI thread by a future trusted local
+    /// process-owner adapter; consumes exactly one sanitized CLI status line.
+    /// Never opens a camera or starts a desktop input subprocess.</summary>
+    internal bool ApplyGestureStatusLine(string? localLine)
+    {
+        if (InvokeRequired ||
+            !gestureStatusStream.TryConsume(localLine, out var safe) ||
+            safe is null)
+            return false;
+        gestureDisplay = safe;
+        RefreshSignalHint();
+        return true;
+    }
+
+    internal void GestureStatusTransportEnded()
+    {
+        if (InvokeRequired) return;
+        gestureDisplay = gestureStatusStream.TransportEndedUnexpectedly();
+        RefreshSignalHint();
+    }
+
+    internal void GestureStatusOwnerConfirmedCleanup()
+    {
+        if (InvokeRequired) return;
+        gestureStatusStream.ResetAfterExplicitCleanup();
+        gestureDisplay = gestureStatusStream.Current;
+        RefreshSignalHint();
+    }
     private string lastVoicePhase = "idle";
     private string lastExpression = "neutral";
 
