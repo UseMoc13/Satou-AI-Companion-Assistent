@@ -64,6 +64,7 @@ foreach (var argument in new[] {
 using var process = new Process { StartInfo = startInfo };
 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
 var accepted = 0;
+var childStarted = false;
 var phases = new[] {
     "prearm", "waiting_hand", "armed", "moving",
     "paused", "armed", "stopped", "off"
@@ -77,6 +78,7 @@ try
         Console.WriteLine("[C16-G10.3] BLOCKED: process_start_failed.");
         return 1;
     }
+    childStarted = true;
 
     bool gotSummary = false;
     while (true)
@@ -135,7 +137,7 @@ catch (Exception ex) when (ex is IOException or InvalidOperationException
 }
 finally
 {
-    if (process.Id != 0)
+    if (childStarted)
     {
         try
         {
