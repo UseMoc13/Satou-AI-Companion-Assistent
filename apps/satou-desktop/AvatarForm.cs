@@ -77,7 +77,9 @@ public sealed class AvatarForm : Form
     // visible during capture. Defer any configured recording-time Chat
     // auto-open until recording ends; keyboard F9 keeps its old semantics.
     private bool guiMicCaptureActive;
-    private bool deferredMicChatOpen;
+    private bool guiMicBubblePending;
+    private bool guiMicQuestionAccepted;
+    private long guiMicIdleAt = -1;
     private bool dragging;
     private Point mouseStart;
     private Point windowStart;
@@ -576,10 +578,21 @@ public sealed class AvatarForm : Form
                 CapriMicControlPolicy.PendingTimeoutMilliseconds)
         {
             pendingMicRequestId = null;
-            if (voicePhase != "recording") guiMicCaptureActive = false;
+            if (voicePhase != "recording")
+            {
+                guiMicCaptureActive = false;
+                if (!guiMicQuestionAccepted) guiMicBubblePending = false;
+            }
             // An unknown command result must never be retried automatically.
             // The next click always consults authoritative voice.phase.
             ShowSurfaceHint("Status Mic belum terkonfirmasi; gunakan F9 bila perlu.");
+        }
+        if (guiMicIdleAt >= 0 && voicePhase == "idle" &&
+            !guiMicQuestionAccepted &&
+            Environment.TickCount64 - guiMicIdleAt > 1800)
+        {
+            guiMicIdleAt = -1;
+            guiMicBubblePending = false;
         }
         if (closing || IsDisposed || !IsHandleCreated) return;
         // Update answer position AFTER visibility changes below, not before.
@@ -697,7 +710,9 @@ public sealed class AvatarForm : Form
         if (voicePhase == "idle")
         {
             guiMicCaptureActive = true;
-            deferredMicChatOpen = false;
+            guiMicBubblePending = true;
+            guiMicQuestionAccepted = false;
+            guiMicIdleAt = -1;
         }
     }
 
@@ -705,6 +720,11 @@ public sealed class AvatarForm : Form
     {
         if (closing || IsDisposed || packId != "capri-desktop" ||
             chatPanel == null) return;
+        // Avoid reviving an old response or showing a placeholder during
+        // microphone capture. The real accepted reply appears in the bubble.
+        if (!CapriMicReplyPolicy.ShouldShowBubbleText(
+                guiMicBubblePending, guiMicQuestionAccepted, answer))
+            return;
         capriLastAnswer = answer;
         capriLastAnswerFinal = final;
         capriLastAnswerError = error;
@@ -4479,7 +4499,11 @@ public sealed class AvatarForm : Form
                             switch (packetType)
                             {
                                 case "voice.preview": chatPanel.ShowVoicePreview(response); break;
-                                case "voice.question": chatPanel.ShowVoiceQuestion(requestId, response); break;
+                                case "voice.question":
+                                    if (guiMicBubblePending)
+                                        guiMicQuestionAccepted = true;
+                                    chatPanel.ShowVoiceQuestion(requestId, response);
+                                    break;
                                 case "voice.partial": chatPanel.ShowPartial(requestId, response); break;
                                 default: chatPanel.ShowAnswer(requestId, response, packetType == "chat.error"); break;
                             }
@@ -4524,7 +4548,8 @@ public sealed class AvatarForm : Form
                                 if (voicePhase != "recording")
                                 {
                                     guiMicCaptureActive = false;
-                                    deferredMicChatOpen = false;
+                                    guiMicBubblePending = false;
+                                    guiMicQuestionAccepted = false;
                                 }
                                 ShowSurfaceHint(controlReason == "error"
                                     ? "Perangkat Mic gagal dibuka; periksa audio di terminal."
@@ -4567,22 +4592,31 @@ public sealed class AvatarForm : Form
                     behavior.UpdateVoicePhase(value, Environment.TickCount64);
                     chatPanel?.NotifyVoicePhase(value);
                     bool autoOpen = chatPanel?.TakeVoiceAutoOpen(value) == true;
-                    if (value == "recording" && guiMicCaptureActive && autoOpen)
+                    // GUI Mic routes its reply through the same passive Capri
+                    // bubble as text answers. An explicitly opened Chat/All
+                    // Chat remains visible and takes priority over the bubble.
+                    if (CapriMicReplyPolicy.ShouldAutoOpenChat(
+                            guiMicBubblePending, autoOpen))
                     {
-                        // Show the 00:00 timer next to Mic during capture
-                        // instead of hiding the hover strip behind Chat.
-                        deferredMicChatOpen = true;
-                    }
-                    else if (autoOpen ||
-                             (deferredMicChatOpen && value != "recording"))
-                    {
-                        deferredMicChatOpen = false;
                         Form target = Visible || dock == null ? this : dock;
                         chatPanel?.ShowNear(target, activate: false,
                             owner: dock, above: target == dock);
                     }
                     if (previousVoicePhase == "recording" && value != "recording")
                         guiMicCaptureActive = false;
+                    if (guiMicBubblePending && value == "idle")
+                    {
+                        if (previousVoicePhase is "speaking" or "processing" or "confirming")
+                        {
+                            guiMicBubblePending = false;
+                            guiMicQuestionAccepted = false;
+                            guiMicIdleAt = -1;
+                        }
+                        else
+                            guiMicIdleAt = Environment.TickCount64;
+                    }
+                    else if (value != "idle")
+                        guiMicIdleAt = -1;
                     RefreshDock();
                     status = "Voice: " + value;
                     UpdateAnimationCadence();
