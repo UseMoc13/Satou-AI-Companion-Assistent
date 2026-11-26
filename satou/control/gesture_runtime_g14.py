@@ -144,9 +144,49 @@ def run_g14(*, control, lease, approved: bool = False,
                                 reason = ob.reason
                                 break
                             if ob.state == "ready":
+                                # Center ONCE only after manual G14.4 consent,
+                                # camera startup and stable non-physical
+                                # pointer prearm. Do not center during scroll,
+                                # after mouse takeover, or during a held key.
+                                _require_gesture(control, lease)
+                                if cursor.f12_pressed():
+                                    reason = "emergency_f12"
+                                    break
+                                if cursor.buttons_pressed():
+                                    reason = "mouse_button_held"
+                                    break
+                                if cursor.position() != ob.origin:
+                                    reason = "manual_pointer_takeover"
+                                    break
+                                center_method = getattr(
+                                    cursor, "primary_screen_center", None)
+                                center = (center_method() if callable(center_method)
+                                          else (bounds.left + bounds.width // 2,
+                                                bounds.top + bounds.height // 2))
+                                if (not isinstance(center, tuple)
+                                        or len(center) != 2
+                                        or any(type(v) is not int for v in center)
+                                        or not (bounds.left <= center[0] <
+                                                bounds.left + bounds.width)
+                                        or not (bounds.top <= center[1] <
+                                                bounds.top + bounds.height)):
+                                    reason = "invalid_screen_center"
+                                    break
+                                if cursor.position() != ob.origin:
+                                    reason = "manual_pointer_takeover"
+                                    break
+                                if not cursor.move(*center):
+                                    reason = "cursor_center_failed"
+                                    break
+                                # A display/driver refusing SetCursorPos must
+                                # fail closed, not create a gate whose expected
+                                # position does not match the actual pointer.
+                                if cursor.position() != center:
+                                    reason = "cursor_center_unconfirmed"
+                                    break
                                 gate = ThreeGestureGate(
                                     bounds, cursor, speed=speed)
-                                state = "neutral_to_arm"
+                                state = "centered_neutral_to_arm"
                         else:
                             rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
                             image = mp.Image(
@@ -279,6 +319,8 @@ def main(argv=None) -> int:
     print("[C16-G14.4] TELAPAK TERBUKA=cursor diam, release mouse hold.")
     print("[C16-G14.4] Pose lain=CURSOR ONLY; tangan hilang=freeze.")
     print("[C16-G14.4] Slow pointer subpixel accumulator, jitter filter.")
+    print("[C16-G14.4] Saat kamera siap dan prearm stabil, "
+          "cursor ke tengah layar utama SEKALI; scroll tidak memindah cursor.")
     print("[C16-G14.4] Neutral gesture ready=150ms; "
           "F12/ESC/Q/manual takeover=STOP.")
     print("[C16-G14.4] Scroll maksimal 100 command, interval >=85ms.")
