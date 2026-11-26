@@ -35,6 +35,25 @@ Verify(CompanionScenePolicy.AllowAvatarTopmostReassert(
         false, false, false, false),
     "Capri z-order repairs above dock/settings; menus and Satou retain precedence");
 
+// C6.13: Capri-dock overlap is allowed and requires consistent z-order
+// repair while seated, not merely while the hover toolbar is present.
+Verify(CompanionScenePolicy.CapriSeatAboveDock(
+        true, true, true, new Rectangle(200, 320, 100, 150),
+        new Rectangle(180, 400, 200, 50)) &&
+       !CompanionScenePolicy.CapriSeatAboveDock(
+        true, false, true, new Rectangle(200, 320, 100, 150),
+        new Rectangle(180, 400, 200, 50)) &&
+       !CompanionScenePolicy.CapriSeatAboveDock(
+        false, true, true, new Rectangle(200, 320, 100, 150),
+        new Rectangle(180, 400, 200, 50)) &&
+       !CompanionScenePolicy.CapriSeatAboveDock(
+        true, true, false, new Rectangle(200, 320, 100, 150),
+        new Rectangle(180, 400, 200, 50)) &&
+       !CompanionScenePolicy.CapriSeatAboveDock(
+        true, true, true, new Rectangle(200, 320, 100, 50),
+        new Rectangle(180, 400, 200, 50)),
+    "seated Capri repairs dock overlap only when visible and physically intersecting");
+
 // S15-C6.8: deterministic placement keeps voice review beside avatar and
 // below the existing speech bubble when both would collide.
 var confirmWork = new Rectangle(0, 0, 1000, 750);
@@ -62,25 +81,31 @@ Verify(preferredFallback.Y >= smallBubble.Bottom &&
     !smallBubble.IntersectsWith(new Rectangle(preferredFallback, confirmSize)),
     "bubble collision prefers below-bubble actions, not a second panel side");
 
+// C6.13: owner wants compact review buttons to draw over the dock, not
+// teleport far away while trying to find a dock-free region.
 var confirmDock = new Rectangle(400, 373, 190, 55);
-var confirmClearDock = CapriVoiceConfirmationPlacement.Choose(
+var confirmOverDock = CapriVoiceConfirmationPlacement.Choose(
     confirmAvatar, confirmWork, confirmBubble, confirmSize, confirmDock);
-Verify(!confirmDock.IntersectsWith(new Rectangle(confirmClearDock, confirmSize)) &&
-    !confirmBubble.IntersectsWith(new Rectangle(confirmClearDock, confirmSize)),
-    "voice action panel avoids dock when below-bubble space is occupied");
+Verify(confirmOverDock == confirmBelow &&
+    !confirmBubble.IntersectsWith(new Rectangle(confirmOverDock, confirmSize)) &&
+    confirmDock.IntersectsWith(new Rectangle(confirmOverDock, confirmSize)),
+    "voice review placement ignores dock collision but still protects bubble");
 
-// C6.11: reproduces voice-action popup near a bottom dock. The panel
-// must find a clear slot rather than returning an intersecting side.
+// C6.13: reproduce owner screenshot near the bottom dock. Buttons may
+// overlap the dock and MUST retain the same avatar/bubble-relative placement.
 var screenshotAvatar = new Rectangle(210, 470, 85, 145);
 var screenshotBubble = new Rectangle(100, 390, 210, 90);
 var screenshotDock = new Rectangle(0, 590, 400, 65);
 var screenshotPanel = CapriVoiceConfirmationPlacement.Choose(
     screenshotAvatar, confirmWork, screenshotBubble, confirmSize, screenshotDock);
+var screenshotWithoutDock = CapriVoiceConfirmationPlacement.Choose(
+    screenshotAvatar, confirmWork, screenshotBubble, confirmSize);
 var screenshotBounds = new Rectangle(screenshotPanel, confirmSize);
-Verify(!screenshotBounds.IntersectsWith(screenshotAvatar) &&
+Verify(screenshotPanel == screenshotWithoutDock &&
+       !screenshotBounds.IntersectsWith(screenshotAvatar) &&
        !screenshotBounds.IntersectsWith(screenshotBubble) &&
-       !screenshotBounds.IntersectsWith(screenshotDock),
-    "four voice actions find a slot clear of Capri, answer bubble and bottom dock");
+       screenshotBounds.IntersectsWith(screenshotDock),
+    "four review buttons stay near Capri and may draw in front of bottom dock");
 
 // C6.8.2: a four-button panel has no text preview and must fit beside
 // an avatar at either edge without covering the canonical bubble.
