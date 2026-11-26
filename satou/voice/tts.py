@@ -96,7 +96,7 @@ def warmup_piper(settings) -> float | None:
     return PIPER_ENGINE.load(model)
 
 
-def speak(text: str, settings, cancel, on_speaking=None) -> str:
+def speak(text: str, settings, cancel, on_speaking=None, *, cache_path=None) -> str:
     """Speak one response and return the actual backend used."""
     from satou.voice.text_cleaner import speech_text
     text = speech_text(text)
@@ -125,8 +125,30 @@ def speak(text: str, settings, cancel, on_speaking=None) -> str:
         preset = preset_for(settings, backend)
         settings = voice_settings(settings, preset)
         started = time.perf_counter()
+        # Only an explicitly supplied fixed confirmation phrase may use
+        # persistent audio. Cached WAVs already contain the final voice
+        # studio effects, so cache hits skip synthesis AND styling.
+        player = _play_file
+        if cache_path is not None:
+            from satou.voice.audio_cache_store import valid_wav, store_if_valid
+            from pathlib import Path
+            target = Path(cache_path)
+            if not cancel.is_set() and valid_wav(target):
+                _play_file(target, cancel, on_speaking)
+                if profile:
+                    print("[Profile] Capri confirmation audio cache: HIT")
+                return backend
+            def save_and_play(source, stopped, on_start=None):
+                if stopped.is_set():
+                    return 0.0
+                stored = store_if_valid(Path(source), target, stopped)
+                return _play_file(target if stored else Path(source),
+                                  stopped, on_start)
+            player = save_and_play
+            if profile:
+                print("[Profile] Capri confirmation audio cache: MISS")
         speak_supertonic(text, settings, cancel, on_speaking=on_speaking,
-                         player=styled_player(settings, backend, _play_file, preset=preset))
+                         player=styled_player(settings, backend, player, preset=preset))
         if profile:
             print(f"[Profile] Supertonic synthesis + playback: {time.perf_counter()-started:.2f}s")
         return backend
