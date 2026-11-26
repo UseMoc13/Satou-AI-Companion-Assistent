@@ -31,7 +31,8 @@ internal static class SettingsPageRegistry
 {
     private static readonly HashSet<string> CapriOnly =
         new(StringComparer.Ordinal) {
-            "Capri", "Capri Pose", "Random Events", "Behavior"
+            "Capri", "Capri Pose", "Capri Gesture",
+            "Random Events", "Behavior"
         };
 
     internal static bool Visible(string pageName, bool capri) =>
@@ -41,7 +42,8 @@ internal static class SettingsPageRegistry
         pageName switch {
             "Appearance" or "Desktop Dock" => "APPEARANCE",
             "Teleport FX" => capri ? "CAPRI AVATAR" : "EFFECTS",
-            "Capri" or "Capri Pose" or "Random Events" or "Behavior"
+            "Capri" or "Capri Pose" or "Capri Gesture" or
+            "Random Events" or "Behavior"
                 => "CAPRI AVATAR",
             "Voice" or "Voice Studio" => "VOICE",
             "AI Models" or "Modes" or "Runtime" => "MODELS & RUNTIME",
@@ -66,6 +68,7 @@ internal static class SettingsPageRegistry
     internal static string Label(string pageName) => pageName switch {
         "Capri" => "Avatar",
         "Capri Pose" => "Pose & Surface",
+        "Capri Gesture" => "Gesture Control",
         "Behavior" => "Motion",
         "Desktop Dock" => "Dock",
         "AI Models" => "Models",
