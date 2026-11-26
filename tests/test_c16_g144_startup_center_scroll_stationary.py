@@ -65,7 +65,9 @@ class CenterAtStartupTests(unittest.TestCase):
         # session arms, valid index-only motion may legitimately move it
         # again; the final position need not remain at the center.
         self.assertGreaterEqual(len(self.cursor.moves), 1)
-        self.assertEqual(self.cursor.moves.count((960, 540)), 1)
+        # The gate can subsequently bring the pointer back to the middle;
+        # only the startup centering METHOD must run once.
+        self.assertEqual(self.cursor.primary_center_calls, 1)
         self.assertTrue(self.session.cv.capture.released)
 
     def test_failed_center_fails_closed_before_any_held_action(self):
