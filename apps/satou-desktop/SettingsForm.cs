@@ -105,6 +105,11 @@ internal sealed class SettingsForm : Form
     private readonly Func<int, string> requestVerticalMove;
     private readonly Action stopWalk;
     private readonly Action<string> previewEmote;
+    private readonly Func<CapriGesturePreferences>? readGesture;
+    private readonly Func<CapriGesturePreferences, bool>? saveGesture;
+    private readonly Func<CapriGesturePreferences, string, string>? startGesture;
+    private readonly Func<string>? stopGesture;
+    private readonly Func<string>? gestureStatus;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
 
@@ -322,7 +327,12 @@ internal sealed class SettingsForm : Form
                         Func<Dictionary<string, object>, string?>? onLibrary = null,
                         Func<Dictionary<string, object>, string?>? onFacts = null,
                         Func<Dictionary<string, object>, string?>? onSuggestions = null,
-                        Func<Dictionary<string, object>, string?>? onPerception = null)
+                        Func<Dictionary<string, object>, string?>? onPerception = null,
+                        Func<CapriGesturePreferences>? onReadGesture = null,
+                        Func<CapriGesturePreferences, bool>? onSaveGesture = null,
+                        Func<CapriGesturePreferences, string, string>? onStartGesture = null,
+                        Func<string>? onStopGesture = null,
+                        Func<string>? onGestureStatus = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -352,6 +362,11 @@ internal sealed class SettingsForm : Form
         requestFacts = onFacts;
         requestSuggestions = onSuggestions;
         requestPerception = onPerception;
+        readGesture = onReadGesture;
+        saveGesture = onSaveGesture;
+        startGesture = onStartGesture;
+        stopGesture = onStopGesture;
+        gestureStatus = onGestureStatus;
         getDock = readDock;
         setDock = writeDock;
         resetDock = onResetDock;
@@ -489,6 +504,9 @@ internal sealed class SettingsForm : Form
         if (SettingsPackId == "capri-desktop")
         {
             AddPage(BuildCapri());
+            if (readGesture != null && saveGesture != null &&
+                startGesture != null && stopGesture != null)
+                AddPage(BuildCapriGesture());
             AddPage(BuildPoseCalibration());
             AddPage(BuildBehavior());
             AddPage(BuildRandomEvents());
