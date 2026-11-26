@@ -132,3 +132,8 @@ G2 read-only owner acceptance saved as `checkpoint/c16-pc-g2-readonly-qa-2026112
 ### G3 owner Windows QA accepted (2026-11-26; read-only)
 
 G3 `test_c16_pc_g3_notepad_preflight.py` **16/16**, G2 regression **16/16**. Single manually authorized Notepad observation: 1 window, **86 refs, 95 nodes, 1 text role, 2 SetValue, 82 Click**. G3 read-only capability enumeration accepted. **No edit action yet**; do not infer 2 SetValue actions are safe Notepad document targets. Preserve checkpoint and start G4 on a separate branch only after action target review.
+
+
+### G4 read-only Notepad write-target review (2026-11-26)
+
+G3 accepted read-only checkpoint: `checkpoint/c16-pc-g3-capability-qa-20261126`. On `feature/c16-pc-g4-notepad-action-safety`, introduced strict local-only editor identity and empty-value checks before considering a later SetValue action. 19 new mock tests, owner Windows acceptance PENDING. No PC mutation is possible from G4. See [G4 guide](C16_PC_G4_NOTEPAD_WRITE_REVIEW.md).
