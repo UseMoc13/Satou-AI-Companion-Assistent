@@ -162,7 +162,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
         self.assertGreater(self.cursor.xy[0] - 500, 450)
         self.assertLessEqual(self.cursor.xy[0], 1919)
 
-    def test_thumb_index_stable_issues_one_left_click(self):
+    def test_thumb_index_stable_issues_one_left_down(self):
         self.neutral()
         for t in range(500, 1700, 100):
             self.step("LEFT_CLICK", t)
@@ -171,7 +171,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
         self.assertTrue(self.cursor.held)
         self.assertEqual(self.cursor.ups, 0)
 
-    def test_peace_stable_issues_one_right_click(self):
+    def test_peace_stable_issues_one_right_down(self):
         self.neutral()
         for t in range(500, 1700, 100):
             self.step("RIGHT_CLICK", t)
@@ -248,7 +248,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
             self.step("DRAG", t)
         self.assertEqual(self.cursor.downs, 0)
 
-    def test_click_does_not_repeat_until_new_neutral(self):
+    def test_hold_down_does_not_repeat_until_new_neutral(self):
         self.neutral()
         for t in range(500, 2600, 100):
             self.step("LEFT_CLICK", t)
@@ -261,7 +261,7 @@ class ThreeGesturePolicyTests(unittest.TestCase):
             self.step("LEFT_CLICK", 500+i*100, i*.02)
         self.assertEqual(self.cursor.left_clicks, 0)
 
-    def test_after_neutral_rearm_can_click_again(self):
+    def test_after_neutral_rearm_can_hold_again(self):
         self.neutral()
         for t in range(500, 1600, 100):
             self.step("LEFT_CLICK", t)
