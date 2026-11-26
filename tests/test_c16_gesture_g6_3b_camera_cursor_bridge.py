@@ -328,9 +328,12 @@ class FingerCameraBridgeTests(unittest.TestCase):
         self.assertTrue(self.cv.capture.released)
 
     def test_recovery_from_small_palm_never_teleports_cursor(self):
+        # Keep the recovered fingertip *inside* the calibrated active
+        # camera range (0.12..0.88). Previously .88 and .90 both
+        # mapped to the same right screen edge, so no movement was valid.
         self.mp = FakeMP([[hand(0.69)]] * 2
                          + [[small_palm_hand()]] * 17
-                         + [[hand(0.88)], [hand(0.90)]])
+                         + [[hand(0.68)], [hand(0.78)]])
         self.cv.escape_at = 21
         result = self.run_bridge()
         self.assertEqual(result.reason, "user_stop")
@@ -339,6 +342,21 @@ class FingerCameraBridgeTests(unittest.TestCase):
         self.assertEqual(result.open_hand_frames, 4)
         self.assertEqual(result.moves, 1)
         self.assertLessEqual(abs(self.cursor.moves[0][0] - 500), 12)
+
+    def test_recovered_hand_at_clipped_screen_edge_stays_stationary(self):
+        # No artificial movement should be injected when two distinct
+        # camera points both map to the same clipped desktop edge.
+        self.mp = FakeMP([[hand(0.69)]] * 2
+                         + [[small_palm_hand()]] * 17
+                         + [[hand(0.88)], [hand(0.90)]])
+        self.cv.escape_at = 21
+        result = self.run_bridge()
+        self.assertEqual(result.reason, "user_stop")
+        self.assertEqual(result.unreliable_hand_frames, 17)
+        self.assertEqual(result.open_hand_frames, 4)
+        self.assertEqual(result.moves, 0)
+        self.assertEqual(self.cursor.moves, [])
+        self.assertTrue(self.cv.capture.released)
 
     def test_true_no_hand_still_has_bounded_timeout_and_counter(self):
         self.mp = FakeMP([[]] * 60)
