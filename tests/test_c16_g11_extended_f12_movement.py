@@ -69,6 +69,7 @@ class ExtendedF12GateTests(unittest.TestCase):
             {"max_frames": 120001}, {"max_moves": True},
             {"max_moves": 60001}, {"max_distance_from_start": 451},
             {"max_distance_from_start": "all"},
+            {"pause_on_hand_loss": "yes"},
         ):
             with self.subTest(params=params):
                 with self.assertRaises(ValueError):
@@ -142,15 +143,27 @@ class ExtendedF12GateTests(unittest.TestCase):
         self.gate.moves = EXTENDED_F12_LIMITS.max_moves
         self.assertEqual(self.feed(point(800), 20).reason, "move_limit")
 
-    def test_tracking_loss_remains_fail_closed(self):
+    def test_long_mode_tracking_loss_pauses_and_never_moves_without_hand(self):
         self.feed(point(800), 50)
-        for ts in range(100, 1300, 100):
+        for ts in range(100, 3100, 100):
             self.assertEqual(
                 self.feed(PixelPreview("paused", "tracking_lost"), ts).status,
                 "paused")
+        self.assertEqual(self.cursor.moves, [])
+        self.assertEqual(self.feed(point(1200), 3100).status, "armed")
+        self.assertEqual(self.cursor.moves, [])  # fresh anchor, never a jump
+        self.assertEqual(self.feed(point(1250), 3150).status, "moved")
+
+    def test_long_mode_no_hand_at_start_waits_until_f12(self):
+        for ts in range(100, 5000, 100):
+            result = self.feed(PixelPreview("paused", "tracking_lost"), ts)
+            self.assertEqual(result.status, "paused")
+            self.assertEqual(result.reason, "waiting_for_hand")
+        self.assertEqual(self.cursor.moves, [])
+        self.cursor.f12 = True
         self.assertEqual(
-            self.feed(PixelPreview("paused", "tracking_lost"), 1300).reason,
-            "tracking_lost")
+            self.feed(PixelPreview("paused", "tracking_lost"), 5000).reason,
+            "emergency_f12")
 
     def test_per_frame_delta_stays_bounded_to_12_px(self):
         self.feed(point(800), 30)
@@ -201,6 +214,19 @@ class ExtendedF12BridgeTests(unittest.TestCase):
         self.assertTrue(self.cv.capture.released)
         self.assertTrue(self.cv.closed)
         self.assertEqual(result.moves, len(self.cursor.moves))
+
+    def test_camera_absent_hand_stays_open_until_f12(self):
+        self.mp = FakeMP([[]] * 200)
+        def stop_after_startup(_delay):
+            if self.cv.windows >= 115:
+                self.cursor.f12 = True
+            return -1
+        self.cv.waitKey = stop_after_startup
+        result = self.session()
+        self.assertEqual(result.reason, "emergency_f12")
+        self.assertGreater(result.frames, 100)
+        self.assertEqual(result.moves, 0)
+        self.assertTrue(self.cv.capture.released)
 
     def test_extended_without_prearm_denied_before_camera(self):
         result = self.session(prearm=False)
