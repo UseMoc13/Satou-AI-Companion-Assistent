@@ -3,7 +3,7 @@
 **Date:** 2026-11-26
 **Branch:** `feature/c16-pc-g2-agent-desktop-observe`
 **Parent/accepted checkpoint:** `checkpoint/c16-pc-g1-qa-20261126`
-**Status:** code + offline mock tests committed, owner Windows tests and real Agent Desktop observation **PENDING**.
+**Status:** first owner Windows run **13/14 passed, 1 failed (Gesture lease accepted)**. The PC-only authorization check is now patched and 2 additional regression tests have been added; **16/16 rerun is PENDING**. Real Agent Desktop observation is blocked until the tool is installed and separately validated.
 
 ## Why this design
 
@@ -14,13 +14,24 @@ New priority: prove that Vercel Labs `agent-desktop` can observe a known synthet
 ## Implemented, by design intentionally read-only
 
 - `satou/control/agent_desktop_observer_c16.py`: explicit, narrowly scoped `ObservationKind.WINDOWS` or `ObservationKind.SNAPSHOT` observations of `notepad.exe` only. `--app notepad.exe` is hard-coded; no user-defined commands, executable targets or UI refs.
-- Requires `ExclusiveControl` **PC-mode lease** from the G1 gate. OFF, GESTURE, pending transitions, or revoked leases must deny. A lease revoked during a call discards the response. The lease is an internal state gate, **not cryptographic authentication and not a security boundary against hostile Python code**.
+- Requires an explicit `ExclusiveControl` **PC-mode lease** from the G1 gate. Both `control.mode is ControlMode.PC` **and** `lease.mode is ControlMode.PC` must hold, in addition to matching the controller generation. OFF, GESTURE, pending transitions, or revoked leases must deny. A lease revoked during a call discards the response. The lease is an internal state gate, **not cryptographic authentication and not a security boundary against hostile Python code**.
 - Uses installed `agent-desktop` CLI with `shell=False`, fixed argv, 10-second timeout, and bounded JSON envelope; CLI failures are categorized. No `click`, `type`, `launch`, `screenshot`, clipboard, MCP server, LLM or camera calls in this module.
 - Reads Notepad window metadata / accessibility tree in the **local process memory only**, then returns a sanitized `ObservationSummary` containing `kind`, `ok`, `count` and constant `reason`. **No window title, text, element ref, screenshot, raw JSON, exception detail, stderr or debug trace is printed or retained in the returned object.**
 - Manual CLI requires exact `SETUJU` consent each time, and only permits two explicit options. It creates a one-shot read-only PC session that is shut down before exit. It does NOT attach to Capri's running UI or affect live Python VoiceEngine.
-- `tests/test_c16_pc_g2_agent_desktop_observer.py`: **14 offline tests** with fake subprocess responses validating fixed Notepad argv, failure sanitization, lease denial/revocation, output bounds and no default execution. Tests must run on Windows before acceptance.
+- `tests/test_c16_pc_g2_agent_desktop_observer.py`: **16 offline tests** with fake subprocess responses validating fixed Notepad argv, failure sanitization, lease denial/revocation, output bounds and no default execution. Tests must run on Windows before acceptance.
 
 This is a **read-only preview**. It does not prove the user-facing runtime is safe to give PC control or that cancel can preempt a blocked OS accessibility call. Those require later executor/process ownership, watchdog and physical key/mouse release.
+
+
+## Owner Windows G2 first-run evidence and fix
+
+Owner log dated **2026-11-26**, from branch `feature/c16-pc-g2-agent-desktop-observe` before the follow-up fix:
+
+- G2 **14 run, 1 failed**. `test_gesture_lease_is_denied` expected `PermissionError` but observer erroneously accepted a valid GESTURE lease and proceeded to binary lookup. **Root cause:** the prior condition relied only on `control.allows(lease)`, which returns true for an authorized lease of **either** active mode. This was a real capability-boundary bug and must not be treated as a false-positive test.
+- Existing G1 **11/11 passed**, C16-1 **8 passed / 1 symlink skipped**, S16 **92/92 passed**, .NET build succeeded with pre-existing `CS0649`, and Desktop Smoke **625 checks / 0 failures**.
+- Agent Desktop probe returned `not_installed`; explicitly approved `--notepad-windows` and `--notepad-snapshot` also returned `not_installed`, **count=0**. Thus the real Agent Desktop UIA interface and Notepad identity **remain untested**. This is not a successful observation.
+- **Patch:** observer now requires `control.mode is ControlMode.PC`, a `ControlLease` instance with `lease.mode is ControlMode.PC`, and `control.allows(lease)` before executable lookup. Original failing test retained. Added two focused denial tests for active Gesture mode and forged/invalid leases. **16 total G2 tests expected, pending owner rerun.**
+- G1 checkpoint `checkpoint/c16-pc-g1-qa-20261126` is unchanged. No desktop input, camera or cloud capability was enabled.
 
 ## Hardware owner acceptance (Windows PowerShell)
 
@@ -39,7 +50,7 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 ```
 
-**Expected (not yet confirmed on G2):** 14 G2 tests; original 11 G1 tests; C16-1 8 passes and possibly one skipped; S16 92; desktop smoke at least existing 625/0. Prior success is evidence for G1 only, **not a claim about G2**.
+**Expected after fix (not yet confirmed on G2):** 16 G2 tests; original 11 G1 tests; C16-1 8 passes and possibly one skipped; S16 92; desktop smoke at least existing 625/0. Prior success is evidence for G1 only, **not a claim about G2**.
 
 ## Optional Agent Desktop P1b Windows PoC
 
