@@ -33,6 +33,34 @@ internal sealed class CompanionDock : Form
     private DockGeometry? currentLayout;
     private DockVisualStyle visual = DockVisualStyle.ForTheme("dark");
     private Color phaseColor = Color.FromArgb(135, 144, 160);
+    // G10.1: local display only. The microphone/chat signal retains its
+    // original phase color; gesture status is shown in the tooltip, not by
+    // replacing voice indicators or starting any desktop input operation.
+    private GestureStatusView? gestureDisplay;
+    private string lastVoicePhase = "idle";
+    private string lastExpression = "neutral";
+
+    private void RefreshSignalHint()
+    {
+        string hint = lastVoicePhase + " · " + lastExpression;
+        if (gestureDisplay is not null)
+            hint += " | " + gestureDisplay.Caption;
+        tips.SetToolTip(signal, hint);
+    }
+
+    // Future LOCAL adapter only. No network, webcam, or Win32 control APIs.
+    // Invalid/non-whitelisted JSON must not overwrite the last trusted hint.
+    internal bool ApplyGestureStatusJson(string? json)
+    {
+        if (InvokeRequired ||
+            !GestureStatusPolicy.TryParse(json, out var parsed) ||
+            parsed is null)
+            return false;
+        gestureDisplay = parsed;
+        RefreshSignalHint();
+        return true;
+    }
+
 
     // Exact on-screen endpoint of the summon control, even when the dock is
     // vertical. Collapsed mode uses the dock's center as a safe fallback.
@@ -464,7 +492,9 @@ internal sealed class CompanionDock : Form
             _ => Color.FromArgb(135,144,160)
         };
         signal.Invalidate();
-        tips.SetToolTip(signal, phase + " · " + expression);
+        lastVoicePhase = phase;
+        lastExpression = expression;
+        RefreshSignalHint();
     }
 
     private void SavePosition()
