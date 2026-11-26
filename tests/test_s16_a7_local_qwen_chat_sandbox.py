@@ -113,6 +113,47 @@ class LocalChatSandboxTests(unittest.TestCase):
         self.assertFalse(hasattr(ai, "history"))
         self.assertFalse(hasattr(ai, "_groq_chat_h39"))
 
+    def test_direct_identity_with_greeting_never_calls_base_model(self):
+        s = SandboxSession(active=True, endpoint=URL)
+        model = Mock(return_value="Aku Qwen3.5 dari Alibaba.")
+        code, answer = reply(s, "Halo, siapa kamu?", chat=model)
+        self.assertEqual(code, "ok")
+        self.assertIn("Satou", answer)
+        self.assertNotIn("Alibaba", answer)
+        model.assert_not_called()
+        self.assertEqual(len(s.turns), 2)
+
+    def test_identity_without_greeting_uses_project_canonical_reply(self):
+        from satou.core.character_session import identity_reply
+        s = SandboxSession(active=True, endpoint=URL)
+        for question in ("Siapa kamu?", "Namamu siapa?", "Perkenalkan dirimu."):
+            answer = reply(s, question, chat=Mock(
+                side_effect=AssertionError("identity model called")))[1]
+            self.assertEqual(answer, identity_reply(question, "satou"))
+        self.assertEqual(len(s.turns), 6)
+
+    def test_nonidentity_still_calls_qwen_and_preserves_technical_truth(self):
+        s = SandboxSession(active=True, endpoint=URL)
+        model = Mock(return_value="Aku memakai model lokal Qwen.")
+        code, answer = reply(s, "Kamu menggunakan model apa?", chat=model)
+        self.assertEqual((code, answer), ("ok", "Aku memakai model lokal Qwen."))
+        model.assert_called_once()
+        system_prompt = model.call_args.args[1][0]["content"]
+        self.assertIn("teknologi", system_prompt)
+        self.assertIn("Satou", system_prompt)
+
+    def test_identity_is_bounded_in_ram_and_cleared_by_off(self):
+        s = SandboxSession(active=True, endpoint=URL)
+        model = Mock(return_value="Jawaban.")
+        for _ in range(4):
+            code, answer = reply(s, "Halo, siapa kamu?", chat=model)
+            self.assertEqual(code, "ok")
+        model.assert_not_called()
+        self.assertEqual(len(s.turns), 6)
+        disable(s)
+        self.assertEqual(s.turns, [])
+        self.assertFalse(s.active)
+
     def test_bad_subcommand_does_not_start_model(self):
         ai = SimpleNamespace(settings=SimpleNamespace(ollama_url=URL))
         outputs = []
