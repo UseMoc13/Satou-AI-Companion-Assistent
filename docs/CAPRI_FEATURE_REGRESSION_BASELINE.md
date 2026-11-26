@@ -1,3 +1,9 @@
+## C16-PC-G2 authorization regression, correction pending owner QA (2026-11-26)
+
+Owner Windows G2 first-run **13/14**, with `test_gesture_lease_is_denied` failing: a valid Gesture lease reached the PC observer's executable lookup. It is a capability isolation bug. Fix now demands active `ControlMode.PC` **and** `lease.mode == PC` plus a valid generation, and tests deny wrong-mode or forged leases before binary lookup. **16 G2 tests await Windows rerun**; do not use this branch for actual PC operations yet. G1 11/11, C16-1 8 pass/1 symlink skipped, S16 92/92, desktop smoke 625/0 and .NET build succeeded. Agent Desktop is not installed on owner Windows as of this log; UIA Notepad behavior is therefore unverified. Maintain `checkpoint/c16-pc-g1-qa-20261126` unchanged.
+
+---
+
 ## C16-PC-G2 read-only observation boundary (2026-11-26; QA pending)
 
 New optional `satou/control/agent_desktop_observer_c16.py` must not be called by startup, Chat, Mic, VoiceEngine, memory or personality. Only a separately invoked PC-mode owner with Notepad-only fixed CLI arguments may run `list-windows` or `snapshot`. No UI names/window titles/ref objects enter returned summaries, logs, cloud, memory or GUI. No camera, screenshot, click, typed input, clipboard or MCP daemon is launched. Respect local S16 synthetic-only privacy; follow [C16-PC-G2 owner acceptance](C16_PC_G2_AGENT_DESKTOP_OBSERVATION.md). **G2 owner Windows tests pending**; accepted G1 rollback is `checkpoint/c16-pc-g1-qa-20261126`.
