@@ -146,7 +146,7 @@ def validate_gui_voice_confirmation(line: str):
             type(body["payload"]) is not dict or
             set(body["payload"]) != {"action", "text", "character"} or
             body["payload"]["character"] != "capri" or
-            body["payload"]["action"] not in ("retry", "edit", "accept") or
+            body["payload"]["action"] not in ("retry", "edit", "accept", "cancel") or
             type(body["payload"]["text"]) is not str):
         return None
     action = body["payload"]["action"]
@@ -738,11 +738,13 @@ class VisualVoiceFeed:
         }, ensure_ascii=False, separators=(",", ":"))
         self._enqueue(line)
 
-    def publish_voice_confirmation(self, request_id: str, transcript: str) -> None:
+    def publish_voice_confirmation(self, request_id: str, transcript: str,
+                                   dialogue: str = "") -> None:
         """Show a pending confirmation; informational only, no approval."""
         if (type(request_id) is not str or
                 _CONFIRM_ID.fullmatch(request_id) is None or
-                type(transcript) is not str or len(transcript) > 500):
+                type(transcript) is not str or len(transcript) > 500 or
+                type(dialogue) is not str or len(dialogue) > 1200):
             # Never present a truncated transcript alongside a 'Benar'
             # button that would unknowingly approve unseen trailing text.
             # The owner still has the complete terminal F7/F8/F9 flow.
@@ -750,7 +752,7 @@ class VisualVoiceFeed:
         self._enqueue(_VoiceConfirmationPrompt(json.dumps({
             "version": 1, "type": "voice.confirm.prompt",
             "request_id": request_id,
-            "payload": {"text": transcript[:500]},
+            "payload": {"text": transcript, "message": dialogue},
         }, ensure_ascii=False, separators=(",", ":"))))
 
     def publish_voice_text(self, kind: str, request_id: str, text: str) -> None:
