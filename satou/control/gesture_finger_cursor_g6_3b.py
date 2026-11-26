@@ -90,16 +90,18 @@ def run_finger_session(*, control: ExclusiveControl,
         return FingerSessionResult("blocked", "explicit_approval_required")
     if type(prearm_enabled) is not bool:
         return FingerSessionResult("blocked", "invalid_prearm_mode")
+    # Reject an extended session with missing prearm/smoothing BEFORE the
+    # legacy smoothing guard. The failing G11 QA case intentionally expects
+    # invalid_extended_mode without ever opening the camera.
+    if type(extended_enabled) is not bool or (
+            extended_enabled and
+            (prearm_enabled is not True or smooth_enabled is not True)):
+        return FingerSessionResult("blocked", "invalid_extended_mode")
     if type(smooth_enabled) is not bool or (smooth_enabled and not prearm_enabled):
         return FingerSessionResult("blocked", "invalid_smoothing_mode")
     if status_observer is not None and not isinstance(
             status_observer, LocalGestureStatusObserver):
         return FingerSessionResult("blocked", "invalid_status_observer")
-    # Never allow the longer safety envelope through an accidental legacy
-    # call, malformed argument or without pre-arm + opt-in G8 smoothing.
-    if type(extended_enabled) is not bool or (
-            extended_enabled and not (prearm_enabled and smooth_enabled)):
-        return FingerSessionResult("blocked", "invalid_extended_mode")
     limits = EXTENDED_F12_LIMITS if extended_enabled else MovementSafetyLimits()
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
