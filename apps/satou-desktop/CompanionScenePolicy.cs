@@ -10,6 +10,15 @@ internal static class CompanionScenePolicy
 {
     internal const int MinimumPerchWidth = 200;
 
+    // S15 C6.9: interactive Settings/Chat may stay focused while Capri is
+    // visually above dock/windows. Do not reassert in front of active radial
+    // menus, and preserve Satou's existing Settings/Chat precedence.
+    internal static bool AllowAvatarTopmostReassert(
+        bool isCapri, bool settingsVisible, bool chatVisible,
+        bool radialOrCategoryMenuVisible) =>
+        !radialOrCategoryMenuVisible &&
+        (isCapri || (!settingsVisible && !chatVisible));
+
     // All Capri event clips share the same global display-height scale.
     // Retain native cell aspect ratio; do not shrink individual poses.
     internal static float PoseScale(string? clip) => 1f;
