@@ -19,10 +19,13 @@ from satou.control.gesture_pointer_mapping_g6_2 import PixelPreview, ScreenRect
 MAX_MOVE_STEP = 12            # max delta per frame on each axis
 MAX_DISTANCE_FROM_START = 120 # total permitted radius (axis aligned)
 MAX_MOVES = 45
-MAX_FRAMES = 160
+MAX_FRAMES = 400
 MAX_SESSION_MS = 12000
 MAX_FRAME_GAP_MS = 700
-MAX_LOST_FRAMES = 4
+# Durations are monotonic VIDEO timestamps, not frame counts. A 4-frame
+# cutoff can close a freshly opened webcam before it has seen any hand.
+STARTUP_HAND_GRACE_MS = 3500
+REACQUIRE_HAND_GRACE_MS = 1200
 TAKEOVER_TOLERANCE = 6
 MIN_PREVIEW_DELTA = 3
 
@@ -62,7 +65,8 @@ class FingerMoveGate:
         self.last_ts: int | None = None
         self.frames = 0
         self.moves = 0
-        self.lost = 0
+        self.seen_hand = False
+        self.loss_since_ts: int | None = None
         self.finished = False
 
     @staticmethod
@@ -129,8 +133,10 @@ class FingerMoveGate:
             return self._stopped("cursor_unavailable")
 
         if gap > MAX_FRAME_GAP_MS:
+            # Any long tracking gap invalidates the motion anchor; the next
+            # good hand frame starts a fresh anchor with NO cursor jump.
             self.anchor = None
-            self.lost = 0
+            self.loss_since_ts = None
             return FingerMoveResult("paused", "frame_gap", self.moves)
 
         if not isinstance(event, PixelPreview):
@@ -138,11 +144,24 @@ class FingerMoveGate:
         if event.kind != "pointer_preview":
             self.anchor = None
             if event.kind == "paused" and event.reason == "tracking_lost":
-                self.lost += 1
-                if self.lost >= MAX_LOST_FRAMES:
+                # STARTUP: no open hand has ever been seen; give MediaPipe
+                # time to acquire one. RECOVERY: shorter, bounded grace.
+                # During either state there is NEVER a cursor.move call.
+                if not self.seen_hand:
+                    if timestamp_ms - self.first_ts >= STARTUP_HAND_GRACE_MS:
+                        return self._stopped("hand_not_found")
+                    return FingerMoveResult("paused", "waiting_for_hand", self.moves)
+                if self.loss_since_ts is None:
+                    self.loss_since_ts = timestamp_ms
+                if timestamp_ms - self.loss_since_ts >= REACQUIRE_HAND_GRACE_MS:
                     return self._stopped("tracking_lost")
-                return FingerMoveResult("paused", "tracking_lost", self.moves)
-            self.lost = 0
+                return FingerMoveResult("paused", "reacquiring_hand", self.moves)
+            self.loss_since_ts = None
+            if event.kind == "paused" and event.reason == "gesture_not_open":
+                # A valid non-open hand is still a tracked hand: its pinch
+                # MUST remain inert but should not cause a startup timeout.
+                self.seen_hand = True
+                return FingerMoveResult("paused", "hand_not_open", self.moves)
             if event.kind in ("paused", "hold_preview", "pinch_candidate"):
                 return FingerMoveResult("paused", "hand_not_open", self.moves)
             return self._stopped("invalid_preview")
@@ -151,7 +170,8 @@ class FingerMoveGate:
                 or not self._within(self.screen, (event.x, event.y))):
             return self._stopped("invalid_preview")
 
-        self.lost = 0
+        self.seen_hand = True
+        self.loss_since_ts = None
         point = (event.x, event.y)
         if self.anchor is None:
             self.anchor = point
