@@ -84,12 +84,16 @@ class ThreeGestureGate:
 
     def __init__(self, bounds: ScreenRect, cursor, *,
                  speed: str = "fast",
-                 tuning: GestureTuning | None = None) -> None:
+                 tuning: GestureTuning | None = None,
+                 session_limit_ms: int | None = MAX_SESSION_MS) -> None:
         if (not isinstance(bounds, ScreenRect) or
                 type(speed) is not str or speed not in SPEEDS or
                 tuning is not None and
                 (not isinstance(tuning, GestureTuning)
-                 or tuning.speed != speed)):
+                 or tuning.speed != speed) or
+                (session_limit_ms is not None and
+                 (type(session_limit_ms) is not int or
+                  not 300000 <= session_limit_ms <= 3600000))):
             raise ValueError("invalid_g14_profile")
         origin = cursor.position()
         if (type(origin) is not tuple or len(origin) != 2 or
@@ -98,6 +102,10 @@ class ThreeGestureGate:
             raise ValueError("invalid_initial_cursor")
         self.bounds = bounds
         self.cursor = cursor
+        self.session_limit_ms = session_limit_ms
+        # Explicit manual session permits extended use. F12, Stop,
+        # physical takeover, camera/lease failures still terminate.
+        self.move_cap = None if session_limit_ms is None else 120000
         self.gain, self.max_step = SPEEDS[speed]
         if tuning is not None:
             self.gain *= tuning.sensitivity / 100.0
@@ -123,6 +131,7 @@ class ThreeGestureGate:
         self.hold_since = None
         self.hold_button = None
         self.last_motion_ts = None
+        self.last_motion_sample_ts = None
         self.action_done = False
         self.pose_authorized = False
         self.last_action_ts = None
@@ -215,6 +224,7 @@ class ThreeGestureGate:
     def _reset_motion(self):
         self.point = None
         self.filtered_point = None
+        self.last_motion_sample_ts = None
         # Reset fractional integrator at gesture boundaries. During one
         # continuous gesture, keep subpixel movement instead of discarding
         # it when the rounded Windows cursor position has not changed.
@@ -290,14 +300,23 @@ class ThreeGestureGate:
         if self.point is None or self.filtered_point is None:
             self.point = current
             self.filtered_point = current
+            self.last_motion_sample_ts = timestamp_ms
             return None
         # Smooth landmarks before conversion to screen pixels. Keep a
         # fractional pixel accumulator so slow subpixel displacement does
         # not vanish under int(round(...)) on every webcam frame.
         last = self.filtered_point
         speed = math.hypot(current[0] - last[0], current[1] - last[1])
-        alpha = max(self.smooth_low, min(
+        base_alpha = max(self.smooth_low, min(
             self.smooth_high, self.smooth_low + speed * 6.0))
+        # Time-consistent EWMA: at low FPS a sample must compensate for
+        # elapsed wall time rather than applying the SAME per-frame alpha.
+        # Reference 33.3ms retains previous tuning at roughly 30 FPS.
+        dt = (timestamp_ms - self.last_motion_sample_ts
+              if self.last_motion_sample_ts is not None else 33)
+        self.last_motion_sample_ts = timestamp_ms
+        dt = max(8, min(140, dt))
+        alpha = min(0.97, 1.0 - (1.0 - base_alpha) ** (dt / 33.333))
         smooth = (last[0] + alpha * (current[0] - last[0]),
                   last[1] + alpha * (current[1] - last[1]))
         self.filtered_point = smooth
@@ -380,8 +399,10 @@ class ThreeGestureGate:
             return self._halt("nonmonotonic_timestamp")
         if self.started_ts is None:
             self.started_ts = timestamp_ms
-        if (timestamp_ms - self.started_ts >= MAX_SESSION_MS
-                or self.moves >= 120000):
+        if ((self.session_limit_ms is not None and
+             timestamp_ms - self.started_ts >= self.session_limit_ms)
+                or (self.move_cap is not None and
+                    self.moves >= self.move_cap)):
             return self._halt("session_limit")
         gap = timestamp_ms - self.last_ts if self.last_ts is not None else 0
         self.last_ts = timestamp_ms
