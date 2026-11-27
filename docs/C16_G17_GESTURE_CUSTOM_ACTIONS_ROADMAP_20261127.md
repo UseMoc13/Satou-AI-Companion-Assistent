@@ -13,6 +13,14 @@ In Capri Gesture Control, owner can choose **Click/Nav 6/12/20/30 per rolling 5/
 
 ---
 
+## G22.3 CURRENT ADDENDUM — selectable finger neutral/rearm (Windows QA PENDING)
+
+**Newest code branch:** `feature/c16-g22-3-selectable-cursor-neutral-rearm`. Owner G22.2 automated Windows results: G22.1 focused 41/41 PASS, G22.2 focused 19/19 PASS, G9 curated **975/975 PASS**, .NET build SUCCESS, desktop smoke **842/0 PASS**, Capri Voice F9 ready. **G22.3 implementation is untested on owner Windows**: target focused 25/25, curated 1000/1000, smoke 850/0 and native index + Open Palm + F12/STOP. [G22.3 QA](C16_G223_SELECTABLE_NEUTRAL_REARM_QA_20261127.md) · [pre-code backup](C16_G223_PREUPDATE_NEUTRAL_REARM_BACKUP_20261127.md).
+
+Selecting a MediaPipe **cursor landmark** (index tip 8) is NOT the same as selecting a **rearm pose**. New Capri Gesture Control dropdown chooses exact single-finger cursor rearm (index/thumb/middle/ring/pinky), Open Palm only, or legacy all active Cursor Move poses. Selected finger must already be enabled with Cursor Move mapping; selecting it does not turn an action into neutral, grant input access, or reset a real rolling rate quota. Open Palm always releases mouse buttons and re-arms after 150ms. Loss of hand never rearms. All G22.2 rate choices, G22.1 guarded browser navigation, G20.2 consent and F12/STOP remain. **G23 voice/mic** is still pending full G22.3 native QA.
+
+---
+
 ## G22.1 CURRENT IMPLEMENTATION — owner G21.5 verified; navigation native QA pending
 
 **Current branch:** `feature/c16-g22-1-bounded-foreground-navigation` · [pre-source backup](C16_G221_PREUPDATE_BASELINE_BACKUP_20261127.md) · [G22.1 QA/handoff](C16_G221_BOUNDED_FOREGROUND_NAVIGATION_QA_20261127.md) · [gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md). Parent G21.5 owner Windows automated QA **18/18**, curated **915/915**, desktop smoke **824/0**, .NET build SUCCESS; Capri F9 ready, owner reports "sepertinya sudah aman". G22.1 implementation is committed but its own Windows/native QA is **PENDING**.
