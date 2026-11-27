@@ -12,7 +12,7 @@ import unittest
 
 from satou.control.gesture_latest_frame_g196 import (
     LatestFrameCapture, FreshFrame, FRAME_STALL_SECONDS,
-    FRAME_STALE_SECONDS, MAX_FAILED_READS,
+    FRAME_STARTUP_SECONDS, FRAME_STALE_SECONDS, MAX_FAILED_READS,
 )
 from satou.control.gesture_preview_pacing_g194 import FramePerformance
 
@@ -148,6 +148,8 @@ class G196LatestFrameTests(unittest.TestCase):
         self.assertLess(FRAME_STALE_SECONDS, FRAME_STALL_SECONDS)
         self.assertGreaterEqual(FRAME_STALE_SECONDS, .10)
         self.assertLessEqual(FRAME_STALL_SECONDS, 1.5)
+        self.assertGreater(FRAME_STARTUP_SECONDS, FRAME_STALL_SECONDS)
+        self.assertLessEqual(FRAME_STARTUP_SECONDS, 2.5)
 
     def test_numeric_dropped_count_never_contains_frames(self):
         metrics = FramePerformance()
