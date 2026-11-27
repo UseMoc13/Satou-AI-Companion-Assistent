@@ -232,7 +232,10 @@ class G15GatedInteractionTests(unittest.TestCase):
         self.assertEqual(result.frames, 0)
         self.assertEqual(result.left_clicks + result.right_clicks +
                          result.scrolls, 0)
-        self.assertTrue(fixture.cv.capture.released)
+        # G17.2: STOP already pending before startup must not even OPEN
+        # the webcam, rather than opening it just to release immediately.
+        self.assertEqual(fixture.cv.created, 0)
+        self.assertFalse(fixture.cv.capture.released)
 
 
 
