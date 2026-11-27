@@ -27,6 +27,28 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 
 ---
 
+## C16-G22.4 — Action-level rate diagnostics and adjustable Drag/Scroll periods (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g22-4-live-rate-reason-and-window-controls`. Parent G22.3 owner Windows evidence: focused **25/25 PASS**, curated G9 **1000/1000 PASS** (camera OFF, cursor moves 0, cloud OFF), desktop .NET build **SUCCESS** (old CS0649 warning), desktop smoke **850/0 PASS**, Capri Voice F9 ready. G22.4 is NEW source and **not yet Windows-verified**.
+
+**Problem reported:** user still sees "rate limit" when switching gestures slowly with index-only neutral. Index fingertip cursor landmark is NOT a rate limit, and chosen index-only rearm (150ms) does not reset actual per-category rolling quotas. G22.4 fixes premature scroll-cap detection when no wheel event is due, and makes the **actual live decision.reason** distinct from full-but-idle budgets, neutral rearm and cooldown. Preview shows `BLOCKED CLICK/NAV|DRAG|SCROLL` only when input was truly denied; otherwise `QUOTA FULL`, `REARM NEEDED (NOT RATE)`, `COOLDOWN ... (NOT RATE)` or READY/DONE. Effective session quotas shown in preview; strict sanitized status in Capri is available even with minimized/hidden preview.
+
+**Rate limit settings:** Capri → Settings → Gesture Control retains adjustable Click/Nav limits **6/12/20/30 per 5/10/15/30s**, Drag count **2/4/6** and Scroll count **50/100/150**, and now adds **Drag window 10/20/30s** and **Scroll window 15/30/60s**. Save, STOP, new approved Mulai to apply. No unlimited/OFF, no weakening F12/STOP, lease, mouse UP-only release, 150ms Open Palm/index rearm, mapped scroll cursor freeze, no keyboard/Mic/cloud. Only local bounded numeric diagnostics printed, not camera/hand/content data.
+
+**QA TARGETS ONLY:** focused G22.4 25/25, curated G9 **1025/1025**, C# smoke **867/0**, .NET desktop build SUCCESS, Capri F9 Voice ready. Full [G22.4 QA and native acceptance](docs/C16_G224_RATE_DENIAL_DIAGNOSTICS_QA_20261127.md), [pre-source backup](docs/C16_G224_PREUPDATE_RATE_DIAGNOSTICS_BACKUP_20261127.md). G23 remains gated until native G22.4 acceptance.
+
+```powershell
+git fetch origin
+git switch --track origin/feature/c16-g22-4-live-rate-reason-and-window-controls
+python -m unittest discover -s tests -p "test_c16_g224_live_rate_diagnostics.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+---
+
 ## C16-G22.3 — Gesture Neutral / Rearm bisa pilih jari (WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g22-3-selectable-cursor-neutral-rearm`. G22.2 owner automated Windows baseline: focused 19/19 PASS, G22.1 focused 41/41 PASS, curated G9 975/975 PASS, .NET build SUCCESS, desktop smoke 842/0 PASS, Capri Full F9 ready. **G22.3 is new code and HAS NOT been verified on Windows.**
