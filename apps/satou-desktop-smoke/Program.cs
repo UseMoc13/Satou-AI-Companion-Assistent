@@ -4552,6 +4552,92 @@ try
                "capri_mic_hold", StringComparer.Ordinal),
         "G23.0 Mic remains a draft action and CANNOT start from gesture runtime");
 
+    // C16-G23.1: proposed Mic IPC is a PARSER ONLY. No Mic, camera,
+    // VoiceEngine, keyboard or actual gesture process is used here.
+    string g231Session = g230Session.ToString("N");
+    string g231Request = "gmic-" + g230Request.ToString("N");
+    string g231StopRequest = "gmic-" + Guid.NewGuid().ToString("N");
+    string g231Owner = "gown-" + g230OwnerToken.ToString("N");
+    string G231Packet(string action, string owner = "", string? session = null,
+                      string? requestId = null, string character = "capri") =>
+        System.Text.Json.JsonSerializer.Serialize(new {
+            version = 1, type = "gesture.mic.request",
+            request_id = requestId ?? g231Request,
+            payload = new {
+                action, session_id = session ?? g231Session,
+                owner_token = owner, character
+            }
+        });
+    var g231Start = CapriGestureMicWirePolicy.ParseProposedRequest(
+        G231Packet("start"));
+    Verify(g231Start != null && g231Start.Action == "start" &&
+           g231Start.SessionId == g231Session &&
+           g231Start.RequestId == g231Request &&
+           g231Start.OwnerToken == "",
+        "G23.1 valid bounded start intent contains no owner token");
+    var g231Submit = CapriGestureMicWirePolicy.ParseProposedRequest(
+        G231Packet("submit", g231Owner, requestId: g231StopRequest));
+    var g231Cancel = CapriGestureMicWirePolicy.ParseProposedRequest(
+        G231Packet("cancel", g231Owner, requestId: g231StopRequest));
+    Verify(g231Submit?.Action == "submit" &&
+           g231Submit.OwnerToken == g231Owner &&
+           g231Cancel?.Action == "cancel" &&
+           g231Cancel.OwnerToken == g231Owner,
+        "G23.1 submit/cancel require exact voice-owned token on local IPC");
+    Verify(CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("start", g231Owner)) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("submit")) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("cancel")) == null,
+        "G23.1 no owner on start and mandatory owner on submit/cancel");
+    Verify(CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("start", session: "bad")) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("start", requestId: "mic-legacy")) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("submit", "gown-BAD")) == null,
+        "G23.1 malformed session/request/owner cannot become Mic input");
+    Verify(CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("start", character: "satou")) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("toggle")) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               G231Packet("tools.execute")) == null,
+        "G23.1 wrong character and old toggle/tool verbs remain prohibited");
+    var g231Original = G231Packet("start");
+    Verify(CapriGestureMicWirePolicy.ParseProposedRequest(
+               g231Original.Replace("\"version\":1",
+                                   "\"version\":1,\"version\":1")) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               g231Original.Replace("\"action\":\"start\"",
+                                   "\"action\":\"start\",\"action\":\"cancel\"")) == null,
+        "G23.1 duplicate JSON keys cannot override Mic owner checks");
+    Verify(CapriGestureMicWirePolicy.ParseProposedRequest(
+               g231Original.Replace("\"version\":1",
+                                   "\"version\":true")) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               g231Original.Replace("\"type\":\"gesture.mic.request\"",
+                                   "\"type\":\"voice.control\"")) == null,
+        "G23.1 wrong schema/version cannot piggyback GUI mic toggle");
+    Verify(CapriGestureMicWirePolicy.ParseProposedRequest(
+               g231Original.Replace("\"character\":\"capri\"",
+                                   "\"character\":\"capri\",\"tool\":\"run\"")) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               new string('x', 600)) == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(null) == null,
+        "G23.1 unexpected keys and oversize packets fail closed");
+    Verify(g231Start is not null &&
+           CapriMicControlPolicy.MinToggleIntervalMilliseconds == 650 &&
+           !CapriGestureMappingPreferences.RuntimeActionIds.Contains(
+               "capri_mic_hold", StringComparer.Ordinal),
+        "G23.1 IPC parser does not change existing F9 Mic or enable gesture PTT");
+    Verify(CapriGestureMicWirePolicy.ParseProposedRequest("{}") == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest("null") == null &&
+           CapriGestureMicWirePolicy.ParseProposedRequest(
+               g231Original + g231Original) == null,
+        "G23.1 missing/concatenated packet never grants Mic ownership");
+
     Verify(SettingsPageRegistry.Visible("Capri Gesture", true) &&
            !SettingsPageRegistry.Visible("Capri Gesture", false) &&
            SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
