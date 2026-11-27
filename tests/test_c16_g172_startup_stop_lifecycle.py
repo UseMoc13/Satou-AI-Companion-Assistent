@@ -13,14 +13,14 @@ from unittest.mock import patch
 
 from satou.control.gesture_runtime_g14 import G14Result, main, run_g14
 from satou.control.gesture_tuning_g15 import CONSENT, GestureTuning
-from test_c16_g14_three_gesture_desktop import G14MockRuntimeTests
+import test_c16_g14_three_gesture_desktop as mock_g14
 from test_c16_gesture_g6_3b_camera_cursor_bridge import Monotonic
 from test_c16_g15_capri_gesture_settings import params
 
 
 class G172StartupStopTests(unittest.TestCase):
     def fixture(self):
-        fake = G14MockRuntimeTests()
+        fake = mock_g14.G14MockRuntimeTests()
         fake.setUp()
         self.addCleanup(fake.doCleanups)
         return fake
