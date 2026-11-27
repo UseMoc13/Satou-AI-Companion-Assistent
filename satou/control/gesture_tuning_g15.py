@@ -40,6 +40,10 @@ class GestureTuning:
     # Historical direct CLI launches keep 30s; new Capri UI explicitly
     # sends a 10/15/30s choice and defaults to 10s for responsiveness.
     action_rate_window_seconds: int = 30
+    # Explicit bounded presets; legacy CLI retains 12/4/100 counts.
+    button_action_limit: int = 12
+    drag_action_limit: int = 4
+    scroll_action_limit: int = 100
 
     def __post_init__(self):
         if (type(self.speed) is not str or
@@ -62,7 +66,13 @@ class GestureTuning:
                 type(self.cursor_landmark) is not int or
                 self.cursor_landmark not in CURSOR_LANDMARKS or
                 type(self.action_rate_window_seconds) is not int or
-                self.action_rate_window_seconds not in (10, 15, 30) or
+                self.action_rate_window_seconds not in (5, 10, 15, 30) or
+                type(self.button_action_limit) is not int or
+                self.button_action_limit not in (6, 12, 20, 30) or
+                type(self.drag_action_limit) is not int or
+                self.drag_action_limit not in (2, 4, 6) or
+                type(self.scroll_action_limit) is not int or
+                self.scroll_action_limit not in (50, 100, 150) or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
@@ -78,7 +88,7 @@ class GestureTuning:
 
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
-    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14, 15) or
+    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14, 15, 18) or
             args[0] not in ("--capri-gesture-g15", "--capri-gesture-g20")):
         return None
     try:
@@ -107,6 +117,15 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
             action_rate_window_seconds=(
                 int(args[14]) if args[14].isascii() and args[14].isdigit()
                 else -1) if len(args) >= 15 else 30,
+            button_action_limit=(
+                int(args[15]) if args[15].isascii() and args[15].isdigit()
+                else -1) if len(args) == 18 else 12,
+            drag_action_limit=(
+                int(args[16]) if args[16].isascii() and args[16].isdigit()
+                else -1) if len(args) == 18 else 4,
+            scroll_action_limit=(
+                int(args[17]) if args[17].isascii() and args[17].isdigit()
+                else -1) if len(args) == 18 else 100,
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
