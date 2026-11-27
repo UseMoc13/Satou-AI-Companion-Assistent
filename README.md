@@ -5,6 +5,26 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G17.2 — STARTING / Stop kamera (IMPLEMENTED, WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-2-startup-stop-lifecycle` (parent G17.1). Laporan Windows G17.1 membuktikan **11/11 + 628/628 offline + 659/659 smoke PASS** dan build sukses, tetapi **START GESTURE tetap di STARTING; setelah STOP kamera tampak baru mulai lalu langsung berhenti**. Native gesture dan scroll **belum diterima**.
+
+G17.2 memperbaiki prompt izin Python yang tidak ditutup newline sehingga penanda kamera dapat hilang dari pembacaan baris, menampilkan tahap startup OpenCV/MediaPipe/HandLandmarker/camera dengan elapsed seconds, serta memeriksa STOP sebelum proses membuka webcam dan sebelum menggerakkan cursor. Status akhir `OFF · operator_stop · stop_at=<phase>` membantu audit tanpa mengirim video/koordinat. G15 izin manual, F12 dan Capri Night City tetap sama; `Mulai Gesture` dan opsi preview kamera/posisi/ukuran masih direncanakan pada G19/G20.
+
+**Langkah aman di Windows (belum diuji G17.2):**
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g17-2-startup-stop-lifecycle
+python -m unittest discover -s tests -p "test_c16_g172_startup_stop_lifecycle.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+Target: **8 tes khusus, 636 gesture offline, 667 desktop smoke**, .NET build. Jika pass semua, jalankan `.\\Start-Capri-Full.cmd` dan periksa urutan STARTING → CAMERA ON → ACTIVE; bila tertahan atau dibatalkan, catat tahap + elapsed dan alasan OFF. **Jangan membersihkan atau mereset file lokal; jangan jalankan native gesture bila tes offline gagal.** Baca [QA G17.2](docs/C16_G172_GESTURE_STARTUP_STOP_LIFECYCLE_QA_20261127.md) dan [tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md).
+
 ## Capri G17.1 — perbaikan pointer readback & scroll (WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g17-1-pointer-scroll-diagnostics`, menjaga G16. Aksi gesture **tetap memerlukan izin manual G15** dan perintah menjalankan full Capri tetap `.\Start-Capri-Full.cmd`. Tidak ada auto camera/mic/keyboard. G17.1 menambahkan validasi OS readback cursor ≤6px setelah `SetCursorPos`, kompensasi penyesuaian kecil OS, dan scroll kepalan yang lebih mudah (trigger 0.014, axis dominance 1.10). Bila Windows menolak perintah, sesi **berhenti**; tidak diulang diam-diam.
