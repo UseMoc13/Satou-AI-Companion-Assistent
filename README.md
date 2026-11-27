@@ -27,6 +27,27 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 
 ---
 
+## C16-G23.1 — Mic gesture owner-scoped protocol (MIC LIVE ACTION STILL OFF)
+
+**Branch:** `feature/c16-g23-1-owner-scoped-mic-protocol`; verified recovery branch `checkpoint/c16-g23-0-owner-windows-verified-20261127`. Owner Windows G23.0 **25/25** G22.4 focused, **1025/1025** curated G9, .NET build **SUCCESS**, desktop smoke **882/0 PASS**, and **real manual F9 Mic → Whisper → Capri response → Supertonic playback**; captured in [owner acceptance checkpoint](docs/C16_G230_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md).
+
+**New G23.1 protocol is committed, not Windows-verified:** pure, bounded start/submit/cancel request schema (Python+C#), 300ms stable Hold, **separate explicit Mic permission**, pending VoiceEngine ACK timeout 2s, owner token/session anti-replay, 500ms minimum submit and 20s maximum duration, pure revoke/cancel intentions. These classes do **not** connect to the real VoiceEngine or camera; `capri_mic_hold` remains draft-only and blocked at active gesture Start. Existing toolbar Mic/F9 kept unchanged; there is no second recorder and no AI authorization.
+
+**Targets, NOT PASS:** G23.1 synthetic **25/25**, G9 curated **1050/1050**, desktop smoke **892/0**, .NET build SUCCESS, Capri manual F9/Chat unchanged. [Detailed G23.1 QA](docs/C16_G231_MIC_OWNER_PROTOCOL_QA_20261127.md) · [Pre-code backup](docs/C16_G231_PRECODE_OWNER_PROTOCOL_BACKUP_20261127.md). Real gesture Mic requires a later G23.2 separate owner-approved input and VoiceEngine single-recorder protocol.
+
+```powershell
+git fetch origin
+git switch --track origin/feature/c16-g23-1-owner-scoped-mic-protocol
+python -m unittest discover -s tests -p "test_c16_g231_mic_owner_protocol.py" -v
+python -m unittest discover -s tests -p "test_s15_c6_5_mic_voice_bridge.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+---
+
 ## C16-G23.0 — Gesture Mic ownership/permission preflight (MIC GESTURE STILL OFF)
 
 **Branch:** `feature/c16-g23-0-mic-ownership-preflight`. Baseline G22.4 owner automated .NET build SUCCESS, smoke 867/0 PASS and F9 Voice ready, **but its Python focused and G9 curated tests FAILED import**. Parent test-only fix `486dc2e0` corrected bad imports; Windows retest pending. Full [G22.4 owner receipt](docs/C16_G224_OWNER_WINDOWS_QA_20261127.md).
