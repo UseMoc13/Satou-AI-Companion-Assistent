@@ -94,7 +94,8 @@ internal sealed class CapriGestureProcess
     // persisted G19.2/G19.3 profile is always the source of truth, even
     // when an OLD file still says RuntimeEnabled=false (draft-era flag).
     // Python still requires RuntimeEnabled=true in the fixed session
-    // snapshot, then the exact per-session typed G15 approval.
+    // snapshot, then G20.2's exact internal token sent ONLY after the
+    // person clicks Mulai on the local consent popup.
     internal static bool TryBuildMappingSnapshot(
         string? root, out string? encoded, out string error)
     {
