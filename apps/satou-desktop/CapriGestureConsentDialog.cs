@@ -9,6 +9,8 @@ namespace Satou.Desktop;
 // validates a fixed per-session pipe token AFTER a confirmed button click.
 internal static class CapriGestureConsentPolicy
 {
+    internal static FormStartPosition PopupPosition => FormStartPosition.CenterScreen;
+
     internal static string SessionSummary(CapriGesturePreferences preferences)
     {
         if (preferences is null || !preferences.Valid)
@@ -39,7 +41,7 @@ internal sealed class CapriGestureConsentDialog : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         // The consent dialog is shared by Settings and the Chat slash menu.
         // Center it on the current display, not next to the avatar/dock.
-        StartPosition = FormStartPosition.CenterScreen;
+        StartPosition = CapriGestureConsentPolicy.PopupPosition;
         ShowInTaskbar = false;
         TopMost = true;
         MaximizeBox = false;
