@@ -66,10 +66,18 @@ def mapping_mode(mapping, pose: str) -> str:
     return "none"
 
 
-def gate_pulse(pose, reason, state, ready, rearm, moves, mapping) -> str:
-    safe_pose = pose if type(pose) is str and pose in _ALLOWED_POSES else "neutral_none"
+def gate_pulse(pose, reason, state, ready, rearm, moves, mapping, *,
+               observed_pose=None, handoff_suppressed=False) -> str:
+    # During external-pointer rearm the input gate deliberately receives
+    # "no hand" for non-Open-Palm poses. Report the sanitized REAL camera
+    # classification and a dedicated handoff reason, not a false
+    # "no_hand" / "pause" diagnosis. STATUS ONLY: never changes authority.
+    in_handoff = handoff_suppressed is True and rearm is True
+    reported_pose = observed_pose if in_handoff else pose
+    safe_pose = (reported_pose if type(reported_pose) is str and
+                 reported_pose in _ALLOWED_POSES else "neutral_none")
     safe_mode = mapping_mode(mapping, safe_pose)
-    safe_gate = gate_outcome(reason, state)
+    safe_gate = "handoff" if in_handoff else gate_outcome(reason, state)
     flag_ready = "1" if ready is True else "0"
     flag_rearm = "1" if rearm is True else "0"
     safe_moves = moves if type(moves) is int and 0 <= moves <= 9999999 else 0
