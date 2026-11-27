@@ -2,19 +2,19 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g17-3-import-hang-diagnostics` (G17.3; parent G17.2, G16 baseline dilindungi)  
+**Branch implementasi aktif:** `feature/c16-g17-4-startup-import-matrix` (G17.4; parent G17.3, G16 baseline dilindungi)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> Ini merupakan **catatan fakta implementasi**, bukan daftar fitur yang otomatis dianggap selesai. **G17.1 Windows offline PASS (11/628/659/build), native gesture BLOCKED**; **G17.2** owner Windows: 14 focused unittest PASS but count mismatch (expected 8), full curated offline FAIL, 667 desktop smoke PASS, build PASS, native gesture stalled at **Memuat OpenCV / MediaPipe · 189s**. **G17.3** code/test-discovery/isolated dependency probes committed, Windows verification PENDING. G18–G25 remain roadmap. Jangan menyamakan hasil G17.1 dengan G17.2.
+> Ini mencatat bukti aktual vs implementasi. **G17.3 owner Windows offline PASS**: 8/8 G17.2 targeted, 10/10 G17.3 targeted, 646/646 curated offline, 671 desktop smoke, .NET build (warning lama CS0649). Gesture-venv Python 3.12.4 isolated `cv2=ready` dan `mediapipe=ready`; pemilik menyatakan **gesture masih tidak bisa start** setelah Capri Voice ready, tetapi log kali ini tidak menunjukkan fase STARTING atau stop_at. **G17.4 import-matrix implemented / Windows tests PENDING**; native G17 remains BLOCKED. G18–G25 remain roadmap.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Cursor/scroll reliability, startup & dependency import** | Selesai | G17.1 cursor/scroll diagnostics, G17.2 phase/Stop, **G17.3** import-specific phases, offline probe, test-discovery fix committed | **G17.1 actual 11/628/659/build PASS. G17.2 actual targeted 14/14 PASS but expected 8; bundle FAIL at count mismatch, 667/667 smoke PASS, build PASS. G17.3 TARGET 8 G17.2 + 10 G17.3 + 646 curated + 671 smoke, Windows PENDING.** | Native BLOCKED: G17.2 stuck **loading OpenCV/MediaPipe at 189s**; no cursor/scroll acceptance | `feature/c16-g17-3-import-hang-diagnostics` / `C16_G173_DEPENDENCY_IMPORT_HANG_QA_20261127.md` |
+| **G17 — Cursor/scroll reliability, startup & import investigation** | Selesai | G17.1 input diagnostics; G17.2 phases/Stop; G17.3 separate import + probe; **G17.4 combined-import matrix** code committed | **G17.3 owner actual:** 8/8 focused G17.2, 10/10 focused G17.3, 646/646 curated, 671/671 desktop smoke, .NET build PASS (CS0649 old). **G17.4 target** 9 tests, 655 curated, 671 smoke **PENDING** | **BLOCKED:** user still cannot start gesture. G17.2 status stalled at 189s combined dependency; G17.3 later last stage **NOT SUPPLIED**. Separate `cv2` and `mediapipe` isolated imports both ready | `feature/c16-g17-4-startup-import-matrix` / `C16_G174_GESTURE_IMPORT_MATRIX_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
@@ -137,18 +137,34 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **Next safe command:** checkout G17.3 and run offline tests (see [G17.3 QA](C16_G173_DEPENDENCY_IMPORT_HANG_QA_20261127.md)); then `& ".\\workspace\\.venv-gesture\\Scripts\\python.exe" -m satou.control.gesture_dependency_probe_g173 --offline-import-check`. If a module returns `timeout` or `import_failed`, audit only that dependency before native gesture retest.
 - **Checkpoint:** NONE; native G17 still blocked.
 
+### 2026-11-27 — G17.3 owner Windows offline PASS; gesture native still BLOCKED
+
+- **Branch:** `feature/c16-g17-3-import-hang-diagnostics` checked out successfully; owner untracked backups/files untouched.
+- **Observed offline tests:** G17.2 focused **8/8 PASS**, G17.3 focused **10/10 PASS**, curated gesture **646/646 PASS** (camera OFF/cursor_moves 0/cloud OFF), smoke **671 checks, 0 failures**, `.NET build` succeeded (old CS0649 only).
+- **Gesture Python:** `workspace/.venv-gesture/Scripts/python.exe` version **3.12.4**. G17.3 standalone probe reported `cv2=ready`, `mediapipe=ready`, `result=ready`. These were separate `-I` subprocesses without voice workload.
+- **Real Capri:** `.\\Start-Capri-Full.cmd` reaches managed voice ready. User reports **"Masih tidak bisa start"**. This upload did **not** include the newest gesture window's exact phase, OFF reason or native camera evidence. The previous 189-second combined import stall was on G17.2; do not misattribute that exact phase/timing to G17.3.
+- **Acceptance:** G17.3 OFFLINE PASS, **native gesture BLOCKED**, no safe G17 checkpoint.
+- **Next:** G17.4 bounded offline import matrix before any more native gesture starts.
+
+### 2026-11-27 — G17.4 combined import/environment matrix (source committed; Windows PENDING)
+
+- **Branch:** `feature/c16-g17-4-startup-import-matrix` from G17.3. No production gesture, voice, consent or Night City UI behavior modified.
+- **New capability:** `satou.control.gesture_startup_matrix_g174 --offline-matrix`: three bounded (45s per scenario) subprocess import checks using the gesture Python: `isolated_pair` (`-I` cv2 then mediapipe), `normal_pair` (ordinary combined import), `runtime_pair` (Satou gesture runtime module import then cv2 then mediapipe). No hardware, mouse, mic, cloud, or arbitrary input. Only fixed status + last stage exposed.
+- **Tests:** 9 mock-only tests added; curated offline target **655**, desktop smoke unchanged **671**. **Windows G17.4 PENDING**, no claim PASS.
+- **Next command:** after checkout/test gate, `& ".\\workspace\\.venv-gesture\\Scripts\\python.exe" -m satou.control.gesture_startup_matrix_g174 --offline-matrix`. If all ready while Capri voice OFF, rerun same offline matrix with voice ready **without activating gesture**. See [G17.4 QA](C16_G174_GESTURE_IMPORT_MATRIX_QA_20261127.md).
+- **Privacy/rollback:** no source replaces venv packages, no camera or cursor commands, no force-kill gesture sessions, no destructive Git operations. Native G17 still blocked; future pose/mapping changes deferred.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-3-import-hang-diagnostics
+git switch --track origin/feature/c16-g17-4-startup-import-matrix
 # If a local tracking branch exists:
-# git switch feature/c16-g17-3-import-hang-diagnostics
+# git switch feature/c16-g17-4-startup-import-matrix
 
 # No camera/desktop input:
-python -m unittest discover -s tests -p "test_c16_g172_startup_stop_lifecycle.py" -v
-python -m unittest discover -s tests -p "test_c16_g173_dependency_import_diagnostics.py" -v
+python -m unittest discover -s tests -p "test_c16_g174_startup_import_matrix.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
