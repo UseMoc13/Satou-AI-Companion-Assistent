@@ -583,7 +583,8 @@ internal sealed class CapriGestureProcess
                                                     " → " + pair[1];
                     continue;
                 }
-                if (line is "[C16-G23O] pointer_takeover_pause" or
+                if (line is "[C16-G23T] cursor_output_blocked" or
+                             "[C16-G23O] pointer_takeover_pause" or
                              "[C16-G23O] app_focus_changed" or
                              "[C16-G23O] external_mouse_pause" or
                              "[C16-G23O] external_mouse_rearmed" or
@@ -591,6 +592,8 @@ internal sealed class CapriGestureProcess
                              "[C16-G23O] preview_hidden")
                 {
                     string label = line switch {
+                        "[C16-G23T] cursor_output_blocked" =>
+                            " | Jeda: Windows menolak gerak kursor · Open Palm",
                         "[C16-G23O] pointer_takeover_pause" =>
                             " | Kursor dipindah aplikasi · telapak netral",
                         "[C16-G23O] app_focus_changed" =>
