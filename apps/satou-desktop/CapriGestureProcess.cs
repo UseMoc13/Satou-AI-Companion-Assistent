@@ -228,6 +228,12 @@ internal sealed class CapriGestureProcess
                 // session only. 12 click/nav actions per 10/15/30 seconds.
                 psi.ArgumentList.Add(preferences.ActionRateWindowSeconds.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.ButtonActionLimit.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.DragActionLimit.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.ScrollActionLimit.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
                 if (mappedSnapshot != null)
                 {
                     psi.ArgumentList.Add("--mapping-g193");
