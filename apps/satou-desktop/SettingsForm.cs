@@ -4614,8 +4614,8 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Satu tombol Simpan untuk semua pose. Pengaturan klik/scroll G15 " +
             "lama dipertahankan hanya sebagai fallback jika profil mapping " +
-            "belum ada. Drag kiri (Hold-only) tersedia; aksi Mic/keyboard/nav " +
-            "nonaktifkan pose tersebut sebelum Simpan.", 106));
+            "belum ada. Drag kiri tersedia (Hold-only). " +
+            "Nonaktifkan Mic/keyboard/Forward/Backward sebelum Simpan.", 106));
         var storedProfile = CapriGestureMappingPreferences.Load(projectRoot);
         var rows = storedProfile.Poses.ToDictionary(row => row.PoseId,
             StringComparer.Ordinal);
