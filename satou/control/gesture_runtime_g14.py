@@ -258,6 +258,14 @@ def run_g14(*, control, lease, approved: bool = False,
                             now = clock()
                             if sample is None:
                                 if capture_worker.failed:
+                                    # Some Windows DirectShow drivers reject
+                                    # reads from a different thread. A
+                                    # fallback is permitted ONLY before
+                                    # the gate is armed (no OS input yet).
+                                    # Never switch capture modes mid-hold.
+                                    if gate is None and capture_worker.stop():
+                                        capture_worker = None
+                                        continue
                                     reason = "camera_read_failed"
                                     break
                                 if (now - last_camera_frame_at >=
