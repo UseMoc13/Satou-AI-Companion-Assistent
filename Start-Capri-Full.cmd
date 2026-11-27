@@ -28,8 +28,8 @@ if errorlevel 1 (
     exit /b 1
 )
 echo [CAPRI] Menjalankan Voice + Chat + Avatar dalam SATU sesi.
-echo [CAPRI] Gesture Control ada pada Settings ^> CAPRI AVATAR; kamera OFF
-echo [CAPRI] hingga izin manual diketik. F9=Mic, F12=Stop Gesture.
+echo [CAPRI] Gesture di Settings ^> CAPRI AVATAR atau Chat / ^> Start Gesture.
+echo [CAPRI] Kamera OFF hingga konfirmasi popup MULAI. F9=Mic, F12=Stop Gesture.
 python main.py --voice --avatar --character capri
 set "CAPRI_EXIT_CODE=%ERRORLEVEL%"
 if not "%CAPRI_EXIT_CODE%"=="0" echo [CAPRI] Runtime berhenti dengan error %CAPRI_EXIT_CODE%.
