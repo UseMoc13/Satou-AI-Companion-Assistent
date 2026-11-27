@@ -67,16 +67,20 @@ class FramePerformance:
         self.read_ms = 0.0
         self.read_peak_ms = 0.0
         self.read_samples = 0
+        self.dropped_frames = None
         self.samples = 0
 
     def record(self, frame_ms: int, infer_ms: float,
-               preview_ms: float, read_ms: float | None = None) -> None:
+               preview_ms: float, read_ms: float | None = None,
+               dropped_frames: int | None = None) -> None:
         if (type(frame_ms) is not int or frame_ms < 0 or
                 not 0 <= infer_ms <= 60000 or
                 not 0 <= preview_ms <= 60000 or
                 (read_ms is not None and
                  (type(read_ms) not in (int, float) or
-                  not 0 <= read_ms <= 60000))):
+                  not 0 <= read_ms <= 60000)) or
+                (dropped_frames is not None and
+                 (type(dropped_frames) is not int or dropped_frames < 0))):
             return
         if self.last_ms is not None:
             delta = frame_ms - self.last_ms
@@ -93,6 +97,9 @@ class FramePerformance:
                             .85 * self.read_ms + .15 * read_ms)
             self.read_peak_ms = max(self.read_peak_ms, read_ms)
             self.read_samples += 1
+        if dropped_frames is not None:
+            # Numeric-only, bounded display; no frame/image metadata.
+            self.dropped_frames = min(999999, dropped_frames)
 
     def status(self, mode: str) -> str:
         if mode not in ("shown", "minimized", "hidden"):
@@ -103,7 +110,9 @@ class FramePerformance:
                 f"mode={mode}" +
                 (f" read_ms={min(999, max(0, round(self.read_ms)))}"
                  f" read_peak_ms={min(999, max(0, round(self.read_peak_ms)))}"
-                 if self.read_samples else ""))
+                 if self.read_samples else "") +
+                (f" drops={self.dropped_frames}"
+                 if self.dropped_frames is not None else ""))
 
 
 @lru_cache(maxsize=1)
