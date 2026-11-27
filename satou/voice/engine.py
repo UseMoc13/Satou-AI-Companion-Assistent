@@ -1604,6 +1604,8 @@ class VoiceEngine:
             return False
         if not self._gesture_mic_adapter.cancel_owned(session_id=owner.session_id):
             print("[Satou] Gesture mic: penutupan belum terkonfirmasi; mode gesture diblokir.")
+        self._visual("publish_gesture_mic_state", "cancelled")
+        self._gesture_mic_started_ms = None
         return True
 
     def _handle(self, action: str, payload: object = None) -> bool:
@@ -1613,8 +1615,9 @@ class VoiceEngine:
                     self._visual_feed is not None):
                 active = self._managed_gesture_session.session_id
                 if active is not None:
-                    self._gesture_mic_adapter.cancel_owned(
-                        session_id=active)
+                    if self._gesture_mic_adapter.cancel_owned(
+                            session_id=active):
+                        self._visual("publish_gesture_mic_state", "cancelled")
                     # A failed close remains blocked and owned in the
                     # recorder adapter; the GUI session is no longer live.
                     self._managed_gesture_session.session_id = None
@@ -1643,8 +1646,9 @@ class VoiceEngine:
                             # explicitly granted in the local Capri GUI.
                             self._gesture_mic_adapter.enable(True, True)
                     elif status == "exit":
-                        self._gesture_mic_adapter.cancel_owned(
-                            session_id=event.session_id)
+                        if self._gesture_mic_adapter.cancel_owned(
+                                session_id=event.session_id):
+                            self._visual("publish_gesture_mic_state", "cancelled")
                         self._gesture_mic_adapter.disable()
                         self._gesture_mic_started_ms = None
             return True
@@ -1683,6 +1687,9 @@ class VoiceEngine:
                     bridge_connected=True)
                 if ack is not None:
                     self._gesture_mic_started_ms = now_ms
+                    self._visual("publish_gesture_mic_state", "started")
+                else:
+                    self._visual("publish_gesture_mic_state", "failed")
             elif signal.action == "release":
                 result = adapter.finish(
                     session_id=signal.session_id,
@@ -1691,8 +1698,11 @@ class VoiceEngine:
                     bridge_connected=True)
                 if result is not None:
                     self._gesture_mic_started_ms = None
+                    self._visual("publish_gesture_mic_state", "ended"
+                                 if result == "submit" else "cancelled")
             elif signal.action == "cancel":
-                adapter.cancel_owned(session_id=signal.session_id)
+                if adapter.cancel_owned(session_id=signal.session_id):
+                    self._visual("publish_gesture_mic_state", "cancelled")
                 self._gesture_mic_started_ms = None
             return True
         if action == "gesture_runtime_exit_internal":
