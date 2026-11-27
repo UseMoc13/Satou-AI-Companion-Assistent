@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g21-3-17-pose-catalog-emoji-migration` (4 extra finger patterns, 17 emoji pose labels, exact legacy 13→17 migration, Windows QA PENDING)
+**Branch implementasi aktif:** `feature/c16-g21-4-trigger-hold-20ms-pose-reliability` (Trigger/Hold/Cooldown minimum 20ms, bounded pose-blip reliability, G21.3 emoji smoke fix; Windows QA PENDING)
+
+
+> **Owner G21.3 actual Windows evidence (2026-11-27 log 104544):** G213 18/18 PASS, G181 16/16 PASS, G193 27/27 PASS, curated G9 **878/878 PASS**, desktop main build SUCCESS (old CS0649), **G21.3 desktop smoke FAIL** at emoji-label assertion `Program.cs:4494`; 813/0 was **NOT** achieved. Capri Full F9 Voice ready. Live camera/action reliability not demonstrated. Owner reports two 3-finger patterns plus Shaka sometimes recognized without injected action and requests **minimum 20ms for Trigger, Hold and Cooldown**, plus pre-update documentation backup.
+
+> **G21.4 baseline first committed BEFORE changes:** `bf458ecb14a2143337ac51acbc43fb174f87d2df` — [Pre-update backup](C16_G214_PREUPDATE_BASELINE_BACKUP_20261127.md). G21.4 source changes: all three timing minima 20ms in GUI/C#/Python; values already saved unaffected; mapped action dwell no longer stuck at 150ms; profile cooldown no longer floored at G14 legacy 1400ms; one pre-action classifier blip tolerated, no release delay or rearm bypass; emoji-label smoke root cause fixed. Explicit G20.2 consent, F12/STOP, mouse UP, limits and camera isolation preserved. **Windows QA PENDING:** G214 focused **19/19 target**, curated G9 **897/897 target**, smoke **818/0 target**, main .NET build SUCCESS target. No claim of PASS until native user logs. [Full G21.4 QA](C16_G214_LOW_LATENCY_POSE_COOLDOWN_QA_20261127.md). **Do not start G22** until Windows testing and native gestures pass.
+
 
 > **Owner G21.2 actual Windows automated QA (2026-11-27, log 101649):** G212 Drag **23/23 PASS**, G211 **13/13 PASS**, G193 **27/27 PASS**, curated G9 **860/860 PASS** (camera OFF/cursor moves 0/cloud OFF), .NET desktop build SUCCESS (old CS0649), C# smoke **805/0 PASS**, Capri Voice F9 ready. Owner confirms G21.2 good. Real camera F12/STOP, actual Drag release tests not in the shared transcript.
 
