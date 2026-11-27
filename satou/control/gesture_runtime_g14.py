@@ -182,6 +182,15 @@ def run_g14(*, control, lease, approved: bool = False,
     window_created = False
     reason = "frame_limit"
     skeleton = FingerSkeletonPreview()
+    # G23.3k: ONLY an explicit per-launch, parent-allowlisted pose
+    # enables fixed hold/release markers. No audio device in camera child.
+    from satou.control.gesture_mic_pose_edges_g233k import (
+        HoldToTalkPoseEdges, POSES,
+    )
+    chosen_mic_pose = (os.environ.get("SATOU_GESTURE_MIC_POSE", "")
+                       if tuning is not None else "")
+    mic_edges = (HoldToTalkPoseEdges(chosen_mic_pose)
+                 if chosen_mic_pose in POSES else None)
     try:
         _abort_requested(stop_requested)
         _capri_phase(tuning, "initializing_landmarker")
@@ -408,6 +417,14 @@ def run_g14(*, control, lease, approved: bool = False,
                                 0.0, (time.perf_counter() - infer_start) * 1000)
                             state = decision.reason
                             pose_label = decision.pose
+                            if mic_edges is not None:
+                                # Fixed owner-parent status tokens only, never
+                                # raw landmarks, microphone or camera frames.
+                                edge = mic_edges.observe(
+                                    pose_label, ts,
+                                    buttons_held=cursor.buttons_pressed())
+                                if edge is not None:
+                                    print("[C16-G23MIC] " + edge, flush=True)
                             if (mapping is not None and state in (
                                     "mapped_action_rate_limit",
                                     "mapped_drag_rate_limit",
@@ -564,6 +581,8 @@ def run_g14(*, control, lease, approved: bool = False,
         # Never expose device stack traces, image frames or personal data.
         reason = "session_runtime_failed"
     finally:
+        if mic_edges is not None and mic_edges.abort() == "cancel":
+            print("[C16-G23MIC] cancel", flush=True)
         if gate is not None:
             # Bounded UP-only recovery (at most three attempts), even after
             # F12, camera failure or manual takeover. Never retry DOWN.
