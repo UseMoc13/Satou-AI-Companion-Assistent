@@ -1,3 +1,15 @@
+## C16-G22.4 — Rate limit reason audit + fully adjustable Drag/Scroll windows (2026-11-27 WIB)
+
+**Current implementation branch:** `feature/c16-g22-4-live-rate-reason-and-window-controls` · [pre-source backup](C16_G224_PREUPDATE_RATE_DIAGNOSTICS_BACKUP_20261127.md) committed first `5ee959dbc09d089805494b64393bbc0f3297ffb5` · [complete G22.4 root cause, code and native QA](C16_G224_RATE_DENIAL_DIAGNOSTICS_QA_20261127.md).
+
+**Verified owner G22.3 Windows baseline:** focused **25/25 PASS**, curated G9 **1000/1000 PASS** (camera OFF, cursor_moves=0, cloud OFF), .NET desktop build SUCCESS (historical CS0649), desktop smoke **850/0 PASS**, Capri Voice F9 ready. `Pasted text(20261127-124443).txt` contained no native actual-gesture rate reason. User reports continued limit messages even after selecting index finger and moving slowly; selecting index as neutral REARMS but does NOT reset any real rate budget.
+
+**G22.4 source committed, Windows QA PENDING:** Audit identified **premature mapped scroll quota check** before repeat cadence / actual 4-way wheel movement and ambiguous preview rate wording. Fix checks per-direction scroll limit only when a new wheel is due, and 4-way scroll through the existing displacement-sensitive helper. Preview displays actual decision state (TRUE `BLOCKED CLICK/NAV/DRAG/SCROLL` only when a new injection was denied, distinct `QUOTA FULL`, `REARM NEEDED (NOT RATE)`, `COOLDOWN ... (NOT RATE)`, `WAIT POSE/STABILITY`). Capri approved session displays validated `Rate Cn/ns Dn/ns Sn/ns` even with preview hidden, last actual denial for 4s; Python emits only bounded numeric/enum messages, C# rejects unrecognized stdout and never surfaces private frames/window/coordinates. Keep existing Click/Nav 6/12/20/30 per 5/10/15/30s, Drag 2/4/6 and Scroll 50/100/150 count selectors, **NEW: Drag 10/20/30s and Scroll 15/30/60s period selectors** (default 30s/60s). Session-frozen 21-field tuning/23-field mapped CLI supports legacy input lengths, old JSON migrates only in memory.
+
+**Targets NOT YET OWNER-VERIFIED:** G22.4 focused **25/25**, curated G9 **1025/1025**, desktop smoke **867/0** (850+17), desktop .NET build SUCCESS, Capri Full F9 Voice, real live Scroll stationary-when-full and full quota action, finger neutral, immediate UP on F12/STOP. No OFF/unlimited, no altered STOP/release or 150ms rearm; G23 remains blocked until native QA. Do not claim actual user symptom fully resolved absent new native status evidence.
+
+---
+
 > **G22.3 new implementation:** See [G22.3 QA and handoff](C16_G223_SELECTABLE_NEUTRAL_REARM_QA_20261127.md), pre-code backup [G22.3 baseline](C16_G223_PREUPDATE_NEUTRAL_REARM_BACKUP_20261127.md). Owner G22.2 regression 975/975 PASS; G22.3 targets new focused 25/25, G9 curated 1000/1000, smoke 850/0 and native index-only + Open Palm acceptance. **Not tested on Windows yet.** Selected finger neutral requires that pose enabled Cursor Move, retains Open Palm ALWAYS. This does not change true rolling rate quotas.\n\n## Owner Windows result and synthetic test correction — 2026-11-27
 
 Owner log `Pasted text(20261127-121600).txt`: G22.2 focused **19/19 PASS**, .NET desktop build **SUCCESS**, desktop smoke **842/0 PASS**, Capri Full F9 Voice ready. Curated G9 **FAILED** at G22.1 `test_nav_route_rejects_nonbool_flags_and_unknown_action` (41 discovered, 1 failure); **975/975 NOT achieved yet**. Root cause source-confirmed: the test mistakenly included the valid Python boolean `True` among malformed Trigger flags while `navigation_route("forward", trigger=True, hold=False, move_cursor=False)` must be permitted. The production dispatch's strict `type(trigger) is bool` is correct.
@@ -11,7 +23,7 @@ Owner log `Pasted text(20261127-121600).txt`: G22.2 focused **19/19 PASS**, .NET
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g22-3-selectable-cursor-neutral-rearm` (index/thumb/middle/ring/pinky neutral pose selection; G22.3 Windows QA PENDING; G22.2 owner 975/975 verified)
+**Branch implementasi aktif:** `feature/c16-g22-4-live-rate-reason-and-window-controls` (live BLOCKED/REARM/COOLDOWN diagnostics; Drag/Scroll period controls; G22.4 Windows QA PENDING; parent G22.3 owner 1000/1000 PASS)
 
 
 
