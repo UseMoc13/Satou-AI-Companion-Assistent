@@ -224,6 +224,10 @@ internal sealed class CapriGestureProcess
                 // G21.5: session-frozen allowlisted cursor anchor.
                 psi.ArgumentList.Add(preferences.CursorLandmark.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
+                // G22.2: bounded action quota window for this approved
+                // session only. 12 click/nav actions per 10/15/30 seconds.
+                psi.ArgumentList.Add(preferences.ActionRateWindowSeconds.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
                 if (mappedSnapshot != null)
                 {
                     psi.ArgumentList.Add("--mapping-g193");
