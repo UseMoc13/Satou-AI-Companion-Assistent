@@ -530,6 +530,8 @@ internal sealed class SettingsForm : Form
             if (readGesture != null && saveGesture != null &&
                 startGesture != null && stopGesture != null)
                 AddPage(BuildCapriGesture());
+            if (readGesture != null && saveGesture != null)
+                AddPage(BuildCapriGestureMapping());
             AddPage(BuildPoseCalibration());
             AddPage(BuildBehavior());
             AddPage(BuildRandomEvents());
@@ -3909,7 +3911,8 @@ internal sealed class SettingsForm : Form
             "Setting tersimpan untuk sesi BERIKUTNYA, bukan mengubah sesi aktif.", 69));
         panel.Controls.Add(TextLine(
             "✊ scroll 4 arah · Jempol+telunjuk tahan kiri · ✌️ tahan kanan · " +
-            "🖐️ berhenti/release · pose lain hanya menggerakkan cursor.", 69));
+            "🖐️ berhenti/release · pose lain hanya menggerakkan cursor. " +
+            "Atur aksi dan mapping di menu Gesture Mapping terpisah.", 82));
 
         // G16: Single Capri control surface for Chat, history and Mic while
         // Gesture remains a separately consented process. No direct voice
@@ -4011,40 +4014,22 @@ internal sealed class SettingsForm : Form
             "menunjukkan lebar dan tinggi zona deteksi jempol terlipat. " +
             "Nilai baru dipakai setelah Simpan dan Start sesi baru.", 74));
 
-        CheckBox Toggle(string title, string description, bool enabled)
-        {
-            var checkbox = new CheckBox {
-                Checked = enabled, Text = "Izinkan", AutoSize = true,
-                BackColor = Surface, ForeColor = Foreground
-            };
-            panel.Controls.Add(SettingRow(title, description, checkbox, 82));
-            return checkbox;
-        }
-        var left = Toggle("Hold kiri · jempol + telunjuk",
-            "Default OFF. Tindakan nyata pada aplikasi di bawah cursor.",
-            current.LeftHoldEnabled);
-        var right = Toggle("Hold kanan · ✌️",
-            "Default OFF. Dapat membuka menu aplikasi.",
-            current.RightHoldEnabled);
-        var scroll = Toggle("Scroll empat arah · ✊",
-            "Default ON. Cursor tidak bergerak saat scroll.",
-            current.ScrollEnabled);
-
-        CapriGesturePreferences Snapshot() => new(
-            Speed: speed.SelectedIndex == 1 ? "fast" : "balanced",
-            CursorSensitivity: (int)gain.Value,
-            Smoothing: smooth.SelectedIndex switch {
+        // G19.2: live G15 click/scroll toggles and draft pose mapping live
+        // on their OWN navigation page. Never overwrite settings saved
+        // there with stale toggles captured when this page was created.
+        CapriGesturePreferences Snapshot() => readGesture!() with {
+            Speed = speed.SelectedIndex == 1 ? "fast" : "balanced",
+            CursorSensitivity = (int)gain.Value,
+            Smoothing = smooth.SelectedIndex switch {
                 0 => "smooth", 2 => "responsive", _ => "balanced"
             },
-            ScrollSensitivity: (int)scrollSense.Value,
-            ScrollUnits: scrollAmount.SelectedIndex switch {
+            ScrollSensitivity = (int)scrollSense.Value,
+            ScrollUnits = scrollAmount.SelectedIndex switch {
                 0 => 120, 2 => 360, _ => 240
             },
-            ThumbDeadzonePercent: (int)thumbZone.Value,
-            ThumbDeadzoneHeightPercent: (int)thumbHeightZone.Value,
-            LeftHoldEnabled: left.Checked,
-            RightHoldEnabled: right.Checked,
-            ScrollEnabled: scroll.Checked);
+            ThumbDeadzonePercent = (int)thumbZone.Value,
+            ThumbDeadzoneHeightPercent = (int)thumbHeightZone.Value
+        };
 
         var feedback = TextLine("", 62);
         var statusLabel = TextLine("OFF · Kamera tidak aktif", 40, true);
@@ -4161,6 +4146,192 @@ internal sealed class SettingsForm : Form
             if (page.Visible) poll.Start(); else poll.Stop();
         };
         page.Disposed += (_, _) => { poll.Stop(); poll.Dispose(); };
+        return page;
+    }
+
+    // G19.2: independent Capri Night City mapping page. The three old G15
+    // permissions persist through the SAME proven preference store, while
+    // additional poses/actions are drafts only and never reach OS input.
+    private Panel BuildCapriGestureMapping()
+    {
+        var page = NewPage("Capri Gesture Mapping");
+        var panel = Stack(page);
+        panel.Controls.Add(TextLine("CAPRI // GESTURE MAPPING", 38, true));
+        panel.Controls.Add(TextLine(
+            "Halaman terpisah dari Gesture Control. Toggle G15 di bawah " +
+            "tetap berlaku setelah Start sesi yang disetujui; " +
+            "editor pose tambahan adalah DRAFT LOKAL dan belum mengirim " +
+            "klik, keyboard, scroll, mic, atau membuka kamera.", 86));
+
+        var saved = readGesture!();
+        CheckBox LiveToggle(string name, string description, bool value)
+        {
+            var cb = new CheckBox {
+                Text = "Izinkan", Checked = value, AutoSize = true,
+                BackColor = Surface, ForeColor = Foreground
+            };
+            panel.Controls.Add(SettingRow(name, description, cb, 82));
+            return cb;
+        }
+        panel.Controls.Add(TextLine("MAPPING G15 // AKTIF PADA SESI BERIZIN", 36, true));
+        var left = LiveToggle("Hold kiri · jempol + telunjuk",
+            "Default OFF. Mapping lama yang sudah berfungsi; bukan klik sekali.",
+            saved.LeftHoldEnabled);
+        var right = LiveToggle("Hold kanan · Peace",
+            "Default OFF. Mapping lama; lepas saat pose hilang atau F12.",
+            saved.RightHoldEnabled);
+        var scroll = LiveToggle("Scroll 4 arah · kepalan",
+            "Default ON. Cursor tetap diam saat scroll.",
+            saved.ScrollEnabled);
+        var liveFeedback = TextLine(
+            "Perubahan G15 belum disimpan. Kamera tetap OFF.", 54);
+        panel.Controls.Add(MakeButton("SIMPAN MAPPING AKTIF G15", (_, _) => {
+            // Read CURRENT persisted control values; do not wipe deadzone,
+            // sensitivity or scroll tuning edited on Gesture Control.
+            var before = readGesture!();
+            var updated = before with {
+                LeftHoldEnabled = left.Checked,
+                RightHoldEnabled = right.Checked,
+                ScrollEnabled = scroll.Checked
+            };
+            liveFeedback.Text = saveGesture!(updated)
+                ? "Toggle G15 tersimpan. Berlaku saat sesi gesture berikutnya."
+                : "Gagal menyimpan toggle G15; kamera tidak dijalankan.";
+        }));
+        panel.Controls.Add(liveFeedback);
+
+        panel.Controls.Add(TextLine("POSE → ACTION // DRAFT G19 · BELUM AKTIF", 38, true));
+        panel.Controls.Add(TextLine(
+            "Profil mapping disimpan TERPISAH di workspace/avatar/ " +
+            "capri-gesture-mapping-v1.json. Belum dibaca oleh G15 runtime. " +
+            "Tidak ada tombol untuk mencoba aksi Windows dari editor ini.", 91));
+
+        var draft = CapriGestureMappingPreferences.Load(projectRoot);
+        var rows = draft.Poses.ToDictionary(row => row.PoseId,
+            StringComparer.Ordinal);
+        var pose = MakeChoice(CapriGestureMappingPreferences.PoseNames, 0);
+        panel.Controls.Add(SettingRow("Pilih pose",
+            "Daftar tetap 13 pose. Satu pose diedit setiap kali.",
+            pose, 81));
+        var action = MakeChoice(CapriGestureMappingPreferences.ActionNames, 0);
+        panel.Controls.Add(SettingRow("Aksi untuk pose",
+            "Pilihan ini hanya tersimpan sebagai draft, tidak dieksekusi.",
+            action, 82));
+        var enabled = new CheckBox {
+            Text = "Aktif dalam draft", AutoSize = true,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Enabled",
+            "Centang hanya menandai draft; G15 tidak membaca nilai ini.",
+            enabled, 82));
+        var cursor = new CheckBox {
+            Text = "Izinkan cursor saat pose", AutoSize = true,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Move cursor",
+            "Gerak cursor independen dari aksi; scroll tetap harus diam.",
+            cursor, 85));
+
+        NumericUpDown Timing(string title, string hint, int min, int max)
+        {
+            var input = new NumericUpDown {
+                Minimum = min, Maximum = max, Increment = 50,
+                Value = min, Width = 118
+            };
+            DarkNative(input);
+            panel.Controls.Add(SettingRow(title, hint, input, 77));
+            return input;
+        }
+        var trigger = Timing("Trigger dwell (ms)",
+            "Pose harus stabil sebelum trigger (150–1500).", 150, 1500);
+        var holdStart = Timing("Hold start (ms)",
+            "Tunggu sebelum mulai tahan (150–1500).", 150, 1500);
+        var maxHold = Timing("Max hold (ms)",
+            "Batas aman durasi tahan (500–15000).", 500, 15000);
+        var cooldown = Timing("Cooldown (ms)",
+            "Jeda antarakasi (200–2000).", 200, 2000);
+        var repeat = Timing("Repeat (ms)",
+            "Untuk scroll yang disetujui nanti (150–2000).", 150, 2000);
+        var preview = TextLine("DRAFT · TIDAK TERHUBUNG KE AKSI DESKTOP",
+                               65, true);
+        preview.ForeColor = Accent;
+        panel.Controls.Add(preview);
+
+        bool loading = false;
+        string? selectedId = null;
+        void Capture()
+        {
+            if (loading || selectedId == null) return;
+            rows[selectedId] = rows[selectedId] with {
+                ActionId = CapriGestureMappingPreferences.ActionIds[
+                    Math.Max(0, action.SelectedIndex)],
+                Enabled = enabled.Checked,
+                MoveCursor = cursor.Checked,
+                TriggerMs = (int)trigger.Value,
+                HoldStartMs = (int)holdStart.Value,
+                MaxHoldMs = (int)maxHold.Value,
+                CooldownMs = (int)cooldown.Value,
+                RepeatMs = (int)repeat.Value
+            };
+        }
+        void ShowSelected()
+        {
+            if (pose.SelectedIndex < 0) return;
+            loading = true;
+            try
+            {
+                selectedId = CapriGestureMappingPreferences.PoseIds[
+                    pose.SelectedIndex];
+                var row = rows[selectedId];
+                int index = Array.IndexOf(
+                    CapriGestureMappingPreferences.ActionIds, row.ActionId);
+                action.SelectedIndex = Math.Max(0, index);
+                enabled.Checked = row.Enabled;
+                cursor.Checked = row.MoveCursor;
+                trigger.Value = row.TriggerMs;
+                holdStart.Value = row.HoldStartMs;
+                maxHold.Value = row.MaxHoldMs;
+                cooldown.Value = row.CooldownMs;
+                repeat.Value = row.RepeatMs;
+                bool protectedRelease = selectedId is
+                    ("neutral_none" or "open_palm");
+                action.Enabled = !protectedRelease &&
+                    selectedId != "cursor_only";
+                enabled.Enabled = !protectedRelease;
+                cursor.Enabled = !protectedRelease;
+                preview.Text = protectedRelease
+                    ? "DILINDUNGI · pose ini selalu release / freeze"
+                    : "DRAFT · belum memengaruhi kontrol Windows maupun Mic";
+            }
+            finally { loading = false; }
+        }
+        pose.SelectedIndexChanged += (_, _) => {
+            Capture();
+            ShowSelected();
+        };
+        ShowSelected();
+
+        var draftFeedback = TextLine(
+            "Draft belum tersimpan; perubahan tidak mengubah sesi aktif.", 66);
+        panel.Controls.Add(MakeButton("SIMPAN DRAFT G19 · TANPA EKSEKUSI",
+            (_, _) => {
+                Capture();
+                var profile = new CapriGestureMappingPreferences(
+                    CapriGestureMappingPreferences.CurrentVersion,
+                    CapriGestureMappingPreferences.PoseIds
+                        .Select(id => rows[id]).ToList());
+                draftFeedback.Text = CapriGestureMappingPreferences.Save(
+                    projectRoot, profile)
+                    ? "Draft mapping lokal tersimpan. Belum diaktifkan " +
+                      "ke kamera, klik, scroll, Mic, ataupun keyboard."
+                    : "Draft tidak valid atau penyimpanan ditolak; " +
+                      "tidak ada aksi desktop dijalankan.";
+            }));
+        panel.Controls.Add(draftFeedback);
+        panel.Controls.Add(TextLine(
+            "G20: izin manual per sesi & popup Night City. " +
+            "G21: integrasi dispatcher mouse/scroll setelah acceptance. " +
+            "F12/STOP tetap diperlukan sebelum mapping baru boleh aktif.", 85));
         return page;
     }
 
