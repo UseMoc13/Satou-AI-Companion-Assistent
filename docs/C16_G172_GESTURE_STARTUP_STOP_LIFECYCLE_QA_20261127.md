@@ -5,6 +5,12 @@
 **Parent:** `feature/c16-g17-1-pointer-scroll-diagnostics`  
 **Status:** **SOURCE IMPLEMENTED, WINDOWS G17.2 TESTS AND NATIVE ACCEPTANCE PENDING.** Do not call real gesture start fixed without the owner’s new native evidence.
 
+## G17.2 owner Windows update — 2026-11-27 (NOT ACCEPTED)
+
+The actual focused test discovery ran **14** tests, all OK, versus the intended **8**, because `G14MockRuntimeTests` was imported as a `unittest.TestCase` class directly into the G17.2 test module. The curated offline command **FAILED** `observed=14; expected=8`; it was **not a 636/636 PASS**. Real Windows desktop smoke **667 checks/0 failures PASS** and .NET build PASS (old CS0649). After one manually consented Capri Start, the user observed **`STARTING · Memuat OpenCV / MediaPipe · 189s`**, without camera readiness or usable gesture. This supersedes the earlier **PENDING** acceptance for G17.2: it is **NATIVE BLOCKED**.
+
+The next branch `feature/c16-g17-3-import-hang-diagnostics` fixes the false discovery and adds separate OpenCV/MediaPipe stage markers and a strictly offline 30s-per-module import probe. See [G17.3 QA](C16_G173_DEPENDENCY_IMPORT_HANG_QA_20261127.md) and the [progress tracker](C16_GESTURE_PROGRESS_TRACKER.md). Do not advance to G18 while G17 native readiness remains blocked.
+
 ## Owner Windows evidence received (G17.1, actually observed)
 
 - Successfully switched from G16 to `feature/c16-g17-1-pointer-scroll-diagnostics` while preserving unrelated untracked files/backups; no reset/clean was used.
