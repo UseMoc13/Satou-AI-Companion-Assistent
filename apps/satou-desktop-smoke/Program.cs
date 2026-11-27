@@ -4560,7 +4560,7 @@ try
     var snapshotJson = System.Text.Json.JsonSerializer.Serialize(optedMapping);
     var snapshotText = Convert.ToBase64String(
         System.Text.Encoding.UTF8.GetBytes(snapshotJson));
-    Verify(snapshotJson.Contains("\\"RuntimeEnabled\\":true") &&
+    Verify(snapshotJson.Contains("\"RuntimeEnabled\":true") &&
            Convert.FromBase64String(snapshotText).Length <= 16384 &&
            snapshotText.Length <= 22000,
         "G19.3a snapshot is bounded and explicitly marks mapped session opt-in");
