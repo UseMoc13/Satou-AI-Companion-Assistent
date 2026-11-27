@@ -114,3 +114,22 @@ internal static class CapriMappingPopupPlacement
         return new Rectangle(x, y, width, shownHeight);
     }
 }
+
+// One popup gets one close request. MarkClosed is called by WinForms'
+// actual Closed event, including outside click / ESC / owner cleanup.
+// Pure state contract: never force disposal during WmMouseUp/Closed.
+internal sealed class CapriMappingPopupCloseGate
+{
+    private int stage; // 0=open, 1=queued, 2=closed
+
+    internal bool IsClosed => stage == 2;
+
+    internal bool TryQueueClose()
+    {
+        if (stage != 0) return false;
+        stage = 1;
+        return true;
+    }
+
+    internal void MarkClosed() => stage = 2;
+}
