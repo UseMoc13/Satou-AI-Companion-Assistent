@@ -62,6 +62,12 @@ def strong_shaka_thumb_geometry(hand, raw_pattern) -> bool:
         hand[4].x - hand[2].x, hand[4].y - hand[2].y) / span
     index_separation = math.hypot(
         hand[4].x - hand[5].x, hand[4].y - hand[5].y) / span
-    # A bent pinky-only thumb does not satisfy all three constraints.
-    return (outward_projection >= 0.23 and thumb_reach >= 0.60
-            and index_separation >= 0.90)
+    # Two independent styles of genuine thumb spread:
+    # (1) distal segment points outward; or (2) foreshortened thumb IP
+    # still has an unmistakably wide tip compared with its base.
+    # Neither accepts an ordinary pinky-only curled thumb.
+    distal_spread = (outward_projection >= 0.18 and
+                     thumb_reach >= 0.56 and index_separation >= 0.86)
+    wide_spread = (index_separation >= 1.32 and
+                   thumb_reach >= 0.84 and outward_projection >= 0.04)
+    return distal_spread or wide_spread
