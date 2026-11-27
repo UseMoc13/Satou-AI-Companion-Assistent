@@ -65,6 +65,8 @@ class VoiceEngine:
         # G23.3c: owner-loop-only, unregistered, disabled by default.
         # GUI/camera transport has no path to this capability.
         from satou.voice.gesture_mic_engine_adapter_g233b import RecorderBoundMicAdapter
+        from satou.desktop_bridge.gesture_session_g233i import ManagedGestureSessionGuard
+        self._managed_gesture_session = ManagedGestureSessionGuard()
         self._gesture_mic_owner_key = object()
         self._gesture_mic_adapter = RecorderBoundMicAdapter(
             phase=lambda: self.phase.value,
@@ -1603,6 +1605,22 @@ class VoiceEngine:
         return True
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gui_gesture_session":
+            if (type(payload) is tuple and len(payload) == 2 and
+                    payload[1] is self._visual_feed and
+                    self._visual_feed is not None):
+                from satou.desktop_bridge.gesture_session_g233i import (
+                    ManagedGestureLifecycle,
+                )
+                event = payload[0]
+                if isinstance(event, ManagedGestureLifecycle):
+                    # Only the trusted managed desktop parent may announce
+                    # its process lifetime. This never enables recording.
+                    status = self._managed_gesture_session.handle(event)
+                    if status == "exit":
+                        self._gesture_mic_adapter.cancel_owned(
+                            session_id=event.session_id)
+            return True
         if action == "gesture_runtime_exit_internal":
             # Only the trusted local parent, on this owner loop, may supply
             # its per-instance key and authenticated process session ID.
