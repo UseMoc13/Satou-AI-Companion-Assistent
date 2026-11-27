@@ -1,3 +1,13 @@
+## C16-G19.2.2 — Fix Gesture Mapping dropdown tertutup Settings (2026-11-27 WIB; WINDOWS UI QA PENDING)
+
+**Latest branch:** `feature/c16-g19-2-2-mapping-dropdown-popover-fix`, parent G19.2.1. [G19.2.2 QA](C16_G1922_MAPPING_DROPDOWN_POPOVER_FIX_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G19.2.1 Windows evidence (OBSERVED):** Python gesture curated **729/729 PASS** (camera OFF, cursor_moves 0, cloud OFF); .NET desktop smoke **720 checks / 0 failures PASS** (prior missing source-link error resolved); main `dotnet build` **SUCCESS** with only existing `SettingsForm.receiveFacts` CS0649 warning; `Start-Capri-Full.cmd` voice launched F9-ready. **Owner screenshot** shows native `Aksi untuk pose` ComboBox dropdown list partially *underneath* Setting rows/window and visible beyond Settings bottom, not appearing above the content.
+
+**G19.2.2 committed fix (native popup not yet owner verified):** replace only the two Gesture Mapping pickers `Pilih pose` and `Aksi untuk pose` with Night City styled `ToolStripDropDown` hosting scrollable `ListBox`. This top-level popup avoids sibling panel clipping / z-order, and has monitor working-area positioning with open-above fallback on constrained vertical space. Mouse, keyboard Enter/Escape, selection and old draft persistence callbacks retained. Global Settings ComboBox unchanged. Added `CapriMappingPopupPlacement.Place` pure geometry and **6 smoke checks**, so new targets **726/0 smoke**, **729/729 curated**, .NET build PASS. **Do not claim dropdown visual resolution before real Windows owner screenshot.** No change to local G15 runtime, keyboard/Mic permissions, F12/STOP, camera or mapping file semantics.
+
+---
+
 ## C16-G19.2.1 — Perbaikan smoke CS0103/CS0246 missing mapping source (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-2-1-smoke-mapping-source-link-fix`, parent G19.2. [QA/handoff](C16_G1921_SMOKE_MAPPING_LINK_FIX_QA_20261127.md) · [G19.2 UI QA](C16_G192_GESTURE_MAPPING_SEPARATE_UI_QA_20261127.md).
