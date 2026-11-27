@@ -5,8 +5,9 @@ The parent Capri GUI validates its saved v1 mapping and passes a bounded
 Base64(JSON) snapshot after an explicit G15 consent. Editing Settings after
 START cannot mutate an active session.
 
-Only existing G14 mouse/cursor/scroll primitives are eligible here. Mic,
-keyboard, shell, foreground navigation and arbitrary commands stay BLOCKED.
+Only existing G14 mouse/cursor/scroll and G22.1 strictly scoped XBUTTON
+navigation primitives are eligible. Mic, keyboard, shell, arbitrary window
+control, URL operations and arbitrary commands stay BLOCKED.
 """
 from __future__ import annotations
 
@@ -40,7 +41,7 @@ ALL_ACTION_IDS = frozenset((
 SUPPORTED_RUNTIME_ACTIONS = frozenset((
     "none", "cursor_move", "pause_release", "left_click", "right_click",
     "left_hold", "right_hold", "drag", "scroll_universal", "scroll_up", "scroll_down",
-    "middle_click",
+    "middle_click", "forward", "backward",
 ))
 ROW_KEYS = frozenset((
     "PoseId", "ActionId", "Enabled", "TriggerMs", "HoldStartMs",
@@ -117,6 +118,10 @@ def _parse_row(obj) -> PoseRule | None:
             # and NOT scroll_wheel. Unsupported hold must fail before START.
             or (enabled and action == "middle_click"
                 and (not trigger or hold))
+            # G22 navigation is one-shot mouse side-button only. Never
+            # Hold or move the cursor; unknown foreground is blocked live.
+            or (enabled and action in ("forward", "backward")
+                and (not trigger or hold or move))
             # G21.2 Drag is a LEFT-DOWN + bounded pointer motion +
             # LEFT-UP. It is NEVER a Trigger click and must move cursor.
             # Disabled legacy drafts remain editable without auto-grants.
