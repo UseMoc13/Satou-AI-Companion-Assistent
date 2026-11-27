@@ -27,6 +27,9 @@ class GestureTuning:
     right_enabled: bool = False
     scroll_enabled: bool = True
     thumb_deadzone_height_percent: int = 100
+    # G19.4: 0 is explicit manual stop; safety failures still stop.
+    session_minutes: int = 10
+    preview_enabled: bool = True
 
     def __post_init__(self):
         if (type(self.speed) is not str or
@@ -43,6 +46,9 @@ class GestureTuning:
                 not (10 <= self.thumb_deadzone_percent <= 200) or
                 type(self.thumb_deadzone_height_percent) is not int or
                 not (10 <= self.thumb_deadzone_height_percent <= 200) or
+                type(self.session_minutes) is not int or
+                self.session_minutes not in (0, 5, 10, 15, 30, 60) or
+                type(self.preview_enabled) is not bool or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
@@ -58,7 +64,7 @@ class GestureTuning:
 
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
-    if (type(args) is not list or len(args) not in (10, 11) or
+    if (type(args) is not list or len(args) not in (10, 11, 12, 13) or
             args[0] != "--capri-gesture-g15"):
         return None
     try:
@@ -76,10 +82,15 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
             # Legacy G15 10-argument sessions retain 100% vertical size.
             thumb_deadzone_height_percent=(
                 int(args[10]) if args[10].isascii() and args[10].isdigit()
-                else -1) if len(args) == 11 else 100,
+                else -1) if len(args) >= 11 else 100,
+            session_minutes=(
+                int(args[11]) if args[11].isascii() and args[11].isdigit()
+                else -1) if len(args) >= 12 else 10,
+            preview_enabled=(args[12] == "1") if len(args) >= 13 else True,
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
-        ) if all(arg in ("0", "1") for arg in args[6:9]) else None
+        ) if (all(arg in ("0", "1") for arg in args[6:9]) and
+              (len(args) < 13 or args[12] in ("0", "1"))) else None
     except (ValueError, TypeError, AttributeError):
         return None
