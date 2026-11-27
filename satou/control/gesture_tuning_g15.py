@@ -23,6 +23,7 @@ class GestureTuning:
     scroll_sensitivity: int = 100
     scroll_units: int = 240
     thumb_deadzone_percent: int = 100
+    thumb_deadzone_height_percent: int = 100
     left_enabled: bool = False
     right_enabled: bool = False
     scroll_enabled: bool = True
@@ -40,6 +41,8 @@ class GestureTuning:
                 self.scroll_units not in (120, 240, 360) or
                 type(self.thumb_deadzone_percent) is not int or
                 not (60 <= self.thumb_deadzone_percent <= 140) or
+                type(self.thumb_deadzone_height_percent) is not int or
+                not (60 <= self.thumb_deadzone_height_percent <= 140) or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
@@ -55,7 +58,7 @@ class GestureTuning:
 
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
-    if (type(args) is not list or len(args) != 10 or
+    if (type(args) is not list or len(args) not in (10, 11) or
             args[0] != "--capri-gesture-g15"):
         return None
     try:
@@ -70,6 +73,10 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
                 and args[5].isdigit() else -1,
             thumb_deadzone_percent=int(args[9]) if args[9].isascii()
                 and args[9].isdigit() else -1,
+            # Legacy G15 10-argument sessions retain 100% vertical size.
+            thumb_deadzone_height_percent=(
+                int(args[10]) if args[10].isascii() and args[10].isdigit()
+                else -1) if len(args) == 11 else 100,
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
