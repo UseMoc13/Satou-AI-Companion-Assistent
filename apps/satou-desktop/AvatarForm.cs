@@ -129,7 +129,6 @@ public sealed class AvatarForm : Form
     // auto-open until recording ends; keyboard F9 keeps its old semantics.
     private bool guiMicCaptureActive;
     private bool gestureMicListening;
-    private long gestureMicBubbleSecond = -1;
     private bool guiMicBubblePending;
     private bool guiMicQuestionAccepted;
     private long guiMicIdleAt = -1;
@@ -733,13 +732,11 @@ public sealed class AvatarForm : Form
         if (!gestureMicListening || voicePhase != "recording" ||
             closing || !Visible || chatPanel?.Visible == true)
             return;
-        long seconds = Math.Max(0L, (Environment.TickCount64 -
-                            phaseStartedAt) / 1000L);
-        if (gestureMicBubbleSecond == seconds) return;
-        gestureMicBubbleSecond = seconds;
-        ShowCapriReviewBubble("Sedang Mendengar...  " +
-            (seconds / 60).ToString("00") + ":" +
-            (seconds % 60).ToString("00"));
+        // The existing Capri three-button Mic toolbar already displays
+        // the authoritative elapsed recording timer. Keep the bubble
+        // text-only, with no redundant clock or per-second refresh.
+        if (!capriReviewBubbleActive)
+            ShowCapriReviewBubble("Sedang Mendengar...");
     }
 
     private void EndCapriReviewBubble()
@@ -5003,13 +5000,11 @@ public sealed class AvatarForm : Form
                                 guiMicCaptureActive = true;
                                 guiMicBubblePending = true;
                                 guiMicQuestionAccepted = false;
-                                gestureMicBubbleSecond = -1;
                                 RefreshGestureMicListeningBubble();
                             }
                             else
                             {
                                 gestureMicListening = false;
-                                gestureMicBubbleSecond = -1;
                                 if (capriReviewBubbleActive)
                                     EndCapriReviewBubble();
                                 if (micState is "cancelled" or "failed")
@@ -5135,7 +5130,6 @@ public sealed class AvatarForm : Form
                         if (gestureMicListening)
                         {
                             gestureMicListening = false;
-                            gestureMicBubbleSecond = -1;
                             EndCapriReviewBubble();
                         }
                     }
