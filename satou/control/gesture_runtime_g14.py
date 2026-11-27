@@ -229,7 +229,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                 (now - start) * 1000 >= session_limit_ms):
                             reason = "session_limit"
                             break
+                        read_start = time.perf_counter()
                         ok, frame = cap.read()
+                        read_ms = max(
+                            0.0, (time.perf_counter() - read_start) * 1000)
                         if not ok or frame is None:
                             failed += 1
                             if failed >= MAX_FAILED_READS:
@@ -458,7 +461,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 break
                         ui_ms = max(
                             0.0, (time.perf_counter() - ui_start) * 1000)
-                        loop_metrics.record(ts, infer_ms, ui_ms)
+                        loop_metrics.record(ts, infer_ms, ui_ms, read_ms)
                         if tuning is not None and (
                                 ts - last_perf_report_ms >= 10_000):
                             last_perf_report_ms = ts
