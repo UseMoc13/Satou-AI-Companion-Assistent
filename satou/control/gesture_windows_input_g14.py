@@ -153,6 +153,16 @@ class GestureWindowsCursor(FingerWindowsCursor):
     def click_right(self) -> bool:
         return self._single_click(0x0008, 0x0010)
 
+    def click_middle(self) -> bool:
+        """Press and release the physical wheel button (NOT wheel scroll).
+
+        Win32 MOUSEEVENTF_MIDDLEDOWN=0x0020, MIDDLEUP=0x0040.
+        Uses the same partial-SendInput UP-only recovery as other clicks.
+        F12, physical middle-button takeover and consent are checked by
+        the mapped gate before this method is ever called.
+        """
+        return self._single_click(0x0020, 0x0040)
+
     def scroll_wheel(self, direction: str) -> bool:
         """One bounded Windows wheel tick, vertical or horizontal.
 
