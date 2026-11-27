@@ -167,7 +167,7 @@ class G222RateControlsTests(unittest.TestCase):
         self.assertEqual(result.reason, "mapped_requires_new_neutral")
         self.assertEqual(self.cursor.left_clicks, 1)
         self.assertEqual(self.gate.rate_status(280, "shaka"),
-                         "CLICK DONE · OPEN PALM")
+                         "CLICK DONE | OPEN PALM")
 
     def test_actual_quota_blocks_fresh_click_not_just_pose_detection(self):
         self.gate = self.make_gate(seconds=5, clicks=6)
