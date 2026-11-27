@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import unittest
 
+from satou.desktop_bridge.voice_feed import validate_gui_voice_control
+
 from satou.voice.gesture_mic_protocol_g231 import (
     GestureMicOwnerLedger, GestureMicLease,
     validate_gesture_mic_request,
@@ -127,6 +129,9 @@ class G231OwnerProtocolTests(unittest.TestCase):
         for action in ("toggle", "record", "tool", "start\nend", "", False):
             self.assertIsNone(validate_gesture_mic_request(
                 packet(action=action)))
+        # A future Mic protocol must never be accepted as the existing
+        # toolbar's generic toggle, even before wiring owner-scoped IPC.
+        self.assertIsNone(validate_gui_voice_control(packet()))
         obj = json.loads(packet())
         obj["payload"]["transcript"] = "private sentence"
         self.assertIsNone(validate_gesture_mic_request(json.dumps(obj)))
