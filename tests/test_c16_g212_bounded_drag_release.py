@@ -264,6 +264,8 @@ class G212DragTests(unittest.TestCase):
         for ms in (12300, 12500, 12700):
             result = self.step("shaka", ms)
         self.assertEqual(result.reason, "mapped_drag_rate_limit")
+        self.assertTrue(self.gate.rate_status(12700).startswith(
+            "DRAG RATE 4/30s wait "))
         self.assertEqual(self.cursor.downs, MAX_DRAGS)
         self.step("shaka", 33000)
         self.assertEqual(self.cursor.downs, MAX_DRAGS)
