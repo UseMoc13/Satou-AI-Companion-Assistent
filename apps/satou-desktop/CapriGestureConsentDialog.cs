@@ -29,7 +29,7 @@ internal static class CapriGestureConsentPolicy
                "\nPreview     " + preview +
                "\nMouse       Kontrol desktop selama sesi aktif" +
                "\nMIC         " + mic +
-               "\nHentikan   F12 / STOP membatalkan mic gesture";
+               "\nHentikan   F12 atau STOP / RELEASE";
     }
 }
 
