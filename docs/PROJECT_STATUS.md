@@ -1,3 +1,17 @@
+## C16-G19.3b — Satu Gesture Mapping aktif, tanpa draft/opt-in ganda (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current branch:** `feature/c16-g19-3b-single-active-mapping-no-draft` (parent G19.3a). [QA/handoff](C16_G193B_SINGLE_ACTIVE_MAPPING_NO_DRAFT_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G19.3a actual Windows:** 27/27 focused mapping Python PASS, **756/756 curated Python PASS**, **753 checks/0 failures desktop smoke PASS**, .NET desktop build SUCCESS (only historical CS0649), Capri Voice F9-ready. **Owner still reports custom gesture mapping not applied during real camera use** and requested removing `SIMPAN DRAFT`. Owner logs did NOT include actual gesture state/recognized pose/session branch, so root cause beyond the visible UI design cannot yet be proven.
+
+**Confirmed conflict in UI flow:** Mapping page simultaneously exposed `SIMPAN MAPPING AKTIF G15` (three fixed old toggles), `SIMPAN DRAFT G19` (new per-pose editor), and a default-OFF `Aktifkan G19.3` checkbox. Saving new pose mapping with that checkbox OFF caused Start to use old G15 instead, even though all offline tests passed.
+
+**G19.3b fix:** remove old G15 duplicate mapping controls, draft heading/button, and separate G19 runtime checkbox from Mapping page; leave one **SIMPAN MAPPING** button for per-pose action, Trigger, Hold and timing. New `TryBuildMappingSnapshot` sends any valid *existing* saved mapping on next manually consented G15 Start even when its old schema-v1 `RuntimeEnabled=false`. If no mapping file exists, legacy G15 fallback remains; corrupt file or enabled unsupported action blocks Start before camera. No automatic camera/OS input on save or app launch; F12/Stop, open-palm release, bounds and safety remain intact. Mapped preview now shows **recognized pose => configured action** so native issues can be distinguished from configuration not loading. Local user's saved JSON is neither deleted nor reset; G15 tuning is preserved.
+
+**Targets G19.3b, NOT yet Windows-tested:** focused Python 27/27, curated Python **756/756**, desktop smoke **758 checks/0 failures** (753 +5), .NET build PASS; native camera/gesture acceptance pending. [Manual test and exact commands](C16_G193B_SINGLE_ACTIVE_MAPPING_NO_DRAFT_QA_20261127.md). Never assume offline passes prove physical clicks or recognition accuracy.
+
+---
+
 ## C16-G19.3a — Opt-in runtime Gesture Mapping mouse/scroll (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current branch:** `feature/c16-g19-3a-mapping-runtime-optin-mouse`, from verified G19.2.5. [G19.3a QA](C16_G193A_RUNTIME_MAPPING_MOUSE_OPTIN_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
