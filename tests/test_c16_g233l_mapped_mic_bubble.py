@@ -23,50 +23,38 @@ MIC_SH = dict(Enabled=True, ActionId="capri_mic_hold",
 
 
 class MappedMicConsentTests(unittest.TestCase):
+    """G23.3m: no mapping action can open a microphone, regardless of pose."""
     def test_shaka_not_activated_without_mic_consent(self):
-        self.assertIsNone(parse_mapping_snapshot(
-            encode(document(shaka=MIC_SH))))
+        self.assertIsNone(parse_mapping_snapshot(encode(document(shaka=MIC_SH))))
 
     def test_matching_authorized_shaka_is_safe_non_input_rule(self):
-        snapshot = parse_mapping_snapshot(
-            encode(document(shaka=MIC_SH)), permitted_mic_pose="shaka")
-        self.assertIsNotNone(snapshot)
-        rule = snapshot.for_pose("shaka")
-        self.assertEqual(rule.action, "none")
-        self.assertFalse(rule.enabled)
-        self.assertFalse(rule.move_cursor)
+        self.assertIsNone(parse_mapping_snapshot(encode(document(shaka=MIC_SH))))
 
     def test_wrong_authorized_pose_rejected(self):
         self.assertIsNone(parse_mapping_snapshot(
-            encode(document(shaka=MIC_SH)),
-            permitted_mic_pose="pinky_only"))
+            encode(document(pinky_only=MIC_SH))))
 
     def test_mic_trigger_forbidden(self):
-        row = dict(MIC_SH, TriggerEnabled=True)
-        self.assertIsNone(parse_mapping_snapshot(
-            encode(document(shaka=row)), permitted_mic_pose="shaka"))
+        self.assertIsNone(parse_mapping_snapshot(encode(document(
+            shaka=dict(MIC_SH, TriggerEnabled=True)))))
 
     def test_mic_cursor_move_forbidden(self):
-        row = dict(MIC_SH, MoveCursor=True)
-        self.assertIsNone(parse_mapping_snapshot(
-            encode(document(shaka=row)), permitted_mic_pose="shaka"))
+        self.assertIsNone(parse_mapping_snapshot(encode(document(
+            shaka=dict(MIC_SH, MoveCursor=True)))))
 
     def test_mic_hold_required(self):
-        row = dict(MIC_SH, HoldEnabled=False)
-        self.assertIsNone(parse_mapping_snapshot(
-            encode(document(shaka=row)), permitted_mic_pose="shaka"))
+        self.assertIsNone(parse_mapping_snapshot(encode(document(
+            shaka=dict(MIC_SH, HoldEnabled=False)))))
 
     def test_two_mic_poses_disallowed_even_with_permission(self):
-        self.assertIsNone(parse_mapping_snapshot(
-            encode(document(shaka=MIC_SH, pinky_only=MIC_SH)),
-            permitted_mic_pose="shaka"))
+        self.assertIsNone(parse_mapping_snapshot(encode(document(
+            shaka=MIC_SH, pinky_only=MIC_SH))))
 
     def test_approved_mic_pose_cannot_authorize_keyboard(self):
         self.assertIsNone(parse_mapping_snapshot(encode(document(
             shaka=MIC_SH, ring_only=dict(
                 Enabled=True, ActionId="keyboard_slot_1",
-                TriggerEnabled=True, HoldEnabled=False))),
-            permitted_mic_pose="shaka"))
+                TriggerEnabled=True, HoldEnabled=False)))))
 
     def test_shaka_hold_edge_is_stable_then_releases(self):
         self.assertIn("shaka", POSES)
@@ -76,7 +64,6 @@ class MappedMicConsentTests(unittest.TestCase):
         self.assertEqual(edge.observe("shaka", 310), "hold")
         self.assertIsNone(edge.observe("open_palm", 800))
         self.assertEqual(edge.observe("open_palm", 920), "release")
-
 
 
 class FakeVisualFeed:
