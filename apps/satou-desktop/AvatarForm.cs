@@ -390,7 +390,8 @@ public sealed class AvatarForm : Form
         chatPanel = new ChatPanel(OpenSettingsPanel, SendTypedChat, root, characterName,
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
-            SendToolRequest, SendToolDecision);
+            SendToolRequest, SendToolDecision,
+            OpenCapriGestureControlFromPalette);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
         capriHoverTimer.Tick += (_, _) => TickCapriHover();
@@ -3890,6 +3891,16 @@ public sealed class AvatarForm : Form
             default:
                 return false;
         }
+    }
+
+    // G20 local slash item. Camera still OFF until modal typed consent.
+    // This route is deliberately not exposed as an LLM/tool action.
+    private void OpenCapriGestureControlFromPalette()
+    {
+        if (closing || packId != "capri-desktop" ||
+            characterName != "Capri") return;
+        ShowSettingsPanel();
+        settingsPanel?.ShowGestureControlPage();
     }
 
     private void OpenSettingsPanel()
