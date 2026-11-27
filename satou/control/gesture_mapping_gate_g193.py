@@ -12,7 +12,7 @@ from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_pose_catalog_g18 import recognize_pose
 from satou.control.gesture_three_modes_g14 import (
     ThreeGestureGate, _safe_point, MAX_SESSION_MS, MAX_FRAME_GAP_MS,
-    MAX_ACTIONS, MAX_DRAGS, MAX_HOLD_MS, ACTION_COOLDOWN_MS,
+    MAX_ACTIONS, MAX_DRAGS, MAX_HOLD_MS,
     NEUTRAL_DWELL_MS, HOVER_SETTLE_MS,
     SCROLL_MAX_PER_SESSION, SCROLL_MAX_CONTINUOUS_MS,
 )
@@ -29,6 +29,10 @@ from satou.control.gesture_mouse_dispatch_g211 import (
 # F12/Stop, physical takeover and 10min session expiration remain intact.
 BUTTON_WINDOW_MS = 30_000
 SCROLL_WINDOW_MS = 60_000
+# One non-action classifier blip may interrupt a PRE-ACTION pose. Never
+# bridge no-hand/open-palm, another enabled action, or an active mouse DOWN.
+# This is not a new permission or a debounce on release.
+PRE_ACTION_BLIP_MS = 100
 
 _BUTTON_ACTIONS = frozenset((
     "left_click", "right_click", "left_hold", "right_hold",
@@ -57,6 +61,8 @@ class MappedGestureGate(ThreeGestureGate):
         self.pose = "neutral_none"
         self._trigger_fired = False
         self._hold_lockout = False
+        self._last_confirmed_pose_ts = None
+        self._blip_used = False
         self._button_budget = SlidingActionBudget(
             limit=MAX_ACTIONS, window_ms=BUTTON_WINDOW_MS)
         # G21.2: bound drag starts separately (4 per rolling 30s);
@@ -95,6 +101,8 @@ class MappedGestureGate(ThreeGestureGate):
             return "drag_release_failed"
         self.pose = pose
         self.pose_since = ts
+        self._last_confirmed_pose_ts = ts
+        self._blip_used = False
         self._trigger_fired = False
         self._hold_lockout = False
         self.action_done = False
@@ -115,6 +123,8 @@ class MappedGestureGate(ThreeGestureGate):
         self.pose = pose
         self.pose_since = None
         self.pose_authorized = False
+        self._last_confirmed_pose_ts = None
+        self._blip_used = False
         self._reset_motion()
         self._reset_scroll()
         self._trigger_fired = False
@@ -198,6 +208,8 @@ class MappedGestureGate(ThreeGestureGate):
                 if not self._release():
                     return self._halt("drag_release_failed")
                 self.pose = "neutral_none"
+                self._last_confirmed_pose_ts = None
+                self._blip_used = False
                 self.ready = False
                 self.pose_authorized = False
                 self.neutral_since = None
@@ -225,6 +237,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self.pose = pose
                 self.ready = False
                 self.pose_authorized = False
+                self._last_confirmed_pose_ts = None
+                self._blip_used = False
                 self.neutral_since = None
                 self._reset_motion()
                 self._reset_scroll()
@@ -237,6 +251,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self.pose = pose
                 self.pose_authorized = False
                 self.pose_since = None
+                self._last_confirmed_pose_ts = None
+                self._blip_used = False
                 self._reset_scroll()
                 self._trigger_fired = False
                 if old_pose != pose:
@@ -253,6 +269,28 @@ class MappedGestureGate(ThreeGestureGate):
                         return self._halt(problem)
                 return self._result("moving", "mapped_cursor_only")
 
+            # C16-G21.4: a raw candidate can be visible on screen while
+            # one imperfect finger frame breaks continuous action dwell.
+            # Ignore at most ONE short non-action blip before an input has
+            # fired, with NO input on the blip frame. Never bridge a switch
+            # to an enabled button/scroll action, hand loss, Open Palm, or
+            # an already-pressed mouse button (which must release at once).
+            if (self.pose != pose and self.pose_authorized
+                    and self.hold_button is None
+                    and not self._trigger_fired
+                    and not self._blip_used
+                    and self._last_confirmed_pose_ts is not None
+                    and 0 < timestamp_ms - self._last_confirmed_pose_ts
+                    <= PRE_ACTION_BLIP_MS):
+                current_rule = self.mapping.for_pose(self.pose)
+                if (current_rule is not None and current_rule.enabled
+                        and current_rule.action in _BUTTON_ACTIONS
+                        and (not rule.enabled or rule.action in (
+                            "none", "cursor_move"))):
+                    self._blip_used = True
+                    return self._result("waiting", "mapped_pose_blip_guard")
+            if self.pose == pose:
+                self._last_confirmed_pose_ts = timestamp_ms
             if self.pose != pose:
                 problem = self._enter(pose, timestamp_ms, palm)
                 if problem:
@@ -263,7 +301,7 @@ class MappedGestureGate(ThreeGestureGate):
             if not self.pose_authorized or self.pose_since is None:
                 return self._result("paused", "mapped_requires_neutral")
             age = timestamp_ms - self.pose_since
-            if age < 150:
+            if age < 20:
                 return self._result("waiting", "mapped_pose_dwell")
 
             if rule.action in _SCROLL_ACTIONS:
@@ -343,7 +381,7 @@ class MappedGestureGate(ThreeGestureGate):
                 # This prevents a delayed CLICK while the same pose is held.
                 self.pose_authorized = False
                 return self._result("paused", "mapped_action_rate_limit")
-            cool = max(rule.cooldown_ms, ACTION_COOLDOWN_MS)
+            cool = rule.cooldown_ms  # Mapped mode honors 200ms+ user cooldown; budget remains
             if (self.last_action_ts is not None and
                     timestamp_ms - self.last_action_ts < cool):
                 return self._result("waiting", "mapped_cooldown")
