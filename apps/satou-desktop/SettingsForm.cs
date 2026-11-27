@@ -1989,6 +1989,8 @@ internal sealed class SettingsForm : Form
         private readonly Color border;
         private readonly Color selection;
         private ToolStripDropDown? activePopup;
+        private Action<ToolStripDropDownCloseReason>? requestActiveClose;
+        private readonly System.Threading.SynchronizationContext? popupUiContext;
         private int selectedIndex;
 
         internal event EventHandler? SelectedIndexChanged;
@@ -2017,6 +2019,9 @@ internal sealed class SettingsForm : Form
                 initial < 0 || initial >= items.Length)
                 throw new ArgumentException("Mapping choices must be nonempty.");
             options = (string[])items.Clone();
+            // Capture the WinForms UI context before any popup may outlive
+            // its Settings picker during a close/Dispose operation.
+            popupUiContext = System.Threading.SynchronizationContext.Current;
             selectedIndex = initial;
             surface = theme.Surface;
             foreground = theme.Foreground;
@@ -2037,14 +2042,25 @@ internal sealed class SettingsForm : Form
             Cursor = Cursors.Hand;
         }
 
+        private void PostPopupWork(Action action)
+        {
+            // Always defer native Close/Dispose until AFTER the current
+            // WM_MOUSEUP / ToolStripManager.ModalMenuFilter message finishes.
+            // A captured UI context still works when Settings is disposing.
+            if (popupUiContext is { } context)
+                context.Post(static state => ((Action)state!).Invoke(), action);
+            else if (!IsDisposed && IsHandleCreated)
+                BeginInvoke(action);
+        }
+
         protected override void OnClick(EventArgs e)
         {
             base.OnClick(e);
             if (IsDisposed || !Enabled || FindForm() is null) return;
-            // One top-level popup per picker; never accumulate orphan menus
-            // during long Settings editing sessions.
-            if (activePopup is { IsDisposed: false } previous) {
-                previous.Close();
+            // A click on an already open picker requests close NEXT turn,
+            // never synchronously from WinForms' mouse/modal menu filter.
+            if (activePopup is { IsDisposed: false }) {
+                requestActiveClose?.Invoke(ToolStripDropDownCloseReason.AppClicked);
                 return;
             }
 
@@ -2106,18 +2122,36 @@ internal sealed class SettingsForm : Form
                 AutoClose = true
             };
             popup.Items.Add(host);
+            var closeGate = new CapriMappingPopupCloseGate();
+
+            void RequestClose(ToolStripDropDownCloseReason reason)
+            {
+                if (popup.IsDisposed || !popup.Visible ||
+                    !closeGate.TryQueueClose()) return;
+                PostPopupWork(() => {
+                    if (!popup.IsDisposed && popup.Visible && !closeGate.IsClosed)
+                        popup.Close(reason);
+                });
+            }
+
             activePopup = popup;
+            requestActiveClose = RequestClose;
+
             void CommitSelected()
             {
-                if (list.SelectedIndex < 0) return;
+                if (IsDisposed || list.IsDisposed || popup.IsDisposed ||
+                    closeGate.IsClosed || list.SelectedIndex < 0) return;
                 SelectedIndex = list.SelectedIndex;
-                popup.Close(ToolStripDropDownCloseReason.ItemClicked);
+                // Selection callbacks can change Settings focus/layout;
+                // the dropdown might have auto-closed already.
+                RequestClose(ToolStripDropDownCloseReason.ItemClicked);
             }
             list.MouseUp += (_, args) => {
-                if (args.Button != MouseButtons.Left ||
-                    list.IndexFromPoint(args.Location) < 0)
-                    return;
-                list.SelectedIndex = list.IndexFromPoint(args.Location);
+                if (args.Button != MouseButtons.Left || list.IsDisposed ||
+                    popup.IsDisposed || closeGate.IsClosed) return;
+                int chosen = list.IndexFromPoint(args.Location);
+                if (chosen < 0) return;
+                list.SelectedIndex = chosen;
                 CommitSelected();
             };
             list.KeyDown += (_, args) => {
@@ -2127,14 +2161,23 @@ internal sealed class SettingsForm : Form
                     args.SuppressKeyPress = true;
                 }
                 else if (args.KeyCode == Keys.Escape) {
-                    popup.Close(ToolStripDropDownCloseReason.Keyboard);
+                    RequestClose(ToolStripDropDownCloseReason.Keyboard);
                     args.Handled = true;
                     args.SuppressKeyPress = true;
                 }
             };
             popup.Closed += (_, _) => {
-                if (ReferenceEquals(activePopup, popup)) activePopup = null;
-                if (!popup.IsDisposed) popup.Dispose();
+                closeGate.MarkClosed();
+                if (ReferenceEquals(activePopup, popup)) {
+                    activePopup = null;
+                    requestActiveClose = null;
+                }
+                // NEVER Dispose synchronously in Closed: WinForms still
+                // refers to its HWND inside ModalMenuFilter.SetVisibleCore.
+                // This exact re-entrant disposal caused ObjectDisposedException.
+                PostPopupWork(() => {
+                    if (!popup.IsDisposed) popup.Dispose();
+                });
             };
             // Show as owner-related TOP-LEVEL popup at clamped screen
             // coordinates. It can open above when the screen is short.
@@ -2144,9 +2187,20 @@ internal sealed class SettingsForm : Form
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && activePopup is { IsDisposed: false } popup) {
+            if (disposing) {
+                var popup = activePopup;
                 activePopup = null;
-                popup.Dispose();
+                requestActiveClose = null;
+                if (popup is { IsDisposed: false })
+                    PostPopupWork(() => {
+                        if (popup.IsDisposed) return;
+                        if (popup.Visible)
+                            popup.Close(ToolStripDropDownCloseReason.CloseCalled);
+                        else
+                            PostPopupWork(() => {
+                                if (!popup.IsDisposed) popup.Dispose();
+                            });
+                    });
             }
             base.Dispose(disposing);
         }
