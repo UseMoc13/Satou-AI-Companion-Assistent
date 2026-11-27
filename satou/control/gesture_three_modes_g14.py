@@ -320,6 +320,12 @@ class ThreeGestureGate:
         self.last_motion_sample_ts = timestamp_ms
         dt = max(8, min(140, dt))
         alpha = min(0.97, 1.0 - (1.0 - base_alpha) ** (dt / 33.333))
+        # G19.5: long/intermittent camera frames must not amplify tiny,
+        # alternating hand-landmark noise into visible Windows cursor jumps.
+        # Real larger motions still benefit from frame-time compensation;
+        # this cap has no growing cache, frame history or unbounded state.
+        noise_alpha_cap = min(0.97, 0.45 + max(0.0, speed - 0.003) * 65.0)
+        alpha = min(alpha, noise_alpha_cap)
         smooth = (last[0] + alpha * (current[0] - last[0]),
                   last[1] + alpha * (current[1] - last[1]))
         self.filtered_point = smooth
