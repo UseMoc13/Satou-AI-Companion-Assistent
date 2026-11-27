@@ -19,9 +19,11 @@ internal sealed record CapriGesturePreferences(
     int ThumbDeadzoneHeightPercent = 100,
     int SessionMinutes = 10,
     bool PreviewEnabled = true,
-    int CursorLandmark = 8)
+    int CursorLandmark = 8,
+    int ActionRateWindowSeconds = 10)
 {
     internal static readonly int[] CursorLandmarkChoices = { 8, 6, 5, 9 };
+    internal static readonly int[] ActionRateWindowChoices = { 10, 15, 30 };
     internal static CapriGesturePreferences Default { get; } = new();
 
     internal bool Valid =>
@@ -33,7 +35,8 @@ internal sealed record CapriGesturePreferences(
         ThumbDeadzonePercent is >= 10 and <= 200 &&
         ThumbDeadzoneHeightPercent is >= 10 and <= 200 &&
         SessionMinutes is (0 or 5 or 10 or 15 or 30 or 60) &&
-        CursorLandmark is (8 or 6 or 5 or 9);
+        CursorLandmark is (8 or 6 or 5 or 9) &&
+        ActionRateWindowSeconds is (10 or 15 or 30);
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar",
@@ -77,6 +80,11 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(CursorLandmark), out _))
                 value = value with { CursorLandmark = 8 };
+            // G22.2: old JSON never had the action-window field. Default
+            // to responsive 10s IN MEMORY; do not rewrite on Load.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(ActionRateWindowSeconds), out _))
+                value = value with { ActionRateWindowSeconds = 10 };
             return value?.Valid == true ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
