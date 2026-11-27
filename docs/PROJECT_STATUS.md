@@ -1,3 +1,15 @@
+## C16-G17.5 — Actual HandLandmarker model preflight (2026-11-27 WIB; CODE COMMITTED / WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-5-landmarker-preflight`, parent G17.4, preserving G16 Night City Chat/Mic/avatar, manual G15 consent and F12. [QA G17.5](C16_G175_LANDMARKER_PREFLIGHT_QA_20261127.md), [living tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**G17.4 actual Windows proof:** focused **9/9 PASS**, curated offline **655/655 PASS**, camera OFF, cursor moves zero, cloud OFF. Actual gesture venv combined imports all succeeded: `isolated_pair=ready`, `normal_pair=ready`, `runtime_pair=ready` (all `last_stage=mediapipe_ready`). These tests did **not** initialize the MediaPipe HandLandmarker task, open a webcam, or arm the cursor; **native gesture remains BLOCKED**, and no current G17.4 live startup stage was supplied. Previous 671 desktop smoke PASS was observed at G17.3, not newly in the G17.4 log.
+
+**G17.5 implementation:** a restricted `gesture_landmarker_preflight_g175 --offline-landmarker` probe uses the local `workspace/models/hand_landmarker.task` model with the **same** MediaPipe VIDEO/num_hands=2 task graph as the gesture runtime in a 60s-bounded diagnostic child. Fixed `result` and `last_stage` report model validation, OpenCV/MediaPipe import, task initialization/close without camera, mouse, mic, cloud or unrelated file content. This child may safely be terminated on diagnostic timeout because it never acquires a desktop-input lease or opens VideoCapture; **do not apply forced termination to live gesture child**. New **9 fake-only tests**, curated G17.5 target **664**, desktop smoke target remains **671**. **Owner Windows G17.5 test execution PENDING; no PASS claimed yet.**
+
+Next: run [G17.5 owner commands](C16_G175_LANDMARKER_PREFLIGHT_QA_20261127.md) using gesture Python venv. If model preflight times out or fails, do not initiate real camera gesture. If it succeeds with Capri stopped, repeat once with Capri Voice F9 ready but gesture OFF to isolate resource contention; only then test native startup with explicit consent. Groq-vs-legacy `gemma3:4b` remains a separate model routing discrepancy. G18–G25 custom poses, Night City preview settings and `Mulai Gesture` consent not implemented.
+
+---
+
 ## C16-G17.4 — Combined-import startup isolation (2026-11-27 WIB; CODE COMMITTED, WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g17-4-startup-import-matrix`, base `feature/c16-g17-3-import-hang-diagnostics`. [G17.4 QA](C16_G174_GESTURE_IMPORT_MATRIX_QA_20261127.md), [durable progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
