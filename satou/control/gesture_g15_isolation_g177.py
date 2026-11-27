@@ -56,11 +56,6 @@ def run_profile(profile: str, *, importer=None, lock_run=None,
         _phase("stop_listener_started")
 
     model = Path.cwd() / MODEL_RELATIVE
-    _phase("model_checking")
-    if not check(model):
-        _phase("model_invalid")
-        return 3
-    _phase("model_valid")
 
     def import_under_g15_lease() -> int:
         owner = ExclusiveControl()
@@ -70,6 +65,13 @@ def run_profile(profile: str, *, importer=None, lock_run=None,
             if stop_event.is_set():
                 _phase("stop_requested")
                 return 5
+            # The real G15 checks the model *after* obtaining its input
+            # lock and control lease; preserve that order in this probe.
+            _phase("model_checking")
+            if not check(model):
+                _phase("model_invalid")
+                return 3
+            _phase("model_valid")
             try:
                 _phase("opencv_loading")
                 load("cv2")
