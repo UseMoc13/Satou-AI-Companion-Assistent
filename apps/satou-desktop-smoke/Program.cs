@@ -4481,6 +4481,102 @@ try
            CapriGestureMappingPreferences.ActionIds.Length ==
                CapriGestureMappingPreferences.ActionNames.Length,
         "G21.3 expanded emoji pose catalog initializes with 17 safe rows");
+    // G21.3: no live WinForms, no native gesture session, no user files.
+    // Verify canonical emoji labels, exact legacy ID order and safe
+    // in-memory expansion of older schema-v1 13-row files.
+    Verify(CapriGestureMappingPreferences.PoseIds.Length == 17 &&
+           CapriGestureMappingPreferences.PoseNames.Length == 17 &&
+           CapriGestureMappingPreferences.LegacyPoseIds.Length == 13 &&
+           CapriGestureMappingPreferences.AddedPoseIds.Length == 4 &&
+           CapriGestureMappingPreferences.LegacyPoseIds.SequenceEqual(
+               CapriGestureMappingPreferences.PoseIds.Take(13)),
+        "G21.3 canonical 17 pose IDs preserve all original 13 array indices");
+    Verify(CapriGestureMappingPreferences.PoseNames.All(
+               name => !string.IsNullOrEmpty(name) && name[0] > 127) &&
+           CapriGestureMappingPreferences.PoseNames[13].Contains("Jari tengah") &&
+           CapriGestureMappingPreferences.PoseNames[14].Contains("Jari kelingking") &&
+           CapriGestureMappingPreferences.PoseNames[15].Contains(
+               "Jempol + telunjuk + tengah") &&
+           CapriGestureMappingPreferences.PoseNames[16].Contains(
+               "Telunjuk + tengah + manis"),
+        "G21.3 all Settings pose labels have emoji with exact new finger names");
+    Verify(CapriGestureMappingPreferences.AddedPoseIds.All(
+               id => mappingDefaults.Poses.Any(
+                   p => p.PoseId == id && p.ActionId == "none" &&
+                        !p.Enabled && !p.MoveCursor)),
+        "G21.3 newly introduced poses default OFF with no OS action");
+
+    var g213Root = Path.Combine(root, "g213-legacy-profile");
+    var g213File = CapriGestureMappingPreferences.PathFor(g213Root);
+    Directory.CreateDirectory(Path.GetDirectoryName(g213File)!);
+    var g213Legacy = mappingDefaults with {
+        RuntimeEnabled = true,
+        Poses = mappingDefaults.Poses.Take(13).Select(p =>
+            p.PoseId == "shaka"
+                ? p with {
+                    Enabled = true, ActionId = "left_click",
+                    TriggerMs = 650, CooldownMs = 700
+                }
+                : p).ToList()
+    };
+    var g213Raw = System.Text.Json.JsonSerializer.Serialize(g213Legacy);
+    File.WriteAllText(g213File, g213Raw);
+    bool g213OldLoaded = CapriGestureMappingPreferences.TryLoad(
+        g213Root, out var g213Expanded);
+    Verify(g213OldLoaded && g213Expanded.Valid &&
+           g213Expanded.SchemaVersion == 1 && g213Expanded.RuntimeEnabled &&
+           g213Expanded.Poses.Count == 17 &&
+           g213Expanded.Poses.Find(p => p.PoseId == "shaka") is {
+               Enabled: true, ActionId: "left_click",
+               TriggerMs: 650, CooldownMs: 700 },
+        "G21.3 exact prior 13-row v1 mapping loads with old actions/timings intact");
+    Verify(g213OldLoaded &&
+           CapriGestureMappingPreferences.AddedPoseIds.All(
+               id => g213Expanded.Poses.Any(p =>
+                   p.PoseId == id && !p.Enabled &&
+                   p.ActionId == "none" && !p.MoveCursor)) &&
+           File.ReadAllText(g213File) == g213Raw,
+        "G21.3 legacy Load expands in memory without writing source file");
+    bool g213SnapshotOK = CapriGestureProcess.TryBuildMappingSnapshot(
+        g213Root, out var g213Encoded, out var g213Error);
+    bool g213SeventeenInSnapshot = false;
+    if (g213SnapshotOK && g213Encoded is not null) {
+        using var g213Doc = System.Text.Json.JsonDocument.Parse(
+            Convert.FromBase64String(g213Encoded));
+        g213SeventeenInSnapshot =
+            g213Doc.RootElement.GetProperty("Poses").GetArrayLength() == 17 &&
+            g213Doc.RootElement.GetProperty("RuntimeEnabled").GetBoolean();
+    }
+    Verify(g213SnapshotOK && g213Error.Length == 0 &&
+           g213SeventeenInSnapshot &&
+           File.ReadAllText(g213File) == g213Raw,
+        "G21.3 next approved Start gets 17-row snapshot, old file remains untouched");
+    Verify(CapriGestureMappingPreferences.Save(g213Root, g213Expanded) &&
+           CapriGestureMappingPreferences.TryLoad(
+               g213Root, out var g213Reloaded) &&
+           g213Reloaded.Valid && g213Reloaded.Poses.Count == 17 &&
+           g213Reloaded.Poses.Find(p => p.PoseId == "shaka") is {
+               Enabled: true, ActionId: "left_click",
+               TriggerMs: 650, CooldownMs: 700 },
+        "G21.3 explicit Save persists 17-row v1 while preserving old mapped pose");
+    var g213Truncated = g213Legacy with {
+        Poses = g213Legacy.Poses.Take(12).ToList()
+    };
+    File.WriteAllText(g213File,
+        System.Text.Json.JsonSerializer.Serialize(g213Truncated));
+    bool g213RejectTruncated =
+        !CapriGestureMappingPreferences.TryLoad(g213Root, out _);
+    var g213BadSubset = g213Legacy with {
+        Poses = g213Legacy.Poses.Take(12).Concat(
+            new[] { new CapriGesturePoseMapping("middle_only") }).ToList()
+    };
+    File.WriteAllText(g213File,
+        System.Text.Json.JsonSerializer.Serialize(g213BadSubset));
+    bool g213RejectSubset =
+        !CapriGestureMappingPreferences.TryLoad(g213Root, out _);
+    Verify(g213RejectTruncated && g213RejectSubset,
+        "G21.3 missing old pose / wrong 13-row subset rejects before camera");
+
     var mapNoHand = mappingDefaults.Poses.Find(p => p.PoseId == "neutral_none")!;
     var mapOpenPalm = mappingDefaults.Poses.Find(p => p.PoseId == "open_palm")!;
     var mapFist = mappingDefaults.Poses.Find(p => p.PoseId == "fist")!;
