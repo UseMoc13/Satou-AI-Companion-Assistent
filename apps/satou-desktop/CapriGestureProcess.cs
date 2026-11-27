@@ -221,6 +221,9 @@ internal sealed class CapriGestureProcess
                 psi.ArgumentList.Add(preferences.SessionMinutes.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
                 psi.ArgumentList.Add(preferences.PreviewEnabled ? "1" : "0");
+                // G21.5: session-frozen allowlisted cursor anchor.
+                psi.ArgumentList.Add(preferences.CursorLandmark.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
                 if (mappedSnapshot != null)
                 {
                     psi.ArgumentList.Add("--mapping-g193");
