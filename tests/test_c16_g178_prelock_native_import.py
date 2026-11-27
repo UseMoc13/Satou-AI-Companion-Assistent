@@ -183,7 +183,9 @@ class G178PrelockNativeImportTests(unittest.TestCase):
              patch("sys.stdin", io.StringIO("STOP GESTURE G15\n")), \
              redirect_stdout(output):
             self.assertEqual(main(params()), 0)
-        self.assertEqual(events, ["preload", "event"])
+        # Python Thread itself creates an Event; only the ordering matters.
+        self.assertEqual(events[0], "preload")
+        self.assertIn("event", events[1:])
 
 
 if __name__ == "__main__":
