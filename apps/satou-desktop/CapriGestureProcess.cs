@@ -127,10 +127,10 @@ internal sealed class CapriGestureProcess
     // No image/hand contents, command args, paths or arbitrary stdout.
     internal static string? ParsePerformanceStatus(string line)
     {
-        if (line == null || line.Length > 110) return null;
+        if (line == null || line.Length > 140) return null;
         var match = System.Text.RegularExpressions.Regex.Match(
             line,
-            @"\A\[C16-G194\] perf fps=(\d{1,3}) infer_ms=(\d{1,3}) preview_ms=(\d{1,3}) mode=(shown|minimized|hidden)(?: read_ms=(\d{1,3}) read_peak_ms=(\d{1,3}))?\z");
+            @"\A\[C16-G194\] perf fps=(\d{1,3}) infer_ms=(\d{1,3}) preview_ms=(\d{1,3}) mode=(shown|minimized|hidden)(?: read_ms=(\d{1,3}) read_peak_ms=(\d{1,3}))?(?: drops=(\d{1,6}))?\z");
         if (!match.Success ||
             !int.TryParse(match.Groups[1].Value, out int fps) ||
             !int.TryParse(match.Groups[2].Value, out int inference) ||
@@ -144,12 +144,19 @@ internal sealed class CapriGestureProcess
              !int.TryParse(match.Groups[6].Value, out readPeak) ||
              readMs > 999 || readPeak > 999 || readMs > readPeak))
             return null;
+        bool hasDrops = match.Groups[7].Success;
+        int drops = 0;
+        if (hasDrops && (!hasRead ||
+                         !int.TryParse(match.Groups[7].Value, out drops) ||
+                         drops > 999999))
+            return null;
         return " · FPS " + fps +
                " · Infer " + inference + "ms" +
                " · Preview " + preview + "ms" +
                " (" + match.Groups[4].Value + ")" +
                (hasRead ? " · Kamera " + readMs + "ms (peak " +
-                           readPeak + "ms)" : "");
+                           readPeak + "ms)" : "") +
+               (hasDrops ? " · Frame drop " + drops : "");
     }
 
     internal string Start(string? root, CapriGesturePreferences preferences,
