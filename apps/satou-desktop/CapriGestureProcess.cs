@@ -99,7 +99,13 @@ internal sealed class CapriGestureProcess
         // The mapped profile is never reloaded mid-Hold and its JSON is
         // never interpreted as shell commands or as a permission grant.
         string? mappedSnapshot = null;
-        var mapping = CapriGestureMappingPreferences.Load(root);
+        var mapping = CapriGestureMappingPreferences.Default;
+        bool mappingFileExists = File.Exists(
+            CapriGestureMappingPreferences.PathFor(root!));
+        if (mappingFileExists &&
+            !CapriGestureMappingPreferences.TryLoad(root, out mapping))
+            return "Mapping G19 tidak valid / file rusak. " +
+                   "Kamera dan input tetap OFF; perbaiki profil di Settings.";
         if (mapping.RuntimeEnabled)
         {
             if (!mapping.RuntimeSupported)
