@@ -453,11 +453,20 @@ def run_g14(*, control, lease, approved: bool = False,
                                 from satou.control.gesture_mic_pose_match_g233n import (
                                     resolve_mic_pose,
                                 )
+                                raw_pattern = classify_fingers(hand)
                                 raw_mic_pose = recognize_pose(
-                                    hand, classify_fingers(hand))
+                                    hand, raw_pattern)
                                 exact_mic_pose = resolve_mic_pose(
                                     chosen_mic_pose, exact_mic_pose,
                                     raw_mic_pose)
+                                if (chosen_mic_pose == "shaka" and
+                                        exact_mic_pose != "shaka"):
+                                    from satou.control.gesture_mic_pose_match_g233n import (
+                                        strong_shaka_thumb_geometry,
+                                    )
+                                    if strong_shaka_thumb_geometry(
+                                            hand, raw_pattern):
+                                        exact_mic_pose = "shaka"
                             # A selected Mic pose must never ALSO move the
                             # pointer or fire mapped mouse/scroll actions.
                             # Give the existing G14 gate a safe no-hand
