@@ -2285,7 +2285,11 @@ internal sealed class SettingsForm : Form
                     !closeGate.TryQueueClose()) return;
                 PostPopupWork(() => {
                     if (!popup.IsDisposed && popup.Visible && !closeGate.IsClosed)
-                        popup.Close(reason);
+                        // AutoClose=false pre-cancels AppClicked, Keyboard,
+                        // ItemClicked and AppFocusChange in WinForms.
+                        // CloseCalled is the only reliable reason for
+                        // explicit deferred user/owner close requests.
+                        popup.Close(CapriMappingPopupClosePolicy.ExplicitReason(reason));
                 });
             }
 
