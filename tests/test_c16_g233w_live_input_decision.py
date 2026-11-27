@@ -49,6 +49,37 @@ class LiveInputAuditTests(unittest.TestCase):
             "[C16-G23W] pose=index_only mode=move gate=moving "
             "ready=1 rearm=0 moves=123")
 
+    def test_rearm_suppression_shows_observed_cursor_pose(self):
+        # Gate receives no hand for safety; camera still sees index_only.
+        line = gate_pulse(
+            "neutral_none", "no_hand_no_interaction", "paused",
+            False, True, 374, self.mapping,
+            observed_pose="index_only", handoff_suppressed=True)
+        self.assertEqual(line,
+            "[C16-G23W] pose=index_only mode=move gate=handoff "
+            "ready=0 rearm=1 moves=374")
+
+    def test_handoff_label_requires_real_rearm(self):
+        # An unrelated suppressed pose cannot forge a handoff status.
+        line = gate_pulse(
+            "neutral_none", "no_hand_no_interaction", "paused",
+            False, False, 11, self.mapping,
+            observed_pose="index_only", handoff_suppressed=True)
+        self.assertEqual(line,
+            "[C16-G23W] pose=neutral_none mode=pause gate=no_hand "
+            "ready=0 rearm=0 moves=11")
+
+    def test_untrusted_observed_pose_never_leaks(self):
+        secret = "Discord/private\\n<window>"
+        line = gate_pulse(
+            "neutral_none", "no_hand_no_interaction", "paused",
+            False, True, 8, self.mapping,
+            observed_pose=secret, handoff_suppressed=True)
+        self.assertEqual(line,
+            "[C16-G23W] pose=neutral_none mode=pause gate=handoff "
+            "ready=0 rearm=1 moves=8")
+        self.assertNotIn(secret, line)
+
     def test_pulse_does_not_emit_invalid_sensitive_strings(self):
         private = "Discord:private-window\nsecret"
         result = gate_pulse(private, private, private,
