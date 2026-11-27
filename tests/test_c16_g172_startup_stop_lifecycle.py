@@ -25,12 +25,12 @@ class G172StartupStopTests(unittest.TestCase):
         self.addCleanup(fake.doCleanups)
         return fake
 
-    def run_fake(self, fixture, stop=None, *, cv2=None):
+    def run_fake(self, fixture, stop=None, *, import_cv2=False):
         return run_g14(
             control=fixture.owner, lease=fixture.lease,
             approved=True, speed="balanced", tuning=GestureTuning(),
             model_path=fixture.model,
-            cv2_module=fixture.cv if cv2 is None else cv2,
+            cv2_module=None if import_cv2 else fixture.cv,
             mp_module=fixture.mp,
             cursor_factory=lambda: fixture.cursor,
             clock=Monotonic(), stop_requested=stop)
@@ -74,7 +74,7 @@ class G172StartupStopTests(unittest.TestCase):
 
         with patch("satou.control.gesture_runtime_g14.importlib.import_module",
                    side_effect=slow_cv_import), redirect_stdout(output):
-            result = self.run_fake(fixture, stop, cv2=None)
+            result = self.run_fake(fixture, stop, import_cv2=True)
         self.assertEqual(result.reason, "operator_stop")
         self.assertEqual(fixture.cv.created, 0)
         self.assertIn("phase=loading_dependencies", output.getvalue())
@@ -142,7 +142,7 @@ class G172StartupStopTests(unittest.TestCase):
     def test_valid_g15_consent_emits_early_stage_without_camera(self):
         output = io.StringIO()
         with patch("builtins.input", return_value=CONSENT), \
-             patch("sys.stdin", io.StringIO("STOP GESTURE G15\\n")), \
+             patch("sys.stdin", io.StringIO("STOP GESTURE G15\n")), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock",
                    side_effect=lambda job: job()), \
              patch("satou.control.gesture_runtime_g14.run_g14",
