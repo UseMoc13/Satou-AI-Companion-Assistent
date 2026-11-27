@@ -4220,6 +4220,17 @@ try
            !(gestureDefaults with { ScrollActionLimit = 0 }).Valid &&
            !(gestureDefaults with { ScrollActionLimit = 500 }).Valid,
         "G22.2 invalid rate values and OFF/unlimited inputs fail closed");
+    var g222Tight = gestureDefaults with {
+        ActionRateWindowSeconds = 5,
+        ButtonActionLimit = 6,
+        DragActionLimit = 2,
+        ScrollActionLimit = 50
+    };
+    Verify(g222Tight.Valid && gestureDefaults.Valid &&
+           g222Tight.ButtonActionLimit < gestureDefaults.ButtonActionLimit &&
+           g222Tight.ScrollActionLimit < gestureDefaults.ScrollActionLimit,
+        "G22.2 strict lower safe rate settings are independently valid");
+
     var g222Custom = gestureSaved with {
         ActionRateWindowSeconds = 5,
         ButtonActionLimit = 30,
