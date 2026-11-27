@@ -4394,6 +4394,19 @@ internal sealed class SettingsForm : Form
         DarkNative(gain);
         panel.Controls.Add(SettingRow("Sensitivitas cursor (%)",
             "70–150%; hanya berlaku pada sesi baru.", gain, 76));
+        // Fixed allowlist of stable MediaPipe indices, never arbitrary index.
+        var cursorLandmarks = CapriGesturePreferences.CursorLandmarkChoices;
+        var landmarkLabels = new[] {
+            "☝ Ujung telunjuk · 8 (default)",
+            "Ruas tengah telunjuk · 6",
+            "Pangkal telunjuk · 5",
+            "Tengah telapak · 9"
+        };
+        var cursorAnchor = MakeChoice(landmarkLabels,
+            Math.Max(0, Array.IndexOf(cursorLandmarks, current.CursorLandmark)));
+        panel.Controls.Add(SettingRow("Landmark penggerak cursor",
+            "Satu titik untuk seluruh pose. Scroll tetap memakai telapak; " +
+            "simpan dan Start ulang untuk menerapkan.", cursorAnchor, 92));
         var smooth = MakeChoice(new[] { "Smooth", "Balanced", "Responsive" },
             current.Smoothing == "smooth" ? 0 :
             current.Smoothing == "responsive" ? 2 : 1);
@@ -4477,6 +4490,8 @@ internal sealed class SettingsForm : Form
         CapriGesturePreferences Snapshot() => readGesture!() with {
             Speed = speed.SelectedIndex == 1 ? "fast" : "balanced",
             CursorSensitivity = (int)gain.Value,
+            CursorLandmark = cursorLandmarks[Math.Clamp(
+                cursorAnchor.SelectedIndex, 0, cursorLandmarks.Length - 1)],
             Smoothing = smooth.SelectedIndex switch {
                 0 => "smooth", 2 => "responsive", _ => "balanced"
             },
