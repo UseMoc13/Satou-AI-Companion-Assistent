@@ -53,6 +53,7 @@ from satou.control.gesture_latest_frame_g196 import (
 )
 from satou.control.gesture_tuning_g15 import (
     GestureTuning, parse_capri_args, CONSENT as CAPRI_APPROVAL,
+    CONSENT_G20 as CAPRI_G20_APPROVAL,
 )
 
 APPROVAL = "IZINKAN KONTROL GESTUR DESKTOP G14.4"
@@ -609,17 +610,17 @@ def main(argv=None) -> int:
     # positional tuning. No user-supplied path and no mid-session reload.
     raw_args = args
     mapping = None
-    if (args and args[0] == "--capri-gesture-g15"
-            and len(args) in (12, 13, 14, 15)
+    capri_mode = bool(args and args[0] in
+                      ("--capri-gesture-g15", "--capri-gesture-g20"))
+    if (capri_mode and len(args) in (12, 13, 14, 15)
             and args[-2] == "--mapping-g193"):
         raw_args = args[:-2]
         mapping = parse_mapping_snapshot(args[-1])
         if mapping is None:
             print("[C16-G193] invalid mapping snapshot; camera=OFF; input=OFF.")
             return 2
-    tuning = (parse_capri_args(raw_args) if raw_args and
-              raw_args[0] == "--capri-gesture-g15" else None)
-    if args and args[0] == "--capri-gesture-g15" and tuning is None:
+    tuning = parse_capri_args(raw_args) if capri_mode else None
+    if capri_mode and tuning is None:
         print("[C16-G15] invalid UI settings; camera=OFF; mouse=OFF.")
         return 2
     speed = tuning.speed if tuning else profiles.get(tuple(args))
@@ -661,7 +662,9 @@ def main(argv=None) -> int:
     print("[C16-G14.4] Scroll maksimal 100 command, interval >=85ms.")
     print("[C16-G14.4] Hold maksimum 15 detik; cloud OFF.")
     print("[C16-G14] Hindari Explorer/file penting saat uji pertama.")
-    required = CAPRI_APPROVAL if tuning else APPROVAL
+    required = (CAPRI_G20_APPROVAL if capri_mode and
+                args[0] == "--capri-gesture-g20" else
+                CAPRI_APPROVAL if tuning else APPROVAL)
     if tuning:
         print("[C16-G15] Kontrol dari Capri; kamera tidak otomatis aktif. "
               "Tombol STOP Capri atau F12 menghentikan sesi.", flush=True)
