@@ -28,6 +28,9 @@ internal sealed class CapriGestureProcess
     private bool stopSent;
     private bool mappingSession;
     private string performanceStatus = "";
+    private string activeRateStatus = "";
+    private string lastRateDenialStatus = "";
+    private long lastRateDenialTicks;
     private long startedAtTicks;
     private long stageStartedAtTicks;
     private bool diagnosisRunning;
@@ -50,7 +53,11 @@ internal sealed class CapriGestureProcess
                 long seconds = (long)Stopwatch.GetElapsedTime(
                     stageStartedAtTicks).TotalSeconds;
                 return CapriGestureStartupPolicy.WithElapsed(status, seconds) +
-                       performanceStatus;
+                       performanceStatus + activeRateStatus +
+                       (lastRateDenialTicks != 0 &&
+                        Stopwatch.GetElapsedTime(lastRateDenialTicks)
+                            .TotalSeconds <= 4
+                            ? lastRateDenialStatus : "");
             }
         }
     }
@@ -163,6 +170,51 @@ internal sealed class CapriGestureProcess
                (hasDrops ? " · Frame drop " + drops : "");
     }
 
+    // G22.4: only exact bounded numeric/profile strings can enter Capri UI.
+    // Raw stdout, positions, window titles, paths and camera frames are
+    // deliberately NEVER forwarded into the status interface.
+    internal static string? ParseActiveRateStatus(string line)
+    {
+        if (line == null || line.Length > 180) return null;
+        var match = System.Text.RegularExpressions.Regex.Match(line,
+            @"\A\[C16-G224\] ACTIVE_RATE CLICK/NAV (6|12|20|30)/(5|10|15|30)s \| DRAG (2|4|6)/(10|20|30)s \| SCROLL (50|100|150)/(15|30|60)s \| NEUTRAL (cursor_move|open_palm|index_only|thumb_only|middle_only|ring_only|pinky_only)\z");
+        if (!match.Success) return null;
+        return " · Rate C" + match.Groups[1].Value + "/" +
+               match.Groups[2].Value + "s D" +
+               match.Groups[3].Value + "/" + match.Groups[4].Value +
+               "s S" + match.Groups[5].Value + "/" +
+               match.Groups[6].Value + "s (" +
+               match.Groups[7].Value + ")";
+    }
+
+    internal static string? ParseRateDenialStatus(string line)
+    {
+        if (line == null || line.Length > 210) return null;
+        var m = System.Text.RegularExpressions.Regex.Match(line,
+            @"\A\[C16-G224\] TRUE_RATE_DENIAL (mapped_action_rate_limit|mapped_drag_rate_limit|mapped_scroll_rate_limit) ACTIVE QUOTA C (\d{1,2})/(6|12|20|30)@(5|10|15|30)s D (\d)/(2|4|6)@(10|20|30)s S (\d{1,3})/(50|100|150)@(15|30|60)s\z");
+        if (!m.Success) return null;
+        if (!int.TryParse(m.Groups[2].Value, out int usedClick) ||
+            !int.TryParse(m.Groups[3].Value, out int limitClick) ||
+            !int.TryParse(m.Groups[5].Value, out int usedDrag) ||
+            !int.TryParse(m.Groups[6].Value, out int limitDrag) ||
+            !int.TryParse(m.Groups[8].Value, out int usedScroll) ||
+            !int.TryParse(m.Groups[9].Value, out int limitScroll) ||
+            usedClick > limitClick || usedDrag > limitDrag ||
+            usedScroll > limitScroll)
+            return null;
+        string type = m.Groups[1].Value switch {
+            "mapped_action_rate_limit" => "CLICK/NAV",
+            "mapped_drag_rate_limit" => "DRAG",
+            "mapped_scroll_rate_limit" => "SCROLL",
+            _ => ""
+        };
+        int used = type == "CLICK/NAV" ? usedClick :
+            type == "DRAG" ? usedDrag : usedScroll;
+        int limit = type == "CLICK/NAV" ? limitClick :
+            type == "DRAG" ? limitDrag : limitScroll;
+        return " · BLOCKED " + type + " " + used + "/" + limit;
+    }
+
     internal string Start(string? root, CapriGesturePreferences preferences,
                           string confirmedSessionToken)
     {
@@ -256,6 +308,9 @@ internal sealed class CapriGestureProcess
                 current = process;
                 mappingSession = mappedSnapshot != null;
                 performanceStatus = "";
+                activeRateStatus = "";
+                lastRateDenialStatus = "";
+                lastRateDenialTicks = 0;
                 stopSent = false;
                 startedAtTicks = Stopwatch.GetTimestamp();
                 stageStartedAtTicks = startedAtTicks;
@@ -457,6 +512,25 @@ internal sealed class CapriGestureProcess
                             performanceStatus = perf;
                     continue;
                 }
+                string? activeRate = ParseActiveRateStatus(line);
+                if (activeRate != null)
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process) && !stopSent)
+                            activeRateStatus = activeRate;
+                    continue;
+                }
+                string? blockedRate = ParseRateDenialStatus(line);
+                if (blockedRate != null)
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process) && !stopSent)
+                        {
+                            lastRateDenialStatus = blockedRate;
+                            lastRateDenialTicks = Stopwatch.GetTimestamp();
+                        }
+                    continue;
+                }
                 // Decode only a fixed numeric diagnostic grammar. The
                 // status never includes free-form stdout, coordinates or
                 // camera/hand data from the child process.
@@ -500,6 +574,9 @@ internal sealed class CapriGestureProcess
                     stopSent = false;
                     mappingSession = false;
                     performanceStatus = "";
+                    activeRateStatus = "";
+                    lastRateDenialStatus = "";
+                    lastRateDenialTicks = 0;
                 }
             }
             process.Dispose();
