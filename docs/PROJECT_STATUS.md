@@ -1,3 +1,15 @@
+## C16-G22.3 — Selectable Finger Neutral / Rearm (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Implementation branch:** `feature/c16-g22-3-selectable-cursor-neutral-rearm` from owner-tested G22.2. Pre-source documentation backup `21e9446181416b18cee480305157f9810b91c711` [G22.3 baseline](C16_G223_PREUPDATE_NEUTRAL_REARM_BACKUP_20261127.md); full [G22.3 implementation, QA and native acceptance](C16_G223_SELECTABLE_NEUTRAL_REARM_QA_20261127.md).
+
+**Verified old owner Windows evidence:** G22.1 focused **41/41 PASS**, curated G9 **975/975 PASS** (camera OFF, cursor_moves 0, cloud OFF), G22.2 focused **19/19 PASS**, .NET desktop build SUCCESS, smoke **842/0 PASS**, Capri F9 Voice ready. These are parent baseline results, NOT G22.3 acceptance.
+
+**G22.3 new code committed; Windows/native QA PENDING:** Existing `index_only` had already been an enabled `cursor_move` neutral (150ms dwell) on default mapping; `CursorLandmark=8` is only coordinate source. User asked to designate an alternate finger for neutral to reduce rearm friction when switching actions. Capri Gesture Control gains **Gesture Neutral / Rearm** dropdown with default **all Cursor Move poses** (legacy), Open Palm only, or single exact finger **index/thumb/middle/ring/pinky**. Selected finger only arms if current frozen mapping explicitly has that pose **Enabled ON + Action Cursor Move**. Cursor moves normally for any other mapped cursor pose but such poses do not arm if not selected. Open Palm ALWAYS releases and can arm after 150ms; no-hand never arms. New preference stored/migrated in memory and sent on next approved Mulai as typed enum (19-field legacy-safe tuning, optional 21-field mapping suffix). Preview now identifies **OPEN PALM / INDEX or CURSOR MOVE 150ms** (rearm, not quota). **True G22.2 rate limits remain unchanged**; no auto-click after quota refill. F12/STOP, physical takeover, Hold/Drag UP-only release, lease, G22.1 foreground nav guard, no keyboard/Mic/cloud unchanged.
+
+**New QA targets only (not Windows PASS):** G22.3 focused **25/25**, G9 curated **1000/1000** (owner baseline 975 + 25), desktop smoke **850/0** (842 + 8), .NET build SUCCESS, Capri F9 Voice ready and real index-gesture / Open Palm / disabled mapping / F12/STOP camera acceptance. G23 Voice hold remains gated pending native acceptance.
+
+---
+
 ## Owner Windows result and synthetic test correction — 2026-11-27
 
 Owner log `Pasted text(20261127-121600).txt`: G22.2 focused **19/19 PASS**, .NET desktop build **SUCCESS**, desktop smoke **842/0 PASS**, Capri Full F9 Voice ready. Curated G9 **FAILED** at G22.1 `test_nav_route_rejects_nonbool_flags_and_unknown_action` (41 discovered, 1 failure); **975/975 NOT achieved yet**. Root cause source-confirmed: the test mistakenly included the valid Python boolean `True` among malformed Trigger flags while `navigation_route("forward", trigger=True, hold=False, move_cursor=False)` must be permitted. The production dispatch's strict `type(trigger) is bool` is correct.
