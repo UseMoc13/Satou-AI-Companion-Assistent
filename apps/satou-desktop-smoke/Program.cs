@@ -4267,6 +4267,51 @@ try
         "G22.2 stored disabled/unbounded quota is rejected without starting gesture");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // C16-G22.3: optional per-session neutral/rearm finger selection.
+    // These checks use temporary JSON only; no native input or camera.
+    Verify(gestureDefaults.NeutralRearmPose == "cursor_move" &&
+           gestureDefaults.Valid,
+        "G22.3 default preserves existing all-Cursor-Move neutral rearm");
+    Verify(CapriGesturePreferences.NeutralRearmPoseChoices.SequenceEqual(
+               new[] { "cursor_move", "open_palm", "index_only",
+                       "thumb_only", "middle_only", "ring_only",
+                       "pinky_only" }),
+        "G22.3 neutral selector lists only approved exact finger poses");
+    Verify(CapriGesturePreferences.NeutralRearmPoseChoices.All(
+               mode => (gestureDefaults with { NeutralRearmPose = mode }).Valid),
+        "G22.3 every approved neutral pose passes strict preference validation");
+    Verify(!(gestureDefaults with { NeutralRearmPose = "shaka" }).Valid &&
+           !(gestureDefaults with { NeutralRearmPose = "" }).Valid &&
+           !(gestureDefaults with { NeutralRearmPose = "cursor_only" }).Valid &&
+           !(gestureDefaults with { NeutralRearmPose = "INDEX_ONLY" }).Valid,
+        "G22.3 action poses, fallback and malformed neutral IDs fail closed");
+    var g223Index = gestureSaved with { NeutralRearmPose = "index_only" };
+    Verify(g223Index.Valid &&
+           CapriGesturePreferences.Save(gestureRoot, g223Index) &&
+           CapriGesturePreferences.Load(gestureRoot) == g223Index,
+        "G22.3 explicit index-finger rearm persists with other settings");
+    Verify(g223Index.CursorLandmark == gestureSaved.CursorLandmark &&
+           g223Index.ButtonActionLimit == gestureSaved.ButtonActionLimit &&
+           g223Index.ActionRateWindowSeconds == gestureSaved.ActionRateWindowSeconds &&
+           g223Index.ScrollEnabled == gestureSaved.ScrollEnabled,
+        "G22.3 rearm setting cannot silently modify cursor anchor or rate limits");
+    var g223Legacy = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(gestureSaved))!.AsObject();
+    g223Legacy.Remove(nameof(CapriGesturePreferences.NeutralRearmPose));
+    string g223LegacyRaw = g223Legacy.ToJsonString();
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot), g223LegacyRaw);
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureSaved &&
+           File.ReadAllText(CapriGesturePreferences.PathFor(gestureRoot)) ==
+               g223LegacyRaw,
+        "G22.3 legacy saved preference migrates in memory without disk rewrite");
+    var g223Invalid = gestureSaved with { NeutralRearmPose = "left_click" };
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+        System.Text.Json.JsonSerializer.Serialize(g223Invalid));
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureDefaults &&
+           !CapriGesturePreferences.Save(gestureRoot, g223Invalid),
+        "G22.3 unknown persisted neutral gesture rejects without starting input");
+    CapriGesturePreferences.Save(gestureRoot, gestureSaved);
+
     Verify(SettingsPageRegistry.Visible("Capri Gesture", true) &&
            !SettingsPageRegistry.Visible("Capri Gesture", false) &&
            SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
