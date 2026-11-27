@@ -104,6 +104,8 @@ internal sealed class ChatPanel : Form
     private readonly Button next;
     private readonly Button showAllButton;
     private readonly Action openSettings;
+    // G20: local UI-only / palette link, distinct from AI/tool catalog.
+    private readonly Action? openLocalGestureControl;
     private readonly Func<string, string, bool> submitChat;
     private readonly Func<ChatChoices.Tool, CalendarRequest?, bool> openChoiceTool;
     private readonly Func<string, string, string, bool> submitResearch;
@@ -143,12 +145,14 @@ internal sealed class ChatPanel : Form
         Func<ChatChoices.Tool, CalendarRequest?, bool> openChoiceTool, string researchProvider,
         Func<string, string, string, bool> submitResearch, string toolCatalog,
         Func<string, string, Dictionary<string, string>, bool> submitTool,
-        Func<string, string, bool, bool> submitToolDecision)
+        Func<string, string, bool, bool> submitToolDecision,
+        Action? openGestureControl = null)
     {
         projectRoot = root;
         this.characterName = characterName;
         preferences = ChatPreferences.Load(root);
         openSettings = settings;
+        openLocalGestureControl = openGestureControl;
         submitChat = submit;
         this.openChoiceTool = openChoiceTool;
         this.researchProvider = researchProvider;
@@ -1212,6 +1216,11 @@ internal sealed class ChatPanel : Form
             }));
             menu.Items.Add(row);
         }
+        // Local-only navigation, not added to menuTools or AI tool schema.
+        // Selecting it opens Settings; it never starts a gesture process.
+        if (IsCapriPanel && openLocalGestureControl != null)
+            AddRow("Gesture Control", "Buka pengaturan kamera dan izin gesture.",
+                   openLocalGestureControl);
         foreach (var entry in menuTools)
             AddRow(entry.Id, entry.Description, () => RequestTool(entry));
         if (menuTools.Count > 0)
