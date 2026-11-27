@@ -1,5 +1,7 @@
 # C16-G19.3a — Opt-in runtime Gesture Mapping (mouse/scroll only)
 
+> **Historical G19.3a only:** owner Windows Python 27/27 & 756/756, smoke 753/0, build PASS, but real gesture still did not follow new mapping. **G19.3b** removes the default-OFF runtime opt-in and dual G15/draft save controls; a valid saved profile is now automatically selected at the **next explicitly approved gesture Start**, with a pose=>action camera preview. Refer to [G19.3b current QA](C16_G193B_SINGLE_ACTIVE_MAPPING_NO_DRAFT_QA_20261127.md). Do not use this historical page's checkbox instructions as current.
+
 **Date:** 2026-11-27 (Asia/Jakarta)
 **Branch:** `feature/c16-g19-3a-mapping-runtime-optin-mouse`
 **Parent:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes`
