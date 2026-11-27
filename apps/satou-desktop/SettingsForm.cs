@@ -4630,7 +4630,8 @@ internal sealed class SettingsForm : Form
             "Satu tombol Simpan untuk semua pose. Pengaturan klik/scroll G15 " +
             "lama dipertahankan hanya sebagai fallback jika profil mapping " +
             "belum ada. Drag kiri tersedia (Hold-only). " +
-            "Nonaktifkan Mic/keyboard/Forward/Backward sebelum Simpan.", 106));
+            "Forward/Backward = navigasi browser/Explorer (Trigger saja, " +
+            "cursor di jendela aktif). Mic/keyboard masih belum didukung.", 117));
         var storedProfile = CapriGestureMappingPreferences.Load(projectRoot);
         var rows = storedProfile.Poses.ToDictionary(row => row.PoseId,
             StringComparer.Ordinal);
@@ -4682,7 +4683,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Mode aksi",
             "Trigger = sekali setelah stabil; Hold = tahan selama pose. " +
             "Drag kiri = Hold + Move cursor, tanpa Trigger. " +
-            "Klik tengah = Trigger saja (bukan scroll).", modes, 89));
+            "Klik tengah dan Forward/Backward = Trigger saja.", modes, 89));
 
         NumericUpDown Timing(string title, string hint, int min, int max,
                              int increment = 50)
@@ -4772,6 +4773,7 @@ internal sealed class SettingsForm : Form
                 Math.Max(0, action.SelectedIndex)];
             bool middleTap = actionName == "middle_click";
             bool dragAction = actionName == "drag";
+            bool navigation = actionName is ("forward" or "backward");
             if (dragAction && enabled.Checked &&
                 (triggerMode.Checked || !holdMode.Checked || !cursor.Checked)) {
                 // G21.2: a UI selection can only enable an explicit
@@ -4784,6 +4786,18 @@ internal sealed class SettingsForm : Form
                 }
                 finally { loading = false; }
             }
+            if (navigation && enabled.Checked &&
+                (!triggerMode.Checked || holdMode.Checked || cursor.Checked)) {
+                // G22.1: never use Hold, cursor movement or implicit
+                // keyboard navigation; single XBUTTON tap only.
+                loading = true;
+                try {
+                    triggerMode.Checked = true;
+                    holdMode.Checked = false;
+                    cursor.Checked = false;
+                }
+                finally { loading = false; }
+            }
             if (middleTap && (holdMode.Checked || !triggerMode.Checked)) {
                 // Single wheel-button tap, never a synthetic held button.
                 loading = true;
@@ -4793,13 +4807,14 @@ internal sealed class SettingsForm : Form
                 }
                 finally { loading = false; }
             }
-            triggerMode.Enabled = !protectedRelease && !dragAction;
-            holdMode.Enabled = !protectedRelease && !middleTap && !dragAction;
+            triggerMode.Enabled = !protectedRelease && !dragAction && !navigation;
+            holdMode.Enabled = !protectedRelease && !middleTap && !dragAction
+                && !navigation;
             // Re-enable cursor checkbox when an inactive drag draft
             // is deselected/disabled; do not strand other pose editors.
             cursor.Enabled = !protectedRelease &&
                 actionName is not ("scroll_universal" or "scroll_up" or "scroll_down") &&
-                !(dragAction && enabled.Checked);
+                !navigation && !(dragAction && enabled.Checked);
             trigger.Enabled = !protectedRelease && triggerMode.Checked;
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
@@ -4816,6 +4831,8 @@ internal sealed class SettingsForm : Form
                     ? "MAPPING TIDAK VALID · centang Trigger atau Hold"
                     : middleTap
                         ? "KLIK TENGAH · Trigger menekan roda mouse (bukan scroll)"
+                    : navigation && enabled.Checked
+                        ? "NAVIGASI · Trigger saja · browser/Explorer aktif di bawah cursor"
                     : dragAction && enabled.Checked
                         ? "DRAG KIRI · Hold + Move cursor · lepas saat pose hilang/F12/STOP"
                     : "MAPPING · " +
@@ -4840,14 +4857,21 @@ internal sealed class SettingsForm : Form
             bool scrollAction = chosen is
                 ("scroll_universal" or "scroll_up" or "scroll_down");
             bool dragAction = chosen == "drag";
-            if (scrollAction) cursor.Checked = false;
+            bool navigation = chosen is ("forward" or "backward");
+            if (scrollAction || navigation) cursor.Checked = false;
+            if (navigation && enabled.Checked) {
+                triggerMode.Checked = true;
+                holdMode.Checked = false;
+                cursor.Checked = false;
+            }
             if (dragAction && enabled.Checked) {
                 // No hidden click-before-drag; enforce Hold-only in GUI.
                 triggerMode.Checked = false;
                 holdMode.Checked = true;
                 cursor.Checked = true;
             }
-            cursor.Enabled = !scrollAction && !(dragAction && enabled.Checked) &&
+            cursor.Enabled = !scrollAction && !navigation &&
+                !(dragAction && enabled.Checked) &&
                 selectedId is not ("neutral_none" or "open_palm");
             RefreshModeControls();
         };
@@ -4873,7 +4897,7 @@ internal sealed class SettingsForm : Form
                     : !profile.RuntimeSupported
                         ? "Mapping belum tersimpan: periksa aksi/mode. " +
                           "Drag kiri butuh Hold + Move cursor (tanpa Trigger). " +
-                          "Klik tengah hanya Trigger; keyboard/Mic/nav belum didukung."
+                          "Klik tengah dan navigasi hanya Trigger; keyboard/Mic belum didukung."
                         : CapriGestureMappingPreferences.Save(projectRoot, profile)
                             ? "MAPPING TERSIMPAN. Berlaku pada sesi gesture " +
                               "BERIKUTNYA. Hentikan sesi lama (F12/Stop), " +
@@ -4887,7 +4911,8 @@ internal sealed class SettingsForm : Form
             "Mouse/scroll/drag hanya aktif setelah popup Mulai. " +
             "Drag = Hold klik kiri + gerak cursor, lepas dengan Open Palm/F12/STOP. " +
             "Klik tengah = tombol roda mouse (bukan wheel scroll); " +
-            "Keyboard/Mic/forward/backward belum tersedia. Preview " +
+            "Forward/Backward = XBUTTON browser/Explorer aktif di bawah cursor, " +
+            "Trigger saja, perlu Open Palm sebelum aksi baru. Keyboard/Mic belum tersedia. Preview " +
             "kamera menampilkan pose/aksi " +
             "yang dikenali. F12/STOP selalu melepaskan tombol.", 104));
         return page;
