@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-2-3-winforms-wfo1000-popup-fix` (G19.2.3 designer serialization fix for dropdown SelectedIndex; G19.2.2 smoke PASS, main build FAILED, G17.8 preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-2-4-avatar-settings-lifecycle-audit` (G19.2.4 avatar/Settings disappearing after editing, valid G19.2.3 owner QA; G17.8 preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -22,6 +22,8 @@
 > **Owner G19.2.1 Windows accepted automated QA:** Python curated **729/729 PASS**, desktop smoke **720 checks/0 failures PASS**, .NET desktop build SUCCESS (only old CS0649), Capri Voice F9-ready. But owner screenshot shows Gesture Mapping dropdown menu **behind subsequent Settings rows/window**. **G19.2.2** replaces two mapping ComboBoxes with top-level ToolStripDropDown/scrollable ListBox and adds six monitor-aware popup placement smoke checks. Expected **726 smoke / 729 curated**, Windows build and **visual native popup QA PENDING**. [G19.2.2 QA](C16_G1922_MAPPING_DROPDOWN_POPOVER_FIX_QA_20261127.md).
 
 > **Owner G19.2.2 actual Windows:** curated Python **729/729 PASS**, desktop smoke **726 checks/0 failures PASS**; **main .NET build FAILED** with `WFO1000` at `SettingsForm.cs(1994,22)` on new runtime-only `CapriMappingPopupChoice.SelectedIndex`. `Start-Capri-Full.cmd` aborted at desktop compile and neither Voice nor Gesture launched. New branch **G19.2.3** adds `DesignerSerializationVisibility.Hidden` to the control property (consistent with older G19.1.1 WinForms fix); **726/729/build/visual acceptance pending** on fix branch. [QA](C16_G1923_WFO1000_SELECTEDINDEX_QA_20261127.md).
+
+> **Owner G19.2.3 observed Windows:** .NET main desktop build SUCCESS (WFO1000 fixed, old CS0649 warning), desktop smoke **726/0 PASS**, gesture Python curated **729/729 PASS**, Voice F9-ready twice. **New owner-visible defect:** avatar/Settings vanishes after some time editing Gesture Mapping although terminal voice continues. Exact cause unknown without desktop log/PID; code audit confirms malformed JSON display event could previously exit feed then `Close()` main avatar silently. **G19.2.4** bounds/rejects per-packet errors, logs local lifecycle (no content), detects GUI exit 0, disposes owned mapping popups; added 4 smoke cases (**730 target**) with Python 729 target and .NET build still pending. [QA](C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md).
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -81,6 +83,17 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.2.4 avatar disappears during Settings / GUI lifecycle audit
+
+- **Observed G19.2.3:** main desktop **build PASS** (previous SelectedIndex WFO1000 resolved; CS0649 warning remains), C# smoke **726/0 PASS**, Python curated **729/729 PASS**; Voice F9 ready on both owner launches.
+- **New owner complaint:** Capri avatar or Settings disappears after prolonged gesture configuration; terminal Voice stays active. Owner logs do **not** yet contain the desktop error file, PID or form/pipe close reason; root cause **not proven**.
+- **Confirmed code vulnerability:** malformed JSON in C# visual event feed was previously caught outside the full while loop, causing `finally → Close()` primary `AvatarForm`. Per-packet parsing/validation now recovers, prevents a single malformed display packet from closing desktop.
+- **Added diagnostics:** bounded content-free local lifecycle markers `avatar_hidden`, `avatar_form_closing_*`, `voice_feed_eof`, `voice_feed_error_*`, `voice_packet_*`; Python terminal reports GUI exit even 0. Mapping popups now owned, one per picker, disposed on Settings close.
+- **G19.2.4 Windows targets (UNVERIFIED):** `dotnet build` success, **730/0** smoke, **729/729** curated; owner manually opens/edit/saves mapping for several minutes with camera OFF, checks front-order dropdown and avatar, and captures `desktop-errors.log` tail and dotnet process listing if missing again. No automatic re-launch, permission or input changes. [QA](C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md).
+- Preserve user's untracked files/backups; do not reset or clean.
+
+
 
 ### 2026-11-27 — G19.2.3 designer serialization WFO1000 fix
 
