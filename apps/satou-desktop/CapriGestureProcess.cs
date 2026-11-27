@@ -112,7 +112,8 @@ internal sealed class CapriGestureProcess
     // snapshot, then G20.2's exact internal token sent ONLY after the
     // person clicks Mulai on the local consent popup.
     internal static bool TryBuildMappingSnapshot(
-        string? root, out string? encoded, out string error)
+        string? root, out string? encoded, out string error,
+        string? reservedMicPose = null)
     {
         encoded = null;
         error = "";
@@ -132,7 +133,19 @@ internal sealed class CapriGestureProcess
                     "dengan aksi belum didukung. Edit lalu Simpan Mapping.";
             return false;
         }
-        var active = profile with { RuntimeEnabled = true };
+        // When the *separately consented* Gesture Control mic is enabled,
+        // reserve the chosen pose exclusively for voice on this process.
+        // Suppress any mouse mapping for that pose in the ephemeral
+        // snapshot only. Never rewrite the saved mapping/other poses.
+        var active = profile with {
+            RuntimeEnabled = true,
+            Poses = reservedMicPose is null ? profile.Poses :
+                profile.Poses.Select(row =>
+                    row.PoseId == reservedMicPose ? row with {
+                        ActionId = "none", Enabled = false, MoveCursor = false,
+                        TriggerEnabled = true, HoldEnabled = false
+                    } : row).ToList()
+        };
         string json = System.Text.Json.JsonSerializer.Serialize(active);
         if (Encoding.UTF8.GetByteCount(json) > 16384) {
             error = "Mapping terlalu besar; kamera dan input tetap OFF.";
@@ -240,20 +253,9 @@ internal sealed class CapriGestureProcess
         string effectiveMicPose = preferences.HoldToTalkPose;
         bool micEnabled = preferences.HoldToTalkEnabled && micConsent;
         if (!TryBuildMappingSnapshot(root, out var mappedSnapshot,
-                                     out var mappingError))
+                                     out var mappingError,
+                                     micEnabled ? effectiveMicPose : null))
             return mappingError;
-        if (micEnabled && mappedSnapshot is not null)
-        {
-            if (!CapriGestureMappingPreferences.TryLoad(root, out var profile))
-                return "Mapping gesture tidak valid.";
-            // Never allow one exact pose to both record and perform
-            // a desktop input action. No hidden precedence.
-            if (profile.Poses.Any(row => row.Enabled &&
-                row.PoseId == effectiveMicPose &&
-                row.ActionId is not ("none" or "pause_release")))
-                return "Pose Push-to-Talk sedang dipakai Gesture Mapping. " +
-                       "Nonaktifkan mapping pose tersebut dan simpan.";
-        }
         lock (sync)
         {
             if (current != null || diagnosisRunning)
