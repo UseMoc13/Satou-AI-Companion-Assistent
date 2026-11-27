@@ -2,19 +2,19 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g17-7-g15-lock-thread-isolation` (G17.7; parent G17.6, G16 baseline dilindungi)  
+**Branch implementasi aktif:** `feature/c16-g17-8-prelock-native-import` (G17.8; parent G17.7, G16 baseline dilindungi)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> **G17.6 Windows benar-benar PASS:** 10/10 targeted, 674/674 gesture offline, 682/682 desktop smoke, .NET build (warning lama CS0649). Managed Night City button **DIAGNOSA STARTUP · TANPA KAMERA** returned `OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`. **G17.6 diagnosis berhasil, tetapi native G15 tetap BLOCKED** (terakhir G17.5 `Mengimpor OpenCV (cv2) · 89s`, itu umur proses, bukan waktu import). G17.7 lock/STOP parity doctor dan penghitung waktu tahap diimplementasikan, **Windows G17.7 PENDING**. G18–G25 belum dimulai.
+> **G17.7 OWNER WINDOWS OFFLINE PASS:** 8/8 focused, 682/682 curated offline, 686/686 desktop smoke, .NET build (warning CS0649 lama). **G17.7 G15 diagnostic nyata TIMEOUT**: `OFF · DIAG G15 timeout | last_stage=opencv_loading | env_flags=00000000 | camera=OFF`. G17.6 managed doctor without thread/lock/unfiltered stdout had been READY. G17.8 changes **actual approved G15 startup** to import CV2/MediaPipe *after manual consent but before STOP listener and input lock*, suppresses native Python stdout/stderr and passes modules into runtime; **G17.8 Windows QA PENDING**, G17 actual camera/cursor/scroll still BLOCKED. G18–G25 still roadmap.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Cursor/scroll, startup, G15 lock/thread isolation** | Selesai | G17.1–G17.6 built; **G17.7 G15 parity no-camera doctor + corrected per-phase startup clock** implemented | **G17.6 actual Windows:** 10/10, 674/674, 682/682 smoke, .NET build PASS; managed doctor `ready; landmarker_closed; env_flags=00000000`. **G17.7 targets:** 8 focused, 682 curated, 686 smoke, .NET build **PENDING** | **NATIVE BLOCKED:** no CAMERA ON/ACTIVE/cursor/scroll safe acceptance. G17.6 doctor is NOT actual gesture. G17.7 compares G15 stdin thread+input lock | `feature/c16-g17-7-g15-lock-thread-isolation` / `C16_G177_G15_LOCK_STOP_PARITY_QA_20261127.md` |
+| **G17 — Cursor/scroll, startup, G15 native preloading** | Selesai | G17.1–G17.7 documented/implemented; **G17.8 G15 consent-first native preloading before STOP thread/input lock** + Night City phase stages committed | **G17.7 owner actual:** 8/8 focused, 682/682 curated, 686/686 smoke, .NET build PASS. G15-parity diagnostic **timeout at opencv_loading**. **G17.8 target:** 10 focused, 692 curated, 691 smoke, .NET build PENDING | **NATIVE BLOCKED:** still no CAMERA ON/ACTIVE/cursor/scroll accepted. G17.8 real gesture retest needed after offline safety gate | `feature/c16-g17-8-prelock-native-import` / `C16_G178_PRELOCK_NATIVE_IMPORT_FIX_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
@@ -206,17 +206,33 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **New tests:** **8** synthetic fake-only, curated target **682** (G17.6 actual was 674), desktop smoke **686** (G17.6 actual 682); all **G17.7 Windows PENDING**. No native G17 checkpoint.
 - **Next:** [G17.7 QA](C16_G177_G15_LOCK_STOP_PARITY_QA_20261127.md) and run the new doctor **without starting a real camera session**, then use its fixed phase result to choose narrow repair.
 
+### 2026-11-27 — G17.7 actual Windows offline PASS, managed G15 parity OpenCV TIMEOUT
+
+- **Branch:** `feature/c16-g17-7-g15-lock-thread-isolation` correctly tracked, user untracked files/backups untouched. Another similarly named remote branch exists; the owner used exactly `feature/c16-g17-7-g15-lock-thread-isolation`.
+- **Verified:** **8/8** focused G17.7 mock-only PASS, curated gesture **682/682 PASS** camera OFF/cursor moves 0/cloud OFF, desktop smoke **686 checks/0 failures**, .NET build PASS with existing CS0649 only.
+- **Actual Capri managed G15 parity:** Settings screenshot `OFF · DIAG G15 timeout | last_stage=opencv_loading | env_flags=00000000 | camera=OFF` after 60s. **No camera or input used**. G17.6 no-thread/no-lock/suppressed-stdout managed doctor was READY. G17.7 adds three conditions together, so **individual cause unproven** (STOP reader vs cooperative input lock vs unsuppressed Python stdout).
+- **Checkpoint:** Native G17 remains **BLOCKED**, not accepted.
+
+### 2026-11-27 — G17.8 production startup reorder (code committed, Windows tests PENDING)
+
+- **Branch:** `feature/c16-g17-8-prelock-native-import` from exact G17.7. **Actual runtime change**, not another diagnostic-only button.
+- **After exact typed G15 consent**, G15 main thread imports cv2 then mediapipe **before** creating stdin STOP-reader daemon or acquiring the cooperative desktop input lock. While importing, redirect only Python stdout/stderr to devnull (matching proven successful G17.6 doctor) and report fixed progress phase markers. Cached module objects are passed to real `run_g14`; no re-import. Wrong consent, CLI validation errors, and dependency import failure all fail closed with camera OFF/input OFF.
+- **STOP safety:** input pipe queues STOP during native import; after import, STOP listener starts, consumes queued STOP and has a bounded 50ms head start before any input lock is acquired. `run_g14` retains stop checks before camera, F12 and release/hold/session limits. Native import cannot be interrupted instantaneously; no forced kill of actual gesture process.
+- **UI:** Night City fixed statuses for preloading OpenCV/MediaPipe, completed imports, STOP listener and sanitized failure. Existing per-stage elapsed clock stays.
+- **Tests/QA targets ONLY:** **10** new Python fake-only, **692** curated offline, **691** smoke and .NET build. None yet owner-run on G17.8. Existing G15/G17.2 main mocks updated to prevent actual native imports.
+- **Next:** [G17.8 QA and owner commands](C16_G178_PRELOCK_NATIVE_IMPORT_FIX_QA_20261127.md). If offline tests PASS, attempt one explicitly consented G15 native session in Notepad with holds OFF and F12 ready; record CAMERA ON/ACTIVE, cursor/scroll and Stop. No G17 checkpoint before full native acceptance.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-7-g15-lock-thread-isolation
+git switch --track origin/feature/c16-g17-8-prelock-native-import
 # If a local tracking branch exists:
-# git switch feature/c16-g17-7-g15-lock-thread-isolation
+# git switch feature/c16-g17-8-prelock-native-import
 
 # No camera/desktop input:
-python -m unittest discover -s tests -p "test_c16_g177_g15_lock_thread_parity.py" -v
+python -m unittest discover -s tests -p "test_c16_g178_prelock_native_import.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
