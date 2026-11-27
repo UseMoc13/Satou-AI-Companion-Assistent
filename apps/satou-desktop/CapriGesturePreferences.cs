@@ -26,8 +26,8 @@ internal sealed record CapriGesturePreferences(
         Smoothing is ("smooth" or "balanced" or "responsive") &&
         ScrollSensitivity is >= 70 and <= 150 &&
         ScrollUnits is (120 or 240 or 360) &&
-        ThumbDeadzonePercent is >= 60 and <= 140 &&
-        ThumbDeadzoneHeightPercent is >= 60 and <= 140;
+        ThumbDeadzonePercent is >= 10 and <= 200 &&
+        ThumbDeadzoneHeightPercent is >= 10 and <= 200;
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar",
