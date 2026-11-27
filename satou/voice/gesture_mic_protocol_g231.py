@@ -21,6 +21,7 @@ MAX_WIRE_BYTES = 512
 MAX_PENDING_ACK_MS = 2000
 MIN_SUBMIT_MS = 500
 MAX_GESTURE_CAPTURE_MS = 20000
+MAX_REQUEST_IDS_PER_SESSION = 128  # bounded replay registry; fail closed when full
 
 
 def _distinct_pairs(pairs):
@@ -120,7 +121,8 @@ class GestureMicOwnerLedger:
                          managed_capri, voice_ready, bridge_connected)) or
                 voice_phase != "idle" or
                 self.pending is not None or self.active is not None or
-                request_id in self._consumed):
+                request_id in self._consumed or
+                len(self._consumed) >= MAX_REQUEST_IDS_PER_SESSION):
             return False
         self._consumed.add(request_id)
         self.pending = (session_id, request_id, now_ms)
