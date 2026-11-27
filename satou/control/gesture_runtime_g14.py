@@ -230,6 +230,7 @@ def run_g14(*, control, lease, approved: bool = False,
                     last_camera_frame_at = start
                     last_ts = -1
                     failed = 0
+                    external_mouse_handoff = False
                     # Only native, separately consented G15 Capri sessions
                     # use the single-slot reader. Mock sessions keep their
                     # exact historical synchronous camera contract.
@@ -248,9 +249,34 @@ def run_g14(*, control, lease, approved: bool = False,
                             reason = "emergency_f12"
                             break
                         if cursor.buttons_pressed():
-                            reason = "mouse_button_held"
-                            break
+                            if tuning is None:
+                                reason = "mouse_button_held"
+                                break
+                            # G23.3o: a physical mouse press used to change
+                            # apps is a temporary user takeover, NOT camera
+                            # session revocation. No gesture OS actions while
+                            # the button is down; F12/STOP remain immediate.
+                            if gate is not None and not gate._release():
+                                reason = "drag_release_failed"
+                                break
+                            if not external_mouse_handoff:
+                                print("[C16-G23O] external_mouse_pause",
+                                      flush=True)
+                            external_mouse_handoff = True
+                            time.sleep(0.015)
+                            continue
                         now = clock()
+                        if external_mouse_handoff:
+                            ts_resume = max(0, int((now - start)*1000))
+                            if gate is None:
+                                prearm = CursorPrearmStability(bounds)
+                            elif not gate.resume_after_external_pointer(
+                                    ts_resume):
+                                reason = "pointer_rearm_failed"
+                                break
+                            external_mouse_handoff = False
+                            print("[C16-G23O] external_mouse_rearmed",
+                                  flush=True)
                         if now < start:
                             reason = "clock_invalid"
                             break
@@ -347,8 +373,12 @@ def run_g14(*, control, lease, approved: bool = False,
                                     reason = "emergency_f12"
                                     break
                                 if cursor.buttons_pressed():
-                                    reason = "mouse_button_held"
-                                    break
+                                    if tuning is None:
+                                        reason = "mouse_button_held"
+                                        break
+                                    prearm = CursorPrearmStability(bounds)
+                                    external_mouse_handoff = True
+                                    continue
                                 if cursor.position() != ob.origin:
                                     reason = "manual_pointer_takeover"
                                     break
