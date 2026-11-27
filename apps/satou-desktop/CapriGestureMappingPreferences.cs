@@ -45,11 +45,6 @@ internal sealed record CapriGesturePoseMapping(
         // G22.1: navigation is a single XBUTTON tap, never hold/drag.
         (!Enabled || ActionId is not ("forward" or "backward") ||
          (TriggerEnabled && !HoldEnabled && !MoveCursor)) &&
-        // Mic uses Hold-only and cannot simultaneously move cursor,
-        // click, drag or scroll. Saving does NOT authorize mic permission.
-        (!Enabled || ActionId != "capri_mic_hold" ||
-         (!MoveCursor && !TriggerEnabled && HoldEnabled &&
-          PoseId is not ("neutral_none" or "open_palm" or "cursor_only"))) &&
         // Scroll must never implicitly move a cursor, even in a future
         // action dispatcher: reject contradictory drafts today.
         (ActionId is not ("scroll_universal" or "scroll_up" or "scroll_down")
@@ -84,17 +79,9 @@ internal sealed record CapriGestureMappingPreferences(
 
     public bool RuntimeEnabled { get; init; } = false;
 
-    internal bool RuntimeSupported => RuntimeSupportedForMic(null);
-
-    internal bool RuntimeSupportedForMic(string? permittedPose) => Valid &&
-        Poses.Count(row => row.Enabled &&
-            row.ActionId == "capri_mic_hold") <= 1 &&
+    internal bool RuntimeSupported => Valid &&
         Poses.All(row => !row.Enabled ||
-            ((RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal) ||
-              (row.ActionId == "capri_mic_hold" &&
-               row.PoseId == permittedPose &&
-               !row.TriggerEnabled && row.HoldEnabled &&
-               !row.MoveCursor)) &&
+            (RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal) &&
              (row.ActionId != "middle_click" ||
               (row.TriggerEnabled && !row.HoldEnabled)) &&
              (row.ActionId is not ("forward" or "backward") ||
@@ -138,7 +125,7 @@ internal sealed record CapriGestureMappingPreferences(
         "none", "cursor_move", "pause_release",
         "left_click", "right_click", "left_hold", "right_hold",
         "drag", "scroll_universal", "scroll_up", "scroll_down",
-        "middle_click", "forward", "backward", "capri_mic_hold",
+        "middle_click", "forward", "backward",
         "keyboard_slot_1", "keyboard_slot_2", "keyboard_slot_3",
         "keyboard_slot_4", "keyboard_slot_5"
     };
@@ -147,7 +134,7 @@ internal sealed record CapriGestureMappingPreferences(
         "Tidak ada aksi", "Cursor saja", "Berhenti / release",
         "Klik kiri", "Klik kanan", "Tahan klik kiri", "Tahan klik kanan",
         "Drag kiri", "Scroll 4 arah", "Scroll ke atas", "Scroll ke bawah",
-        "Klik tengah (roda)", "Forward", "Backward", "Tahan mic Capri",
+        "Klik tengah (roda)", "Forward", "Backward",
         "Keyboard slot 1", "Keyboard slot 2", "Keyboard slot 3",
         "Keyboard slot 4", "Keyboard slot 5"
     };
@@ -261,7 +248,20 @@ internal sealed record CapriGestureMappingPreferences(
                 return false;
             var candidate =
                 JsonSerializer.Deserialize<CapriGestureMappingPreferences>(raw);
-            if (candidate is null) return false;
+            if (candidate is null || candidate.Poses is null) return false;
+            // G23.3m: silently DISABLE obsolete mic mapping rows only
+            // in memory. Keep the owner file intact until explicit Save.
+            // Never transfer their pose or consent into Gesture Control.
+            if (candidate.Poses.Any(p => p != null &&
+                    p.ActionId == "capri_mic_hold"))
+                candidate = candidate with {
+                    Poses = candidate.Poses.Select(p =>
+                        p is { ActionId: "capri_mic_hold" } ? p with {
+                            ActionId = "none", Enabled = false,
+                            TriggerEnabled = true, HoldEnabled = false,
+                            MoveCursor = false
+                        } : p).ToList()
+                };
             var upgraded = UpgradeLegacy(candidate);
             if (upgraded is null) return false;
             profile = upgraded;
