@@ -321,7 +321,10 @@ class MappedGestureGate(ThreeGestureGate):
                         return self._halt("click_release_failed")
                     self._hold_lockout = True
                     return self._result("paused", "hold_safety_limit")
-                return self._result("holding", "mapped_button_hold")
+                return self._result(
+                    "dragging" if rule.action == "drag" else "holding",
+                    "mapped_drag_moving" if rule.action == "drag"
+                    else "mapped_button_hold")
 
             if (rule.move_cursor and self.last_motion_ts is not None and
                     timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS):
