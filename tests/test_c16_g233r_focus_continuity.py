@@ -5,7 +5,6 @@ Strictly synthetic; no webcam, desktop input, mic or cloud.
 import unittest
 
 from satou.control.gesture_focus_observer_g233r import foreground_changed
-from test_c16_g193_mapping_runtime_optin import G193FakeInputGateTests
 
 
 class FocusObserverTests(unittest.TestCase):
@@ -27,6 +26,9 @@ class FocusObserverTests(unittest.TestCase):
 
 class FocusGateRegressionTests(unittest.TestCase):
     def setUp(self):
+        # Import inside setUp so unittest discovery does NOT collect the
+        # historical TestCase class a second time in this module.
+        from test_c16_g193_mapping_runtime_optin import G193FakeInputGateTests
         self.case = G193FakeInputGateTests(
             "test_never_triggers_without_neutral_rearm")
         self.case.setUp()
