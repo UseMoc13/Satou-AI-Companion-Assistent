@@ -4384,6 +4384,25 @@ internal sealed class SettingsForm : Form
         }
         RefreshUnifiedVoice();
         panel.Controls.Add(voiceActions);
+        panel.Controls.Add(TextLine("HOLD-TO-TALK // IZIN MIC TERPISAH", 34, true));
+        var micHoldEnabled = new CheckBox {
+            Text = "Izinkan gesture Hold-to-Talk pada sesi berikutnya",
+            AutoSize = true, Checked = current.HoldToTalkEnabled,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Gesture Mic (opt-in)",
+            "Default OFF. Memilih ON tidak langsung menyalakan mic. " +
+            "Ketika Start Gesture, izin mic diminta lagi secara terpisah.",
+            micHoldEnabled, 94));
+        var micPoseChoices = CapriGesturePreferences.HoldToTalkPoseChoices;
+        var micPoseSelect = MakeChoice(new[] {
+            "🤙 Kelingking", "💍 Manis", "🖕 Tengah", "👍 Jempol"
+        }, Array.IndexOf(micPoseChoices, current.HoldToTalkPose) is var idx
+           && idx >= 0 ? idx : 0);
+        panel.Controls.Add(SettingRow("Pose Hold-to-Talk",
+            "Tahan pose minimal 300ms untuk rekam; lepaskan untuk kirim. " +
+            "Hindari pose yang juga dipakai Mapping. F12 tetap STOP.",
+            micPoseSelect, 88));
 
         var speed = MakeChoice(new[] { "Balanced", "Fast" },
                                current.Speed == "fast" ? 1 : 0);
@@ -4606,7 +4625,10 @@ internal sealed class SettingsForm : Form
             ThumbDeadzoneHeightPercent = (int)thumbHeightZone.Value,
             SessionMinutes = sessionMinutes[Math.Clamp(
                 duration.SelectedIndex, 0, sessionMinutes.Length - 1)],
-            PreviewEnabled = previewEnabled.Checked
+            PreviewEnabled = previewEnabled.Checked,
+            HoldToTalkEnabled = micHoldEnabled.Checked,
+            HoldToTalkPose = micPoseChoices[Math.Clamp(
+                micPoseSelect.SelectedIndex, 0, micPoseChoices.Length - 1)]
         };
 
         var feedback = TextLine("", 62);
