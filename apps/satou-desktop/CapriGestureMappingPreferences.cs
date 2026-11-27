@@ -33,8 +33,8 @@ internal sealed record CapriGesturePoseMapping(
             StringComparer.Ordinal) &&
         CapriGestureMappingPreferences.ActionIds.Contains(ActionId,
             StringComparer.Ordinal) &&
-        TriggerMs is >= 150 and <= 1500 &&
-        HoldStartMs is >= 150 and <= 1500 &&
+        TriggerMs is >= 20 and <= 1500 &&
+        HoldStartMs is >= 20 and <= 1500 &&
         MaxHoldMs is >= 500 and <= 15000 &&
         CooldownMs is >= 200 and <= 2000 &&
         RepeatMs is >= 150 and <= 2000 &&
@@ -107,9 +107,9 @@ internal sealed record CapriGestureMappingPreferences(
     internal static readonly string[] PoseNames = {
         "❔ Tidak terdeteksi · lepas", "🖐️ Telapak terbuka · lepas",
         "✊ Kepalan", "🤏 Jempol + telunjuk", "✌️ Peace",
-        "☝️ Telunjuk", "👍 Jempol", "4️⃣🖐️ Jari manis",
+        "☝️ Telunjuk", "👍 Jempol", "🖐️4️⃣ Jari manis",
         "🤙 Shaka", "👌 OK", "🤘 Horns", "🤟 I Love You",
-        "🖱️ Cursor saja", "🖕 Jari tengah", "5️⃣🖐️ Jari kelingking",
+        "🖱️ Cursor saja", "🖕 Jari tengah", "🖐️5️⃣ Jari kelingking",
         "👍3️⃣ Jempol + telunjuk + tengah",
         "✌️3️⃣ Telunjuk + tengah + manis"
     };
