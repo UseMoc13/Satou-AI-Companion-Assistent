@@ -5,6 +5,21 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.2.1 — Desktop smoke missing compile-link fix (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-2-1-smoke-mapping-source-link-fix`. G19.2 owner confirmed **729/729** Python gesture offline PASS and desktop main build SUCCESS (old CS0649), but the new smoke runner **FAILED TO COMPILE** with `CS0103/CS0246` for `CapriGestureMappingPreferences`; prior **720/0 is only a target, not a PASS**. G19.2.1 fixes missing explicit `Compile Include` for the new mapping C# file in `apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`, preserving all gesture behavior.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-2-1-smoke-mapping-source-link-fix
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+**Targets (Windows retest pending):** 729/729 offline, **720 checks/0 failures smoke**, desktop build success. [QA G19.2.1](docs/C16_G1921_SMOKE_MAPPING_LINK_FIX_QA_20261127.md).
+
 ## Capri G19.2 — Gesture Mapping menu terpisah (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-2-gesture-mapping-separated-ui` (berbasis G18.1 yang owner uji: **729/729 Python curated**, **708/0 desktop smoke**, .NET build PASS).
