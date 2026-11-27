@@ -60,6 +60,15 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(ThumbDeadzoneHeightPercent), out _))
                 value = value with { ThumbDeadzoneHeightPercent = 100 };
+            // .NET may deserialize missing positional fields as default(T):
+            // 0 => manual unlimited session and false => HIDDEN camera.
+            // NEVER silently upgrade an older saved preference into either.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(SessionMinutes), out _))
+                value = value with { SessionMinutes = 10 };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(PreviewEnabled), out _))
+                value = value with { PreviewEnabled = true };
             return value?.Valid == true ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
