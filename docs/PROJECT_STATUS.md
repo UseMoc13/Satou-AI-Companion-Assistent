@@ -1,3 +1,15 @@
+## C16-G21.2 — Bounded Drag kiri & release safety (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active branch:** `feature/c16-g21-2-bounded-drag-release-reliability` from verified G21.1.2. [G21.2 QA / handoff](C16_G212_BOUNDED_DRAG_RELEASE_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**Actual G21.1.2 Windows owner evidence (log 20261127-095858):** G211 focused **13/13 PASS**; G9 curated offline **837/837 PASS** (camera OFF / cursor_moves=0 / cloud OFF); main .NET desktop build **SUCCESS** (pre-existing `CS0649 SettingsForm.receiveFacts` only); desktop smoke **797/0 PASS**; Capri Full Voice F9 ready. Owner explicitly confirms dropdown is safe and requests continuation. Physical F12/STOP, real Hold/mouse release and camera performance were **not** shown in this log.
+
+**New G21.2 committed code (Windows QA pending):** Enable existing `Drag kiri` from the separate gesture mapping menu ONLY as **Hold enabled / Trigger disabled / MoveCursor enabled** under the existing G20.2 Batal/Mulai consent. No action enabled by default; preserve historical v1 saved draft rows without migration/reset. Python snapshot and C# RuntimeSupported independently validate this strict combination. Existing Win32 left-down / bounded cursor-move / left-up is reused, never a new input API; one LEFTDOWN after neutral rearm and dwell, UP on Open Palm, missing hand, pose switch, camera gap, lease revoke, F12, STOP or physical takeover. On configured MaxHold cap, release before another move and require neutral rearm; failed release retains marker for existing bounded UP-only cleanup. Distinct sliding **4 Drag starts/30s** quota and existing **12 buttons/30s**, 15s hard cap and 6px physical takeover guard remain; never auto re-press as quota refills without neutral rearm. G21.1.2 native dropdown fix, G20.2 popup, cursor smoothing, G19.6 camera, voice/chat/mic, middle-click and scroll remain untouched. Mic/keyboard/Forward/Backward actions still blocked.
+
+**New targets, not Windows-verified:** G212 fake-only **23/23**, G211 **13/13**, G193 **27/27**, G9 curated **860/860**, desktop C# smoke **805/0** (+8 explicit drag C# contract checks), desktop .NET build SUCCESS. Native on-screen Drag and F12/STOP/UP release acceptance mandatory before G22. [Full checklist](C16_G212_BOUNDED_DRAG_RELEASE_QA_20261127.md). Preserve all user backups/untracked files; no clean/reset/force push.
+
+---
+
 ## C16-G21.1.2 — Single popup lifecycle & WinForms CloseCalled (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active branch:** `feature/c16-g21-1-2-single-dropdown-lifecycle-hotfix`, based on G21.1.1. [G21.1.2 QA](C16_G2112_SINGLE_POPUP_LIFECYCLE_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
