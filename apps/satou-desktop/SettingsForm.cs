@@ -639,6 +639,7 @@ internal sealed class SettingsForm : Form
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
+        InitializeDropdownFocusGuard();
     }
 
     internal void ShowGestureControlPage()
@@ -1962,6 +1963,34 @@ internal sealed class SettingsForm : Form
         return result;
     }
 
+    private readonly HashSet<ComboBox> openNativeDropdowns = new();
+    private bool mappingDropdownVisible;
+
+    // G21.1: do not let Capri's independent topmost HWND reassert over
+    // an open native ComboBox list or custom Gesture Mapping popup.
+    internal bool HasOpenDropdown =>
+        openNativeDropdowns.Count > 0 || mappingDropdownVisible;
+
+    private void TrackSettingsDropdowns(Control root)
+    {
+        if (root is ComboBox box) {
+            bool open = false;
+            box.DropDown += (_, _) => {
+                if (!open) {
+                    open = true;
+                    openNativeDropdowns.Add(box);
+                }
+            };
+            box.DropDownClosed += (_, _) => {
+                open = false;
+                openNativeDropdowns.Remove(box);
+            };
+            box.Disposed += (_, _) => openNativeDropdowns.Remove(box);
+        }
+        foreach (Control child in root.Controls)
+            TrackSettingsDropdowns(child);
+    }
+
     private ComboBox MakeChoice(string[] items, int selected)
     {
         var box = new ComboBox {
@@ -1991,6 +2020,13 @@ internal sealed class SettingsForm : Form
     // A native ToolStripDropDown hosts an owner-drawn ListBox as a genuine
     // popup; unlike a child panel it does not depend on sibling z-order.
     // This picker is only used by Gesture Mapping, NOT global Settings.
+    // The owner form observes native dropdowns from every Settings page,
+    // including ComboBoxes not constructed by MakeChoice.
+    private void InitializeDropdownFocusGuard()
+    {
+        TrackSettingsDropdowns(this);
+    }
+
     private sealed class CapriMappingPopupChoice : Button
     {
         private readonly string[] options;
@@ -2002,6 +2038,7 @@ internal sealed class SettingsForm : Form
         private readonly CapriMappingPopupOpenGate openGate = new();
         private Action<ToolStripDropDownCloseReason>? requestActiveClose;
         private readonly System.Threading.SynchronizationContext? popupUiContext;
+        private readonly Action<bool> popupVisibility;
         private int selectedIndex;
 
         internal event EventHandler? SelectedIndexChanged;
@@ -2024,11 +2061,15 @@ internal sealed class SettingsForm : Form
         }
 
         internal CapriMappingPopupChoice(
-            string[] items, int initial, SettingsVisualTheme theme)
+            string[] items, int initial, SettingsVisualTheme theme,
+            Action<bool> popupVisibility)
         {
             if (items is null || items.Length == 0 ||
                 initial < 0 || initial >= items.Length)
                 throw new ArgumentException("Mapping choices must be nonempty.");
+            popupVisibility = popupVisibility ??
+                throw new ArgumentNullException(nameof(popupVisibility));
+            this.popupVisibility = popupVisibility;
             options = (string[])items.Clone();
             // Capture the WinForms UI context before any popup may outlive
             // its Settings picker during a close/Dispose operation.
@@ -2152,7 +2193,11 @@ internal sealed class SettingsForm : Form
                 ForeColor = foreground,
                 DropShadowEnabled = true,
                 Size = popupBounds.Size,
-                AutoClose = true
+                // G21.1: native ToolStripManager may treat focus/z-order
+                // changes as outside clicks and instantly hide this popup.
+                // A separate explicit outside-click filter below controls
+                // closing instead of WinForms' eager modal auto-close.
+                AutoClose = false
             };
             popup.Items.Add(host);
             var closeGate = new CapriMappingPopupCloseGate();
@@ -2200,6 +2245,7 @@ internal sealed class SettingsForm : Form
                 }
             };
             popup.Closed += (_, _) => {
+                popupVisibility(false);
                 closeGate.MarkClosed();
                 if (ReferenceEquals(activePopup, popup)) {
                     activePopup = null;
@@ -2215,6 +2261,7 @@ internal sealed class SettingsForm : Form
             // Show as owner-related TOP-LEVEL popup at clamped screen
             // coordinates. It can open above when the screen is short.
             popup.Show(this, PointToClient(popupBounds.Location));
+            popupVisibility(true);
             list.Focus();
         }
 
@@ -2224,6 +2271,7 @@ internal sealed class SettingsForm : Form
                 var popup = activePopup;
                 activePopup = null;
                 requestActiveClose = null;
+                popupVisibility(false);
                 if (popup is { IsDisposed: false })
                     PostPopupWork(() => {
                         if (popup.IsDisposed) return;
@@ -2240,7 +2288,8 @@ internal sealed class SettingsForm : Form
     }
 
     private CapriMappingPopupChoice MakeMappingChoice(
-        string[] labels, int selected) => new(labels, selected, theme);
+        string[] labels, int selected) =>
+        new(labels, selected, theme, visible => mappingDropdownVisible = visible);
 
     private Control SettingRow(string label, string detail, Control editor, int height = 64)
     {
