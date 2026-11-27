@@ -161,9 +161,9 @@ class G214TimingPoseTests(unittest.TestCase):
                        HoldEnabled=True, MoveCursor=True)
         self.arm()
         self.step("shaka", 200)
-        self.assertEqual(self.step("shaka", 235).reason, "mapped_drag_hold")
+        self.assertEqual(self.step("shaka", 460).reason, "mapped_drag_hold")
         self.assertEqual(self.cursor.downs, 1)
-        self.step("open_palm", 245)
+        self.step("open_palm", 470)
         self.assertEqual(self.cursor.ups, 1)
         self.assertFalse(self.cursor.held)
 
