@@ -1,3 +1,15 @@
+## C16-G22.1 — Scoped mouse XBUTTON Forward/Backward (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Implementation branch:** `feature/c16-g22-1-bounded-foreground-navigation`. **Backup BEFORE new source edits:** `5463b92e2102c30eb0372a92c107d442ade4a4ea`, [G22.1 baseline](C16_G221_PREUPDATE_BASELINE_BACKUP_20261127.md). Full [G22.1 QA, code audit and native safety checklist](C16_G221_BOUNDED_FOREGROUND_NAVIGATION_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Parent G21.5 verified owner Windows evidence (Pasted text 20261127-112725):** focused **18/18 PASS**, curated Python **915/915 PASS** (camera OFF, cursor_moves 0, cloud OFF), .NET desktop build **SUCCESS** (preexisting CS0649 only), desktop smoke **824/0 PASS**, Capri Full Voice F9 ready; owner says "sepertinya sudah aman" and requested next milestone. Detailed independent G21.5 real F12/STOP / all 4 landmark tests not supplied; no unsupported claim.
+
+**G22.1 committed source; WINDOWS TESTS NOT YET REPORTED:** Extend only allowlisted `forward`/`backward` mapped actions as **Trigger ON / Hold OFF / MoveCursor OFF**. C# editor enforces this and pre-Start validation; Python strict snapshot parser independently rejects invalid modes. The one-session mapped gate requires Open Palm rearm, Trigger dwell, per-rule Cooldown, shared **12 button/navigation actions / rolling 30s**, F12/STOP/physical takeover and active exclusive lease. Navigation uses Win32 **XBUTTON1=Back / XBUTTON2=Forward** DOWN+UP with **UP-only** recovery on partial SendInput; no keyboard, URLs, Mic, tool or cloud. Native adapter fail-closed validates recognized Chrome, Edge, Firefox or File Explorer foreground **and the cursor is over that same top-level window**, rejecting unknown windows before input; windows/process info not logged. Rate refill and foreground change NEVER auto-navigate without new Open Palm. Camera remains OFF until human `Mulai` consent; 17 pose registry and G21.5 cursor landmark selector retained.
+
+**New G22.1 QA TARGETS (NOT PASS):** focused **41/41** synthetic-only tests; G9 curated **956/956** (prior 915+41); .NET desktop smoke **834/0** (prior 824+10); main desktop build SUCCESS; Capri F9 Voice ready, plus owner real Chrome/Edge/Firefox/Explorer back and forward one-shot, invalid target no-op, XBUTTON physical takeover, STOP/F12, saved mapping checks. G23 Mic hold, G24 keyboard and G25 integrated QA remain gated/unimplemented.
+
+---
+
 ## C16-G21.5 OWNER WINDOWS VERIFIED CHECKPOINT (2026-11-27 WIB)
 
 **Documented before G22:** [G21.5 owner Windows checkpoint](C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md). Owner log `Pasted text(20261127-112725).txt` confirms focused **18/18 PASS**, curated G9 **915/915 PASS** (camera OFF, cursor moves 0, cloud OFF), desktop .NET build **SUCCESS** (existing CS0649 only), desktop smoke **824/0 PASS**, Capri Voice F9 ready. Owner says G21.5 "sepertinya sudah aman" and authorizes G22. **Native detailed matrix (F12 hold release/all landmarks) not separately evidenced**, do not invent. G22 to be developed on new branch with fresh QA; G21.5 remains recoverable baseline.
