@@ -83,18 +83,50 @@ class MappedGestureGate(ThreeGestureGate):
     def _scroll_limit_reason(self) -> str:
         return "mapped_scroll_rate_limit"
 
-    def rate_status(self, now_ms: int) -> str:
+    def rate_status(self, now_ms: int, pose: str | None = None) -> str:
         """Safe fixed-format preview status; no user content."""
+        # UI should not claim DRAG quota during a Shaka click pose (or
+        # vice versa). Existing no-pose calls retain historical priority.
+        active = self.mapping.for_pose(pose) if pose is not None else None
+        kind = active.action if active is not None and active.enabled else None
         drag_wait = self._drag_budget.retry_after_ms(now_ms)
-        if drag_wait:
-            return f"DRAG RATE 4/30s wait {(drag_wait + 999)//1000}s"
         button_wait = self._button_budget.retry_after_ms(now_ms)
         scroll_wait = self._scroll_budget.retry_after_ms(now_ms)
+        if kind in _SCROLL_ACTIONS:
+            return (f"SCROLL RATE 100/60s wait {(scroll_wait + 999)//1000}s"
+                    if scroll_wait else "SCROLL RATE OK")
+        if kind in _BUTTON_ACTIONS:
+            if kind == "drag" and drag_wait:
+                return f"DRAG RATE 4/30s wait {(drag_wait + 999)//1000}s"
+            return (f"CLICK RATE 12/30s wait {(button_wait + 999)//1000}s"
+                    if button_wait else "CLICK RATE OK")
+        if drag_wait:
+            return f"DRAG RATE 4/30s wait {(drag_wait + 999)//1000}s"
         if button_wait:
             return f"CLICK RATE 12/30s wait {(button_wait + 999)//1000}s"
         if scroll_wait:
             return f"SCROLL RATE 100/60s wait {(scroll_wait + 999)//1000}s"
         return "CLICK/SCROLL RATE OK"
+
+    def action_hint(self, reason: str, now_ms: int) -> str:
+        """Accurate fixed-vocabulary GUI hint, never a permission bypass."""
+        if reason == "mapped_requires_neutral":
+            return "OPEN PALM 150ms to rearm (NOT a rate limit)"
+        budgets = {
+            "mapped_action_rate_limit": ("CLICK", self._button_budget),
+            "mapped_drag_rate_limit": ("DRAG", self._drag_budget),
+            "mapped_scroll_rate_limit": ("SCROLL", self._scroll_budget),
+        }
+        if reason in budgets:
+            label, budget = budgets[reason]
+            wait = budget.retry_after_ms(now_ms)
+            if wait:
+                return f"{label} RATE: wait {(wait + 999)//1000}s then OPEN PALM"
+            return f"{label} RATE ready: OPEN PALM to rearm"
+        if reason in ("hold_safety_limit", "drag_safety_limit",
+                      "scroll_hold_cap"):
+            return "HOLD LIMIT: release + OPEN PALM to rearm"
+        return ""
 
     def _enter(self, pose: str, ts: int, palm):
         if not self._release():
@@ -285,7 +317,13 @@ class MappedGestureGate(ThreeGestureGate):
                 if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
                     self.ready = True
                 if rule.move_cursor:
-                    problem = self._move(palm, timestamp_ms, palm_mode=True)
+                    # G21.5: index fingertip (landmark 8) is the sole
+                    # cursor anchor in both moving and mapped-action modes.
+                    # Keep landmark 9 for scroll measurement ONLY.
+                    point = _safe_point(hand, 8)
+                    if point is None:
+                        return self._pause_release("neutral_none", timestamp_ms)
+                    problem = self._move(point, timestamp_ms)
                     if problem:
                         return self._halt(problem)
                 return self._result("moving", "mapped_cursor_only")
