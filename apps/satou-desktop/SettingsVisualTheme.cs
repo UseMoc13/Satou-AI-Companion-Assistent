@@ -32,6 +32,7 @@ internal static class SettingsPageRegistry
     private static readonly HashSet<string> CapriOnly =
         new(StringComparer.Ordinal) {
             "Capri", "Capri Pose", "Capri Gesture",
+            "Capri Gesture Mapping",
             "Random Events", "Behavior"
         };
 
@@ -43,6 +44,7 @@ internal static class SettingsPageRegistry
             "Appearance" or "Desktop Dock" => "APPEARANCE",
             "Teleport FX" => capri ? "CAPRI AVATAR" : "EFFECTS",
             "Capri" or "Capri Pose" or "Capri Gesture" or
+            "Capri Gesture Mapping" or
             "Random Events" or "Behavior"
                 => "CAPRI AVATAR",
             "Voice" or "Voice Studio" => "VOICE",
@@ -69,6 +71,7 @@ internal static class SettingsPageRegistry
         "Capri" => "Avatar",
         "Capri Pose" => "Pose & Surface",
         "Capri Gesture" => "Gesture Control",
+        "Capri Gesture Mapping" => "Gesture Mapping",
         "Behavior" => "Motion",
         "Desktop Dock" => "Dock",
         "AI Models" => "Models",
