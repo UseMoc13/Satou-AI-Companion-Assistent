@@ -191,6 +191,14 @@ internal sealed class CapriAnswerBox : Form
     // C6.8.2: temporary voice-review use of the SAME accepted bubble.
     // Full review is expanded for readability, never written to Chat history.
     // Normal answer geometry remains unchanged outside review mode.
+    // G23.3n: listening is a short status, not a long voice review.
+    // Keep normal replies and full transcription review layout unchanged.
+    internal void ApplyGestureListening(int autoHideSeconds)
+    {
+        expanded = false;
+        ApplyAnswer("Sedang Mendengar...", false, false, autoHideSeconds);
+    }
+
     internal void ApplyVoiceReview(string dialogue, int autoHideSeconds)
     {
         ApplyAnswer(dialogue, false, false, autoHideSeconds);
