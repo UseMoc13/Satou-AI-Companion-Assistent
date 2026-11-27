@@ -181,7 +181,8 @@ internal sealed class CapriGestureProcess
 
     private async Task RunDiagnosisAsync(string root, CancellationTokenSource cancel)
     {
-        (string Result, string Stage) outcome = ("transport_failed", "launch");
+        (string Result, string Stage, string Environment) outcome =
+            ("transport_failed", "launch", "unknown");
         try
         {
             outcome = await CapriGestureStartupDoctor.RunAsync(
@@ -199,7 +200,7 @@ internal sealed class CapriGestureProcess
         {
             // This is the no-camera probe only. Never leave the UI in
             // DIAG RUNNING if an unexpected managed exception occurs.
-            outcome = ("transport_failed", "unknown");
+            outcome = ("transport_failed", "unknown", "unknown");
         }
         finally
         {
@@ -211,6 +212,7 @@ internal sealed class CapriGestureProcess
                     diagnosisCancel = null;
                     status = "OFF · DIAG " + outcome.Result +
                              " | last_stage=" + outcome.Stage +
+                             " | env_flags=" + outcome.Environment +
                              " | camera=OFF";
                 }
             }
