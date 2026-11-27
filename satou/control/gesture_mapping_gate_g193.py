@@ -45,10 +45,12 @@ class MappedGestureGate(ThreeGestureGate):
     """
 
     def __init__(self, bounds, cursor, *, speed, tuning,
-                 mapping: MappingSnapshot):
+                 mapping: MappingSnapshot,
+                 session_limit_ms: int | None = MAX_SESSION_MS):
         if not isinstance(mapping, MappingSnapshot):
             raise ValueError("invalid_mapping_snapshot")
-        super().__init__(bounds, cursor, speed=speed, tuning=tuning)
+        super().__init__(bounds, cursor, speed=speed, tuning=tuning,
+                         session_limit_ms=session_limit_ms)
         self.mapping = mapping
         self.pose = "neutral_none"
         self._trigger_fired = False
@@ -167,8 +169,10 @@ class MappedGestureGate(ThreeGestureGate):
             return self._halt("nonmonotonic_timestamp")
         if self.started_ts is None:
             self.started_ts = timestamp_ms
-        if (timestamp_ms - self.started_ts >= MAX_SESSION_MS
-                or self.moves >= 120000):
+        if ((self.session_limit_ms is not None and
+             timestamp_ms - self.started_ts >= self.session_limit_ms)
+                or (self.move_cap is not None and
+                    self.moves >= self.move_cap)):
             return self._halt("session_limit")
         gap = (timestamp_ms - self.last_ts
                if self.last_ts is not None else 0)
