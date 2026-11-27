@@ -110,6 +110,7 @@ internal sealed class SettingsForm : Form
     private readonly Func<CapriGesturePreferences, string, string>? startGesture;
     private readonly Func<string>? stopGesture;
     private readonly Func<string>? gestureStatus;
+    private readonly Func<string>? diagnoseGestureStartup;
     // G16 presentation-only links: reuse the existing Capri ChatPanel and
     // managed Python VoiceEngine; never open a second audio/camera source.
     private readonly Action? openUnifiedChat;
@@ -344,7 +345,8 @@ internal sealed class SettingsForm : Form
                         Action? onUnifiedHistory = null,
                         Action? onUnifiedMic = null,
                         Func<bool>? onUnifiedMicAllowed = null,
-                        Func<string>? onUnifiedVoiceStatus = null)
+                        Func<string>? onUnifiedVoiceStatus = null,
+                        Func<string>? onDiagnoseGestureStartup = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -379,6 +381,7 @@ internal sealed class SettingsForm : Form
         startGesture = onStartGesture;
         stopGesture = onStopGesture;
         gestureStatus = onGestureStatus;
+        diagnoseGestureStartup = onDiagnoseGestureStartup;
         openUnifiedChat = onUnifiedChat;
         openUnifiedHistory = onUnifiedHistory;
         toggleUnifiedMic = onUnifiedMic;
@@ -4024,6 +4027,25 @@ internal sealed class SettingsForm : Form
             "Gagal menyimpan preferensi lokal.";
         panel.Controls.Add(SettingRow("Simpan",
             "Tidak meminta izin atau menghidupkan kamera.", save, 76));
+
+        // G17.6: same Capri Night City/Dock control styling. This checks
+        // redirected WinForms -> local gesture Python launch conditions but
+        // never grants camera/desktop-input permission or starts gesture.
+        var diagnosis = new Button {
+            Text = "DIAGNOSA STARTUP · TANPA KAMERA",
+            Width = 280, Height = 37,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        diagnosis.Click += (_, _) => {
+            feedback.Text = diagnoseGestureStartup?.Invoke() ??
+                "Pemeriksaan hanya tersedia dalam Capri terkelola.";
+            statusLabel.Text = gestureStatus?.Invoke() ?? "DIAG tidak tersedia";
+        };
+        panel.Controls.Add(SettingRow("Audit lingkungan Python",
+            "Tidak membuka kamera atau menggerakkan cursor. " +
+            "Menguji proses terarah dari Capri, maksimum 60 detik.",
+            diagnosis, 85));
 
         panel.Controls.Add(TextLine("SESSION // MANUAL START / STOP", 34, true));
         panel.Controls.Add(TextLine(
