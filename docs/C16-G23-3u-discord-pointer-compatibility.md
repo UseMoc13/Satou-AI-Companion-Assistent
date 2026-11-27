@@ -107,3 +107,75 @@ Capri or bypassing OS protections to force an app interaction.
 
 This milestone must NOT be merged or declared stable without
 owner Windows QA and Discord physical acceptance.
+
+
+## Windows owner QA and Discord validation checkpoint — 2026-11-27
+
+Owner provided `Pasted text(20261127-165117).txt`. G23.3u
+individual Python suites including the 12/12 bounded-movement cases
+were PASS. The G9 full offline regression STOPPED with two failures
+in the **pre-existing G19.6 synthetic camera suite**:
+- `test_failed_async_reader_falls_back_only_before_gate_is_armed`
+- `test_native_worker_mock_runtime_respects_stop_and_release`
+
+The failures produced fixed diagnostic
+`failure phase=camera_open kind=value` because the new
+`isinstance(cursor, GestureWindowsCursor)` check was executed while
+that class constructor was patched by the test harness; a mock
+is not a valid second argument to `isinstance`. This is a
+**QA-harness compatibility error**, not proof of an actual camera failure.
+The fix removes the `isinstance` dependency and checks a stable
+`native_move_fallback_capable=True` flag on the actual cursor
+class instead. Real Capri's concrete backend has this capability;
+older injected fake cursors do not. The fallback remains
+default-OFF outside an approved native session. No other mouse
+injection, F12, camera read or consent rules changed.
+
+After this hotfix, the same script must be rerun; full G9 target
+still **1252/1252**, .NET desktop build and avatar smoke 902/902
+remain NOT owner-verified on this branch after the earlier failure.
+
+Physical Discord report:
+- On a Discord **fullscreen** window, gesture cursor still
+  cannot move.
+- During Discord screen-sharing with Notepad displayed side by side,
+  gesture Notepad interactions work but Discord gesture clicks
+  do not register.
+- This is a distinct **target-app input acceptance** issue,
+  not the prior camera/process STOP problem. We have NOT
+  demonstrated that Discord accepts either injected pointer
+  movement or mouse buttons in these contexts.
+
+Windows API constraints relevant to investigation:
+- `SetCursorPos` respects the rectangle maintained by
+  `ClipCursor` and requires the process' current input desktop.
+- `SendInput` is subject to Windows UIPI: input may be sent only
+  to equal or lower integrity levels; even the return code does
+  not reliably distinguish UIPI rejection from other causes.
+- We will not elevate Capri, clear an application's cursor
+  confinement, post forced Win32 click messages into Discord,
+  inject into Discord's process, or circumvent Windows input
+  isolation to make these gestures appear to work.
+
+Next owner comparison after QA:
+1. Is Discord itself running normally (NOT Run as administrator),
+   at the same user privilege level as Capri? Do not modify
+   system security levels or run Capri as administrator.
+2. Check ordinary Discord window vs maximized/borderless fullscreen
+   and report `cursor=YES/NO`, `click=YES/NO`.
+3. Check that the **physical mouse** can interact with the
+   same Discord window, while gesture Notepad still works.
+4. Share only the fixed gesture status and the above flags,
+   not camera frames, Discord window content, screen share
+   images or private messages.
+
+If the foreground app does not accept both documented
+Windows input APIs, that environment must be documented
+as unsupported rather than adding an unsafe bypass.
+
+Quick QA recheck:
+```powershell
+git fetch origin
+git pull --ff-only
+powershell -ExecutionPolicy Bypass -File .\scripts\g23_3u_windows_acceptance.ps1
+```
