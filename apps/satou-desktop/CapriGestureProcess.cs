@@ -174,6 +174,11 @@ internal sealed class CapriGestureProcess
                     System.Globalization.CultureInfo.InvariantCulture));
                 psi.ArgumentList.Add(preferences.ThumbDeadzoneHeightPercent.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
+                // Session timer and preview visibility follow legacy G15
+                // parameters; mapping suffix remains last.
+                psi.ArgumentList.Add(preferences.SessionMinutes.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.PreviewEnabled ? "1" : "0");
                 if (mappedSnapshot != null)
                 {
                     psi.ArgumentList.Add("--mapping-g193");
@@ -201,6 +206,11 @@ internal sealed class CapriGestureProcess
                 return (mappingSession
                     ? "Mapping G19.3 mouse/scroll aktif untuk SESI INI; "
                     : "Mapping G15 lama aktif untuk SESI INI; ") +
+                    (preferences.SessionMinutes == 0
+                        ? "Manual hingga F12/Stop; "
+                        : preferences.SessionMinutes + " menit; ") +
+                    (preferences.PreviewEnabled ? "Preview ON. "
+                        : "Preview OFF, kamera aktif setelah izin. ") +
                     "STARTING. F12 / Stop tetap tersedia.";
             }
             catch (Exception e) when (e is Win32Exception or IOException
