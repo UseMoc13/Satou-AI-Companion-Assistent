@@ -4301,6 +4301,44 @@ try
         "G19.1.3 extreme horizontal width does not change vertical scaling");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // G19.2.2: pure monitor-aware placement for top-level mapping popup.
+    // No actual HWND/camera/input is created by these checks.
+    var pickerWork = new Rectangle(100, 40, 1200, 720);
+    var pickerBelow = CapriMappingPopupPlacement.Place(
+        new Rectangle(430, 240, 340, 30), pickerWork, 340, 300);
+    Verify(pickerBelow == new Rectangle(430, 270, 340, 300),
+        "G19.2.2 picker opens BELOW field when there is room");
+    var pickerAbove = CapriMappingPopupPlacement.Place(
+        new Rectangle(430, 680, 340, 30), pickerWork, 340, 300);
+    Verify(pickerAbove == new Rectangle(430, 380, 340, 300),
+        "G19.2.2 picker flips ABOVE field before screen bottom");
+    var pickerRight = CapriMappingPopupPlacement.Place(
+        new Rectangle(1180, 240, 340, 30), pickerWork, 340, 300);
+    Verify(pickerRight.X == pickerWork.Right - pickerRight.Width &&
+           pickerWork.Contains(pickerRight),
+        "G19.2.2 picker clamps right edge within monitor working area");
+    var pickerTightWork = new Rectangle(100, 40, 250, 180);
+    var pickerTight = CapriMappingPopupPlacement.Place(
+        new Rectangle(105, 100, 120, 32), pickerTightWork, 420, 320);
+    Verify(pickerTight.Width == pickerTightWork.Width &&
+           pickerTight.Height == pickerTightWork.Bottom - 132 &&
+           pickerTightWork.Contains(pickerTight),
+        "G19.2.2 picker shrinks and scrolls on cramped small monitors");
+    var pickerSecondaryWork = new Rectangle(-1920, 0, 1920, 1040);
+    var pickerSecondary = CapriMappingPopupPlacement.Place(
+        new Rectangle(-1900, 850, 330, 30),
+        pickerSecondaryWork, 360, 300);
+    Verify(pickerSecondary.Y == 550 &&
+           pickerSecondaryWork.Contains(pickerSecondary),
+        "G19.2.2 picker supports secondary monitors with negative X");
+    Verify(CapriMappingPopupPlacement.Place(
+            Rectangle.Empty, Rectangle.Empty, 340, 300) ==
+               Rectangle.Empty &&
+           CapriMappingPopupPlacement.Place(
+            Rectangle.Empty, pickerWork, -1, 300) ==
+               Rectangle.Empty,
+        "G19.2.2 picker placement rejects missing display or bad sizes");
+
     // G19.2: mapping is a SEPARATE Capri Night City sidebar page and
     // independent local-only draft JSON. No camera/input must ever start.
     Verify(SettingsPageRegistry.Visible("Capri Gesture Mapping", true) &&
