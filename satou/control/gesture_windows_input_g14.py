@@ -262,6 +262,10 @@ class GestureWindowsCursor(FingerWindowsCursor):
         # gate validates the action lease, F12 and foreground context.
         if not self.navigation_target_allowed():
             return False
+        # Recheck emergency stop and physical mouse buttons immediately
+        # before native SendInput; the gate has already checked them too.
+        if self.f12_pressed() or self.buttons_pressed():
+            return False
         events = (_Input * 2)(
             _Input(0, _MouseInput(0, 0, button, 0x0080, 0, 0)),
             _Input(0, _MouseInput(0, 0, button, 0x0100, 0, 0)))
