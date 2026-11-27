@@ -97,12 +97,22 @@ def run_g14(*, control, lease, approved: bool = False,
         return G14Result("stopped", "operator_stop")
     _capri_phase(tuning, "loading_dependencies")
     try:
+        # Each import may spend significant time in its own native DLLs
+        # (especially on Windows). Never say "camera active" during import.
+        # Stage markers contain no local paths, exception text or metadata.
+        _abort_requested(stop_requested)
+        _capri_phase(tuning, "importing_opencv")
         cv2 = cv2_module if cv2_module is not None else importlib.import_module("cv2")
+        _abort_requested(stop_requested)
+        _capri_phase(tuning, "opencv_ready")
+        _capri_phase(tuning, "importing_mediapipe")
         mp = mp_module if mp_module is not None else importlib.import_module("mediapipe")
+        _abort_requested(stop_requested)
+        _capri_phase(tuning, "mediapipe_ready")
+    except _StartupCancelled:
+        return G14Result("stopped", "operator_stop")
     except (ImportError, ModuleNotFoundError, OSError):
         return G14Result("blocked", "dependencies_unavailable")
-    if stop_requested is not None and stop_requested.is_set():
-        return G14Result("stopped", "operator_stop")
 
     frames = 0
     cap = None
