@@ -78,6 +78,7 @@ OFFLINE_SUITES = (
     ("test_c16_g231_mic_owner_protocol.py", 25),
     ("test_c16_g232_owner_loop_preflight.py", 11),
     ("test_c16_g233a_owner_ack_authority.py", 10),
+    ("test_c16_g233b_recorder_adapter.py", 12),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
