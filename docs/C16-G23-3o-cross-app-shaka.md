@@ -137,3 +137,26 @@ Expected, not yet verified on Windows:
 The code is a best-effort cross-app compatibility increment, NOT a
 promise that exclusive fullscreen games accept synthetic Windows input.
 Physical hardware and focus-switch acceptance remain mandatory.
+
+
+## Fullscreen preview hardening (final checkpoint)
+
+Native OpenCV `getWindowProperty`, `imshow`, or `waitKey` may
+raise when another application takes fullscreen ownership and hides
+or destroys HighGUI windows. On the approved native Capri Windows
+session only, these *preview UI* exceptions suspend future HighGUI
+drawing/pumping without killing the webcam frame/inference and
+gesture-input worker. On synthetic/legacy sessions, the earlier
+preview-close/exception behavior remains unchanged.
+
+The native foreground HWND is used as an opaque read-only change
+signal only; no HWND IDs, titles, application names or coordinates
+leave the local process. Unexpected cursor displacements in fullscreen
+also enter an explicit no-input pause followed by Open Palm rearm,
+rather than blindly injecting actions into a recentered window.
+This is NOT a bypass for apps that reject SendInput / raw-input
+mouse or Windows secure/elevated/anti-cheat surfaces.
+
+Owner has not yet performed the latest Windows test. Target:
+12/12 new synthetic tests, 1208/1208 offline bundle, 9/9
+legacy mic, .NET build successful, desktop smoke 902/902.
