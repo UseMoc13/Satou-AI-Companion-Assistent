@@ -20,6 +20,13 @@ internal sealed record CapriGesturePoseMapping(
     int RepeatMs = 350,
     bool MoveCursor = false)
 {
+    // G19.2.5: two independent draft execution modes. Public init-only
+    // properties (rather than new primary constructor parameters) preserve
+    // the legacy v1 JSON profile: missing flags retain these defaults when
+    // deserialized, without changing or resetting any saved pose/action.
+    public bool TriggerEnabled { get; init; } = true;
+    public bool HoldEnabled { get; init; } = false;
+
     internal bool Valid =>
         PoseId != null && ActionId != null &&
         CapriGestureMappingPreferences.PoseIds.Contains(PoseId,
@@ -31,6 +38,9 @@ internal sealed record CapriGesturePoseMapping(
         MaxHoldMs is >= 500 and <= 15000 &&
         CooldownMs is >= 200 and <= 2000 &&
         RepeatMs is >= 150 and <= 2000 &&
+        // An enabled draft must have at least one mode selected. When
+        // disabled, both can be unchecked while the user is editing.
+        (!Enabled || TriggerEnabled || HoldEnabled) &&
         // Scroll must never implicitly move a cursor, even in a future
         // action dispatcher: reject contradictory drafts today.
         (ActionId is not ("scroll_universal" or "scroll_up" or "scroll_down")
@@ -38,7 +48,8 @@ internal sealed record CapriGesturePoseMapping(
         // Neutral and open palm are protected release states; they can
         // NEVER be user-mapped to Windows or voice actions.
         (PoseId is not ("neutral_none" or "open_palm") ||
-         (ActionId == "pause_release" && Enabled && !MoveCursor)) &&
+         (ActionId == "pause_release" && Enabled && !MoveCursor &&
+          TriggerEnabled && !HoldEnabled)) &&
         (PoseId != "cursor_only" ||
          ActionId is ("none" or "cursor_move" or "pause_release"));
 }
