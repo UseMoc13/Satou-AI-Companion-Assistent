@@ -63,12 +63,12 @@ internal sealed record CapriGestureMappingPreferences(
     internal const bool RuntimeDispatcherEnabled = false;
     internal const int CurrentVersion = 1;
 
-    // Only the existing trusted G14/G15 mouse and scroll backend is allowed
-    // in G19.3a. Keyboard, Mic, navigation, middle click and arbitrary tool
-    // commands remain draft-only regardless of stored action labels.
+    // Only the approved G14 mouse/scroll primitives (plus G19.5 bounded
+    // wheel-button MIDDLE click) run after separate G15 consent.
+    // Keyboard, Mic, navigation and arbitrary tools remain draft-only.
     internal static readonly string[] RuntimeActionIds = {
         "none", "cursor_move", "pause_release", "left_click",
-        "right_click", "left_hold", "right_hold",
+        "right_click", "left_hold", "right_hold", "middle_click",
         "scroll_universal", "scroll_up", "scroll_down"
     };
 
@@ -76,7 +76,9 @@ internal sealed record CapriGestureMappingPreferences(
 
     internal bool RuntimeSupported => Valid &&
         Poses.All(row => !row.Enabled ||
-            RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal));
+            (RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal) &&
+             (row.ActionId != "middle_click" ||
+              (row.TriggerEnabled && !row.HoldEnabled))));
 
     internal static readonly string[] PoseIds = {
         "neutral_none", "open_palm", "fist", "thumb_index",
@@ -104,7 +106,7 @@ internal sealed record CapriGestureMappingPreferences(
         "Tidak ada aksi", "Cursor saja", "Berhenti / release",
         "Klik kiri", "Klik kanan", "Tahan klik kiri", "Tahan klik kanan",
         "Drag kiri", "Scroll 4 arah", "Scroll ke atas", "Scroll ke bawah",
-        "Klik tengah", "Forward", "Backward", "Tahan mic Capri",
+        "Klik tengah (roda)", "Forward", "Backward", "Tahan mic Capri",
         "Keyboard slot 1", "Keyboard slot 2", "Keyboard slot 3",
         "Keyboard slot 4", "Keyboard slot 5"
     };
