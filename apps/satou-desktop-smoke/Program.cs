@@ -4639,7 +4639,26 @@ try
         "G19.2 unknown command/action ids fail closed");
     var invalidTiming = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
-            ? p with { TriggerMs = 149, MaxHoldMs = 18000 } : p));
+            ? p with { TriggerMs = 19, MaxHoldMs = 18000 } : p));
+    // G21.4: values as low as 20ms are editable and durable, but 19ms
+    // must fail closed in BOTH C# and the independent Python parser.
+    var lowLatencyG214 = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { TriggerMs = 20, HoldStartMs = 20 } : p));
+    Verify(lowLatencyG214.Valid &&
+           lowLatencyG214.Poses.Find(p => p.PoseId == "shaka") is
+               { TriggerMs: 20, HoldStartMs: 20 },
+        "G21.4 Trigger and Hold minimum 20ms is accepted without changing defaults");
+    var tooShortHoldG214 = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { HoldStartMs = 19 } : p));
+    Verify(!tooShortHoldG214.Valid,
+        "G21.4 Hold start 19ms remains fail-closed");
+    var tooShortTriggerG214 = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { TriggerMs = 19 } : p));
+    Verify(!tooShortTriggerG214.Valid,
+        "G21.4 Trigger 19ms remains fail-closed");
     var invalidScrollCursor = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "fist"
             ? p with { MoveCursor = true } : p));
