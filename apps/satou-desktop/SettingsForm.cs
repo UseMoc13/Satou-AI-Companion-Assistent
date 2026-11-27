@@ -2118,6 +2118,14 @@ internal sealed class SettingsForm : Form
             MinimumSize = new Size(0, 30);
             Padding = new Padding(8, 0, 0, 0);
             Cursor = Cursors.Hand;
+            // Switching Settings pages must close a previous mapping list.
+            // Only a deferred request is safe inside WinForms visibility
+            // messages (never dispose the ToolStripDropDown reentrantly).
+            VisibleChanged += (_, _) => {
+                if (!Visible)
+                    requestActiveClose?.Invoke(
+                        ToolStripDropDownCloseReason.CloseCalled);
+            };
         }
 
         private void PostPopupWork(Action action)
