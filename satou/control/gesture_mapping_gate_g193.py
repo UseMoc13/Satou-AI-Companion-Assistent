@@ -71,13 +71,16 @@ class MappedGestureGate(ThreeGestureGate):
         button_window = (tuning.action_rate_window_seconds * 1000
                          if tuning is not None else BUTTON_WINDOW_MS)
         self._button_budget = SlidingActionBudget(
-            limit=MAX_ACTIONS, window_ms=button_window)
+            limit=(tuning.button_action_limit if tuning is not None
+                   else MAX_ACTIONS), window_ms=button_window)
         # G21.2: bound drag starts separately (4 per rolling 30s);
         # no permanent session lockout, requires neutral rearm to retry.
         self._drag_budget = SlidingActionBudget(
-            limit=MAX_DRAGS, window_ms=BUTTON_WINDOW_MS)
+            limit=(tuning.drag_action_limit if tuning is not None
+                   else MAX_DRAGS), window_ms=BUTTON_WINDOW_MS)
         self._scroll_budget = SlidingActionBudget(
-            limit=SCROLL_MAX_PER_SESSION, window_ms=SCROLL_WINDOW_MS)
+            limit=(tuning.scroll_action_limit if tuning is not None
+                   else SCROLL_MAX_PER_SESSION), window_ms=SCROLL_WINDOW_MS)
         self.navs = 0  # G22.1: successful XBUTTON navigation count only
 
     def _scroll_capacity_available(self, timestamp_ms: int) -> bool:
