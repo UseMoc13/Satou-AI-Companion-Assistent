@@ -25,13 +25,13 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 
 Target: **8 tes khusus, 636 gesture offline, 667 desktop smoke**, .NET build. Jika pass semua, jalankan `.\\Start-Capri-Full.cmd` dan periksa urutan STARTING → CAMERA ON → ACTIVE; bila tertahan atau dibatalkan, catat tahap + elapsed dan alasan OFF. **Jangan membersihkan atau mereset file lokal; jangan jalankan native gesture bila tes offline gagal.** Baca [QA G17.2](docs/C16_G172_GESTURE_STARTUP_STOP_LIFECYCLE_QA_20261127.md) dan [tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md).
 
-## Capri G17.1 — perbaikan pointer readback & scroll (WINDOWS QA PENDING)
+## Capri G17.1 — pointer readback & scroll (WINDOWS OFFLINE PASS; NATIVE BLOCKED)
 
 **Branch:** `feature/c16-g17-1-pointer-scroll-diagnostics`, menjaga G16. Aksi gesture **tetap memerlukan izin manual G15** dan perintah menjalankan full Capri tetap `.\Start-Capri-Full.cmd`. Tidak ada auto camera/mic/keyboard. G17.1 menambahkan validasi OS readback cursor ≤6px setelah `SetCursorPos`, kompensasi penyesuaian kecil OS, dan scroll kepalan yang lebih mudah (trigger 0.014, axis dominance 1.10). Bila Windows menolak perintah, sesi **berhenti**; tidak diulang diam-diam.
 
 Capri Night City Gesture Settings menampilkan ringkasan audit setelah Stop: **M!** = Windows menolak gerakan cursor, **R!** = posisi readback melampaui batas, **A** = penyesuaian kecil OS, **T** = takeover terdeteksi, **S!** = wheel ditolak. Ringkasan hanya hitungan numerik lokal, tanpa rekaman kamera/koordinat.
 
-**Pengujian Windows yang belum diverifikasi di G17.1:**
+**Pengujian G17.1 yang telah lulus pada Windows pengguna:**
 
 ```powershell
 python -m unittest discover -s tests -p "test_c16_g171_cursor_scroll_audit.py" -v
@@ -40,7 +40,7 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 ```
 
-Target: **11** tes G17.1, **628** curated offline, **659** smoke desktop dan build berhasil. Ini **bukan bukti PASS** sebelum pemilik menjalankannya. Tes di atas tidak menggerakkan cursor atau membuka kamera. Ikuti [G17.1 QA / native acceptance](docs/C16_G171_CURSOR_SCROLL_RELIABILITY_QA_20261127.md) dan [Progress Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md) sebelum menguji gesture pada desktop nyata. Perubahan profil custom, popup `/`, teks `Mulai Gesture` dan opsi preview kamera masih merupakan milestone selanjutnya.
+Owner telah memverifikasi **11/11 G17.1**, **628/628 curated offline**, **659/659 desktop smoke** dan build sukses dengan warning CS0649 lama. **Namun native gesture masih gagal pada STARTING, belum ada cursor/scroll acceptance**; perbaikan ada di G17.2 di atas. Tes di atas tidak menggerakkan cursor atau membuka kamera. Ikuti [G17.1 QA / native acceptance](docs/C16_G171_CURSOR_SCROLL_RELIABILITY_QA_20261127.md) dan [Progress Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md) sebelum menguji gesture pada desktop nyata. Perubahan profil custom, popup `/`, teks `Mulai Gesture` dan opsi preview kamera masih merupakan milestone selanjutnya.
 
 ## Capri G16 — Voice + Chat + Gesture dalam satu sesi (2026-11-27)
 
