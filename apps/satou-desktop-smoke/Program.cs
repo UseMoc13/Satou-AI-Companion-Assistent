@@ -4316,11 +4316,14 @@ try
            !VisualVoicePacketGuard.TryParse(
                "[]", out var arrayPacket) && arrayPacket == null,
         "G19.2.4 malformed or non-object JSON is safely rejected, not fatal");
-    Verify(!VisualVoicePacketGuard.TryParse(
-               new string('x', 48001), out var hugePacket) &&
-           hugePacket == null &&
-           VisualVoicePacketGuard.TryParse(
-               "{\"version\":1}", out var resumedPacket),
+    // Evaluate both calls independently: an out variable declared after
+    // && is not definitely assigned if an earlier condition short-circuits.
+    bool hugeRejected = !VisualVoicePacketGuard.TryParse(
+        new string('x', 48001), out var hugePacket);
+    bool resumedAccepted = VisualVoicePacketGuard.TryParse(
+        "{\"version\":1}", out var resumedPacket);
+    Verify(hugeRejected && hugePacket == null &&
+           resumedAccepted && resumedPacket != null,
         "G19.2.4 bounded guard can parse valid packet after invalid input");
     resumedPacket?.Dispose();
     Verify(VisualVoicePacketGuard.IsRecoverablePacketError(
