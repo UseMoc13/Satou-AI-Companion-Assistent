@@ -2,6 +2,12 @@
 
 **Date:** 2026-11-27 WIB. **Branch:** `feature/c16-g17-7-g15-lock-thread-isolation`. **Parent:** `feature/c16-g17-6-managed-startup-audit`. **Status: implementation committed, new G17.7 Windows QA PENDING; native Gesture still BLOCKED.**
 
+## Actual owner G17.7 Windows outcome — 2026-11-27
+
+**Verified G17.7 offline:** focused **8/8 PASS**, gesture offline **682/682 PASS** (camera OFF/cursor moves 0/cloud OFF), desktop smoke **686 checks/0 failures PASS**, .NET build PASS with existing CS0649 only. The real Night City Capri screenshot after clicking **DIAGNOSA G15 · LOCK/STOP · TANPA KAMERA** showed exactly **`OFF · DIAG G15 timeout | last_stage=opencv_loading | env_flags=00000000 | camera=OFF`**. This occurred after the diagnostic's bounded 60 seconds, **without ever opening the camera or injecting input**.
+
+The prior G17.6 managed doctor (without the G15 STOP thread/input lock/unsuppressed stdout combination) succeeded at `landmarker_closed`. **Individual root cause is NOT established** because G17.7 varied three conditions together. It DOES justify a narrowly scoped *real runtime* change in successor `feature/c16-g17-8-prelock-native-import`: after manual G15 consent, load OpenCV and MediaPipe on the main thread before any STOP reader/input lock, with fixed stage messages and temporary import stdout/stderr suppression; then reuse modules during the approved G15 session. **G17.8 native acceptance remains pending.** See [G17.8 QA](C16_G178_PRELOCK_NATIVE_IMPORT_FIX_QA_20261127.md) and [tracker](C16_GESTURE_PROGRESS_TRACKER.md). No G17 native checkpoint yet.
+
 ## Actual Windows G17.6 findings (acceptance source)
 
 The owner successfully checked out G17.6, preserving unrelated untracked backups, and verified:
