@@ -80,3 +80,37 @@ internal static class SettingsPageRegistry
         _ => pageName
     };
 }
+
+
+/// <summary>
+/// Pure bounds calculation for the separate Gesture Mapping popover.
+/// Unlike a ComboBox child dropdown, its ToolStripDropDown is a native
+/// top-level popup and must fit the current monitor's work area.
+/// This class is presentation-only; no camera or OS actions.
+/// </summary>
+internal static class CapriMappingPopupPlacement
+{
+    internal static Rectangle Place(
+        Rectangle anchorScreen, Rectangle workArea,
+        int desiredWidth, int desiredHeight)
+    {
+        if (workArea.Width <= 0 || workArea.Height <= 0 ||
+            desiredWidth <= 0 || desiredHeight <= 0)
+            return Rectangle.Empty;
+        int width = Math.Min(workArea.Width, Math.Max(160, desiredWidth));
+        int height = Math.Min(workArea.Height, Math.Max(32, desiredHeight));
+        int below = Math.Max(0, workArea.Bottom - anchorScreen.Bottom);
+        int above = Math.Max(0, anchorScreen.Top - workArea.Top);
+        bool flipAbove = below < height && above > below;
+        int available = flipAbove ? above : below;
+        int shownHeight = Math.Max(1, Math.Min(height, available));
+        int x = Math.Clamp(anchorScreen.Left, workArea.Left,
+            workArea.Right - width);
+        int proposedY = flipAbove
+            ? anchorScreen.Top - shownHeight
+            : anchorScreen.Bottom;
+        int y = Math.Clamp(proposedY, workArea.Top,
+            workArea.Bottom - shownHeight);
+        return new Rectangle(x, y, width, shownHeight);
+    }
+}
