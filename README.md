@@ -27,6 +27,26 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 
 ---
 
+## C16-G23.0 — Gesture Mic ownership/permission preflight (MIC GESTURE STILL OFF)
+
+**Branch:** `feature/c16-g23-0-mic-ownership-preflight`. Baseline G22.4 owner automated .NET build SUCCESS, smoke 867/0 PASS and F9 Voice ready, **but its Python focused and G9 curated tests FAILED import**. Parent test-only fix `486dc2e0` corrected bad imports; Windows retest pending. Full [G22.4 owner receipt](docs/C16_G224_OWNER_WINDOWS_QA_20261127.md).
+
+G23.0 adds a **pure C# microphone-owner permission contract**, no recording feature: separate explicit Gesture + Mic consent, Hold-only pose stable >=300ms, managed Capri ready and VoiceEngine phase idle, no F9/manual or pending Mic; an explicit accepted VoiceEngine owner-token ACK would be required before releasing **only a gesture-owned recording**. F12 or capture under 500ms yields cancel intent; stale session, different Mic owner, disconnected voice pipe and manual F9 can never generate an end intent. **No gesture Mic activation, no voice/GUI packet changes, no extra recorder, no microphone tools, no camera or cloud effects.** Mic mapping `capri_mic_hold` remains draft-only and blocked at active Start by both C# and Python.
+
+New C# smoke target **882/0** (old owner 867/0 + 15 synthetic Mic cases), Python G22.4 corrected focused **25/25 target** and curated G9 **1025/1025 target**, desktop build SUCCESS and Capri F9 ready **unverified for this branch**. [G23.0 QA](docs/C16_G230_MIC_OWNERSHIP_PREFLIGHT_QA_20261127.md) · [immutable pre-code backup](docs/C16_G230_PRECODE_MIC_OWNERSHIP_BASELINE_20261127.md).
+
+```powershell
+git fetch origin
+git switch --track origin/feature/c16-g23-0-mic-ownership-preflight
+python -m unittest discover -s tests -p "test_c16_g224_live_rate_diagnostics.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+---
+
 ## C16-G22.4 — Action-level rate diagnostics and adjustable Drag/Scroll periods (WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g22-4-live-rate-reason-and-window-controls`. Parent G22.3 owner Windows evidence: focused **25/25 PASS**, curated G9 **1000/1000 PASS** (camera OFF, cursor moves 0, cloud OFF), desktop .NET build **SUCCESS** (old CS0649 warning), desktop smoke **850/0 PASS**, Capri Voice F9 ready. G22.4 is NEW source and **not yet Windows-verified**.
