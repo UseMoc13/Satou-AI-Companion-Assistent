@@ -141,7 +141,8 @@ class MappedGestureGate(ThreeGestureGate):
 
     def action_hint(self, reason: str, now_ms: int) -> str:
         """Accurate fixed-vocabulary GUI hint, never a permission bypass."""
-        if reason == "mapped_requires_neutral":
+        if reason in ("mapped_requires_neutral", "mapped_requires_new_neutral",
+                      "mapped_navigation_rearm"):
             return "OPEN PALM 150ms to rearm (NOT a rate limit)"
         active = self.mapping.for_pose(self.pose)
         is_nav = (active is not None and active.enabled
