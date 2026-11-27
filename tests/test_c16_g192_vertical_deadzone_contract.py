@@ -39,7 +39,7 @@ class G192VerticalDeadzoneContractTests(unittest.TestCase):
         self.assertEqual(tuning.thumb_deadzone_height_percent, 100)
 
     def test_new_eleven_argument_cli_accepts_independent_values(self):
-        for height in (60, 100, 140):
+        for height in (10, 100, 200):
             with self.subTest(height=height):
                 tuning = parse_capri_args(params(thumb="80") + [str(height)])
                 self.assertIsNotNone(tuning)
@@ -47,39 +47,39 @@ class G192VerticalDeadzoneContractTests(unittest.TestCase):
                 self.assertEqual(tuning.thumb_deadzone_height_percent, height)
 
     def test_new_cli_rejects_bad_height_and_extra_flags(self):
-        for raw in ("59", "141", "-1", "100.0", "x", "100;inject"):
+        for raw in ("9", "201", "-1", "100.0", "x", "100;inject"):
             with self.subTest(raw=raw):
                 self.assertIsNone(parse_capri_args(params() + [raw]))
         self.assertIsNone(parse_capri_args(params() + ["100", "anything"]))
 
     def test_typed_height_validation_rejects_bool_float_and_outside_range(self):
-        for height in (True, 70.5, 59, 141, "100"):
+        for height in (True, 70.5, 9, 201, "100"):
             with self.subTest(height=height), self.assertRaises(ValueError):
                 GestureTuning(thumb_deadzone_height_percent=height)
 
     def test_depth_range_scales_symmetrically_around_original_center(self):
-        a = palm_depth_limits(60)
+        a = palm_depth_limits(10)
         b = palm_depth_limits(100)
-        c = palm_depth_limits(140)
+        c = palm_depth_limits(200)
         self.assertLess(a[1] - a[0], b[1] - b[0])
         self.assertLess(b[1] - b[0], c[1] - c[0])
         center = (PALM_DEPTH_MIN + PALM_DEPTH_MAX) / 2
         for pair in (a, b, c):
             self.assertAlmostEqual(sum(pair) / 2, center)
         self.assertAlmostEqual(
-            (c[1] - c[0]) / (a[1] - a[0]), 140 / 60)
+            (c[1] - c[0]) / (a[1] - a[0]), 200 / 10)
 
     def test_vertical_height_changes_polygon_depth_not_width(self):
-        narrow = palm_preview_polygon(hand(), 2400, 2400, 100, 60)
-        wide = palm_preview_polygon(hand(), 2400, 2400, 100, 140)
+        narrow = palm_preview_polygon(hand(), 2400, 2400, 100, 10)
+        wide = palm_preview_polygon(hand(), 2400, 2400, 100, 200)
         self.assertGreater(edge_length(wide, 0, 3),
                            edge_length(narrow, 0, 3))
         self.assertAlmostEqual(edge_length(wide, 0, 1),
                                edge_length(narrow, 0, 1), delta=2.5)
 
     def test_horizontal_width_does_not_modify_vertical_height(self):
-        narrow = palm_preview_polygon(hand(), 2400, 2400, 60, 110)
-        wide = palm_preview_polygon(hand(), 2400, 2400, 140, 110)
+        narrow = palm_preview_polygon(hand(), 2400, 2400, 10, 110)
+        wide = palm_preview_polygon(hand(), 2400, 2400, 200, 110)
         self.assertGreater(edge_length(wide, 0, 1),
                            edge_length(narrow, 0, 1))
         self.assertAlmostEqual(edge_length(wide, 0, 3),
@@ -88,12 +88,12 @@ class G192VerticalDeadzoneContractTests(unittest.TestCase):
     def test_height_changes_folded_thumb_classification(self):
         points = hand()
         wrist, (ux, uy), span = palm_geometry(points)
-        # depth=.95: outside short 60% height, inside long 140% height
+        # depth=.95: outside short 10% height, inside long 200% height
         points[4] = NormalizedPoint(
             wrist.x + span * (.95 * ux),
             wrist.y + span * (.95 * uy))
-        self.assertFalse(thumb_inside_palm(points, 100, 60))
-        self.assertTrue(thumb_inside_palm(points, 100, 140))
+        self.assertFalse(thumb_inside_palm(points, 100, 10))
+        self.assertTrue(thumb_inside_palm(points, 100, 200))
 
     def test_rotated_hand_and_draw_stay_local_four_segments(self):
         class Frame:
@@ -117,7 +117,7 @@ class G192VerticalDeadzoneContractTests(unittest.TestCase):
                          palm_preview_polygon(points, 800, 600, 100, 100))
         self.assertEqual(thumb_inside_palm(points, 100),
                          thumb_inside_palm(points, 100, 100))
-        for bad in (59, 141, True, 75.1):
+        for bad in (9, 201, True, 75.1):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 palm_preview_polygon(points, 800, 600, 100, bad)
 
