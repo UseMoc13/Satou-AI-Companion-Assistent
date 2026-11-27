@@ -412,6 +412,7 @@ def main(argv=None) -> int:
     if tuning:
         print("[C16-G15] Kontrol dari Capri; kamera tidak otomatis aktif. "
               "Tombol STOP Capri atau F12 menghentikan sesi.", flush=True)
+    _capri_phase(tuning, "awaiting_consent")
     try:
         answer = input(f"Ketik {required} untuk SATU sesi: ")
     except (EOFError, KeyboardInterrupt):
@@ -439,6 +440,7 @@ def main(argv=None) -> int:
         _capri_phase(tuning, "consent_accepted")
 
     def one_session():
+        _capri_phase(tuning, "lock_acquired")
         owner = ExclusiveControl()
         owner.request(ControlMode.GESTURE)
         lease = owner.acknowledge_started(ControlMode.GESTURE)
