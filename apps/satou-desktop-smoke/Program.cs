@@ -4370,6 +4370,61 @@ try
         "G22.4 corrupted rate period cannot be loaded or saved as privileged input");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // G22.4: strict allowlisted subprocess rate diagnostics. These strings
+    // are synthetic and never launch Python or native input.
+    Verify(CapriGestureProcess.ParseActiveRateStatus(
+               "[C16-G224] ACTIVE_RATE CLICK/NAV 30/5s | DRAG 6/10s | " +
+               "SCROLL 150/15s | NEUTRAL index_only") ==
+               " · Rate C30/5s D6/10s S150/15s (index_only)",
+        "G22.4 chosen ACTIVE_RATE values appear as fixed compact UI status");
+    Verify(CapriGestureProcess.ParseActiveRateStatus(
+               "[C16-G224] ACTIVE_RATE CLICK/NAV 12/10s | DRAG 4/30s | " +
+               "SCROLL 100/60s | NEUTRAL cursor_move") ==
+               " · Rate C12/10s D4/30s S100/60s (cursor_move)",
+        "G22.4 default ACTIVE_RATE remains separate from saved input drafts");
+    Verify(CapriGestureProcess.ParseActiveRateStatus(
+               "[C16-G224] ACTIVE_RATE CLICK/NAV 999/5s | DRAG 6/10s | " +
+               "SCROLL 150/15s | NEUTRAL index_only") == null &&
+           CapriGestureProcess.ParseActiveRateStatus(
+               "[C16-G224] ACTIVE_RATE CLICK/NAV 30/5s | DRAG 6/1s | " +
+               "SCROLL 150/15s | NEUTRAL index_only") == null,
+        "G22.4 unknown rate caps or unsafe windows never enter Capri status");
+    Verify(CapriGestureProcess.ParseActiveRateStatus(
+               "[C16-G224] ACTIVE_RATE CLICK/NAV 30/5s | DRAG 6/10s | " +
+               "SCROLL 150/15s | NEUTRAL index_only; private=example") == null &&
+           CapriGestureProcess.ParseActiveRateStatus(
+               "[C16-G224] ACTIVE_RATE CLICK/NAV 30/5s | DRAG 6/10s | " +
+               "SCROLL 150/15s | NEUTRAL shaka") == null,
+        "G22.4 unsanctioned stdout suffix and action-pose neutral fail closed");
+    Verify(CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] TRUE_RATE_DENIAL mapped_action_rate_limit " +
+               "ACTIVE QUOTA C 30/30@5s D 1/6@10s S 4/150@15s") ==
+               " · BLOCKED CLICK/NAV 30/30",
+        "G22.4 blocked Click/Nav status sourced only from real denial");
+    Verify(CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] TRUE_RATE_DENIAL mapped_drag_rate_limit " +
+               "ACTIVE QUOTA C 12/30@5s D 6/6@10s S 4/150@15s") ==
+               " · BLOCKED DRAG 6/6",
+        "G22.4 true Drag cap denial is independently classified");
+    Verify(CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] TRUE_RATE_DENIAL mapped_scroll_rate_limit " +
+               "ACTIVE QUOTA C 12/30@5s D 1/6@10s S 150/150@15s") ==
+               " · BLOCKED SCROLL 150/150",
+        "G22.4 true Scroll cap denial is independently classified");
+    Verify(CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] TRUE_RATE_DENIAL mapped_scroll_rate_limit " +
+               "ACTIVE QUOTA C 12/30@5s D 1/6@10s S 151/150@15s") == null &&
+           CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] TRUE_RATE_DENIAL mapped_drag_rate_limit " +
+               "ACTIVE QUOTA C 31/30@5s D 6/6@10s S 1/150@15s") == null,
+        "G22.4 invalid consumed counts cannot be laundered into status");
+    Verify(CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] TRUE_RATE_DENIAL mapped_action_rate_limit " +
+               "ACTIVE QUOTA C 30/30@5s D 1/6@10s S 4/150@15s private") == null &&
+           CapriGestureProcess.ParseRateDenialStatus(
+               "[C16-G224] TRUE_RATE_DENIAL arbitrary_error " +
+               "ACTIVE QUOTA C 30/30@5s D 1/6@10s S 4/150@15s") == null,
+        "G22.4 raw or unlisted subprocess messages are never forwarded");
     Verify(SettingsPageRegistry.Visible("Capri Gesture", true) &&
            !SettingsPageRegistry.Visible("Capri Gesture", false) &&
            SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
