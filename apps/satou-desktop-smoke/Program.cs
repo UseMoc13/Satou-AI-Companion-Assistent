@@ -4722,85 +4722,96 @@ try
            invalidError.Contains("rusak", StringComparison.OrdinalIgnoreCase),
         "G19.3b invalid existing mapping blocks Start without unexpected G15 actions");
 
-    // G20: local, exact typed consent. Never opens camera or invokes AI.
-    Verify(CapriGestureProcess.Consent == "Mulai Gesture" &&
-           CapriGestureConsentPolicy.Exact("Mulai Gesture"),
-        "G20 WinForms and Python-approved phrase use exact human input");
-    Verify(!CapriGestureConsentPolicy.Exact(
-               "IZINKAN KONTROL GESTUR DESKTOP G15") &&
-           !CapriGestureConsentPolicy.Exact("mulai gesture") &&
-           !CapriGestureConsentPolicy.Exact("Mulai Gesture ") &&
-           !CapriGestureConsentPolicy.Exact(null),
-        "G20 legacy, case-changed, trailing whitespace and null consent denied");
-    string g20Summary = CapriGestureConsentPolicy.SessionSummary(
-        gestureDefaults, "TEST G20 MAPPING");
-    Verify(g20Summary.Contains("TEST G20 MAPPING") &&
-           g20Summary.Contains("10 menit") &&
-           g20Summary.Contains("TAMPIL") &&
-           g20Summary.Contains("Mouse Windows"),
-        "G20 local dialog summarizes chosen mapping, timer and real mouse risk");
-    string g20Manual = CapriGestureConsentPolicy.SessionSummary(
-        gestureDefaults with { SessionMinutes = 0, PreviewEnabled = false },
-        "TEST G20");
-    Verify(g20Manual.Contains("Manual") &&
-           g20Manual.Contains("TERSEMBUNYI") &&
-           g20Manual.Contains("kamera tetap ON") &&
-           g20Manual.Contains("F12"),
-        "G20 modal warns hidden preview is still live and F12 always stops");
+    // G20.2: visible authorization is the user's button click ONLY.
+    // The fixed phrase remains an INTERNAL subprocess relay token so
+    // Python can fail closed before camera/native dependency preload.
+    Verify(CapriGestureProcess.Consent == "Mulai Gesture",
+        "G20.2 fixed internal protocol token remains stable");
+    string g202Timed = CapriGestureConsentPolicy.SessionSummary(gestureDefaults);
+    Verify(g202Timed.Contains("10 menit") &&
+           g202Timed.Contains("Tampil") &&
+           g202Timed.Contains("F12") &&
+           g202Timed.Contains("STOP / RELEASE") &&
+           !g202Timed.Contains("PROFIL") &&
+           !g202Timed.Contains("Ketik"),
+        "G20.2 minimal detail shows only duration, preview and stop");
+    string g202Manual = CapriGestureConsentPolicy.SessionSummary(
+        gestureDefaults with { SessionMinutes = 0, PreviewEnabled = false });
+    Verify(g202Manual.Contains("Manual") &&
+           g202Manual.Contains("Tersembunyi") &&
+           g202Manual.Contains("kamera tetap aktif") &&
+           g202Manual.Contains("F12"),
+        "G20.2 manual session and hidden preview remain explicit");
     Verify(typeof(System.Windows.Forms.Form).IsAssignableFrom(
                typeof(CapriGestureConsentDialog)),
-        "G20 approval uses a local WinForms modal, not an AI tool");
+        "G20.2 confirmation remains a local WinForms modal");
+    Verify(CapriGestureConsentPolicy.PopupPosition ==
+               System.Windows.Forms.FormStartPosition.CenterScreen,
+        "G20.2 popup is centered on screen, not on avatar or Settings");
+    var g202DialogType = typeof(CapriGestureConsentDialog);
+    Verify(g202DialogType.GetProperty("TypedConsent",
+               System.Reflection.BindingFlags.Instance |
+               System.Reflection.BindingFlags.NonPublic |
+               System.Reflection.BindingFlags.Public) == null &&
+           !g202DialogType.GetFields(
+               System.Reflection.BindingFlags.Instance |
+               System.Reflection.BindingFlags.NonPublic |
+               System.Reflection.BindingFlags.Public)
+               .Any(field => typeof(System.Windows.Forms.TextBox)
+                   .IsAssignableFrom(field.FieldType)),
+        "G20.2 no typed-consent textbox or property in the modal");
     var g20OpenGate = new CapriMappingPopupOpenGate();
     Verify(g20OpenGate.TryQueueOpen() &&
            g20OpenGate.IsQueued && !g20OpenGate.TryQueueOpen(),
-        "G20 mapping popover queues only one opening per mouse-up");
+        "G20.2 existing mapping dropdown opening gate preserved");
     g20OpenGate.Completed();
     Verify(!g20OpenGate.IsQueued && g20OpenGate.TryQueueOpen(),
-        "G20 mapping popover reopens after deferred work completes");
+        "G20.2 existing mapping dropdown reopen behavior preserved");
 
-    // G20.1: pure shared flow contract. Neither Settings nor "/" may
-    // start, persist, or create native mouse input before exact approval.
-    int g201Saved = 0, g201Started = 0;
-    Func<CapriGesturePreferences, bool> g201Save = _ => {
-        g201Saved++;
+    // Shared pure start-flow checks; all use fake save and start delegates.
+    int g202Saved = 0, g202Started = 0;
+    Func<CapriGesturePreferences, bool> g202Save = _ => {
+        g202Saved++;
         return true;
     };
-    Func<CapriGesturePreferences, string, string> g201Start = (_, phrase) => {
-        g201Started++;
-        return phrase == CapriGestureProcess.Consent ? "STARTED" : "WRONG";
+    Func<CapriGesturePreferences, string, string> g202Start = (_, token) => {
+        g202Started++;
+        return token == CapriGestureProcess.Consent ? "STARTED" : "WRONG";
     };
     Verify(CapriGestureStartFlow.TryApprovedStart(
-               gestureDefaults, false, CapriGestureProcess.Consent,
-               g201Save, g201Start).Contains("Dibatalkan") &&
-           g201Saved == 0 && g201Started == 0,
-        "G20.1 Cancel even with correct typed phrase cannot save/start");
+               gestureDefaults, false, g202Save, g202Start)
+               .Contains("Dibatalkan") &&
+           g202Saved == 0 && g202Started == 0,
+        "G20.2 Batal never saves or starts gesture");
     Verify(CapriGestureStartFlow.TryApprovedStart(
-               gestureDefaults, true, "mulai gesture",
-               g201Save, g201Start).Contains("tidak cocok") &&
-           g201Saved == 0 && g201Started == 0,
-        "G20.1 wrong phrase denied even after positive dialog result");
+               gestureDefaults, true, g202Save, g202Start) == "STARTED" &&
+           g202Saved == 1 && g202Started == 1,
+        "G20.2 Settings Mulai saves once, relays token, starts once");
     Verify(CapriGestureStartFlow.TryApprovedStart(
-               gestureDefaults, true, CapriGestureProcess.Consent,
-               g201Save, g201Start) == "STARTED" &&
-           g201Saved == 1 && g201Started == 1,
-        "G20.1 Settings path saves once and starts once after manual consent");
+               gestureDefaults, true, save: null, start: g202Start)
+               == "STARTED" &&
+           g202Saved == 1 && g202Started == 2,
+        "G20.2 slash Mulai uses saved preferences without saving");
     Verify(CapriGestureStartFlow.TryApprovedStart(
-               gestureDefaults, true, CapriGestureProcess.Consent,
-               save: null, start: g201Start) == "STARTED" &&
-           g201Saved == 1 && g201Started == 2,
-        "G20.1 Chat slash path starts once without rewriting saved preferences");
+               gestureDefaults, false, save: null, start: g202Start)
+               .Contains("Dibatalkan") &&
+           g202Started == 2,
+        "G20.2 slash Batal after prior session cannot relaunch");
     Verify(CapriGestureStartFlow.TryApprovedStart(
-               gestureDefaults, true, CapriGestureProcess.Consent,
-               _ => false, g201Start).Contains("Gagal menyimpan") &&
-           g201Started == 2,
-        "G20.1 Settings save failure blocks gesture process start");
+               gestureDefaults, true, _ => false, g202Start)
+               .Contains("Gagal menyimpan") &&
+           g202Started == 2,
+        "G20.2 Settings save failure blocks native start");
     Verify(CapriGestureStartFlow.TryApprovedStart(
                gestureDefaults with { SessionMinutes = 999 }, true,
-               CapriGestureProcess.Consent, g201Save, g201Start)
+               g202Save, g202Start).Contains("tidak valid") &&
+           g202Saved == 1 && g202Started == 2,
+        "G20.2 invalid duration is rejected before save/start");
+    Verify(CapriGestureStartFlow.TryApprovedStart(
+               gestureDefaults, true, g202Save, null!)
                .Contains("tidak valid") &&
-           g201Saved == 1 && g201Started == 2 &&
-           CapriGestureStartFlow.DescribeProfile(null).Contains("tidak tersedia"),
-        "G20.1 invalid tuning/missing mapping path fails safely");
+           g202Saved == 1 && g202Started == 2,
+        "G20.2 missing start callback cannot grant permission");
 
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
