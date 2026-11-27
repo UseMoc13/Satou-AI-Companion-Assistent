@@ -4145,9 +4145,11 @@ internal sealed class SettingsForm : Form
             "Gesture lokal Windows. Kamera OFF saat aplikasi dibuka. " +
             "Setting tersimpan untuk sesi BERIKUTNYA, bukan mengubah sesi aktif.", 69));
         panel.Controls.Add(TextLine(
-            "✊ scroll 4 arah · Jempol+telunjuk tahan kiri · ✌️ tahan kanan · " +
-            "🖐️ berhenti/release · pose lain hanya menggerakkan cursor. " +
-            "Atur aksi dan mapping di menu Gesture Mapping terpisah.", 82));
+            "Gesture Mapping yang telah disimpan adalah sumber aksi " +
+            "untuk Start SESI BARU. Bila belum ada mapping, mode G15 lama: " +
+            "kepalan scroll, jempol+telunjuk tahan kiri, Peace tahan kanan. " +
+            "Telapak terbuka/F12 selalu melepaskan tombol. " +
+            "Atur pose dan aksi di halaman Gesture Mapping.", 110));
 
         // G16: Single Capri control surface for Chat, history and Mic while
         // Gesture remains a separately consented process. No direct voice
@@ -4249,9 +4251,9 @@ internal sealed class SettingsForm : Form
             "menunjukkan lebar dan tinggi zona deteksi jempol terlipat. " +
             "Nilai baru dipakai setelah Simpan dan Start sesi baru.", 74));
 
-        // G19.2: live G15 click/scroll toggles and draft pose mapping live
-        // on their OWN navigation page. Never overwrite settings saved
-        // there with stale toggles captured when this page was created.
+        // Keep legacy G15 fallback toggles in persisted preferences, but
+        // do not expose competing action controls on the Mapping page.
+        // Only speed, smoothing and deadzone are edited in this form.
         CapriGesturePreferences Snapshot() => readGesture!() with {
             Speed = speed.SelectedIndex == 1 ? "fast" : "balanced",
             CursorSensitivity = (int)gain.Value,
@@ -4400,12 +4402,12 @@ internal sealed class SettingsForm : Form
             "yang sedang berjalan.", 113));
         panel.Controls.Add(TextLine("POSE → ACTION // KONFIGURASI AKTIF", 38, true));
         panel.Controls.Add(TextLine(
-            "Pengaturan G15 lama hanya disimpan sebagai fallback bila belum " +
-            "ada profil mapping. Toggle G15 duplikat dan mode DRAFT dihapus " +
-            "dari halaman ini. Semua aksi di luar mouse/scroll belum " +
-            "didukung: nonaktifkan pose tersebut sebelum Simpan.", 106));
-        var draft = CapriGestureMappingPreferences.Load(projectRoot);
-        var rows = draft.Poses.ToDictionary(row => row.PoseId,
+            "Satu tombol Simpan untuk semua pose. Pengaturan klik/scroll G15 " +
+            "lama dipertahankan hanya sebagai fallback jika profil mapping " +
+            "belum ada. Aksi di luar mouse/scroll belum didukung: " +
+            "nonaktifkan pose tersebut sebelum Simpan.", 106));
+        var storedProfile = CapriGestureMappingPreferences.Load(projectRoot);
+        var rows = storedProfile.Poses.ToDictionary(row => row.PoseId,
             StringComparer.Ordinal);
         var pose = MakeMappingChoice(CapriGestureMappingPreferences.PoseNames, 0);
         panel.Controls.Add(SettingRow("Pilih pose",
