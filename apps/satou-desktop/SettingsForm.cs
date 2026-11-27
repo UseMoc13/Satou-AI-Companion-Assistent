@@ -4467,6 +4467,32 @@ internal sealed class SettingsForm : Form
             "Gerak cursor independen dari aksi; scroll tetap harus diam.",
             cursor, 85));
 
+        // G19.2.5: per-pose independent toggles. Users can select one
+        // or BOTH modes; neither is allowed on an enabled draft. This
+        // does not authorize the G15 input dispatcher to execute actions.
+        var triggerMode = new CheckBox {
+            Text = "Trigger", AutoSize = true,
+            BackColor = Surface, ForeColor = Foreground,
+            Margin = new Padding(0, 6, 22, 0)
+        };
+        var holdMode = new CheckBox {
+            Text = "Hold", AutoSize = true,
+            BackColor = Surface, ForeColor = Foreground,
+            Margin = new Padding(0, 6, 0, 0)
+        };
+        var modes = new FlowLayoutPanel {
+            AutoSize = false, WrapContents = false,
+            FlowDirection = FlowDirection.LeftToRight,
+            Dock = DockStyle.Fill,
+            BackColor = Surface, Margin = Padding.Empty,
+            Padding = new Padding(0)
+        };
+        modes.Controls.Add(triggerMode);
+        modes.Controls.Add(holdMode);
+        panel.Controls.Add(SettingRow("Mode aksi (draft)",
+            "Trigger = sekali setelah stabil; Hold = tahan selama pose. " +
+            "Centang salah satu atau keduanya.", modes, 89));
+
         NumericUpDown Timing(string title, string hint, int min, int max)
         {
             var input = new NumericUpDown {
@@ -4478,7 +4504,7 @@ internal sealed class SettingsForm : Form
             return input;
         }
         var trigger = Timing("Trigger dwell (ms)",
-            "Pose harus stabil sebelum trigger (150–1500).", 150, 1500);
+            "Jeda sebelum Trigger sekali (150–1500).", 150, 1500);
         var holdStart = Timing("Hold start (ms)",
             "Tunggu sebelum mulai tahan (150–1500).", 150, 1500);
         var maxHold = Timing("Max hold (ms)",
@@ -4502,6 +4528,8 @@ internal sealed class SettingsForm : Form
                     Math.Max(0, action.SelectedIndex)],
                 Enabled = enabled.Checked,
                 MoveCursor = cursor.Checked,
+                TriggerEnabled = triggerMode.Checked,
+                HoldEnabled = holdMode.Checked,
                 TriggerMs = (int)trigger.Value,
                 HoldStartMs = (int)holdStart.Value,
                 MaxHoldMs = (int)maxHold.Value,
@@ -4523,6 +4551,8 @@ internal sealed class SettingsForm : Form
                 action.SelectedIndex = Math.Max(0, index);
                 enabled.Checked = row.Enabled;
                 cursor.Checked = row.MoveCursor;
+                triggerMode.Checked = row.TriggerEnabled;
+                holdMode.Checked = row.HoldEnabled;
                 trigger.Value = row.TriggerMs;
                 holdStart.Value = row.HoldStartMs;
                 maxHold.Value = row.MaxHoldMs;
@@ -4536,12 +4566,43 @@ internal sealed class SettingsForm : Form
                 cursor.Enabled = !protectedRelease &&
                     row.ActionId is not
                         ("scroll_universal" or "scroll_up" or "scroll_down");
-                preview.Text = protectedRelease
-                    ? "DILINDUNGI · pose ini selalu release / freeze"
-                    : "DRAFT · belum memengaruhi kontrol Windows maupun Mic";
             }
             finally { loading = false; }
+            RefreshModeControls();
         }
+
+        void RefreshModeControls()
+        {
+            if (loading || selectedId == null) return;
+            bool protectedRelease = selectedId is
+                ("neutral_none" or "open_palm");
+            triggerMode.Enabled = !protectedRelease;
+            holdMode.Enabled = !protectedRelease;
+            trigger.Enabled = !protectedRelease && triggerMode.Checked;
+            holdStart.Enabled = !protectedRelease && holdMode.Checked;
+            maxHold.Enabled = !protectedRelease && holdMode.Checked;
+            repeat.Enabled = !protectedRelease && holdMode.Checked;
+            cooldown.Enabled = !protectedRelease &&
+                (triggerMode.Checked || holdMode.Checked);
+
+            bool invalid = enabled.Checked &&
+                !triggerMode.Checked && !holdMode.Checked;
+            preview.ForeColor = invalid ? Color.OrangeRed : Accent;
+            preview.Text = protectedRelease
+                ? "DILINDUNGI · release selalu aktif, mode tidak bisa diubah"
+                : invalid
+                    ? "DRAFT TIDAK VALID · centang Trigger atau Hold"
+                    : "DRAFT · " +
+                      (triggerMode.Checked && holdMode.Checked
+                          ? "Trigger + Hold"
+                          : triggerMode.Checked ? "Trigger saja"
+                          : holdMode.Checked ? "Hold saja"
+                          : "Nonaktif") +
+                      " · tanpa eksekusi Windows/Mic";
+        }
+        triggerMode.CheckedChanged += (_, _) => RefreshModeControls();
+        holdMode.CheckedChanged += (_, _) => RefreshModeControls();
+        enabled.CheckedChanged += (_, _) => RefreshModeControls();
         pose.SelectedIndexChanged += (_, _) => {
             Capture();
             ShowSelected();
@@ -4555,6 +4616,7 @@ internal sealed class SettingsForm : Form
             if (scrollAction) cursor.Checked = false;
             cursor.Enabled = !scrollAction &&
                 selectedId is not ("neutral_none" or "open_palm");
+            RefreshModeControls();
         };
         ShowSelected();
 
@@ -4567,12 +4629,17 @@ internal sealed class SettingsForm : Form
                     CapriGestureMappingPreferences.CurrentVersion,
                     CapriGestureMappingPreferences.PoseIds
                         .Select(id => rows[id]).ToList());
-                draftFeedback.Text = CapriGestureMappingPreferences.Save(
-                    projectRoot, profile)
-                    ? "Draft mapping lokal tersimpan. Belum diaktifkan " +
-                      "ke kamera, klik, scroll, Mic, ataupun keyboard."
-                    : "Draft tidak valid atau penyimpanan ditolak; " +
-                      "tidak ada aksi desktop dijalankan.";
+                var missingMode = profile.Poses.FirstOrDefault(row =>
+                    row.Enabled && !row.TriggerEnabled && !row.HoldEnabled);
+                draftFeedback.Text = missingMode != null
+                    ? "Gagal: pose " + missingMode.PoseId +
+                      " aktif tetapi Trigger dan Hold sama-sama kosong. " +
+                      "Centang salah satu atau keduanya."
+                    : CapriGestureMappingPreferences.Save(projectRoot, profile)
+                        ? "Draft Trigger/Hold tersimpan lokal. Belum " +
+                          "mengaktifkan kamera, klik, scroll, Mic, atau keyboard."
+                        : "Draft tidak valid atau penyimpanan ditolak; " +
+                          "tidak ada aksi desktop dijalankan.";
             }));
         panel.Controls.Add(draftFeedback);
         panel.Controls.Add(TextLine(
