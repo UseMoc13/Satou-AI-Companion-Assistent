@@ -4288,7 +4288,7 @@ try
            "STARTING · Memeriksa model tangan lokal" &&
            CapriGestureStartupPolicy.StageLabel(
                "[C16-G172] phase=loading_dependencies") ==
-           "STARTING · Memuat OpenCV / MediaPipe",
+           "STARTING · Memeriksa dependensi gesture",
         "G17.2 local model and dependency loading progress visible");
     Verify(CapriGestureStartupPolicy.StageLabel(
                "[C16-G172] phase=initializing_landmarker") ==
@@ -4308,7 +4308,7 @@ try
            CapriGestureStartupPolicy.StageLabel(null) == null,
         "G17.2 unknown private stdout and poisoned phase tokens rejected");
     Verify(CapriGestureStartupPolicy.WithElapsed(
-               "STARTING · Memuat OpenCV / MediaPipe", 16).Contains(
+               "STARTING · Memeriksa dependensi gesture", 16).Contains(
                "16s · Masih memuat; STOP dapat membatalkan") &&
            CapriGestureStartupPolicy.WithElapsed(
                "STOPPING · Membatalkan", 16) ==
@@ -4316,6 +4316,25 @@ try
            CapriGestureStartupPolicy.WithElapsed(
                "OFF · operator_stop", 16) == "OFF · operator_stop",
         "G17.2 timer explains long startup without masking STOP or OFF");
+
+    // G17.3: distinguish the exact dependency import stage; private
+    // stdout is never rendered. A loading status is not camera readiness.
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=importing_opencv") ==
+           "STARTING · Mengimpor OpenCV (cv2)",
+        "G17.3 OpenCV import stage is isolated in Capri status");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=opencv_ready") ==
+           "STARTING · OpenCV siap",
+        "G17.3 OpenCV readiness is not mistaken for camera active");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=importing_mediapipe") ==
+           "STARTING · Mengimpor MediaPipe",
+        "G17.3 MediaPipe import is a distinct startup stage");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=mediapipe_ready") ==
+           "STARTING · MediaPipe siap",
+        "G17.3 MediaPipe ready is not confused with camera active");
 
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
