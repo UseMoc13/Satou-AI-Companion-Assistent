@@ -30,7 +30,7 @@ The existing G19.5.1 `run_g14` native camera loop executes `cap.read()` -> `cv2.
 - On exit, the main thread requests reader stop and joins for **400ms** before `cap.release()`. If a blocking native read cannot finish, it FAILS CLOSED as `camera_worker_join_timeout` and avoids concurrent release/read; the subprocess exits and OS reclaims resources. Synthetic held buttons use the existing UP-only recovery path in the main thread BEFORE camera shutdown.
 - Extend existing numeric-only `[C16-G194] perf` with optional `drops=N` up to 999999. C# Capri status accepts old/current strings and exact augmented string only, showing `Frame drop N`; malformed, negative, oversized, or incomplete counter lines are ignored. No images, timestamps, hand landmarks, cursor coordinates, user files or arbitrary subprocess strings are logged/displayed.
 - **No changes** to G19.5.1 smoothing (alpha cap 0.28), G19.5 middle wheel-button click, mapping settings, session time/manual Stop, preview visibility settings, physical Takeover, F12, or voice/cloud permissions.
-- New fake-only Python suite `tests/test_c16_g196_fresh_frame_capture.py` **12 tests** (single-slot overwrite, no frame replay, read faults, exception, thread join/fail-safe release, bounded metrics, timeouts, fake Windows runtime integration). Curated QA target: **813/813**, up from owner-confirmed 801. C# status smoke +2: target **771/0**, up from owner-confirmed 769/0.
+- New fake-only Python suite `tests/test_c16_g196_fresh_frame_capture.py` **13 tests** (single-slot overwrite, no frame replay, read faults, exception, thread join/fail-safe release, bounded metrics, timeouts, fake Windows runtime integration). Curated QA target: **814/814**, up from owner-confirmed 801. C# status smoke +2: target **771/0**, up from owner-confirmed 769/0.
 
 ## Commands: Windows offline acceptance FIRST (camera remains OFF)
 
@@ -47,7 +47,7 @@ dotnet build apps/satou-desktop/Satou.Desktop.csproj
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 ```
 
-**Targets, not yet observed:** G19.6 **12/12**; G19.5.1 **4/4**; curated G9 **813/813**; .NET build success with historical CS0649 only; desktop smoke **771 checks/0 failures**. Any new Python/C# error blocks live gesture testing; repair forward on a new branch, never weaken F12 or silently reset owner config.
+**Targets, not yet observed:** G19.6 **13/13**; G19.5.1 **4/4**; curated G9 **814/814**; .NET build success with historical CS0649 only; desktop smoke **771 checks/0 failures**. Any new Python/C# error blocks live gesture testing; repair forward on a new branch, never weaken F12 or silently reset owner config.
 
 ## Live A/B acceptance (only after offline QA passes)
 
