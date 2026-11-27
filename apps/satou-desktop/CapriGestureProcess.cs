@@ -595,7 +595,7 @@ internal sealed class CapriGestureProcess
                 {
                     var match = System.Text.RegularExpressions.Regex.Match(
                         line[gatePrefix.Length..],
-                        @"\Apose=([a-z_]{3,24}|NEUTRAL|MOVE|SCROLL|LEFT_CLICK|RIGHT_CLICK) mode=(off|move|click|scroll|hold|drag|none|nav|pause|legacy) gate=(no_hand|neutral|disabled|tracking|rearm|blocked|moving|rate|dwell|action|other) ready=([01]) rearm=([01]) moves=([0-9]{1,7})\z");
+                        @"\Apose=([a-z_]{3,24}|NEUTRAL|MOVE|SCROLL|LEFT_CLICK|RIGHT_CLICK) mode=(off|move|click|scroll|hold|drag|none|nav|pause|legacy) gate=(no_hand|neutral|disabled|tracking|rearm|handoff|blocked|moving|rate|dwell|action|other) ready=([01]) rearm=([01]) moves=([0-9]{1,7})\z");
                     if (match.Success &&
                         (CapriGestureMappingPreferences.PoseIds.Contains(
                              match.Groups[1].Value, StringComparer.Ordinal) ||
@@ -608,7 +608,9 @@ internal sealed class CapriGestureProcess
                             " Gate=" + match.Groups[3].Value +
                             " R=" + match.Groups[4].Value +
                             "/" + match.Groups[5].Value +
-                            " Moves=" + match.Groups[6].Value;
+                            " Moves=" + match.Groups[6].Value +
+                            (match.Groups[3].Value == "handoff"
+                                ? " · Tahan Open Palm 150ms" : "");
                         lock (sync)
                             if (ReferenceEquals(current, process) && !stopSent)
                                 {
