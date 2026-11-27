@@ -1,3 +1,13 @@
+## C16-G21.4 — Trigger/Hold/Cooldown 20ms + action reliability (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Branch aktif:** `feature/c16-g21-4-trigger-hold-20ms-pose-reliability` (langsung dari G21.3, tanpa reset/clean data pengguna). **Backup dokumentasi sebelum edit** commit `bf458ecb14a2143337ac51acbc43fb174f87d2df`: [Pre-update baseline](C16_G214_PREUPDATE_BASELINE_BACKUP_20261127.md); [QA dan handoff G21.4](C16_G214_LOW_LATENCY_POSE_COOLDOWN_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G21.3 Windows log 20261127-104544:** Python G213 **18/18 PASS**, G181 **16/16 PASS**, G193 **27/27 PASS**, G9 curated offline **878/878 PASS** (camera OFF/cursor_moves 0/cloud OFF), main .NET build SUCCESS (preexisting `CS0649`), **desktop smoke FAILED** karena pemeriksaan emoji label G21.3 di `Program.cs:4494` (target 813/0 NOT achieved), Capri Full F9 voice ready. Native cam/gesture stop/hold/Drag pending. Owner reports detected Shaka and both 3-finger poses sometimes do not dispatch mapped action.
+
+**New G21.4 source committed; Windows execution NOT VERIFIED:** C#/Python validation and Capri Settings Trigger dwell/Hold start/Cooldown now permit **min 20ms** (old max and persisted values retained, no automatic reset); popup, 17-pose mapping, consent, F12/STOP unchanged. Python mapped action age no longer hard-clamped at 150ms and mapped button cooldown follows profile rather than G14 legacy hidden 1400ms floor; single bounded pre-action misclassification blip (<=100ms) permitted before cursor-only/disabled transitions, **never** on no hand/Open Palm/pause release, active mouse DOWN or action-to-action switches. G21.3 emoji smoke repaired by putting emoji first in two numeric-label rows. Rate quotas, release-on-stop, neutral rearm, 250ms cursor hover settling and other safety rails remain. New focused **19 test target**, curated G9 **897/897 target**, C# smoke **818/0 target**, build SUCCESS target. **These are TARGETS, not PASS.** Real camera acceptance necessary before G22; 20ms is a configurable floor, not guaranteed real-world latency.
+
+---
+
 ## C16-G21.3 — Four new finger poses + emoji UI + 13→17 migration (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current implementation branch:** `feature/c16-g21-3-17-pose-catalog-emoji-migration` (parent verified G21.2). [G21.3 QA and handoff](C16_G213_FOUR_NEW_POSES_EMOJI_MIGRATION_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
