@@ -5,6 +5,24 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.2.3 — Perbaikan WFO1000 dropdown SelectedIndex (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-2-3-winforms-wfo1000-popup-fix`. Pada G19.2.2, owner menguji **729/729** Python offline dan **726/0** C# smoke PASS tetapi **build desktop GAGAL** pada `SettingsForm.cs(1994)`: `WFO1000` `CapriMappingPopupChoice.SelectedIndex`. Karena `Start-Capri-Full.cmd` membangun desktop terlebih dahulu, Voice/Gesture juga belum diluncurkan.
+
+Patch menambahkan `DesignerSerializationVisibility.Hidden` ke properti dropdown runtime-only (tanpa menonaktifkan analyzer atau mengubah aksi gestur). Tes ulang:
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-2-3-winforms-wfo1000-popup-fix
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+.\Start-Capri-Full.cmd
+```
+
+Target belum terverifikasi pada G19.2.3: **729/729**, **726 checks/0 failures**, desktop build SUCCESS (peringatan CS0649 lama mungkin tetap ada), launcher F9-ready. Setelah itu pastikan popup `Pilih pose` / `Aksi untuk pose` menampilkan list di depan Settings, dapat di-scroll, Enter/Escape berfungsi, dan tidak menyalakan kamera. [QA G19.2.3](docs/C16_G1923_WFO1000_SELECTEDINDEX_QA_20261127.md).
+
 ## Capri G19.2.2 — Perbaikan dropdown Gesture Mapping (WINDOWS UI QA PENDING)
 
 **Branch:** `feature/c16-g19-2-2-mapping-dropdown-popover-fix`. Owner G19.2.1 sudah menguji **729/729 Python offline**, **720/0 desktop smoke** dan desktop build SUCCESS (CS0649 lama). Screenshot menemukan dropdown pose/aksi tertutup baris Settings dan terlihat di luar sisi bawah jendela.
