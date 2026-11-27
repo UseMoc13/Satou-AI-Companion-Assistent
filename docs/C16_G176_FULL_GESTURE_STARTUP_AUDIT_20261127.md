@@ -5,6 +5,14 @@
 **Parent:** `feature/c16-g17-5-landmarker-preflight` (preserve G16 Night City/mic/avatar and G17.1–G17.5).  
 **State:** CODE AND TESTS COMMITTED; **G17.6 Windows build/smoke and native diagnostic result NOT YET REPORTED**. G17 native gesture **BLOCKED**, no checkpoint.
 
+## Real owner G17.6 Windows outcome and G17.7 continuation (2026-11-27)
+
+**Actual owner PASS:** G17.6 targeted Python **10/10**, curated **674/674** (camera OFF/cursor_moves=0/cloud OFF), WinForms smoke **682 checks/0 failures**, and desktop build PASS (preexisting CS0649 warning). A screenshot from the **actual Capri Night City Settings page** shows **`OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`**. Hence the managed Voice→WinForms→gesture-venv process can complete local CV2+MediaPipe and HandLandmarker setup without a camera when G15's STOP listener and desktop lock are absent.
+
+This is **accepted DIAGNOSTIC evidence only**. No actual gesture camera/input was enabled. The last real native G15 failure remained a prior G17.5 **`Mengimpor OpenCV (cv2) · 89s`** STARTING display; the 89s measured process uptime, not CV2 import duration.
+
+**Next G17.7 branch:** `feature/c16-g17-7-g15-lock-thread-isolation` implements a **second, no-camera Night City doctor**, this time also creating the G15-like stdin STOP daemon thread and acquiring the cooperative desktop input lock before importing dependencies. It corrects the actual G15 UI stage clock to measure *per-stage elapsed*. Offline G17.7 and native diagnosis are **PENDING**; see [G17.7 QA](C16_G177_G15_LOCK_STOP_PARITY_QA_20261127.md) and [progress tracker](C16_GESTURE_PROGRESS_TRACKER.md). G17 actual camera/scroll/cursor acceptance remains **BLOCKED**.
+
 ## 1. Latest actual Windows evidence — factual acceptance
 
 The owner fetched and checked out `feature/c16-g17-5-landmarker-preflight`. They ran:
