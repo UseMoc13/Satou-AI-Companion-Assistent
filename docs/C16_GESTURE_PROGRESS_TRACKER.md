@@ -2,19 +2,19 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g17-1-pointer-scroll-diagnostics` (G17.1; G16 baseline dilindungi)  
+**Branch implementasi aktif:** `feature/c16-g17-2-startup-stop-lifecycle` (G17.2; berdasar G17.1; G16 baseline dilindungi)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> Ini merupakan **catatan fakta implementasi**, bukan daftar fitur yang otomatis dianggap selesai. G17.1 sudah diimplementasikan dalam branch terpisah, tetapi **tes dan penerimaan Windows G17.1 belum tersedia**. G18–G25 masih sebatas roadmap. Semua hasil G16 di bawah berasal dari log owner Windows yang sudah diberikan, bukan tes ulang G17.1.
+> Ini merupakan **catatan fakta implementasi**, bukan daftar fitur yang otomatis dianggap selesai. **G17.1 Windows offline PASS (11/628/659/build), tetapi native gesture BLOCKED: STARTING tidak selesai hingga Stop.** G17.2 startup/stop fix sudah committed tetapi **offline dan native Windows G17.2 PENDING**. G18–G25 masih roadmap. Jangan menyamakan hasil G17.1 dengan G17.2.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Cursor/scroll reliability** | Selesai | **G17.1 source implemented:** cursor OS readback + scroll lebih mudah + audit status Night City | **TARGET** 11 G17.1 Python, 628 curated Python, 659 desktop smoke, .NET build; semua **PENDING owner** | Real gesture cursor/scroll/F12 **PENDING**; penyebab OS `cursor_move_failed` belum terbukti selesai | `feature/c16-g17-1-pointer-scroll-diagnostics` / QA `C16_G171_CURSOR_SCROLL_RELIABILITY_QA_20261127.md` |
+| **G17 — Cursor/scroll reliability & startup** | Selesai | **G17.1** pointer/scroll diagnostic implemented; **G17.2** stdout prompt fix, startup stages, Stop-before-camera protections committed | **G17.1 OWNER PASS:** 11/11 targeted Python, 628/628 offline, 659/659 desktop smoke, .NET build (CS0649 old). **G17.2 TARGET** 8 targeted Python, 636 offline, 667 smoke, .NET build **PENDING** | **BLOCKED:** G17.1 native stuck `STARTING`; pressing STOP seemed to start camera then stop. **G17.2 native retest PENDING**, cursor/scroll unaccepted | `feature/c16-g17-2-startup-stop-lifecycle` / `C16_G172_GESTURE_STARTUP_STOP_LIFECYCLE_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
@@ -100,17 +100,36 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **Next:** run the exact tests and optional native scenario from [G17.1 QA](C16_G171_CURSOR_SCROLL_RELIABILITY_QA_20261127.md). If failed, fix G17.1. If all pass and physical input accepted, take checkpoint and continue G18 classifier; otherwise proceed only with mock-safe work.
 - **Docs updated:** G17.1 QA, this tracker, PROJECT_STATUS, README. No local untracked files modified by GitHub commits.
 
+### 2026-11-27 — G17.1 owner Windows PASS offline, native STARTING failure (reported)
+
+- **Actual branch:** `feature/c16-g17-1-pointer-scroll-diagnostics` tracking origin. Owner preserved all local untracked items listed in their `git status` and fetched/switch branch without reset/clean.
+- **Verified real Windows offline:** G17.1 focused **11 tests PASS** (0.002s), curated gesture **628/628 PASS** with camera OFF, desktop smoke **659 checks / 0 failures**, `dotnet build` PASS (preexisting `CS0649`). The `camera_active` lines appearing inside the fake-only offline suite are **not** real camera activations.
+- **Native GUI finding:** `.\\Start-Capri-Full.cmd` reached `Siap menerima input F9`. In Night City Capri Settings the user pressed START after one-session consent, then UI remained `STARTING · Izin terkirim; kamera hanya untuk sesi ini`. After pressing STOP/RELEASE, gesture appeared to begin but stopped immediately. No successful native cursor/scroll session; G17.1 not accepted for native.
+- **Source-level issue discovered:** redirected `input(prompt)` in Python could concatenate the first `[C16-G15] camera_active` line with the consent prompt, while WinForms only matches exact lines; this can hide camera status. Also stop was not checked consistently before the slow tracker/camera startup stages. Exact root cause of *all* delay remains unconfirmed without child phases.
+- **Separate:** Launcher observed `model=gemma3:4b` (not target Groq companion); not identified as gesture cause.
+- **Checkpoint:** NONE; native G17 not accepted. Next: G17.2 start/stop fix and native rerun, not G18.
+
+### 2026-11-27 — G17.2 startup stages, typed-consent stdout and Stop race fix (WINDOWS QA PENDING)
+
+- **Branch / parent:** `feature/c16-g17-2-startup-stop-lifecycle` from G17.1. Do not reset G16, erase untracked files or force-push.
+- **Implemented:** G15-only fixed phase markers and elapsed UI, line-delimited `input()` permission handshake (same G15 manually typed phrase), C# whitelist decoder and `stop_at=` diagnostic, Stop checks before model/imports/HandLandmarker and before/after VideoCapture plus before center; cleanup on cooperative stop. Do not claim a real loading-speed optimization.
+- **Safety unchanged:** explicit typed per-session permission, F12, STOP, no process Kill that could strand held mouse, local-only camera, cursor safety, G17.1 offline actions, one managed Capri Mic, no AI approval.
+- **New tests (code written, not owner-run):** **8** new fake-only G17.2 Python, curated total **636**, desktop smoke +8 -> **667** checks, .NET build. Existing G15 early-stop test changed to assert NO camera opened.
+- **Native acceptance:** **PENDING**. If STOP is received before camera open, no future camera window should appear. STOP during uninterruptible native camera-open call may be cleaned after the OS call returns; do not claim literal instant cancellation.
+- **Checkpoint:** NONE. **Resume:** run [G17.2 QA](C16_G172_GESTURE_STARTUP_STOP_LIFECYCLE_QA_20261127.md). If startup remains blocked, capture last visible phase + elapsed, reason `OFF · ... stop_at=<phase>` and any audit counters, then investigate exactly that stage before continuing to G18.
+- **Docs:** this tracker, PROJECT_STATUS, G17.2 QA and README.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-1-pointer-scroll-diagnostics
+git switch --track origin/feature/c16-g17-2-startup-stop-lifecycle
 # If a local tracking branch exists:
-# git switch feature/c16-g17-1-pointer-scroll-diagnostics
+# git switch feature/c16-g17-2-startup-stop-lifecycle
 
 # No camera/desktop input:
-python -m unittest discover -s tests -p "test_c16_g171_cursor_scroll_audit.py" -v
+python -m unittest discover -s tests -p "test_c16_g172_startup_stop_lifecycle.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
