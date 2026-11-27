@@ -27,15 +27,15 @@ class G191DeadzoneVisualContractTests(unittest.TestCase):
     def test_migrated_default_remains_100(self):
         self.assertEqual(GestureTuning().thumb_deadzone_percent, 100)
 
-    def test_boundaries_60_and_140_are_valid_cli(self):
-        for size in (60, 100, 140):
+    def test_boundaries_10_and_200_are_valid_cli(self):
+        for size in (10, 100, 200):
             with self.subTest(size=size):
                 setting = parse_capri_args(params(thumb=str(size)))
                 self.assertIsNotNone(setting)
                 self.assertEqual(setting.thumb_deadzone_percent, size)
 
     def test_outside_range_is_rejected_before_camera(self):
-        for size in ("59", "141", "0", "-1", "0;inject"):
+        for size in ("9", "201", "0", "-1", "0;inject"):
             with self.subTest(size=size):
                 self.assertIsNone(parse_capri_args(params(thumb=size)))
 
@@ -47,15 +47,15 @@ class G191DeadzoneVisualContractTests(unittest.TestCase):
     def test_camera_overlay_polygon_grows_proportionally(self):
         widths = [
             extent(palm_preview_polygon(hand(), 2000, 1800, value))
-            for value in (60, 100, 140)
+            for value in (10, 100, 200)
         ]
         self.assertLess(widths[0], widths[1])
         self.assertLess(widths[1], widths[2])
-        self.assertAlmostEqual(widths[2] / widths[0], 140/60, delta=.10)
+        self.assertAlmostEqual(widths[2] / widths[0], 200/10, delta=.10)
 
     def test_depth_stays_fixed_while_width_changes(self):
-        a = palm_preview_polygon(hand(), 2400, 2000, 60)
-        b = palm_preview_polygon(hand(), 2400, 2000, 140)
+        a = palm_preview_polygon(hand(), 2400, 2000, 10)
+        b = palm_preview_polygon(hand(), 2400, 2000, 200)
         self.assertAlmostEqual(math.dist(a[0], a[3]),
                                math.dist(b[0], b[3]), delta=2.5)
         self.assertAlmostEqual(PALM_DEPTH_MIN, .18)
@@ -66,7 +66,7 @@ class G191DeadzoneVisualContractTests(unittest.TestCase):
         for angle in (0, 35, -45, 90):
             with self.subTest(angle=angle):
                 p = palm_preview_polygon(rotated(hand(), angle),
-                                         800, 800, 140)
+                                         800, 800, 200)
                 self.assertEqual(len(p), 4)
                 self.assertTrue(all(0 <= x < 800 and 0 <= y < 800
                                     for x, y in p))
@@ -74,25 +74,25 @@ class G191DeadzoneVisualContractTests(unittest.TestCase):
     def test_deadzone_size_changes_folded_thumb_classification(self):
         points = hand()
         wrist, (ux, uy), span = palm_geometry(points)
-        # synthetic tip at side=0.7 palm spans: outside narrow (0.354),
-        # inside wide (0.826). Still uses no camera or input.
+        # synthetic tip at side=0.7 palm spans: outside narrow (0.059),
+        # inside wide (1.18). Still uses no camera or input.
         point = NormalizedPoint(
             wrist.x + span * (.5 * ux - .70 * uy),
             wrist.y + span * (.5 * uy + .70 * ux))
         self.assertTrue(0 <= point.x <= 1 and 0 <= point.y <= 1)
         points[4] = point
-        self.assertFalse(thumb_inside_palm(points, 60))
-        self.assertTrue(thumb_inside_palm(points, 140))
+        self.assertFalse(thumb_inside_palm(points, 10))
+        self.assertTrue(thumb_inside_palm(points, 200))
 
     def test_invalid_preview_values_fail_closed(self):
-        for size in (59, 141, True, 80.5):
+        for size in (9, 201, True, 80.5):
             with self.subTest(size=size), self.assertRaises(ValueError):
                 palm_preview_polygon(hand(), 640, 480, size)
 
     def test_palm_preview_draws_only_four_local_lines(self):
         class Frame:
             shape = (720, 1280, 3)
-        for size in (60, 100, 140):
+        for size in (10, 100, 200):
             with self.subTest(size=size):
                 cv = PreviewCV()
                 self.assertTrue(draw_palm_deadzone(
