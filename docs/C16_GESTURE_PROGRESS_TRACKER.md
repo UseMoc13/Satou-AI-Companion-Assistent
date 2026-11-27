@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes` (G19.2.5 Trigger/Hold independent draft checkboxes on owner-tested G19.2.4.2; G17.8 preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-3a-mapping-runtime-optin-mouse` (G19.3a opt-in next-session mapped mouse/scroll gate on owner-tested G19.2.5; G17.8 preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -30,6 +30,8 @@
 > **Owner G19.2.4.1 verified Windows:** Python curated **729/729 PASS**, desktop smoke **730/0 PASS**, main desktop build **SUCCESS** (old CS0649), Voice F9-ready. **Owner screenshot and local log confirm UI ObjectDisposedException:** native `System.Windows.Forms.ToolStripDropDown` disposed while WinForms `ToolStripManager.ModalMenuFilter` still handles it; second stack in `SettingsForm.CapriMappingPopupChoice.CommitSelected` on mouse up. **G19.2.4.2** defers popup Close/Dispose to next UI message, adds per-popup close gate (+4 pure smoke checks), expected **734/0**; native 20× choice/ESC/outside/Settings-close test still PENDING. [QA](C16_G19242_MAPPING_POPUP_DISPOSAL_RACE_QA_20261127.md).
 
 > **Owner G19.2.4.2 Windows PASS:** desktop .NET build SUCCESS (old CS0649 only), **734/0 smoke PASS**, Python curated **729/729 PASS**, Capri Voice F9-ready; owner says popup `sepertinya sudah aman`, not exhaustive native stability/F12 proof. **New G19.2.5** adds per-pose independent **Trigger** and **Hold** checkboxes (one or both) and mode-aware timing; enabled draft requires at least one mode, protected release immutable. Old v1 draft JSON omitting new flags still loads safe defaults without losing action/timing. New 9 smoke assertions → **743/0 target / Windows pending**, Python **729/729 target**, .NET build pending. All new pose mapping remains non-executing draft-only. [QA](C16_G1925_TRIGGER_HOLD_MODE_QA_20261127.md).
+
+> **Owner G19.2.5 Windows verified:** main desktop .NET build SUCCESS (old CS0649 warning), **743/0 desktop smoke PASS**, Python offline G9 **729/729 PASS**, Voice F9-ready. Owner noticed gesture mapping and Trigger/Hold were NOT applied on real session because editor was only draft. **G19.3a newly implemented**: opt-in default OFF, snapshot after Save and separate G15 manual consent on NEW session; strict parser and mapped G14 mouse/scroll gate with per-pose Trigger/Hold and inherited F12/Stop/release, unsupported Mic/keyboard/forward/backward remain blocked. New 27 Python synthetic tests → **756/756 TARGET**, +10 C# smoke → **753/0 TARGET**, desktop build and native real movement/click/scroll still Windows PENDING. [G19.3a QA](C16_G193A_RUNTIME_MAPPING_MOUSE_OPTIN_QA_20261127.md).
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -89,6 +91,16 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.3a fixed G19.2 draft-only limitation by connecting opt-in mapped mouse runtime
+
+- **Owner G19.2.5 actual:** desktop smoke **743/0 PASS**, Python curated **729/729 PASS**, .NET desktop build PASS (one old CS0649), Voice F9-ready. They confirmed save/checkboxes worked but real gesture did not change; reboot/restart would not apply draft-only profile.
+- **New source branch:** `feature/c16-g19-3a-mapping-runtime-optin-mouse` from G19.2.5. Separate Capri Mapping page adds an explicit default OFF **next-session runtime** checkbox. Save alone cannot start camera/input. After Stop, fresh exact G15 typed approval and Start, C# sends one bounded Base64 snapshot in fixed CLI argument; Python validates it prior to any native imports and chooses `MappedGestureGate` only for mapped opt-in.
+- **Runtime supported** cursor_move, pause_release/none, left/right click and hold with Trigger/Hold, scroll up/down/4-way with max caps. Existing 13 pose registry, protected neutral/open-palm release, 150ms rearm, mouse takeover, readback, F12/Stop and 10min session cap retained. Unsupported selected Mic, keyboard, middle, forward, backward, drag actions cannot activate; no 2nd recorder or cloud data. v1 JSON backward compatible; existing corrupted profile blocks Start.
+- **QA:** +27 strict synthetic Python tests including fake camera/real gate selection → **756 curated target**, +10 desktop smoke assertions → **753 target**; new G19.3a tests/build/native-camera acceptance **PENDING**. [G19.3a exact commands/checklist](C16_G193A_RUNTIME_MAPPING_MOUSE_OPTIN_QA_20261127.md).
+- **Next:** user run static regression; if pass test one enabled Shaka left-click with operator on disposable window, then Hold release/F12, scroll cursor stationary; do NOT proceed to keyboard/Mic/forward/backward before acceptance. Preserve local untracked files/backups.
+
+
 
 ### 2026-11-27 — G19.2.5 Trigger / Hold independent per-pose draft toggles
 
