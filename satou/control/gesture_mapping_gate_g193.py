@@ -320,7 +320,7 @@ class MappedGestureGate(ThreeGestureGate):
                     # G21.5: index fingertip (landmark 8) is the sole
                     # cursor anchor in both moving and mapped-action modes.
                     # Keep landmark 9 for scroll measurement ONLY.
-                    point = _safe_point(hand, 8)
+                    point = _safe_point(hand, self.cursor_landmark)
                     if point is None:
                         return self._pause_release("neutral_none", timestamp_ms)
                     problem = self._move(point, timestamp_ms)
@@ -385,7 +385,7 @@ class MappedGestureGate(ThreeGestureGate):
 
             # Mouse buttons: do not send DOWN while a hover is moving.
             if rule.move_cursor:
-                point = _safe_point(hand, 8)
+                point = _safe_point(hand, self.cursor_landmark)
                 if point is None:
                     return self._pause_release("neutral_none", timestamp_ms)
                 problem = self._move(point, timestamp_ms)
