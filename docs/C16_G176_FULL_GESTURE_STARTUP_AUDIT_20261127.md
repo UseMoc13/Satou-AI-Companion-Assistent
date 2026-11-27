@@ -46,15 +46,15 @@ New `apps/satou-desktop/CapriGestureStartupDoctor.cs`, wired through `CapriGestu
 
 Capri Night City Settings → Gesture Control includes **`DIAGNOSA STARTUP · TANPA KAMERA`**. This uses existing compact Night City button/style, independent of Start Gesture. Diagnostic status is visible in the same status line with elapsed seconds; completion prints:
 
-`OFF · DIAG ready | last_stage=landmarker_closed | camera=OFF` **only if** the matched WinForms child actually finished.
+`OFF · DIAG ready | last_stage=landmarker_closed | env_flags=XXXXXXXX | camera=OFF` **only if** the matched WinForms child actually finished.
 
-Otherwise, the operator sees `OFF · DIAG timeout | last_stage=opencv_loading | camera=OFF` (or corresponding fixed stage). The **60-second timeout applies ONLY to this no-camera diagnostic child**, which may be killed; do not copy this termination behavior to the actual G15 gesture child. During the diagnostic, START is blocked, and pressing Stop cancels only the diagnostic. An active G15 session prohibits starting a doctor. The owner still has to type the existing G15 consent separately to start a real session.
+Otherwise, the operator sees `OFF · DIAG timeout | last_stage=opencv_loading | env_flags=XXXXXXXX | camera=OFF` (or corresponding fixed stage). `env_flags` is an **8-bit presence mask, never values**; the bits in order represent `PYTHONPATH`, `PYTHONHOME`, `VIRTUAL_ENV`, `CONDA_PREFIX`, `OMP_NUM_THREADS`, `OPENBLAS_NUM_THREADS`, `MKL_NUM_THREADS`, and `CUDA_VISIBLE_DEVICES`. Example `10001000` only means PYTHONPATH and OMP_NUM_THREADS were defined; it reveals **no paths or setting values**. Presence flags are diagnostic evidence, not a conclusion about causality. A bitmask may read `unknown` if the child could not report it. The **60-second timeout applies ONLY to this no-camera diagnostic child**, which may be killed; do not copy this termination behavior to the actual G15 gesture child. During the diagnostic, START is blocked, and pressing Stop cancels only the diagnostic. An active G15 session prohibits starting a doctor. The owner still has to type the existing G15 consent separately to start a real session.
 
 ### Tests
 
-- `tests/test_c16_g176_launch_parity.py`: 9 synthetic checks, covering strict invocation, nonconsent token, denied missing/wrong handshake, ordered model/import/tracker close, invalid model, OpenCV/MediaPipe import failure and exception sanitization.
-- Curated offline gesture bundle target grows **664 → 673**; this is a **target, not yet an owner result**.
-- Desktop smoke adds 9 pure contract checks for the no-camera child, fixed stage whitelist, timeout, command arguments, consent separation and redirected process options. Desktop smoke target grows **671 → 680**, and .NET Windows build/test remain **PENDING** until owner supplies evidence.
+- `tests/test_c16_g176_launch_parity.py`: **10** synthetic checks, covering strict invocation, nonconsent token, denied missing/wrong handshake, ordered model/import/tracker close, invalid model, OpenCV/MediaPipe import failure, exception sanitization and environment-value redaction.
+- Curated offline gesture bundle target grows **664 → 674**; this is a **target, not yet an owner result**.
+- Desktop smoke adds **11** pure contract checks for the no-camera child, fixed stage whitelist, timeout, command arguments, consent separation, redirected process options and 8-bit environment flags. Desktop smoke target grows **671 → 682**, and .NET Windows build/test remain **PENDING** until owner supplies evidence.
 
 ## 4. Windows operator acceptance — minimal safe sequence
 
@@ -72,7 +72,7 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
 ```
 
-Expected, **unverified**: 9 focused tests, 673/673 curated, 680 desktop smoke checks, .NET build succeeds (old CS0649 may persist). Stop here and return a failure log if any test fails; **do not** start physical camera to bypass testing.
+Expected, **unverified**: 10 focused tests, 674/674 curated, 682 desktop smoke checks, .NET build succeeds (old CS0649 may persist). Stop here and return a failure log if any test fails; **do not** start physical camera to bypass testing.
 
 Once offline tests pass, start only managed Capri Voice:
 
