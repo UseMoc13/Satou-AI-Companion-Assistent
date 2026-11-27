@@ -169,30 +169,40 @@ internal sealed record CapriGestureMappingPreferences(
         return true;
     }
 
-    internal static CapriGestureMappingPreferences Load(string? root)
+    internal static CapriGestureMappingPreferences Load(string? root) =>
+        TryLoad(root, out var loaded) ? loaded : Default;
+
+    // Startup must distinguish a missing optional draft (legacy G15)
+    // from a malformed/existing profile (BLOCK before camera). Load() keeps
+    // safe UI defaults; TryLoad() exposes the fail-closed result.
+    internal static bool TryLoad(
+        string? root, out CapriGestureMappingPreferences profile)
     {
-        if (string.IsNullOrWhiteSpace(root)) return Default;
+        profile = Default;
+        if (string.IsNullOrWhiteSpace(root)) return false;
         try
         {
             string path = PathFor(root);
             if (!SafeLocation(root, path) || !File.Exists(path) ||
                 new FileInfo(path).Length > 16384)
-                return Default;
+                return false;
             string raw = File.ReadAllText(path);
             using var doc = JsonDocument.Parse(raw,
                 new JsonDocumentOptions { MaxDepth = 8 });
             if (doc.RootElement.ValueKind != JsonValueKind.Object ||
                 !NoDuplicateKeys(doc.RootElement))
-                return Default;
-            var value = JsonSerializer.Deserialize<CapriGestureMappingPreferences>(
-                raw);
-            return value?.Valid == true ? value : Default;
+                return false;
+            var candidate =
+                JsonSerializer.Deserialize<CapriGestureMappingPreferences>(raw);
+            if (candidate?.Valid != true) return false;
+            profile = candidate;
+            return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
                                    or JsonException or ArgumentException
                                    or NotSupportedException)
         {
-            return Default;
+            return false;
         }
     }
 
