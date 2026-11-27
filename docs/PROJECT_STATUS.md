@@ -1,3 +1,9 @@
+## C16-G19.2.4.1 — Smoke CS0165 resumedPacket definite assignment (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-2-4-1-smoke-resumedpacket-cs0165-fix` from G19.2.4. Owner G19.2.4 actually verified **main .NET build SUCCESS** (one old `CS0649` warning), **Python curated 729/729 PASS**, `.\\Start-Capri-Full.cmd` reached Voice F9-ready. Desktop smoke **FAILED TO COMPILE**, not an assertion failure: `Program.cs(4325,5) CS0165 Use of unassigned local variable 'resumedPacket'`. The new `out var resumedPacket` was inside a short-circuit `&&` chain before unconditional `?.Dispose()`. The G19.2.4.1 patch changes only `apps/satou-desktop-smoke/Program.cs`, calling the oversized JSON and resumed valid JSON parser **separately** before `Verify` and disposing the now definitely-assigned variable. No production code changed. Windows smoke **730 checks/0 failures target (UNVERIFIED)**; other targets 729/729 Python, main desktop build PASS, voice F9-ready. Then native Settings/Avatar long-use and `desktop-errors.log` investigation remains OPEN. [Previous root-cause investigation](C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md).
+
+---
+
 ## C16-G19.2.4 — Avatar / Settings hilang saat mengedit Gesture Mapping (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current branch:** `feature/c16-g19-2-4-avatar-settings-lifecycle-audit` from owner-tested G19.2.3. [G19.2.4 QA](C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
