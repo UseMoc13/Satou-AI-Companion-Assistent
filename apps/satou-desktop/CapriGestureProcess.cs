@@ -24,6 +24,11 @@ internal sealed class CapriGestureProcess
 
     private readonly object sync = new();
     private Process? current;
+    // G23.3i: parent-minted, ephemeral per-process identity. Never read
+    // from child stdout and never reused on restart.
+    private string? activeSessionId;
+    internal event Action<string>? TrustedSessionStarted;
+    internal event Action<string>? TrustedSessionExited;
     private string status = "OFF · Kamera mati";
     private bool stopSent;
     private bool mappingSession;
@@ -306,6 +311,11 @@ internal sealed class CapriGestureProcess
                     return "Proses gesture tidak bisa dijalankan.";
                 }
                 current = process;
+                activeSessionId = Guid.NewGuid().ToString("N");
+                // Owner GUI is the only producer. Event contains no pose,
+                // transcript, camera frame, audio or machine data.
+                try { TrustedSessionStarted?.Invoke(activeSessionId); }
+                catch (Exception) { /* session notification is best effort */ }
                 mappingSession = mappedSnapshot != null;
                 performanceStatus = "";
                 activeRateStatus = "";
@@ -463,6 +473,8 @@ internal sealed class CapriGestureProcess
 
     private async Task WatchProcessAsync(Process process)
     {
+        string? exitSessionId = null;
+        bool exitConfirmed = false;
         string lastReason = "";
         string lastAudit = "";
         string lastPhase = "process_launch";
@@ -554,6 +566,7 @@ internal sealed class CapriGestureProcess
                     lastReason = proposed;
             }
             await process.WaitForExitAsync();
+            exitConfirmed = true;
         }
         catch (Exception e) when (e is IOException or InvalidOperationException
                                    or ObjectDisposedException)
@@ -566,6 +579,16 @@ internal sealed class CapriGestureProcess
             {
                 if (ReferenceEquals(current, process))
                 {
+                    // Never infer session identity or authority from stdout.
+                    // Only notify if the managed process really terminated.
+                    if (!exitConfirmed)
+                        try { exitConfirmed = process.HasExited; }
+                        catch (InvalidOperationException) { }
+                    if (exitConfirmed)
+                    {
+                        exitSessionId = activeSessionId;
+                        activeSessionId = null;
+                    }
                     status = "OFF · " + (lastReason.Length > 0 ?
                         lastReason : "proses selesai") + lastAudit +
                         (lastReason == "operator_stop" ?
@@ -579,6 +602,9 @@ internal sealed class CapriGestureProcess
                     lastRateDenialTicks = 0;
                 }
             }
+            if (exitSessionId is not null)
+                try { TrustedSessionExited?.Invoke(exitSessionId); }
+                catch (Exception) { /* never crash the gesture watcher */ }
             process.Dispose();
         }
     }
