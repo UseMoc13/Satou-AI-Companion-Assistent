@@ -331,6 +331,37 @@ class ThreeGestureGate:
         self._on_scroll_recorded(timestamp_ms)
         return direction
 
+    def _cursor_output_failure(self, problem: str):
+        """Fail closed on safety errors; pause only recoverable app handoffs.
+
+        Native Capri's explicitly consented cursor gate opts in. A valid
+        cursor position constrained by another app, or mouse takeover
+        racing with this frame, requires a new pointer baseline and a
+        protected Open Palm before any further OS gesture input.
+        """
+        if (getattr(self, "external_handoff_enabled", False) and
+                problem in ("cursor_move_failed",
+                            "cursor_output_constrained",
+                            "external_pointer_handoff",
+                            "manual_pointer_takeover",
+                            "mouse_button_held")):
+            if not self._release():
+                return self._halt("drag_release_failed")
+            self.ready = False
+            self.pose_authorized = False
+            self._reset_motion()
+            self._reset_scroll()
+            return self._result(
+                "paused",
+                "cursor_output_constrained"
+                if problem == "cursor_output_constrained" else
+                "external_pointer_handoff"
+                if problem in ("external_pointer_handoff",
+                               "manual_pointer_takeover",
+                               "mouse_button_held") else
+                "cursor_output_blocked")
+        return self._halt(problem)
+
     def _move(self, current: tuple[float, float], timestamp_ms: int,
               *, palm_mode: bool = False):
         if self.point is None or self.filtered_point is None:
@@ -559,22 +590,7 @@ class ThreeGestureGate:
                 # newly selected fixed landmark anchor.
                 problem = self._move(pt, timestamp_ms, palm_mode=True)
                 if problem:
-                    if (problem in ("cursor_move_failed", "cursor_output_constrained",
-                                "external_pointer_handoff") and
-                            getattr(self, "external_handoff_enabled", False)):
-                        if not self._release():
-                            return self._halt("drag_release_failed")
-                        self.ready = False
-                        self.pose_authorized = False
-                        self._reset_motion()
-                        return self._result(
-                        "paused",
-                        "cursor_output_constrained"
-                        if problem == "cursor_output_constrained" else
-                        "external_pointer_handoff"
-                        if problem == "external_pointer_handoff" else
-                        "cursor_output_blocked")
-                    return self._halt(problem)
+                    return self._cursor_output_failure(problem)
                 return self._result("moving", "cursor_only_no_action")
 
             if label != self.pose:
@@ -623,21 +639,7 @@ class ThreeGestureGate:
 
             problem = self._move(pt, timestamp_ms)
             if problem:
-                if (problem == "cursor_move_failed" and
-                        getattr(self, "external_handoff_enabled", False)):
-                    if not self._release():
-                        return self._halt("drag_release_failed")
-                    self.ready = False
-                    self.pose_authorized = False
-                    self._reset_motion()
-                    return self._result(
-                        "paused",
-                        "cursor_output_constrained"
-                        if problem == "cursor_output_constrained" else
-                        "external_pointer_handoff"
-                        if problem == "external_pointer_handoff" else
-                        "cursor_output_blocked")
-                return self._halt(problem)
+                return self._cursor_output_failure(problem)
             if self.hold_button is not None:
                 if (self.hold_since is not None
                         and timestamp_ms - self.hold_since >= MAX_HOLD_MS):
