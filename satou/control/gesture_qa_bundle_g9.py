@@ -90,6 +90,7 @@ OFFLINE_SUITES = (
     ("test_c16_g233k_live_hold_to_talk.py", 15),
     ("test_c16_g233l_mapped_mic_bubble.py", 12),
     ("test_c16_g233m_control_only.py", 6),
+    ("test_c16_g233n_unified_start_pose.py", 7),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
