@@ -1963,13 +1963,13 @@ internal sealed class SettingsForm : Form
         return result;
     }
 
-    private readonly HashSet<ComboBox> openNativeDropdowns = new();
-    private bool mappingDropdownVisible;
+    // G21.1.1: shared pure policy is linked by desktop and smoke. Avoid
+    // constructing a 4,000-line SettingsForm just to test the z-order guard.
+    private readonly CapriSettingsDropdownFocusGate dropdownFocus = new();
 
     // G21.1: do not let Capri's independent topmost HWND reassert over
     // an open native ComboBox list or custom Gesture Mapping popup.
-    internal bool HasOpenDropdown =>
-        openNativeDropdowns.Count > 0 || mappingDropdownVisible;
+    internal bool HasOpenDropdown => dropdownFocus.HasOpenDropdown;
 
     private void TrackSettingsDropdowns(Control root)
     {
@@ -1978,14 +1978,14 @@ internal sealed class SettingsForm : Form
             box.DropDown += (_, _) => {
                 if (!open) {
                     open = true;
-                    openNativeDropdowns.Add(box);
+                    dropdownFocus.NativeOpened(box);
                 }
             };
             box.DropDownClosed += (_, _) => {
                 open = false;
-                openNativeDropdowns.Remove(box);
+                dropdownFocus.NativeClosed(box);
             };
-            box.Disposed += (_, _) => openNativeDropdowns.Remove(box);
+            box.Disposed += (_, _) => dropdownFocus.NativeClosed(box);
         }
         foreach (Control child in root.Controls)
             TrackSettingsDropdowns(child);
@@ -2357,7 +2357,8 @@ internal sealed class SettingsForm : Form
 
     private CapriMappingPopupChoice MakeMappingChoice(
         string[] labels, int selected) =>
-        new(labels, selected, theme, visible => mappingDropdownVisible = visible);
+        new(labels, selected, theme,
+            visible => dropdownFocus.SetMappingVisible(visible));
 
     private Control SettingRow(string label, string detail, Control editor, int height = 64)
     {
