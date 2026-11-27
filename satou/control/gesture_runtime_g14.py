@@ -607,7 +607,7 @@ def main(argv=None) -> int:
     mapping = None
     capri_mode = bool(args and args[0] in
                       ("--capri-gesture-g15", "--capri-gesture-g20"))
-    if (capri_mode and len(args) in (12, 13, 14, 15, 16)
+    if (capri_mode and len(args) in (12, 13, 14, 15, 16, 17)
             and args[-2] == "--mapping-g193"):
         raw_args = args[:-2]
         mapping = parse_mapping_snapshot(args[-1])
