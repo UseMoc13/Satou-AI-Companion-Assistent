@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-2-2-mapping-dropdown-popover-fix` (G19.2.2 independent top-level Night City dropdown for Gesture Mapping; parent G19.2.1 Windows PASS, G17.8 preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-2-3-winforms-wfo1000-popup-fix` (G19.2.3 designer serialization fix for dropdown SelectedIndex; G19.2.2 smoke PASS, main build FAILED, G17.8 preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -20,6 +20,8 @@
 > **Owner G19.2 actual Windows:** Python curated **729/729 PASS**, main .NET build **SUCCESS** (old CS0649). New **.NET smoke FAILED TO COMPILE** with CS0103/CS0246 for `CapriGestureMappingPreferences` because `Satou.Desktop.Smoke.csproj` explicitly enumerated sources and omitted new mapping preferences file. **G19.2.1** adds only required `<Compile Include>` line on new branch. **720/0 smoke target not observed yet**; rerun via [G19.2.1 QA](C16_G1921_SMOKE_MAPPING_LINK_FIX_QA_20261127.md).
 
 > **Owner G19.2.1 Windows accepted automated QA:** Python curated **729/729 PASS**, desktop smoke **720 checks/0 failures PASS**, .NET desktop build SUCCESS (only old CS0649), Capri Voice F9-ready. But owner screenshot shows Gesture Mapping dropdown menu **behind subsequent Settings rows/window**. **G19.2.2** replaces two mapping ComboBoxes with top-level ToolStripDropDown/scrollable ListBox and adds six monitor-aware popup placement smoke checks. Expected **726 smoke / 729 curated**, Windows build and **visual native popup QA PENDING**. [G19.2.2 QA](C16_G1922_MAPPING_DROPDOWN_POPOVER_FIX_QA_20261127.md).
+
+> **Owner G19.2.2 actual Windows:** curated Python **729/729 PASS**, desktop smoke **726 checks/0 failures PASS**; **main .NET build FAILED** with `WFO1000` at `SettingsForm.cs(1994,22)` on new runtime-only `CapriMappingPopupChoice.SelectedIndex`. `Start-Capri-Full.cmd` aborted at desktop compile and neither Voice nor Gesture launched. New branch **G19.2.3** adds `DesignerSerializationVisibility.Hidden` to the control property (consistent with older G19.1.1 WinForms fix); **726/729/build/visual acceptance pending** on fix branch. [QA](C16_G1923_WFO1000_SELECTEDINDEX_QA_20261127.md).
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -79,6 +81,15 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.2.3 designer serialization WFO1000 fix
+
+- **Owner G19.2.2 observed:** Python curated **729/729 PASS**; C# smoke **726/0 PASS**; .NET desktop build **FAILED** with `WFO1000` for new control `SelectedIndex` (`SettingsForm.cs:1994`). `Start-Capri-Full.cmd` failed desktop build, Voice/Gesture NOT started; cannot claim popup visual acceptance.
+- **New branch:** `feature/c16-g19-2-3-winforms-wfo1000-popup-fix` from G19.2.2. Add `using System.ComponentModel;` and `[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]` to runtime-only mapping popup SelectedIndex. No changes to popup choice behavior, G15 consent, mouse/scroll, privacy, Mic or camera. Preexisting CS0649 warning unrelated.
+- **Next exact Windows checks:** `python -m satou.control.gesture_qa_bundle_g9 --offline` expected 729; `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj` expected **726/0**; `dotnet build apps/satou-desktop/Satou.Desktop.csproj` expected build SUCCESS; `.\\Start-Capri-Full.cmd` voice F9-ready then visual Gesture Mapping popup checks. All fix-branch results pending.
+- Preserve local untracked files, no reset or clean. [G19.2.3 QA](C16_G1923_WFO1000_SELECTEDINDEX_QA_20261127.md).
+
+
 
 ### 2026-11-27 — G19.2.2 popup layer bug from owner screenshot
 
