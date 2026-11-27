@@ -1,0 +1,154 @@
+"""C16 G19.3a: strict, local-only one-session gesture mapping snapshot.
+
+This module has NO camera, input, OS automation, cloud or file I/O imports.
+The parent Capri GUI validates its saved v1 mapping and passes a bounded
+Base64(JSON) snapshot after an explicit G15 consent. Editing Settings after
+START cannot mutate an active session.
+
+Only existing G14 mouse/cursor/scroll primitives are eligible here. Mic,
+keyboard, shell, foreground navigation and arbitrary commands stay BLOCKED.
+"""
+from __future__ import annotations
+
+import base64
+import binascii
+from dataclasses import dataclass
+import json
+from types import MappingProxyType
+
+POSE_IDS = frozenset((
+    "neutral_none", "open_palm", "fist", "thumb_index", "peace",
+    "index_only", "thumb_only", "ring_only", "shaka", "ok",
+    "horns", "ily", "cursor_only",
+))
+ALL_ACTION_IDS = frozenset((
+    "none", "cursor_move", "pause_release", "left_click", "right_click",
+    "left_hold", "right_hold", "drag", "scroll_universal", "scroll_up",
+    "scroll_down", "middle_click", "forward", "backward",
+    "capri_mic_hold", "keyboard_slot_1", "keyboard_slot_2",
+    "keyboard_slot_3", "keyboard_slot_4", "keyboard_slot_5",
+))
+# Explicit bounded G14 primitives only. Unsupported enabled rows must stop
+# the START request rather than silently run with another action.
+SUPPORTED_RUNTIME_ACTIONS = frozenset((
+    "none", "cursor_move", "pause_release", "left_click", "right_click",
+    "left_hold", "right_hold", "scroll_universal", "scroll_up", "scroll_down",
+))
+ROW_KEYS = frozenset((
+    "PoseId", "ActionId", "Enabled", "TriggerMs", "HoldStartMs",
+    "MaxHoldMs", "CooldownMs", "RepeatMs", "MoveCursor",
+    "TriggerEnabled", "HoldEnabled",
+))
+MAX_SNAPSHOT_BYTES = 16384
+
+
+@dataclass(frozen=True)
+class PoseRule:
+    pose: str
+    action: str
+    enabled: bool
+    trigger: bool
+    hold: bool
+    move_cursor: bool
+    trigger_ms: int
+    hold_start_ms: int
+    max_hold_ms: int
+    cooldown_ms: int
+    repeat_ms: int
+
+
+@dataclass(frozen=True)
+class MappingSnapshot:
+    # A MappingProxyType instance is used at construction so no per-frame
+    # reader can mutate or swap the active session's pose table.
+    rules: object
+
+    def for_pose(self, pose: str) -> PoseRule | None:
+        return self.rules.get(pose)
+
+
+def _unique_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError("duplicate_json_key")
+        result[key] = value
+    return result
+
+
+def _bounded_int(value, minimum: int, maximum: int) -> bool:
+    return type(value) is int and minimum <= value <= maximum
+
+
+def _parse_row(obj) -> PoseRule | None:
+    if not isinstance(obj, dict) or set(obj) - ROW_KEYS:
+        return None
+    pose = obj.get("PoseId")
+    action = obj.get("ActionId", "none")
+    enabled = obj.get("Enabled", False)
+    trigger = obj.get("TriggerEnabled", True)
+    hold = obj.get("HoldEnabled", False)
+    move = obj.get("MoveCursor", False)
+    tm = obj.get("TriggerMs", 300)
+    hm = obj.get("HoldStartMs", 400)
+    mh = obj.get("MaxHoldMs", 3000)
+    cd = obj.get("CooldownMs", 500)
+    rm = obj.get("RepeatMs", 350)
+    if (type(pose) is not str or pose not in POSE_IDS
+            or type(action) is not str or action not in ALL_ACTION_IDS
+            or any(type(x) is not bool for x in (
+                enabled, trigger, hold, move))
+            or not _bounded_int(tm, 150, 1500)
+            or not _bounded_int(hm, 150, 1500)
+            or not _bounded_int(mh, 500, 15000)
+            or not _bounded_int(cd, 200, 2000)
+            or not _bounded_int(rm, 150, 2000)
+            or (enabled and not (trigger or hold))
+            or (enabled and action not in SUPPORTED_RUNTIME_ACTIONS)
+            or (action in ("scroll_universal", "scroll_up", "scroll_down")
+                and move)
+            or (pose in ("open_palm", "neutral_none")
+                and not (action == "pause_release" and enabled
+                         and trigger and not hold and not move))
+            or (pose == "cursor_only" and action not in (
+                "none", "cursor_move", "pause_release"))):
+        return None
+    return PoseRule(pose, action, enabled, trigger, hold,
+                    move, tm, hm, mh, cd, rm)
+
+
+def parse_mapping_snapshot(encoded: str) -> MappingSnapshot | None:
+    """Never raise, never open camera/input, never read mutable disk config.
+
+    Rejects oversized payloads, unknown/duplicate keys, unknown future
+    schema, unsupported active action, invalid modes and protected release.
+    This does not grant consent; the exact G15 typed approval remains required
+    in gesture_runtime_g14.main before any camera/input.
+    """
+    if (type(encoded) is not str or not encoded
+            or len(encoded) > 22000 or not encoded.isascii()):
+        return None
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+        if not raw or len(raw) > MAX_SNAPSHOT_BYTES:
+            return None
+        document = json.loads(raw.decode("utf-8"),
+                              object_pairs_hook=_unique_pairs)
+        if (type(document) is not dict or set(document) != {
+                "SchemaVersion", "Poses", "RuntimeEnabled"}
+                or type(document["SchemaVersion"]) is not int
+                or document["SchemaVersion"] != 1
+                or document["RuntimeEnabled"] is not True
+                or type(document["Poses"]) is not list
+                or len(document["Poses"]) != len(POSE_IDS)):
+            return None
+        rows = [_parse_row(item) for item in document["Poses"]]
+        if any(row is None for row in rows):
+            return None
+        rules = {row.pose: row for row in rows}
+        if set(rules) != POSE_IDS or len(rules) != len(rows):
+            return None
+        return MappingSnapshot(MappingProxyType(rules))
+    except (ValueError, TypeError, UnicodeError, binascii.Error,
+            json.JSONDecodeError):
+        return None
