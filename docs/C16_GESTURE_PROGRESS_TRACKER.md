@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g20-2-minimal-button-confirmation` (G20.2 minimal Night City modal, dua tombol Batal/Mulai, centered screen, Windows QA pending)
+**Branch implementasi aktif:** `feature/c16-g21-1-mouse-dispatch-dropdown-focus-stability` (G21.1 allowlisted Mouse/Scroll dispatcher + dropdown z-order/native close fix, Windows QA pending)
+
+> **Owner G20.2 actual Windows acceptance (2026-11-27):** focused G20 **10/10 PASS**, G9 curated offline **824/824 PASS** (camera OFF/cursor moves 0/cloud OFF), .NET desktop build SUCCESS (old CS0649), smoke **786/0 PASS**, Capri Full Voice F9 ready; owner confirms popup simplified works. New issue: a Settings dropdown immediately disappears when clicked; which selector is not specified. No native physical F12/STOP/release tests in terminal log.
+
+> **G21.1 code committed, Windows QA PENDING:** New `gesture_mouse_dispatch_g211.py` pure, fixed mouse/scroll routes (no string-derived OS calls; preserves legacy left/right Trigger+Hold, middle click Trigger-only); mapped gate uses same G19.3 sliding quotas, F12, takeover and UP-only cleanup, no new Drag/keyboard/Mic. New 13 Python fake tests: curated target **837/837**, focused G211 **13/13**; prior G193 27/27 regression expected. Settings tracks all existing native ComboBox lists and the custom Gesture Mapping list; Capri suspends only its avatar z-order reassert while any dropdown open. Gesture Mapping ToolStrip now uses an explicit inside/outside click filter instead of brittle AutoClose; deferred close/dispose and ESC preserved; custom popup also closes on page change/Settings hide. Three new C# smoke assertions → **789/0 target**. Actual Windows native dropdown and F12/Stop QA must be checked. [G21.1 QA](C16_G211_DISPATCHER_DROPDOWN_QA_20261127.md); next G21.2 Drag **after** acceptance.
+
+
 
 > **Owner G20.1 actual Windows QA (2026-11-27):** G20 Python **8/8 PASS**, curated G9 **822/822 PASS** (camera OFF/cursor_moves=0/cloud OFF), desktop .NET build **SUCCESS** (old CS0649), smoke **784/0 PASS**, Capri Full Voice F9 ready. Screenshot shows popup G20.1 visible. Owner explicitly requests UX simpler: duration, preview, F12/STOP and Batal/Mulai; no input text; center on-screen; says Settings dropdown works, **do not touch dropdown**.
 
