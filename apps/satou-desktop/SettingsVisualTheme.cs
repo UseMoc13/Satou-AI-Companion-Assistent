@@ -167,3 +167,29 @@ internal static class CapriMappingPopupDismissPolicy
                !popupScreen.Contains(clickScreen);
     }
 }
+
+
+// G21.1.1: independently testable Settings dropdown focus state.
+// Compiled by both Capri's WinForms desktop and the headless desktop-smoke
+// project; it does not instantiate SettingsForm, open windows or move input.
+// Only actual UI events may mark a native list or mapping popup as open.
+internal sealed class CapriSettingsDropdownFocusGate
+{
+    private readonly HashSet<object> nativeOpen = new();
+    private bool mappingOpen;
+
+    internal bool HasOpenDropdown => nativeOpen.Count > 0 || mappingOpen;
+    internal int NativeOpenCount => nativeOpen.Count;
+
+    internal void NativeOpened(object? selector)
+    {
+        if (selector != null) nativeOpen.Add(selector);
+    }
+
+    internal void NativeClosed(object? selector)
+    {
+        if (selector != null) nativeOpen.Remove(selector);
+    }
+
+    internal void SetMappingVisible(bool visible) => mappingOpen = visible;
+}
