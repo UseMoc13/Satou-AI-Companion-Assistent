@@ -46,9 +46,10 @@ _NAV_ACTIONS = frozenset(NAVIGATION_ROUTES)
 class MappedGestureGate(ThreeGestureGate):
     """Same approved cursor, controls and lease as G14; one frozen snapshot.
 
-    No mapping change during a session. A visible open palm or a stable
-    cursor_move pose must REARM before an action pose can fire. Moving
-    directly between action poses is not sufficient. One-frame unknown /
+    No mapping change during a session. A visible Open Palm (always), or
+    a stable mapped Cursor Move pose permitted by the frozen G22.3 rearm
+    selection, must REARM before an action can fire. Direct action-to-action
+    switching cannot bypass rearm. One-frame unknown /
     no hand and open palm immediately release any held OS mouse button.
     """
 
@@ -60,6 +61,8 @@ class MappedGestureGate(ThreeGestureGate):
         super().__init__(bounds, cursor, speed=speed, tuning=tuning,
                          session_limit_ms=session_limit_ms)
         self.mapping = mapping
+        self.neutral_rearm_pose = (tuning.neutral_rearm_pose if tuning is
+                                   not None else "cursor_move")
         self.pose = "neutral_none"
         self._trigger_fired = False
         self._hold_lockout = False
@@ -94,6 +97,34 @@ class MappedGestureGate(ThreeGestureGate):
     def _scroll_limit_reason(self) -> str:
         return "mapped_scroll_rate_limit"
 
+    def _allows_cursor_rearm(self, pose: str, rule) -> bool:
+        # Never turn a mapped click/scroll/hold or disabled pose into a
+        # hidden neutral privilege. Open Palm remains separately protected.
+        return (rule is not None and rule.enabled and
+                rule.action == "cursor_move" and
+                (self.neutral_rearm_pose == "cursor_move" or
+                 pose == self.neutral_rearm_pose))
+
+    def _extra_rearm_label(self) -> str:
+        # Fixed text for small local preview. Never use a user-provided
+        # display label or grant an action to unrecognized hands.
+        if self.neutral_rearm_pose == "cursor_move":
+            if any(rule.enabled and rule.action == "cursor_move"
+                   for rule in self.mapping.rules.values()):
+                return "CURSOR MOVE"
+            return ""
+        labels = {
+            "index_only": "INDEX",
+            "thumb_only": "THUMB",
+            "middle_only": "MIDDLE",
+            "ring_only": "RING",
+            "pinky_only": "PINKY",
+        }
+        selected = self.neutral_rearm_pose
+        rule = self.mapping.for_pose(selected)
+        return (labels.get(selected, "") if
+                self._allows_cursor_rearm(selected, rule) else "")
+
     def rate_status(self, now_ms: int, pose: str | None = None) -> str:
         """Safe fixed-format preview status; no user content."""
         # UI should not claim DRAG quota during a Shaka click pose (or
@@ -109,9 +140,16 @@ class MappedGestureGate(ThreeGestureGate):
         if (pose == self.pose and active is not None and active.enabled
                 and active.trigger and not active.hold
                 and self._trigger_fired):
-            return ("NAV DONE | OPEN PALM" if kind in _NAV_ACTIONS
-                    else "CLICK DONE | OPEN PALM"
+            extra = self._extra_rearm_label()
+            tail = " / " + extra if extra and self.neutral_rearm_pose != "cursor_move" else ""
+            return (("NAV DONE | OPEN PALM" + tail) if kind in _NAV_ACTIONS
+                    else ("CLICK DONE | OPEN PALM" + tail)
                     if kind in _BUTTON_ACTIONS else "ACTION DONE")
+        if kind == "cursor_move":
+            if not self._allows_cursor_rearm(pose, active):
+                return "CURSOR MOVE | OPEN PALM TO REARM"
+            return ("REARM READY | " + (self._extra_rearm_label() or "CURSOR")
+                    if self.ready else "CURSOR MOVE | REARM HOLD 150ms")
         if kind in _SCROLL_ACTIONS:
             return (f"SCROLL RATE {self._scroll_budget.limit}/60s wait {(scroll_wait + 999)//1000}s"
                     if scroll_wait else "SCROLL READY")
@@ -143,7 +181,10 @@ class MappedGestureGate(ThreeGestureGate):
         """Accurate fixed-vocabulary GUI hint, never a permission bypass."""
         if reason in ("mapped_requires_neutral", "mapped_requires_new_neutral",
                       "mapped_navigation_rearm"):
-            return "OPEN PALM 150ms to rearm (NOT a rate limit)"
+            extra = self._extra_rearm_label()
+            return ("OPEN PALM 150ms" +
+                    (" / " + extra + " 150ms" if extra else "") +
+                    " to rearm (NOT a rate limit)")
         active = self.mapping.for_pose(self.pose)
         is_nav = (active is not None and active.enabled
                   and active.action in _NAV_ACTIONS)
@@ -156,11 +197,16 @@ class MappedGestureGate(ThreeGestureGate):
         if reason in budgets:
             label, budget = budgets[reason]
             wait = budget.retry_after_ms(now_ms)
+            extra = self._extra_rearm_label()
+            suffix = " / " + extra if extra else ""
             if wait:
-                return f"{label} RATE: wait {(wait + 999)//1000}s then OPEN PALM"
-            return f"{label} RATE ready: OPEN PALM to rearm"
+                return (f"{label} RATE: wait {(wait + 999)//1000}s "
+                        f"then OPEN PALM{suffix}")
+            return f"{label} RATE ready: OPEN PALM{suffix} to rearm"
         if reason == "mapped_navigation_target_unavailable":
-            return "NAV: active browser/Explorer under cursor; OPEN PALM"
+            return ("NAV: target unavailable; OPEN PALM" +
+                    ((" / " + self._extra_rearm_label()) if
+                     self._extra_rearm_label() else ""))
         if reason in ("hold_safety_limit", "drag_safety_limit",
                       "scroll_hold_cap"):
             return "HOLD LIMIT: release + OPEN PALM to rearm"
@@ -352,8 +398,13 @@ class MappedGestureGate(ThreeGestureGate):
                     self.ready = False
                 if self.neutral_since is None:
                     self.neutral_since = timestamp_ms
-                if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
+                if (self._allows_cursor_rearm(pose, rule) and
+                        timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS):
                     self.ready = True
+                elif not self._allows_cursor_rearm(pose, rule):
+                    # User-selected alternate mode deliberately does not
+                    # arm on a DIFFERENT cursor-moving handshape.
+                    self.ready = False
                 if rule.move_cursor:
                     # G21.5: index fingertip (landmark 8) is the sole
                     # cursor anchor in both moving and mapped-action modes.
