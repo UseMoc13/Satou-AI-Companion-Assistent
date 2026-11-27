@@ -4813,6 +4813,27 @@ try
            g202Saved == 1 && g202Started == 2,
         "G20.2 missing start callback cannot grant permission");
 
+    // G21.1: no GUI start or synthetic OS input; only screen geometry
+    // and Settings focus-guard source contracts are inspected.
+    var g211PickerRect = new Rectangle(400, 310, 280, 32);
+    var g211PopupRect = new Rectangle(400, 342, 280, 252);
+    Verify(!CapriMappingPopupDismissPolicy.ShouldDismiss(
+               g211PickerRect, g211PopupRect, new Point(412, 319)) &&
+           !CapriMappingPopupDismissPolicy.ShouldDismiss(
+               g211PickerRect, g211PopupRect, new Point(420, 365)),
+        "G21.1 clicks in picker or popup do not instantly close it");
+    Verify(CapriMappingPopupDismissPolicy.ShouldDismiss(
+               g211PickerRect, g211PopupRect, new Point(800, 650)) &&
+           CapriMappingPopupDismissPolicy.ShouldDismiss(
+               g211PickerRect, g211PopupRect, new Point(100, 100)),
+        "G21.1 outside clicks can deliberately close mapping dropdown");
+    var g211DropdownProperty = typeof(SettingsForm).GetProperty(
+        "HasOpenDropdown", System.Reflection.BindingFlags.Instance |
+        System.Reflection.BindingFlags.NonPublic);
+    Verify(g211DropdownProperty is { PropertyType: not null } &&
+           g211DropdownProperty.PropertyType == typeof(bool),
+        "G21.1 Settings exports active dropdown guard to avatar topmost policy");
+
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
            gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
