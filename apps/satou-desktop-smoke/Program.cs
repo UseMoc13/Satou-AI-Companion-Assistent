@@ -4615,6 +4615,77 @@ try
     Verify(optedMapping.Valid && optedMapping.RuntimeSupported &&
            optedMapping.RuntimeEnabled,
         "G19.3a explicit opt-in accepts only supported built-in mouse/scroll defaults");
+    // G21.2: Drag kiri is a bounded existing LEFT-DOWN/move/LEFT-UP
+    // operation, never a click Trigger, keyboard, Mic or app navigation.
+    // Smoke uses only isolated on-disk JSON inside its temporary test root;
+    // there is no native cursor input, webcam or startup process.
+    Verify(CapriGestureMappingPreferences.RuntimeActionIds.Contains(
+               "drag", StringComparer.Ordinal) &&
+           CapriGestureMappingPreferences.ActionIds.Contains(
+               "drag", StringComparer.Ordinal) &&
+           !mappingDefaults.Poses.Any(p => p.ActionId == "drag" && p.Enabled),
+        "G21.2 Drag kiri appears in allowlist but never auto-enables by default");
+    var dragMapping = optedMapping with {
+        Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with {
+                ActionId = "drag", Enabled = true,
+                TriggerEnabled = false, HoldEnabled = true,
+                MoveCursor = true, HoldStartMs = 400, MaxHoldMs = 900
+            } : p)
+    };
+    Verify(dragMapping.Valid && dragMapping.RuntimeSupported &&
+           dragMapping.Poses.Find(p => p.PoseId == "shaka") is {
+               ActionId: "drag", TriggerEnabled: false,
+               HoldEnabled: true, MoveCursor: true },
+        "G21.2 runtime authorizes only explicit Shaka Hold-only moving drag");
+    var dragBadTrigger = dragMapping with {
+        Poses = dragMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { TriggerEnabled = true } : p)
+    };
+    Verify(dragBadTrigger.Valid && !dragBadTrigger.RuntimeSupported,
+        "G21.2 Trigger+Hold drag rejected, legacy editable draft preserved");
+    var dragNoCursor = dragMapping with {
+        Poses = dragMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { MoveCursor = false } : p)
+    };
+    Verify(dragNoCursor.Valid && !dragNoCursor.RuntimeSupported,
+        "G21.2 Drag cannot authorize button hold without cursor movement");
+    var dragNoHold = dragMapping with {
+        Poses = dragMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { HoldEnabled = false } : p)
+    };
+    Verify(!dragNoHold.Valid && !dragNoHold.RuntimeSupported,
+        "G21.2 enabled drag without Hold cannot save as an active mapping");
+    var dragProtected = dragMapping with {
+        Poses = dragMapping.Poses.ConvertAll(p => p.PoseId == "open_palm"
+            ? p with {
+                ActionId = "drag", TriggerEnabled = false,
+                HoldEnabled = true, MoveCursor = true
+            } : p)
+    };
+    Verify(!dragProtected.Valid && !dragProtected.RuntimeSupported,
+        "G21.2 protected Open Palm remains release-only, never drag");
+    var dragDisabledLegacy = optedMapping with {
+        Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with {
+                ActionId = "drag", Enabled = false,
+                TriggerEnabled = true, HoldEnabled = false,
+                MoveCursor = false
+            } : p)
+    };
+    Verify(dragDisabledLegacy.Valid && dragDisabledLegacy.RuntimeSupported,
+        "G21.2 disabled legacy drag drafts remain readable without OS actions");
+    var dragTestRoot = Path.Combine(root, "g212-drag-synthetic");
+    Directory.CreateDirectory(dragTestRoot);
+    Verify(CapriGestureMappingPreferences.Save(dragTestRoot, dragMapping) &&
+           CapriGestureMappingPreferences.TryLoad(
+               dragTestRoot, out var recoveredDrag) &&
+           recoveredDrag.RuntimeSupported &&
+           recoveredDrag.Poses.Find(p => p.PoseId == "shaka") is {
+               ActionId: "drag", TriggerEnabled: false,
+               HoldEnabled: true, MoveCursor: true },
+        "G21.2 Drag mode saved/reloaded in existing schema-v1 without new fields");
+
     var wheelClickMapping = optedMapping with {
         Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
             ? p with { ActionId = "middle_click", Enabled = true,
