@@ -4395,8 +4395,9 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "Halaman terpisah dari Gesture Control. Toggle G15 di bawah " +
             "tetap berlaku setelah Start sesi yang disetujui; " +
-            "editor pose tambahan adalah DRAFT LOKAL dan belum mengirim " +
-            "klik, keyboard, scroll, mic, atau membuka kamera.", 86));
+            "profil mapping baru hanya berlaku pada sesi gesture berikutnya " +
+            "jika diaktifkan dan izin G15 diketik. Menyimpan Settings " +
+            "tidak menyalakan kamera atau input.", 96));
 
         var saved = readGesture!();
         CheckBox LiveToggle(string name, string description, bool value)
@@ -4445,7 +4446,7 @@ internal sealed class SettingsForm : Form
 
         var draft = CapriGestureMappingPreferences.Load(projectRoot);
         var runtimeOptIn = new CheckBox {
-            Text = "Gunakan mapping G19.3 saat START gesture berikutnya",
+            Text = "Aktifkan G19.3 pada sesi berikutnya",
             Checked = draft.RuntimeEnabled,
             AutoSize = true, BackColor = Surface, ForeColor = Foreground
         };
