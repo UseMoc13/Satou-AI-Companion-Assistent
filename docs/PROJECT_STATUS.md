@@ -1,3 +1,15 @@
+## C16-G17.3 — Isolate import hang, fix G17.2 offline discovery (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current implementation branch:** `feature/c16-g17-3-import-hang-diagnostics` based on `feature/c16-g17-2-startup-stop-lifecycle`, G16/G17.1 preserved. [G17.3 exact test plan](C16_G173_DEPENDENCY_IMPORT_HANG_QA_20261127.md), [durable progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Latest real owner G17.2 evidence:** `test_c16_g172_startup_stop_lifecycle.py` printed **14/14 PASS**, but six tests were unintentionally imported from G14 `unittest.TestCase` fixture; curated offline bundle **FAILED** at `observed=14; expected=8`, so **636/636 never passed**. Desktop smoke **667 checks, 0 failures PASS**, .NET build PASS with old CS0649 warning. Native Capri gesture **still BLOCKED** at `STARTING · Memuat OpenCV / MediaPipe · 189s`; no real camera/ACTIVE/scroll/cursor acceptance. Exact stalled native import **unknown**. Launcher ready F9 with separate `gemma3:4b` cloud-routing discrepancy.
+
+**G17.3 code changes:** G17.2 unittest imports its mock fixture **module**, not `G14MockRuntimeTests` TestCase directly; G15 consented startup now shows fixed separate stages `importing_opencv`, `opencv_ready`, `importing_mediapipe`, `mediapipe_ready`; Capri Night City Settings displays exact stage/elapsed and rejects arbitrary subprocess output. New **offline-only** `satou.control.gesture_dependency_probe_g173 --offline-import-check` launches only the gesture Python itself with restricted `cv2` and `mediapipe` isolated subprocess imports (30s timeout each, no camera, input, mic, cloud or file output); STOP can abort at the safe boundary between imports. **No package installations, no reconfiguration, and no claim imports are repaired yet.** Existing G15 manual typed approval/F12/Stop/voice remain unchanged.
+
+**G17.3 tests are written, NOT owner-validated:** target **8/8 G17.2 tests**, **10/10 G17.3 synthetic tests**, **646/646 curated offline**, **671 desktop smoke** plus .NET build. If this passes, run the offline import probe using `.\\workspace\\.venv-gesture\\Scripts\\python.exe` before any new real camera session. If `cv2` or `mediapipe` times out, diagnose that module rather than continuing to G18. **No G17 native checkpoint accepted yet**; G19/G20 custom Night City preview and `Mulai Gesture` still pending.
+
+---
+
 ## C16-G17.2 — Capri gesture STARTING and STOP lifecycle (2026-11-27 WIB; CODE COMMITTED, WINDOWS QA PENDING)
 
 **Current branch:** `feature/c16-g17-2-startup-stop-lifecycle` based on G17.1, safeguarding G16 full Capri Night City voice/chat/mic. **[G17.2 QA and exact Windows commands](C16_G172_GESTURE_STARTUP_STOP_LIFECYCLE_QA_20261127.md)**, **[persistent owner acceptance tracker](C16_GESTURE_PROGRESS_TRACKER.md)**.
