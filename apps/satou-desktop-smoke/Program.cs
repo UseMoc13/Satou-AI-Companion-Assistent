@@ -4301,6 +4301,83 @@ try
         "G19.1.3 extreme horizontal width does not change vertical scaling");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // G19.2: mapping is a SEPARATE Capri Night City sidebar page and
+    // independent local-only draft JSON. No camera/input must ever start.
+    Verify(SettingsPageRegistry.Visible("Capri Gesture Mapping", true) &&
+           !SettingsPageRegistry.Visible("Capri Gesture Mapping", false) &&
+           SettingsPageRegistry.Label("Capri Gesture Mapping") == "Gesture Mapping" &&
+           SettingsPageRegistry.Group("Capri Gesture Mapping", true) ==
+               "CAPRI AVATAR",
+        "G19.2 Gesture Mapping has a separate Capri-only Night City navigation page");
+    Verify(!CapriGestureMappingPreferences.RuntimeDispatcherEnabled &&
+           CapriGestureMappingPreferences.CurrentVersion == 1,
+        "G19.2 mapping draft cannot activate native mouse, Mic or keyboard");
+    var mappingDefaults = CapriGestureMappingPreferences.Default;
+    Verify(mappingDefaults.Valid &&
+           mappingDefaults.Poses.Count == 13 &&
+           CapriGestureMappingPreferences.PoseIds.Length == 13 &&
+           CapriGestureMappingPreferences.ActionIds.Length ==
+               CapriGestureMappingPreferences.ActionNames.Length,
+        "G19.2 immutable pose/action inventory initializes with 13 safe rows");
+    var mapNoHand = mappingDefaults.Poses.Find(p => p.PoseId == "neutral_none")!;
+    var mapOpenPalm = mappingDefaults.Poses.Find(p => p.PoseId == "open_palm")!;
+    var mapFist = mappingDefaults.Poses.Find(p => p.PoseId == "fist")!;
+    Verify(mapNoHand.ActionId == "pause_release" && mapNoHand.Enabled &&
+           !mapNoHand.MoveCursor &&
+           mapOpenPalm.ActionId == "pause_release" && mapOpenPalm.Enabled &&
+           mapFist.ActionId == "scroll_universal" && mapFist.Enabled,
+        "G19.2 protected release states and legacy scroll draft remain explicit");
+    var unsafeRelease = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "open_palm"
+            ? p with { ActionId = "left_click" } : p));
+    Verify(!unsafeRelease.Valid &&
+           !CapriGestureMappingPreferences.Save(null, unsafeRelease),
+        "G19.2 protected open palm can never be mapped to injected click");
+    var disabledRelease = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "neutral_none"
+            ? p with { Enabled = false } : p));
+    Verify(!disabledRelease.Valid,
+        "G19.2 neutral no-hand release cannot be disabled");
+    var injectedAction = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "ring_only"
+            ? p with { ActionId = "powershell.exe" } : p));
+    Verify(!injectedAction.Valid,
+        "G19.2 unknown command/action ids fail closed");
+    var invalidTiming = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { TriggerMs = 149, MaxHoldMs = 18000 } : p));
+    Verify(!invalidTiming.Valid,
+        "G19.2 per-pose dwell and hold bounds are validated before storage");
+    var duplicatePose = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { PoseId = "ring_only" } : p));
+    Verify(!duplicatePose.Valid,
+        "G19.2 duplicate pose IDs are rejected");
+    string mappingRoot = Path.Combine(root, "gesture-mapping-v1");
+    Directory.CreateDirectory(mappingRoot);
+    var validDraft = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { ActionId = "middle_click", Enabled = true,
+                       TriggerMs = 500, MoveCursor = false } : p));
+    var savedMappingG15 = CapriGesturePreferences.Load(gestureRoot);
+    Verify(CapriGestureMappingPreferences.Save(mappingRoot, validDraft) &&
+           CapriGestureMappingPreferences.Load(mappingRoot).Valid &&
+           CapriGestureMappingPreferences.Load(mappingRoot).Poses.Find(
+               p => p.PoseId == "shaka")!.ActionId == "middle_click" &&
+           CapriGesturePreferences.Load(gestureRoot) == savedMappingG15,
+        "G19.2 draft persists in separate local JSON without overwriting G15 toggles");
+    Verify(!new CapriGestureMappingPreferences(2,
+               mappingDefaults.Poses).Valid &&
+           !new CapriGestureMappingPreferences(1,
+               mappingDefaults.Poses.GetRange(0, 12)).Valid,
+        "G19.2 unknown schema version and truncated profile are rejected");
+    File.WriteAllText(CapriGestureMappingPreferences.PathFor(mappingRoot),
+        "{\\\"SchemaVersion\\\":1,\\\"SchemaVersion\\\":1,\\\"Poses\\\":[]}");
+    Verify(CapriGestureMappingPreferences.Load(mappingRoot).Valid &&
+           CapriGestureMappingPreferences.Load(mappingRoot).Poses.Find(
+               p => p.PoseId == "shaka")!.ActionId == "none",
+        "G19.2 duplicate JSON keys fail closed to safe local defaults");
+
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
            gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
