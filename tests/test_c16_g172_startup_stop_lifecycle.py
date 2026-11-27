@@ -145,6 +145,8 @@ class G172StartupStopTests(unittest.TestCase):
              patch("sys.stdin", io.StringIO("STOP GESTURE G15\n")), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock",
                    side_effect=lambda job: job()), \
+             patch("satou.control.gesture_runtime_g14._capri_preload_dependencies",
+                   return_value=(object(), object())), \
              patch("satou.control.gesture_runtime_g14.run_g14",
                    return_value=G14Result("stopped", "operator_stop")), \
              redirect_stdout(output):
