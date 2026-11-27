@@ -4407,20 +4407,48 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Landmark penggerak cursor",
             "Satu titik untuk seluruh pose. Scroll tetap memakai telapak; " +
             "simpan dan Start ulang untuk menerapkan.", cursorAnchor, 92));
-        // G22.2: bounded click/nav rolling window. The count stays 12;
-        // a shorter window refills sooner, never grants unlimited input.
+        // G22.2: operator-configurable QUOTA and rolling window, not
+        // unlimited input. Separate Drag and Scroll caps stay bounded.
         var actionRateWindows = CapriGesturePreferences.ActionRateWindowChoices;
         var rateWindow = MakeChoice(new[] {
+            "5 detik · sangat responsif",
             "10 detik · responsif (default)",
             "15 detik · seimbang",
             "30 detik · konservatif"
         }, Math.Max(0, Array.IndexOf(
             actionRateWindows, current.ActionRateWindowSeconds)));
         panel.Controls.Add(SettingRow("Periode batas klik / navigasi",
-            "Maks. 12 aksi per periode terpilih. Tidak bisa OFF. " +
-            "Drag tetap 4/30 detik, scroll 100/60 detik. " +
-            "Open Palm 150ms tetap wajib sebelum aksi berikutnya.",
-            rateWindow, 110));
+            "Berlaku pada klik & Forward/Backward, setelah Simpan dan " +
+            "Start baru. Open Palm 150ms tetap wajib.", rateWindow, 90));
+        var buttonRateCounts = CapriGesturePreferences.ButtonActionLimitChoices;
+        var buttonRate = MakeChoice(new[] {
+            "6 aksi · ketat", "12 aksi · default",
+            "20 aksi · longgar", "30 aksi · maksimum"
+        }, Math.Max(0, Array.IndexOf(
+            buttonRateCounts, current.ButtonActionLimit)));
+        panel.Controls.Add(SettingRow("Maks. klik / navigasi",
+            "Maksimum aksi yang berhasil dikirim pada periode di atas. " +
+            "Tidak boleh tidak terbatas.", buttonRate, 90));
+        var dragRateCounts = CapriGesturePreferences.DragActionLimitChoices;
+        var dragRate = MakeChoice(new[] {
+            "2 Drag / 30 detik · ketat",
+            "4 Drag / 30 detik · default",
+            "6 Drag / 30 detik · longgar"
+        }, Math.Max(0, Array.IndexOf(
+            dragRateCounts, current.DragActionLimit)));
+        panel.Controls.Add(SettingRow("Maksimum Drag",
+            "Batas khusus memulai Drag; juga memakai kuota klik di atas. " +
+            "Tombol mouse selalu dilepas saat STOP/F12.", dragRate, 94));
+        var scrollRateCounts = CapriGesturePreferences.ScrollActionLimitChoices;
+        var scrollRate = MakeChoice(new[] {
+            "50 scroll / 60 detik · ketat",
+            "100 scroll / 60 detik · default",
+            "150 scroll / 60 detik · longgar"
+        }, Math.Max(0, Array.IndexOf(
+            scrollRateCounts, current.ScrollActionLimit)));
+        panel.Controls.Add(SettingRow("Maksimum Scroll",
+            "Batas scroll selama 60 detik; bukan jumlah piksel. " +
+            "Scroll tidak menggerakkan cursor.", scrollRate, 93));
         var smooth = MakeChoice(new[] { "Smooth", "Balanced", "Responsive" },
             current.Smoothing == "smooth" ? 0 :
             current.Smoothing == "responsive" ? 2 : 1);
@@ -4508,6 +4536,12 @@ internal sealed class SettingsForm : Form
                 cursorAnchor.SelectedIndex, 0, cursorLandmarks.Length - 1)],
             ActionRateWindowSeconds = actionRateWindows[Math.Clamp(
                 rateWindow.SelectedIndex, 0, actionRateWindows.Length - 1)],
+            ButtonActionLimit = buttonRateCounts[Math.Clamp(
+                buttonRate.SelectedIndex, 0, buttonRateCounts.Length - 1)],
+            DragActionLimit = dragRateCounts[Math.Clamp(
+                dragRate.SelectedIndex, 0, dragRateCounts.Length - 1)],
+            ScrollActionLimit = scrollRateCounts[Math.Clamp(
+                scrollRate.SelectedIndex, 0, scrollRateCounts.Length - 1)],
             Smoothing = smooth.SelectedIndex switch {
                 0 => "smooth", 2 => "responsive", _ => "balanced"
             },
