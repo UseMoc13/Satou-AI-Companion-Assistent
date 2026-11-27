@@ -83,13 +83,20 @@ def _run_probe(load, *, stop_requested=None):
                 "MKL_NUM_THREADS", "CUDA_VISIBLE_DEVICES")
     flags = "".join("1" if name in os.environ else "0" for name in env_keys)
     print(f"[C16-G176] env_flags={flags}", flush=True)
+    # G17.6 hides import stdout during diagnostic. G15 does not;
+    # the second comparison intentionally preserves real G15 stdout while
+    # Capri's C# whitelist continues to discard non-phase lines.
+    def quiet(sink):
+        return (contextlib.redirect_stdout(sink)
+                if stop_requested is None else contextlib.nullcontext())
+
     try:
         if stop_requested is not None and stop_requested.is_set():
             _stage("operator_stop")
             return 5
         with open(os.devnull, "w", encoding="utf-8") as sink:
             _stage("runtime_loading")
-            with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            with quiet(sink), contextlib.redirect_stderr(sink):
                 runtime = load("satou.control.gesture_runtime_g14")
             _stage("runtime_ready")
             model = Path.cwd() / runtime.MODEL_RELATIVE
@@ -101,21 +108,21 @@ def _run_probe(load, *, stop_requested=None):
                 _stage("operator_stop")
                 return 5
             _stage("opencv_loading")
-            with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            with quiet(sink), contextlib.redirect_stderr(sink):
                 load("cv2")
             if stop_requested is not None and stop_requested.is_set():
                 _stage("operator_stop")
                 return 5
             _stage("opencv_ready")
             _stage("mediapipe_loading")
-            with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            with quiet(sink), contextlib.redirect_stderr(sink):
                 mp = load("mediapipe")
             if stop_requested is not None and stop_requested.is_set():
                 _stage("operator_stop")
                 return 5
             _stage("mediapipe_ready")
             _stage("landmarker_initializing")
-            with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            with quiet(sink), contextlib.redirect_stderr(sink):
                 options = mp.tasks.vision.HandLandmarkerOptions(
                     base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
                     running_mode=mp.tasks.vision.RunningMode.VIDEO,
