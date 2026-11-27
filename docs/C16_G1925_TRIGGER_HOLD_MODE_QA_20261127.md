@@ -1,5 +1,7 @@
 # C16-G19.2.5 — Capri Gesture Mapping: per-pose Trigger / Hold checkbox modes
 
+> **Historical baseline:** This page describes the G19.2.5 **draft-only** behavior and owner QA. The new G19.3a branch connects a **default-OFF, manually consented next-session mouse/scroll runtime mapping**. See [C16-G19.3a active runtime QA](C16_G193A_RUNTIME_MAPPING_MOUSE_OPTIN_QA_20261127.md) for the current behavior and safety limits. Do not use the old draft-only description as the latest implementation status.
+
 **Date:** 2026-11-27 WIB
 **Branch:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes`
 **Parent:** `feature/c16-g19-2-4-2-popup-disposal-race-fix`
