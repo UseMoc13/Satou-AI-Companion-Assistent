@@ -4372,7 +4372,7 @@ try
                mappingDefaults.Poses.GetRange(0, 12)).Valid,
         "G19.2 unknown schema version and truncated profile are rejected");
     File.WriteAllText(CapriGestureMappingPreferences.PathFor(mappingRoot),
-        "{\\\"SchemaVersion\\\":1,\\\"SchemaVersion\\\":1,\\\"Poses\\\":[]}");
+        "{\"SchemaVersion\":1,\"SchemaVersion\":1,\"Poses\":[]}");
     Verify(CapriGestureMappingPreferences.Load(mappingRoot).Valid &&
            CapriGestureMappingPreferences.Load(mappingRoot).Poses.Find(
                p => p.PoseId == "shaka")!.ActionId == "none",
