@@ -4722,6 +4722,42 @@ try
            invalidError.Contains("rusak", StringComparison.OrdinalIgnoreCase),
         "G19.3b invalid existing mapping blocks Start without unexpected G15 actions");
 
+    // G20: local, exact typed consent. Never opens camera or invokes AI.
+    Verify(CapriGestureProcess.Consent == "Mulai Gesture" &&
+           CapriGestureConsentPolicy.Exact("Mulai Gesture"),
+        "G20 WinForms and Python-approved phrase use exact human input");
+    Verify(!CapriGestureConsentPolicy.Exact(
+               "IZINKAN KONTROL GESTUR DESKTOP G15") &&
+           !CapriGestureConsentPolicy.Exact("mulai gesture") &&
+           !CapriGestureConsentPolicy.Exact("Mulai Gesture ") &&
+           !CapriGestureConsentPolicy.Exact(null),
+        "G20 legacy, case-changed, trailing whitespace and null consent denied");
+    string g20Summary = CapriGestureConsentPolicy.SessionSummary(
+        gestureDefaults, "TEST G20 MAPPING");
+    Verify(g20Summary.Contains("TEST G20 MAPPING") &&
+           g20Summary.Contains("10 menit") &&
+           g20Summary.Contains("TAMPIL") &&
+           g20Summary.Contains("Mouse Windows"),
+        "G20 local dialog summarizes chosen mapping, timer and real mouse risk");
+    string g20Manual = CapriGestureConsentPolicy.SessionSummary(
+        gestureDefaults with { SessionMinutes = 0, PreviewEnabled = false },
+        "TEST G20");
+    Verify(g20Manual.Contains("Manual") &&
+           g20Manual.Contains("TERSEMBUNYI") &&
+           g20Manual.Contains("kamera tetap ON") &&
+           g20Manual.Contains("F12"),
+        "G20 modal warns hidden preview is still live and F12 always stops");
+    Verify(typeof(System.Windows.Forms.Form).IsAssignableFrom(
+               typeof(CapriGestureConsentDialog)),
+        "G20 approval uses a local WinForms modal, not an AI tool");
+    var g20OpenGate = new CapriMappingPopupOpenGate();
+    Verify(g20OpenGate.TryQueueOpen() &&
+           g20OpenGate.IsQueued && !g20OpenGate.TryQueueOpen(),
+        "G20 mapping popover queues only one opening per mouse-up");
+    g20OpenGate.Completed();
+    Verify(!g20OpenGate.IsQueued && g20OpenGate.TryQueueOpen(),
+        "G20 mapping popover reopens after deferred work completes");
+
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
            gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
