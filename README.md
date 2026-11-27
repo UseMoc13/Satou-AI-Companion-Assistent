@@ -5,7 +5,27 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Capri G17.3 — isolasi OpenCV/MediaPipe startup (G17.2 BLOCKED; G17.3 QA PENDING)
+## Capri G17.4 — impor dependensi gabungan tanpa kamera (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-4-startup-import-matrix`. Log Windows terbaru **membuktikan G17.3 offline PASS**: 8/8 G17.2, 10/10 G17.3, 646/646 curated, 671/671 smoke, .NET build PASS (CS0649 lama); Python gesture venv 3.12.4, `cv2=ready` dan `mediapipe=ready` pada **dua subprocess isolated**. Tetapi native Gesture **belum bisa start**, dan terbaru belum ada fase STARTING final. Jangan menganggap G17 sudah diterima.
+
+G17.4 menambahkan `satou.control.gesture_startup_matrix_g174 --offline-matrix`, yang membandingkan dua import **dalam satu proses** dengan `-I`, tanpa `-I`, dan setelah impor modul runtime Satou. Tiga subprocess dengan 45s timeout per skenario, tidak mengakses webcam/mic/cursor, tidak mengubah paket/model/setting, hanya menampilkan status tetap dan tahap terakhir. **Ini diagnosis, bukan solusi startup yang sudah terbukti.**
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g17-4-startup-import-matrix
+python -m unittest discover -s tests -p "test_c16_g174_startup_import_matrix.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+
+$gesturePython = ".\\workspace\\.venv-gesture\\Scripts\\python.exe"
+& $gesturePython -m satou.control.gesture_startup_matrix_g174 --offline-matrix
+```
+
+Target G17.4: **9/9, 655/655, desktop smoke 671** (belum dieksekusi owner). Jika salah satu mode `timeout`, hentikan pengujian gesture nyata dan bagikan `mode/result/last_stage`. Jika semuanya `ready`, pemeriksaan dapat diulang ketika Capri Voice siap **tanpa START GESTURE** untuk menguji kemungkinan resource contention. [QA G17.4](docs/C16_G174_GESTURE_IMPORT_MATRIX_QA_20261127.md) dan [progress tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md). Semua fitur G16 Night City/F9 dan izin manual G15 tetap.
+
+## Capri G17.3 — isolasi OpenCV/MediaPipe startup (OFFLINE WINDOWS PASS; NATIVE BLOCKED)
 
 **Branch terbaru:** `feature/c16-g17-3-import-hang-diagnostics`. Hasil Windows G17.2: desktop smoke **667/667 PASS**, .NET build sukses (CS0649 lama), tetapi suite gesture offline **FAIL** karena G17.2 menduplikasi 6 `unittest.TestCase` fixture (14 ditemukan, 8 diharapkan) dan Capri native **stuck `STARTING · Memuat OpenCV / MediaPipe · 189s`**. No native gesture acceptance yet.
 
