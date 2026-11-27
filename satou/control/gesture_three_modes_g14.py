@@ -227,6 +227,18 @@ class ThreeGestureGate:
         self.scroll_last_ms = None
         self.scroll_last_direction = None
 
+    def _scroll_capacity_available(self, timestamp_ms: int) -> bool:
+        # G14/G15 retain their original fixed per-session safety cap.
+        # G19.3c mapped sessions override this hook with a rolling cap.
+        return self.scrolls < SCROLL_MAX_PER_SESSION
+
+    def _on_scroll_recorded(self, timestamp_ms: int) -> None:
+        # G14/G15 do not need rolling bookkeeping. G19 mapping overrides.
+        pass
+
+    def _scroll_limit_reason(self) -> str:
+        return "scroll_session_cap"
+
     def _scroll(self, current: tuple[float, float],
                 timestamp_ms: int) -> str | None:
         if self.scroll_anchor is None:
@@ -245,9 +257,9 @@ class ThreeGestureGate:
             return None
         if max(abs(dx), abs(dy)) < self.scroll_threshold:
             return None
-        if self.scrolls >= SCROLL_MAX_PER_SESSION:
+        if not self._scroll_capacity_available(timestamp_ms):
             self.pose_authorized = False
-            return "scroll_session_cap"
+            return self._scroll_limit_reason()
         # Dominant axis avoids unintended diagonal scroll. Camera frame is
         # mirrored by the runtime before landmarks are classified.
         if abs(dy) >= abs(dx) * SCROLL_AXIS_DOMINANCE:
@@ -270,6 +282,7 @@ class ThreeGestureGate:
         self.scroll_last_ms = timestamp_ms
         self.scroll_last_direction = direction
         self.scrolls += 1
+        self._on_scroll_recorded(timestamp_ms)
         return direction
 
     def _move(self, current: tuple[float, float], timestamp_ms: int,
