@@ -449,7 +449,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                         .42, (225, 135, 50), 1)
                             cv2.imshow(WINDOW_TITLE, flipped)
                             window_created = True
-                        if preview_enabled and window_created and
+                        if (preview_enabled and window_created and
                                 preview_pacer.should_pump(
                                     ts, minimized=preview_minimized)):
                             key = cv2.waitKey(1) & 0xFF
