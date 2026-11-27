@@ -89,3 +89,34 @@ If any failure, capture exact failing test/stack first; **do not** proceed to li
 **LIMITATIONS:** No actual Windows GPU/camera benchmark or physical hand-motion telemetry was available to the implementer. Smoothness improvement is a hypothesis pending owner A/B measurement. If FPS drops over time while preview OFF, profile MediaPipe/camera/backend next; if FPS stable but pointer jerks, study classifier transitions/landmark smoothing and Windows pointer readback next.
 
 [Status](PROJECT_STATUS.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Prior G19.3c QA](C16_G193C_RECOVERABLE_ACTION_RATE_LIMITS_QA_20261127.md).
+
+
+## Owner Windows G19.4 evidence + G19.4.1 hotfix (2026-11-27)
+
+**Observed on `feature/c16-g19-4-session-duration-cursor-pacing` (not a PASS):**
+
+- `test_c16_g193c_recoverable_rate_limits.py`: unittest module import **ERROR**, because `satou/control/gesture_runtime_g14.py:454` raises `SyntaxError: unmatched ')'`.
+- `test_c16_g194_session_preview_pacing.py`: identical import **ERROR**; the 19 new cases did **not run**.
+- G9 curated suite: prior groups report PASS, then **stops at G14 import**; **789/789 NOT confirmed**.
+- `dotnet build`: **SUCCESS** with one pre-existing `CS0649` warning at `SettingsForm.receiveFacts`.
+- `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`: **765 checks / 0 failures PASS**, measured on **original G19.4**, not on hotfix.
+
+**Root cause:** multiline `if preview_enabled and window_created and ...` lacked an opening parenthesis, yet finished with `)):`; Python cannot parse the runtime. It is a code syntax error, **not evidence of a cursor FPS regression**. No camera was required for this failure.
+
+**Forward-only fix:** `feature/c16-g19-4-1-preview-pump-syntax-hotfix`, commit `034a89bb087660bf73743542caf9ded75012495b`. Added exactly one `(` after `if` in `gesture_runtime_g14.py`; preview, input and session behavior unchanged. Preserve the original G19.4 branch and the user's untracked local files/backups. **G19.4.1 Windows Python QA PENDING**.
+
+### Owner retest — camera remains OFF
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-4-1-preview-pump-syntax-hotfix
+python -m py_compile satou/control/gesture_runtime_g14.py
+python -m unittest discover -s tests -p "test_c16_g193c_recoverable_rate_limits.py" -v
+python -m unittest discover -s tests -p "test_c16_g194_session_preview_pacing.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+```
+
+**Targets, not yet verified on the hotfix:** `14/14` focused G19.3c, `19/19` focused G19.4, `789/789` curated G9, desktop smoke `765/0`, .NET build success. Do not start real gesture input until offline tests pass; only then follow the A/B manual performance steps above with explicit consent and F12 Stop.
