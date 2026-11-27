@@ -55,7 +55,7 @@ def thumb_inside_palm(hand: Sequence[NormalizedPoint],
     Outside the palm, the thumb can be recognized normally even while
     approaching the index. Inside the palm it must not count as extended.
     """
-    if type(width_percent) is not int or not 80 <= width_percent <= 120:
+    if type(width_percent) is not int or not 60 <= width_percent <= 140:
         raise ValueError("invalid_palm_width")
     geom = palm_geometry(hand)
     if geom is None:
@@ -92,7 +92,7 @@ def classify_g14_fingers(hand: Sequence[NormalizedPoint],
 def palm_preview_polygon(hand: Sequence[NormalizedPoint], width: int,
                          height: int, width_percent: int = 100):
     """Four points for an optional, local camera-only deadzone outline."""
-    if type(width_percent) is not int or not 80 <= width_percent <= 120:
+    if type(width_percent) is not int or not 60 <= width_percent <= 140:
         raise ValueError("invalid_palm_width")
     geom = palm_geometry(hand)
     if geom is None or type(width) is not int or type(height) is not int:
