@@ -5,6 +5,14 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G18.1 — Katalog pose baru, OK-contact, stabilisasi (OFFLINE QA PENDING)
+
+**Branch terbaru:** `feature/c16-g18-1-extended-pose-classifier-offline`. Dari checkpoint G19.1.3 (custom deadzone horizontal+vertikal **10–200%**, default **100%**, perbaikan G9 fixed test count 702→713), modul baru `gesture_pose_catalog_g18.py` menambahkan katalog ID pose tetap: `ring_only`, `shaka`, `ok`, `horns`, `ily` serta pose lama. Pose OK membutuhkan kontak ujung ibu jari–telunjuk, bukan hanya status jari; pose tidak pasti berakhir aman. Kandidat baru memerlukan 2 frame dan 150ms stabil, sedangkan telapak terbuka / tangan hilang langsung menetralkan.
+
+**PENTING:** ini **read-only recognizer**; belum terhubung ke aksi cursor/klik/mic, tidak mengubah launcher atau membuka kamera otomatis. Jadi tidak ada aksi baru yang aktif di UI. Target regression **16 G18.1 focused**, **729 curated offline**, **708 smoke**, build Windows (belum owner-run). Jalankan perintah lengkap di [G18.1 QA](docs/C16_G181_EXTENDED_POSE_CATALOG_QA_20261127.md) agar sekaligus memvalidasi G19.1.3 10–200% dan kegagalan G9 lama.
+
+Tahap selanjutnya G18.2 live pose preview (read-only), kemudian G19 pose-to-action mapping Night City; pengguna menunda uji klik/scroll/drag fisik sampai editor mapping tersedia, tetapi F12/Stop/release tetap wajib sebelum release.
+
 ## Capri G19.1.3 — Deadzone jempol 10–200% + perbaikan G9 QA (WINDOWS PENDING)
 
 **Branch:** `feature/c16-g19-1-3-extended-deadzone-10-200-qa`. Pengujian owner G19.1.2: 11/11 + 10/10 Python PASS, **706/0 smoke** dan .NET build PASS (CS0649 lama), voice F9-ready; namun curated offline G9 berhenti pada assertion hardcoded **702** yang tidak diperbarui saat total jadi **713**. G19.1.3 memperbaiki assertion tersebut.
