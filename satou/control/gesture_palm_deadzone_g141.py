@@ -21,7 +21,7 @@ PALM_HALF_WIDTH = 0.59
 
 def palm_depth_limits(height_percent: int = 100) -> tuple[float, float]:
     """Scale vertical palm extent around its previous center (100% unchanged)."""
-    if type(height_percent) is not int or not 60 <= height_percent <= 140:
+    if type(height_percent) is not int or not 10 <= height_percent <= 200:
         raise ValueError("invalid_palm_height")
     center = (PALM_DEPTH_MIN + PALM_DEPTH_MAX) / 2.0
     radius = (PALM_DEPTH_MAX - PALM_DEPTH_MIN) / 2.0
@@ -66,7 +66,7 @@ def thumb_inside_palm(hand: Sequence[NormalizedPoint],
     Outside the palm, the thumb can be recognized normally even while
     approaching the index. Inside the palm it must not count as extended.
     """
-    if type(width_percent) is not int or not 60 <= width_percent <= 140:
+    if type(width_percent) is not int or not 10 <= width_percent <= 200:
         raise ValueError("invalid_palm_width")
     depth_min, depth_max = palm_depth_limits(height_percent)
     geom = palm_geometry(hand)
@@ -107,7 +107,7 @@ def palm_preview_polygon(hand: Sequence[NormalizedPoint], width: int,
                          height: int, width_percent: int = 100,
                          height_percent: int = 100):
     """Four points for an optional, local camera-only deadzone outline."""
-    if type(width_percent) is not int or not 60 <= width_percent <= 140:
+    if type(width_percent) is not int or not 10 <= width_percent <= 200:
         raise ValueError("invalid_palm_width")
     depth_min, depth_max = palm_depth_limits(height_percent)
     geom = palm_geometry(hand)
