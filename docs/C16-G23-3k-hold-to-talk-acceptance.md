@@ -151,3 +151,50 @@ G23.3k, offline QA, .NET build and desktop smoke were NOT executed
 during that attempt. Run the entire script again; do not report the
 remaining suites as passed or claim hardware acceptance yet.
 
+
+
+## Owner Windows regression checkpoint — 2026-11-27 (verified)
+
+After replay-ID hotfix `b075f47b`, the owner re-ran Windows acceptance
+and provided the complete console output:
+
+| Check | Owner result |
+|---|---|
+| Python compileall | PASS |
+| G23.3i managed session | 10/10 PASS |
+| G23.3j disconnect | 7/7 PASS |
+| G23.3k Hold-to-Talk synthetic | 15/15 PASS |
+| Legacy S15 mic bridge | 9/9 PASS |
+| Fixed offline gesture QA | **1171/1171 PASS** |
+| .NET 10 WinForms build | PASS (one pre-existing CS0649 warning) |
+| Desktop smoke | **895/895 PASS** |
+
+The offline QA explicitly reported camera OFF, cursor_moves 0, and cloud
+OFF. This evidence confirms the automated Windows regression gates, NOT
+a physical camera or audio-device acceptance. No new code change was
+required after this successful run.
+
+### Next required acceptance (real devices)
+
+Run `python main.py --voice --avatar` in the owner Windows session.
+Verify manual F9 and the Capri mic button before enabling any gesture
+mic preference. In Capri Settings -> Gesture Control, choose an unused
+finger pose, save Hold-to-Talk ON and grant the second microphone
+permission at session start. Test an unconsented launch first (must not
+open mic), then an explicitly approved start.
+
+For the consented launch, hold the selected finger pose for at least
+300 ms, speak for over 0.5 seconds, release it, and verify transcription
+and Capri reply through the existing bubble. Check that the cursor
+does not move, click, drag, or scroll while the microphone pose is held.
+
+Repeat tests for a short hold, F9 interruption, ESC, F12, STOP,
+preview minimized, camera disconnect, close/restart, rapid gesture
+switching, 20-second cap, and inability to open audio hardware.
+Record only status, timings, phase labels and error names; never attach
+raw microphone audio, frames or private chat content.
+
+**Gate for milestone closure:** physical owner confirmation of correct
+Hold-to-Talk start/submit/cancel, process disconnect cleanup, and F9
+parity. Until then the code is integration-complete for this milestone
+but NOT declared end-to-end stable or merged.
