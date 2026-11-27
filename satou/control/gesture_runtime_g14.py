@@ -243,6 +243,13 @@ def run_g14(*, control, lease, approved: bool = False,
                     cross_app_enabled = (
                         tuning is not None and sys.platform == "win32"
                         and cursor_factory is None and clock is time.monotonic)
+                    # A second native pointer method is available only
+                    # for an explicitly approved Capri desktop session.
+                    # Normal SetCursorPos stays the first and only call
+                    # on windows where it works.
+                    if cross_app_enabled and isinstance(
+                            cursor, GestureWindowsCursor):
+                        cursor.allow_restricted_move_fallback = True
                     external_mouse_handoff = False
                     current_foreground = (cursor.foreground_identity()
                         if cross_app_enabled and callable(
