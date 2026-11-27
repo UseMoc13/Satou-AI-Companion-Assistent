@@ -16,7 +16,8 @@ namespace Satou.Desktop;
 /// </summary>
 internal sealed class CapriGestureProcess
 {
-    internal const string Consent = "IZINKAN KONTROL GESTUR DESKTOP G15";
+    // G20: versioned interactive Night City popup; never saved or auto-filled.
+    internal const string Consent = "Mulai Gesture";
     internal const string StopCommand = "STOP GESTURE G15";
 
     private readonly object sync = new();
@@ -163,7 +164,7 @@ internal sealed class CapriGestureProcess
                           string typedConsent)
     {
         if (typedConsent != Consent)
-            return "Izin G15 harus diketik lengkap untuk setiap sesi.";
+            return "Izin G20 harus diketik tepat untuk setiap sesi.";
         if (preferences == null || !preferences.Valid)
             return "Pengaturan gesture tidak valid.";
         if (!TrustedPython(root))
@@ -196,7 +197,7 @@ internal sealed class CapriGestureProcess
                 psi.ArgumentList.Add("-u");
                 psi.ArgumentList.Add("-m");
                 psi.ArgumentList.Add("satou.control.gesture_runtime_g14");
-                psi.ArgumentList.Add("--capri-gesture-g15");
+                psi.ArgumentList.Add("--capri-gesture-g20");
                 psi.ArgumentList.Add(preferences.Speed);
                 psi.ArgumentList.Add(preferences.CursorSensitivity.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
