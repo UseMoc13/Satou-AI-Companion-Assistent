@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g20-local-consent-slash-dropdown-stability` (G20 popup + local `/` + delayed Gesture Mapping dropdown; Windows QA pending)
+**Branch implementasi aktif:** `feature/c16-g20-1-shared-consent-popup-slash-start-fix` (G20.1 actual direct Slash Start + shared Night City consent popup; native Windows QA pending)
+
+> **Owner G20 actual Windows QA (2026-11-27):** G20 Python **8/8 PASS**, G15 **24/24 PASS**, curated G9 **822/822 PASS** (camera OFF/cloud OFF), desktop .NET build **SUCCESS** (old CS0649). **Desktop smoke FAIL** at summary-popup case; expected `Mouse Windows` but summary used lowercase `mouse Windows` at Program.cs around 4737; `778/0` **NOT reached**. Full Capri Voice F9 ready, but owner says START confirmation popup not showing/visible and local `/` entry should show the popup directly instead of Settings. Owner explicitly says dropdown Settings is fine; avoid further changes to it.
+
+> **G20.1 corrective hotfix (Windows QA PENDING):** Correct popup summary string, make `CapriGestureStartFlow.PromptAndStart` the single typed-consent path used by Settings START and Capri Chat local `/` **Start Gesture**. Slash never opens Settings or calls cloud/tools; both display an explicit short-lived topmost local modal, require manually typed exact `Mulai Gesture`, and defer Start until approval; Settings saves new editor snapshot after confirmation while slash uses only saved profile. Cancel/invalid/failed save fail closed. Six added C# smoke contracts → **784/0 TARGET**; Python **822/822** inherited but must rerun on branch. No dropdown changes. [G20.1 QA](C16_G201_SHARED_POPUP_SLASH_START_QA_20261127.md). G21 follows after native popup/F12/Stop acceptance.
+
+
 
 > **G19.6 actual owner Windows automated QA (2026-11-27):** focused G196 **13/13 PASS**, G9 curated **814/814 PASS** (camera OFF/cursor_moves=0/cloud OFF), desktop .NET build **SUCCESS** (existing CS0649), smoke **771/0 PASS**. Full Capri gesture actual FPS/F12/sustained cursor quality not verified by this log.
 
