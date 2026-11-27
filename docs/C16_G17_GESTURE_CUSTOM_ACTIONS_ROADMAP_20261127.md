@@ -5,6 +5,14 @@
 **Baseline preserved:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **State:** Roadmap committed; new gesture action engine, slash popup, custom UI, and Mic hold-to-talk **NOT implemented or accepted** in this branch.
 
+## G22.2 CURRENT IMPLEMENTATION — editable rate controls, native QA pending
+
+**Active branch:** `feature/c16-g22-2-responsive-gesture-rate-clarity` · [pre-update backup](C16_G222_PREUPDATE_RATE_LIMIT_BACKUP_20261127.md) · [full QA](C16_G222_CONFIGURABLE_RATE_LIMITS_QA_20261127.md). Parent G22.1 XBUTTON Forward/Backward implementation remains unverified on owner Windows; current user requested **configurable rate limits** before further milestones.
+
+In Capri Gesture Control, owner can choose **Click/Nav 6/12/20/30 per rolling 5/10/15/30s; Drag 2/4/6 per fixed 30s; Scroll 50/100/150 per fixed 60s**. Defaults are 12/10s, Drag 4/30s, Scroll 100/60s; OFF/unlimited not supported. Existing persisted custom timings, 17 mappings, cursor landmark, Chat/Voice, consent and F12/STOP remain. Rate capacity is consulted only for a NEW Trigger/Hold/Navigation dispatch, no longer for every frame of an already fired one-shot gesture; Open Palm 150ms rearm remains independent and mandatory for changing action poses. Fake-only 19 new QA assertions, G9 975, desktop smoke 842 targets. G21.5 is last owner-verified milestone (18/18, G9 915/915, smoke 824/0, .NET build SUCCESS). G22.1/2 are still **Windows QA PENDING**, not PASS. G23 Mic hold and G24 keyboard stay gated.
+
+---
+
 ## G22.1 CURRENT IMPLEMENTATION — owner G21.5 verified; navigation native QA pending
 
 **Current branch:** `feature/c16-g22-1-bounded-foreground-navigation` · [pre-source backup](C16_G221_PREUPDATE_BASELINE_BACKUP_20261127.md) · [G22.1 QA/handoff](C16_G221_BOUNDED_FOREGROUND_NAVIGATION_QA_20261127.md) · [gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md). Parent G21.5 owner Windows automated QA **18/18**, curated **915/915**, desktop smoke **824/0**, .NET build SUCCESS; Capri F9 ready, owner reports "sepertinya sudah aman". G22.1 implementation is committed but its own Windows/native QA is **PENDING**.
