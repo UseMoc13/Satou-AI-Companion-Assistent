@@ -159,7 +159,10 @@ def run_g14(*, control, lease, approved: bool = False,
         None if tuning.session_minutes == 0 else
         tuning.session_minutes * 60_000)
     preview_enabled = tuning is None or tuning.preview_enabled
-    max_frames = None if session_limit_ms is None else MAX_FRAMES
+    # Explicitly timed G15 sessions use the TIME limit, not the old
+    # 120k-frame budget which could stop a 60min session early at high FPS.
+    # Unmanaged historical G14 still retains its original hard cap.
+    max_frames = MAX_FRAMES if tuning is None else None
     preview_pacer = PreviewPacer(enabled=preview_enabled)
     loop_metrics = FramePerformance()
     preview_minimized = False
