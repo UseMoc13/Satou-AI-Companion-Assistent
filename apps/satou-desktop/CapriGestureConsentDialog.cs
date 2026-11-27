@@ -21,9 +21,15 @@ internal static class CapriGestureConsentPolicy
         string preview = preferences.PreviewEnabled
             ? "Tampil"
             : "Tersembunyi (kamera tetap aktif)";
+        string mic = preferences.HoldToTalkEnabled
+            ? "AKTIF · pose " + preferences.HoldToTalkPose +
+              " · tahan = rekam, lepas = kirim"
+            : "OFF · tidak ada perekaman suara melalui gesture";
         return "Durasi      " + duration +
                "\nPreview     " + preview +
-               "\nHentikan   F12 atau STOP / RELEASE";
+               "\nMouse       Kontrol desktop selama sesi aktif" +
+               "\nMIC         " + mic +
+               "\nHentikan   F12 / STOP membatalkan mic gesture";
     }
 }
 
@@ -47,7 +53,7 @@ internal sealed class CapriGestureConsentDialog : Form
         MaximizeBox = false;
         MinimizeBox = false;
         AutoScaleMode = AutoScaleMode.Dpi;
-        ClientSize = new Size(500, 264);
+        ClientSize = new Size(530, 310);
         Font = new Font("Segoe UI", 9f);
         BackColor = theme.Background;
         ForeColor = theme.Foreground;
@@ -62,8 +68,8 @@ internal sealed class CapriGestureConsentDialog : Form
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 92));
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 43));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 126));
+        root.RowStyles.Add(new RowStyle(SizeType.Absolute, 51));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         Label Line(string text, float size, Color foreground, bool bold = false) =>
@@ -88,7 +94,10 @@ internal sealed class CapriGestureConsentDialog : Form
         root.Controls.Add(detail, 0, 1);
 
         root.Controls.Add(Line(
-            "Gesture akan mengontrol mouse Windows selama sesi aktif.",
+            preferences.HoldToTalkEnabled
+                ? "Klik MULAI + MIC mengizinkan kamera, kontrol mouse dan mic " +
+                  "UNTUK SESI INI SAJA. F12/STOP membatalkan rekaman."
+                : "Klik MULAI mengizinkan kamera + kontrol mouse; mic gesture tetap OFF.",
             8.5f, theme.Muted), 0, 2);
 
         var actions = new FlowLayoutPanel {
@@ -99,7 +108,8 @@ internal sealed class CapriGestureConsentDialog : Form
             Margin = Padding.Empty
         };
         var approve = new Button {
-            Text = "MULAI", Width = 124, Height = 37,
+            Text = preferences.HoldToTalkEnabled ? "MULAI + MIC" : "MULAI",
+            Width = 136, Height = 37,
             BackColor = theme.Accent, ForeColor = theme.Background,
             FlatStyle = FlatStyle.Flat,
             Cursor = Cursors.Hand
