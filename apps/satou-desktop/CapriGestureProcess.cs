@@ -41,6 +41,7 @@ internal sealed class CapriGestureProcess
     private string micPoseDiagnostic = "";
     private string externalAppDiagnostic = "";
     private string liveGateStatus = "";
+    private long lastGatePulseTicks;
     private long lastRateDenialTicks;
     private long startedAtTicks;
     private long stageStartedAtTicks;
@@ -82,8 +83,11 @@ internal sealed class CapriGestureProcess
             {
                 if (current == null || stopSent)
                     return "INPUT · Sesi gesture tidak aktif";
-                if (liveGateStatus.Length == 0)
+                if (liveGateStatus.Length == 0 || lastGatePulseTicks == 0)
                     return "INPUT · Menunggu data pose dan gate (1,5 detik)";
+                if (Stopwatch.GetElapsedTime(lastGatePulseTicks).TotalSeconds > 5)
+                    return "INPUT · Tidak ada keputusan gate baru (>5 detik)" +
+                           externalAppDiagnostic;
                 return "INPUT LIVE" + liveGateStatus;
             }
         }
@@ -607,7 +611,10 @@ internal sealed class CapriGestureProcess
                             " Moves=" + match.Groups[6].Value;
                         lock (sync)
                             if (ReferenceEquals(current, process) && !stopSent)
-                                liveGateStatus = label;
+                                {
+                                    liveGateStatus = label;
+                                    lastGatePulseTicks = Stopwatch.GetTimestamp();
+                                }
                     }
                     continue;
                 }
@@ -812,6 +819,7 @@ internal sealed class CapriGestureProcess
                     micPoseDiagnostic = "";
                     externalAppDiagnostic = "";
                     liveGateStatus = "";
+                    lastGatePulseTicks = 0;
                     lastRateDenialStatus = "";
                     lastRateDenialTicks = 0;
                     }
