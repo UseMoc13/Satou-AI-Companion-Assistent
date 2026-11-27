@@ -1999,7 +1999,7 @@ internal sealed class SettingsForm : Form
         private readonly Color border;
         private readonly Color selection;
         private ToolStripDropDown? activePopup;
-        private bool openingQueued;
+        private readonly CapriMappingPopupOpenGate openGate = new();
         private Action<ToolStripDropDownCloseReason>? requestActiveClose;
         private readonly System.Threading.SynchronizationContext? popupUiContext;
         private int selectedIndex;
@@ -2077,10 +2077,9 @@ internal sealed class SettingsForm : Form
             // The ToolStripManager modal filter may treat that mouse-up as
             // an outside click and immediately dismiss the new dropdown.
             // Queue exactly one opening after that input message completes.
-            if (openingQueued || !IsHandleCreated) return;
-            openingQueued = true;
+            if (!IsHandleCreated || !openGate.TryQueueOpen()) return;
             BeginInvoke((Action)(() => {
-                openingQueued = false;
+                openGate.Completed();
                 if (!IsDisposed && Visible && Enabled &&
                     FindForm() is { Visible: true } &&
                     activePopup is null)
