@@ -4449,6 +4449,50 @@ try
            !(mapNoHand with { TriggerEnabled = false }).Valid,
         "G19.2.5 protected release poses cannot change execution mode");
 
+    // G19.3a: runtime is OFF until explicitly opted in and started under
+    // the existing exact G15 consent. Only G14 mouse/scroll primitives.
+    Verify(!mappingDefaults.RuntimeEnabled &&
+           !CapriGestureMappingPreferences.RuntimeDispatcherEnabled,
+        "G19.3a mapping runtime defaults OFF, including older v1 JSON");
+    var optedMapping = mappingDefaults with { RuntimeEnabled = true };
+    Verify(optedMapping.Valid && optedMapping.RuntimeSupported &&
+           optedMapping.RuntimeEnabled,
+        "G19.3a explicit opt-in accepts only supported built-in mouse/scroll defaults");
+    var unsupportedActive = optedMapping with {
+        Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { ActionId = "capri_mic_hold", Enabled = true } : p)
+    };
+    Verify(unsupportedActive.Valid && !unsupportedActive.RuntimeSupported,
+        "G19.3a active unsupported Mic action cannot start mapped runtime");
+    var unsupportedInactive = optedMapping with {
+        Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { ActionId = "capri_mic_hold", Enabled = false } : p)
+    };
+    Verify(unsupportedInactive.RuntimeSupported,
+        "G19.3a unsupported draft action allowed only when its pose is disabled");
+    var keyboardMapping = optedMapping with {
+        Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "ok"
+            ? p with { ActionId = "keyboard_slot_1", Enabled = true } : p)
+    };
+    Verify(!keyboardMapping.RuntimeSupported,
+        "G19.3a keyboard slots remain blocked even after mapping opt-in");
+    var snapshotJson = System.Text.Json.JsonSerializer.Serialize(optedMapping);
+    var snapshotText = Convert.ToBase64String(
+        System.Text.Encoding.UTF8.GetBytes(snapshotJson));
+    Verify(snapshotJson.Contains("\\"RuntimeEnabled\\":true") &&
+           Convert.FromBase64String(snapshotText).Length <= 16384 &&
+           snapshotText.Length <= 22000,
+        "G19.3a snapshot is bounded and explicitly marks mapped session opt-in");
+    Verify(CapriGestureMappingPreferences.Save(mappingRoot, optedMapping) &&
+           CapriGestureMappingPreferences.Load(mappingRoot).RuntimeEnabled &&
+           CapriGestureMappingPreferences.Load(mappingRoot).RuntimeSupported,
+        "G19.3a opt-in roundtrip persists only in separate profile for next session");
+    var legacyMode = optedMapping with { RuntimeEnabled = false };
+    Verify(CapriGestureMappingPreferences.Save(mappingRoot, legacyMode) &&
+           !CapriGestureMappingPreferences.Load(mappingRoot).RuntimeEnabled &&
+           CapriGesturePreferences.Load(gestureRoot) == savedMappingG15,
+        "G19.3a turning mapping OFF preserves legacy G15 preferences unchanged");
+
     var unsafeRelease = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "open_palm"
             ? p with { ActionId = "left_click" } : p));
