@@ -5,6 +5,14 @@
 **Baseline preserved:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **State:** Roadmap committed; new gesture action engine, slash popup, custom UI, and Mic hold-to-talk **NOT implemented or accepted** in this branch.
 
+## Current roadmap checkpoint — G20.2 button confirmation (2026-11-27)
+
+**New active implementation branch:** `feature/c16-g20-2-minimal-button-confirmation`, based on G20.1. [G20.2 QA](C16_G202_MINIMAL_BUTTON_CONSENT_QA_20261127.md) and [tracker](C16_GESTURE_PROGRESS_TRACKER.md) supersede this roadmap's historical planning-only status for **current development**; older stage descriptions remain as historical evidence.
+
+**G20.1 owner actual Windows automated acceptance:** G20 Python 8/8 PASS; curated offline 822/822 PASS; .NET build success (existing CS0649); desktop smoke 784/0 PASS; screenshot verifies prior long Night City popup was displayed. New requested UX: compact Night City style, **screen-centered**, only Durasi/Preview/F12 or STOP plus buttons **Batal/Mulai**, no typed confirmation text. **G20.2 implemented** as shared Settings and Capri Chat `/` modal with human button-click approval, internal G20 C#→Python pipe token retained after click as a fail-closed protocol (not user-typed); custom mapping dropdown and gesture input safeguards unchanged. **G20.2 targets pending owner Windows QA**: 10 focused G20 tests, 824 curated offline, 786 desktop smoke, successful .NET build; actual native popup position, approval/cancellation, F12, Stop and button-release still to check.
+
+**Next:** Proceed to **G21 restricted mouse/scroll dispatcher audit** only after G20.2 modal/start/Stop native acceptance; keep already-supported G19.3 action mappings instead of duplicate input paths. G22 Forward/Backward, G23 Mic Hold, G24 keyboard shortcuts and G25 integration remain separate permission-gated milestones.
+
 ## 0. Evidence from owner Windows G16 acceptance
 
 The owner sent this actual Windows terminal evidence:
