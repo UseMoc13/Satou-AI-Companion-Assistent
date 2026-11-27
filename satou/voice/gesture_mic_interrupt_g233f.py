@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
-_SESSION = re.compile(r"[a-f0-9]{32}" + chr(92) + "Z")
+_SESSION = re.compile(r"[a-f0-9]{32}")
 REASONS = frozenset({
     "f12", "camera_stopped", "camera_disconnected",
     "bridge_disconnected", "consent_revoked", "settings_disabled",
