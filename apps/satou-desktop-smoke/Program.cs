@@ -4370,6 +4370,27 @@ try
         "G22.4 corrupted rate period cannot be loaded or saved as privileged input");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // G23.3k: legacy settings never silently enable microphone capture.
+    Verify(!CapriGesturePreferences.Default.HoldToTalkEnabled &&
+           CapriGesturePreferences.Default.HoldToTalkPose == "pinky_only" &&
+           CapriGesturePreferences.HoldToTalkPoseChoices.Length == 4,
+        "G23.3k legacy Capri startup keeps gesture mic OFF");
+    var legacyMic = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(gestureSaved))!.AsObject();
+    legacyMic.Remove(nameof(CapriGesturePreferences.HoldToTalkEnabled));
+    legacyMic.Remove(nameof(CapriGesturePreferences.HoldToTalkPose));
+    var legacyMicRaw = legacyMic.ToJsonString();
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot), legacyMicRaw);
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureSaved &&
+           File.ReadAllText(CapriGesturePreferences.PathFor(gestureRoot)) ==
+               legacyMicRaw,
+        "G23.3k old persisted gesture settings migrate without mic auto-enablement");
+    var badMicPose = gestureSaved with { HoldToTalkPose = "open_palm" };
+    Verify(!badMicPose.Valid &&
+           !CapriGesturePreferences.Save(gestureRoot, badMicPose),
+        "G23.3k neutral/open-palm cannot be chosen for gesture mic");
+    CapriGesturePreferences.Save(gestureRoot, gestureSaved);
+
     // G22.4: strict allowlisted subprocess rate diagnostics. These strings
     // are synthetic and never launch Python or native input.
     Verify(CapriGestureProcess.ParseActiveRateStatus(
