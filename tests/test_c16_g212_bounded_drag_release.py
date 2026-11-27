@@ -221,6 +221,34 @@ class G212DragTests(unittest.TestCase):
         self.assertEqual(self.cursor.ups, 1)
         self.assertEqual(self.cursor.downs, 1)
 
+    def test_revoked_exclusive_lease_issues_up_before_raising(self):
+        self.pressed()
+        self.owner.fail_closed()
+        with self.assertRaises(PermissionError):
+            self.step("shaka", 850)
+        self.assertFalse(self.cursor.held)
+        self.assertEqual(self.cursor.downs, 1)
+        self.assertEqual(self.cursor.ups, 1)
+
+    def test_physical_other_mouse_button_halts_and_releases(self):
+        self.pressed()
+        self.cursor.physical_button = True
+        result = self.step("shaka", 850)
+        self.assertEqual(result.reason, "mouse_button_held")
+        self.assertFalse(self.cursor.held)
+        self.assertEqual(self.cursor.ups, 1)
+
+    def test_denied_drag_press_never_counts_a_drag(self):
+        self.arm()
+        self.cursor.fail_press = True
+        for ms in (300, 500, 700):
+            result = self.step("shaka", ms)
+        self.assertEqual(result.reason, "gesture_input_failed")
+        self.assertTrue(self.gate.finished)
+        self.assertFalse(self.cursor.held)
+        self.assertEqual(self.cursor.downs, 0)
+        self.assertEqual(self.gate.drags, 0)
+
     def test_drag_starts_have_rolling_quota_and_neutral_rearm(self):
         for index in range(MAX_DRAGS):
             base = index * 3000
