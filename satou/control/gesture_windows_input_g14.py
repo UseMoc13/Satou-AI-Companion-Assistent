@@ -1,10 +1,11 @@
 """G14: restricted Win32 mouse output for separately approved gesture control.
 
 No camera acquisition or desktop action on import. The G14 local runtime
-owns this cursor only AFTER an exact, per-session typed consent. Uses
-SendInput for LEFTDOWN/LEFTUP/RIGHTDOWN/RIGHTUP and bounded WHEEL/HWHEEL
-scrolls only, never keyboard.
-Fail-safe attempts an UP on any failed partial button injection.
+owns this cursor only AFTER an exact, per-session consent. Uses SendInput
+for bounded left/right/middle clicks, holds and WHEEL/HWHEEL; G22.1 adds
+XBUTTON1/2 only after strict foreground/hover HWND validation. Never
+sends keyboard events, URLs or cloud data. Partial button injection
+attempts UP-only recovery, never another DOWN.
 """
 from __future__ import annotations
 
