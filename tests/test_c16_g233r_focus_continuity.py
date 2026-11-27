@@ -25,9 +25,19 @@ class FocusObserverTests(unittest.TestCase):
         self.assertFalse(foreground_changed("101", 202))
 
 
-class FocusGateRegressionTests(G193FakeInputGateTests):
-    # Inherit existing G19 tests as well as two G23.3r cases:
-    # maintain the same real mapping + control lease test harness.
+class FocusGateRegressionTests(unittest.TestCase):
+    def setUp(self):
+        self.case = G193FakeInputGateTests(
+            "test_never_triggers_without_neutral_rearm")
+        self.case.setUp()
+        self.gate = self.case.gate
+        self.cursor = self.case.cursor
+
+    def arm(self):
+        return self.case.arm()
+
+    def step(self, pose, ms):
+        return self.case.step(pose, ms)
     def test_settings_focus_change_does_not_reset_armed_cursor(self):
         self.arm()
         self.gate.external_handoff_enabled = True
