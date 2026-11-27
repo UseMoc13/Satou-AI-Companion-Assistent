@@ -81,6 +81,7 @@ OFFLINE_SUITES = (
     ("test_c16_g233b_recorder_adapter.py", 12),
     ("test_c16_g233c_engine_owner_hook.py", 6),
     ("test_c16_g233d_owner_lifecycle.py", 10),
+    ("test_c16_g233e_stale_event_recovery.py", 7),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
