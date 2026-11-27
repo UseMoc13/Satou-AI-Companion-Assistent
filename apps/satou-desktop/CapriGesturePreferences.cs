@@ -15,7 +15,8 @@ internal sealed record CapriGesturePreferences(
     int ThumbDeadzonePercent = 100,
     bool LeftHoldEnabled = false,
     bool RightHoldEnabled = false,
-    bool ScrollEnabled = true)
+    bool ScrollEnabled = true,
+    int ThumbDeadzoneHeightPercent = 100)
 {
     internal static CapriGesturePreferences Default { get; } = new();
 
@@ -25,7 +26,8 @@ internal sealed record CapriGesturePreferences(
         Smoothing is ("smooth" or "balanced" or "responsive") &&
         ScrollSensitivity is >= 70 and <= 150 &&
         ScrollUnits is (120 or 240 or 360) &&
-        ThumbDeadzonePercent is >= 60 and <= 140;
+        ThumbDeadzonePercent is >= 60 and <= 140 &&
+        ThumbDeadzoneHeightPercent is >= 60 and <= 140;
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar",
@@ -50,6 +52,11 @@ internal sealed record CapriGesturePreferences(
             foreach (var item in doc.RootElement.EnumerateObject())
                 if (!seen.Add(item.Name)) return Default;
             var value = JsonSerializer.Deserialize<CapriGesturePreferences>(content);
+            // Legacy local JSON had only horizontal sizing. A missing height
+            // must preserve the old geometry, not reset saved gesture tuning.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(ThumbDeadzoneHeightPercent), out _))
+                value = value with { ThumbDeadzoneHeightPercent = 100 };
             return value?.Valid == true ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
