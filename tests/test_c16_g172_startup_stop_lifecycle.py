@@ -15,7 +15,7 @@ from satou.control.gesture_runtime_g14 import G14Result, main, run_g14
 from satou.control.gesture_tuning_g15 import CONSENT, GestureTuning
 import test_c16_g14_three_gesture_desktop as mock_g14
 from test_c16_gesture_g6_3b_camera_cursor_bridge import Monotonic
-from test_c16_g15_capri_gesture_settings import params
+from test_c16_g15_capri_gesture_settings import params, _OpenConsentPipe
 
 
 class G172StartupStopTests(unittest.TestCase):
@@ -142,7 +142,7 @@ class G172StartupStopTests(unittest.TestCase):
     def test_valid_g15_consent_emits_early_stage_without_camera(self):
         output = io.StringIO()
         with patch("builtins.input", return_value=CONSENT), \
-             patch("sys.stdin", io.StringIO("STOP GESTURE G15\n")), \
+             patch("sys.stdin", _OpenConsentPipe()), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock",
                    side_effect=lambda job: job()), \
              patch("satou.control.gesture_runtime_g14._capri_preload_dependencies",
