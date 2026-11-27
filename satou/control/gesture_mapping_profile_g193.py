@@ -89,7 +89,7 @@ def _bounded_int(value, minimum: int, maximum: int) -> bool:
     return type(value) is int and minimum <= value <= maximum
 
 
-def _parse_row(obj) -> PoseRule | None:
+def _parse_row(obj, *, permitted_mic_pose=None) -> PoseRule | None:
     if not isinstance(obj, dict) or set(obj) - ROW_KEYS:
         return None
     pose = obj.get("PoseId")
@@ -113,7 +113,14 @@ def _parse_row(obj) -> PoseRule | None:
             or not _bounded_int(cd, 20, 2000)
             or not _bounded_int(rm, 150, 2000)
             or (enabled and not (trigger or hold))
-            or (enabled and action not in SUPPORTED_RUNTIME_ACTIONS)
+            or (enabled and action not in SUPPORTED_RUNTIME_ACTIONS
+                and not (action == "capri_mic_hold" and
+                         pose == permitted_mic_pose and
+                         not trigger and hold and not move))
+            or (enabled and action == "capri_mic_hold"
+                and (pose != permitted_mic_pose or trigger or
+                     not hold or move or pose in (
+                         "neutral_none", "open_palm", "cursor_only")))
             # A middle click is a single wheel-button DOWN+UP, NOT a hold
             # and NOT scroll_wheel. Unsupported hold must fail before START.
             or (enabled and action == "middle_click"
@@ -139,7 +146,7 @@ def _parse_row(obj) -> PoseRule | None:
                     move, tm, hm, mh, cd, rm)
 
 
-def parse_mapping_snapshot(encoded: str) -> MappingSnapshot | None:
+def parse_mapping_snapshot(encoded: str, *, permitted_mic_pose=None) -> MappingSnapshot | None:
     """Never raise, never open camera/input, never read mutable disk config.
 
     Rejects oversized payloads, unknown/duplicate keys, unknown future
@@ -165,8 +172,12 @@ def parse_mapping_snapshot(encoded: str) -> MappingSnapshot | None:
                 or len(document["Poses"]) not in (
                     len(POSE_IDS), len(LEGACY_POSE_IDS))):
             return None
-        rows = [_parse_row(item) for item in document["Poses"]]
+        rows = [_parse_row(item, permitted_mic_pose=permitted_mic_pose)
+                for item in document["Poses"]]
         if any(row is None for row in rows):
+            return None
+        if sum(row.enabled and row.action == "capri_mic_hold"
+               for row in rows) > 1:
             return None
         rules = {row.pose: row for row in rows}
         ids = set(rules)
