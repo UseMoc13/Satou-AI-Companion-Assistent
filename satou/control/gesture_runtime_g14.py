@@ -243,7 +243,10 @@ def run_g14(*, control, lease, approved: bool = False,
                         state = "prearm"
                         pose_label = "NEUTRAL"
                         hand = None
+                        hands = []
                         pattern = UNKNOWN
+                        infer_start = time.perf_counter()
+                        infer_ms = 0.0
                         if gate is None:
                             ob = prearm.observe(
                                 cursor.position(), ts,
@@ -325,113 +328,141 @@ def run_g14(*, control, lease, approved: bool = False,
                                 hand = None
                             decision = gate.tick(
                                 hand, pattern, ts, control=control, lease=lease)
+                            infer_ms = max(
+                                0.0, (time.perf_counter() - infer_start) * 1000)
                             state = decision.reason
                             pose_label = decision.pose
                             if decision.state == "stopped":
                                 reason = decision.reason
                                 break
-                            skeleton.draw(cv2, flipped, hands, pattern)
-                            if hand is not None:
-                                draw_palm_deadzone(
-                                    cv2, flipped, hand,
-                                    tuning.thumb_deadzone_percent
-                                    if tuning else 100,
-                                    tuning.thumb_deadzone_height_percent
-                                    if tuning else 100)
-
-                        cv2.putText(
-                            flipped, ("G19.3 MAPPING - F12 STOP"
-                                     if mapping is not None else
-                                     "G14.4 DESKTOP - F12 STOP"),
-                            (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
-                            (0, 255, 255), 2)
-                        cv2.putText(
-                            flipped, ("MAPPED MOUSE/SCROLL | F12 STOP"
-                                     if mapping is not None else
-                                     "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT"),
-                            (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
-                            (0, 255, 0), 1)
-                        cv2.putText(
-                            flipped, ("OPEN PALM RELEASE | RESET BEFORE ACTION"
-                                     if mapping is not None else
-                                     "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY"),
-                            (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
-                            (255, 255, 255), 1)
-                        cv2.putText(
-                            flipped, f"State: {state} / {pose_label}",
-                            (12, 108), cv2.FONT_HERSHEY_SIMPLEX, .48,
-                            (255, 255, 255), 1)
-                        if gate is not None:
-                            cv2.putText(
-                                flipped, f"Speed {speed} | Moves {gate.moves} "
-                                f"L {gate.left_clicks} R {gate.right_clicks} "
-                                f"Scroll {gate.scrolls}",
-                                (12, 138), cv2.FONT_HERSHEY_SIMPLEX, .43,
-                                (0, 255, 255), 1)
-                            cv2.putText(
-                                flipped, pattern.preview_text(),
-                                (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
-                                (0, 255, 0), 1)
-                            if mapping is not None:
-                                # Fixed vocabulary only; never print frame
-                                # landmarks, user files or cursor locations.
-                                active_rule = mapping.for_pose(pose_label)
-                                action_name = (
-                                    active_rule.action if (
-                                        active_rule is not None and
-                                        active_rule.enabled) else "disabled")
-                                cv2.putText(
-                                    flipped, "MAPPING " + pose_label +
-                                    " => " + action_name,
-                                    (12, 215), cv2.FONT_HERSHEY_SIMPLEX,
-                                    .45, (0, 240, 240), 1)
-                            else:
-                                cv2.putText(
-                                    flipped, "G14.4 HOLD: " +
-                                    (gate.hold_button or "OFF"),
-                                    (12, 215), cv2.FONT_HERSHEY_SIMPLEX,
-                                    .44, (0, 240, 240), 1)
-                            if mapping is not None:
-                                cv2.putText(
-                                    flipped,
-                                    gate.rate_status(ts),
-                                    (12, 240), cv2.FONT_HERSHEY_SIMPLEX,
-                                    .45, (0, 240, 240), 1)
-                                if state in (
-                                        "mapped_requires_neutral",
-                                        "mapped_action_rate_limit",
-                                        "mapped_scroll_rate_limit",
-                                        "hold_safety_limit",
-                                        "scroll_hold_cap"):
-                                    cv2.putText(
-                                        flipped,
-                                        "OPEN PALM then retry after limit",
-                                        (12, 263),
-                                        cv2.FONT_HERSHEY_SIMPLEX, .43,
-                                        (0, 255, 255), 1)
-                            if hand is not None:
-                                cv2.putText(
-                                    flipped,
-                                    ("THUMB DEADZONE: INSIDE = FOLDED"
-                                     if thumb_inside_palm(
-                                        hand, tuning.thumb_deadzone_percent
-                                        if tuning else 100,
-                                        tuning.thumb_deadzone_height_percent
-                                        if tuning else 100) else
-                                     "THUMB DEADZONE: OUTSIDE"),
-                                    (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
-                                    .42, (225, 135, 50), 1)
-                        cv2.imshow(WINDOW_TITLE, flipped)
-                        window_created = True
-                        key = cv2.waitKey(1) & 0xFF
-                        if key in (27, ord("q"), ord("Q")):
-                            reason = "user_stop"
-                            break
-                        if hasattr(cv2, "getWindowProperty"):
-                            if cv2.getWindowProperty(
-                                    WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
+                        # Minimized OpenCV windows are UI only. Gesture
+                        # detection/input never depend on preview visibility.
+                        # On Windows, IsIconic checks only our owned title.
+                        if (preview_enabled and window_created and
+                                preview_pacer.should_probe(ts)):
+                            preview_minimized = preview_is_minimized(WINDOW_TITLE)
+                            if (not preview_minimized and
+                                    hasattr(cv2, "getWindowProperty") and
+                                    cv2.getWindowProperty(
+                                        WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1):
                                 reason = "window_closed"
                                 break
+                        ui_start = time.perf_counter()
+                        if preview_pacer.should_draw(
+                                ts, minimized=preview_minimized):
+                            if gate is not None:
+                                skeleton.draw(cv2, flipped, hands, pattern)
+                                if hand is not None:
+                                    draw_palm_deadzone(
+                                        cv2, flipped, hand,
+                                        tuning.thumb_deadzone_percent
+                                        if tuning else 100,
+                                        tuning.thumb_deadzone_height_percent
+                                        if tuning else 100)
+                            cv2.putText(
+                                flipped, ("G19.3 MAPPING - F12 STOP"
+                                         if mapping is not None else
+                                         "G14.4 DESKTOP - F12 STOP"),
+                                (12, 28), cv2.FONT_HERSHEY_SIMPLEX, .55,
+                                (0, 255, 255), 2)
+                            cv2.putText(
+                                flipped, ("MAPPED MOUSE/SCROLL | F12 STOP"
+                                         if mapping is not None else
+                                         "FIST 4-WAY SCROLL | THUMB+INDEX LEFT | PEACE RIGHT"),
+                                (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
+                                (0, 255, 0), 1)
+                            cv2.putText(
+                                flipped, ("OPEN PALM RELEASE | RESET BEFORE ACTION"
+                                         if mapping is not None else
+                                         "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY"),
+                                (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
+                                (255, 255, 255), 1)
+                            cv2.putText(
+                                flipped, f"State: {state} / {pose_label}",
+                                (12, 108), cv2.FONT_HERSHEY_SIMPLEX, .48,
+                                (255, 255, 255), 1)
+                            if gate is not None:
+                                cv2.putText(
+                                    flipped, f"Speed {speed} | Moves {gate.moves} "
+                                    f"L {gate.left_clicks} R {gate.right_clicks} "
+                                    f"Scroll {gate.scrolls}",
+                                    (12, 138), cv2.FONT_HERSHEY_SIMPLEX, .43,
+                                    (0, 255, 255), 1)
+                                cv2.putText(
+                                    flipped, pattern.preview_text(),
+                                    (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
+                                    (0, 255, 0), 1)
+                                if mapping is not None:
+                                    # Fixed vocabulary only; never print frame
+                                    # landmarks, user files or cursor locations.
+                                    active_rule = mapping.for_pose(pose_label)
+                                    action_name = (
+                                        active_rule.action if (
+                                            active_rule is not None and
+                                            active_rule.enabled) else "disabled")
+                                    cv2.putText(
+                                        flipped, "MAPPING " + pose_label +
+                                        " => " + action_name,
+                                        (12, 215), cv2.FONT_HERSHEY_SIMPLEX,
+                                        .45, (0, 240, 240), 1)
+                                else:
+                                    cv2.putText(
+                                        flipped, "G14.4 HOLD: " +
+                                        (gate.hold_button or "OFF"),
+                                        (12, 215), cv2.FONT_HERSHEY_SIMPLEX,
+                                        .44, (0, 240, 240), 1)
+                                if mapping is not None:
+                                    cv2.putText(
+                                        flipped,
+                                        gate.rate_status(ts),
+                                        (12, 240), cv2.FONT_HERSHEY_SIMPLEX,
+                                        .45, (0, 240, 240), 1)
+                                    if state in (
+                                            "mapped_requires_neutral",
+                                            "mapped_action_rate_limit",
+                                            "mapped_scroll_rate_limit",
+                                            "hold_safety_limit",
+                                            "scroll_hold_cap"):
+                                        cv2.putText(
+                                            flipped,
+                                            "OPEN PALM then retry after limit",
+                                            (12, 263),
+                                            cv2.FONT_HERSHEY_SIMPLEX, .43,
+                                            (0, 255, 255), 1)
+                                if hand is not None:
+                                    cv2.putText(
+                                        flipped,
+                                        ("THUMB DEADZONE: INSIDE = FOLDED"
+                                         if thumb_inside_palm(
+                                            hand, tuning.thumb_deadzone_percent
+                                            if tuning else 100,
+                                            tuning.thumb_deadzone_height_percent
+                                            if tuning else 100) else
+                                         "THUMB DEADZONE: OUTSIDE"),
+                                        (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
+                                        .42, (225, 135, 50), 1)
+                            cv2.imshow(WINDOW_TITLE, flipped)
+                            window_created = True
+                        if preview_enabled and window_created and
+                                preview_pacer.should_pump(
+                                    ts, minimized=preview_minimized)):
+                            key = cv2.waitKey(1) & 0xFF
+                            if key in (27, ord("q"), ord("Q")):
+                                reason = "user_stop"
+                                break
+                        ui_ms = max(
+                            0.0, (time.perf_counter() - ui_start) * 1000)
+                        loop_metrics.record(ts, infer_ms, ui_ms)
+                        if tuning is not None and (
+                                ts - last_perf_report_ms >= 10_000):
+                            last_perf_report_ms = ts
+                            mode = ("hidden" if not preview_enabled
+                                    else "minimized" if preview_minimized
+                                    else "shown")
+                            # Numbers & a fixed enum only; never frame/pose,
+                            # cursor coordinates, paths or user content.
+                            print("[C16-G194] perf " +
+                                  loop_metrics.status(mode), flush=True)
     except _StartupCancelled:
         reason = "operator_stop"
     except PermissionError:
