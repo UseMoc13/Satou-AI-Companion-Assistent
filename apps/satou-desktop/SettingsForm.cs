@@ -4409,7 +4409,7 @@ internal sealed class SettingsForm : Form
                 profile = "Mapping tidak ditemukan/invalid; Start memvalidasi ulang";
             using var dialog = new CapriGestureConsentDialog(next, profile, theme);
             if (dialog.ShowDialog(this) != DialogResult.OK) {
-                feedback.Text = "Dibatalkan. Kamera tetap OFF jika belum aktif.";
+                feedback.Text = "Dibatalkan. Tidak ada sesi gesture baru yang dimulai.";
                 return;
             }
             if (!CapriGestureConsentPolicy.Exact(dialog.TypedConsent)) {
