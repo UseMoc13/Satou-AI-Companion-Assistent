@@ -4336,6 +4336,63 @@ try
            "STARTING · MediaPipe siap",
         "G17.3 MediaPipe ready is not confused with camera active");
 
+    // G17.6: managed Capri startup diagnostics are a separate camera-free
+    // CLI protocol, never the G15 real gesture consent or a cloud tool.
+    Verify(CapriGestureStartupDoctor.ProbeToken == "AUDIT STARTUP G176" &&
+           CapriGestureStartupDoctor.ProbeToken != CapriGestureProcess.Consent,
+        "G17.6 doctor has no gesture authorization token");
+    Verify(CapriGestureStartupDoctor.Timeout.TotalSeconds == 60,
+        "G17.6 managed diagnostic subprocess has bounded 60-second timeout");
+    Verify(CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=awaiting_probe") ==
+           "DIAG · Memeriksa stdin terarah",
+        "G17.6 redirects stdin like the actual Capri gesture child");
+    Verify(CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=opencv_loading") ==
+           "DIAG · Mengimpor OpenCV" &&
+           CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=opencv_ready") == "DIAG · OpenCV siap",
+        "G17.6 separate OpenCV loading/ready stages visible in Night City");
+    Verify(CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=mediapipe_loading") ==
+           "DIAG · Mengimpor MediaPipe" &&
+           CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=mediapipe_ready") == "DIAG · MediaPipe siap",
+        "G17.6 separate MediaPipe loading/ready stages visible");
+    Verify(CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=landmarker_initializing") ==
+           "DIAG · Menyiapkan HandLandmarker" &&
+           CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=landmarker_closed") ==
+           "DIAG · Model berhasil dibuat dan ditutup",
+        "G17.6 bounded HandLandmarker ready/closed stages");
+    Verify(CapriGestureStartupDoctor.StageLabel(null) == null &&
+           CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=opencv_loading private=C:\\secrets") == null &&
+           CapriGestureStartupDoctor.StageLabel(
+               "[C16-G176] phase=opencv_loading\nframe=private") == null,
+        "G17.6 leaked paths, multi-line frames or unknown stdout rejected");
+    Verify(CapriGestureStartupDoctor.StageName(
+               "[C16-G176] phase=opencv_loading") == "opencv_loading" &&
+           CapriGestureStartupDoctor.StageName(
+               "[C16-G176] phase=private") == null,
+        "G17.6 only whitelisted phase names appear in final diagnostic status");
+    var g176Info = CapriGestureStartupDoctor.BuildStartInfo(
+        @"C:\FakeCapriRepo");
+    Verify(g176Info.FileName.EndsWith(
+               @"workspace\.venv-gesture\Scripts\python.exe",
+               StringComparison.OrdinalIgnoreCase) &&
+           g176Info.UseShellExecute == false &&
+           g176Info.CreateNoWindow &&
+           g176Info.RedirectStandardInput &&
+           g176Info.RedirectStandardOutput &&
+           !g176Info.RedirectStandardError &&
+           g176Info.ArgumentList.Count == 4 &&
+           g176Info.ArgumentList[2] ==
+               "satou.control.gesture_launch_parity_g176" &&
+           g176Info.ArgumentList[3] == "--offline-launch-parity",
+        "G17.6 uses the same local gesture venv/redirected pipe without real input");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
