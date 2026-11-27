@@ -529,7 +529,7 @@ def main(argv=None) -> int:
     raw_args = args
     mapping = None
     if (args and args[0] == "--capri-gesture-g15"
-            and len(args) in (12, 13)
+            and len(args) in (12, 13, 14, 15)
             and args[-2] == "--mapping-g193"):
         raw_args = args[:-2]
         mapping = parse_mapping_snapshot(args[-1])
