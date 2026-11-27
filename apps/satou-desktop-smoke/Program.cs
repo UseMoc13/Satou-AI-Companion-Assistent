@@ -4373,7 +4373,8 @@ try
     // G23.3k: legacy settings never silently enable microphone capture.
     Verify(!CapriGesturePreferences.Default.HoldToTalkEnabled &&
            CapriGesturePreferences.Default.HoldToTalkPose == "pinky_only" &&
-           CapriGesturePreferences.HoldToTalkPoseChoices.Length == 4,
+           CapriGesturePreferences.HoldToTalkPoseChoices.Length == 14 &&
+           CapriGesturePreferences.HoldToTalkPoseChoices.Contains("shaka"),
         "G23.3k legacy Capri startup keeps gesture mic OFF");
     var legacyMic = System.Text.Json.Nodes.JsonNode.Parse(
         System.Text.Json.JsonSerializer.Serialize(gestureSaved))!.AsObject();
@@ -4976,6 +4977,34 @@ try
     Verify(!CapriGestureMappingPreferences.RuntimeDispatcherEnabled &&
            CapriGestureMappingPreferences.CurrentVersion == 1,
         "G19.2 mapping draft cannot activate native mouse, Mic or keyboard");
+    // G23.3l: mapping Capri Mic is a Hold-only DRAFT. A separate
+    // explicit pose authorization is required at process launch.
+    var mappedMicG233l = CapriGestureMappingPreferences.Default with {
+        RuntimeEnabled = true,
+        Poses = CapriGestureMappingPreferences.Default.Poses.Select(row =>
+            row.PoseId == "shaka" ? row with {
+                Enabled = true, ActionId = "capri_mic_hold",
+                TriggerEnabled = false, HoldEnabled = true,
+                MoveCursor = false
+            } : row).ToList()
+    };
+    Verify(mappedMicG233l.Valid && !mappedMicG233l.RuntimeSupported &&
+           mappedMicG233l.RuntimeSupportedForMic("shaka") &&
+           !mappedMicG233l.RuntimeSupportedForMic("pinky_only"),
+        "G23.3l Shaka Mic mapping only runs with matching separate consent");
+    var invalidMicG233l = mappedMicG233l with {
+        Poses = mappedMicG233l.Poses.Select(row => row.PoseId == "shaka"
+            ? row with { MoveCursor = true } : row).ToList()
+    };
+    Verify(!invalidMicG233l.Valid &&
+           !invalidMicG233l.RuntimeSupportedForMic("shaka"),
+        "G23.3l microphone pose cannot move cursor simultaneously");
+    var invalidTriggerMicG233l = mappedMicG233l with {
+        Poses = mappedMicG233l.Poses.Select(row => row.PoseId == "shaka"
+            ? row with { TriggerEnabled = true } : row).ToList()
+    };
+    Verify(!invalidTriggerMicG233l.Valid,
+        "G23.3l microphone mapping strictly requires Hold-only");
     // C16-G22.1: all new navigation assertions are offline C# profile
     // contracts. No native SendInput, camera or foreground window is opened.
     // Invalid active nav rows must fail before Capri starts the gesture worker.
