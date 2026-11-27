@@ -4476,11 +4476,11 @@ try
         "G19.2 mapping draft cannot activate native mouse, Mic or keyboard");
     var mappingDefaults = CapriGestureMappingPreferences.Default;
     Verify(mappingDefaults.Valid &&
-           mappingDefaults.Poses.Count == 13 &&
-           CapriGestureMappingPreferences.PoseIds.Length == 13 &&
+           mappingDefaults.Poses.Count == 17 &&
+           CapriGestureMappingPreferences.PoseIds.Length == 17 &&
            CapriGestureMappingPreferences.ActionIds.Length ==
                CapriGestureMappingPreferences.ActionNames.Length,
-        "G19.2 immutable pose/action inventory initializes with 13 safe rows");
+        "G21.3 expanded emoji pose catalog initializes with 17 safe rows");
     var mapNoHand = mappingDefaults.Poses.Find(p => p.PoseId == "neutral_none")!;
     var mapOpenPalm = mappingDefaults.Poses.Find(p => p.PoseId == "open_palm")!;
     var mapFist = mappingDefaults.Poses.Find(p => p.PoseId == "fist")!;
