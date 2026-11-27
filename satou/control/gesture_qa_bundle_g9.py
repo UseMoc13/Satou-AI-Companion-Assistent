@@ -75,6 +75,7 @@ OFFLINE_SUITES = (
     ("test_c16_g222_rate_controls.py", 19),
     ("test_c16_g223_selectable_neutral_rearm.py", 25),
     ("test_c16_g224_live_rate_diagnostics.py", 25),
+    ("test_c16_g231_mic_owner_protocol.py", 25),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
