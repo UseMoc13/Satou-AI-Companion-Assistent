@@ -31,6 +31,8 @@ class G181ExtendedPoseCatalogTests(unittest.TestCase):
             "neutral_none", "cursor_only", "fist", "thumb_index", "peace",
             "open_palm", "index_only", "thumb_only", "ring_only",
             "shaka", "ok", "horns", "ily",
+            "middle_only", "pinky_only", "thumb_index_middle",
+            "index_middle_ring",
         })
         with self.assertRaises(TypeError):
             POSE_LABELS["arbitrary_command"] = "unsafe"
