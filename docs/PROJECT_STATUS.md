@@ -1,3 +1,13 @@
+## C16-G19.5 — Pointer micro-jitter + wheel-button click + camera-read metrics (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current continuation branch:** `feature/c16-g19-5-jitter-middleclick-camera-diagnostics` from G19.4.1. [QA and detailed retest](C16_G195_CURSOR_JITTER_MIDDLE_MOUSE_READ_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Actual owner G19.4.1 Windows evidence:** G19.3c focused **14/14 PASS**, G19.4 focused **19/19 PASS**, curated G9 **FAILED at `test_very_small_palm_jitter_stays_in_deadzone` in G14.1**; desktop .NET build SUCCESS with historical CS0649, desktop smoke **765/0 PASS**, Capri Full F9-ready. Owner still feels increasing cursor jerkiness after longer use and when preview minimized. **There are no measured FPS/read/infer timelines yet**. Static audit showed G19.4 time-aware EMA amplifies very small alternating landmark noise when frames are sparse; G19.4 only throttles preview painting, not blocking capture/inference/OS cursor work. No evidence of unbounded Python gesture frame cache. Native DShow camera queues or hardware contention remain hypotheses, not confirmed causes.
+
+**G19.5 implementation (unverified):** cap EMA response to micro-noise while keeping large-motion frame adaptation; add capture read-time EMA/peak to numeric-only Capri performance status; enable per-pose `middle_click` as native mouse-wheel **button press/release**, NOT wheel rotation, with Trigger-only guard, existing rolling click budget, separate typed consent, F12 and failed partial-input UP-only recovery. Keyboard/Mic/navigation still not supported. New 8 fake-only tests → curated **797 target**, +4 C# smoke → **769/0 target**. **Do not claim smoothness or Windows QA passed** until owner reruns and shares results. Preserve all untracked local backup files; no hard reset or clean.
+
+---
+
 ## C16-G19.4.1 — Preview pump Python syntax hotfix (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current continuation branch:** `feature/c16-g19-4-1-preview-pump-syntax-hotfix` (one-character fix atop G19.4, commit `034a89bb087660bf73743542caf9ded75012495b`). [Owner evidence and retest commands](C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
