@@ -155,13 +155,13 @@ internal sealed class CapriGestureDeadzonePreview : Control
 
         using var headline = new Font("Segoe UI", 11f, FontStyle.Bold);
         using var small = new Font("Segoe UI", 8.5f);
+        using var large = new Font("Segoe UI", 25f, FontStyle.Bold);
         using var cyan = new SolidBrush(Color.FromArgb(52, 244, 238));
         using var pale = new SolidBrush(Color.FromArgb(226, 189, 214));
         using var muted = new SolidBrush(Color.FromArgb(175, 145, 176));
         g.DrawString("PALM / THUMB DEADZONE", headline, pale, 255, 26);
         g.DrawString(percent.ToString(CultureInfo.InvariantCulture) + "%",
-                     new Font("Segoe UI", 25f, FontStyle.Bold),
-                     cyan, 257, 63);
+                     large, cyan, 257, 63);
         float widthRatio = CapriGestureDeadzoneGeometry.WidthInPalmSpans(percent);
         g.DrawString("Lebar zona: " + widthRatio.ToString("0.00",
                      CultureInfo.InvariantCulture) + " × span telapak",
