@@ -5,7 +5,28 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Capri G17.4 — impor dependensi gabungan tanpa kamera (WINDOWS QA PENDING)
+## Capri G17.5 — cek inisialisasi HandLandmarker TANPA webcam (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-5-landmarker-preflight` dari G17.4. Owner telah memverifikasi **9/9 G17.4**, **655/655 offline**, dan ketiga import-matrix `isolated_pair`, `normal_pair`, `runtime_pair` **ready**. **Native Gesture belum pernah terbukti ACTIVE**. Berikutnya periksa model `workspace/models/hand_landmarker.task` dan instansiasi graph MediaPipe yang terjadi **setelah** import, bukan instal ulang paket secara membabi buta.
+
+G17.5 menambahkan offline-only probe model asli dalam subprocess yang dibatasi 60 detik, tanpa VideoCapture, cursor, mic, AI/cloud, perubahan package atau persetujuan Gesture. Ini **diagnostik**, bukan otomatis memperbaiki startup.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g17-5-landmarker-preflight
+
+python -m unittest discover -s tests -p "test_c16_g175_landmarker_preflight.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+
+$gesturePython = ".\\workspace\\.venv-gesture\\Scripts\\python.exe"
+& $gesturePython -m satou.control.gesture_landmarker_preflight_g175 --offline-landmarker
+```
+
+**G17.5 target (belum owner-run):** 9 G17.5 tests, **664 curated offline**, 671 desktop smoke. Jika hasil `timeout/model_invalid/load_failed`, hentikan percobaan START GESTURE dan bagikan **`result/last_stage`**. Jika `ready`, ulangi probe sekali ketika Capri Voice sudah `Siap menerima input F9` tetapi gesture OFF, untuk menguji kemungkinan resource contention. Detail: [G17.5 QA](docs/C16_G175_LANDMARKER_PREFLIGHT_QA_20261127.md), [Progress Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md). Jaga file untracked, G16 Night City/F9/Chat, izin G15 dan F12.
+
+## Capri G17.4 — impor gabungan (WINDOWS OFFLINE PASS; NATIVE BLOCKED)
 
 **Branch:** `feature/c16-g17-4-startup-import-matrix`. Log Windows terbaru **membuktikan G17.3 offline PASS**: 8/8 G17.2, 10/10 G17.3, 646/646 curated, 671/671 smoke, .NET build PASS (CS0649 lama); Python gesture venv 3.12.4, `cv2=ready` dan `mediapipe=ready` pada **dua subprocess isolated**. Tetapi native Gesture **belum bisa start**, dan terbaru belum ada fase STARTING final. Jangan menganggap G17 sudah diterima.
 
