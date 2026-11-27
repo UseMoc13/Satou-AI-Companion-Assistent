@@ -5,6 +5,24 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.2.4.2 — Gesture Mapping dropdown ObjectDisposedException (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-2-4-2-popup-disposal-race-fix`. Owner G19.2.4.1 memverifikasi **730/0 C# smoke**, **729/729 Python offline**, .NET desktop build SUCCESS (warning CS0649 lama), Voice F9-ready. Namun screenshot & `%LOCALAPPDATA%\Satou\desktop-errors.log` mengonfirmasi `System.ObjectDisposedException: ToolStripDropDown` saat pilih opsi Gesture Mapping (`ModalMenuFilter`, `SettingsForm.CapriMappingPopupChoice.CommitSelected`, `ListBox.WmMouseUp`).
+
+Perbaikan: popup **tidak ditutup/dibuang langsung dari callback MouseUp/Closed**; close dan dispose dijadwalkan pada pesan UI berikutnya. Permintaan close berulang ditolak per popup; pembuangan saat Settings ditutup juga ditunda. Tidak mengubah mapping JSON, G15 F12/Stop, kamera, Mic/Voice, atau dropdown lain. Tambahan **4** smoke test, target **734 checks/0 failures** (belum diuji di Windows), Python **729/729**, .NET build sukses. Uji 20× pergantian pose/aksi, scroll, Escape/Enter, klik luar, dan tutup/buka Settings; tidak boleh ada dialog kesalahan UI.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-2-4-2-popup-disposal-race-fix
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m satou.control.gesture_qa_bundle_g9 --offline
+.\Start-Capri-Full.cmd
+```
+
+[QA lengkap G19.2.4.2](docs/C16_G19242_MAPPING_POPUP_DISPOSAL_RACE_QA_20261127.md).
+
 ## Capri G19.2.4.1 — Fix smoke CS0165 resumedPacket (Windows QA pending)
 
 **Branch:** `feature/c16-g19-2-4-1-smoke-resumedpacket-cs0165-fix` dari G19.2.4. Owner G19.2.4: desktop build PASS (CS0649 lama), Python **729/729 PASS**, Voice F9-ready, tetapi smoke gagal kompilasi pada `Program.cs(4325)`: `CS0165 resumedPacket`. Hotfix memanggil kedua parser secara terpisah sebelum `Verify` agar variabel `out` selalu terinisialisasi. Tidak mengubah runtime/gesture/camera/voice. Uji `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj` target **730 checks/0 failures** (belum terbukti); kemudian lanjutkan uji avatar/Settings beberapa menit dan log lifecycle bila masih hilang.
