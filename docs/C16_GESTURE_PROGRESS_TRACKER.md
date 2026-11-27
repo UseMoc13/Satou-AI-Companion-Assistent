@@ -2,9 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g22-1-bounded-foreground-navigation` (Foreground Forward/Backward XBUTTON scoped; G22.1 Windows QA PENDING; parent G21.5 owner-verified)
+**Branch implementasi aktif:** `feature/c16-g22-2-responsive-gesture-rate-clarity` (editable bounded rate counters and periods; G22.1/G22.2 Windows QA PENDING; G21.5 owner-verified)
 
 
+
+
+
+> **G22.2 OWNER REQUEST — RATE LIMIT BISA DI SETTING:** branch `feature/c16-g22-2-responsive-gesture-rate-clarity` from G22.1. Before-code backup commit `94901410773051e6a42271931cbb54d1c1969c2c` [backup](C16_G222_PREUPDATE_RATE_LIMIT_BACKUP_20261127.md), [G22.2 implementation / QA](C16_G222_CONFIGURABLE_RATE_LIMITS_QA_20261127.md). Fix **false action-rate warning**: one-shot pose after success no longer rechecks budget every video frame; actual capacity checked just before new OS Trigger/Hold injection. Live status differentiates READY / DONE / requires Open Palm 150ms / actual RATE wait Ns. Capri Gesture Control now saves **Click+Nav 6/12/20/30 actions per rolling 5/10(default)/15/30s (default count 12)**, **Drag 2/4(default)/6 starts per 30s**, **Scroll 50/100(default)/150 steps per 60s**. No unlimited/Off, all limits are bounded. Existing JSON missing fields migrates in memory; new 18-field typed local CLI with optional 20-field mapping suffix, legacy CLI preserved. F12/STOP, explicit G20.2 Mulai permission, active lease, physical takeover and button UP never disabled. **G22.2 Windows QA PENDING**: focused 19/19 target, curated G9 **975/975** target, desktop smoke **842/0** target, .NET build SUCCESS target, plus native mapped gesture Back/Forward, click, drag/scroll rate choices and release tests. G22.1 standalone 41/41, 956/956, 834/0 also **not yet owner verified**. G21.5 owner verified 18/18, 915/915, 824/0 stays baseline. Do not start G23 until G22.1+G22.2 verified.
 
 
 > **G21.5 OWNER WINDOWS CHECKPOINT (2026-11-27 log 112725):** focused **18/18 PASS**, curated G9 **915/915 PASS** (camera OFF, cursor_moves 0, cloud OFF), .NET desktop build SUCCESS (historical CS0649), smoke **824/0 PASS**, Capri Voice F9 ready. Owner "sepertinya sudah aman" and requests G22. Automated+startup verified; detailed native F12/Hold edge-case matrix not separately evidenced. [Permanent G21.5 acceptance checkpoint](C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md).
