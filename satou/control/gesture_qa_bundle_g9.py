@@ -50,6 +50,7 @@ OFFLINE_SUITES = (
     ("test_c16_g15_capri_gesture_settings.py", 24),
     ("test_c16_g171_cursor_scroll_audit.py", 11),
     ("test_c16_g172_startup_stop_lifecycle.py", 8),
+    ("test_c16_g173_dependency_import_diagnostics.py", 10),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
