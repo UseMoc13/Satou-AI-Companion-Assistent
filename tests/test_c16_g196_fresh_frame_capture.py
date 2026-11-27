@@ -161,6 +161,55 @@ class G196LatestFrameTests(unittest.TestCase):
         metrics.record(160, 5, 1, 11, dropped_frames=True)
         self.assertEqual(metrics.last_ms, 130)
 
+    def test_failed_async_reader_falls_back_only_before_gate_is_armed(self):
+        import test_c16_g14_three_gesture_desktop as fake
+        from satou.control.gesture_runtime_g14 import run_g14
+        from satou.control.gesture_tuning_g15 import GestureTuning
+
+        fixture = fake.G14MockRuntimeTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+
+        class FaultedReader:
+            attempts = 0
+            def __init__(self, camera):
+                self.camera = camera
+            def start(self):
+                FaultedReader.attempts += 1
+            def take(self, timeout_s=0.02):
+                return None
+            @property
+            def failed(self):
+                return True
+            def stop(self, timeout_s=.4):
+                return True
+            @property
+            def dropped(self):
+                return 0
+
+        class StopAfter:
+            def __init__(self):
+                self.calls = 0
+            def is_set(self):
+                self.calls += 1
+                return self.calls >= 60
+
+        with patch("satou.control.gesture_runtime_g14.sys.platform", "win32"), \
+             patch("satou.control.gesture_runtime_g14.GestureWindowsCursor",
+                   return_value=fixture.cursor), \
+             patch("satou.control.gesture_runtime_g14.LatestFrameCapture",
+                   FaultedReader):
+            result = run_g14(
+                control=fixture.owner, lease=fixture.lease, approved=True,
+                speed="balanced", tuning=GestureTuning(preview_enabled=False),
+                cv2_module=fixture.cv, mp_module=fixture.mp,
+                model_path=fixture.model, clock=time.monotonic,
+                stop_requested=StopAfter())
+        self.assertEqual(FaultedReader.attempts, 1)
+        self.assertGreater(fixture.cv.capture.reads, 0)
+        self.assertEqual(result.reason, "operator_stop")
+        self.assertTrue(fixture.cv.capture.released)
+
     def test_native_worker_mock_runtime_respects_stop_and_release(self):
         # Simulate the Windows choice with only mocked OpenCV, MediaPipe,
         # gesture cursor and model. NO actual OS input or webcam.
