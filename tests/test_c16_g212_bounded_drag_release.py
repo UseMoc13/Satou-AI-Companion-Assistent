@@ -54,6 +54,10 @@ class G212DragTests(unittest.TestCase):
     def arm(self, base=0):
         for ms in (base, base+100, base+200):
             self.step("open_palm", ms)
+        # A long fake camera gap intentionally clears neutral_since.
+        # Give the protected Open Palm a fresh 150ms re-arm dwell.
+        if not self.gate.ready:
+            self.step("open_palm", base+250)
         self.assertTrue(self.gate.ready)
 
     def pressed(self, base=0):
