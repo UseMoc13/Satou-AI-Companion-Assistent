@@ -59,8 +59,12 @@ class SessionBridgeTests(unittest.TestCase):
         self.assertIsNone(guard.handle(
             ManagedGestureLifecycle("exit", OTHER, R2)))
         self.assertEqual(guard.session_id, S)
+        # A rejected wrong-session event must not poison the request ID:
+        # the trusted parent may subsequently deliver the matching exit.
+        self.assertNotIn(R2, guard._used)
         self.assertEqual(guard.handle(
             ManagedGestureLifecycle("exit", S, R2)), "exit")
+        self.assertIn(R2, guard._used)
         self.assertIsNone(guard.session_id)
 
     def test_duplicate_start_and_exit_rejected(self):
