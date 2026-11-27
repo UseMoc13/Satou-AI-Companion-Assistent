@@ -4402,31 +4402,12 @@ internal sealed class SettingsForm : Form
             FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground
         };
         start.Click += (_, _) => {
-            // G20: only explicit human click reaches the modal. Merely
-            // opening Settings, Chat slash, or saving mapping NEVER starts
-            // camera or enables an input capability.
-            var next = Snapshot();
-            string profile = "Mapping G15 lama (jika profil belum ada)";
-            if (CapriGestureMappingPreferences.TryLoad(
-                    projectRoot, out var configured))
-                profile = "Gesture Mapping · " +
-                    configured.Poses.Count(p => p.Enabled) + " pose aktif";
-            else
-                profile = "Mapping tidak ditemukan/invalid; Start memvalidasi ulang";
-            using var dialog = new CapriGestureConsentDialog(next, profile, theme);
-            if (dialog.ShowDialog(this) != DialogResult.OK) {
-                feedback.Text = "Dibatalkan. Tidak ada sesi gesture baru yang dimulai.";
-                return;
-            }
-            if (!CapriGestureConsentPolicy.Exact(dialog.TypedConsent)) {
-                feedback.Text = "Izin tidak cocok; kamera tetap OFF.";
-                return;
-            }
-            if (!saveGesture!(next)) {
-                feedback.Text = "Gagal menyimpan; sesi tidak dimulai.";
-                return;
-            }
-            feedback.Text = startGesture!(next, dialog.TypedConsent);
+            // G20.1: same user-visible popup as local Chat "/" START.
+            // Settings Snapshot includes unsaved controls; persist ONLY
+            // after confirmed, case-exact per-session typed consent.
+            feedback.Text = CapriGestureStartFlow.PromptAndStart(
+                this, Snapshot(), projectRoot, theme,
+                saveGesture, startGesture!);
             statusLabel.Text = gestureStatus?.Invoke() ?? "Status tidak tersedia";
         };
         stop.Click += (_, _) => {
