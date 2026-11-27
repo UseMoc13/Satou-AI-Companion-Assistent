@@ -474,6 +474,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                         bounds, cursor, speed=speed,
                                         tuning=tuning,
                                         session_limit_ms=session_limit_ms))
+                                # Native Capri only: retain ownership of
+                                # the camera and session when external app
+                                # input races with the mapped gate's checks.
+                                gate.external_handoff_enabled = cross_app_enabled
                                 if tuning is not None:
                                     print("[C16-G15] input_armed", flush=True)
                                     if mapping is not None:
@@ -620,6 +624,18 @@ def run_g14(*, control, lease, approved: bool = False,
                                       + gate.live_rate_summary(ts),
                                       flush=True)
                                 last_rate_denial_report_ms = ts
+                            if decision.reason == "external_pointer_handoff":
+                                # Gate released its synthetic holds and
+                                # explicitly returned PAUSED, not STOPPED.
+                                # Wait for mouse release, then read new cursor
+                                # origin and the required neutral Open Palm.
+                                external_mouse_handoff = True
+                                neutral_rearm_after_handoff = True
+                                neutral_rearm_since = None
+                                if mic_edges is not None and mic_edges.abort() == "cancel":
+                                    print("[C16-G23MIC] cancel", flush=True)
+                                print("[C16-G23O] external_mouse_pause", flush=True)
+                                continue
                             if decision.state == "stopped":
                                 reason = decision.reason
                                 break
