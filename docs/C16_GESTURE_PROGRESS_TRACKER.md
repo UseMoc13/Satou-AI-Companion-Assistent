@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-2-4-2-popup-disposal-race-fix` (G19.2.4.2 fixes proven native mapping popup ObjectDisposedException; G19.2.4.1 build and smoke owner PASS; G17.8 preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes` (G19.2.5 Trigger/Hold independent draft checkboxes on owner-tested G19.2.4.2; G17.8 preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -28,6 +28,8 @@
 > **G19.2.4.1 hotfix (2026-11-27; owner Windows retest pending):** owner G19.2.4: main desktop build SUCCESS (old CS0649), Python curated **729/729 PASS**, Voice F9-ready. **Smoke FAILED TO COMPILE**, `Program.cs(4325,5) CS0165 resumedPacket`: out variable inside short-circuited `&&` may never be assigned. Branch `feature/c16-g19-2-4-1-smoke-resumedpacket-cs0165-fix` evaluates both parser calls separately and keeps the same four tests, so smoke target remains **730/0 UNVERIFIED**. No production runtime changes; avatar disappearance diagnosis still pending long-session Windows reproduction. [G19.2.4 QA](C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md).
 
 > **Owner G19.2.4.1 verified Windows:** Python curated **729/729 PASS**, desktop smoke **730/0 PASS**, main desktop build **SUCCESS** (old CS0649), Voice F9-ready. **Owner screenshot and local log confirm UI ObjectDisposedException:** native `System.Windows.Forms.ToolStripDropDown` disposed while WinForms `ToolStripManager.ModalMenuFilter` still handles it; second stack in `SettingsForm.CapriMappingPopupChoice.CommitSelected` on mouse up. **G19.2.4.2** defers popup Close/Dispose to next UI message, adds per-popup close gate (+4 pure smoke checks), expected **734/0**; native 20× choice/ESC/outside/Settings-close test still PENDING. [QA](C16_G19242_MAPPING_POPUP_DISPOSAL_RACE_QA_20261127.md).
+
+> **Owner G19.2.4.2 Windows PASS:** desktop .NET build SUCCESS (old CS0649 only), **734/0 smoke PASS**, Python curated **729/729 PASS**, Capri Voice F9-ready; owner says popup `sepertinya sudah aman`, not exhaustive native stability/F12 proof. **New G19.2.5** adds per-pose independent **Trigger** and **Hold** checkboxes (one or both) and mode-aware timing; enabled draft requires at least one mode, protected release immutable. Old v1 draft JSON omitting new flags still loads safe defaults without losing action/timing. New 9 smoke assertions → **743/0 target / Windows pending**, Python **729/729 target**, .NET build pending. All new pose mapping remains non-executing draft-only. [QA](C16_G1925_TRIGGER_HOLD_MODE_QA_20261127.md).
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -87,6 +89,16 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.2.5 Trigger / Hold independent per-pose draft toggles
+
+- **Owner G19.2.4.2 actual:** desktop build SUCCESS with old CS0649, smoke **734/0 PASS**, Python offline **729/729 PASS**, Voice F9-ready. Popup described by user as stable; no new ObjectDisposedException evidence.
+- **New branch:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes` from G19.2.4.2. Capri Gesture Mapping now has `Trigger` and `Hold` checkbox per pose; trigger-only, hold-only, both are valid. Enabled draft with neither is rejected, disabled draft may have neither. Protected open palm/neutral release remain locked. Mode preview updates and timing spinners follow selected modes.
+- **Schema compatibility:** adds init-only JSON bool properties (default Trigger ON, Hold OFF) without changing version 1, preserving old pose/action/timing fields when flags absent. Separate G15 active toggle JSON remains untouched; draft actions still never fed to dispatcher; no mic/camera/keyboard input.
+- **New tests:** 9 pure C# smoke checks (legacy JSON missing flags, persistence, safety, combinations) → **743/0 TARGET**; Python curated **729** unchanged; Windows compile/runtime QA PENDING. [G19.2.5 QA](C16_G1925_TRIGGER_HOLD_MODE_QA_20261127.md).
+- Preserve owner untracked backups. Native popup safety still merits check when new checkbox row is used.
+
+
 
 ### 2026-11-27 — G19.2.4.2 Mapping ToolStripDropDown disposed race confirmed
 
