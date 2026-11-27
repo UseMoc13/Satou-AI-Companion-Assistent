@@ -5,6 +5,28 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## C16-G22.2 — Rate Limit Adjustable (WINDOWS QA PENDING)
+
+**Latest working branch:** `feature/c16-g22-2-responsive-gesture-rate-clarity` · [backup sebelum perubahan](docs/C16_G222_PREUPDATE_RATE_LIMIT_BACKUP_20261127.md) · [QA dan handoff](docs/C16_G222_CONFIGURABLE_RATE_LIMITS_QA_20261127.md).
+
+Settings → Capri Avatar → **Gesture Control** sekarang mempunyai empat pengaturan rate limit: **6/12/20/30 klik+Forward/Backward per 5/10/15/30 detik** (default 12/10s), **2/4/6 Drag per 30s** (default 4), **50/100/150 Scroll per 60s** (default 100). Nilai bukan bebas tanpa batas, dan berlaku setelah **Simpan + Start sesi baru berizin**. Old JSON dimigrasikan *in memory* tanpa menghapus pengaturan lain.
+
+G22.2 juga memperbaiki false rate warning: setelah satu Trigger berhasil, mempertahankan pose menampilkan `DONE · OPEN PALM`, bukan mencoba kuota lagi. Menunggu Open Palm 150ms setelah berganti pose adalah **rearm**, bukan rate limit. F12/STOP, release Hold/Drag, 17 pose mapping, landmark cursor, serta izin kamera tetap aktif. Direct CLI lama mempertahankan 12/30s untuk kompatibilitas. G22.1 Forward/Backward juga ada, tetapi **G22.1 dan G22.2 belum diuji di Windows oleh owner**.
+
+**QA targets only (NOT PASS):** G22.2 focused 19/19, G9 curated 975/975, .NET smoke 842/0, main build SUCCESS. Last owner-verified baseline remains G21.5: 18/18, 915/915, 824/0 PASS and desktop build SUCCESS.
+
+```powershell
+git fetch origin
+git switch --track origin/feature/c16-g22-2-responsive-gesture-rate-clarity
+python -m unittest discover -s tests -p "test_c16_g222_rate_controls.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+---
+
 ## C16-G22.1 — Foreground Forward/Backward gesture navigation (WINDOWS QA PENDING)
 
 **Working branch:** `feature/c16-g22-1-bounded-foreground-navigation`. Baseline owner-approved G21.5 documented in [G21.5 Windows checkpoint](docs/C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md): **18/18 focused PASS**, **915/915 curated Python PASS**, **824/0 desktop smoke PASS**, .NET desktop build SUCCESS (historical CS0649), Capri F9 ready.
