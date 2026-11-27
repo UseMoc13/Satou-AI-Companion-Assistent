@@ -144,8 +144,10 @@ class G193cMappedRuntimeQuotaTests(unittest.TestCase):
         self.assertEqual(SCROLL_MAX_PER_SESSION, 100)
         for i in range(SCROLL_MAX_PER_SESSION):
             ts = 350 + i * 350
-            if i % 30 == 0:
-                # Simulates a fresh scroll pose after open-palm release.
+            if i % 8 == 0:
+                # A 3-second MaxHold is tighter than the 15-second
+                # global failsafe. Simulate fresh re-armed scroll bursts
+                # BEFORE that per-pose cap, without changing native limits.
                 self.gate.scroll_started_ms = ts
             self.assertEqual(
                 self.gate._scroll_once(rule, (.5, .5), ts), "up")
