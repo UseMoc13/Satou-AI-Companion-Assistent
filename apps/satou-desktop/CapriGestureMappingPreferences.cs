@@ -36,7 +36,7 @@ internal sealed record CapriGesturePoseMapping(
         TriggerMs is >= 20 and <= 1500 &&
         HoldStartMs is >= 20 and <= 1500 &&
         MaxHoldMs is >= 500 and <= 15000 &&
-        CooldownMs is >= 200 and <= 2000 &&
+        CooldownMs is >= 20 and <= 2000 &&
         RepeatMs is >= 150 and <= 2000 &&
         // An enabled draft must have at least one mode selected. When
         // disabled, both can be unchecked while the user is editing.
