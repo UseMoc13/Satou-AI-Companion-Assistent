@@ -5,6 +5,17 @@
 **Parent checkpoint:** `feature/c16-g17-8-1-qa-stability-checkpoint`  
 **Scope:** First **G19 UI/config foundation** for custom gestures, not G18 pose recognition or full gesture-action mappings. **Code and tests committed, Windows G19.1 QA pending.**
 
+## Owner actual G19.1 Windows results (2026-11-27) and successor fix
+
+The owner checked out `feature/c16-g19-1-deadzone-hand-visual` and ran:
+- Focused `test_c16_g191_deadzone_visual_contract.py`: **10/10 PASS**.
+- Curated `gesture_qa_bundle_g9 --offline`: **702/702 PASS**, camera OFF, cursor moves 0, cloud OFF.
+- `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`: **FAILED TO COMPILE**, WFO1000 `CapriGestureDeadzonePreview.cs(60,18)` property `DeadzonePercent`. No 697/697 smoke acceptance.
+- `dotnet build apps/satou-desktop/Satou.Desktop.csproj`: **FAILED** same WFO1000; existing CS0649 warning is unrelated.
+- No live visual Settings test or camera gesture test performed in this run. User's unrelated local untracked files/backups remain intact.
+
+**G19.1.1 corrective branch:** `feature/c16-g19-1-1-winforms-serialization-fix`. Add `[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]` to `DeadzonePercent` and a headless assertion preventing this attribute from being removed. This change does **not** adjust deadzone geometry, saved settings, camera or G17.8 startup. **Expected** Windows smoke target becomes **698** (previous 697 + 1); .NET build success and visual acceptance **PENDING**, not yet observed. Follow [G19.1.1 WFO1000 QA](C16_G1911_WFO1000_WINFORMS_FIX_QA_20261127.md) and [progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
 ## Owner Windows baseline (newly accepted evidence)
 
 The owner checked out `feature/c16-g17-8-1-qa-stability-checkpoint` and ran:
