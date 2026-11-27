@@ -176,7 +176,7 @@ required after this successful run.
 
 ### Next required acceptance (real devices)
 
-Run `python main.py --voice --avatar` in the owner Windows session.
+Run `.\Start-Capri-Full.cmd` from the repository root in the owner Windows session. This is the verified full-Capri launcher: it builds the desktop then runs `python main.py --voice --avatar --character capri`. The shorter `python main.py --voice --avatar` does not explicitly select Capri.
 Verify manual F9 and the Capri mic button before enabling any gesture
 mic preference. In Capri Settings -> Gesture Control, choose an unused
 finger pose, save Hold-to-Talk ON and grant the second microphone
