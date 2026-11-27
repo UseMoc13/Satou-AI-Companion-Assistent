@@ -4407,6 +4407,20 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Landmark penggerak cursor",
             "Satu titik untuk seluruh pose. Scroll tetap memakai telapak; " +
             "simpan dan Start ulang untuk menerapkan.", cursorAnchor, 92));
+        // G22.2: bounded click/nav rolling window. The count stays 12;
+        // a shorter window refills sooner, never grants unlimited input.
+        var actionRateWindows = CapriGesturePreferences.ActionRateWindowChoices;
+        var rateWindow = MakeChoice(new[] {
+            "10 detik · responsif (default)",
+            "15 detik · seimbang",
+            "30 detik · konservatif"
+        }, Math.Max(0, Array.IndexOf(
+            actionRateWindows, current.ActionRateWindowSeconds)));
+        panel.Controls.Add(SettingRow("Periode batas klik / navigasi",
+            "Maks. 12 aksi per periode terpilih. Tidak bisa OFF. " +
+            "Drag tetap 4/30 detik, scroll 100/60 detik. " +
+            "Open Palm 150ms tetap wajib sebelum aksi berikutnya.",
+            rateWindow, 110));
         var smooth = MakeChoice(new[] { "Smooth", "Balanced", "Responsive" },
             current.Smoothing == "smooth" ? 0 :
             current.Smoothing == "responsive" ? 2 : 1);
@@ -4492,6 +4506,8 @@ internal sealed class SettingsForm : Form
             CursorSensitivity = (int)gain.Value,
             CursorLandmark = cursorLandmarks[Math.Clamp(
                 cursorAnchor.SelectedIndex, 0, cursorLandmarks.Length - 1)],
+            ActionRateWindowSeconds = actionRateWindows[Math.Clamp(
+                rateWindow.SelectedIndex, 0, actionRateWindows.Length - 1)],
             Smoothing = smooth.SelectedIndex switch {
                 0 => "smooth", 2 => "responsive", _ => "balanced"
             },
