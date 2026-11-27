@@ -1,4 +1,5 @@
 using System;
+using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Globalization;
@@ -57,6 +58,9 @@ internal sealed class CapriGestureDeadzonePreview : Control
 {
     private int percent = CapriGestureDeadzoneGeometry.DefaultPercent;
 
+    // Set at runtime by the Capri Night City Settings spinner. Never
+    // serialize this local visual state into WinForms designer code.
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal int DeadzonePercent
     {
         get => percent;
