@@ -124,7 +124,7 @@ internal sealed class CapriGestureConsentDialog : Form
             BackColor = theme.Accent, ForeColor = theme.Background
         };
         var cancel = new Button {
-            Text = "BATAL · KAMERA OFF", Width = 170, Height = 38,
+            Text = "BATAL · TANPA START", Width = 170, Height = 38,
             FlatStyle = FlatStyle.Flat,
             BackColor = theme.Surface, ForeColor = theme.Foreground,
             DialogResult = DialogResult.Cancel
