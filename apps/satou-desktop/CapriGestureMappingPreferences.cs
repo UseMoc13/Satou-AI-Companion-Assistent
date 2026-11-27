@@ -47,7 +47,7 @@ internal sealed record CapriGesturePoseMapping(
          (TriggerEnabled && !HoldEnabled && !MoveCursor)) &&
         // Mic uses Hold-only and cannot simultaneously move cursor,
         // click, drag or scroll. Saving does NOT authorize mic permission.
-        (ActionId != "capri_mic_hold" ||
+        (!Enabled || ActionId != "capri_mic_hold" ||
          (!MoveCursor && !TriggerEnabled && HoldEnabled &&
           PoseId is not ("neutral_none" or "open_palm" or "cursor_only"))) &&
         // Scroll must never implicitly move a cursor, even in a future
