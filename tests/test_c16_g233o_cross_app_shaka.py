@@ -8,6 +8,9 @@ from satou.control.gesture_mic_pose_match_g233n import (
 )
 from satou.control.gesture_pointer_mapping_g6_2 import ScreenRect
 from satou.control.gesture_three_modes_g14 import ThreeGestureGate
+from satou.control.gesture_mapping_gate_g193 import MappedGestureGate
+from satou.control.gesture_tuning_g15 import GestureTuning
+from test_c16_g193_mapping_runtime_optin import profile
 from test_c16_g14_three_gesture_desktop import TestCursor
 
 
@@ -77,6 +80,33 @@ class CrossAppHandoffTests(unittest.TestCase):
         cursor.held = True
         cursor.fail_release = True
         self.assertFalse(gate.resume_after_external_pointer(1000))
+
+    def test_mapped_handoff_requires_neutral_not_immediate_click(self):
+        cursor = TestCursor(initial=(500, 400))
+        gate = MappedGestureGate(cursor.bounds(), cursor, speed="balanced",
+                                tuning=GestureTuning(), mapping=profile(
+                                    shaka={"Enabled": True,
+                                           "ActionId": "left_click",
+                                           "TriggerEnabled": True,
+                                           "HoldEnabled": False}))
+        gate.ready = True
+        gate.pose_authorized = True
+        gate._trigger_fired = True
+        cursor.xy = (1200, 600)
+        self.assertTrue(gate.resume_after_external_pointer(800))
+        self.assertEqual(gate.expected, (1200, 600))
+        self.assertFalse(gate.ready)
+        self.assertFalse(gate.pose_authorized)
+        self.assertFalse(gate._trigger_fired)
+        self.assertEqual(gate.pose, "neutral_none")
+
+    def test_mapped_rearm_denied_while_f12_is_down(self):
+        cursor = TestCursor(initial=(500, 400))
+        gate = MappedGestureGate(cursor.bounds(), cursor, speed="balanced",
+                                tuning=GestureTuning(), mapping=profile())
+        cursor.f12 = True
+        self.assertFalse(gate.resume_after_external_pointer(300))
+        self.assertEqual(gate.expected, (500, 400))
 
     def test_strong_shaka_outward_thumb_rescues_false_label(self):
         self.assertTrue(strong_shaka_thumb_geometry(
