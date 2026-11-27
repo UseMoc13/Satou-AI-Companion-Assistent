@@ -634,7 +634,7 @@ class ThreeGestureGate:
                 if scroll_reason in ("up", "down", "left", "right"):
                     return self._result("scrolling", "scroll_" + scroll_reason)
                 if scroll_reason is not None:
-                    return self._halt(scroll_reason)
+                    return self._cursor_output_failure(scroll_reason)
                 return self._result("scrolling", "scroll_idle")
 
             problem = self._move(pt, timestamp_ms)
@@ -664,7 +664,7 @@ class ThreeGestureGate:
             method = "press_left" if side == "LEFT" else "press_right"
             problem = self._checked_action(method)
             if problem:
-                return self._halt(problem)
+                return self._cursor_output_failure(problem)
             self.hold_button = side
             self.hold_since = timestamp_ms
             self.drag_held = side == "LEFT"
