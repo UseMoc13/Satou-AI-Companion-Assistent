@@ -4298,7 +4298,9 @@ internal sealed class SettingsForm : Form
                 action.Enabled = !protectedRelease &&
                     selectedId != "cursor_only";
                 enabled.Enabled = !protectedRelease;
-                cursor.Enabled = !protectedRelease;
+                cursor.Enabled = !protectedRelease &&
+                    row.ActionId is not
+                        ("scroll_universal" or "scroll_up" or "scroll_down");
                 preview.Text = protectedRelease
                     ? "DILINDUNGI · pose ini selalu release / freeze"
                     : "DRAFT · belum memengaruhi kontrol Windows maupun Mic";
@@ -4308,6 +4310,16 @@ internal sealed class SettingsForm : Form
         pose.SelectedIndexChanged += (_, _) => {
             Capture();
             ShowSelected();
+        };
+        action.SelectedIndexChanged += (_, _) => {
+            if (loading || selectedId == null) return;
+            var chosen = CapriGestureMappingPreferences.ActionIds[
+                Math.Max(0, action.SelectedIndex)];
+            bool scrollAction = chosen is
+                ("scroll_universal" or "scroll_up" or "scroll_down");
+            if (scrollAction) cursor.Checked = false;
+            cursor.Enabled = !scrollAction &&
+                selectedId is not ("neutral_none" or "open_palm");
         };
         ShowSelected();
 
