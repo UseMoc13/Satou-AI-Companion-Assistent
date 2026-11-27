@@ -27,6 +27,19 @@ def main(argv: list[str] | None = None, *, importer=None) -> int:
         return 2
     load = importlib.import_module if importer is None else importer
     _stage("begin")
+    # Exercise the SAME redirected stdin handshake as the real Capri Start,
+    # but require an unrelated fixed DOCTOR token that cannot grant any
+    # camera, input or tool capability.
+    _stage("awaiting_probe")
+    try:
+        answer = input()
+    except (EOFError, KeyboardInterrupt):
+        _stage("probe_denied")
+        return 1
+    if answer != "AUDIT STARTUP G176":
+        _stage("probe_denied")
+        return 1
+    _stage("probe_ack")
     try:
         with open(os.devnull, "w", encoding="utf-8") as sink:
             _stage("runtime_loading")
