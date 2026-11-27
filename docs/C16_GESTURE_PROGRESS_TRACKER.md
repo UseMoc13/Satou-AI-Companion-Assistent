@@ -2,19 +2,19 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g17-6-managed-startup-audit` (G17.6; parent G17.5, G16 baseline dilindungi)  
+**Branch implementasi aktif:** `feature/c16-g17-7-g15-thread-lock-isolation` (G17.7; parent G17.6; G16 baseline dilindungi)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> Bukti Windows terbaru: **G17.5 OFFLINE OWNER PASS** 9/9 focused, 664/664 curated, 671 smoke, actual standalone model `result=ready; last_stage=landmarker_closed`. Namun screenshot nyata Capri masih `STARTING · Mengimpor OpenCV (cv2) · 89s` (angka 89s dihitung sejak proses mulai, **bukan** durasi CV2). Native camera/gesture masih **BLOCKED**. **G17.6 managed WinForms launch doctor + Night City button** telah diimplementasikan di branch baru, target 10/674/682, **Windows QA PENDING**. G18–G25 masih roadmap.
+> **Bukti OWNER G17.6:** 10/10 focused, 674/674 gesture offline, 682/682 smoke, .NET build PASS (CS0649 lama). **Diagnosis nyata di Capri saat Voice aktif:** `OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`. Ini membuktikan jalur parent WinForms/stdio/import/model tanpa camera, **bukan real G15 Start**. **G17.7** mengisolasi dua perbedaan terakhir (thread Stop dan kunci input G15), source committed; QA Windows **PENDING**. Native G17 tetap BLOCKED; roadmap G18–G25 belum dimulai.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Cursor/scroll, startup, managed-child audit** | Selesai | G17.1 cursor/scroll; G17.2 Stop stages; G17.3–G17.5 offline probes; **G17.6 no-camera doctor launched by real Capri WinForms with stdin/stdout parity, fixed stages and environment presence mask** | **G17.5 owner actual:** 9/9, 664/664, 671/671 smoke PASS; offline HandLandmarker `ready; landmarker_closed`. **G17.6 target:** 10 focused, 674 curated, 682 smoke, .NET build; **PENDING Windows** | **BLOCKED:** G17.5 screenshot stays `Mengimpor OpenCV (cv2) · 89s` under full Capri; no camera/ACTIVE/cursor/scroll acceptance | `feature/c16-g17-6-managed-startup-audit` / `C16_G176_FULL_GESTURE_STARTUP_AUDIT_20261127.md` |
+| **G17 — Cursor/scroll, startup, differential G15** | Selesai | G17.1 cursor/scroll; G17.2 startup+Stop; G17.3–5 dependency/landmarker; G17.6 managed-Voice WinForms no-camera PASS; **G17.7 isolates STOP listener / input lock / combined G15** (code committed) | **G17.6 OWNER:** 10/10, 674/674, 682/682 smoke, .NET build PASS; managed diagnosis `ready; landmarker_closed; env_flags=00000000`. **G17.7 TARGET:** 11 focused, 685 offline, 690 smoke, build; Windows PENDING | **BLOCKED:** no G15 Camera ON/ACTIVE/cursor/scroll acceptance; G17.5 historical 89s `importing_opencv`, G17.6 only no-camera success | `feature/c16-g17-7-g15-thread-lock-isolation` / `C16_G177_G15_STOP_THREAD_LOCK_ISOLATION_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
@@ -189,17 +189,36 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **Next:** [G17.6 full audit](C16_G176_FULL_GESTURE_STARTUP_AUDIT_20261127.md): run tests; launch full Capri Voice, leave Gesture OFF, press **DIAGNOSA STARTUP · TANPA KAMERA** once, report `OFF · DIAG <result> | last_stage=<phase> | env_flags=<8-bit-or-unknown> | camera=OFF`. If doctor times out, investigate parent env/stdio/voice interaction. If doctor is ready but Start fails, focus on G15 stop listener, lock/timing and true camera stage. **Do not claim native acceptance yet.**
 - **Checkpoint:** NONE; G18–G25 remain planned.
 
+### 2026-11-27 — G17.6 owner Windows PASS; actual managed child diagnostic READY
+
+- **Owner branch:** `feature/c16-g17-6-managed-startup-audit` fetched/tracked successfully. Original unrelated untracked files kept.
+- **Focused:** **10/10 PASS** `test_c16_g176_launch_parity.py`.
+- **Curated gesture:** **674/674 PASS**, with `camera=OFF`, `cursor_moves=0`, `cloud=OFF`.
+- **WinForms smoke:** **682 checks / 0 failures PASS**. `dotnet build` PASS; preexisting `SettingsForm.receiveFacts` CS0649 warning.
+- **Managed Capri Night City UI with Voice ready:** **`OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`**. This confirms G176 no-camera doctor launched from WinForms by the Python-managed voice context, with correct interpreter, pipes, model and imports. The eight environment flags were **absent**; no values checked and no secrets sent.
+- **Voice:** launcher reaches F9 ready; provider still reports `model=gemma3:4b` (separate issue). User terminated voice normally; no real G15 START or camera ACTIVE documented in this run.
+- **Acceptance:** G17.6 offline+managed diagnostic **PASS**. **Native G15 gesture still BLOCKED**; no accepted native checkpoint.
+
+### 2026-11-27 — G17.7 no-camera G15-only STOP listener/lock differential (CODE COMMITTED, WINDOWS PENDING)
+
+- **Branch:** `feature/c16-g17-7-g15-thread-lock-isolation` from G17.6; G16 Night City/Mic/Chat and G17.1–G17.6 retained.
+- **Source gap identified:** Real G15 starts a background redirected-stdin STOP listener, acquires cooperative desktop input byte-lock, then a pure ExclusiveControl lease before model and imports. G176 doctor didn't exercise these. Their causal responsibility is **not yet known**.
+- **Implemented:** `gesture_g15_isolation_g177.py` handles fixed harmless `AUDIT G15 G177` token (G15 consent does NOT authorize this), with no camera, cursor, mic, cloud. `CapriGestureG15Doctor.cs` launches `stop_listener`, `input_lock`, `both` **sequential isolated children from actual WinForms**, 45s cap **per child**, stops at first failure, exact phase/result only, safe Kill **only for no-camera child**. Second Night City button `DIAGNOSA G15 · TANPA KAMERA`, managed by same Start/Stop interlock. G15 real process continues cooperative Stop/F12, no forced kill. Input lock temporarily taken during probe but no mouse activity performed.
+- **Targets NOT yet owner-run:** **11** new fake-only cases, **685** curated offline, **690** desktop smoke, .NET build. No claim PASS.
+- **Next:** [G17.7 QA](C16_G177_G15_STOP_THREAD_LOCK_ISOLATION_QA_20261127.md). Run automated tests and then only the **DIAGNOSA G15 · TANPA KAMERA** button with Voice F9 ready, without clicking START GESTURE. Return `OFF · G15-DIAG <result> | profile=<...> | last_stage=<...> | camera=OFF`.
+- **Checkpoint:** NONE; G17 native still blocked. Don't start G18–G25.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-6-managed-startup-audit
+git switch --track origin/feature/c16-g17-7-g15-thread-lock-isolation
 # If a local tracking branch exists:
-# git switch feature/c16-g17-6-managed-startup-audit
+# git switch feature/c16-g17-7-g15-thread-lock-isolation
 
 # No camera/desktop input:
-python -m unittest discover -s tests -p "test_c16_g176_launch_parity.py" -v
+python -m unittest discover -s tests -p "test_c16_g177_g15_isolation.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
