@@ -85,17 +85,33 @@ internal sealed record CapriGestureMappingPreferences(
              (row.ActionId != "drag" ||
               (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor))));
 
-    internal static readonly string[] PoseIds = {
+    // G21.3: ID order is STABLE, preserving all older v1 saved pose names
+    // and index positions. Four new patterns are appended, never inserted
+    // among the original 13 rows.
+    internal static readonly string[] LegacyPoseIds = {
         "neutral_none", "open_palm", "fist", "thumb_index",
         "peace", "index_only", "thumb_only", "ring_only",
         "shaka", "ok", "horns", "ily", "cursor_only"
     };
+    internal static readonly string[] AddedPoseIds = {
+        "middle_only", "pinky_only", "thumb_index_middle",
+        "index_middle_ring"
+    };
+    internal static readonly string[] PoseIds =
+        LegacyPoseIds.Concat(AddedPoseIds).ToArray();
 
+    // Emoji are DISPLAY LABELS ONLY: never persist an emoji/name as a
+    // PoseId or send display text to Python's runtime action dispatcher.
+    // The four newer combinations have no exact single Unicode emoji;
+    // the names spell out the precise finger arrangement.
     internal static readonly string[] PoseNames = {
-        "Tidak terdeteksi · lepas", "Telapak terbuka · lepas",
-        "Kepalan", "Jempol + telunjuk", "Peace",
-        "Telunjuk", "Jempol", "Jari manis",
-        "Shaka", "OK", "Horns", "I Love You", "Cursor saja"
+        "❔ Tidak terdeteksi · lepas", "🖐️ Telapak terbuka · lepas",
+        "✊ Kepalan", "🤏 Jempol + telunjuk", "✌️ Peace",
+        "☝️ Telunjuk", "👍 Jempol", "🖐️ Jari manis",
+        "🤙 Shaka", "👌 OK", "🤘 Horns", "🤟 I Love You",
+        "🖱️ Cursor saja", "🖕 Jari tengah", "🖐️ Jari kelingking",
+        "3️⃣ Jempol + telunjuk + tengah",
+        "3️⃣ Telunjuk + tengah + manis"
     };
 
     internal static readonly string[] ActionIds = {
@@ -179,6 +195,30 @@ internal sealed record CapriGestureMappingPreferences(
     internal static CapriGestureMappingPreferences Load(string? root) =>
         TryLoad(root, out var loaded) ? loaded : Default;
 
+    // G21.3: accept only the EXACT complete old v1 13-pose catalogue.
+    // Append four explicitly disabled rows in memory. Never overwrite the
+    // owner's file on Load/Start; Save remains a separate human action.
+    // Partial/truncated/untrusted row sets still fail closed.
+    private static CapriGestureMappingPreferences? UpgradeLegacy(
+        CapriGestureMappingPreferences candidate)
+    {
+        if (candidate.Valid) return candidate;
+        if (candidate.SchemaVersion != CurrentVersion ||
+            candidate.Poses is null ||
+            candidate.Poses.Count != LegacyPoseIds.Length ||
+            candidate.Poses.Any(p => p is null || !p.Valid))
+            return null;
+        var existing = new HashSet<string>(
+            candidate.Poses.Select(p => p.PoseId), StringComparer.Ordinal);
+        if (!existing.SetEquals(LegacyPoseIds))
+            return null;
+        var expanded = new List<CapriGesturePoseMapping>(candidate.Poses);
+        expanded.AddRange(AddedPoseIds.Select(
+            id => new CapriGesturePoseMapping(id)));
+        var upgraded = candidate with { Poses = expanded };
+        return upgraded.Valid ? upgraded : null;
+    }
+
     // Startup must distinguish a missing optional draft (legacy G15)
     // from a malformed/existing profile (BLOCK before camera). Load() keeps
     // safe UI defaults; TryLoad() exposes the fail-closed result.
@@ -201,8 +241,10 @@ internal sealed record CapriGestureMappingPreferences(
                 return false;
             var candidate =
                 JsonSerializer.Deserialize<CapriGestureMappingPreferences>(raw);
-            if (candidate?.Valid != true) return false;
-            profile = candidate;
+            if (candidate is null) return false;
+            var upgraded = UpgradeLegacy(candidate);
+            if (upgraded is null) return false;
+            profile = upgraded;
             return true;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
