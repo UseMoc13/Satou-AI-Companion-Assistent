@@ -23,6 +23,7 @@ internal sealed class CapriGestureProcess
     private Process? current;
     private string status = "OFF · Kamera mati";
     private bool stopSent;
+    private bool mappingSession;
     private long startedAtTicks;
     private long stageStartedAtTicks;
     private bool diagnosisRunning;
@@ -93,6 +94,22 @@ internal sealed class CapriGestureProcess
             return "Pengaturan gesture tidak valid.";
         if (!TrustedPython(root))
             return "Python gesture lokal atau repo tidak ditemukan. Periksa workspace/.venv-gesture.";
+
+        // Freeze one trusted local mapping snapshot BEFORE process spawn.
+        // The mapped profile is never reloaded mid-Hold and its JSON is
+        // never interpreted as shell commands or as a permission grant.
+        string? mappedSnapshot = null;
+        var mapping = CapriGestureMappingPreferences.Load(root);
+        if (mapping.RuntimeEnabled)
+        {
+            if (!mapping.RuntimeSupported)
+                return "Mapping G19 belum bisa aktif: nonaktifkan aksi " +
+                       "di luar mouse/scroll atau perbaiki profil.";
+            string json = System.Text.Json.JsonSerializer.Serialize(mapping);
+            if (Encoding.UTF8.GetByteCount(json) > 16384)
+                return "Mapping G19 terlalu besar; kamera tetap OFF.";
+            mappedSnapshot = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
+        }
         lock (sync)
         {
             if (current != null || diagnosisRunning)
@@ -129,6 +146,11 @@ internal sealed class CapriGestureProcess
                     System.Globalization.CultureInfo.InvariantCulture));
                 psi.ArgumentList.Add(preferences.ThumbDeadzoneHeightPercent.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
+                if (mappedSnapshot != null)
+                {
+                    psi.ArgumentList.Add("--mapping-g193");
+                    psi.ArgumentList.Add(mappedSnapshot);
+                }
                 process = new Process { StartInfo = psi };
                 if (!process.Start())
                 {
@@ -136,6 +158,7 @@ internal sealed class CapriGestureProcess
                     return "Proses gesture tidak bisa dijalankan.";
                 }
                 current = process;
+                mappingSession = mappedSnapshot != null;
                 stopSent = false;
                 startedAtTicks = Stopwatch.GetTimestamp();
                 stageStartedAtTicks = startedAtTicks;
@@ -147,7 +170,10 @@ internal sealed class CapriGestureProcess
                 // It is NOT an auto-grant or a stored permission.
                 running.StandardInput.WriteLine(typedConsent);
                 running.StandardInput.Flush();
-                return "Permintaan gesture dikirim; lihat tahapan STARTING. F12 / Stop selalu tersedia.";
+                return (mappingSession
+                    ? "Mapping G19.3 mouse/scroll aktif untuk SESI INI; "
+                    : "Mapping G15 lama aktif untuk SESI INI; ") +
+                    "STARTING. F12 / Stop tetap tersedia.";
             }
             catch (Exception e) when (e is Win32Exception or IOException
                                        or InvalidOperationException or
@@ -314,7 +340,9 @@ internal sealed class CapriGestureProcess
                             status = line.EndsWith("camera_active",
                                 StringComparison.Ordinal)
                                 ? "CAMERA ON · Menunggu stabilisasi"
-                                : "ACTIVE · Gesture kontrol siap (F12 / STOP)";
+                                : mappingSession
+                                    ? "ACTIVE · MAPPING G19.3 mouse/scroll (F12 / STOP)"
+                                    : "ACTIVE · Gesture G15 siap (F12 / STOP)";
                     continue;
                 }
                 // Decode only a fixed numeric diagnostic grammar. The
@@ -358,6 +386,7 @@ internal sealed class CapriGestureProcess
                             " · stop_at=" + lastPhase : "");
                     current = null;
                     stopSent = false;
+                    mappingSession = false;
                 }
             }
             process.Dispose();
