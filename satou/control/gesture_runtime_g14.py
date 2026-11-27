@@ -341,18 +341,21 @@ def run_g14(*, control, lease, approved: bool = False,
                         # Minimized OpenCV windows are UI only. Gesture
                         # detection/input never depend on preview visibility.
                         # On Windows, IsIconic checks only our owned title.
+                        paint_due = preview_pacer.should_draw(
+                            ts, minimized=preview_minimized)
                         if (preview_enabled and window_created and
-                                preview_pacer.should_probe(ts)):
+                                (paint_due or preview_pacer.should_probe(ts))):
                             preview_minimized = preview_is_minimized(WINDOW_TITLE)
                             if (not preview_minimized and
                                     hasattr(cv2, "getWindowProperty") and
                                     cv2.getWindowProperty(
                                         WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1):
+                                # Check BEFORE the next imshow: never
+                                # accidentally recreate a closed window.
                                 reason = "window_closed"
                                 break
                         ui_start = time.perf_counter()
-                        if preview_pacer.should_draw(
-                                ts, minimized=preview_minimized):
+                        if paint_due and not preview_minimized:
                             if gate is not None:
                                 skeleton.draw(cv2, flipped, hands, pattern)
                                 if hand is not None:
