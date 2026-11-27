@@ -4437,11 +4437,27 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("POSE → ACTION // DRAFT G19 · BELUM AKTIF", 38, true));
         panel.Controls.Add(TextLine(
-            "Profil mapping disimpan TERPISAH di workspace/avatar/ " +
-            "capri-gesture-mapping-v1.json. Belum dibaca oleh G15 runtime. " +
-            "Tidak ada tombol untuk mencoba aksi Windows dari editor ini.", 91));
+            "Profil G19 disimpan di workspace/avatar/ " +
+            "capri-gesture-mapping-v1.json. Secara default DRAFT/OFF. " +
+            "Bila diaktifkan, mouse/scroll baru berlaku pada sesi " +
+            "GESTURE BERIKUTNYA setelah izin G15 diketik. " +
+            "Keyboard, Mic, navigasi dan klik tengah belum didukung.", 116));
 
         var draft = CapriGestureMappingPreferences.Load(projectRoot);
+        var runtimeOptIn = new CheckBox {
+            Text = "Gunakan mapping G19.3 saat START gesture berikutnya",
+            Checked = draft.RuntimeEnabled,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Runtime mapping · opt-in",
+            "Default OFF. Membutuhkan Simpan lalu izin ketik G15 dan Start. " +
+            "Tidak bisa mengubah sesi yang sedang berlangsung.",
+            runtimeOptIn, 100));
+        panel.Controls.Add(TextLine(
+            "G19.3 saat ini: cursor, pause, klik kiri/kanan, " +
+            "hold kiri/kanan dan scroll. Aksi lain boleh disimpan " +
+            "sebagai draft jika Runtime mapping OFF; jika ON harus " +
+            "nonaktifkan baris aksi yang belum didukung.", 105));
         var rows = draft.Poses.ToDictionary(row => row.PoseId,
             StringComparer.Ordinal);
         var pose = MakeMappingChoice(CapriGestureMappingPreferences.PoseNames, 0);
@@ -4628,24 +4644,36 @@ internal sealed class SettingsForm : Form
                 var profile = new CapriGestureMappingPreferences(
                     CapriGestureMappingPreferences.CurrentVersion,
                     CapriGestureMappingPreferences.PoseIds
-                        .Select(id => rows[id]).ToList());
+                        .Select(id => rows[id]).ToList()) {
+                        RuntimeEnabled = runtimeOptIn.Checked
+                    };
                 var missingMode = profile.Poses.FirstOrDefault(row =>
                     row.Enabled && !row.TriggerEnabled && !row.HoldEnabled);
                 draftFeedback.Text = missingMode != null
                     ? "Gagal: pose " + missingMode.PoseId +
                       " aktif tetapi Trigger dan Hold sama-sama kosong. " +
                       "Centang salah satu atau keduanya."
-                    : CapriGestureMappingPreferences.Save(projectRoot, profile)
-                        ? "Draft Trigger/Hold tersimpan lokal. Belum " +
-                          "mengaktifkan kamera, klik, scroll, Mic, atau keyboard."
-                        : "Draft tidak valid atau penyimpanan ditolak; " +
-                          "tidak ada aksi desktop dijalankan.";
+                    : runtimeOptIn.Checked && !profile.RuntimeSupported
+                        ? "Mapping G19.3 BELUM AKTIF: ada pose Enabled " +
+                          "dengan aksi tidak didukung. Pilih mouse/scroll, " +
+                          "atau matikan Enabled pada aksi draft tersebut."
+                        : CapriGestureMappingPreferences.Save(projectRoot, profile)
+                            ? runtimeOptIn.Checked
+                                ? "Mapping G19.3 tersimpan AKTIF untuk sesi " +
+                                  "GESTURE BERIKUTNYA; tekan Stop/F12 dulu " +
+                                  "jika sesi lama masih berjalan, lalu " +
+                                  "ketik izin G15 dan tekan Start. " +
+                                  "Tidak ada kamera/aksi dibuka saat Simpan."
+                                : "Draft Trigger/Hold tersimpan; runtime OFF. " +
+                                  "Tidak ada aksi Windows/Mic dijalankan."
+                            : "Profil tidak valid / simpan ditolak; " +
+                              "sesi aktif tidak berubah.";
             }));
         panel.Controls.Add(draftFeedback);
         panel.Controls.Add(TextLine(
-            "G20: izin manual per sesi & popup Night City. " +
-            "G21: integrasi dispatcher mouse/scroll setelah acceptance. " +
-            "F12/STOP tetap diperlukan sebelum mapping baru boleh aktif.", 85));
+            "G19.3a: integrasi mouse/scroll terbatas dan opt-in. " +
+            "Keyboard/Mic/forward/backward masih DRAFT. " +
+            "Hanya sesi baru yang memakai snapshot; F12/STOP selalu tersedia.", 90));
         return page;
     }
 
