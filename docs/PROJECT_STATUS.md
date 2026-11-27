@@ -1,3 +1,13 @@
+## C16-G20.1 — Shared popup / direct slash Start correction (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active branch:** `feature/c16-g20-1-shared-consent-popup-slash-start-fix` from G20. [G20.1 QA](C16_G201_SHARED_POPUP_SLASH_START_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G20 Windows evidence (20261127-090458):** G20 focused Python **8/8 PASS**, legacy G15 **24/24 PASS**, G9 curated offline **822/822 PASS** (`camera=OFF; cursor_moves=0; cloud=OFF`), .NET desktop build SUCCESS with pre-existing `CS0649 SettingsForm.receiveFacts`. **Desktop smoke FAILED** at the third G20 summary assertion: expected case-sensitive `Mouse Windows`, but actual `CapriGestureConsentPolicy.SessionSummary` text used `mouse Windows`. Hence **778/0 was not achieved**. Capri Full launched Voice F9-ready; this is not native gesture/popup acceptance. Owner clarifies Settings dropdowns are fine; Start popup absent/hidden in native use and Chat `/` should start through the same popup instead of opening Settings.
+
+**G20.1 code (Windows QA pending):** Fix summary text `Mouse Windows`, share `CapriGestureStartFlow.PromptAndStart` and fail-closed `TryApprovedStart` between Settings START and Chat `/` **Start Gesture**. Both show the same short-lived topmost Night City modal and require exact manually typed `Mulai Gesture`; Settings respects current editor Snapshot and saves only AFTER approval, Chat uses saved preferences without rewriting and NEVER opens Settings. Cancel/invalid phrase/failed save cannot call Start; process is still separately gated by Python G20 exact approval. Existing dropdowns untouched. Six new C# smoke assertions → **784/0 target**, parent **822/822 Python** unchanged; **Windows retest pending**. Next G21 only after popup visibility and native F12/Stop/release are accepted.
+
+---
+
 ## C16-G20 — Night City consent, local slash and dropdown stability (2026-11-27; Windows QA PENDING)
 
 **Active branch:** `feature/c16-g20-local-consent-slash-dropdown-stability`, based on owner-verified automated G19.6. [G20 QA](C16_G20_LOCAL_CONSENT_SLASH_DROPDOWN_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
