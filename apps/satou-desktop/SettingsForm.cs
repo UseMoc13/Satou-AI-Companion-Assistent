@@ -5042,7 +5042,9 @@ internal sealed class SettingsForm : Form
                     ? "Gagal: pose " + missingMode.PoseId +
                       " aktif tetapi Trigger dan Hold sama-sama kosong. " +
                       "Centang salah satu atau keduanya."
-                    : !profile.RuntimeSupported
+                    : !profile.RuntimeSupportedForMic(
+                        profile.Poses.FirstOrDefault(row =>
+                            row.Enabled && row.ActionId == "capri_mic_hold")?.PoseId)
                         ? "Mapping belum tersimpan: periksa aksi/mode. " +
                           "Drag kiri butuh Hold + Move cursor (tanpa Trigger). " +
                           "Klik tengah dan navigasi hanya Trigger. " +
