@@ -5453,8 +5453,8 @@ try
         Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
             ? p with { ActionId = "capri_mic_hold", Enabled = true } : p)
     };
-    Verify(unsupportedActive.Valid && !unsupportedActive.RuntimeSupported,
-        "G19.3a active unsupported Mic action cannot start mapped runtime");
+    Verify(!unsupportedActive.Valid && !unsupportedActive.RuntimeSupported,
+        "G23.3l active Mic with legacy Trigger-only mode cannot start mapped runtime");
     var unsupportedInactive = optedMapping with {
         Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
             ? p with { ActionId = "capri_mic_hold", Enabled = false } : p)
