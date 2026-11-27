@@ -40,6 +40,7 @@ internal sealed class CapriGestureProcess
     private string lastRateDenialStatus = "";
     private string micPoseDiagnostic = "";
     private string externalAppDiagnostic = "";
+    private string liveGateStatus = "";
     private long lastRateDenialTicks;
     private long startedAtTicks;
     private long stageStartedAtTicks;
@@ -65,6 +66,7 @@ internal sealed class CapriGestureProcess
                 return CapriGestureStartupPolicy.WithElapsed(status, seconds) +
                        performanceStatus + activeRateStatus +
                        micPoseDiagnostic + externalAppDiagnostic +
+                       liveGateStatus +
                        (lastRateDenialTicks != 0 &&
                         Stopwatch.GetElapsedTime(lastRateDenialTicks)
                             .TotalSeconds <= 4
@@ -349,6 +351,9 @@ internal sealed class CapriGestureProcess
                 mappingSession = mappedSnapshot != null;
                 performanceStatus = "";
                 activeRateStatus = "";
+                micPoseDiagnostic = "";
+                externalAppDiagnostic = "";
+                liveGateStatus = "";
                 lastRateDenialStatus = "";
                 lastRateDenialTicks = 0;
                 stopSent = false;
@@ -562,6 +567,35 @@ internal sealed class CapriGestureProcess
                                     : "ACTIVE · Gesture G15 siap (F12 / STOP)";
                     continue;
                 }
+                // G23.3w: bounded, fixed-schema input gate snapshot. This
+                // is a STATUS ONLY and can never authorize a camera
+                // session, change a mapping, or send a mouse action.
+                const string gatePrefix = "[C16-G23W] ";
+                if (line.StartsWith(gatePrefix, StringComparison.Ordinal) &&
+                    line.Length <= 140)
+                {
+                    var match = System.Text.RegularExpressions.Regex.Match(
+                        line[gatePrefix.Length..],
+                        @"\Apose=([a-z_]{3,24}|NEUTRAL|MOVE|SCROLL|LEFT_CLICK|RIGHT_CLICK) mode=(off|move|click|scroll|hold|drag|none|nav|pause|legacy) gate=(no_hand|neutral|disabled|tracking|rearm|blocked|moving|rate|dwell|action|other) ready=([01]) rearm=([01]) moves=([0-9]{1,7})\z");
+                    if (match.Success &&
+                        (CapriGestureMappingPreferences.PoseIds.Contains(
+                             match.Groups[1].Value, StringComparer.Ordinal) ||
+                         match.Groups[1].Value is "NEUTRAL" or "MOVE" or
+                                                  "SCROLL" or "LEFT_CLICK" or
+                                                  "RIGHT_CLICK"))
+                    {
+                        string label = " | Pose=" + match.Groups[1].Value +
+                            " Map=" + match.Groups[2].Value +
+                            " Gate=" + match.Groups[3].Value +
+                            " R=" + match.Groups[4].Value +
+                            "/" + match.Groups[5].Value +
+                            " Moves=" + match.Groups[6].Value;
+                        lock (sync)
+                            if (ReferenceEquals(current, process) && !stopSent)
+                                liveGateStatus = label;
+                    }
+                    continue;
+                }
                 // G23.3o: display-only allowlisted mic pose diagnostics.
                 // This NEVER grants microphone ownership or permissions.
                 const string posePrefix = "[C16-G23MIC] pose selected=";
@@ -762,6 +796,7 @@ internal sealed class CapriGestureProcess
                     activeRateStatus = "";
                     micPoseDiagnostic = "";
                     externalAppDiagnostic = "";
+                    liveGateStatus = "";
                     lastRateDenialStatus = "";
                     lastRateDenialTicks = 0;
                     }
