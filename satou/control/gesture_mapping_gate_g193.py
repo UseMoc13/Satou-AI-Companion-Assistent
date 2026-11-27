@@ -113,18 +113,18 @@ class MappedGestureGate(ThreeGestureGate):
                     else "CLICK DONE · OPEN PALM"
                     if kind in _BUTTON_ACTIONS else "ACTION DONE")
         if kind in _SCROLL_ACTIONS:
-            return (f"SCROLL RATE 100/60s wait {(scroll_wait + 999)//1000}s"
+            return (f"SCROLL RATE {self._scroll_budget.limit}/60s wait {(scroll_wait + 999)//1000}s"
                     if scroll_wait else "SCROLL READY")
         if kind in _NAV_ACTIONS:
-            return (f"NAV RATE 12/{window_s}s wait {(button_wait + 999)//1000}s"
+            return (f"NAV RATE {self._button_budget.limit}/{window_s}s wait {(button_wait + 999)//1000}s"
                     if button_wait else
-                    f"NAV READY {self._button_budget.in_window}/12 ({window_s}s)")
+                    f"NAV READY {self._button_budget.in_window}/{self._button_budget.limit} ({window_s}s)")
         if kind in _BUTTON_ACTIONS:
             if kind == "drag" and drag_wait:
-                return f"DRAG RATE 4/30s wait {(drag_wait + 999)//1000}s"
-            return (f"CLICK RATE 12/{window_s}s wait {(button_wait + 999)//1000}s"
+                return f"DRAG RATE {self._drag_budget.limit}/30s wait {(drag_wait + 999)//1000}s"
+            return (f"CLICK RATE {self._button_budget.limit}/{window_s}s wait {(button_wait + 999)//1000}s"
                     if button_wait else
-                    f"CLICK READY {self._button_budget.in_window}/12 ({window_s}s)")
+                    f"CLICK READY {self._button_budget.in_window}/{self._button_budget.limit} ({window_s}s)")
         # No active button/scroll action: do not show a quota that belongs
         # to a different pose as though it blocks this neutral pose.
         return "GESTURE READY · OPEN PALM TO ARM"
