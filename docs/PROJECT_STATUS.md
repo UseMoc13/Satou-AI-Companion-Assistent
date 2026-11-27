@@ -1,3 +1,15 @@
+## C16-G18.1 — Extended pose catalog / OK contact / stability (2026-11-27 WIB; OWNER WINDOWS PENDING)
+
+**Latest development branch:** `feature/c16-g18-1-extended-pose-classifier-offline`, based on G19.1.3 (10–200% horizontal/vertical and G9 QA fix). [G18.1 QA](C16_G181_EXTENDED_POSE_CATALOG_QA_20261127.md) · [G19.1.3 QA](C16_G193_EXTENDED_DEADZONE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**G18.1 source/test committed (NO native action wiring):** immutable registry for 13 pose IDs preserving old G14 identifiers, adding ring_only, shaka, ok (thumb-index fingertip contact + three other fingers extended), horns, ily. Ambiguous/missing hand returns `neutral_none`; thumb_index fingertip contact is conservatively neutral in the **new read-only classifier only**. Temporal recognition requires 2 frames + 150ms for candidate pose, immediate open_palm/neutral release, and resets on timestamp reversal or >250ms frame gap. Nothing here starts camera or sends Windows mouse/keyboard/voice input; existing G14/G15 runtime still unchanged.
+
+**Owner latest verified G19.1.2:** Python 11/11 + 10/10 PASS; desktop 706/0 smoke PASS; .NET build SUCCESS (CS0649 old); launcher Voice F9-ready, user says custom deadzone works. G19.1.2 curated offline **FAILED** because `test_c16_g9_offline_qa_bundle.py` still expected 702 instead of new 713. G19.1.3 repairs this and expands palm width/height 10–200%; its Windows tests remain pending.
+
+**G18.1 expected, NOT OBSERVED:** new G18.1 16/16, G19.1 10/10, G19.1.2 11/11, G9 meta 4/4, curated **729/729**, desktop smoke **708/0**, .NET desktop build PASS. Test in [QA instructions](C16_G181_EXTENDED_POSE_CATALOG_QA_20261127.md). After acceptance: G18.2 safe read-only pose preview, then G19 full custom mapping. Native scroll/click/drag final release testing still deferred per owner, but F12/STOP/release required before G21.
+
+---
+
 ## C16-G19.1.3 — Deadzone horizontal/vertikal 10–200%; G9 regression QA fix (2026-11-27 WIB)
 
 **Branch:** `feature/c16-g19-1-3-extended-deadzone-10-200-qa` from G19.1.2. [QA/Handoff](C16_G193_EXTENDED_DEADZONE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
