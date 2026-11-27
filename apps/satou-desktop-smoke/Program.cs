@@ -4644,11 +4644,11 @@ try
     // must fail closed in BOTH C# and the independent Python parser.
     var lowLatencyG214 = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
-            ? p with { TriggerMs = 20, HoldStartMs = 20 } : p));
+            ? p with { TriggerMs = 20, HoldStartMs = 20, CooldownMs = 20 } : p));
     Verify(lowLatencyG214.Valid &&
            lowLatencyG214.Poses.Find(p => p.PoseId == "shaka") is
-               { TriggerMs: 20, HoldStartMs: 20 },
-        "G21.4 Trigger and Hold minimum 20ms is accepted without changing defaults");
+               { TriggerMs: 20, HoldStartMs: 20, CooldownMs: 20 },
+        "G21.4 Trigger Hold and Cooldown minimum 20ms accepted without changing defaults");
     var tooShortHoldG214 = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
             ? p with { HoldStartMs = 19 } : p));
@@ -4659,6 +4659,18 @@ try
             ? p with { TriggerMs = 19 } : p));
     Verify(!tooShortTriggerG214.Valid,
         "G21.4 Trigger 19ms remains fail-closed");
+    var tooShortCooldownG214 = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { CooldownMs = 19 } : p));
+    Verify(!tooShortCooldownG214.Valid,
+        "G21.4 Cooldown 19ms is rejected before mapped runtime");
+    var validCooldownOnlyG214 = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { CooldownMs = 20 } : p));
+    Verify(validCooldownOnlyG214.Valid &&
+           CapriGestureMappingPreferences.Default.Poses.Find(
+               p => p.PoseId == "shaka")!.CooldownMs == 500,
+        "G21.4 Cooldown minimum 20ms preserves legacy default 500ms");
     var invalidScrollCursor = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "fist"
             ? p with { MoveCursor = true } : p));
