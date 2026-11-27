@@ -1233,7 +1233,8 @@ def main():
                     # not inferred from camera stdout or a gesture pose.
                     feed.bind_gesture_session_callback(
                         lambda event: engine.events.put(
-                            ("gui_gesture_session", (event, feed))
+                            ("gui_gesture_session" if event is not None
+                             else "gui_gesture_disconnect", (event, feed))
                         )
                     )
                     feed.bind_voice_confirmation_callback(
