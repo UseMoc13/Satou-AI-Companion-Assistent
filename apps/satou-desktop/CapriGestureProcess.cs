@@ -16,7 +16,9 @@ namespace Satou.Desktop;
 /// </summary>
 internal sealed class CapriGestureProcess
 {
-    // G20: versioned interactive Night City popup; never saved or auto-filled.
+    // G20.2: internal, fixed local pipe protocol token. Never shown or
+    // stored as user-entered text; emitted ONLY after a human clicks
+    // Mulai in the shared modal. Python still verifies before preload.
     internal const string Consent = "Mulai Gesture";
     internal const string StopCommand = "STOP GESTURE G15";
 
@@ -161,10 +163,10 @@ internal sealed class CapriGestureProcess
     }
 
     internal string Start(string? root, CapriGesturePreferences preferences,
-                          string typedConsent)
+                          string confirmedSessionToken)
     {
-        if (typedConsent != Consent)
-            return "Izin G20 harus diketik tepat untuk setiap sesi.";
+        if (confirmedSessionToken != Consent)
+            return "Token konfirmasi sesi G20 tidak valid.";
         if (preferences == null || !preferences.Valid)
             return "Pengaturan gesture tidak valid.";
         if (!TrustedPython(root))
@@ -238,10 +240,10 @@ internal sealed class CapriGestureProcess
                 status = "STARTING · Proses Python diluncurkan; kamera belum aktif";
                 var running = process;
                 _ = Task.Run(() => WatchProcessAsync(running));
-                // The person typed Consent in Capri's TextBox and pressed
-                // Start: relay once into the child's exact-consent input().
-                // It is NOT an auto-grant or a stored permission.
-                running.StandardInput.WriteLine(typedConsent);
+                // Only the explicit local Mulai-button confirmation can
+                // supply this per-session internal relay token. Do not
+                // persist, auto-retry or obtain it from a chat/model tool.
+                running.StandardInput.WriteLine(confirmedSessionToken);
                 running.StandardInput.Flush();
                 return (mappingSession
                     ? "Mapping G19.3 mouse/scroll aktif untuk SESI INI; "
