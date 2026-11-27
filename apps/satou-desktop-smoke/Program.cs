@@ -4312,6 +4312,64 @@ try
         "G22.3 unknown persisted neutral gesture rejects without starting input");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // C16-G22.4: Drag/Scroll period selector, safe JSON migration and
+    // independent quotas. Only temporary local files; no real mouse.
+    Verify(gestureDefaults.DragRateWindowSeconds == 30 &&
+           gestureDefaults.ScrollRateWindowSeconds == 60 &&
+           gestureDefaults.Valid,
+        "G22.4 conservative legacy Drag/Scroll windows default 30s/60s");
+    Verify(CapriGesturePreferences.DragRateWindowChoices.SequenceEqual(
+               new[] { 10, 20, 30 }) &&
+           CapriGesturePreferences.ScrollRateWindowChoices.SequenceEqual(
+               new[] { 15, 30, 60 }),
+        "G22.4 Drag/Scroll period presets are fixed safe allowlists");
+    Verify(CapriGesturePreferences.DragRateWindowChoices.All(x =>
+               (gestureDefaults with { DragRateWindowSeconds = x }).Valid) &&
+           CapriGesturePreferences.ScrollRateWindowChoices.All(x =>
+               (gestureDefaults with { ScrollRateWindowSeconds = x }).Valid),
+        "G22.4 all configured shorter window presets pass validation");
+    Verify(!(gestureDefaults with { DragRateWindowSeconds = 0 }).Valid &&
+           !(gestureDefaults with { ScrollRateWindowSeconds = 0 }).Valid &&
+           !(gestureDefaults with { DragRateWindowSeconds = 5 }).Valid &&
+           !(gestureDefaults with { ScrollRateWindowSeconds = 5 }).Valid &&
+           !(gestureDefaults with { DragRateWindowSeconds = 999 }).Valid &&
+           !(gestureDefaults with { ScrollRateWindowSeconds = -1 }).Valid,
+        "G22.4 OFF/unlimited/unrecognized period values fail closed");
+    var g224Selected = gestureSaved with {
+        ActionRateWindowSeconds = 5, ButtonActionLimit = 30,
+        DragRateWindowSeconds = 10, DragActionLimit = 6,
+        ScrollRateWindowSeconds = 15, ScrollActionLimit = 150,
+        NeutralRearmPose = "index_only"
+    };
+    Verify(g224Selected.Valid &&
+           CapriGesturePreferences.Save(gestureRoot, g224Selected) &&
+           CapriGesturePreferences.Load(gestureRoot) == g224Selected,
+        "G22.4 custom click/Drag/Scroll periods and index rearm roundtrip");
+    Verify(g224Selected.CursorLandmark == gestureSaved.CursorLandmark &&
+           g224Selected.ThumbDeadzonePercent == gestureSaved.ThumbDeadzonePercent &&
+           g224Selected.Smoothing == gestureSaved.Smoothing,
+        "G22.4 rate adjustments cannot reset cursor anchor or smoothing");
+    var g224Legacy = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(gestureSaved))!.AsObject();
+    g224Legacy.Remove(nameof(CapriGesturePreferences.DragRateWindowSeconds));
+    g224Legacy.Remove(nameof(CapriGesturePreferences.ScrollRateWindowSeconds));
+    string g224LegacyRaw = g224Legacy.ToJsonString();
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+        g224LegacyRaw);
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureSaved &&
+           File.ReadAllText(CapriGesturePreferences.PathFor(gestureRoot)) ==
+               g224LegacyRaw,
+        "G22.4 old saved JSON migrates periods in memory without rewriting");
+    var g224Invalid = gestureSaved with {
+        DragRateWindowSeconds = 0
+    };
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+        System.Text.Json.JsonSerializer.Serialize(g224Invalid));
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureDefaults &&
+           !CapriGesturePreferences.Save(gestureRoot, g224Invalid),
+        "G22.4 corrupted rate period cannot be loaded or saved as privileged input");
+    CapriGesturePreferences.Save(gestureRoot, gestureSaved);
+
     Verify(SettingsPageRegistry.Visible("Capri Gesture", true) &&
            !SettingsPageRegistry.Visible("Capri Gesture", false) &&
            SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
