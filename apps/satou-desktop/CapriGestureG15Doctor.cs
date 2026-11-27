@@ -93,6 +93,17 @@ internal static class CapriGestureG15Doctor
                     if (stage is null) continue; // never show arbitrary stdout
                     phase = stage;
                     status("DIAG G15 · " + profile + " · " + stage + " · Kamera OFF");
+                    // An actual G15 STOP reader may still block on redirected
+                    // stdin after its no-camera model checks finish. Release
+                    // it using EOF ONLY after a terminal stage, never during
+                    // imports, or the probe would falsely cancel itself.
+                    if (stage is "landmarker_closed" or "model_invalid" or
+                        "dependency_or_model_failed" or "lock_denied" or
+                        "stop_requested" or "probe_denied")
+                    {
+                        try { child.StandardInput.Close(); }
+                        catch (IOException) { }
+                    }
                 }
                 await child.WaitForExitAsync(timeout.Token);
                 if (child.ExitCode != 0 || phase != "landmarker_closed")
