@@ -3,6 +3,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace Satou.Desktop;
@@ -23,12 +24,21 @@ internal sealed class CapriGestureProcess
     private string status = "OFF · Kamera mati";
     private bool stopSent;
     private long startedAtTicks;
+    private bool diagnosisRunning;
+    private CancellationTokenSource? diagnosisCancel;
 
     internal string Status
     {
         get {
             lock (sync)
             {
+                if (diagnosisRunning)
+                {
+                    long elapsed = (long)Stopwatch.GetElapsedTime(
+                        startedAtTicks).TotalSeconds;
+                    return status + " · " + Math.Clamp(elapsed, 0L, 3600L) +
+                           "s · Kamera OFF";
+                }
                 if (current == null || stopSent)
                     return status;
                 long seconds = (long)Stopwatch.GetElapsedTime(
@@ -84,8 +94,8 @@ internal sealed class CapriGestureProcess
             return "Python gesture lokal atau repo tidak ditemukan. Periksa workspace/.venv-gesture.";
         lock (sync)
         {
-            if (current != null)
-                return "Sesi gesture masih aktif atau sedang dihentikan.";
+            if (current != null || diagnosisRunning)
+                return "Gesture atau pemeriksaan startup masih berjalan.";
             Process? process = null;
             try
             {
@@ -149,10 +159,69 @@ internal sealed class CapriGestureProcess
         }
     }
 
+    internal string DiagnoseStartup(string? root)
+    {
+        if (!TrustedPython(root))
+            return "Python gesture lokal tidak tersedia; kamera tetap OFF.";
+        lock (sync)
+        {
+            if (current != null)
+                return "STOP gesture lebih dahulu sebelum melakukan audit.";
+            if (diagnosisRunning)
+                return "Audit startup masih berjalan; kamera tetap OFF.";
+            var cancel = new CancellationTokenSource();
+            diagnosisCancel = cancel;
+            diagnosisRunning = true;
+            startedAtTicks = Stopwatch.GetTimestamp();
+            status = "DIAG · Memulai pemeriksaan lingkungan Capri";
+            _ = Task.Run(() => RunDiagnosisAsync(root!, cancel));
+            return "Pemeriksaan tanpa kamera dimulai. Status tampil di bawah.";
+        }
+    }
+
+    private async Task RunDiagnosisAsync(string root, CancellationTokenSource cancel)
+    {
+        (string Result, string Stage) outcome = ("transport_failed", "launch");
+        try
+        {
+            outcome = await CapriGestureStartupDoctor.RunAsync(
+                root,
+                label => {
+                    lock (sync)
+                    {
+                        if (diagnosisRunning &&
+                            ReferenceEquals(diagnosisCancel, cancel))
+                            status = label;
+                    }
+                }, cancel.Token);
+        }
+        finally
+        {
+            lock (sync)
+            {
+                if (ReferenceEquals(diagnosisCancel, cancel))
+                {
+                    diagnosisRunning = false;
+                    diagnosisCancel = null;
+                    status = "OFF · DIAG " + outcome.Result +
+                             " | last_stage=" + outcome.Stage +
+                             " | camera=OFF";
+                }
+            }
+            cancel.Dispose();
+        }
+    }
+
     internal string Stop()
     {
         lock (sync)
         {
+            if (current == null && diagnosisRunning)
+            {
+                diagnosisCancel?.Cancel();
+                status = "DIAG · Pembatalan diminta; kamera OFF";
+                return "Menghentikan audit tanpa kamera.";
+            }
             if (current == null) return "Sesi gesture sudah OFF.";
             RequestStopInternal(current);
             return "Menghentikan gesture... tunggu status OFF; F12 cadangan.";
