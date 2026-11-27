@@ -4161,6 +4161,50 @@ try
            !SettingsPageRegistry.Visible("Capri Gesture", false) &&
            SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
         "gesture page is Capri-exclusive with Night City navigation");
+    // G19.1: pure Night City palm hand diagram geometry; no webcam, cursor
+    // input, TTS or WinForms window is opened by these contract checks.
+    Verify(CapriGestureDeadzoneGeometry.MinimumPercent == 60 &&
+           CapriGestureDeadzoneGeometry.MaximumPercent == 140 &&
+           CapriGestureDeadzoneGeometry.DefaultPercent == 100 &&
+           CapriGestureDeadzoneGeometry.IsValid(60) &&
+           CapriGestureDeadzoneGeometry.IsValid(100) &&
+           CapriGestureDeadzoneGeometry.IsValid(140) &&
+           !CapriGestureDeadzoneGeometry.IsValid(59) &&
+           !CapriGestureDeadzoneGeometry.IsValid(141),
+        "G19.1 schematic hand deadzone keeps 100 default and bounded 60–140");
+    float visual60 = CapriGestureDeadzoneGeometry.WidthInPalmSpans(60);
+    float visual100 = CapriGestureDeadzoneGeometry.WidthInPalmSpans(100);
+    float visual140 = CapriGestureDeadzoneGeometry.WidthInPalmSpans(140);
+    Verify(visual60 < visual100 && visual100 < visual140 &&
+           Math.Abs(visual140 / visual60 - 140f / 60f) < .0001f,
+        "G19.1 adjustable schematic cyan zone widens proportionally");
+    var palmWrist = new PointF(156, 219);
+    var palmMiddle = new PointF(156, 128);
+    var zone60 = CapriGestureDeadzoneGeometry.Polygon(
+        palmWrist, palmMiddle, 60);
+    var zone140 = CapriGestureDeadzoneGeometry.Polygon(
+        palmWrist, palmMiddle, 140);
+    Verify(zone60.Length == 4 && zone140.Length == 4 &&
+           Math.Abs(zone60[0].Y - zone140[0].Y) < .001f &&
+           Math.Abs(zone60[2].Y - zone140[2].Y) < .001f &&
+           Math.Abs(zone60[0].X - zone140[0].X) > 10f,
+        "G19.1 palm zone changes width but keeps same depth/joint anchors");
+    var rotatedZone = CapriGestureDeadzoneGeometry.Polygon(
+        new PointF(200, 150), new PointF(290, 150), 100);
+    Verify(rotatedZone.Length == 4 &&
+           Math.Abs(rotatedZone[0].X - rotatedZone[1].X) < .001f &&
+           Math.Abs(rotatedZone[0].Y - rotatedZone[1].Y) > 90f,
+        "G19.1 palm axis geometry works on a rotated synthetic hand");
+    Verify((gestureDefaults with { ThumbDeadzonePercent = 60 }).Valid &&
+           (gestureDefaults with { ThumbDeadzonePercent = 140 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzonePercent = 59 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzonePercent = 141 }).Valid,
+        "G19.1 local gesture settings validate custom deadzone bounds");
+    var customDeadzone = gestureDefaults with { ThumbDeadzonePercent = 140 };
+    Verify(CapriGesturePreferences.Save(gestureRoot, customDeadzone) &&
+           CapriGesturePreferences.Load(gestureRoot) == customDeadzone,
+        "G19.1 custom palm deadzone roundtrips with local preferences only");
+
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
            gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
