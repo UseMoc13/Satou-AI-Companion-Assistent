@@ -52,6 +52,10 @@ class GestureTuning:
     scroll_action_limit: int = 100
     # "cursor_move" keeps the existing all-cursor-pose rearm contract.
     neutral_rearm_pose: str = "cursor_move"
+    # G22.4: separately bounded Drag/Scroll rolling-window presets.
+    # Earlier CLI builds keep historical 30s/60s exactly.
+    drag_rate_window_seconds: int = 30
+    scroll_rate_window_seconds: int = 60
 
     def __post_init__(self):
         if (type(self.speed) is not str or
@@ -83,6 +87,10 @@ class GestureTuning:
                 self.scroll_action_limit not in (50, 100, 150) or
                 type(self.neutral_rearm_pose) is not str or
                 self.neutral_rearm_pose not in NEUTRAL_REARM_POSES or
+                type(self.drag_rate_window_seconds) is not int or
+                self.drag_rate_window_seconds not in (10, 20, 30) or
+                type(self.scroll_rate_window_seconds) is not int or
+                self.scroll_rate_window_seconds not in (15, 30, 60) or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
@@ -98,7 +106,7 @@ class GestureTuning:
 
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
-    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14, 15, 18, 19) or
+    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14, 15, 18, 19, 21) or
             args[0] not in ("--capri-gesture-g15", "--capri-gesture-g20")):
         return None
     try:
@@ -136,8 +144,14 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
             scroll_action_limit=(
                 int(args[17]) if args[17].isascii() and args[17].isdigit()
                 else -1) if len(args) >= 18 else 100,
-            neutral_rearm_pose=args[18] if len(args) == 19
+            neutral_rearm_pose=args[18] if len(args) >= 19
                 else "cursor_move",
+            drag_rate_window_seconds=(
+                int(args[19]) if args[19].isascii() and args[19].isdigit()
+                else -1) if len(args) == 21 else 30,
+            scroll_rate_window_seconds=(
+                int(args[20]) if args[20].isascii() and args[20].isdigit()
+                else -1) if len(args) == 21 else 60,
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
