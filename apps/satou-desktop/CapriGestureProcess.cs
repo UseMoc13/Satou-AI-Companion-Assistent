@@ -85,6 +85,42 @@ internal sealed class CapriGestureProcess
         }
     }
 
+    // Pure preparation; no camera, OS input or process launch. The
+    // persisted G19.2/G19.3 profile is always the source of truth, even
+    // when an OLD file still says RuntimeEnabled=false (draft-era flag).
+    // Python still requires RuntimeEnabled=true in the fixed session
+    // snapshot, then the exact per-session typed G15 approval.
+    internal static bool TryBuildMappingSnapshot(
+        string? root, out string? encoded, out string error)
+    {
+        encoded = null;
+        error = "";
+        if (string.IsNullOrWhiteSpace(root)) {
+            error = "Lokasi project tidak tersedia; kamera tetap OFF.";
+            return false;
+        }
+        string path = CapriGestureMappingPreferences.PathFor(root);
+        if (!File.Exists(path)) return true; // first install / legacy G15
+        if (!CapriGestureMappingPreferences.TryLoad(root, out var profile)) {
+            error = "File mapping G19 rusak atau tidak valid. Kamera OFF. " +
+                    "Buka Gesture Mapping dan simpan konfigurasi yang benar.";
+            return false;
+        }
+        if (!profile.RuntimeSupported) {
+            error = "Mapping tidak dapat dijalankan: ada pose aktif " +
+                    "dengan aksi belum didukung. Edit lalu Simpan Mapping.";
+            return false;
+        }
+        var active = profile with { RuntimeEnabled = true };
+        string json = System.Text.Json.JsonSerializer.Serialize(active);
+        if (Encoding.UTF8.GetByteCount(json) > 16384) {
+            error = "Mapping terlalu besar; kamera dan input tetap OFF.";
+            return false;
+        }
+        encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
+        return true;
+    }
+
     internal string Start(string? root, CapriGesturePreferences preferences,
                           string typedConsent)
     {
@@ -95,27 +131,13 @@ internal sealed class CapriGestureProcess
         if (!TrustedPython(root))
             return "Python gesture lokal atau repo tidak ditemukan. Periksa workspace/.venv-gesture.";
 
-        // Freeze one trusted local mapping snapshot BEFORE process spawn.
-        // The mapped profile is never reloaded mid-Hold and its JSON is
-        // never interpreted as shell commands or as a permission grant.
-        string? mappedSnapshot = null;
-        var mapping = CapriGestureMappingPreferences.Default;
-        bool mappingFileExists = File.Exists(
-            CapriGestureMappingPreferences.PathFor(root!));
-        if (mappingFileExists &&
-            !CapriGestureMappingPreferences.TryLoad(root, out mapping))
-            return "Mapping G19 tidak valid / file rusak. " +
-                   "Kamera dan input tetap OFF; perbaiki profil di Settings.";
-        if (mapping.RuntimeEnabled)
-        {
-            if (!mapping.RuntimeSupported)
-                return "Mapping G19 belum bisa aktif: nonaktifkan aksi " +
-                       "di luar mouse/scroll atau perbaiki profil.";
-            string json = System.Text.Json.JsonSerializer.Serialize(mapping);
-            if (Encoding.UTF8.GetByteCount(json) > 16384)
-                return "Mapping G19 terlalu besar; kamera tetap OFF.";
-            mappedSnapshot = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
-        }
+        // Exactly ONE mapping source: the saved G19 profile, if present.
+        // There is no independent draft/opt-in toggle. An existing profile
+        // always selects mapped runtime on the NEXT manually consented Start.
+        // No profile installed -> preserve the legacy G15 fallback.
+        if (!TryBuildMappingSnapshot(root, out var mappedSnapshot,
+                                     out var mappingError))
+            return mappingError;
         lock (sync)
         {
             if (current != null || diagnosisRunning)
