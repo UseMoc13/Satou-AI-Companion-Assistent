@@ -4402,8 +4402,8 @@ internal sealed class SettingsForm : Form
             "👍3 Jempol + Telunjuk + Tengah", "✌️3 Telunjuk + Tengah + Manis"
         }, Math.Max(0, Array.IndexOf(micPoseChoices, current.HoldToTalkPose)));
         panel.Controls.Add(SettingRow("Pose Hold-to-Talk",
-            "Pilihan cadangan jika tidak ada mapping 'Tahan mic Capri'. " +
-            "Mapping mic aktif menentukan pose sebenarnya. F12 tetap STOP.",
+            "Satu-satunya pilihan pose Push-to-Talk; Gesture Mapping " +
+            "hanya untuk aksi mouse/scroll. F12 tetap STOP.",
             micPoseSelect, 88));
 
         var speed = MakeChoice(new[] { "Balanced", "Fast" },
@@ -4902,18 +4902,6 @@ internal sealed class SettingsForm : Form
             bool middleTap = actionName == "middle_click";
             bool dragAction = actionName == "drag";
             bool navigation = actionName is ("forward" or "backward");
-            bool micHold = actionName == "capri_mic_hold";
-            if (micHold && enabled.Checked &&
-                (triggerMode.Checked || !holdMode.Checked || cursor.Checked))
-            {
-                loading = true;
-                try {
-                    triggerMode.Checked = false;
-                    holdMode.Checked = true;
-                    cursor.Checked = false;
-                }
-                finally { loading = false; }
-            }
             if (dragAction && enabled.Checked &&
                 (triggerMode.Checked || !holdMode.Checked || !cursor.Checked)) {
                 // G21.2: a UI selection can only enable an explicit
@@ -4948,14 +4936,14 @@ internal sealed class SettingsForm : Form
                 finally { loading = false; }
             }
             triggerMode.Enabled = !protectedRelease && !dragAction &&
-                !navigation && !micHold;
+                !navigation;
             holdMode.Enabled = !protectedRelease && !middleTap && !dragAction
                 && !navigation;
             // Re-enable cursor checkbox when an inactive drag draft
             // is deselected/disabled; do not strand other pose editors.
             cursor.Enabled = !protectedRelease &&
                 actionName is not ("scroll_universal" or "scroll_up" or "scroll_down") &&
-                !navigation && !micHold && !(dragAction && enabled.Checked);
+                !navigation && !(dragAction && enabled.Checked);
             trigger.Enabled = !protectedRelease && triggerMode.Checked;
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
@@ -4976,8 +4964,6 @@ internal sealed class SettingsForm : Form
                         ? "NAVIGASI · Trigger saja · browser/Explorer aktif di bawah cursor"
                     : dragAction && enabled.Checked
                         ? "DRAG KIRI · Hold + Move cursor · lepas saat pose hilang/F12/STOP"
-                    : micHold && enabled.Checked
-                        ? "MIC CAPRI · Hold saja; butuh Gesture Mic ON dan izin saat Start"
                     : "MAPPING · " +
                       (triggerMode.Checked && holdMode.Checked
                           ? "Trigger + Hold"
@@ -5001,12 +4987,7 @@ internal sealed class SettingsForm : Form
                 ("scroll_universal" or "scroll_up" or "scroll_down");
             bool dragAction = chosen == "drag";
             bool navigation = chosen is ("forward" or "backward");
-            bool micHold = chosen == "capri_mic_hold";
-            if (scrollAction || navigation || micHold) cursor.Checked = false;
-            if (micHold && enabled.Checked) {
-                triggerMode.Checked = false;
-                holdMode.Checked = true;
-            }
+            if (scrollAction || navigation) cursor.Checked = false;
             if (navigation && enabled.Checked) {
                 triggerMode.Checked = true;
                 holdMode.Checked = false;
@@ -5018,7 +4999,7 @@ internal sealed class SettingsForm : Form
                 holdMode.Checked = true;
                 cursor.Checked = true;
             }
-            cursor.Enabled = !scrollAction && !navigation && !micHold &&
+            cursor.Enabled = !scrollAction && !navigation &&
                 !(dragAction && enabled.Checked) &&
                 selectedId is not ("neutral_none" or "open_palm");
             RefreshModeControls();
@@ -5042,13 +5023,11 @@ internal sealed class SettingsForm : Form
                     ? "Gagal: pose " + missingMode.PoseId +
                       " aktif tetapi Trigger dan Hold sama-sama kosong. " +
                       "Centang salah satu atau keduanya."
-                    : !profile.RuntimeSupportedForMic(
-                        profile.Poses.FirstOrDefault(row =>
-                            row.Enabled && row.ActionId == "capri_mic_hold")?.PoseId)
+                    : !profile.RuntimeSupported
                         ? "Mapping belum tersimpan: periksa aksi/mode. " +
                           "Drag kiri butuh Hold + Move cursor (tanpa Trigger). " +
                           "Klik tengah dan navigasi hanya Trigger. " +
-                          "Mic Capri butuh Hold-only, cursor OFF, izin terpisah."
+                          "Push-to-Talk hanya di Gesture Control."
                         : CapriGestureMappingPreferences.Save(projectRoot, profile)
                             ? "MAPPING TERSIMPAN. Berlaku pada sesi gesture " +
                               "BERIKUTNYA. Hentikan sesi lama (F12/Stop), " +
@@ -5064,7 +5043,7 @@ internal sealed class SettingsForm : Form
             "Klik tengah = tombol roda mouse (bukan wheel scroll); " +
             "Forward/Backward = XBUTTON browser/Explorer aktif di bawah cursor, " +
             "Trigger saja, perlu Open Palm sebelum aksi baru. " +
-            "Mic Capri Hold-only memerlukan izin pada Gesture Control. Preview " +
+            "Push-to-Talk dikonfigurasi di Gesture Control. Preview " +
             "kamera menampilkan pose/aksi " +
             "yang dikenali. F12/STOP selalu melepaskan tombol.", 104));
         return page;
