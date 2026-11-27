@@ -1,3 +1,9 @@
+## C16-G21.5 OWNER WINDOWS VERIFIED CHECKPOINT (2026-11-27 WIB)
+
+**Documented before G22:** [G21.5 owner Windows checkpoint](C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md). Owner log `Pasted text(20261127-112725).txt` confirms focused **18/18 PASS**, curated G9 **915/915 PASS** (camera OFF, cursor moves 0, cloud OFF), desktop .NET build **SUCCESS** (existing CS0649 only), desktop smoke **824/0 PASS**, Capri Voice F9 ready. Owner says G21.5 "sepertinya sudah aman" and authorizes G22. **Native detailed matrix (F12 hold release/all landmarks) not separately evidenced**, do not invent. G22 to be developed on new branch with fresh QA; G21.5 remains recoverable baseline.
+
+---
+
 ## C16-G21.5 — Accurate rearm/rate hints + selectable fixed cursor landmark (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g21-5-rate-hint-index-tip-cursor-consistency`. **Before-code backup** [G21.5 pre-update baseline](C16_G215_PREUPDATE_BACKUP_20261127.md) commit `d50d3f14bc808f55e1539ac698382a88932ec06c`; [G21.5 implementation + QA handoff](C16_G215_RATE_HINT_CURSOR_LANDMARK_QA_20261127.md) and [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
