@@ -5,6 +5,27 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.3b — Satu Simpan Mapping, tanpa mode draft yang membingungkan (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-3b-single-active-mapping-no-draft`. Owner G19.3a sudah menjalankan Python focused **27/27**, Python curated **756/756**, C# smoke **753/0**, .NET build PASS (CS0649 lama), dan Voice F9-ready, tetapi custom mapping **belum diterapkan ketika gesture nyata**. Karena tidak ada label pose/status kamera dari sesi tersebut, jangan mengklaim penyebab deteksi sudah diketahui.
+
+Audit menemukan **tiga kontrol berbeda** untuk aksi: Save Mapping G15 lama, Save Draft G19, dan checkbox `Aktifkan G19.3` default OFF. Saving custom pose tanpa checkbox ON mengembalikan runtime ke mapping lama. **G19.3b menghapus Save G15 duplikat, Save Draft, dan checkbox runtime terpisah** dari halaman Gesture Mapping. Satu tombol **SIMPAN MAPPING** sekarang menyimpan pose, aksi, Enabled, Trigger/Hold dan timing sebagai konfigurasi terpilih untuk **SESI GESTURE BERIKUTNYA**. File schema-v1 lama dengan `RuntimeEnabled=false` tetap dipakai secara otomatis pada Start; tidak perlu menghapus JSON. Hanya jika belum ada file mapping, G15 lama menjadi fallback. File rusak/aksi aktif belum didukung akan memblokir Start sebelum kamera/input. Menyimpan tidak otomatis membuka kamera atau menyuntikkan aksi; izin manual G15 tetap diperlukan.
+
+**Untuk uji nyata:** Setelah Simpan Mapping, Stop/F12 sesi lama, ketik izin G15 lagi dan Start dari Gesture Control. Camera preview mapped kini menunjukkan `MAPPING <pose> => <action>` plus `State:` untuk membedakan salah mengenali pose, butuh open-palm rearm, dan gagal memakai mapping. Aksi runtime masih terbatas mouse/scroll G14; Mic, keyboard, middle click, forward/backward dan drag-ID belum ada. F12/Stop, bounds dan release-on-hand-loss tetap.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-3b-single-active-mapping-no-draft
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m unittest discover -s tests -p "test_c16_g193_mapping_runtime_optin.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+.\Start-Capri-Full.cmd
+```
+
+**Target G19.3b belum diverifikasi Windows:** C# smoke **758/0** (753+5), Python focused **27/27**, curated **756/756**, .NET build PASS. [QA lengkap dan cek status preview](docs/C16_G193B_SINGLE_ACTIVE_MAPPING_NO_DRAFT_QA_20261127.md). Semua file lokal `.env`, backup dan untracked pengguna tetap dibiarkan.
+
 ## Capri G19.3a — Runtime Gesture Mapping mouse/scroll opt-in (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-3a-mapping-runtime-optin-mouse`. Pada G19.2.5 owner telah membuktikan **743/0 desktop smoke**, **729/729 Python**, .NET build SUCCESS, Capri Voice F9-ready, tetapi pengaturan mapping baru belum berpengaruh pada gesture karena masih draft-only. G19.3a mulai menghubungkan ke G14 runtime dengan **opt-in default OFF**.
