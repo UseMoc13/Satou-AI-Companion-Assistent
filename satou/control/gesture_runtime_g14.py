@@ -287,6 +287,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                 pattern = classify_g14_fingers(
                                     hand,
                                     tuning.thumb_deadzone_percent
+                                    if tuning else 100,
+                                    tuning.thumb_deadzone_height_percent
                                     if tuning else 100)
                             else:
                                 hand = None
@@ -302,6 +304,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                 draw_palm_deadzone(
                                     cv2, flipped, hand,
                                     tuning.thumb_deadzone_percent
+                                    if tuning else 100,
+                                    tuning.thumb_deadzone_height_percent
                                     if tuning else 100)
 
                         cv2.putText(
@@ -342,6 +346,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                     ("THUMB DEADZONE: INSIDE = FOLDED"
                                      if thumb_inside_palm(
                                         hand, tuning.thumb_deadzone_percent
+                                        if tuning else 100,
+                                        tuning.thumb_deadzone_height_percent
                                         if tuning else 100) else
                                      "THUMB DEADZONE: OUTSIDE"),
                                     (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
