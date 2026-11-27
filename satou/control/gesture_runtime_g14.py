@@ -47,6 +47,21 @@ WINDOW_TITLE = "CAPRI G14.4 - FULL DESKTOP - F12 STOP"
 MAX_FAILED_READS = 3
 
 
+class _StartupCancelled(Exception):
+    """A cooperative Stop before frame processing / synthetic input."""
+
+
+def _capri_phase(tuning: GestureTuning | None, phase: str) -> None:
+    """Emit one fixed local-only progress token; no camera or private data."""
+    if tuning is not None:
+        print(f"[C16-G172] phase={phase}", flush=True)
+
+
+def _abort_requested(stop_requested) -> None:
+    if stop_requested is not None and stop_requested.is_set():
+        raise _StartupCancelled()
+
+
 @dataclass(frozen=True)
 class G14Result:
     status: str
@@ -72,14 +87,22 @@ def run_g14(*, control, lease, approved: bool = False,
     if tuning is not None and (
             not isinstance(tuning, GestureTuning) or tuning.speed != speed):
         return G14Result("blocked", "invalid_gesture_tuning")
+    if stop_requested is not None and stop_requested.is_set():
+        return G14Result("stopped", "operator_stop")
+    _capri_phase(tuning, "validating_model")
     model = Path.cwd() / MODEL_RELATIVE if model_path is None else model_path
     if not isinstance(model, Path) or not _model_ready(model):
         return G14Result("blocked", "model_missing_or_invalid")
+    if stop_requested is not None and stop_requested.is_set():
+        return G14Result("stopped", "operator_stop")
+    _capri_phase(tuning, "loading_dependencies")
     try:
         cv2 = cv2_module if cv2_module is not None else importlib.import_module("cv2")
         mp = mp_module if mp_module is not None else importlib.import_module("mediapipe")
     except (ImportError, ModuleNotFoundError, OSError):
         return G14Result("blocked", "dependencies_unavailable")
+    if stop_requested is not None and stop_requested.is_set():
+        return G14Result("stopped", "operator_stop")
 
     frames = 0
     cap = None
@@ -88,15 +111,24 @@ def run_g14(*, control, lease, approved: bool = False,
     reason = "frame_limit"
     skeleton = FingerSkeletonPreview()
     try:
+        _abort_requested(stop_requested)
+        _capri_phase(tuning, "initializing_landmarker")
         options = mp.tasks.vision.HandLandmarkerOptions(
             base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
             running_mode=mp.tasks.vision.RunningMode.VIDEO,
             num_hands=2)
         with mp.tasks.vision.HandLandmarker.create_from_options(options) as tracker:
             _require_gesture(control, lease)
+            # The model can be slow to initialize on an actual Windows PC.
+            # STOP during initialization must not open VideoCapture once
+            # create_from_options eventually returns.
+            _abort_requested(stop_requested)
+            _capri_phase(tuning, "opening_camera")
+            _abort_requested(stop_requested)
             backend = (getattr(cv2, "CAP_DSHOW", 0) if sys.platform == "win32"
                        else getattr(cv2, "CAP_ANY", 0))
             cap = cv2.VideoCapture(0, backend)
+            _abort_requested(stop_requested)
             if not cap.isOpened():
                 reason = "camera_unavailable"
             else:
@@ -109,6 +141,8 @@ def run_g14(*, control, lease, approved: bool = False,
                 if not isinstance(bounds, ScreenRect):
                     reason = "screen_unavailable"
                 else:
+                    _abort_requested(stop_requested)
+                    _capri_phase(tuning, "prearm")
                     prearm = CursorPrearmStability(bounds)
                     start = clock()
                     last_ts = -1
@@ -188,6 +222,9 @@ def run_g14(*, control, lease, approved: bool = False,
                                     break
                                 if cursor.position() != ob.origin:
                                     reason = "manual_pointer_takeover"
+                                    break
+                                if stop_requested is not None and stop_requested.is_set():
+                                    reason = "operator_stop"
                                     break
                                 if not cursor.move(*center):
                                     reason = "cursor_center_failed"
@@ -284,6 +321,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                     WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1:
                                 reason = "window_closed"
                                 break
+    except _StartupCancelled:
+        reason = "operator_stop"
     except PermissionError:
         reason = "lease_revoked"
     except KeyboardInterrupt:
@@ -397,6 +436,7 @@ def main(argv=None) -> int:
                 stop_event.set()
         threading.Thread(target=_listen_for_capri_stop,
                          daemon=True, name="capri-gesture-stop").start()
+        _capri_phase(tuning, "consent_accepted")
 
     def one_session():
         owner = ExclusiveControl()
@@ -411,6 +451,7 @@ def main(argv=None) -> int:
                 owner.acknowledge_stopped(ControlMode.GESTURE)
 
     try:
+        _capri_phase(tuning, "waiting_input_lock")
         result = run_with_input_lock(one_session)
     except InputLockDenied:
         print("[C16-G14] blocked: desktop_input_busy_or_unavailable; "
