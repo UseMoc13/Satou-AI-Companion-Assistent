@@ -55,6 +55,7 @@ OFFLINE_SUITES = (
     ("test_c16_g175_landmarker_preflight.py", 9),
     ("test_c16_g176_launch_parity.py", 10),
     ("test_c16_g177_g15_lock_thread_parity.py", 8),
+    ("test_c16_g178_prelock_native_import.py", 10),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
