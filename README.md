@@ -5,7 +5,29 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Capri G17.5 — cek inisialisasi HandLandmarker TANPA webcam (WINDOWS QA PENDING)
+## Capri G17.6 — AUDIT STARTUP dari WinForms, tanpa kamera (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-6-managed-startup-audit` dari G17.5. Owner Windows sudah memverifikasi **9/9 G17.5**, **664/664 curated offline**, **671/671 desktop smoke**, dan model MediaPipe `ready; last_stage=landmarker_closed` pada Python gesture mandiri. Tetapi screenshot dari Capri Settings terbaru masih menunjukkan **`STARTING · Mengimpor OpenCV (cv2) · 89s`** ketika Capri Voice aktif. Angka 89s adalah durasi sejak proses gesture mulai, bukan bukti cv2 membutuhkan 89 detik. **Native Gesture masih BLOCKED.**
+
+**Perubahan G17.6:** audit jalur proses Voice → WinForms → child Python. Pada **Settings → CAPRI AVATAR → Gesture Control** tersedia tombol Night City **`DIAGNOSA STARTUP · TANPA KAMERA`**. Tidak memerlukan izin G15, tidak membuka webcam, tidak menggerakkan pointer atau menggunakan Mic. Tombol tersebut menjalankan gesture Python dari WinForms (lingkungan parent dan stdin/stdout terarah sama seperti tombol Start) untuk mencoba impor G14/OpenCV/MediaPipe dan membuat/menutup model HandLandmarker. Pemeriksaan dibatasi 60 detik; hanya **proses diagnosis** ini yang boleh dihentikan otomatis ketika macet. `env_flags` hanya 8 bit keberadaan variabel lingkungan, tanpa nilai atau path (lihat QA). START GESTURE ditolak sementara diagnosis berjalan; Stop membatalkan pemeriksaan.
+
+**Validasi Windows yang belum dikerjakan:**
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g17-6-managed-startup-audit
+python -m unittest discover -s tests -p "test_c16_g176_launch_parity.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+Target **10** G17.6 fake-only tests, **674** curated offline, **682** desktop smoke, .NET build. Hanya setelah offline/desktop PASS, jalankan `.\\Start-Capri-Full.cmd`, tunggu Voice F9 ready, lalu klik **DIAGNOSA STARTUP · TANPA KAMERA** satu kali **tanpa klik START GESTURE**. Laporkan status `OFF · DIAG <result> | last_stage=<...> | env_flags=<...> | camera=OFF`. [Audit G17.6 lengkap](docs/C16_G176_FULL_GESTURE_STARTUP_AUDIT_20261127.md) dan [progress tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md).
+
+Perubahan ini **belum** memperbaiki atau membuktikan startup kamera aktif. G15 izin manual, F12, Chat/Mic, Night City theme, default mapping, cursor safety dan rencana preview/custom `Mulai Gesture` G19–G20 tetap sama. Jangan hapus file untracked atau reinstall paket tanpa bukti penyebab.
+
+## Capri G17.5 — HandLandmarker TANPA webcam (WINDOWS OFFLINE PASS; NATIVE BLOCKED)
 
 **Branch:** `feature/c16-g17-5-landmarker-preflight` dari G17.4. Owner telah memverifikasi **9/9 G17.4**, **655/655 offline**, dan ketiga import-matrix `isolated_pair`, `normal_pair`, `runtime_pair` **ready**. **Native Gesture belum pernah terbukti ACTIVE**. Berikutnya periksa model `workspace/models/hand_landmarker.task` dan instansiasi graph MediaPipe yang terjadi **setelah** import, bukan instal ulang paket secara membabi buta.
 
