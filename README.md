@@ -5,6 +5,19 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.2.4.1 — Fix smoke CS0165 resumedPacket (Windows QA pending)
+
+**Branch:** `feature/c16-g19-2-4-1-smoke-resumedpacket-cs0165-fix` dari G19.2.4. Owner G19.2.4: desktop build PASS (CS0649 lama), Python **729/729 PASS**, Voice F9-ready, tetapi smoke gagal kompilasi pada `Program.cs(4325)`: `CS0165 resumedPacket`. Hotfix memanggil kedua parser secara terpisah sebelum `Verify` agar variabel `out` selalu terinisialisasi. Tidak mengubah runtime/gesture/camera/voice. Uji `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj` target **730 checks/0 failures** (belum terbukti); kemudian lanjutkan uji avatar/Settings beberapa menit dan log lifecycle bila masih hilang.
+
+```powershell
+git fetch origin
+git switch --track origin/feature/c16-g19-2-4-1-smoke-resumedpacket-cs0165-fix
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+python -m satou.control.gesture_qa_bundle_g9 --offline
+.\Start-Capri-Full.cmd
+```
+
 ## Capri G19.2.4 — Avatar / Settings hilang saat edit mapping (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-2-4-avatar-settings-lifecycle-audit` dari G19.2.3. Owner sudah menguji G19.2.3: **.NET build PASS** (WFO1000 selesai), **726/0 smoke PASS**, **729/729 Python PASS**, Voice F9-ready. Namun avatar/Settings dapat hilang setelah lama mengedit Gesture Mapping, sementara terminal Voice tetap hidup. Akar pasti belum diketahui dari log yang dibagikan.
