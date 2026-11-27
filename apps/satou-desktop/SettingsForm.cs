@@ -4397,8 +4397,7 @@ internal sealed class SettingsForm : Form
         var micPoseChoices = CapriGesturePreferences.HoldToTalkPoseChoices;
         var micPoseSelect = MakeChoice(new[] {
             "🤙 Kelingking", "💍 Manis", "🖕 Tengah", "👍 Jempol"
-        }, Array.IndexOf(micPoseChoices, current.HoldToTalkPose) is var idx
-           && idx >= 0 ? idx : 0);
+        }, Math.Max(0, Array.IndexOf(micPoseChoices, current.HoldToTalkPose)));
         panel.Controls.Add(SettingRow("Pose Hold-to-Talk",
             "Tahan pose minimal 300ms untuk rekam; lepaskan untuk kirim. " +
             "Hindari pose yang juga dipakai Mapping. F12 tetap STOP.",
