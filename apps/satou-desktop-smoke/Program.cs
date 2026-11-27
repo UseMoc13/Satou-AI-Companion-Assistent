@@ -4758,6 +4758,50 @@ try
     Verify(!g20OpenGate.IsQueued && g20OpenGate.TryQueueOpen(),
         "G20 mapping popover reopens after deferred work completes");
 
+    // G20.1: pure shared flow contract. Neither Settings nor "/" may
+    // start, persist, or create native mouse input before exact approval.
+    int g201Saved = 0, g201Started = 0;
+    Func<CapriGesturePreferences, bool> g201Save = _ => {
+        g201Saved++;
+        return true;
+    };
+    Func<CapriGesturePreferences, string, string> g201Start = (_, phrase) => {
+        g201Started++;
+        return phrase == CapriGestureProcess.Consent ? "STARTED" : "WRONG";
+    };
+    Verify(CapriGestureStartFlow.TryApprovedStart(
+               gestureDefaults, false, CapriGestureProcess.Consent,
+               g201Save, g201Start).Contains("Dibatalkan") &&
+           g201Saved == 0 && g201Started == 0,
+        "G20.1 Cancel even with correct typed phrase cannot save/start");
+    Verify(CapriGestureStartFlow.TryApprovedStart(
+               gestureDefaults, true, "mulai gesture",
+               g201Save, g201Start).Contains("tidak cocok") &&
+           g201Saved == 0 && g201Started == 0,
+        "G20.1 wrong phrase denied even after positive dialog result");
+    Verify(CapriGestureStartFlow.TryApprovedStart(
+               gestureDefaults, true, CapriGestureProcess.Consent,
+               g201Save, g201Start) == "STARTED" &&
+           g201Saved == 1 && g201Started == 1,
+        "G20.1 Settings path saves once and starts once after manual consent");
+    Verify(CapriGestureStartFlow.TryApprovedStart(
+               gestureDefaults, true, CapriGestureProcess.Consent,
+               save: null, start: g201Start) == "STARTED" &&
+           g201Saved == 1 && g201Started == 2,
+        "G20.1 Chat slash path starts once without rewriting saved preferences");
+    Verify(CapriGestureStartFlow.TryApprovedStart(
+               gestureDefaults, true, CapriGestureProcess.Consent,
+               _ => false, g201Start).Contains("Gagal menyimpan") &&
+           g201Started == 2,
+        "G20.1 Settings save failure blocks gesture process start");
+    Verify(CapriGestureStartFlow.TryApprovedStart(
+               gestureDefaults with { SessionMinutes = 999 }, true,
+               CapriGestureProcess.Consent, g201Save, g201Start)
+               .Contains("tidak valid") &&
+           g201Saved == 1 && g201Started == 2 &&
+           CapriGestureStartFlow.DescribeProfile(null).Contains("tidak tersedia"),
+        "G20.1 invalid tuning/missing mapping path fails safely");
+
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
            gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
