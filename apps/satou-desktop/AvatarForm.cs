@@ -326,6 +326,12 @@ public sealed class AvatarForm : Form
 
     public AvatarForm()
     {
+        // G23.3i: only CapriGestureProcess' managed Process handle is
+        // authoritative for this session lifecycle, never child stdout.
+        gestureProcess.TrustedSessionStarted += id =>
+            SendManagedGestureLifecycle("start", id);
+        gestureProcess.TrustedSessionExited += id =>
+            SendManagedGestureLifecycle("exit", id);
         Text = "Satou Desktop Preview — no AI/tools";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -4252,6 +4258,21 @@ public sealed class AvatarForm : Form
             version = 1, type = "web.research", request_id = requestId,
             payload = new { text = question, provider },
         }));
+    }
+
+    private void SendManagedGestureLifecycle(string action, string sessionId)
+    {
+        // Managed process signal only: no gesture frames, audio, transcript
+        // or owner token. This cannot start a microphone by itself.
+        if (managedPack != "capri-desktop" || closing ||
+            (action != "start" && action != "exit"))
+            return;
+        string packet = JsonSerializer.Serialize(new {
+            version = 1, type = "gesture.session",
+            request_id = "gmic-" + Guid.NewGuid().ToString("N"),
+            payload = new { action, session_id = sessionId, character = "capri" }
+        });
+        WriteGuiPacket(packet, 512);
     }
 
     private bool WriteGuiPacket(string packet, int maxBytes = 2048)
