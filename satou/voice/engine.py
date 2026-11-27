@@ -1599,6 +1599,9 @@ class VoiceEngine:
             self._gesture_mic_owner_event(payload)
             return True
         if action == "mic_silence_timeout":
+            # Late GUI silence signals must never submit gesture-owned audio.
+            if self._cancel_gesture_owned():
+                return True
             # The callback can only queue a timeout. The owning event loop
             # stops the SAME recorder and ignores stale queued audio events.
             if (self.phase == VoicePhase.RECORDING and
@@ -1805,12 +1808,12 @@ class VoiceEngine:
             self._handle_character_switch(payload)
             return True
         if action == "quit":
-            self._cancel_gesture_owned()
+            owned_at_quit = self._cancel_gesture_owned()
             self._confirmation_prompt_started = None
             self._stop_confirmation_audio()
             self._pending_transcript = None
             self._pending_correction = None
-            if self.phase == VoicePhase.RECORDING:
+            if not owned_at_quit and self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
             self._cancel.set()
             return False
@@ -2218,10 +2221,10 @@ class VoiceEngine:
                 print("\n[Satou] Startup dibatalkan. Menutup voice mode...")
         finally:
             self._voice_ready = False
-            self._cancel_gesture_owned()
+            owned_at_shutdown = self._cancel_gesture_owned()
             self._cancel.set()
             self._stop_confirmation_audio()
-            if self.phase == VoicePhase.RECORDING:
+            if not owned_at_shutdown and self.phase == VoicePhase.RECORDING:
                 self._stop_recording(discard=True)
             if listener is not None:
                 listener.stop()
