@@ -72,6 +72,7 @@ OFFLINE_SUITES = (
     ("test_c16_g214_low_latency_pose_blip.py", 19),
     ("test_c16_g215_cursor_anchor_rate_hints.py", 18),
     ("test_c16_g221_bounded_foreground_navigation.py", 41),
+    ("test_c16_g222_rate_controls.py", 19),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
