@@ -26,7 +26,9 @@ internal sealed record CapriGesturePreferences(
     int ScrollActionLimit = 100,
     string NeutralRearmPose = "cursor_move",
     int DragRateWindowSeconds = 30,
-    int ScrollRateWindowSeconds = 60)
+    int ScrollRateWindowSeconds = 60,
+    bool HoldToTalkEnabled = false,
+    string HoldToTalkPose = "pinky_only")
 {
     internal static readonly int[] CursorLandmarkChoices = { 8, 6, 5, 9 };
     internal static readonly int[] ActionRateWindowChoices = { 5, 10, 15, 30 };
@@ -35,6 +37,9 @@ internal sealed record CapriGesturePreferences(
     internal static readonly int[] ScrollActionLimitChoices = { 50, 100, 150 };
     internal static readonly int[] DragRateWindowChoices = { 10, 20, 30 };
     internal static readonly int[] ScrollRateWindowChoices = { 15, 30, 60 };
+    internal static readonly string[] HoldToTalkPoseChoices = {
+        "pinky_only", "ring_only", "middle_only", "thumb_only"
+    };
     internal static readonly string[] NeutralRearmPoseChoices = {
         "cursor_move", "open_palm", "index_only", "thumb_only",
         "middle_only", "ring_only", "pinky_only"
@@ -57,6 +62,8 @@ internal sealed record CapriGesturePreferences(
         ScrollActionLimit is (50 or 100 or 150) &&
         DragRateWindowSeconds is (10 or 20 or 30) &&
         ScrollRateWindowSeconds is (15 or 30 or 60) &&
+        HoldToTalkPose is ("pinky_only" or "ring_only" or
+                           "middle_only" or "thumb_only") &&
         NeutralRearmPose is ("cursor_move" or "open_palm" or
             "index_only" or "thumb_only" or "middle_only" or
             "ring_only" or "pinky_only");
