@@ -102,6 +102,8 @@ class ThreeGestureGate:
             raise ValueError("invalid_initial_cursor")
         self.bounds = bounds
         self.cursor = cursor
+        self.cursor_landmark = (
+            tuning.cursor_landmark if tuning is not None else 8)
         self.session_limit_ms = session_limit_ms
         # Explicit manual session permits extended use. F12, Stop,
         # physical takeover, camera/lease failures still terminate.
@@ -447,7 +449,7 @@ class ThreeGestureGate:
             # G21.5: always use INDEX TIP (8) for cursor motion,
             # regardless of opened fingers / current moving pose.
             # Landmark 9 remains the scroll-only palm anchor.
-            landmark = 9 if label == "SCROLL" else 8
+            landmark = 9 if label == "SCROLL" else self.cursor_landmark
             pt = _safe_point(hand, landmark)
             if pt is None:
                 label = "NO_HAND"
