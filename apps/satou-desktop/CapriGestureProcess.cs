@@ -220,6 +220,65 @@ internal sealed class CapriGestureProcess
         }
     }
 
+    internal string DiagnoseG15Startup(string? root)
+    {
+        if (!TrustedPython(root))
+            return "Python gesture lokal tidak tersedia; kamera tetap OFF.";
+        lock (sync)
+        {
+            if (current != null)
+                return "STOP gesture nyata lebih dahulu sebelum audit G15.";
+            if (diagnosisRunning)
+                return "Pemeriksaan startup masih berjalan; kamera tetap OFF.";
+            var cancel = new CancellationTokenSource();
+            diagnosisCancel = cancel;
+            diagnosisRunning = true;
+            startedAtTicks = Stopwatch.GetTimestamp();
+            status = "DIAG G15 · Menguji listener STOP dan input lock tanpa kamera";
+            _ = Task.Run(() => RunG15DiagnosisAsync(root!, cancel));
+            return "Audit G15 tanpa kamera dimulai. Periksa status di bawah.";
+        }
+    }
+
+    private async Task RunG15DiagnosisAsync(
+        string root, CancellationTokenSource cancel)
+    {
+        (string Result, string Profile, string Stage) outcome =
+            ("transport_failed", "unknown", "launch");
+        try
+        {
+            outcome = await CapriGestureG15Doctor.RunAsync(root,
+                label => {
+                    lock (sync)
+                        if (diagnosisRunning && !cancel.IsCancellationRequested &&
+                            ReferenceEquals(diagnosisCancel, cancel))
+                            status = label;
+                }, cancel.Token);
+        }
+        catch (Exception)
+        {
+            // Unexpected errors fail closed, without exposing private data
+            // or leaving the Night City gesture UI stuck in DIAG RUNNING.
+            outcome = ("transport_failed", "unknown", "unknown");
+        }
+        finally
+        {
+            lock (sync)
+            {
+                if (ReferenceEquals(diagnosisCancel, cancel))
+                {
+                    diagnosisRunning = false;
+                    diagnosisCancel = null;
+                    status = "OFF · G15-DIAG " + outcome.Result +
+                        " | profile=" + outcome.Profile +
+                        " | last_stage=" + outcome.Stage +
+                        " | camera=OFF";
+                }
+            }
+            cancel.Dispose();
+        }
+    }
+
     internal string Stop()
     {
         lock (sync)
