@@ -151,7 +151,7 @@ class G172StartupStopTests(unittest.TestCase):
             self.assertEqual(main(params()), 0)
         out = output.getvalue()
         self.assertIn("phase=awaiting_consent", out)
-        self.assertIn("phase=consent_accepted", out)
+        self.assertIn("[C16-G172] phase=consent_accepted", out.splitlines())
         self.assertIn("phase=waiting_input_lock", out)
         self.assertIn("phase=lock_acquired", out)
         self.assertNotIn("camera_active", out)
