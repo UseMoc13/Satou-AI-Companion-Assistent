@@ -2027,6 +2027,32 @@ internal sealed class SettingsForm : Form
         TrackSettingsDropdowns(this);
     }
 
+    private sealed class MappingOutsideClickFilter : IMessageFilter
+    {
+        private readonly Func<Point, bool> contains;
+        private readonly Action outside;
+
+        internal MappingOutsideClickFilter(
+            Func<Point, bool> contains, Action outside)
+        {
+            this.contains = contains;
+            this.outside = outside;
+        }
+
+        public bool PreFilterMessage(ref Message message)
+        {
+            // The opening mouse-up is not a down message, so the new
+            // top-level popup cannot close immediately on its own opener.
+            // Never consume the click: only defer popup cleanup.
+            if (message.Msg is 0x0201 or 0x0204 or 0x0207 or
+                               0x00A1 or 0x00A4 or 0x00A7) {
+                if (!contains(Control.MousePosition))
+                    outside();
+            }
+            return false;
+        }
+    }
+
     private sealed class CapriMappingPopupChoice : Button
     {
         private readonly string[] options;
@@ -2201,6 +2227,30 @@ internal sealed class SettingsForm : Form
             };
             popup.Items.Add(host);
             var closeGate = new CapriMappingPopupCloseGate();
+            var outsideFilter = new MappingOutsideClickFilter(
+                point => popupBounds.Contains(point) ||
+                         anchor.Contains(point),
+                () => RequestClose(ToolStripDropDownCloseReason.AppClicked));
+            var settingsOwner = FindForm();
+
+            void OwnerHidden(object? sender, EventArgs args)
+            {
+                if (settingsOwner is { Visible: false })
+                    RequestClose(ToolStripDropDownCloseReason.CloseCalled);
+            }
+
+            void OwnerDeactivate(object? sender, EventArgs args)
+            {
+                // A menu can momentarily deactivate its owner as the
+                // ListBox takes focus. Check AFTER this message and close
+                // only if neither Settings nor the dropdown retains it.
+                PostPopupWork(() => {
+                    if (!popup.IsDisposed && popup.Visible &&
+                        !popup.ContainsFocus &&
+                        settingsOwner is { ContainsFocus: false })
+                        RequestClose(ToolStripDropDownCloseReason.AppFocusChange);
+                });
+            }
 
             void RequestClose(ToolStripDropDownCloseReason reason)
             {
@@ -2245,6 +2295,11 @@ internal sealed class SettingsForm : Form
                 }
             };
             popup.Closed += (_, _) => {
+                Application.RemoveMessageFilter(outsideFilter);
+                if (settingsOwner != null) {
+                    settingsOwner.VisibleChanged -= OwnerHidden;
+                    settingsOwner.Deactivate -= OwnerDeactivate;
+                }
                 popupVisibility(false);
                 closeGate.MarkClosed();
                 if (ReferenceEquals(activePopup, popup)) {
@@ -2262,6 +2317,11 @@ internal sealed class SettingsForm : Form
             // coordinates. It can open above when the screen is short.
             popup.Show(this, PointToClient(popupBounds.Location));
             popupVisibility(true);
+            Application.AddMessageFilter(outsideFilter);
+            if (settingsOwner != null) {
+                settingsOwner.VisibleChanged += OwnerHidden;
+                settingsOwner.Deactivate += OwnerDeactivate;
+            }
             list.Focus();
         }
 
