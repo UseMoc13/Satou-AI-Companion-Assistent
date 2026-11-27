@@ -4483,7 +4483,7 @@ internal sealed class SettingsForm : Form
         modes.Controls.Add(holdMode);
         panel.Controls.Add(SettingRow("Mode aksi",
             "Trigger = sekali setelah stabil; Hold = tahan selama pose. " +
-            "Centang salah satu atau keduanya.", modes, 89));
+            "Klik tengah = tekan/tap roda mouse (Trigger saja), bukan scroll.", modes, 89));
 
         NumericUpDown Timing(string title, string hint, int min, int max)
         {
@@ -4568,8 +4568,19 @@ internal sealed class SettingsForm : Form
             if (loading || selectedId == null) return;
             bool protectedRelease = selectedId is
                 ("neutral_none" or "open_palm");
+            bool middleTap = CapriGestureMappingPreferences.ActionIds[
+                Math.Max(0, action.SelectedIndex)] == "middle_click";
+            if (middleTap && (holdMode.Checked || !triggerMode.Checked)) {
+                // Single wheel-button tap, never a synthetic held button.
+                loading = true;
+                try {
+                    holdMode.Checked = false;
+                    triggerMode.Checked = true;
+                }
+                finally { loading = false; }
+            }
             triggerMode.Enabled = !protectedRelease;
-            holdMode.Enabled = !protectedRelease;
+            holdMode.Enabled = !protectedRelease && !middleTap;
             trigger.Enabled = !protectedRelease && triggerMode.Checked;
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
@@ -4584,6 +4595,8 @@ internal sealed class SettingsForm : Form
                 ? "DILINDUNGI · release selalu aktif, mode tidak bisa diubah"
                 : invalid
                     ? "MAPPING TIDAK VALID · centang Trigger atau Hold"
+                    : middleTap
+                        ? "KLIK TENGAH · Trigger menekan roda mouse (bukan scroll)"
                     : "MAPPING · " +
                       (triggerMode.Checked && holdMode.Checked
                           ? "Trigger + Hold"
@@ -4630,9 +4643,9 @@ internal sealed class SettingsForm : Form
                       " aktif tetapi Trigger dan Hold sama-sama kosong. " +
                       "Centang salah satu atau keduanya."
                     : !profile.RuntimeSupported
-                        ? "Mapping belum tersimpan: ada pose aktif " +
-                          "dengan aksi tidak didukung. Pilih mouse/scroll, " +
-                          "atau nonaktifkan pose dengan aksi belum didukung."
+                        ? "Mapping belum tersimpan: periksa aksi/mode. " +
+                          "Klik tengah hanya Trigger (tanpa Hold). " +
+                          "Aksi keyboard/Mic/navigation belum didukung."
                         : CapriGestureMappingPreferences.Save(projectRoot, profile)
                             ? "MAPPING TERSIMPAN. Berlaku pada sesi gesture " +
                               "BERIKUTNYA. Hentikan sesi lama (F12/Stop), " +
@@ -4644,8 +4657,9 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(saveFeedback);
         panel.Controls.Add(TextLine(
             "Mouse/scroll hanya aktif setelah Start dan izin manual. " +
-            "Keyboard/Mic/forward/backward/middle click masih " +
-            "belum tersedia. Preview kamera menampilkan pose/aksi " +
+            "Klik tengah = tombol roda mouse (bukan wheel scroll); " +
+            "Keyboard/Mic/forward/backward belum tersedia. Preview " +
+            "kamera menampilkan pose/aksi " +
             "yang dikenali. F12/STOP selalu melepaskan tombol.", 104));
         return page;
     }
