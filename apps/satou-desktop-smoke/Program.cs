@@ -5476,6 +5476,27 @@ try
            CapriGestureMappingPreferences.Load(mappingRoot).RuntimeEnabled &&
            CapriGestureMappingPreferences.Load(mappingRoot).RuntimeSupported,
         "G19.3a opt-in roundtrip persists only in separate profile for next session");
+    // G23.3m: Gesture Control's pose is reserved for Mic on the NEXT
+    // independently consented session. Only that pose loses OS inputs,
+    // and the original mapping profile must remain byte-identical.
+    string savedBeforeReserve = File.ReadAllText(
+        CapriGestureMappingPreferences.PathFor(mappingRoot));
+    Verify(CapriGestureProcess.TryBuildMappingSnapshot(
+               mappingRoot, out var reservedMicSnapshot, out var reserveError,
+               "index_only") &&
+           reservedMicSnapshot is not null && reserveError.Length == 0 &&
+           System.Text.Json.JsonDocument.Parse(
+               Convert.FromBase64String(reservedMicSnapshot))
+               .RootElement.GetProperty("Poses").EnumerateArray()
+               .Any(p => p.GetProperty("PoseId").GetString() == "index_only" &&
+                         p.GetProperty("ActionId").GetString() == "none" &&
+                         !p.GetProperty("Enabled").GetBoolean()) &&
+           File.ReadAllText(CapriGestureMappingPreferences.PathFor(mappingRoot))
+               == savedBeforeReserve,
+        "G23.3m Gesture Control Mic pose suppresses only session mouse action");
+    Verify(!CapriGestureMappingPreferences.ActionIds.Contains("capri_mic_hold") &&
+           !CapriGestureMappingPreferences.ActionNames.Contains("Tahan mic Capri"),
+        "G23.3m microphone mapping option is absent from Settings dropdown");
     var legacyMode = optedMapping with { RuntimeEnabled = false };
     Verify(CapriGestureMappingPreferences.Save(mappingRoot, legacyMode) &&
            !CapriGestureMappingPreferences.Load(mappingRoot).RuntimeEnabled &&
