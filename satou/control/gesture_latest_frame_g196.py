@@ -16,6 +16,9 @@ import time
 # A stall terminates the input-authorized session; it never reuses a stale
 # hand pose to move a cursor or continue synthetic button holds.
 FRAME_STALL_SECONDS = 0.75
+# A freshly opened Windows camera may need its first exposure/auto-focus.
+# After the first successful frame, the stricter 750ms watchdog applies.
+FRAME_STARTUP_SECONDS = 2.0
 FRAME_STALE_SECONDS = 0.25
 CAMERA_JOIN_SECONDS = 0.4
 MAX_FAILED_READS = 3
@@ -47,9 +50,10 @@ class LatestFrameCapture:
     def start(self) -> None:
         if self._thread is not None or self._stop.is_set():
             raise RuntimeError("capture_already_started")
-        self._thread = threading.Thread(
+        worker = threading.Thread(
             target=self._reader, daemon=True, name="capri-gesture-camera-read")
-        self._thread.start()
+        worker.start()
+        self._thread = worker
 
     def _reader(self) -> None:
         failures = 0
