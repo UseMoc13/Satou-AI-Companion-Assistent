@@ -5,7 +5,27 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Capri G17.7 — audit khusus STOP thread + input lock G15 (WINDOWS QA PENDING)
+## Capri G17.8 — perbaikan startup G15 nyata, import native sebelum thread/lock (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-8-prelock-native-import`, berbasis G17.7. Owner sudah memverifikasi G17.7 **8/8 Python**, **682/682 curated offline**, **686/686 smoke**, .NET build PASS (warning lama CS0649); **diagnosa G15 tanpa kamera TIMEOUT pada `opencv_loading`**. Sebaliknya, doctor G17.6 tanpa kombinasi lock/thread/stdout tersebut `ready; landmarker_closed`. Ini mempersempit interaksi startup, tetapi belum membuktikan satu penyebab tunggal.
+
+**G17.8 adalah perubahan produksi**, bukan hanya menambah diagnosis: sesudah **izin G15 manual dan tepat**, Python mengimpor OpenCV kemudian MediaPipe *sebelum* STOP listener dan desktop-input lock ada. Python stdout/stderr dari import disembunyikan sementara, tetapi status Night City tetap tampil. Selanjutnya thread STOP/lock/ExclusiveControl/F12/safety gates dan kamera berjalan seperti sebelumnya, memakai modul yang sudah diimpor, tidak mengulang import. Bila Stop dikirim sewaktu native import masih berjalan, perintahnya menunggu dalam stdin lalu diproses sebelum input lock/camera; native DLL import tidak dapat dihentikan seketika. Tidak ada auto camera, force-kill gesture aktif, cloud frames, perubahan Mic/Chat, atau penghapusan file owner.
+
+**Windows QA baru (belum dilakukan owner):**
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g17-8-prelock-native-import
+python -m unittest discover -s tests -p "test_c16_g178_prelock_native_import.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+Target: **10 focused, 692 gesture offline, 691 desktop smoke** dan build PASS. Jika PASS semua, baru `.\\Start-Capri-Full.cmd`; klik START GESTURE **satu kali** setelah memasukkan frasa izin G15 di Settings, pada Notepad kosong, Left/Right Hold OFF, F12 siap. Catat tahap preload, CAMERA ON/ACTIVE, uji pointer/scroll dan Stop. Jangan terima G17 native sebelum lengkap. Detail: [QA G17.8](docs/C16_G178_PRELOCK_NATIVE_IMPORT_FIX_QA_20261127.md) dan [progress tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md).
+
+## Capri G17.7 — STOP thread + input lock (WINDOWS OFFLINE PASS; DOCTOR TIMEOUT)
 
 **Branch:** `feature/c16-g17-7-g15-lock-thread-isolation`. Hasil Windows G17.6 **terverifikasi**: **10/10 Python**, **674/674 gesture offline**, **682/682 desktop smoke**, .NET build PASS (CS0649 lama), dan diagnosis **dari Capri Settings** menghasilkan `OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`. Artinya parent Voice→WinForms→Python mampu memuat OpenCV/MediaPipe dan model Hands **tanpa** G15 STOP listener/input lock; Gesture NYATA masih **BLOCKED**.
 
