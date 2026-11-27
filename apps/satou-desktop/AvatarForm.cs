@@ -391,7 +391,7 @@ public sealed class AvatarForm : Form
             OpenChoiceTool, researchProvider, SendResearch,
             assistantEnabled ? Environment.GetEnvironmentVariable("SATOU_DESKTOP_TOOL_MENU") ?? "" : "",
             SendToolRequest, SendToolDecision,
-            OpenCapriGestureControlFromPalette);
+            StartCapriGestureFromPalette);
         chatPanel.CapriAnswerChanged += OnCapriAnswerChanged;
         chatPanel.ApplyCapriNightCityTheme(dockPrefs.Theme);
         capriHoverTimer.Tick += (_, _) => TickCapriHover();
@@ -3896,7 +3896,7 @@ public sealed class AvatarForm : Form
     // G20.1: a human-clicked local Chat "/" START opens exactly the
     // same Night City consent popup as Settings START. No settings page,
     // AI tool, saved approval or unattended camera/device input.
-    private void OpenCapriGestureControlFromPalette()
+    private void StartCapriGestureFromPalette()
     {
         if (closing || packId != "capri-desktop" ||
             characterName != "Capri" ||
