@@ -4220,6 +4220,71 @@ try
            System.ComponentModel.DesignerSerializationVisibility.Hidden,
         "G19.1.1 WFO1000: runtime-only thumb zone is never serialized by designer");
 
+    // G19.1.2: vertical thumb deadzone is an independent, local-only
+    // dimension. Geometry checks never need a real WinForms window.
+    Verify(gestureDefaults.ThumbDeadzoneHeightPercent == 100 &&
+           (gestureDefaults with { ThumbDeadzoneHeightPercent = 60 }).Valid &&
+           (gestureDefaults with { ThumbDeadzoneHeightPercent = 140 }).Valid,
+        "G19.1.2 vertical percent uses 100 legacy default and accepts 60–140");
+    var shortDepth = CapriGestureDeadzoneGeometry.DepthRange(60);
+    var normalDepth = CapriGestureDeadzoneGeometry.DepthRange(100);
+    var tallDepth = CapriGestureDeadzoneGeometry.DepthRange(140);
+    Verify(Math.Abs(normalDepth.Min - CapriGestureDeadzoneGeometry.DepthMin) < .0001f &&
+           Math.Abs(normalDepth.Max - CapriGestureDeadzoneGeometry.DepthMax) < .0001f &&
+           (shortDepth.Max - shortDepth.Min) < (normalDepth.Max - normalDepth.Min) &&
+           (normalDepth.Max - normalDepth.Min) < (tallDepth.Max - tallDepth.Min),
+        "G19.1.2 palm depth scales vertically around unchanged 100% baseline");
+    var shortPalm = CapriGestureDeadzoneGeometry.Polygon(
+        palmWrist, palmMiddle, 100, 60);
+    var tallPalm = CapriGestureDeadzoneGeometry.Polygon(
+        palmWrist, palmMiddle, 100, 140);
+    Verify(Math.Abs(shortPalm[0].X - tallPalm[0].X) < .001f &&
+           Math.Abs(shortPalm[1].X - tallPalm[1].X) < .001f &&
+           Math.Abs(shortPalm[0].Y - tallPalm[0].Y) > 10f &&
+           Math.Abs(shortPalm[2].Y - tallPalm[2].Y) > 10f,
+        "G19.1.2 vertical size stretches cyan zone without changing width");
+    var shortWidth = CapriGestureDeadzoneGeometry.Polygon(
+        palmWrist, palmMiddle, 60, 110);
+    var tallWidth = CapriGestureDeadzoneGeometry.Polygon(
+        palmWrist, palmMiddle, 140, 110);
+    Verify(Math.Abs(shortWidth[0].Y - tallWidth[0].Y) < .001f &&
+           Math.Abs(shortWidth[2].Y - tallWidth[2].Y) < .001f &&
+           Math.Abs(shortWidth[0].X - tallWidth[0].X) > 10f,
+        "G19.1.2 horizontal tuning does not stretch vertical size");
+    Verify(!(gestureDefaults with { ThumbDeadzoneHeightPercent = 59 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzoneHeightPercent = 141 }).Valid &&
+           !CapriGestureDeadzoneGeometry.IsValid(59),
+        "G19.1.2 invalid vertical settings fail closed");
+    var customizedHeight = gestureDefaults with {
+        ThumbDeadzonePercent = 85, ThumbDeadzoneHeightPercent = 135
+    };
+    Verify(CapriGesturePreferences.Save(gestureRoot, customizedHeight) &&
+           CapriGesturePreferences.Load(gestureRoot) == customizedHeight,
+        "G19.1.2 independent axes persist in Capri local JSON");
+    var legacyProfile = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(
+            gestureDefaults with { ThumbDeadzonePercent = 125 }))!.AsObject();
+    legacyProfile.Remove(nameof(CapriGesturePreferences.ThumbDeadzoneHeightPercent));
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+                      legacyProfile.ToJsonString());
+    var migrated = CapriGesturePreferences.Load(gestureRoot);
+    Verify(migrated.ThumbDeadzonePercent == 125 &&
+           migrated.ThumbDeadzoneHeightPercent == 100 && migrated.Valid,
+        "G19.1.2 legacy horizontal-only JSON migrates without losing settings");
+    CapriGesturePreferences.Save(gestureRoot, gestureSaved);
+    var verticalDesignerProperty =
+        typeof(CapriGestureDeadzonePreview).GetProperty(
+            "DeadzoneHeightPercent",
+            System.Reflection.BindingFlags.Instance |
+            System.Reflection.BindingFlags.NonPublic);
+    var verticalDesignerPolicy = verticalDesignerProperty is null ? null :
+        Attribute.GetCustomAttribute(verticalDesignerProperty,
+            typeof(System.ComponentModel.DesignerSerializationVisibilityAttribute))
+        as System.ComponentModel.DesignerSerializationVisibilityAttribute;
+    Verify(verticalDesignerPolicy?.Visibility ==
+           System.ComponentModel.DesignerSerializationVisibility.Hidden,
+        "G19.1.2 vertical runtime Control property is WFO1000 designer safe");
+
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
            gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
