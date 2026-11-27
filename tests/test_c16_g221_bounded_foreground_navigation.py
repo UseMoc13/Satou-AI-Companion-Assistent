@@ -48,9 +48,13 @@ class FakeNavCursor(TestCursor):
 
 
 class FakeSendInput:
-    def __init__(self, *, accept_pair=True):
+    def __init__(self, *, accept_pair=True, pressed_key=None):
         self.accept_pair = accept_pair
+        self.pressed_key = pressed_key
         self.calls = []
+
+    def GetAsyncKeyState(self, key):
+        return 0x8000 if key == self.pressed_key else 0
 
     def SendInput(self, count, events, size):
         if count == 2:
@@ -390,6 +394,15 @@ class G221NavigationTests(unittest.TestCase):
         self.assertEqual(fake.calls, [
             (2, [(0x0080, 1), (0x0100, 1)]),
             (1, [(0x0100, 1)])])
+
+    def test_native_physical_xbutton_takeover_blocks_navigation(self):
+        adapter = GestureWindowsCursor.__new__(GestureWindowsCursor)
+        fake = FakeSendInput(pressed_key=0x05)
+        adapter._api = fake
+        adapter._held = adapter._held_right = False
+        adapter.navigation_target_allowed = lambda: True
+        self.assertFalse(adapter.navigate_forward())
+        self.assertEqual(fake.calls, [])
 
     def test_native_context_denied_never_calls_sendinput(self):
         adapter = GestureWindowsCursor.__new__(GestureWindowsCursor)
