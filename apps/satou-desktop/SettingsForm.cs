@@ -4407,6 +4407,25 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(SettingRow("Landmark penggerak cursor",
             "Satu titik untuk seluruh pose. Scroll tetap memakai telapak; " +
             "simpan dan Start ulang untuk menerapkan.", cursorAnchor, 92));
+        // G22.3: choosing a single-finger neutral only affects rearming,
+        // not the selected cursor landmark or a pose's mapped action.
+        // A selected finger must already be an enabled Cursor Move rule.
+        var neutralRearmChoices = CapriGesturePreferences.NeutralRearmPoseChoices;
+        var neutralRearm = MakeChoice(new[] {
+            "🖱 Semua pose Cursor Move · default",
+            "🖐 Hanya Open Palm",
+            "☝ Telunjuk · Cursor Move",
+            "👍 Jempol · Cursor Move",
+            "🖕 Jari tengah · Cursor Move",
+            "🖐 Jari manis · Cursor Move",
+            "🤙 Jari kelingking · Cursor Move"
+        }, Math.Max(0, Array.IndexOf(
+            neutralRearmChoices, current.NeutralRearmPose)));
+        panel.Controls.Add(SettingRow("Gesture Neutral / Rearm",
+            "Open Palm SELALU bisa rearm dan release. Jari pilihan juga " +
+            "rearm setelah 150ms HANYA bila Gesture Mapping = Cursor Move " +
+            "dan Enabled. Tidak mengubah aksi atau batas rate.",
+            neutralRearm, 106));
         // G22.2: operator-configurable QUOTA and rolling window, not
         // unlimited input. Separate Drag and Scroll caps stay bounded.
         var actionRateWindows = CapriGesturePreferences.ActionRateWindowChoices;
@@ -4419,7 +4438,8 @@ internal sealed class SettingsForm : Form
             actionRateWindows, current.ActionRateWindowSeconds)));
         panel.Controls.Add(SettingRow("Periode batas klik / navigasi",
             "Berlaku pada klik & Forward/Backward, setelah Simpan dan " +
-            "Start baru. Open Palm 150ms tetap wajib.", rateWindow, 90));
+            "Start baru. Rearm 150ms bisa melalui Open Palm atau " +
+            "pose Cursor Move yang diizinkan.", rateWindow, 90));
         var buttonRateCounts = CapriGesturePreferences.ButtonActionLimitChoices;
         var buttonRate = MakeChoice(new[] {
             "6 aksi · ketat", "12 aksi · default",
@@ -4542,6 +4562,8 @@ internal sealed class SettingsForm : Form
                 dragRate.SelectedIndex, 0, dragRateCounts.Length - 1)],
             ScrollActionLimit = scrollRateCounts[Math.Clamp(
                 scrollRate.SelectedIndex, 0, scrollRateCounts.Length - 1)],
+            NeutralRearmPose = neutralRearmChoices[Math.Clamp(
+                neutralRearm.SelectedIndex, 0, neutralRearmChoices.Length - 1)],
             Smoothing = smooth.SelectedIndex switch {
                 0 => "smooth", 2 => "responsive", _ => "balanced"
             },
