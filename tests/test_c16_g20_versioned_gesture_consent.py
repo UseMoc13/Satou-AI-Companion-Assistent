@@ -1,8 +1,10 @@
 """C16-G20: strict versioned human consent protocol, fake-only offline QA.
 
 No camera, desktop input, local personal files, network or cloud APIs.
-The new UI uses --capri-gesture-g20 + exactly 'Mulai Gesture';
-legacy --capri-gesture-g15 remains available only as a separate older CLI.
+G20.2 GUI uses only a human button click; its approved C# process
+relays the fixed 'Mulai Gesture' token to --capri-gesture-g20 internally.
+This is not a user-entered phrase. Legacy --capri-gesture-g15 remains
+independently gated by its historical typed text.
 """
 from __future__ import annotations
 
@@ -101,6 +103,33 @@ class G20VersionedConsentTests(unittest.TestCase):
         session.assert_called_once()
         self.assertEqual(len(callback_calls), 1)
         self.assertTrue(session.call_args.kwargs["approved"])
+
+    def test_g202_button_relay_notice_does_not_request_typed_text(self):
+        output = io.StringIO()
+        with patch("builtins.input", return_value="invalid-internal-token"), \
+             patch("satou.control.gesture_runtime_g14.run_with_input_lock") as lock, \
+             patch("satou.control.gesture_runtime_g14._capri_preload_dependencies") as preload, \
+             redirect_stdout(output):
+            result = main(argv())
+        self.assertEqual(result, 1)
+        self.assertIn("[C16-G202] Menunggu konfirmasi tombol Mulai",
+                      output.getvalue())
+        self.assertNotIn("Ketik Mulai Gesture", output.getvalue())
+        preload.assert_not_called()
+        lock.assert_not_called()
+
+    def test_g202_legacy_g15_console_still_asks_for_manual_text(self):
+        output = io.StringIO()
+        with patch("builtins.input", return_value="wrong-legacy-token"), \
+             patch("satou.control.gesture_runtime_g14.run_with_input_lock") as lock, \
+             patch("satou.control.gesture_runtime_g14._capri_preload_dependencies") as preload, \
+             redirect_stdout(output):
+            result = main(argv("g15"))
+        self.assertEqual(result, 1)
+        self.assertIn("Ketik " + LEGACY_CONSENT, output.getvalue())
+        self.assertNotIn("[C16-G202]", output.getvalue())
+        preload.assert_not_called()
+        lock.assert_not_called()
 
     def test_legacy_g15_phrase_is_not_silently_migrated_or_bypassed(self):
         # The legacy direct g15 CLI retains its old independent gate;
