@@ -4139,7 +4139,7 @@ try
            !gestureDefaults.RightHoldEnabled && gestureDefaults.ScrollEnabled,
         "Capri gesture defaults are local and destructive holds are OFF");
     Verify(!(gestureDefaults with { CursorSensitivity = 151 }).Valid &&
-           !(gestureDefaults with { ThumbDeadzonePercent = 75 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzonePercent = 55 }).Valid &&
            !(gestureDefaults with { ScrollUnits = 999 }).Valid &&
            !(gestureDefaults with { Speed = "unbounded" }).Valid,
         "gesture preferences reject out-of-bounds desktop input tuning");
