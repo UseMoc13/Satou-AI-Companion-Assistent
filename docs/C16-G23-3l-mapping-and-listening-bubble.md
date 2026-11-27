@@ -55,7 +55,7 @@ reply appear in its usual bubble, and that a voice recording show
    `gesture.mic.state` status only after the recorder owner confirms
    started, ended, cancelled, or failed. The WinForms avatar uses
    the existing CapriAnswerBox review surface to show
-   `Sedang Mendengar...  mm:ss` while the owner-reported phase is
+   `Sedang Mendengar...` (text only, no additional bubble timer) while the owner-reported phase is
    `recording`. It closes when the recording phase ends or fails.
    After submission, `guiMicBubblePending` routes normal
    `voice.question` and AI responses through Capri's existing
@@ -101,7 +101,7 @@ Retain unknown untracked local files; do not stage backups.
    approval must not open camera or microphone. Wait for status ACTIVE.
 5. With Shaka clearly recognized in preview, hold for at least 300ms.
    The existing VoiceEngine should record and the Capri bubble should
-   display `Sedang Mendengar...  00:00`, counting upward without
+   display `Sedang Mendengar...` (without a bubble timer); the existing three-button Mic toolbar shows recording duration without
    creating a second microphone device.
 6. Speak more than 0.5s. Release Shaka. The bubble should stop the
    listening timer while the normal speech-to-text, Capri reply, and
@@ -151,3 +151,30 @@ was removed along with its writes. Historical CS0649 remains.
 
 **Post-hotfix Windows build and smoke are not yet owner-verified.**
 Run the complete acceptance script once more before physical tests.
+
+
+## G23.3l follow-up — no duplicate timer; G19.3b smoke hotfix
+
+The owner clarified that the recording timer already exists on Capri's
+three-button hover toolbar. The gesture listening bubble should ONLY show
+`Sedang Mendengar...`, with no `mm:ss` display or independent ticking.
+The avatar now renders a static listening message after owner-confirmed
+recording start; the pre-existing toolbar remains the single timer.
+
+A new owner Windows log `Pasted text(20261127-150643).txt` verified
+G23.3l Python suites 10/10, 7/7, 15/15, 12/12; legacy Mic 9/9,
+offline QA 1183/1183; .NET build PASS with only the pre-existing
+CS0649 warning. Avatar smoke FAILED at historical G19.3b
+`unsupported enabled action blocks Start`. That assertion attempted
+to save an intentionally invalid legacy Trigger-only Mic row;
+the stricter G23.3l save validation now rejects that row earlier.
+
+The smoke case was changed to save a genuinely valid Hold-only
+`capri_mic_hold` mapping and prove that the **unconsented**
+TryBuildMappingSnapshot still fails closed. Thus the new case protects
+the original safety guarantee without weakening the runtime gate.
+
+**Windows revalidation after these edits is still pending.**
+Run `powershell -ExecutionPolicy Bypass -File
+.\scripts\g23_3l_windows_acceptance.ps1` and verify 1183/1183
+offline tests, desktop build, and 898/898 avatar smoke before live mic.
