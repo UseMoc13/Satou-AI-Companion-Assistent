@@ -1,3 +1,15 @@
+## C16-G19.4 — Session timer or manual Stop + preview-independent cursor pacing (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Latest branch:** `feature/c16-g19-4-session-duration-cursor-pacing` from G19.3c. [G19.4 QA](C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Actual owner G19.3c Windows evidence:** focused 14-test suite **FAILED 1** (`test_directional_scroll_throttles_and_refills_without_pointer_moves`: got `scroll_hold_cap` vs expected `up`, because synthetic scroll ran past **configured 3-second MaxHold**); G9 curated **FAILED at same test**, NOT 770/770 PASS. .NET desktop build **SUCCESS** (only old `SettingsForm.receiveFacts` CS0649), C# smoke **758 checks/0 failures PASS**, Capri Voice F9-ready. Owner reports **no visible real Trigger rate cap** but says gesture cursor gets progressively jerky, noticeably when OpenCV preview minimized or closed; no FPS/timing evidence yet, so this is a usability report, **not proof of perceptual illusion**.
+
+**G19.4 changes:** corrected 14-test synthetic G19.3c scroll rearm without weakening per-pose MaxHold; Capri Gesture Control now saves **5/10(default)/15/30/60 minutes or Manual until F12/Stop**, and explicit **Preview ON/OFF**. Existing G15 prefs JSON without new fields explicitly defaults **10min + Preview ON** to avoid silent unlimited hidden camera. Save does not activate webcam; Start still requires exact manual G15 consent. Timed sessions honor chosen duration without earlier 120k-frame timeout, while Manual disables only fixed time/frame/move quotas; F12/Stop, exclusive input lease, physical takeover, camera failure, button release, 15s Hold/continuous scroll and sliding action budgets remain. With preview ON, X/ESC/Q still **STOP**; minimization continues gesture but skips heavy draw; Preview OFF must be explicitly selected before Start and is shown in status.
+
+**Performance hypothesis + instrumentation:** original every-frame serial landmark inference + skeleton/text overlay + `cv2.imshow/waitKey` may reduce effective FPS or produce UI stalls; no hardware diagnosis is confirmed. G19.4 paints preview at ~14FPS independently of the continuous gesture loop, skips drawing minimized/hidden, caches Win32 minimized detection, uses frame-time-adaptive cursor EMA to prevent low-frame-rate smoothing buildup, and emits **fixed numeric FPS/inference/preview latency** every 10 seconds, rendered by Capri Gesture Control even if preview hidden. No video/audio/frame/coordinate payloads. **19 new fake-only Python tests** → curated **789/789 TARGET** (770+19), **7 new C# smoke checks** → **765/0 TARGET** (758+7). **G19.4 native build and live smoothness QA PENDING**. Full test plan [here](C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md). Preserve all user untracked files/backups.
+
+---
+
 ## C16-G19.3c — Recoverable mapped click/scroll rate limits (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current branch:** `feature/c16-g19-3c-recoverable-action-rate-limits` (parent G19.3b). [G19.3c QA](C16_G193C_RECOVERABLE_ACTION_RATE_LIMITS_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
