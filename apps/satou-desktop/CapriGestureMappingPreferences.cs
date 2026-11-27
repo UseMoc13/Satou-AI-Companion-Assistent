@@ -45,6 +45,11 @@ internal sealed record CapriGesturePoseMapping(
         // G22.1: navigation is a single XBUTTON tap, never hold/drag.
         (!Enabled || ActionId is not ("forward" or "backward") ||
          (TriggerEnabled && !HoldEnabled && !MoveCursor)) &&
+        // Mic uses Hold-only and cannot simultaneously move cursor,
+        // click, drag or scroll. Saving does NOT authorize mic permission.
+        (ActionId != "capri_mic_hold" ||
+         (!MoveCursor && !TriggerEnabled && HoldEnabled &&
+          PoseId is not ("neutral_none" or "open_palm" or "cursor_only"))) &&
         // Scroll must never implicitly move a cursor, even in a future
         // action dispatcher: reject contradictory drafts today.
         (ActionId is not ("scroll_universal" or "scroll_up" or "scroll_down")
@@ -79,9 +84,17 @@ internal sealed record CapriGestureMappingPreferences(
 
     public bool RuntimeEnabled { get; init; } = false;
 
-    internal bool RuntimeSupported => Valid &&
+    internal bool RuntimeSupported => RuntimeSupportedForMic(null);
+
+    internal bool RuntimeSupportedForMic(string? permittedPose) => Valid &&
+        Poses.Count(row => row.Enabled &&
+            row.ActionId == "capri_mic_hold") <= 1 &&
         Poses.All(row => !row.Enabled ||
-            (RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal) &&
+            ((RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal) ||
+              (row.ActionId == "capri_mic_hold" &&
+               row.PoseId == permittedPose &&
+               !row.TriggerEnabled && row.HoldEnabled &&
+               !row.MoveCursor)) &&
              (row.ActionId != "middle_click" ||
               (row.TriggerEnabled && !row.HoldEnabled)) &&
              (row.ActionId is not ("forward" or "backward") ||
