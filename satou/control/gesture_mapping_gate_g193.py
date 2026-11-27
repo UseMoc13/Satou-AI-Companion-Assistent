@@ -229,6 +229,27 @@ class MappedGestureGate(ThreeGestureGate):
             if rule is None or (rule.enabled and
                                 rule.action not in SUPPORTED_RUNTIME_ACTIONS):
                 return self._halt("invalid_mapping_action")
+            # C16-G21.4: a raw candidate can be visible on screen while
+            # one imperfect finger frame breaks continuous action dwell.
+            # Ignore at most ONE short non-action blip before an input has
+            # fired, with NO input on the blip frame. Never bridge a switch
+            # to an enabled button/scroll action, hand loss, Open Palm, or
+            # an already-pressed mouse button (which must release at once).
+            if (self.pose != pose and self.pose_authorized
+                    and self.hold_button is None
+                    and not self._trigger_fired
+                    and not self._blip_used
+                    and self._last_confirmed_pose_ts is not None
+                    and 0 < timestamp_ms - self._last_confirmed_pose_ts
+                    <= PRE_ACTION_BLIP_MS
+                    and rule.action != "pause_release"):
+                current_rule = self.mapping.for_pose(self.pose)
+                if (current_rule is not None and current_rule.enabled
+                        and current_rule.action in _BUTTON_ACTIONS
+                        and (not rule.enabled or rule.action in (
+                            "none", "cursor_move"))):
+                    self._blip_used = True
+                    return self._result("waiting", "mapped_pose_blip_guard")
             if (not rule.enabled or
                     rule.action in ("none", "pause_release")):
                 # Disabling a pose never falls back to OS mouse movement.
@@ -269,26 +290,6 @@ class MappedGestureGate(ThreeGestureGate):
                         return self._halt(problem)
                 return self._result("moving", "mapped_cursor_only")
 
-            # C16-G21.4: a raw candidate can be visible on screen while
-            # one imperfect finger frame breaks continuous action dwell.
-            # Ignore at most ONE short non-action blip before an input has
-            # fired, with NO input on the blip frame. Never bridge a switch
-            # to an enabled button/scroll action, hand loss, Open Palm, or
-            # an already-pressed mouse button (which must release at once).
-            if (self.pose != pose and self.pose_authorized
-                    and self.hold_button is None
-                    and not self._trigger_fired
-                    and not self._blip_used
-                    and self._last_confirmed_pose_ts is not None
-                    and 0 < timestamp_ms - self._last_confirmed_pose_ts
-                    <= PRE_ACTION_BLIP_MS):
-                current_rule = self.mapping.for_pose(self.pose)
-                if (current_rule is not None and current_rule.enabled
-                        and current_rule.action in _BUTTON_ACTIONS
-                        and (not rule.enabled or rule.action in (
-                            "none", "cursor_move"))):
-                    self._blip_used = True
-                    return self._result("waiting", "mapped_pose_blip_guard")
             if self.pose == pose:
                 self._last_confirmed_pose_ts = timestamp_ms
             if self.pose != pose:
