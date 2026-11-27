@@ -70,7 +70,7 @@ def profile(**updates):
 class G193ProfileValidationTests(unittest.TestCase):
     def test_fixed_registry_and_immutable_snapshot(self):
         parsed = profile()
-        self.assertEqual(len(parsed.rules), 13)
+        self.assertEqual(len(parsed.rules), 17)
         with self.assertRaises(TypeError):
             parsed.rules["fist"] = None
         with self.assertRaises(Exception):
