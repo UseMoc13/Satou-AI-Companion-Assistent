@@ -29,10 +29,26 @@ internal static class CapriGestureDeadzoneGeometry
         return 2f * HalfWidth * (percent / 100f);
     }
 
+    internal static float HeightInPalmSpans(int percent)
+    {
+        if (!IsValid(percent))
+            throw new ArgumentOutOfRangeException(nameof(percent));
+        return (DepthMax - DepthMin) * percent / 100f;
+    }
+
+    internal static (float Min, float Max) DepthRange(int heightPercent)
+    {
+        if (!IsValid(heightPercent))
+            throw new ArgumentOutOfRangeException(nameof(heightPercent));
+        float center = (DepthMin + DepthMax) / 2f;
+        float half = (DepthMax - DepthMin) / 2f * heightPercent / 100f;
+        return (center - half, center + half);
+    }
+
     // wrist = center of base of palm; middle = middle-finger MCP (joint 9).
     // The same rotation-independent coordinates as palm_preview_polygon().
     internal static PointF[] Polygon(PointF wrist, PointF middle,
-                                   int percent)
+                                   int percent, int heightPercent = 100)
     {
         if (!IsValid(percent))
             throw new ArgumentOutOfRangeException(nameof(percent));
@@ -42,12 +58,13 @@ internal static class CapriGestureDeadzoneGeometry
             throw new ArgumentException("Invalid palm axis");
         float ux = dx / length, uy = dy / length;
         float half = HalfWidth * percent / 100f;
+        var (depthMin, depthMax) = DepthRange(heightPercent);
         PointF P(float depth, float side) => new(
             wrist.X + length * (depth * ux - side * uy),
             wrist.Y + length * (depth * uy + side * ux));
         return new[] {
-            P(DepthMin, -half), P(DepthMin, half),
-            P(DepthMax, half), P(DepthMax, -half)
+            P(depthMin, -half), P(depthMin, half),
+            P(depthMax, half), P(depthMax, -half)
         };
     }
 }
@@ -57,6 +74,7 @@ internal static class CapriGestureDeadzoneGeometry
 internal sealed class CapriGestureDeadzonePreview : Control
 {
     private int percent = CapriGestureDeadzoneGeometry.DefaultPercent;
+    private int heightPercent = CapriGestureDeadzoneGeometry.DefaultPercent;
 
     // Set at runtime by the Capri Night City Settings spinner. Never
     // serialize this local visual state into WinForms designer code.
@@ -73,6 +91,19 @@ internal sealed class CapriGestureDeadzonePreview : Control
         }
     }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+    internal int DeadzoneHeightPercent
+    {
+        get => heightPercent;
+        set {
+            if (!CapriGestureDeadzoneGeometry.IsValid(value))
+                throw new ArgumentOutOfRangeException(nameof(value));
+            if (heightPercent == value) return;
+            heightPercent = value;
+            Invalidate();
+        }
+    }
+
     internal CapriGestureDeadzonePreview()
     {
         DoubleBuffered = true;
@@ -85,7 +116,7 @@ internal sealed class CapriGestureDeadzonePreview : Control
         AccessibleName = "Visualisasi telapak dan deadzone jempol";
         AccessibleDescription =
             "Ilustrasi tangan lokal, bukan kamera. Area sian menunjukkan " +
-            "batas jempol terlipat sesuai persentase.";
+            "batas jempol terlipat sesuai lebar dan tinggi yang dipilih.";
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -147,7 +178,8 @@ internal sealed class CapriGestureDeadzonePreview : Control
         // The cyan area is calculated from the same depth/width ratios
         // used by Python palm_preview_polygon() and thumb_inside_palm().
         var zone = CapriGestureDeadzoneGeometry.Polygon(
-            new PointF(156, 219), new PointF(156, 128), percent);
+            new PointF(156, 219), new PointF(156, 128),
+            percent, heightPercent);
         using var zoneFill = new SolidBrush(Color.FromArgb(85, 22, 218, 225));
         using var zoneEdge = new Pen(Color.FromArgb(52, 244, 238), 2.3f) {
             DashStyle = DashStyle.Dash
@@ -159,23 +191,28 @@ internal sealed class CapriGestureDeadzonePreview : Control
 
         using var headline = new Font("Segoe UI", 11f, FontStyle.Bold);
         using var small = new Font("Segoe UI", 8.5f);
-        using var large = new Font("Segoe UI", 25f, FontStyle.Bold);
+        using var large = new Font("Segoe UI", 19f, FontStyle.Bold);
         using var cyan = new SolidBrush(Color.FromArgb(52, 244, 238));
         using var pale = new SolidBrush(Color.FromArgb(226, 189, 214));
         using var muted = new SolidBrush(Color.FromArgb(175, 145, 176));
         g.DrawString("PALM / THUMB DEADZONE", headline, pale, 255, 26);
-        g.DrawString(percent.ToString(CultureInfo.InvariantCulture) + "%",
+        g.DrawString("W " + percent.ToString(CultureInfo.InvariantCulture) +
+                     "%  |  H " + heightPercent.ToString(CultureInfo.InvariantCulture) + "%",
                      large, cyan, 257, 63);
         float widthRatio = CapriGestureDeadzoneGeometry.WidthInPalmSpans(percent);
+        float heightRatio = CapriGestureDeadzoneGeometry.HeightInPalmSpans(heightPercent);
         g.DrawString("Lebar zona: " + widthRatio.ToString("0.00",
                      CultureInfo.InvariantCulture) + " × span telapak",
-                     small, pale, 258, 121);
+                     small, pale, 258, 114);
+        g.DrawString("Tinggi zona: " + heightRatio.ToString("0.00",
+                     CultureInfo.InvariantCulture) + " × span telapak",
+                     small, pale, 258, 137);
         g.DrawString("Sian: area jempol dianggap terlipat",
-                     small, pale, 258, 148);
+                     small, pale, 258, 160);
         g.DrawString("Visual skematis • kamera tetap OFF",
-                     small, muted, 258, 171);
+                     small, muted, 258, 183);
         g.DrawString("Simpan untuk sesi gesture berikutnya",
-                     small, muted, 258, 192);
+                     small, muted, 258, 204);
         g.Restore(state);
     }
 }
