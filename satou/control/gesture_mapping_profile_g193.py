@@ -36,8 +36,8 @@ ALL_ACTION_IDS = frozenset((
     "capri_mic_hold", "keyboard_slot_1", "keyboard_slot_2",
     "keyboard_slot_3", "keyboard_slot_4", "keyboard_slot_5",
 ))
-# Explicit bounded G14 primitives only. Unsupported enabled rows must stop
-# the START request rather than silently run with another action.
+# Explicit bounded G14 mouse/scroll and G22.1 guarded XBUTTON navigation.
+# Unsupported enabled Mic/keyboard/action rows block START before camera.
 SUPPORTED_RUNTIME_ACTIONS = frozenset((
     "none", "cursor_move", "pause_release", "left_click", "right_click",
     "left_hold", "right_hold", "drag", "scroll_universal", "scroll_up", "scroll_down",
