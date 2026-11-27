@@ -5,6 +5,26 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.2.5 — Checkbox Trigger / Hold per pose (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes`. Parent G19.2.4.2 sudah diuji owner: **734/0 desktop smoke**, **729/729 Python offline**, desktop .NET build SUCCESS (CS0649 lama), Voice F9-ready. Pengguna melaporkan dropdown sudah tampak aman.
+
+Di **Capri Settings → CAPRI AVATAR → Gesture Mapping**, tiap pose memiliki dua checkbox **Trigger** dan **Hold** yang independen. Bisa pilih Trigger saja (aksi satu kali setelah `Trigger dwell`), Hold saja (tahan setelah `Hold start`, dibatasi `Max hold`), atau **keduanya**. Nilai waktu terkait otomatis nonaktif saat modenya tidak dicentang. Mapping draft aktif dengan kedua checkbox kosong tidak bisa disimpan; untuk pose draft nonaktif, keduanya boleh kosong. Pose aman `Tidak terdeteksi` / `Telapak terbuka` selalu mode release terkunci. Semua ini **draft saja**—tidak mengizinkan aksi OS baru, kamera, Mic atau tool; G15 aktif/F12 tetap terpisah.
+
+File schema v1 tetap `workspace/avatar/capri-gesture-mapping-v1.json`. JSON lama tanpa kolom `TriggerEnabled/HoldEnabled` tetap dimuat dengan default Trigger ON, Hold OFF tanpa mereset action/timing yang sudah disimpan. Ada **9** smoke regression test tambahan; target G19.2.5 **743 checks/0 failures**, Python **729/729**, .NET build PASS, namun belum dijalankan Windows.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-2-5-trigger-hold-mode-checkboxes
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m satou.control.gesture_qa_bundle_g9 --offline
+.\Start-Capri-Full.cmd
+```
+
+[Checklist manual dan QA G19.2.5](docs/C16_G1925_TRIGGER_HOLD_MODE_QA_20261127.md).
+
 ## Capri G19.2.4.2 — Gesture Mapping dropdown ObjectDisposedException (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-2-4-2-popup-disposal-race-fix`. Owner G19.2.4.1 memverifikasi **730/0 C# smoke**, **729/729 Python offline**, .NET desktop build SUCCESS (warning CS0649 lama), Voice F9-ready. Namun screenshot & `%LOCALAPPDATA%\Satou\desktop-errors.log` mengonfirmasi `System.ObjectDisposedException: ToolStripDropDown` saat pilih opsi Gesture Mapping (`ModalMenuFilter`, `SettingsForm.CapriMappingPopupChoice.CommitSelected`, `ListBox.WmMouseUp`).
