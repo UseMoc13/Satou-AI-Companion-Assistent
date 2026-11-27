@@ -44,6 +44,9 @@ from satou.control.gesture_mapping_profile_g193 import (
     MappingSnapshot, parse_mapping_snapshot,
 )
 from satou.control.gesture_mapping_gate_g193 import MappedGestureGate
+from satou.control.gesture_preview_pacing_g194 import (
+    PreviewPacer, FramePerformance, preview_is_minimized,
+)
 from satou.control.gesture_tuning_g15 import (
     GestureTuning, parse_capri_args, CONSENT as CAPRI_APPROVAL,
 )
@@ -148,6 +151,19 @@ def run_g14(*, control, lease, approved: bool = False,
     except (ImportError, ModuleNotFoundError, OSError):
         return G14Result("blocked", "dependencies_unavailable")
 
+    # G19.4 explicit session configuration: 0 = manual until Stop/F12.
+    # This NEVER weakens lease, camera failures, button release, takeover
+    # or individual action safety limits.
+    session_limit_ms = (
+        MAX_SESSION_MS if tuning is None else
+        None if tuning.session_minutes == 0 else
+        tuning.session_minutes * 60_000)
+    preview_enabled = tuning is None or tuning.preview_enabled
+    max_frames = None if session_limit_ms is None else MAX_FRAMES
+    preview_pacer = PreviewPacer(enabled=preview_enabled)
+    loop_metrics = FramePerformance()
+    preview_minimized = False
+    last_perf_report_ms = 0
     frames = 0
     cap = None
     gate = None
@@ -191,7 +207,7 @@ def run_g14(*, control, lease, approved: bool = False,
                     start = clock()
                     last_ts = -1
                     failed = 0
-                    while frames < MAX_FRAMES:
+                    while max_frames is None or frames < max_frames:
                         _require_gesture(control, lease)
                         if stop_requested is not None and stop_requested.is_set():
                             reason = "operator_stop"
@@ -206,7 +222,8 @@ def run_g14(*, control, lease, approved: bool = False,
                         if now < start:
                             reason = "clock_invalid"
                             break
-                        if (now - start) * 1000 >= MAX_SESSION_MS:
+                        if (session_limit_ms is not None and
+                                (now - start) * 1000 >= session_limit_ms):
                             reason = "session_limit"
                             break
                         ok, frame = cap.read()
@@ -281,9 +298,12 @@ def run_g14(*, control, lease, approved: bool = False,
                                     break
                                 gate = (MappedGestureGate(
                                     bounds, cursor, speed=speed,
-                                    tuning=tuning, mapping=mapping)
+                                    tuning=tuning, mapping=mapping,
+                                    session_limit_ms=session_limit_ms)
                                     if mapping is not None else ThreeGestureGate(
-                                        bounds, cursor, speed=speed, tuning=tuning))
+                                        bounds, cursor, speed=speed,
+                                        tuning=tuning,
+                                        session_limit_ms=session_limit_ms))
                                 if tuning is not None:
                                     print("[C16-G15] input_armed", flush=True)
                                 state = "centered_neutral_to_arm"
@@ -497,6 +517,12 @@ def main(argv=None) -> int:
         print("[C16-G14] Camera=OFF; desktop input=OFF.")
         return 2
     print("[C16-G14] PERINGATAN: aksi NYATA terhadap Windows.")
+    if tuning is not None:
+        duration = ("manual_stop" if tuning.session_minutes == 0 else
+                    str(tuning.session_minutes) + "min")
+        preview = ("shown" if tuning.preview_enabled else "hidden")
+        print(f"[C16-G194] session duration={duration} preview={preview} "
+              "F12=STOP camera_failure=STOP cloud=OFF", flush=True)
     if mapping is not None:
         print("[C16-G193] Opt-in mapping mouse/scroll: profile snapshot "
               "locked to this session; F12/STOP releases mouse; "
