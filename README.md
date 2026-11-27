@@ -5,6 +5,28 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.1.3 — Deadzone jempol 10–200% + perbaikan G9 QA (WINDOWS PENDING)
+
+**Branch:** `feature/c16-g19-1-3-extended-deadzone-10-200-qa`. Pengujian owner G19.1.2: 11/11 + 10/10 Python PASS, **706/0 smoke** dan .NET build PASS (CS0649 lama), voice F9-ready; namun curated offline G9 berhenti pada assertion hardcoded **702** yang tidak diperbarui saat total jadi **713**. G19.1.3 memperbaiki assertion tersebut.
+
+Sekarang **Deadzone jempol · horizontal** dan **vertikal** dapat diatur **10–200%** secara independen, default tetap **100%**. Keduanya mengubah ilustrasi Night City dan validasi Python; setelan lama tetap berlaku. Tidak mengubah deadzone gerak cursor, izin G15, F12/Stop, launcher, Chat, Mic atau kamera. Ukuran ekstrem dapat mengurangi deteksi jempol.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-1-3-extended-deadzone-10-200-qa
+python -m unittest discover -s tests -p "test_c16_g191_deadzone_visual_contract.py" -v
+python -m unittest discover -s tests -p "test_c16_g192_vertical_deadzone_contract.py" -v
+python -m unittest discover -s tests -p "test_c16_g9_offline_qa_bundle.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+**Target saja (belum owner-verified):** Python 10/10 + 11/11 + G9 4/4, curated 713/713, WinForms smoke **708/0**, build PASS. Jika berhasil, buka Capri Full → Settings dengan kamera OFF; coba dimensi masing-masing 10, 100, 200 dan simpan/buka ulang. Pengujian klik/scroll/drag nyata tetap menunggu custom mapping G19; final F12/Stop/release wajib.
+
+[QA G19.1.3](docs/C16_G193_EXTENDED_DEADZONE_QA_20261127.md) · [Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md).
+
 ## Capri G19.1.2 — Deadzone jempol horizontal + vertikal independen (WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g19-1-2-vertical-deadzone`, parent G19.1.1. Windows owner G19.1.1 sudah **698 smoke checks/0 failures PASS** dan **.NET build berhasil** (satu warning lama CS0649); Capri Full mencapai Voice F9-ready dan kamera masih OFF. Owner melaporkan custom deadzone sebelumnya berhasil.
