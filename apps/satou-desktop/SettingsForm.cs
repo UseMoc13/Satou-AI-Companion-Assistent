@@ -4481,7 +4481,7 @@ internal sealed class SettingsForm : Form
             Margin = new Padding(0, 6, 0, 0)
         };
         var modes = new FlowLayoutPanel {
-            AutoSize = false, WrapContents = false,
+            AutoSize = true, WrapContents = false,
             FlowDirection = FlowDirection.LeftToRight,
             Dock = DockStyle.Fill,
             BackColor = Surface, Margin = Padding.Empty,
