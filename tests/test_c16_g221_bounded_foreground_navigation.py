@@ -137,7 +137,12 @@ class G221NavigationTests(unittest.TestCase):
             "backward", trigger=True, hold=False, move_cursor=True))
 
     def test_nav_route_rejects_nonbool_flags_and_unknown_action(self):
-        for x in (True, 1, "true", None, "__import__", "forward.exe"):
+        # True is an explicitly valid Trigger flag, not a malformed value.
+        # The previous test incorrectly included True among invalid inputs.
+        self.assertEqual(navigation_route(
+            "forward", trigger=True, hold=False, move_cursor=False),
+            "navigate_forward")
+        for x in (1, 0, None, 1.0, "true", "__import__", "forward.exe"):
             if type(x) is str:
                 self.assertIsNone(navigation_route(
                     x, trigger=True, hold=False, move_cursor=False))
