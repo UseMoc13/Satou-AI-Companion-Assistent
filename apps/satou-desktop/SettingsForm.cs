@@ -4672,7 +4672,7 @@ internal sealed class SettingsForm : Form
         NumericUpDown Timing(string title, string hint, int min, int max)
         {
             var input = new NumericUpDown {
-                Minimum = min, Maximum = max, Increment = 50,
+                Minimum = min, Maximum = max, Increment = 10,
                 Value = min, Width = 118
             };
             DarkNative(input);
@@ -4680,9 +4680,9 @@ internal sealed class SettingsForm : Form
             return input;
         }
         var trigger = Timing("Trigger dwell (ms)",
-            "Jeda sebelum Trigger sekali (150–1500).", 150, 1500);
+            "Jeda Trigger 20–1500; aktual mengikuti frame kamera.", 20, 1500);
         var holdStart = Timing("Hold start (ms)",
-            "Tunggu sebelum mulai tahan (150–1500).", 150, 1500);
+            "Mulai Hold 20–1500; aktual mengikuti frame kamera.", 20, 1500);
         var maxHold = Timing("Max hold (ms)",
             "Batas aman durasi tahan (500–15000).", 500, 15000);
         var cooldown = Timing("Cooldown (ms)",
