@@ -130,17 +130,26 @@ internal sealed class CapriGestureProcess
         if (line == null || line.Length > 110) return null;
         var match = System.Text.RegularExpressions.Regex.Match(
             line,
-            @"\A\[C16-G194\] perf fps=(\d{1,3}) infer_ms=(\d{1,3}) preview_ms=(\d{1,3}) mode=(shown|minimized|hidden)\z");
+            @"\A\[C16-G194\] perf fps=(\d{1,3}) infer_ms=(\d{1,3}) preview_ms=(\d{1,3}) mode=(shown|minimized|hidden)(?: read_ms=(\d{1,3}) read_peak_ms=(\d{1,3}))?\z");
         if (!match.Success ||
             !int.TryParse(match.Groups[1].Value, out int fps) ||
             !int.TryParse(match.Groups[2].Value, out int inference) ||
             !int.TryParse(match.Groups[3].Value, out int preview) ||
             fps > 240 || inference > 999 || preview > 999)
             return null;
+        bool hasRead = match.Groups[5].Success;
+        int readMs = 0, readPeak = 0;
+        if (hasRead &&
+            (!int.TryParse(match.Groups[5].Value, out readMs) ||
+             !int.TryParse(match.Groups[6].Value, out readPeak) ||
+             readMs > 999 || readPeak > 999 || readMs > readPeak))
+            return null;
         return " · FPS " + fps +
                " · Infer " + inference + "ms" +
                " · Preview " + preview + "ms" +
-               " (" + match.Groups[4].Value + ")";
+               " (" + match.Groups[4].Value + ")" +
+               (hasRead ? " · Kamera " + readMs + "ms (peak " +
+                           readPeak + "ms)" : "");
     }
 
     internal string Start(string? root, CapriGesturePreferences preferences,
