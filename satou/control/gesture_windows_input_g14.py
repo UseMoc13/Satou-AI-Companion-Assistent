@@ -44,9 +44,58 @@ class GestureWindowsCursor(FingerWindowsCursor):
         self._scroll_units = scroll_units
         self._held = False
         self._held_right = False
+        # Assigned TRUE only by the explicitly consented, native Capri
+        # owner loop; never enabled for older modes or imported tests.
+        self.allow_restricted_move_fallback = False
         self._api.SendInput.argtypes = [
             wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int]
         self._api.SendInput.restype = wintypes.UINT
+
+    def move(self, x: int, y: int) -> bool:
+        """Try normal SetCursorPos, then ONE guarded relative movement.
+
+        SendInput is governed by Windows integrity/UIPI and may be denied;
+        never elevate, change desktop security, retry automatically or
+        submit clicks. The owner's _move checks readback before accepting.
+        """
+        if type(x) is not int or type(y) is not int:
+            return False
+        try:
+            if super().move(x, y) is True:
+                return True
+        except (OSError, ValueError, TypeError, AttributeError):
+            return False
+        if not getattr(self, "allow_restricted_move_fallback", False):
+            return False
+        if (getattr(self, "_held", False) or
+                getattr(self, "_held_right", False)):
+            return False
+        try:
+            if self.f12_pressed() or self.buttons_pressed():
+                return False
+            origin = self.position()
+            screen = self.bounds()
+            from satou.control.gesture_cursor_fallback_g233u import (
+                bounded_relative_move,
+            )
+            step = bounded_relative_move(
+                origin, (x, y), (screen.left, screen.top,
+                                 screen.width, screen.height))
+            if step is None:
+                return False
+            delta_x, delta_y = step
+            packet = (_Input * 1)(_Input(
+                0, _MouseInput(delta_x, delta_y, 0, 0x0001, 0, 0)))
+            if self._api.SendInput(1, packet, ctypes.sizeof(_Input)) != 1:
+                return False
+            observed = self.position()
+            # The unchanged parent gate enforces post-move readback too.
+            # Require a close result HERE so denied/ignored movement is
+            # reported as a pause rather than a successful move.
+            return (abs(observed[0] - x) <= 6 and
+                    abs(observed[1] - y) <= 6)
+        except (OSError, TypeError, ValueError, AttributeError):
+            return False
 
     def foreground_identity(self):
         """Read-only foreground handle, never a title/process identity or grant.
