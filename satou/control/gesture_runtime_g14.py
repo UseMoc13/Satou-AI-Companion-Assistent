@@ -828,16 +828,12 @@ def run_g14(*, control, lease, approved: bool = False,
     except KeyboardInterrupt:
         reason = "console_interrupt"
     except Exception as exc:
-        # Narrow fixed categories only; never print exception messages,
-        # window titles, source code, camera frames or user content.
-        kind = (
-            "permission" if isinstance(exc, PermissionError) else
-            "io" if isinstance(exc, OSError) else
-            "value" if isinstance(exc, (ValueError, TypeError)) else
-            "runtime" if isinstance(exc, RuntimeError) else "other")
+        # Never log exception messages, user filenames or application data.
         if tuning is not None:
-            print("[C16-G23S] failure phase=" + runtime_stage +
-                  " kind=" + kind, flush=True)
+            from satou.control.gesture_failure_breadcrumb_g233s import (
+                failure_breadcrumb,
+            )
+            print(failure_breadcrumb(runtime_stage, exc), flush=True)
         reason = "session_runtime_failed"
     finally:
         if mic_edges is not None and mic_edges.abort() == "cancel":
