@@ -4157,6 +4157,43 @@ try
         "{\"Speed\":\"fast\",\"Speed\":\"balanced\"}");
     Verify(CapriGesturePreferences.Load(gestureRoot) == gestureDefaults,
         "duplicate JSON preference keys fail safely to defaults");
+    // C16-G21.5: a fixed, local-only hand landmark selection. No camera,
+    // Win32, IPC, cloud or gesture session is started in these checks.
+    Verify(gestureDefaults.CursorLandmark == 8 &&
+           CapriGesturePreferences.CursorLandmarkChoices.SequenceEqual(
+               new[] { 8, 6, 5, 9 }),
+        "G21.5 default cursor anchor is index fingertip 8 with four safe choices");
+    Verify(!(gestureDefaults with { CursorLandmark = 0 }).Valid &&
+           !(gestureDefaults with { CursorLandmark = 7 }).Valid &&
+           !(gestureDefaults with { CursorLandmark = 20 }).Valid &&
+           (gestureDefaults with { CursorLandmark = 6 }).Valid &&
+           (gestureDefaults with { CursorLandmark = 5 }).Valid &&
+           (gestureDefaults with { CursorLandmark = 9 }).Valid,
+        "G21.5 unknown cursor landmarks rejected while 5 6 8 9 are allowed");
+    var g215SelectedAnchor = gestureSaved with { CursorLandmark = 6 };
+    Verify(CapriGesturePreferences.Save(gestureRoot, g215SelectedAnchor) &&
+           CapriGesturePreferences.Load(gestureRoot) == g215SelectedAnchor,
+        "G21.5 selected PIP landmark persists with all existing preferences");
+    var g215LegacyPrefs = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(gestureSaved))!.AsObject();
+    g215LegacyPrefs.Remove(nameof(CapriGesturePreferences.CursorLandmark));
+    string g215LegacyRaw = g215LegacyPrefs.ToJsonString();
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+                      g215LegacyRaw);
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureSaved &&
+           CapriGesturePreferences.Load(gestureRoot).CursorLandmark == 8,
+        "G21.5 legacy preference JSON without landmark migrates in memory to index tip");
+    Verify(File.ReadAllText(CapriGesturePreferences.PathFor(gestureRoot)) ==
+           g215LegacyRaw,
+        "G21.5 legacy preference reading never silently rewrites JSON");
+    var g215UnknownAnchor = gestureSaved with { CursorLandmark = 21 };
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+        System.Text.Json.JsonSerializer.Serialize(g215UnknownAnchor));
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureDefaults &&
+           !CapriGesturePreferences.Save(gestureRoot, g215UnknownAnchor),
+        "G21.5 unknown persisted cursor landmark fails closed");
+    CapriGesturePreferences.Save(gestureRoot, gestureSaved);
+
     Verify(SettingsPageRegistry.Visible("Capri Gesture", true) &&
            !SettingsPageRegistry.Visible("Capri Gesture", false) &&
            SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
