@@ -120,3 +120,34 @@ conversation transcripts, camera frames or credentials.
 
 Do not merge or declare production-ready until Windows automated QA
 and the owner physical Shaka / Hold-to-Talk acceptance both pass.
+
+
+## Owner Windows QA checkpoint and corrective hotfix (2026-11-27)
+
+Owner's PowerShell transcript `Pasted text(20261127-150334).txt`
+confirmed all of the following:
+
+- Python syntax: PASS
+- G23.3i: 10/10 PASS; G23.3j: 7/7 PASS
+- G23.3k: 15/15 PASS; G23.3l: 12/12 PASS
+- Legacy S15 Mic bridge: 9/9 PASS
+- G9 offline bundle: **1183/1183 PASS**; camera=OFF, cursor_moves=0, cloud=OFF
+- Desktop .NET build: PASS (existing CS0649 and new CS0414)
+- Desktop smoke: **FAILED** at historical G19.3a Mic assertion,
+  before reaching the final 898/898 target
+
+Root cause: the historical test expected an enabled
+`capri_mic_hold` row with Trigger-only mode to remain a valid
+*saved profile* but unsupported at runtime. G23.3l deliberately
+requires enabled Mic mappings to be Hold-only, so this legacy
+Trigger-only profile is now **invalid as well as unsupported**.
+The smoke assertion was corrected to verify both outcomes, retaining
+the fail-closed safety guarantee. New G23.3l smoke checks explicitly
+verify that only Hold-only Shaka plus exact separate permission is
+supported. No production authorization policy was weakened.
+
+The new unused `gestureMicAwaitingAck` field, source of CS0414,
+was removed along with its writes. Historical CS0649 remains.
+
+**Post-hotfix Windows build and smoke are not yet owner-verified.**
+Run the complete acceptance script once more before physical tests.
