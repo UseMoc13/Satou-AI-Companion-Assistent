@@ -5,6 +5,12 @@
 **Baseline preserved:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **State:** Roadmap committed; new gesture action engine, slash popup, custom UI, and Mic hold-to-talk **NOT implemented or accepted** in this branch.
 
+## Current implementation checkpoint — G21.1 mouse/scroll dispatch + dropdown focus (2026-11-27)
+
+**Active implementation branch:** `feature/c16-g21-1-mouse-dispatch-dropdown-focus-stability`. [G21.1 QA](C16_G211_DISPATCHER_DROPDOWN_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md). Owner's actual G20.2 Windows automated QA: Python 10/10 focused, G9 824/824 curated, C# smoke 786/0, .NET build success, Voice F9-ready and the compact dialog reported working. User reports Settings dropdown can still instantly disappear. The new code audits explicit allowed mouse/scroll routing instead of adding new input permissions, and prevents Capri topmost reassert over open ComboBoxes/custom mapping popovers; custom ToolStrip's auto-close replaced with explicit outside click handling and deferred cleanup. **New G21.1 targets, unverified on Windows:** 13 focused Python, 837 curated, 789 desktop smoke and .NET build. Native dropdown selection, cancel/ESC/outside/page-switch and gesture F12/STOP/UP cleanup are acceptance gates.
+
+**Next:** G21.2 Drag and fail-safe release only after the owner confirms G21.1 native safety. Preserve G20.2 modal, already-mapped G19.3 actions, previous G17/G18/G19 milestones and user untracked files. G22–G25 remain future separately gated work. Historical rows below reflect earlier planning and should not be mistaken for current implemented acceptance.
+
 ## Current roadmap checkpoint — G20.2 button confirmation (2026-11-27)
 
 **New active implementation branch:** `feature/c16-g20-2-minimal-button-confirmation`, based on G20.1. [G20.2 QA](C16_G202_MINIMAL_BUTTON_CONSENT_QA_20261127.md) and [tracker](C16_GESTURE_PROGRESS_TRACKER.md) supersede this roadmap's historical planning-only status for **current development**; older stage descriptions remain as historical evidence.
