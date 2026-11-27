@@ -268,9 +268,10 @@ def run_g14(*, control, lease, approved: bool = False,
                         if (cross_app_enabled and callable(
                                 getattr(cursor, "foreground_identity", None))):
                             foreground = cursor.foreground_identity()
-                            if (foreground is not None and
-                                    current_foreground is not None and
-                                    foreground != current_foreground):
+                            from satou.control.gesture_focus_observer_g233r import (
+                                foreground_changed,
+                            )
+                            if foreground_changed(current_foreground, foreground):
                                 # Focus changes can be CAUSED by an
                                 # authorized gesture click, Alt+Tab or
                                 # normal window UI. They must NOT reset
