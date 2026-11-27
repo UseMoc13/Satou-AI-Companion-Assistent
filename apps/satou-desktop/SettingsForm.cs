@@ -4779,7 +4779,11 @@ internal sealed class SettingsForm : Form
             }
             triggerMode.Enabled = !protectedRelease && !dragAction;
             holdMode.Enabled = !protectedRelease && !middleTap && !dragAction;
-            if (dragAction && enabled.Checked) cursor.Enabled = false;
+            // Re-enable cursor checkbox when an inactive drag draft
+            // is deselected/disabled; do not strand other pose editors.
+            cursor.Enabled = !protectedRelease &&
+                actionName is not ("scroll_universal" or "scroll_up" or "scroll_down") &&
+                !(dragAction && enabled.Checked);
             trigger.Enabled = !protectedRelease && triggerMode.Checked;
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
