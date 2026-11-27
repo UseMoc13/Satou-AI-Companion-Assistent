@@ -58,8 +58,25 @@ internal sealed record CapriGestureMappingPreferences(
     int SchemaVersion,
     List<CapriGesturePoseMapping> Poses)
 {
+    // No mapping is active by default. The explicitly stored
+    // RuntimeEnabled flag opt-ins to a *next* separately consented session.
     internal const bool RuntimeDispatcherEnabled = false;
     internal const int CurrentVersion = 1;
+
+    // Only the existing trusted G14/G15 mouse and scroll backend is allowed
+    // in G19.3a. Keyboard, Mic, navigation, middle click and arbitrary tool
+    // commands remain draft-only regardless of stored action labels.
+    internal static readonly string[] RuntimeActionIds = {
+        "none", "cursor_move", "pause_release", "left_click",
+        "right_click", "left_hold", "right_hold",
+        "scroll_universal", "scroll_up", "scroll_down"
+    };
+
+    public bool RuntimeEnabled { get; init; } = false;
+
+    internal bool RuntimeSupported => Valid &&
+        Poses.All(row => !row.Enabled ||
+            RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal));
 
     internal static readonly string[] PoseIds = {
         "neutral_none", "open_palm", "fist", "thumb_index",
