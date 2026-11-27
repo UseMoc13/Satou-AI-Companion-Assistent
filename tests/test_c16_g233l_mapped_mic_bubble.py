@@ -3,6 +3,11 @@
 Pure synthetic tests. Never opens camera, microphone or desktop input.
 """
 import unittest
+from types import SimpleNamespace
+from satou.voice.engine import VoiceEngine, VoicePhase
+from satou.desktop_bridge.gesture_session_g233i import (
+    ManagedGestureLifecycle, ManagedGestureMicSignal,
+)
 
 from satou.control.gesture_mapping_profile_g193 import (
     parse_mapping_snapshot,
@@ -71,6 +76,61 @@ class MappedMicConsentTests(unittest.TestCase):
         self.assertEqual(edge.observe("shaka", 310), "hold")
         self.assertIsNone(edge.observe("open_palm", 800))
         self.assertEqual(edge.observe("open_palm", 920), "release")
+
+
+
+class FakeVisualFeed:
+    def __init__(self):
+        self.states = []
+
+    def publish_gesture_mic_state(self, state):
+        self.states.append(state)
+
+
+class BubbleAckStateTests(unittest.TestCase):
+    def make_voice(self, allowed=True):
+        feed = FakeVisualFeed()
+        engine = VoiceEngine(SimpleNamespace(
+            settings=SimpleNamespace(character_id="capri")), visual_feed=feed)
+        engine._voice_ready = True
+        engine._handle("gui_gesture_session", (
+            ManagedGestureLifecycle("start", "a"*32, "gmic-"+"b"*32,
+                                    allowed, "shaka" if allowed else ""), feed))
+        stops = []
+        def start():
+            engine._stream = SimpleNamespace(active=True)
+            engine.phase = VoicePhase.RECORDING
+        def stop(discard):
+            stops.append(discard)
+            engine._stream = None
+            engine.phase = VoicePhase.IDLE
+        engine._gesture_mic_adapter._start = start
+        engine._gesture_mic_adapter._stop = stop
+        return engine, feed, stops
+
+    def test_owner_ack_announces_listening_only_after_start(self):
+        engine, feed, _ = self.make_voice()
+        self.assertEqual(feed.states, [])
+        engine._handle("gui_gesture_mic_signal", (
+            ManagedGestureMicSignal("hold", "a"*32, "gmic-"+"c"*32), feed))
+        self.assertEqual(feed.states, ["started"])
+        self.assertEqual(engine.phase, VoicePhase.RECORDING)
+
+    def test_cancel_closes_listening_without_submitting(self):
+        engine, feed, stops = self.make_voice()
+        engine._handle("gui_gesture_mic_signal", (
+            ManagedGestureMicSignal("hold", "a"*32, "gmic-"+"c"*32), feed))
+        engine._handle("gui_gesture_mic_signal", (
+            ManagedGestureMicSignal("cancel", "a"*32, "gmic-"+"d"*32), feed))
+        self.assertEqual(feed.states, ["started", "cancelled"])
+        self.assertEqual(stops, [True])
+
+    def test_unconsented_pose_never_announces_listening(self):
+        engine, feed, stops = self.make_voice(False)
+        engine._handle("gui_gesture_mic_signal", (
+            ManagedGestureMicSignal("hold", "a"*32, "gmic-"+"c"*32), feed))
+        self.assertEqual(feed.states, [])
+        self.assertEqual(stops, [])
 
 
 if __name__ == "__main__":
