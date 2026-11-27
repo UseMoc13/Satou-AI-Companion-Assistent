@@ -5585,6 +5585,25 @@ try
            !g202Timed.Contains("PROFIL") &&
            !g202Timed.Contains("Ketik"),
         "G20.2 minimal detail shows only duration, preview and stop");
+    // G23.3n: one positive Start action includes explicit Mic permission
+    // only if Gesture Control enabled it; no second modal confirmation.
+    string g233nMicStart = CapriGestureConsentPolicy.SessionSummary(
+        gestureDefaults with {
+            HoldToTalkEnabled = true, HoldToTalkPose = "shaka"
+        });
+    Verify(g233nMicStart.Contains("MIC") &&
+           g233nMicStart.Contains("AKTIF") &&
+           g233nMicStart.Contains("shaka") &&
+           g233nMicStart.Contains("tahan = rekam") &&
+           g233nMicStart.Contains("lepas = kirim"),
+        "G23.3n unified Start popup explicitly discloses the mic pose and recording");
+    Verify(g202Timed.Contains("OFF") &&
+           g202Timed.Contains("tidak ada perekaman") &&
+           typeof(CapriAnswerBox).GetMethod("ApplyGestureListening",
+               System.Reflection.BindingFlags.Instance |
+               System.Reflection.BindingFlags.NonPublic |
+               System.Reflection.BindingFlags.Public) != null,
+        "G23.3n default Mic OFF and compact listening bubble API retained");
     string g202Manual = CapriGestureConsentPolicy.SessionSummary(
         gestureDefaults with { SessionMinutes = 0, PreviewEnabled = false });
     Verify(g202Manual.Contains("Manual") &&
