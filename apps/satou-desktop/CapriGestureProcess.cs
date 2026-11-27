@@ -189,11 +189,17 @@ internal sealed class CapriGestureProcess
                 label => {
                     lock (sync)
                     {
-                        if (diagnosisRunning &&
+                        if (diagnosisRunning && !cancel.IsCancellationRequested &&
                             ReferenceEquals(diagnosisCancel, cancel))
                             status = label;
                     }
                 }, cancel.Token);
+        }
+        catch (Exception)
+        {
+            // This is the no-camera probe only. Never leave the UI in
+            // DIAG RUNNING if an unexpected managed exception occurs.
+            outcome = ("transport_failed", "unknown");
         }
         finally
         {
