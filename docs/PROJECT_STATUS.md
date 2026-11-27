@@ -1,3 +1,15 @@
+## C16-G23.1 — Mic owner-scoped protocol + bounded replay ledger (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active feature branch:** `feature/c16-g23-1-owner-scoped-mic-protocol` from **owner-verified G23.0** `checkpoint/c16-g23-0-owner-windows-verified-20261127`. [G23.1 PRE-CODE BACKUP](C16_G231_PRECODE_OWNER_PROTOCOL_BACKUP_20261127.md) was committed first; [complete G23.1 QA and architecture](C16_G231_MIC_OWNER_PROTOCOL_QA_20261127.md).
+
+**Owner actual Windows G23.0 acceptance (log 20261127-131418):** corrected G22.4 focused **25/25 PASS**, G9 curated **1025/1025 PASS** (camera OFF, cursor_moves 0, cloud OFF), .NET main build **SUCCESS** (existing CS0649), desktop smoke **882/0 PASS**, Capri Full successfully completed **real manual F9 microphone → Whisper “Hello.” → response → Supertonic playback**, returned to F9 ready. No native gesture-to-Mic accepted or enabled. [Permanent owner checkpoint](C16_G230_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md).
+
+**G23.1 source now committed, WINDOWS TESTS PENDING:** Adds pure Python `satou/voice/gesture_mic_protocol_g231.py` strict 512-byte versioned local start/submit/cancel request grammar, one pending/one active owner lease, explicit independent human Gesture+Mic consent, exact recognized Hold 300ms, VoiceEngine ACK within 2s, 500ms min submit/20s max capture intention, owner-token/session ID/replay check (bounded max128 IDs) and pure no-input revoke. Matching pure C# `CapriGestureMicWirePolicy.cs` strict parser + smoke. **It is deliberately NOT wired to VisualVoiceFeed or VoiceEngine's audio actions**; legacy GUI Mic toggle/F9 untouched. **`capri_mic_hold` remains BLOCKED for runtime in both languages**. No camera/Mic/cloud/AI/tool/keyboard start introduced. The next G23.2 must build a separately consented VoiceEngine owner-authoritative start/submit/cancel event bridge, not generic toggle.
+
+**New QA targets (NOT PASS until owner Windows):** focused G23.1 Python **25/25**, curated G9 **1050/1050** (G23.0 verified 1025+25), .NET build SUCCESS, desktop smoke **892 checks/0 failures** (882+10), manual Capri F9 voice unchanged. No live Hold-to-Talk in G23.1. Keep F12/STOP and owner manual F9 as authoritative.
+
+---
+
 ## C16-G23.0 — Capri gesture Mic ownership preflight (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active implementation branch:** `feature/c16-g23-0-mic-ownership-preflight` (parent G22.4 + test import correction `486dc2e0`). Immutable [G23.0 pre-source backup](C16_G230_PRECODE_MIC_OWNERSHIP_BASELINE_20261127.md) committed `a0f803be9d037036b5e7172abfeca5a80e1e79d7` before any G23 code. Full [G23.0 QA and ownership architecture](C16_G230_MIC_OWNERSHIP_PREFLIGHT_QA_20261127.md).
