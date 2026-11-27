@@ -183,6 +183,72 @@ class MappedGestureGate(ThreeGestureGate):
             return "CLICK/SCROLL READY"
         return "GESTURE READY | OPEN PALM TO ARM"
 
+    def active_rate_profile(self) -> str:
+        """Read-only ACTIVE session settings; not sensitive input data."""
+        return (
+            f"CLICK/NAV {self._button_budget.limit}/"
+            f"{self._button_budget.window_ms // 1000}s | "
+            f"DRAG {self._drag_budget.limit}/"
+            f"{self._drag_budget.window_ms // 1000}s | "
+            f"SCROLL {self._scroll_budget.limit}/"
+            f"{self._scroll_budget.window_ms // 1000}s | "
+            f"NEUTRAL {self.neutral_rearm_pose}")
+
+    def live_rate_summary(self, now_ms: int) -> str:
+        """Expire the three windows and show their actual current counts."""
+        budgets = (self._button_budget, self._drag_budget,
+                   self._scroll_budget)
+        for budget in budgets:
+            budget.retry_after_ms(now_ms)
+        button, drag, scroll = budgets
+        return (
+            f"ACTIVE QUOTA C {button.in_window}/{button.limit}@"
+            f"{button.window_ms // 1000}s "
+            f"D {drag.in_window}/{drag.limit}@"
+            f"{drag.window_ms // 1000}s "
+            f"S {scroll.in_window}/{scroll.limit}@"
+            f"{scroll.window_ms // 1000}s")
+
+    def live_rate_status(self, now_ms: int, pose: str,
+                         reason: str) -> str:
+        """Only call a rate an input BLOCK when tick really denied it.
+
+        Avoid confusing filled-but-idle quota, rearm, cooldown and dwell.
+        Existing rate_status(now, pose) remains backward-compatible.
+        """
+        quotas = {
+            "mapped_action_rate_limit": ("CLICK/NAV", self._button_budget),
+            "mapped_drag_rate_limit": ("DRAG", self._drag_budget),
+            "mapped_scroll_rate_limit": ("SCROLL", self._scroll_budget),
+        }
+        if reason in quotas:
+            label, budget = quotas[reason]
+            wait = (budget.retry_after_ms(now_ms) + 999) // 1000
+            return (f"BLOCKED {label} {budget.in_window}/{budget.limit} "
+                    f"wait {wait}s")
+        if reason in ("mapped_requires_neutral",
+                      "mapped_requires_new_neutral",
+                      "mapped_navigation_rearm"):
+            return "REARM NEEDED (NOT RATE)"
+        if reason == "mapped_cooldown":
+            rule = self.mapping.for_pose(pose)
+            ms = 0
+            if rule is not None and self.last_action_ts is not None:
+                ms = max(0, rule.cooldown_ms -
+                         (now_ms - self.last_action_ts))
+            return f"COOLDOWN wait {ms}ms (NOT RATE)"
+        if reason == "mapped_navigation_target_unavailable":
+            return "NAV TARGET unavailable (NOT RATE)"
+        if reason in ("mapped_pose_dwell", "mapped_action_dwell",
+                      "mapped_hover_settle", "mapped_scroll_dwell"):
+            return "WAIT: POSE / STABILITY (NOT RATE)"
+        state = self.rate_status(now_ms, pose)
+        if " RATE " in state:
+            # Fully consumed, but not *attempted* this frame.
+            return state.replace(" RATE ", " QUOTA FULL ").replace(
+                " wait ", " refill ")
+        return state
+
     def action_hint(self, reason: str, now_ms: int) -> str:
         """Accurate fixed-vocabulary GUI hint, never a permission bypass."""
         if reason in ("mapped_requires_neutral", "mapped_requires_new_neutral",
@@ -209,6 +275,13 @@ class MappedGestureGate(ThreeGestureGate):
                 return (f"{label} RATE: wait {(wait + 999)//1000}s "
                         f"then OPEN PALM{suffix}")
             return f"{label} RATE ready: OPEN PALM{suffix} to rearm"
+        if reason == "mapped_cooldown":
+            rule = self.mapping.for_pose(self.pose)
+            if rule is not None and self.last_action_ts is not None:
+                remaining = max(0, rule.cooldown_ms -
+                                (now_ms - self.last_action_ts))
+                return f"COOLDOWN wait {remaining}ms (NOT a rate limit)"
+            return "COOLDOWN waiting (NOT a rate limit)"
         if reason == "mapped_navigation_target_unavailable":
             return ("NAV: target unavailable; OPEN PALM" +
                     ((" / " + self._extra_rearm_label()) if
