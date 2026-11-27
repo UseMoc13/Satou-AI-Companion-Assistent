@@ -4396,7 +4396,10 @@ internal sealed class SettingsForm : Form
             micHoldEnabled, 94));
         var micPoseChoices = CapriGesturePreferences.HoldToTalkPoseChoices;
         var micPoseSelect = MakeChoice(new[] {
-            "🤙 Kelingking", "💍 Manis", "🖕 Tengah", "👍 Jempol"
+            "🖐️ Kelingking", "🖐️ Manis", "🖕 Tengah", "👍 Jempol",
+            "🤙 Shaka", "☝️ Telunjuk", "✊ Kepalan", "🤏 Jempol + Telunjuk",
+            "✌️ Peace", "👌 OK", "🤘 Horns", "🤟 I Love You",
+            "👍3 Jempol + Telunjuk + Tengah", "✌️3 Telunjuk + Tengah + Manis"
         }, Math.Max(0, Array.IndexOf(micPoseChoices, current.HoldToTalkPose)));
         panel.Controls.Add(SettingRow("Pose Hold-to-Talk",
             "Tahan pose minimal 300ms untuk rekam; lepaskan untuk kirim. " +
@@ -4755,7 +4758,8 @@ internal sealed class SettingsForm : Form
             "lama dipertahankan hanya sebagai fallback jika profil mapping " +
             "belum ada. Drag kiri tersedia (Hold-only). " +
             "Forward/Backward = navigasi browser/Explorer (Trigger saja, " +
-            "cursor di jendela aktif). Mic/keyboard masih belum didukung.", 117));
+            "cursor di jendela aktif). Mic Capri memerlukan Hold-only, " +
+            "cursor OFF, dan persetujuan microphone terpisah; keyboard belum didukung.", 117));
         var storedProfile = CapriGestureMappingPreferences.Load(projectRoot);
         var rows = storedProfile.Poses.ToDictionary(row => row.PoseId,
             StringComparer.Ordinal);
@@ -4898,6 +4902,18 @@ internal sealed class SettingsForm : Form
             bool middleTap = actionName == "middle_click";
             bool dragAction = actionName == "drag";
             bool navigation = actionName is ("forward" or "backward");
+            bool micHold = actionName == "capri_mic_hold";
+            if (micHold && enabled.Checked &&
+                (triggerMode.Checked || !holdMode.Checked || cursor.Checked))
+            {
+                loading = true;
+                try {
+                    triggerMode.Checked = false;
+                    holdMode.Checked = true;
+                    cursor.Checked = false;
+                }
+                finally { loading = false; }
+            }
             if (dragAction && enabled.Checked &&
                 (triggerMode.Checked || !holdMode.Checked || !cursor.Checked)) {
                 // G21.2: a UI selection can only enable an explicit
@@ -4931,14 +4947,15 @@ internal sealed class SettingsForm : Form
                 }
                 finally { loading = false; }
             }
-            triggerMode.Enabled = !protectedRelease && !dragAction && !navigation;
+            triggerMode.Enabled = !protectedRelease && !dragAction &&
+                !navigation && !micHold;
             holdMode.Enabled = !protectedRelease && !middleTap && !dragAction
                 && !navigation;
             // Re-enable cursor checkbox when an inactive drag draft
             // is deselected/disabled; do not strand other pose editors.
             cursor.Enabled = !protectedRelease &&
                 actionName is not ("scroll_universal" or "scroll_up" or "scroll_down") &&
-                !navigation && !(dragAction && enabled.Checked);
+                !navigation && !micHold && !(dragAction && enabled.Checked);
             trigger.Enabled = !protectedRelease && triggerMode.Checked;
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
@@ -4959,6 +4976,8 @@ internal sealed class SettingsForm : Form
                         ? "NAVIGASI · Trigger saja · browser/Explorer aktif di bawah cursor"
                     : dragAction && enabled.Checked
                         ? "DRAG KIRI · Hold + Move cursor · lepas saat pose hilang/F12/STOP"
+                    : micHold && enabled.Checked
+                        ? "MIC CAPRI · Hold saja; butuh Gesture Mic ON dan izin saat Start"
                     : "MAPPING · " +
                       (triggerMode.Checked && holdMode.Checked
                           ? "Trigger + Hold"
@@ -4982,7 +5001,12 @@ internal sealed class SettingsForm : Form
                 ("scroll_universal" or "scroll_up" or "scroll_down");
             bool dragAction = chosen == "drag";
             bool navigation = chosen is ("forward" or "backward");
-            if (scrollAction || navigation) cursor.Checked = false;
+            bool micHold = chosen == "capri_mic_hold";
+            if (scrollAction || navigation || micHold) cursor.Checked = false;
+            if (micHold && enabled.Checked) {
+                triggerMode.Checked = false;
+                holdMode.Checked = true;
+            }
             if (navigation && enabled.Checked) {
                 triggerMode.Checked = true;
                 holdMode.Checked = false;
@@ -4994,7 +5018,7 @@ internal sealed class SettingsForm : Form
                 holdMode.Checked = true;
                 cursor.Checked = true;
             }
-            cursor.Enabled = !scrollAction && !navigation &&
+            cursor.Enabled = !scrollAction && !navigation && !micHold &&
                 !(dragAction && enabled.Checked) &&
                 selectedId is not ("neutral_none" or "open_palm");
             RefreshModeControls();
@@ -5021,7 +5045,8 @@ internal sealed class SettingsForm : Form
                     : !profile.RuntimeSupported
                         ? "Mapping belum tersimpan: periksa aksi/mode. " +
                           "Drag kiri butuh Hold + Move cursor (tanpa Trigger). " +
-                          "Klik tengah dan navigasi hanya Trigger; keyboard/Mic belum didukung."
+                          "Klik tengah dan navigasi hanya Trigger. " +
+                          "Mic Capri butuh Hold-only, cursor OFF, izin terpisah."
                         : CapriGestureMappingPreferences.Save(projectRoot, profile)
                             ? "MAPPING TERSIMPAN. Berlaku pada sesi gesture " +
                               "BERIKUTNYA. Hentikan sesi lama (F12/Stop), " +
@@ -5036,7 +5061,8 @@ internal sealed class SettingsForm : Form
             "Drag = Hold klik kiri + gerak cursor, lepas dengan Open Palm/F12/STOP. " +
             "Klik tengah = tombol roda mouse (bukan wheel scroll); " +
             "Forward/Backward = XBUTTON browser/Explorer aktif di bawah cursor, " +
-            "Trigger saja, perlu Open Palm sebelum aksi baru. Keyboard/Mic belum tersedia. Preview " +
+            "Trigger saja, perlu Open Palm sebelum aksi baru. " +
+            "Mic Capri Hold-only memerlukan izin pada Gesture Control. Preview " +
             "kamera menampilkan pose/aksi " +
             "yang dikenali. F12/STOP selalu melepaskan tombol.", 104));
         return page;
