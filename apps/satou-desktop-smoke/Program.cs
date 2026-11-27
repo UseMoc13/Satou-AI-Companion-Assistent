@@ -4346,8 +4346,11 @@ try
     var invalidTiming = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
             ? p with { TriggerMs = 149, MaxHoldMs = 18000 } : p));
-    Verify(!invalidTiming.Valid,
-        "G19.2 per-pose dwell and hold bounds are validated before storage");
+    var invalidScrollCursor = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "fist"
+            ? p with { MoveCursor = true } : p));
+    Verify(!invalidTiming.Valid && !invalidScrollCursor.Valid,
+        "G19.2 bounds and scroll cursor-stationary policy are validated");
     var duplicatePose = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
             ? p with { PoseId = "ring_only" } : p));
