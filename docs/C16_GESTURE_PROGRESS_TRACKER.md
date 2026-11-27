@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-2-gesture-mapping-separated-ui` (G19.2 separate Capri Mapping sidebar from Control; parent G18.1 owner Windows verified, G17.8 preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-2-1-smoke-mapping-source-link-fix` (G19.2.1 one-line missing source link to smoke csproj; parent G19.2 mapping UI; G17.8 preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -16,6 +16,8 @@
 > **G18.1 newly committed (Windows QA PENDING):** 13 immutable pose IDs, including ring_only/shaka/ok/horns/ily, tip-contact ambiguity guard and 150ms candidate stabilizer in pure Python. **Never wired to native G14 action engine or camera; no gesture permission changes.** Adds 16 synthetic tests to curated total **729**; desktop smoke remains **708 target** after G19.1.3 +2 checks. [G18.1 QA](C16_G181_EXTENDED_POSE_CATALOG_QA_20261127.md).
 
 > **Owner G18.1 verified on Windows (2026-11-27):** G18.1 focused **16/16 PASS**, G19.1 **10/10**, G19.1.2 **11/11**, G9 meta **4/4**, full offline bundle **729/729 PASS** (camera OFF, cursor_moves=0, cloud OFF), desktop smoke **708/0 PASS**, .NET build SUCCESS (only existing CS0649), Capri Voice F9-ready. G9 702/713 stale count now fixed. **New G19.2**: separate Capri Gesture Mapping sidebar and local draft profile, +12 new smoke checks → **720 target**, Windows QA PENDING. No new runtime OS actions. [G19.2 QA](C16_G192_GESTURE_MAPPING_SEPARATE_UI_QA_20261127.md).
+
+> **Owner G19.2 actual Windows:** Python curated **729/729 PASS**, main .NET build **SUCCESS** (old CS0649). New **.NET smoke FAILED TO COMPILE** with CS0103/CS0246 for `CapriGestureMappingPreferences` because `Satou.Desktop.Smoke.csproj` explicitly enumerated sources and omitted new mapping preferences file. **G19.2.1** adds only required `<Compile Include>` line on new branch. **720/0 smoke target not observed yet**; rerun via [G19.2.1 QA](C16_G1921_SMOKE_MAPPING_LINK_FIX_QA_20261127.md).
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -75,6 +77,15 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.2.1 smoke project source-link compile fix
+
+- **Owner G19.2 Python suite 729/729 PASS; main desktop build PASS** (old CS0649). **Desktop smoke build FAIL** with `CS0103/CS0246 CapriGestureMappingPreferences` in `Program.cs`, so 720 checks were not performed.
+- **Confirmed root:** manual smoke csproj `Compile Include` list missing `CapriGestureMappingPreferences.cs` introduced by G19.2 while default-globbing main app already includes it.
+- **Branch fix:** `feature/c16-g19-2-1-smoke-mapping-source-link-fix` (from G19.2) adds one `<Compile Include="../satou-desktop/CapriGestureMappingPreferences.cs" Link="CapriGestureMappingPreferences.cs" />`. No changes to Gesture Control vs Mapping UI, JSON migration, G15 runtime/mic, F12 or camera permission. Windows smoke **720/0 TARGET/PENDING**; [QA](C16_G1921_SMOKE_MAPPING_LINK_FIX_QA_20261127.md).
+- Preserve all untracked owner backups; no `git clean` / reset.
+
+
 
 ### 2026-11-27 — Owner G18.1 validation and G19.2 separate Gesture Mapping UI
 
