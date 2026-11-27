@@ -4301,6 +4301,36 @@ try
         "G19.1.3 extreme horizontal width does not change vertical scaling");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // G19.2.4: UI display feed must survive one malformed JSON line.
+    // All checks use synthetic strings, never user chats or microphone.
+    bool packetAccepted = VisualVoicePacketGuard.TryParse(
+        "{\"version\":1,\"type\":\"voice.phase\",\"payload\":{\"phase\":\"idle\"}}",
+        out var parsedVoicePacket);
+    Verify(packetAccepted && parsedVoicePacket != null &&
+           parsedVoicePacket.RootElement.GetProperty("version").GetInt32() == 1,
+        "G19.2.4 valid voice display packet parses in bounded guard");
+    parsedVoicePacket?.Dispose();
+    Verify(!VisualVoicePacketGuard.TryParse(
+               "{\"version\":1,", out var corruptPacket) &&
+           corruptPacket == null &&
+           !VisualVoicePacketGuard.TryParse(
+               "[]", out var arrayPacket) && arrayPacket == null,
+        "G19.2.4 malformed or non-object JSON is safely rejected, not fatal");
+    Verify(!VisualVoicePacketGuard.TryParse(
+               new string('x', 48001), out var hugePacket) &&
+           hugePacket == null &&
+           VisualVoicePacketGuard.TryParse(
+               "{\"version\":1}", out var resumedPacket),
+        "G19.2.4 bounded guard can parse valid packet after invalid input");
+    resumedPacket?.Dispose();
+    Verify(VisualVoicePacketGuard.IsRecoverablePacketError(
+               new System.Text.Json.JsonException()) &&
+           VisualVoicePacketGuard.IsRecoverablePacketError(
+               new KeyNotFoundException()) &&
+           !VisualVoicePacketGuard.IsRecoverablePacketError(
+               new IOException()),
+        "G19.2.4 malformed display packets are recoverable, I/O errors distinct");
+
     // G19.2.2: pure monitor-aware placement for top-level mapping popup.
     // No actual HWND/camera/input is created by these checks.
     var pickerWork = new Rectangle(100, 40, 1200, 720);
