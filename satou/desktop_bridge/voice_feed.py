@@ -745,6 +745,18 @@ class VisualVoiceFeed:
                         flush=True,
                     )
 
+    def publish_gesture_mic_state(self, state: str) -> None:
+        """Display-only owned mic status; no frame, audio or transcript."""
+        if state not in ("started", "ended", "cancelled", "failed"):
+            return
+        if self._closed or self._process.poll() is not None:
+            return
+        self._enqueue(_VoiceControlAck(json.dumps({
+            "version": 1, "type": "gesture.mic.state",
+            "request_id": "gesture-mic-state",
+            "payload": {"state": state},
+        }, separators=(",", ":"))))
+
     def publish_voice_ready(self) -> None:
         """The GUI mic is disabled until the F9 keyboard listener is active."""
         self._enqueue(_VoiceControlAck(json.dumps({
