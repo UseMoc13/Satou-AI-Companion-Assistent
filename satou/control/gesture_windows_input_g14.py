@@ -37,6 +37,10 @@ class _Input(ctypes.Structure):
 
 
 class GestureWindowsCursor(FingerWindowsCursor):
+    # Read-only class capability: must be present on the actual backend,
+    # never inferred from the dynamically patched constructor in tests.
+    native_move_fallback_capable = True
+
     def __init__(self, scroll_units: int = 240):
         if type(scroll_units) is not int or scroll_units not in (120, 240, 360):
             raise ValueError("invalid_scroll_units")
