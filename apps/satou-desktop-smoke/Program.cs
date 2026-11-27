@@ -4338,6 +4338,18 @@ try
            perfLabel.Contains("(minimized)"),
         "G19.4 Capri status parses numeric-only preview performance");
     Verify(CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=25 infer_ms=11 preview_ms=4 mode=hidden read_ms=17 read_peak_ms=63")
+           is string cameraPerf && cameraPerf.Contains("Kamera 17ms") &&
+           cameraPerf.Contains("peak 63ms") &&
+           cameraPerf.Contains("(hidden)"),
+        "G19.5 camera read timing is strictly numeric and shown even when preview hidden");
+    Verify(CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=25 infer_ms=2 preview_ms=3 mode=shown read_ms=500 read_peak_ms=20")
+           == null && CapriGestureProcess.ParsePerformanceStatus(
+               "[C16-G194] perf fps=25 infer_ms=2 preview_ms=3 mode=shown read_ms=2")
+           == null,
+        "G19.5 malformed or impossible camera metrics never enter UI");
+    Verify(CapriGestureProcess.ParsePerformanceStatus(
                "[C16-G194] perf fps=999 infer_ms=0 preview_ms=0 mode=shown")
            == null &&
            CapriGestureProcess.ParsePerformanceStatus(
@@ -4587,6 +4599,20 @@ try
     Verify(optedMapping.Valid && optedMapping.RuntimeSupported &&
            optedMapping.RuntimeEnabled,
         "G19.3a explicit opt-in accepts only supported built-in mouse/scroll defaults");
+    var wheelClickMapping = optedMapping with {
+        Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { ActionId = "middle_click", Enabled = true,
+                TriggerEnabled = true, HoldEnabled = false } : p)
+    };
+    Verify(wheelClickMapping.Valid && wheelClickMapping.RuntimeSupported,
+        "G19.5 wheel-button middle click is supported only as a consented Trigger tap");
+    var unsafeMiddleHold = optedMapping with {
+        Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? p with { ActionId = "middle_click", Enabled = true,
+                TriggerEnabled = true, HoldEnabled = true } : p)
+    };
+    Verify(unsafeMiddleHold.Valid && !unsafeMiddleHold.RuntimeSupported,
+        "G19.5 middle-button Hold is blocked rather than misrouted to scroll/right mouse");
     var unsupportedActive = optedMapping with {
         Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
             ? p with { ActionId = "capri_mic_hold", Enabled = true } : p)
