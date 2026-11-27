@@ -125,8 +125,18 @@ class MappedGestureGate(ThreeGestureGate):
             return (f"CLICK RATE {self._button_budget.limit}/{window_s}s wait {(button_wait + 999)//1000}s"
                     if button_wait else
                     f"CLICK READY {self._button_budget.in_window}/{self._button_budget.limit} ({window_s}s)")
-        # No active button/scroll action: do not show a quota that belongs
-        # to a different pose as though it blocks this neutral pose.
+        # Keep the historical no-pose status contract for old G19.3c
+        # diagnostics, while avoiding misleading warnings in the live
+        # pose-specific preview for disabled/neutral gestures.
+        if pose is None:
+            if drag_wait:
+                return f"DRAG RATE {self._drag_budget.limit}/30s wait {(drag_wait + 999)//1000}s"
+            if button_wait:
+                return (f"CLICK RATE {self._button_budget.limit}/{window_s}s wait "
+                        f"{(button_wait + 999)//1000}s")
+            if scroll_wait:
+                return f"SCROLL RATE {self._scroll_budget.limit}/60s wait {(scroll_wait + 999)//1000}s"
+            return "CLICK/SCROLL READY"
         return "GESTURE READY · OPEN PALM TO ARM"
 
     def action_hint(self, reason: str, now_ms: int) -> str:
