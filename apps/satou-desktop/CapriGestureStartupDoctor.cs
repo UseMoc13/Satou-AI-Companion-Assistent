@@ -41,6 +41,19 @@ internal static class CapriGestureStartupDoctor
     internal static string? StageName(string? line) =>
         StageLabel(line) is not null ? line![Prefix.Length..] : null;
 
+    // Eight presence bits only; no environment values or user-specific paths.
+    internal static string? EnvironmentFlags(string? line)
+    {
+        const string marker = "[C16-G176] env_flags=";
+        if (line is null || line.Length != marker.Length + 8 ||
+            !line.StartsWith(marker, StringComparison.Ordinal))
+            return null;
+        string value = line[marker.Length..];
+        foreach (char ch in value)
+            if (ch is not ('0' or '1')) return null;
+        return value;
+    }
+
     internal static ProcessStartInfo BuildStartInfo(string root)
     {
         var info = new ProcessStartInfo {
@@ -59,17 +72,18 @@ internal static class CapriGestureStartupDoctor
         return info;
     }
 
-    internal static async Task<(string Result, string Stage)> RunAsync(
+    internal static async Task<(string Result, string Stage, string Environment)> RunAsync(
         string root, Action<string> update, CancellationToken cancel)
     {
         Process? process = null;
         string last = "launch";
+        string envFlags = "unknown";
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timeout.CancelAfter(Timeout);
             process = new Process { StartInfo = BuildStartInfo(root) };
-            if (!process.Start()) return ("launch_failed", last);
+            if (!process.Start()) return ("launch_failed", last, envFlags);
 
             // Not the G15 permission; child cannot ever open a camera.
             await process.StandardInput.WriteLineAsync(ProbeToken);
@@ -78,6 +92,12 @@ internal static class CapriGestureStartupDoctor
             while (await process.StandardOutput.ReadLineAsync(
                        timeout.Token) is { } line)
             {
+                var flags = EnvironmentFlags(line);
+                if (flags != null)
+                {
+                    envFlags = flags; // no env values; fixed 8-bit mask
+                    continue;
+                }
                 var label = StageLabel(line);
                 if (label == null) continue; // never display arbitrary stdout
                 last = StageName(line)!;
@@ -85,18 +105,20 @@ internal static class CapriGestureStartupDoctor
             }
             await process.WaitForExitAsync(timeout.Token);
             return process.ExitCode == 0 && last == "landmarker_closed"
-                ? ("ready", last) : ("probe_failed", last);
+                ? ("ready", last, envFlags) :
+                  ("probe_failed", last, envFlags);
         }
         catch (OperationCanceledException)
         {
-            return (cancel.IsCancellationRequested ? "cancelled" : "timeout", last);
+            return (cancel.IsCancellationRequested ? "cancelled" : "timeout",
+                    last, envFlags);
         }
         catch (Exception e) when (e is IOException or Win32Exception
                                    or InvalidOperationException or
                                    ObjectDisposedException or
                                    UnauthorizedAccessException)
         {
-            return ("transport_failed", last);
+            return ("transport_failed", last, envFlags);
         }
         finally
         {
