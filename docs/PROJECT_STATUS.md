@@ -1,3 +1,13 @@
+## C16-G21.5 — Accurate rearm/rate hints + selectable fixed cursor landmark (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g21-5-rate-hint-index-tip-cursor-consistency`. **Before-code backup** [G21.5 pre-update baseline](C16_G215_PREUPDATE_BACKUP_20261127.md) commit `d50d3f14bc808f55e1539ac698382a88932ec06c`; [G21.5 implementation + QA handoff](C16_G215_RATE_HINT_CURSOR_LANDMARK_QA_20261127.md) and [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner Windows G21.4 actual result (Pasted text 20261127-110709):** focused G21.4 **19/19 PASS**, curated G9 **897/897 PASS**, .NET build SUCCESS (historical `CS0649`), desktop smoke **818/0 PASS**, Capri Full Voice F9 ready. Owner later notes detected Shaka and two 3-finger poses show `OPEN PALM then retry after limit` and cursor drifts when opening other fingers.
+
+**G21.5 implementation committed, QA on Windows NOT YET RUN:** Preview now distinguishes **`mapped_requires_neutral`** (hold Open Palm 150ms, **not a rate limit**) from genuine click/drag/scroll quota waits with seconds, plus Hold/Drag limit, without changing rate-safety policies. Both mapped and G14 fallback use one frozen cursor anchor, default **MediaPipe index fingertip 8**, with Capri Gesture Control dropdown options `8 tip`, `6 PIP`, `5 index MCP`, `9 palm`; all other indices rejected. Chosen point persists in `capri-gesture-preferences.json`, older saved JSON missing field migrates **in memory** to default 8 without overwriting other preferences. UI → C# process → Python strict 14-field tuning → runtime gate aligned; optional mapping suffix accepted. **Scroll stays on palm 9, no cursor move; Open Palm/no-hand freeze/release unaffected.** G21.4 Trigger/Hold/Cooldown 20ms, Drag quotas, F12, STOP, full input safety preserved. Tests added **18 synthetic-focused (target 18/18)**, curated G9 **915/915 target** (prior 897+18), desktop smoke **824/0 target** (prior 818+6), .NET build SUCCESS target. None of these G21.5 targets are PASS yet; real camera acceptance required. Do not start G22 before native verification.
+
+---
+
 ## C16-G21.4 — Trigger/Hold/Cooldown 20ms + action reliability (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Branch aktif:** `feature/c16-g21-4-trigger-hold-20ms-pose-reliability` (langsung dari G21.3, tanpa reset/clean data pengguna). **Backup dokumentasi sebelum edit** commit `bf458ecb14a2143337ac51acbc43fb174f87d2df`: [Pre-update baseline](C16_G214_PREUPDATE_BASELINE_BACKUP_20261127.md); [QA dan handoff G21.4](C16_G214_LOW_LATENCY_POSE_COOLDOWN_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
