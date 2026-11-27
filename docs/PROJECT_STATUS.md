@@ -1,3 +1,17 @@
+## C16-G17.8.1 — OWNER REPORTS REAL GESTURE STARTUP WORKING; Python QA hotfix (2026-11-27 WIB)
+
+**Checkpoint branch:** `feature/c16-g17-8-1-qa-stability-checkpoint` based on `feature/c16-g17-8-prelock-native-import`. [Detailed owner evidence, test fix, Windows acceptance checklist](C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md) · [living progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Latest owner report:** `saya test sudah bisa berjalan gesturnya, simpan update`. This is **positive real-device startup feedback for G17.8**, which changes the approved G15 process to preload cv2 and mediapipe **after manual consent, before STOP thread/input lock**. Preserve the G17.8 production runtime (no revert to G17.7). The screenshot accompanying this report still shows the **previous no-camera G15 diagnosis timeout** at `opencv_loading`; it does NOT contradict the user's separately reported successful native test. The attached terminal log reaches voice-ready but **does not include active camera/gesture frames/cursor/scroll/F12 details**. Therefore: **G17 startup OWNER-REPORTED WORKING; full safety/interaction acceptance PENDING**; do not claim G17 fully accepted until cursor smoothing, fist scroll cursor-frozen, open palm freeze, F12/STOP, and button-release validated.
+
+**Owner Windows test evidence from G17.8:** G17.8 focused `test_c16_g178_prelock_native_import.py` **10 run, 6 pass / 4 ERROR**; curated offline G17.8 **FAIL** from same four errors (not 692/692 PASS); **691 desktop smoke checks, 0 failures PASS**, .NET build PASS with pre-existing CS0649 warning. Four failures were **test fixture errors**, not a demonstrated production failure: globally mocking `importlib.import_module` interfered with later `unittest.mock.patch` target resolution, triggering `AttributeError`, `KeyError('satou')` and synthetic `OSError` while entering test mocks.
+
+**G17.8.1 test-only change:** replace the four global native-import monkeypatches with a patched **`_capri_preload_dependencies` helper** delegating to the real helper with a fixed fake `importer`. This exercises actual G15 preloading order, failure sanitization, buffered STOP and module injection without modifying global importlib. **NO change to running gesture, camera, Stop/F12, privacy, voice/mic/chat or Night City settings.** New G17.8.1 Windows focused **10/10**, curated offline **692/692** expected but **UNVERIFIED**; previous desktop smoke **691/0** and .NET build already owner PASS on G17.8.
+
+**Next:** checkout G17.8.1, rerun focused and curated tests and desktop smoke; **do not** repeatedly start camera simply to validate this test-only patch. Separately confirm actual pointer, scroll, F12/Stop safety before final G17 acceptance; then proceed G18–G25 roadmapped extended poses, custom mappings, Night City camera preview ON/OFF/position/size, slash and typed `Mulai Gesture`, Mic PTT and keyboard shortcuts. User's untracked files/backups remain untouched. Legacy launcher `model=gemma3:4b` vs planned Groq Companion remains a separate issue.
+
+---
+
 ## C16-G17.8 — Real G15 consent-first native library preload (2026-11-27 WIB; CODE COMMITTED / WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g17-8-prelock-native-import` based on G17.7, preserving G16 Night City Voice, Mic, Chat/All Chat, manual gesture G15 consent and F12. [Owner G17.8 QA](C16_G178_PRELOCK_NATIVE_IMPORT_FIX_QA_20261127.md) · [living tracker](C16_GESTURE_PROGRESS_TRACKER.md).
