@@ -352,11 +352,25 @@ def run_g14(*, control, lease, approved: bool = False,
                                 flipped, pattern.preview_text(),
                                 (12, 164), cv2.FONT_HERSHEY_SIMPLEX, .46,
                                 (0, 255, 0), 1)
-                            cv2.putText(
-                                flipped, "G14.4 HOLD: " +
-                                (gate.hold_button or "OFF"),
-                                (12, 215), cv2.FONT_HERSHEY_SIMPLEX, .44,
-                                (0, 240, 240), 1)
+                            if mapping is not None:
+                                # Fixed vocabulary only; never print frame
+                                # landmarks, user files or cursor locations.
+                                active_rule = mapping.for_pose(pose_label)
+                                action_name = (
+                                    active_rule.action if (
+                                        active_rule is not None and
+                                        active_rule.enabled) else "disabled")
+                                cv2.putText(
+                                    flipped, "MAPPING " + pose_label +
+                                    " => " + action_name,
+                                    (12, 215), cv2.FONT_HERSHEY_SIMPLEX,
+                                    .45, (0, 240, 240), 1)
+                            else:
+                                cv2.putText(
+                                    flipped, "G14.4 HOLD: " +
+                                    (gate.hold_button or "OFF"),
+                                    (12, 215), cv2.FONT_HERSHEY_SIMPLEX,
+                                    .44, (0, 240, 240), 1)
                             if hand is not None:
                                 cv2.putText(
                                     flipped,
