@@ -5501,12 +5501,15 @@ try
                missingMappingRoot, out var absentSnapshot, out var absentError) &&
            absentSnapshot == null && absentError.Length == 0,
         "G19.3b only an ABSENT mapping profile falls back to legacy G15");
-    Verify(CapriGestureMappingPreferences.Save(mappingRoot, unsupportedActive) &&
+    // G23.3l: a valid mapped Hold Mic may be saved, but still cannot
+    // activate via the legacy camera-only snapshot builder. A separately
+    // confirmed per-session Mic pose is required before process launch.
+    Verify(CapriGestureMappingPreferences.Save(mappingRoot, mappedMicG233l) &&
            !CapriGestureProcess.TryBuildMappingSnapshot(
                mappingRoot, out var blockedSnapshot, out var blockedError) &&
            blockedSnapshot == null &&
            blockedError.Contains("aksi", StringComparison.OrdinalIgnoreCase),
-        "G19.3b unsupported enabled action blocks Start, never silently falls back");
+        "G23.3l saved Mic Hold cannot start mapped runtime without Mic consent");
     Verify(CapriGestureMappingPreferences.Save(mappingRoot, legacyMode) &&
            CapriGestureProcess.TryBuildMappingSnapshot(
                mappingRoot, out var restoredSnapshot, out var restoredError) &&
