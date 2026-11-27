@@ -28,3 +28,40 @@ def resolve_mic_pose(selected: str, tuned: str, raw: str) -> str:
         return selected
     # Use the tuned label for diagnostics but not as an authorization.
     return tuned
+
+def strong_shaka_thumb_geometry(hand, raw_pattern) -> bool:
+    """Rescue a Shaka with a falsely folded/unknown thumb, not pinky-only.
+
+    Requires exactly three folded middle fingers, extended pinky, a thumb
+    pointing OUTWARD from the index knuckle, and a large thumb-tip reach.
+    This is local geometry only; no pixels, cameras, OS actions or cloud.
+    """
+    from satou.control.gesture_finger_states_g12 import FingerPattern
+    from satou.control.gesture_palm_deadzone_g141 import palm_geometry
+    import math
+
+    if (not isinstance(raw_pattern, FingerPattern) or
+            raw_pattern.states[0] not in (False, None) or
+            raw_pattern.states[1:] != (False, False, False, True)):
+        return False
+    geom = palm_geometry(hand)
+    if geom is None:
+        return False
+    _, _, span = geom
+    # thumb's outward axis is defined by its MCP relative to index MCP.
+    outward_x = hand[2].x - hand[5].x
+    outward_y = hand[2].y - hand[5].y
+    axis_length = math.hypot(outward_x, outward_y)
+    if axis_length < 0.16 * span:
+        return False
+    distal_x = hand[4].x - hand[3].x
+    distal_y = hand[4].y - hand[3].y
+    outward_projection = (distal_x * outward_x +
+                          distal_y * outward_y) / axis_length / span
+    thumb_reach = math.hypot(
+        hand[4].x - hand[2].x, hand[4].y - hand[2].y) / span
+    index_separation = math.hypot(
+        hand[4].x - hand[5].x, hand[4].y - hand[5].y) / span
+    # A bent pinky-only thumb does not satisfy all three constraints.
+    return (outward_projection >= 0.23 and thumb_reach >= 0.60
+            and index_separation >= 0.90)
