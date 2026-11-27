@@ -62,6 +62,17 @@ class VoiceEngine:
         self._frames = 0
         self._stream = None
         self._gui_mic_capture = False
+        # G23.3c: owner-loop-only, unregistered, disabled by default.
+        # GUI/camera transport has no path to this capability.
+        from satou.voice.gesture_mic_engine_adapter_g233b import RecorderBoundMicAdapter
+        self._gesture_mic_owner_key = object()
+        self._gesture_mic_adapter = RecorderBoundMicAdapter(
+            phase=lambda: self.phase.value,
+            stream_active=lambda: bool(self._stream is not None and
+                                       getattr(self._stream, "active", False)),
+            start_recording=self._start_recording,
+            stop_recording=lambda discard: self._stop_recording(discard=discard),
+        )
         self._mic_silence_policy = None
         self._model = None
         self._cancel = threading.Event()
@@ -1545,7 +1556,29 @@ class VoiceEngine:
             text = text[:MAX_GUI_RESULT_CHARS - len(note)] + note
         feed.publish_result(request_id, text)
 
+    def _gesture_mic_owner_event(self, payload) -> bool:
+        """G23.3c internal owner-loop hook, disabled in normal production.
+
+        A future UI bridge must never receive or supply the private key.
+        Consent is not inferred from existing gesture permissions, F9, or
+        settings stored by older versions.
+        """
+        if (type(payload) is not tuple or len(payload) != 3 or
+                payload[0] is not self._gesture_mic_owner_key):
+            return False
+        action, args = payload[1:]
+        if (action not in ("begin", "finish") or type(args) is not dict):
+            return False
+        if action == "begin":
+            return self._gesture_mic_adapter.begin(**args) is not None
+        return self._gesture_mic_adapter.finish(**args) is not None
+
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gesture_mic_owner_internal":
+            # Only the main _handle loop can own this recorder transition.
+            # No CLI, gesture, IPC or GUI callback enqueues this action.
+            self._gesture_mic_owner_event(payload)
+            return True
         if action == "mic_silence_timeout":
             # The callback can only queue a timeout. The owning event loop
             # stops the SAME recorder and ignores stale queued audio events.
