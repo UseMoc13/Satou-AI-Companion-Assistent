@@ -596,23 +596,26 @@ def run_g14(*, control, lease, approved: bool = False,
                                 (paint_due or preview_pacer.should_probe(ts))):
                             preview_minimized = preview_is_minimized(WINDOW_TITLE)
                             if (not preview_minimized and
-                                    hasattr(cv2, "getWindowProperty") and
-                                    cv2.getWindowProperty(
-                                        WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1):
-                                # Check BEFORE the next imshow: never
-                                # accidentally recreate a closed window.
-                                if cross_app_enabled:
-                                    # Fullscreen/exclusive foreground may
-                                    # hide/destroy the OpenCV preview HWND.
-                                    # Keep the consented camera session alive,
-                                    # but do NOT recreate a vanished window.
-                                    preview_minimized = True
-                                    preview_suspended = True
-                                    print("[C16-G23O] preview_hidden",
-                                          flush=True)
-                                else:
-                                    reason = "window_closed"
-                                    break
+                                    hasattr(cv2, "getWindowProperty")):
+                                try:
+                                    preview_visibility = cv2.getWindowProperty(
+                                        WINDOW_TITLE, cv2.WND_PROP_VISIBLE)
+                                except Exception:
+                                    if not cross_app_enabled:
+                                        raise
+                                    preview_visibility = -1
+                                if preview_visibility < 1:
+                                    # Fullscreen may hide or destroy the
+                                    # preview HWND without closing camera.
+                                    # Do not re-open it over another app.
+                                    if cross_app_enabled:
+                                        preview_minimized = True
+                                        preview_suspended = True
+                                        print("[C16-G23O] preview_hidden",
+                                              flush=True)
+                                    else:
+                                        reason = "window_closed"
+                                        break
                         ui_start = time.perf_counter()
                         if paint_due and not preview_minimized:
                             if gate is not None:
