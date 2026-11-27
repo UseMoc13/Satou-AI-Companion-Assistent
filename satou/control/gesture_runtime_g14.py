@@ -470,12 +470,19 @@ def main(argv=None) -> int:
               "locked to this session; F12/STOP releases mouse; "
               "keyboard/mic/forward/backward=BLOCKED; cloud=OFF.",
               flush=True)
-    print("[C16-G14.4] FIST=SCROLL atas/bawah/kiri/kanan, cursor tetap diam.")
-    print("[C16-G14.4] Scroll lebih mudah dipicu, 2 wheel notch/tick; "
-          "horizontal tergantung aplikasi.")
-    print("[C16-G14.4] JEMPOL+TELUNJUK=HOLD KIRI; PEACE=HOLD KANAN.")
-    print("[C16-G14.4] TELAPAK TERBUKA=cursor diam, release mouse hold.")
-    print("[C16-G14.4] Pose lain=CURSOR ONLY; tangan hilang=freeze.")
+    if mapping is None:
+        print("[C16-G14.4] FIST=SCROLL atas/bawah/kiri/kanan, "
+              "cursor tetap diam.")
+        print("[C16-G14.4] Scroll lebih mudah dipicu, 2 wheel notch/tick; "
+              "horizontal tergantung aplikasi.")
+        print("[C16-G14.4] JEMPOL+TELUNJUK=HOLD KIRI; PEACE=HOLD KANAN.")
+        print("[C16-G14.4] TELAPAK TERBUKA=cursor diam, release mouse hold.")
+        print("[C16-G14.4] Pose lain=CURSOR ONLY; tangan hilang=freeze.")
+    else:
+        print("[C16-G193] Pose/aksi mengikuti snapshot G19.3, "
+              "bukan mapping G15 lama.")
+        print("[C16-G193] OPEN PALM=release; nonaction/no-hand=freeze; "
+              "Trigger sekali dan Hold berbatas. F12/STOP=release.")
     print("[C16-G14.4] Slow pointer subpixel accumulator, jitter filter.")
     print("[C16-G14.4] Saat kamera siap dan prearm stabil, "
           "cursor ke tengah layar utama SEKALI; scroll tidak memindah cursor.")
