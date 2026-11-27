@@ -112,8 +112,7 @@ internal sealed class CapriGestureProcess
     // snapshot, then G20.2's exact internal token sent ONLY after the
     // person clicks Mulai on the local consent popup.
     internal static bool TryBuildMappingSnapshot(
-        string? root, out string? encoded, out string error,
-        string? permittedMicPose = null)
+        string? root, out string? encoded, out string error)
     {
         encoded = null;
         error = "";
@@ -128,7 +127,7 @@ internal sealed class CapriGestureProcess
                     "Buka Gesture Mapping dan simpan konfigurasi yang benar.";
             return false;
         }
-        if (!profile.RuntimeSupportedForMic(permittedMicPose)) {
+        if (!profile.RuntimeSupported) {
             error = "Mapping tidak dapat dijalankan: ada pose aktif " +
                     "dengan aksi belum didukung. Edit lalu Simpan Mapping.";
             return false;
@@ -236,46 +235,25 @@ internal sealed class CapriGestureProcess
         if (!TrustedPython(root))
             return "Python gesture lokal atau repo tidak ditemukan. Periksa workspace/.venv-gesture.";
 
-        // Exactly ONE mapping source: the saved G19 profile, if present.
-        // There is no independent draft/opt-in toggle. An existing profile
-        // always selects mapped runtime on the NEXT manually consented Start.
-        // No profile installed -> preserve the legacy G15 fallback.
-        // G23.3l: an enabled Capri Mic mapping is the selected gesture.
-        // It does not grant consent: the separate camera + mic approvals
-        // remain mandatory, and a rejected approval never launches camera.
+        // G23.3m: Gesture Control is the ONLY Mic pose source.
+        // Mapping never grants Mic permission or overrides the pose.
         string effectiveMicPose = preferences.HoldToTalkPose;
         bool micEnabled = preferences.HoldToTalkEnabled && micConsent;
-        var mappingPath = string.IsNullOrWhiteSpace(root) ? null
-            : CapriGestureMappingPreferences.PathFor(root!);
-        if (mappingPath != null && File.Exists(mappingPath))
+        if (!TryBuildMappingSnapshot(root, out var mappedSnapshot,
+                                     out var mappingError))
+            return mappingError;
+        if (micEnabled && mappedSnapshot is not null)
         {
             if (!CapriGestureMappingPreferences.TryLoad(root, out var profile))
                 return "Mapping gesture tidak valid.";
-            var mappedMics = profile.Poses.Where(row => row.Enabled &&
-                row.ActionId == "capri_mic_hold").ToArray();
-            if (mappedMics.Length > 1)
-                return "Hanya satu mapping Tahan mic Capri boleh aktif.";
-            if (mappedMics.Length == 1)
-            {
-                if (!micEnabled)
-                    return "Mapping Tahan mic Capri perlu izin microphone " +
-                           "di Gesture Control dan popup Start.";
-                effectiveMicPose = mappedMics[0].PoseId;
-            }
-            else if (micEnabled)
-            {
-                // The independent fallback setting cannot hijack a pose
-                // already assigned to another enabled desktop action.
-                foreach (var row in profile.Poses)
-                    if (row.Enabled && row.PoseId == effectiveMicPose &&
-                        row.ActionId is not ("none" or "pause_release"))
-                        return "Pose mic sedang dipakai aksi Mapping lain.";
-            }
+            // Never allow one exact pose to both record and perform
+            // a desktop input action. No hidden precedence.
+            if (profile.Poses.Any(row => row.Enabled &&
+                row.PoseId == effectiveMicPose &&
+                row.ActionId is not ("none" or "pause_release")))
+                return "Pose Push-to-Talk sedang dipakai Gesture Mapping. " +
+                       "Nonaktifkan mapping pose tersebut dan simpan.";
         }
-        if (!TryBuildMappingSnapshot(root, out var mappedSnapshot,
-                                     out var mappingError,
-                                     micEnabled ? effectiveMicPose : null))
-            return mappingError;
         lock (sync)
         {
             if (current != null || diagnosisRunning)
