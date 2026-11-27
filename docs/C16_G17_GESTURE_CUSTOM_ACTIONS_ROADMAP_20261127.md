@@ -13,6 +13,14 @@ In Capri Gesture Control, owner can choose **Click/Nav 6/12/20/30 per rolling 5/
 
 ---
 
+## G22.4 CURRENT IMPLEMENTATION — reason-aware rate diagnostics + configurable Drag/Scroll periods
+
+**Branch:** `feature/c16-g22-4-live-rate-reason-and-window-controls`; [pre-code backup](C16_G224_PREUPDATE_RATE_DIAGNOSTICS_BACKUP_20261127.md) · [G22.4 QA/handoff](C16_G224_RATE_DENIAL_DIAGNOSTICS_QA_20261127.md). Owner G22.3 Windows automated focused **25/25 PASS**, curated **1000/1000 PASS**, desktop .NET build SUCCESS and smoke **850/0 PASS**, Capri Voice F9 ready. User says rate-limit still appears with index neutral and slow gestures, but supplied log has **no live gesture action-denial evidence**. G22.4 therefore adds observable real-denial-vs-rearm-vs-cooldown diagnosis and fixes early mapped scroll quota inspection (stationary fist / within RepeatMs must not be falsely blocked).
+
+Rate windows now separately adjustable: Click/Nav action count 6/12/20/30 per 5/10/15/30s unchanged; Drag 2/4/6 per **new 10/20/30s**; Scroll 50/100/150 per **new 15/30/60s**. Live preview shows selected quota counts and `BLOCKED` only if a requested action was actually denied; Capri Settings status parses bounded `ACTIVE_RATE` and `TRUE_RATE_DENIAL` without forwarding raw process output. Index/other cursor neutral 150ms, F12/STOP, physical takeover and input release invariants unchanged. **G22.4 Windows/native QA PENDING**: focused 25/25, curated **1025/1025**, .NET smoke **867/0** targets only. G23 Mic hold and future keyboard milestones remain gated.
+
+---
+
 ## G22.3 CURRENT ADDENDUM — selectable finger neutral/rearm (Windows QA PENDING)
 
 **Newest code branch:** `feature/c16-g22-3-selectable-cursor-neutral-rearm`. Owner G22.2 automated Windows results: G22.1 focused 41/41 PASS, G22.2 focused 19/19 PASS, G9 curated **975/975 PASS**, .NET build SUCCESS, desktop smoke **842/0 PASS**, Capri Voice F9 ready. **G22.3 implementation is untested on owner Windows**: target focused 25/25, curated 1000/1000, smoke 850/0 and native index + Open Palm + F12/STOP. [G22.3 QA](C16_G223_SELECTABLE_NEUTRAL_REARM_QA_20261127.md) · [pre-code backup](C16_G223_PREUPDATE_NEUTRAL_REARM_BACKUP_20261127.md).
