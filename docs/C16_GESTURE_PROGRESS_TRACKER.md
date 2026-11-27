@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-3a-mapping-runtime-optin-mouse` (G19.3a opt-in next-session mapped mouse/scroll gate on owner-tested G19.2.5; G17.8 preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-3b-single-active-mapping-no-draft` (G19.3b removes duplicate G15/draft save and auto-uses saved map on fresh consented session; G17.8 preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -32,6 +32,8 @@
 > **Owner G19.2.4.2 Windows PASS:** desktop .NET build SUCCESS (old CS0649 only), **734/0 smoke PASS**, Python curated **729/729 PASS**, Capri Voice F9-ready; owner says popup `sepertinya sudah aman`, not exhaustive native stability/F12 proof. **New G19.2.5** adds per-pose independent **Trigger** and **Hold** checkboxes (one or both) and mode-aware timing; enabled draft requires at least one mode, protected release immutable. Old v1 draft JSON omitting new flags still loads safe defaults without losing action/timing. New 9 smoke assertions → **743/0 target / Windows pending**, Python **729/729 target**, .NET build pending. All new pose mapping remains non-executing draft-only. [QA](C16_G1925_TRIGGER_HOLD_MODE_QA_20261127.md).
 
 > **Owner G19.2.5 Windows verified:** main desktop .NET build SUCCESS (old CS0649 warning), **743/0 desktop smoke PASS**, Python offline G9 **729/729 PASS**, Voice F9-ready. Owner noticed gesture mapping and Trigger/Hold were NOT applied on real session because editor was only draft. **G19.3a newly implemented**: opt-in default OFF, snapshot after Save and separate G15 manual consent on NEW session; strict parser and mapped G14 mouse/scroll gate with per-pose Trigger/Hold and inherited F12/Stop/release, unsupported Mic/keyboard/forward/backward remain blocked. New 27 Python synthetic tests → **756/756 TARGET**, +10 C# smoke → **753/0 TARGET**, desktop build and native real movement/click/scroll still Windows PENDING. [G19.3a QA](C16_G193A_RUNTIME_MAPPING_MOUSE_OPTIN_QA_20261127.md).
+
+> **Owner G19.3a Windows actual:** 27/27 focused Python, **756/756 curated**, **753/0 desktop smoke**, .NET build SUCCESS (old CS0649), Voice F9-ready; **real mapped gesture still not applied** per owner. Native pose/status/counters not shared. **G19.3b** removes two competing Save buttons and independent default-OFF runtime checkbox; one **SIMPAN MAPPING** becomes authoritative on next separately G15 consented Start even for old `RuntimeEnabled=false` saved files; absent profile -> G15 legacy only, malformed/unsupported -> STOP before camera. Camera preview displays pose=>action; F12/release unchanged. +5 C# smoke checks → **758/0 target**, Python **756/756 target**; Windows/native QA pending. [QA](C16_G193B_SINGLE_ACTIVE_MAPPING_NO_DRAFT_QA_20261127.md).
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -91,6 +93,17 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.3b single authoritative pose mapping; remove draft/duplicate saves
+
+- Owner G19.3a actually verified Python focused **27/27**, curated **756/756**, desktop smoke **753/0**, .NET build SUCCESS with historical CS0649, and Voice F9-ready. Nevertheless real gesture did not reflect custom mapping; log lacked the on-camera recognized pose/session mode.
+- Audited SettingsForm: **two competing mapping Save buttons**, one for old G15 flags and another for G19 draft, plus `Aktifkan G19.3` opt-in default OFF. That UI could save a correct custom mapping while continuing legacy G15 on Start. Root cause of device-specific no-input not yet proven.
+- G19.3b branch `feature/c16-g19-3b-single-active-mapping-no-draft` removes old G15 duplicate toggles/Save, draft caption/button and separate runtime opt-in. Single `SIMPAN MAPPING` stores all per-pose Trigger/Hold settings. `TryBuildMappingSnapshot` always chooses valid saved file for next approved session even with old `RuntimeEnabled=false` metadata, without deleting user JSON; absent mapping falls back to old G15; corrupted/unsupported blocks Start.
+- Camera preview now prints fixed `MAPPING pose => action` and `State:` to separate detection vs config; F12/Stop, prearm, manual G15 consent, no background camera and open-palm releases preserved. No action hot-swap mid-Hold.
+- +5 headless C# smoke tests → **758/0 TARGET**; Python curated **756/756 TARGET** unchanged. Native Windows test of Shaka click/hold, cursor-stationary scroll and Stop/F12 remains PENDING. [QA](C16_G193B_SINGLE_ACTIVE_MAPPING_NO_DRAFT_QA_20261127.md).
+- Preserve all user's untracked files/backups and prior G19.3a checkpoint.
+
+
 
 ### 2026-11-27 — G19.3a fixed G19.2 draft-only limitation by connecting opt-in mapped mouse runtime
 
