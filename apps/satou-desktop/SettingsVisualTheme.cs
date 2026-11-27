@@ -193,3 +193,55 @@ internal sealed class CapriSettingsDropdownFocusGate
 
     internal void SetMappingVisible(bool visible) => mappingOpen = visible;
 }
+
+
+// G21.1.2: one native Gesture Mapping popup per SettingsForm at a time.
+// A new picker waits for the *actual Closed event* of the old popup
+// before opening. When the user navigates or closes Settings, any
+// deferred opening is cancelled so an old popup cannot resurrect over
+// a different page. No HWND, camera, input or persisted settings here.
+internal sealed class CapriMappingPopupSessionGate
+{
+    private object? active;
+    private Action? requestClose;
+    private Action? pendingOpen;
+
+    internal bool HasActive => active != null;
+    internal bool HasPendingOpen => pendingOpen != null;
+
+    internal bool TryBegin(object candidate, Action close, Action retryAfterClosed)
+    {
+        if (candidate == null || close == null || retryAfterClosed == null)
+            return false;
+        if (active == null) {
+            active = candidate;
+            requestClose = close;
+            return true;
+        }
+        if (ReferenceEquals(active, candidate))
+            return false;
+        // Do NOT open over the old window: Close() is deferred by the
+        // existing WinForms re-entrant disposal protection.
+        pendingOpen = retryAfterClosed;
+        requestClose?.Invoke();
+        return false;
+    }
+
+    internal void Closed(object candidate)
+    {
+        // A late Closed from an older popup cannot clear a newer owner.
+        if (!ReferenceEquals(active, candidate)) return;
+        active = null;
+        requestClose = null;
+        var next = pendingOpen;
+        pendingOpen = null;
+        next?.Invoke();
+    }
+
+    internal void CloseAll()
+    {
+        // Page switch/Settings hide must not revive a queued picker.
+        pendingOpen = null;
+        requestClose?.Invoke();
+    }
+}
