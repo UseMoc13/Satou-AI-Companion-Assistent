@@ -109,7 +109,7 @@ def _parse_row(obj) -> PoseRule | None:
             or not _bounded_int(tm, 20, 1500)
             or not _bounded_int(hm, 20, 1500)
             or not _bounded_int(mh, 500, 15000)
-            or not _bounded_int(cd, 200, 2000)
+            or not _bounded_int(cd, 20, 2000)
             or not _bounded_int(rm, 150, 2000)
             or (enabled and not (trigger or hold))
             or (enabled and action not in SUPPORTED_RUNTIME_ACTIONS)
