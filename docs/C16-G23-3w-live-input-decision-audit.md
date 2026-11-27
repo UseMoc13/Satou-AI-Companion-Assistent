@@ -77,6 +77,21 @@ D. Reference open-source designs:
   failure: another example of cross-application injection differences,
   not direct evidence that Discord itself blocks mouse gestures.
 
+- https://github.com/microsoft/PowerToys/issues/51077
+  Mouse Without Borders issue triage documents cursor movement and
+  button injection taking separate Windows code paths, including
+  "moves but cannot click", fullscreen/focus-specific blocks, and
+  foreground-app input acceptance differences. It is an analogous
+  input stack, NOT proof that this is Satou's failure mechanism.
+
+- https://github.com/electron/electron/issues/33281
+  Electron Windows 10/11 issue reports mousemove forwarding missing
+  when some non-Electron windows are focused while click-through
+  works; specifically involves setIgnoreMouseEvents forwarding,
+  NOT Satou's Win32 SendInput. Use only as evidence that
+  Electron/focus-specific event behavior can differ by app.
+
+
 ## Diagnostic change: do not mistake ACTIVE for input success
 
 A new fixed, local-only line, sampled max once per 1.5 seconds:
