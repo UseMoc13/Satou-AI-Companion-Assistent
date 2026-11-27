@@ -166,7 +166,7 @@ internal sealed class CapriGestureProcess
                           string confirmedSessionToken)
     {
         if (confirmedSessionToken != Consent)
-            return "Token konfirmasi sesi G20 tidak valid.";
+            return "Izin sesi G20 tidak valid (token konfirmasi).";
         if (preferences == null || !preferences.Valid)
             return "Pengaturan gesture tidak valid.";
         if (!TrustedPython(root))
