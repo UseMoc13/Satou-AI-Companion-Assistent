@@ -1567,9 +1567,19 @@ class VoiceEngine:
                 payload[0] is not self._gesture_mic_owner_key):
             return False
         action, args = payload[1:]
-        if (action not in ("begin", "finish", "abort") or type(args) is not dict):
+        if (action not in ("begin", "finish", "abort", "interrupt") or
+                type(args) is not dict):
             return False
         try:
+            if action == "interrupt":
+                from satou.voice.gesture_mic_interrupt_g233f import validate_owner_interrupt
+                request = validate_owner_interrupt(args)
+                if request is None:
+                    return False
+                # Cancel only the exact currently owned session. The
+                # generic F9/ESC paths are never used for this action.
+                return self._gesture_mic_adapter.cancel_owned(
+                    session_id=request.session_id)
             if action == "abort":
                 return self._gesture_mic_adapter.cancel_owned(**args)
             if action == "begin":
