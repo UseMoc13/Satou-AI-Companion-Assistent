@@ -409,11 +409,21 @@ class ThreeGestureGate:
         observed = self.cursor.position()
         if (type(observed) is not tuple or len(observed) != 2
                 or any(type(x) is not int for x in observed)
-                or not self._inside(self.bounds, observed)
-                or math.hypot(observed[0] - target[0],
-                              observed[1] - target[1]) > TAKEOVER_PX):
+                or not self._inside(self.bounds, observed)):
+            # Invalid/unreadable OS position is NOT a safe handoff and
+            # remains an immediate fail-closed stop in all modes.
             self.move_readback_mismatch += 1
             return "cursor_postcheck_failed"
+        if math.hypot(observed[0] - target[0],
+                      observed[1] - target[1]) > TAKEOVER_PX:
+            # Foreground apps can clip/warp the cursor even when Win32
+            # reports SetCursorPos success. A *valid* observed position
+            # can safely become a new origin after neutral rearm, but
+            # must NOT be treated as a successful gesture movement.
+            self.move_readback_mismatch += 1
+            return ("cursor_output_constrained"
+                    if getattr(self, "external_handoff_enabled", False)
+                    else "cursor_postcheck_failed")
         offset_x = observed[0] - target[0]
         offset_y = observed[1] - target[1]
         if offset_x or offset_y:
@@ -422,8 +432,15 @@ class ThreeGestureGate:
         self.expected = observed
         self.moves += 1
         self.last_motion_ts = timestamp_ms
-        if self._input_safe() is not None:
+        postcheck = self._input_safe()
+        if postcheck is not None:
             self.move_readback_mismatch += 1
+            if (getattr(self, "external_handoff_enabled", False) and
+                    postcheck in ("manual_pointer_takeover",
+                                  "mouse_button_held")):
+                return "external_pointer_handoff"
+            if postcheck == "emergency_f12":
+                return "emergency_f12"
             return "cursor_postcheck_failed"
         return None
 
@@ -542,14 +559,21 @@ class ThreeGestureGate:
                 # newly selected fixed landmark anchor.
                 problem = self._move(pt, timestamp_ms, palm_mode=True)
                 if problem:
-                    if (problem == "cursor_move_failed" and
+                    if (problem in ("cursor_move_failed", "cursor_output_constrained",
+                                "external_pointer_handoff") and
                             getattr(self, "external_handoff_enabled", False)):
                         if not self._release():
                             return self._halt("drag_release_failed")
                         self.ready = False
                         self.pose_authorized = False
                         self._reset_motion()
-                        return self._result("paused", "cursor_output_blocked")
+                        return self._result(
+                        "paused",
+                        "cursor_output_constrained"
+                        if problem == "cursor_output_constrained" else
+                        "external_pointer_handoff"
+                        if problem == "external_pointer_handoff" else
+                        "cursor_output_blocked")
                     return self._halt(problem)
                 return self._result("moving", "cursor_only_no_action")
 
@@ -606,7 +630,13 @@ class ThreeGestureGate:
                     self.ready = False
                     self.pose_authorized = False
                     self._reset_motion()
-                    return self._result("paused", "cursor_output_blocked")
+                    return self._result(
+                        "paused",
+                        "cursor_output_constrained"
+                        if problem == "cursor_output_constrained" else
+                        "external_pointer_handoff"
+                        if problem == "external_pointer_handoff" else
+                        "cursor_output_blocked")
                 return self._halt(problem)
             if self.hold_button is not None:
                 if (self.hold_since is not None
