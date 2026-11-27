@@ -475,8 +475,13 @@ def main(argv=None) -> int:
             preloaded = _capri_preload_dependencies(tuning)
         except Exception:
             # Never log raw native DLL errors, local paths or private data.
+            _capri_phase(tuning, "preload_failed")
             print("[C16-G178] blocked: dependency_preload_failed; "
                   "camera=OFF; input=OFF.", flush=True)
+            # This fixed G14 stop line is recognized by the existing
+            # WinForms OFF-reason parser; no private stderr is forwarded.
+            print("[C16-G14] stopped: dependency_preload_failed; "
+                  "frames=0; camera=OFF; input=OFF; cloud=OFF.", flush=True)
             return 1
         _capri_phase(tuning, "dependencies_preloaded")
 
