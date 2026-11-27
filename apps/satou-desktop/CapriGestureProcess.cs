@@ -22,10 +22,20 @@ internal sealed class CapriGestureProcess
     private Process? current;
     private string status = "OFF · Kamera mati";
     private bool stopSent;
+    private long startedAtTicks;
 
     internal string Status
     {
-        get { lock (sync) return status; }
+        get {
+            lock (sync)
+            {
+                if (current == null || stopSent)
+                    return status;
+                long seconds = (long)Stopwatch.GetElapsedTime(
+                    startedAtTicks).TotalSeconds;
+                return CapriGestureStartupPolicy.WithElapsed(status, seconds);
+            }
+        }
     }
     internal bool IsRunning
     {
@@ -114,7 +124,8 @@ internal sealed class CapriGestureProcess
                 }
                 current = process;
                 stopSent = false;
-                status = "STARTING · Izin terkirim; kamera hanya untuk sesi ini";
+                startedAtTicks = Stopwatch.GetTimestamp();
+                status = "STARTING · Proses Python diluncurkan; kamera belum aktif";
                 var running = process;
                 _ = Task.Run(() => WatchProcessAsync(running));
                 // The person typed Consent in Capri's TextBox and pressed
@@ -122,7 +133,7 @@ internal sealed class CapriGestureProcess
                 // It is NOT an auto-grant or a stored permission.
                 running.StandardInput.WriteLine(typedConsent);
                 running.StandardInput.Flush();
-                return "Sesi gesture dimulai · F12 atau Stop untuk menghentikan.";
+                return "Permintaan gesture dikirim; lihat tahapan STARTING. F12 / Stop selalu tersedia.";
             }
             catch (Exception e) when (e is Win32Exception or IOException
                                        or InvalidOperationException or
@@ -181,6 +192,17 @@ internal sealed class CapriGestureProcess
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)
             {
+                // Only exact, local G17.2 stage tokens are allowed. Any
+                // startup wait is visible (with elapsed seconds) without
+                // dumping arbitrary Python stdout or private camera data.
+                string? stage = CapriGestureStartupPolicy.StageLabel(line);
+                if (stage != null)
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process) && !stopSent)
+                            status = stage;
+                    continue;
+                }
                 // Only known constant state markers from our owned
                 // subprocess, no arbitrary stdout or camera coordinates.
                 if (line == "[C16-G15] camera_active" ||
