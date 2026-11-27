@@ -547,10 +547,12 @@ def run_g14(*, control, lease, approved: bool = False,
                             # MUST reach the mapping gate to establish its
                             # own 150ms rearm. Passing UNKNOWN here leaves
                             # the cursor permanently unarmed after a switch.
-                            safe_pause = (
-                                mic_is_selected or
-                                (neutral_rearm_after_handoff and
-                                 exact_mic_pose != "open_palm"))
+                            from satou.control.gesture_handoff_gate_g233p import (
+                                allow_gate_pose_during_handoff,
+                            )
+                            safe_pause = not allow_gate_pose_during_handoff(
+                                exact_mic_pose, mic_selected=mic_is_selected,
+                                rearm_pending=neutral_rearm_after_handoff)
                             # Physical click may begin during frame inference
                             # after the outer loop's earlier button check.
                             # Never inject or terminate on that frame:
