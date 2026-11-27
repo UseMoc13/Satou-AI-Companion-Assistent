@@ -2,12 +2,12 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-1-deadzone-hand-visual` (G19.1 UI foundation; parent G17.8.1, G15 working startup preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-1-1-winforms-serialization-fix` (G19.1.1 build fix; parent G19.1, G17.8 working startup preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> **Owner G17.8.1 Windows PASS (2026-11-27):** focused **10/10**, curated gesture **692/692 PASS**, camera OFF/cursor_moves=0/cloud OFF; prior G17.8 WinForms smoke **691/0** and .NET build PASS (CS0649 lama). Owner menyatakan gesture nyata bisa START. Pemilik meminta **tunda pengujian detail scroll/klik/drag sampai pose→action mapping sudah kustom**. G19.1 pertama: deadzone **jempol di telapak** 60–140% (default 100), diagram tangan statis Night City dengan area cyan yang langsung berubah, tetap kamera OFF; **Windows QA G19.1 10/702/697 + UI PENDING**. Bukan deadzone gerak cursor. G18 classifier, mapping G19 penuh, preview kamera, slash & action dispatcher masih planned.
+> **Owner G19.1 Windows result (2026-11-27):** focused **10/10 Python PASS**, curated **702/702 gesture offline PASS** (camera OFF/cursor_moves=0/cloud OFF). Namun **desktop smoke tidak bisa build** dan **.NET build GAGAL** dengan **WFO1000** pada `CapriGestureDeadzonePreview.DeadzonePercent`; warning CS0649 lama terpisah. **G19.1.1** memperbaiki properti runtime dengan `DesignerSerializationVisibility.Hidden` dan menambahkan satu smoke check, **target 698 checks, build Windows PENDING**. Kamera/gesture nyata dan scroll/klik tidak diuji pada putaran ini, sesuai permintaan owner untuk menunggu mapping kustom.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -16,7 +16,7 @@
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
 | **G17 — Working G15 startup; full input QA deferred** | Selesai | G17.8.1 startup preload + fixed mock tests, no runtime regression | **Owner actual G17.8.1:** 10/10 focused and **692/692 offline PASS**; prior 691/0 desktop smoke + .NET build PASS | **Owner reports real Gesture START working**; scroll/click/drag tests intentionally deferred **until custom mapping**. F12/Stop/release acceptance remains mandatory before G21 release | `feature/c16-g17-8-1-qa-stability-checkpoint` / `C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
-| **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **G19.1 implemented:** adjustable thumb palm deadzone **60–140** (default 100) + real-time **static Night City hand/cyan geometry diagram** in Settings, Python/C# validated bounds and local save; mapping and live camera preview controls **NOT implemented yet** | **G19.1 target:** 10 new focused, **702** offline, **697** desktop smoke, .NET build; **Windows PENDING** | Visual Settings check with camera OFF; no real cursor/scroll/click tests at this phase | `feature/c16-g19-1-deadzone-hand-visual` / `C16_G191_DEADZONE_HAND_VISUAL_QA_20261127.md` |
+| **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | G19.1 customizable thumb deadzone **60–140%** + Night City static hand/cyan region implemented; **G19.1.1 fixes WinForms WFO1000** with designer serialization Hidden and guard smoke; full mapping and themed live preview NOT implemented | **Owner G19.1 actual:** focused **10/10 PASS**, curated **702/702 PASS**; .NET smoke/build **FAIL WFO1000**. **G19.1.1 targets:** **698 smoke** and .NET build success (Windows PENDING) | Settings diagram visual acceptance **PENDING** until build succeeds; native scroll/click/drag test deferred until custom mapping | `feature/c16-g19-1-1-winforms-serialization-fix` / `C16_G1911_WFO1000_WINFORMS_FIX_QA_20261127.md` |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
 | **G21 — Mouse+scroll action dispatcher** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G17 safety dan G19 mappings |
 | **G22 — Forward/backward** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G21 |
@@ -245,14 +245,23 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **Validation targets only:** **10** new Python fake tests, curated **702** offline; **6** new desktop smoke checks for **697** total; .NET build; visual owner acceptance camera OFF. **G19.1 Windows results PENDING.**
 - **Next:** [G19.1 QA](C16_G191_DEADZONE_HAND_VISUAL_QA_20261127.md); after pass, implement G18 extended pose classification and G19 mapping profiles/editor, then test scroll/hold with chosen poses, F12/Stop and safe release.
 
+### 2026-11-27 — G19.1 actual Windows Python PASS; .NET build blocked by WFO1000
+
+- **Owner branch:** `feature/c16-g19-1-deadzone-hand-visual` fetched and checked out; existing unrelated untracked files/backups intact.
+- **Actually PASS:** G19.1 Python focused **10/10**, curated gesture **702/702** camera OFF/cursor_moves 0/cloud OFF.
+- **Actually FAIL:** Desktop smoke never started: compile **WFO1000** `CapriGestureDeadzonePreview.cs(60,18)`, property `DeadzonePercent` lacks required designer serialization policy. Desktop .NET build hit **same WFO1000**, plus preexisting CS0649. Previous **697 smoke target was not met**.
+- **G19.1.1 fix:** `feature/c16-g19-1-1-winforms-serialization-fix` created from G19.1. Add `System.ComponentModel` import and **`[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]`** to the runtime-only deadzone property; add **1** smoke contract for the attribute; no runtime geometry, mapping, camera, startup, voice or input changes.
+- **Pending owner validation:** rerun focused 10, curated 702, desktop **698** smoke, .NET build, then Night City hand visual display with camera OFF. **Do not claim build PASS until Windows result arrives.** [Detailed WFO1000 QA](C16_G1911_WFO1000_WINFORMS_FIX_QA_20261127.md).
+- **Test order:** scroll/click/drag physical tests remain deferred until custom pose/action mapping. F12/Stop safety remains release gate.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g19-1-deadzone-hand-visual
+git switch --track origin/feature/c16-g19-1-1-winforms-serialization-fix
 # If a local tracking branch exists:
-# git switch feature/c16-g19-1-deadzone-hand-visual
+# git switch feature/c16-g19-1-1-winforms-serialization-fix
 
 # No camera/desktop input:
 python -m unittest discover -s tests -p "test_c16_g191_deadzone_visual_contract.py" -v
