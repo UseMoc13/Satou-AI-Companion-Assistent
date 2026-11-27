@@ -505,6 +505,24 @@ def run_g14(*, control, lease, approved: bool = False,
                                     if strong_shaka_thumb_geometry(
                                             hand, raw_pattern):
                                         exact_mic_pose = "shaka"
+                            # Fullscreen apps can legitimately warp the OS
+                            # cursor on foreground takeover. Never treat an
+                            # invalid native reading as permission to rebase.
+                            # A confirmed displacement uses the same safe
+                            # one-time rearm path as physical mouse handoff.
+                            if (cross_app_enabled and
+                                    not neutral_rearm_after_handoff and
+                                    gate._input_safe() == "manual_pointer_takeover"):
+                                if mic_edges is not None:
+                                    if mic_edges.abort() == "cancel":
+                                        print("[C16-G23MIC] cancel", flush=True)
+                                if not gate.resume_after_external_pointer(ts):
+                                    reason = "pointer_rearm_failed"
+                                    break
+                                neutral_rearm_after_handoff = True
+                                neutral_rearm_since = None
+                                print("[C16-G23O] pointer_takeover_pause",
+                                      flush=True)
                             # After physical mouse handoff require an
                             # explicit 150ms open-palm neutral before gesture
                             # may move/click/scroll or re-open microphone.
