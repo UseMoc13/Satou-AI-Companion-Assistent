@@ -13,6 +13,14 @@ In Capri Gesture Control, owner can choose **Click/Nav 6/12/20/30 per rolling 5/
 
 ---
 
+## G23.0 CURRENT IMPLEMENTATION — pure Mic gesture owner proof; MIC ACTION STILL BLOCKED
+
+**Branch:** `feature/c16-g23-0-mic-ownership-preflight` · [pre-code backup](C16_G230_PRECODE_MIC_OWNERSHIP_BASELINE_20261127.md) · [Mic ownership audit and G23.0 QA](C16_G230_MIC_OWNERSHIP_PREFLIGHT_QA_20261127.md). User's most recent G22.4 Windows log showed build SUCCESS, smoke 867/0 PASS, Voice F9 ready, **but focused and curated Python test import failure**. Parent fixed the test-only issue in `486dc2e0`, still pending owner retest (focused 25, curated 1025 targets).
+
+G23.0 introduces only a pure WinForms-side `CapriGestureMicOwnershipPolicy` contract, **no live gesture-to-microphone wiring**. Mic needs a second explicit human permission in addition to Gesture Mulai, managed Capri `voice.ready`, phase idle, exact Hold mapping with >=300ms stability, no F9/GUI/Studio/pending state. It must have a **matching VoiceEngine ACK and separate VoiceEngine owner token**; when verified owner, release after >=500ms may intend SubmitOwnerOnly, short release/F12 may intend CancelOwnerOnly, otherwise no action. The current `voice.control toggle` is NOT suitable for gesture release and must not be reused: phase recording without ownership cannot prove Mic belongs to gesture. C#/Python `capri_mic_hold` runtime allowlists remain OFF and no microphone side effects occur in G23.0. 15 new synthetic .NET smoke checks, target **882/0**; curated Python count remains **1025** target pending retest. G23.1 permission/IPC/VoiceEngine owner method is future gated work, not implemented or approved.
+
+---
+
 ## G22.4 CURRENT IMPLEMENTATION — reason-aware rate diagnostics + configurable Drag/Scroll periods
 
 **Branch:** `feature/c16-g22-4-live-rate-reason-and-window-controls`; [pre-code backup](C16_G224_PREUPDATE_RATE_DIAGNOSTICS_BACKUP_20261127.md) · [G22.4 QA/handoff](C16_G224_RATE_DENIAL_DIAGNOSTICS_QA_20261127.md). Owner G22.3 Windows automated focused **25/25 PASS**, curated **1000/1000 PASS**, desktop .NET build SUCCESS and smoke **850/0 PASS**, Capri Voice F9 ready. User says rate-limit still appears with index neutral and slow gestures, but supplied log has **no live gesture action-denial evidence**. G22.4 therefore adds observable real-denial-vs-rearm-vs-cooldown diagnosis and fixes early mapped scroll quota inspection (stationary fist / within RepeatMs must not be falsely blocked).
