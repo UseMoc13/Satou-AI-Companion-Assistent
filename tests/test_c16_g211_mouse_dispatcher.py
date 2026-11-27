@@ -9,7 +9,7 @@ import unittest
 from satou.control.gesture_mouse_dispatch_g211 import (
     BUTTON_ROUTES, SCROLL_ROUTES, button_route, scroll_route, guarded_dispatch,
 )
-from test_c16_g193_mapping_runtime_optin import G193FakeInputGateTests
+import test_c16_g193_mapping_runtime_optin as g193_fixtures
 
 
 class FakeInput:
@@ -122,7 +122,7 @@ class G211DispatcherTests(unittest.TestCase):
         self.assertEqual(fake.calls, ["click_left"])
 
     def test_integrated_g193_click_is_once_per_neutral_rearm(self):
-        fixture = G193FakeInputGateTests()
+        fixture = g193_fixtures.G193FakeInputGateTests()
         fixture.setUp()
         fixture.arm()
         for timestamp in (300, 450, 600, 850, 1050, 1300):
@@ -135,7 +135,7 @@ class G211DispatcherTests(unittest.TestCase):
         self.assertEqual(fixture.cursor.left_clicks, 2)
 
     def test_integrated_mapped_right_hold_releases_when_hand_lost(self):
-        fixture = G193FakeInputGateTests()
+        fixture = g193_fixtures.G193FakeInputGateTests()
         fixture.setUp()
         fixture.arm()
         for timestamp in (300, 500, 750, 950):
@@ -147,7 +147,7 @@ class G211DispatcherTests(unittest.TestCase):
         self.assertTrue(fixture.gate.stop())
 
     def test_integrated_scroll_keeps_cursor_fixed(self):
-        fixture = G193FakeInputGateTests()
+        fixture = g193_fixtures.G193FakeInputGateTests()
         fixture.setUp()
         fixture.arm()
         before = fixture.cursor.position()
