@@ -127,15 +127,19 @@ class ManagedGestureSessionGuard:
             return None
         if event.request_id in self._used or len(self._used) >= 128:
             return None
-        self._used.add(event.request_id)
+        # An invalid/wrong-session event has no lifecycle effect and must
+        # not consume a request ID. Otherwise a stale exit could poison
+        # the matching authoritative exit that arrives later.
         if event.action == "start":
             if self.session_id is not None:
                 return None
+            self._used.add(event.request_id)
             self.session_id = event.session_id
             self.mic_allowed = event.mic_allowed
             self.hold_pose = event.hold_pose
             return "start"
         if event.action == "exit" and self.session_id == event.session_id:
+            self._used.add(event.request_id)
             self.session_id = None
             self.mic_allowed = False
             self.hold_pose = ""
