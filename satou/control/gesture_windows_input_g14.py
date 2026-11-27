@@ -48,6 +48,20 @@ class GestureWindowsCursor(FingerWindowsCursor):
             wintypes.UINT, ctypes.POINTER(_Input), ctypes.c_int]
         self._api.SendInput.restype = wintypes.UINT
 
+    def foreground_identity(self):
+        """Read-only foreground handle, never a title/process identity or grant.
+
+        A change merely asks the gesture runtime to pause and re-arm; all
+        input/session safety checks remain in their original owner gate.
+        """
+        try:
+            self._api.GetForegroundWindow.argtypes = []
+            self._api.GetForegroundWindow.restype = wintypes.HWND
+            hwnd = self._api.GetForegroundWindow()
+            return int(hwnd) if hwnd else None
+        except (OSError, TypeError, ValueError, AttributeError):
+            return None
+
     def primary_screen_center(self) -> tuple[int, int]:
         """Center of primary display, not center of combined monitors.
 
