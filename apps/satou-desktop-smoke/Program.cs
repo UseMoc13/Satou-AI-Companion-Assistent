@@ -4205,6 +4205,21 @@ try
            CapriGesturePreferences.Load(gestureRoot) == customDeadzone,
         "G19.1 custom palm deadzone roundtrips with local preferences only");
 
+    // G19.1.1: NET10 WinForms WFO1000 requires an explicit designer
+    // serialization contract for every custom Control property.
+    // The diagram's percent comes from runtime Settings, not the designer.
+    var deadzoneProperty = typeof(CapriGestureDeadzonePreview).GetProperty(
+        "DeadzonePercent",
+        System.Reflection.BindingFlags.Instance |
+        System.Reflection.BindingFlags.NonPublic);
+    var deadzoneDesignerPolicy = deadzoneProperty is null ? null :
+        Attribute.GetCustomAttribute(deadzoneProperty,
+            typeof(System.ComponentModel.DesignerSerializationVisibilityAttribute))
+        as System.ComponentModel.DesignerSerializationVisibilityAttribute;
+    Verify(deadzoneDesignerPolicy?.Visibility ==
+           System.ComponentModel.DesignerSerializationVisibility.Hidden,
+        "G19.1.1 WFO1000: runtime-only thumb zone is never serialized by designer");
+
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
            gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
