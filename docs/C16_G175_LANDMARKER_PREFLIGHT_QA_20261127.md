@@ -5,6 +5,14 @@
 **Parent:** `feature/c16-g17-4-startup-import-matrix`  
 **Status:** IMPLEMENTED source and tests in GitHub. **G17.5 Windows verification and native gesture acceptance NOT YET REPORTED**.
 
+## Owner actual G17.5 Windows acceptance update — 2026-11-27
+
+**Offline/desktop G17.5 verified:** focused **9/9 PASS**, curated offline **664/664 PASS**, desktop smoke **671 checks / 0 failures PASS**, .NET launcher build succeeded (old CS0649 warning). The actual gesture venv ran `gesture_landmarker_preflight_g175 --offline-landmarker` and returned **`result=ready; last_stage=landmarker_closed`**. This proves the model was instantiated and shut down **in standalone diagnostic context only**.
+
+**Real Capri is NOT accepted:** after running `.\\Start-Capri-Full.cmd`, user screenshot shows `STARTING · Mengimpor OpenCV (cv2) · 89s`; no CAMERA ON/ACTIVE/cursor or scroll. The 89s is time since process launch, not a per-import duration measurement. The remaining unknown is the **actual managed Voice → WinForms → gesture child environment/stdio/concurrency**, not necessarily missing packages.
+
+**Successor:** `feature/c16-g17-6-managed-startup-audit` adds a no-camera child started by the actual WinForms Capri process via a Night City Settings **DIAGNOSA STARTUP · TANPA KAMERA** button, with 60-second timeout and fixed-stage results, to test this missing launch context. See [G17.6 full audit](C16_G176_FULL_GESTURE_STARTUP_AUDIT_20261127.md) and [progress tracker](C16_GESTURE_PROGRESS_TRACKER.md). **No native G17 checkpoint.**
+
 ## Evidence from the actual owner Windows G17.4 run
 
 - Successfully checked out `feature/c16-g17-4-startup-import-matrix`; unrelated untracked secrets, backups, projects, logs etc. remained intact.
