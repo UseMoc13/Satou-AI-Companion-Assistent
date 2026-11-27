@@ -188,6 +188,7 @@ internal sealed class CapriGestureProcess
     {
         string lastReason = "";
         string lastAudit = "";
+        string lastPhase = "process_launch";
         try
         {
             while (await process.StandardOutput.ReadLineAsync() is { } line)
@@ -198,6 +199,7 @@ internal sealed class CapriGestureProcess
                 string? stage = CapriGestureStartupPolicy.StageLabel(line);
                 if (stage != null)
                 {
+                    lastPhase = line["[C16-G172] phase=".Length..];
                     lock (sync)
                         if (ReferenceEquals(current, process) && !stopSent)
                             status = stage;
@@ -208,6 +210,8 @@ internal sealed class CapriGestureProcess
                 if (line == "[C16-G15] camera_active" ||
                     line == "[C16-G15] input_armed")
                 {
+                    lastPhase = line.EndsWith("camera_active",
+                        StringComparison.Ordinal) ? "camera_active" : "input_armed";
                     lock (sync)
                         if (ReferenceEquals(current, process) && !stopSent)
                             status = line.EndsWith("camera_active",
@@ -252,7 +256,9 @@ internal sealed class CapriGestureProcess
                 if (ReferenceEquals(current, process))
                 {
                     status = "OFF · " + (lastReason.Length > 0 ?
-                        lastReason : "proses selesai") + lastAudit;
+                        lastReason : "proses selesai") + lastAudit +
+                        (lastReason == "operator_stop" ?
+                            " · stop_at=" + lastPhase : "");
                     current = null;
                     stopSent = false;
                 }
