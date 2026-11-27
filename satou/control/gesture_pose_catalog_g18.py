@@ -28,6 +28,11 @@ POSE_LABELS = MappingProxyType({
     "ok": "OK",
     "horns": "Tanduk",
     "ily": "I love you",
+    # G21.3: four disjoint 5-bit patterns; none overlap the older poses.
+    "middle_only": "Jari tengah saja",
+    "pinky_only": "Jari kelingking saja",
+    "thumb_index_middle": "Jempol + telunjuk + tengah",
+    "index_middle_ring": "Telunjuk + tengah + manis",
 })
 
 # Historical G14 ids retain their semantics. Unknown valid combinations are
@@ -40,6 +45,10 @@ _STATES = MappingProxyType({
     (False, True, False, False, False): "index_only",
     (True, False, False, False, False): "thumb_only",
     (False, False, False, True, False): "ring_only",
+    (False, False, True, False, False): "middle_only",
+    (False, False, False, False, True): "pinky_only",
+    (True, True, True, False, False): "thumb_index_middle",
+    (False, True, True, True, False): "index_middle_ring",
     (True, False, False, False, True): "shaka",
     (False, True, False, False, True): "horns",
     (True, True, False, False, True): "ily",
