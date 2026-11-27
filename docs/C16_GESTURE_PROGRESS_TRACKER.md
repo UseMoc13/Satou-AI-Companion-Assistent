@@ -7,7 +7,7 @@
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> **Owner G19.1 Windows result (2026-11-27):** focused **10/10 Python PASS**, curated **702/702 gesture offline PASS** (camera OFF/cursor_moves=0/cloud OFF). Namun **desktop smoke tidak bisa build** dan **.NET build GAGAL** dengan **WFO1000** pada `CapriGestureDeadzonePreview.DeadzonePercent`; warning CS0649 lama terpisah. **G19.1.1** memperbaiki properti runtime dengan `DesignerSerializationVisibility.Hidden` dan menambahkan satu smoke check, **target 698 checks, build Windows PENDING**. Kamera/gesture nyata dan scroll/klik tidak diuji pada putaran ini, sesuai permintaan owner untuk menunggu mapping kustom.
+> **Historical G19.1 failure (superseded by G19.1.1):** Python 10/10 and curated 702/702 owner PASS; initial G19.1 desktop build failed WFO1000 at `DeadzonePercent`. G19.1.1 fixed the WinForms designer policy and owner subsequently confirmed **698/0 desktop smoke and build PASS**. Kamera/gesture nyata dan scroll/klik tetap tidak diuji dalam hasil build ini.
 
 > **Latest owner G19.1.1 Windows result (2026-11-27):** desktop smoke **698 checks / 0 failures PASS**, .NET desktop build **SUCCESS** with one pre-existing CS0649 warning. Capri Full reached voice ready and camera remained OFF. Owner reports custom deadzone working. These are not new Python 10/702 results nor vertical deadzone acceptance. **G19.1.2** has now added independent 60–140% vertical sizing (default 100), local JSON compatibility, Night City height preview and Python classifier wiring. **Target, Windows PENDING:** 11 new focused Python, 713 curated offline, 706 smoke, .NET build and camera-OFF visual check. See [G19.1.2 QA](C16_G192_VERTICAL_DEADZONE_QA_20261127.md).
 
@@ -69,6 +69,17 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.1.1 owner Windows build accepted, G19.1.2 vertical dimension committed
+
+- **Parent accepted:** `feature/c16-g19-1-1-winforms-serialization-fix` owner Windows `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`: **698 checks/0 failures PASS**; `dotnet build apps/satou-desktop/Satou.Desktop.csproj`: **SUCCESS**, old `CS0649` warning. Launcher: Voice F9 ready, not a gesture-camera acceptance. Owner says custom thumb deadzone working; full native scroll/click/drag not yet tested.
+- **New branch / parent:** `feature/c16-g19-1-2-vertical-deadzone` from G19.1.1. Added vertical **60–140%** (default 100) independently from horizontal width, shared Python classifier/polygon and static Night City preview, local JSON compatibility, 11-token opt-in G15 CLI with legacy 10-token accepted as height 100. No changes to consent/camera startup/F12, mouse movement, single VoiceEngine or Night City Chat/All Chat.
+- **Test code added:** `test_c16_g192_vertical_deadzone_contract.py` **11 fake-only tests** and **8 desktop smoke checks**; curated `gesture_qa_bundle_g9` includes these. **Target only:** focused 11 + old focused 10, curated **713**, smoke **706**, desktop build. **Actual tests on owner Windows: PENDING**. No live camera/mic/input test was run by this implementation.
+- **Known risks:** Windows `.NET` build/WinForms visual layout cannot be verified here; test Settings visual with camera OFF and save/reopen before new features. Real G17 input safety and provider `model=gemma3:4b` discrepancy stay separate.
+- **Resume:** run [G19.1.2 QA](C16_G192_VERTICAL_DEADZONE_QA_20261127.md), then G18 pose catalog and G19 custom mapping editor. No full G19 acceptance yet. Preserve user untracked files/backups.
+- **Updated:** `README.md`, `PROJECT_STATUS.md`, G17–G25 roadmap, G19.1.1 QA, G19.1.2 QA, this tracker.
+
+
 
 ### 2026-11-27 — G16 Windows owner logs received
 
