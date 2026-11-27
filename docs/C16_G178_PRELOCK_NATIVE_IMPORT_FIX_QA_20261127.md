@@ -5,6 +5,14 @@
 **Parent:** `feature/c16-g17-7-g15-lock-thread-isolation`  
 **Status:** IMPLEMENTATION / TESTS COMMITTED; **new G17.8 Windows native QA PENDING**, G17 native Gesture has **NOT** yet been accepted.
 
+## Owner G17.8 real Windows update + G17.8.1 test-only correction (2026-11-27)
+
+**G17.8 startup owner feedback: "saya test sudah bisa berjalan gesturnya".** This is the first positive confirmation of native Gesture START after preloading cv2+MediaPipe before STOP listener/input lock. Preserve this runtime path as a working owner-reported baseline. The accompanying screenshot still shows the **old G17.7 no-camera G15 diagnostic timeout** and the terminal output stops after voice ready, so no raw CAMERA ON/ACTIVE/cursor/scroll/Stop steps are independently logged. **Mark STARTUP OWNER-REPORTED WORKING; full G17 safety/input acceptance pending**, not complete.
+
+The G17.8 focused unittest had **6 pass, 4 ERROR**; the curated offline suite **failed** on the same four errors, while desktop smoke **691/0 PASS** and .NET build PASS (legacy CS0649). These errors came from **test setup patching shared `importlib.import_module`**; this caused `unittest.mock.patch` itself to fail resolving later dotted targets. They are **not evidence native OpenCV startup failed**.
+
+Successor `feature/c16-g17-8-1-qa-stability-checkpoint` repairs the four fixture mocks by injecting a fake importer into the real `_capri_preload_dependencies` helper. **Production gesture runtime, Night City Settings, typed manual consent, STOP/F12, camera and input locks are unchanged**. G17.8.1 Windows reruns **10/10 focused** and **692/692 curated** remain **PENDING**, not claimed PASS. The owner already observed **691/0 smoke** and .NET build on original G17.8. [Full new QA/handoff](C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md) and [progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
 ## Owner Windows evidence: why a real runtime fix is justified
 
 Actual owner Windows:
