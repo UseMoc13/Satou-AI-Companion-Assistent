@@ -6,9 +6,10 @@ using System.Text.Json;
 
 namespace Satou.Desktop;
 
-// G19.2: DRAFT pose-to-action profile only. NEVER fed to G15/G17 input engine,
-// camera, Mic, keyboard, cloud or a tool-authorization path. Existing G15
-// hold/scroll toggles remain in CapriGesturePreferences for compatibility.
+// Capri G19–G22 saved pose-to-action profile. Saving never starts camera,
+// input, Mic, keyboard, cloud or tools. A separately consented next session
+// may use only the explicitly runtime-allowlisted mouse/scroll/XBUTTON actions.
+// Existing G15 hold/scroll toggles remain in CapriGesturePreferences.
 internal sealed record CapriGesturePoseMapping(
     string PoseId,
     string ActionId = "none",
@@ -66,9 +67,9 @@ internal sealed record CapriGestureMappingPreferences(
     internal const bool RuntimeDispatcherEnabled = false;
     internal const int CurrentVersion = 1;
 
-    // Only approved G14 mouse/scroll primitives, G19.5 middle tap and
-    // G21.2 bounded LEFT drag run after separate G20.2 button consent.
-    // Keyboard, Mic, navigation and arbitrary tools remain draft-only.
+    // Approved G14 mouse/scroll, G19.5 middle tap, G21.2 bounded drag and
+    // G22.1 one-shot foreground XBUTTON navigation. Never keyboard or Mic.
+    // All actions require separate G20.2 user consent on the NEXT session.
     internal static readonly string[] RuntimeActionIds = {
         "none", "cursor_move", "pause_release", "left_click",
         "right_click", "left_hold", "right_hold", "drag", "middle_click",
