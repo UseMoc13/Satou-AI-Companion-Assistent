@@ -1,3 +1,15 @@
+## C16-G19.3a — Opt-in runtime Gesture Mapping mouse/scroll (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current branch:** `feature/c16-g19-3a-mapping-runtime-optin-mouse`, from verified G19.2.5. [G19.3a QA](C16_G193A_RUNTIME_MAPPING_MOUSE_OPTIN_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**Owner G19.2.5 actual Windows:** .NET main desktop build **SUCCESS** (historical CS0649 warning), .NET smoke **743 checks / 0 failures PASS**, Python curated G9 **729/729 PASS** (camera OFF, cursor_moves=0, cloud OFF), Capri Voice F9-ready. Owner confirmed Trigger/Hold/mapping settings save but **do not affect real gesture**, because G19.2.5 intentionally had only draft JSON, not runtime integration. Restart alone could not fix. Owner requested continuation.
+
+**G19.3a implementation:** user must **opt into mapped runtime** via checkbox in Capri → Settings → Gesture Mapping and Save, then **STOP old gesture, explicitly type G15 consent and Start a NEW session from Gesture Control**. `CapriGestureProcess` reads validated local mapping once, passes a bounded UTF-8 Base64(JSON) `--mapping-g193` snapshot in `ProcessStartInfo.ArgumentList`; Python strictly validates before consent, chooses `MappedGestureGate` after the existing prearm and input lock; no mid-session reload. Runtime opt-in defaults OFF for legacy v1 JSON; old G15 behavior and preferences unchanged when OFF. Only fixed G14 cursor/mouse button/scroll actions are eligible; keyboard/Mic/forward/backward/middle/drag action IDs explicitly blocked from mapped activation (still draft-only if disabled). Per-pose Trigger once and Hold with bounded dwell/cooldown/max hold, open-palm/no-hand release, F12/Stop, physical takeover and scroll-stationary guard preserved. Existing invalid mapping file fails closed at Start; no automatic action or camera on Save.
+
+**Safety/testing:** new `gesture_mapping_profile_g193.py` + `gesture_mapping_gate_g193.py`; 27 synthetic Python tests including fake G14 mapped gate selection; curated G9 total **756** target; +10 .NET smoke validations → **753 checks/0 failures target**; main .NET build PASS target. **All G19.3a Windows tests and native gesture action acceptance are PENDING**. Real Shaka/OK gesture recognition not yet calibrated with owner camera. Do not claim release-ready. [Exact Windows & native QA](C16_G193A_RUNTIME_MAPPING_MOUSE_OPTIN_QA_20261127.md). Keep user's local untracked backups intact.
+
+---
+
 ## C16-G19.2.5 — Trigger / Hold independent checkboxes per pose (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current branch:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes`, parent owner-tested G19.2.4.2. [G19.2.5 QA](C16_G1925_TRIGGER_HOLD_MODE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
