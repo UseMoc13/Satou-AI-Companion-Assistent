@@ -1,3 +1,13 @@
+## C16-G20.2 — Minimal Night City button-only gesture popup (2026-11-27 WIB; Windows QA PENDING)
+
+**Branch aktif:** `feature/c16-g20-2-minimal-button-confirmation` (parent G20.1). [G20.2 QA & handoff](C16_G202_MINIMAL_BUTTON_CONSENT_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap G17–G25](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**Owner's G20.1 actual Windows evidence (log 20261127-091334):** G20 focused Python **8/8 PASS**, G9 curated offline **822/822 PASS** (`camera=OFF; cursor_moves=0; cloud=OFF`), desktop .NET build **SUCCESS** (existing `CS0649` only), desktop smoke **784/0 PASS**, Capri Full Voice F9-ready. Owner screenshot confirms G20.1 Night City popup actually opens. User now requests to keep the Night City palette but **remove all required typing and detailed profile text**, show only duration/preview/how to stop + a concise mouse warning, place modal in the **screen center**, and offer two buttons **Batal/Mulai**. Owner says Gesture Mapping dropdown is fine; leave it untouched.
+
+**New G20.2 committed implementation (Windows tests PENDING):** a centered `500 × 264` two-button Night City `CapriGestureConsentDialog` with title, `Durasi`, `Preview`, `Hentikan: F12 atau STOP / RELEASE` and a brief warning; no TextBox, no user-typed phrase, no profile block or Enter-key auto-start. Settings START and local Capri Chat `/` → Start Gesture share exactly the same modal. Only an explicitly approved `Mulai` click permits Save (Settings only) and native gesture `Start`; Cancel/ESC never starts. The existing fixed G20 `Mulai Gesture` string remains an **internal one-session C#→Python pipe token**, emitted only following button confirmation and checked before native imports/camera/desktop lock; it is not entered by the user or persisted. Native G15/G20 stop listener, F12, physical takeover, mouse release, session timer/manual, G19.6 camera reader, and mapping actions unchanged. `Start-Capri-Full.cmd` and Python G20 startup messages now describe button-only consent. **New automated targets, not yet tested:** G20 Python **10/10**, curated G9 **824/824**, desktop smoke **786/0**, main .NET build SUCCESS. Native modal center, button Batal/Mulai, F12/Stop/release and mouse behavior pending owner verification. Next milestone **G21**, only after this acceptance. Do not clear owner's untracked files.
+
+---
+
 ## C16-G20.1 — Shared popup / direct slash Start correction (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active branch:** `feature/c16-g20-1-shared-consent-popup-slash-start-fix` from G20. [G20.1 QA](C16_G201_SHARED_POPUP_SLASH_START_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
