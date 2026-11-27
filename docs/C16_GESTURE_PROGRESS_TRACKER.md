@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-6-fresh-frame-capture-pipeline` (G19.6 native one-slot camera reader; fresh-frame cursor optimization; Windows QA pending, G17.8 preserved)
+**Branch implementasi aktif:** `feature/c16-g20-local-consent-slash-dropdown-stability` (G20 popup + local `/` + delayed Gesture Mapping dropdown; Windows QA pending)
+
+> **G19.6 actual owner Windows automated QA (2026-11-27):** focused G196 **13/13 PASS**, G9 curated **814/814 PASS** (camera OFF/cursor_moves=0/cloud OFF), desktop .NET build **SUCCESS** (existing CS0649), smoke **771/0 PASS**. Full Capri gesture actual FPS/F12/sustained cursor quality not verified by this log.
+
+> **G20 newly implemented (Windows QA PENDING):** Start uses exact manually typed `Mulai Gesture` in local Night City modal, then separately versioned Python `--capri-gesture-g20` authorization; wrong/old phrase/Cancel blocks native camera/input. `/` Capri Chat palette exposes local-only Gesture Control page; never an AI tool. Custom Gesture Mapping pose/action dropdown openings deferred with `BeginInvoke` past mouse-up and a one-opening gate to avoid instant auto-dismiss. Existing deferred Close/Dispose stays. **New QA targets:** G20 focused 8/8, G9 822/822, .NET smoke 778/0, build SUCCESS; native popup/dropdown/Stop/F12 acceptance PENDING. [G20 QA](C16_G20_LOCAL_CONSENT_SLASH_DROPDOWN_QA_20261127.md). Next G21 only after stable native consent and no stuck mouse input.
+
+
 
 > **Owner G19.5.1 Windows acceptance evidence (2026-11-27):** G14.2 **28/28 PASS**, G19.5.1 focused **4/4 PASS**, G9 curated **801/801 PASS** (camera OFF; cursor_moves=0; cloud OFF), desktop .NET build **SUCCESS** (existing CS0649), smoke **769/0 PASS**, Capri Voice F9-ready. Owner reports real cursor **lebih baik tetapi masih patah-patah**, especially over time or minimized preview. Previous G19.5.1 Windows pending claims below are historical and superseded for offline QA only; real gesture latency/FPS remains **unmeasured**.
 
