@@ -5,6 +5,27 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.3c — Trigger/Hold dan scroll pulih otomatis setelah batas aman (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-3c-recoverable-action-rate-limits`, dari owner-tested G19.3b. Owner G19.3b: **758/0 C# smoke PASS**, **756/756 Python offline PASS**, .NET build SUCCESS (warning CS0649 lama), Capri Voice F9-ready. Saat gesture nyata dipakai lama, klik/Hold tidak memicu lagi tetapi cursor tetap bergerak.
+
+Audit menemukan **batas kumulatif 12 aksi tombol per sesi** dan **100 perintah scroll per sesi** pada mapped gate G19.3b yang tidak pernah pulih sampai sesi dimulai ulang. G19.3c mengubahnya menjadi **12 aksi tombol dalam 30 detik terakhir**, dan **100 perintah scroll dalam 60 detik terakhir**, keduanya replenishing otomatis; bukan tanpa batas. Preview kamera mapped menunjukkan alasan `mapped_action_rate_limit`/`mapped_scroll_rate_limit` serta `CLICK RATE ... wait Ns`/`SCROLL RATE ... wait Ns`. Jika tombol sudah tidak boleh dipicu, cursor-move pose tetap berfungsi tanpa kehilangan F12.
+
+**Tidak diubah:** izin G15 manual tiap Start; seluruh sesi berhenti setelah 10 menit dan memerlukan izin baru; Hold maksimum 15 detik; scroll terus-menerus maksimum 15 detik; klik membutuhkan cooldown >=1,4s dan pose netral/telapak terbuka untuk re-arm. F12/Stop/takeover/release tetap. G14/G15 legacy tanpa mapped profile mempertahankan batas scroll lama. Pose/Trigger/Hold/timing yang disimpan pada G19.3b tetap dan tidak direset.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-3c-recoverable-action-rate-limits
+python -m unittest discover -s tests -p "test_c16_g193c_recoverable_rate_limits.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+**Target, BELUM owner verified G19.3c:** new 13/13, Python curated **769/769**, .NET smoke **758/0**, desktop build PASS. Lihat [QA G19.3c](docs/C16_G193C_RECOVERABLE_ACTION_RATE_LIMITS_QA_20261127.md) untuk pengujian native yang sengaja memperbanyak klik lalu memeriksa pulih setelah waktu limit dan pose re-arm.
+
 ## Capri G19.3b — Satu Simpan Mapping, tanpa mode draft yang membingungkan (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-3b-single-active-mapping-no-draft`. Owner G19.3a sudah menjalankan Python focused **27/27**, Python curated **756/756**, C# smoke **753/0**, .NET build PASS (CS0649 lama), dan Voice F9-ready, tetapi custom mapping **belum diterapkan ketika gesture nyata**. Karena tidak ada label pose/status kamera dari sesi tersebut, jangan mengklaim penyebab deteksi sudah diketahui.
