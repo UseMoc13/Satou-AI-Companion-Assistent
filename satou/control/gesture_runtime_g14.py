@@ -543,8 +543,14 @@ def run_g14(*, control, lease, approved: bool = False,
                             # mic edge detector sees only exact finger pose.
                             mic_is_selected = (mic_edges is not None and
                                                exact_mic_pose == chosen_mic_pose)
-                            safe_pause = (mic_is_selected or
-                                          neutral_rearm_after_handoff)
+                            # Open Palm is a protected no-action pose and
+                            # MUST reach the mapping gate to establish its
+                            # own 150ms rearm. Passing UNKNOWN here leaves
+                            # the cursor permanently unarmed after a switch.
+                            safe_pause = (
+                                mic_is_selected or
+                                (neutral_rearm_after_handoff and
+                                 exact_mic_pose != "open_palm"))
                             # Physical click may begin during frame inference
                             # after the outer loop's earlier button check.
                             # Never inject or terminate on that frame:
