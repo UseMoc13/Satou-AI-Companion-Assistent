@@ -4213,6 +4213,30 @@ internal sealed class SettingsForm : Form
         }, current.ScrollUnits == 120 ? 0 : current.ScrollUnits == 360 ? 2 : 1);
         panel.Controls.Add(SettingRow("Jarak scroll",
             "Pengaruh horizontal bergantung dukungan aplikasi.", scrollAmount, 80));
+        // G19.4: session duration belongs to Gesture Control, not the
+        // per-pose mapping. Manual is opt-in and still ends on F12/STOP,
+        // physical takeover, camera loss or any safety fault.
+        var sessionMinutes = new[] { 5, 10, 15, 30, 60, 0 };
+        var sessionLabels = new[] {
+            "5 menit", "10 menit (default)", "15 menit",
+            "30 menit", "60 menit", "Manual · hingga STOP/F12"
+        };
+        int sessionIndex = Array.IndexOf(sessionMinutes, current.SessionMinutes);
+        var duration = MakeChoice(sessionLabels, Math.Max(0, sessionIndex));
+        panel.Controls.Add(SettingRow("Durasi sesi gesture",
+            "Manual tidak memiliki timeout waktu. F12/STOP, kamera " +
+            "gagal, atau mouse diambil alih tetap menghentikan sesi.",
+            duration, 95));
+        var previewEnabled = new CheckBox {
+            Text = "Tampilkan jendela preview kamera",
+            Checked = current.PreviewEnabled,
+            AutoSize = true, BackColor = Surface, ForeColor = Foreground
+        };
+        panel.Controls.Add(SettingRow("Preview kamera",
+            "Jika OFF, kamera tetap bekerja setelah Start berizin " +
+            "tetapi tidak membuka jendela preview. F12/STOP tetap wajib. " +
+            "Jika ON, menutup X preview berarti STOP.",
+            previewEnabled, 106));
         var thumbZone = new NumericUpDown {
             Minimum = CapriGestureDeadzoneGeometry.MinimumPercent,
             Maximum = CapriGestureDeadzoneGeometry.MaximumPercent,
@@ -4265,7 +4289,10 @@ internal sealed class SettingsForm : Form
                 0 => 120, 2 => 360, _ => 240
             },
             ThumbDeadzonePercent = (int)thumbZone.Value,
-            ThumbDeadzoneHeightPercent = (int)thumbHeightZone.Value
+            ThumbDeadzoneHeightPercent = (int)thumbHeightZone.Value,
+            SessionMinutes = sessionMinutes[Math.Clamp(
+                duration.SelectedIndex, 0, sessionMinutes.Length - 1)],
+            PreviewEnabled = previewEnabled.Checked
         };
 
         var feedback = TextLine("", 62);
