@@ -13,6 +13,8 @@ SMOOTH_PRESETS = {
     "responsive": (0.43, 0.90),
 }
 CONSENT = "IZINKAN KONTROL GESTUR DESKTOP G15"
+# G20 UI-authorized sessions use a separate versioned exact phrase.
+CONSENT_G20 = "Mulai Gesture"
 
 
 @dataclass(frozen=True)
@@ -65,7 +67,7 @@ class GestureTuning:
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
     if (type(args) is not list or len(args) not in (10, 11, 12, 13) or
-            args[0] != "--capri-gesture-g15"):
+            args[0] not in ("--capri-gesture-g15", "--capri-gesture-g20")):
         return None
     try:
         return GestureTuning(
