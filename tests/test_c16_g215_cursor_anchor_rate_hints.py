@@ -199,7 +199,7 @@ class G215AnchorHintTests(unittest.TestCase):
             shaka={"Enabled": True, "ActionId": "left_click"})
         for i in range(4):
             self.assertTrue(gate._drag_budget.record(100 + i))
-        self.assertEqual(gate.rate_status(200, "shaka"), "CLICK RATE OK")
+        self.assertEqual(gate.rate_status(200, "shaka"), "CLICK READY 0/12 (30s)")
 
     def test_hold_limit_message_is_distinct_from_quota(self):
         gate = self.mapping_gate()
