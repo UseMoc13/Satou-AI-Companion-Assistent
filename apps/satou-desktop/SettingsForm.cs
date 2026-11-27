@@ -4458,7 +4458,7 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "SATU KONFIGURASI MAPPING. Simpan pose, aksi, Trigger/Hold, " +
             "dan timing di sini. Profil terpilih langsung dipakai pada " +
-            "START sesi gesture BERIKUTNYA setelah izin G15 diketik. " +
+            "START sesi gesture BERIKUTNYA setelah izin G20 diketik. " +
             "Simpan tidak memulai kamera/aksi dan tidak mengubah Hold " +
             "yang sedang berjalan.", 113));
         panel.Controls.Add(TextLine("POSE → ACTION // KONFIGURASI AKTIF", 38, true));
@@ -4660,7 +4660,7 @@ internal sealed class SettingsForm : Form
         ShowSelected();
 
         var saveFeedback = TextLine(
-            "Belum disimpan. Tekan Simpan lalu Stop/Start dengan izin G15.", 86);
+            "Belum disimpan. Tekan Simpan lalu Stop/Start dengan izin G20.", 86);
         panel.Controls.Add(MakeButton("SIMPAN MAPPING",
             (_, _) => {
                 Capture();
@@ -4683,7 +4683,7 @@ internal sealed class SettingsForm : Form
                         : CapriGestureMappingPreferences.Save(projectRoot, profile)
                             ? "MAPPING TERSIMPAN. Berlaku pada sesi gesture " +
                               "BERIKUTNYA. Hentikan sesi lama (F12/Stop), " +
-                              "ketik izin G15 lalu Start. Simpan tidak " +
+                              "ketik izin G20 lalu Start. Simpan tidak " +
                               "menjalankan kamera atau klik."
                             : "Konfigurasi tidak valid / Simpan gagal; " +
                               "sesi aktif tidak berubah.";
