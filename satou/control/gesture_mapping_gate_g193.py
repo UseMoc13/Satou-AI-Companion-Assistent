@@ -303,6 +303,7 @@ class MappedGestureGate(ThreeGestureGate):
                 if not self._release():
                     return self._halt("drag_release_failed")
                 self._hold_lockout = True
+                self.pose_authorized = False  # no cursor movement until re-arm
                 return self._result("paused", "drag_safety_limit")
 
             # Mouse buttons: do not send DOWN while a hover is moving.
