@@ -1,3 +1,12 @@
+## Owner Windows result and synthetic test correction — 2026-11-27
+
+Owner log `Pasted text(20261127-121600).txt`: G22.2 focused **19/19 PASS**, .NET desktop build **SUCCESS**, desktop smoke **842/0 PASS**, Capri Full F9 Voice ready. Curated G9 **FAILED** at G22.1 `test_nav_route_rejects_nonbool_flags_and_unknown_action` (41 discovered, 1 failure); **975/975 NOT achieved yet**. Root cause source-confirmed: the test mistakenly included the valid Python boolean `True` among malformed Trigger flags while `navigation_route("forward", trigger=True, hold=False, move_cursor=False)` must be permitted. The production dispatch's strict `type(trigger) is bool` is correct.
+
+**Focused test-only fix** commit `7f0af2e33d459e0c46e437f1e31ddea71172b35f`: keep explicitly asserting that valid `True` routes to `navigate_forward`, test only malformed `1, 0, None, 1.0, "true", "__import__", "forward.exe"` for denial. No production input, UI, rate-limit or camera code was modified by this test fix. **Retest pending:** after `git fetch origin`, `git switch feature/c16-g22-2-responsive-gesture-rate-clarity`, `git pull --ff-only`, run G22.1 focused and curated G9 again; do not label G9 PASS before updated Windows log. Existing branch already present locally (earlier `git switch --track` showed 'branch already exists'), so do not use `--track` again.
+
+
+---
+
 # C16 — Capri Gesture Progress Tracker / Resume Handoff
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
