@@ -139,6 +139,15 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(ScrollRateWindowSeconds), out _))
                 value = value with { ScrollRateWindowSeconds = 60 };
+            // Existing G22 profiles predate Hold-to-Talk. Missing string
+            // fields must be restored in memory without resetting tuning.
+            // The new microphone opt-in is ALWAYS OFF for legacy installs.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(HoldToTalkPose), out _))
+                value = value with { HoldToTalkPose = "pinky_only" };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(HoldToTalkEnabled), out _))
+                value = value with { HoldToTalkEnabled = false };
             return value?.Valid == true ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
