@@ -3911,8 +3911,7 @@ public sealed class AvatarForm : Form
         string? root = FindProjectRoot();
         var stored = CapriGesturePreferences.Load(root);
         string outcome = CapriGestureStartFlow.PromptAndStart(
-            chatPanel, stored, root,
-            SettingsVisualTheme.ForPack(packId),
+            chatPanel, stored, SettingsVisualTheme.ForPack(packId),
             save: null,
             start: (prefs, consent) =>
                 closing || packId != "capri-desktop"
