@@ -320,11 +320,13 @@ class ThreeGestureGate:
         self.last_motion_sample_ts = timestamp_ms
         dt = max(8, min(140, dt))
         alpha = min(0.97, 1.0 - (1.0 - base_alpha) ** (dt / 33.333))
-        # G19.5: long/intermittent camera frames must not amplify tiny,
-        # alternating hand-landmark noise into visible Windows cursor jumps.
-        # Real larger motions still benefit from frame-time compensation;
-        # this cap has no growing cache, frame history or unbounded state.
-        noise_alpha_cap = min(0.97, 0.45 + max(0.0, speed - 0.003) * 65.0)
+        # G19.5.1: cap the response to tiny alternating landmark noise.
+        # For a two-position +/-0.001 palm wobble, 0.45 still exceeds the
+        # 0.0012 movement deadzone when the initial anchor is offset.
+        # 0.28 retains the deadzone even on sparse camera frames, while
+        # alpha rises for purposeful travel (>0.003 normalized units).
+        # This is O(1): no growing cache or relaxation of input safety.
+        noise_alpha_cap = min(0.97, 0.28 + max(0.0, speed - 0.003) * 65.0)
         alpha = min(alpha, noise_alpha_cap)
         smooth = (last[0] + alpha * (current[0] - last[0]),
                   last[1] + alpha * (current[1] - last[1]))
