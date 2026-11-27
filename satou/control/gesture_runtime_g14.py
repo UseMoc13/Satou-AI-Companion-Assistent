@@ -191,6 +191,7 @@ def run_g14(*, control, lease, approved: bool = False,
                        if tuning is not None else "")
     mic_edges = (HoldToTalkPoseEdges(chosen_mic_pose)
                  if chosen_mic_pose in POSES else None)
+    last_mic_pose_report_ms = -2000
     try:
         _abort_requested(stop_requested)
         _capri_phase(tuning, "initializing_landmarker")
@@ -415,6 +416,18 @@ def run_g14(*, control, lease, approved: bool = False,
                                 recognize_pose,
                             )
                             exact_mic_pose = recognize_pose(hand, pattern)
+                            if mic_edges is not None and hand is not None:
+                                from satou.control.gesture_finger_states_g12 import (
+                                    classify_fingers,
+                                )
+                                from satou.control.gesture_mic_pose_match_g233n import (
+                                    resolve_mic_pose,
+                                )
+                                raw_mic_pose = recognize_pose(
+                                    hand, classify_fingers(hand))
+                                exact_mic_pose = resolve_mic_pose(
+                                    chosen_mic_pose, exact_mic_pose,
+                                    raw_mic_pose)
                             # A selected Mic pose must never ALSO move the
                             # pointer or fire mapped mouse/scroll actions.
                             # Give the existing G14 gate a safe no-hand
@@ -431,6 +444,13 @@ def run_g14(*, control, lease, approved: bool = False,
                             state = decision.reason
                             pose_label = decision.pose
                             if mic_edges is not None:
+                                # Report only bounded pose names, no landmarks
+                                # or images, at most once every 2 seconds.
+                                if ts - last_mic_pose_report_ms >= 2000:
+                                    print("[C16-G23MIC] pose selected=" +
+                                          chosen_mic_pose + " observed=" +
+                                          exact_mic_pose, flush=True)
+                                    last_mic_pose_report_ms = ts
                                 # Fixed owner-parent status tokens only, never
                                 # raw landmarks, microphone or camera frames.
                                 # Exact pose is classified separately from
