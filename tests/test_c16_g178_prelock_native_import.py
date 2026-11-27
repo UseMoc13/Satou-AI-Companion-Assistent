@@ -1,5 +1,8 @@
 """G17.8 regression: approved native imports happen BEFORE STOP reader and
 desktop input lock. Mock-only; no real camera, cursor, cloud or DLL load.
+Do not mock the shared importlib.import_module: unittest.mock.patch itself
+uses that global function to resolve subsequent patch targets. Inject via
+the native preload helper instead.
 """
 from __future__ import annotations
 
@@ -84,8 +87,9 @@ class G178PrelockNativeImportTests(unittest.TestCase):
             with patch("builtins.input", side_effect=lambda: (
                         order.append("consent") or CONSENT)), \
                  patch("sys.stdin", pipe), \
-                 patch("satou.control.gesture_runtime_g14.importlib.import_module",
-                       side_effect=imported), \
+                 patch("satou.control.gesture_runtime_g14._capri_preload_dependencies",
+                       side_effect=lambda tuning: _capri_preload_dependencies(
+                           tuning, importer=imported)), \
                  patch("satou.control.gesture_runtime_g14.run_with_input_lock",
                        side_effect=mock_lock), \
                  patch("satou.control.gesture_runtime_g14.run_g14",
@@ -104,8 +108,9 @@ class G178PrelockNativeImportTests(unittest.TestCase):
             return SimpleNamespace()
         with patch("builtins.input", return_value=CONSENT), \
              patch("sys.stdin", io.StringIO("STOP GESTURE G15\n")), \
-             patch("satou.control.gesture_runtime_g14.importlib.import_module",
-                   side_effect=importer), \
+             patch("satou.control.gesture_runtime_g14._capri_preload_dependencies",
+                   side_effect=lambda tuning: _capri_preload_dependencies(
+                       tuning, importer=importer)), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock",
                    side_effect=AssertionError("must not acquire input lock")), \
              patch("satou.control.gesture_runtime_g14.run_g14",
@@ -123,8 +128,9 @@ class G178PrelockNativeImportTests(unittest.TestCase):
                 raise ImportError("C:/PRIVATE/secret/local")
             return SimpleNamespace()
         with patch("builtins.input", return_value=CONSENT), \
-             patch("satou.control.gesture_runtime_g14.importlib.import_module",
-                   side_effect=bad_import), \
+             patch("satou.control.gesture_runtime_g14._capri_preload_dependencies",
+                   side_effect=lambda tuning: _capri_preload_dependencies(
+                       tuning, importer=bad_import)), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock",
                    side_effect=AssertionError("lock should never open")), \
              redirect_stdout(output):
@@ -136,8 +142,11 @@ class G178PrelockNativeImportTests(unittest.TestCase):
     def test_opencv_failure_cannot_start_stop_thread_or_camera(self):
         output = io.StringIO()
         with patch("builtins.input", return_value=CONSENT), \
-             patch("satou.control.gesture_runtime_g14.importlib.import_module",
-                   side_effect=OSError("C:/PRIVATE/nativelib")), \
+             patch("satou.control.gesture_runtime_g14._capri_preload_dependencies",
+                   side_effect=lambda tuning: _capri_preload_dependencies(
+                       tuning, importer=lambda name:
+                           (_ for _ in ()).throw(
+                               OSError("C:/PRIVATE/nativelib")))), \
              patch("satou.control.gesture_runtime_g14.threading.Thread",
                    side_effect=AssertionError("thread should not start")), \
              redirect_stdout(output):
