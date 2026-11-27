@@ -38,6 +38,8 @@ internal sealed class CapriGestureProcess
     private string performanceStatus = "";
     private string activeRateStatus = "";
     private string lastRateDenialStatus = "";
+    private string micPoseDiagnostic = "";
+    private string externalAppDiagnostic = "";
     private long lastRateDenialTicks;
     private long startedAtTicks;
     private long stageStartedAtTicks;
@@ -62,6 +64,7 @@ internal sealed class CapriGestureProcess
                     stageStartedAtTicks).TotalSeconds;
                 return CapriGestureStartupPolicy.WithElapsed(status, seconds) +
                        performanceStatus + activeRateStatus +
+                       micPoseDiagnostic + externalAppDiagnostic +
                        (lastRateDenialTicks != 0 &&
                         Stopwatch.GetElapsedTime(lastRateDenialTicks)
                             .TotalSeconds <= 4
@@ -558,6 +561,46 @@ internal sealed class CapriGestureProcess
                                     : "ACTIVE · Gesture G15 siap (F12 / STOP)";
                     continue;
                 }
+                // G23.3o: display-only allowlisted mic pose diagnostics.
+                // This NEVER grants microphone ownership or permissions.
+                const string posePrefix = "[C16-G23MIC] pose selected=";
+                if (line.StartsWith(posePrefix, StringComparison.Ordinal) &&
+                    line.Length <= 110)
+                {
+                    string[] pair = line[posePrefix.Length..].Split(
+                        " observed=", StringSplitOptions.None);
+                    if (pair.Length == 2 &&
+                        CapriGesturePreferences.HoldToTalkPoseChoices.Contains(
+                            pair[0], StringComparer.Ordinal) &&
+                        (CapriGesturePreferences.HoldToTalkPoseChoices.Contains(
+                            pair[1], StringComparer.Ordinal) ||
+                         pair[1] is "neutral_none" or "cursor_only" or "open_palm"))
+                        lock (sync)
+                            if (ReferenceEquals(current, process) &&
+                                activeMicConsent && !stopSent)
+                                micPoseDiagnostic = " | MIC " + pair[0] +
+                                                    " → " + pair[1];
+                    continue;
+                }
+                if (line is "[C16-G23O] external_mouse_pause" or
+                             "[C16-G23O] external_mouse_rearmed" or
+                             "[C16-G23O] neutral_rearmed" or
+                             "[C16-G23O] preview_hidden")
+                {
+                    string label = line switch {
+                        "[C16-G23O] external_mouse_pause" =>
+                            " | Jeda mouse fisik",
+                        "[C16-G23O] external_mouse_rearmed" =>
+                            " | Menunggu telapak netral",
+                        "[C16-G23O] neutral_rearmed" =>
+                            " | Gesture siap lintas aplikasi",
+                        _ => " | Preview tersembunyi (kamera aktif)",
+                    };
+                    lock (sync)
+                        if (ReferenceEquals(current, process) && !stopSent)
+                            externalAppDiagnostic = label;
+                    continue;
+                }
                 // Numeric performance data is shown even when preview is
                 // minimized/hidden. Do not echo arbitrary child stdout.
                 string? perf = ParsePerformanceStatus(line);
@@ -668,6 +711,8 @@ internal sealed class CapriGestureProcess
                     mappingSession = false;
                     performanceStatus = "";
                     activeRateStatus = "";
+                    micPoseDiagnostic = "";
+                    externalAppDiagnostic = "";
                     lastRateDenialStatus = "";
                     lastRateDenialTicks = 0;
                     }
