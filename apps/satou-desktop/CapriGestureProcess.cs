@@ -29,6 +29,8 @@ internal sealed class CapriGestureProcess
     private string? activeSessionId;
     internal event Action<string, bool, string>? TrustedSessionStarted;
     internal event Action<string>? TrustedSessionExited;
+    internal event Action<string, string>? TrustedMicSignal;
+    private bool activeMicConsent;
     private string status = "OFF · Kamera mati";
     private bool stopSent;
     private bool mappingSession;
@@ -330,6 +332,7 @@ internal sealed class CapriGestureProcess
                 }
                 current = process;
                 activeSessionId = Guid.NewGuid().ToString("N");
+                activeMicConsent = preferences.HoldToTalkEnabled && micConsent;
                 // Owner GUI is the only producer. Event contains no pose,
                 // transcript, camera frame, audio or machine data.
                 try { TrustedSessionStarted?.Invoke(
@@ -506,6 +509,21 @@ internal sealed class CapriGestureProcess
                 // Only exact, local G17.2 stage tokens are allowed. Any
                 // startup wait is visible (with elapsed seconds) without
                 // dumping arbitrary Python stdout or private camera data.
+                if (line is "[C16-G23MIC] hold" or
+                             "[C16-G23MIC] release" or
+                             "[C16-G23MIC] cancel")
+                {
+                    string? micSession = null;
+                    lock (sync)
+                        if (ReferenceEquals(current, process) &&
+                            activeMicConsent && !stopSent)
+                            micSession = activeSessionId;
+                    if (micSession is not null)
+                        try { TrustedMicSignal?.Invoke(
+                            micSession, line["[C16-G23MIC] ".Length..]); }
+                        catch (Exception) { }
+                    continue;
+                }
                 string? stage = CapriGestureStartupPolicy.StageLabel(line);
                 if (stage != null)
                 {
@@ -628,6 +646,7 @@ internal sealed class CapriGestureProcess
                     {
                         exitSessionId = activeSessionId;
                         activeSessionId = null;
+                        activeMicConsent = false;
                     }
                     if (!exitConfirmed)
                     {
