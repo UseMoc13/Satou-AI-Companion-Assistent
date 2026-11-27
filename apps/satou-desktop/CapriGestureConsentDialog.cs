@@ -1,5 +1,7 @@
 using System;
 using System.Drawing;
+using System.IO;
+using System.Linq;
 using System.Windows.Forms;
 
 namespace Satou.Desktop;
@@ -19,10 +21,10 @@ internal static class CapriGestureConsentPolicy
         string timer = preferences.SessionMinutes == 0
             ? "Manual hingga F12 / STOP"
             : preferences.SessionMinutes + " menit";
-        return "PROFIL  · " + (profile.Length <= 85 ? profile : "Profil tidak valid") +
+        return "PROFIL  · " + (profile is { Length: <= 85 } ? profile : "Profil tidak valid") +
                "\nDURASI  · " + timer +
                "\nPREVIEW · " + (preferences.PreviewEnabled ? "TAMPIL" : "TERSEMBUNYI (kamera tetap ON)") +
-               "\nAKSI    · Menggerakkan mouse Windows secara nyata";
+               "\nAKSI    · Mouse Windows dapat digerakkan, diklik, ditahan, dan di-scroll";
     }
 }
 
@@ -47,6 +49,9 @@ internal sealed class CapriGestureConsentDialog : Form
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterParent;
         ShowInTaskbar = false;
+        // Explicit, short-lived modal must be visible above Capri overlays.
+        // It never grants or starts controls until the human types approval.
+        TopMost = true;
         MaximizeBox = false;
         MinimizeBox = false;
         AutoScaleMode = AutoScaleMode.Dpi;
@@ -143,6 +148,75 @@ internal sealed class CapriGestureConsentDialog : Form
         CancelButton = cancel;
         // Enter is allowed ONLY while the typed phrase is exact.
         AcceptButton = approve;
-        Shown += (_, _) => typed.Focus();
+        Shown += (_, _) => {
+            typed.Focus();
+            Activate();
+            BringToFront();
+        };
+    }
+}
+
+
+// G20.1: Both Settings START and local Chat "/" START call the same
+// user-visible modal and the same pure consent gate. The slash menu never
+// becomes an AI tool or an alternate route around the typed approval.
+internal static class CapriGestureStartFlow
+{
+    internal static string DescribeProfile(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root))
+            return "Profil tidak tersedia · Start tetap divalidasi";
+        if (CapriGestureMappingPreferences.TryLoad(root, out var profile))
+            return "Gesture Mapping · " +
+                   profile.Poses.Count(p => p.Enabled) + " pose aktif";
+        // Distinguish no profile (legacy mapping) from corrupt profile:
+        // the native Start performs the same fail-closed verification.
+        try
+        {
+            if (File.Exists(CapriGestureMappingPreferences.PathFor(root)))
+                return "Mapping tidak valid · Start akan ditolak";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       or ArgumentException or NotSupportedException)
+        {
+            return "Mapping tidak dapat dibaca · Start akan ditolak";
+        }
+        return "Mapping G15 lama · belum ada file mapping";
+    }
+
+    // Can be regression-tested without showing WinForms or opening a camera.
+    // A cancellation never invokes save/launch, and the phrase is never
+    // synthesized, trimmed, cached or loaded from persisted preferences.
+    internal static string TryApprovedStart(
+        CapriGesturePreferences preferences, bool approved, string? phrase,
+        Func<CapriGesturePreferences, bool>? save,
+        Func<CapriGesturePreferences, string, string> start)
+    {
+        if (preferences == null || !preferences.Valid || start is null)
+            return "Pengaturan gesture tidak valid; tidak memulai sesi.";
+        if (!approved)
+            return "Dibatalkan. Tidak ada sesi gesture baru yang dimulai.";
+        if (!CapriGestureConsentPolicy.Exact(phrase))
+            return "Izin G20 tidak cocok; tidak ada sesi baru.";
+        if (save != null && !save(preferences))
+            return "Gagal menyimpan preferensi; sesi tidak dimulai.";
+        return start(preferences, phrase!);
+    }
+
+    // Only an actual human Click can invoke this modal; it is never called
+    // from startup, voice, a language-model tool, or passive UI rendering.
+    internal static string PromptAndStart(
+        IWin32Window owner, CapriGesturePreferences preferences,
+        string? root, SettingsVisualTheme theme,
+        Func<CapriGesturePreferences, bool>? save,
+        Func<CapriGesturePreferences, string, string> start)
+    {
+        if (preferences == null || !preferences.Valid)
+            return "Pengaturan gesture tidak valid; kamera belum dimulai.";
+        using var prompt = new CapriGestureConsentDialog(
+            preferences, DescribeProfile(root), theme);
+        var confirmed = prompt.ShowDialog(owner) == DialogResult.OK;
+        return TryApprovedStart(
+            preferences, confirmed, prompt.TypedConsent, save, start);
     }
 }
