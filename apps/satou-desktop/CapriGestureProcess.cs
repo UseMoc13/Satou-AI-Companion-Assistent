@@ -24,6 +24,7 @@ internal sealed class CapriGestureProcess
     private string status = "OFF · Kamera mati";
     private bool stopSent;
     private long startedAtTicks;
+    private long stageStartedAtTicks;
     private bool diagnosisRunning;
     private CancellationTokenSource? diagnosisCancel;
 
@@ -42,7 +43,7 @@ internal sealed class CapriGestureProcess
                 if (current == null || stopSent)
                     return status;
                 long seconds = (long)Stopwatch.GetElapsedTime(
-                    startedAtTicks).TotalSeconds;
+                    stageStartedAtTicks).TotalSeconds;
                 return CapriGestureStartupPolicy.WithElapsed(status, seconds);
             }
         }
@@ -135,6 +136,7 @@ internal sealed class CapriGestureProcess
                 current = process;
                 stopSent = false;
                 startedAtTicks = Stopwatch.GetTimestamp();
+                stageStartedAtTicks = startedAtTicks;
                 status = "STARTING · Proses Python diluncurkan; kamera belum aktif";
                 var running = process;
                 _ = Task.Run(() => WatchProcessAsync(running));
@@ -292,7 +294,10 @@ internal sealed class CapriGestureProcess
                     lastPhase = line["[C16-G172] phase=".Length..];
                     lock (sync)
                         if (ReferenceEquals(current, process) && !stopSent)
+                        {
                             status = stage;
+                            stageStartedAtTicks = Stopwatch.GetTimestamp();
+                        }
                     continue;
                 }
                 // Only known constant state markers from our owned
