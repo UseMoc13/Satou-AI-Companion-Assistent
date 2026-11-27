@@ -133,3 +133,21 @@ internal sealed class CapriMappingPopupCloseGate
 
     internal void MarkClosed() => stage = 2;
 }
+
+
+// G20: one pending popup OPEN event per picker. A WinForms button's
+// WM_MOUSEUP must finish before showing a ToolStripDropDown, or the
+// native modal menu filter can dismiss it as an outside click.
+internal sealed class CapriMappingPopupOpenGate
+{
+    private bool queued;
+    internal bool IsQueued => queued;
+    internal bool TryQueueOpen()
+    {
+        if (queued) return false;
+        queued = true;
+        return true;
+    }
+
+    internal void Completed() => queued = false;
+}
