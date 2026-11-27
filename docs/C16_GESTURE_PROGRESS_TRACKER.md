@@ -2,7 +2,9 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-4-1-preview-pump-syntax-hotfix` (hotfix satu karakter dari G19.4; Windows retest pending; G17.8 tetap dijaga)  
+**Branch implementasi aktif:** `feature/c16-g19-5-jitter-middleclick-camera-diagnostics` (G19.5 micro-jitter, camera timing, middle wheel-button click; Windows retest pending; G17.8 tetap dijaga)
+> **Owner G19.4.1 Windows evidence (2026-11-27):** Python G19.3c **14/14 PASS**, G19.4 **19/19 PASS**, tetapi curated G9 **GAGAL pada G14.1 small alternating palm jitter**; build .NET sukses (CS0649 lama), desktop smoke **765/0 PASS**, Capri Full F9-ready. Cursor masih terasa patah setelah berjalan lama dan ketika preview diminimalkan. G19.5 membatasi EMA micro-noise, memisahkan telemetry `VideoCapture.read()` (read_ms/read_peak_ms), dan memberi dukungan aman `middle_click` untuk menekan tombol roda mouse (bukan scrolling); Hold tengah ditolak. **Target baru** G9 **797/797**, smoke **769/0**, G14.1 **19/19**, G19.5 focused **8/8** — semuanya masih **Windows PENDING**. Lihat [G19.5 QA](C16_G195_CURSOR_JITTER_MIDDLE_MOUSE_READ_QA_20261127.md). Tidak ada bukti cache gesture tumbuh tak terbatas atau bottleneck kamera spesifik tanpa pengukuran.
+  
 > **Owner G19.4 Windows evidence (2026-11-27):** focused G19.3c dan G19.4 **ERROR saat import** di `satou/control/gesture_runtime_g14.py:454` (`SyntaxError: unmatched ')'`); G9 berhenti di G14 setelah grup sebelumnya PASS. Desktop .NET build SUCCESS (warning CS0649 lama); smoke **765/0 PASS** pada branch G19.4 asli. **G19.4.1** memperbaiki hanya opening parenthesis pada multiline `if` preview pump; Python 14/14, 19/19 dan curated 789/789 **belum diverifikasi ulang**. Lihat [G19.4 QA](C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md). Jangan mulai kamera sebelum QA offline selesai.
 
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
