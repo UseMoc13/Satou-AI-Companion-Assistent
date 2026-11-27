@@ -104,6 +104,29 @@ class RecorderBoundMicAdapter:
         self.owner = None
         return intent.action
 
+    def cancel_owned(self, *, session_id: str) -> bool:
+        """Owner-loop emergency cleanup: cancel only the owned recorder.
+
+        F9/ESC/quit/timeouts must never submit gesture-owned audio by using
+        a generic recorder toggle. A failed/uncertain close retains owner
+        and latches a hard block for investigation.
+        """
+        owner = self.owner
+        if owner is None or type(session_id) is not str or session_id != owner.session_id:
+            return False
+        self._enabled = False
+        try:
+            if self._phase() == "recording" and self._stream_active():
+                self._stop(True)
+            if self._stream_active() or self._phase() == "recording":
+                raise RuntimeError("owned_recorder_not_closed")
+        except Exception:
+            self._blocked = True
+            return False
+        self._ledger.disconnect(session_id)
+        self.owner = None
+        return True
+
     @property
     def blocked(self):
         return self._blocked
