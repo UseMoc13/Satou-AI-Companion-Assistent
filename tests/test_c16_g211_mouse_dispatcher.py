@@ -30,12 +30,17 @@ class FakeInput:
 
 
 class G211DispatcherTests(unittest.TestCase):
-    def test_five_routes_are_fixed_and_no_keyboard_shell_or_drag(self):
+    def test_six_routes_are_fixed_and_no_keyboard_or_shell(self):
         self.assertEqual(set(BUTTON_ROUTES), {
             "left_click", "right_click", "middle_click",
-            "left_hold", "right_hold",
+            "left_hold", "right_hold", "drag",
         })
-        self.assertNotIn("drag", BUTTON_ROUTES)
+        # G21.2 authorizes only bounded LEFT drag using existing
+        # press_left/release_left; the fixed table still excludes other
+        # OS capabilities.
+        self.assertEqual(
+            button_route("drag", trigger=False, hold=True).press_method,
+            "press_left")
         self.assertNotIn("forward", BUTTON_ROUTES)
         self.assertNotIn("keyboard_slot_1", BUTTON_ROUTES)
 
@@ -73,6 +78,9 @@ class G211DispatcherTests(unittest.TestCase):
                 ("click_left", True, False),
                 ("drag", True, True),
                 ("forward", True, False),
+                ("drag", True, False),
+                ("drag", True, True),
+                ("drag", False, False),
                 ("left_click", 1, False),
                 ("right_click", True, 1),
                 ("left_click", False, False)):
