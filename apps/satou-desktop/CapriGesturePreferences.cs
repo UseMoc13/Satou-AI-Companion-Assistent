@@ -20,10 +20,16 @@ internal sealed record CapriGesturePreferences(
     int SessionMinutes = 10,
     bool PreviewEnabled = true,
     int CursorLandmark = 8,
-    int ActionRateWindowSeconds = 10)
+    int ActionRateWindowSeconds = 10,
+    int ButtonActionLimit = 12,
+    int DragActionLimit = 4,
+    int ScrollActionLimit = 100)
 {
     internal static readonly int[] CursorLandmarkChoices = { 8, 6, 5, 9 };
-    internal static readonly int[] ActionRateWindowChoices = { 10, 15, 30 };
+    internal static readonly int[] ActionRateWindowChoices = { 5, 10, 15, 30 };
+    internal static readonly int[] ButtonActionLimitChoices = { 6, 12, 20, 30 };
+    internal static readonly int[] DragActionLimitChoices = { 2, 4, 6 };
+    internal static readonly int[] ScrollActionLimitChoices = { 50, 100, 150 };
     internal static CapriGesturePreferences Default { get; } = new();
 
     internal bool Valid =>
@@ -36,7 +42,10 @@ internal sealed record CapriGesturePreferences(
         ThumbDeadzoneHeightPercent is >= 10 and <= 200 &&
         SessionMinutes is (0 or 5 or 10 or 15 or 30 or 60) &&
         CursorLandmark is (8 or 6 or 5 or 9) &&
-        ActionRateWindowSeconds is (10 or 15 or 30);
+        ActionRateWindowSeconds is (5 or 10 or 15 or 30) &&
+        ButtonActionLimit is (6 or 12 or 20 or 30) &&
+        DragActionLimit is (2 or 4 or 6) &&
+        ScrollActionLimit is (50 or 100 or 150);
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar",
@@ -85,6 +94,17 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(ActionRateWindowSeconds), out _))
                 value = value with { ActionRateWindowSeconds = 10 };
+            // Old local preferences lack these limits. Restore the prior
+            // 12/4/100 counts in memory, never rewrite a file on Load.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(ButtonActionLimit), out _))
+                value = value with { ButtonActionLimit = 12 };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(DragActionLimit), out _))
+                value = value with { DragActionLimit = 4 };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(ScrollActionLimit), out _))
+                value = value with { ScrollActionLimit = 100 };
             return value?.Valid == true ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
