@@ -2,19 +2,19 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g17-8-prelock-native-import` (G17.8; parent G17.7, G16 baseline dilindungi)  
+**Branch implementasi aktif:** `feature/c16-g17-8-1-qa-stability-checkpoint` (G17.8.1; parent G17.8, working G15 startup preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> **G17.7 OWNER WINDOWS OFFLINE PASS:** 8/8 focused, 682/682 curated offline, 686/686 desktop smoke, .NET build (warning CS0649 lama). **G17.7 G15 diagnostic nyata TIMEOUT**: `OFF · DIAG G15 timeout | last_stage=opencv_loading | env_flags=00000000 | camera=OFF`. G17.6 managed doctor without thread/lock/unfiltered stdout had been READY. G17.8 changes **actual approved G15 startup** to import CV2/MediaPipe *after manual consent but before STOP listener and input lock*, suppresses native Python stdout/stderr and passes modules into runtime; **G17.8 Windows QA PENDING**, G17 actual camera/cursor/scroll still BLOCKED. G18–G25 still roadmap.
+> **LATEST OWNER-REPORTED G17.8 STARTUP WORKING (2026-11-27):** user menyatakan `saya test sudah bisa berjalan gesturnya` setelah checkout G17.8; catat **startup native berhasil menurut owner** meski screenshot terlampir menunjukkan *hasil diagnosis G17.7 lama* `OFF · DIAG G15 timeout | last_stage=opencv_loading`. Bukti terminal terbaru tidak memuat event `CAMERA ON/ACTIVE` ataupun hasil cursor/scroll/F12, jadi **acceptance detail G17 masih PENDING**. G17.8 Windows desktop smoke **691/0 PASS** dan .NET build PASS (CS0649 lama), tetapi Python focused **6 OK/4 ERROR** dan curated offline G17.8 **FAIL**, disebabkan mock global importlib pada **empat tes** (bukan kegagalan runtime). **G17.8.1 hanya memperbaiki tes; Windows rerun 10/692 PENDING.** G18–G25 belum dimulai.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Cursor/scroll, startup, G15 native preloading** | Selesai | G17.1–G17.7 documented/implemented; **G17.8 G15 consent-first native preloading before STOP thread/input lock** + Night City phase stages committed | **G17.7 owner actual:** 8/8 focused, 682/682 curated, 686/686 smoke, .NET build PASS. G15-parity diagnostic **timeout at opencv_loading**. **G17.8 target:** 10 focused, 692 curated, 691 smoke, .NET build PENDING | **NATIVE BLOCKED:** still no CAMERA ON/ACTIVE/cursor/scroll accepted. G17.8 real gesture retest needed after offline safety gate | `feature/c16-g17-8-prelock-native-import` / `C16_G178_PRELOCK_NATIVE_IMPORT_FIX_QA_20261127.md` |
+| **G17 — Startup corrected; cursor/scroll/Stop acceptance** | Selesai | G17.8 consent-first native preload **working per owner report**; **G17.8.1 fixes four test-only global importlib mock errors**, keeps runtime unchanged | **G17.8 owner Windows:** focused 10 run (**6 OK / 4 ERROR**), curated target 692 **FAIL** due same errors, smoke **691/0 PASS**, .NET build **PASS** (known CS0649). **G17.8.1 targets 10/10 & 692/692, Windows PENDING** | **STARTUP OWNER-REPORTED WORKING; full CAMERA ON/ACTIVE, cursor/scroll/F12 release acceptance NOT YET DOCUMENTED**; screenshot is old G17.7 diagnostic timeout, not proof new G17.8 launch failed | `feature/c16-g17-8-1-qa-stability-checkpoint` / `C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
@@ -222,14 +222,23 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **Tests/QA targets ONLY:** **10** new Python fake-only, **692** curated offline, **691** smoke and .NET build. None yet owner-run on G17.8. Existing G15/G17.2 main mocks updated to prevent actual native imports.
 - **Next:** [G17.8 QA and owner commands](C16_G178_PRELOCK_NATIVE_IMPORT_FIX_QA_20261127.md). If offline tests PASS, attempt one explicitly consented G15 native session in Notepad with holds OFF and F12 ready; record CAMERA ON/ACTIVE, cursor/scroll and Stop. No G17 checkpoint before full native acceptance.
 
+### 2026-11-27 — G17.8 owner-reported REAL gesture startup working; G17.8.1 QA-only hotfix
+
+- **Actual owner report:** `saya test sudah bisa berjalan gesturnya` after checking out G17.8. **Keep the working consent-first native preloading fix** as baseline; do not revert it to G17.7.
+- **Screenshot caveat:** the attached Settings image still displays `OFF · DIAG G15 timeout | last_stage=opencv_loading | env_flags=00000000 | camera=OFF` from a **diagnostic**; it does not establish the outcome of the owner-described subsequent real G17.8 Start. The uploaded terminal log stops after full Capri Voice reports F9 ready. **Full actual CAMERA ON/ACTIVE, cursor movement, scroll and F12/Stop are not individually evidenced.** Mark startup working per owner, not blanket G17 completed.
+- **Windows observed:** focused G17.8 **10 tests, 6 OK + 4 ERROR**; curated G17.8 suite **FAIL** on the same four errors (do not mark 692/692 PASS); desktop smoke **691 checks/0 failures PASS**; .NET build PASS with old CS0649 warning. Untracked owner backups/files untouched.
+- **Root cause of four errors:** tests patched `satou.control.gesture_runtime_g14.importlib.import_module`, which monkeypatches process-global `importlib.import_module` needed by later `unittest.mock.patch` resolution. Errors were raised during test fixture setup (`AttributeError`, `KeyError('satou')`, synthetic `OSError`), not by real OpenCV.
+- **G17.8.1 branch:** `feature/c16-g17-8-1-qa-stability-checkpoint`. Changes only `tests/test_c16_g178_prelock_native_import.py` to use dependency injection into `_capri_preload_dependencies(..., importer=...)` for four cases, **preserving production runtime/permissions/UI unchanged**. New focused Windows **10/10**, curated **692/692** are **PENDING**, not claimed PASS.
+- **Safety/status:** Need separate confirmation of slow cursor/scroll (cursor remains still), F12/Stop and no stuck mouse holds before accepting full G17. G18–G25 planned only. See [G17.8.1 owner acceptance and test QA](C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md). **Resume from G17.8.1**.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-8-prelock-native-import
+git switch --track origin/feature/c16-g17-8-1-qa-stability-checkpoint
 # If a local tracking branch exists:
-# git switch feature/c16-g17-8-prelock-native-import
+# git switch feature/c16-g17-8-1-qa-stability-checkpoint
 
 # No camera/desktop input:
 python -m unittest discover -s tests -p "test_c16_g178_prelock_native_import.py" -v
