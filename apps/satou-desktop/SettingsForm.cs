@@ -4687,7 +4687,7 @@ internal sealed class SettingsForm : Form
         var maxHold = Timing("Max hold (ms)",
             "Batas aman durasi tahan (500–15000).", 500, 15000);
         var cooldown = Timing("Cooldown (ms)",
-            "Jeda antarakasi (200–2000).", 200, 2000);
+            "Jeda aksi 20–2000; batas rate mouse tetap berlaku.", 20, 2000, 10);
         var repeat = Timing("Repeat (ms)",
             "Untuk scroll yang disetujui nanti (150–2000).", 150, 2000);
         var preview = TextLine("KONFIGURASI · SESI BERIKUTNYA",
