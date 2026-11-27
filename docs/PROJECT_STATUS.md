@@ -1,3 +1,13 @@
+## C16-G21.1 — Mouse/Scroll dispatch + Settings dropdown stability (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active branch:** `feature/c16-g21-1-mouse-dispatch-dropdown-focus-stability` from G20.2. [G21.1 QA](C16_G211_DISPATCHER_DROPDOWN_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**Actual owner G20.2 Windows evidence (20261127-092819):** Python focused G20 **10/10 PASS**, G9 curated **824/824 PASS** (camera OFF, cursor_moves=0, cloud OFF), desktop .NET build **SUCCESS** (historical `CS0649 SettingsForm.receiveFacts`), smoke **786/0 PASS**, Capri Full Voice F9-ready. Owner says G20.2 popup works but **Settings dropdown sometimes immediately disappears on click**. Exact control not identified. Native F12/STOP, mouse UP/hold and real gesture latency still not verified in shared terminal log.
+
+**G21.1 code committed (Windows QA PENDING):** New pure `gesture_mouse_dispatch_g211.py` explicitly whitelists left/right/middle click, left/right Hold and scroll actions, preserving G19.3–G19.5 Trigger/Hold, click budgets, F12, pointer takeover and UP-only release. No new Drag/keyboard/Mic/Forward capabilities. Mapped gate now uses allowlisted routes and validated directional scroll; 13 fake-only regression tests added. Settings now tracks all ComboBox dropdown focus plus custom mapping picker; Capri suppresses only avatar HWND z-order *reassert* while menus are active. Gesture Mapping ToolStripDropDown uses explicit screen-point outside click dismissal instead of native AutoClose to avoid immediate disappearance; ESC/selection/owner hide and page-switch defer cleanup, preserving prior no reentrant disposal. Parent's custom dropdown was a plausible source, but exact owner-native issue remains unconfirmed. **Targets only, unverified:** G211 focused **13/13**, G193 regression **27/27**, G9 curated **837/837**, C# smoke **789/0**, desktop .NET build SUCCESS. Native dropdown repeat and F12/STOP/release acceptance required before G21.2 Drag.
+
+---
+
 ## C16-G20.2 — Minimal Night City button-only gesture popup (2026-11-27 WIB; Windows QA PENDING)
 
 **Branch aktif:** `feature/c16-g20-2-minimal-button-confirmation` (parent G20.1). [G20.2 QA & handoff](C16_G202_MINIMAL_BUTTON_CONSENT_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap G17–G25](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
