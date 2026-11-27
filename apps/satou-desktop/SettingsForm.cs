@@ -1989,6 +1989,7 @@ internal sealed class SettingsForm : Form
         private readonly Color border;
         private readonly Color selection;
         private ToolStripDropDown? activePopup;
+        private bool openingQueued;
         private Action<ToolStripDropDownCloseReason>? requestActiveClose;
         private readonly System.Threading.SynchronizationContext? popupUiContext;
         private int selectedIndex;
@@ -2057,13 +2058,30 @@ internal sealed class SettingsForm : Form
         {
             base.OnClick(e);
             if (IsDisposed || !Enabled || FindForm() is null) return;
-            // A click on an already open picker requests close NEXT turn,
-            // never synchronously from WinForms' mouse/modal menu filter.
             if (activePopup is { IsDisposed: false }) {
                 requestActiveClose?.Invoke(ToolStripDropDownCloseReason.AppClicked);
                 return;
             }
+            // G20: NEVER construct/show a native ToolStripDropDown inside
+            // the same mouse-up dispatch that activated this button.
+            // The ToolStripManager modal filter may treat that mouse-up as
+            // an outside click and immediately dismiss the new dropdown.
+            // Queue exactly one opening after that input message completes.
+            if (openingQueued || !IsHandleCreated) return;
+            openingQueued = true;
+            BeginInvoke((Action)(() => {
+                openingQueued = false;
+                if (!IsDisposed && Visible && Enabled &&
+                    FindForm() is { Visible: true } &&
+                    activePopup is null)
+                    OpenMappingPopup();
+            }));
+        }
 
+        private void OpenMappingPopup()
+        {
+            if (IsDisposed || !Visible || !Enabled || activePopup != null)
+                return;
             int desiredWidth = Math.Max(Width, 260);
             int desiredHeight = Math.Min(300, options.Length * 28 + 4);
             var anchor = RectangleToScreen(ClientRectangle);
