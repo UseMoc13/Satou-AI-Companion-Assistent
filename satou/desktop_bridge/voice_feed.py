@@ -687,10 +687,19 @@ class VisualVoiceFeed:
             if not self._closed:
                 poll = getattr(self._process, "poll", None)
                 code = poll() if callable(poll) else None
-                if code is not None and code != 0:
+                if code is not None:
                     print(
-                        f"[Satou] Avatar GUI berhenti (exit code {code}). "
-                        "Voice masih berjalan; periksa %LOCALAPPDATA%\\Satou\\desktop-errors.log.",
+                        f"[Satou] Proses Avatar GUI berakhir (exit code {code}); "
+                        "Voice terminal tetap berjalan. "
+                        "Lihat %LOCALAPPDATA%\\Satou\\desktop-errors.log "
+                        "untuk penanda hidden/closing/feed/error.",
+                        flush=True,
+                    )
+                else:
+                    print(
+                        "[Satou] Saluran event Avatar GUI terputus; "
+                        "status proses belum pasti. Periksa proses desktop "
+                        "dan log lokal (tanpa isi percakapan).",
                         flush=True,
                     )
 
