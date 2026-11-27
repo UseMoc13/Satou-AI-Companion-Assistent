@@ -106,8 +106,8 @@ def _parse_row(obj) -> PoseRule | None:
             or type(action) is not str or action not in ALL_ACTION_IDS
             or any(type(x) is not bool for x in (
                 enabled, trigger, hold, move))
-            or not _bounded_int(tm, 150, 1500)
-            or not _bounded_int(hm, 150, 1500)
+            or not _bounded_int(tm, 20, 1500)
+            or not _bounded_int(hm, 20, 1500)
             or not _bounded_int(mh, 500, 15000)
             or not _bounded_int(cd, 200, 2000)
             or not _bounded_int(rm, 150, 2000)
