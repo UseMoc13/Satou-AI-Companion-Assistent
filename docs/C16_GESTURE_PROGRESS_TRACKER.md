@@ -1,8 +1,10 @@
+> **G21.5 owner Windows CHECKPOINT (2026-11-27 log 112725):** Focused 18/18 PASS; G9 curated 915/915 PASS (camera OFF, cursor_moves=0, cloud OFF); desktop .NET build SUCCESS with historical CS0649; desktop smoke **824/0 PASS**; Capri Voice F9 ready. Owner states "sepertinya sudah aman", requests new G22 and documentation backup. This verifies automated Windows QA and startup, not every native edge-case; preserve existing safety. [Permanent acceptance evidence](C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md). G22 separately permission-gated and OFF by default.
+
 # C16 — Capri Gesture Progress Tracker / Resume Handoff
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g21-5-rate-hint-index-tip-cursor-consistency` (accurate Open Palm rearm vs rate-limit hints, selectable fixed cursor landmark 8/6/5/9; Windows QA PENDING)
+**Branch implementasi aktif:** `feature/c16-g21-5-rate-hint-index-tip-cursor-consistency` (accurate Open Palm rearm vs rate-limit hints, selectable landmark 8/6/5/9; OWNER WINDOWS 18/18, 915/915, 824/0 PASS)
 
 
 
