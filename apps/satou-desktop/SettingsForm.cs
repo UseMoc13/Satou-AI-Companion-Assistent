@@ -2228,8 +2228,8 @@ internal sealed class SettingsForm : Form
             popup.Items.Add(host);
             var closeGate = new CapriMappingPopupCloseGate();
             var outsideFilter = new MappingOutsideClickFilter(
-                point => popupBounds.Contains(point) ||
-                         anchor.Contains(point),
+                point => !CapriMappingPopupDismissPolicy.ShouldDismiss(
+                    anchor, popupBounds, point),
                 () => RequestClose(ToolStripDropDownCloseReason.AppClicked));
             var settingsOwner = FindForm();
 
