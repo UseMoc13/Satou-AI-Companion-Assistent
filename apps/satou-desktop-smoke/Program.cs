@@ -4413,6 +4413,42 @@ try
            mapOpenPalm.ActionId == "pause_release" && mapOpenPalm.Enabled &&
            mapFist.ActionId == "scroll_universal" && mapFist.Enabled,
         "G19.2 protected release states and legacy scroll draft remain explicit");
+    // G19.2.5: Trigger and Hold can independently be enabled, or both.
+    // These modes are DRAFT ONLY and never enter the G15 runtime.
+    Verify(mappingDefaults.Poses.All(p =>
+               p.TriggerEnabled && !p.HoldEnabled) &&
+           !CapriGestureMappingPreferences.RuntimeDispatcherEnabled,
+        "G19.2.5 legacy-safe defaults are Trigger on / Hold off, runtime disabled");
+    var triggerOnly = mappingDefaults.Poses.Find(p => p.PoseId == "shaka")! with {
+        ActionId = "middle_click", Enabled = true,
+        TriggerEnabled = true, HoldEnabled = false
+    };
+    var holdOnly = triggerOnly with {
+        TriggerEnabled = false, HoldEnabled = true
+    };
+    var triggerAndHold = triggerOnly with {
+        TriggerEnabled = true, HoldEnabled = true
+    };
+    Verify(triggerOnly.Valid,
+        "G19.2.5 enabled pose supports Trigger-only mode");
+    Verify(holdOnly.Valid,
+        "G19.2.5 enabled pose supports Hold-only mode");
+    Verify(triggerAndHold.Valid,
+        "G19.2.5 enabled pose supports simultaneous Trigger and Hold");
+    var missingBoth = triggerOnly with {
+        TriggerEnabled = false, HoldEnabled = false
+    };
+    Verify(!missingBoth.Valid &&
+           !new CapriGestureMappingPreferences(1,
+               mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+                   ? missingBoth : p)).Valid,
+        "G19.2.5 enabled pose rejects both execution modes unchecked");
+    Verify((missingBoth with { Enabled = false }).Valid,
+        "G19.2.5 disabled pose may keep both modes unchecked");
+    Verify(!(mapOpenPalm with { HoldEnabled = true }).Valid &&
+           !(mapNoHand with { TriggerEnabled = false }).Valid,
+        "G19.2.5 protected release poses cannot change execution mode");
+
     var unsafeRelease = new CapriGestureMappingPreferences(1,
         mappingDefaults.Poses.ConvertAll(p => p.PoseId == "open_palm"
             ? p with { ActionId = "left_click" } : p));
@@ -4455,6 +4491,45 @@ try
                p => p.PoseId == "shaka")!.ActionId == "middle_click" &&
            CapriGesturePreferences.Load(gestureRoot) == savedMappingG15,
         "G19.2 draft persists in separate local JSON without overwriting G15 toggles");
+    // G19.2.5: roundtrip new modes in the SAME v1 draft JSON; the old
+    // G15 permission preferences remain untouched.
+    var dualModeDraft = new CapriGestureMappingPreferences(1,
+        mappingDefaults.Poses.ConvertAll(p => p.PoseId == "shaka"
+            ? triggerAndHold : p.PoseId == "ok" ? holdOnly with {
+                PoseId = "ok", ActionId = "left_click"
+            } : p));
+    Verify(dualModeDraft.Valid &&
+           CapriGestureMappingPreferences.Save(mappingRoot, dualModeDraft) &&
+           CapriGestureMappingPreferences.Load(mappingRoot).Poses.Find(
+               p => p.PoseId == "shaka") is {
+               TriggerEnabled: true, HoldEnabled: true } &&
+           CapriGestureMappingPreferences.Load(mappingRoot).Poses.Find(
+               p => p.PoseId == "ok") is {
+               TriggerEnabled: false, HoldEnabled: true } &&
+           CapriGesturePreferences.Load(gestureRoot) == savedMappingG15,
+        "G19.2.5 Trigger+Hold and Hold-only persist without touching G15");
+    // Simulate an actual prior G19.2 schema-v1 JSON with NO mode fields.
+    // Public init defaults must preserve the saved action/pose/timing.
+    var legacyMappingNode =
+        System.Text.Json.Nodes.JsonNode.Parse(
+            File.ReadAllText(CapriGestureMappingPreferences.PathFor(
+                mappingRoot)))!.AsObject();
+    foreach (var node in legacyMappingNode["Poses"]!.AsArray()) {
+        node!.AsObject().Remove("TriggerEnabled");
+        node.AsObject().Remove("HoldEnabled");
+    }
+    File.WriteAllText(CapriGestureMappingPreferences.PathFor(mappingRoot),
+        legacyMappingNode.ToJsonString());
+    var recoveredLegacy = CapriGestureMappingPreferences.Load(mappingRoot);
+    Verify(recoveredLegacy.Valid &&
+           recoveredLegacy.Poses.Find(p => p.PoseId == "ok") is {
+               ActionId: "left_click", TriggerMs: 300,
+               TriggerEnabled: true, HoldEnabled: false } &&
+           recoveredLegacy.Poses.Find(p => p.PoseId == "shaka") is {
+               ActionId: "middle_click",
+               TriggerEnabled: true, HoldEnabled: false },
+        "G19.2.5 old JSON without mode keys retains actions and safe mode defaults");
+
     Verify(!new CapriGestureMappingPreferences(2,
                mappingDefaults.Poses).Valid &&
            !new CapriGestureMappingPreferences(1,
