@@ -159,7 +159,13 @@ internal sealed class CapriGestureProcess
         }
     }
 
-    internal string DiagnoseStartup(string? root)
+    internal string DiagnoseStartup(string? root) =>
+        DiagnoseStartupInternal(root, false);
+
+    internal string DiagnoseG15Parity(string? root) =>
+        DiagnoseStartupInternal(root, true);
+
+    private string DiagnoseStartupInternal(string? root, bool g15Parity)
     {
         if (!TrustedPython(root))
             return "Python gesture lokal tidak tersedia; kamera tetap OFF.";
@@ -173,13 +179,16 @@ internal sealed class CapriGestureProcess
             diagnosisCancel = cancel;
             diagnosisRunning = true;
             startedAtTicks = Stopwatch.GetTimestamp();
-            status = "DIAG · Memulai pemeriksaan lingkungan Capri";
-            _ = Task.Run(() => RunDiagnosisAsync(root!, cancel));
+            status = g15Parity
+                ? "DIAG G15 · Memeriksa lock input dan thread STOP, kamera OFF"
+                : "DIAG · Memulai pemeriksaan lingkungan Capri";
+            _ = Task.Run(() => RunDiagnosisAsync(root!, cancel, g15Parity));
             return "Pemeriksaan tanpa kamera dimulai. Status tampil di bawah.";
         }
     }
 
-    private async Task RunDiagnosisAsync(string root, CancellationTokenSource cancel)
+    private async Task RunDiagnosisAsync(string root, CancellationTokenSource cancel,
+                                         bool g15Parity)
     {
         (string Result, string Stage, string Environment) outcome =
             ("transport_failed", "launch", "unknown");
@@ -194,7 +203,7 @@ internal sealed class CapriGestureProcess
                             ReferenceEquals(diagnosisCancel, cancel))
                             status = label;
                     }
-                }, cancel.Token);
+                }, cancel.Token, g15Parity);
         }
         catch (Exception)
         {
@@ -210,7 +219,8 @@ internal sealed class CapriGestureProcess
                 {
                     diagnosisRunning = false;
                     diagnosisCancel = null;
-                    status = "OFF · DIAG " + outcome.Result +
+                    status = (g15Parity ? "OFF · DIAG G15 " :
+                              "OFF · DIAG ") + outcome.Result +
                              " | last_stage=" + outcome.Stage +
                              " | env_flags=" + outcome.Environment +
                              " | camera=OFF";
