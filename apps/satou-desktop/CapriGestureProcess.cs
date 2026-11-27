@@ -594,7 +594,7 @@ internal sealed class CapriGestureProcess
                 {
                     string label = line switch {
                         "[C16-G23V] cursor_output_constrained" =>
-                            " | Jeda: aplikasi membatasi kursor · Open Palm",
+                            " | Jeda: posisi kursor tidak cocok · Open Palm",
                         "[C16-G23T] cursor_output_blocked" =>
                             " | Jeda: Windows menolak gerak kursor · Open Palm",
                         "[C16-G23O] pointer_takeover_pause" =>
