@@ -3973,12 +3973,31 @@ internal sealed class SettingsForm : Form
         }, current.ScrollUnits == 120 ? 0 : current.ScrollUnits == 360 ? 2 : 1);
         panel.Controls.Add(SettingRow("Jarak scroll",
             "Pengaruh horizontal bergantung dukungan aplikasi.", scrollAmount, 80));
-        var thumbZone = new NumericUpDown { Minimum = 80, Maximum = 120,
-            Increment = 5, Value = current.ThumbDeadzonePercent, Width = 110 };
+        var thumbZone = new NumericUpDown {
+            Minimum = CapriGestureDeadzoneGeometry.MinimumPercent,
+            Maximum = CapriGestureDeadzoneGeometry.MaximumPercent,
+            Increment = 5, Value = current.ThumbDeadzonePercent,
+            Width = 110
+        };
         DarkNative(thumbZone);
         panel.Controls.Add(SettingRow("Deadzone jempol (%)",
-            "80–120%; 80 memperkecil area jempol terlipat di telapak.",
-            thumbZone, 80));
+            "60–140%; 100 = standar. Area telapak yang menganggap " +
+            "jempol terlipat, BUKAN deadzone pergerakan cursor.",
+            thumbZone, 86));
+        panel.Controls.Add(TextLine(
+            "HAND VISUALIZER // AREA DEADZONE (KAMERA OFF)", 34, true));
+        var thumbPreview = new CapriGestureDeadzonePreview {
+            DeadzonePercent = (int)thumbZone.Value,
+            Width = 610, Height = 236,
+            Margin = new Padding(0, 0, 0, 6)
+        };
+        thumbZone.ValueChanged += (_, _) =>
+            thumbPreview.DeadzonePercent = (int)thumbZone.Value;
+        panel.Controls.Add(thumbPreview);
+        panel.Controls.Add(TextLine(
+            "Ilustrasi tangan statis (bukan kamera asli). Warna sian " +
+            "menunjukkan zona deteksi jempol terlipat. " +
+            "Nilai baru dipakai setelah Simpan dan Start sesi baru.", 74));
 
         CheckBox Toggle(string title, string description, bool enabled)
         {
