@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g21-4-trigger-hold-20ms-pose-reliability` (Trigger/Hold/Cooldown minimum 20ms, bounded pose-blip reliability, G21.3 emoji smoke fix; Windows QA PENDING)
+**Branch implementasi aktif:** `feature/c16-g21-5-rate-hint-index-tip-cursor-consistency` (accurate Open Palm rearm vs rate-limit hints, selectable fixed cursor landmark 8/6/5/9; Windows QA PENDING)
+
+
+
+> **Owner G21.4 Windows VERIFIED (2026-11-27, log 110709):** new G214 focused **19/19 PASS**, curated G9 **897/897 PASS** (camera OFF; cursor moves=0; cloud OFF), .NET desktop build SUCCESS (old warning CS0649), desktop smoke **818/0 PASS**; Capri Full Voice F9 ready. Subsequent native preview reports `OPEN PALM then retry after limit` on Shaka and both 3-finger poses despite recognition, plus cursor shifting when opening other fingers. **Root cause source-confirmed**: preview used identical quota hint for `mapped_requires_neutral` (not a true rate limit); cursor_only/move used palm landmark 9 whereas moving actions used index-tip 8.
+
+> **G21.5 pre-source backup committed:** `d50d3f14bc808f55e1539ac698382a88932ec06c` [Backup](C16_G215_PREUPDATE_BACKUP_20261127.md). Owner explicitly added requirement for **selectable cursor landmark**. Code uses a strict local allowlist `8` (tip/default), `6` (index PIP), `5` (index MCP), `9` (palm); one anchor for all cursor-moving poses (mapped or legacy), no automatic pose-based coordinate source switch. Saved preferences migrate missing field in memory (no disk rewrite); new local C#→Python positional field validated, works with optional mapping suffix. Gesture Control dropdown saves on request and only takes effect at next manually consented START. Scroll remains palm9 stationary; G14.4 fine smoothing preserved. Distinct rate/rearm/hold hints; real quotas/F12/STOP/UP-only remain. **G21.5 Windows QA PENDING**: focused **18/18 target**, G9 curated **915/915 target**, desktop smoke **824/0 target**, .NET build SUCCESS target. [Full QA and native instructions](C16_G215_RATE_HINT_CURSOR_LANDMARK_QA_20261127.md). Do not claim new tests pass or start G22 until native Windows evidence.
 
 
 > **Owner G21.3 actual Windows evidence (2026-11-27 log 104544):** G213 18/18 PASS, G181 16/16 PASS, G193 27/27 PASS, curated G9 **878/878 PASS**, desktop main build SUCCESS (old CS0649), **G21.3 desktop smoke FAIL** at emoji-label assertion `Program.cs:4494`; 813/0 was **NOT** achieved. Capri Full F9 Voice ready. Live camera/action reliability not demonstrated. Owner reports two 3-finger patterns plus Shaka sometimes recognized without injected action and requests **minimum 20ms for Trigger, Hold and Cooldown**, plus pre-update documentation backup.
