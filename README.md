@@ -27,6 +27,26 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 
 ---
 
+## C16-G22.3 — Gesture Neutral / Rearm bisa pilih jari (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g22-3-selectable-cursor-neutral-rearm`. G22.2 owner automated Windows baseline: focused 19/19 PASS, G22.1 focused 41/41 PASS, curated G9 975/975 PASS, .NET build SUCCESS, desktop smoke 842/0 PASS, Capri Full F9 ready. **G22.3 is new code and HAS NOT been verified on Windows.**
+
+Capri → Settings → CAPRI AVATAR → **Gesture Control → Gesture Neutral / Rearm** adds safe choices: **Semua pose Cursor Move** (default, preserves existing behavior), **Hanya Open Palm**, or exact single finger **Telunjuk / Jempol / Tengah / Manis / Kelingking**. A chosen finger becomes rearm only if that exact finger pose is **Enabled ON + Action Cursor Move** in **Gesture Mapping**; it remains a cursor-moving pose, not an action/permission override. Open Palm **ALWAYS** releases held buttons and can rearm; no-hand cannot. Rearm requires continuous 150ms, and rolling click/Drag/Scroll rate limits remain separately enforced. Cursor landmark selection (e.g. tip 8) is separate from choosing a recognized finger pose. Save, STOP, START and click the explicit Mulai consent popup for effect.
+
+**Windows QA targets only:** new 25/25 synthetic, G9 1000/1000, .NET smoke 850/0, build SUCCESS, real index/cursor + Open Palm + F12/STOP. Full [QA checklist](docs/C16_G223_SELECTABLE_NEUTRAL_REARM_QA_20261127.md), [pre-code backup](docs/C16_G223_PREUPDATE_NEUTRAL_REARM_BACKUP_20261127.md).
+
+```powershell
+git fetch origin
+git switch --track origin/feature/c16-g22-3-selectable-cursor-neutral-rearm
+python -m unittest discover -s tests -p "test_c16_g223_selectable_neutral_rearm.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+---
+
 ## C16-G22.1 — Foreground Forward/Backward gesture navigation (WINDOWS QA PENDING)
 
 **Working branch:** `feature/c16-g22-1-bounded-foreground-navigation`. Baseline owner-approved G21.5 documented in [G21.5 Windows checkpoint](docs/C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md): **18/18 focused PASS**, **915/915 curated Python PASS**, **824/0 desktop smoke PASS**, .NET desktop build SUCCESS (historical CS0649), Capri F9 ready.
