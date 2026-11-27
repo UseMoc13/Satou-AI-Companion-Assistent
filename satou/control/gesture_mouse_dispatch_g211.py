@@ -36,6 +36,22 @@ BUTTON_ROUTES = {
 }
 
 SCROLL_ROUTES = frozenset(("scroll_universal", "scroll_up", "scroll_down"))
+# G22.1: navigation is a SEPARATE Trigger-only allowlist, not a button
+# hold/click or a keyboard chord. No dynamic method names from JSON.
+NAVIGATION_ROUTES = {
+    "backward": "navigate_backward",
+    "forward": "navigate_forward",
+}
+
+
+def navigation_route(action: str, *, trigger: bool, hold: bool,
+                     move_cursor: bool) -> str | None:
+    if (type(action) is not str or type(trigger) is not bool
+            or type(hold) is not bool or type(move_cursor) is not bool
+            or not trigger or hold or move_cursor):
+        return None
+    return NAVIGATION_ROUTES.get(action)
+
 
 
 def button_route(action: str, *, trigger: bool, hold: bool) -> ButtonRoute | None:
@@ -75,7 +91,8 @@ def guarded_dispatch(cursor, method: str | None, safety_guard) -> str | None:
     if method not in frozenset((
             "click_left", "click_right", "click_middle",
             "press_left", "press_right",
-            "release_left", "release_right")):
+            "release_left", "release_right",
+            "navigate_backward", "navigate_forward")):
         return "invalid_mapping_action"
     if not callable(safety_guard):
         return "gesture_input_failed"
