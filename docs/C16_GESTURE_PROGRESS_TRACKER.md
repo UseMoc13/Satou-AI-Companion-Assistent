@@ -1,3 +1,15 @@
+## C16-G23.0 — Capri gesture Mic ownership preflight (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active implementation branch:** `feature/c16-g23-0-mic-ownership-preflight` (parent G22.4 + test import correction `486dc2e0`). Immutable [G23.0 pre-source backup](C16_G230_PRECODE_MIC_OWNERSHIP_BASELINE_20261127.md) committed `a0f803be9d037036b5e7172abfeca5a80e1e79d7` before any G23 code. Full [G23.0 QA and ownership architecture](C16_G230_MIC_OWNERSHIP_PREFLIGHT_QA_20261127.md).
+
+**Actual owner Windows G22.4 results (log 20261127-130405):** main .NET build **SUCCESS** (existing CS0649), desktop smoke **867/0 PASS**, Capri F9 ready, **but G22.4 Python focused FAILED import** (`BUTTON_WINDOW_MS` imported from wrong module), curated G9 **FAILED** (G224 import, observed=1 expected=25), not 1025/1025. Test-only hotfix `486dc2e0` removed bad unused imports and TestCase re-discovery, Windows **retest PENDING**. [Exact owner receipt](C16_G224_OWNER_WINDOWS_QA_20261127.md). Subjective owner "sepertinya sudah aman" is NOT automatic all-PASS.
+
+**G23.0 implemented ONLY as pure offline preflight:** Adds `CapriGestureMicOwnershipPolicy.cs` side-effect-free C# class gating future Mic gesture start on distinct live session/request IDs, **independent human Mic permission** besides gesture session consent, stable Hold-only pose >=300ms, managed Capri `voice.ready` and authoritative phase idle, zero pending GUI/gesture Mic/Studio/character switch. Future accepted VoiceEngine ACK with separate owner token required before any gesture release may intend `SubmitOwnerOnly` after >=500ms or `CancelOwnerOnly` (short/F12); stale/replaced owner/session, disconnected bridge, manual F9/other phases produce `None`. This does **NOT** implement IPC, enable microphone or alter Python VoiceEngine; `capri_mic_hold` remains explicitly **disabled at runtime** in C# and Python. 15 fake C# smoke checks and project link added. No newly active gesture, camera, sound, keyboard or cloud effects.
+
+**G23.0 OWNER QA PENDING:** Python corrected G22.4 focused **25/25 target**, curated G9 **1025/1025 target**; main desktop .NET build SUCCESS target, desktop smoke **882 checks/0 failures target** (old 867+15); Capri Voice F9/manual Mic unchanged. Only after owner Windows + real F12/hold/mic ownership gate will G23.1 implement dual consent and single-recorder event IPC. Do not start native gesture Mic from G23.0.
+
+---
+
 ## C16-G22.4 — Rate limit reason audit + fully adjustable Drag/Scroll windows (2026-11-27 WIB)
 
 **Current implementation branch:** `feature/c16-g22-4-live-rate-reason-and-window-controls` · [pre-source backup](C16_G224_PREUPDATE_RATE_DIAGNOSTICS_BACKUP_20261127.md) committed first `5ee959dbc09d089805494b64393bbc0f3297ffb5` · [complete G22.4 root cause, code and native QA](C16_G224_RATE_DENIAL_DIAGNOSTICS_QA_20261127.md).
@@ -23,7 +35,7 @@ Owner log `Pasted text(20261127-121600).txt`: G22.2 focused **19/19 PASS**, .NET
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g22-4-live-rate-reason-and-window-controls` (live BLOCKED/REARM/COOLDOWN diagnostics; Drag/Scroll period controls; G22.4 Windows QA PENDING; parent G22.3 owner 1000/1000 PASS)
+**Branch implementasi aktif:** `feature/c16-g23-0-mic-ownership-preflight` (pure Mic owner-token contract OFF; parent G22.4 Python import hotfix, owner retest PENDING)
 
 
 
