@@ -20,6 +20,9 @@ from satou.control.gesture_mapping_profile_g193 import (
     MappingSnapshot, SUPPORTED_RUNTIME_ACTIONS,
 )
 from satou.control.gesture_rate_budget_g193 import SlidingActionBudget
+from satou.control.gesture_mouse_dispatch_g211 import (
+    button_route, scroll_route, guarded_dispatch, SCROLL_ROUTES,
+)
 
 # G19.3c: action quotas are safety RATE limits, not permanent session
 # lockouts. They refill automatically while explicit consent stays valid.
@@ -31,9 +34,7 @@ _BUTTON_ACTIONS = frozenset((
     "left_click", "right_click", "left_hold", "right_hold",
     "middle_click",
 ))
-_SCROLL_ACTIONS = frozenset((
-    "scroll_universal", "scroll_up", "scroll_down",
-))
+_SCROLL_ACTIONS = SCROLL_ROUTES
 
 
 class MappedGestureGate(ThreeGestureGate):
@@ -123,6 +124,10 @@ class MappedGestureGate(ThreeGestureGate):
         return self._result("paused", "open_palm_cursor_frozen")
 
     def _scroll_once(self, rule, palm, ts: int) -> str | None:
+        # G21.1: validate the *action* with a fixed no-cursor-move
+        # whitelist before touching the existing G14/G19 wheel backend.
+        if scroll_route(rule.action, move_cursor=rule.move_cursor) is None:
+            return "invalid_mapping_action"
         # All direction/volume limits inherited from G14 or stronger.
         if self.scroll_started_ms is not None and (
                 ts - self.scroll_started_ms >=
@@ -296,13 +301,14 @@ class MappedGestureGate(ThreeGestureGate):
             if (rule.move_cursor and self.last_motion_ts is not None and
                     timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS):
                 return self._result("waiting", "mapped_hover_settle")
-            side = ("middle" if rule.action == "middle_click" else
-                    "left" if rule.action.startswith("left_") else "right")
-            # Middle click is a bounded wheel-button TAP only; reject any
-            # non-trigger/hold runtime state even if a fake snapshot bypasses
-            # the strict pre-consent parser.
-            if side == "middle" and (not rule.trigger or rule.hold):
+            # G21.1: fixed allowlisted routing, never derive a native
+            # method name from mutable pose/action text. G19.2.5 permits
+            # both Trigger and Hold for left/right mouse mappings.
+            route = button_route(
+                rule.action, trigger=rule.trigger, hold=rule.hold)
+            if route is None:
                 return self._halt("invalid_mapping_action")
+            side = route.side
             if not self._button_budget.available(timestamp_ms):
                 # Must re-arm even after the rolling window refills.
                 # This prevents a delayed CLICK while the same pose is held.
@@ -314,7 +320,8 @@ class MappedGestureGate(ThreeGestureGate):
                 return self._result("waiting", "mapped_cooldown")
 
             if rule.trigger and not self._trigger_fired and age >= rule.trigger_ms:
-                result = self._checked_action("click_" + side)
+                result = guarded_dispatch(
+                    self.cursor, route.click_method, self._input_safe)
                 if result:
                     return self._halt(result)
                 self._trigger_fired = True
@@ -332,7 +339,8 @@ class MappedGestureGate(ThreeGestureGate):
                 # bounded cooldown before DOWN so there is no reentrant press.
                 if rule.trigger and not self._trigger_fired:
                     return self._result("waiting", "mapped_trigger_first")
-                result = self._checked_action("press_" + side)
+                result = guarded_dispatch(
+                    self.cursor, route.press_method, self._input_safe)
                 if result:
                     return self._halt(result)
                 self.hold_button = side.upper()
