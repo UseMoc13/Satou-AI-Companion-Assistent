@@ -111,3 +111,38 @@ avatar smoke 902/902. Any test failure blocks physical acceptance.
 
 No native Windows tests or physical camera/mic have been run by the
 assistant. A green synthetic suite cannot prove real pose recognition.
+
+
+## Owner Windows QA failure and corrective checkpoint — 2026-11-27
+
+The owner ran `scripts/g23_3n_windows_acceptance.ps1` and reported
+all individual G23.3i–G23.3n Python suites passing, legacy Mic 9/9 PASS,
+full offline QA **1196/1196 PASS** (camera OFF, cursor moves zero,
+cloud OFF), and production desktop .NET build PASS with only the
+historical SettingsForm.cs CS0649 warning.
+
+Desktop smoke compilation FAILED at `Program.cs:5602` with CS0246:
+`CapriAnswerBox` could not be found. This was a newly added smoke
+assertion that incorrectly referenced a production-only WinForms class.
+The smoke project intentionally compiles just the pure, independent
+Capri UI policy sources and does not include CapriAnswerBox.cs.
+
+Hotfix `dd391c64` replaces the inaccessible reflection assertion
+with a pure `CapriAnswerBubblePolicy.Measure` check verifying that
+`Sedang Mendengar...` fits the compact bubble dimensions without
+overflow, while also confirming the default Start dialog says Mic OFF.
+The actual production `CapriAnswerBox.ApplyGestureListening` remains
+part of the desktop project, which already built successfully.
+
+This changes tests only and does **not** alter camera pose recognition,
+microphone consent, owner authority, popup Start behavior, or bubble UI.
+
+**Post-hotfix avatar smoke is pending owner Windows revalidation.**
+Suggested quick verification:
+```powershell
+git fetch origin
+git pull --ff-only
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+```
+Expected: 902/902 checks, 0 failures. Only after this succeeds,
+continue the physical camera/pose tests.
