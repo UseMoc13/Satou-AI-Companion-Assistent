@@ -36,6 +36,19 @@ def params(*, speed="balanced", sense="100", smooth="balanced",
             scroll_sense, units, left, right, scroll, thumb]
 
 
+class _OpenConsentPipe:
+    """Pretend the .NET stdin pipe is open without an immediate STOP/EOF.
+
+    A separate G17.8 test covers STOP buffered during native preload.
+    """
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        threading.Event().wait(0.25)
+        raise StopIteration
+
+
 class G15SettingsValidationTests(unittest.TestCase):
     def test_safe_defaults_do_not_enable_physical_hold(self):
         tuning = GestureTuning()
@@ -258,7 +271,7 @@ class G15CliConsentTests(unittest.TestCase):
     def test_manual_g15_consent_relay_enters_single_locked_session(self):
         response = G14Result("stopped", "operator_stop")
         with patch("builtins.input", return_value=CONSENT), \
-             patch("sys.stdin", io.StringIO("STOP GESTURE G15\n")), \
+             patch("sys.stdin", _OpenConsentPipe()), \
              patch("satou.control.gesture_runtime_g14.run_with_input_lock",
                    side_effect=lambda fn: fn()) as lock, \
              patch("satou.control.gesture_runtime_g14._capri_preload_dependencies",
