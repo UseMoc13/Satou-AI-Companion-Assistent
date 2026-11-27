@@ -1,7 +1,11 @@
 """G23.3k bounded pose-to-mic edge detector; no audio or OS calls."""
 from __future__ import annotations
 
-POSES = frozenset({"pinky_only", "ring_only", "middle_only", "thumb_only"})
+POSES = frozenset({
+    "pinky_only", "ring_only", "middle_only", "thumb_only", "shaka",
+    "index_only", "fist", "thumb_index", "peace", "ok", "horns", "ily",
+    "thumb_index_middle", "index_middle_ring",
+})
 
 
 class HoldToTalkPoseEdges:
