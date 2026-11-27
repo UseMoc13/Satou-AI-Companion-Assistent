@@ -5780,6 +5780,12 @@ try
            !gestureProcess.IsRunning,
         "G15 process stays OFF without typed consent and trusted local venv");
 
+    Verify(gestureProcess.InputDiagnostic ==
+               "INPUT · Sesi gesture tidak aktif" &&
+           !gestureProcess.IsRunning,
+        "G23.3x input diagnostic is independent from long camera status " +
+        "and never starts a new session");
+
     // C16-G15.1: do not confuse visual asset packs with managed voice
     // identity. Preview Capri must use the existing Night City Chat/All Chat.
     Verify(CapriPreviewIdentityPolicy.CharacterForPack("capri-desktop") == "Capri" &&
