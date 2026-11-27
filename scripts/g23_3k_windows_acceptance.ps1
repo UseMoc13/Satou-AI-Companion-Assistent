@@ -1,9 +1,9 @@
 # C16 G23.3k deterministic Windows regression; never opens camera/mic.
 $ErrorActionPreference = "Stop"
-function RunChecked([string]$Title, [string]$Executable, [string[]]$Args) {
+function RunChecked([string]$Title, [string]$Executable, [string[]]$Arguments) {
     Write-Host ""
     Write-Host ("[G23.3k] " + $Title)
-    & $Executable @Args
+    & $Executable @Arguments
     if ($LASTEXITCODE -ne 0) {
         throw ("[G23.3k] FAILED: " + $Title + " (exit " + $LASTEXITCODE + ")")
     }
