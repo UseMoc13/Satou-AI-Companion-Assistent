@@ -4266,6 +4266,57 @@ try
                "scroll_denied=6", "scroll_denied=1234567")) == null,
         "G17.1 oversized output and unbounded counters rejected");
 
+    // G17.2: Only fixed local Python gesture lifecycle tokens are surfaced.
+    // UI must show startup stages rather than waiting silently for camera ON.
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=awaiting_consent") ==
+           "STARTING · Menunggu konfirmasi Python",
+        "G17.2 startup distinguishes Python process from input approval");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=consent_accepted") ==
+           "STARTING · Izin sesi diterima Python",
+        "G17.2 explicit typed consent acknowledgement is visible");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=waiting_input_lock") ==
+           "STARTING · Memeriksa kendali input Windows" &&
+           CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=lock_acquired") ==
+           "STARTING · Kendali input diperoleh",
+        "G17.2 OS input lock wait and acquisition distinguished");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=validating_model") ==
+           "STARTING · Memeriksa model tangan lokal" &&
+           CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=loading_dependencies") ==
+           "STARTING · Memuat OpenCV / MediaPipe",
+        "G17.2 local model and dependency loading progress visible");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=initializing_landmarker") ==
+           "STARTING · Menyiapkan detektor tangan" &&
+           CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=opening_camera") ==
+           "STARTING · Meminta akses kamera",
+        "G17.2 model initialization and camera acquisition distinguished");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=prearm") ==
+           "CAMERA ON · Menunggu cursor stabil",
+        "G17.2 prearm is visible only after camera acquisition");
+    Verify(CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=opening_camera path=C:\\private") == null &&
+           CapriGestureStartupPolicy.StageLabel(
+               "[C16-G172] phase=opening_camera\\nframe=private") == null &&
+           CapriGestureStartupPolicy.StageLabel(null) == null,
+        "G17.2 unknown private stdout and poisoned phase tokens rejected");
+    Verify(CapriGestureStartupPolicy.WithElapsed(
+               "STARTING · Memuat OpenCV / MediaPipe", 16).Contains(
+               "16s · Masih memuat; STOP dapat membatalkan") &&
+           CapriGestureStartupPolicy.WithElapsed(
+               "STOPPING · Membatalkan", 16) ==
+               "STOPPING · Membatalkan" &&
+           CapriGestureStartupPolicy.WithElapsed(
+               "OFF · operator_stop", 16) == "OFF · operator_stop",
+        "G17.2 timer explains long startup without masking STOP or OFF");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
