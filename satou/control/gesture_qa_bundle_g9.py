@@ -65,6 +65,7 @@ OFFLINE_SUITES = (
     ("test_c16_g195_cursor_middleclick_camera_metrics.py", 8),
     ("test_c16_g1951_cursor_microjitter_stability.py", 4),
     ("test_c16_g196_fresh_frame_capture.py", 13),
+    ("test_c16_g20_versioned_gesture_consent.py", 8),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
