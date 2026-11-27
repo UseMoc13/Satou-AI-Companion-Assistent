@@ -33,6 +33,7 @@ ALL_ACTION_IDS = frozenset((
 SUPPORTED_RUNTIME_ACTIONS = frozenset((
     "none", "cursor_move", "pause_release", "left_click", "right_click",
     "left_hold", "right_hold", "scroll_universal", "scroll_up", "scroll_down",
+    "middle_click",
 ))
 ROW_KEYS = frozenset((
     "PoseId", "ActionId", "Enabled", "TriggerMs", "HoldStartMs",
@@ -105,6 +106,10 @@ def _parse_row(obj) -> PoseRule | None:
             or not _bounded_int(rm, 150, 2000)
             or (enabled and not (trigger or hold))
             or (enabled and action not in SUPPORTED_RUNTIME_ACTIONS)
+            # A middle click is a single wheel-button DOWN+UP, NOT a hold
+            # and NOT scroll_wheel. Unsupported hold must fail before START.
+            or (enabled and action == "middle_click"
+                and (not trigger or hold))
             or (action in ("scroll_universal", "scroll_up", "scroll_down")
                 and move)
             or (pose in ("open_palm", "neutral_none")
