@@ -24,13 +24,17 @@ internal sealed record CapriGesturePreferences(
     int ButtonActionLimit = 12,
     int DragActionLimit = 4,
     int ScrollActionLimit = 100,
-    string NeutralRearmPose = "cursor_move")
+    string NeutralRearmPose = "cursor_move",
+    int DragRateWindowSeconds = 30,
+    int ScrollRateWindowSeconds = 60)
 {
     internal static readonly int[] CursorLandmarkChoices = { 8, 6, 5, 9 };
     internal static readonly int[] ActionRateWindowChoices = { 5, 10, 15, 30 };
     internal static readonly int[] ButtonActionLimitChoices = { 6, 12, 20, 30 };
     internal static readonly int[] DragActionLimitChoices = { 2, 4, 6 };
     internal static readonly int[] ScrollActionLimitChoices = { 50, 100, 150 };
+    internal static readonly int[] DragRateWindowChoices = { 10, 20, 30 };
+    internal static readonly int[] ScrollRateWindowChoices = { 15, 30, 60 };
     internal static readonly string[] NeutralRearmPoseChoices = {
         "cursor_move", "open_palm", "index_only", "thumb_only",
         "middle_only", "ring_only", "pinky_only"
@@ -51,6 +55,8 @@ internal sealed record CapriGesturePreferences(
         ButtonActionLimit is (6 or 12 or 20 or 30) &&
         DragActionLimit is (2 or 4 or 6) &&
         ScrollActionLimit is (50 or 100 or 150) &&
+        DragRateWindowSeconds is (10 or 20 or 30) &&
+        ScrollRateWindowSeconds is (15 or 30 or 60) &&
         NeutralRearmPose is ("cursor_move" or "open_palm" or
             "index_only" or "thumb_only" or "middle_only" or
             "ring_only" or "pinky_only");
@@ -118,6 +124,14 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(NeutralRearmPose), out _))
                 value = value with { NeutralRearmPose = "cursor_move" };
+            // G22.4: missing window fields preserve the historical
+            // fixed 30s Drag / 60s Scroll windows, in memory only.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(DragRateWindowSeconds), out _))
+                value = value with { DragRateWindowSeconds = 30 };
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(ScrollRateWindowSeconds), out _))
+                value = value with { ScrollRateWindowSeconds = 60 };
             return value?.Valid == true ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
