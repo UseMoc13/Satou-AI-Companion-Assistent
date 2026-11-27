@@ -102,7 +102,9 @@ internal static class CapriGestureG15Doctor
                         "stop_requested" or "probe_denied")
                     {
                         try { child.StandardInput.Close(); }
-                        catch (IOException) { }
+                        catch (Exception e) when (e is IOException or
+                                                   ObjectDisposedException or
+                                                   InvalidOperationException) { }
                     }
                 }
                 await child.WaitForExitAsync(timeout.Token);
