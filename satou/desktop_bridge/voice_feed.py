@@ -698,6 +698,14 @@ class VisualVoiceFeed:
         except (OSError, ValueError):
             pass
         finally:
+            # EOF, crash or close invalidates the managed gesture lease.
+            # Only the VoiceEngine owner loop may cancel a matching recorder.
+            callback = getattr(self, "_on_gesture_session", None)
+            if callback is not None:
+                try:
+                    callback(None)
+                except Exception:
+                    pass
             # The GUI is a best-effort child: its crash must not terminate
             # voice. Surface an unexpected exit in the owning terminal,
             # without attempting an unapproved automatic UI relaunch.
