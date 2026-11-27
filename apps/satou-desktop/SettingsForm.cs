@@ -2068,10 +2068,15 @@ internal sealed class SettingsForm : Form
         {
             base.OnClick(e);
             if (IsDisposed || !Enabled || FindForm() is null) return;
-            if (activePopup is { IsDisposed: false }) {
+            if (activePopup is { IsDisposed: false, Visible: true }) {
                 requestActiveClose?.Invoke(ToolStripDropDownCloseReason.AppClicked);
                 return;
             }
+            // After an outside click, native WinForms may hide the old
+            // popup before its deferred disposal callback has run.
+            // Clear that stale reference so the NEXT click can reopen.
+            activePopup = null;
+            requestActiveClose = null;
             // G20: NEVER construct/show a native ToolStripDropDown inside
             // the same mouse-up dispatch that activated this button.
             // The ToolStripManager modal filter may treat that mouse-up as
@@ -2089,7 +2094,8 @@ internal sealed class SettingsForm : Form
 
         private void OpenMappingPopup()
         {
-            if (IsDisposed || !Visible || !Enabled || activePopup != null)
+            if (IsDisposed || !Visible || !Enabled ||
+                activePopup is { IsDisposed: false, Visible: true })
                 return;
             int desiredWidth = Math.Max(Width, 260);
             int desiredHeight = Math.Min(300, options.Length * 28 + 4);
