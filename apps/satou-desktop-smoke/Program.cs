@@ -4848,6 +4848,53 @@ try
            !g211DropdownFocus.HasOpenDropdown,
         "G21.1.1 native and mapping dropdown focus guard tracks open/close without SettingsForm dependency");
 
+    // G21.1.2: AutoClose=false ToolStripDropDown must get CloseCalled,
+    // not AppClicked/ItemClicked/Keyboard (WinForms cancels the latter).
+    var g2112Reasons = new[] {
+        System.Windows.Forms.ToolStripDropDownCloseReason.AppClicked,
+        System.Windows.Forms.ToolStripDropDownCloseReason.ItemClicked,
+        System.Windows.Forms.ToolStripDropDownCloseReason.Keyboard,
+        System.Windows.Forms.ToolStripDropDownCloseReason.AppFocusChange,
+        System.Windows.Forms.ToolStripDropDownCloseReason.CloseCalled
+    };
+    Verify(g2112Reasons.All(reason =>
+            CapriMappingPopupClosePolicy.ExplicitReason(reason) ==
+            System.Windows.Forms.ToolStripDropDownCloseReason.CloseCalled),
+        "G21.1.2 all explicit popup dismissals use WinForms CloseCalled");
+    var g2112Gate = new CapriMappingPopupSessionGate();
+    var g2112A = new object();
+    var g2112B = new object();
+    int g2112Closes = 0, g2112Reopens = 0;
+    Verify(!g2112Gate.HasActive && !g2112Gate.HasPendingOpen,
+        "G21.1.2 popup owner starts idle");
+    Verify(g2112Gate.TryBegin(g2112A, () => g2112Closes++,
+               () => g2112Reopens++) &&
+           g2112Gate.HasActive && !g2112Gate.HasPendingOpen,
+        "G21.1.2 first picker acquires only popup slot");
+    Verify(!g2112Gate.TryBegin(g2112B, () => g2112Closes++,
+                () => g2112Reopens++) &&
+           g2112Gate.HasActive && g2112Gate.HasPendingOpen &&
+           g2112Closes == 1 && g2112Reopens == 0,
+        "G21.1.2 second picker waits for actual first Closed event");
+    g2112Gate.Closed(g2112A);
+    Verify(!g2112Gate.HasActive && !g2112Gate.HasPendingOpen &&
+           g2112Reopens == 1,
+        "G21.1.2 new picker retries only after old popup is closed");
+    Verify(g2112Gate.TryBegin(g2112B, () => g2112Closes++,
+               () => g2112Reopens++) && g2112Gate.HasActive,
+        "G21.1.2 new picker can acquire freed slot");
+    g2112Gate.Closed(g2112A); // late notification from old popup
+    Verify(g2112Gate.HasActive && g2112Closes == 1,
+        "G21.1.2 late close from old picker cannot clear new owner");
+    var g2112Third = new object();
+    _ = g2112Gate.TryBegin(g2112Third, () => g2112Closes++,
+                           () => g2112Reopens++);
+    g2112Gate.CloseAll(); // Settings navigation before old Closed
+    g2112Gate.Closed(g2112B);
+    Verify(!g2112Gate.HasActive && !g2112Gate.HasPendingOpen &&
+           g2112Reopens == 1,
+        "G21.1.2 page switch cancels pending popup so it cannot stack");
+
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
            gestureProcess.Start(null, gestureDefaults, "yes").Contains("Izin") &&
