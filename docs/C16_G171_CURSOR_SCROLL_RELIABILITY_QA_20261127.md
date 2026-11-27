@@ -5,6 +5,12 @@
 **Parent:** `feature/c16-g17-gesture-custom-actions-roadmap` (docs only, based on owner-tested G16)  
 **Status:** **SOURCE IMPLEMENTED / PYTHON + .NET WINDOWS OFFLINE, BUILD, CAMERA, POINTER & SCROLL QA PENDING**. No new owner acceptance result has been supplied for G17.1.
 
+## Owner Windows result and G17.2 continuation (received 2026-11-27)
+
+**G17.1 offline engineering verified on real Windows:** targeted 11/11 Python PASS, curated 628/628 PASS (fake tests, camera OFF), desktop smoke 659/659 PASS, and desktop build succeeded (preexisting CS0649 warning). **G17.1 native gesture acceptance BLOCKED:** Capri Settings stayed at `STARTING · Izin terkirim; kamera hanya untuk sesi ini` after manual START; STOP/RELEASE appeared to activate gesture briefly before immediately stopping it. No real cursor/scroll verdict was possible; do not claim native G17.1 acceptance.
+
+**Follow-up fix branch:** `feature/c16-g17-2-startup-stop-lifecycle`. The underlying redirected Python `input(prompt)` line can prefix the first camera marker and make the WinForms exact-line parser miss `camera_active`. G17.2 corrects line framing, adds exact stage/elapsed statuses, and cancels before camera open when STOP was requested during setup. **G17.2 Windows test + native confirmation PENDING.** See [G17.2 QA and precise commands](C16_G172_GESTURE_STARTUP_STOP_LIFECYCLE_QA_20261127.md) and [progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
 ## Goals, actual changes
 
 The user observed previously that a slow gesture pointer can feel choppy, fist scroll may be hard to activate, and some real G14.4 sessions ended with `cursor_move_failed` or `manual_pointer_takeover`. The latest G16 actual Windows evidence passed **5 source checks / 617 gesture offline / 653 desktop smoke**, a real Mic F9/Whisper/Supertonic session, but **did not validate a simultaneous real camera and voice session**.
