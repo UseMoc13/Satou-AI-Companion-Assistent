@@ -381,7 +381,7 @@ class MappedGestureGate(ThreeGestureGate):
                 # This prevents a delayed CLICK while the same pose is held.
                 self.pose_authorized = False
                 return self._result("paused", "mapped_action_rate_limit")
-            cool = rule.cooldown_ms  # Mapped mode honors 200ms+ user cooldown; budget remains
+            cool = rule.cooldown_ms  # Explicit 20ms+ mapped cooldown; action and drag budgets remain
             if (self.last_action_ts is not None and
                     timestamp_ms - self.last_action_ts < cool):
                 return self._result("waiting", "mapped_cooldown")
