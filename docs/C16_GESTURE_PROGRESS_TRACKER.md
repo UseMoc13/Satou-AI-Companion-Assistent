@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-1-3-extended-deadzone-10-200-qa` (G19.1.3 10–200 both axes + G9 QA contract; parent G19.1.2, G17.8 startup preserved)  
+**Branch implementasi aktif:** `feature/c16-g18-1-extended-pose-classifier-offline` (G18.1 read-only pose catalog on G19.1.3 10–200%/G9 fix; G17.8 startup preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -13,13 +13,15 @@
 
 > **New G19.1.2 owner Windows evidence:** focused 11/11 + legacy 10/10 Python PASS, desktop smoke 706/0 PASS, .NET build SUCCESS (old CS0649), launcher F9-ready. Owner reports custom deadzone works. **Full G9 offline FAILED**, specifically meta `test_counts_are_fixed_and_consistent` hardcoded old 702 instead of new 713, not a device failure. **G19.1.3** repairs this mismatch, extends width/height to 10–200% and adds 2 smoke checks (target 708). **Windows QA PENDING**. [G19.1.3 QA](C16_G193_EXTENDED_DEADZONE_QA_20261127.md).
 
+> **G18.1 newly committed (Windows QA PENDING):** 13 immutable pose IDs, including ring_only/shaka/ok/horns/ily, tip-contact ambiguity guard and 150ms candidate stabilizer in pure Python. **Never wired to native G14 action engine or camera; no gesture permission changes.** Adds 16 synthetic tests to curated total **729**; desktop smoke remains **708 target** after G19.1.3 +2 checks. [G18.1 QA](C16_G181_EXTENDED_POSE_CATALOG_QA_20261127.md).
+
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
 | **G17 — Working G15 startup; full input QA deferred** | Selesai | G17.8.1 startup preload + fixed mock tests, no runtime regression | **Owner actual G17.8.1:** 10/10 focused and **692/692 offline PASS**; prior 691/0 desktop smoke + .NET build PASS | **Owner reports real Gesture START working**; scroll/click/drag tests intentionally deferred **until custom mapping**. F12/Stop/release acceptance remains mandatory before G21 release | `feature/c16-g17-8-1-qa-stability-checkpoint` / `C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md` |
-| **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
+| **G18 — Extended pose recognizer** | Selesai didokumentasikan | **G18.1 read-only fixed pose IDs / OK contact / 150ms stability IMPLEMENTED**; live camera pose preview/real classifier acceptance NOT implemented | **G18.1 new 16-case focused + total 729 curated TARGET / Windows PENDING**; C# smoke inherits G19.1.3 708 target | No real pose detection or input mapping accepted. G18.1 labels are not wired to G14 mouse/camera engine | `feature/c16-g18-1-extended-pose-classifier-offline` / `C16_G181_EXTENDED_POSE_CATALOG_QA_20261127.md` |
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | G19.1 static Night City thumb zone, G19.1.1 WFO1000 fix, **G19.1.2 independent vertical** owner reported working; **G19.1.3 10–200 + QA fix committed**. Full pose mapping/themed camera preview pending | G19.1.2 focused **11/11 + 10/10 PASS**, WinForms **706/0 smoke + build PASS**, **G9 meta failed due stale hardcoded 702**; G19.1.3 Windows targets **713 curated + 708 smoke/build pending** | Native scroll/click/drag acceptance deferred until mapping. Static vertical visual owner reports working | `feature/c16-g19-1-3-extended-deadzone-10-200-qa` / `C16_G193_EXTENDED_DEADZONE_QA_20261127.md` |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
 | **G21 — Mouse+scroll action dispatcher** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G17 safety dan G19 mappings |
@@ -71,6 +73,16 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G18.1 extended pose read-only catalog committed
+
+- **Branch / parent:** `feature/c16-g18-1-extended-pose-classifier-offline` from G19.1.3. This carries G19.1.3 both palm axes 10–200 and fixed G9 702→713 baseline, neither yet owner-verified.
+- **Scope:** pure `gesture_pose_catalog_g18.py` finite immutable IDs preserving historical poses plus ring-only, shaka, OK, horns, ILY. Tip-contact and ambiguous-safe rules; 150ms / 2-frame candidate dwell; open_palm/neutral immediate, loss/reset and timestamp guards.
+- **Safety:** offline-only label candidate. G14/G15 runtime, camera startup, typed consent, F12/Stop, Win32 input and Mic/Chat untouched. No new pose causes mouse/keyboard/scroll/voice input.
+- **New QA:** `test_c16_g181_extended_pose_catalog.py` 16 synthetic-only cases; curated **729 expected**, smoke **708 expected**, .NET build expected. **Actual owner G18.1 tests: PENDING**. Parent G19.1.2 11/11, 10/10, 706/0 + build PASS; G9 failed due stale count.
+- **Resume:** [G18.1 QA](C16_G181_EXTENDED_POSE_CATALOG_QA_20261127.md), then G18.2 read-only live preview and G19 pose/action mapping editor. Owner untracked backup and environment files must remain untouched.
+
+
 
 ### 2026-11-27 — G19.1.2 actual Windows result and G19.1.3 extension
 
