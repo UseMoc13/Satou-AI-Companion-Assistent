@@ -323,7 +323,8 @@ class MappedGestureGate(ThreeGestureGate):
                     point = _safe_point(hand, self.cursor_landmark)
                     if point is None:
                         return self._pause_release("neutral_none", timestamp_ms)
-                    problem = self._move(point, timestamp_ms)
+                    # Fine-motion deadzone remains unchanged by pointer anchor.
+                    problem = self._move(point, timestamp_ms, palm_mode=True)
                     if problem:
                         return self._halt(problem)
                 return self._result("moving", "mapped_cursor_only")
