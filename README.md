@@ -5,6 +5,28 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.4 — Timer sesi & cursor lebih stabil saat preview diminimalkan (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g19-4-session-duration-cursor-pacing`. Pada G19.3c, owner melaporkan real Trigger tidak terbatasi, tetapi cursor makin patah saat dipakai dan saat preview minim/tertutup. Log G19.3c justru **gagal 1 dari 14 tes baru**: `scroll_hold_cap` vs `up` (tes sintetis menahan scroll melampaui `MaxHoldMs=3000`); G9 curated ikut gagal. Desktop build PASS (CS0649 historis), smoke **758/0 PASS**, Voice F9-ready. G19.4 memperbaiki simulasi rearm tes itu tanpa menurunkan batas Hold.
+
+Di **Settings → CAPRI AVATAR → Gesture Control** sekarang tersedia **durasi 5 / 10 (default) / 15 / 30 / 60 menit / Manual hingga F12/Stop**, plus checkbox **Tampilkan jendela preview kamera** (default ON). Nilai disimpan di JSON preferensi G15 yang sama dan berlaku setelah Simpan + **Start baru dengan izin manual yang diketik**, tanpa mengubah mapping pose maupun sesi aktif. JSON lama tanpa kolom durasi/preview secara eksplisit tetap default **10 menit + Preview ON**. Manual menonaktifkan batas waktu sesi, bukan F12/STOP, gagal kamera, takeover, 15-detik Hold, batas scroll dan pelepasan mouse. Jika preview ON, X/ESC/Q menghentikan gesture; jika OFF, user secara sadar memulai kamera/input dengan izin tetapi tidak ada jendela preview.
+
+Optimasi: MediaPipe tetap mendeteksi setiap frame, sementara gambar/skeleton/status preview hanya dilukis ~14 FPS; saat preview minimize/OFF, pekerjaan render dilewati. Gerakan pointer memakai smoothing yang mempertimbangkan jarak waktu antarframe, bukan alpha tetap per frame. Capri Gesture Control menerima status **FPS**, **Infer ms** dan **Preview ms** angka saja setiap 10 detik untuk membedakan penurunan performa nyata dari perasaan stutter. Hasil fisik laptop user belum diukur, jadi peningkatan belum diklaim sudah lolos.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-4-session-duration-cursor-pacing
+python -m unittest discover -s tests -p "test_c16_g193c_recoverable_rate_limits.py" -v
+python -m unittest discover -s tests -p "test_c16_g194_session_preview_pacing.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+**Target BELUM Windows verified:** G19.3c **14/14**, G19.4 **19/19**, curated **789/789**, smoke **765/0**, .NET build PASS. [QA G19.4 dan pengukuran FPS](docs/C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md).
+
 ## Capri G19.3c — Trigger/Hold dan scroll pulih otomatis setelah batas aman (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-3c-recoverable-action-rate-limits`, dari owner-tested G19.3b. Owner G19.3b: **758/0 C# smoke PASS**, **756/756 Python offline PASS**, .NET build SUCCESS (warning CS0649 lama), Capri Voice F9-ready. Saat gesture nyata dipakai lama, klik/Hold tidak memicu lagi tetapi cursor tetap bergerak.
