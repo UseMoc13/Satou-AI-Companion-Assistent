@@ -95,6 +95,7 @@ OFFLINE_SUITES = (
     ("test_c16_g233p_cross_app_rearm.py", 8),
     ("test_c16_g233q_cross_app_continuity.py", 6),
     ("test_c16_g233r_focus_continuity.py", 6),
+    ("test_c16_g233s_discord_stop_audit.py", 6),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
