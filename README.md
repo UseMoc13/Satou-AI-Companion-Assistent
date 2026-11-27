@@ -5,7 +5,25 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Capri G17.6 — AUDIT STARTUP dari WinForms, tanpa kamera (WINDOWS QA PENDING)
+## Capri G17.7 — audit khusus STOP thread + input lock G15 (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-7-g15-lock-thread-isolation`. Hasil Windows G17.6 **terverifikasi**: **10/10 Python**, **674/674 gesture offline**, **682/682 desktop smoke**, .NET build PASS (CS0649 lama), dan diagnosis **dari Capri Settings** menghasilkan `OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`. Artinya parent Voice→WinForms→Python mampu memuat OpenCV/MediaPipe dan model Hands **tanpa** G15 STOP listener/input lock; Gesture NYATA masih **BLOCKED**.
+
+G17.7 menambahkan pemeriksaan kedua pada halaman Night City Gesture Control: **DIAGNOSA G15 · LOCK/STOP · TANPA KAMERA**. Ini memeriksa tambahan **thread pendengar STOP** dan **cooperative desktop-input lock** yang ada pada runtime G15 sebenarnya tetapi tidak pada G17.6. Tidak membuka kamera/menggunakan mouse/mic/cloud; satu sesi diagnosis maksimum 60 detik dan bisa dibatalkan via Stop. Status `STARTING` yang sebenarnya sekarang mengukur **waktu sejak tahap terakhir**, bukan sejak proses diluncurkan. Izin G15 dan F12 tetap.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g17-7-g15-lock-thread-isolation
+python -m unittest discover -s tests -p "test_c16_g177_g15_lock_thread_parity.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+Target G17.7: **8** tes khusus, **682/682** offline, **686** desktop smoke, .NET build, semuanya **BELUM diverifikasi di Windows**. Jika seluruhnya PASS, jalankan `.\\Start-Capri-Full.cmd` lalu pada Capri Settings tekan **DIAGNOSA G15 · LOCK/STOP · TANPA KAMERA** **tanpa menekan START GESTURE**. Laporkan `OFF · DIAG G15 <result> | last_stage=<phase> | env_flags=<8bits> | camera=OFF` untuk tindak lanjut yang tepat. [QA G17.7](docs/C16_G177_G15_LOCK_STOP_PARITY_QA_20261127.md) · [Progress Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md). Jangan membersihkan owner untracked files atau men-disable lock/izin untuk mengejar PASS.
+
+## Capri G17.6 — managed doctor (WINDOWS OFFLINE & DIAG PASS; NATIVE BLOCKED)
 
 **Branch:** `feature/c16-g17-6-managed-startup-audit` dari G17.5. Owner Windows sudah memverifikasi **9/9 G17.5**, **664/664 curated offline**, **671/671 desktop smoke**, dan model MediaPipe `ready; last_stage=landmarker_closed` pada Python gesture mandiri. Tetapi screenshot dari Capri Settings terbaru masih menunjukkan **`STARTING · Mengimpor OpenCV (cv2) · 89s`** ketika Capri Voice aktif. Angka 89s adalah durasi sejak proses gesture mulai, bukan bukti cv2 membutuhkan 89 detik. **Native Gesture masih BLOCKED.**
 
