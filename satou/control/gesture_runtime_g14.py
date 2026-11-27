@@ -172,6 +172,9 @@ def run_g14(*, control, lease, approved: bool = False,
     loop_metrics = FramePerformance()
     preview_minimized = False
     last_perf_report_ms = 0
+    # G22.4: at most one sanitized rate-denial diagnostic per second.
+    # No frame, coordinates, window title, files, cursor or user content.
+    last_rate_denial_report_ms = -1000
     frames = 0
     cap = None
     capture_worker = None
@@ -378,6 +381,10 @@ def run_g14(*, control, lease, approved: bool = False,
                                         session_limit_ms=session_limit_ms))
                                 if tuning is not None:
                                     print("[C16-G15] input_armed", flush=True)
+                                    if mapping is not None:
+                                        print("[C16-G224] ACTIVE_RATE "
+                                              + gate.active_rate_profile(),
+                                              flush=True)
                                 state = "centered_neutral_to_arm"
                         else:
                             rgb = cv2.cvtColor(flipped, cv2.COLOR_BGR2RGB)
@@ -401,6 +408,16 @@ def run_g14(*, control, lease, approved: bool = False,
                                 0.0, (time.perf_counter() - infer_start) * 1000)
                             state = decision.reason
                             pose_label = decision.pose
+                            if (mapping is not None and state in (
+                                    "mapped_action_rate_limit",
+                                    "mapped_drag_rate_limit",
+                                    "mapped_scroll_rate_limit") and
+                                    ts - last_rate_denial_report_ms >= 1000):
+                                print("[C16-G224] TRUE_RATE_DENIAL "
+                                      + state + " "
+                                      + gate.live_rate_summary(ts),
+                                      flush=True)
+                                last_rate_denial_report_ms = ts
                             if decision.state == "stopped":
                                 reason = decision.reason
                                 break
@@ -444,7 +461,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 (12, 55), cv2.FONT_HERSHEY_SIMPLEX, .50,
                                 (0, 255, 0), 1)
                             cv2.putText(
-                                flipped, ("OPEN PALM RELEASE | RESET BEFORE ACTION"
+                                flipped, ("OPEN PALM RELEASE | CURSOR REARM 150ms"
                                          if mapping is not None else
                                          "OPEN PALM PAUSE | OTHER POSES CURSOR ONLY"),
                                 (12, 80), cv2.FONT_HERSHEY_SIMPLEX, .48,
@@ -486,14 +503,18 @@ def run_g14(*, control, lease, approved: bool = False,
                                 if mapping is not None:
                                     cv2.putText(
                                         flipped,
-                                        gate.rate_status(ts, pose_label),
+                                        gate.live_rate_status(ts, pose_label, state),
                                         (12, 240), cv2.FONT_HERSHEY_SIMPLEX,
                                         .45, (0, 240, 240), 1)
+                                    cv2.putText(
+                                        flipped, gate.live_rate_summary(ts),
+                                        (12, 263), cv2.FONT_HERSHEY_SIMPLEX,
+                                        .42, (0, 220, 220), 1)
                                     hint = gate.action_hint(state, ts)
                                     if hint:
                                         cv2.putText(
                                             flipped, hint,
-                                            (12, 263),
+                                            (12, 286),
                                             cv2.FONT_HERSHEY_SIMPLEX, .43,
                                             (0, 255, 255), 1)
                                 if hand is not None:
@@ -634,7 +655,7 @@ def main(argv=None) -> int:
     if mapping is not None:
         print("[C16-G193] Opt-in mapping mouse/scroll: profile snapshot "
               "locked to this session; F12/STOP releases mouse; "
-              "keyboard/mic/forward/backward=BLOCKED; cloud=OFF.",
+              "keyboard/mic=BLOCKED; nav=foreground-allowlisted; cloud=OFF.",
               flush=True)
     if mapping is None:
         print("[C16-G14.4] FIST=SCROLL atas/bawah/kiri/kanan, "
@@ -654,7 +675,11 @@ def main(argv=None) -> int:
           "cursor ke tengah layar utama SEKALI; scroll tidak memindah cursor.")
     print("[C16-G14.4] Neutral gesture ready=150ms; "
           "F12/ESC/Q/manual takeover=STOP.")
-    print("[C16-G14.4] Scroll maksimal 100 command, interval >=85ms.")
+    if mapping is None:
+        print("[C16-G14.4] Scroll maksimal 100 command, interval >=85ms.")
+    else:
+        print("[C16-G224] Live scroll cap dan window mengikuti "
+              "Gesture Control; nilai ACTIVE_RATE muncul setelah izin.", flush=True)
     print("[C16-G14.4] Hold maksimum 15 detik; cloud OFF.")
     print("[C16-G14] Hindari Explorer/file penting saat uji pertama.")
     required = (CAPRI_G20_APPROVAL if capri_mode and
