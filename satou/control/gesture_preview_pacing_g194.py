@@ -62,13 +62,21 @@ class FramePerformance:
         self.fps = 0.0
         self.infer_ms = 0.0
         self.preview_ms = 0.0
+        # Actual VideoCapture.read() time is independent of inference/UI.
+        # O(1) bounded numbers only: no camera images or cursor content.
+        self.read_ms = 0.0
+        self.read_peak_ms = 0.0
+        self.read_samples = 0
         self.samples = 0
 
     def record(self, frame_ms: int, infer_ms: float,
-               preview_ms: float) -> None:
+               preview_ms: float, read_ms: float | None = None) -> None:
         if (type(frame_ms) is not int or frame_ms < 0 or
                 not 0 <= infer_ms <= 60000 or
-                not 0 <= preview_ms <= 60000):
+                not 0 <= preview_ms <= 60000 or
+                (read_ms is not None and
+                 (type(read_ms) not in (int, float) or
+                  not 0 <= read_ms <= 60000))):
             return
         if self.last_ms is not None:
             delta = frame_ms - self.last_ms
@@ -80,6 +88,11 @@ class FramePerformance:
         self.last_ms = frame_ms
         self.infer_ms = .85 * self.infer_ms + .15 * infer_ms
         self.preview_ms = .85 * self.preview_ms + .15 * preview_ms
+        if read_ms is not None:
+            self.read_ms = (read_ms if not self.read_samples else
+                            .85 * self.read_ms + .15 * read_ms)
+            self.read_peak_ms = max(self.read_peak_ms, read_ms)
+            self.read_samples += 1
 
     def status(self, mode: str) -> str:
         if mode not in ("shown", "minimized", "hidden"):
@@ -87,7 +100,10 @@ class FramePerformance:
         return (f"fps={min(240, max(0, round(self.fps)))} "
                 f"infer_ms={min(999, max(0, round(self.infer_ms)))} "
                 f"preview_ms={min(999, max(0, round(self.preview_ms)))} "
-                f"mode={mode}")
+                f"mode={mode}" +
+                (f" read_ms={min(999, max(0, round(self.read_ms)))}"
+                 f" read_peak_ms={min(999, max(0, round(self.read_peak_ms)))}"
+                 if self.read_samples else ""))
 
 
 @lru_cache(maxsize=1)
