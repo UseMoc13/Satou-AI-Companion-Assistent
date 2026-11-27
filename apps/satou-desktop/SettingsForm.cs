@@ -4607,14 +4607,14 @@ internal sealed class SettingsForm : Form
         panel.Controls.Add(TextLine(
             "SATU KONFIGURASI MAPPING. Simpan pose, aksi, Trigger/Hold, " +
             "dan timing di sini. Profil terpilih langsung dipakai pada " +
-            "START sesi gesture BERIKUTNYA setelah izin G20 diketik. " +
+            "START sesi gesture BERIKUTNYA setelah popup Mulai disetujui. " +
             "Simpan tidak memulai kamera/aksi dan tidak mengubah Hold " +
             "yang sedang berjalan.", 113));
         panel.Controls.Add(TextLine("POSE → ACTION // KONFIGURASI AKTIF", 38, true));
         panel.Controls.Add(TextLine(
             "Satu tombol Simpan untuk semua pose. Pengaturan klik/scroll G15 " +
             "lama dipertahankan hanya sebagai fallback jika profil mapping " +
-            "belum ada. Aksi di luar mouse/scroll belum didukung: " +
+            "belum ada. Drag kiri (Hold-only) tersedia; aksi Mic/keyboard/nav " +
             "nonaktifkan pose tersebut sebelum Simpan.", 106));
         var storedProfile = CapriGestureMappingPreferences.Load(projectRoot);
         var rows = storedProfile.Poses.ToDictionary(row => row.PoseId,
@@ -4639,7 +4639,7 @@ internal sealed class SettingsForm : Form
             BackColor = Surface, ForeColor = Foreground
         };
         panel.Controls.Add(SettingRow("Move cursor",
-            "Gerak cursor independen dari aksi; scroll tetap harus diam.",
+            "Scroll tidak menggerakkan cursor; Drag butuh Move cursor aktif.",
             cursor, 85));
 
         // G19.2.5: per-pose independent toggles. Users can select one
@@ -4666,7 +4666,8 @@ internal sealed class SettingsForm : Form
         modes.Controls.Add(holdMode);
         panel.Controls.Add(SettingRow("Mode aksi",
             "Trigger = sekali setelah stabil; Hold = tahan selama pose. " +
-            "Klik tengah = tekan/tap roda mouse (Trigger saja), bukan scroll.", modes, 89));
+            "Drag kiri = Hold + Move cursor, tanpa Trigger. " +
+            "Klik tengah = Trigger saja (bukan scroll).", modes, 89));
 
         NumericUpDown Timing(string title, string hint, int min, int max)
         {
@@ -4751,8 +4752,22 @@ internal sealed class SettingsForm : Form
             if (loading || selectedId == null) return;
             bool protectedRelease = selectedId is
                 ("neutral_none" or "open_palm");
-            bool middleTap = CapriGestureMappingPreferences.ActionIds[
-                Math.Max(0, action.SelectedIndex)] == "middle_click";
+            string actionName = CapriGestureMappingPreferences.ActionIds[
+                Math.Max(0, action.SelectedIndex)];
+            bool middleTap = actionName == "middle_click";
+            bool dragAction = actionName == "drag";
+            if (dragAction && enabled.Checked &&
+                (triggerMode.Checked || !holdMode.Checked || !cursor.Checked)) {
+                // G21.2: a UI selection can only enable an explicit
+                // left-button Hold with pointer motion, never click Trigger.
+                loading = true;
+                try {
+                    triggerMode.Checked = false;
+                    holdMode.Checked = true;
+                    cursor.Checked = true;
+                }
+                finally { loading = false; }
+            }
             if (middleTap && (holdMode.Checked || !triggerMode.Checked)) {
                 // Single wheel-button tap, never a synthetic held button.
                 loading = true;
@@ -4762,8 +4777,9 @@ internal sealed class SettingsForm : Form
                 }
                 finally { loading = false; }
             }
-            triggerMode.Enabled = !protectedRelease;
-            holdMode.Enabled = !protectedRelease && !middleTap;
+            triggerMode.Enabled = !protectedRelease && !dragAction;
+            holdMode.Enabled = !protectedRelease && !middleTap && !dragAction;
+            if (dragAction && enabled.Checked) cursor.Enabled = false;
             trigger.Enabled = !protectedRelease && triggerMode.Checked;
             holdStart.Enabled = !protectedRelease && holdMode.Checked;
             maxHold.Enabled = !protectedRelease && holdMode.Checked;
@@ -4780,6 +4796,8 @@ internal sealed class SettingsForm : Form
                     ? "MAPPING TIDAK VALID · centang Trigger atau Hold"
                     : middleTap
                         ? "KLIK TENGAH · Trigger menekan roda mouse (bukan scroll)"
+                    : dragAction && enabled.Checked
+                        ? "DRAG KIRI · Hold + Move cursor · lepas saat pose hilang/F12/STOP"
                     : "MAPPING · " +
                       (triggerMode.Checked && holdMode.Checked
                           ? "Trigger + Hold"
@@ -4801,15 +4819,22 @@ internal sealed class SettingsForm : Form
                 Math.Max(0, action.SelectedIndex)];
             bool scrollAction = chosen is
                 ("scroll_universal" or "scroll_up" or "scroll_down");
+            bool dragAction = chosen == "drag";
             if (scrollAction) cursor.Checked = false;
-            cursor.Enabled = !scrollAction &&
+            if (dragAction && enabled.Checked) {
+                // No hidden click-before-drag; enforce Hold-only in GUI.
+                triggerMode.Checked = false;
+                holdMode.Checked = true;
+                cursor.Checked = true;
+            }
+            cursor.Enabled = !scrollAction && !(dragAction && enabled.Checked) &&
                 selectedId is not ("neutral_none" or "open_palm");
             RefreshModeControls();
         };
         ShowSelected();
 
         var saveFeedback = TextLine(
-            "Belum disimpan. Tekan Simpan lalu Stop/Start dengan izin G20.", 86);
+            "Belum disimpan. Simpan lalu Stop/Start dengan popup Mulai.", 86);
         panel.Controls.Add(MakeButton("SIMPAN MAPPING",
             (_, _) => {
                 Capture();
@@ -4827,19 +4852,20 @@ internal sealed class SettingsForm : Form
                       "Centang salah satu atau keduanya."
                     : !profile.RuntimeSupported
                         ? "Mapping belum tersimpan: periksa aksi/mode. " +
-                          "Klik tengah hanya Trigger (tanpa Hold). " +
-                          "Aksi keyboard/Mic/navigation belum didukung."
+                          "Drag kiri butuh Hold + Move cursor (tanpa Trigger). " +
+                          "Klik tengah hanya Trigger; keyboard/Mic/nav belum didukung."
                         : CapriGestureMappingPreferences.Save(projectRoot, profile)
                             ? "MAPPING TERSIMPAN. Berlaku pada sesi gesture " +
                               "BERIKUTNYA. Hentikan sesi lama (F12/Stop), " +
-                              "ketik izin G20 lalu Start. Simpan tidak " +
+                              "setujui popup Mulai lalu Start. Simpan tidak " +
                               "menjalankan kamera atau klik."
                             : "Konfigurasi tidak valid / Simpan gagal; " +
                               "sesi aktif tidak berubah.";
             }));
         panel.Controls.Add(saveFeedback);
         panel.Controls.Add(TextLine(
-            "Mouse/scroll hanya aktif setelah Start dan izin manual. " +
+            "Mouse/scroll/drag hanya aktif setelah popup Mulai. " +
+            "Drag = Hold klik kiri + gerak cursor, lepas dengan Open Palm/F12/STOP. " +
             "Klik tengah = tombol roda mouse (bukan wheel scroll); " +
             "Keyboard/Mic/forward/backward belum tersedia. Preview " +
             "kamera menampilkan pose/aksi " +
