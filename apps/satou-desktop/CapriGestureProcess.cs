@@ -162,8 +162,11 @@ internal sealed class CapriGestureProcess
     private void RequestStopInternal(Process process)
     {
         if (stopSent) return;
+        bool starting = status.StartsWith("STARTING · ", StringComparison.Ordinal);
         stopSent = true;
-        status = "STOPPING · Meminta pelepasan mouse dan kamera";
+        status = starting
+            ? "STOPPING · Stop dikirim; menunggu import native selesai jika masih berjalan"
+            : "STOPPING · Meminta pelepasan mouse dan kamera";
         try
         {
             if (!process.HasExited)
