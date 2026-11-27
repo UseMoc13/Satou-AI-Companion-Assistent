@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -1991,6 +1992,9 @@ internal sealed class SettingsForm : Form
 
         internal event EventHandler? SelectedIndexChanged;
 
+        // Runtime-only mapping picker state. WinForms NET10 designer must
+        // never try to serialize this value (WFO1000 on G19.2.2).
+        [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
         internal int SelectedIndex
         {
             get => selectedIndex;
