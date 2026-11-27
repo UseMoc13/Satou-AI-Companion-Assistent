@@ -1988,6 +1988,7 @@ internal sealed class SettingsForm : Form
         private readonly Color foreground;
         private readonly Color border;
         private readonly Color selection;
+        private ToolStripDropDown? activePopup;
         private int selectedIndex;
 
         internal event EventHandler? SelectedIndexChanged;
@@ -2040,6 +2041,12 @@ internal sealed class SettingsForm : Form
         {
             base.OnClick(e);
             if (IsDisposed || !Enabled || FindForm() is null) return;
+            // One top-level popup per picker; never accumulate orphan menus
+            // during long Settings editing sessions.
+            if (activePopup is { IsDisposed: false } previous) {
+                previous.Close();
+                return;
+            }
 
             int desiredWidth = Math.Max(Width, 260);
             int desiredHeight = Math.Min(300, options.Length * 28 + 4);
@@ -2099,6 +2106,7 @@ internal sealed class SettingsForm : Form
                 AutoClose = true
             };
             popup.Items.Add(host);
+            activePopup = popup;
             void CommitSelected()
             {
                 if (list.SelectedIndex < 0) return;
@@ -2124,11 +2132,23 @@ internal sealed class SettingsForm : Form
                     args.SuppressKeyPress = true;
                 }
             };
-            popup.Closed += (_, _) => popup.Dispose();
+            popup.Closed += (_, _) => {
+                if (ReferenceEquals(activePopup, popup)) activePopup = null;
+                if (!popup.IsDisposed) popup.Dispose();
+            };
             // Show as owner-related TOP-LEVEL popup at clamped screen
             // coordinates. It can open above when the screen is short.
             popup.Show(this, PointToClient(popupBounds.Location));
             list.Focus();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && activePopup is { IsDisposed: false } popup) {
+                activePopup = null;
+                popup.Dispose();
+            }
+            base.Dispose(disposing);
         }
     }
 
