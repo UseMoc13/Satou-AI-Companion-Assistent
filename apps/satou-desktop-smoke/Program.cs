@@ -5532,7 +5532,7 @@ try
            migratedMicG233m.Poses.Find(p => p.PoseId == "shaka") is {
                ActionId: "none", Enabled: false } &&
            File.ReadAllText(CapriGestureMappingPreferences.PathFor(mappingRoot))
-               == legacyMicRaw &&
+               == legacyMicMappingRaw &&
            CapriGestureProcess.TryBuildMappingSnapshot(
                mappingRoot, out var migratedSnapshot, out var migratedError) &&
            !string.IsNullOrWhiteSpace(migratedSnapshot),
