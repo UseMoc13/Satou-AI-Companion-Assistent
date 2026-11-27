@@ -114,3 +114,20 @@ If a physical test fails, capture only the fixed status and stop reason.
 Do not share camera frames, local files, private text or microphone audio.
 Do not merge until the owner confirms both Windows automated and
 cross-app + Shaka physical acceptance.
+
+
+## Additional pre-arm Settings handoff audit
+
+When the Settings window is still open, the user may move/click the
+physical mouse BEFORE the camera's cursor gate has completed initial
+stability and centered the pointer. The pre-arm observer could mark
+`startup_unstable` or a last-moment `manual_pointer_takeover` and
+terminate the gesture process. On explicitly consented native Capri
+Windows sessions only, these two non-emergency movement conditions now
+restart the pre-arm stability observer without issuing mouse input or
+revoking the camera session. Repeated movement simply keeps the input
+unarmed until the mouse is still again. F12, invalid cursor reads,
+session duration, camera and lease failures still fail closed.
+Mock/legacy G14 runtime behavior is unchanged.
+
+New fixes have not been executed on the owner's native Windows machine.
