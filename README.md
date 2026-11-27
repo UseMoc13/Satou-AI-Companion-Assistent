@@ -5,6 +5,26 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## C16-G22.1 — Foreground Forward/Backward gesture navigation (WINDOWS QA PENDING)
+
+**Working branch:** `feature/c16-g22-1-bounded-foreground-navigation`. Baseline owner-approved G21.5 documented in [G21.5 Windows checkpoint](docs/C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md): **18/18 focused PASS**, **915/915 curated Python PASS**, **824/0 desktop smoke PASS**, .NET desktop build SUCCESS (historical CS0649), Capri F9 ready.
+
+**New G22.1 code is committed but NOT Windows-verified.** Settings → Capri Avatar → Gesture Mapping now permits explicit **Forward / Backward** with **Enabled ON, Trigger ON, Hold OFF, Move Cursor OFF**. The next consented `Mulai` session sends **one** synthetic XBUTTON2 (Forward) or XBUTTON1 (Backward) down/up pair after Open Palm rearm and configured Trigger, never repeats until new rearm. Native target check accepts Chrome/Edge/Firefox browser or File Explorer window only if that foreground HWND also lies under the mouse cursor, and the process/class pair matches a fixed allowlist; unknown target fails closed. No keyboard shortcuts, URLs, Mic or cloud. Existing F12/STOP, pointer takeover, max 12 combined button/nav events per 30s, 20ms timing minimum, active hold UP-only cleanup and 17 pose registry retained. Action counts and subprocess behavior require Windows QA.
+
+**New QA targets (not PASS yet):** G22.1 synthetic **41/41**, G9 curated **956/956**, desktop smoke **834/0**, .NET build SUCCESS, Capri F9 ready. Read [G22.1 QA and native acceptance](docs/C16_G221_BOUNDED_FOREGROUND_NAVIGATION_QA_20261127.md) and [immutable pre-code backup](docs/C16_G221_PREUPDATE_BASELINE_BACKUP_20261127.md). G23 Capri Mic hold / G24 keyboard / G25 integration remain separate future milestones.
+
+```powershell
+git fetch origin
+git switch --track origin/feature/c16-g22-1-bounded-foreground-navigation
+python -m unittest discover -s tests -p "test_c16_g221_bounded_foreground_navigation.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+.\Start-Capri-Full.cmd
+```
+
+---
+
 ## Capri G19.4 — Timer sesi & cursor lebih stabil saat preview diminimalkan (WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g19-4-session-duration-cursor-pacing`. Pada G19.3c, owner melaporkan real Trigger tidak terbatasi, tetapi cursor makin patah saat dipakai dan saat preview minim/tertutup. Log G19.3c justru **gagal 1 dari 14 tes baru**: `scroll_hold_cap` vs `up` (tes sintetis menahan scroll melampaui `MaxHoldMs=3000`); G9 curated ikut gagal. Desktop build PASS (CS0649 historis), smoke **758/0 PASS**, Voice F9-ready. G19.4 memperbaiki simulasi rearm tes itu tanpa menurunkan batas Hold.
