@@ -414,7 +414,15 @@ def main(argv=None) -> int:
               "Tombol STOP Capri atau F12 menghentikan sesi.", flush=True)
     _capri_phase(tuning, "awaiting_consent")
     try:
-        answer = input(f"Ketik {required} untuk SATU sesi: ")
+        if tuning is not None:
+            # With redirected stdout, Python input(prompt) prints no line
+            # ending; it would concatenate the next phase token onto the
+            # prompt and make a strict WinForms ReadLine parser miss it.
+            # Keep the per-session manual consent; only separate stdout.
+            print(f"Ketik {required} untuk SATU sesi: ", flush=True)
+            answer = input()
+        else:
+            answer = input(f"Ketik {required} untuk SATU sesi: ")
     except (EOFError, KeyboardInterrupt):
         print("[C16-G14] Dibatalkan; camera=OFF; input=OFF.")
         return 1
