@@ -19,6 +19,13 @@ from satou.control.gesture_three_modes_g14 import (
 from satou.control.gesture_mapping_profile_g193 import (
     MappingSnapshot, SUPPORTED_RUNTIME_ACTIONS,
 )
+from satou.control.gesture_rate_budget_g193 import SlidingActionBudget
+
+# G19.3c: action quotas are safety RATE limits, not permanent session
+# lockouts. They refill automatically while explicit consent stays valid.
+# F12/Stop, physical takeover and 10min session expiration remain intact.
+BUTTON_WINDOW_MS = 30_000
+SCROLL_WINDOW_MS = 60_000
 
 _BUTTON_ACTIONS = frozenset((
     "left_click", "right_click", "left_hold", "right_hold",
@@ -46,6 +53,31 @@ class MappedGestureGate(ThreeGestureGate):
         self.pose = "neutral_none"
         self._trigger_fired = False
         self._hold_lockout = False
+        self._button_budget = SlidingActionBudget(
+            limit=MAX_ACTIONS, window_ms=BUTTON_WINDOW_MS)
+        self._scroll_budget = SlidingActionBudget(
+            limit=SCROLL_MAX_PER_SESSION, window_ms=SCROLL_WINDOW_MS)
+
+    def _scroll_capacity_available(self, timestamp_ms: int) -> bool:
+        return self._scroll_budget.available(timestamp_ms)
+
+    def _on_scroll_recorded(self, timestamp_ms: int) -> None:
+        # Called only after successful wheel injection; never on denial.
+        if not self._scroll_budget.record(timestamp_ms):
+            raise ValueError("scroll_budget_desync")
+
+    def _scroll_limit_reason(self) -> str:
+        return "mapped_scroll_rate_limit"
+
+    def rate_status(self, now_ms: int) -> str:
+        """Safe fixed-format preview status; no user content."""
+        button_wait = self._button_budget.retry_after_ms(now_ms)
+        scroll_wait = self._scroll_budget.retry_after_ms(now_ms)
+        if button_wait:
+            return f"CLICK RATE 12/30s wait {(button_wait + 999)//1000}s"
+        if scroll_wait:
+            return f"SCROLL RATE 100/60s wait {(scroll_wait + 999)//1000}s"
+        return "CLICK/SCROLL RATE OK"
 
     def _enter(self, pose: str, ts: int, palm):
         if not self._release():
@@ -94,9 +126,8 @@ class MappedGestureGate(ThreeGestureGate):
                 min(rule.max_hold_ms, SCROLL_MAX_CONTINUOUS_MS)):
             self._hold_lockout = True
             return "scroll_hold_cap"
-        if self.scrolls >= SCROLL_MAX_PER_SESSION:
-            self._hold_lockout = True
-            return "scroll_session_cap"
+        if not self._scroll_capacity_available(ts):
+            return "mapped_scroll_rate_limit"
         if (self.scroll_last_ms is not None and
                 ts - self.scroll_last_ms < max(85, rule.repeat_ms)):
             return None
@@ -113,6 +144,7 @@ class MappedGestureGate(ThreeGestureGate):
             return "scroll_injection_failed"
         self.scrolls += 1
         self.scroll_last_ms = ts
+        self._on_scroll_recorded(ts)
         return direction
 
     def tick(self, hand, pattern, timestamp_ms: int, *,
@@ -223,7 +255,8 @@ class MappedGestureGate(ThreeGestureGate):
                 if not (due_trigger or due_hold):
                     return self._result("waiting", "mapped_scroll_dwell")
                 direction = self._scroll_once(rule, palm, timestamp_ms)
-                if direction in ("scroll_hold_cap", "scroll_session_cap"):
+                if direction in ("scroll_hold_cap", "scroll_session_cap",
+                                 "mapped_scroll_rate_limit"):
                     return self._result("paused", direction)
                 if direction in ("up", "down", "left", "right"):
                     if due_trigger:
@@ -255,8 +288,8 @@ class MappedGestureGate(ThreeGestureGate):
                     timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS):
                 return self._result("waiting", "mapped_hover_settle")
             side = "left" if rule.action.startswith("left_") else "right"
-            if self.left_clicks + self.right_clicks >= MAX_ACTIONS:
-                return self._result("paused", "mapped_action_cap")
+            if not self._button_budget.available(timestamp_ms):
+                return self._result("paused", "mapped_action_rate_limit")
             cool = max(rule.cooldown_ms, ACTION_COOLDOWN_MS)
             if (self.last_action_ts is not None and
                     timestamp_ms - self.last_action_ts < cool):
@@ -268,6 +301,8 @@ class MappedGestureGate(ThreeGestureGate):
                     return self._halt(result)
                 self._trigger_fired = True
                 self.last_action_ts = timestamp_ms
+                if not self._button_budget.record(timestamp_ms):
+                    return self._halt("button_budget_desync")
                 if side == "left":
                     self.left_clicks += 1
                 else:
@@ -286,6 +321,8 @@ class MappedGestureGate(ThreeGestureGate):
                 self.hold_since = timestamp_ms
                 self.drag_held = side == "left"
                 self.last_action_ts = timestamp_ms
+                if not self._button_budget.record(timestamp_ms):
+                    return self._halt("button_budget_desync")
                 if side == "left":
                     self.left_clicks += 1
                 else:
