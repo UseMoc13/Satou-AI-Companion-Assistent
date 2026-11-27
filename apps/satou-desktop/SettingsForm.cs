@@ -111,6 +111,7 @@ internal sealed class SettingsForm : Form
     private readonly Func<CapriGesturePreferences, string, string>? startGesture;
     private readonly Func<string>? stopGesture;
     private readonly Func<string>? gestureStatus;
+    private readonly Func<string>? gestureInputDiagnostic;
     private readonly Func<string>? diagnoseGestureStartup;
     private readonly Func<string>? diagnoseG15Parity;
     // G16 presentation-only links: reuse the existing Capri ChatPanel and
@@ -351,7 +352,8 @@ internal sealed class SettingsForm : Form
                         Func<bool>? onUnifiedMicAllowed = null,
                         Func<string>? onUnifiedVoiceStatus = null,
                         Func<string>? onDiagnoseGestureStartup = null,
-                        Func<string>? onDiagnoseG15Parity = null)
+                        Func<string>? onDiagnoseG15Parity = null,
+                        Func<string>? onGestureInputDiagnostic = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -386,6 +388,7 @@ internal sealed class SettingsForm : Form
         startGesture = onStartGesture;
         stopGesture = onStopGesture;
         gestureStatus = onGestureStatus;
+        gestureInputDiagnostic = onGestureInputDiagnostic;
         diagnoseGestureStartup = onDiagnoseGestureStartup;
         diagnoseG15Parity = onDiagnoseG15Parity;
         openUnifiedChat = onUnifiedChat;
@@ -4635,6 +4638,11 @@ internal sealed class SettingsForm : Form
 
         var feedback = TextLine("", 62);
         var statusLabel = TextLine("OFF · Kamera tidak aktif", 40, true);
+        // G23.3x: keep the input gate visible independently of the long
+        // FPS/camera metrics and the session status. No actions here.
+        var inputGateLabel = TextLine(
+            "INPUT · Menunggu data pose dan gate", 68, true);
+        inputGateLabel.ForeColor = Foreground;
         statusLabel.ForeColor = Accent;
         panel.Controls.Add(TextLine(
             "Audit setelah STOP: M! = Windows tolak gerak, R! = readback " +
@@ -4721,6 +4729,7 @@ internal sealed class SettingsForm : Form
         actions.Controls.Add(start);
         actions.Controls.Add(stop);
         panel.Controls.Add(actions);
+        panel.Controls.Add(inputGateLabel);
         panel.Controls.Add(statusLabel);
         panel.Controls.Add(feedback);
         var poll = new System.Windows.Forms.Timer { Interval = 450 };
@@ -4728,6 +4737,8 @@ internal sealed class SettingsForm : Form
             if (!page.IsDisposed)
             {
                 statusLabel.Text = gestureStatus?.Invoke() ?? "OFF";
+                inputGateLabel.Text = gestureInputDiagnostic?.Invoke() ??
+                    "INPUT · Diagnostik tidak tersedia";
                 RefreshUnifiedVoice();
             }
         };
