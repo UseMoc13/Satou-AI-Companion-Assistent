@@ -2,21 +2,21 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g17-8-1-qa-stability-checkpoint` (G17.8.1; parent G17.8, working G15 startup preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-1-deadzone-hand-visual` (G19.1 UI foundation; parent G17.8.1, G15 working startup preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
 
-> **LATEST OWNER-REPORTED G17.8 STARTUP WORKING (2026-11-27):** user menyatakan `saya test sudah bisa berjalan gesturnya` setelah checkout G17.8; catat **startup native berhasil menurut owner** meski screenshot terlampir menunjukkan *hasil diagnosis G17.7 lama* `OFF · DIAG G15 timeout | last_stage=opencv_loading`. Bukti terminal terbaru tidak memuat event `CAMERA ON/ACTIVE` ataupun hasil cursor/scroll/F12, jadi **acceptance detail G17 masih PENDING**. G17.8 Windows desktop smoke **691/0 PASS** dan .NET build PASS (CS0649 lama), tetapi Python focused **6 OK/4 ERROR** dan curated offline G17.8 **FAIL**, disebabkan mock global importlib pada **empat tes** (bukan kegagalan runtime). **G17.8.1 hanya memperbaiki tes; Windows rerun 10/692 PENDING.** G18–G25 belum dimulai.
+> **Owner G17.8.1 Windows PASS (2026-11-27):** focused **10/10**, curated gesture **692/692 PASS**, camera OFF/cursor_moves=0/cloud OFF; prior G17.8 WinForms smoke **691/0** and .NET build PASS (CS0649 lama). Owner menyatakan gesture nyata bisa START. Pemilik meminta **tunda pengujian detail scroll/klik/drag sampai pose→action mapping sudah kustom**. G19.1 pertama: deadzone **jempol di telapak** 60–140% (default 100), diagram tangan statis Night City dengan area cyan yang langsung berubah, tetap kamera OFF; **Windows QA G19.1 10/702/697 + UI PENDING**. Bukan deadzone gerak cursor. G18 classifier, mapping G19 penuh, preview kamera, slash & action dispatcher masih planned.
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
 | --- | --- | --- | --- | --- | --- |
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
-| **G17 — Startup corrected; cursor/scroll/Stop acceptance** | Selesai | G17.8 consent-first native preload **working per owner report**; **G17.8.1 fixes four test-only global importlib mock errors**, keeps runtime unchanged | **G17.8 owner Windows:** focused 10 run (**6 OK / 4 ERROR**), curated target 692 **FAIL** due same errors, smoke **691/0 PASS**, .NET build **PASS** (known CS0649). **G17.8.1 targets 10/10 & 692/692, Windows PENDING** | **STARTUP OWNER-REPORTED WORKING; full CAMERA ON/ACTIVE, cursor/scroll/F12 release acceptance NOT YET DOCUMENTED**; screenshot is old G17.7 diagnostic timeout, not proof new G17.8 launch failed | `feature/c16-g17-8-1-qa-stability-checkpoint` / `C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md` |
+| **G17 — Working G15 startup; full input QA deferred** | Selesai | G17.8.1 startup preload + fixed mock tests, no runtime regression | **Owner actual G17.8.1:** 10/10 focused and **692/692 offline PASS**; prior 691/0 desktop smoke + .NET build PASS | **Owner reports real Gesture START working**; scroll/click/drag tests intentionally deferred **until custom mapping**. F12/Stop/release acceptance remains mandatory before G21 release | `feature/c16-g17-8-1-qa-stability-checkpoint` / `C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
-| **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G18; preview ON/OFF, posisi, ukuran, tema |
+| **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | **G19.1 implemented:** adjustable thumb palm deadzone **60–140** (default 100) + real-time **static Night City hand/cyan geometry diagram** in Settings, Python/C# validated bounds and local save; mapping and live camera preview controls **NOT implemented yet** | **G19.1 target:** 10 new focused, **702** offline, **697** desktop smoke, .NET build; **Windows PENDING** | Visual Settings check with camera OFF; no real cursor/scroll/click tests at this phase | `feature/c16-g19-1-deadzone-hand-visual` / `C16_G191_DEADZONE_HAND_VISUAL_QA_20261127.md` |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
 | **G21 — Mouse+scroll action dispatcher** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G17 safety dan G19 mappings |
 | **G22 — Forward/backward** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G21 |
@@ -231,17 +231,31 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 - **G17.8.1 branch:** `feature/c16-g17-8-1-qa-stability-checkpoint`. Changes only `tests/test_c16_g178_prelock_native_import.py` to use dependency injection into `_capri_preload_dependencies(..., importer=...)` for four cases, **preserving production runtime/permissions/UI unchanged**. New focused Windows **10/10**, curated **692/692** are **PENDING**, not claimed PASS.
 - **Safety/status:** Need separate confirmation of slow cursor/scroll (cursor remains still), F12/Stop and no stuck mouse holds before accepting full G17. G18–G25 planned only. See [G17.8.1 owner acceptance and test QA](C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md). **Resume from G17.8.1**.
 
+### 2026-11-27 — G17.8.1 owner tests PASS; owner reorders G17 physical action QA
+
+- **Owner tested** `feature/c16-g17-8-1-qa-stability-checkpoint`: G17.8 focused Python **10/10 PASS**; curated gesture **692/692 PASS**, camera OFF/cursor moves 0/cloud OFF. G17.8.1 four importlib mock fixture errors are thus resolved. Previous owner-run G17.8 desktop smoke **691/0 PASS**, .NET build passed with old CS0649.
+- **Owner requests:** defer detailed *physical* scroll/click/drag tests until custom gesture mapping editor is available. Do **not** remove failsafe test gate; F12, Stop and release remain required before G21 can be accepted.
+- **Owner feedback:** native G17.8 gesture startup previously worked, do not revert the production prelock-native import ordering.
+
+### 2026-11-27 — G19.1 adjustable thumb deadzone with Night City static hand diagram (CODE COMMITTED; WINDOWS PENDING)
+
+- **Branch:** `feature/c16-g19-1-deadzone-hand-visual` from verified G17.8.1.
+- **Implementation:** existing Capri-only local **ThumbDeadzonePercent** extended from 80–120% to **60–140%**, retaining default **100%** and migrated JSON support. Matching Python G15 CLI validation, thumb classification and local camera polygon width updated. No new consent, OS input or camera effect from Save.
+- **Night City UI:** Settings → CAPRI AVATAR → Gesture Control has **HAND VISUALIZER // AREA DEADZONE (KAMERA OFF)** showing a **stylized hand and cyan palm area** whose width/relative span label updates instantly when thumb-zone spinner changes. Static GDI+ schematic only, no live camera; Save applies next approved session. Clarifies this zone suppresses false thumb extension; it is *not* cursor motion deadzone.
+- **Validation targets only:** **10** new Python fake tests, curated **702** offline; **6** new desktop smoke checks for **697** total; .NET build; visual owner acceptance camera OFF. **G19.1 Windows results PENDING.**
+- **Next:** [G19.1 QA](C16_G191_DEADZONE_HAND_VISUAL_QA_20261127.md); after pass, implement G18 extended pose classification and G19 mapping profiles/editor, then test scroll/hold with chosen poses, F12/Stop and safe release.
+
 ## 5. Safe read-only operator commands
 
 ```powershell
 git status --short --branch
 git fetch origin
-git switch --track origin/feature/c16-g17-8-1-qa-stability-checkpoint
+git switch --track origin/feature/c16-g19-1-deadzone-hand-visual
 # If a local tracking branch exists:
-# git switch feature/c16-g17-8-1-qa-stability-checkpoint
+# git switch feature/c16-g19-1-deadzone-hand-visual
 
 # No camera/desktop input:
-python -m unittest discover -s tests -p "test_c16_g178_prelock_native_import.py" -v
+python -m unittest discover -s tests -p "test_c16_g191_deadzone_visual_contract.py" -v
 python -m satou.control.gesture_qa_bundle_g9 --offline
 dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 dotnet build apps/satou-desktop/Satou.Desktop.csproj
