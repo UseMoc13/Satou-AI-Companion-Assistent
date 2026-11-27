@@ -5597,13 +5597,21 @@ try
            g233nMicStart.Contains("tahan = rekam") &&
            g233nMicStart.Contains("lepas = kirim"),
         "G23.3n unified Start popup explicitly discloses the mic pose and recording");
+    // Smoke compiles pure UI policies, not the complete WinForms avatar.
+    // CapriAnswerBox itself belongs to the production desktop assembly.
+    // Verify the compact display contract without an unlinked UI type.
+    var g233nCompactListening = CapriAnswerBubblePolicy.Measure(
+        "Sedang Mendengar...", (_, _) => 20,
+        minWidth: CapriAnswerBubblePolicy.MinWidth,
+        maxWidth: CapriAnswerBubblePolicy.MaxWidth,
+        minHeight: CapriAnswerBubblePolicy.MinHeight,
+        maxHeight: CapriAnswerBubblePolicy.MaxHeight);
     Verify(g202Timed.Contains("OFF") &&
            g202Timed.Contains("tidak ada perekaman") &&
-           typeof(CapriAnswerBox).GetMethod("ApplyGestureListening",
-               System.Reflection.BindingFlags.Instance |
-               System.Reflection.BindingFlags.NonPublic |
-               System.Reflection.BindingFlags.Public) != null,
-        "G23.3n default Mic OFF and compact listening bubble API retained");
+           !g233nCompactListening.Overflow &&
+           g233nCompactListening.Size.Width <=
+               CapriAnswerBubblePolicy.MaxWidth,
+        "G23.3n Mic defaults OFF; listening text fits the compact bubble policy");
     string g202Manual = CapriGestureConsentPolicy.SessionSummary(
         gestureDefaults with { SessionMinutes = 0, PreviewEnabled = false });
     Verify(g202Manual.Contains("Manual") &&
