@@ -399,6 +399,17 @@ def run_g14(*, control, lease, approved: bool = False,
                                 f12=cursor.f12_pressed(),
                                 buttons_held=cursor.buttons_pressed())
                             if ob.state == "stopped":
+                                if (cross_app_enabled and ob.reason in (
+                                        "startup_unstable",
+                                        "manual_pointer_takeover")):
+                                    # A native Settings click/mouse movement
+                                    # BEFORE first camera input arms must not
+                                    # kill the already consented session.
+                                    # Restart stability without issuing OS
+                                    # input. Emergency/invalid positions
+                                    # retain their original fail-closed stop.
+                                    prearm = CursorPrearmStability(bounds)
+                                    continue
                                 reason = ob.reason
                                 break
                             if ob.state == "ready":
@@ -418,6 +429,9 @@ def run_g14(*, control, lease, approved: bool = False,
                                     external_mouse_handoff = True
                                     continue
                                 if cursor.position() != ob.origin:
+                                    if cross_app_enabled:
+                                        prearm = CursorPrearmStability(bounds)
+                                        continue
                                     reason = "manual_pointer_takeover"
                                     break
                                 center_method = getattr(
@@ -435,6 +449,9 @@ def run_g14(*, control, lease, approved: bool = False,
                                     reason = "invalid_screen_center"
                                     break
                                 if cursor.position() != ob.origin:
+                                    if cross_app_enabled:
+                                        prearm = CursorPrearmStability(bounds)
+                                        continue
                                     reason = "manual_pointer_takeover"
                                     break
                                 if stop_requested is not None and stop_requested.is_set():
