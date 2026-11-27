@@ -1,3 +1,15 @@
+## C16-G19.2 — Separate Gesture Mapping menu (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Latest branch:** `feature/c16-g19-2-gesture-mapping-separated-ui` from owner-verified G18.1. [G19.2 QA](C16_G192_GESTURE_MAPPING_SEPARATE_UI_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**New actual G18.1 owner evidence:** G18.1 pose catalog **16/16 PASS**, horizontal deadzone **10/10 PASS**, vertical **11/11 PASS**, G9 selfcheck **4/4 PASS**, curated offline **729/729 PASS** (camera OFF, cursor_moves=0, cloud OFF), desktop smoke **708 checks/0 failures PASS**, .NET 10 build **SUCCESS** with historical `SettingsForm.receiveFacts` CS0649 warning, `Start-Capri-Full.cmd` reached Voice F9-ready. These are tests of the old branch; new G19.2 Windows validation is still pending. Parent G9 stale-count failure is resolved.
+
+**G19.2 implemented:** Capri Night City sidebar has separate **Gesture Control** (speed/sensitivity/smoothing/scroll tuning/deadzone 10–200, diagnosis, typed G15 Start/Stop) and **Gesture Mapping** (three existing G15 hold/scroll toggles, plus 13-pose/20-action **draft-only** editor with timing/cursor enabled fields and separate JSON). Existing G15 toggle storage/runtime/consent unchanged. Gesture Control merges currently saved legacy flags rather than accidentally overwriting them. Future actions are stored in versioned `capri-gesture-mapping-v1.json` but are **never used by the live dispatcher**, never opened camera and never invoked mouse/Mic/keyboard. Protected neutral/open palm always release. C# smoke adds **12** synthetic headless checks.
+
+**G19.2 Windows targets (UNVERIFIED):** offline curated **729**, .NET smoke **720 checks/0 failures**, desktop build PASS. Manual UI acceptance must verify separate sidebar pages, controls saved independently and no OS actions during mapping editing. Test commands and exact user QA: [G19.2 document](C16_G192_GESTURE_MAPPING_SEPARATE_UI_QA_20261127.md). No real G18.1 camera pose calibration, G20 preview/consent popup or G21 custom action dispatcher implemented yet. Preserve local untracked backups; do not clean/reset.
+
+---
+
 ## C16-G18.1 — Extended pose catalog / OK contact / stability (2026-11-27 WIB; OWNER WINDOWS PENDING)
 
 **Latest development branch:** `feature/c16-g18-1-extended-pose-classifier-offline`, based on G19.1.3 (10–200% horizontal/vertical and G9 QA fix). [G18.1 QA](C16_G181_EXTENDED_POSE_CATALOG_QA_20261127.md) · [G19.1.3 QA](C16_G193_EXTENDED_DEADZONE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
