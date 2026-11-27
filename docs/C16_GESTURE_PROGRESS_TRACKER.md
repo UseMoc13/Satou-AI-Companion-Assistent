@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-1-2-vertical-deadzone` (G19.1.2 width+height; parent G19.1.1 owner WinForms build PASS; G17.8 working startup preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-1-3-extended-deadzone-10-200-qa` (G19.1.3 10–200 both axes + G9 QA contract; parent G19.1.2, G17.8 startup preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -11,6 +11,8 @@
 
 > **Latest owner G19.1.1 Windows result (2026-11-27):** desktop smoke **698 checks / 0 failures PASS**, .NET desktop build **SUCCESS** with one pre-existing CS0649 warning. Capri Full reached voice ready and camera remained OFF. Owner reports custom deadzone working. These are not new Python 10/702 results nor vertical deadzone acceptance. **G19.1.2** has now added independent 60–140% vertical sizing (default 100), local JSON compatibility, Night City height preview and Python classifier wiring. **Target, Windows PENDING:** 11 new focused Python, 713 curated offline, 706 smoke, .NET build and camera-OFF visual check. See [G19.1.2 QA](C16_G192_VERTICAL_DEADZONE_QA_20261127.md).
 
+> **New G19.1.2 owner Windows evidence:** focused 11/11 + legacy 10/10 Python PASS, desktop smoke 706/0 PASS, .NET build SUCCESS (old CS0649), launcher F9-ready. Owner reports custom deadzone works. **Full G9 offline FAILED**, specifically meta `test_counts_are_fixed_and_consistent` hardcoded old 702 instead of new 713, not a device failure. **G19.1.3** repairs this mismatch, extends width/height to 10–200% and adds 2 smoke checks (target 708). **Windows QA PENDING**. [G19.1.3 QA](C16_G193_EXTENDED_DEADZONE_QA_20261127.md).
+
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
 | Milestone | Perencanaan | Implementasi | Offline / build | Uji nyata / penerimaan owner | Lanjut dari |
@@ -18,7 +20,7 @@
 | **G16 — Capri Full Voice/Chat/Gesture Settings** | Selesai | Selesai | **5/5** kontrak, **617/617** gesture offline, **653/653** desktop smoke, .NET build sukses (warning lama CS0649) | Mic F9 → Whisper → AI → Supertonic **1 sesi berhasil**; gesture camera/cursor bersamaan voice **belum teruji** | `feature/c16-g16-capri-unified-voice-chat-gesture` |
 | **G17 — Working G15 startup; full input QA deferred** | Selesai | G17.8.1 startup preload + fixed mock tests, no runtime regression | **Owner actual G17.8.1:** 10/10 focused and **692/692 offline PASS**; prior 691/0 desktop smoke + .NET build PASS | **Owner reports real Gesture START working**; scroll/click/drag tests intentionally deferred **until custom mapping**. F12/Stop/release acceptance remains mandatory before G21 release | `feature/c16-g17-8-1-qa-stability-checkpoint` / `C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md` |
 | **G18 — Extended pose recognizer** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah gate G17 |
-| **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | G19.1 width 60–140% + Night City hand visual; G19.1.1 WFO1000 fix; **G19.1.2 independent vertical height 60–140% IMPLEMENTED**; complete mapping/live themed preview NOT implemented | G19.1 focused **10/10**, offline **702/702** owner PASS; **G19.1.1 Windows 698/0 smoke + build PASS** (CS0649 old); **G19.1.2 targets 11/713/706/build PENDING** | Owner reports custom width working; vertical Settings visual / persistence acceptance PENDING. Native scroll/click/drag deferred until mapping | `feature/c16-g19-1-2-vertical-deadzone` / `C16_G192_VERTICAL_DEADZONE_QA_20261127.md` |
+| **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | G19.1 static Night City thumb zone, G19.1.1 WFO1000 fix, **G19.1.2 independent vertical** owner reported working; **G19.1.3 10–200 + QA fix committed**. Full pose mapping/themed camera preview pending | G19.1.2 focused **11/11 + 10/10 PASS**, WinForms **706/0 smoke + build PASS**, **G9 meta failed due stale hardcoded 702**; G19.1.3 Windows targets **713 curated + 708 smoke/build pending** | Native scroll/click/drag acceptance deferred until mapping. Static vertical visual owner reports working | `feature/c16-g19-1-3-extended-deadzone-10-200-qa` / `C16_G193_EXTENDED_DEADZONE_QA_20261127.md` |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
 | **G21 — Mouse+scroll action dispatcher** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G17 safety dan G19 mappings |
 | **G22 — Forward/backward** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G21 |
@@ -69,6 +71,16 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.1.2 actual Windows result and G19.1.3 extension
+
+- **Parent owner G19.1.2 verified:** focused 11/11, old 10/10, .NET smoke 706/0, desktop build PASS (CS0649 old), `Start-Capri-Full.cmd` F9-ready. User confirms deadzone working; no detailed native gesture/scroll/Stop acceptance in attached log.
+- **Parent offline bundle actual FAIL:** `test_c16_g9_offline_qa_bundle.py` had 4 collected tests but one failure `test_counts_are_fixed_and_consistent` (hardcoded 702 vs new 713). Runner ended before finishing the full curated suite; cannot claim 713/713.
+- **Current branch:** `feature/c16-g19-1-3-extended-deadzone-10-200-qa` from G19.1.2. Both thumb/palm axes extended to 10–200%, still default 100/100, legacy JSON/G15 stable. Adjust G9 meta + G15/G19 old boundary assertions, add two C# headless checks. New Windows target 713/713 curated, 708/0 smoke and .NET build **PENDING**.
+- **Preservation:** camera OFF without new consent, G17.8 import startup, F12/STOP lease/lock, cursor input defaults, Capri Voice/Chat, privacy and local untracked owner files unchanged.
+- **Next:** [G19.1.3 QA](C16_G193_EXTENDED_DEADZONE_QA_20261127.md), then G18 synthetic-only pose recognition milestone. Do not enable new actions or mark G19 complete.
+
+
 
 ### 2026-11-27 — G19.1.1 owner Windows build accepted, G19.1.2 vertical dimension committed
 
