@@ -102,6 +102,22 @@ class G193cMappedRuntimeQuotaTests(unittest.TestCase):
         self.assertEqual(self.cursor.left_clicks, MAX_ACTIONS + 1)
         self.assertFalse(self.gate.finished)
 
+    def test_rate_refill_does_not_autoclick_while_action_pose_held(self):
+        self._fill_click_window()
+        self.assertEqual(
+            self._trigger(MAX_ACTIONS * 1_700).reason,
+            "mapped_action_rate_limit")
+        self.assertFalse(self.gate.pose_authorized)
+        # Stream remains continuous across expiry. Even once oldest
+        # click leaves the 30s window, staying in Shaka never re-arms.
+        last = None
+        for ts in range(21_550, 32_051, 500):
+            last = self._step("shaka", ts)
+        self.assertEqual(last.reason, "mapped_requires_neutral")
+        self.assertEqual(self.cursor.left_clicks, MAX_ACTIONS)
+        self.assertTrue(self.gate._button_budget.available(32_050))
+        self.assertFalse(self.gate.finished)
+
     def test_cursor_pose_remains_available_during_button_rate_limit(self):
         self._fill_click_window()
         self.assertEqual(
