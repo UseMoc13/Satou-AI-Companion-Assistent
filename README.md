@@ -5,6 +5,24 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.2.2 — Perbaikan dropdown Gesture Mapping (WINDOWS UI QA PENDING)
+
+**Branch:** `feature/c16-g19-2-2-mapping-dropdown-popover-fix`. Owner G19.2.1 sudah menguji **729/729 Python offline**, **720/0 desktop smoke** dan desktop build SUCCESS (CS0649 lama). Screenshot menemukan dropdown pose/aksi tertutup baris Settings dan terlihat di luar sisi bawah jendela.
+
+G19.2.2 khusus mengganti dropdown **Pilih pose** dan **Aksi untuk pose** menjadi popup Night City `ToolStripDropDown` + daftar yang bisa di-scroll, tampil sebagai popup di atas Settings dan diposisikan relatif pada area monitor (dibuka ke atas jika tidak cukup ruang di bawah). Dropdown pengaturan lainnya tidak berubah; mapping draft tetap tidak mengontrol Windows/Mic. Tambahan **6** regression smoke geometri, sehingga target G19.2.2 **726 checks / 0 failures**, Python **729/729**, desktop build PASS; verifikasi Windows UI native masih diperlukan.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-2-2-mapping-dropdown-popover-fix
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+.\Start-Capri-Full.cmd
+```
+
+Cek dropdown pada scroll posisi atas/tengah/bawah, klik, keyboard Enter/Escape dan monitor kedua; pastikan muncul **di depan** seluruh baris Settings. [G19.2.2 QA](docs/C16_G1922_MAPPING_DROPDOWN_POPOVER_FIX_QA_20261127.md).
+
 ## Capri G19.2.1 — Desktop smoke missing compile-link fix (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-2-1-smoke-mapping-source-link-fix`. G19.2 owner confirmed **729/729** Python gesture offline PASS and desktop main build SUCCESS (old CS0649), but the new smoke runner **FAILED TO COMPILE** with `CS0103/CS0246` for `CapriGestureMappingPreferences`; prior **720/0 is only a target, not a PASS**. G19.2.1 fixes missing explicit `Compile Include` for the new mapping C# file in `apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`, preserving all gesture behavior.
