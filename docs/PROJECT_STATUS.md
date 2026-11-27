@@ -1,3 +1,13 @@
+## C16-G19.2.1 — Perbaikan smoke CS0103/CS0246 missing mapping source (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-2-1-smoke-mapping-source-link-fix`, parent G19.2. [QA/handoff](C16_G1921_SMOKE_MAPPING_LINK_FIX_QA_20261127.md) · [G19.2 UI QA](C16_G192_GESTURE_MAPPING_SEPARATE_UI_QA_20261127.md).
+
+**Owner G19.2 Windows log verified:** Python full curated gesture **729/729 PASS** (camera OFF, cursor_moves 0, cloud OFF). `dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj` **COMPILE FAILED** with CS0103/CS0246 for `CapriGestureMappingPreferences` at `Program.cs` around 4312–4380; **720 smoke checks were not run**. Separately, `dotnet build apps/satou-desktop/Satou.Desktop.csproj` **SUCCESS** with previously seen `SettingsForm.receiveFacts` CS0649 warning. This is missing smoke-only explicit source linkage, not evidence of failing new pose recognition or G15 camera/input.
+
+**G19.2.1 committed patch:** add `../satou-desktop/CapriGestureMappingPreferences.cs` explicit compile `Include` in `apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj`. No runtime/gesture/UI changes. **Windows retest pending**; targets Python 729/729, smoke 720/0, main desktop build success. Preserve local untracked files and existing G15 consent/Stop/F12. Next check both Gesture Control and Gesture Mapping pages with camera OFF.
+
+---
+
 ## C16-G19.2 — Separate Gesture Mapping menu (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Latest branch:** `feature/c16-g19-2-gesture-mapping-separated-ui` from owner-verified G18.1. [G19.2 QA](C16_G192_GESTURE_MAPPING_SEPARATE_UI_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
