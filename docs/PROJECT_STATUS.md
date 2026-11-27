@@ -1,3 +1,15 @@
+## C16-G22.2 — Rate Limit Bisa Diatur (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active branch:** `feature/c16-g22-2-responsive-gesture-rate-clarity`, based on previous G22.1 (Windows QA pending). **Before-code backup commit** `94901410773051e6a42271931cbb54d1c1969c2c` and [backup documentation](C16_G222_PREUPDATE_RATE_LIMIT_BACKUP_20261127.md); [full QA and implementation](C16_G222_CONFIGURABLE_RATE_LIMITS_QA_20261127.md).
+
+**User report:** every gesture switch appeared rate-limited. Root causes are distinct: (a) G22.1 quota was fixed **12 click/nav actions/rolling 30s** independently of configurable per-pose 20ms Cooldown; (b) quota was checked again on frames of an already-triggered one-shot gesture (false rate-limit status); (c) direct action→action switch still needs deliberate 150ms Open Palm rearm (not a rate limit). G22.2 checks quota only at a NEW real click/nav/hold dispatch and shows `DONE · OPEN PALM`, `READY`, `requires_neutral`, or genuine `RATE wait Ns` distinctly. Historical no-pose CLI diagnostics preserved.
+
+**New Capri Settings → Gesture Control** has four independently selectable safe rate controls: **Click/navigation count 6/12(default)/20/30 per period 5/10(default)/15/30 seconds**, **Drag 2/4(default)/6 starts per 30s**, **Scroll 50/100(default)/150 events per 60s**. No unlimited option. Saved local JSON migrates older missing fields in memory, retains prior other settings and is never overwritten unless explicit Save. Exact 18-position Python tuning grammar and optional 20-position mapping suffix validated. Settings apply only after saving and fresh `Mulai Gesture` consent; camera remains OFF when changing Settings. Drag also consumes the shared button budget. F12, STOP, physical takeover, 150ms Open Palm rearm, 20ms min Trigger/Hold/Cooldown, max Hold, G22.1 browser/Explorer foreground guard, and 17-pose catalogue unchanged.
+
+**G22.2 QA TARGETS, NOT PASS:** focused new **19/19**, G22.1 focused **41/41**, Python curated G9 **975/975** (prior 956+19), C# desktop smoke **842/0** (prior 834+8), .NET build SUCCESS and native behavior. **Last owner-verified milestone remains G21.5 (18/18, 915/915, 824/0, desktop .NET build SUCCESS, F9 ready).** G22.1 and G22.2 Windows tests still unverified; do not start G23.
+
+---
+
 ## C16-G22.1 — Scoped mouse XBUTTON Forward/Backward (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Implementation branch:** `feature/c16-g22-1-bounded-foreground-navigation`. **Backup BEFORE new source edits:** `5463b92e2102c30eb0372a92c107d442ade4a4ea`, [G22.1 baseline](C16_G221_PREUPDATE_BASELINE_BACKUP_20261127.md). Full [G22.1 QA, code audit and native safety checklist](C16_G221_BOUNDED_FOREGROUND_NAVIGATION_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
