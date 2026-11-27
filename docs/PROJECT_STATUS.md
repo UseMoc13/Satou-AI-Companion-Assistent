@@ -1,3 +1,17 @@
+## C16-G19.3c — Recoverable mapped click/scroll rate limits (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current branch:** `feature/c16-g19-3c-recoverable-action-rate-limits` (parent G19.3b). [G19.3c QA](C16_G193C_RECOVERABLE_ACTION_RATE_LIMITS_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G19.3b verified Windows:** desktop .NET build SUCCESS with only historic `SettingsForm.receiveFacts` CS0649 warning, smoke **758 checks/0 failures PASS**, curated Python offline **756/756 PASS**, Capri Voice F9-ready. **Owner's new real-camera finding:** after several minutes of use, gestures stop triggering but cursor still moves.
+
+**Confirmed software cause candidate:** G19.3b mapped `tick` enforced permanent cumulative `left_clicks + right_clicks >= MAX_ACTIONS (12)` and `scrolls >= SCROLL_MAX_PER_SESSION (100)` without resetting/refilling, while cursor movement remained available. User's actual preview reason/counters were NOT provided, so the code-level cap is confirmed but its responsibility for the particular run remains **not conclusively proven**.
+
+**G19.3c fix:** mapped input only now uses **12 button actions per rolling 30s** and **100 scroll commands per rolling 60s**, both replenishing automatically without restarting a still-approved session; count only successful injections, preserve lifetime counters separately. Rate-limited preview reports `mapped_action_rate_limit`, `mapped_scroll_rate_limit`, `CLICK RATE ... wait Ns` / `SCROLL RATE ... wait Ns`, and an open-palm rearm hint. Legacy G14/G15 100-scroll cumulative behavior retained via default hooks; G19 mapped gate overrides those hooks. **Still enforced:** 10min hard session stop, 15s max Hold, 15s continuous scroll burst, 1.4s minimum action cooldown, mandatory neutral/open-palm rearm, manual consent, physical takeover, no-hand release and F12/STOP.
+
+**New automated tests:** 13 pure/fake tests in `test_c16_g193c_recoverable_rate_limits.py`, curated G9 target **769/769** (756+13), .NET smoke target remains **758/0**, build target SUCCESS; **G19.3c tests and real gesture acceptance PENDING Windows**. [Exact commands and manual acceptance](C16_G193C_RECOVERABLE_ACTION_RATE_LIMITS_QA_20261127.md). Do not clear logs/configs or any local untracked backups.
+
+---
+
 ## C16-G19.3b — Satu Gesture Mapping aktif, tanpa draft/opt-in ganda (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Current branch:** `feature/c16-g19-3b-single-active-mapping-no-draft` (parent G19.3a). [QA/handoff](C16_G193B_SINGLE_ACTIVE_MAPPING_NO_DRAFT_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
