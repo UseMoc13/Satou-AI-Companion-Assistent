@@ -291,6 +291,30 @@ class G193FakeInputGateTests(unittest.TestCase):
             self.step("peace", 800)
         self.assertFalse(self.cursor.right_held)
 
+    def test_approved_fake_g14_runtime_actually_selects_mapping_gate(self):
+        # Prove the real run_g14 construction path uses the mapped gate,
+        # not merely that an isolated class works. MediaPipe/OpenCV/cursor
+        # are ALL the existing synthetic mock devices.
+        import test_c16_g14_three_gesture_desktop as fake
+        from test_c16_gesture_g6_3b_camera_cursor_bridge import Monotonic
+        fixture = fake.G14MockRuntimeTests()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        with patch(
+            "satou.control.gesture_runtime_g14.MappedGestureGate",
+            wraps=MappedGestureGate
+        ) as constructor, redirect_stdout(io.StringIO()):
+            result = run_g14(
+                control=fixture.owner, lease=fixture.lease,
+                approved=True, speed="balanced",
+                tuning=GestureTuning(), mapping=profile(),
+                model_path=fixture.model, cv2_module=fixture.cv,
+                mp_module=fixture.mp, cursor_factory=lambda: fixture.cursor,
+                clock=Monotonic())
+        self.assertEqual(constructor.call_count, 1)
+        self.assertNotEqual(result.reason, "session_runtime_failed")
+        self.assertTrue(fixture.cv.capture.released)
+
     def test_unapproved_run_g14_never_starts_device(self):
         self.assertEqual(run_g14(
             control=self.owner, lease=self.lease, approved=False,
