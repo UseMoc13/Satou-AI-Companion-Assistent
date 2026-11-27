@@ -9,6 +9,12 @@ from dataclasses import dataclass
 
 # Fixed local-only anchors (MediaPipe hand landmark indices).
 CURSOR_LANDMARKS = (8, 6, 5, 9)
+# G22.3: only known exact single-finger poses may be selected as an
+# additional rearm. Open palm ALWAYS retains its protected release role.
+NEUTRAL_REARM_POSES = (
+    "cursor_move", "open_palm", "index_only", "thumb_only",
+    "middle_only", "ring_only", "pinky_only",
+)
 
 SMOOTH_PRESETS = {
     "smooth": (0.23, 0.66),
@@ -44,6 +50,8 @@ class GestureTuning:
     button_action_limit: int = 12
     drag_action_limit: int = 4
     scroll_action_limit: int = 100
+    # "cursor_move" keeps the existing all-cursor-pose rearm contract.
+    neutral_rearm_pose: str = "cursor_move"
 
     def __post_init__(self):
         if (type(self.speed) is not str or
@@ -73,6 +81,8 @@ class GestureTuning:
                 self.drag_action_limit not in (2, 4, 6) or
                 type(self.scroll_action_limit) is not int or
                 self.scroll_action_limit not in (50, 100, 150) or
+                type(self.neutral_rearm_pose) is not str or
+                self.neutral_rearm_pose not in NEUTRAL_REARM_POSES or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
@@ -88,7 +98,7 @@ class GestureTuning:
 
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
-    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14, 15, 18) or
+    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14, 15, 18, 19) or
             args[0] not in ("--capri-gesture-g15", "--capri-gesture-g20")):
         return None
     try:
@@ -119,13 +129,15 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
                 else -1) if len(args) >= 15 else 30,
             button_action_limit=(
                 int(args[15]) if args[15].isascii() and args[15].isdigit()
-                else -1) if len(args) == 18 else 12,
+                else -1) if len(args) >= 18 else 12,
             drag_action_limit=(
                 int(args[16]) if args[16].isascii() and args[16].isdigit()
-                else -1) if len(args) == 18 else 4,
+                else -1) if len(args) >= 18 else 4,
             scroll_action_limit=(
                 int(args[17]) if args[17].isascii() and args[17].isdigit()
-                else -1) if len(args) == 18 else 100,
+                else -1) if len(args) >= 18 else 100,
+            neutral_rearm_pose=args[18] if len(args) == 19
+                else "cursor_move",
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
