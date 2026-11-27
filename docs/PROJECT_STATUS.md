@@ -1,3 +1,15 @@
+## C16-G17.8 — Real G15 consent-first native library preload (2026-11-27 WIB; CODE COMMITTED / WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-8-prelock-native-import` based on G17.7, preserving G16 Night City Voice, Mic, Chat/All Chat, manual gesture G15 consent and F12. [Owner G17.8 QA](C16_G178_PRELOCK_NATIVE_IMPORT_FIX_QA_20261127.md) · [living tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**LATEST ACTUAL OWNER G17.7 WINDOWS EVIDENCE:** focused Python **8/8 PASS**, curated gesture offline **682/682 PASS** (camera OFF/cursor moves 0/cloud OFF), desktop smoke **686 checks/0 failures PASS**, .NET build PASS (preexisting CS0649 only). The actual Capri Night City **DIAGNOSA G15 · LOCK/STOP · TANPA KAMERA** screenshot returned **`OFF · DIAG G15 timeout | last_stage=opencv_loading | env_flags=00000000 | camera=OFF`** after 60s. The G17.6 managed no-camera doctor **without STOP reader + input lock + unfiltered stdout** had returned `ready; last_stage=landmarker_closed`. These three additional conditions were enabled together by G17.7, so individual causality is not yet proven. **Actual camera gesture is still BLOCKED**, no G17 native acceptance/checkpoint.
+
+**G17.8 implementation (NOT owner-run):** fix the real G15 runtime import ordering. **Only after exact per-session manual consent** is accepted, pre-import `cv2` then `mediapipe` on the main thread **before** starting the STOP listener or acquiring the cooperative desktop-input lock; suppress third-party Python stdout/stderr during each native import, but retain exact Night City progress stages. Then start the original STOP listener and give any already-queued STOP 50ms before lock. Pass preloaded cv2/mp objects into `run_g14` and retain original model/camera/F12/button-release/scroll safety checks. Wrong consent/native exception fail closed with camera OFF; no forced termination of the real gesture process. The legacy G14 CLI remains distinct.
+
+**G17.8 test targets only:** new **10** fake-only regression tests, curated **692/692**, desktop smoke **691**, .NET build. Existing G15/G17.2 mocked CLI tests updated to keep the fake GUI stdin pipe open; STOP queued during import has its own G17.8 regression. All **G17.8 Windows validation PENDING**. If offline passes, try only **one** manually consented native camera session with holds OFF, F12/Stop ready; record actual `CAMERA ON`, `ACTIVE`, cursor/scroll and full release before accepting G17. G18–G25 feature mappings/night-city camera-preview and `Mulai Gesture` consent remain roadmap-only; Groq-vs-gemma3 launcher mismatch remains separate.
+
+---
+
 ## C16-G17.7 — Actual managed Capri doctor PASS; G15 STOP/lock parity next (2026-11-27 WIB)
 
 **Current branch:** `feature/c16-g17-7-g15-lock-thread-isolation` based on G17.6, retaining G16 Night City/voice/chat/mic/G15 permission/F12. [QA G17.7](C16_G177_G15_LOCK_STOP_PARITY_QA_20261127.md); [living tracker](C16_GESTURE_PROGRESS_TRACKER.md).
