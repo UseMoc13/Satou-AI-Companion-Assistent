@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-2-4-1-smoke-resumedpacket-cs0165-fix` (G19.2.4.1 fixes smoke compile error; G19.2.4 avatar/Settings lifecycle audit pending native acceptance; G17.8 preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-2-4-2-popup-disposal-race-fix` (G19.2.4.2 fixes proven native mapping popup ObjectDisposedException; G19.2.4.1 build and smoke owner PASS; G17.8 preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -26,6 +26,8 @@
 > **Owner G19.2.3 observed Windows:** .NET main desktop build SUCCESS (WFO1000 fixed, old CS0649 warning), desktop smoke **726/0 PASS**, gesture Python curated **729/729 PASS**, Voice F9-ready twice. **New owner-visible defect:** avatar/Settings vanishes after some time editing Gesture Mapping although terminal voice continues. Exact cause unknown without desktop log/PID; code audit confirms malformed JSON display event could previously exit feed then `Close()` main avatar silently. **G19.2.4** bounds/rejects per-packet errors, logs local lifecycle (no content), detects GUI exit 0, disposes owned mapping popups; added 4 smoke cases (**730 target**) with Python 729 target and .NET build still pending. [QA](C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md).
 
 > **G19.2.4.1 hotfix (2026-11-27; owner Windows retest pending):** owner G19.2.4: main desktop build SUCCESS (old CS0649), Python curated **729/729 PASS**, Voice F9-ready. **Smoke FAILED TO COMPILE**, `Program.cs(4325,5) CS0165 resumedPacket`: out variable inside short-circuited `&&` may never be assigned. Branch `feature/c16-g19-2-4-1-smoke-resumedpacket-cs0165-fix` evaluates both parser calls separately and keeps the same four tests, so smoke target remains **730/0 UNVERIFIED**. No production runtime changes; avatar disappearance diagnosis still pending long-session Windows reproduction. [G19.2.4 QA](C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md).
+
+> **Owner G19.2.4.1 verified Windows:** Python curated **729/729 PASS**, desktop smoke **730/0 PASS**, main desktop build **SUCCESS** (old CS0649), Voice F9-ready. **Owner screenshot and local log confirm UI ObjectDisposedException:** native `System.Windows.Forms.ToolStripDropDown` disposed while WinForms `ToolStripManager.ModalMenuFilter` still handles it; second stack in `SettingsForm.CapriMappingPopupChoice.CommitSelected` on mouse up. **G19.2.4.2** defers popup Close/Dispose to next UI message, adds per-popup close gate (+4 pure smoke checks), expected **734/0**; native 20× choice/ESC/outside/Settings-close test still PENDING. [QA](C16_G19242_MAPPING_POPUP_DISPOSAL_RACE_QA_20261127.md).
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -85,6 +87,16 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.2.4.2 Mapping ToolStripDropDown disposed race confirmed
+
+- **Owner on G19.2.4.1:** Python **729/729**, smoke **730/0**, .NET build SUCCESS (old CS0649), Voice F9 ready. Reproducible **WinForms UI exception** in screenshot when choosing Gesture Mapping. Local `desktop-errors.log` specifically shows `System.ObjectDisposedException` on `ToolStripDropDown`: native `ToolStripManager.ModalMenuFilter.CloseActiveDropDown` + `SettingsForm.CapriMappingPopupChoice.CommitSelected` in `ListBox.WmMouseUp`. The earlier lifecycle EOF/UserClosing markers are not evidence of the popup failure cause.
+- **Confirmed source root:** `popup.Close` occurred synchronously in mouse callback while `popup.Closed` disposed the native dropdown immediately; native message filter could still access it, causing the exception.
+- **Branch fix:** `feature/c16-g19-2-4-2-popup-disposal-race-fix` from G19.2.4.1. Deferred native Close and Dispose through captured WinForms `SynchronizationContext.Post` (after input message); per-popup close gate prevents double close. Click, Enter, ESC, click outside, Settings dispose paths protected. No new OS action, voice, camera, mapping persistence, G15 consent/F12 change.
+- **G19.2.4.2 tests:** +4 pure C# smoke gate checks so **734/0 TARGET**, Python **729/729 TARGET**, desktop build PASS TARGET; none owner-tested yet. Manual 20+ open/select/close cycles, keyboard, scroll, Settings close/reopen and 5–10 min runtime crucial. [QA](C16_G19242_MAPPING_POPUP_DISPOSAL_RACE_QA_20261127.md).
+- Preserve all user untracked files/backups; inspect only log timestamps if exception returns, do not clear existing logs.
+
+
 
 ### 2026-11-27 — G19.2.4 avatar disappears during Settings / GUI lifecycle audit
 
