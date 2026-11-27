@@ -83,7 +83,7 @@ class G15SettingsValidationTests(unittest.TestCase):
         for args in (
             params(sense="300"), params(sense="-1"),
             params(scroll_sense="0"), params(units="999"),
-            params(thumb="180"), params(sense="abc"),
+            params(thumb="201"), params(sense="abc"),
         ):
             with self.subTest(args=args):
                 self.assertIsNone(parse_capri_args(args))
@@ -100,7 +100,7 @@ class G15SettingsValidationTests(unittest.TestCase):
         for setting in (
             dict(sensitivity=True), dict(sensitivity=151),
             dict(scroll_sensitivity=69), dict(scroll_units=241),
-            dict(thumb_deadzone_percent=59),
+            dict(thumb_deadzone_percent=9),
             dict(left_enabled=1), dict(right_enabled="true"),
             dict(scroll_enabled=1), dict(smoothing="freeform"),
         ):
