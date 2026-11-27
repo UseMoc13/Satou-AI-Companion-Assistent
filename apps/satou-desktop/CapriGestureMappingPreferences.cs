@@ -1,0 +1,199 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+
+namespace Satou.Desktop;
+
+// G19.2: DRAFT pose-to-action profile only. NEVER fed to G15/G17 input engine,
+// camera, Mic, keyboard, cloud or a tool-authorization path. Existing G15
+// hold/scroll toggles remain in CapriGesturePreferences for compatibility.
+internal sealed record CapriGesturePoseMapping(
+    string PoseId,
+    string ActionId = "none",
+    bool Enabled = false,
+    int TriggerMs = 300,
+    int HoldStartMs = 400,
+    int MaxHoldMs = 3000,
+    int CooldownMs = 500,
+    int RepeatMs = 350,
+    bool MoveCursor = false)
+{
+    internal bool Valid =>
+        PoseId != null && ActionId != null &&
+        CapriGestureMappingPreferences.PoseIds.Contains(PoseId,
+            StringComparer.Ordinal) &&
+        CapriGestureMappingPreferences.ActionIds.Contains(ActionId,
+            StringComparer.Ordinal) &&
+        TriggerMs is >= 150 and <= 1500 &&
+        HoldStartMs is >= 150 and <= 1500 &&
+        MaxHoldMs is >= 500 and <= 15000 &&
+        CooldownMs is >= 200 and <= 2000 &&
+        RepeatMs is >= 150 and <= 2000 &&
+        // Neutral and open palm are protected release states; they can
+        // NEVER be user-mapped to Windows or voice actions.
+        (PoseId is not ("neutral_none" or "open_palm") ||
+         (ActionId == "pause_release" && Enabled && !MoveCursor)) &&
+        (PoseId != "cursor_only" ||
+         ActionId is ("none" or "cursor_move" or "pause_release"));
+}
+
+internal sealed record CapriGestureMappingPreferences(
+    int SchemaVersion,
+    List<CapriGesturePoseMapping> Poses)
+{
+    internal const bool RuntimeDispatcherEnabled = false;
+    internal const int CurrentVersion = 1;
+
+    internal static readonly string[] PoseIds = {
+        "neutral_none", "open_palm", "fist", "thumb_index",
+        "peace", "index_only", "thumb_only", "ring_only",
+        "shaka", "ok", "horns", "ily", "cursor_only"
+    };
+
+    internal static readonly string[] PoseNames = {
+        "Tidak terdeteksi · lepas", "Telapak terbuka · lepas",
+        "Kepalan", "Jempol + telunjuk", "Peace",
+        "Telunjuk", "Jempol", "Jari manis",
+        "Shaka", "OK", "Horns", "I Love You", "Cursor saja"
+    };
+
+    internal static readonly string[] ActionIds = {
+        "none", "cursor_move", "pause_release",
+        "left_click", "right_click", "left_hold", "right_hold",
+        "drag", "scroll_universal", "scroll_up", "scroll_down",
+        "middle_click", "forward", "backward", "capri_mic_hold",
+        "keyboard_slot_1", "keyboard_slot_2", "keyboard_slot_3",
+        "keyboard_slot_4", "keyboard_slot_5"
+    };
+
+    internal static readonly string[] ActionNames = {
+        "Tidak ada aksi", "Cursor saja", "Berhenti / release",
+        "Klik kiri", "Klik kanan", "Tahan klik kiri", "Tahan klik kanan",
+        "Drag kiri", "Scroll 4 arah", "Scroll ke atas", "Scroll ke bawah",
+        "Klik tengah", "Forward", "Backward", "Tahan mic Capri",
+        "Keyboard slot 1", "Keyboard slot 2", "Keyboard slot 3",
+        "Keyboard slot 4", "Keyboard slot 5"
+    };
+
+    internal static CapriGestureMappingPreferences Default =>
+        new(CurrentVersion, PoseIds.Select(id => id switch {
+            "neutral_none" or "open_palm" =>
+                new CapriGesturePoseMapping(id, "pause_release", Enabled: true),
+            "fist" => new CapriGesturePoseMapping(
+                id, "scroll_universal", Enabled: true),
+            "index_only" or "thumb_only" or "cursor_only" =>
+                new CapriGesturePoseMapping(id, "cursor_move",
+                    Enabled: true, MoveCursor: true),
+            _ => new CapriGesturePoseMapping(id)
+        }).ToList());
+
+    internal bool Valid
+    {
+        get
+        {
+            if (SchemaVersion != CurrentVersion || Poses is null ||
+                Poses.Count != PoseIds.Length ||
+                Poses.Any(p => p is null || !p.Valid))
+                return false;
+            var names = new HashSet<string>(Poses.Select(p => p.PoseId),
+                StringComparer.Ordinal);
+            return names.Count == PoseIds.Length &&
+                   PoseIds.All(names.Contains);
+        }
+    }
+
+    internal static string PathFor(string root) =>
+        Path.Combine(root, "workspace", "avatar",
+                     "capri-gesture-mapping-v1.json");
+
+    private static bool SafeLocation(string root, string path)
+    {
+        foreach (string candidate in new[] {
+            root, Path.Combine(root, "workspace"),
+            Path.Combine(root, "workspace", "avatar"), path
+        })
+        {
+            if ((File.Exists(candidate) || Directory.Exists(candidate)) &&
+                (File.GetAttributes(candidate) & FileAttributes.ReparsePoint) != 0)
+                return false;
+        }
+        return true;
+    }
+
+    private static bool NoDuplicateKeys(JsonElement element)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var item in element.EnumerateObject())
+                if (!seen.Add(item.Name) || !NoDuplicateKeys(item.Value))
+                    return false;
+        }
+        else if (element.ValueKind == JsonValueKind.Array)
+            foreach (var item in element.EnumerateArray())
+                if (!NoDuplicateKeys(item)) return false;
+        return true;
+    }
+
+    internal static CapriGestureMappingPreferences Load(string? root)
+    {
+        if (string.IsNullOrWhiteSpace(root)) return Default;
+        try
+        {
+            string path = PathFor(root);
+            if (!SafeLocation(root, path) || !File.Exists(path) ||
+                new FileInfo(path).Length > 16384)
+                return Default;
+            string raw = File.ReadAllText(path);
+            using var doc = JsonDocument.Parse(raw,
+                new JsonDocumentOptions { MaxDepth = 8 });
+            if (doc.RootElement.ValueKind != JsonValueKind.Object ||
+                !NoDuplicateKeys(doc.RootElement))
+                return Default;
+            var value = JsonSerializer.Deserialize<CapriGestureMappingPreferences>(
+                raw);
+            return value?.Valid == true ? value : Default;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
+                                   or JsonException or ArgumentException
+                                   or NotSupportedException)
+        {
+            return Default;
+        }
+    }
+
+    internal static bool Save(string? root, CapriGestureMappingPreferences value)
+    {
+        if (string.IsNullOrWhiteSpace(root) || value is null || !value.Valid)
+            return false;
+        string? tmp = null;
+        try
+        {
+            string directory = Path.Combine(root, "workspace", "avatar");
+            string path = PathFor(root);
+            if (!SafeLocation(root, path)) return false;
+            Directory.CreateDirectory(directory);
+            string raw = JsonSerializer.Serialize(value);
+            if (raw.Length > 16384) return false;
+            tmp = Path.Combine(directory, ".capri-mapping-" +
+                Guid.NewGuid().ToString("N") + ".tmp");
+            File.WriteAllText(tmp, raw);
+            File.Move(tmp, path, true);
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException
+                                   or ArgumentException or JsonException)
+        {
+            return false;
+        }
+        finally
+        {
+            if (tmp != null)
+                try { File.Delete(tmp); }
+                catch (IOException) { }
+                catch (UnauthorizedAccessException) { }
+        }
+    }
+}
