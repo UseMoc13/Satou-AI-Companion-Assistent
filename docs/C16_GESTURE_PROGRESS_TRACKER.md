@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g20-1-shared-consent-popup-slash-start-fix` (G20.1 actual direct Slash Start + shared Night City consent popup; native Windows QA pending)
+**Branch implementasi aktif:** `feature/c16-g20-2-minimal-button-confirmation` (G20.2 minimal Night City modal, dua tombol Batal/Mulai, centered screen, Windows QA pending)
+
+> **Owner G20.1 actual Windows QA (2026-11-27):** G20 Python **8/8 PASS**, curated G9 **822/822 PASS** (camera OFF/cursor_moves=0/cloud OFF), desktop .NET build **SUCCESS** (old CS0649), smoke **784/0 PASS**, Capri Full Voice F9 ready. Screenshot shows popup G20.1 visible. Owner explicitly requests UX simpler: duration, preview, F12/STOP and Batal/Mulai; no input text; center on-screen; says Settings dropdown works, **do not touch dropdown**.
+
+> **G20.2 implementation committed, Windows QA PENDING:** shared Settings and Capri Chat `/` Start Gesture popup is now a compact Night City `500x264` window centered on screen, with only BATAL/MULAI and a brief warning; `CapriGestureConsentDialog` no longer contains typed input. Confirmed button click is the permission event; `CapriGestureStartFlow` saves only Settings snapshot after click and invokes the existing trusted gesture process; slash uses saved preferences. The fixed G20 `Mulai Gesture` value remains *internal C#→Python pipe token* sent only after clicking Mulai and verified before native camera/import/desktop input; do not confuse with a user-entered phrase. Cancel/ESC, invalid prefs, failed save block Start. G15 CLI still separately typed, all STOP/F12/timer/camera/mouse release and mapping semantics unchanged. `Start-Capri-Full.cmd` and G20 Python prompt now match button semantics. **New target:** G20 focused Python **10/10**, G9 curated **824/824**, C# desktop smoke **786/0**, .NET build success; all unverified on G20.2 Windows. [G20.2 QA](C16_G202_MINIMAL_BUTTON_CONSENT_QA_20261127.md). After native popup and STOP/F12 pass: G21.
+
+
 
 > **Owner G20 actual Windows QA (2026-11-27):** G20 Python **8/8 PASS**, G15 **24/24 PASS**, curated G9 **822/822 PASS** (camera OFF/cloud OFF), desktop .NET build **SUCCESS** (old CS0649). **Desktop smoke FAIL** at summary-popup case; expected `Mouse Windows` but summary used lowercase `mouse Windows` at Program.cs around 4737; `778/0` **NOT reached**. Full Capri Voice F9 ready, but owner says START confirmation popup not showing/visible and local `/` entry should show the popup directly instead of Settings. Owner explicitly says dropdown Settings is fine; avoid further changes to it.
 
