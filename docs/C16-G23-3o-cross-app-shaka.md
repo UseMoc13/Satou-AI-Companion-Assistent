@@ -40,8 +40,9 @@ Status: code committed; Windows offline and physical fullscreen acceptance pendi
   movement, click, drag, scroll and ongoing mic hold; they do not
   terminate the camera session in the native, explicitly consented
   Capri runtime. Any synthetic mouse hold gets UP-only cleanup.
-- Once external physical buttons are released, the existing cursor
-  gate acquires the current desktop position as a new baseline
+- Once external physical buttons are released, or a foreground app
+  changes and/or warps the cursor, the existing cursor gate acquires the
+  current desktop position as a new baseline
   without clearing session quotas or authorizing new actions.
 - A visible **Open Palm** for at least 150ms is required to re-arm
   desktop gesture input and microphone after a handoff. Until then
@@ -75,7 +76,10 @@ consent, 300ms dwell and VoiceEngine recorder ownership stay unchanged.
   and app handoff state only; never raw child stdout or camera frames.
 - New fixed diagnostic messages are `app_focus_changed`,
   `external_mouse_pause`, `external_mouse_rearmed`,
-  `neutral_rearmed` and `preview_hidden`.
+  `pointer_takeover_pause`, `neutral_rearmed` and `preview_hidden`.
+  Native camera input does not auto-resume until the user deliberately
+  holds Open Palm for 150 ms. During this pause, voice holds cancel and
+  mouse/scroll/keyboard injections do not run.
 - `tests/test_c16_g233o_cross_app_shaka.py` has 12 synthetic
   cases covering cursor rebase, physical mouse/F12 gates, synthetic
   held button release, mapped rule neutral rearm, and strong/bent
