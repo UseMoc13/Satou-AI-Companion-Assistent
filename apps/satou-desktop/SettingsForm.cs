@@ -1974,6 +1974,163 @@ internal sealed class SettingsForm : Form
         return box;
     }
 
+    // G19.2.2: the mapping dropdown must paint ABOVE the scrollable
+    // Settings controls. The inherited WinForms ComboBox child list was
+    // obscured by subsequent rows (and extended below the Settings form).
+    // A native ToolStripDropDown hosts an owner-drawn ListBox as a genuine
+    // popup; unlike a child panel it does not depend on sibling z-order.
+    // This picker is only used by Gesture Mapping, NOT global Settings.
+    private sealed class CapriMappingPopupChoice : Button
+    {
+        private readonly string[] options;
+        private readonly Color surface;
+        private readonly Color foreground;
+        private readonly Color border;
+        private readonly Color selection;
+        private int selectedIndex;
+
+        internal event EventHandler? SelectedIndexChanged;
+
+        internal int SelectedIndex
+        {
+            get => selectedIndex;
+            set
+            {
+                if (value < 0 || value >= options.Length)
+                    throw new ArgumentOutOfRangeException(nameof(value));
+                if (selectedIndex == value) return;
+                selectedIndex = value;
+                Text = options[value] + "   ▾";
+                SelectedIndexChanged?.Invoke(this, EventArgs.Empty);
+            }
+        }
+
+        internal CapriMappingPopupChoice(
+            string[] items, int initial, SettingsVisualTheme theme)
+        {
+            if (items is null || items.Length == 0 ||
+                initial < 0 || initial >= items.Length)
+                throw new ArgumentException("Mapping choices must be nonempty.");
+            options = (string[])items.Clone();
+            selectedIndex = initial;
+            surface = theme.Surface;
+            foreground = theme.Foreground;
+            border = theme.Border;
+            selection = theme.Selection;
+            Text = options[selectedIndex] + "   ▾";
+            TextAlign = ContentAlignment.MiddleLeft;
+            BackColor = surface;
+            ForeColor = foreground;
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderColor = border;
+            FlatAppearance.MouseOverBackColor = selection;
+            UseVisualStyleBackColor = false;
+            Font = new Font("Segoe UI", 8.8f);
+            Height = 32;
+            MinimumSize = new Size(0, 30);
+            Padding = new Padding(8, 0, 0, 0);
+            Cursor = Cursors.Hand;
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            base.OnClick(e);
+            if (IsDisposed || !Enabled || FindForm() is null) return;
+
+            int desiredWidth = Math.Max(Width, 260);
+            int desiredHeight = Math.Min(300, options.Length * 28 + 4);
+            var anchor = RectangleToScreen(ClientRectangle);
+            var popupBounds = CapriMappingPopupPlacement.Place(
+                anchor, Screen.FromControl(this).WorkingArea,
+                desiredWidth, desiredHeight);
+            if (popupBounds.Width < 80 || popupBounds.Height < 32) return;
+
+            var list = new ListBox {
+                BorderStyle = BorderStyle.None,
+                BackColor = surface,
+                ForeColor = foreground,
+                DrawMode = DrawMode.OwnerDrawFixed,
+                ItemHeight = 28,
+                IntegralHeight = false,
+                SelectionMode = SelectionMode.One,
+                Font = new Font("Segoe UI", 8.8f),
+                Width = popupBounds.Width - 4,
+                Height = popupBounds.Height - 4
+            };
+            list.Items.AddRange(options);
+            list.SelectedIndex = selectedIndex;
+            list.TopIndex = Math.Max(0, selectedIndex - 2);
+            list.DrawItem += (_, args) => {
+                if (args.Index < 0 || args.Index >= options.Length) return;
+                bool highlighted =
+                    (args.State & DrawItemState.Selected) != 0;
+                using var background = new SolidBrush(
+                    highlighted ? selection : surface);
+                args.Graphics.FillRectangle(background, args.Bounds);
+                var textRect = new Rectangle(args.Bounds.X + 9,
+                    args.Bounds.Y, Math.Max(0, args.Bounds.Width - 14),
+                    args.Bounds.Height);
+                TextRenderer.DrawText(args.Graphics,
+                    options[args.Index], list.Font, textRect, foreground,
+                    TextFormatFlags.VerticalCenter |
+                    TextFormatFlags.EndEllipsis |
+                    TextFormatFlags.NoPrefix);
+                args.DrawFocusRectangle();
+            };
+
+            var host = new ToolStripControlHost(list) {
+                AutoSize = false,
+                Margin = Padding.Empty,
+                Padding = Padding.Empty,
+                Size = new Size(popupBounds.Width - 4,
+                                popupBounds.Height - 4)
+            };
+            var popup = new ToolStripDropDown {
+                AutoSize = false,
+                Padding = new Padding(2),
+                BackColor = surface,
+                ForeColor = foreground,
+                DropShadowEnabled = true,
+                Size = popupBounds.Size,
+                AutoClose = true
+            };
+            popup.Items.Add(host);
+            void CommitSelected()
+            {
+                if (list.SelectedIndex < 0) return;
+                SelectedIndex = list.SelectedIndex;
+                popup.Close(ToolStripDropDownCloseReason.ItemClicked);
+            }
+            list.MouseUp += (_, args) => {
+                if (args.Button != MouseButtons.Left ||
+                    list.IndexFromPoint(args.Location) < 0)
+                    return;
+                list.SelectedIndex = list.IndexFromPoint(args.Location);
+                CommitSelected();
+            };
+            list.KeyDown += (_, args) => {
+                if (args.KeyCode == Keys.Enter) {
+                    CommitSelected();
+                    args.Handled = true;
+                    args.SuppressKeyPress = true;
+                }
+                else if (args.KeyCode == Keys.Escape) {
+                    popup.Close(ToolStripDropDownCloseReason.Keyboard);
+                    args.Handled = true;
+                    args.SuppressKeyPress = true;
+                }
+            };
+            popup.Closed += (_, _) => popup.Dispose();
+            // Show as owner-related TOP-LEVEL popup at clamped screen
+            // coordinates. It can open above when the screen is short.
+            popup.Show(this, PointToClient(popupBounds.Location));
+            list.Focus();
+        }
+    }
+
+    private CapriMappingPopupChoice MakeMappingChoice(
+        string[] labels, int selected) => new(labels, selected, theme);
+
     private Control SettingRow(string label, string detail, Control editor, int height = 64)
     {
         var row = new TableLayoutPanel {
@@ -4209,11 +4366,11 @@ internal sealed class SettingsForm : Form
         var draft = CapriGestureMappingPreferences.Load(projectRoot);
         var rows = draft.Poses.ToDictionary(row => row.PoseId,
             StringComparer.Ordinal);
-        var pose = MakeChoice(CapriGestureMappingPreferences.PoseNames, 0);
+        var pose = MakeMappingChoice(CapriGestureMappingPreferences.PoseNames, 0);
         panel.Controls.Add(SettingRow("Pilih pose",
             "Daftar tetap 13 pose. Satu pose diedit setiap kali.",
             pose, 81));
-        var action = MakeChoice(CapriGestureMappingPreferences.ActionNames, 0);
+        var action = MakeMappingChoice(CapriGestureMappingPreferences.ActionNames, 0);
         panel.Controls.Add(SettingRow("Aksi untuk pose",
             "Pilihan ini hanya tersimpan sebagai draft, tidak dieksekusi.",
             action, 82));
