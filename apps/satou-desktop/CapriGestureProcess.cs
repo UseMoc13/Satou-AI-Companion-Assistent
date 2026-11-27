@@ -582,13 +582,16 @@ internal sealed class CapriGestureProcess
                                                     " → " + pair[1];
                     continue;
                 }
-                if (line is "[C16-G23O] app_focus_changed" or
+                if (line is "[C16-G23O] pointer_takeover_pause" or
+                             "[C16-G23O] app_focus_changed" or
                              "[C16-G23O] external_mouse_pause" or
                              "[C16-G23O] external_mouse_rearmed" or
                              "[C16-G23O] neutral_rearmed" or
                              "[C16-G23O] preview_hidden")
                 {
                     string label = line switch {
+                        "[C16-G23O] pointer_takeover_pause" =>
+                            " | Kursor dipindah aplikasi · telapak netral",
                         "[C16-G23O] app_focus_changed" =>
                             " | Berpindah aplikasi · rearm",
                         "[C16-G23O] external_mouse_pause" =>
