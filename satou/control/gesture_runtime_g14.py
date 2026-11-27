@@ -420,8 +420,15 @@ def run_g14(*, control, lease, approved: bool = False,
                             if mic_edges is not None:
                                 # Fixed owner-parent status tokens only, never
                                 # raw landmarks, microphone or camera frames.
+                                from satou.control.gesture_pose_catalog_g18 import (
+                                    recognize_pose,
+                                )
+                                # The legacy G15 gate calls inactive finger
+                                # patterns "MOVE"; derive exact finger pose
+                                # independently for both G15 and G19 mapping.
+                                exact_mic_pose = recognize_pose(hand, pattern)
                                 edge = mic_edges.observe(
-                                    pose_label, ts,
+                                    exact_mic_pose, ts,
                                     buttons_held=cursor.buttons_pressed())
                                 if edge is not None:
                                     print("[C16-G23MIC] " + edge, flush=True)
