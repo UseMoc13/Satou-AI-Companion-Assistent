@@ -333,6 +333,15 @@ def run_g14(*, control, lease, approved: bool = False,
                                 prearm = CursorPrearmStability(bounds)
                             elif not gate.resume_after_external_pointer(
                                     ts_resume):
+                                # A new physical click can begin between the
+                                # outer-loop button sample and the rebase.
+                                # Wait for release, never treat this as a
+                                # camera/session STOP or inject OS inputs.
+                                if (cross_app_enabled and
+                                        not cursor.f12_pressed() and
+                                        cursor.buttons_pressed()):
+                                    time.sleep(0.015)
+                                    continue
                                 reason = "pointer_rearm_failed"
                                 break
                             external_mouse_handoff = False
@@ -651,19 +660,24 @@ def run_g14(*, control, lease, approved: bool = False,
                                       + gate.live_rate_summary(ts),
                                       flush=True)
                                 last_rate_denial_report_ms = ts
-                            if decision.reason == "cursor_output_blocked":
-                                # Windows denied SetCursorPos (for example
-                                # under a restricted foreground app). Pause
-                                # gesture input, not the owner-approved camera.
-                                # No click/drag/scroll from this frame. One
-                                # Open Palm rearm is required before the next
-                                # cursor attempt; do not retry in this frame.
-                                if mic_edges is not None and mic_edges.abort() == "cancel":
+                            if decision.reason in (
+                                    "cursor_output_blocked",
+                                    "cursor_output_constrained"):
+                                # SetCursorPos can fail OR report success
+                                # while the foreground app clips/repositions
+                                # the cursor. Both mean an OS input refusal,
+                                # NOT revocation of camera consent. No mouse
+                                # injection on this frame or silent retry.
+                                if (mic_edges is not None and
+                                        mic_edges.abort() == "cancel"):
                                     print("[C16-G23MIC] cancel", flush=True)
                                 external_mouse_handoff = True
                                 neutral_rearm_after_handoff = True
                                 neutral_rearm_since = None
-                                print("[C16-G23T] cursor_output_blocked",
+                                print(("[C16-G23V] cursor_output_constrained"
+                                       if decision.reason ==
+                                       "cursor_output_constrained"
+                                       else "[C16-G23T] cursor_output_blocked"),
                                       flush=True)
                                 continue
                             if decision.reason == "external_pointer_handoff":
