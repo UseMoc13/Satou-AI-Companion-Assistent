@@ -5,7 +5,30 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Capri G17.8 — perbaikan startup G15 nyata, import native sebelum thread/lock (WINDOWS QA PENDING)
+## Capri G17.8.1 — Owner gesture startup WORKING; perbaikan empat error tes Python
+
+**Branch terbaru:** `feature/c16-g17-8-1-qa-stability-checkpoint` dari `feature/c16-g17-8-prelock-native-import`. Pada **27 November 2026**, owner menyatakan **`saya test sudah bisa berjalan gesturnya`** setelah mencoba G17.8. **Pertahankan perubahan startup G17.8** (impor cv2 dan MediaPipe sesudah izin G15, sebelum thread STOP/input lock); belum ada alasan untuk kembali ke G17.7. Screenshot terbaru masih menampilkan hasil **diagnosis G17.7 lama** yang timeout; log terminal tidak memuat hasil terperinci sesi gesture nyata. Karena itu: **Start berhasil menurut owner**, sementara penerimaan cursor/scroll/F12/release belum didokumentasikan.
+
+Windows G17.8: tes khusus Python **10 dijalankan, 6 OK + 4 ERROR**; suite offline terkurasi **FAIL** pada empat error sama (jangan tulis 692/692 PASS). Penyebab error berada dalam **mock tes**: memodifikasi `importlib.import_module` secara global membuat `unittest.mock.patch` gagal mencari target. **G17.8.1 memperbaiki keempat tes** dengan injeksi fake importer pada helper preload, **tanpa perubahan kode gesture yang berfungsi**. Desktop smoke G17.8 **691 checks/0 failures PASS**, .NET build PASS (warning lama CS0649).
+
+Untuk melanjutkan, tutup Capri terlebih dahulu dan jalankan pemeriksaan offline:
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g17-8-1-qa-stability-checkpoint
+
+python -m unittest discover -s tests -p "test_c16_g178_prelock_native_import.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+**Target G17.8.1 (belum owner-verified):** 10/10 focused Python, 692/692 curated offline, 691 desktop smoke, .NET build. Pengujian kamera tidak perlu diulang hanya demi patch tes ini. Langkah G17 selanjutnya adalah memastikan pointer pelan, scroll tanpa cursor bergerak, open palm release dan F12/Stop benar-benar aman, sebelum mulai G18–G25.
+
+[Milestone G17.8.1 dan analisis kesalahan tes](docs/C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md) · [Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md) · [Status](docs/PROJECT_STATUS.md). Jangan `git clean`, `reset --hard`, `git add .` atau menghapus backup/berkas untracked milik owner.
+
+## Capri G17.8 — perbaikan startup G15 nyata (STARTUP OWNER-REPORTED WORKING; INPUT QA PENDING)
 
 **Branch:** `feature/c16-g17-8-prelock-native-import`, berbasis G17.7. Owner sudah memverifikasi G17.7 **8/8 Python**, **682/682 curated offline**, **686/686 smoke**, .NET build PASS (warning lama CS0649); **diagnosa G15 tanpa kamera TIMEOUT pada `opencv_loading`**. Sebaliknya, doctor G17.6 tanpa kombinasi lock/thread/stdout tersebut `ready; landmarker_closed`. Ini mempersempit interaksi startup, tetapi belum membuktikan satu penyebab tunggal.
 
