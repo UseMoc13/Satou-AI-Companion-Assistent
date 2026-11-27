@@ -21,7 +21,15 @@ internal static class CapriGestureStartupPolicy
         "[C16-G172] phase=validating_model" =>
             "STARTING · Memeriksa model tangan lokal",
         "[C16-G172] phase=loading_dependencies" =>
-            "STARTING · Memuat OpenCV / MediaPipe",
+            "STARTING · Memeriksa dependensi gesture",
+        "[C16-G172] phase=importing_opencv" =>
+            "STARTING · Mengimpor OpenCV (cv2)",
+        "[C16-G172] phase=opencv_ready" =>
+            "STARTING · OpenCV siap",
+        "[C16-G172] phase=importing_mediapipe" =>
+            "STARTING · Mengimpor MediaPipe",
+        "[C16-G172] phase=mediapipe_ready" =>
+            "STARTING · MediaPipe siap",
         "[C16-G172] phase=initializing_landmarker" =>
             "STARTING · Menyiapkan detektor tangan",
         "[C16-G172] phase=opening_camera" =>
