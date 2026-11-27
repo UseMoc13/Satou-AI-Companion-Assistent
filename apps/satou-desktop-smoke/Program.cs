@@ -4406,6 +4406,58 @@ try
            g176Info.ArgumentList[3] == "--offline-launch-parity",
         "G17.6 uses the same local gesture venv/redirected pipe without real input");
 
+    // G17.7: isolate the real G15 STOP thread and OS cooperative lock
+    // before any real webcam or synthetic desktop input is authorized.
+    Verify(CapriGestureG15Doctor.ProbeToken == "AUDIT G15 G177" &&
+           CapriGestureG15Doctor.ProbeToken != CapriGestureProcess.Consent &&
+           CapriGestureG15Doctor.ProbeToken != CapriGestureStartupDoctor.ProbeToken,
+        "G17.7 no-camera doctor has a token separate from G15 gesture consent");
+    Verify(CapriGestureG15Doctor.Profiles.Length == 3 &&
+           CapriGestureG15Doctor.Profiles[0] == "stop_listener" &&
+           CapriGestureG15Doctor.Profiles[1] == "input_lock" &&
+           CapriGestureG15Doctor.Profiles[2] == "both",
+        "G17.7 isolated diagnostics test listener, lock, then combined G15 behavior");
+    Verify(CapriGestureG15Doctor.TimeoutPerProfile.TotalSeconds == 45,
+        "G17.7 bounded timeout is restricted to a no-camera probe");
+    Verify(CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=stop_listener_started") ==
+           "stop_listener_started" &&
+           CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=lock_acquired") == "lock_acquired",
+        "G17.7 tracks actual G15 STOP listener and desktop lock phases");
+    Verify(CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=opencv_loading") == "opencv_loading" &&
+           CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=mediapipe_loading") == "mediapipe_loading",
+        "G17.7 distinguishes OpenCV from MediaPipe under G15-only conditions");
+    Verify(CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=landmarker_closed") == "landmarker_closed" &&
+           CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=stop_requested") == "stop_requested" &&
+           CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=lock_denied") == "lock_denied",
+        "G17.7 differential reports final model, explicit Stop and denied lock");
+    Verify(CapriGestureG15Doctor.Stage(null) == null &&
+           CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=opencv_loading private=C:\\secret") == null &&
+           CapriGestureG15Doctor.Stage(
+               "[C16-G177] phase=opencv_loading\\nframe=private") == null,
+        "G17.7 arbitrary subprocess output, paths and frame data rejected");
+    var g177Info = CapriGestureG15Doctor.BuildStartInfo(
+        @"C:\FakeCapriRepo", "both");
+    Verify(!g177Info.UseShellExecute && g177Info.CreateNoWindow &&
+           g177Info.RedirectStandardInput && g177Info.RedirectStandardOutput &&
+           !g177Info.RedirectStandardError &&
+           g177Info.FileName.EndsWith(
+               @"workspace\.venv-gesture\Scripts\python.exe",
+               StringComparison.OrdinalIgnoreCase) &&
+           g177Info.ArgumentList.Count == 5 &&
+           g177Info.ArgumentList[2] ==
+               "satou.control.gesture_g15_isolation_g177" &&
+           g177Info.ArgumentList[3] == "--offline-g15-isolation" &&
+           g177Info.ArgumentList[4] == "both",
+        "G17.7 uses managed Capri gesture Python with fixed no-camera arguments");
+
     Console.WriteLine("PASS: [AVATAR SMOKE] checks=" + checks + " | failures=0" +
         (verbose ? " | detail=enabled" : " | detail=hidden (--verbose)"));
 }
