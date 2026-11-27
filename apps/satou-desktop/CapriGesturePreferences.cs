@@ -18,8 +18,10 @@ internal sealed record CapriGesturePreferences(
     bool ScrollEnabled = true,
     int ThumbDeadzoneHeightPercent = 100,
     int SessionMinutes = 10,
-    bool PreviewEnabled = true)
+    bool PreviewEnabled = true,
+    int CursorLandmark = 8)
 {
+    internal static readonly int[] CursorLandmarkChoices = { 8, 6, 5, 9 };
     internal static CapriGesturePreferences Default { get; } = new();
 
     internal bool Valid =>
@@ -30,7 +32,8 @@ internal sealed record CapriGesturePreferences(
         ScrollUnits is (120 or 240 or 360) &&
         ThumbDeadzonePercent is >= 10 and <= 200 &&
         ThumbDeadzoneHeightPercent is >= 10 and <= 200 &&
-        SessionMinutes is (0 or 5 or 10 or 15 or 30 or 60);
+        SessionMinutes is (0 or 5 or 10 or 15 or 30 or 60) &&
+        CursorLandmark is (8 or 6 or 5 or 9);
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar",
@@ -69,6 +72,11 @@ internal sealed record CapriGesturePreferences(
             if (value is not null && !doc.RootElement.TryGetProperty(
                     nameof(PreviewEnabled), out _))
                 value = value with { PreviewEnabled = true };
+            // Older JSON lacks this field; missing positional int becomes 0.
+            // Migrate in memory and preserve every other saved value.
+            if (value is not null && !doc.RootElement.TryGetProperty(
+                    nameof(CursorLandmark), out _))
+                value = value with { CursorLandmark = 8 };
             return value?.Valid == true ? value : Default;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException
