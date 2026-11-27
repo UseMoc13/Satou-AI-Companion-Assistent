@@ -12,8 +12,8 @@ from satou.control.gesture_qa_bundle_g9 import (
 
 class OfflineQATests(unittest.TestCase):
     def test_counts_are_fixed_and_consistent(self):
-        self.assertEqual(EXPECTED_TOTAL, 814)
-        self.assertEqual(sum(n for _, n in OFFLINE_SUITES), 814)
+        self.assertEqual(EXPECTED_TOTAL, 822)
+        self.assertEqual(sum(n for _, n in OFFLINE_SUITES), 822)
 
     def test_suite_names_are_unique_exact_python_files(self):
         names = [name for name, _ in OFFLINE_SUITES]
