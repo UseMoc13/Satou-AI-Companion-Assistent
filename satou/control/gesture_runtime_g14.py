@@ -511,7 +511,6 @@ def run_g14(*, control, lease, approved: bool = False,
                             # A confirmed displacement uses the same safe
                             # one-time rearm path as physical mouse handoff.
                             if (cross_app_enabled and
-                                    not neutral_rearm_after_handoff and
                                     gate._input_safe() == "manual_pointer_takeover"):
                                 if mic_edges is not None:
                                     if mic_edges.abort() == "cancel":
@@ -546,6 +545,20 @@ def run_g14(*, control, lease, approved: bool = False,
                                                exact_mic_pose == chosen_mic_pose)
                             safe_pause = (mic_is_selected or
                                           neutral_rearm_after_handoff)
+                            # Physical click may begin during frame inference
+                            # after the outer loop's earlier button check.
+                            # Never inject or terminate on that frame:
+                            # defer until the next owner-loop handoff.
+                            if cross_app_enabled and cursor.buttons_pressed():
+                                if mic_edges is not None and mic_edges.abort() == "cancel":
+                                    print("[C16-G23MIC] cancel", flush=True)
+                                if not gate._release():
+                                    reason = "drag_release_failed"
+                                    break
+                                external_mouse_handoff = True
+                                neutral_rearm_after_handoff = True
+                                neutral_rearm_since = None
+                                continue
                             decision = gate.tick(
                                 None if safe_pause else hand,
                                 UNKNOWN if safe_pause else pattern, ts,
