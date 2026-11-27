@@ -237,6 +237,11 @@ internal sealed class CapriGestureProcess
                 // G22.3: frozen per-session neutral/rearm pose policy.
                 // This cannot enable new camera or mouse actions.
                 psi.ArgumentList.Add(preferences.NeutralRearmPose);
+                // G22.4: all budgets are session-frozen local-only values.
+                psi.ArgumentList.Add(preferences.DragRateWindowSeconds.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.ScrollRateWindowSeconds.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
                 if (mappedSnapshot != null)
                 {
                     psi.ArgumentList.Add("--mapping-g193");
