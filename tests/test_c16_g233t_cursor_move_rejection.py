@@ -43,15 +43,20 @@ class CursorOutputPauseTests(unittest.TestCase):
 
     def test_mapped_action_cursor_rejection_pauses_native(self):
         case = self.mapped_case(True)
+        from test_c16_g193_mapping_runtime_optin import profile
+        case.gate.mapping = profile(
+            shaka={"Enabled": True, "ActionId": "left_click",
+                   "MoveCursor": True, "TriggerEnabled": True,
+                   "HoldEnabled": False})
         case.arm()
-        # Shaka synthetic test is only a generic mapped desktop action,
-        # NOT a claim that physical Shaka Hold-to-Talk works.
+        # Generic mapped desktop input; unrelated to actual Shaka PTT.
+        case.step("shaka", 300)
         with patch.object(case.gate, "_move",
                           return_value="cursor_move_failed"):
-            result = case.step("shaka", 300)
-        self.assertIn(result.reason,
-                      ("mapped_requires_neutral", "cursor_output_blocked"))
+            result = case.step("shaka", 450)
+        self.assertEqual(result.reason, "cursor_output_blocked")
         self.assertFalse(case.gate.finished)
+        self.assertEqual(case.cursor.left_clicks, 0)
 
     def test_legacy_movement_rejection_pauses_native(self):
         case = self.legacy_case(True)
