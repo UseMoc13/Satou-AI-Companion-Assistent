@@ -4572,7 +4572,36 @@ try
     Verify(CapriGestureMappingPreferences.Save(mappingRoot, legacyMode) &&
            !CapriGestureMappingPreferences.Load(mappingRoot).RuntimeEnabled &&
            CapriGesturePreferences.Load(gestureRoot) == savedMappingG15,
-        "G19.3a turning mapping OFF preserves legacy G15 preferences unchanged");
+        "G19.3b old RuntimeEnabled flag persists for migration; independent G15 tuning untouched");
+
+    // G19.3b: the saved mapping is the ONE runtime configuration.
+    // A pre-upgrade G19 draft with RuntimeEnabled=false must apply at
+    // NEXT explicitly consented session, not silently revert to G15.
+    Verify(CapriGestureProcess.TryBuildMappingSnapshot(
+               mappingRoot, out var oldDraftSnapshot, out var oldDraftError) &&
+           !string.IsNullOrWhiteSpace(oldDraftSnapshot) &&
+           oldDraftError.Length == 0 &&
+           System.Text.Json.JsonDocument.Parse(
+               Convert.FromBase64String(oldDraftSnapshot!))
+               .RootElement.GetProperty("RuntimeEnabled").GetBoolean(),
+        "G19.3b old draft flag OFF is upgraded to active snapshot on next Start");
+    var missingMappingRoot = Path.Combine(root, "no-mapping-profile");
+    Directory.CreateDirectory(missingMappingRoot);
+    Verify(CapriGestureProcess.TryBuildMappingSnapshot(
+               missingMappingRoot, out var absentSnapshot, out var absentError) &&
+           absentSnapshot == null && absentError.Length == 0,
+        "G19.3b only an ABSENT mapping profile falls back to legacy G15");
+    Verify(CapriGestureMappingPreferences.Save(mappingRoot, unsupportedActive) &&
+           !CapriGestureProcess.TryBuildMappingSnapshot(
+               mappingRoot, out var blockedSnapshot, out var blockedError) &&
+           blockedSnapshot == null &&
+           blockedError.Contains("aksi", StringComparison.OrdinalIgnoreCase),
+        "G19.3b unsupported enabled action blocks Start, never silently falls back");
+    Verify(CapriGestureMappingPreferences.Save(mappingRoot, legacyMode) &&
+           CapriGestureProcess.TryBuildMappingSnapshot(
+               mappingRoot, out var restoredSnapshot, out var restoredError) &&
+           !string.IsNullOrWhiteSpace(restoredSnapshot),
+        "G19.3b restoring valid saved profile restores mapped session selection");
 
     Verify(CapriGestureMappingPreferences.TryLoad(
                mappingRoot, out var loadedBeforeCorruption) &&
@@ -4596,6 +4625,12 @@ try
            rejectedCorrupt.Valid &&
            !rejectedCorrupt.RuntimeEnabled,
         "G19.3a malformed existing profile fails strict load, not silently activated");
+
+    Verify(!CapriGestureProcess.TryBuildMappingSnapshot(
+               mappingRoot, out var invalidSnapshot, out var invalidError) &&
+           invalidSnapshot == null &&
+           invalidError.Contains("rusak", StringComparison.OrdinalIgnoreCase),
+        "G19.3b invalid existing mapping blocks Start without unexpected G15 actions");
 
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
