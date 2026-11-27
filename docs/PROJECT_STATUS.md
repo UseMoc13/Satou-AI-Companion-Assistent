@@ -1,3 +1,13 @@
+## C16-G21.3 — Four new finger poses + emoji UI + 13→17 migration (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current implementation branch:** `feature/c16-g21-3-17-pose-catalog-emoji-migration` (parent verified G21.2). [G21.3 QA and handoff](C16_G213_FOUR_NEW_POSES_EMOJI_MIGRATION_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner actual Windows G21.2 evidence (Pasted text 20261127-101649):** focused Drag **23/23 PASS**, G211 **13/13 PASS**, G193 **27/27 PASS**, G9 curated offline **860/860 PASS** (camera OFF/cursor_moves=0/cloud OFF), main .NET build **SUCCESS** (historical `CS0649 SettingsForm.receiveFacts`), desktop smoke **805/0 PASS**, Capri Full Voice F9 ready. Owner reports G21.2 good; this log does not independently prove native F12/STOP/UP or physical Drag. Current request: four additional distinct finger poses plus emoji in each Gesture Mapping pose label.
+
+**G21.3 code committed, Windows QA PENDING:** Add `middle_only` (🖕), `pinky_only` (5️⃣🖐️), `thumb_index_middle` (👍3️⃣), `index_middle_ring` (✌️3️⃣) exact five-finger patterns; keep original 13 IDs in original order and append 4 new ones. Python `recognize_pose` and strict mapping registry now contain 17. Capri Settings `PoseNames` contains 17 emoji-prefixed Indonesian names and 17 matching unchanged ID strings. Prior saved v1 13-row JSON is accepted ONLY if it contains the exact complete original registry; C# safely adds disabled new four rows in memory on Load, preserving old actions/modes/timing/RuntimeEnabled without modifying file until user clicks Save. Python v1 mapping parser independently upgrades only that exact old 13 subset into immutable 17-row snapshot with new actions disabled; malformed 12/14–16/duplicate/unknown sets remain rejected. G21.1.2 popup lifecycle, G21.2 drag/mouse release, G20.2 consent, camera, Chat and Voice not modified; no new action auto-enabled. **New unverified QA targets:** focused G213 **18/18**, existing G181 **16/16**, G193 **27/27**, curated G9 **878/878**, .NET build SUCCESS, smoke **813/0** (+8 checks). Native new finger pose recognition and emoji dropdown acceptance still required before G22.
+
+---
+
 ## C16-G21.2 — Bounded Drag kiri & release safety (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active branch:** `feature/c16-g21-2-bounded-drag-release-reliability` from verified G21.1.2. [G21.2 QA / handoff](C16_G212_BOUNDED_DRAG_RELEASE_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
