@@ -23,6 +23,10 @@ internal static class CapriGestureStartupDoctor
         "[C16-G176] phase=begin" => "DIAG · Proses Python dijalankan",
         "[C16-G176] phase=awaiting_probe" => "DIAG · Memeriksa stdin terarah",
         "[C16-G176] phase=probe_ack" => "DIAG · Handshake stdin OK",
+        "[C16-G176] phase=stop_listener_ready" => "DIAG · Thread STOP siap",
+        "[C16-G176] phase=input_lock_acquired" => "DIAG · Lock input Windows diperoleh",
+        "[C16-G176] phase=lock_denied" => "DIAG · Lock input tidak tersedia",
+        "[C16-G176] phase=operator_stop" => "DIAG · Pembatalan terdeteksi",
         "[C16-G176] phase=runtime_loading" => "DIAG · Memuat runtime gesture",
         "[C16-G176] phase=runtime_ready" => "DIAG · Runtime gesture siap",
         "[C16-G176] phase=model_invalid" => "DIAG · Model tangan tidak valid",
@@ -54,7 +58,7 @@ internal static class CapriGestureStartupDoctor
         return value;
     }
 
-    internal static ProcessStartInfo BuildStartInfo(string root)
+    internal static ProcessStartInfo BuildStartInfo(string root, bool g15Parity = false)
     {
         var info = new ProcessStartInfo {
             FileName = CapriGestureProcess.PythonPath(root),
@@ -68,12 +72,14 @@ internal static class CapriGestureStartupDoctor
         info.ArgumentList.Add("-u");
         info.ArgumentList.Add("-m");
         info.ArgumentList.Add("satou.control.gesture_launch_parity_g176");
-        info.ArgumentList.Add("--offline-launch-parity");
+        info.ArgumentList.Add(g15Parity
+            ? "--offline-g15-lock-parity" : "--offline-launch-parity");
         return info;
     }
 
     internal static async Task<(string Result, string Stage, string Environment)> RunAsync(
-        string root, Action<string> update, CancellationToken cancel)
+        string root, Action<string> update, CancellationToken cancel,
+        bool g15Parity = false)
     {
         Process? process = null;
         string last = "launch";
@@ -82,7 +88,7 @@ internal static class CapriGestureStartupDoctor
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             timeout.CancelAfter(Timeout);
-            process = new Process { StartInfo = BuildStartInfo(root) };
+            process = new Process { StartInfo = BuildStartInfo(root, g15Parity) };
             if (!process.Start()) return ("launch_failed", last, envFlags);
 
             // Not the G15 permission; child cannot ever open a camera.
