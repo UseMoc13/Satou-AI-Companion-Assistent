@@ -231,6 +231,8 @@ def run_g14(*, control, lease, approved: bool = False,
                     last_ts = -1
                     failed = 0
                     external_mouse_handoff = False
+                    neutral_rearm_after_handoff = False
+                    neutral_rearm_since = None
                     # Only native, separately consented G15 Capri sessions
                     # use the single-slot reader. Mock sessions keep their
                     # exact historical synchronous camera contract.
@@ -259,6 +261,9 @@ def run_g14(*, control, lease, approved: bool = False,
                             if gate is not None and not gate._release():
                                 reason = "drag_release_failed"
                                 break
+                            if mic_edges is not None:
+                                if mic_edges.abort() == "cancel":
+                                    print("[C16-G23MIC] cancel", flush=True)
                             if not external_mouse_handoff:
                                 print("[C16-G23O] external_mouse_pause",
                                       flush=True)
@@ -275,6 +280,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                 reason = "pointer_rearm_failed"
                                 break
                             external_mouse_handoff = False
+                            neutral_rearm_after_handoff = True
+                            neutral_rearm_since = None
                             print("[C16-G23O] external_mouse_rearmed",
                                   flush=True)
                         if now < start:
@@ -467,6 +474,20 @@ def run_g14(*, control, lease, approved: bool = False,
                                     if strong_shaka_thumb_geometry(
                                             hand, raw_pattern):
                                         exact_mic_pose = "shaka"
+                            # After physical mouse handoff require an
+                            # explicit 150ms open-palm neutral before gesture
+                            # may move/click/scroll or re-open microphone.
+                            if neutral_rearm_after_handoff:
+                                if exact_mic_pose == "open_palm":
+                                    if neutral_rearm_since is None:
+                                        neutral_rearm_since = ts
+                                    elif ts - neutral_rearm_since >= 150:
+                                        neutral_rearm_after_handoff = False
+                                        neutral_rearm_since = None
+                                        print("[C16-G23O] neutral_rearmed",
+                                              flush=True)
+                                else:
+                                    neutral_rearm_since = None
                             # A selected Mic pose must never ALSO move the
                             # pointer or fire mapped mouse/scroll actions.
                             # Give the existing G14 gate a safe no-hand
@@ -474,9 +495,11 @@ def run_g14(*, control, lease, approved: bool = False,
                             # mic edge detector sees only exact finger pose.
                             mic_is_selected = (mic_edges is not None and
                                                exact_mic_pose == chosen_mic_pose)
+                            safe_pause = (mic_is_selected or
+                                          neutral_rearm_after_handoff)
                             decision = gate.tick(
-                                None if mic_is_selected else hand,
-                                UNKNOWN if mic_is_selected else pattern, ts,
+                                None if safe_pause else hand,
+                                UNKNOWN if safe_pause else pattern, ts,
                                 control=control, lease=lease)
                             infer_ms = max(
                                 0.0, (time.perf_counter() - infer_start) * 1000)
@@ -495,7 +518,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                 # Exact pose is classified separately from
                                 # the safe pause/release input gate above.
                                 edge = mic_edges.observe(
-                                    exact_mic_pose, ts,
+                                    ("neutral_none" if neutral_rearm_after_handoff
+                                     else exact_mic_pose), ts,
                                     buttons_held=cursor.buttons_pressed())
                                 if edge is not None:
                                     print("[C16-G23MIC] " + edge, flush=True)
@@ -526,8 +550,17 @@ def run_g14(*, control, lease, approved: bool = False,
                                         WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1):
                                 # Check BEFORE the next imshow: never
                                 # accidentally recreate a closed window.
-                                reason = "window_closed"
-                                break
+                                if tuning is not None:
+                                    # Fullscreen/exclusive foreground may
+                                    # hide/destroy the OpenCV preview HWND.
+                                    # Keep the consented camera session alive,
+                                    # but do NOT recreate a vanished window.
+                                    preview_minimized = True
+                                    print("[C16-G23O] preview_hidden",
+                                          flush=True)
+                                else:
+                                    reason = "window_closed"
+                                    break
                         ui_start = time.perf_counter()
                         if paint_due and not preview_minimized:
                             if gate is not None:
