@@ -453,6 +453,12 @@ class ThreeGestureGate:
         try:
             unsafe = self._input_safe()
             if unsafe is not None:
+                if (getattr(self, "external_handoff_enabled", False) and
+                        unsafe in ("manual_pointer_takeover",
+                                   "mouse_button_held")):
+                    if not self._release():
+                        return self._halt("drag_release_failed")
+                    return self._result("paused", "external_pointer_handoff")
                 return self._halt(unsafe)
             if gap > MAX_FRAME_GAP_MS:
                 if not self._release():
