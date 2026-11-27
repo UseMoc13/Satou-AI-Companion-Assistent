@@ -4576,7 +4576,8 @@ try
     Verify(CapriGestureMappingPreferences.Save(navRootG221, navForwardG221) &&
            CapriGestureMappingPreferences.TryLoad(
                navRootG221, out var navLoadedG221) &&
-           navLoadedG221 == navForwardG221 &&
+           navLoadedG221.RuntimeEnabled &&
+           navLoadedG221.Poses.SequenceEqual(navForwardG221.Poses) &&
            navLoadedG221.RuntimeSupported,
         "G22.1 explicit Save roundtrips valid forward mapping without legacy reset");
     bool navSnapshotG221 = false;
