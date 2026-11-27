@@ -37,6 +37,9 @@ class GestureTuning:
     preview_enabled: bool = True
     # 8=index tip (default), 6=index PIP, 5=index MCP, 9=palm.
     cursor_landmark: int = 8
+    # Historical direct CLI launches keep 30s; new Capri UI explicitly
+    # sends a 10/15/30s choice and defaults to 10s for responsiveness.
+    action_rate_window_seconds: int = 30
 
     def __post_init__(self):
         if (type(self.speed) is not str or
@@ -58,6 +61,8 @@ class GestureTuning:
                 type(self.preview_enabled) is not bool or
                 type(self.cursor_landmark) is not int or
                 self.cursor_landmark not in CURSOR_LANDMARKS or
+                type(self.action_rate_window_seconds) is not int or
+                self.action_rate_window_seconds not in (10, 15, 30) or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
@@ -73,7 +78,7 @@ class GestureTuning:
 
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
-    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14) or
+    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14, 15) or
             args[0] not in ("--capri-gesture-g15", "--capri-gesture-g20")):
         return None
     try:
@@ -99,6 +104,9 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
             cursor_landmark=(
                 int(args[13]) if args[13].isascii() and args[13].isdigit()
                 else -1) if len(args) >= 14 else 8,
+            action_rate_window_seconds=(
+                int(args[14]) if args[14].isascii() and args[14].isdigit()
+                else -1) if len(args) >= 15 else 30,
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
