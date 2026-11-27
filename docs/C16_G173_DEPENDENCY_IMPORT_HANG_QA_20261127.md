@@ -5,6 +5,12 @@
 **Parent:** `feature/c16-g17-2-startup-stop-lifecycle`  
 **Status:** IMPLEMENTED IN GITHUB, **owner Windows G17.3 offline and native checks PENDING**. No accepted native gesture release/checkpoint. 
 
+## Actual G17.3 owner Windows update (2026-11-27) — offline PASS, native BLOCKED
+
+The owner ran exactly the G17.3 test gate after switching branches: **G17.2 8/8 PASS**, **G17.3 10/10 PASS**, curated **646/646 PASS**, desktop smoke **671 checks/0 failures PASS**, .NET build PASS (old `CS0649`). The actual gesture Python is **3.12.4**, isolated dependency probe `cv2=ready` and `mediapipe=ready`. Capri Full voice reached F9 ready. However the owner reports **"Masih tidak bisa start"** for the gesture. The uploaded G17.3 log contains **no new Settings startup phase, Stop reason or native gesture actions**; do not infer the specific new stalled module. The earlier 189-second combined import stall belongs to G17.2 only. **G17.3 code is OFFLINE ACCEPTED by owner, native BLOCKED**.
+
+Next branch: `feature/c16-g17-4-startup-import-matrix` adds a strictly offline, timeout-bounded **single-process combined import comparison** under isolated vs normal Python and Satou runtime preload, to test what the earlier separate `-I` probes could not. [G17.4 QA](C16_G174_GESTURE_IMPORT_MATRIX_QA_20261127.md), [Progress Tracker](C16_GESTURE_PROGRESS_TRACKER.md). Avoid new live camera starts until this matrix is evaluated.
+
 ## Actual owner Windows evidence and why G17.2 is blocked
 
 - Source branch checked out successfully: `feature/c16-g17-2-startup-stop-lifecycle`; existing untracked backups/files were preserved.
