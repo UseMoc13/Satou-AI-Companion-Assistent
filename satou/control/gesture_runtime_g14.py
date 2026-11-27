@@ -182,6 +182,9 @@ def run_g14(*, control, lease, approved: bool = False,
     window_created = False
     preview_suspended = False
     reason = "frame_limit"
+    # Fixed non-sensitive breadcrumbs for native app-switch failures.
+    # No window names, HWNDs, cursor positions, frames or audio.
+    runtime_stage = "preparing"
     skeleton = FingerSkeletonPreview()
     # G23.3k: ONLY an explicit per-launch, parent-allowlisted pose
     # enables fixed hold/release markers. No audio device in camera child.
@@ -196,6 +199,7 @@ def run_g14(*, control, lease, approved: bool = False,
     try:
         _abort_requested(stop_requested)
         _capri_phase(tuning, "initializing_landmarker")
+        runtime_stage = "landmarker"
         options = mp.tasks.vision.HandLandmarkerOptions(
             base_options=mp.tasks.BaseOptions(model_asset_path=str(model)),
             running_mode=mp.tasks.vision.RunningMode.VIDEO,
@@ -210,6 +214,7 @@ def run_g14(*, control, lease, approved: bool = False,
             _abort_requested(stop_requested)
             backend = (getattr(cv2, "CAP_DSHOW", 0) if sys.platform == "win32"
                        else getattr(cv2, "CAP_ANY", 0))
+            runtime_stage = "camera_open"
             cap = cv2.VideoCapture(0, backend)
             _abort_requested(stop_requested)
             if not cap.isOpened():
@@ -254,6 +259,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             and clock is time.monotonic):
                         capture_worker = LatestFrameCapture(cap)
                         capture_worker.start()
+                    runtime_stage = "owner_loop"
                     while max_frames is None or frames < max_frames:
                         _require_gesture(control, lease)
                         if stop_requested is not None and stop_requested.is_set():
@@ -399,6 +405,7 @@ def run_g14(*, control, lease, approved: bool = False,
                         pattern = UNKNOWN
                         infer_start = time.perf_counter()
                         infer_ms = 0.0
+                        runtime_stage = "prearm" if gate is None else "inference"
                         if gate is None:
                             ob = prearm.observe(
                                 cursor.position(), ts,
@@ -594,6 +601,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 neutral_rearm_after_handoff = True
                                 neutral_rearm_since = None
                                 continue
+                            runtime_stage = "input_gate"
                             decision = gate.tick(
                                 None if safe_pause else hand,
                                 UNKNOWN if safe_pause else pattern, ts,
@@ -645,6 +653,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             if decision.state == "stopped":
                                 reason = decision.reason
                                 break
+                        runtime_stage = "preview"
                         # Minimized OpenCV windows are UI only. Gesture
                         # detection/input never depend on preview visibility.
                         # On Windows, IsIconic checks only our owned title.
@@ -795,6 +804,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             if key in (27, ord("q"), ord("Q")):
                                 reason = "user_stop"
                                 break
+                        runtime_stage = "owner_loop"
                         ui_ms = max(
                             0.0, (time.perf_counter() - ui_start) * 1000)
                         loop_metrics.record(
@@ -817,8 +827,17 @@ def run_g14(*, control, lease, approved: bool = False,
         reason = "lease_revoked"
     except KeyboardInterrupt:
         reason = "console_interrupt"
-    except Exception:
-        # Never expose device stack traces, image frames or personal data.
+    except Exception as exc:
+        # Narrow fixed categories only; never print exception messages,
+        # window titles, source code, camera frames or user content.
+        kind = (
+            "permission" if isinstance(exc, PermissionError) else
+            "io" if isinstance(exc, OSError) else
+            "value" if isinstance(exc, (ValueError, TypeError)) else
+            "runtime" if isinstance(exc, RuntimeError) else "other")
+        if tuning is not None:
+            print("[C16-G23S] failure phase=" + runtime_stage +
+                  " kind=" + kind, flush=True)
         reason = "session_runtime_failed"
     finally:
         if mic_edges is not None and mic_edges.abort() == "cancel":
