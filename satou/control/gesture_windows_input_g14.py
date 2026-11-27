@@ -10,6 +10,12 @@ from __future__ import annotations
 
 import ctypes
 from ctypes import wintypes
+import ntpath
+import sys
+
+from satou.control.gesture_navigation_policy_g221 import (
+    navigation_xbutton, trusted_navigation_context,
+)
 
 from satou.control.gesture_finger_cursor_g6_3b import FingerWindowsCursor
 
@@ -61,7 +67,7 @@ class GestureWindowsCursor(FingerWindowsCursor):
         # distinguished from our own injected press.
         keys = ((0x01,) if not self._held else ())
         keys += ((0x02,) if not getattr(self, "_held_right", False) else ())
-        keys += (0x04,)
+        keys += (0x04, 0x05, 0x06)  # middle, physical XBUTTON1/2
         return any(bool(self._api.GetAsyncKeyState(k) & 0x8000)
                    for k in keys)
 
@@ -162,6 +168,118 @@ class GestureWindowsCursor(FingerWindowsCursor):
         the mapped gate before this method is ever called.
         """
         return self._single_click(0x0020, 0x0040)
+
+    def navigation_target_allowed(self) -> bool:
+        """Read-only immediate foreground + under-pointer app validation.
+
+        Fail closed on native-call failures or unknown browser/Explorer
+        windows. Never inspect URLs, browser state, tabs or private content.
+        A verified process name alone is not enough: HWND class and cursor
+        hit-test must independently match the actual foreground HWND.
+        """
+        if sys.platform != "win32":
+            return False
+        try:
+            api = self._api
+            api.GetForegroundWindow.argtypes = []
+            api.GetForegroundWindow.restype = wintypes.HWND
+            api.GetCursorPos.argtypes = [ctypes.POINTER(wintypes.POINT)]
+            api.GetCursorPos.restype = wintypes.BOOL
+            api.WindowFromPoint.argtypes = [wintypes.POINT]
+            api.WindowFromPoint.restype = wintypes.HWND
+            api.GetAncestor.argtypes = [wintypes.HWND, wintypes.UINT]
+            api.GetAncestor.restype = wintypes.HWND
+            api.GetClassNameW.argtypes = [
+                wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+            api.GetClassNameW.restype = ctypes.c_int
+            api.GetWindowThreadProcessId.argtypes = [
+                wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+            api.GetWindowThreadProcessId.restype = wintypes.DWORD
+
+            foreground = api.GetForegroundWindow()
+            if not foreground:
+                return False
+            # Refuse child/popup foreground windows, desktop, taskbar.
+            if api.GetAncestor(foreground, 2) != foreground:  # GA_ROOT
+                return False
+            cursor_pt = wintypes.POINT()
+            if not api.GetCursorPos(ctypes.byref(cursor_pt)):
+                return False
+            hover = api.WindowFromPoint(cursor_pt)
+            if not hover or api.GetAncestor(hover, 2) != foreground:
+                return False
+            window_class = ctypes.create_unicode_buffer(128)
+            if not api.GetClassNameW(
+                    foreground, window_class, len(window_class)):
+                return False
+            pid = wintypes.DWORD()
+            if not api.GetWindowThreadProcessId(
+                    foreground, ctypes.byref(pid)) or not pid.value:
+                return False
+            kernel = ctypes.windll.kernel32
+            kernel.OpenProcess.argtypes = [
+                wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel.OpenProcess.restype = wintypes.HANDLE
+            kernel.QueryFullProcessImageNameW.argtypes = [
+                wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR,
+                ctypes.POINTER(wintypes.DWORD)]
+            kernel.QueryFullProcessImageNameW.restype = wintypes.BOOL
+            kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel.CloseHandle.restype = wintypes.BOOL
+            handle = kernel.OpenProcess(0x1000, False, pid.value)
+            if not handle:
+                return False
+            try:
+                buf = ctypes.create_unicode_buffer(4096)
+                chars = wintypes.DWORD(len(buf))
+                if not kernel.QueryFullProcessImageNameW(
+                        handle, 0, buf, ctypes.byref(chars)):
+                    return False
+                process = ntpath.basename(buf.value).lower()
+            finally:
+                kernel.CloseHandle(handle)
+            return trusted_navigation_context(
+                process, window_class.value, int(foreground),
+                int(api.GetAncestor(hover, 2)))
+        except (OSError, TypeError, ValueError, AttributeError):
+            return False
+
+    def _xbutton_up_only(self, button: int) -> bool:
+        """Best-effort release only; NEVER retry an XBUTTON DOWN."""
+        try:
+            event = _Input(
+                0, _MouseInput(0, 0, button, 0x0100, 0, 0))
+            return self._api.SendInput(
+                1, ctypes.byref(event), ctypes.sizeof(_Input)) == 1
+        except (OSError, TypeError, ValueError, AttributeError):
+            return False
+
+    def _navigate_xbutton(self, direction: str) -> bool:
+        button = navigation_xbutton(direction)
+        if button is None or self._held or self._held_right:
+            return False
+        # Second check immediately before DOWN+UP; even after the mapped
+        # gate validates the action lease, F12 and foreground context.
+        if not self.navigation_target_allowed():
+            return False
+        events = (_Input * 2)(
+            _Input(0, _MouseInput(0, 0, button, 0x0080, 0, 0)),
+            _Input(0, _MouseInput(0, 0, button, 0x0100, 0, 0)))
+        try:
+            if self._api.SendInput(
+                    2, events, ctypes.sizeof(_Input)) == 2:
+                return True
+            self._xbutton_up_only(button)
+            return False
+        except (OSError, TypeError, ValueError, AttributeError):
+            self._xbutton_up_only(button)
+            return False
+
+    def navigate_backward(self) -> bool:
+        return self._navigate_xbutton("backward")
+
+    def navigate_forward(self) -> bool:
+        return self._navigate_xbutton("forward")
 
     def scroll_wheel(self, direction: str) -> bool:
         """One bounded Windows wheel tick, vertical or horizontal.
