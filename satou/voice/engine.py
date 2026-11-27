@@ -1603,6 +1603,21 @@ class VoiceEngine:
         return True
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gesture_runtime_exit_internal":
+            # Only the trusted local parent, on this owner loop, may supply
+            # its per-instance key and authenticated process session ID.
+            # Raw child stdout, camera data and GUI lines are NOT accepted.
+            if (type(payload) is tuple and len(payload) == 3 and
+                    payload[0] is self._gesture_mic_owner_key):
+                from satou.control.gesture_mic_runtime_exit_g233g import (
+                    translate_trusted_runtime_exit,
+                )
+                translated = translate_trusted_runtime_exit(
+                    payload[1], payload[2])
+                if translated is not None:
+                    self._gesture_mic_adapter.cancel_owned(
+                        session_id=translated.session_id)
+            return True
         if action == "gesture_mic_owner_internal":
             # Only the main _handle loop can own this recorder transition.
             # No CLI, gesture, IPC or GUI callback enqueues this action.
