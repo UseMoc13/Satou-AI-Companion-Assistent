@@ -4425,6 +4425,133 @@ try
                "[C16-G224] TRUE_RATE_DENIAL arbitrary_error " +
                "ACTIVE QUOTA C 30/30@5s D 1/6@10s S 4/150@15s") == null,
         "G22.4 raw or unlisted subprocess messages are never forwarded");
+    // C16-G23.0: pure Mic gesture-owner preflight. Every check is
+    // offline/side-effect-free: NO real microphone, webcam or voice toggle.
+    Guid g230Session = Guid.NewGuid();
+    Guid g230Request = Guid.NewGuid();
+    Guid g230OwnerToken = Guid.NewGuid();
+    Guid g230OtherSession = Guid.NewGuid();
+    Guid g230OtherToken = Guid.NewGuid();
+    bool G230Ready(
+        bool gestureConsent = true, bool micConsent = true,
+        bool exactHold = true, int stableMs = 350,
+        bool managed = true, bool capri = true, bool voiceReady = true,
+        bool switching = false, bool studio = false,
+        bool pendingGuiMic = false, bool pendingGestureMic = false,
+        string? phase = "idle") =>
+        CapriGestureMicOwnershipPolicy.CanPrepareStart(
+            g230Session, g230Request, gestureConsent, micConsent,
+            exactHold, stableMs, managed, capri, voiceReady,
+            switching, studio, pendingGuiMic, pendingGestureMic, phase);
+    Verify(G230Ready() &&
+           CapriGestureMicOwnershipPolicy.MinStablePoseMilliseconds == 300,
+        "G23.0 explicit dual-consented stable hold may only prepare a mic request");
+    Verify(!G230Ready(gestureConsent: false) &&
+           !G230Ready(micConsent: false) &&
+           !G230Ready(exactHold: false),
+        "G23.0 no inferred gesture/microphone permission or trigger-only Mic");
+    Verify(!G230Ready(stableMs: 299) &&
+           G230Ready(stableMs: 300) &&
+           !G230Ready(stableMs: 15001),
+        "G23.0 reject short jitter/invalid long dwell before Mic intent");
+    Verify(!G230Ready(managed: false) &&
+           !G230Ready(capri: false) &&
+           !G230Ready(voiceReady: false),
+        "G23.0 standalone/Satou/voice-not-ready cannot request Mic");
+    Verify(!G230Ready(switching: true) &&
+           !G230Ready(studio: true) &&
+           !G230Ready(pendingGuiMic: true) &&
+           !G230Ready(pendingGestureMic: true),
+        "G23.0 switching, studio or pending GUI/gesture Mic blocks request");
+    Verify(!G230Ready(phase: "recording") &&
+           !G230Ready(phase: "confirming") &&
+           !G230Ready(phase: "processing") &&
+           !G230Ready(phase: "speaking") &&
+           !G230Ready(phase: "unknown"),
+        "G23.0 manual F9/pending STT/other voice phases never grant gesture Mic");
+    Verify(!CapriGestureMicOwnershipPolicy.CanPrepareStart(
+               Guid.Empty, g230Request, true, true, true, 300,
+               true, true, true, false, false, false, false, "idle") &&
+           !CapriGestureMicOwnershipPolicy.CanPrepareStart(
+               g230Session, Guid.Empty, true, true, true, 300,
+               true, true, true, false, false, false, false, "idle") &&
+           !CapriGestureMicOwnershipPolicy.CanPrepareStart(
+               g230Session, g230Session, true, true, true, 300,
+               true, true, true, false, false, false, false, "idle"),
+        "G23.0 session/request identifiers must exist and be distinct");
+    var g230Owner = CapriGestureMicOwnershipPolicy.AcceptVoiceOwnerAck(
+        g230Session, g230Request, g230Session, g230Request,
+        g230OwnerToken, true, "recording", 1000);
+    Verify(g230Owner is not null &&
+           g230Owner.GestureSessionId == g230Session &&
+           g230Owner.VoiceOwnerToken == g230OwnerToken,
+        "G23.0 explicit matching authoritative voice ACK creates owner proof");
+    Verify(CapriGestureMicOwnershipPolicy.AcceptVoiceOwnerAck(
+               g230Session, g230Request, g230OtherSession, g230Request,
+               g230OwnerToken, true, "recording", 1000) == null &&
+           CapriGestureMicOwnershipPolicy.AcceptVoiceOwnerAck(
+               g230Session, g230Request, g230Session, g230OtherSession,
+               g230OwnerToken, true, "recording", 1000) == null &&
+           CapriGestureMicOwnershipPolicy.AcceptVoiceOwnerAck(
+               g230Session, g230Request, g230Session, g230Request,
+               g230OwnerToken, false, "recording", 1000) == null,
+        "G23.0 stale session/other request/rejected ACK cannot claim ownership");
+    Verify(CapriGestureMicOwnershipPolicy.AcceptVoiceOwnerAck(
+               g230Session, g230Request, g230Session, g230Request,
+               Guid.Empty, true, "recording", 1000) == null &&
+           CapriGestureMicOwnershipPolicy.AcceptVoiceOwnerAck(
+               g230Session, g230Request, g230Session, g230Request,
+               g230Session, true, "recording", 1000) == null &&
+           CapriGestureMicOwnershipPolicy.AcceptVoiceOwnerAck(
+               g230Session, g230Request, g230Session, g230Request,
+               g230OwnerToken, true, "idle", 1000) == null,
+        "G23.0 missing/reused owner token or wrong voice phase fails closed");
+    Verify(CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               g230Owner, g230Session, g230OwnerToken, 1500,
+               true, false, true, "recording") ==
+               CapriGestureMicEndIntent.SubmitOwnerOnly &&
+           CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               g230Owner, g230Session, g230OwnerToken, 1300,
+               true, false, true, "recording") ==
+               CapriGestureMicEndIntent.CancelOwnerOnly,
+        "G23.0 release after 500ms submits; short capture only cancels own Mic");
+    Verify(CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               g230Owner, g230Session, g230OwnerToken, 1600,
+               false, true, true, "recording") ==
+               CapriGestureMicEndIntent.CancelOwnerOnly &&
+           CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               g230Owner, g230Session, g230OwnerToken, 1600,
+               false, false, true, "recording") ==
+               CapriGestureMicEndIntent.None,
+        "G23.0 F12/STOP aborts gesture-owned Mic; holding pose does not repeat");
+    Verify(CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               g230Owner, g230OtherSession, g230OwnerToken, 2000,
+               true, false, true, "recording") ==
+               CapriGestureMicEndIntent.None &&
+           CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               g230Owner, g230Session, g230OtherToken, 2000,
+               true, false, true, "recording") ==
+               CapriGestureMicEndIntent.None,
+        "G23.0 stale gesture or replaced VoiceEngine owner token never toggles Mic");
+    Verify(CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               g230Owner, g230Session, g230OwnerToken, 2000,
+               true, false, false, "recording") ==
+               CapriGestureMicEndIntent.None &&
+           CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               g230Owner, g230Session, g230OwnerToken, 2000,
+               true, false, true, "idle") ==
+               CapriGestureMicEndIntent.None &&
+           CapriGestureMicOwnershipPolicy.OnPoseReleased(
+               null, g230Session, g230OwnerToken, 2000,
+               true, false, true, "recording") ==
+               CapriGestureMicEndIntent.None,
+        "G23.0 disconnected bridge, manual-ended phase and absent proof do nothing");
+    Verify(!CapriGestureMappingPreferences.RuntimeActionIds.Contains(
+               "capri_mic_hold", StringComparer.Ordinal) &&
+           CapriGestureMappingPreferences.ActionIds.Contains(
+               "capri_mic_hold", StringComparer.Ordinal),
+        "G23.0 Mic remains a draft action and CANNOT start from gesture runtime");
+
     Verify(SettingsPageRegistry.Visible("Capri Gesture", true) &&
            !SettingsPageRegistry.Visible("Capri Gesture", false) &&
            SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
