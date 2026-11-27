@@ -328,10 +328,10 @@ public sealed class AvatarForm : Form
     {
         // G23.3i: only CapriGestureProcess' managed Process handle is
         // authoritative for this session lifecycle, never child stdout.
-        gestureProcess.TrustedSessionStarted += id =>
-            SendManagedGestureLifecycle("start", id);
+        gestureProcess.TrustedSessionStarted += (id, allowed, pose) =>
+            SendManagedGestureLifecycle("start", id, allowed, pose);
         gestureProcess.TrustedSessionExited += id =>
-            SendManagedGestureLifecycle("exit", id);
+            SendManagedGestureLifecycle("exit", id, false, "");
         Text = "Satou Desktop Preview — no AI/tools";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -3910,6 +3910,29 @@ public sealed class AvatarForm : Form
     // G20.1: a human-clicked local Chat "/" START opens exactly the
     // same Night City consent popup as Settings START. No settings page,
     // AI tool, saved approval or unattended camera/device input.
+    private string StartGestureWithMicConsent(
+        string? root, CapriGesturePreferences preferences, string confirmedToken)
+    {
+        bool allowed = false;
+        if (preferences.HoldToTalkEnabled)
+        {
+            // Camera/desktop-control consent is separate and already
+            // requested by CapriGestureStartFlow. This second opt-in
+            // applies ONLY to this gesture process session and is not saved.
+            allowed = MessageBox.Show(this,
+                "Izinkan gesture yang dipilih untuk memulai microphone Capri " +
+                "selama sesi kamera ini? Tahan untuk merekam, lepaskan " +
+                "untuk mengirim. F12/STOP membatalkan. " +
+                "VoiceEngine tetap lokal dan menjadi pemilik recorder.",
+                "Capri · Izin microphone gesture",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
+            if (!allowed)
+                return "Gesture mic tidak diizinkan. Tidak membuka kamera.";
+        }
+        return gestureProcess.Start(root, preferences, confirmedToken, allowed);
+    }
+
     private void StartCapriGestureFromPalette()
     {
         if (closing || packId != "capri-desktop" ||
@@ -3930,7 +3953,7 @@ public sealed class AvatarForm : Form
             start: (prefs, consent) =>
                 closing || packId != "capri-desktop"
                     ? "Gesture hanya tersedia saat Capri aktif."
-                    : gestureProcess.Start(root, prefs, consent));
+                    : StartGestureWithMicConsent(root, prefs, consent));
         if (!closing) ShowSurfaceHint(outcome);
     }
 
@@ -4008,7 +4031,7 @@ public sealed class AvatarForm : Form
                 (value, consent) =>
                     closing || packId != "capri-desktop"
                         ? "Gesture hanya tersedia saat Capri aktif."
-                        : gestureProcess.Start(FindProjectRoot(), value, consent),
+                        : StartGestureWithMicConsent(FindProjectRoot(), value, consent),
                 () => gestureProcess.Stop(),
                 () => gestureProcess.Status,
                 // G16: the Gesture page is a single control surface, not
@@ -4260,7 +4283,8 @@ public sealed class AvatarForm : Form
         }));
     }
 
-    private void SendManagedGestureLifecycle(string action, string sessionId)
+    private void SendManagedGestureLifecycle(
+        string action, string sessionId, bool micAllowed, string holdPose)
     {
         // Managed process signal only: no gesture frames, audio, transcript
         // or owner token. This cannot start a microphone by itself.
@@ -4270,7 +4294,10 @@ public sealed class AvatarForm : Form
         string packet = JsonSerializer.Serialize(new {
             version = 1, type = "gesture.session",
             request_id = "gmic-" + Guid.NewGuid().ToString("N"),
-            payload = new { action, session_id = sessionId, character = "capri" }
+            payload = new {
+                action, session_id = sessionId, character = "capri",
+                mic_allowed = micAllowed, hold_pose = holdPose
+            }
         });
         WriteGuiPacket(packet, 512);
     }
