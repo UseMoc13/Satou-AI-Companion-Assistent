@@ -16,11 +16,18 @@ from dataclasses import dataclass
 import json
 from types import MappingProxyType
 
-POSE_IDS = frozenset((
+# G21.3: keep the exact old 13 IDs as a legacy subset and append only
+# four new distinct poses. A 13-row v1 snapshot is upgraded in memory,
+# never granted an action for the absent poses.
+LEGACY_POSE_IDS = frozenset((
     "neutral_none", "open_palm", "fist", "thumb_index", "peace",
     "index_only", "thumb_only", "ring_only", "shaka", "ok",
     "horns", "ily", "cursor_only",
 ))
+NEW_POSE_IDS = frozenset((
+    "middle_only", "pinky_only", "thumb_index_middle", "index_middle_ring",
+))
+POSE_IDS = LEGACY_POSE_IDS | NEW_POSE_IDS
 ALL_ACTION_IDS = frozenset((
     "none", "cursor_move", "pause_release", "left_click", "right_click",
     "left_hold", "right_hold", "drag", "scroll_universal", "scroll_up",
@@ -150,14 +157,24 @@ def parse_mapping_snapshot(encoded: str) -> MappingSnapshot | None:
                 or document["SchemaVersion"] != 1
                 or document["RuntimeEnabled"] is not True
                 or type(document["Poses"]) is not list
-                or len(document["Poses"]) != len(POSE_IDS)):
+                or len(document["Poses"]) not in (
+                    len(POSE_IDS), len(LEGACY_POSE_IDS))):
             return None
         rows = [_parse_row(item) for item in document["Poses"]]
         if any(row is None for row in rows):
             return None
         rules = {row.pose: row for row in rows}
-        if set(rules) != POSE_IDS or len(rules) != len(rows):
+        ids = set(rules)
+        if len(rules) != len(rows) or ids not in (
+                POSE_IDS, LEGACY_POSE_IDS):
             return None
+        if ids == LEGACY_POSE_IDS:
+            # Strictly the complete older 13-ID set, never a truncated
+            # arbitrary set. New poses default OFF with no OS action.
+            for pose in NEW_POSE_IDS:
+                rules[pose] = PoseRule(
+                    pose, "none", False, True, False, False,
+                    300, 400, 3000, 500, 350)
         return MappingSnapshot(MappingProxyType(rules))
     except (ValueError, TypeError, UnicodeError, binascii.Error,
             json.JSONDecodeError):
