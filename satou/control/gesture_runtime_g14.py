@@ -232,6 +232,10 @@ def run_g14(*, control, lease, approved: bool = False,
                     last_ts = -1
                     failed = 0
                     external_mouse_handoff = False
+                    current_foreground = (cursor.foreground_identity()
+                        if tuning is not None and callable(
+                            getattr(cursor, "foreground_identity", None))
+                        else None)
                     neutral_rearm_after_handoff = False
                     neutral_rearm_since = None
                     # Only native, separately consented G15 Capri sessions
@@ -251,6 +255,20 @@ def run_g14(*, control, lease, approved: bool = False,
                         if cursor.f12_pressed():
                             reason = "emergency_f12"
                             break
+                        # A foreground change is a cross-application handoff,
+                        # not permission to quit the camera or inject clicks.
+                        # Never log an HWND, window title or process metadata.
+                        if (tuning is not None and callable(
+                                getattr(cursor, "foreground_identity", None))):
+                            foreground = cursor.foreground_identity()
+                            if (foreground is not None and
+                                    current_foreground is not None and
+                                    foreground != current_foreground):
+                                external_mouse_handoff = True
+                                print("[C16-G23O] app_focus_changed",
+                                      flush=True)
+                            if foreground is not None:
+                                current_foreground = foreground
                         if cursor.buttons_pressed():
                             if tuning is None:
                                 reason = "mouse_button_held"
