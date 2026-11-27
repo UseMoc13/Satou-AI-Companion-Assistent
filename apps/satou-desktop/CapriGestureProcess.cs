@@ -387,6 +387,8 @@ internal sealed class CapriGestureProcess
                         : preferences.SessionMinutes + " menit; ") +
                     (preferences.PreviewEnabled ? "Preview ON. "
                         : "Preview OFF, kamera aktif setelah izin. ") +
+                    (micEnabled ? "Mic Hold=" + effectiveMicPose +
+                        " (izin sesi ini). " : "Mic Gesture OFF. ") +
                     "STARTING. F12 / Stop tetap tersedia.";
             }
             catch (Exception e) when (e is Win32Exception or IOException
