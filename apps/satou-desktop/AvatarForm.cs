@@ -719,8 +719,12 @@ public sealed class AvatarForm : Form
                 chatPanel.Preferences);
         // Non-final review remains visible until the voice phase changes;
         // no answer history is updated and the final answer is untouched.
-        capriAnswerBox.ApplyVoiceReview(message,
-            chatPanel.Preferences.AnswerHideSeconds);
+        if (message == "Sedang Mendengar..." && gestureMicListening)
+            capriAnswerBox.ApplyGestureListening(
+                chatPanel.Preferences.AnswerHideSeconds);
+        else
+            capriAnswerBox.ApplyVoiceReview(message,
+                chatPanel.Preferences.AnswerHideSeconds);
         capriAnswerBox.ShowAnswerNear(HoverVisualBounds(),
             Screen.FromControl(this).WorkingArea, (Form?)dock ?? this,
             ActiveCapriOverlayReservation());
