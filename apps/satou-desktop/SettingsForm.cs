@@ -4669,10 +4669,11 @@ internal sealed class SettingsForm : Form
             "Drag kiri = Hold + Move cursor, tanpa Trigger. " +
             "Klik tengah = Trigger saja (bukan scroll).", modes, 89));
 
-        NumericUpDown Timing(string title, string hint, int min, int max)
+        NumericUpDown Timing(string title, string hint, int min, int max,
+                             int increment = 50)
         {
             var input = new NumericUpDown {
-                Minimum = min, Maximum = max, Increment = 10,
+                Minimum = min, Maximum = max, Increment = increment,
                 Value = min, Width = 118
             };
             DarkNative(input);
@@ -4680,9 +4681,9 @@ internal sealed class SettingsForm : Form
             return input;
         }
         var trigger = Timing("Trigger dwell (ms)",
-            "Jeda Trigger 20–1500; aktual mengikuti frame kamera.", 20, 1500);
+            "Jeda Trigger 20–1500; aktual mengikuti frame kamera.", 20, 1500, 10);
         var holdStart = Timing("Hold start (ms)",
-            "Mulai Hold 20–1500; aktual mengikuti frame kamera.", 20, 1500);
+            "Mulai Hold 20–1500; aktual mengikuti frame kamera.", 20, 1500, 10);
         var maxHold = Timing("Max hold (ms)",
             "Batas aman durasi tahan (500–15000).", 500, 15000);
         var cooldown = Timing("Cooldown (ms)",
