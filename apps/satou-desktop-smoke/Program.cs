@@ -4194,6 +4194,68 @@ try
         "G21.5 unknown persisted cursor landmark fails closed");
     CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
+    // C16-G22.2: fully configurable but BOUNDED rate controls.
+    // These assertions touch temp JSON only; no real camera/native input.
+    Verify(gestureDefaults.Valid &&
+           gestureDefaults.ActionRateWindowSeconds == 10 &&
+           gestureDefaults.ButtonActionLimit == 12 &&
+           gestureDefaults.DragActionLimit == 4 &&
+           gestureDefaults.ScrollActionLimit == 100,
+        "G22.2 safe Capri defaults: 12 clicks/nav per 10s, 4 drags/30s, 100 scrolls/60s");
+    Verify(CapriGesturePreferences.ActionRateWindowChoices.SequenceEqual(
+               new[] { 5, 10, 15, 30 }) &&
+           CapriGesturePreferences.ButtonActionLimitChoices.SequenceEqual(
+               new[] { 6, 12, 20, 30 }) &&
+           CapriGesturePreferences.DragActionLimitChoices.SequenceEqual(
+               new[] { 2, 4, 6 }) &&
+           CapriGesturePreferences.ScrollActionLimitChoices.SequenceEqual(
+               new[] { 50, 100, 150 }),
+        "G22.2 fixed configurable windows and limits are exposed, not unlimited");
+    Verify(!(gestureDefaults with { ActionRateWindowSeconds = 0 }).Valid &&
+           !(gestureDefaults with { ActionRateWindowSeconds = 60 }).Valid &&
+           !(gestureDefaults with { ButtonActionLimit = 0 }).Valid &&
+           !(gestureDefaults with { ButtonActionLimit = 999 }).Valid &&
+           !(gestureDefaults with { DragActionLimit = 0 }).Valid &&
+           !(gestureDefaults with { DragActionLimit = 8 }).Valid &&
+           !(gestureDefaults with { ScrollActionLimit = 0 }).Valid &&
+           !(gestureDefaults with { ScrollActionLimit = 500 }).Valid,
+        "G22.2 invalid rate values and OFF/unlimited inputs fail closed");
+    var g222Custom = gestureSaved with {
+        ActionRateWindowSeconds = 5,
+        ButtonActionLimit = 30,
+        DragActionLimit = 6,
+        ScrollActionLimit = 150,
+        CursorLandmark = 6,
+    };
+    Verify(g222Custom.Valid &&
+           CapriGesturePreferences.Save(gestureRoot, g222Custom) &&
+           CapriGesturePreferences.Load(gestureRoot) == g222Custom,
+        "G22.2 rate controls persist locally with selected landmark and earlier tuning");
+    var g222Legacy = System.Text.Json.Nodes.JsonNode.Parse(
+        System.Text.Json.JsonSerializer.Serialize(gestureSaved))!.AsObject();
+    foreach (string key in new[] {
+        nameof(CapriGesturePreferences.ActionRateWindowSeconds),
+        nameof(CapriGesturePreferences.ButtonActionLimit),
+        nameof(CapriGesturePreferences.DragActionLimit),
+        nameof(CapriGesturePreferences.ScrollActionLimit)
+    }) g222Legacy.Remove(key);
+    string g222LegacyRaw = g222Legacy.ToJsonString();
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot), g222LegacyRaw);
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureSaved &&
+           CapriGesturePreferences.Load(gestureRoot).ActionRateWindowSeconds == 10 &&
+           CapriGesturePreferences.Load(gestureRoot).ButtonActionLimit == 12,
+        "G22.2 missing rate fields migrate in memory preserving old preferences");
+    Verify(File.ReadAllText(CapriGesturePreferences.PathFor(gestureRoot)) ==
+           g222LegacyRaw,
+        "G22.2 reading old settings never silently rewrites saved JSON");
+    var g222Invalid = gestureSaved with { ButtonActionLimit = 0 };
+    File.WriteAllText(CapriGesturePreferences.PathFor(gestureRoot),
+        System.Text.Json.JsonSerializer.Serialize(g222Invalid));
+    Verify(CapriGesturePreferences.Load(gestureRoot) == gestureDefaults &&
+           !CapriGesturePreferences.Save(gestureRoot, g222Invalid),
+        "G22.2 stored disabled/unbounded quota is rejected without starting gesture");
+    CapriGesturePreferences.Save(gestureRoot, gestureSaved);
+
     Verify(SettingsPageRegistry.Visible("Capri Gesture", true) &&
            !SettingsPageRegistry.Visible("Capri Gesture", false) &&
            SettingsPageRegistry.Label("Capri Gesture") == "Gesture Control",
