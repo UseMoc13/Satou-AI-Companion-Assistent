@@ -59,6 +59,7 @@ OFFLINE_SUITES = (
     ("test_c16_g191_deadzone_visual_contract.py", 10),
     ("test_c16_g192_vertical_deadzone_contract.py", 11),
     ("test_c16_g181_extended_pose_catalog.py", 16),
+    ("test_c16_g193_mapping_runtime_optin.py", 26),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
