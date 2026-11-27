@@ -4621,7 +4621,7 @@ internal sealed class SettingsForm : Form
             StringComparer.Ordinal);
         var pose = MakeMappingChoice(CapriGestureMappingPreferences.PoseNames, 0);
         panel.Controls.Add(SettingRow("Pilih pose",
-            "Daftar tetap 13 pose. Satu pose diedit setiap kali.",
+            "17 pose dengan ikon. Pilih satu pose untuk mengedit mapping.",
             pose, 81));
         var action = MakeMappingChoice(CapriGestureMappingPreferences.ActionNames, 0);
         panel.Controls.Add(SettingRow("Aksi untuk pose",
