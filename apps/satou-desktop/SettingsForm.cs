@@ -122,6 +122,8 @@ internal sealed class SettingsForm : Form
     private readonly Func<string>? readUnifiedVoiceStatus;
     private readonly Dictionary<string, Control> envEditors = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> initialValues;
+    // G20: local slash action navigates to Gesture Control; never starts camera.
+    private Action? selectGestureControlPage;
 
     // Shared selector model: Capri and the non-Capri visual profiles
     // have DIFFERENT persisted preferences. Keep every Capri editor
@@ -487,6 +489,8 @@ internal sealed class SettingsForm : Form
                 return;
             }
             int index = pages.Count;
+            if (page.Name == "Capri Gesture" && theme.IsCapri)
+                selectGestureControlPage = () => SelectPage(index);
             var button = new Button {
                 Text = SettingsPageRegistry.Label(page.Name),
                 Width = 158, Height = 32, FlatStyle = FlatStyle.Flat,
@@ -635,6 +639,12 @@ internal sealed class SettingsForm : Form
         Controls.Add(shell);
         SelectPage(0);
         Activated += (_, _) => refreshChatEditor?.Invoke();
+    }
+
+    internal void ShowGestureControlPage()
+    {
+        if (IsDisposed || !theme.IsCapri) return;
+        selectGestureControlPage?.Invoke();
     }
 
     private Panel BuildTopicAwareness()
@@ -4372,15 +4382,9 @@ internal sealed class SettingsForm : Form
             "Start mengontrol Windows NYATA setelah izin diketik. " +
             "Uji pada Notepad kosong. F12 selalu menjadi stop darurat.", 68));
         panel.Controls.Add(TextLine(
-            "Ketik tepat: " + CapriGestureProcess.Consent, 43));
-        var consent = new TextBox {
-            Width = 490, MaxLength = 128, BackColor = Surface,
-            ForeColor = Foreground,
-            PlaceholderText = "Tulis izin untuk SATU sesi..."
-        };
-        DarkNative(consent);
-        panel.Controls.Add(SettingRow("Izin per sesi",
-            "Tidak disimpan, harus diketik setiap Start.", consent, 82));
+            "G20 · START membuka konfirmasi Night City. Ketik persis " +
+            CapriGestureProcess.Consent + " di popup untuk SATU sesi. " +
+            "Tidak disimpan dan tidak diberikan oleh AI/chat.", 88));
         var actions = new FlowLayoutPanel {
             Width = 510, Height = 47, BackColor = Background
         };
@@ -4393,22 +4397,35 @@ internal sealed class SettingsForm : Form
             FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground
         };
         start.Click += (_, _) => {
-            if (consent.Text != CapriGestureProcess.Consent) {
-                feedback.Text = "Izin belum cocok. Kamera tetap OFF.";
+            // G20: only explicit human click reaches the modal. Merely
+            // opening Settings, Chat slash, or saving mapping NEVER starts
+            // camera or enables an input capability.
+            var next = Snapshot();
+            string profile = "Mapping G15 lama (jika profil belum ada)";
+            if (CapriGestureMappingPreferences.TryLoad(
+                    projectRoot, out var configured))
+                profile = "Gesture Mapping · " +
+                    configured.Poses.Count(p => p.Enabled) + " pose aktif";
+            else
+                profile = "Mapping tidak ditemukan/invalid; Start memvalidasi ulang";
+            using var dialog = new CapriGestureConsentDialog(next, profile, theme);
+            if (dialog.ShowDialog(this) != DialogResult.OK) {
+                feedback.Text = "Dibatalkan. Kamera tetap OFF jika belum aktif.";
                 return;
             }
-            var next = Snapshot();
+            if (!CapriGestureConsentPolicy.Exact(dialog.TypedConsent)) {
+                feedback.Text = "Izin tidak cocok; kamera tetap OFF.";
+                return;
+            }
             if (!saveGesture!(next)) {
                 feedback.Text = "Gagal menyimpan; sesi tidak dimulai.";
                 return;
             }
-            feedback.Text = startGesture!(next, consent.Text);
-            consent.Clear();
+            feedback.Text = startGesture!(next, dialog.TypedConsent);
             statusLabel.Text = gestureStatus?.Invoke() ?? "Status tidak tersedia";
         };
         stop.Click += (_, _) => {
             feedback.Text = stopGesture!();
-            consent.Clear();
             statusLabel.Text = gestureStatus?.Invoke() ?? "STOPPING";
         };
         actions.Controls.Add(start);
