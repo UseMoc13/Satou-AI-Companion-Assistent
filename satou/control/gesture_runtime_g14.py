@@ -638,6 +638,21 @@ def run_g14(*, control, lease, approved: bool = False,
                                       + gate.live_rate_summary(ts),
                                       flush=True)
                                 last_rate_denial_report_ms = ts
+                            if decision.reason == "cursor_output_blocked":
+                                # Windows denied SetCursorPos (for example
+                                # under a restricted foreground app). Pause
+                                # gesture input, not the owner-approved camera.
+                                # No click/drag/scroll from this frame. One
+                                # Open Palm rearm is required before the next
+                                # cursor attempt; do not retry in this frame.
+                                if mic_edges is not None and mic_edges.abort() == "cancel":
+                                    print("[C16-G23MIC] cancel", flush=True)
+                                external_mouse_handoff = True
+                                neutral_rearm_after_handoff = True
+                                neutral_rearm_since = None
+                                print("[C16-G23T] cursor_output_blocked",
+                                      flush=True)
+                                continue
                             if decision.reason == "external_pointer_handoff":
                                 # Gate released its synthetic holds and
                                 # explicitly returned PAUSED, not STOPPED.
