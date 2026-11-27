@@ -27,7 +27,7 @@
 
 | Control | Fixed rate | On reaching limit | Auto recovery |
 | --- | --- | --- | --- |
-| Trigger clicks + Hold DOWN actions combined | **12 successful actions / past 30 seconds** | Pause mouse button action with `mapped_action_rate_limit`; no input injected | Oldest successful action exits 30-second window; new eligible action may fire after normal cooldown + neutral re-arm, same approved session |
+| Trigger clicks + Hold DOWN actions combined | **12 successful actions / past 30 seconds** | Pause mouse button action with `mapped_action_rate_limit`; no input injected | Oldest successful action exits 30-second window; new eligible action may fire ONLY after a fresh neutral/open-palm re-arm and cooldown, same approved session |
 | Directional scroll + universal scroll combined | **100 successful wheel commands / past 60 seconds** | Pause scroll with `mapped_scroll_rate_limit`; no input injected | Commands older than 60 seconds expire; eligible scroll after normal re-arm and continuous scroll cap |
 | Mouse cursor move | Unchanged | Continues to follow configured pose unless F12/takeover/session stops | No need to restart just because button budget full |
 | Hold duration | Old **15-second absolute fail-safe** (or lower configured MaxHold) | Send UP/release then require new neutral pose | Remains for safety |
@@ -40,8 +40,8 @@ Implementation:
 - `satou/control/gesture_three_modes_g14.py`: minimal default scroll-cap hooks; **legacy G14/G15 still use original 100-scroll cumulative safety cap**, unmapped behavior unchanged. G19 subclass overrides capacity and post-success record only.
 - `satou/control/gesture_mapping_gate_g193.py`: button and scroll sliding budgets instantiated once per consented session, charged **after successful native click / press / wheel**, not on denied input; mapped rate reason clearly distinct from irreversible session stop or 15s continuous hold.
 - `satou/control/gesture_runtime_g14.py`: mapped camera preview now displays `CLICK/SCROLL RATE OK`, or `CLICK RATE 12/30s wait Ns` / `SCROLL RATE 100/60s wait Ns`; `OPEN PALM then retry after limit` hint when disarmed, throttled or Hold/scroll continuous cap. Only bounded reason strings, no video or personal info sent to cloud/logs.
-- New `tests/test_c16_g193c_recoverable_rate_limits.py`: **13 synthetic tests** for exact time expiry, invalid time/budget, bounded memory, 12 successful clicks then refused 13th then clicked again after window without restart, cursor still enabled, F12 stop when rate capped, 100 scroll then recovery, universal scroll path, unchanged G14 cumulative legacy scroll safety, 10min hard stop and denied wheel not charged.
-- G9 allowlist +13 → **769 offline tests target**, fixed metadata tests updated from 756 to 769. C# UI and smoke project untouched: smoke target remains **758 checks**.
+- New `tests/test_c16_g193c_recoverable_rate_limits.py`: **14 synthetic tests** for exact time expiry, invalid time/budget, bounded memory, 12 successful clicks then refused 13th then clicked again after window without restart, cursor still enabled, F12 stop when rate capped, 100 scroll then recovery, universal scroll path, unchanged G14 cumulative legacy scroll safety, 10min hard stop and denied wheel not charged.
+- G9 allowlist  +14 → **770 offline tests target**, fixed metadata tests updated from 756 to 770. C# UI and smoke project untouched: smoke target remains **758 checks**.
 
 ## Windows test commands
 
@@ -57,7 +57,7 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 .\Start-Capri-Full.cmd
 ```
 
-**G19.3c targets / NOT yet verified on owner's native Windows**: new Python **13/13**, curated **769/769**, desktop smoke **758/0**, .NET build SUCCESS (existing CS0649 warning may persist), Capri Voice F9-ready. No real-camera acceptance is implied by synthetic PASS.
+**G19.3c targets / NOT yet verified on owner's native Windows**: new Python **14/14**, curated **770/770**, desktop smoke **758/0**, .NET build SUCCESS (existing CS0649 warning may persist), Capri Voice F9-ready. No real-camera acceptance is implied by synthetic PASS.
 
 ## Manual real-camera acceptance
 
