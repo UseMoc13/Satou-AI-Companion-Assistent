@@ -11,7 +11,9 @@ Never launched from companion cloud, status polling, chat, docks or startup.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import contextlib
 import importlib
+import os
 from pathlib import Path
 import sys
 import time
@@ -60,6 +62,30 @@ def _capri_phase(tuning: GestureTuning | None, phase: str) -> None:
 def _abort_requested(stop_requested) -> None:
     if stop_requested is not None and stop_requested.is_set():
         raise _StartupCancelled()
+
+
+def _capri_preload_dependencies(tuning: GestureTuning, *, importer=None):
+    """Load native libraries only AFTER manual G15 consent and BEFORE the
+    STOP-reader thread and desktop input lock exist.
+
+    These imports never open a webcam or inject input. The G17.6 managed
+    doctor confirmed this same ordering succeeds while Capri Voice runs.
+    Only fixed phase markers may be emitted to WinForms; third-party Python
+    stdout/stderr are suppressed to avoid blocking or corrupting the pipe.
+    """
+    if not isinstance(tuning, GestureTuning):
+        raise ValueError("invalid_capri_tuning")
+    load = importlib.import_module if importer is None else importer
+    with open(os.devnull, "w", encoding="utf-8") as sink:
+        _capri_phase(tuning, "preloading_opencv")
+        with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            cv2 = load("cv2")
+        _capri_phase(tuning, "opencv_preloaded")
+        _capri_phase(tuning, "preloading_mediapipe")
+        with contextlib.redirect_stdout(sink), contextlib.redirect_stderr(sink):
+            mp = load("mediapipe")
+        _capri_phase(tuning, "mediapipe_preloaded")
+    return cv2, mp
 
 
 @dataclass(frozen=True)
@@ -440,6 +466,20 @@ def main(argv=None) -> int:
         print("[C16-G14] Izin salah; camera=OFF; input=OFF.")
         return 1
 
+    preloaded = (None, None)
+    if tuning is not None:
+        # Consent is checked BEFORE native loading. No desktop input lock,
+        # webcam or STOP-reader thread is active during this preload.
+        _capri_phase(tuning, "consent_accepted")
+        try:
+            preloaded = _capri_preload_dependencies(tuning)
+        except Exception:
+            # Never log raw native DLL errors, local paths or private data.
+            print("[C16-G178] blocked: dependency_preload_failed; "
+                  "camera=OFF; input=OFF.", flush=True)
+            return 1
+        _capri_phase(tuning, "dependencies_preloaded")
+
     stop_event = threading.Event() if tuning else None
     if stop_event is not None:
         # Private redirected pipe. An EOF (Capri exit) requests the same
@@ -455,7 +495,15 @@ def main(argv=None) -> int:
                 stop_event.set()
         threading.Thread(target=_listen_for_capri_stop,
                          daemon=True, name="capri-gesture-stop").start()
-        _capri_phase(tuning, "consent_accepted")
+        _capri_phase(tuning, "stop_listener_ready")
+        # A STOP sent while native preload was running is buffered by the
+        # redirected stdin pipe. Give the new listener one bounded chance
+        # to consume it BEFORE acquiring any desktop input lock.
+        if stop_event.wait(0.05):
+            print("[C16-G14] stopped: operator_stop; frames=0; "
+                  "moves=0; left=0; right=0; scrolls=0; "
+                  "drags=0; cloud=OFF.", flush=True)
+            return 0
 
     def one_session():
         _capri_phase(tuning, "lock_acquired")
@@ -465,7 +513,8 @@ def main(argv=None) -> int:
         try:
             return run_g14(
                 control=owner, lease=lease, approved=True, speed=speed,
-                tuning=tuning, stop_requested=stop_event)
+                tuning=tuning, stop_requested=stop_event,
+                cv2_module=preloaded[0], mp_module=preloaded[1])
         finally:
             if owner.fail_closed() is NextStep.STOP_OLD:
                 owner.acknowledge_stopped(ControlMode.GESTURE)
