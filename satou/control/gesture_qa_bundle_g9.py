@@ -87,6 +87,7 @@ OFFLINE_SUITES = (
     ("test_c16_g233h_trusted_child_lease.py", 12),
     ("test_c16_g233i_managed_session_bridge.py", 10),
     ("test_c16_g233j_managed_disconnect.py", 7),
+    ("test_c16_g233k_live_hold_to_talk.py", 15),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
