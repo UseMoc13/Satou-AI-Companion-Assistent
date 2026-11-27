@@ -104,7 +104,7 @@ internal sealed class ChatPanel : Form
     private readonly Button next;
     private readonly Button showAllButton;
     private readonly Action openSettings;
-    // G20: local UI-only / palette link, distinct from AI/tool catalog.
+    // G20.1: local human-clicked START; never an AI/tool catalog item.
     private readonly Action? openLocalGestureControl;
     private readonly Func<string, string, bool> submitChat;
     private readonly Func<ChatChoices.Tool, CalendarRequest?, bool> openChoiceTool;
@@ -1216,10 +1216,11 @@ internal sealed class ChatPanel : Form
             }));
             menu.Items.Add(row);
         }
-        // Local-only navigation, not added to menuTools or AI tool schema.
-        // Selecting it opens Settings; it never starts a gesture process.
+        // Direct local user gesture: a click displays the SAME explicit
+        // typed consent modal as Settings START, not the Settings page.
+        // This is NOT a model-visible or automatically executable tool.
         if (IsCapriPanel && openLocalGestureControl != null)
-            AddRow("Gesture Control", "Buka pengaturan kamera dan izin gesture.",
+            AddRow("Start Gesture", "Konfirmasi kamera + kontrol mouse sebelum mulai.",
                    openLocalGestureControl);
         foreach (var entry in menuTools)
             AddRow(entry.Id, entry.Description, () => RequestTool(entry));
