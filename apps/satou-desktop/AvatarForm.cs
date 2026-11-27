@@ -332,6 +332,8 @@ public sealed class AvatarForm : Form
             SendManagedGestureLifecycle("start", id, allowed, pose);
         gestureProcess.TrustedSessionExited += id =>
             SendManagedGestureLifecycle("exit", id, false, "");
+        gestureProcess.TrustedMicSignal += (id, action) =>
+            SendManagedGestureMicSignal(id, action);
         Text = "Satou Desktop Preview — no AI/tools";
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
@@ -4281,6 +4283,19 @@ public sealed class AvatarForm : Form
             version = 1, type = "web.research", request_id = requestId,
             payload = new { text = question, provider },
         }));
+    }
+
+    private void SendManagedGestureMicSignal(string sessionId, string action)
+    {
+        if (managedPack != "capri-desktop" || closing ||
+            action is not ("hold" or "release" or "cancel"))
+            return;
+        var packet = JsonSerializer.Serialize(new {
+            version = 1, type = "gesture.mic.signal",
+            request_id = "gmic-" + Guid.NewGuid().ToString("N"),
+            payload = new { action, session_id = sessionId, character = "capri" }
+        });
+        WriteGuiPacket(packet, 512);
     }
 
     private void SendManagedGestureLifecycle(
