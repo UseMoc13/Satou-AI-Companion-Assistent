@@ -70,6 +70,7 @@
     <Compile Include="../satou-desktop/CapriGestureProcess.cs" Link="CapriGestureProcess.cs" />
     <Compile Include="../satou-desktop/CapriGestureAuditPolicy.cs" Link="CapriGestureAuditPolicy.cs" />
     <Compile Include="../satou-desktop/CapriGestureStartupPolicy.cs" Link="CapriGestureStartupPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriGestureStartupDoctor.cs" Link="CapriGestureStartupDoctor.cs" />
     <Compile Include="../satou-desktop/CapriPreviewIdentityPolicy.cs" Link="CapriPreviewIdentityPolicy.cs" />
     <Compile Include="../satou-desktop/CapriUnifiedSessionPolicy.cs" Link="CapriUnifiedSessionPolicy.cs" />
   </ItemGroup>
