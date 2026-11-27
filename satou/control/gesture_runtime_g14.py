@@ -486,18 +486,13 @@ def run_g14(*, control, lease, approved: bool = False,
                                 if mapping is not None:
                                     cv2.putText(
                                         flipped,
-                                        gate.rate_status(ts),
+                                        gate.rate_status(ts, pose_label),
                                         (12, 240), cv2.FONT_HERSHEY_SIMPLEX,
                                         .45, (0, 240, 240), 1)
-                                    if state in (
-                                            "mapped_requires_neutral",
-                                            "mapped_action_rate_limit",
-                                            "mapped_scroll_rate_limit",
-                                            "hold_safety_limit",
-                                            "scroll_hold_cap"):
+                                    hint = gate.action_hint(state, ts)
+                                    if hint:
                                         cv2.putText(
-                                            flipped,
-                                            "OPEN PALM then retry after limit",
+                                            flipped, hint,
                                             (12, 263),
                                             cv2.FONT_HERSHEY_SIMPLEX, .43,
                                             (0, 255, 255), 1)
