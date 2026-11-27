@@ -4988,17 +4988,15 @@ try
                 MoveCursor = false
             } : row).ToList()
     };
-    Verify(mappedMicG233l.Valid && !mappedMicG233l.RuntimeSupported &&
-           mappedMicG233l.RuntimeSupportedForMic("shaka") &&
-           !mappedMicG233l.RuntimeSupportedForMic("pinky_only"),
-        "G23.3l Shaka Mic mapping only runs with matching separate consent");
+    Verify(!mappedMicG233l.Valid && !mappedMicG233l.RuntimeSupported &&
+           !CapriGestureMappingPreferences.ActionIds.Contains("capri_mic_hold"),
+        "G23.3m Gesture Mapping cannot configure any Mic action");
     var invalidMicG233l = mappedMicG233l with {
         Poses = mappedMicG233l.Poses.Select(row => row.PoseId == "shaka"
             ? row with { MoveCursor = true } : row).ToList()
     };
-    Verify(!invalidMicG233l.Valid &&
-           !invalidMicG233l.RuntimeSupportedForMic("shaka"),
-        "G23.3l microphone pose cannot move cursor simultaneously");
+    Verify(!invalidMicG233l.Valid,
+        "G23.3m legacy Mic draft with cursor movement is invalid");
     var invalidTriggerMicG233l = mappedMicG233l with {
         Poses = mappedMicG233l.Poses.Select(row => row.PoseId == "shaka"
             ? row with { TriggerEnabled = true } : row).ToList()
@@ -5459,8 +5457,8 @@ try
         Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "shaka"
             ? p with { ActionId = "capri_mic_hold", Enabled = false } : p)
     };
-    Verify(unsupportedInactive.RuntimeSupported,
-        "G19.3a unsupported draft action allowed only when its pose is disabled");
+    Verify(!unsupportedInactive.Valid && !unsupportedInactive.RuntimeSupported,
+        "G23.3m even disabled obsolete Mic mapping rows are not saved again");
     var keyboardMapping = optedMapping with {
         Poses = optedMapping.Poses.ConvertAll(p => p.PoseId == "ok"
             ? p with { ActionId = "keyboard_slot_1", Enabled = true } : p)
@@ -5501,15 +5499,23 @@ try
                missingMappingRoot, out var absentSnapshot, out var absentError) &&
            absentSnapshot == null && absentError.Length == 0,
         "G19.3b only an ABSENT mapping profile falls back to legacy G15");
-    // G23.3l: a valid mapped Hold Mic may be saved, but still cannot
-    // activate via the legacy camera-only snapshot builder. A separately
-    // confirmed per-session Mic pose is required before process launch.
-    Verify(CapriGestureMappingPreferences.Save(mappingRoot, mappedMicG233l) &&
-           !CapriGestureProcess.TryBuildMappingSnapshot(
-               mappingRoot, out var blockedSnapshot, out var blockedError) &&
-           blockedSnapshot == null &&
-           blockedError.Contains("aksi", StringComparison.OrdinalIgnoreCase),
-        "G23.3l saved Mic Hold cannot start mapped runtime without Mic consent");
+    // G23.3m migration: an owner-created old Mic mapping file must not
+    // automatically activate Mic or preserve the obsolete action. Keep
+    // the original bytes until the person explicitly saves the mapping.
+    string legacyMicRaw = System.Text.Json.JsonSerializer.Serialize(mappedMicG233l);
+    File.WriteAllText(CapriGestureMappingPreferences.PathFor(mappingRoot),
+                      legacyMicRaw);
+    Verify(CapriGestureMappingPreferences.TryLoad(
+               mappingRoot, out var migratedMicG233m) &&
+           migratedMicG233m.Valid && migratedMicG233m.RuntimeSupported &&
+           migratedMicG233m.Poses.Find(p => p.PoseId == "shaka") is {
+               ActionId: "none", Enabled: false } &&
+           File.ReadAllText(CapriGestureMappingPreferences.PathFor(mappingRoot))
+               == legacyMicRaw &&
+           CapriGestureProcess.TryBuildMappingSnapshot(
+               mappingRoot, out var migratedSnapshot, out var migratedError) &&
+           !string.IsNullOrWhiteSpace(migratedSnapshot),
+        "G23.3m obsolete Mic mapping migrated in memory, no Mic activation");
     Verify(CapriGestureMappingPreferences.Save(mappingRoot, legacyMode) &&
            CapriGestureProcess.TryBuildMappingSnapshot(
                mappingRoot, out var restoredSnapshot, out var restoredError) &&
