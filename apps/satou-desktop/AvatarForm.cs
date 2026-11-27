@@ -39,6 +39,14 @@ public sealed class AvatarForm : Form
         bool effective = packId == "capri-desktop" ||
             CompanionScenePolicy.EffectiveTopmost(requestedTopmost, WindowRest);
         if (!closing && TopMost != effective) TopMost = effective;
+        // G21.1: native ComboBox and mapping ToolStrip popups are separate
+        // HWNDs. Reasserting Capri's topmost z-order while one is open can
+        // make the list vanish or lose focus on the first click. Suspend
+        // only the z-order repair (NOT Settings input, Capri TopMost, F12,
+        // active gesture, mic, or the camera) until the dropdown closes.
+        if (settingsPanel is { IsDisposed: false, Visible: true,
+                               HasOpenDropdown: true })
+            return;
         // Partial rest occlusion has its own HWND Region clipping. Capri
         // must still reassert z-order over its dock/settings; the clip is
         // retained so unrelated windows do not gain invisible hit targets.
