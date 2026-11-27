@@ -708,13 +708,30 @@ def run_g14(*, control, lease, approved: bool = False,
                                          "THUMB DEADZONE: OUTSIDE"),
                                         (12, 190), cv2.FONT_HERSHEY_SIMPLEX,
                                         .42, (225, 135, 50), 1)
-                            cv2.imshow(WINDOW_TITLE, flipped)
-                            window_created = True
+                            try:
+                                cv2.imshow(WINDOW_TITLE, flipped)
+                                window_created = True
+                            except Exception:
+                                if not cross_app_enabled:
+                                    raise
+                                preview_suspended = True
+                                preview_minimized = True
+                                print("[C16-G23O] preview_hidden",
+                                      flush=True)
                         if (preview_enabled and window_created and
                                 not preview_suspended and
                                 preview_pacer.should_pump(
                                     ts, minimized=preview_minimized)):
-                            key = cv2.waitKey(1) & 0xFF
+                            try:
+                                key = cv2.waitKey(1) & 0xFF
+                            except Exception:
+                                if not cross_app_enabled:
+                                    raise
+                                preview_suspended = True
+                                preview_minimized = True
+                                print("[C16-G23O] preview_hidden",
+                                      flush=True)
+                                key = -1
                             if key in (27, ord("q"), ord("Q")):
                                 reason = "user_stop"
                                 break
