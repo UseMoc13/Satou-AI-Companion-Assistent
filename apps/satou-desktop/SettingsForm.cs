@@ -4451,24 +4451,51 @@ internal sealed class SettingsForm : Form
             "Tidak boleh tidak terbatas.", buttonRate, 90));
         var dragRateCounts = CapriGesturePreferences.DragActionLimitChoices;
         var dragRate = MakeChoice(new[] {
-            "2 Drag / 30 detik · ketat",
-            "4 Drag / 30 detik · default",
-            "6 Drag / 30 detik · longgar"
+            "2 Drag · ketat",
+            "4 Drag · default",
+            "6 Drag · longgar"
         }, Math.Max(0, Array.IndexOf(
             dragRateCounts, current.DragActionLimit)));
         panel.Controls.Add(SettingRow("Maksimum Drag",
-            "Batas khusus memulai Drag; juga memakai kuota klik di atas. " +
-            "Tombol mouse selalu dilepas saat STOP/F12.", dragRate, 94));
+            "Batas Drag per periode pilihan di bawah; " +
+            "juga memakai kuota klik. STOP/F12 selalu release.", dragRate, 94));
+        var dragRatePeriods = CapriGesturePreferences.DragRateWindowChoices;
+        var dragRatePeriod = MakeChoice(new[] {
+            "10 detik · responsif",
+            "20 detik · seimbang",
+            "30 detik · default"
+        }, Math.Max(0, Array.IndexOf(
+            dragRatePeriods, current.DragRateWindowSeconds)));
+        panel.Controls.Add(SettingRow("Periode batas Drag",
+            "2/4/6 Drag per periode ini. Berbeda dari kuota klik; " +
+            "F12 dan pelepasan tombol selalu aktif.",
+            dragRatePeriod, 90));
         var scrollRateCounts = CapriGesturePreferences.ScrollActionLimitChoices;
         var scrollRate = MakeChoice(new[] {
-            "50 scroll / 60 detik · ketat",
-            "100 scroll / 60 detik · default",
-            "150 scroll / 60 detik · longgar"
+            "50 scroll · ketat",
+            "100 scroll · default",
+            "150 scroll · longgar"
         }, Math.Max(0, Array.IndexOf(
             scrollRateCounts, current.ScrollActionLimit)));
         panel.Controls.Add(SettingRow("Maksimum Scroll",
-            "Batas scroll selama 60 detik; bukan jumlah piksel. " +
-            "Scroll tidak menggerakkan cursor.", scrollRate, 93));
+            "Jumlah event per periode yang dipilih di bawah; " +
+            "scroll tidak menggerakkan cursor.", scrollRate, 93));
+        var scrollRatePeriods = CapriGesturePreferences.ScrollRateWindowChoices;
+        var scrollRatePeriod = MakeChoice(new[] {
+            "15 detik · responsif",
+            "30 detik · seimbang",
+            "60 detik · default"
+        }, Math.Max(0, Array.IndexOf(
+            scrollRatePeriods, current.ScrollRateWindowSeconds)));
+        panel.Controls.Add(SettingRow("Periode batas Scroll",
+            "50/100/150 event scroll per periode ini. " +
+            "Tidak memindahkan cursor dan tidak menghapus rearm.",
+            scrollRatePeriod, 91));
+        panel.Controls.Add(TextLine(
+            "RATE LIMIT // Hitungan dan periode tersimpan. " +
+            "Perubahan HANYA berlaku setelah Simpan + STOP + Mulai sesi baru. " +
+            "Lihat ACTIVE QUOTA di preview untuk nilai yang benar-benar dipakai.",
+            72));
         var smooth = MakeChoice(new[] { "Smooth", "Balanced", "Responsive" },
             current.Smoothing == "smooth" ? 0 :
             current.Smoothing == "responsive" ? 2 : 1);
@@ -4562,6 +4589,10 @@ internal sealed class SettingsForm : Form
                 dragRate.SelectedIndex, 0, dragRateCounts.Length - 1)],
             ScrollActionLimit = scrollRateCounts[Math.Clamp(
                 scrollRate.SelectedIndex, 0, scrollRateCounts.Length - 1)],
+            DragRateWindowSeconds = dragRatePeriods[Math.Clamp(
+                dragRatePeriod.SelectedIndex, 0, dragRatePeriods.Length - 1)],
+            ScrollRateWindowSeconds = scrollRatePeriods[Math.Clamp(
+                scrollRatePeriod.SelectedIndex, 0, scrollRatePeriods.Length - 1)],
             NeutralRearmPose = neutralRearmChoices[Math.Clamp(
                 neutralRearm.SelectedIndex, 0, neutralRearmChoices.Length - 1)],
             Smoothing = smooth.SelectedIndex switch {
