@@ -111,6 +111,7 @@ internal sealed class SettingsForm : Form
     private readonly Func<string>? stopGesture;
     private readonly Func<string>? gestureStatus;
     private readonly Func<string>? diagnoseGestureStartup;
+    private readonly Func<string>? diagnoseG15GestureStartup;
     // G16 presentation-only links: reuse the existing Capri ChatPanel and
     // managed Python VoiceEngine; never open a second audio/camera source.
     private readonly Action? openUnifiedChat;
@@ -346,7 +347,8 @@ internal sealed class SettingsForm : Form
                         Action? onUnifiedMic = null,
                         Func<bool>? onUnifiedMicAllowed = null,
                         Func<string>? onUnifiedVoiceStatus = null,
-                        Func<string>? onDiagnoseGestureStartup = null)
+                        Func<string>? onDiagnoseGestureStartup = null,
+                        Func<string>? onDiagnoseG15GestureStartup = null)
     {
         projectRoot = root;
         changeMode = onMode;
@@ -382,6 +384,7 @@ internal sealed class SettingsForm : Form
         stopGesture = onStopGesture;
         gestureStatus = onGestureStatus;
         diagnoseGestureStartup = onDiagnoseGestureStartup;
+        diagnoseG15GestureStartup = onDiagnoseG15GestureStartup;
         openUnifiedChat = onUnifiedChat;
         openUnifiedHistory = onUnifiedHistory;
         toggleUnifiedMic = onUnifiedMic;
@@ -4046,6 +4049,23 @@ internal sealed class SettingsForm : Form
             "Tidak membuka kamera atau menggerakkan cursor. " +
             "Menguji proses terarah dari Capri, maksimum 60 detik.",
             diagnosis, 85));
+        // G17.7 deliberately differs from G17.6: try the real G15 STOP
+        // listener and cross-process input lock, with no camera or cursor.
+        var g15Diagnosis = new Button {
+            Text = "DIAGNOSA G15 · TANPA KAMERA",
+            Width = 280, Height = 37,
+            FlatStyle = FlatStyle.Flat,
+            BackColor = Surface, ForeColor = Foreground
+        };
+        g15Diagnosis.Click += (_, _) => {
+            feedback.Text = diagnoseG15GestureStartup?.Invoke() ??
+                "Audit G15 hanya tersedia dalam Capri terkelola.";
+            statusLabel.Text = gestureStatus?.Invoke() ?? "DIAG tidak tersedia";
+        };
+        panel.Controls.Add(SettingRow("Audit STOP & Input Lock",
+            "Menguji listener STOP, kunci input, lalu keduanya. " +
+            "Tidak menggerakkan mouse atau membuka kamera.",
+            g15Diagnosis, 85));
 
         panel.Controls.Add(TextLine("SESSION // MANUAL START / STOP", 34, true));
         panel.Controls.Add(TextLine(
