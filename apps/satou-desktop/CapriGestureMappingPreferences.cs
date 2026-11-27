@@ -63,12 +63,12 @@ internal sealed record CapriGestureMappingPreferences(
     internal const bool RuntimeDispatcherEnabled = false;
     internal const int CurrentVersion = 1;
 
-    // Only the approved G14 mouse/scroll primitives (plus G19.5 bounded
-    // wheel-button MIDDLE click) run after separate G15 consent.
+    // Only approved G14 mouse/scroll primitives, G19.5 middle tap and
+    // G21.2 bounded LEFT drag run after separate G20.2 button consent.
     // Keyboard, Mic, navigation and arbitrary tools remain draft-only.
     internal static readonly string[] RuntimeActionIds = {
         "none", "cursor_move", "pause_release", "left_click",
-        "right_click", "left_hold", "right_hold", "middle_click",
+        "right_click", "left_hold", "right_hold", "drag", "middle_click",
         "scroll_universal", "scroll_up", "scroll_down"
     };
 
@@ -78,7 +78,12 @@ internal sealed record CapriGestureMappingPreferences(
         Poses.All(row => !row.Enabled ||
             (RuntimeActionIds.Contains(row.ActionId, StringComparer.Ordinal) &&
              (row.ActionId != "middle_click" ||
-              (row.TriggerEnabled && !row.HoldEnabled))));
+              (row.TriggerEnabled && !row.HoldEnabled)) &&
+             // Keep v1 saved *drafts* loadable for editing; only allow
+             // ACTIVE drag on the trusted G20.2 session when explicitly
+             // Hold-only with pointer movement. Python verifies again.
+             (row.ActionId != "drag" ||
+              (!row.TriggerEnabled && row.HoldEnabled && row.MoveCursor))));
 
     internal static readonly string[] PoseIds = {
         "neutral_none", "open_palm", "fist", "thumb_index",
