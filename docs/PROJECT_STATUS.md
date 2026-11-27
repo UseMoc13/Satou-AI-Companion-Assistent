@@ -1,3 +1,15 @@
+## C16-G19.6 — Fresh frame capture and cursor pacing (2026-11-27 WIB; NATIVE WINDOWS QA PENDING)
+
+**New active branch:** `feature/c16-g19-6-fresh-frame-capture-pipeline`, based on owner's Windows-accepted automated G19.5.1; see [G19.6 QA](C16_G196_FRESH_FRAME_CAPTURE_QA_20261127.md), [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md), [Roadmap G17–G25](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**Owner's G19.5.1 ACTUAL Windows results (log 20261127-083947):** G14.2 28/28 PASS, G19.5.1 4/4 PASS, G9 curated 801/801 PASS (synthetic, camera OFF, cursor_moves=0, cloud OFF), desktop .NET build SUCCESS (old SettingsForm.receiveFacts CS0649 only), C# smoke 769/0 PASS, Capri Full launched to Voice F9-ready. Owner reports **visible cursor smoothness improvement but ongoing stutter**, especially in longer runs or preview minimized. No real camera FPS/Infer/Preview/Camera-read measurements in submitted log; do not claim cause or native QA verified.
+
+**G19.6 implementation, Windows QA PENDING:** Native approved Windows Capri G15 sessions use `LatestFrameCapture`, a single-slot camera-only background reader: new frames overwrite old without an expanding queue while MediaPipe/gesture mouse input/preview stay on main consented thread. Drop stale >250ms frames; fail closed after 750ms post-first-frame stall (2s first-exposure grace), 3 read failures, or inability to join camera read before release (0.4s). STOP/F12, physical takeover, button UP-only cleanup, exclusive lease, G19.5.1 smoothing, G19.5 middle-button mapping, Voice/Chat and timers unchanged. Numeric-only Capri status adds `Frame drop`. New 12 fake-only Python tests: **813/813 curated target**, and two C# numeric parser smoke assertions: **771/0 smoke target**, **all unverified on G19.6 Windows**. Worker does not call OS input or expose images/hand coordinates. Driver buffering and GPU contention remain unproven.
+
+**Product roadmap NEXT after G19.6 native acceptance:** G20 local Night City consent popup / slash-palette entry with exact `Mulai Gesture` replacing current G15 consent only after both Python and C# are upgraded and verified together; G21 restricted mouse/scroll dispatch; G22–G25 gated capabilities/integration. Preserve owner backups/untracked files. No `git clean` / hard reset.
+
+---
+
 ## C16-G19.5.1 — Cursor micro-jitter stability hotfix (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active continuation branch:** `feature/c16-g19-5-1-cursor-microjitter-stability` from G19.5. [G19.5.1 QA](C16_G1951_CURSOR_MICROJITTER_STABILITY_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md).
