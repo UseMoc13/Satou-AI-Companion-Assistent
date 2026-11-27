@@ -8,17 +8,14 @@ from __future__ import annotations
 import unittest
 
 import test_c16_g193_mapping_runtime_optin as legacy
-from test_c16_g222_rate_controls import G222RateControlsTests, argv14
+import test_c16_g222_rate_controls as g222
 from satou.control.gesture_mapping_gate_g193 import MappedGestureGate
 from satou.control.gesture_tuning_g15 import GestureTuning, parse_capri_args
-from satou.control.gesture_three_modes_g14 import (
-    BUTTON_WINDOW_MS, SCROLL_WINDOW_MS, MAX_DRAGS, SCROLL_MAX_PER_SESSION,
-)
 
 
 class G224RateDiagnosticTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = G222RateControlsTests()
+        self.fixture = g222.G222RateControlsTests()
         self.fixture.setUp()
         self.cursor = self.fixture.cursor
         self.gate = self.fixture.gate
@@ -47,8 +44,8 @@ class G224RateDiagnosticTests(unittest.TestCase):
         tune = GestureTuning()
         self.assertEqual(tune.drag_rate_window_seconds, 30)
         self.assertEqual(tune.scroll_rate_window_seconds, 60)
-        self.assertEqual(parse_capri_args(argv14()).drag_rate_window_seconds, 30)
-        self.assertEqual(parse_capri_args(argv14()).scroll_rate_window_seconds, 60)
+        self.assertEqual(parse_capri_args(g222.argv14()).drag_rate_window_seconds, 30)
+        self.assertEqual(parse_capri_args(g222.argv14()).scroll_rate_window_seconds, 60)
 
     def test_all_drag_windows_are_allowed(self):
         for seconds in (10, 20, 30):
@@ -69,7 +66,7 @@ class G224RateDiagnosticTests(unittest.TestCase):
                     GestureTuning(**{key: bad})
 
     def test_new_twentyone_field_cli_roundtrip(self):
-        args19 = argv14() + ["5", "30", "6", "100", "index_only"]
+        args19 = g222.argv14() + ["5", "30", "6", "100", "index_only"]
         for drag_window, scroll_window in (("10", "15"), ("20", "30"),
                                            ("30", "60")):
             with self.subTest(drag=drag_window, scroll=scroll_window):
@@ -84,18 +81,18 @@ class G224RateDiagnosticTests(unittest.TestCase):
                 self.assertEqual(tune.button_action_limit, 30)
 
     def test_new_cli_intermediate_or_extra_length_fails_closed(self):
-        args19 = argv14() + ["5", "30", "6", "100", "index_only"]
+        args19 = g222.argv14() + ["5", "30", "6", "100", "index_only"]
         self.assertIsNone(parse_capri_args(args19 + ["10"]))
         self.assertIsNone(parse_capri_args(args19 + ["10", "15", "X"]))
 
     def test_new_cli_invalid_period_never_accepted(self):
-        args19 = argv14() + ["5", "30", "6", "100", "index_only"]
+        args19 = g222.argv14() + ["5", "30", "6", "100", "index_only"]
         for bad in ("OFF", "-1", "999", "20;calc", "True"):
             self.assertIsNone(parse_capri_args(args19 + [bad, "15"]))
             self.assertIsNone(parse_capri_args(args19 + ["10", bad]))
 
     def test_old_nineteen_field_cli_preserves_windows(self):
-        args19 = argv14() + ["10", "12", "4", "100", "index_only"]
+        args19 = g222.argv14() + ["10", "12", "4", "100", "index_only"]
         tune = parse_capri_args(args19)
         self.assertEqual((tune.drag_rate_window_seconds,
                           tune.scroll_rate_window_seconds), (30, 60))
