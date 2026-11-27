@@ -100,7 +100,7 @@ class G15SettingsValidationTests(unittest.TestCase):
         for setting in (
             dict(sensitivity=True), dict(sensitivity=151),
             dict(scroll_sensitivity=69), dict(scroll_units=241),
-            dict(thumb_deadzone_percent=79),
+            dict(thumb_deadzone_percent=59),
             dict(left_enabled=1), dict(right_enabled="true"),
             dict(scroll_enabled=1), dict(smoothing="freeform"),
         ):
