@@ -24,6 +24,7 @@ internal sealed class CapriGestureProcess
     private string status = "OFF · Kamera mati";
     private bool stopSent;
     private bool mappingSession;
+    private string performanceStatus = "";
     private long startedAtTicks;
     private long stageStartedAtTicks;
     private bool diagnosisRunning;
@@ -45,7 +46,8 @@ internal sealed class CapriGestureProcess
                     return status;
                 long seconds = (long)Stopwatch.GetElapsedTime(
                     stageStartedAtTicks).TotalSeconds;
-                return CapriGestureStartupPolicy.WithElapsed(status, seconds);
+                return CapriGestureStartupPolicy.WithElapsed(status, seconds) +
+                       performanceStatus;
             }
         }
     }
@@ -121,6 +123,26 @@ internal sealed class CapriGestureProcess
         return true;
     }
 
+    // Strict numeric-only protocol for camera FPS and timing telemetry.
+    // No image/hand contents, command args, paths or arbitrary stdout.
+    internal static string? ParsePerformanceStatus(string line)
+    {
+        if (line == null || line.Length > 110) return null;
+        var match = System.Text.RegularExpressions.Regex.Match(
+            line,
+            @"\A\[C16-G194\] perf fps=(\d{1,3}) infer_ms=(\d{1,3}) preview_ms=(\d{1,3}) mode=(shown|minimized|hidden)\z");
+        if (!match.Success ||
+            !int.TryParse(match.Groups[1].Value, out int fps) ||
+            !int.TryParse(match.Groups[2].Value, out int inference) ||
+            !int.TryParse(match.Groups[3].Value, out int preview) ||
+            fps > 240 || inference > 999 || preview > 999)
+            return null;
+        return " · FPS " + fps +
+               " · Infer " + inference + "ms" +
+               " · Preview " + preview + "ms" +
+               " (" + match.Groups[4].Value + ")";
+    }
+
     internal string Start(string? root, CapriGesturePreferences preferences,
                           string typedConsent)
     {
@@ -192,6 +214,7 @@ internal sealed class CapriGestureProcess
                 }
                 current = process;
                 mappingSession = mappedSnapshot != null;
+                performanceStatus = "";
                 stopSent = false;
                 startedAtTicks = Stopwatch.GetTimestamp();
                 stageStartedAtTicks = startedAtTicks;
@@ -383,6 +406,16 @@ internal sealed class CapriGestureProcess
                                     : "ACTIVE · Gesture G15 siap (F12 / STOP)";
                     continue;
                 }
+                // Numeric performance data is shown even when preview is
+                // minimized/hidden. Do not echo arbitrary child stdout.
+                string? perf = ParsePerformanceStatus(line);
+                if (perf != null)
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process) && !stopSent)
+                            performanceStatus = perf;
+                    continue;
+                }
                 // Decode only a fixed numeric diagnostic grammar. The
                 // status never includes free-form stdout, coordinates or
                 // camera/hand data from the child process.
@@ -425,6 +458,7 @@ internal sealed class CapriGestureProcess
                     current = null;
                     stopSent = false;
                     mappingSession = false;
+                    performanceStatus = "";
                 }
             }
             process.Dispose();
