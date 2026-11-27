@@ -647,7 +647,11 @@ def run_g14(*, control, lease, approved: bool = False,
                                     pose_label, decision.reason,
                                     decision.state, gate.ready,
                                     neutral_rearm_after_handoff,
-                                    gate.moves, mapping), flush=True)
+                                    gate.moves, mapping,
+                                    observed_pose=exact_mic_pose,
+                                    handoff_suppressed=(
+                                        neutral_rearm_after_handoff and
+                                        safe_pause)), flush=True)
                                 last_gate_report_ms = ts
                             if mic_edges is not None:
                                 # Report only bounded pose names, no landmarks
