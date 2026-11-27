@@ -5,6 +5,23 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.2 — Gesture Mapping menu terpisah (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-2-gesture-mapping-separated-ui` (berbasis G18.1 yang owner uji: **729/729 Python curated**, **708/0 desktop smoke**, .NET build PASS).
+
+Di Capri Settings → CAPRI AVATAR, kini ada **dua halaman berbeda**. **Gesture Control** hanya untuk sensitivitas, smoothing, scroll tuning, deadzone jempol horizontal/vertikal 10–200%, diagnosis, izin manual G15 dan Start/Stop. **Gesture Mapping** untuk toggle lama Hold Kiri/Hold Kanan/Scroll 4 Arah yang sudah berfungsi serta **editor draft** 13 pose/20 aksi, timing, cooldown, repeat dan izin gerak cursor. Mapping lama tetap disimpan pada `workspace/avatar/capri-gesture-preferences.json`; draft masa depan disimpan terpisah pada `workspace/avatar/capri-gesture-mapping-v1.json`. Draft G19 belum terhubung ke dispatcher sehingga edit/simpan tidak boleh menjalankan klik, keyboard, Mic, scroll atau kamera.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-2-gesture-mapping-separated-ui
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+**Target G19.2, belum owner-verified:** **729/729 offline, 720/0 desktop smoke, build PASS** (warning CS0649 lama boleh muncul). Periksa sidebar Gesture Control dan Gesture Mapping secara visual, uji menyimpan toggle lama tanpa mengubah deadzone, serta simpan dan buka ulang draft Shaka/OK tanpa membuka kamera. [QA G19.2 lengkap](docs/C16_G192_GESTURE_MAPPING_SEPARATE_UI_QA_20261127.md).
+
 ## Capri G18.1 — Katalog pose baru, OK-contact, stabilisasi (OFFLINE QA PENDING)
 
 **Branch terbaru:** `feature/c16-g18-1-extended-pose-classifier-offline`. Dari checkpoint G19.1.3 (custom deadzone horizontal+vertikal **10–200%**, default **100%**, perbaikan G9 fixed test count 702→713), modul baru `gesture_pose_catalog_g18.py` menambahkan katalog ID pose tetap: `ring_only`, `shaka`, `ok`, `horns`, `ily` serta pose lama. Pose OK membutuhkan kontak ujung ibu jari–telunjuk, bukan hanya status jari; pose tidak pasti berakhir aman. Kandidat baru memerlukan 2 frame dan 150ms stabil, sedangkan telapak terbuka / tangan hilang langsung menetralkan.
