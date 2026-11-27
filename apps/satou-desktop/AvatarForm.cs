@@ -3893,14 +3893,32 @@ public sealed class AvatarForm : Form
         }
     }
 
-    // G20 local slash item. Camera still OFF until modal typed consent.
-    // This route is deliberately not exposed as an LLM/tool action.
+    // G20.1: a human-clicked local Chat "/" START opens exactly the
+    // same Night City consent popup as Settings START. No settings page,
+    // AI tool, saved approval or unattended camera/device input.
     private void OpenCapriGestureControlFromPalette()
     {
         if (closing || packId != "capri-desktop" ||
-            characterName != "Capri") return;
-        ShowSettingsPanel();
-        settingsPanel?.ShowGestureControlPage();
+            characterName != "Capri" ||
+            chatPanel is not { IsDisposed: false, Visible: true })
+            return;
+        if (gestureProcess.IsRunning) {
+            ShowSurfaceHint("Gesture sudah aktif. Gunakan F12 atau STOP untuk mengakhiri sesi.");
+            return;
+        }
+        // Chat uses SAVED preferences only; unsaved Settings editors
+        // cannot silently affect an independently consented session.
+        string? root = FindProjectRoot();
+        var stored = CapriGesturePreferences.Load(root);
+        string outcome = CapriGestureStartFlow.PromptAndStart(
+            chatPanel, stored, root,
+            SettingsVisualTheme.ForPack(packId),
+            save: null,
+            start: (prefs, consent) =>
+                closing || packId != "capri-desktop"
+                    ? "Gesture hanya tersedia saat Capri aktif."
+                    : gestureProcess.Start(root, prefs, consent));
+        if (!closing) ShowSurfaceHint(outcome);
     }
 
     private void OpenSettingsPanel()
