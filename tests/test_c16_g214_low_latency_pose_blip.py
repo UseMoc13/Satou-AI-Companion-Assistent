@@ -79,6 +79,29 @@ class G214TimingPoseTests(unittest.TestCase):
         doc = legacy.document(shaka={"HoldStartMs": 19})
         self.assertIsNone(parse_mapping_snapshot(legacy.encode(doc)))
 
+    def test_schema_accepts_exact_20_ms_cooldown(self):
+        doc = legacy.document(shaka={
+            "ActionId": "left_click", "Enabled": True, "CooldownMs": 20})
+        rule = parse_mapping_snapshot(legacy.encode(doc)).for_pose("shaka")
+        self.assertEqual(rule.cooldown_ms, 20)
+
+    def test_schema_rejects_19_ms_cooldown(self):
+        doc = legacy.document(shaka={"CooldownMs": 19})
+        self.assertIsNone(parse_mapping_snapshot(legacy.encode(doc)))
+
+    def test_20ms_cooldown_governs_trigger_then_hold(self):
+        self.configure(action="left_click", TriggerEnabled=True,
+                       HoldEnabled=True, CooldownMs=20)
+        self.arm()
+        self.step("shaka", 200)
+        self.assertEqual(self.step("shaka", 225).reason, "mapped_left_click")
+        self.assertEqual(self.step("shaka", 244).reason, "mapped_cooldown")
+        self.assertEqual(self.step("shaka", 245).state, "holding")
+        self.assertTrue(self.cursor.held)
+        self.step("open_palm", 250)
+        self.assertFalse(self.cursor.held)
+        self.assertEqual(self.cursor.ups, 1)
+
     def test_old_defaults_unchanged(self):
         rule = legacy.profile().for_pose("shaka")
         self.assertEqual((rule.trigger_ms, rule.hold_start_ms), (300, 400))
