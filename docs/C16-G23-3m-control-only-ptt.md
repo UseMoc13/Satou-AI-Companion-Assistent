@@ -104,3 +104,28 @@ A green offline QA cannot prove physical microphone behavior. If
 the selected pose still fails to start recording, capture the sanitized
 gesture Start status and whether VoiceEngine printed 'Merekam...' to
 locate the next boundary, rather than declaring this milestone done.
+
+## Owner Windows QA checkpoint / smoke compile hotfix
+
+Owner uploaded `Pasted text(20261127-152328).txt` from the
+G23.3m branch. Confirmed: 10/10 G23.3i, 7/7 G23.3j,
+15/15 G23.3k, 12/12 G23.3l, 6/6 G23.3m,
+9/9 legacy voice, full G9 offline **1189/1189 PASS**,
+and .NET desktop build PASS (one legacy CS0649 warning).
+Avatar smoke compilation stopped with CS0128 at Program.cs
+line 5526: a new local `legacyMicRaw` duplicated an older
+local from line 4383 in the same scope.
+
+Hotfix `d46851f8` renames the *mapping test* local to
+`legacyMicMappingRaw`, including its references. No runtime
+gesture, mic, consent, or UI behavior changed. The latest
+avatar smoke target **900/900 is still pending owner
+Windows revalidation**; do not call the entire milestone PASS
+until that test is rerun successfully.
+
+Fast recheck:
+```powershell
+git fetch origin
+git pull --ff-only
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+```
