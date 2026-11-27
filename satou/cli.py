@@ -1237,6 +1237,11 @@ def main():
                              else "gui_gesture_disconnect", (event, feed))
                         )
                     )
+                    feed.bind_gesture_mic_signal_callback(
+                        lambda signal: engine.events.put(
+                            ("gui_gesture_mic_signal", (signal, feed))
+                        )
+                    )
                     feed.bind_voice_confirmation_callback(
                         lambda ident, action, text: engine.events.put(
                             ("gui_voice_confirmation", (ident, action, text, feed))
