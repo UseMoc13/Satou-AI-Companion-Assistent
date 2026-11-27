@@ -5,7 +5,27 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
-## Capri G19.1 — Hand Visualizer Night City + deadzone jempol 60–140% (WINDOWS QA PENDING)
+## Capri G19.1.1 — Fix build WinForms WFO1000 pada hand visualizer (WINDOWS BUILD PENDING)
+
+**Branch:** `feature/c16-g19-1-1-winforms-serialization-fix`, parent G19.1. Pengujian nyata Windows G19.1: Python **10/10 PASS** dan gesture offline **702/702 PASS**; **desktop smoke dan .NET build GAGAL** pada WFO1000 `CapriGestureDeadzonePreview.DeadzonePercent` (warning CS0649 lama terpisah). Jadi **697 smoke belum PASS**, dan UI visualisasi tangan belum diterima.
+
+G19.1.1 menambahkan aturan **`DesignerSerializationVisibility.Hidden`** pada properti visualisasi yang hanya disetel saat runtime dan satu pemeriksaan baru di desktop smoke. Tidak ada perubahan pada logic deadzone 60–140%, startup gesture G17.8, izin G15/F12, kamera, Chat, Voice atau input Windows. Target baru: **10/10** Python, **702/702** curated, **698** desktop smoke, build .NET berhasil (CS0649 lama mungkin tersisa). **Belum diverifikasi pada Windows.**
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-1-1-winforms-serialization-fix
+python -m unittest discover -s tests -p "test_c16_g191_deadzone_visual_contract.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+Jika semua berhasil, jalankan `.\\Start-Capri-Full.cmd`, lalu buka Settings → CAPRI AVATAR → Gesture Control **tanpa** menyalakan gesture atau kamera. Bandingkan 60/100/140% pada gambar tangan skematis Night City, lalu simpan dan cek preferensi setelah Settings dibuka ulang. Scroll/klik/drag fisik tetap dijadwalkan setelah mapping gestur kustom.
+
+[Detail QA G19.1.1](docs/C16_G1911_WFO1000_WINFORMS_FIX_QA_20261127.md) · [Progress Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md).
+
+## Capri G19.1 — Hand Visualizer Night City + deadzone jempol 60–140% (PYTHON PASS; G19.1 BUILD WFO1000)
 
 **Branch:** `feature/c16-g19-1-deadzone-hand-visual` dari G17.8.1. **Owner Windows G17.8.1:** focused Python **10/10 PASS**, gesture offline **692/692 PASS** (camera OFF/cursor moves 0/cloud OFF); startup gesture nyata telah dilaporkan berjalan. Smoke **691/0** dan .NET build pada G17.8 juga PASS (warning CS0649 lama). Owner meminta pengujian detail scroll/klik/drag **setelah pose/action mapping kustom tersedia**; uji F12/Stop/release tetap wajib sebelum release.
 
