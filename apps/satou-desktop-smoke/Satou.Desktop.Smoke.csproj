@@ -67,6 +67,7 @@
     <Compile Include="../satou-desktop/GestureStatusPolicy.cs" Link="GestureStatusPolicy.cs" />
     <Compile Include="../satou-desktop/GestureStatusStreamMonitor.cs" Link="GestureStatusStreamMonitor.cs" />
     <Compile Include="../satou-desktop/CapriGesturePreferences.cs" Link="CapriGesturePreferences.cs" />
+    <Compile Include="../satou-desktop/CapriGestureMappingPreferences.cs" Link="CapriGestureMappingPreferences.cs" />
     <Compile Include="../satou-desktop/CapriGestureDeadzonePreview.cs" Link="CapriGestureDeadzonePreview.cs" />
     <Compile Include="../satou-desktop/CapriGestureProcess.cs" Link="CapriGestureProcess.cs" />
     <Compile Include="../satou-desktop/CapriGestureAuditPolicy.cs" Link="CapriGestureAuditPolicy.cs" />
