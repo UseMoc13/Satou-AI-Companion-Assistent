@@ -4402,8 +4402,8 @@ internal sealed class SettingsForm : Form
             "👍3 Jempol + Telunjuk + Tengah", "✌️3 Telunjuk + Tengah + Manis"
         }, Math.Max(0, Array.IndexOf(micPoseChoices, current.HoldToTalkPose)));
         panel.Controls.Add(SettingRow("Pose Hold-to-Talk",
-            "Tahan pose minimal 300ms untuk rekam; lepaskan untuk kirim. " +
-            "Hindari pose yang juga dipakai Mapping. F12 tetap STOP.",
+            "Pilihan cadangan jika tidak ada mapping 'Tahan mic Capri'. " +
+            "Mapping mic aktif menentukan pose sebenarnya. F12 tetap STOP.",
             micPoseSelect, 88));
 
         var speed = MakeChoice(new[] { "Balanced", "Fast" },
