@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g21-1-2-single-dropdown-lifecycle-hotfix` (G21.1.2 single Gesture Mapping popup, explicit WinForms CloseCalled, Windows QA pending)
+**Branch implementasi aktif:** `feature/c16-g21-2-bounded-drag-release-reliability` (G21.2 Drag kiri Hold-only + bounded release; Windows QA pending)
+
+> **Owner G21.1.2 actual Windows acceptance (2026-11-27, log 095858):** G211 focused **13/13 PASS**, G9 curated **837/837 PASS** (camera OFF/cursor moves 0/cloud OFF), main .NET desktop build SUCCESS (old CS0649), desktop smoke **797/0 PASS**, Capri Full Voice F9 ready. Owner explicitly confirms dropdown safe. Owner has not supplied native drag/F12/STOP/held-button release evidence, so do not mark those accepted.
+
+> **G21.2 code committed (Windows QA PENDING):** `Drag kiri` runtime is now enabled only for an active validated mapping **Trigger OFF, Hold ON, MoveCursor ON**; two independent checks in C# `RuntimeSupported` and Python v1 snapshot parser. GUI selects this safe combination automatically for enabled drag without modifying other poses. G19.3 gate uses existing `press_left` / bounded `_move` / `release_left`, neutral rearm/dwell, F12, STOP, camera gap, lease/takeover detection, maxHold (≤15s), UP-only retry. On drag timeout, disarm cursor until rearm. Drag starts capped at **4 per rolling 30s**, separate from existing 12 button/30s budget; no permanent lockout and no auto-press after refill. No keyboard/Mic/Forward/Backward input authorized. **Targets only:** new G212 fake **23/23**, G211 **13/13**, G193 **27/27**, curated **860/860**, C# smoke **805/0**, .NET build. Owner Windows native Drag/Release/F12 acceptance required before next **G22**. [G21.2 QA](C16_G212_BOUNDED_DRAG_RELEASE_QA_20261127.md). G21.1.2 dropdown fix, G20.2 Night City consent, Capri Voice/Chat unaffected.
+
+
 
 > **Owner G21.1.1 actual Windows acceptance (2026-11-27):** focused G211 **13/13 PASS**, G193 **27/27 PASS**, G9 curated **837/837 PASS** (camera OFF, cursor moves 0, cloud OFF), .NET desktop build **SUCCESS** (old CS0649), desktop smoke **789/0 PASS**, Capri Full Voice F9 ready. **But native screenshots show dropdown regression**: Gesture Mapping pose/action list won't close, multiple lists overlap, and an old list remains floating over Teleport FX after tab change. Native F12/STOP/UP-only release not yet evidenced.
 
