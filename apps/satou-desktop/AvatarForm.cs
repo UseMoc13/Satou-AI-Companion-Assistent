@@ -467,7 +467,12 @@ public sealed class AvatarForm : Form
         };
         UpdateAnimationCadence();
         VisibleChanged += (_, _) => {
-            if (!Visible) { CancelHoldRest(); StopWalk(); }
+            if (!Visible) {
+                // A Hide is not necessarily a crash: track it separately.
+                Program.LogDesktopLifecycle("avatar_hidden");
+                CancelHoldRest();
+                StopWalk();
+            }
             UpdateAnimationCadence();
             EnsureTopmost(force: true);
         };
@@ -517,7 +522,9 @@ public sealed class AvatarForm : Form
             else
                 StartPreviewBridge();
         };
-        FormClosing += (_, _) => {
+        FormClosing += (_, args) => {
+            Program.LogDesktopLifecycle("avatar_form_closing_" +
+                args.CloseReason.ToString());
             gestureProcess.RequestShutdown();
             dock?.AllowClose();
             StopScene(true);
@@ -4614,6 +4621,8 @@ public sealed class AvatarForm : Form
 
     private async Task ReadVoicePhaseLoopAsync()
     {
+        string endReason = "voice_feed_eof";
+        int invalidPackets = 0;
         try
         {
             // Python writes UTF-8 JSONL regardless of the Windows console code page.
@@ -4623,6 +4632,10 @@ public sealed class AvatarForm : Form
                 detectEncodingFromByteOrderMarks: false, bufferSize: 4096);
             while (await reader.ReadLineAsync() is { } line)
             {
+                // A malformed display-only JSON packet is not permission to
+                // close the avatar and destroy the Settings window.
+                try
+                {
                 if (line.Length > 12_000 &&
                     (line.Length > 48_000 ||
                      !(line.StartsWith("{\"version\":1,\"type\":\"library.result\",",
@@ -4631,7 +4644,13 @@ public sealed class AvatarForm : Form
                           StringComparison.Ordinal) ||
                        line.StartsWith("{\"version\":1,\"type\":\"suggestions.result\",",
                           StringComparison.Ordinal)))) continue;
-                using var packet = JsonDocument.Parse(line);
+                if (!VisualVoicePacketGuard.TryParse(line, out var parsed))
+                {
+                    if (++invalidPackets <= 3)
+                        Program.LogDesktopLifecycle("voice_packet_rejected");
+                    continue;
+                }
+                using var packet = parsed!;
                 var root = packet.RootElement;
                 if (root.ValueKind != JsonValueKind.Object ||
                     !root.TryGetProperty("version", out var version) ||
@@ -4963,6 +4982,16 @@ public sealed class AvatarForm : Form
                     UpdateAnimationCadence();
                     Invalidate();
                 }));
+                }
+                catch (Exception packetError) when (
+                    VisualVoicePacketGuard.IsRecoverablePacketError(packetError))
+                {
+                    // The next newline remains trustworthy; no raw packet
+                    // text or personal conversation content is logged.
+                    if (++invalidPackets <= 3)
+                        Program.LogDesktopLifecycle("voice_packet_invalid");
+                    continue;
+                }
             }
         }
         catch (Exception ex) when (ex is IOException or JsonException
@@ -4970,10 +4999,14 @@ public sealed class AvatarForm : Form
                                    or ObjectDisposedException
                                    or System.Text.DecoderFallbackException)
         {
-            // A failed display listener cannot modify or interrupt voice.
+            // A transport error is different from a bad packet. The owner
+            // terminal continues independently while desktop logs the
+            // actual reason before performing existing cleanup.
+            endReason = "voice_feed_error_" + ex.GetType().Name;
         }
         finally
         {
+            Program.LogDesktopLifecycle(endReason);
             if (!closing && !IsDisposed && IsHandleCreated)
                 BeginInvoke((Action)(() => {
                     if (!closing && !IsDisposed) Close();
