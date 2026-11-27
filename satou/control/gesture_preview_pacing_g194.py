@@ -7,6 +7,7 @@ setting; closing an ON preview still stops the approved gesture session.
 from __future__ import annotations
 
 import sys
+from functools import lru_cache
 
 
 class PreviewPacer:
@@ -89,21 +90,25 @@ class FramePerformance:
                 f"mode={mode}")
 
 
-def preview_is_minimized(title: str) -> bool:
-    """Best-effort Windows-only check for OUR known OpenCV window.
+@lru_cache(maxsize=1)
+def _win32_user32():
+    # Initialize the native function prototypes once per already-approved
+    # session; do NOT reload the Win32 DLL on every 250ms window check.
+    import ctypes
+    user32 = ctypes.WinDLL("user32", use_last_error=True)
+    user32.FindWindowW.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p)
+    user32.FindWindowW.restype = ctypes.c_void_p
+    user32.IsIconic.argtypes = (ctypes.c_void_p,)
+    user32.IsIconic.restype = ctypes.c_int
+    return user32
 
-    No fallback to scanning unrelated windows. Unexpected native failure
-    must not disable the input takeover guards or grant camera consent.
-    """
+
+def preview_is_minimized(title: str) -> bool:
+    """Best-effort Windows check for our own OpenCV preview window only."""
     if sys.platform != "win32" or type(title) is not str:
         return False
     try:
-        import ctypes
-        user32 = ctypes.WinDLL("user32", use_last_error=True)
-        user32.FindWindowW.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p)
-        user32.FindWindowW.restype = ctypes.c_void_p
-        user32.IsIconic.argtypes = (ctypes.c_void_p,)
-        user32.IsIconic.restype = ctypes.c_int
+        user32 = _win32_user32()
         hwnd = user32.FindWindowW(None, title)
         return bool(hwnd and user32.IsIconic(hwnd))
     except (OSError, AttributeError, TypeError, ValueError):
