@@ -131,3 +131,23 @@ Expected, NOT YET VERIFIED:
 If Windows build or real-device acceptance fails, record the log and
 treat the milestone as **not yet done**. Do not merge into the stable
 branch until the owner confirms these checks.
+
+## Windows QA corrective checkpoint — 2026-11-27
+
+The owner executed scripts/g23_3k_windows_acceptance.ps1 on Windows.
+Python syntax compileall passed. The first G23.3i test suite stopped at
+9/10 with test_guard_register_and_revoke_exact_session: an invalid
+wrong-session exit using request R2 had been prematurely marked as
+consumed, so a later matching exit with R2 was incorrectly rejected.
+
+Fix on this branch: ManagedGestureSessionGuard.handle now records
+request IDs only when a matching start or exit actually commits a
+session transition. The existing regression asserts that a rejected
+wrong-session exit did not enter the replay set, then confirms the
+matching exit can consume the ID and clear the session.
+
+The original QA script aborted immediately on failure, so G23.3j,
+G23.3k, offline QA, .NET build and desktop smoke were NOT executed
+during that attempt. Run the entire script again; do not report the
+remaining suites as passed or claim hardware acceptance yet.
+
