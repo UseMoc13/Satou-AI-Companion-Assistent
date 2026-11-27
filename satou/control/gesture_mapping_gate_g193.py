@@ -141,7 +141,7 @@ class MappedGestureGate(ThreeGestureGate):
                 and active.trigger and not active.hold
                 and self._trigger_fired):
             extra = self._extra_rearm_label()
-            tail = " / " + extra if extra and self.neutral_rearm_pose != "cursor_move" else ""
+            tail = " / " + extra if extra else ""
             return (("NAV DONE | OPEN PALM" + tail) if kind in _NAV_ACTIONS
                     else ("CLICK DONE | OPEN PALM" + tail)
                     if kind in _BUTTON_ACTIONS else "ACTION DONE")
