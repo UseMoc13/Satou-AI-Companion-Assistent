@@ -1,3 +1,17 @@
+## C16-G19.1.2 — Deadzone telapak vertikal independen (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**New branch:** `feature/c16-g19-1-2-vertical-deadzone` from `feature/c16-g19-1-1-winforms-serialization-fix`. [G19.1.2 QA / resume](C16_G192_VERTICAL_DEADZONE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap G17–G25](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**New observed owner G19.1.1 Windows evidence:** desktop smoke **698/698 PASS (0 failures)**; `.NET build` **SUCCESS** with one existing `SettingsForm.receiveFacts` CS0649 warning. `.\\Start-Capri-Full.cmd` reached Capri voice ready; camera stayed OFF. Owner reports custom deadzone working. This is proof of G19.1.1 Windows build/smoke and positive feedback for previous visual, **not** proof of full native cursor/scroll/F12 or G19.1.2.
+
+**G19.1.2 CODE COMMITTED, NOT YET VERIFIED ON WINDOWS:** width (horizontal) 60–140% retained; height (vertical) gets **independent 60–140% slider** defaulting to 100%. Same depth scaling for Python thumb-in-palm classifier, local live overlay polygon and Night City static hand diagram. C# local JSON profile migration keeps old horizontal settings; G15 Python still accepts old 10-arg (height 100) and new exact 11-arg CLI. Both WinForms runtime-only preview properties have explicit `DesignerSerializationVisibility.Hidden`. No changes to manual consent, G17.8 startup, camera OFF defaults, F12/Stop, voice/chat, or cursor/scroll rules. **Not** a change to cursor-motion jitter deadzone.
+
+**QA targets, not observed:** **11/11 new Python**, previous **10/10** G19.1, **713/713 curated offline**, **706/706 desktop smoke**, .NET build PASS, Settings width/height independently changing cyan zone and saving values while camera OFF. Physical gesture scroll/click/drag remains intentionally deferred until mapping editor is done; eventual stop/release tests mandatory.
+
+**Next:** owner checkout G19.1.2 and run [QA commands](C16_G192_VERTICAL_DEADZONE_QA_20261127.md); then G18 deterministic extended pose catalog, G19 profile/mapping editor, G20 slash/consent/preview, G21+ gated actions. **Do not delete/stage unrelated untracked local files or backup files.**
+
+---
+
 ## C16-G19.1.1 — WinForms WFO1000 serialization fix (2026-11-27 WIB; Windows build pending)
 
 **Branch:** `feature/c16-g19-1-1-winforms-serialization-fix` (parent G19.1). [G19.1.1 Windows QA](C16_G1911_WFO1000_WINFORMS_FIX_QA_20261127.md) · [progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
