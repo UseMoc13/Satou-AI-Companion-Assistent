@@ -226,6 +226,10 @@ class G222RateControlsTests(unittest.TestCase):
         self.assertEqual(result.reason, "mapped_requires_new_neutral")
         self.assertEqual(self.cursor.left_clicks, 1)
         self.assertEqual(self.gate._button_budget.in_window, 1)
+        self.assertIn("NOT a rate limit",
+                      self.gate.action_hint(result.reason, 250))
+        self.assertIn("OPEN PALM",
+                      self.gate.action_hint("mapped_navigation_rearm", 250))
 
     def test_f12_stops_even_under_configured_quota(self):
         self.gate = self.make_gate(clicks=30, seconds=5)
