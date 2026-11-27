@@ -22,6 +22,7 @@ from satou.control.gesture_mapping_profile_g193 import (
 from satou.control.gesture_rate_budget_g193 import SlidingActionBudget
 from satou.control.gesture_mouse_dispatch_g211 import (
     button_route, scroll_route, guarded_dispatch, SCROLL_ROUTES,
+    NAVIGATION_ROUTES, navigation_route,
 )
 
 # G19.3c: action quotas are safety RATE limits, not permanent session
@@ -36,9 +37,10 @@ PRE_ACTION_BLIP_MS = 100
 
 _BUTTON_ACTIONS = frozenset((
     "left_click", "right_click", "left_hold", "right_hold",
-    "middle_click", "drag",
+    "middle_click", "drag", "forward", "backward",
 ))
 _SCROLL_ACTIONS = SCROLL_ROUTES
+_NAV_ACTIONS = frozenset(NAVIGATION_ROUTES)
 
 
 class MappedGestureGate(ThreeGestureGate):
@@ -71,6 +73,7 @@ class MappedGestureGate(ThreeGestureGate):
             limit=MAX_DRAGS, window_ms=BUTTON_WINDOW_MS)
         self._scroll_budget = SlidingActionBudget(
             limit=SCROLL_MAX_PER_SESSION, window_ms=SCROLL_WINDOW_MS)
+        self.navs = 0  # G22.1: successful XBUTTON navigation count only
 
     def _scroll_capacity_available(self, timestamp_ms: int) -> bool:
         return self._scroll_budget.available(timestamp_ms)
@@ -95,6 +98,9 @@ class MappedGestureGate(ThreeGestureGate):
         if kind in _SCROLL_ACTIONS:
             return (f"SCROLL RATE 100/60s wait {(scroll_wait + 999)//1000}s"
                     if scroll_wait else "SCROLL RATE OK")
+        if kind in _NAV_ACTIONS:
+            return (f"NAV RATE 12/30s wait {(button_wait + 999)//1000}s"
+                    if button_wait else "NAV RATE OK")
         if kind in _BUTTON_ACTIONS:
             if kind == "drag" and drag_wait:
                 return f"DRAG RATE 4/30s wait {(drag_wait + 999)//1000}s"
@@ -112,8 +118,12 @@ class MappedGestureGate(ThreeGestureGate):
         """Accurate fixed-vocabulary GUI hint, never a permission bypass."""
         if reason == "mapped_requires_neutral":
             return "OPEN PALM 150ms to rearm (NOT a rate limit)"
+        active = self.mapping.for_pose(self.pose)
+        is_nav = (active is not None and active.enabled
+                  and active.action in _NAV_ACTIONS)
         budgets = {
-            "mapped_action_rate_limit": ("CLICK", self._button_budget),
+            "mapped_action_rate_limit": (
+                "NAV" if is_nav else "CLICK", self._button_budget),
             "mapped_drag_rate_limit": ("DRAG", self._drag_budget),
             "mapped_scroll_rate_limit": ("SCROLL", self._scroll_budget),
         }
@@ -123,6 +133,8 @@ class MappedGestureGate(ThreeGestureGate):
             if wait:
                 return f"{label} RATE: wait {(wait + 999)//1000}s then OPEN PALM"
             return f"{label} RATE ready: OPEN PALM to rearm"
+        if reason == "mapped_navigation_target_unavailable":
+            return "NAV: active browser/Explorer under cursor; OPEN PALM"
         if reason in ("hold_safety_limit", "drag_safety_limit",
                       "scroll_hold_cap"):
             return "HOLD LIMIT: release + OPEN PALM to rearm"
@@ -408,6 +420,48 @@ class MappedGestureGate(ThreeGestureGate):
             if (rule.move_cursor and self.last_motion_ts is not None and
                     timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS):
                 return self._result("waiting", "mapped_hover_settle")
+            # G22.1: Trigger-only XBUTTON navigation is NOT a held mouse
+            # button. It needs a known foreground browser/Explorer window
+            # under the cursor; unsupported contexts never inject input.
+            # Reuse exactly the same 12 actions/30s, 20ms+ profile cooldown,
+            # fixed 150ms Open Palm rearm, F12 and active lease checks.
+            if rule.action in _NAV_ACTIONS:
+                method = navigation_route(
+                    rule.action, trigger=rule.trigger, hold=rule.hold,
+                    move_cursor=rule.move_cursor)
+                if method is None or self.hold_button is not None:
+                    return self._halt("invalid_mapping_action")
+                if not self._button_budget.available(timestamp_ms):
+                    self.pose_authorized = False
+                    return self._result("paused", "mapped_action_rate_limit")
+                if (self.last_action_ts is not None
+                        and timestamp_ms - self.last_action_ts
+                        < rule.cooldown_ms):
+                    return self._result("waiting", "mapped_cooldown")
+                if self._trigger_fired:
+                    return self._result("waiting", "mapped_navigation_rearm")
+                if age < rule.trigger_ms:
+                    return self._result("waiting", "mapped_action_dwell")
+                context_check = getattr(
+                    self.cursor, "navigation_target_allowed", None)
+                if (not callable(context_check) or
+                        context_check() is not True):
+                    # NO auto-navigation when a browser later gains focus.
+                    # Fresh Open Palm rearm is mandatory after bad context.
+                    self.pose_authorized = False
+                    return self._result(
+                        "paused", "mapped_navigation_target_unavailable")
+                result = guarded_dispatch(self.cursor, method, self._input_safe)
+                if result is not None:
+                    return self._halt(result)
+                self._trigger_fired = True
+                self.last_action_ts = timestamp_ms
+                if not self._button_budget.record(timestamp_ms):
+                    return self._halt("button_budget_desync")
+                self.navs += 1
+                return self._result(
+                    "triggered", "mapped_navigation_" + rule.action)
+
             # G21.1: fixed allowlisted routing, never derive a native
             # method name from mutable pose/action text. G19.2.5 permits
             # both Trigger and Hold for left/right mouse mappings.
