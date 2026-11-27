@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g21-1-1-qa-discovery-smoke-contract-fix` (G21.1.1 focused offline discovery & shared dropdown smoke compile hotfix; Windows QA pending)
+**Branch implementasi aktif:** `feature/c16-g21-1-2-single-dropdown-lifecycle-hotfix` (G21.1.2 single Gesture Mapping popup, explicit WinForms CloseCalled, Windows QA pending)
+
+> **Owner G21.1.1 actual Windows acceptance (2026-11-27):** focused G211 **13/13 PASS**, G193 **27/27 PASS**, G9 curated **837/837 PASS** (camera OFF, cursor moves 0, cloud OFF), .NET desktop build **SUCCESS** (old CS0649), desktop smoke **789/0 PASS**, Capri Full Voice F9 ready. **But native screenshots show dropdown regression**: Gesture Mapping pose/action list won't close, multiple lists overlap, and an old list remains floating over Teleport FX after tab change. Native F12/STOP/UP-only release not yet evidenced.
+
+> **G21.1.2 implemented, Windows QA PENDING:** With `ToolStripDropDown.AutoClose=false`, WinForms cancels `popup.Close` for non-`CloseCalled` reasons. The old code incorrectly forwarded `AppClicked`, `ItemClicked`, `Keyboard` and `AppFocusChange`, so `Closed` never cleaned the menu. New `CapriMappingPopupClosePolicy` always requests `CloseCalled` for user-triggered explicit closure and preserves deferred `Dispose`. New pure `CapriMappingPopupSessionGate` restricts Settings to one mapping dropdown and queues next open only after actual `Closed`; page navigation, Settings hide/close or native ComboBox opening cancels pending. Eight C# smoke checks added: **797/0 target**, previous Python G9 **837/837** target unchanged. Native click/ESC/outside/other-tab/no-overlap/teardown acceptance mandatory. [G21.1.2 QA](C16_G2112_SINGLE_POPUP_LIFECYCLE_QA_20261127.md). Only then proceed to G21.2 Drag.
+
+
 
 > **Actual owner G21.1 Windows results (2026-11-27, log 093911):** py_compile PASS, G211 focused **26/26 PASS** but **13 unintended G193 tests** also auto-discovered; G193 dedicated **27/27 PASS**. G9 curated **FAILED count contract**, G211 expected 13 vs observed 26, failures/errors=0; curated **837 NOT passed**. .NET main desktop build SUCCESS (historical CS0649), desktop smoke **CS0246 SettingsForm** compilation error (smoke project does not link SettingsForm). **789/0 NOT passed**. No native dropdown/gesture evidence yet.
 
