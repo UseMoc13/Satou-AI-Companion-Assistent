@@ -30,6 +30,9 @@ BUTTON_ROUTES = {
         "left_hold", "left", "click_left", "press_left", "release_left"),
     "right_hold": ButtonRoute(
         "right_hold", "right", "click_right", "press_right", "release_right"),
+    # G21.2: explicit Hold-only; no click, keyboard, or arbitrary methods.
+    "drag": ButtonRoute(
+        "drag", "left", None, "press_left", "release_left"),
 }
 
 SCROLL_ROUTES = frozenset(("scroll_universal", "scroll_up", "scroll_down"))
@@ -48,6 +51,8 @@ def button_route(action: str, *, trigger: bool, hold: bool) -> ButtonRoute | Non
     if result is None or not (trigger or hold):
         return None
     if result.side == "middle" and (not trigger or hold):
+        return None
+    if result.action == "drag" and (trigger or not hold):
         return None
     if hold and result.press_method is None:
         return None
