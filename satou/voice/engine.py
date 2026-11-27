@@ -1567,15 +1567,30 @@ class VoiceEngine:
                 payload[0] is not self._gesture_mic_owner_key):
             return False
         action, args = payload[1:]
-        if (action not in ("begin", "finish") or type(args) is not dict):
+        if (action not in ("begin", "finish", "abort") or type(args) is not dict):
             return False
         try:
+            if action == "abort":
+                return self._gesture_mic_adapter.cancel_owned(**args)
             if action == "begin":
                 return self._gesture_mic_adapter.begin(**args) is not None
             return self._gesture_mic_adapter.finish(**args) is not None
         except (TypeError, ValueError):
             # Even malformed internal synthetic requests must not crash voice.
             return False
+
+    def _cancel_gesture_owned(self) -> bool:
+        """Cancel an owner-scoped recording; never submit on interruption.
+
+        Returns True whenever an owner was present, including on failed
+        close, so generic F9/ESC handlers cannot toggle that recorder.
+        """
+        owner = self._gesture_mic_adapter.owner
+        if owner is None:
+            return False
+        if not self._gesture_mic_adapter.cancel_owned(session_id=owner.session_id):
+            print("[Satou] Gesture mic: penutupan belum terkonfirmasi; mode gesture diblokir.")
+        return True
 
     def _handle(self, action: str, payload: object = None) -> bool:
         if action == "gesture_mic_owner_internal":
@@ -1630,6 +1645,17 @@ class VoiceEngine:
                     print(f"[Satou] Mic auto-stop gagal: {type(exc).__name__}")
             return True
         if action == "gui_voice_control":
+            if self._gesture_mic_adapter.owner is not None:
+                # The toolbar never toggles or submits gesture-owned audio.
+                if (isinstance(payload, tuple) and len(payload) == 3 and
+                        payload[2] is self._visual_feed and
+                        self._visual_feed is not None):
+                    ident = payload[0]
+                    from satou.desktop_bridge.voice_feed import _MIC_ID
+                    if type(ident) is str and _MIC_ID.fullmatch(ident):
+                        self._visual_feed.publish_voice_control_result(
+                            ident, False, self.phase.value, "busy")
+                return True
             # The child desktop process is allowed to REQUEST a microphone
             # toggle, never approve a tool or open its own recorder. The same
             # F9 state machine remains the only recording authority.
@@ -1779,6 +1805,7 @@ class VoiceEngine:
             self._handle_character_switch(payload)
             return True
         if action == "quit":
+            self._cancel_gesture_owned()
             self._confirmation_prompt_started = None
             self._stop_confirmation_audio()
             self._pending_transcript = None
@@ -1875,6 +1902,8 @@ class VoiceEngine:
                     payload[0] is self._cancel and not self._cancel.is_set()):
                 self._approve_voice_readonly_tool(payload[0], payload[1])
         elif action == "max_recording":
+            if self._cancel_gesture_owned():
+                return True
             if self.phase == VoicePhase.RECORDING:
                 print("[Satou] Durasi maksimum tercapai.")
                 self._stop_recording(discard=False)
@@ -2016,6 +2045,8 @@ class VoiceEngine:
                 self._worker.start()
                 print("[Satou] Transkripsi dikonfirmasi, memproses permintaan...")
         elif action == "f9":
+            if self._cancel_gesture_owned():
+                return True
             if self.phase == VoicePhase.CONFIRMING:
                 self._gui_confirmation_id = None
                 self._confirmation_prompt_started = None
@@ -2030,6 +2061,8 @@ class VoiceEngine:
             else:
                 print("[Satou] Masih memproses; gunakan ESC untuk membatalkan.")
         elif action == "esc":
+            if self._cancel_gesture_owned():
+                return True
             if self.phase == VoicePhase.CONFIRMING:
                 self._gui_confirmation_id = None
                 self._confirmation_prompt_started = None
@@ -2185,6 +2218,7 @@ class VoiceEngine:
                 print("\n[Satou] Startup dibatalkan. Menutup voice mode...")
         finally:
             self._voice_ready = False
+            self._cancel_gesture_owned()
             self._cancel.set()
             self._stop_confirmation_audio()
             if self.phase == VoicePhase.RECORDING:
