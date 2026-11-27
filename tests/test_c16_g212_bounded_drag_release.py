@@ -205,7 +205,9 @@ class G212DragTests(unittest.TestCase):
         self.assertEqual(len(self.cursor.moves), before)
         self.assertFalse(self.cursor.held)
         self.assertEqual(self.cursor.ups, 1)
-        self.step("shaka", 1700, offset=.05)
+        stale = self.step("shaka", 1700, offset=.05)
+        self.assertEqual(stale.reason, "mapped_requires_neutral")
+        self.assertEqual(len(self.cursor.moves), before)
         self.assertEqual(self.cursor.downs, 1)
 
     def test_failed_release_retains_marker_for_up_only_recovery(self):
