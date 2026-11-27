@@ -107,11 +107,11 @@ internal sealed record CapriGestureMappingPreferences(
     internal static readonly string[] PoseNames = {
         "❔ Tidak terdeteksi · lepas", "🖐️ Telapak terbuka · lepas",
         "✊ Kepalan", "🤏 Jempol + telunjuk", "✌️ Peace",
-        "☝️ Telunjuk", "👍 Jempol", "🖐️ Jari manis",
+        "☝️ Telunjuk", "👍 Jempol", "4️⃣🖐️ Jari manis",
         "🤙 Shaka", "👌 OK", "🤘 Horns", "🤟 I Love You",
-        "🖱️ Cursor saja", "🖕 Jari tengah", "🖐️ Jari kelingking",
-        "3️⃣ Jempol + telunjuk + tengah",
-        "3️⃣ Telunjuk + tengah + manis"
+        "🖱️ Cursor saja", "🖕 Jari tengah", "5️⃣🖐️ Jari kelingking",
+        "👍3️⃣ Jempol + telunjuk + tengah",
+        "✌️3️⃣ Telunjuk + tengah + manis"
     };
 
     internal static readonly string[] ActionIds = {
