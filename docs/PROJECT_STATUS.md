@@ -1,3 +1,13 @@
+## C16-G21.1.1 — QA discovery & desktop smoke build hotfix (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active branch:** `feature/c16-g21-1-1-qa-discovery-smoke-contract-fix`. [G21.1.1 QA & handoff](C16_G2111_QA_DISCOVERY_SMOKE_HOTFIX_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Actual owner G21.1 Windows log (20261127-093911):** `py_compile` PASS; G211 focused **26/26 PASS**, but 13 are unintentionally discovered G193 imported tests; G193 dedicated suite **27/27 PASS**. G9 curated stopped at G211 `count_mismatch`: expected 13, observed 26, zero test failures/errors; therefore **837/837 NOT established**. Main .NET build SUCCESS, only old `CS0649`. Desktop smoke failed to compile `CS0246 SettingsForm` at Program.cs(4830) because curated smoke project does not link the full SettingsForm class, so **789/0 NOT established**. User has not yet supplied native dropdown/F12/STOP test results.
+
+**New targeted G21.1.1 code, Windows QA PENDING:** G211 test fixture imported as a module alias, preserving the 13 declared tests without discovering 13 G193 classes again. Extracted `CapriSettingsDropdownFocusGate` into already-linked `SettingsVisualTheme.cs`, wired the **real SettingsForm native ComboBox/mapping visibility** into the policy, then changed the C# smoke's nonexistent `typeof(SettingsForm)` reflection to test the actual shared gate (duplicate opens, separate native/mapping lifecycles and closure). No changes to mouse movement, gesture F12/STOP, G21.1 dispatcher safety, popup outside-click behavior or saved preferences. **Unverified new targets:** G211 13/13, G193 27/27, G9 curated **837/837**, C# smoke **789/0**, .NET build success. Native dropdown open/close and real gesture release still required before G21.2.
+
+---
+
 ## C16-G21.1 — Mouse/Scroll dispatch + Settings dropdown stability (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active branch:** `feature/c16-g21-1-mouse-dispatch-dropdown-focus-stability` from G20.2. [G21.1 QA](C16_G211_DISPATCHER_DROPDOWN_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
