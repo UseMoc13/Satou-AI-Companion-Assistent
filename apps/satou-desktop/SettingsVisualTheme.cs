@@ -151,3 +151,19 @@ internal sealed class CapriMappingPopupOpenGate
 
     internal void Completed() => queued = false;
 }
+
+
+// G21.1: no native menu-manager events or external windows required to
+// decide whether a click should close the Night City mapping popup.
+// The activation click on the picker itself stays INSIDE by design.
+internal static class CapriMappingPopupDismissPolicy
+{
+    internal static bool ShouldDismiss(
+        System.Drawing.Rectangle pickerScreen,
+        System.Drawing.Rectangle popupScreen,
+        System.Drawing.Point clickScreen)
+    {
+        return !pickerScreen.Contains(clickScreen) &&
+               !popupScreen.Contains(clickScreen);
+    }
+}
