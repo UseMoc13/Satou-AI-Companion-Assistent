@@ -1,11 +1,15 @@
-> **G21.5 owner Windows CHECKPOINT (2026-11-27 log 112725):** Focused 18/18 PASS; G9 curated 915/915 PASS (camera OFF, cursor_moves=0, cloud OFF); desktop .NET build SUCCESS with historical CS0649; desktop smoke **824/0 PASS**; Capri Voice F9 ready. Owner states "sepertinya sudah aman", requests new G22 and documentation backup. This verifies automated Windows QA and startup, not every native edge-case; preserve existing safety. [Permanent acceptance evidence](C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md). G22 separately permission-gated and OFF by default.
-
 # C16 — Capri Gesture Progress Tracker / Resume Handoff
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g21-5-rate-hint-index-tip-cursor-consistency` (accurate Open Palm rearm vs rate-limit hints, selectable landmark 8/6/5/9; OWNER WINDOWS 18/18, 915/915, 824/0 PASS)
+**Branch implementasi aktif:** `feature/c16-g22-1-bounded-foreground-navigation` (Foreground Forward/Backward XBUTTON scoped; G22.1 Windows QA PENDING; parent G21.5 owner-verified)
 
+
+
+
+> **G21.5 OWNER WINDOWS CHECKPOINT (2026-11-27 log 112725):** focused **18/18 PASS**, curated G9 **915/915 PASS** (camera OFF, cursor_moves 0, cloud OFF), .NET desktop build SUCCESS (historical CS0649), smoke **824/0 PASS**, Capri Voice F9 ready. Owner "sepertinya sudah aman" and requests G22. Automated+startup verified; detailed native F12/Hold edge-case matrix not separately evidenced. [Permanent G21.5 acceptance checkpoint](C16_G215_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md).
+
+> **G22.1 NEW IMPLEMENTATION BRANCH:** `feature/c16-g22-1-bounded-foreground-navigation`. [Pre-source backup](C16_G221_PREUPDATE_BASELINE_BACKUP_20261127.md) committed `5463b92e2102c30eb0372a92c107d442ade4a4ea` before code edits. G22.1 implements strictly **Trigger-only Forward / Backward** mouse XBUTTON1/XBUTTON2, never Hold, MoveCursor, keyboard, URL, Mic or cloud. User-selected pose is OFF by default; only next separately approved Mulai session authorizes native input. Pure foreground-window policy checks exact Chrome/Edge/Firefox/File Explorer executable+class and cursor under same foreground root HWND; unknown/unrecognized target disarms, no injected action and no auto-press on later focus switch. F12/STOP, physical takeover including XBUTTON, 150ms Open Palm rearm, 20ms min trigger/cooldown, 12 button/navigation events / rolling 30s and XBUTTON failed DOWN+UP `UP-only` recovery remain enforced. G21.5 17 pose IDs, saved mapping, selected cursor landmark intact. **G22.1 Windows QA PENDING**: synthetic focused **41/41 target**, curated G9 **956/956 target**, .NET smoke **834/0 target**, desktop build SUCCESS target and live browser/Explorer navigation/F12/rearm pending. [G22.1 QA/handoff](C16_G221_BOUNDED_FOREGROUND_NAVIGATION_QA_20261127.md). G23/Mic hold and G24/keyboard remain future separate permission gates.
 
 
 > **Owner G21.4 Windows VERIFIED (2026-11-27, log 110709):** new G214 focused **19/19 PASS**, curated G9 **897/897 PASS** (camera OFF; cursor moves=0; cloud OFF), .NET desktop build SUCCESS (old warning CS0649), desktop smoke **818/0 PASS**; Capri Full Voice F9 ready. Subsequent native preview reports `OPEN PALM then retry after limit` on Shaka and both 3-finger poses despite recognition, plus cursor shifting when opening other fingers. **Root cause source-confirmed**: preview used identical quota hint for `mapped_requires_neutral` (not a true rate limit); cursor_only/move used palm landmark 9 whereas moving actions used index-tip 8.
@@ -124,7 +128,7 @@
 | **G19 — Custom mapping + Night City preview settings** | Selesai didokumentasikan | G19.1.3 horizontal/vertical deadzone **10–200%**, owner Windows verified G18.1 parent. **G19.2 separated Gesture Mapping sidebar from Control**, with legacy toggles and 13-pose / 20-action versioned draft-only JSON. G19 full runtime mapping/preview pending | Parent G18.1 curated **729/729**, desktop smoke **708/0**, .NET build PASS; G19.2 new **720 smoke target / Windows pending** | G15 existing mapping live after manual typed consent only; new draft NEVER wired to OS, camera, keyboard or mic | `feature/c16-g19-2-gesture-mapping-separated-ui` / `C16_G192_GESTURE_MAPPING_SEPARATE_UI_QA_20261127.md` |
 | **G20 — Slash / + Night City popup consent** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G19; frasa ketik **Mulai Gesture** diverifikasi ganda |
 | **G21 — Mouse+scroll action dispatcher** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G17 safety dan G19 mappings |
-| **G22 — Forward/backward** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G21 |
+| **G22 — Forward/backward** | Selesai didokumentasikan | **G22.1 implemented (foreground XBUTTON guard)** | **956 curated/834 smoke QA TARGETS, unverified** | **Native Windows acceptance PENDING** | Dari owner-verified G21.5 |
 | **G23 — Gesture hold Capri Mic** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah G20/21 dan VoiceEngine concurrency QA |
 | **G24 — Five keyboard shortcuts** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah input safety dan per-capability confirmation |
 | **G25 — Full integration / Night City acceptance** | Selesai didokumentasikan | **Belum mulai** | PENDING | PENDING | Setelah feature gates diterima |
