@@ -23,10 +23,10 @@ class GestureTuning:
     scroll_sensitivity: int = 100
     scroll_units: int = 240
     thumb_deadzone_percent: int = 100
-    thumb_deadzone_height_percent: int = 100
     left_enabled: bool = False
     right_enabled: bool = False
     scroll_enabled: bool = True
+    thumb_deadzone_height_percent: int = 100
 
     def __post_init__(self):
         if (type(self.speed) is not str or
