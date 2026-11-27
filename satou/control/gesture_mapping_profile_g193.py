@@ -142,6 +142,11 @@ def _parse_row(obj, *, permitted_mic_pose=None) -> PoseRule | None:
             or (pose == "cursor_only" and action not in (
                 "none", "cursor_move", "pause_release"))):
         return None
+    if enabled and action == "capri_mic_hold":
+        # The mic action is handled by the separately consented pose-edge
+        # detector, NOT by the OS mouse gesture dispatcher.
+        return PoseRule(pose, "none", False, trigger, hold,
+                        False, tm, hm, mh, cd, rm)
     return PoseRule(pose, action, enabled, trigger, hold,
                     move, tm, hm, mh, cd, rm)
 
@@ -171,6 +176,10 @@ def parse_mapping_snapshot(encoded: str, *, permitted_mic_pose=None) -> MappingS
                 or type(document["Poses"]) is not list
                 or len(document["Poses"]) not in (
                     len(POSE_IDS), len(LEGACY_POSE_IDS))):
+            return None
+        if sum(type(row) is dict and row.get("Enabled") is True and
+               row.get("ActionId") == "capri_mic_hold"
+               for row in document["Poses"]) > 1:
             return None
         rows = [_parse_row(item, permitted_mic_pose=permitted_mic_pose)
                 for item in document["Poses"]]
