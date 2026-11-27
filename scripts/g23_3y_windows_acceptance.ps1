@@ -1,0 +1,41 @@
+# C16 G23.3y deterministic Windows regression; never opens camera/mic.
+$ErrorActionPreference = "Stop"
+function RunChecked([string]$Title, [string]$Executable, [string[]]$Arguments) {
+    Write-Host ""
+    Write-Host ("[G23.3y] " + $Title)
+    & $Executable @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw ("[G23.3y] FAILED: " + $Title + " (exit " + $LASTEXITCODE + ")")
+    }
+}
+RunChecked "Python syntax" "python" @("-m", "compileall", "-q",
+    "satou/control", "satou/desktop_bridge", "satou/voice")
+foreach ($testFile in @(
+    "test_c16_g233i_managed_session_bridge.py",
+    "test_c16_g233j_managed_disconnect.py",
+    "test_c16_g233k_live_hold_to_talk.py",
+    "test_c16_g233l_mapped_mic_bubble.py",
+    "test_c16_g233m_control_only.py",
+    "test_c16_g233n_unified_start_pose.py",
+    "test_c16_g233o_cross_app_shaka.py",
+    "test_c16_g233p_cross_app_rearm.py",
+    "test_c16_g233q_cross_app_continuity.py",
+    "test_c16_g233r_focus_continuity.py",
+    "test_c16_g233s_discord_stop_audit.py",
+    "test_c16_g233t_cursor_move_rejection.py",
+    "test_c16_g233u_bounded_mouse_fallback.py",
+    "test_c16_g233v_full_cross_app_audit.py",
+    "test_c16_g233w_live_input_decision.py",
+    "test_s15_c6_5_mic_voice_bridge.py")) {
+    RunChecked $testFile "python" @("-m", "unittest", "discover",
+        "-s", "tests", "-p", $testFile, "-v")
+}
+RunChecked "Offline gesture regression (expected 1275/1275)" "python" @(
+    "-m", "satou.control.gesture_qa_bundle_g9", "--offline")
+RunChecked "Desktop compile" "dotnet" @("build",
+    "apps/satou-desktop/Satou.Desktop.csproj")
+RunChecked "Avatar smoke (expected 903/903)" "dotnet" @("run", "--project",
+    "apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj")
+Write-Host ""
+Write-Host "[G23.3y] Automated checks completed; physical camera+mic acceptance still manual."
+Write-Host "Open docs/C16-G23-3y-rearm-observed-pose-diagnostics.md for the manual checklist."
