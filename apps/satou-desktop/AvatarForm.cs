@@ -128,6 +128,9 @@ public sealed class AvatarForm : Form
     // visible during capture. Defer any configured recording-time Chat
     // auto-open until recording ends; keyboard F9 keeps its old semantics.
     private bool guiMicCaptureActive;
+    private bool gestureMicAwaitingAck;
+    private bool gestureMicListening;
+    private long gestureMicBubbleSecond = -1;
     private bool guiMicBubblePending;
     private bool guiMicQuestionAccepted;
     private long guiMicIdleAt = -1;
@@ -726,6 +729,20 @@ public sealed class AvatarForm : Form
         FollowCapriVoiceConfirmation();
     }
 
+    private void RefreshGestureMicListeningBubble()
+    {
+        if (!gestureMicListening || voicePhase != "recording" ||
+            closing || !Visible || chatPanel?.Visible == true)
+            return;
+        long seconds = Math.Max(0L, (Environment.TickCount64 -
+                            phaseStartedAt) / 1000L);
+        if (gestureMicBubbleSecond == seconds) return;
+        gestureMicBubbleSecond = seconds;
+        ShowCapriReviewBubble("Sedang Mendengar...  " +
+            (seconds / 60).ToString("00") + ":" +
+            (seconds % 60).ToString("00"));
+    }
+
     private void EndCapriReviewBubble()
     {
         capriComposer?.CloseVoiceCorrection();
@@ -759,6 +776,7 @@ public sealed class AvatarForm : Form
 
     private void TickCapriHover()
     {
+        RefreshGestureMicListeningBubble();
         FollowCapriVoiceConfirmation();
         if (pendingMicRequestId != null &&
             Environment.TickCount64 - pendingMicRequestedAt >
@@ -4290,12 +4308,29 @@ public sealed class AvatarForm : Form
         if (managedPack != "capri-desktop" || closing ||
             action is not ("hold" or "release" or "cancel"))
             return;
+        // Reserve the passive answer path BEFORE voice.phase arrives.
+        // Never display "listening" until the VoiceEngine ACK says started.
+        if (action == "hold" && IsHandleCreated && !IsDisposed)
+            BeginInvoke((Action)(() => {
+                if (closing || IsDisposed) return;
+                gestureMicAwaitingAck = true;
+                guiMicCaptureActive = true;
+                guiMicBubblePending = true;
+                guiMicQuestionAccepted = false;
+                guiMicIdleAt = -1;
+            }));
         var packet = JsonSerializer.Serialize(new {
             version = 1, type = "gesture.mic.signal",
             request_id = "gmic-" + Guid.NewGuid().ToString("N"),
             payload = new { action, session_id = sessionId, character = "capri" }
         });
-        WriteGuiPacket(packet, 512);
+        if (!WriteGuiPacket(packet, 512) && IsHandleCreated && !IsDisposed)
+            BeginInvoke((Action)(() => {
+                gestureMicAwaitingAck = false;
+                gestureMicListening = false;
+                guiMicCaptureActive = false;
+                guiMicBubblePending = false;
+            }));
     }
 
     private void SendManagedGestureLifecycle(
@@ -4954,6 +4989,43 @@ public sealed class AvatarForm : Form
                         BeginInvoke((Action)(() => voiceReady = true));
                     continue;
                 }
+                if (packetType == "gesture.mic.state")
+                {
+                    if (!payload.TryGetProperty("state", out var stateValue) ||
+                        stateValue.ValueKind != JsonValueKind.String ||
+                        stateValue.GetString() is not (
+                            "started" or "ended" or "cancelled" or "failed"))
+                        continue;
+                    string micState = stateValue.GetString()!;
+                    if (!closing && !IsDisposed && IsHandleCreated)
+                        BeginInvoke((Action)(() => {
+                            if (closing || IsDisposed) return;
+                            gestureMicAwaitingAck = false;
+                            if (micState == "started" && voicePhase == "recording")
+                            {
+                                gestureMicListening = true;
+                                guiMicCaptureActive = true;
+                                guiMicBubblePending = true;
+                                guiMicQuestionAccepted = false;
+                                gestureMicBubbleSecond = -1;
+                                RefreshGestureMicListeningBubble();
+                            }
+                            else
+                            {
+                                gestureMicListening = false;
+                                gestureMicBubbleSecond = -1;
+                                if (capriReviewBubbleActive)
+                                    EndCapriReviewBubble();
+                                if (micState is "cancelled" or "failed")
+                                {
+                                    guiMicCaptureActive = false;
+                                    guiMicBubblePending = false;
+                                    guiMicQuestionAccepted = false;
+                                }
+                            }
+                        }));
+                    continue;
+                }
                 if (packetType == "voice.control.result")
                 {
                     if (!root.TryGetProperty("request_id", out var controlId) ||
@@ -5062,7 +5134,15 @@ public sealed class AvatarForm : Form
                             owner: dock, above: target == dock);
                     }
                     if (previousVoicePhase == "recording" && value != "recording")
+                    {
                         guiMicCaptureActive = false;
+                        if (gestureMicListening)
+                        {
+                            gestureMicListening = false;
+                            gestureMicBubbleSecond = -1;
+                            EndCapriReviewBubble();
+                        }
+                    }
                     if (guiMicBubblePending && value == "idle")
                     {
                         if (previousVoicePhase is "speaking" or "processing" or "confirming")
