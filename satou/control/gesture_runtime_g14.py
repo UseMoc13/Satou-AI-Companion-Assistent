@@ -49,6 +49,7 @@ from satou.control.gesture_preview_pacing_g194 import (
 )
 from satou.control.gesture_latest_frame_g196 import (
     LatestFrameCapture, FRAME_STALE_SECONDS, FRAME_STALL_SECONDS,
+    FRAME_STARTUP_SECONDS,
 )
 from satou.control.gesture_tuning_g15 import (
     GestureTuning, parse_capri_args, CONSENT as CAPRI_APPROVAL,
@@ -260,7 +261,8 @@ def run_g14(*, control, lease, approved: bool = False,
                                     reason = "camera_read_failed"
                                     break
                                 if (now - last_camera_frame_at >=
-                                        FRAME_STALL_SECONDS):
+                                        (FRAME_STARTUP_SECONDS if frames == 0
+                                         else FRAME_STALL_SECONDS)):
                                     reason = "camera_frame_stalled"
                                     break
                                 continue
@@ -270,7 +272,8 @@ def run_g14(*, control, lease, approved: bool = False,
                             if (now - sample.captured_at >
                                     FRAME_STALE_SECONDS):
                                 if (now - last_camera_frame_at >=
-                                        FRAME_STALL_SECONDS):
+                                        (FRAME_STARTUP_SECONDS if frames == 0
+                                         else FRAME_STALL_SECONDS)):
                                     reason = "camera_frame_stalled"
                                     break
                                 continue
