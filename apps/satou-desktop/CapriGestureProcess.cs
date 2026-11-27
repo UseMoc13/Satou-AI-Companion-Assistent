@@ -239,6 +239,17 @@ internal sealed class CapriGestureProcess
         if (!TryBuildMappingSnapshot(root, out var mappedSnapshot,
                                      out var mappingError))
             return mappingError;
+        if (preferences.HoldToTalkEnabled && mappedSnapshot != null)
+        {
+            // A mic pose must not also click, drag, scroll or navigate.
+            if (!CapriGestureMappingPreferences.TryLoad(root, out var profile))
+                return "Mapping tidak valid untuk gesture mic.";
+            foreach (var row in profile.Poses)
+                if (row.Enabled && row.PoseId == preferences.HoldToTalkPose &&
+                    row.ActionId is not ("none" or "pause_release"))
+                    return "Pose mic sedang dipakai aksi Mapping lain. " +
+                           "Pilih pose yang tidak terpakai.";
+        }
         lock (sync)
         {
             if (current != null || diagnosisRunning)
