@@ -5,6 +5,29 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.1.2 — Deadzone jempol horizontal + vertikal independen (WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g19-1-2-vertical-deadzone`, parent G19.1.1. Windows owner G19.1.1 sudah **698 smoke checks/0 failures PASS** dan **.NET build berhasil** (satu warning lama CS0649); Capri Full mencapai Voice F9-ready dan kamera masih OFF. Owner melaporkan custom deadzone sebelumnya berhasil.
+
+**Peningkatan:** Settings → CAPRI AVATAR → Gesture Control kini memiliki **Deadzone jempol · horizontal (%)** dan **Deadzone jempol · vertikal (%)** (masing-masing **60–140%**, default **100%**). Ilustrasi tangan Night City langsung mengubah lebar dan tinggi area sian secara terpisah. Setelah **Simpan preferensi**, kedua dimensi berlaku untuk sesi gesture berikutnya yang **secara manual diizinkan**, termasuk classifier Python dan outline preview lokal. Profil JSON lama dan jalur CLI G15 sebelumnya memakai nilai vertikal 100 tanpa menghapus konfigurasi lain. Ini adalah deadzone jempol pada **telapak**, bukan deadzone jitter cursor. Kamera tidak aktif saat membuka/menyimpan Settings; F12/Stop dan perizinan G15 tetap.
+
+**QA baru, belum dijalankan owner di Windows:**
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-1-2-vertical-deadzone
+python -m unittest discover -s tests -p "test_c16_g192_vertical_deadzone_contract.py" -v
+python -m unittest discover -s tests -p "test_c16_g191_deadzone_visual_contract.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+```
+
+Target **11/11** G19.1.2, **10/10** G19.1, **713/713** offline, **706 smoke**, dan .NET build sukses. Jika PASS, buka `.\\Start-Capri-Full.cmd` dan **Settings saja** (kamera tetap OFF), uji nilai horizontal dan vertikal 60/100/140, lalu simpan-buka ulang untuk memverifikasi persistensi. Tes fisik scroll/klik/drag menunggu mapping kustom, tetapi gate F12/Stop/release tetap wajib sebelum G21.
+
+[QA G19.1.2](docs/C16_G192_VERTICAL_DEADZONE_QA_20261127.md) · [Progress Tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap G17–G25](docs/C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
 ## Capri G19.1.1 — Fix build WinForms WFO1000 pada hand visualizer (WINDOWS BUILD PENDING)
 
 **Branch:** `feature/c16-g19-1-1-winforms-serialization-fix`, parent G19.1. Pengujian nyata Windows G19.1: Python **10/10 PASS** dan gesture offline **702/702 PASS**; **desktop smoke dan .NET build GAGAL** pada WFO1000 `CapriGestureDeadzonePreview.DeadzonePercent` (warning CS0649 lama terpisah). Jadi **697 smoke belum PASS**, dan UI visualisasi tangan belum diterima.
