@@ -32,6 +32,10 @@
 
 **Deliberate exclusions:** do not wire future `left_click`, `right_click`, `drag`, `capri_mic_hold`, `forward`, `backward`, `keyboard_slot_1..5` to Windows/voice until separate G20 permission + G21–G24 dispatcher acceptance. G18.2 read-only camera preview is separately pending.
 
+## Owner G19.2 actual QA correction (2026-11-27 WIB)
+
+**G19.2 actual:** Python curated **729/729 PASS** and main app .NET build **SUCCESS** (old CS0649 warning); desktop smoke **FAILED TO COMPILE** with CS0103/CS0246 mapping profile type not found in `Program.cs`. **720/0 smoke was NOT achieved**. The separate G19.2.1 hotfix adds missing `Compile Include` in smoke csproj. Use [G19.2.1 exact QA](C16_G1921_SMOKE_MAPPING_LINK_FIX_QA_20261127.md) and latest branch instead of attempting to validate this known-failing parent again.
+
 ## Owner exact Windows QA commands (safe / camera OFF)
 
 ```powershell
