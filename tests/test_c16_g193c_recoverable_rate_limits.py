@@ -15,7 +15,7 @@ from satou.control.gesture_three_modes_g14 import (
     ThreeGestureGate, MAX_ACTIONS, MAX_SESSION_MS,
     SCROLL_MAX_PER_SESSION,
 )
-from test_c16_g193_mapping_runtime_optin import G193FakeInputGateTests
+import test_c16_g193_mapping_runtime_optin as g193_fixture
 from test_c16_g14_three_gesture_desktop import TestCursor
 
 
@@ -65,7 +65,7 @@ class G193cPureBudgetTests(unittest.TestCase):
 
 class G193cMappedRuntimeQuotaTests(unittest.TestCase):
     def setUp(self):
-        self.fixture = G193FakeInputGateTests()
+        self.fixture = g193_fixture.G193FakeInputGateTests()
         self.fixture.setUp()
         self.gate = self.fixture.gate
         self.cursor = self.fixture.cursor
