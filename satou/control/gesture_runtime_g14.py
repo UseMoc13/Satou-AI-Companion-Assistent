@@ -196,6 +196,7 @@ def run_g14(*, control, lease, approved: bool = False,
     mic_edges = (HoldToTalkPoseEdges(chosen_mic_pose)
                  if chosen_mic_pose in POSES else None)
     last_mic_pose_report_ms = -2000
+    last_gate_report_ms = -1500
     try:
         _abort_requested(stop_requested)
         _capri_phase(tuning, "initializing_landmarker")
@@ -632,6 +633,22 @@ def run_g14(*, control, lease, approved: bool = False,
                                 0.0, (time.perf_counter() - infer_start) * 1000)
                             state = decision.reason
                             pose_label = decision.pose
+                            # G23.3w: one sampled, fixed local policy
+                            # decision. ACTIVE does not imply that a pose
+                            # is mapped, armed, or accepted by Windows.
+                            # Never include cursor coordinates, frames,
+                            # window identities or raw stdout.
+                            if (cross_app_enabled and
+                                    ts - last_gate_report_ms >= 1500):
+                                from satou.control.gesture_live_gate_pulse_g233w import (
+                                    gate_pulse,
+                                )
+                                print(gate_pulse(
+                                    pose_label, decision.reason,
+                                    decision.state, gate.ready,
+                                    neutral_rearm_after_handoff,
+                                    gate.moves, mapping), flush=True)
+                                last_gate_report_ms = ts
                             if mic_edges is not None:
                                 # Report only bounded pose names, no landmarks
                                 # or images, at most once every 2 seconds.
