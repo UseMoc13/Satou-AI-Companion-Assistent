@@ -4511,6 +4511,96 @@ try
     Verify(!CapriGestureMappingPreferences.RuntimeDispatcherEnabled &&
            CapriGestureMappingPreferences.CurrentVersion == 1,
         "G19.2 mapping draft cannot activate native mouse, Mic or keyboard");
+    // C16-G22.1: all new navigation assertions are offline C# profile
+    // contracts. No native SendInput, camera or foreground window is opened.
+    // Invalid active nav rows must fail before Capri starts the gesture worker.
+    var navDefaultsG221 = CapriGestureMappingPreferences.Default;
+    Verify(navDefaultsG221.Poses.All(p =>
+               p.ActionId is not ("forward" or "backward") || !p.Enabled) &&
+           CapriGestureMappingPreferences.RuntimeActionIds.Contains("forward") &&
+           CapriGestureMappingPreferences.RuntimeActionIds.Contains("backward"),
+        "G22.1 Forward and Backward action IDs registered, never default active");
+    var navForwardG221 = navDefaultsG221 with {
+        RuntimeEnabled = true,
+        Poses = navDefaultsG221.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { ActionId = "forward", Enabled = true,
+                       TriggerEnabled = true, HoldEnabled = false,
+                       MoveCursor = false, TriggerMs = 20, CooldownMs = 20 }
+            : p).ToList()
+    };
+    Verify(navForwardG221.Valid && navForwardG221.RuntimeSupported,
+        "G22.1 explicit forward Trigger-only no-cursor mapping passes C# validation");
+    var navBackwardG221 = navForwardG221 with {
+        Poses = navForwardG221.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { ActionId = "backward" } : p).ToList()
+    };
+    Verify(navBackwardG221.Valid && navBackwardG221.RuntimeSupported,
+        "G22.1 backward uses the exact same restricted one-shot contract");
+    var navHoldG221 = navForwardG221 with {
+        Poses = navForwardG221.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { HoldEnabled = true } : p).ToList()
+    };
+    Verify(!navHoldG221.Valid && !navHoldG221.RuntimeSupported,
+        "G22.1 navigation Hold forbidden even with Trigger enabled");
+    var navCursorG221 = navBackwardG221 with {
+        Poses = navBackwardG221.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { MoveCursor = true } : p).ToList()
+    };
+    Verify(!navCursorG221.Valid && !navCursorG221.RuntimeSupported,
+        "G22.1 navigation cannot move the Windows cursor");
+    var navNoTriggerG221 = navForwardG221 with {
+        Poses = navForwardG221.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { TriggerEnabled = false, HoldEnabled = true } : p).ToList()
+    };
+    Verify(!navNoTriggerG221.Valid && !navNoTriggerG221.RuntimeSupported,
+        "G22.1 navigation requires Trigger-only and rejects Hold-only");
+    var navDisabledDraftG221 = navDefaultsG221 with {
+        Poses = navDefaultsG221.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { ActionId = "forward", Enabled = false,
+                       TriggerEnabled = false, HoldEnabled = true }
+            : p).ToList()
+    };
+    Verify(navDisabledDraftG221.Valid && navDisabledDraftG221.RuntimeSupported,
+        "G22.1 prior disabled navigation drafts remain editable without privilege");
+    var navKeyboardG221 = navForwardG221 with {
+        Poses = navForwardG221.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { ActionId = "keyboard_slot_1" } : p).ToList()
+    };
+    var navMicG221 = navForwardG221 with {
+        Poses = navForwardG221.Poses.Select(p => p.PoseId == "shaka"
+            ? p with { ActionId = "capri_mic_hold" } : p).ToList()
+    };
+    Verify(!navKeyboardG221.RuntimeSupported && !navMicG221.RuntimeSupported,
+        "G22.1 keyboard and mic still cannot start through navigation mapping");
+    string navRootG221 = Path.Combine(root, "g221-forward-profile");
+    Verify(CapriGestureMappingPreferences.Save(navRootG221, navForwardG221) &&
+           CapriGestureMappingPreferences.TryLoad(
+               navRootG221, out var navLoadedG221) &&
+           navLoadedG221 == navForwardG221 &&
+           navLoadedG221.RuntimeSupported,
+        "G22.1 explicit Save roundtrips valid forward mapping without legacy reset");
+    bool navSnapshotG221 = false;
+    if (CapriGestureProcess.TryBuildMappingSnapshot(
+            navRootG221, out var navEncodedG221, out var navErrorG221)
+            && navEncodedG221 != null && navErrorG221.Length == 0)
+    {
+        using var navDocG221 = System.Text.Json.JsonDocument.Parse(
+            Convert.FromBase64String(navEncodedG221));
+        foreach (var rowG221 in navDocG221.RootElement.GetProperty("Poses").EnumerateArray())
+        {
+            if (rowG221.GetProperty("PoseId").GetString() == "shaka" &&
+                rowG221.GetProperty("ActionId").GetString() == "forward" &&
+                rowG221.GetProperty("TriggerEnabled").GetBoolean() &&
+                !rowG221.GetProperty("HoldEnabled").GetBoolean() &&
+                !rowG221.GetProperty("MoveCursor").GetBoolean())
+            {
+                navSnapshotG221 = true;
+                break;
+            }
+        }
+    }
+    Verify(navSnapshotG221,
+        "G22.1 approved next-session snapshot contains only explicit forward Trigger");
     var mappingDefaults = CapriGestureMappingPreferences.Default;
     Verify(mappingDefaults.Valid &&
            mappingDefaults.Poses.Count == 17 &&
