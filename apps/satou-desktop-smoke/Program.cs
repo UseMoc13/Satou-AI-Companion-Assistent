@@ -4377,6 +4377,19 @@ try
            CapriGestureStartupDoctor.StageName(
                "[C16-G176] phase=private") == null,
         "G17.6 only whitelisted phase names appear in final diagnostic status");
+    Verify(CapriGestureStartupDoctor.EnvironmentFlags(
+               "[C16-G176] env_flags=10001000") == "10001000" &&
+           CapriGestureStartupDoctor.EnvironmentFlags(
+               "[C16-G176] env_flags=00000000") == "00000000",
+        "G17.6 environment audit keeps only eight presence bits");
+    Verify(CapriGestureStartupDoctor.EnvironmentFlags(
+               "[C16-G176] env_flags=10001000 path=C:\\secret") == null &&
+           CapriGestureStartupDoctor.EnvironmentFlags(
+               "[C16-G176] env_flags=1000100X") == null &&
+           CapriGestureStartupDoctor.EnvironmentFlags(
+               "[C16-G176] env_flags=000000000") == null &&
+           CapriGestureStartupDoctor.EnvironmentFlags(null) == null,
+        "G17.6 environment values, extra bytes and arbitrary stdout are rejected");
     var g176Info = CapriGestureStartupDoctor.BuildStartInfo(
         @"C:\FakeCapriRepo");
     Verify(g176Info.FileName.EndsWith(
