@@ -4574,6 +4574,11 @@ try
            CapriGesturePreferences.Load(gestureRoot) == savedMappingG15,
         "G19.3a turning mapping OFF preserves legacy G15 preferences unchanged");
 
+    Verify(CapriGestureMappingPreferences.TryLoad(
+               mappingRoot, out var loadedBeforeCorruption) &&
+           loadedBeforeCorruption.Valid &&
+           !loadedBeforeCorruption.RuntimeEnabled,
+        "G19.3a strict TryLoad accepts valid saved OFF profile");
     Verify(!new CapriGestureMappingPreferences(2,
                mappingDefaults.Poses).Valid &&
            !new CapriGestureMappingPreferences(1,
@@ -4585,6 +4590,12 @@ try
            CapriGestureMappingPreferences.Load(mappingRoot).Poses.Find(
                p => p.PoseId == "shaka")!.ActionId == "none",
         "G19.2 duplicate JSON keys fail closed to safe local defaults");
+
+    Verify(!CapriGestureMappingPreferences.TryLoad(
+               mappingRoot, out var rejectedCorrupt) &&
+           rejectedCorrupt.Valid &&
+           !rejectedCorrupt.RuntimeEnabled,
+        "G19.3a malformed existing profile fails strict load, not silently activated");
 
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
