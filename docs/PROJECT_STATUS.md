@@ -1,3 +1,19 @@
+## C16-G19.1 — Capri Night City customizable thumb deadzone + local hand visualization (2026-11-27 WIB)
+
+**Active branch:** `feature/c16-g19-1-deadzone-hand-visual` from validated G17.8.1. [G19.1 QA + Windows visual acceptance](C16_G191_DEADZONE_HAND_VISUAL_QA_20261127.md) · [milestone tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Latest real owner Windows acceptance:** `feature/c16-g17-8-1-qa-stability-checkpoint` focused **10/10 Python PASS**, curated gesture offline **692/692 PASS** (camera OFF, cursor moves 0, cloud OFF). Earlier G17.8 desktop smoke **691/0 PASS**, .NET build success with prior CS0649 warning. User reports **real Gesture Start working** after G17.8 native prelock import change. No separate detailed pointer/scroll/F12 safety acceptance yet.
+
+**New owner instruction:** **defer detailed native scroll, click and drag tests until the gesture action→pose mapping can be configured**. This is a change in test sequencing, **not** permission to skip F12/Stop/hold-release safety gate when new actions are implemented.
+
+**G19.1 implementation (CODE COMMITTED / WINDOWS PENDING):** existing thumb-in-palm deadzone input extended from **80–120% to 60–140%** while preserving default **100%** and local saved JSON compatibility. Windows C# preferences, G15 Python CLI validation, and Python palm classifier/polygon preview use identical new bounds; no change to other cursor-motion deadzone. Settings → CAPRI AVATAR → Gesture Control now includes a locally drawn **Night City schematic hand** with cyan palm deadzone polygon whose width changes immediately with the numeric value, and a numeric percent/relative span caption. This diagram uses the same depth 0.18–0.87 and half-width 0.59 geometry as the classifier and can be viewed with **camera OFF**, without activating any tools, voice or OS input. Save still only persists for the **next explicit G15-authorized session**. It is NOT a live camera view or a fully customizable pose mapper.
+
+**G19.1 Windows test targets, NOT yet owner-run:** **10** new focused fake-only Python cases, **702/702** total curated offline, **697/697** desktop smoke, .NET build and Settings visual check. Existing 692/692 owner evidence applies only to the parent G17.8.1. Full mapping, additional poses, Night City preview visibility/position/size, slash popup and typed `Mulai Gesture` remain planned for G18/G19/G20+. No new physical mouse tests until custom mapping is available; final release requires real camera/scroll/click/Stop checks.
+
+**Resume:** from `feature/c16-g19-1-deadzone-hand-visual`, first run the G19.1 QA, then implement G18 pose catalog and G19 custom action profile editor, with valid hand/deadzone visualization in place. Keep the working G17.8 prelock startup and protect local untracked files/backups.
+
+---
+
 ## C16-G17.8.1 — OWNER REPORTS REAL GESTURE STARTUP WORKING; Python QA hotfix (2026-11-27 WIB)
 
 **Checkpoint branch:** `feature/c16-g17-8-1-qa-stability-checkpoint` based on `feature/c16-g17-8-prelock-native-import`. [Detailed owner evidence, test fix, Windows acceptance checklist](C16_G1781_OWNER_STARTUP_ACCEPTANCE_QA_20261127.md) · [living progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
