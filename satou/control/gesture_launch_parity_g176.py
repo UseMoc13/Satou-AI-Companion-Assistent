@@ -40,6 +40,15 @@ def main(argv: list[str] | None = None, *, importer=None) -> int:
         _stage("probe_denied")
         return 1
     _stage("probe_ack")
+    # Only presence bits, NEVER environment values, secrets or local paths.
+    # Order: PYTHONPATH, PYTHONHOME, VIRTUAL_ENV, CONDA_PREFIX,
+    # OMP_NUM_THREADS, OPENBLAS_NUM_THREADS, MKL_NUM_THREADS,
+    # CUDA_VISIBLE_DEVICES.
+    env_keys = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "CONDA_PREFIX",
+                "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS",
+                "MKL_NUM_THREADS", "CUDA_VISIBLE_DEVICES")
+    flags = "".join("1" if name in os.environ else "0" for name in env_keys)
+    print(f"[C16-G176] env_flags={flags}", flush=True)
     try:
         with open(os.devnull, "w", encoding="utf-8") as sink:
             _stage("runtime_loading")
