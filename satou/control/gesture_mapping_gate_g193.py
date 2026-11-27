@@ -46,7 +46,6 @@ class MappedGestureGate(ThreeGestureGate):
         self.pose = "neutral_none"
         self._trigger_fired = False
         self._hold_lockout = False
-        self._last_scroll_action = None
 
     def _enter(self, pose: str, ts: int, palm):
         if not self._release():
@@ -87,29 +86,6 @@ class MappedGestureGate(ThreeGestureGate):
         if ts - self.neutral_since >= NEUTRAL_DWELL_MS:
             self.ready = True
         return self._result("paused", "open_palm_cursor_frozen")
-
-    def _cursor_only(self, pose: str, palm, ts: int, move: bool):
-        if not self._release():
-            return self._halt("drag_release_failed")
-        previous = self.pose
-        self.pose = pose
-        self.pose_since = None
-        self._reset_scroll()
-        self.pose_authorized = False
-        self._trigger_fired = False
-        self._hold_lockout = False
-        if previous != pose:
-            self._reset_motion()
-            self.neutral_since = ts
-            self.ready = False
-        if self.neutral_since is None:
-            self.neutral_since = ts
-        if ts - self.neutral_since >= NEUTRAL_DWELL_MS:
-            self.ready = True
-        if move:
-            pt = _safe_point(palm, 9) if False else None
-            # _safe_point expects the whole 21-landmark hand; see tick.
-        return self._result("paused", "cursor_only_no_input")
 
     def _scroll_once(self, rule, palm, ts: int) -> str | None:
         # All direction/volume limits inherited from G14 or stronger.
