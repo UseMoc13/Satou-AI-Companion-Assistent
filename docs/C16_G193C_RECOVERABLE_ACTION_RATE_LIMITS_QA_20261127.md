@@ -41,7 +41,7 @@ Implementation:
 - `satou/control/gesture_mapping_gate_g193.py`: button and scroll sliding budgets instantiated once per consented session, charged **after successful native click / press / wheel**, not on denied input; mapped rate reason clearly distinct from irreversible session stop or 15s continuous hold.
 - `satou/control/gesture_runtime_g14.py`: mapped camera preview now displays `CLICK/SCROLL RATE OK`, or `CLICK RATE 12/30s wait Ns` / `SCROLL RATE 100/60s wait Ns`; `OPEN PALM then retry after limit` hint when disarmed, throttled or Hold/scroll continuous cap. Only bounded reason strings, no video or personal info sent to cloud/logs.
 - New `tests/test_c16_g193c_recoverable_rate_limits.py`: **14 synthetic tests** for exact time expiry, invalid time/budget, bounded memory, 12 successful clicks then refused 13th then clicked again after window without restart, cursor still enabled, F12 stop when rate capped, 100 scroll then recovery, universal scroll path, unchanged G14 cumulative legacy scroll safety, 10min hard stop and denied wheel not charged.
-- G9 allowlist  +14 → **770 offline tests target**, fixed metadata tests updated from 756 to 770. C# UI and smoke project untouched: smoke target remains **758 checks**.
+- G9 allowlist +14 → **770 offline tests target**, fixed metadata tests updated from 756 to 770. C# UI and smoke project untouched: smoke target remains **758 checks**.
 
 ## Windows test commands
 
