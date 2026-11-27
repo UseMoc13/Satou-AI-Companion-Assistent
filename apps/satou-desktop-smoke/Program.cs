@@ -4139,7 +4139,7 @@ try
            !gestureDefaults.RightHoldEnabled && gestureDefaults.ScrollEnabled,
         "Capri gesture defaults are local and destructive holds are OFF");
     Verify(!(gestureDefaults with { CursorSensitivity = 151 }).Valid &&
-           !(gestureDefaults with { ThumbDeadzonePercent = 55 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzonePercent = 9 }).Valid &&
            !(gestureDefaults with { ScrollUnits = 999 }).Valid &&
            !(gestureDefaults with { Speed = "unbounded" }).Valid,
         "gesture preferences reject out-of-bounds desktop input tuning");
@@ -4163,27 +4163,27 @@ try
         "gesture page is Capri-exclusive with Night City navigation");
     // G19.1: pure Night City palm hand diagram geometry; no webcam, cursor
     // input, TTS or WinForms window is opened by these contract checks.
-    Verify(CapriGestureDeadzoneGeometry.MinimumPercent == 60 &&
-           CapriGestureDeadzoneGeometry.MaximumPercent == 140 &&
+    Verify(CapriGestureDeadzoneGeometry.MinimumPercent == 10 &&
+           CapriGestureDeadzoneGeometry.MaximumPercent == 200 &&
            CapriGestureDeadzoneGeometry.DefaultPercent == 100 &&
-           CapriGestureDeadzoneGeometry.IsValid(60) &&
+           CapriGestureDeadzoneGeometry.IsValid(10) &&
            CapriGestureDeadzoneGeometry.IsValid(100) &&
-           CapriGestureDeadzoneGeometry.IsValid(140) &&
-           !CapriGestureDeadzoneGeometry.IsValid(59) &&
-           !CapriGestureDeadzoneGeometry.IsValid(141),
-        "G19.1 schematic hand deadzone keeps 100 default and bounded 60–140");
-    float visual60 = CapriGestureDeadzoneGeometry.WidthInPalmSpans(60);
+           CapriGestureDeadzoneGeometry.IsValid(200) &&
+           !CapriGestureDeadzoneGeometry.IsValid(9) &&
+           !CapriGestureDeadzoneGeometry.IsValid(201),
+        "G19.1.3 schematic hand deadzone keeps 100 default and bounded 10–200");
+    float visual60 = CapriGestureDeadzoneGeometry.WidthInPalmSpans(10);
     float visual100 = CapriGestureDeadzoneGeometry.WidthInPalmSpans(100);
-    float visual140 = CapriGestureDeadzoneGeometry.WidthInPalmSpans(140);
+    float visual140 = CapriGestureDeadzoneGeometry.WidthInPalmSpans(200);
     Verify(visual60 < visual100 && visual100 < visual140 &&
-           Math.Abs(visual140 / visual60 - 140f / 60f) < .0001f,
+           Math.Abs(visual140 / visual60 - 200f / 10f) < .0001f,
         "G19.1 adjustable schematic cyan zone widens proportionally");
     var palmWrist = new PointF(156, 219);
     var palmMiddle = new PointF(156, 128);
     var zone60 = CapriGestureDeadzoneGeometry.Polygon(
-        palmWrist, palmMiddle, 60);
+        palmWrist, palmMiddle, 10);
     var zone140 = CapriGestureDeadzoneGeometry.Polygon(
-        palmWrist, palmMiddle, 140);
+        palmWrist, palmMiddle, 200);
     Verify(zone60.Length == 4 && zone140.Length == 4 &&
            Math.Abs(zone60[0].Y - zone140[0].Y) < .001f &&
            Math.Abs(zone60[2].Y - zone140[2].Y) < .001f &&
@@ -4195,11 +4195,11 @@ try
            Math.Abs(rotatedZone[0].X - rotatedZone[1].X) < .001f &&
            Math.Abs(rotatedZone[0].Y - rotatedZone[1].Y) > 90f,
         "G19.1 palm axis geometry works on a rotated synthetic hand");
-    Verify((gestureDefaults with { ThumbDeadzonePercent = 60 }).Valid &&
-           (gestureDefaults with { ThumbDeadzonePercent = 140 }).Valid &&
-           !(gestureDefaults with { ThumbDeadzonePercent = 59 }).Valid &&
-           !(gestureDefaults with { ThumbDeadzonePercent = 141 }).Valid,
-        "G19.1 local gesture settings validate custom deadzone bounds");
+    Verify((gestureDefaults with { ThumbDeadzonePercent = 10 }).Valid &&
+           (gestureDefaults with { ThumbDeadzonePercent = 200 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzonePercent = 9 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzonePercent = 201 }).Valid,
+        "G19.1.3 horizontal preferences accept 10–200, reject outside range");
     var customDeadzone = gestureDefaults with { ThumbDeadzonePercent = 140 };
     Verify(CapriGesturePreferences.Save(gestureRoot, customDeadzone) &&
            CapriGesturePreferences.Load(gestureRoot) == customDeadzone,
@@ -4223,37 +4223,37 @@ try
     // G19.1.2: vertical thumb deadzone is an independent, local-only
     // dimension. Geometry checks never need a real WinForms window.
     Verify(gestureDefaults.ThumbDeadzoneHeightPercent == 100 &&
-           (gestureDefaults with { ThumbDeadzoneHeightPercent = 60 }).Valid &&
-           (gestureDefaults with { ThumbDeadzoneHeightPercent = 140 }).Valid,
-        "G19.1.2 vertical percent uses 100 legacy default and accepts 60–140");
-    var shortDepth = CapriGestureDeadzoneGeometry.DepthRange(60);
+           (gestureDefaults with { ThumbDeadzoneHeightPercent = 10 }).Valid &&
+           (gestureDefaults with { ThumbDeadzoneHeightPercent = 200 }).Valid,
+        "G19.1.3 vertical percent uses 100 legacy default and accepts 10–200");
+    var shortDepth = CapriGestureDeadzoneGeometry.DepthRange(10);
     var normalDepth = CapriGestureDeadzoneGeometry.DepthRange(100);
-    var tallDepth = CapriGestureDeadzoneGeometry.DepthRange(140);
+    var tallDepth = CapriGestureDeadzoneGeometry.DepthRange(200);
     Verify(Math.Abs(normalDepth.Min - CapriGestureDeadzoneGeometry.DepthMin) < .0001f &&
            Math.Abs(normalDepth.Max - CapriGestureDeadzoneGeometry.DepthMax) < .0001f &&
            (shortDepth.Max - shortDepth.Min) < (normalDepth.Max - normalDepth.Min) &&
            (normalDepth.Max - normalDepth.Min) < (tallDepth.Max - tallDepth.Min),
         "G19.1.2 palm depth scales vertically around unchanged 100% baseline");
     var shortPalm = CapriGestureDeadzoneGeometry.Polygon(
-        palmWrist, palmMiddle, 100, 60);
+        palmWrist, palmMiddle, 100, 10);
     var tallPalm = CapriGestureDeadzoneGeometry.Polygon(
-        palmWrist, palmMiddle, 100, 140);
+        palmWrist, palmMiddle, 100, 200);
     Verify(Math.Abs(shortPalm[0].X - tallPalm[0].X) < .001f &&
            Math.Abs(shortPalm[1].X - tallPalm[1].X) < .001f &&
            Math.Abs(shortPalm[0].Y - tallPalm[0].Y) > 10f &&
            Math.Abs(shortPalm[2].Y - tallPalm[2].Y) > 10f,
         "G19.1.2 vertical size stretches cyan zone without changing width");
     var shortWidth = CapriGestureDeadzoneGeometry.Polygon(
-        palmWrist, palmMiddle, 60, 110);
+        palmWrist, palmMiddle, 10, 110);
     var tallWidth = CapriGestureDeadzoneGeometry.Polygon(
-        palmWrist, palmMiddle, 140, 110);
+        palmWrist, palmMiddle, 200, 110);
     Verify(Math.Abs(shortWidth[0].Y - tallWidth[0].Y) < .001f &&
            Math.Abs(shortWidth[2].Y - tallWidth[2].Y) < .001f &&
            Math.Abs(shortWidth[0].X - tallWidth[0].X) > 10f,
         "G19.1.2 horizontal tuning does not stretch vertical size");
-    Verify(!(gestureDefaults with { ThumbDeadzoneHeightPercent = 59 }).Valid &&
-           !(gestureDefaults with { ThumbDeadzoneHeightPercent = 141 }).Valid &&
-           !CapriGestureDeadzoneGeometry.IsValid(59),
+    Verify(!(gestureDefaults with { ThumbDeadzoneHeightPercent = 9 }).Valid &&
+           !(gestureDefaults with { ThumbDeadzoneHeightPercent = 201 }).Valid &&
+           !CapriGestureDeadzoneGeometry.IsValid(9),
         "G19.1.2 invalid vertical settings fail closed");
     var customizedHeight = gestureDefaults with {
         ThumbDeadzonePercent = 85, ThumbDeadzoneHeightPercent = 135
@@ -4284,6 +4284,22 @@ try
     Verify(verticalDesignerPolicy?.Visibility ==
            System.ComponentModel.DesignerSerializationVisibility.Hidden,
         "G19.1.2 vertical runtime Control property is WFO1000 designer safe");
+
+    // Extra G19.1.3 extremes: both axes are independently persisted.
+    var extremeZonePrefs = gestureDefaults with {
+        ThumbDeadzonePercent = 10, ThumbDeadzoneHeightPercent = 200
+    };
+    Verify(CapriGesturePreferences.Save(gestureRoot, extremeZonePrefs) &&
+           CapriGesturePreferences.Load(gestureRoot) == extremeZonePrefs,
+        "G19.1.3 10x200 local deadzone persists independently");
+    var minHeightZone = CapriGestureDeadzoneGeometry.Polygon(
+        palmWrist, palmMiddle, 200, 10);
+    var maxHeightZone = CapriGestureDeadzoneGeometry.Polygon(
+        palmWrist, palmMiddle, 200, 200);
+    Verify(Math.Abs(minHeightZone[0].X - maxHeightZone[0].X) < .001f &&
+           Math.Abs(minHeightZone[0].Y - maxHeightZone[0].Y) > 10f,
+        "G19.1.3 extreme horizontal width does not change vertical scaling");
+    CapriGesturePreferences.Save(gestureRoot, gestureSaved);
 
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
