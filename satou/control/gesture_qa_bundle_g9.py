@@ -52,6 +52,7 @@ OFFLINE_SUITES = (
     ("test_c16_g172_startup_stop_lifecycle.py", 8),
     ("test_c16_g173_dependency_import_diagnostics.py", 10),
     ("test_c16_g174_startup_import_matrix.py", 9),
+    ("test_c16_g175_landmarker_preflight.py", 9),
 )
 EXPECTED_TOTAL = sum(n for _, n in OFFLINE_SUITES)
 
