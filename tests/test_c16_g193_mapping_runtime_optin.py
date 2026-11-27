@@ -132,7 +132,7 @@ class G193ProfileValidationTests(unittest.TestCase):
         value["Poses"][3]["Enabled"] = 1
         self.assertIsNone(parse_mapping_snapshot(encode(value)))
         value = document()
-        value["Poses"][3]["TriggerMs"] = 149
+        value["Poses"][3]["TriggerMs"] = 19
         self.assertIsNone(parse_mapping_snapshot(encode(value)))
         value = document()
         value["Poses"][3]["CommandLine"] = "calc.exe"
