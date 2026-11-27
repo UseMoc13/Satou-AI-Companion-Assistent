@@ -1,3 +1,15 @@
+## C16-G19.1.1 — WinForms WFO1000 serialization fix (2026-11-27 WIB; Windows build pending)
+
+**Branch:** `feature/c16-g19-1-1-winforms-serialization-fix` (parent G19.1). [G19.1.1 Windows QA](C16_G1911_WFO1000_WINFORMS_FIX_QA_20261127.md) · [progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Actual owner G19.1 Windows evidence:** Python `test_c16_g191_deadzone_visual_contract.py` **10/10 PASS** and curated gesture offline **702/702 PASS** (camera OFF, cursor_moves=0, cloud OFF). **Desktop smoke FAILED TO COMPILE** and `.NET desktop build FAILED` with **WFO1000** at `CapriGestureDeadzonePreview.cs(60,18)` for `DeadzonePercent`. Existing `SettingsForm.receiveFacts` **CS0649** is only a previously seen warning. **No 697/697 smoke PASS on G19.1**; no Night City visual acceptance yet.
+
+**G19.1.1 fix (COMMITTED / NOT YET VERIFIED ON WINDOWS):** explicitly mark `DeadzonePercent`, which is updated only by runtime Settings, with `[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]` (plus `using System.ComponentModel;`). This follows Microsoft's WinForms WFO1000 recommended serialization policy without disabling security analyzers or changing the user's saved deadzone values. Desktop smoke now has an additional reflection contract checking the `Hidden` attribute, **target 698 checks**, plus .NET build. Python tests should remain 10/10 and 702/702; rerun in G19.1.1 to confirm. **No changes** to hand visualization geometry, 60–140 thumb deadzone behavior, G17.8 native gesture startup, typed G15 consent, F12/Stop, Win32 input lock, Night City Chat/Mic or cloud/privacy.
+
+**Next:** checkout G19.1.1, run Python + smoke + .NET build, and once PASS, inspect Settings → CAPRI AVATAR → Gesture Control while camera OFF. Vary **60 → 100 → 140** and confirm cyan hand deadzone width changes and saved preferences persist. Continue G18 recognizer and G19 custom mapping. Per user request, detailed physical scroll/click/drag testing remains deferred until mapping is customizable, with final F12/Stop and release safety gate unchanged.
+
+---
+
 ## C16-G19.1 — Capri Night City customizable thumb deadzone + local hand visualization (2026-11-27 WIB)
 
 **Active branch:** `feature/c16-g19-1-deadzone-hand-visual` from validated G17.8.1. [G19.1 QA + Windows visual acceptance](C16_G191_DEADZONE_HAND_VISUAL_QA_20261127.md) · [milestone tracker](C16_GESTURE_PROGRESS_TRACKER.md).
