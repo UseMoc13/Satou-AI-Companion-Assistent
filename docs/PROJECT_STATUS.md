@@ -1,3 +1,15 @@
+## C16-G17.7 — G15 STOP listener / input lock differential (2026-11-27 WIB; SOURCE COMMITTED, WINDOWS QA PENDING)
+
+**Branch:** `feature/c16-g17-7-g15-thread-lock-isolation` from G17.6. [Detailed G17.7 QA & Windows commands](C16_G177_G15_STOP_THREAD_LOCK_ISOLATION_QA_20261127.md) and [persistent progress tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**ACTUAL G17.6 WINDOWS PASS:** Targeted Python **10/10**, curated offline **674/674** (camera OFF, pointer moves 0, cloud OFF), desktop smoke **682 checks / 0 failures**, .NET build PASS (old CS0649). Screenshot **directly from Capri Night City Settings with managed Voice ready**: `OFF · DIAG ready | last_stage=landmarker_closed | env_flags=00000000 | camera=OFF`. This confirms the WinForms/Voice-parent launched gesture-venv child successfully imported OpenCV/MediaPipe and instantiated/closed the same local HandLandmarker with redirected pipes. **It does not validate real START GESTURE**. The previous G17.5 real G15 screenshot was stuck `Mengimpor OpenCV (cv2)` with 89s cumulative startup elapsed; no real Camera ON/ACTIVE/cursor/scroll successful session has been reported. **G17 native acceptance still BLOCKED.** Capri Voice still reports legacy `model=gemma3:4b` (separate provider-routing discrepancy; no causal proof).
+
+**Remaining audited difference vs G17.6 doctor:** after typed human G15 consent, real G15 creates a daemon stdin STOP watcher thread, takes the cross-process desktop-input lock and a pure GESTURE lease, then checks model and imports cv2/mediapipe. G176 had neither the STOP thread nor input lock. Neither is proven responsible. **G17.7 implementation** tests `stop_listener`, `input_lock`, then `both` as three separate managed WinForms subprocesses, each with harmless `AUDIT G15 G177` token (not G15 consent), 45s max, without opening VideoCapture or moving cursor. Night City now offers `DIAGNOSA G15 · TANPA KAMERA`; the G176 button remains. Probe may take the cooperative lock but injects no desktop input; lock is released on completion. Only no-camera probe children may be killed on timeout; real G15 still uses cooperative Stop/F12. Diagnosis and real START cannot overlap. All owner backups remain untouched; no package reinstalls or runtime security changes.
+
+**G17.7 target tests (NOT YET owner-run):** **11** synthetic focused, **685** curated offline, **690** desktop smoke, .NET build. After passing, launch `.\\Start-Capri-Full.cmd`, press ONLY **DIAGNOSA G15 · TANPA KAMERA** with Voice ready, report fixed final `result/profile/last_stage` and keep camera OFF. If only thread/lock/combined profile fails, fix that targeted difference. If all pass, investigate other G15-specific startup operations in a future audited branch. No G18–G25 feature expansion until real startup and input safety acceptance.
+
+---
+
 ## C16-G17.6 — Comprehensive managed Capri gesture startup audit (2026-11-27 WIB; IMPLEMENTED / WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g17-6-managed-startup-audit`, based on G17.5. **[Comprehensive source/audit/Windows test plan](C16_G176_FULL_GESTURE_STARTUP_AUDIT_20261127.md)** and [persistent milestone tracker](C16_GESTURE_PROGRESS_TRACKER.md).
