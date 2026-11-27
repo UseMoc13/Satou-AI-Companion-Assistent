@@ -147,6 +147,22 @@ class G176LaunchParityTests(unittest.TestCase):
         self.assertIn("phase=probe_failed", out.getvalue())
         self.assertNotIn("PRIVATE_PATH_IN_DLL", out.getvalue())
 
+    def test_environment_fingerprint_never_prints_values(self):
+        events = []
+        with patch("builtins.input", return_value=TOKEN), \
+             patch.dict("os.environ", {
+                 "PYTHONPATH": "C:/secret/user/location",
+                 "OMP_NUM_THREADS": "SECRET_VALUE",
+             }, clear=True):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                result = main(["--offline-launch-parity"],
+                              importer=modules(events))
+        self.assertEqual(result, 0)
+        self.assertIn("[C16-G176] env_flags=10001000", out.getvalue())
+        self.assertNotIn("secret", out.getvalue().lower())
+        self.assertNotIn("SECRET_VALUE", out.getvalue())
+
     def test_g15_approval_is_not_doctor_token(self):
         events = []
         with patch("builtins.input", return_value="Mulai Gesture"):
