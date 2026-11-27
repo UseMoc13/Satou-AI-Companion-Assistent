@@ -1,3 +1,15 @@
+## C16-G20 — Night City consent, local slash and dropdown stability (2026-11-27; Windows QA PENDING)
+
+**Active branch:** `feature/c16-g20-local-consent-slash-dropdown-stability`, based on owner-verified automated G19.6. [G20 QA](C16_G20_LOCAL_CONSENT_SLASH_DROPDOWN_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**Actual owner G19.6 Windows results (20261127-084958):** G19.6 focused **13/13 PASS**, full G9 curated offline **814/814 PASS** (synthetic camera OFF, cursor_moves=0, cloud OFF), .NET desktop build **SUCCESS** with known old `CS0649 SettingsForm.receiveFacts`, desktop smoke **771/0 PASS**. No real camera FPS/F12/native STOP or popup/selection tests in log; do not overstate. Owner reports a Settings dropdown disappears after click but has not identified exact selector. Source suggests native ToolStripDropDown opening during OnClick may be instantly closed by WinForms same-click modal filter.
+
+**New G20 code (Windows not yet QA):** Capri-only local `/` Chat palette "Gesture Control" opens corresponding Settings page (no AI tools/no camera). Button START now shows themed modal preview of saved profile/duration/preview/real input/F12 and requires exact user-typed `Mulai Gesture` (case-sensitive; Cancel/Esc no Start), then existing Save+Start. Managed Capri child uses `--capri-gesture-g20` and a matching Python exact consent check before native load. Old G15 CLI/testing remains separately gated, and STOP protocol unchanged. Gesture Mapping custom pose/action popover opens **deferred after its initiating mouse-up**, with deduped opening, preserving existing deferred close/disposal; standard ComboBoxes not changed. New 8 fake Python tests: **822/822 G9 target**, plus 7 smoke assertions: **778/0 desktop target**. Both targets **pending native Windows run**. Do not claim dropdown behavior fixed until owner actually clicks it.
+
+**Next gate:** run G20 focused Python, G15 regression, curated 822, smoke 778 and .NET build, then native dropdown click/selection/outside/ESC, popup Cancel/wrong phrase, explicit approved single-session Start and F12/Stop/release. After G20 UI/safety acceptance: G21 restricted mouse+scroll dispatcher audit, then G22–G25. Preserve untracked backups and Capri Voice/Chat.
+
+---
+
 ## C16-G19.6 — Fresh frame capture and cursor pacing (2026-11-27 WIB; NATIVE WINDOWS QA PENDING)
 
 **New active branch:** `feature/c16-g19-6-fresh-frame-capture-pipeline`, based on owner's Windows-accepted automated G19.5.1; see [G19.6 QA](C16_G196_FRESH_FRAME_CAPTURE_QA_20261127.md), [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md), [Roadmap G17–G25](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
