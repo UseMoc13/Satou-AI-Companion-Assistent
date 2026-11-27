@@ -1605,6 +1605,18 @@ class VoiceEngine:
         return True
 
     def _handle(self, action: str, payload: object = None) -> bool:
+        if action == "gui_gesture_disconnect":
+            if (type(payload) is tuple and len(payload) == 2 and
+                    payload[1] is self._visual_feed and
+                    self._visual_feed is not None):
+                active = self._managed_gesture_session.session_id
+                if active is not None:
+                    self._gesture_mic_adapter.cancel_owned(
+                        session_id=active)
+                    # A failed close remains blocked and owned in the
+                    # recorder adapter; the GUI session is no longer live.
+                    self._managed_gesture_session.session_id = None
+            return True
         if action == "gui_gesture_session":
             if (type(payload) is tuple and len(payload) == 2 and
                     payload[1] is self._visual_feed and
