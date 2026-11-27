@@ -127,6 +127,10 @@ class MappedGestureGate(ThreeGestureGate):
             self._hold_lockout = True
             return "scroll_hold_cap"
         if not self._scroll_capacity_available(ts):
+            # Limit reached: NEVER auto-resume wheel injection just because
+            # time passes while the same pose is still held in front of camera.
+            # Require a fresh open-palm/cursor-only neutral rearm.
+            self.pose_authorized = False
             return "mapped_scroll_rate_limit"
         if (self.scroll_last_ms is not None and
                 ts - self.scroll_last_ms < max(85, rule.repeat_ms)):
@@ -289,6 +293,9 @@ class MappedGestureGate(ThreeGestureGate):
                 return self._result("waiting", "mapped_hover_settle")
             side = "left" if rule.action.startswith("left_") else "right"
             if not self._button_budget.available(timestamp_ms):
+                # Must re-arm even after the rolling window refills.
+                # This prevents a delayed CLICK while the same pose is held.
+                self.pose_authorized = False
                 return self._result("paused", "mapped_action_rate_limit")
             cool = max(rule.cooldown_ms, ACTION_COOLDOWN_MS)
             if (self.last_action_ts is not None and
