@@ -276,6 +276,14 @@ class G231OwnerProtocolTests(unittest.TestCase):
         self.assertEqual(end(ledger, bridge_connected=1), "none")
         self.assertIsNotNone(ledger.active)
 
+    def test_replay_registry_is_bounded_and_never_evicts_to_replay(self):
+        ledger = GestureMicOwnerLedger()
+        ledger._consumed.update(
+            "gmic-" + format(i, "032x") for i in range(128))
+        self.assertFalse(prepare(ledger))
+        self.assertIsNone(ledger.pending)
+        self.assertEqual(len(ledger._consumed), 128)
+
     def test_expire_without_pending_and_wrong_clock_safe(self):
         ledger = GestureMicOwnerLedger()
         ledger.expire(True)
