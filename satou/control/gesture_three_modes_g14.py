@@ -444,7 +444,10 @@ class ThreeGestureGate:
                 label = "OPEN_PALM"
             if palm is None:
                 label = "NO_HAND"
-            landmark = 8 if label in ("LEFT_CLICK", "RIGHT_CLICK") else 9
+            # G21.5: always use INDEX TIP (8) for cursor motion,
+            # regardless of opened fingers / current moving pose.
+            # Landmark 9 remains the scroll-only palm anchor.
+            landmark = 9 if label == "SCROLL" else 8
             pt = _safe_point(hand, landmark)
             if pt is None:
                 label = "NO_HAND"
@@ -496,7 +499,7 @@ class ThreeGestureGate:
                         self.neutral_since = timestamp_ms
                     if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
                         self.ready = True
-                problem = self._move(pt, timestamp_ms, palm_mode=True)
+                problem = self._move(pt, timestamp_ms)
                 if problem:
                     return self._halt(problem)
                 return self._result("moving", "cursor_only_no_action")
