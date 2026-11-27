@@ -3929,24 +3929,12 @@ public sealed class AvatarForm : Form
     private string StartGestureWithMicConsent(
         string? root, CapriGesturePreferences preferences, string confirmedToken)
     {
-        bool allowed = false;
-        if (preferences.HoldToTalkEnabled)
-        {
-            // Camera/desktop-control consent is separate and already
-            // requested by CapriGestureStartFlow. This second opt-in
-            // applies ONLY to this gesture process session and is not saved.
-            allowed = MessageBox.Show(this,
-                "Izinkan gesture yang dipilih untuk memulai microphone Capri " +
-                "selama sesi kamera ini? Tahan untuk merekam, lepaskan " +
-                "untuk mengirim. F12/STOP membatalkan. " +
-                "VoiceEngine tetap lokal dan menjadi pemilik recorder.",
-                "Capri · Izin microphone gesture",
-                MessageBoxButtons.YesNo, MessageBoxIcon.Question,
-                MessageBoxDefaultButton.Button2) == DialogResult.Yes;
-            if (!allowed)
-                return "Gesture mic tidak diizinkan. Tidak membuka kamera.";
-        }
-        return gestureProcess.Start(root, preferences, confirmedToken, allowed);
+        // G23.3n: the one human-clicked Start dialog explicitly displays
+        // camera, desktop control AND optional per-session Mic access.
+        // "MULAI + MIC" is the positive permission for this session only.
+        // No second Yes/No prompt and no auto-start from a saved preference.
+        return gestureProcess.Start(
+            root, preferences, confirmedToken, preferences.HoldToTalkEnabled);
     }
 
     private void StartCapriGestureFromPalette()
