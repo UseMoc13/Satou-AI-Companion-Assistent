@@ -111,9 +111,14 @@ internal static class CapriGestureStartupDoctor
                 catch (Exception e) when (e is Win32Exception or
                                            InvalidOperationException or
                                            UnauthorizedAccessException) { }
-                try { await process.WaitForExitAsync(); }
+                // Even if Windows denies Kill, never block the WinForms
+                // diagnostic Task indefinitely while waiting for exit.
+                using var exitWait = new CancellationTokenSource(
+                    TimeSpan.FromSeconds(2));
+                try { await process.WaitForExitAsync(exitWait.Token); }
                 catch (Exception e) when (e is InvalidOperationException or
-                                           Win32Exception) { }
+                                           Win32Exception or
+                                           OperationCanceledException) { }
                 process.Dispose();
             }
         }
