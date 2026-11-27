@@ -1,3 +1,15 @@
+## C16-G19.2.4 — Avatar / Settings hilang saat mengedit Gesture Mapping (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current branch:** `feature/c16-g19-2-4-avatar-settings-lifecycle-audit` from owner-tested G19.2.3. [G19.2.4 QA](C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G19.2.3 Windows actual:** desktop .NET build **SUCCESS** (prior WFO1000 resolved; one historical CS0649 warning), smoke **726 checks / 0 failures PASS**, curated Python **729/729 PASS** (camera OFF, cursor_moves=0, cloud OFF), `.\\Start-Capri-Full.cmd` Voice F9-ready twice. **New defect reported:** after prolonged Gesture Mapping Settings editing, Capri avatar/Settings disappears while terminal Voice still runs. Console does not include desktop exception or exit evidence, so exact cause **NOT PROVEN**.
+
+**Confirmed risky source path:** the managed C# voice display feed previously treated **a single malformed JSON event as terminal**; outer catch ended reader then `finally` called `Close()` on primary `AvatarForm`. G19.2.4 isolates malformed display packets and continues reading, adds content-free local lifecycle markers for avatar Hide/FormClosing/EOF/transport failure, reports even GUI exit code 0 in Python terminal, and bounds/disposes Settings mapping popups on repeated use or Settings disposal. **No automatically enabled camera/input or UI relaunch**; legacy G15/F12/Stop unchanged.
+
+**G19.2.4 Windows targets, not yet observed:** desktop build SUCCESS, smoke **730 checks / 0 failures** (4 new guard checks), curated Python **729/729**. Owner must verify long-running Settings, avatar visibility, re-open behavior and dropdown; if it disappears again, capture `Get-CimInstance Win32_Process` and the tail of `%LOCALAPPDATA%\\Satou\\desktop-errors.log` to distinguish main process exit, unexpected pipe EOF, GUI exception or expected hide. Preserve all local untracked files.
+
+---
+
 ## C16-G19.2.3 — WinForms WFO1000 SelectedIndex pada popup dropdown (2026-11-27 WIB; WINDOWS BUILD PENDING)
 
 **Latest branch:** `feature/c16-g19-2-3-winforms-wfo1000-popup-fix` from G19.2.2. [G19.2.3 QA](C16_G1923_WFO1000_SELECTEDINDEX_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
