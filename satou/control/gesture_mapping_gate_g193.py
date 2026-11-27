@@ -109,8 +109,8 @@ class MappedGestureGate(ThreeGestureGate):
         if (pose == self.pose and active is not None and active.enabled
                 and active.trigger and not active.hold
                 and self._trigger_fired):
-            return ("NAV DONE · OPEN PALM" if kind in _NAV_ACTIONS
-                    else "CLICK DONE · OPEN PALM"
+            return ("NAV DONE | OPEN PALM" if kind in _NAV_ACTIONS
+                    else "CLICK DONE | OPEN PALM"
                     if kind in _BUTTON_ACTIONS else "ACTION DONE")
         if kind in _SCROLL_ACTIONS:
             return (f"SCROLL RATE {self._scroll_budget.limit}/60s wait {(scroll_wait + 999)//1000}s"
@@ -137,7 +137,7 @@ class MappedGestureGate(ThreeGestureGate):
             if scroll_wait:
                 return f"SCROLL RATE {self._scroll_budget.limit}/60s wait {(scroll_wait + 999)//1000}s"
             return "CLICK/SCROLL READY"
-        return "GESTURE READY · OPEN PALM TO ARM"
+        return "GESTURE READY | OPEN PALM TO ARM"
 
     def action_hint(self, reason: str, now_ms: int) -> str:
         """Accurate fixed-vocabulary GUI hint, never a permission bypass."""
