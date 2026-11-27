@@ -24,7 +24,7 @@ dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
 .\Start-Capri-Full.cmd
 ```
 
-**Target, BELUM owner verified G19.3c:** new 13/13, Python curated **769/769**, .NET smoke **758/0**, desktop build PASS. Lihat [QA G19.3c](docs/C16_G193C_RECOVERABLE_ACTION_RATE_LIMITS_QA_20261127.md) untuk pengujian native yang sengaja memperbanyak klik lalu memeriksa pulih setelah waktu limit dan pose re-arm.
+**Target, BELUM owner verified G19.3c:** new 14/14, Python curated **770/770**, .NET smoke **758/0**, desktop build PASS. Lihat [QA G19.3c](docs/C16_G193C_RECOVERABLE_ACTION_RATE_LIMITS_QA_20261127.md) untuk pengujian native yang sengaja memperbanyak klik lalu memeriksa pulih setelah waktu limit dan pose re-arm.
 
 ## Capri G19.3b — Satu Simpan Mapping, tanpa mode draft yang membingungkan (WINDOWS QA PENDING)
 
@@ -726,7 +726,7 @@ origin, one-use runtime and model-file-path grounding remain open.
 ## S13-D2D3H14 — Batched real-handler runtime approval audit (2026-11-23)
 
 Windows-verified H13: **18/18 focused tests**, **1,919 full tests OK**
-(2 skipped), **13/13** synthetic session audit cases matched.
+(2 skipped), **14/14** synthetic session audit cases matched.
 To speed up testing, H14 adds a one-command runner:
 `python -m scripts.run_h14_validation` for **61 new
 mocked integration and audit unit tests** plus a **42-case** real-handler
@@ -1156,7 +1156,7 @@ python -m unittest discover -s tests -q
 ```
 
 [Testing instructions](docs/S12_B_RESOURCE_DIAGNOSTICS_20261122.md).
-13 new tests added; Windows verification pending.
+14 new tests added; Windows verification pending.
 
 ## S12-A — Read-only model inventory (2026-11-22)
 
