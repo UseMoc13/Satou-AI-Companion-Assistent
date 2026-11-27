@@ -2,7 +2,13 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g21-2-bounded-drag-release-reliability` (G21.2 Drag kiri Hold-only + bounded release; Windows QA pending)
+**Branch implementasi aktif:** `feature/c16-g21-3-17-pose-catalog-emoji-migration` (4 extra finger patterns, 17 emoji pose labels, exact legacy 13→17 migration, Windows QA PENDING)
+
+> **Owner G21.2 actual Windows automated QA (2026-11-27, log 101649):** G212 Drag **23/23 PASS**, G211 **13/13 PASS**, G193 **27/27 PASS**, curated G9 **860/860 PASS** (camera OFF/cursor moves 0/cloud OFF), .NET desktop build SUCCESS (old CS0649), C# smoke **805/0 PASS**, Capri Voice F9 ready. Owner confirms G21.2 good. Real camera F12/STOP, actual Drag release tests not in the shared transcript.
+
+> **G21.3 new source committed (Windows QA PENDING):** add `middle_only`, `pinky_only`, `thumb_index_middle`, and `index_middle_ring` as exact distinct five-bit signatures. No old finger pattern changes. Capri Gesture Mapping dropdown now shows **17 emoji-prefixed** Indonesian pose labels, original 13 indexes unchanged and 4 new appended. Old saved schema-v1 **exact 13-row** JSON is expanded to 17 rows in C# on Load without file writes and in Python on strict snapshot parse; old actions/timing/options remain, new four are **disabled/no input**. Reject malformed/incomplete/unknown/duplicate subsets. No change to G21.1.2 popup stacking fix, G21.2 Drag safety, G20.2 consent, Chat/Mic/Voice. New regression targets (unverified): G213 **18/18**, G181 **16/16**, G193 **27/27**, G9 curated **878/878**, C# smoke **813/0**, .NET build SUCCESS. Live camera recognition of new four and Settings emojis still pending. [G21.3 QA](C16_G213_FOUR_NEW_POSES_EMOJI_MIGRATION_QA_20261127.md). Only afterward resume separately permission-gated G22.
+
+
 
 > **Owner G21.1.2 actual Windows acceptance (2026-11-27, log 095858):** G211 focused **13/13 PASS**, G9 curated **837/837 PASS** (camera OFF/cursor moves 0/cloud OFF), main .NET desktop build SUCCESS (old CS0649), desktop smoke **797/0 PASS**, Capri Full Voice F9 ready. Owner explicitly confirms dropdown safe. Owner has not supplied native drag/F12/STOP/held-button release evidence, so do not mark those accepted.
 
