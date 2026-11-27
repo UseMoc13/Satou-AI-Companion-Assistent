@@ -1,3 +1,13 @@
+## C16-G19.2.3 — WinForms WFO1000 SelectedIndex pada popup dropdown (2026-11-27 WIB; WINDOWS BUILD PENDING)
+
+**Latest branch:** `feature/c16-g19-2-3-winforms-wfo1000-popup-fix` from G19.2.2. [G19.2.3 QA](C16_G1923_WFO1000_SELECTEDINDEX_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Actual owner G19.2.2 Windows evidence:** curated offline Python **729/729 PASS**, smoke **726 checks / 0 failures PASS**. **Main .NET build FAILED**, error `WFO1000` at `SettingsForm.cs(1994,22)` on `CapriMappingPopupChoice.SelectedIndex`; old CS0649 warning also present. `Start-Capri-Full.cmd` correctly stopped at desktop rebuild failure, so **Capri Voice/Gesture did NOT start**. The G19.2.2 mapping popup visual fix remains **NOT owner verified**.
+
+**Minimal G19.2.3 fix committed:** add `using System.ComponentModel;` and `[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]` on the runtime-only `SelectedIndex` property. Same correct WinForms serialization technique previously used to fix the G19.1.1 `DeadzonePercent` WFO1000. No popup behavior or G15 input, camera, mic, permissions, F12/STOP, JSON mapping or Python changed. Target on Windows: Python **729/729**, smoke **726/0**, build SUCCESS (historical CS0649 warning may remain), launch F9-ready; **all G19.2.3 targets not yet observed**. Once build passes, manually inspect pose/action popups for true z-order and scroll behavior.
+
+---
+
 ## C16-G19.2.2 — Fix Gesture Mapping dropdown tertutup Settings (2026-11-27 WIB; WINDOWS UI QA PENDING)
 
 **Latest branch:** `feature/c16-g19-2-2-mapping-dropdown-popover-fix`, parent G19.2.1. [G19.2.2 QA](C16_G1922_MAPPING_DROPDOWN_POPOVER_FIX_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
