@@ -31,6 +31,8 @@ internal sealed class CapriGestureConsentDialog : Form
     private readonly TextBox typed;
     private readonly Button approve;
 
+    [System.ComponentModel.DesignerSerializationVisibility(
+        System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal string TypedConsent => typed.Text;
 
     internal CapriGestureConsentDialog(
