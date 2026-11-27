@@ -36,6 +36,7 @@
     <Compile Include="../satou-desktop/CapriMicReplyPolicy.cs" Link="CapriMicReplyPolicy.cs" />
     <Compile Include="../satou-desktop/CapriChatReflowPolicy.cs" Link="CapriChatReflowPolicy.cs" />
     <Compile Include="../satou-desktop/CapriMicControlPolicy.cs" Link="CapriMicControlPolicy.cs" />
+    <Compile Include="../satou-desktop/CapriGestureMicOwnershipPolicy.cs" Link="CapriGestureMicOwnershipPolicy.cs" />
     <Compile Include="../satou-desktop/CapriHistoryViewportPolicy.cs" Link="CapriHistoryViewportPolicy.cs" />
     <Compile Include="../satou-desktop/CapriChatPanelModePolicy.cs" Link="CapriChatPanelModePolicy.cs" />
     <Compile Include="../satou-desktop/CapriNightCityFrameGeometry.cs" Link="CapriNightCityFrameGeometry.cs" />
