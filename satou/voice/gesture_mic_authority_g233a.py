@@ -12,8 +12,8 @@ import secrets
 
 from satou.voice.gesture_mic_owner_gate_g232 import OwnerLoopMicPreflight
 
-_SESSION = re.compile(r"[a-f0-9]{32}\\Z")
-_REQUEST = re.compile(r"gmic-[a-f0-9]{32}\\Z")
+_SESSION = re.compile(r"[a-f0-9]{32}\Z")
+_REQUEST = re.compile(r"gmic-[a-f0-9]{32}\Z")
 
 
 @dataclass(frozen=True)
