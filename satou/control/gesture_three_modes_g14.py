@@ -542,6 +542,14 @@ class ThreeGestureGate:
                 # newly selected fixed landmark anchor.
                 problem = self._move(pt, timestamp_ms, palm_mode=True)
                 if problem:
+                    if (problem == "cursor_move_failed" and
+                            getattr(self, "external_handoff_enabled", False)):
+                        if not self._release():
+                            return self._halt("drag_release_failed")
+                        self.ready = False
+                        self.pose_authorized = False
+                        self._reset_motion()
+                        return self._result("paused", "cursor_output_blocked")
                     return self._halt(problem)
                 return self._result("moving", "cursor_only_no_action")
 
