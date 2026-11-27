@@ -4827,12 +4827,26 @@ try
            CapriMappingPopupDismissPolicy.ShouldDismiss(
                g211PickerRect, g211PopupRect, new Point(100, 100)),
         "G21.1 outside clicks can deliberately close mapping dropdown");
-    var g211DropdownProperty = typeof(SettingsForm).GetProperty(
-        "HasOpenDropdown", System.Reflection.BindingFlags.Instance |
-        System.Reflection.BindingFlags.NonPublic);
-    Verify(g211DropdownProperty is { PropertyType: not null } &&
-           g211DropdownProperty.PropertyType == typeof(bool),
-        "G21.1 Settings exports active dropdown guard to avatar topmost policy");
+    // Smoke links SettingsVisualTheme.cs but deliberately NOT the full
+    // SettingsForm.cs; validate the exact shared focus gate used by Settings.
+    var g211DropdownFocus = new CapriSettingsDropdownFocusGate();
+    var g211NativeA = new object();
+    var g211NativeB = new object();
+    bool g211StartsClosed = !g211DropdownFocus.HasOpenDropdown;
+    g211DropdownFocus.NativeOpened(g211NativeA);
+    g211DropdownFocus.NativeOpened(g211NativeA); // duplicate event
+    g211DropdownFocus.NativeOpened(g211NativeB);
+    bool g211TracksNative = g211DropdownFocus.HasOpenDropdown &&
+                            g211DropdownFocus.NativeOpenCount == 2;
+    g211DropdownFocus.NativeClosed(g211NativeA);
+    g211DropdownFocus.SetMappingVisible(true);
+    g211DropdownFocus.NativeClosed(g211NativeB);
+    bool g211TracksMapping = g211DropdownFocus.HasOpenDropdown &&
+                             g211DropdownFocus.NativeOpenCount == 0;
+    g211DropdownFocus.SetMappingVisible(false);
+    Verify(g211StartsClosed && g211TracksNative && g211TracksMapping &&
+           !g211DropdownFocus.HasOpenDropdown,
+        "G21.1.1 native and mapping dropdown focus guard tracks open/close without SettingsForm dependency");
 
     var gestureProcess = new CapriGestureProcess();
     Verify(!gestureProcess.IsRunning && gestureProcess.Status.StartsWith("OFF") &&
