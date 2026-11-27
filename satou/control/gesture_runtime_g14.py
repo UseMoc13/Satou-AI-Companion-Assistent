@@ -231,9 +231,16 @@ def run_g14(*, control, lease, approved: bool = False,
                     last_camera_frame_at = start
                     last_ts = -1
                     failed = 0
+                    # Cross-app continuation is opt-in via the existing
+                    # human-approved Capri native Windows session only.
+                    # Mocked/synthetic and legacy G14 sessions retain their
+                    # historical physical-button and window-close stops.
+                    cross_app_enabled = (
+                        tuning is not None and sys.platform == "win32"
+                        and cursor_factory is None and clock is time.monotonic)
                     external_mouse_handoff = False
                     current_foreground = (cursor.foreground_identity()
-                        if tuning is not None and callable(
+                        if cross_app_enabled and callable(
                             getattr(cursor, "foreground_identity", None))
                         else None)
                     neutral_rearm_after_handoff = False
@@ -258,7 +265,7 @@ def run_g14(*, control, lease, approved: bool = False,
                         # A foreground change is a cross-application handoff,
                         # not permission to quit the camera or inject clicks.
                         # Never log an HWND, window title or process metadata.
-                        if (tuning is not None and callable(
+                        if (cross_app_enabled and callable(
                                 getattr(cursor, "foreground_identity", None))):
                             foreground = cursor.foreground_identity()
                             if (foreground is not None and
@@ -270,7 +277,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             if foreground is not None:
                                 current_foreground = foreground
                         if cursor.buttons_pressed():
-                            if tuning is None:
+                            if not cross_app_enabled:
                                 reason = "mouse_button_held"
                                 break
                             if (session_limit_ms is not None and
@@ -404,7 +411,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                     reason = "emergency_f12"
                                     break
                                 if cursor.buttons_pressed():
-                                    if tuning is None:
+                                    if not cross_app_enabled:
                                         reason = "mouse_button_held"
                                         break
                                     prearm = CursorPrearmStability(bounds)
@@ -576,7 +583,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                         WINDOW_TITLE, cv2.WND_PROP_VISIBLE) < 1):
                                 # Check BEFORE the next imshow: never
                                 # accidentally recreate a closed window.
-                                if tuning is not None:
+                                if cross_app_enabled:
                                     # Fullscreen/exclusive foreground may
                                     # hide/destroy the OpenCV preview HWND.
                                     # Keep the consented camera session alive,
