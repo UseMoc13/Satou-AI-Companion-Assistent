@@ -4070,7 +4070,8 @@ public sealed class AvatarForm : Form
                     : gestureProcess.DiagnoseStartup(FindProjectRoot()),
                 () => closing || packId != "capri-desktop"
                     ? "Audit G15 hanya tersedia saat Capri aktif."
-                    : gestureProcess.DiagnoseG15Parity(FindProjectRoot())
+                    : gestureProcess.DiagnoseG15Parity(FindProjectRoot()),
+                onGestureInputDiagnostic: () => gestureProcess.InputDiagnostic
             );
             // A topmost Settings HWND (owned by the dock) must not obscure
             // Capri's sprite after activation. Avoid Activate/BringToFront on
