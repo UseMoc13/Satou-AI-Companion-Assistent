@@ -127,6 +127,8 @@ internal sealed class CapriGestureProcess
                 psi.ArgumentList.Add(preferences.ScrollEnabled ? "1" : "0");
                 psi.ArgumentList.Add(preferences.ThumbDeadzonePercent.ToString(
                     System.Globalization.CultureInfo.InvariantCulture));
+                psi.ArgumentList.Add(preferences.ThumbDeadzoneHeightPercent.ToString(
+                    System.Globalization.CultureInfo.InvariantCulture));
                 process = new Process { StartInfo = psi };
                 if (!process.Start())
                 {
