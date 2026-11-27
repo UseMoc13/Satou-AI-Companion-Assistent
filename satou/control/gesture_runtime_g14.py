@@ -180,6 +180,7 @@ def run_g14(*, control, lease, approved: bool = False,
     capture_worker = None
     gate = None
     window_created = False
+    preview_suspended = False
     reason = "frame_limit"
     skeleton = FingerSkeletonPreview()
     # G23.3k: ONLY an explicit per-launch, parent-allowlisted pose
@@ -253,6 +254,11 @@ def run_g14(*, control, lease, approved: bool = False,
                         if cursor.buttons_pressed():
                             if tuning is None:
                                 reason = "mouse_button_held"
+                                break
+                            if (session_limit_ms is not None and
+                                    (clock() - start) * 1000 >=
+                                    session_limit_ms):
+                                reason = "session_limit"
                                 break
                             # G23.3o: a physical mouse press used to change
                             # apps is a temporary user takeover, NOT camera
@@ -539,9 +545,11 @@ def run_g14(*, control, lease, approved: bool = False,
                         # Minimized OpenCV windows are UI only. Gesture
                         # detection/input never depend on preview visibility.
                         # On Windows, IsIconic checks only our owned title.
-                        paint_due = preview_pacer.should_draw(
-                            ts, minimized=preview_minimized)
+                        paint_due = (not preview_suspended and
+                                     preview_pacer.should_draw(
+                                         ts, minimized=preview_minimized))
                         if (preview_enabled and window_created and
+                                not preview_suspended and
                                 (paint_due or preview_pacer.should_probe(ts))):
                             preview_minimized = preview_is_minimized(WINDOW_TITLE)
                             if (not preview_minimized and
@@ -556,6 +564,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                     # Keep the consented camera session alive,
                                     # but do NOT recreate a vanished window.
                                     preview_minimized = True
+                                    preview_suspended = True
                                     print("[C16-G23O] preview_hidden",
                                           flush=True)
                                 else:
@@ -656,6 +665,7 @@ def run_g14(*, control, lease, approved: bool = False,
                             cv2.imshow(WINDOW_TITLE, flipped)
                             window_created = True
                         if (preview_enabled and window_created and
+                                not preview_suspended and
                                 preview_pacer.should_pump(
                                     ts, minimized=preview_minimized)):
                             key = cv2.waitKey(1) & 0xFF
