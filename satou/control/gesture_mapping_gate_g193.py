@@ -549,7 +549,7 @@ class MappedGestureGate(ThreeGestureGate):
                         self._trigger_fired = True
                     return self._result("scrolling", "scroll_" + direction)
                 if direction is not None:
-                    return self._halt(direction)
+                    return self._cursor_output_failure(direction)
                 return self._result("waiting", "mapped_scroll_idle")
 
             # G21.2: drag is never a click and never moves without cursor
@@ -630,7 +630,7 @@ class MappedGestureGate(ThreeGestureGate):
                         "paused", "mapped_navigation_target_unavailable")
                 result = guarded_dispatch(self.cursor, method, self._input_safe)
                 if result is not None:
-                    return self._halt(result)
+                    return self._cursor_output_failure(result)
                 self._trigger_fired = True
                 self.last_action_ts = timestamp_ms
                 if not self._button_budget.record(timestamp_ms):
@@ -663,7 +663,7 @@ class MappedGestureGate(ThreeGestureGate):
                 result = guarded_dispatch(
                     self.cursor, route.click_method, self._input_safe)
                 if result:
-                    return self._halt(result)
+                    return self._cursor_output_failure(result)
                 self._trigger_fired = True
                 self.last_action_ts = timestamp_ms
                 if not self._button_budget.record(timestamp_ms):
@@ -697,7 +697,7 @@ class MappedGestureGate(ThreeGestureGate):
                 result = guarded_dispatch(
                     self.cursor, route.press_method, self._input_safe)
                 if result:
-                    return self._halt(result)
+                    return self._cursor_output_failure(result)
                 self.hold_button = side.upper()
                 self.hold_since = timestamp_ms
                 self.drag_held = side == "left"
