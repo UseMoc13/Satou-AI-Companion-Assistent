@@ -13,6 +13,16 @@ In Capri Gesture Control, owner can choose **Click/Nav 6/12/20/30 per rolling 5/
 
 ---
 
+## G23.1 CURRENT IMPLEMENTATION — owner-scoped Mic request protocol (NOT live PTT)
+
+**Working branch** `feature/c16-g23-1-owner-scoped-mic-protocol` from owner-verified `checkpoint/c16-g23-0-owner-windows-verified-20261127`. [Pre-code backup](C16_G231_PRECODE_OWNER_PROTOCOL_BACKUP_20261127.md) · [G23.1 QA](C16_G231_MIC_OWNER_PROTOCOL_QA_20261127.md) · [G23.0 owner Windows acceptance](C16_G230_OWNER_WINDOWS_ACCEPTANCE_CHECKPOINT_20261127.md). Owner G23.0 result: G22.4 focused **25/25 PASS**, G9 **1025/1025 PASS**, .NET build SUCCESS, smoke **882/0 PASS**, manual F9→Whisper `Hello.`→Capri reply→Supertonic playback confirmed. G23.1 is newly implemented, **WINDOWS QA PENDING**.
+
+G23.1 implements pure, strictly validated local Mic request schema for explicit **start/submit/cancel**, a one-pending/one-active lease with unique request/session IDs and distinct VoiceEngine owner token, both separate user Gesture and Mic consent, >=300ms stable Hold, two-second ACK expiry, 500ms minimum submit and 20s max gesture capture intent, F12/cancel owner-only result, capped128 anti-replay requests. Python and C# parsing remain **unwired** to live VisualVoiceFeed/VoiceEngine; the new `capri_mic_hold` gesture is still **draft-only/blocked** by both C# and Python supported runtime action allowlists. No camera/Mic or LLM tool permission is granted by this milestone. Existing F9/GUI Mic is unchanged and real PTT cannot yet be used.
+
+Offline QA targets only: focused new Python **25/25**, G9 curated **1050/1050** (previous owner verified 1025+25), .NET desktop smoke **892/0** (882+10) and build SUCCESS, Voice/Chat F9 sanity test. **G23.2** will require a separate human Mic permission and a live VoiceEngine-issued owner-ACK event adapter that never toggles manual recordings; no native Mic activation before its own approval/QA.
+
+---
+
 ## G23.0 CURRENT IMPLEMENTATION — pure Mic gesture owner proof; MIC ACTION STILL BLOCKED
 
 **Branch:** `feature/c16-g23-0-mic-ownership-preflight` · [pre-code backup](C16_G230_PRECODE_MIC_OWNERSHIP_BASELINE_20261127.md) · [Mic ownership audit and G23.0 QA](C16_G230_MIC_OWNERSHIP_PREFLIGHT_QA_20261127.md). User's most recent G22.4 Windows log showed build SUCCESS, smoke 867/0 PASS, Voice F9 ready, **but focused and curated Python test import failure**. Parent fixed the test-only issue in `486dc2e0`, still pending owner retest (focused 25, curated 1025 targets).
