@@ -16,7 +16,9 @@ internal sealed record CapriGesturePreferences(
     bool LeftHoldEnabled = false,
     bool RightHoldEnabled = false,
     bool ScrollEnabled = true,
-    int ThumbDeadzoneHeightPercent = 100)
+    int ThumbDeadzoneHeightPercent = 100,
+    int SessionMinutes = 10,
+    bool PreviewEnabled = true)
 {
     internal static CapriGesturePreferences Default { get; } = new();
 
@@ -27,7 +29,8 @@ internal sealed record CapriGesturePreferences(
         ScrollSensitivity is >= 70 and <= 150 &&
         ScrollUnits is (120 or 240 or 360) &&
         ThumbDeadzonePercent is >= 10 and <= 200 &&
-        ThumbDeadzoneHeightPercent is >= 10 and <= 200;
+        ThumbDeadzoneHeightPercent is >= 10 and <= 200 &&
+        SessionMinutes is (0 or 5 or 10 or 15 or 30 or 60);
 
     internal static string PathFor(string root) =>
         Path.Combine(root, "workspace", "avatar",
