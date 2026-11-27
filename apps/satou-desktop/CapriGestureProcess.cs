@@ -583,7 +583,8 @@ internal sealed class CapriGestureProcess
                                                     " → " + pair[1];
                     continue;
                 }
-                if (line is "[C16-G23T] cursor_output_blocked" or
+                if (line is "[C16-G23V] cursor_output_constrained" or
+                             "[C16-G23T] cursor_output_blocked" or
                              "[C16-G23O] pointer_takeover_pause" or
                              "[C16-G23O] app_focus_changed" or
                              "[C16-G23O] external_mouse_pause" or
@@ -592,6 +593,8 @@ internal sealed class CapriGestureProcess
                              "[C16-G23O] preview_hidden")
                 {
                     string label = line switch {
+                        "[C16-G23V] cursor_output_constrained" =>
+                            " | Jeda: aplikasi membatasi kursor · Open Palm",
                         "[C16-G23T] cursor_output_blocked" =>
                             " | Jeda: Windows menolak gerak kursor · Open Palm",
                         "[C16-G23O] pointer_takeover_pause" =>
@@ -730,8 +733,25 @@ internal sealed class CapriGestureProcess
                     }
                     else
                     {
-                    status = "OFF · " + (lastReason.Length > 0 ?
-                        lastReason : "proses selesai") + lastFailureStage +
+                    // An abrupt child crash or broken output transport may
+                    // skip the ordinary [C16-G14] stopped marker. Distinguish
+                    // that from a legitimate operator STOP, without logging
+                    // process args, window names or user content.
+                    string exitReason = lastReason;
+                    if (exitReason.Length == 0)
+                    {
+                        try {
+                            exitReason = process.ExitCode == 0
+                                ? "no_stop_marker_exit_zero"
+                                : "no_stop_marker_exit_nonzero";
+                        }
+                        catch (Exception e) when (e is InvalidOperationException
+                                                 or Win32Exception)
+                        {
+                            exitReason = "no_stop_marker_exit_unknown";
+                        }
+                    }
+                    status = "OFF · " + exitReason + lastFailureStage +
                         lastAudit +
                         (lastReason == "operator_stop" ?
                             " · stop_at=" + lastPhase : "");
