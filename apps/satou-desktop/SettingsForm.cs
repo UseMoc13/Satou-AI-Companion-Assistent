@@ -4384,12 +4384,12 @@ internal sealed class SettingsForm : Form
 
         panel.Controls.Add(TextLine("SESSION // MANUAL START / STOP", 34, true));
         panel.Controls.Add(TextLine(
-            "Start mengontrol Windows NYATA setelah izin diketik. " +
+            "Start mengontrol mouse Windows setelah konfirmasi tombol Mulai. " +
             "Uji pada Notepad kosong. F12 selalu menjadi stop darurat.", 68));
         panel.Controls.Add(TextLine(
-            "G20 · START membuka konfirmasi Night City. Ketik persis " +
-            CapriGestureProcess.Consent + " di popup untuk SATU sesi. " +
-            "Tidak disimpan dan tidak diberikan oleh AI/chat.", 88));
+            "G20.2 · START membuka popup ringkas di tengah layar. " +
+            "Periksa durasi dan cara STOP, lalu pilih Batal atau Mulai. " +
+            "Tidak perlu mengetik frasa persetujuan.", 88));
         var actions = new FlowLayoutPanel {
             Width = 510, Height = 47, BackColor = Background
         };
@@ -4402,12 +4402,11 @@ internal sealed class SettingsForm : Form
             FlatStyle = FlatStyle.Flat, BackColor = Surface, ForeColor = Foreground
         };
         start.Click += (_, _) => {
-            // G20.1: same user-visible popup as local Chat "/" START.
-            // Settings Snapshot includes unsaved controls; persist ONLY
-            // after confirmed, case-exact per-session typed consent.
+            // G20.2: same two-button modal as local Chat "/" START.
+            // Unsaved Settings editors are persisted only AFTER the
+            // human explicitly clicks Mulai on this centered dialog.
             feedback.Text = CapriGestureStartFlow.PromptAndStart(
-                this, Snapshot(), projectRoot, theme,
-                saveGesture, startGesture!);
+                this, Snapshot(), theme, saveGesture, startGesture!);
             statusLabel.Text = gestureStatus?.Invoke() ?? "Status tidak tersedia";
         };
         stop.Click += (_, _) => {
