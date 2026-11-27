@@ -5,6 +5,24 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G19.2.4 — Avatar / Settings hilang saat edit mapping (WINDOWS QA PENDING)
+
+**Branch terbaru:** `feature/c16-g19-2-4-avatar-settings-lifecycle-audit` dari G19.2.3. Owner sudah menguji G19.2.3: **.NET build PASS** (WFO1000 selesai), **726/0 smoke PASS**, **729/729 Python PASS**, Voice F9-ready. Namun avatar/Settings dapat hilang setelah lama mengedit Gesture Mapping, sementara terminal Voice tetap hidup. Akar pasti belum diketahui dari log yang dibagikan.
+
+Audit menemukan jalur penutupan: satu JSON event display invalid dapat menghentikan reader kemudian menutup `AvatarForm`. G19.2.4 memperlakukan error JSON per-paket sebagai data yang diabaikan (membaca paket berikutnya), menambah log lifecycle lokal tanpa isi percakapan, memberi tahu exit GUI 0 di terminal, dan membatasi/dispose popup Mapping saat dipakai berulang.
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g19-2-4-avatar-settings-lifecycle-audit
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+python -m satou.control.gesture_qa_bundle_g9 --offline
+.\Start-Capri-Full.cmd
+```
+
+**Target, belum owner verified G19.2.4:** build PASS, **730/0** desktop smoke, **729/729** Python. Uji Settings → Gesture Mapping 5–10 menit (tanpa mengaktifkan kamera). Bila avatar hilang, periksa proses `Satou.Desktop.dll` dan `%LOCALAPPDATA%\\Satou\\desktop-errors.log` sebelum menutup Voice. [QA G19.2.4](docs/C16_G1924_AVATAR_SETTINGS_LIFECYCLE_QA_20261127.md).
+
 ## Capri G19.2.3 — Perbaikan WFO1000 dropdown SelectedIndex (WINDOWS QA PENDING)
 
 **Branch terbaru:** `feature/c16-g19-2-3-winforms-wfo1000-popup-fix`. Pada G19.2.2, owner menguji **729/729** Python offline dan **726/0** C# smoke PASS tetapi **build desktop GAGAL** pada `SettingsForm.cs(1994)`: `WFO1000` `CapriMappingPopupChoice.SelectedIndex`. Karena `Start-Capri-Full.cmd` membangun desktop terlebih dahulu, Voice/Gesture juga belum diluncurkan.
