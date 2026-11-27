@@ -4334,6 +4334,21 @@ try
                new IOException()),
         "G19.2.4 malformed display packets are recoverable, I/O errors distinct");
 
+    // G19.2.4.2: explicit single-close contract for each mapping popup.
+    // Native WinForms MouseUp/Closed interleavings require owner visual QA;
+    // this smoke checks the non-reentrant pure state transitions.
+    var popupGate = new CapriMappingPopupCloseGate();
+    Verify(!popupGate.IsClosed && popupGate.TryQueueClose(),
+        "G19.2.4.2 first dropdown close request is queued exactly once");
+    Verify(!popupGate.TryQueueClose() && !popupGate.IsClosed,
+        "G19.2.4.2 duplicate close during mouse callback is ignored");
+    popupGate.MarkClosed();
+    Verify(popupGate.IsClosed && !popupGate.TryQueueClose(),
+        "G19.2.4.2 close requests cannot revive a closed popup");
+    var newPopupGate = new CapriMappingPopupCloseGate();
+    Verify(newPopupGate.TryQueueClose() && !newPopupGate.IsClosed,
+        "G19.2.4.2 reopening dropdown starts independent close state");
+
     // G19.2.2: pure monitor-aware placement for top-level mapping popup.
     // No actual HWND/camera/input is created by these checks.
     var pickerWork = new Rectangle(100, 40, 1200, 720);
