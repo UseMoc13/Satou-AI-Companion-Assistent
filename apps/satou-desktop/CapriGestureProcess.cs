@@ -509,6 +509,7 @@ internal sealed class CapriGestureProcess
         bool exitConfirmed = false;
         string lastReason = "";
         string lastAudit = "";
+        string lastFailureStage = "";
         string lastPhase = "process_launch";
         try
         {
@@ -636,6 +637,24 @@ internal sealed class CapriGestureProcess
                         }
                     continue;
                 }
+                // G23.3s: fixed allowlisted fault category and stage only.
+                // Never render raw exception messages or arbitrary stdout.
+                const string failurePrefix = "[C16-G23S] failure phase=";
+                if (line.StartsWith(failurePrefix, StringComparison.Ordinal) &&
+                    line.Length <= 90)
+                {
+                    string[] parts = line[failurePrefix.Length..].Split(
+                        " kind=", StringSplitOptions.None);
+                    if (parts.Length == 2 &&
+                        (parts[0] is "preparing" or "landmarker" or
+                         "camera_open" or "owner_loop" or "prearm" or
+                         "inference" or "input_gate" or "preview") &&
+                        (parts[1] is "permission" or "io" or "value" or
+                         "runtime" or "other"))
+                        lastFailureStage = " · stage=" + parts[0] +
+                                           " · kind=" + parts[1];
+                    continue;
+                }
                 // Decode only a fixed numeric diagnostic grammar. The
                 // status never includes free-form stdout, coordinates or
                 // camera/hand data from the child process.
@@ -709,7 +728,8 @@ internal sealed class CapriGestureProcess
                     else
                     {
                     status = "OFF · " + (lastReason.Length > 0 ?
-                        lastReason : "proses selesai") + lastAudit +
+                        lastReason : "proses selesai") + lastFailureStage +
+                        lastAudit +
                         (lastReason == "operator_stop" ?
                             " · stop_at=" + lastPhase : "");
                     current = null;
