@@ -575,6 +575,25 @@ internal sealed class CapriGestureProcess
         }
         finally
         {
+            // EOF/reader failure is NOT evidence of process termination.
+            // Stop cooperatively, then retain the managed process lease
+            // until the OS confirms exit; never allow a second camera child.
+            if (!exitConfirmed)
+            {
+                try
+                {
+                    lock (sync)
+                        if (ReferenceEquals(current, process))
+                            RequestStopInternal(process);
+                    await process.WaitForExitAsync();
+                    exitConfirmed = true;
+                }
+                catch (Exception e) when (e is IOException or
+                       InvalidOperationException or ObjectDisposedException)
+                {
+                    // Retain handle as uncertain. Never publish an exit ACK.
+                }
+            }
             lock (sync)
             {
                 if (ReferenceEquals(current, process))
@@ -589,6 +608,12 @@ internal sealed class CapriGestureProcess
                         exitSessionId = activeSessionId;
                         activeSessionId = null;
                     }
+                    if (!exitConfirmed)
+                    {
+                        status = "UNCERTAIN · Proses kamera belum terbukti berhenti";
+                    }
+                    else
+                    {
                     status = "OFF · " + (lastReason.Length > 0 ?
                         lastReason : "proses selesai") + lastAudit +
                         (lastReason == "operator_stop" ?
@@ -600,12 +625,14 @@ internal sealed class CapriGestureProcess
                     activeRateStatus = "";
                     lastRateDenialStatus = "";
                     lastRateDenialTicks = 0;
+                    }
                 }
             }
             if (exitSessionId is not null)
                 try { TrustedSessionExited?.Invoke(exitSessionId); }
                 catch (Exception) { /* never crash the gesture watcher */ }
-            process.Dispose();
+            if (exitConfirmed)
+                process.Dispose();
         }
     }
 }
