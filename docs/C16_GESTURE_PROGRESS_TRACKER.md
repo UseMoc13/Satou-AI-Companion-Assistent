@@ -2,7 +2,7 @@
 
 **Dibuat:** 2026-11-27 (Asia/Jakarta)  
 **Branch perencanaan:** `feature/c16-g17-gesture-custom-actions-roadmap`  
-**Branch implementasi aktif:** `feature/c16-g19-3c-recoverable-action-rate-limits` (G19.3c fixes unrecoverable G19 button/scroll quota while preserving explicit session boundaries; G17.8 preserved)  
+**Branch implementasi aktif:** `feature/c16-g19-4-session-duration-cursor-pacing` (G19.4 configurable session timer, preview pacing and cursor FPS telemetry; G19.3c synthetic scroll failure fixed; G17.8 preserved)  
 **Basis yang harus dijaga:** `feature/c16-g16-capri-unified-voice-chat-gesture`  
 **Roadmap utama:** [G17–G25 Gesture Custom Actions](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md)  
 **Dokumen status lintas proyek:** [PROJECT_STATUS](PROJECT_STATUS.md)
@@ -36,6 +36,8 @@
 > **Owner G19.3a Windows actual:** 27/27 focused Python, **756/756 curated**, **753/0 desktop smoke**, .NET build SUCCESS (old CS0649), Voice F9-ready; **real mapped gesture still not applied** per owner. Native pose/status/counters not shared. **G19.3b** removes two competing Save buttons and independent default-OFF runtime checkbox; one **SIMPAN MAPPING** becomes authoritative on next separately G15 consented Start even for old `RuntimeEnabled=false` saved files; absent profile -> G15 legacy only, malformed/unsupported -> STOP before camera. Camera preview displays pose=>action; F12/release unchanged. +5 C# smoke checks → **758/0 target**, Python **756/756 target**; Windows/native QA pending. [QA](C16_G193B_SINGLE_ACTIVE_MAPPING_NO_DRAFT_QA_20261127.md).
 
 > **Owner G19.3b actual Windows:** .NET desktop build SUCCESS (historical CS0649), smoke **758/0 PASS**, Python curated **756/756 PASS**, Voice F9-ready. **New native symptom:** after prolonged use, Trigger/Hold no longer fires but cursor moves. Source confirmed mapped action quota was a **permanent 12-button/session or 100-scroll/session cap**, with no refill; exact cause of owner's run unproven without camera State/counters. **G19.3c** uses bounded rolling **12/30s** and **100/60s** budgets for mapped sessions, returns retry-after/rate reason on preview, retains F12/Stop, release, 10min session/15s Hold caps and G15 legacy.  +14 offline synthetic cases → **770/770 TARGET**, C# smoke **758/0 TARGET**, Windows native acceptance PENDING. [QA](C16_G193C_RECOVERABLE_ACTION_RATE_LIMITS_QA_20261127.md).
+
+> **Owner G19.3c Windows actual:** .NET build SUCCESS (old CS0649), **758/0 smoke PASS**, **14 focused: 13 PASS/1 FAIL**, curated G9 also FAIL at `scroll_hold_cap` != `up` in scroll synthetic test, Voice F9-ready. New real gesture usability report: Trigger not noticeably rate limited; cursor increasingly jerky especially when preview minimized/closed; no native FPS metrics supplied. **G19.4** fixes test rearm simulation (<3s MaxHold), adds **5/10/15/30/60min or Manual until Stop**, default visible preview ON/OFF, 14FPS preview rendering separate from camera detection, frame-time-aware cursor EMA, safe numeric FPS/inference/preview telemetry in Capri status. F12/Stop, release, click/scroll caps unchanged. **19 new Python tests → 789 target**, +7 C# smoke → **765/0 target**; native Windows QA PENDING. [QA](C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md).
 
 ## 1. Status lintas milestone (sumber utama untuk melanjutkan)
 
@@ -95,6 +97,17 @@ Khusus G19–G20: frasa `Mulai Gesture` adalah **persyaratan produk yang telah d
 ```
 
 ## 4. Recorded updates
+
+### 2026-11-27 — G19.4 selected session length and cursor/preview pacing
+
+- Owner G19.3c actual logs: **14 focused tests: 1 FAIL** (`test_directional_scroll_throttles_and_refills_without_pointer_moves`, synthetic hold expired at 3s); G9 curated also FAIL on this test. .NET desktop build SUCCESS (CS0649 historical), **758/0 smoke PASS**, Voice F9-ready. User reports cursor progressively jerky and asks manual or configurable timer; no objective frame timings yet. Do not call previous 770/770 successful.
+- Fix new G19.4 branch `feature/c16-g19-4-session-duration-cursor-pacing`: simulate scroll neutral rearm every 8*350ms (<3000ms MaxHold) instead of every 30*350ms, **not** weaken scroll safety.
+- Capri Gesture Control new persisted session duration **5/10(default)/15/30/60min or Manual Stop**, preview ON(default) / explicitly OFF; old JSON missing fields remains **10min and visible** rather than default(T) unlimited hidden camera. No implicit camera permission, exact G15 typed consent every start, no hot-swap in active session.
+- Python runtime timer honors user choice without old 120k frame cutoff; manual only disables fixed session expiry, not F12/Stop/camera failure/takeover/exclusive lock/button UP/15sec Hold and rate limits.
+- Render overlays at ~14 FPS, skip minimized/hidden preview, cache Windows native minimization query; keep hand inference/input each frame, use frame-time-normalized smoothing and expose strictly numeric FPS/inference/render latency in Capri. X/ESC/Q on visible preview still Stop; OFF preview user selection is explicit.
+- **New tests:** +19 fake Python -> G9 **789 TARGET**; +7 C# smoke -> **765 TARGET**; existing G19.3c 14 case failure target fixed. Owner Windows build, synthetic and live FPS A/B tests **PENDING**. [QA details](C16_G194_SESSION_DURATION_AND_CURSOR_PACING_QA_20261127.md). Preserve user backups.
+
+
 
 ### 2026-11-27 — G19.3c mapped click/scroll quota never refilled
 
