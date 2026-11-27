@@ -455,7 +455,7 @@ def run_g14(*, control, lease, approved: bool = False,
                                 (255, 255, 255), 1)
                             if gate is not None:
                                 cv2.putText(
-                                    flipped, f"Speed {speed} | Moves {gate.moves} "
+                                    flipped, f"Speed {speed} | Cursor L{gate.cursor_landmark} | Moves {gate.moves} "
                                     f"L {gate.left_clicks} R {gate.right_clicks} "
                                     f"Scroll {gate.scrolls}",
                                     (12, 138), cv2.FONT_HERSHEY_SIMPLEX, .43,
