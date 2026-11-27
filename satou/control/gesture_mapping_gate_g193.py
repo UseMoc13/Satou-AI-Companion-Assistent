@@ -90,6 +90,18 @@ class MappedGestureGate(ThreeGestureGate):
                        if tuning is not None else SCROLL_WINDOW_MS))
         self.navs = 0  # G22.1: successful XBUTTON navigation count only
 
+    def resume_after_external_pointer(self, timestamp_ms: int) -> bool:
+        if not super().resume_after_external_pointer(timestamp_ms):
+            return False
+        # Restore action-rearm rules; a click into another application
+        # must not permit a held pose to immediately fire another click.
+        self.pose = "neutral_none"
+        self._trigger_fired = False
+        self._hold_lockout = False
+        self._last_confirmed_pose_ts = None
+        self._blip_used = False
+        return True
+
     def _scroll_capacity_available(self, timestamp_ms: int) -> bool:
         return self._scroll_budget.available(timestamp_ms)
 
