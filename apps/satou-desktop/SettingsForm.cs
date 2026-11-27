@@ -4611,9 +4611,9 @@ internal sealed class SettingsForm : Form
         return page;
     }
 
-    // G19.2: independent Capri Night City mapping page. The three old G15
-    // permissions persist through the SAME proven preference store, while
-    // additional poses/actions are drafts only and never reach OS input.
+    // G19–G22: independent Capri Night City mapping page. Only validated
+    // active mouse/scroll/drag/XBUTTON navigation reaches the NEXT explicitly
+    // consented session; Mic/keyboard and arbitrary tools remain draft-only.
     private Panel BuildCapriGestureMapping()
     {
         var page = NewPage("Capri Gesture Mapping");
