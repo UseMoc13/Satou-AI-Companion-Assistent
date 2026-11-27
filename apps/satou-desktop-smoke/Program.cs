@@ -4570,9 +4570,9 @@ try
         "G23.0 disconnected bridge, manual-ended phase and absent proof do nothing");
     Verify(!CapriGestureMappingPreferences.RuntimeActionIds.Contains(
                "capri_mic_hold", StringComparer.Ordinal) &&
-           CapriGestureMappingPreferences.ActionIds.Contains(
+           !CapriGestureMappingPreferences.ActionIds.Contains(
                "capri_mic_hold", StringComparer.Ordinal),
-        "G23.0 Mic remains a draft action and CANNOT start from gesture runtime");
+        "G23.3m Mic action removed from mapping UI and runtime; Gesture Control only");
 
     // C16-G23.1: proposed Mic IPC is a PARSER ONLY. No Mic, camera,
     // VoiceEngine, keyboard or actual gesture process is used here.
