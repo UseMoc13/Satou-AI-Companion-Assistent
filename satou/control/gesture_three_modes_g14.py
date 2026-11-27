@@ -105,7 +105,10 @@ class ThreeGestureGate:
         self.session_limit_ms = session_limit_ms
         # Explicit manual session permits extended use. F12, Stop,
         # physical takeover, camera/lease failures still terminate.
-        self.move_cap = None if session_limit_ms is None else 120000
+        # Retain the original legacy 10min move watchdog, but do not
+        # prematurely end a newly selected longer/manual G15 session.
+        self.move_cap = (120000 if session_limit_ms == MAX_SESSION_MS
+                         else None)
         self.gain, self.max_step = SPEEDS[speed]
         if tuning is not None:
             self.gain *= tuning.sensitivity / 100.0
