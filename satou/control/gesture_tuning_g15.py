@@ -40,9 +40,9 @@ class GestureTuning:
                 type(self.scroll_units) is not int or
                 self.scroll_units not in (120, 240, 360) or
                 type(self.thumb_deadzone_percent) is not int or
-                not (60 <= self.thumb_deadzone_percent <= 140) or
+                not (10 <= self.thumb_deadzone_percent <= 200) or
                 type(self.thumb_deadzone_height_percent) is not int or
-                not (60 <= self.thumb_deadzone_height_percent <= 140) or
+                not (10 <= self.thumb_deadzone_height_percent <= 200) or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
