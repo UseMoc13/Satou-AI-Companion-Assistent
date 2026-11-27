@@ -66,7 +66,6 @@ internal sealed class CapriGestureProcess
                 return CapriGestureStartupPolicy.WithElapsed(status, seconds) +
                        performanceStatus + activeRateStatus +
                        micPoseDiagnostic + externalAppDiagnostic +
-                       liveGateStatus +
                        (lastRateDenialTicks != 0 &&
                         Stopwatch.GetElapsedTime(lastRateDenialTicks)
                             .TotalSeconds <= 4
@@ -74,6 +73,22 @@ internal sealed class CapriGestureProcess
             }
         }
     }
+    // Displayed on its own panel line: never hide input diagnostics
+    // behind lengthy camera FPS / action-rate metrics.
+    internal string InputDiagnostic
+    {
+        get {
+            lock (sync)
+            {
+                if (current == null || stopSent)
+                    return "INPUT · Sesi gesture tidak aktif";
+                if (liveGateStatus.Length == 0)
+                    return "INPUT · Menunggu data pose dan gate (1,5 detik)";
+                return "INPUT LIVE" + liveGateStatus;
+            }
+        }
+    }
+
     internal bool IsRunning
     {
         get { lock (sync) return current != null; }
