@@ -1,0 +1,320 @@
+"""C16 G19.3a: opt-in, one-session, bounded mouse-only mapping gate.
+
+Reuses G14's exact cursor position takeover guard, release-on-stop,
+fractional smooth movement, scroll bounds and existing Win32 cursor backend.
+No OS, camera, microphone, keyboard, provider or cloud is imported here.
+The public G14 gate and non-mapped G15 behavior are unchanged.
+"""
+from __future__ import annotations
+
+from satou.control.exclusive_modes_c16 import ControlLease, ExclusiveControl
+from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
+from satou.control.gesture_pose_catalog_g18 import recognize_pose
+from satou.control.gesture_three_modes_g14 import (
+    ThreeGestureGate, _safe_point, MAX_SESSION_MS, MAX_FRAME_GAP_MS,
+    MAX_ACTIONS, MAX_HOLD_MS, ACTION_COOLDOWN_MS,
+    NEUTRAL_DWELL_MS, HOVER_SETTLE_MS,
+    SCROLL_MAX_PER_SESSION, SCROLL_MAX_CONTINUOUS_MS,
+)
+from satou.control.gesture_mapping_profile_g193 import (
+    MappingSnapshot, SUPPORTED_RUNTIME_ACTIONS,
+)
+
+_BUTTON_ACTIONS = frozenset((
+    "left_click", "right_click", "left_hold", "right_hold",
+))
+_SCROLL_ACTIONS = frozenset((
+    "scroll_universal", "scroll_up", "scroll_down",
+))
+
+
+class MappedGestureGate(ThreeGestureGate):
+    """Same approved cursor, controls and lease as G14; one frozen snapshot.
+
+    No mapping change during a session. A visible open palm or a stable
+    cursor_move pose must REARM before an action pose can fire. Moving
+    directly between action poses is not sufficient. One-frame unknown /
+    no hand and open palm immediately release any held OS mouse button.
+    """
+
+    def __init__(self, bounds, cursor, *, speed, tuning,
+                 mapping: MappingSnapshot):
+        if not isinstance(mapping, MappingSnapshot):
+            raise ValueError("invalid_mapping_snapshot")
+        super().__init__(bounds, cursor, speed=speed, tuning=tuning)
+        self.mapping = mapping
+        self.pose = "neutral_none"
+        self._trigger_fired = False
+        self._hold_lockout = False
+        self._last_scroll_action = None
+
+    def _enter(self, pose: str, ts: int, palm):
+        if not self._release():
+            return "drag_release_failed"
+        self.pose = pose
+        self.pose_since = ts
+        self._trigger_fired = False
+        self._hold_lockout = False
+        self.action_done = False
+        self._reset_motion()
+        self._reset_scroll()
+        self.last_motion_ts = ts
+        self.pose_authorized = self.ready
+        self.ready = False
+        if pose == "fist" or self.mapping.for_pose(pose).action in _SCROLL_ACTIONS:
+            self.scroll_anchor = palm
+            self.scroll_started_ms = ts
+        return None
+
+    def _pause_release(self, pose: str, ts: int):
+        if not self._release():
+            return self._halt("drag_release_failed")
+        previous = self.pose
+        self.pose = pose
+        self.pose_since = None
+        self.pose_authorized = False
+        self._reset_motion()
+        self._reset_scroll()
+        self._trigger_fired = False
+        self._hold_lockout = False
+        if pose == "neutral_none":
+            self.ready = False
+            self.neutral_since = None
+            return self._result("paused", "no_hand_no_interaction")
+        if previous != "open_palm" or self.neutral_since is None:
+            self.neutral_since = ts
+            self.ready = False
+        if ts - self.neutral_since >= NEUTRAL_DWELL_MS:
+            self.ready = True
+        return self._result("paused", "open_palm_cursor_frozen")
+
+    def _cursor_only(self, pose: str, palm, ts: int, move: bool):
+        if not self._release():
+            return self._halt("drag_release_failed")
+        previous = self.pose
+        self.pose = pose
+        self.pose_since = None
+        self._reset_scroll()
+        self.pose_authorized = False
+        self._trigger_fired = False
+        self._hold_lockout = False
+        if previous != pose:
+            self._reset_motion()
+            self.neutral_since = ts
+            self.ready = False
+        if self.neutral_since is None:
+            self.neutral_since = ts
+        if ts - self.neutral_since >= NEUTRAL_DWELL_MS:
+            self.ready = True
+        if move:
+            pt = _safe_point(palm, 9) if False else None
+            # _safe_point expects the whole 21-landmark hand; see tick.
+        return self._result("paused", "cursor_only_no_input")
+
+    def _scroll_once(self, rule, palm, ts: int) -> str | None:
+        # All direction/volume limits inherited from G14 or stronger.
+        if self.scroll_started_ms is not None and (
+                ts - self.scroll_started_ms >=
+                min(rule.max_hold_ms, SCROLL_MAX_CONTINUOUS_MS)):
+            self._hold_lockout = True
+            return "scroll_hold_cap"
+        if self.scrolls >= SCROLL_MAX_PER_SESSION:
+            self._hold_lockout = True
+            return "scroll_session_cap"
+        if (self.scroll_last_ms is not None and
+                ts - self.scroll_last_ms < max(85, rule.repeat_ms)):
+            return None
+        if rule.action == "scroll_universal":
+            return self._scroll(palm, ts)
+        reason = self._input_safe()
+        if reason:
+            return reason
+        direction = "up" if rule.action == "scroll_up" else "down"
+        method = getattr(self.cursor, "scroll_wheel", None)
+        self.scroll_attempted += 1
+        if not callable(method) or method(direction) is not True:
+            self.scroll_denied += 1
+            return "scroll_injection_failed"
+        self.scrolls += 1
+        self.scroll_last_ms = ts
+        return direction
+
+    def tick(self, hand, pattern, timestamp_ms: int, *,
+             control: ExclusiveControl,
+             lease: ControlLease):
+        try:
+            _require_gesture(control, lease)
+        except PermissionError:
+            self.stop()
+            raise
+        if self.finished:
+            return self._result("stopped", "session_finished")
+        if type(timestamp_ms) is not int or timestamp_ms < 0:
+            return self._halt("invalid_timestamp")
+        if self.last_ts is not None and timestamp_ms <= self.last_ts:
+            return self._halt("nonmonotonic_timestamp")
+        if self.started_ts is None:
+            self.started_ts = timestamp_ms
+        if (timestamp_ms - self.started_ts >= MAX_SESSION_MS
+                or self.moves >= 120000):
+            return self._halt("session_limit")
+        gap = (timestamp_ms - self.last_ts
+               if self.last_ts is not None else 0)
+        self.last_ts = timestamp_ms
+        try:
+            danger = self._input_safe()
+            if danger is not None:
+                return self._halt(danger)
+            if gap > MAX_FRAME_GAP_MS:
+                if not self._release():
+                    return self._halt("drag_release_failed")
+                self.pose = "neutral_none"
+                self.ready = False
+                self.pose_authorized = False
+                self.neutral_since = None
+                self._trigger_fired = False
+                self._reset_motion()
+                self._reset_scroll()
+                return self._result("paused", "tracking_gap")
+
+            pose = recognize_pose(hand, pattern)
+            palm = _safe_point(hand, 9)
+            if palm is None:
+                pose = "neutral_none"
+            if pose in ("neutral_none", "open_palm"):
+                return self._pause_release(pose, timestamp_ms)
+
+            rule = self.mapping.for_pose(pose)
+            if rule is None or (rule.enabled and
+                                rule.action not in SUPPORTED_RUNTIME_ACTIONS):
+                return self._halt("invalid_mapping_action")
+            if (not rule.enabled or
+                    rule.action in ("none", "pause_release")):
+                # Disabling a pose never falls back to OS mouse movement.
+                if not self._release():
+                    return self._halt("drag_release_failed")
+                self.pose = pose
+                self.ready = False
+                self.pose_authorized = False
+                self.neutral_since = None
+                self._reset_motion()
+                self._reset_scroll()
+                return self._result("paused", "mapping_pose_disabled")
+
+            if rule.action == "cursor_move":
+                if not self._release():
+                    return self._halt("drag_release_failed")
+                old_pose = self.pose
+                self.pose = pose
+                self.pose_authorized = False
+                self.pose_since = None
+                self._reset_scroll()
+                self._trigger_fired = False
+                if old_pose != pose:
+                    self._reset_motion()
+                    self.neutral_since = timestamp_ms
+                    self.ready = False
+                if self.neutral_since is None:
+                    self.neutral_since = timestamp_ms
+                if timestamp_ms - self.neutral_since >= NEUTRAL_DWELL_MS:
+                    self.ready = True
+                if rule.move_cursor:
+                    problem = self._move(palm, timestamp_ms, palm_mode=True)
+                    if problem:
+                        return self._halt(problem)
+                return self._result("moving", "mapped_cursor_only")
+
+            if self.pose != pose:
+                problem = self._enter(pose, timestamp_ms, palm)
+                if problem:
+                    return self._halt(problem)
+                return self._result("waiting", "mapped_requires_neutral"
+                                    if not self.pose_authorized
+                                    else "mapped_pose_dwell")
+            if not self.pose_authorized or self.pose_since is None:
+                return self._result("paused", "mapped_requires_neutral")
+            age = timestamp_ms - self.pose_since
+            if age < 150:
+                return self._result("waiting", "mapped_pose_dwell")
+
+            if rule.action in _SCROLL_ACTIONS:
+                if self.hold_button is not None:
+                    return self._halt("conflicting_hold")
+                due_trigger = rule.trigger and not self._trigger_fired and (
+                    age >= rule.trigger_ms)
+                due_hold = rule.hold and not self._hold_lockout and (
+                    age >= rule.hold_start_ms)
+                if not (due_trigger or due_hold):
+                    return self._result("waiting", "mapped_scroll_dwell")
+                direction = self._scroll_once(rule, palm, timestamp_ms)
+                if direction in ("scroll_hold_cap", "scroll_session_cap"):
+                    return self._result("paused", direction)
+                if direction in ("up", "down", "left", "right"):
+                    if due_trigger:
+                        self._trigger_fired = True
+                    return self._result("scrolling", "scroll_" + direction)
+                if direction is not None:
+                    return self._halt(direction)
+                return self._result("waiting", "mapped_scroll_idle")
+
+            # Mouse buttons: do not send DOWN while a hover is moving.
+            if rule.move_cursor:
+                point = _safe_point(hand, 8)
+                if point is None:
+                    return self._pause_release("neutral_none", timestamp_ms)
+                problem = self._move(point, timestamp_ms)
+                if problem:
+                    return self._halt(problem)
+            if self.hold_button is not None:
+                if self.hold_since is not None and (
+                        timestamp_ms - self.hold_since >=
+                        min(rule.max_hold_ms, MAX_HOLD_MS)):
+                    if not self._release():
+                        return self._halt("click_release_failed")
+                    self._hold_lockout = True
+                    return self._result("paused", "hold_safety_limit")
+                return self._result("holding", "mapped_button_hold")
+
+            if (rule.move_cursor and self.last_motion_ts is not None and
+                    timestamp_ms - self.last_motion_ts < HOVER_SETTLE_MS):
+                return self._result("waiting", "mapped_hover_settle")
+            side = "left" if rule.action.startswith("left_") else "right"
+            if self.left_clicks + self.right_clicks >= MAX_ACTIONS:
+                return self._result("paused", "mapped_action_cap")
+            cool = max(rule.cooldown_ms, ACTION_COOLDOWN_MS)
+            if (self.last_action_ts is not None and
+                    timestamp_ms - self.last_action_ts < cool):
+                return self._result("waiting", "mapped_cooldown")
+
+            if rule.trigger and not self._trigger_fired and age >= rule.trigger_ms:
+                result = self._checked_action("click_" + side)
+                if result:
+                    return self._halt(result)
+                self._trigger_fired = True
+                self.last_action_ts = timestamp_ms
+                if side == "left":
+                    self.left_clicks += 1
+                else:
+                    self.right_clicks += 1
+                return self._result("triggered", "mapped_" + side + "_click")
+
+            if rule.hold and not self._hold_lockout and age >= rule.hold_start_ms:
+                # Trigger+Hold: require the Trigger first; then a separate
+                # bounded cooldown before DOWN so there is no reentrant press.
+                if rule.trigger and not self._trigger_fired:
+                    return self._result("waiting", "mapped_trigger_first")
+                result = self._checked_action("press_" + side)
+                if result:
+                    return self._halt(result)
+                self.hold_button = side.upper()
+                self.hold_since = timestamp_ms
+                self.drag_held = side == "left"
+                self.last_action_ts = timestamp_ms
+                if side == "left":
+                    self.left_clicks += 1
+                else:
+                    self.right_clicks += 1
+                return self._result("holding", "mapped_" + side + "_hold")
+            return self._result("waiting", "mapped_action_dwell")
+        except (OSError, ValueError, TypeError, AttributeError):
+            return self._halt("mapped_backend_failed")
