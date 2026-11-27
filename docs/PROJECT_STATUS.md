@@ -1,3 +1,13 @@
+## C16-G19.2.5 — Trigger / Hold independent checkboxes per pose (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Current branch:** `feature/c16-g19-2-5-trigger-hold-mode-checkboxes`, parent owner-tested G19.2.4.2. [G19.2.5 QA](C16_G1925_TRIGGER_HOLD_MODE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G19.2.4.2 actual Windows:** desktop .NET build **SUCCESS** with only historical `SettingsForm.receiveFacts` CS0649 warning; desktop smoke **734 checks / 0 failures PASS**; Python curated offline **729/729 PASS** (camera OFF, cursor_moves=0, cloud OFF); Capri Voice launched F9-ready. Owner reports new popup **seems stable**, not a full physical F12/gesture acceptance. Previous G19.2.4.1 `ToolStripDropDown ObjectDisposedException` was not reported again on owner G19.2.4.2.
+
+**G19.2.5 implemented:** Capri Night City `Gesture Mapping` draft editor has **Trigger** and **Hold** checkboxes for each pose, selectable individually or both. When enabled a pose must have at least one; disabled draft may have neither. Trigger dwell input enables only when Trigger selected; Hold start/Max hold/Repeat enable only when Hold selected; protected neutral/open palm release modes are immutable. Mode flags stored as public init-only properties `TriggerEnabled` (default true), `HoldEnabled` (default false) on existing schema-v1 `CapriGesturePoseMapping` record; older local draft JSON missing both keys retains all pose/action/timing data and loads safe default flags. Legacy G15 active toggles, camera/session consent, F12/STOP, G19 draft-only runtime lock and popup safety remain unchanged. **Nine** new C# smoke assertions: **743 checks/0 failures TARGET**, Python remains **729/729 TARGET**, .NET build target PASS; all new-branch Windows tests UNVERIFIED.
+
+---
+
 ## C16-G19.2.4.2 — Perbaikan ObjectDisposedException dropdown Gesture Mapping (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Latest branch:** `feature/c16-g19-2-4-2-popup-disposal-race-fix` (parent G19.2.4.1). [QA/handoff](C16_G19242_MAPPING_POPUP_DISPOSAL_RACE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
