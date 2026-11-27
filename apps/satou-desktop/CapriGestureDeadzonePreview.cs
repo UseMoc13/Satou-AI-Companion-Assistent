@@ -12,8 +12,8 @@ namespace Satou.Desktop;
 // a gesture session, requests input access, or saves private landmarks.
 internal static class CapriGestureDeadzoneGeometry
 {
-    internal const int MinimumPercent = 60;
-    internal const int MaximumPercent = 140;
+    internal const int MinimumPercent = 10;
+    internal const int MaximumPercent = 200;
     internal const int DefaultPercent = 100;
     internal const float DepthMin = 0.18f;
     internal const float DepthMax = 0.87f;
