@@ -5,6 +5,30 @@
 Lihat [status dan roadmap aktif](docs/PROJECT_STATUS.md) untuk konfigurasi,
 progres, dan validasi terbaru. [Instruksi kerja Codex](AGENTS.md).
 
+## Capri G17.3 — isolasi OpenCV/MediaPipe startup (G17.2 BLOCKED; G17.3 QA PENDING)
+
+**Branch terbaru:** `feature/c16-g17-3-import-hang-diagnostics`. Hasil Windows G17.2: desktop smoke **667/667 PASS**, .NET build sukses (CS0649 lama), tetapi suite gesture offline **FAIL** karena G17.2 menduplikasi 6 `unittest.TestCase` fixture (14 ditemukan, 8 diharapkan) dan Capri native **stuck `STARTING · Memuat OpenCV / MediaPipe · 189s`**. No native gesture acceptance yet.
+
+**Perubahan G17.3:** perbaikan test discovery; status Capri Night City memisahkan `Mengimpor OpenCV (cv2)` dari `Mengimpor MediaPipe`, STOP diperiksa di antara impor; probe lokal `gesture_dependency_probe_g173` memeriksa masing-masing import dengan batas waktu 30 detik melalui **proses terpisah** dan tidak menyalakan kamera/cursor/mic atau mengirim cloud. Tidak mengubah izin manual G15, F12, suara, atau perilaku G17.1.
+
+**Langkah QA G17.3 (belum ada hasil owner):**
+
+```powershell
+git status --short --branch
+git fetch origin
+git switch --track origin/feature/c16-g17-3-import-hang-diagnostics
+python -m unittest discover -s tests -p "test_c16_g172_startup_stop_lifecycle.py" -v
+python -m unittest discover -s tests -p "test_c16_g173_dependency_import_diagnostics.py" -v
+python -m satou.control.gesture_qa_bundle_g9 --offline
+dotnet run --project apps/satou-desktop-smoke/Satou.Desktop.Smoke.csproj
+dotnet build apps/satou-desktop/Satou.Desktop.csproj
+
+$gesturePython = ".\\workspace\\.venv-gesture\\Scripts\\python.exe"
+& $gesturePython -m satou.control.gesture_dependency_probe_g173 --offline-import-check
+```
+
+Target: **8 G17.2**, **10 G17.3**, **646** curated offline, **671** desktop smoke, .NET build. Hanya bila semua tes dan probe dependensi berhasil, lanjutkan `.\\Start-Capri-Full.cmd` dan tes gesture manual G15. Jika probe menemukan `cv2=timeout` atau `mediapipe=timeout`, berhenti sebelum kamera dan audit dependensi tersebut. Lihat [G17.3 QA detail](docs/C16_G173_DEPENDENCY_IMPORT_HANG_QA_20261127.md) dan [progress tracker](docs/C16_GESTURE_PROGRESS_TRACKER.md). **Jangan hapus untracked backups, reinstall massal atau paksa kill proses yang mungkin masih menahan input.**
+
 ## Capri G17.2 — STARTING / Stop kamera (IMPLEMENTED, WINDOWS QA PENDING)
 
 **Branch:** `feature/c16-g17-2-startup-stop-lifecycle` (parent G17.1). Laporan Windows G17.1 membuktikan **11/11 + 628/628 offline + 659/659 smoke PASS** dan build sukses, tetapi **START GESTURE tetap di STARTING; setelah STOP kamera tampak baru mulai lalu langsung berhenti**. Native gesture dan scroll **belum diterima**.
