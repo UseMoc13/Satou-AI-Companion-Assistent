@@ -1,3 +1,13 @@
+## C16-G21.1.2 — Single popup lifecycle & WinForms CloseCalled (2026-11-27 WIB; WINDOWS QA PENDING)
+
+**Active branch:** `feature/c16-g21-1-2-single-dropdown-lifecycle-hotfix`, based on G21.1.1. [G21.1.2 QA](C16_G2112_SINGLE_POPUP_LIFECYCLE_QA_20261127.md) · [Gesture tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
+
+**Owner actual G21.1.1 Windows automated results (20261127-094810):** G211 focused **13/13 PASS**, G193 focused **27/27 PASS**, G9 curated offline **837/837 PASS** (camera OFF, cursor moves 0, cloud OFF), desktop .NET build **SUCCESS** (old CS0649 only), C# smoke **789/0 PASS**, Capri Full Voice F9 ready. **Native UI screenshots demonstrate a separate FAILED behavior**: Gesture Mapping Aksi/Pilih pose dropdowns stay open/overlap; a stale mapping list persists above Teleport FX's standard dropdown. No native F12/STOP/gesture mouse release evidence yet.
+
+**G21.1.2 source committed (Windows build/QA PENDING):** Root cause: G21.1 set ToolStripDropDown `AutoClose=false` but still called `popup.Close(AppClicked/ItemClicked/Keyboard/AppFocusChange)`; WinForms pre-cancels these non-`CloseCalled` reasons when AutoClose is false, preventing `Closed` cleanup. New `CapriMappingPopupClosePolicy` always returns `CloseCalled` for explicit close requests (ESC, selection, outside click, focus/page hide), retaining deferred Close/Dispose to avoid prior re-entrant crashes. New `CapriMappingPopupSessionGate` serializes **one mapping popup per Settings**, waits for actual `Closed` before opening next, and cancels pending opens on Settings page switch, hide, close, or native ComboBox activation. Real `SelectPage` now explicitly closes mapping popup before changing pages. User's gestures, saved mapping, G20.2 consent UI, G21.1 dispatcher, camera/STOP/F12, cursor smoothing, voice/chat are untouched. Added 8 pure C# smoke checks → **new 797/0 target**, G9 remains **837/837**. These targets not yet owner-verified on G21.1.2; native no-overlap and lifecycle acceptance MUST be checked before G21.2 Drag.
+
+---
+
 ## C16-G21.1.1 — QA discovery & desktop smoke build hotfix (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **Active branch:** `feature/c16-g21-1-1-qa-discovery-smoke-contract-fix`. [G21.1.1 QA & handoff](C16_G2111_QA_DISCOVERY_SMOKE_HOTFIX_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
