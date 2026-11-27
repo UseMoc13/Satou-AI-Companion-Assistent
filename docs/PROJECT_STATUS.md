@@ -1,3 +1,15 @@
+## C16-G19.1.3 — Deadzone horizontal/vertikal 10–200%; G9 regression QA fix (2026-11-27 WIB)
+
+**Branch:** `feature/c16-g19-1-3-extended-deadzone-10-200-qa` from G19.1.2. [QA/Handoff](C16_G193_EXTENDED_DEADZONE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Owner G19.1.2 Windows actual:** 11/11 G19.1.2 Python PASS; 10/10 G19.1 Python PASS; .NET desktop smoke **706/0 PASS**, .NET build **SUCCESS** (known CS0649); `Start-Capri-Full.cmd` reached Voice F9-ready, gesture camera not shown tested. User confirms custom deadzone works. **Curated offline G9 FAILED** (not 713/713) at `test_c16_g9_offline_qa_bundle.py::test_counts_are_fixed_and_consistent`, since source remained hardcoded to 702 while 11 G19.1.2 tests increased allowlist total to 713.
+
+**G19.1.3 implemented / Windows NOT VERIFIED:** both palm/thumbnail landmark exclusion axes now **10–200%**, default 100/100; G15/C# validation, local Python classification, cyan hand preview, static Settings ranges and old-profile persistence consistent. Repair G9 embedded test target **702→713**, adapt old boundary tests, +2 WinForms smoke checks. **Expected** focused 10 and 11, meta 4, curated 713, smoke **708**, build. No changes to G17.8 input consent, F12, camera startup, mouse/scroll mapping, Capri Voice/Chat. Wider zones may suppress thumb classification; do not automatically enable OS click/hold. This is not cursor-motion deadzone.
+
+**Next:** owner run [G19.1.3 QA commands](C16_G193_EXTENDED_DEADZONE_QA_20261127.md); G18 extended pose recognizer may be developed offline in a separate branch, with native action mapping still deferred. Avoid `git clean`, reset, bulk stage or overwriting untracked files.
+
+---
+
 ## C16-G19.1.2 — Deadzone telapak vertikal independen (2026-11-27 WIB; WINDOWS QA PENDING)
 
 **New branch:** `feature/c16-g19-1-2-vertical-deadzone` from `feature/c16-g19-1-1-winforms-serialization-fix`. [G19.1.2 QA / resume](C16_G192_VERTICAL_DEADZONE_QA_20261127.md) · [Tracker](C16_GESTURE_PROGRESS_TRACKER.md) · [Roadmap G17–G25](C16_G17_GESTURE_CUSTOM_ACTIONS_ROADMAP_20261127.md).
