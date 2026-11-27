@@ -74,6 +74,10 @@ class G193cMappedRuntimeQuotaTests(unittest.TestCase):
         return self.fixture.step(pose, ms)
 
     def _trigger(self, base_ms):
+        # Keep the fake video stream continuous (<700ms between frames);
+        # otherwise a tracking-gap safety reset would invalidate the test.
+        if base_ms > 0:
+            self._step("open_palm", base_ms - 500)
         self._step("open_palm", base_ms)
         self._step("open_palm", base_ms + 200)
         self._step("shaka", base_ms + 300)
