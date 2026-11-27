@@ -7,6 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+# Fixed local-only anchors (MediaPipe hand landmark indices).
+CURSOR_LANDMARKS = (8, 6, 5, 9)
+
 SMOOTH_PRESETS = {
     "smooth": (0.23, 0.66),
     "balanced": (0.30, 0.82),
@@ -32,6 +35,8 @@ class GestureTuning:
     # G19.4: 0 is explicit manual stop; safety failures still stop.
     session_minutes: int = 10
     preview_enabled: bool = True
+    # 8=index tip (default), 6=index PIP, 5=index MCP, 9=palm.
+    cursor_landmark: int = 8
 
     def __post_init__(self):
         if (type(self.speed) is not str or
@@ -51,6 +56,8 @@ class GestureTuning:
                 type(self.session_minutes) is not int or
                 self.session_minutes not in (0, 5, 10, 15, 30, 60) or
                 type(self.preview_enabled) is not bool or
+                type(self.cursor_landmark) is not int or
+                self.cursor_landmark not in CURSOR_LANDMARKS or
                 any(type(v) is not bool for v in (
                     self.left_enabled, self.right_enabled,
                     self.scroll_enabled))):
@@ -66,7 +73,7 @@ class GestureTuning:
 
 def parse_capri_args(args: list[str]) -> GestureTuning | None:
     """Exact positional grammar; rejects arbitrary flags or shell commands."""
-    if (type(args) is not list or len(args) not in (10, 11, 12, 13) or
+    if (type(args) is not list or len(args) not in (10, 11, 12, 13, 14) or
             args[0] not in ("--capri-gesture-g15", "--capri-gesture-g20")):
         return None
     try:
@@ -89,6 +96,9 @@ def parse_capri_args(args: list[str]) -> GestureTuning | None:
                 int(args[11]) if args[11].isascii() and args[11].isdigit()
                 else -1) if len(args) >= 12 else 10,
             preview_enabled=(args[12] == "1") if len(args) >= 13 else True,
+            cursor_landmark=(
+                int(args[13]) if args[13].isascii() and args[13].isdigit()
+                else -1) if len(args) >= 14 else 8,
             left_enabled=args[6] == "1",
             right_enabled=args[7] == "1",
             scroll_enabled=args[8] == "1",
