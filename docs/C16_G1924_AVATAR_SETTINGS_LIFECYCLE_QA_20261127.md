@@ -31,6 +31,10 @@
 
 **Unchanged:** legacy G15 explicit typed consent, camera OFF default, F12/STOP, all G19 draft mapping JSON and toggle persistence, active click/scroll, voice engine/STT/TTS, old Git untracked files.
 
+## G19.2.4 Windows owner validation and G19.2.4.1 hotfix (2026-11-27 WIB)
+
+**Observed on G19.2.4:** .NET desktop build SUCCESS (only historical CS0649), Python offline curated **729/729 PASS**, launcher Voice F9-ready. **Desktop smoke FAILED TO COMPILE** at `apps/satou-desktop-smoke/Program.cs(4325,5)` with `CS0165` `resumedPacket`; therefore **730 checks did not execute**. This was a short-circuit `&&` definite-assignment error in the new smoke fixture, not an avatar runtime error. **G19.2.4.1** `feature/c16-g19-2-4-1-smoke-resumedpacket-cs0165-fix` splits the two `TryParse` expressions into independent statements, keeping the same guard assertions and target **730/0 (pending)**. No production code changed on hotfix. Continue planned UI regression/long-session avatar disappearance diagnosis after clean smoke result.
+
 ## Windows QA for G19.2.4 (targets, NOT YET observed)
 
 ```powershell
