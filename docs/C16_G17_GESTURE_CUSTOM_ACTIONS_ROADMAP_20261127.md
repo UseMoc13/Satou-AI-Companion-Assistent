@@ -19,6 +19,14 @@ No new camera, cursor, scroll, buttons, keyboard injection or tool workflow was 
 
 **Preserve:** S15 C6.13 Night City Chat/All Chat/voice, G15.1 identity restoration, G16 unified launcher, single Python VoiceEngine, local-only gesture camera process, consent, F12/ESC/Q emergency stops, strict model/privacy boundaries, and every untracked owner file (`.env.backup`, benchmarks, local tests/audio manifests, virtual environments, assets). Never `git clean`, `git reset --hard`, auto-add all files, or force-push for recovery.
 
+## 2026-11-27 owner-approved test sequence + early G19.1 delivery
+
+Owner reports **real G17.8 gesture startup working** and validated **G17.8.1 10/10 focused + 692/692 offline**. They explicitly request **postpone detailed native scroll/click/drag tuning until the mapping for each recognized pose can be customized**. The eventual native F12/Stop/button-release acceptance requirement is **not waived** and must pass before G21 actions are considered safe/release-ready.
+
+**G19.1 UI foundation implemented ahead of full G18/G19:** Capri Night City Settings now has a thumb-on-palm deadzone editor **60–140% (default 100%)** plus an immediately updating **static Night City hand diagram** with cyan region sized using the same depth and palm-width formula as the local Python classifier. Saving only updates local preferences for a subsequent consented session. It does **not** alter the separate cursor-motion deadzone, activate a camera, implement live themed camera preview, or provide pose/action remapping yet. G19.1 Windows QA target **10 focused / 702 curated offline / 697 desktop smoke**, pending. See [G19.1 QA](C16_G191_DEADZONE_HAND_VISUAL_QA_20261127.md) and [tracker](C16_GESTURE_PROGRESS_TRACKER.md).
+
+**Revised execution order:** Finish G19.1 visual acceptance → G18 new pose recognizers/ambiguity handling → G19 versioned custom mapping + gesture editor → G20 local Night City consent/preview controls → G21 mouse/scroll dispatcher → **native user-selected mappings acceptance including F12/Stop and no stuck input** → G22/G23/G24/G25. Keep the G17.8 consent-first native import startup baseline; do not regress to the earlier G17.7 timeout sequence.
+
 ## 1. Target product behavior
 
 - Capri **Settings → CAPRI AVATAR → Gesture Control** has an editor with a compact Night City UI and rows for **pose name + emoji/preview, assigned action, trigger dwell (ms), hold-start (ms), maximum hold (ms), cooldown/repeat (where relevant), cursor movement ON/OFF, enabled toggle**.
