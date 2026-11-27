@@ -245,3 +245,16 @@ internal sealed class CapriMappingPopupSessionGate
         requestClose?.Invoke();
     }
 }
+
+
+// G21.1.2: ToolStripDropDown.AutoClose=false pre-cancels non-CloseCalled
+// close reasons in WinForms, including AppClicked/ItemClicked/Keyboard.
+// Every local explicit close (ESC, click outside, item pick, navigation,
+// owner hide) MUST use CloseCalled; the UI can log the original reason,
+// but it cannot pass that reason to ToolStripDropDown.Close().
+internal static class CapriMappingPopupClosePolicy
+{
+    internal static System.Windows.Forms.ToolStripDropDownCloseReason ExplicitReason(
+        System.Windows.Forms.ToolStripDropDownCloseReason requested)
+        => System.Windows.Forms.ToolStripDropDownCloseReason.CloseCalled;
+}
