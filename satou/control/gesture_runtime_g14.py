@@ -665,7 +665,13 @@ def main(argv=None) -> int:
     if (capri_mode and len(args) in (12, 13, 14, 15, 16, 17, 20, 21, 23)
             and args[-2] == "--mapping-g193"):
         raw_args = args[:-2]
-        mapping = parse_mapping_snapshot(args[-1])
+        # Parent-supplied fixed pose is an explicit per-session permission
+        # only when the managed Capri launcher requested microphone consent.
+        from satou.control.gesture_mic_pose_edges_g233k import POSES
+        permitted_mic_pose = os.environ.get("SATOU_GESTURE_MIC_POSE", "")
+        mapping = parse_mapping_snapshot(
+            args[-1], permitted_mic_pose=(
+                permitted_mic_pose if permitted_mic_pose in POSES else None))
         if mapping is None:
             print("[C16-G193] invalid mapping snapshot; camera=OFF; input=OFF.")
             return 2
