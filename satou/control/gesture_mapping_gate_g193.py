@@ -12,7 +12,7 @@ from satou.control.gesture_finger_move_gate_g6_3b import _require_gesture
 from satou.control.gesture_pose_catalog_g18 import recognize_pose
 from satou.control.gesture_three_modes_g14 import (
     ThreeGestureGate, _safe_point, MAX_SESSION_MS, MAX_FRAME_GAP_MS,
-    MAX_ACTIONS, MAX_HOLD_MS, ACTION_COOLDOWN_MS,
+    MAX_ACTIONS, MAX_DRAGS, MAX_HOLD_MS, ACTION_COOLDOWN_MS,
     NEUTRAL_DWELL_MS, HOVER_SETTLE_MS,
     SCROLL_MAX_PER_SESSION, SCROLL_MAX_CONTINUOUS_MS,
 )
@@ -32,7 +32,7 @@ SCROLL_WINDOW_MS = 60_000
 
 _BUTTON_ACTIONS = frozenset((
     "left_click", "right_click", "left_hold", "right_hold",
-    "middle_click",
+    "middle_click", "drag",
 ))
 _SCROLL_ACTIONS = SCROLL_ROUTES
 
@@ -59,6 +59,10 @@ class MappedGestureGate(ThreeGestureGate):
         self._hold_lockout = False
         self._button_budget = SlidingActionBudget(
             limit=MAX_ACTIONS, window_ms=BUTTON_WINDOW_MS)
+        # G21.2: bound drag starts separately (4 per rolling 30s);
+        # no permanent session lockout, requires neutral rearm to retry.
+        self._drag_budget = SlidingActionBudget(
+            limit=MAX_DRAGS, window_ms=BUTTON_WINDOW_MS)
         self._scroll_budget = SlidingActionBudget(
             limit=SCROLL_MAX_PER_SESSION, window_ms=SCROLL_WINDOW_MS)
 
@@ -75,6 +79,9 @@ class MappedGestureGate(ThreeGestureGate):
 
     def rate_status(self, now_ms: int) -> str:
         """Safe fixed-format preview status; no user content."""
+        drag_wait = self._drag_budget.retry_after_ms(now_ms)
+        if drag_wait:
+            return f"DRAG RATE 4/30s wait {(drag_wait + 999)//1000}s"
         button_wait = self._button_budget.retry_after_ms(now_ms)
         scroll_wait = self._scroll_budget.retry_after_ms(now_ms)
         if button_wait:
@@ -280,6 +287,24 @@ class MappedGestureGate(ThreeGestureGate):
                     return self._halt(direction)
                 return self._result("waiting", "mapped_scroll_idle")
 
+            # G21.2: drag is never a click and never moves without cursor
+            # permission. Validate again on each frame in addition to
+            # strict pre-camera snapshot parsing (fail closed if forged).
+            if rule.action == "drag" and (
+                    rule.trigger or not rule.hold or not rule.move_cursor):
+                return self._halt("invalid_mapping_action")
+
+            # Check the hold deadline BEFORE a movement tick. A drag
+            # must never produce another pointer move at/after its cap.
+            if (rule.action == "drag" and self.hold_button is not None
+                    and self.hold_since is not None and
+                    timestamp_ms - self.hold_since >=
+                    min(rule.max_hold_ms, MAX_HOLD_MS)):
+                if not self._release():
+                    return self._halt("drag_release_failed")
+                self._hold_lockout = True
+                return self._result("paused", "drag_safety_limit")
+
             # Mouse buttons: do not send DOWN while a hover is moving.
             if rule.move_cursor:
                 point = _safe_point(hand, 8)
@@ -335,6 +360,13 @@ class MappedGestureGate(ThreeGestureGate):
                 return self._result("triggered", "mapped_" + side + "_click")
 
             if rule.hold and not self._hold_lockout and age >= rule.hold_start_ms:
+                # G21.2 drag starts are rate-limited independently of
+                # ordinary clicks. A refill must NOT auto-press until
+                # a new neutral/open-palm authorization.
+                if rule.action == "drag" and not self._drag_budget.available(
+                        timestamp_ms):
+                    self.pose_authorized = False
+                    return self._result("paused", "mapped_drag_rate_limit")
                 # Trigger+Hold: require the Trigger first; then a separate
                 # bounded cooldown before DOWN so there is no reentrant press.
                 if rule.trigger and not self._trigger_fired:
@@ -349,11 +381,17 @@ class MappedGestureGate(ThreeGestureGate):
                 self.last_action_ts = timestamp_ms
                 if not self._button_budget.record(timestamp_ms):
                     return self._halt("button_budget_desync")
+                if rule.action == "drag":
+                    if not self._drag_budget.record(timestamp_ms):
+                        return self._halt("drag_budget_desync")
+                    self.drags += 1
                 if side == "left":
                     self.left_clicks += 1
                 else:
                     self.right_clicks += 1
-                return self._result("holding", "mapped_" + side + "_hold")
+                return self._result("holding",
+                                    "mapped_drag_hold" if rule.action == "drag"
+                                    else "mapped_" + side + "_hold")
             return self._result("waiting", "mapped_action_dwell")
         except (OSError, ValueError, TypeError, AttributeError):
             return self._halt("mapped_backend_failed")
