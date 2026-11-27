@@ -31,6 +31,10 @@ internal sealed record CapriGesturePoseMapping(
         MaxHoldMs is >= 500 and <= 15000 &&
         CooldownMs is >= 200 and <= 2000 &&
         RepeatMs is >= 150 and <= 2000 &&
+        // Scroll must never implicitly move a cursor, even in a future
+        // action dispatcher: reject contradictory drafts today.
+        (ActionId is not ("scroll_universal" or "scroll_up" or "scroll_down")
+         || !MoveCursor) &&
         // Neutral and open palm are protected release states; they can
         // NEVER be user-mapped to Windows or voice actions.
         (PoseId is not ("neutral_none" or "open_palm") ||
